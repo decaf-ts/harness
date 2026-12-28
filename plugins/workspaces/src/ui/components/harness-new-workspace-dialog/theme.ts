@@ -17,8 +17,6 @@
  * @property {string} hint - Muted hint and folder-picker status lines.
  * @property {string} error - Error lines (create failure, missing path, picker failure).
  * @property {string} field - Labelled field column.
- * @property {string} pathRow - Path input row with its browse action.
- * @property {string} pathInput - Growing input cell inside a row.
  * @property {string} actions - Footer row: confirm first, then cancel, aligned to the start.
  * @interface IHarnessNewWorkspaceDialogTheme
  * @memberOf module:harness-workspaces/ui/components/harness-new-workspace-dialog/theme
@@ -30,8 +28,6 @@ export interface IHarnessNewWorkspaceDialogTheme {
   readonly hint: string;
   readonly error: string;
   readonly field: string;
-  readonly pathRow: string;
-  readonly pathInput: string;
   readonly actions: string;
 }
 
@@ -52,7 +48,5 @@ export const harnessNewWorkspaceDialogTheme = {
   hint: 'm-0 text-sm text-[var(--dcf-harness-fg-muted)]',
   error: 'm-0 text-sm text-[var(--dcf-harness-color-text-danger)]',
   field: 'flex flex-col gap-1',
-  pathRow: 'flex flex-wrap items-start gap-2',
-  pathInput: 'min-w-0 flex-[1_1_14rem]',
   actions: 'flex flex-wrap items-center justify-start gap-2',
 } as const satisfies IHarnessNewWorkspaceDialogTheme;

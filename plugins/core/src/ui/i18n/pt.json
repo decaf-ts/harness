@@ -37,6 +37,22 @@
     },
     "end": {
       "error": "Não foi possível salvar. Tente de novo."
+    },
+    "error": {
+      "failed": "Falhou: {reason}"
+    },
+    "general": {
+      "title": "Configurações gerais",
+      "description": "Valem para todos os workspaces.",
+      "workFolder": {
+        "label": "Pasta de trabalho",
+        "placeholder": "workdocs/ai",
+        "description": "Onde a IA guarda documentos, planos e especificações, relativo ao workspace. Criado quando a IA escreve ali pela primeira vez.",
+        "invalid": "Use um caminho relativo dentro do workspace."
+      },
+      "mode": {
+        "label": "Modo de aprovação"
+      }
     }
   },
   "home": {
@@ -72,5 +88,21 @@
     "retry": "Tentar de novo",
     "unsaved": "Há uma mudança de pasta não salva. Pressione Salvar ou Cancelar.",
     "returnsEarlier": "Voltando para {path}: o conteúdo antigo dessa pasta é guardado ao lado como {path}.previous-<date>; nada é apagado."
+  },
+  "folder": {
+    "title": "Escolher uma pasta",
+    "up": "Subir uma pasta",
+    "path": "Caminho da pasta",
+    "list": "Pastas",
+    "git": "Git",
+    "empty": "Nenhuma pasta aqui.",
+    "loading": "Carregando pastas…",
+    "truncated": "Só as primeiras {count} pastas são mostradas.",
+    "newFolder": "Nova pasta",
+    "newName": "Nome da nova pasta",
+    "create": "Criar pasta",
+    "cancel": "Cancelar",
+    "use": "Usar esta pasta",
+    "choose": "Escolher"
   }
 }

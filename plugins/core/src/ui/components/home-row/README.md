@@ -14,8 +14,8 @@ by the onboarding step "Your first workspace" and Settings > General.
   With `HARNESS__HOME` set (`readOnly`) there is no "Change" and the sentence of the environment variable shows.
   "Change" appears only after the state was read: while loading the row shows "Reading the global folder…";
   after a failed read it shows the alert and "Try again".
-- "Change" opens the full path field with "Save" and "Cancel"; an empty path is never sent (`home.errors.empty`
-  under the field). A refused path (`400` with `reason`) shows its text under the field and keeps it open. A
+- "Change" opens the shared folder field (`ngx-decaf-harness-folder-field`) with "Choose" and "Save"/"Cancel" (both
+  layouts); an empty path is never sent (`home.errors.empty` under the field). A refused path (`400` with `reason`) shows its text under the field and keeps it open. A
   saved path closes the field, returns the focus to "Change" and shows the folder in use and the folder after
   the restart (`restartRequired`); when the next folder is an earlier folder of the record (`setsAsideEarlier`)
   one line says its older content is kept beside it as `<folder>.previous-<date>`. State errors are reason
@@ -24,5 +24,8 @@ by the onboarding step "Your first workspace" and Settings > General.
   path is not saved keeps the field open and says so (`home.unsaved`).
 - The component injects `HttpClient`, `HARNESS_UI_API_BASE`, `HarnessUiApi` and `DcfHarnessApprovalService`;
   every screen that draws it provides them (and `provideHttpClientTesting` in specs).
+
+Testids: the field is `home-path-input` (Choose `home-path-input-choose`, helper `home-path-input-helper`, error
+`home-path-input-error`).
 
 Spec: `home-row.component.spec.ts` (`npm run test:frontend`).

@@ -21,50 +21,18 @@
         </p>
       }
       <div [class]="theme.field">
-        <ngx-decaf-label
-          [for]="pathInputId()"
-          [label]="'harness.workspaces.field.path' | translate"
-        ></ngx-decaf-label>
-        <div [class]="theme.pathRow">
-          <div [class]="theme.pathInput">
-            <ngx-decaf-input
-              [for]="pathInputId()"
-              [name]="pathInputId()"
-              type="text"
-              data-testid="new-workspace-path"
-              [value]="newPath()"
-              [placeholder]="'harness.workspaces.field.pathPlaceholder' | translate"
-              [required]="true"
-              [error]="pathMissing()"
-              [ariaDescribedBy]="pathMissing() ? pathErrorId() : ''"
-              (inputEvent)="handlePathInput($event.value)"
-            ></ngx-decaf-input>
-          </div>
-          <ngx-decaf-button
-            type="button"
-            color="default"
-            fill="outline"
-            data-testid="new-workspace-browse"
-            (clickEvent)="handleOpenBrowser()"
-          >
-            {{ 'harness.workspaces.field.browse' | translate }}
-          </ngx-decaf-button>
-        </div>
-        @if (pathMissing()) {
-          <p [id]="pathErrorId()" [class]="theme.error" role="alert" data-testid="new-workspace-path-error">
-            {{ 'harness.workspaces.field.pathRequired' | translate }}
-          </p>
-        }
+        <ngx-decaf-harness-folder-field
+          [label]="'harness.workspaces.field.path'"
+          [placeholder]="'harness.workspaces.field.pathPlaceholder'"
+          [required]="true"
+          [testId]="'new-workspace-path'"
+          [value]="newPath()"
+          [errorText]="pathMissing() ? ('harness.workspaces.field.pathRequired' | translate) : ''"
+          [browserOpen]="browseOpen()"
+          (browserOpenChange)="browseOpen.set($event)"
+          (inputEvent)="handlePathInput($event.value)"
+        ></ngx-decaf-harness-folder-field>
       </div>
-
-      @if (browseOpen()) {
-        <ngx-decaf-harness-workspaces-folder-browser
-          [path]="newPath()"
-          [(newFolderName)]="newFolderName"
-          (useEvent)="handleUseFolder($event)"
-          (closeEvent)="handleBrowserClose()"
-        ></ngx-decaf-harness-workspaces-folder-browser>
-      }
       <div [class]="theme.field">
         <ngx-decaf-label
           [for]="titleInputId()"

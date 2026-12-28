@@ -18,29 +18,19 @@
 - `src/ui/slots.ts`: the slots of the Workspace page (top bar action, right panel tabs and their titles, branch seat, composer
   microphone, bottom part, and the two places of the session info box) are this plugin's; `WorkspacesPlugin` (`src/ui/plugin.ts`) registers them. The light entry is
   `@decaf-ts/harness-workspaces/ui/shell`, which imports no component.
-- `src/ui/components/onboarding-settings/` is the general-settings step of the onboarding window
-  (`workspaces.onboarding-settings`, slot `onboarding.step`, order 25, not skippable, hooks `complete`/`closed` in
-  `src/ui/panels.ts`, loaded lazily with the component). Its rules live in `src/ui/services/onboarding-settings.service.ts`
-  (`DcfHarnessWorkspacesOnboardingSettingsService`, held by `OnboardingStepScope` of the workspaces plugin injector and
-  disposed when the plugin is turned off): the work folder field, the core `ngx-decaf-harness-home-row` and the approval
-  mode select. Next stores `WorkspaceSettings.workFolder` (default `workdocs/ai`) and then the mode in
-  `sessionPermission`; a refused value keeps the field and says why under it, and the field takes the focus. It reads the
-  stored work folder and mode again at every opening (opening number of `DcfHarnessOnboardingService`), drops typed values
-  when the opening ends or the window is closed, and ignores answers of an earlier opening.
 - `src/ui/components/onboarding/` is the first-workspace step of the onboarding window (`workspaces.onboarding`, slot
   `onboarding.step`, order 30, `props.skippable: true`, hooks `complete`/`status`/`leave`/`closed` in `src/ui/panels.ts`,
   loaded lazily with the component). Its rules live in `src/ui/services/onboarding.service.ts`
   (`DcfHarnessWorkspacesOnboardingService`, held by `OnboardingStepScope` of the workspaces plugin injector and
   disposed when the plugin is turned off): it drops the typed values and the created workspace when the opening ends or
   the window is closed, ignores answers of an earlier opening, and asks the window to focus the folder field with an
-  error; the name takes the last part of a Windows or POSIX path; the folder browser lists the nearest existing folder
-  when a chosen path does not exist. The name follows the folder until typed; the folder is required, "Create and start"
-  creates the workspace and refreshes the page list, a refused folder keeps the values and says why under the field, and
-  Skip (the window's) creates nothing, stores `done` and opens Home. Both step services extend `OnboardingStepState` of
-  `src/ui/services/onboarding-shared.ts` (opening number, busy flag, reset and dispose, approval modes and stored-value
-  readers). `src/ui/components/folder-browser/` is the shared server-side folder browser drawn inside
-  the form by the new-workspace dialog and by the onboarding step: breadcrumb (`~` home, middle cut), folder rows with
-  the server's Git flag, inline new folder, keyboard navigation and loading/empty/refused/cut states.
+  error; the name takes the last part of a Windows or POSIX path. The name follows the folder until typed; the folder
+  field is the core `ngx-decaf-harness-folder-field` (shared browser, which lists the nearest existing folder when a
+  chosen path does not exist), the folder is required, "Create and start" creates the workspace and refreshes the page
+  list, a refused folder keeps the values and says why under the field, and Skip (the window's) creates nothing, stores
+  `done` and opens Home. The service extends `OnboardingStepState` exported by `@decaf-ts/harness-core/ui/shell`
+  (`plugins/core/src/ui/onboarding/step-state.ts`). The general-settings step (`work folder`, global folder row,
+  approval mode) is the core plugin's `core.onboarding-settings` (order 25).
 - `src/ui/components/info/`: `ngx-decaf-harness-workspaces-info`, the icon of the `actions` region and its floating box;
   `info.registry.ts` keeps what it draws and imports no component. `info-entries/` draws one place of it,
   `environment/`, `connectors/`, `tasks/` and `conversation/` are its own groups (`src/ui/panels.ts`), and the shared group is

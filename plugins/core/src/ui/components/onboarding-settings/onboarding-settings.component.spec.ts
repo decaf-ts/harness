@@ -1,19 +1,22 @@
 /**
- * @module harness-workspaces/ui/components/onboarding-settings/onboarding-settings.component.spec
- * @summary Contract coverage for {@link DcfHarnessWorkspacesOnboardingSettingsComponent}: the work
+ * @module harness-core/ui/components/onboarding-settings/onboarding-settings.component.spec
+ * @summary Contract coverage for {@link DcfHarnessOnboardingSettingsComponent}: the typed work
  * folder field and the shared global folder row, the approval mode starting right with the chat's
- * names and texts, the error under each field focused on failure, and every theme slot rendered.
+ * names and texts, the error under each field focused on failure, the panel contribution of the
+ * core plugin, and every theme slot rendered.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { signal } from '@angular/core';
+import { EnvironmentInjector, runInInjectionContext, signal } from '@angular/core';
 import type { WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideTranslateService } from '@ngx-translate/core';
+import { provideTranslateParser, provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { provideRouter } from '@angular/router';
+import { getPluginContributions } from '@decaf-ts/ui-decorators/plugin';
 
+import { I18nParser } from '@decaf-ts/for-angular';
 import { HarnessPreferencesService, HarnessUiApi } from '@decaf-ts/harness-core/ui/common';
 import type { HarnessGeneralValues } from '@decaf-ts/harness-core/ui/common';
 import { GENERAL_VALUES } from '@harness/testing/general-values';
@@ -21,12 +24,14 @@ import { createHarnessApi } from '@harness/testing/harness-fixtures';
 import type { HarnessApiMethod } from '@harness/testing/harness-fixtures';
 import { DcfHarnessOnboardingService, OnboardingStepScope } from '@decaf-ts/harness-core/ui/shell';
 import en from '../../i18n/en.json';
-import { DcfHarnessWorkspacesOnboardingSettingsComponent } from './onboarding-settings.component';
-import { DcfHarnessWorkspacesOnboardingSettingsService } from '../../services/onboarding-settings.service';
+import { DcfHarnessOnboardingSettingsComponent } from './onboarding-settings.component';
+import { DcfHarnessOnboardingSettingsService } from '../../onboarding/onboarding-settings.service';
+import { OnboardingSettingsPanel } from '../../panels';
 import { onboardingSettingsTheme } from './theme';
 
 const TRANSLATIONS = {
   onboarding: en.onboarding,
+  folder: en.folder,
   harness: {
     workspace: {
       approval: {
@@ -70,12 +75,13 @@ const TRANSLATIONS = {
   },
 };
 
-describe('DcfHarnessWorkspacesOnboardingSettingsComponent', () => {
+describe('DcfHarnessOnboardingSettingsComponent', () => {
   let api: Record<HarnessApiMethod, Mock>;
   let general: WritableSignal<HarnessGeneralValues>;
   let saveGeneral: Mock;
   let workspace: WritableSignal<{ workFolder: string }>;
   let saveWorkspace: Mock;
+  let core: { opening: WritableSignal<number>; requestFocus: Mock };
   let http: HttpTestingController;
 
   function configure(values: Partial<HarnessGeneralValues> = {}, workFolder = 'workdocs/ai'): void {
@@ -90,17 +96,28 @@ describe('DcfHarnessWorkspacesOnboardingSettingsComponent', () => {
       workspace.set({ ...workspace(), ...patch });
       return workspace();
     });
+    core = { opening: signal(1), requestFocus: vi.fn() };
     TestBed.configureTestingModule({
-      imports: [DcfHarnessWorkspacesOnboardingSettingsComponent],
+      imports: [DcfHarnessOnboardingSettingsComponent],
       providers: [
         OnboardingStepScope,
         provideHttpClient(),
         provideHttpClientTesting(),
-        provideTranslateService(),
+        provideTranslateService({ parser: provideTranslateParser(I18nParser) }),
         provideRouter([]),
         { provide: HarnessUiApi, useValue: api },
-        { provide: HarnessPreferencesService, useValue: { general, workspace, loaded: Promise.resolve(), saveGeneral, saveWorkspace } },
-        { provide: DcfHarnessOnboardingService, useValue: { opening: signal(1), requestFocus: vi.fn() } },
+        {
+          provide: HarnessPreferencesService,
+          useValue: {
+            general,
+            workspace,
+            workspaceDefaults: { workFolder: 'workdocs/ai' },
+            loaded: Promise.resolve(),
+            saveGeneral,
+            saveWorkspace,
+          },
+        },
+        { provide: DcfHarnessOnboardingService, useValue: core },
       ],
     });
   }
@@ -113,9 +130,12 @@ describe('DcfHarnessWorkspacesOnboardingSettingsComponent', () => {
     TestBed.resetTestingModule();
   });
 
-  function mount(): ReturnType<typeof TestBed.createComponent<DcfHarnessWorkspacesOnboardingSettingsComponent>> {
+  function mount(): ReturnType<typeof TestBed.createComponent<DcfHarnessOnboardingSettingsComponent>> {
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', TRANSLATIONS);
+    translate.use('en');
     http = TestBed.inject(HttpTestingController);
-    const fixture = TestBed.createComponent(DcfHarnessWorkspacesOnboardingSettingsComponent);
+    const fixture = TestBed.createComponent(DcfHarnessOnboardingSettingsComponent);
     fixture.detectChanges();
     for (const request of http.match('/harness-home')) {
       request.flush({
@@ -140,18 +160,19 @@ describe('DcfHarnessWorkspacesOnboardingSettingsComponent', () => {
     return element!;
   }
 
-  it('draws the work folder field and the global folder row', async () => {
+  it('draws the typed work folder field and the global folder row', async () => {
     TestBed.resetTestingModule();
     configure({}, 'docs/ai');
     const fixture = mount();
-    const service = TestBed.inject(OnboardingStepScope).get(DcfHarnessWorkspacesOnboardingSettingsService);
+    const service = TestBed.inject(OnboardingStepScope).get(DcfHarnessOnboardingSettingsService);
     await fixture.whenStable();
     fixture.detectChanges();
 
     expect(input(fixture, 'onboarding-settings-workfolder').value).toBe('docs/ai');
-    expect(root(fixture).querySelector('[data-testid="onboarding-settings-workfolder-description"]')?.textContent).toContain(
-      'Created when the AI first writes there.'
-    );
+    expect(
+      root(fixture).querySelector('[data-testid="onboarding-settings-workfolder-helper"]')?.textContent
+    ).toContain('Created when the AI first writes there.');
+    expect(root(fixture).querySelector('[data-testid="onboarding-settings-workfolder-choose"]')).toBeNull();
     const row = root(fixture).querySelector('ngx-decaf-harness-home-row');
     expect(row, 'global folder row').toBeTruthy();
     expect(row?.querySelector('[data-testid="home-path"]')?.textContent?.trim()).toBe('/home/voce/.decaf-harness');
@@ -166,7 +187,7 @@ describe('DcfHarnessWorkspacesOnboardingSettingsComponent', () => {
   it('marks the work folder field when its save is refused', async () => {
     saveWorkspace.mockRejectedValueOnce({ status: 400, error: 'Work folder must be a relative path' });
     const fixture = mount();
-    const service = TestBed.inject(OnboardingStepScope).get(DcfHarnessWorkspacesOnboardingSettingsService);
+    const service = TestBed.inject(OnboardingStepScope).get(DcfHarnessOnboardingSettingsService);
     service.setWorkFolder('/etc/absolute');
 
     await expect(service.complete()).resolves.toBe(false);
@@ -176,7 +197,14 @@ describe('DcfHarnessWorkspacesOnboardingSettingsComponent', () => {
     expect(error?.textContent).toContain('Use a relative path inside the workspace.');
     const field = input(fixture, 'onboarding-settings-workfolder');
     expect(field.getAttribute('aria-invalid')).toBe('true');
-    expect(field.getAttribute('aria-describedby')).toBe(fixture.componentInstance.workFolderErrorId);
+    const describedBy = (field.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean);
+    const errorId = error?.querySelector('[role="alert"]')?.id;
+    const helperId = root(fixture).querySelector('[data-testid="onboarding-settings-workfolder-helper"]')?.id;
+    expect(describedBy).toEqual([errorId, helperId]);
+    for (const id of describedBy) expect(root(fixture).querySelector(`[id="${id}"]`), String(id)).toBeTruthy();
+    expect(core.requestFocus).toHaveBeenLastCalledWith(
+      'ngx-decaf-input[data-testid="onboarding-settings-workfolder"] input'
+    );
     expect(saveGeneral).not.toHaveBeenCalled();
   });
 
@@ -184,7 +212,7 @@ describe('DcfHarnessWorkspacesOnboardingSettingsComponent', () => {
     TestBed.resetTestingModule();
     configure({ sessionPermission: 'auto' });
     const fixture = mount();
-    const service = TestBed.inject(OnboardingStepScope).get(DcfHarnessWorkspacesOnboardingSettingsService);
+    const service = TestBed.inject(OnboardingStepScope).get(DcfHarnessOnboardingSettingsService);
     await fixture.whenStable();
     fixture.detectChanges();
 
@@ -202,14 +230,43 @@ describe('DcfHarnessWorkspacesOnboardingSettingsComponent', () => {
   it('marks the mode field when its save is refused', async () => {
     saveGeneral.mockRejectedValueOnce({ status: 500, error: 'bad save' });
     const fixture = mount();
-    const service = TestBed.inject(OnboardingStepScope).get(DcfHarnessWorkspacesOnboardingSettingsService);
+    const service = TestBed.inject(OnboardingStepScope).get(DcfHarnessOnboardingSettingsService);
 
     await expect(service.complete()).resolves.toBe(false);
     fixture.detectChanges();
 
     const error = root(fixture).querySelector('[data-testid="onboarding-settings-mode-error"]');
     expect(error?.textContent).toContain('It failed: bad save');
-    expect(service.modeError()?.key).toBe('onboarding.workspace.error.failed');
+    expect(service.modeError()?.key).toBe('onboarding.error.failed');
+  });
+
+  it('the core plugin offers the settings step at order 25 with its hooks', async () => {
+    const contributions = getPluginContributions(OnboardingSettingsPanel, 'panel') as {
+      id: string;
+      pluginId: string;
+      slot: string;
+      order: number;
+      title: string;
+      description: string;
+      component: string;
+    }[];
+    expect(contributions).toHaveLength(1);
+    expect(contributions[0]).toMatchObject({
+      id: 'core.onboarding-settings',
+      pluginId: 'core',
+      slot: 'onboarding.step',
+      order: 25,
+      title: 'onboarding.general.title',
+      description: 'onboarding.general.description',
+      component: 'OnboardingSettingsComponent',
+    });
+    expect(typeof OnboardingSettingsPanel.components.OnboardingSettingsComponent).toBe('function');
+
+    const injector = TestBed.inject(EnvironmentInjector);
+    await expect(runInInjectionContext(injector, () => OnboardingSettingsPanel.hooks!.complete())).resolves.toBe(true);
+    expect(saveWorkspace).toHaveBeenCalledWith({ workFolder: 'workdocs/ai' });
+    expect(saveGeneral).toHaveBeenCalledWith({ sessionPermission: 'edits' });
+    expect(() => runInInjectionContext(injector, () => OnboardingSettingsPanel.hooks!.closed?.())).not.toThrow();
   });
 
   it('renders every theme slot through the DOM', () => {

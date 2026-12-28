@@ -20,17 +20,14 @@ import { CommonModule } from "@angular/common";
 import {
   DcfAlertComponent,
   DcfButtonComponent,
-  DcfFieldErrorComponent,
-  DcfInputFieldComponent,
-  DcfLabelComponent,
   DcfTranslatePipe,
   Dynamic,
-  generateRandomValue,
 } from "@decaf-ts/for-angular";
 import type { HarnessHomeState } from "@decaf-ts/harness/shared";
 import { firstValueFrom } from "rxjs";
 import { DcfHarnessSettingsItemComponent } from "../settings/item/item.component";
 import { DcfHarnessApprovalQuestionComponent } from "../approval-question/approval-question.component";
+import { DcfHarnessFolderFieldComponent } from "../folder-field/folder-field.component";
 import {
   HARNESS_UI_API_BASE,
   HarnessUiApi,
@@ -83,10 +80,8 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
     CommonModule,
     DcfAlertComponent,
     DcfButtonComponent,
-    DcfFieldErrorComponent,
-    DcfInputFieldComponent,
-    DcfLabelComponent,
     DcfTranslatePipe,
+    DcfHarnessFolderFieldComponent,
     DcfHarnessSettingsItemComponent,
     DcfHarnessApprovalQuestionComponent,
   ],
@@ -122,11 +117,6 @@ export class DcfHarnessHomeRowComponent implements OnDestroy {
     this.error.set({ key: "home.unsaved" });
     setTimeout(() => this.focusInput(), 0);
   };
-
-  /** Id of the path input, shared with its label. */
-  readonly inputId = `dcf-harness-home-row-path-${generateRandomValue()}`;
-  /** Id of the error line under the path field. */
-  readonly errorId = `dcf-harness-home-row-error-${generateRandomValue()}`;
 
   /** State answered by the server, or `undefined` while the read is in flight. */
   readonly state = signal<HarnessHomeState | undefined>(undefined);

@@ -80,18 +80,29 @@
 - `plugins/core/src/ui/components/onboarding/`: the onboarding window (`ngx-decaf-harness-onboarding`): the library wizard
   (`ngx-decaf-crud-wizard`) changed only by `theme`, `locale` (`onboarding.wizard`), `handlers.pageChange` (the gate of
   `complete()`) and the projected `[wizardActions]`; `DcfHarnessOnboardingStepHostComponent` mounts each step with the
-  injector of its plugin. `plugins/core/src/ui/panels.ts` declares the core's own step, `core.onboarding` (order 20). The
+  injector of its plugin. `plugins/core/src/ui/panels.ts` declares the core's own steps, `core.onboarding-settings` (order 25) and `core.onboarding` (order 20). The
   window is always dark (the root carries `dcf-palette-dark`; there is no theme selector), keeps only the language menu below
   the card, and a reopened window adds "Back to Settings"; a step with `props.skippable` gets Skip, which stores `done` and
   opens Home; the end stores `done` (first run) before leaving and keeps the page with its alert when it cannot.
 - `plugins/core/src/ui/components/onboarding-plugins/`: the content of the plugins step, drawn from
   `DcfHarnessOnboardingPluginsService`; the switch is named by the name of the plugin and described by its text.
+- `plugins/core/src/ui/components/onboarding-settings/`: the content of the general-settings step (`core.onboarding-settings`,
+  order 25, not skippable), rules in `DcfHarnessOnboardingSettingsService` (`plugins/core/src/ui/onboarding/onboarding-settings.service.ts`):
+  the typed work folder field (shared folder field, `browse` off; stored through `WorkspaceSettings` via
+  `HarnessPreferencesService.saveWorkspace`), the global folder row and the approval mode select (`sessionPermission`).
+  `plugins/core/src/ui/onboarding/step-state.ts` holds `OnboardingStepState` and `onboardingFailedError`, shared by every
+  step service (`@decaf-ts/harness-core/ui/shell`).
+- `plugins/core/src/ui/components/folder-browser/`: `ngx-decaf-harness-folder-browser`, the shared server-side folder
+  browser (`GET /workspaces/picker/list`, `POST /workspaces/picker/create`), texts under `folder.*` in core i18n.
+- `plugins/core/src/ui/components/folder-field/`: `ngx-decaf-harness-folder-field`, the shared form field for a folder of
+  the server (typed path or browser); it does not know what the folder is for. Used by the workspace step, the
+  new-workspace dialog, the global folder row and the work folder field.
 - `plugins/core/src/ui/components/home-row/`: `ngx-decaf-harness-home-row`, the row of the global folder of the harness
-  (`GET`/`PUT /harness-home`), shared by the onboarding step 3 and Settings > General (drawn as the `above` component of
-  the General preferences group in `settings-tabs.ts`): closed with the current path and "Alterar" (no button when
-  `HARNESS__HOME` sets the folder, read-only sentence), open with the full path field ("Salvar"/"Cancelar"), waiting for a
-  restart (in use / after restart), and the reason of a refused path or a failed copy. The server applies a chosen folder
-  at the next start (`src/backend/core/home/`); the row copies nothing.
+  (`GET`/`PUT /harness-home`), shared by the general-settings onboarding step and Settings > General (drawn as the `above`
+  component of the General preferences group in `settings-tabs.ts`): closed with the current path and "Alterar" (no button
+  when `HARNESS__HOME` sets the folder, read-only sentence), open with the shared folder field ("Salvar"/"Cancelar"),
+  waiting for a restart (in use / after restart), and the reason of a refused path or a failed copy. The server applies a
+  chosen folder at the next start (`src/backend/core/home/`); the row copies nothing.
 - `plugins/core/src/ui/components/onboarding-row/`: `ngx-decaf-harness-onboarding-row`, the "Open" button of the row
   "First-run setup" of Settings > General; the field `onboarding` of `GeneralSettings` declares it with `@uielement` and is
   the last field of the first group of General (`settings-tabs.ts`); the row only opens `/onboarding` and stores nothing.

@@ -1,59 +1,18 @@
 <div [class]="theme.content">
   <div [class]="theme.field">
-    <ngx-decaf-label
-      [for]="folderInputId"
+    <ngx-decaf-harness-folder-field
       [label]="'onboarding.workspace.folder.label'"
+      [placeholder]="'onboarding.workspace.folder.placeholder'"
+      [helperText]="'onboarding.workspace.folder.description'"
       [required]="true"
-    ></ngx-decaf-label>
-    <div [class]="theme.folderRow">
-      <div [class]="theme.folderInput">
-        <ngx-decaf-input
-          [for]="folderInputId"
-          [name]="folderInputId"
-          type="text"
-          data-testid="onboarding-workspace-folder"
-          [value]="service.folder()"
-          [placeholder]="'onboarding.workspace.folder.placeholder'"
-          [required]="true"
-          [error]="!!service.error()"
-          [ariaDescribedBy]="service.error() ? folderErrorId : folderHintId"
-          (inputEvent)="handleFolderInput($event.value)"
-        ></ngx-decaf-input>
-      </div>
-      <ngx-decaf-button
-        type="button"
-        fill="outline"
-        data-testid="onboarding-workspace-choose"
-        [className]="theme.button"
-        [ariaExpanded]="browserOpen()"
-        (clickEvent)="toggleBrowser()"
-      >
-        {{ "onboarding.workspace.folder.choose" | translate }}
-      </ngx-decaf-button>
-    </div>
-    <p
-      [class]="theme.helper"
-      [id]="folderHintId"
-      data-testid="onboarding-workspace-folder-description"
-    >
-      {{ "onboarding.workspace.folder.description" | translate }}
-    </p>
-    @if (service.error(); as error) {
-      <ngx-decaf-field-error
-        [error]="error.key | translate: error.params ?? {}"
-        [errorId]="folderErrorId"
-        data-testid="onboarding-workspace-error"
-      ></ngx-decaf-field-error>
-    }
+      [testId]="'onboarding-workspace-folder'"
+      [value]="service.folder()"
+      [errorText]="service.error() ? ((service.error()?.key ?? '') | translate: (service.error()?.params ?? {})) : ''"
+      [browserOpen]="browserOpen()"
+      (browserOpenChange)="browserOpen.set($event)"
+      (inputEvent)="handleFolderInput($event.value)"
+    ></ngx-decaf-harness-folder-field>
   </div>
-  @if (browserOpen()) {
-    <ngx-decaf-harness-workspaces-folder-browser
-      [path]="service.folder()"
-      [(newFolderName)]="browserNewFolderName"
-      (useEvent)="handleUseFolder($event)"
-      (closeEvent)="handleBrowserClose()"
-    ></ngx-decaf-harness-workspaces-folder-browser>
-  }
   <div [class]="theme.field">
     <ngx-decaf-label
       [for]="nameInputId"

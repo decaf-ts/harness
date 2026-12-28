@@ -36,7 +36,7 @@ import { TranslateService } from "@ngx-translate/core";
 import { HarnessUiApi } from "@decaf-ts/harness-core/ui/common";
 import { harnessErrorMessage } from "@decaf-ts/harness-core/ui/common";
 import type { ProjectView, WorkspaceView } from "@decaf-ts/harness-core/ui/common";
-import { DcfHarnessWorkspacesFolderBrowserComponent } from "../folder-browser/folder-browser.component";
+import { DcfHarnessFolderFieldComponent } from "@decaf-ts/harness-core/ui";
 import type { IHarnessNewWorkspaceDialogTheme } from "./theme";
 import { harnessNewWorkspaceDialogTheme } from "./theme";
 
@@ -44,8 +44,8 @@ import { harnessNewWorkspaceDialogTheme } from "./theme";
  * @description Harness new-workspace dialog (`ngx-decaf-harness-new-workspace-dialog`).
  * @summary Modal form that registers a real folder on disk as a workspace
  * (`POST /workspaces`), optionally assigns it to a project, and offers the
- * shared server-side folder browser (`ngx-decaf-harness-workspaces-folder-browser`)
- * that can create directories. Extracted from `HarnessWorkspacesPage` so the
+ * shared folder field of the core (`ngx-decaf-harness-folder-field`) with its
+ * server-side folder browser, which can create directories. Extracted from `HarnessWorkspacesPage` so the
  * home list and the page share one dialog.
  * The host binds `[(open)]`; opening resets the form, loads the project
  * catalog and moves focus into the dialog; closing returns focus to the
@@ -70,7 +70,7 @@ import { harnessNewWorkspaceDialogTheme } from "./theme";
     DcfLabelComponent,
     DcfSelectComponent,
     DcfTranslatePipe,
-    DcfHarnessWorkspacesFolderBrowserComponent,
+    DcfHarnessFolderFieldComponent,
   ],
   templateUrl: "./harness-new-workspace-dialog.component.html",
   styleUrl: "./harness-new-workspace-dialog.component.scss",
@@ -129,20 +129,14 @@ export class DcfHarnessNewWorkspaceDialogComponent implements IDecafComponent {
   readonly creating = signal(false);
   /** Last creation failure, or `null`. */
   readonly createError = signal<string | null>(null);
-  /** Whether the server-side folder picker is open inside the dialog. */
+  /** Whether the folder browser of the shared folder field is open inside the dialog. */
   readonly browseOpen = signal(false);
-  /** New folder name typed in the picker create row, two-way bound to the folder browser. */
-  readonly newFolderName = signal("");
 
   /** Uid-derived id of the dialog title. */
   readonly dialogTitleId = computed(() => `${this.uid()}-new-workspace-title`);
   /** Whether a submit was attempted without a folder path. */
   readonly pathMissing = signal(false);
 
-  /** Uid-derived id of the missing-path error line. */
-  readonly pathErrorId = computed(() => `${this.uid()}-new-workspace-path-error`);
-  /** Uid-derived id of the path input. */
-  readonly pathInputId = computed(() => `${this.uid()}-new-workspace-path`);
   /** Uid-derived id of the title input. */
   readonly titleInputId = computed(
     () => `${this.uid()}-new-workspace-title-input`
@@ -195,7 +189,6 @@ export class DcfHarnessNewWorkspaceDialogComponent implements IDecafComponent {
     this.newPath.set("");
     this.newProjectId.set("");
     this.browseOpen.set(false);
-    this.newFolderName.set("");
     this.loadProjectCatalog();
     const active = this.host.nativeElement.ownerDocument?.activeElement;
     this.returnFocus = active instanceof HTMLElement ? active : null;
@@ -296,10 +289,9 @@ export class DcfHarnessNewWorkspaceDialogComponent implements IDecafComponent {
     if (event.key === "Escape") {
       const innerList = this.escapeClosesInnerList || event.defaultPrevented;
       this.escapeClosesInnerList = false;
-      if (innerList) return;
+      if (innerList || this.browseOpen()) return;
       event.preventDefault();
-      if (this.browseOpen()) this.handleBrowserClose();
-      else this.handleCancel();
+      this.handleCancel();
     }
   }
 
@@ -400,49 +392,4 @@ export class DcfHarnessNewWorkspaceDialogComponent implements IDecafComponent {
     if (this.newPath().trim()) this.pathMissing.set(false);
   }
 
-  /**
-   * @description Open or close the folder picker inside the dialog.
-   * @summary The shared folder browser lists the typed path when present, otherwise lets the
-   * server choose its configured root; pressing Browse again closes it.
-   * @returns {void}
-   * @method
-   */
-  handleOpenBrowser(): void {
-    if (this.browseOpen()) {
-      this.browseOpen.set(false);
-      this.newFolderName.set("");
-      return;
-    }
-    this.browseOpen.set(true);
-    this.newFolderName.set("");
-  }
-
-  /**
-   * @description Close the folder picker and give the focus back to Browse
-   * @summary Runs on Escape from the picker; the dialog stays open.
-   * @returns {void}
-   * @method
-   */
-  handleBrowserClose(): void {
-    this.browseOpen.set(false);
-    this.host.nativeElement
-      .querySelector<HTMLElement>('[data-testid="new-workspace-browse"] button')
-      ?.focus();
-  }
-
-  /**
-   * @description Choose the browser's listed directory as the workspace path.
-   * @param {string} path - absolute directory path to copy into {@link newPath}.
-   * @returns {void}
-   * @method
-   */
-  handleUseFolder(path: string): void {
-    if (!path) return;
-    this.newPath.set(path);
-    this.pathMissing.set(false);
-    this.browseOpen.set(false);
-    this.host.nativeElement
-      .querySelector<HTMLElement>('ngx-decaf-input[data-testid="new-workspace-path"] input')
-      ?.focus();
-  }
 }

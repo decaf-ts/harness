@@ -49,10 +49,9 @@ and branch coordination live outside it.
   workspaces on the Home page with their card. The undrawn `harness-workspaces-page` and `harness-workspace-session`
   screens live in `src/ui/undrawn/`. Files, git and terminal ask the page through `HARNESS_WORKSPACE_PAGE`.
 - **First-workspace onboarding step** — `workspaces.onboarding` (slot `onboarding.step`, order 30, skippable): picks a
-  folder through the shared folder browser (`ngx-decaf-harness-workspaces-folder-browser`, also drawn by the
-  new-workspace dialog, inside the form: breadcrumb, Git badges from the server, inline new folder, keyboard
-  navigation), names it from the folder until a name is typed, stores the approval mode and creates the
-  workspace, then leaves for `/workspace/<id>`; skipping leaves for the workspace in use or Home. Rules live in
+  folder through the shared core folder field (`ngx-decaf-harness-folder-field`) and its folder browser (breadcrumb, Git
+  badges from the server, inline new folder, keyboard navigation), names it from the folder until a name is typed and
+  creates the workspace, then leaves for `/workspace/<id>`; skipping creates nothing and opens Home. Rules live in
   `DcfHarnessWorkspacesOnboardingService`.
 - **Slots of the Workspace page** — `src/ui/slots.ts` declares where the panels of other plugins go: an action in the top
   bar after the new conversation button, the tabs of the right panel, the branch seat under the chat, the microphone seat

@@ -1,8 +1,8 @@
 /**
- * @module harness-workspaces/ui/components/folder-browser/theme
+ * @module harness-core/ui/components/folder-browser/theme
  * @description Tailwind class slots of the server-side folder browser.
  * @summary Holds the constants and interfaces that belong only to
- * {@link DcfHarnessWorkspacesFolderBrowserComponent}. Controls (inputs, buttons) are styled by
+ * {@link DcfHarnessFolderBrowserComponent}. Controls (inputs, buttons) are styled by
  * the `@decaf-ts/for-angular` kit through their own props (`color`, `fill`, `size`), so this map
  * carries only layout utilities plus the surface colours of the harness tokens
  * (`var(--dcf-harness-*)`, flipped under `.dcf-palette-dark`).
@@ -11,7 +11,7 @@
 /**
  * One directory entry shown by the folder browser, with the Git marker the server reports.
  * @interface FolderBrowserEntry
- * @memberOf module:harness-workspaces/ui/components/folder-browser/theme
+ * @memberOf module:harness-core/ui/components/folder-browser/theme
  */
 export interface FolderBrowserEntry {
   /** Entry basename within the listed directory. */
@@ -25,7 +25,7 @@ export interface FolderBrowserEntry {
 /**
  * Listing returned by `GET /workspaces/picker/list`, including the home directory used to draw `~`.
  * @interface FolderBrowserListing
- * @memberOf module:harness-workspaces/ui/components/folder-browser/theme
+ * @memberOf module:harness-core/ui/components/folder-browser/theme
  */
 export interface FolderBrowserListing {
   /** Absolute path of the listed directory. */
@@ -68,7 +68,7 @@ export interface FolderBrowserListing {
  * @property {string} error - Folder picker failure line.
  * @property {string} notice - Note under a cut list.
  * @interface IFolderBrowserTheme
- * @memberOf module:harness-workspaces/ui/components/folder-browser/theme
+ * @memberOf module:harness-core/ui/components/folder-browser/theme
  */
 export interface IFolderBrowserTheme {
   readonly browser: string;
@@ -103,7 +103,7 @@ export interface IFolderBrowserTheme {
  * @description Tailwind classes consumed by the folder browser template.
  * @const folderBrowserTheme
  * @type {IFolderBrowserTheme}
- * @memberOf module:harness-workspaces/ui/components/folder-browser/theme
+ * @memberOf module:harness-core/ui/components/folder-browser/theme
  */
 export const folderBrowserTheme = {
   browser:

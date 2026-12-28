@@ -144,8 +144,11 @@ describe('DcfHarnessNewWorkspaceDialogComponent', () => {
     clickTestId(fixture, 'new-workspace-submit');
     expect(api.createWorkspace).not.toHaveBeenCalled();
     const error = byTestId(fixture, 'new-workspace-path-error');
-    expect(error?.getAttribute('role')).toBe('alert');
-    expect(error?.id).toBe(fixture.componentInstance.pathErrorId());
+    const alert = error?.querySelector('[role="alert"]');
+    expect(alert).toBeTruthy();
+    expect(byTestId(fixture, 'new-workspace-path')?.querySelector('input')?.getAttribute('aria-describedby')).toBe(
+      alert?.id
+    );
     expect(fixture.componentInstance.open()).toBe(true);
 
     fixture.componentInstance.handlePathInput('/work/new');
@@ -206,10 +209,13 @@ describe('DcfHarnessNewWorkspaceDialogComponent', () => {
   });
 
   it('closes on Escape, closing the folder browser first when it is open', () => {
+    api.workspacePickerList.mockReturnValue(
+      of({ path: '/home', entries: [{ name: 'docs', type: 'directory' }], truncated: false, home: '/home' })
+    );
     const fixture = mount();
     const dialog = byTestId(fixture, 'new-workspace-form')!;
-    fixture.componentInstance.browseOpen.set(true);
-    fixture.detectChanges();
+    clickTestId(fixture, 'new-workspace-path-choose');
+    expect(byTestId(fixture, 'folder-browser')).not.toBeNull();
 
     dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
     fixture.detectChanges();
@@ -253,7 +259,7 @@ describe('DcfHarnessNewWorkspaceDialogComponent', () => {
     expect(fixture.componentInstance.createError()).toBeNull();
   });
 
-  it('browses folders: opens and closes the picker, goes in and up, creates one and uses one', () => {
+  it('browses folders through the shared folder field: opens, goes in and up, creates one and uses one', () => {
     api.workspacePickerList.mockImplementation((path?: string) =>
       of({
         path: path ?? '/home',
@@ -268,59 +274,61 @@ describe('DcfHarnessNewWorkspaceDialogComponent', () => {
     api.workspacePickerCreate.mockReturnValue(of('/home/fresh'));
     const fixture = mount();
 
-    clickTestId(fixture, 'new-workspace-browse');
+    clickTestId(fixture, 'new-workspace-path-choose');
     expect(api.workspacePickerList).toHaveBeenLastCalledWith(undefined);
-    expect(byTestId(fixture, 'new-workspace-browser-entry-docs')).not.toBeNull();
-    expect(byTestId(fixture, 'new-workspace-browser-entry-notes.txt')).toBeNull();
+    expect(byTestId(fixture, 'folder-browser-entry-docs')).not.toBeNull();
+    expect(byTestId(fixture, 'folder-browser-entry-notes.txt')).toBeNull();
     const crumbs = Array.from(
-      harnessRoot(fixture).querySelectorAll('[data-testid^="new-workspace-browser-crumb-"] button')
+      harnessRoot(fixture).querySelectorAll('[data-testid^="folder-browser-crumb-"] button')
     );
     expect(crumbs.map((crumb) => crumb.textContent?.trim())).toEqual(['~']);
+    expect(byTestId(fixture, 'new-workspace-path-choose')?.querySelector('button')?.getAttribute('aria-expanded')).toBe(
+      'true'
+    );
 
-    clickTestId(fixture, 'new-workspace-browse');
-    expect(byTestId(fixture, 'new-workspace-browser')).toBeNull();
-    clickTestId(fixture, 'new-workspace-browse');
+    clickTestId(fixture, 'new-workspace-path-choose');
+    expect(byTestId(fixture, 'folder-browser')).toBeNull();
+    clickTestId(fixture, 'new-workspace-path-choose');
 
-    clickTestId(fixture, 'new-workspace-browser-entry-docs');
+    clickTestId(fixture, 'folder-browser-entry-docs');
     expect(api.workspacePickerList).toHaveBeenLastCalledWith('/home/docs');
 
-    clickTestId(fixture, 'new-workspace-browser-up');
+    clickTestId(fixture, 'folder-browser-up');
     expect(api.workspacePickerList).toHaveBeenLastCalledWith('/home');
 
-    clickTestId(fixture, 'new-workspace-browser-new');
-    const nameInput = byTestId(fixture, 'new-workspace-browser-folder-name')?.querySelector('input');
+    clickTestId(fixture, 'folder-browser-new');
+    const nameInput = byTestId(fixture, 'folder-browser-folder-name')?.querySelector('input');
     nameInput!.value = 'fresh';
     nameInput!.dispatchEvent(new Event('input', { bubbles: true }));
     fixture.detectChanges();
-    clickTestId(fixture, 'new-workspace-browser-create');
+    clickTestId(fixture, 'folder-browser-create');
     expect(api.workspacePickerCreate).toHaveBeenCalledWith('/home', 'fresh');
     expect(api.workspacePickerList).toHaveBeenLastCalledWith('/home/fresh');
-    expect(fixture.componentInstance.newFolderName()).toBe('');
 
-    clickTestId(fixture, 'new-workspace-browser-use');
+    clickTestId(fixture, 'folder-browser-use');
     expect(fixture.componentInstance.newPath()).toBe('/home/fresh');
-    expect(byTestId(fixture, 'new-workspace-browser')).toBeNull();
+    expect(byTestId(fixture, 'folder-browser')).toBeNull();
   });
 
-  it('escape closes the folder picker and gives the focus back to Browse', () => {
+  it('escape closes the folder picker and gives the focus back to Choose', () => {
     api.workspacePickerList.mockReturnValue(
       of({ path: '/home', entries: [{ name: 'docs', type: 'directory' }], truncated: false, home: '/home' })
     );
     const fixture = mount();
-    clickTestId(fixture, 'new-workspace-browse');
+    clickTestId(fixture, 'new-workspace-path-choose');
     const dialog = byTestId(fixture, 'new-workspace-form')!;
     dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
     fixture.detectChanges();
     expect(fixture.componentInstance.browseOpen()).toBe(false);
     expect(fixture.componentInstance.open()).toBe(true);
-    expect(document.activeElement).toBe(byTestId(fixture, 'new-workspace-browse')?.querySelector('button'));
+    expect(document.activeElement).toBe(byTestId(fixture, 'new-workspace-path-choose')?.querySelector('button'));
   });
 
   it('shows a browser alert when listing fails', () => {
     api.workspacePickerList.mockReturnValue(throwError(() => new Error('denied')));
     const fixture = mount();
-    clickTestId(fixture, 'new-workspace-browse');
-    const alert = byTestId(fixture, 'new-workspace-browser')?.querySelector('[role="alert"]');
+    clickTestId(fixture, 'new-workspace-path-choose');
+    const alert = byTestId(fixture, 'folder-browser')?.querySelector('[role="alert"]');
     expect(alert?.textContent).toContain('denied');
   });
 
@@ -331,8 +339,6 @@ describe('DcfHarnessNewWorkspaceDialogComponent', () => {
     );
     const fixture = mount();
     fixture.componentInstance.createError.set('bad path');
-    fixture.componentInstance.handleOpenBrowser();
-    fixture.componentInstance.newFolderName.set('new');
     fixture.detectChanges();
 
     for (const slot of Object.values(theme)) {

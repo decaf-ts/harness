@@ -1,33 +1,18 @@
 /**
- * @module harness-workspaces/ui/services/onboarding-shared
- * @description Rules shared by the two services of the workspace onboarding steps: approval modes, error
- * shapes, stored-value readers and the state both hold (opening number, busy flag, reset and dispose).
- * @summary The settings step and the workspace step each have a service of their own, held by
- * `OnboardingStepScope` of the workspaces plugin injector and disposed when the plugin is off; both
- * extend {@link OnboardingStepState}. The step components only draw the fields; the window calls the
- * hooks (`complete`, `status`, `leave`, `closed`) in the injector of the workspaces plugin.
+ * @module harness-core/ui/onboarding/step-state
+ * @description What the services of the onboarding steps share: the state of one opening of the window (number,
+ * busy flag, reset and dispose) and the shape of an error under a field.
+ * @summary A plugin that gives a step extends {@link OnboardingStepState} and hands its service to
+ * `OnboardingStepScope`; the step component only draws the fields and the window calls the hooks.
  */
 import { Injectable, effect, inject, signal, untracked } from "@angular/core";
-import { SESSION_PERMISSION_MODES } from "@decaf-ts/harness-core/shared";
-import type { SessionPermissionMode } from "@decaf-ts/harness-core/shared";
-import { HarnessPreferencesService, harnessErrorMessage } from "@decaf-ts/harness-core/ui/common";
-import { DcfHarnessOnboardingService } from "@decaf-ts/harness-core/ui/shell";
-import type { OnboardingScopedService } from "@decaf-ts/harness-core/ui/shell";
-import { DEFAULT_WORKSPACE_SETTINGS } from "../../shared/settings";
-
-/** Approval mode of the steps: the stored modes without the empty "server default" value. */
-export type OnboardingApprovalMode = Exclude<SessionPermissionMode, "">;
-
-/** Approval modes offered by the steps, in the order the chat names them. */
-export const ONBOARDING_APPROVAL_MODES: readonly OnboardingApprovalMode[] = SESSION_PERMISSION_MODES.filter(
-  (mode): mode is OnboardingApprovalMode => mode !== ""
-);
-
-/** Mode a fresh install starts at: file edits apply without asking. */
-export const ONBOARDING_DEFAULT_APPROVAL_MODE: OnboardingApprovalMode = "edits";
+import { harnessErrorMessage } from "../api/errors";
+import { HarnessPreferencesService } from "../preferences/harness-preferences.service";
+import { DcfHarnessOnboardingService } from "./onboarding.service";
+import type { OnboardingScopedService } from "./step-scope";
 
 /** Translation key and parameters of an error shown under a field of the steps. */
-export interface OnboardingWorkspaceError {
+export interface OnboardingFieldError {
   /** Translation key of the message. */
   readonly key: string;
   /** Interpolation parameters of the message, when it has any. */
@@ -37,41 +22,16 @@ export interface OnboardingWorkspaceError {
 /**
  * @description Error text under a field for any failure that is not a refused value
  * @param {unknown} error - the failure of the save or the server.
- * @return {OnboardingWorkspaceError} the translation key and the reason of the server.
+ * @return {OnboardingFieldError} the translation key and the reason of the server.
  * @function onboardingFailedError
  */
-export function onboardingFailedError(error: unknown): OnboardingWorkspaceError {
-  return { key: "onboarding.workspace.error.failed", params: { reason: harnessErrorMessage(error) } };
+export function onboardingFailedError(error: unknown): OnboardingFieldError {
+  return { key: "onboarding.error.failed", params: { reason: harnessErrorMessage(error) } };
 }
 
 /**
- * @description Approval mode stored in the general settings, or the default for an empty one
- * @param {HarnessPreferencesService} preferences - the preferences store.
- * @return {OnboardingApprovalMode} the stored mode, or `edits`.
- * @function storedOnboardingMode
- */
-export function storedOnboardingMode(preferences: HarnessPreferencesService): OnboardingApprovalMode {
-  const stored = preferences.general().sessionPermission;
-  return ONBOARDING_APPROVAL_MODES.includes(stored as OnboardingApprovalMode)
-    ? (stored as OnboardingApprovalMode)
-    : ONBOARDING_DEFAULT_APPROVAL_MODE;
-}
-
-/**
- * @description Work folder stored in the workspace settings, or the default for an empty one
- * @param {HarnessPreferencesService} preferences - the preferences store.
- * @return {string} the stored folder, or `workdocs/ai`.
- * @function storedOnboardingWorkFolder
- */
-export function storedOnboardingWorkFolder(preferences: HarnessPreferencesService): string {
-  const stored = preferences.workspace().workFolder;
-  return typeof stored === "string" && stored.trim() ? stored : DEFAULT_WORKSPACE_SETTINGS.workFolder;
-}
-
-/**
- * @description State shared by the services of the two workspace onboarding steps
- * @summary Held by `OnboardingStepScope` of the workspaces plugin injector, so it lives and dies with
- * the plugin. Every opening of the window (number of `DcfHarnessOnboardingService`) drops what was
+ * @description State shared by the services of the onboarding steps
+ * @summary Held by `OnboardingStepScope` of the injector of its plugin, so it lives and dies with the plugin. Every opening of the window (number of `DcfHarnessOnboardingService`) drops what was
  * typed, reads the stored values again and drops answers of an earlier opening.
  * @class OnboardingStepState
  * @category Harness UI

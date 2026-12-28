@@ -1,6 +1,6 @@
 /**
- * @module harness-workspaces/ui/components/folder-browser/folder-browser.component
- * @description Server-side folder browser of the workspaces plugin. See the class JSDoc below.
+ * @module harness-core/ui/components/folder-browser/folder-browser.component
+ * @description Browser of the folders of the server, shared by every plugin. See the class JSDoc below.
  */
 import { CommonModule } from "@angular/common";
 import {
@@ -31,14 +31,15 @@ import {
   Dynamic,
   generateRandomValue,
 } from "@decaf-ts/for-angular";
-import { HarnessUiApi, harnessErrorMessage } from "@decaf-ts/harness-core/ui/common";
+import { harnessErrorMessage } from "../../api/errors";
+import { HarnessUiApi } from "../../api/harness-api.service";
+import { childFolder, folderSteps, isRootFolder, parentFolder } from "./paths";
+import type { FolderStep } from "./paths";
 import { folderBrowserTheme } from "./theme";
 import type { FolderBrowserEntry, FolderBrowserListing, IFolderBrowserTheme } from "./theme";
 
 /** One clickable part of the breadcrumb path. */
-interface FolderCrumb {
-  readonly label: string;
-  readonly path: string;
+interface FolderCrumb extends FolderStep {
   readonly last: boolean;
   readonly ellipsis?: boolean;
 }
@@ -51,69 +52,6 @@ const CRUMB_SEPARATOR = 8;
 const CRUMB_ELLIPSIS_WIDTH = 16;
 /** Rows shown as skeleton while the first listing is in flight. */
 const SKELETON_ROWS = [0, 1, 2, 3];
-
-/** Whether the path is a filesystem root (`/` or `C:\`). */
-function isRootPath(path: string): boolean {
-  return !path || path === "/" || /^[A-Za-z]:[\\/]?$/.test(path);
-}
-
-/** Join one child segment onto a parent path using the parent's separator. */
-function childPath(parent: string, name: string): string {
-  const separator = parent.includes("\\") ? "\\" : "/";
-  return parent.endsWith(separator) ? `${parent}${name}` : `${parent}${separator}${name}`;
-}
-
-/** Parent of an absolute path, or `null` at a filesystem root. */
-function parentPath(path: string): string | null {
-  const trimmed = path.replace(/[\\/]+$/, "");
-  if (isRootPath(trimmed)) return null;
-  const separator = trimmed.includes("\\") ? "\\" : "/";
-  const index = trimmed.lastIndexOf(separator);
-  if (index < 0) return null;
-  if (separator === "\\" && /^[A-Za-z]:$/.test(trimmed.slice(0, index))) {
-    return `${trimmed.slice(0, index)}\\`;
-  }
-  return index <= 0 ? "/" : trimmed.slice(0, index);
-}
-
-/** Breadcrumb parts of `path`, showing `~` for the server home prefix. */
-function buildCrumbs(path: string, home: string | null): FolderCrumb[] {
-  if (!path) return [];
-  const trimmed = path.length > 1 ? path.replace(/[\\/]+$/, "") : path;
-  const separator = trimmed.includes("\\") ? "\\" : "/";
-  const crumbs: FolderCrumb[] = [];
-  const underHome =
-    !!home &&
-    (trimmed === home || trimmed.startsWith(`${home.replace(/[\\/]+$/, "")}${separator}`));
-  if (underHome && home) {
-    crumbs.push({ label: "~", path: home, last: false });
-    const rest = trimmed === home ? "" : trimmed.slice(home.replace(/[\\/]+$/, "").length + 1);
-    for (const part of rest.split(/[\\/]/).filter(Boolean)) {
-      const parent = crumbs[crumbs.length - 1].path;
-      crumbs.push({ label: part, path: childPath(parent, part), last: false });
-    }
-  } else if (separator === "\\") {
-    const drive = trimmed.match(/^([A-Za-z]:)([\\/])?(.*)$/);
-    const root = drive ? `${drive[1]}${drive[2] ?? "\\"}` : `${separator}`;
-    crumbs.push({ label: root, path: root, last: false });
-    const rest = drive ? drive[3] : trimmed.replace(/^[\\/]+/, "");
-    for (const part of rest.split(/[\\/]/).filter(Boolean)) {
-      const parent = crumbs[crumbs.length - 1].path;
-      crumbs.push({ label: part, path: childPath(parent, part), last: false });
-    }
-  } else {
-    crumbs.push({ label: "/", path: "/", last: false });
-    for (const part of trimmed.split("/").filter(Boolean)) {
-      const parent = crumbs[crumbs.length - 1].path;
-      crumbs.push({ label: part, path: childPath(parent, part), last: false });
-    }
-  }
-  if (crumbs.length) {
-    const last = crumbs[crumbs.length - 1];
-    crumbs[crumbs.length - 1] = { ...last, last: true };
-  }
-  return crumbs;
-}
 
 /** Cut a long breadcrumb in the middle: keep the first and last parts, folding the rest into `…`. */
 function fitCrumbs(crumbs: FolderCrumb[], available: number): FolderCrumb[] {
@@ -141,21 +79,20 @@ function fitCrumbs(crumbs: FolderCrumb[], available: number): FolderCrumb[] {
 }
 
 /**
- * @description Server-side folder browser (`ngx-decaf-harness-workspaces-folder-browser`).
+ * @description Server-side folder browser (`ngx-decaf-harness-folder-browser`).
  * @summary Draws one bordered box inside the form, in three parts: a top line with the up button,
  * a clickable breadcrumb path (`~` for the server home, cut in the middle when long) and "Use this
  * folder"; a fixed-height scrolling list of folders with a folder icon, a Git badge when the server
  * reports a `.git` entry and a chevron; and a bottom line whose "New folder" turns into an inline
- * name, create and cancel row. The onboarding workspace step and the new-workspace dialog both draw
- * this one component. "Use this folder" emits {@link useEvent} with the listed path; Escape emits
+ * name, create and cancel row. `ngx-decaf-harness-folder-field` opens it below its input. "Use this folder" emits {@link useEvent} with the listed path; Escape emits
  * {@link closeEvent} without closing a host dialog or window. Typing an existing folder in the host
  * field moves the list; a path that does not exist leaves the current listing alone.
- * @class DcfHarnessWorkspacesFolderBrowserComponent
+ * @class DcfHarnessFolderBrowserComponent
  * @category Harness UI
  */
 @Dynamic()
 @Component({
-  selector: "ngx-decaf-harness-workspaces-folder-browser",
+  selector: "ngx-decaf-harness-folder-browser",
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
@@ -169,7 +106,7 @@ function fitCrumbs(crumbs: FolderCrumb[], available: number): FolderCrumb[] {
   templateUrl: "./folder-browser.component.html",
   styleUrl: "./folder-browser.component.scss",
 })
-export class DcfHarnessWorkspacesFolderBrowserComponent implements OnInit {
+export class DcfHarnessFolderBrowserComponent implements OnInit {
   /** Theme slots of the folder browser. */
   readonly theme: IFolderBrowserTheme = folderBrowserTheme;
   private readonly api = inject(HarnessUiApi);
@@ -215,18 +152,23 @@ export class DcfHarnessWorkspacesFolderBrowserComponent implements OnInit {
   /** Skeleton row indexes shown while loading. */
   readonly skeletonRows = SKELETON_ROWS;
   /** Whether the up button is off at the filesystem root. */
-  readonly atRoot = computed(() => isRootPath(this.browsePath()));
+  readonly atRoot = computed(() => isRootFolder(this.browsePath()));
   /** Whether "Use this folder" can emit the listed folder. */
   readonly canUse = computed(
     () => !!this.browsePath() && !this.browseLoading() && !this.browseError()
   );
   /** Breadcrumb parts of the listed path. */
-  readonly crumbs = computed(() => buildCrumbs(this.browsePath(), this.browseHome()));
+  readonly crumbs = computed<FolderCrumb[]>(() =>
+    folderSteps(this.browsePath(), this.browseHome()).map((step, index, all) => ({
+      ...step,
+      last: index === all.length - 1,
+    }))
+  );
   /** Breadcrumb rows after cutting the middle of a long path. */
   readonly displayCrumbs = computed(() => fitCrumbs(this.crumbs(), this.crumbsWidth()));
 
   /** Uid-derived id of the new-folder input. */
-  readonly folderNameInputId = `dcf-harness-workspaces-folder-browser-${generateRandomValue()}`;
+  readonly folderNameInputId = `dcf-harness-folder-browser-${generateRandomValue()}`;
 
   private requestId = 0;
   private lastRequested = "";
@@ -275,8 +217,7 @@ export class DcfHarnessWorkspacesFolderBrowserComponent implements OnInit {
 
   /**
    * @description Close the browser alone on Escape.
-   * @summary An Escape already handled by a host (the new-workspace dialog) leaves the host to close
-   * it, so the event is not answered twice.
+   * @summary An Escape already handled by a host is left alone, so the event is not answered twice.
    * @param {KeyboardEvent} event - the document keydown event.
    * @returns {void}
    * @method
@@ -334,7 +275,7 @@ export class DcfHarnessWorkspacesFolderBrowserComponent implements OnInit {
     focus: boolean,
     depth = 0
   ): void {
-    const parent = parentPath(missing);
+    const parent = parentFolder(missing);
     if (!parent || parent === missing || depth > 64) {
       if (requestId !== this.requestId) return;
       this.browseLoading.set(false);
@@ -403,9 +344,9 @@ export class DcfHarnessWorkspacesFolderBrowserComponent implements OnInit {
       () => {
         const root = this.host.nativeElement;
         const row = root.querySelector<HTMLElement>(
-          '[data-testid^="new-workspace-browser-entry-"] button'
+          '[data-testid^="folder-browser-entry-"] button'
         );
-        (row ?? root.querySelector<HTMLElement>('[data-testid="new-workspace-browser-list"]'))?.focus();
+        (row ?? root.querySelector<HTMLElement>('[data-testid="folder-browser-list"]'))?.focus();
       },
       { injector: this.injector }
     );
@@ -416,7 +357,7 @@ export class DcfHarnessWorkspacesFolderBrowserComponent implements OnInit {
     afterNextRender(
       () => {
         this.host.nativeElement
-          .querySelector<HTMLElement>('[data-testid="new-workspace-browser-folder-name"] input')
+          .querySelector<HTMLElement>('[data-testid="folder-browser-folder-name"] input')
           ?.focus();
       },
       { injector: this.injector }
@@ -431,7 +372,7 @@ export class DcfHarnessWorkspacesFolderBrowserComponent implements OnInit {
    */
   handleBrowseInto(entry: FolderBrowserEntry): void {
     if (entry.type !== "directory") return;
-    this.loadBrowser(childPath(this.browsePath(), entry.name), { focus: true });
+    this.loadBrowser(childFolder(this.browsePath(), entry.name), { focus: true });
   }
 
   /**
@@ -441,7 +382,7 @@ export class DcfHarnessWorkspacesFolderBrowserComponent implements OnInit {
    * @method
    */
   handleBrowseUp(): void {
-    const parent = parentPath(this.browsePath());
+    const parent = parentFolder(this.browsePath());
     if (!parent) return;
     this.loadBrowser(parent, { focus: true });
   }
@@ -485,7 +426,7 @@ export class DcfHarnessWorkspacesFolderBrowserComponent implements OnInit {
     if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
     const rows = Array.from(
       this.host.nativeElement.querySelectorAll<HTMLElement>(
-        '[data-testid^="new-workspace-browser-entry-"] button'
+        '[data-testid^="folder-browser-entry-"] button'
       )
     );
     if (!rows.length) return;

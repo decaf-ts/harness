@@ -1,7 +1,7 @@
 <section
   [class]="theme.browser"
-  data-testid="new-workspace-browser"
-  [attr.aria-label]="'harness.workspaces.field.browse' | translate"
+  data-testid="folder-browser"
+  [attr.aria-label]="'folder.title' | translate"
 >
   <header [class]="theme.toolbar">
     <ngx-decaf-button
@@ -10,16 +10,16 @@
       fill="clear"
       size="small"
       shape="round"
-      data-testid="new-workspace-browser-up"
+      data-testid="folder-browser-up"
       [className]="theme.upButton"
-      [ariaLabel]="'harness.workspaces.picker.up' | translate"
+      [ariaLabel]="'folder.up' | translate"
       [disabled]="atRoot()"
       (clickEvent)="handleBrowseUp()"
     >
       <ngx-decaf-icon name="arrow-up" [size]="16" aria-hidden="true" />
     </ngx-decaf-button>
 
-    <nav #crumbs [class]="theme.crumbs" [attr.aria-label]="'harness.workspaces.picker.path' | translate">
+    <nav #crumbs [class]="theme.crumbs" [attr.aria-label]="'folder.path' | translate">
       @for (crumb of displayCrumbs(); track crumb.ellipsis ? 'ellipsis' : crumb.path; let first = $first; let index = $index) {
         @if (!first) {
           <span [class]="theme.crumbSeparator" aria-hidden="true">/</span>
@@ -31,7 +31,7 @@
             type="button"
             [unstyled]="true"
             [className]="crumb.last ? theme.crumbLast : theme.crumb"
-            [attr.data-testid]="'new-workspace-browser-crumb-' + index"
+            [attr.data-testid]="'folder-browser-crumb-' + index"
             (clickEvent)="handleCrumbClick(crumb.path)"
           >
             {{ crumb.label }}
@@ -45,12 +45,12 @@
       color="primary"
       fill="solid"
       size="small"
-      data-testid="new-workspace-browser-use"
+      data-testid="folder-browser-use"
       [className]="theme.button"
       [disabled]="!canUse()"
       (clickEvent)="handleUseFolder(browsePath())"
     >
-      {{ 'harness.workspaces.field.useFolder' | translate }}
+      {{ 'folder.use' | translate }}
     </ngx-decaf-button>
   </header>
 
@@ -58,9 +58,9 @@
     [class]="theme.list"
     role="list"
     tabindex="-1"
-    data-testid="new-workspace-browser-list"
+    data-testid="folder-browser-list"
     [attr.aria-busy]="browseLoading() ? 'true' : null"
-    [attr.aria-label]="'harness.workspaces.picker.list' | translate"
+    [attr.aria-label]="'folder.list' | translate"
     (keydown)="handleListKeydown($event)"
   >
     @if (browseError(); as message) {
@@ -69,8 +69,8 @@
       </li>
     }
     @if (browseLoading()) {
-      <li [class]="theme.hint" role="status" aria-live="polite" data-testid="new-workspace-browser-loading">
-        <span class="sr-only">{{ 'harness.workspaces.picker.loading' | translate }}</span>
+      <li [class]="theme.hint" role="status" aria-live="polite" data-testid="folder-browser-loading">
+        <span class="sr-only">{{ 'folder.loading' | translate }}</span>
       </li>
       @for (row of skeletonRows; track row) {
         <li class="flex h-8 items-center gap-2.5 px-2.5" aria-hidden="true">
@@ -80,8 +80,8 @@
       }
     } @else if (!browseEntries().length) {
       <li [class]="theme.state">
-        <p [class]="theme.hint" role="status" aria-live="polite" data-testid="new-workspace-browser-empty">
-          {{ 'harness.workspaces.picker.empty' | translate }}
+        <p [class]="theme.hint" role="status" aria-live="polite" data-testid="folder-browser-empty">
+          {{ 'folder.empty' | translate }}
         </p>
       </li>
     } @else {
@@ -92,7 +92,7 @@
             [unstyled]="true"
             [class]="theme.entryHost"
             [className]="theme.entry"
-            [attr.data-testid]="'new-workspace-browser-entry-' + entry.name"
+            [attr.data-testid]="'folder-browser-entry-' + entry.name"
             [attr.title]="entry.name"
             (clickEvent)="handleBrowseInto(entry)"
           >
@@ -101,7 +101,7 @@
             </span>
             <span [class]="theme.entryName">{{ entry.name }}</span>
             @if (entry.git) {
-              <span [class]="theme.gitBadge">{{ 'harness.workspaces.picker.git' | translate }}</span>
+              <span [class]="theme.gitBadge">{{ 'folder.git' | translate }}</span>
             }
             <span [class]="theme.chevron" aria-hidden="true">
               <ngx-decaf-icon name="chevron-right" [size]="14" aria-hidden="true" />
@@ -112,7 +112,7 @@
       @if (browseTruncated()) {
         <li>
           <p [class]="theme.notice" role="status">
-            {{ 'harness.workspaces.picker.truncated' | translate: { count: browseEntries().length } }}
+            {{ 'folder.truncated' | translate: { count: browseEntries().length } }}
           </p>
         </li>
       }
@@ -124,7 +124,7 @@
       <div [class]="theme.createRow">
         <ngx-decaf-label
           [for]="folderNameInputId"
-          [label]="'harness.workspaces.field.newFolder' | translate"
+          [label]="'folder.newName' | translate"
           className="sr-only"
         ></ngx-decaf-label>
         <div [class]="theme.createInput">
@@ -133,8 +133,8 @@
             [name]="folderNameInputId"
             type="text"
             size="small"
-            data-testid="new-workspace-browser-folder-name"
-            [placeholder]="'harness.workspaces.field.newFolder' | translate"
+            data-testid="folder-browser-folder-name"
+            [placeholder]="'folder.newName' | translate"
             [value]="newFolderName()"
             (inputEvent)="newFolderName.set(($event.value ?? '').toString())"
             (keydown)="handleCreateInputKeydown($event)"
@@ -145,23 +145,23 @@
           color="primary"
           fill="solid"
           size="small"
-          data-testid="new-workspace-browser-create"
+          data-testid="folder-browser-create"
           [className]="theme.button"
           [disabled]="browseBusy() || !newFolderName().trim()"
           (clickEvent)="handleCreateFolder()"
         >
-          {{ 'harness.workspaces.field.createFolder' | translate }}
+          {{ 'folder.create' | translate }}
         </ngx-decaf-button>
         <ngx-decaf-button
           type="button"
           color="default"
           fill="clear"
           size="small"
-          data-testid="new-workspace-browser-cancel-create"
+          data-testid="folder-browser-cancel-create"
           [className]="theme.button"
           (clickEvent)="handleCancelCreate()"
         >
-          {{ 'harness.common.cancel' | translate }}
+          {{ 'folder.cancel' | translate }}
         </ngx-decaf-button>
       </div>
     } @else {
@@ -170,12 +170,12 @@
         color="default"
         fill="clear"
         size="small"
-        data-testid="new-workspace-browser-new"
+        data-testid="folder-browser-new"
         [className]="theme.newFolder"
         (clickEvent)="handleStartCreate()"
       >
         <ngx-decaf-icon name="plus" [size]="14" aria-hidden="true" />
-        {{ 'harness.workspaces.picker.newFolder' | translate }}
+        {{ 'folder.newFolder' | translate }}
       </ngx-decaf-button>
     }
   </div>

@@ -12,15 +12,11 @@ import { TranslateService } from "@ngx-translate/core";
 import { firstValueFrom } from "rxjs";
 import { HARNESS_WORKSPACE_PAGE, HarnessUiApi } from "@decaf-ts/harness-core/ui/common";
 import type { WorkspaceView } from "@decaf-ts/harness-core/ui/common";
-import type { OnboardingStepStatus } from "@decaf-ts/harness-core/ui/shell";
-import { OnboardingStepState, onboardingFailedError } from "./onboarding-shared";
-import type { OnboardingWorkspaceError } from "./onboarding-shared";
+import { OnboardingStepState, onboardingFailedError } from "@decaf-ts/harness-core/ui/shell";
+import type { OnboardingFieldError, OnboardingStepStatus } from "@decaf-ts/harness-core/ui/shell";
 
-export {
-  ONBOARDING_APPROVAL_MODES,
-  ONBOARDING_DEFAULT_APPROVAL_MODE,
-} from "./onboarding-shared";
-export type { OnboardingApprovalMode, OnboardingWorkspaceError } from "./onboarding-shared";
+/** Translation key and parameters of an error shown under the folder field. */
+export type OnboardingWorkspaceError = OnboardingFieldError;
 
 /** Translation keys of the status line while the step creates the workspace. */
 export const ONBOARDING_WORKSPACE_CREATING_KEY = "onboarding.workspace.status.creating";

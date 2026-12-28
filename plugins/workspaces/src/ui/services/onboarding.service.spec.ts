@@ -1,8 +1,8 @@
 /**
  * @module harness-workspaces/ui/services/onboarding.service.spec
  * @summary Unit coverage for {@link DcfHarnessWorkspacesOnboardingService} and the panel hooks of
- * `workspaces.onboarding`: the name following the folder, the mode starting at the stored value
- * or `edits`, creating or skipping, and the reason a refused folder gives.
+ * `workspaces.onboarding`: the name following the folder, creating, the reason a refused folder
+ * gives, and the panel hooks at order 30.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
@@ -24,7 +24,6 @@ import { createHarnessApi, workspaceView } from '@harness/testing/harness-fixtur
 import type { HarnessApiMethod } from '@harness/testing/harness-fixtures';
 import {
   DcfHarnessWorkspacesOnboardingService,
-  ONBOARDING_APPROVAL_MODES,
   ONBOARDING_WORKSPACE_CREATING_KEY,
   onboardingFolderName,
 } from './onboarding.service';
@@ -121,10 +120,9 @@ describe('DcfHarnessWorkspacesOnboardingService', () => {
     const created = await subject.complete();
 
     expect(created).toBe(true);
-    expect(saveWorkspace).toHaveBeenCalledWith({ workFolder: 'workdocs/ai' });
-    expect(saveGeneral).toHaveBeenCalledWith({ sessionPermission: 'edits' });
+    expect(saveWorkspace).not.toHaveBeenCalled();
+    expect(saveGeneral).not.toHaveBeenCalled();
     expect(api.createWorkspace).toHaveBeenCalledWith({ path: '/tmp/proj', title: 'proj' });
-    expect(saveGeneral.mock.invocationCallOrder[0]).toBeLessThan(api.createWorkspace.mock.invocationCallOrder[0]);
     expect(page.refresh).toHaveBeenCalledTimes(1);
     expect(subject.created()).toEqual(workspace);
     await expect(subject.leave()).resolves.toBe('/workspace/ws-new');
@@ -175,7 +173,7 @@ describe('DcfHarnessWorkspacesOnboardingService', () => {
     const cases: { status: number; body?: unknown; key: string; reason?: string }[] = [
       { status: 403, key: 'onboarding.workspace.folder.protected' },
       { status: 400, key: 'onboarding.workspace.folder.notFound' },
-      { status: 500, body: 'boom', key: 'onboarding.workspace.error.failed', reason: 'boom' },
+      { status: 500, body: 'boom', key: 'onboarding.error.failed', reason: 'boom' },
     ];
     for (const entry of cases) {
       TestBed.resetTestingModule();
@@ -205,162 +203,21 @@ describe('DcfHarnessWorkspacesOnboardingService', () => {
     expect(saveGeneral).not.toHaveBeenCalled();
     expect(api.createWorkspace).not.toHaveBeenCalled();
 
-    TestBed.resetTestingModule();
-    configure();
-    saveGeneral.mockRejectedValueOnce({ status: 500, error: 'bad save' });
-    const unsaved = service();
-    unsaved.setFolder('/tmp/proj');
-    await expect(unsaved.complete()).resolves.toBe(false);
-    expect(unsaved.error()?.key).toBe('onboarding.workspace.error.failed');
-    expect(unsaved.error()?.params?.['reason']).toBe('bad save');
-    expect(api.createWorkspace).not.toHaveBeenCalled();
   });
 
-  it('the approval mode starts right', async () => {
-    const cases: [HarnessGeneralValues['sessionPermission'], string][] = [
-      ['', 'edits'],
-      ['agent', 'agent'],
-      ['edits', 'edits'],
-      ['auto', 'auto'],
-      ['full', 'full'],
-    ];
-    for (const [stored, expected] of cases) {
-      TestBed.resetTestingModule();
-      configure({ sessionPermission: stored });
-      const subject = service();
-      await loaded;
-      expect(subject.mode(), `stored "${stored}"`).toBe(expected);
-      expect(subject.modes).toEqual(['agent', 'edits', 'auto', 'full']);
-      expect(ONBOARDING_APPROVAL_MODES).toEqual(['agent', 'edits', 'auto', 'full']);
-    }
-
-    TestBed.resetTestingModule();
-    general = signal<HarnessGeneralValues>({ ...GENERAL_VALUES, sessionPermission: '' });
-    let resolveLoaded: (() => void) | undefined;
-    loaded = new Promise<void>((resolve) => (resolveLoaded = resolve));
-    saveGeneral = vi.fn(async (patch: Partial<HarnessGeneralValues>) => {
-      general.set({ ...general(), ...patch });
-      return general();
-    });
-    workspace = signal({ workFolder: 'docs/ai' });
-    saveWorkspace = vi.fn(async (patch: { workFolder: string }) => {
-      workspace.set({ ...workspace(), ...patch });
-      return workspace();
-    });
-    page = { activeWorkspaceId: signal<string | null>(null), refresh: vi.fn(async () => undefined) };
-    core = { opening: signal(1), requestFocus: vi.fn() };
-    api = createHarnessApi<Mock>((implementation) => vi.fn(implementation));
-    TestBed.configureTestingModule({
-      providers: [
-        { provide: DcfHarnessOnboardingService, useValue: core },
-        OnboardingStepScope,
-        provideTranslateService(),
-        { provide: HarnessUiApi, useValue: api },
-        { provide: HarnessPreferencesService, useValue: { general, workspace, loaded, saveGeneral, saveWorkspace } },
-        { provide: HARNESS_WORKSPACE_PAGE, useValue: page },
-      ],
-    });
-    const late = service();
-    expect(late.mode()).toBe('edits');
-    general.set({ ...general(), sessionPermission: 'auto' });
-    resolveLoaded?.();
-    await vi.waitFor(() => expect(late.mode()).toBe('auto'));
-
-    late.setMode('full');
-    expect(late.mode()).toBe('full');
-    late.setMode('nope' as never);
-    expect(late.mode()).toBe('full');
-  });
-
-  it('the work folder starts at the stored value', async () => {
-    TestBed.resetTestingModule();
-    configure({}, 'docs/ai');
-    const subject = service();
-    await loaded;
-    expect(subject.workFolder()).toBe('docs/ai');
-
-    TestBed.resetTestingModule();
-    configure({}, '');
-    const fallback = service();
-    await loaded;
-    expect(fallback.workFolder()).toBe('workdocs/ai');
-
-    fallback.setWorkFolder('plans/ai');
-    expect(fallback.workFolder()).toBe('plans/ai');
-  });
-
-  it('stores the work folder before creating the workspace', async () => {
-    api.createWorkspace.mockReturnValue(of({ workspace: workspaceView({ workspaceId: 'ws-new' }), created: true }));
-    const subject = service();
-    subject.setFolder('/tmp/proj');
-    subject.setName('proj');
-    subject.setWorkFolder('docs/ai');
-    subject.setMode('auto');
-
-    await expect(subject.complete()).resolves.toBe(true);
-
-    expect(saveWorkspace).toHaveBeenCalledWith({ workFolder: 'docs/ai' });
-    expect(saveGeneral).toHaveBeenCalledWith({ sessionPermission: 'auto' });
-    expect(api.createWorkspace).toHaveBeenCalledWith({ path: '/tmp/proj', title: 'proj' });
-    expect(saveWorkspace.mock.invocationCallOrder[0]).toBeLessThan(saveGeneral.mock.invocationCallOrder[0]);
-    expect(saveGeneral.mock.invocationCallOrder[0]).toBeLessThan(api.createWorkspace.mock.invocationCallOrder[0]);
-
-    TestBed.resetTestingModule();
-    configure();
-    api.createWorkspace.mockReturnValue(of({ workspace: workspaceView({ workspaceId: 'ws-empty' }), created: true }));
-    const empty = service();
-    empty.setFolder('/tmp/proj');
-    empty.setWorkFolder('   ');
-    await expect(empty.complete()).resolves.toBe(true);
-    expect(saveWorkspace).toHaveBeenCalledWith({ workFolder: 'workdocs/ai' });
-  });
-
-  it('says why the work folder was refused', async () => {
-    saveWorkspace.mockRejectedValueOnce({ status: 400, error: 'Work folder must be a relative path' });
-    const subject = service();
-    subject.setFolder('/tmp/proj');
-    subject.setWorkFolder('/absolute');
-
-    await expect(subject.complete()).resolves.toBe(false);
-
-    expect(subject.workFolderError()?.key).toBe('onboarding.workspace.workFolder.invalid');
-    expect(subject.error()).toBeNull();
-    expect(saveGeneral).not.toHaveBeenCalled();
-    expect(api.createWorkspace).not.toHaveBeenCalled();
-    expect(subject.workFolder()).toBe('/absolute');
-    expect(subject.folder()).toBe('/tmp/proj');
-    subject.setWorkFolder('docs/ai');
-    expect(subject.workFolderError()).toBeNull();
-
-    TestBed.resetTestingModule();
-    configure();
-    saveWorkspace.mockRejectedValueOnce({ status: 500, error: 'disk full' });
-    const failed = service();
-    failed.setFolder('/tmp/proj');
-    await expect(failed.complete()).resolves.toBe(false);
-    expect(failed.workFolderError()?.key).toBe('onboarding.workspace.error.failed');
-    expect(failed.workFolderError()?.params?.['reason']).toBe('disk full');
-  });
-
-  it('a new opening drops what was typed and reads the stored values again', async () => {
+  it('a new opening drops what was typed', async () => {
     api.createWorkspace.mockReturnValue(of({ workspace: workspaceView({ workspaceId: 'ws-old' }), created: true }));
     const subject = service();
     subject.setName('Antigo');
     subject.setFolder('/tmp/antigo');
-    subject.setWorkFolder('old/ai');
-    subject.setMode('full');
     await expect(subject.complete()).resolves.toBe(true);
     expect(subject.created()).not.toBeNull();
 
-    general.set({ ...general(), sessionPermission: 'agent' });
-    workspace.set({ workFolder: 'docs/ai' });
     core.opening.set(2);
     TestBed.tick();
     await loaded;
     expect(subject.folder()).toBe('');
     expect(subject.name()).toBe('');
-    expect(subject.mode()).toBe('agent');
-    expect(subject.workFolder()).toBe('docs/ai');
     expect(subject.created()).toBeNull();
     await expect(subject.leave()).resolves.toBe('/home');
 
@@ -395,10 +252,6 @@ describe('DcfHarnessWorkspacesOnboardingService', () => {
     await expect(subject.complete()).resolves.toBe(false);
     expect(core.requestFocus).toHaveBeenLastCalledWith('ngx-decaf-input[data-testid="onboarding-workspace-folder"] input');
     subject.setFolder('/tmp/proj');
-    saveWorkspace.mockRejectedValueOnce({ status: 400, error: 'bad' });
-    await expect(subject.complete()).resolves.toBe(false);
-    expect(core.requestFocus).toHaveBeenLastCalledWith('ngx-decaf-input[data-testid="onboarding-workspace-workfolder"] input');
-    subject.setWorkFolder('docs/ai');
     api.createWorkspace.mockReturnValueOnce(throwError(() => ({ status: 403 })));
     await expect(subject.complete()).resolves.toBe(false);
     expect(core.requestFocus).toHaveBeenLastCalledWith('ngx-decaf-input[data-testid="onboarding-workspace-folder"] input');

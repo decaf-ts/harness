@@ -45,26 +45,15 @@
       @if (open()) {
         <div [class]="theme.body">
           <div [class]="theme.field">
-            <ngx-decaf-label [for]="inputId" [label]="'home.newFolder'"></ngx-decaf-label>
-            <ngx-decaf-input
-              [for]="inputId"
-              [name]="inputId"
-              type="text"
-              data-testid="home-path-input"
-              [value]="path()"
+            <ngx-decaf-harness-folder-field
+              [label]="'home.newFolder'"
               [placeholder]="'home.pathPlaceholder'"
-              [error]="!!error()"
-              [ariaDescribedBy]="error() ? errorId : ''"
+              [helperText]="'home.hint'"
+              [testId]="'home-path-input'"
+              [value]="path()"
+              [errorText]="error() ? ((error()?.key ?? '') | translate: (error()?.params ?? {})) : ''"
               (inputEvent)="handlePathInput($event.value)"
-            ></ngx-decaf-input>
-            @if (error(); as failure) {
-              <ngx-decaf-field-error
-                [error]="failure.key | translate: (failure.params ?? {})"
-                [errorId]="errorId"
-                data-testid="home-error"
-              ></ngx-decaf-field-error>
-            }
-            <p [class]="theme.helper" data-testid="home-hint">{{ "home.hint" | translate }}</p>
+            ></ngx-decaf-harness-folder-field>
           </div>
           <div [class]="theme.actions">
             <ngx-decaf-button
@@ -172,26 +161,15 @@
       @if (state(); as current) {
         @if (open()) {
           <div [class]="theme.field">
-            <ngx-decaf-label [for]="inputId" [label]="'home.newFolder'"></ngx-decaf-label>
-            <ngx-decaf-input
-              [for]="inputId"
-              [name]="inputId"
-              type="text"
-              data-testid="home-path-input"
-              [value]="path()"
+            <ngx-decaf-harness-folder-field
+              [label]="'home.newFolder'"
               [placeholder]="'home.pathPlaceholder'"
-              [error]="!!error()"
-              [ariaDescribedBy]="error() ? errorId : ''"
+              [helperText]="'home.hint'"
+              [testId]="'home-path-input'"
+              [value]="path()"
+              [errorText]="error() ? ((error()?.key ?? '') | translate: (error()?.params ?? {})) : ''"
               (inputEvent)="handlePathInput($event.value)"
-            ></ngx-decaf-input>
-            @if (error(); as failure) {
-              <ngx-decaf-field-error
-                [error]="failure.key | translate: (failure.params ?? {})"
-                [errorId]="errorId"
-                data-testid="home-error"
-              ></ngx-decaf-field-error>
-            }
-            <p [class]="theme.helper" data-testid="home-hint">{{ "home.hint" | translate }}</p>
+            ></ngx-decaf-harness-folder-field>
           </div>
         } @else {
           @if (current.restartRequired && current.pending) {

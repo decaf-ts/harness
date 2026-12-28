@@ -15,8 +15,9 @@ The slots are here too: `HarnessLayoutModel`, `HarnessPageModel`, `@uislot`, the
 
 The onboarding window is `ngx-decaf-harness-onboarding` (`plugins/core/src/ui/components/onboarding`), opened by the route `/onboarding`.
 It mounts the library `ngx-decaf-crud-wizard` with one page per panel of the slot `onboarding.step` (by `order`): the steps come from
-the manifests and each plugin's `@panel`, and the window names no plugin. Its own step is the plugins one (`core.onboarding`, order 20),
-whose rules live in `DcfHarnessOnboardingPluginsService`. Each manifest lists how its plugin is shown with `decaf.plugin.onboarding`
+the manifests and each plugin's `@panel`, and the window names no plugin. Its own steps are the general-settings one (`core.onboarding-settings`, order 25,
+rules in `DcfHarnessOnboardingSettingsService`, content in `plugins/core/src/ui/components/onboarding-settings/`) and the plugins one (`core.onboarding`, order 20,
+whose rules live in `DcfHarnessOnboardingPluginsService`). Each manifest lists how its plugin is shown with `decaf.plugin.onboarding`
 (`{ order, optional, selected, title, description }`, both languages). Progress is the field `onboarding` of the general settings.
 `DcfHarnessOnboardingService` owns the first start: Home opens the window through `onboarding.guard.ts` while the progress is
 empty and no provider is listed (or names a step) and a `required` step is registered; the window continues at the stored
@@ -29,11 +30,15 @@ die with the plugin. The window
 is always dark, with no theme selector; the application default theme is dark (`ThemeModeService` `DEFAULT_THEME_MODE`), which
 holds while the system changes and the app runs, while a stored light, dark or system choice keeps its scheme (`system` is
 stored explicitly as `system`; `color-scheme` follows the palette class on the root, never body, and the first paint reads the
-stored choice). The brand is the same in the three steps (stacked at 1440x900, one line only by window size under 880 px),
-the card top is aligned in the three, and leaving replaces the window in history and starts it anew wherever the route
-strategy kept it alive.
+stored choice). The brand is the same in every step (stacked at 1440x900, one line only by window size under 880 px), the column is centred
+in the window at any size, the page hides the scrollbar and the page behind does not scroll, and leaving replaces the window in
+history and starts it anew wherever the route strategy kept it alive.
 
-The global folder row is `ngx-decaf-harness-home-row` (`plugins/core/src/ui/components/home-row`), shared by the onboarding step 3 and
+The shared folder field (`ngx-decaf-harness-folder-field`) and folder browser (`ngx-decaf-harness-folder-browser`) live in
+`plugins/core/src/ui/components/folder-field/` and `folder-browser/`; the workspace step, the new-workspace dialog, the global
+folder row and the work folder field draw the field (the work folder field typed only, `browse` off).
+
+The global folder row is `ngx-decaf-harness-home-row` (`plugins/core/src/ui/components/home-row`), shared by the general-settings onboarding step and
 Settings > General: it reads `GET /harness-home` and saves `PUT /harness-home`; in the desktop app a saved change offers Restart now.
 
 The Markdown reader is `ngx-decaf-harness-markdown` (`plugins/core/src/ui/components/markdown`), imported from `@decaf-ts/harness-core/ui/markdown`.
