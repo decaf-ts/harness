@@ -26,7 +26,7 @@ import { DEFAULT_BROWSER_SETTINGS } from "../settings.js";
 // The `@panel` feeds the catalogue of the server, where the settings page reads the title and the order of the section.
 // `decaf.plugin.settings` of package.json repeats them for when the plugin is off.
 @table(BROWSER_SETTINGS_TABLE)
-@panel({ id: "browser.settings", pluginId: "browser", slot: "sidebar.settings", title: "Browser", description: "Browser launch, viewport, approval, time and output limits.", order: 5 })
+@panel({ id: "browser.settings", pluginId: "browser", slot: "sidebar.settings", title: "Browser", description: "Browser launch, viewport, approval, time and output limits.", order: 10 })
 @uimodel("ngx-decaf-crud-form", { class: "dcf-browser-settings-model" })
 @model()
 export class BrowserSettings extends Model {

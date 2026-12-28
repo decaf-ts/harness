@@ -24,6 +24,7 @@ const ALLOWED = new Set([
   "git -> providers",
   "git -> side-panel",
   "providers -> chat",
+  "remote -> side-panel", // opens the terminal tab with the missing program's command typed, not run
   "terminal -> side-panel",
   "voice -> chat",
   "workspaces -> chat",

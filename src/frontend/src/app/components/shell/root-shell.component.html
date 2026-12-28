@@ -18,21 +18,6 @@
       @if (!menuRail()) {
         <ng-container [ngComponentOutlet]="part" />
       }
-      @if (sidebarHandleShown()) {
-        <ngx-decaf-harness-resize-handle
-          edge="end"
-          [value]="sidebarWidthPx()"
-          [min]="minSidebarWidth"
-          [max]="maxSidebarWidth()"
-          [label]="'shell.resizeSidebar' | translate"
-          (valueChange)="handleSidebarWidth($event)"
-          (commitEvent)="handleSidebarCommit($event)"
-          (pointerdown)="sidebarDragging.set(true)"
-          (pointerup)="sidebarDragging.set(false)"
-          (pointercancel)="sidebarDragging.set(false)"
-          (dblclick)="handleSidebarReset()"
-        />
-      }
     </div>
   }
 
@@ -179,3 +164,21 @@
     }
   </div>
 </ngx-decaf-shell>
+
+@if (sidebarHandleShown()) {
+  <div [class]="shellTheme.sidebarHandle" [style.left.px]="sidebarWidthPx() - 4" data-testid="root-shell-sidebar-handle">
+    <ngx-decaf-harness-resize-handle
+      edge="end"
+      [value]="sidebarWidthPx()"
+      [min]="minSidebarWidth"
+      [max]="maxSidebarWidth()"
+      [label]="'shell.resizeSidebar' | translate"
+      (valueChange)="handleSidebarWidth($event)"
+      (commitEvent)="handleSidebarCommit($event)"
+      (pointerdown)="sidebarDragging.set(true)"
+      (pointerup)="sidebarDragging.set(false)"
+      (pointercancel)="sidebarDragging.set(false)"
+      (dblclick)="handleSidebarReset()"
+    />
+  </div>
+}

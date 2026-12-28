@@ -163,7 +163,7 @@ Each slice that makes a door true writes it in `workdocs/ai/specs/STATE.md` with
 
 | One-way door | Literal shape | Alternative rejected |
 | --- | --- | --- |
-| 1. what is stored of a task | `harness_tasks` gains `workspaceId?`, `kind?: "work" \| "code" \| "consult" \| "list"` (absent is `work`), `revision?` (absent is 0), `acceptance?`, `writeScopes?`, `waiting?: { on, who?, why, messageId? }`, `holder?`, `requesterSessionId?`, `teamId?`, `notice?: "due" \| "sent"`, `worktrees?`, `worktree?`, `attempts?`, `rounds?`, `budgetUsd?`, `budgetTokens?`, `estimateMinutes?`, `listNumber?`; new table `harness_task_messages`, one row for each report, question, answer, verdict, check, merge and message, with an id that is never stored twice | a second record for each hand-off - two owners of "what does this agent do next" |
+| 1. what is stored of a task | `harness_tasks` gains `workspaceId?`, `kind?: "work" \| "code" \| "consult" \| "list"` (absent is `work`), `revision?` (absent is 0), `acceptance?`, `writeScopes?`, `waiting?: { on, who?, why, messageId? }`, `holder?`, `requesterSessionId?`, `teamId?`, `notice?: "due" \| "sent"`, `worktrees?`, `worktree?`, `attempts?`, `rounds?`, `budgetUsd?`, `budgetTokens?`, `estimateMinutes?`, `list?: { id, needs }` (only of the kind `list`); new table `harness_task_messages`, one row for each report, question, answer, verdict, check, merge and message, with an id that is never stored twice | a second record for each hand-off - two owners of "what does this agent do next" |
 | 2. who decides the next step | service `harness-task-flow`, `TaskFlowService`: `start`, `move`, `approve`, `requestChanges`, `cancel`, `retry`, `message`, `answer`, `plan`, `recover`, `useDelivery` | each caller chains the steps - it is how nothing follows a run today |
 | 3. a run that belongs to a task | `AgenticRunRequest.taskId`, `parentSessionId`, `placeInstructions`; `AgenticRunService.continueRun(runId, input)`; durable event `agentic/run-continue`; the conversation has origin `agentic` and `Session.taskId` | a second starter of agents - the parts of `start` would be written twice |
 | 4. the folder of a task | interface `TaskDelivery` in the core, given by the git plugin with `useDelivery`; branch `wt/task-<8 characters of the id>`, or the whole id when that name is taken; the folder belongs to a task only by its `WorkspaceRecord` with the whole `taskId`, left out of every list | the core calls git - it may not import a plugin, and there would be two owners of worktrees |
@@ -350,6 +350,7 @@ The person opens Orchestration in the side menu and sees the real tasks.
 **Acceptance Criteria**
 
 87. WHEN the project, the provider, the company or the task reached its cap THEN the system SHALL make no further model call for it, keep what was done, and block the task naming the cap and the person
+    - the cap of a task counts the tasks below it, and stops them too; a stop by a cap wakes nobody, for only the person raises it
 88. WHEN the person raises the cap and uses Retry THEN the task SHALL go on in the same conversation
 89. The system SHALL store each call of a task as a cost row with its task, project, agent and run
 90. IF a model has no known price THEN the drawer SHALL say "price not known", and the cap in tokens of the task SHALL hold

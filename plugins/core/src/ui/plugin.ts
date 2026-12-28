@@ -21,6 +21,7 @@ import pt from "./i18n/pt.json";
  */
 export class CorePlugin extends HarnessPlugin {
   readonly id = "core";
+  override readonly settingsGroup = "basics";
   override readonly panels = [OnboardingPluginsPanel, OnboardingSettingsPanel];
   override readonly providers = [OnboardingStepScope];
   override readonly texts = { en, pt };

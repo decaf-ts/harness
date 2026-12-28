@@ -55,6 +55,8 @@ export class DcfHarnessRemotePageService {
   private readonly pinFailure = signal<string | undefined>(undefined);
   private readonly busyState = signal(false);
   private pending?: (pin: string) => void;
+  /** The one open question before a closing change; a second ask is ignored while it is open. */
+  private asking?: Promise<void>;
   private users = 0;
   private stopUpdates?: () => void;
 
@@ -131,14 +133,22 @@ export class DcfHarnessRemotePageService {
     if (!saved) return Promise.resolve();
     if (saved[field] === value && !this.queue.busy(QUEUE_KEY)) return Promise.resolve();
     const closes = field === "way" || field === "tunnel" || field === "hostname";
-    if (closes && this.state()?.status === "on") {
-      return this.confirmChange(field, saved[field], value);
+    const status = this.state()?.status;
+    if (closes && (status === "on" || status === "starting")) {
+      if (this.asking) return this.asking;
+      const asking = this.confirmChange(field, saved[field], value).finally(() => {
+        if (this.asking === asking) this.asking = undefined;
+      });
+      this.asking = asking;
+      return asking;
     }
     return this.enqueueSave(field, value);
   }
 
   /** Asks before a change that closes remote control; Cancel puts the old value back in the field. */
   private async confirmChange(field: RemoteField, old: unknown, value: unknown): Promise<void> {
+    // The field shows the new value while the question is open, and Cancel takes it out of the draft.
+    this.edit(field, value);
     const yes = await this.confirm(
       this.text("remote.panel.changeTitle"),
       this.text("remote.panel.changeNotice")
@@ -152,7 +162,7 @@ export class DcfHarnessRemotePageService {
       });
       return;
     }
-    this.enqueueSave(field, value);
+    return this.enqueueSave(field, value);
   }
 
   private enqueueSave(field: RemoteField, value: unknown): Promise<void> {
@@ -200,6 +210,17 @@ export class DcfHarnessRemotePageService {
 
   stop(): Promise<void> {
     return this.run(async () => this.current.set(await this.transport.stop()));
+  }
+
+  /** Installs what is missing with one click. */
+  install(): Promise<void> {
+    return this.run(async (pin) => {
+      this.current.set(pin ? await this.transport.startInstall(true, pin) : await this.transport.startInstall(true));
+    });
+  }
+
+  cancelInstall(): Promise<void> {
+    return this.run(async () => this.current.set(await this.transport.cancelInstall()));
   }
 
   /** Admits a request; under Cloudflare with the code shown on the phone. */

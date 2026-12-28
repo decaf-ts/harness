@@ -2,9 +2,14 @@
   @if (componentFailed(entry())) {
     <div role="alert" [class]="resolvedTheme().message" data-testid="workspaces-view-failed">
       <span>{{ 'harness.workspace.rightPanel.loadFailed' | translate }}</span>
-      <ngx-decaf-button type="button" data-testid="workspaces-view-retry" (clickEvent)="retryComponent(entry())">
-        {{ 'harness.workspace.rightPanel.retry' | translate }}
-      </ngx-decaf-button>
+      <div [class]="resolvedTheme().actions">
+        <ngx-decaf-button type="button" data-testid="workspaces-view-retry" (clickEvent)="retryComponent(entry())">
+          {{ 'harness.workspace.rightPanel.retry' | translate }}
+        </ngx-decaf-button>
+        <ngx-decaf-button type="button" data-testid="workspaces-view-close" (clickEvent)="closeEvent.emit()">
+          {{ 'harness.workspace.rightPanel.close' | translate }}
+        </ngx-decaf-button>
+      </div>
     </div>
   } @else {
     <!-- One component per workspace: another workspace gets its own. -->
@@ -13,7 +18,12 @@
         <ng-container [ngComponentOutlet]="type" [ngComponentOutletInputs]="inputs()" [ngComponentOutletEnvironmentInjector]="entry().injector" />
       } @else {
         <div role="status" [class]="resolvedTheme().message" data-testid="workspaces-view-loading">
-          {{ 'harness.workspace.rightPanel.loading' | translate }}
+          <span>{{ 'harness.workspace.rightPanel.loading' | translate }}</span>
+          <div [class]="resolvedTheme().actions">
+            <ngx-decaf-button type="button" data-testid="workspaces-view-close" (clickEvent)="closeEvent.emit()">
+              {{ 'harness.workspace.rightPanel.close' | translate }}
+            </ngx-decaf-button>
+          </div>
         </div>
       }
     }

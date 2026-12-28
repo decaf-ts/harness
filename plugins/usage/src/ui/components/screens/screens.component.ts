@@ -1,7 +1,7 @@
 /**
  * @module harness-usage/ui/components/screens
  * @description The usage: what the calls cost and, under it, the calls.
- * @summary Reads the saved calls once and gives them to the two screens. The usage page and the tab of the providers
+ * @summary Reads the saved calls once and gives them to the two screens. The usage page and the usage section of the
  * settings draw this same component; it has no title of its own.
  */
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, model, signal } from "@angular/core";

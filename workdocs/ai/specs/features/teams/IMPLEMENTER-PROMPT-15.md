@@ -10,21 +10,58 @@ You work only in the worktree you were given, from its root. Lines were read on 
 
 ## Read first
 
-1. Skills: `harness-ui-components`; `harness-plugin` with `references/decorators.md`; `decaf-angular-component`, `decaf-angular-testing`.
+1. Skills: `harness-ui-components` (with `references/menus-and-dialogs.md`); `harness-plugin` with `references/decorators.md`; `decaf-angular-component`, `decaf-angular-testing`.
 2. `plugins/projects/src/ui/components/graph-canvas/`: component, html, theme, README, spec. `plugins/core/src/ui/undrawn/graph-layout.ts`: `subtreeOf`, `computeLayers`, `layoutGraph`.
-3. `src/backend/core/task/TaskService.ts`, `graph` (546); `types.ts`, `TaskGraphNode` (294); `graph.ts`, `findCycle`, `topologicalOrder`.
-4. Slots: `plugins/providers/src/ui/slots.ts`, `plugins/providers/src/ui/components/tabs/`, `plugins/usage/src/ui/panels.ts`.
-5. `src/backend/core/task/TaskFlowService.ts`, `plan` and its checks.
+3. `src/backend/core/task/TaskService.ts`, `graph` and `plan`; `types.ts`, `TaskGraphNode` and `TaskGraphView`; `graph.ts`, `findCycle`; `cost.ts` of slice 14.
+4. Slots: `plugins/board/src/ui/slots.ts` (slice 11 made it), `plugins/providers/src/ui/components/tabs/` (component, html, registry), `plugins/usage/src/ui/panels.ts`.
+5. `src/backend/core/task/TaskFlowService.ts`, `plan` and its checks; `src/backend/core/tools/builtin/task.tools.ts`.
 
 ## Server
 
-- `TaskGraphNode` gains `agentProfileId?`, `waiting?`, `cost?: { totalCost: number; currency?: string }` (its own), `treeCost?` (with everything below), `ready: boolean` (`todo` or `blocked` by nothing open, with an agent), `openNeeds: string[]` (titles), `estimate?`.
-- `TaskGraphView` gains `critical: string[]`: the longest chain of needs among the tasks that are not ended, counted in tasks; the first by `createdAt` when two are equal. A function `criticalPath(nodes, edges)` in `graph.ts`. A `depends` edge goes **from the task to its need**: do not read `order` as an order of work.
-- `GET /graph` takes `workspaceId`, `sessionId` and `rootId` (that task and all below), as `list`.
-- `estimate`: `Task` gains `@prop() estimateMinutes?: number`, which `task_plan` takes as `estimateMinutes?` (1 to 10,080). Shown as the agent gave it.
-- **Plan again.** `src/backend/core/task/replan.ts` (new), a pure function `diffPlan(current: TaskView[], proposed: PlanTask[]): PlanDiff`, with `PlanDiff = { add: PlanTask[]; change: { id; before; after }[]; cancel: { id; title }[]; keep: string[]; token: string }`. The match is by `id` when given, else by the exact title. A task that ran (`runId` present) or ended is never changed nor cancelled: a proposal that leaves it out keeps it. `token` is the SHA-1 of the ids and revisions of the present subtasks.
-  `POST /tasks/:id/plan/preview` `{ tasks }` → the diff, nothing stored: `201`, `400`, `404`, `422` for a circle or an unknown agent. `POST /tasks/:id/plan/apply` `{ tasks, token }` → applies it in one go: `409` when the token is not the present one. Both `personCheck(headers)` and `403` to a limited device.
-  Who proposes: `POST /tasks/:id/plan/preview` with no `tasks` → `400`. The proposal comes from the person, who edits it in the window below, or from the lead: the tool `task_plan` gains `replace?: true`, which stores the proposal as a `message` row with `facts: { plan: true }` and waits for the person instead of applying it.
+- `TaskGraphNode` gains `agentProfileId?`, `sessionId?`, `waiting?`, `cost?: CostLine` (its own rows) and `treeCost?: CostLine` (with everything below), `ready: boolean`, `openNeeds: string[]`, `estimate?: number` (minutes). `ready`: status `todo`, with an agent, no holder and no open need. `openNeeds`: the titles of the needs that are not `done`, read over **all** the tasks, also the ones the filter leaves out.
+- `TaskGraphView` gains `critical: string[]`: the longest chain of needs among the tasks that are not ended, counted in tasks, from the first to be done to the last; empty when the longest has one task. Of two equal, the one whose last task was created first, and then the lower id. A function `criticalPath(nodes: { id: string; status: TaskStatus; createdAt: number }[], edges: TaskGraphEdge[]): string[]` in `graph.ts`, which looks only at the `depends` edges. Such an edge goes **from the task to its need**: do not read `order` as an order of work.
+- `TaskService.graph` and `GET /graph` take `workspaceId`, `sessionId` (as `list` since slice 6) and `rootId` (that task and all below; it wins over the others). The costs are filled in `board.controller.ts`, with `CostService.all()`, `rowsOfTree` and `sumCost` of slice 14: `TaskService` does not know the cost. A task with no call has neither field.
+- `estimate`: `Task` gains `@prop() estimateMinutes?: number`, which each item of `task_plan` takes as `estimateMinutes?` (a whole number from 1 to 10,080, else refused). Shown as the agent gave it.
+
+**Plan again.** `src/backend/core/task/replan.ts` (new), pure:
+
+```ts
+export interface PlanTask {
+  /** Task it speaks of. Absent: the present one with the same title, else a new one. */
+  id?: string;
+  title: string;
+  /** Id of an agent profile. */
+  agentProfileId?: string;
+  description?: string; acceptance?: string[]; kind?: "code" | "work"; writes?: string[];
+  priority?: TaskPriority; estimateMinutes?: number;
+  /** Titles of other tasks of the list, or of a task that is kept. */
+  needs?: string[];
+}
+export interface PlanDiff {
+  add: PlanTask[];
+  /** Only the fields that differ. */
+  change: { id: string; title: string; before: Partial<PlanTask>; after: Partial<PlanTask> }[];
+  cancel: { id: string; title: string }[];
+  /** Ids that stay as they are. */
+  keep: string[];
+  token: string;
+}
+export function diffPlan(current: (TaskView & { needs: string[] })[], proposed: PlanTask[]): PlanDiff
+```
+- `current` are the direct subtasks of the task, without the cancelled ones; `needs` are titles.
+- A subtask is **kept**, whatever the proposal says of it, when it ended, has a `runId` or a `holder`, has subtasks of its own, or is `in_progress` or `in_review`. A proposal that leaves it out keeps it.
+- Any other: in the proposal and different → `change`, where an absent field keeps what it was; in the proposal and equal → `keep`; left out → `cancel`.
+- A new one needs a title, a description and an agent.
+- `token`: the SHA-1 of the ids, the revisions **and the needs** of `current`, sorted by id: a change of the needs does not raise a revision.
+
+**`TaskFlowService.previewPlan(taskId, tasks)` and `applyPlan(taskId, { tasks, token }, order)`**. Both make the checks of `plan` of slice 5 with one shared function: 1 to `maxChildren` open tasks, unique titles, an agent under the one of the task when it has a team (else any that exists), needs that exist, no circle. A refusal is `422` with its reason; no list, an empty one, or a field of the wrong type is `400`; a task that ended is `409`.
+`applyPlan` calls the new `TaskService.replan(taskId, token, tasks, owner, ...args)`, **one change inside `enqueue`**: it reads the subtasks again, makes the difference again there, refuses with `409` when the token is not the present one, and then writes: the new ones as `TaskService.plan` writes them (the needs first, with the requester, the team and the folders of the main task), then the changed ones, then the cancelled ones, which get `notice: "due"` when they have a requester. A changed one that was `blocked` by a cancelled need goes to `todo` when its new needs have none. When a write fails, it puts back what this call wrote, in the inverse order, and throws. After it: a row `status` in the thread of the task, `facts: { step: "plan" }`; the `waiting` of an open proposal (below) leaves; a main task that was `in_review` or `blocked` goes back to `in_progress` when something was added; `next()`; `wake` of the requester; then, for the main task of a lead that rests with no subtask open, item 9 of slice 5 again.
+
+Routes, in `tasks.controller.ts`: `POST /tasks/:id/plan/preview` `{ tasks }` → the difference, nothing stored: `201`, `400`, `401`, `404`, `409`, `422`. `POST /tasks/:id/plan/apply` `{ tasks, token }` → the subtasks: the same, and `409` for an old token. Both `403` to a limited device. Neither asks for the PIN: a subtask is never wider than the conversation that asked, and the program does not start a wide agent of a card with no requester (slice 3).
+
+**The lead may propose.** `task_plan` gains `replace?: true`: the list is the whole new plan. The tool turns call names into ids and keys into titles, makes the checks and the difference, changes nothing, and answers `{ "proposed": "<id of the row>", "note": "The person decides. End your turn." }`. The proposal is a row `status` of the task, author the agent, `text` = one line for each task (title, agent, needs), `facts: { plan: <the list as JSON text> }`. Never a row `message`: those are told to the agent at its next end. The task keeps its status and gets `waiting: { on: "person", who: "person", why: "A new plan waits for you: open the view Graph and use Plan again" }`, with no `messageId`: that field is the sign of a question (slices 12 and 13), and this is none. A proposal is **open** while no row with `step: "plan"` came after its row. A task with an open proposal is not finished: item 9 of "The notice and the wake" of slice 5, and `finished` for an agent on a task, leave it `in_progress` with this waiting, or the end of the same turn would send it to review. The description of the tool gains: "With replace, the list is the whole new plan of the tasks that did not start; the person sees the difference and decides."
+
+`HarnessUiApi`: `graph(projectId?, workspaceId?, sessionId?, rootId?)`, the same order as `board`, so its callers of today do not change; `previewTaskPlan(id, tasks)`; `applyTaskPlan(id, tasks, token)`. The new types go in `plugins/core/src/ui/api/types.ts`, there with every new field of the graph **optional**: `subtreeOf` and the fixtures make such objects. `subtreeOf` passes `critical` on, with only the ids it keeps.
 
 ## Screen
 
@@ -33,27 +70,37 @@ You work only in the worktree you were given, from its root. Lines were read on 
 ```ts
 readonly filter = input<"all" | "blocked" | "ready" | "done">("all");
 readonly actions = input(false);
+/** Name of each agent by its id. */
+readonly agentNames = input<Readonly<Record<string, string>>>({});
 readonly runNow = output<string>();
-readonly picked = output<string | null>();
+readonly openTask = output<string>();
 ```
-- `critical`: the edges and the nodes of the path take the mark that the canvas uses for the selected relation, plus the text "critical path" in the legend.
-- With `actions`, in the panel of the chosen node (`graph-canvas-inspector`), in a row **aligned to the right**: `ngx-decaf-button` "Run now", `data-testid="graph-canvas-run"`, `[disabled]` when `ready` is false, and beside it the text of what it waits for.
-- The panel also shows agent, cost, cost of the branch and estimate, as the facts it already draws.
+- `filter` leaves in the drawing only its nodes and the edges between them. `blocked`: status `blocked`, or not ended with an open need. `ready`: `ready`. `done`: status `done`.
+- `critical`: the canvas has no mark for it. New slots in its `theme.ts`: `edgeCritical: 'fill-none stroke-[2.5] stroke-primary-500 dark:stroke-primary-400'`, for an edge `depends` between two neighbours of the path, with `data-critical="true"`; `nodeCritical: 'fill-white stroke-[2.5] stroke-primary-500 dark:fill-white/[0.03] dark:stroke-primary-400'`, for its nodes that are neither picked nor focused; and `legendLineCritical: 'inline-block h-0 w-7 border-t-2 border-solid border-primary-500 dark:border-primary-400'`. The legend shows it, with `harness.projects.graph.critical`, only when the path is not empty.
+- The panel of the chosen node (`graph-canvas-inspector`) also shows agent, cost, cost of the branch and estimate, as the `dt` and `dd` it already draws, each only when it is there. They come from the node of `effectiveView()`: the laid-out node does not have them.
+- With `actions`, at the end of that panel, a row **aligned to the right**: `ngx-decaf-button` "Open the task" (`data-testid="graph-canvas-open"`), then "Run now" (`color="primary"`, `data-testid="graph-canvas-run"`), `[disabled]` when `ready` is false; above them the reason, in the slot `inspectorState`: `waits` when there are open needs, `noAgent` when it has no agent, else nothing. To choose a node only opens the panel: it never leaves the view, or nobody could reach "Run now".
 
-**The view**, new component in the projects plugin, `plugins/projects/src/ui/components/orchestration-graph/`, `DcfHarnessProjectsOrchestrationGraphComponent`, `ngx-decaf-harness-projects-orchestration-graph`, inputs `workspaceId`, `sessionId`:
+**The view**, new component in the projects plugin, `plugins/projects/src/ui/components/orchestration-graph/`, `DcfHarnessProjectsOrchestrationGraphComponent`, `ngx-decaf-harness-projects-orchestration-graph`, inputs `workspaceId = input<string | null>(null)` and `sessionId = input<string | null>(null)`:
 
 | Part, in order | Component that exists | Inputs |
 | --- | --- | --- |
 | filter | `ngx-decaf-label` + `ngx-decaf-select` | four options |
-| "Export", "Plan again", at the right | `ngx-decaf-harness-menu` (`@decaf-ts/harness-core/ui/menu`) for Export with "Mermaid" and "JSON"; `ngx-decaf-button` | - |
-| graph | `ngx-decaf-harness-graph-canvas` | `[graph]`, `[filter]`, `[actions]="true"`, `[height]="520"`, `(runNow)` → `HarnessUiApi.startTask` |
-| window "Plan again" | `DcfHarnessModalComponent`, `size="large"` | one row for each subtask: title and agent with `ngx-decaf-input` and `ngx-decaf-select`, needs as a text of titles; "Add task"; footer at the right: Cancel, "See the difference"; then the difference in three lists (added, changed, cancelled) and the footer Back, "Apply" |
+| "Export", "Plan again", at the right | `ngx-decaf-button` that opens `ngx-decaf-harness-menu` (`@decaf-ts/harness-core/ui/menu`) with "Mermaid" and "JSON"; `ngx-decaf-button` | "Plan again" is off when there is no task to plan |
+| failure of the reading or of an action | `ngx-decaf-alert` `color="danger"` | the text of `harnessErrorMessage` |
+| question of a wide agent | `DcfHarnessApprovalQuestionComponent` (`@decaf-ts/harness-core/ui`) | as in `harness-board-page.component.html`, `testId="graph-approval"`: "Run now" answers `401` for a wide agent |
+| graph | `ngx-decaf-harness-graph-canvas`, **only when the reading arrived**: with no `graph` it reads every task by itself | `[graph]`, `[filter]`, `[actions]="true"`, `[agentNames]`, `[height]="520"`, `(runNow)` → `HarnessUiApi.startTask`, `(openTask)` |
+| window "Plan again" | `DcfHarnessModalComponent`, `size="large"` | below |
 
-It reads with `HarnessUiApi.graph({ workspaceId, sessionId })` and again when `BOARD_UPDATES` changes. A click on a node changes the address to `?task=<id>`, which opens the drawer of the board.
-Export: Mermaid (`flowchart TD`, one line for each node and need, titles escaped: quotes, brackets and line breaks) by a function `graphToMermaid` with its own test; the file is given as `plugins/usage/src/ui/helpers/export.ts` does: read it and write ours in `plugins/projects/src/ui/helpers/export.ts`.
+- It reads `HarnessUiApi.graph(null, workspaceId, sessionId)` at the start, when an input changes, and again at each `BOARD_UPDATES`; an old answer never replaces a newer one, as in `load` of the board page. With no `sessionId` it is the graph of the workspace.
+- "Open the task" goes to `?task=<id>&view=` with no view (`queryParams: { task: id, view: null }`, `queryParamsHandling: "merge"`): the drawer is drawn only by the view Board.
+- **The task to plan**: the main task of the orchestration that is not ended (the node with no `parentId`, with this `sessionId`); with none, there is nothing to plan.
+- **The window**, first page: one block for each present subtask that may change, with title (`ngx-decaf-input`), agent (`ngx-decaf-select`; the agents of the team, `HarnessUiApi.hierarchy(teamId)` without its root, with the `teamId` of the `orchestration` of that conversation in `HARNESS_WORKSPACE_PAGE.sessions()`), what has to be done (`ngx-decaf-text-area`), needs (`ngx-decaf-multi-select`, `[options]` = the other titles, `[(selected)]`) and "Remove"; then the titles of the kept ones, as text, under "Not changed"; "Add task"; footer at the right: Cancel, "See the difference". It opens filled with the present subtasks, or with the last row of the thread that has `facts.plan` when no row with `step: "plan"` came after it.
+- **Second page**: three lists (added, changed, cancelled), each only when it has something, with title, agent and needs, and for a change the value before and after; with the three empty, `nothing`, and "Apply" only when a proposal of the lead is open (it closes it); footer at the right: Back, "Apply". A `409` at "Apply" goes back to the first page with `stale` and keeps what was written. Another refusal shows its reason in the window.
 
-**The slot.** Board plugin: `orchestration.view` in `plugins/board/src/ui/slots.ts` with a registry like `tabs.registry.ts`; `DcfHarnessBoardViewsComponent` shows one tab for each view (Board first, then by `order`) and draws the chosen one as `plugins/providers/src/ui/components/tabs/tabs.component.html` does, giving `workspaceId` and `sessionId`. The chosen view goes in the address, `?view=<id>`. Projects plugin: `plugins/projects/src/ui/panels.ts` with `@panel({ id: "projects.orchestration-graph", pluginId: "projects", slot: "orchestration.view", title: "harness.projects.graph.view", order: 20, component: "DcfHarnessProjectsOrchestrationGraphComponent" })`; the class in `plugin.ts` gets `texts` and `panels`.
-`DEFAULT_ENABLED_PLUGINS` gains `@decaf-ts/harness-projects`, with the tests that list the defaults, as slice 1 did for the board. Turned off, the tab is not there.
+Export: Mermaid by a function `graphToMermaid(view: TaskGraphView): string` in `plugins/projects/src/ui/helpers/export.ts`: `flowchart TD`; one line for each node, `t<index>["<title>"]`, with the index in `nodes` and never the id; `t<a> --> t<b>` for a task and its subtask, `t<need> -.-> t<task>` for a need. In a title: `#` → `#35;`, `"` → `#quot;`, `<` → `#lt;`, `>` → `#gt;`, a backtick → `#96;`, a line break → a space, in this order. The file is given as `downloadUsage` of `plugins/usage/src/ui/helpers/export.ts` does: read it and write ours, `harness-graph-<date>.mmd` or `.json`.
+
+**The slot.** Board plugin: `orchestration.view` in `plugins/board/src/ui/slots.ts`, with a registry `components/orchestration/views.registry.ts` like `tabs.registry.ts`; `DcfHarnessBoardViewsComponent` shows one tab for each view (Board first, id `board`, then by `order`) and draws the chosen one as `plugins/providers/src/ui/components/tabs/tabs.component.html` does, with the states of loading and of failure, and with `[ngComponentOutletInputs]="{ workspaceId, sessionId }"`: every view of this slot declares these two inputs, or it throws; say it in the README. They are the values the board gets. The chosen view goes in the address, `?view=<id of the panel>`, with the other parameters kept; none, or one that is not there, is Board. Projects plugin: `plugins/projects/src/ui/panels.ts` with `@panel({ id: "projects.orchestration-graph", pluginId: "projects", slot: "orchestration.view", title: "harness.projects.graph.view", order: 20, component: "DcfHarnessProjectsOrchestrationGraphComponent" })`; the class in `plugin.ts` gets `texts` and `panels`.
+`DEFAULT_ENABLED_PLUGINS` gains `@decaf-ts/harness-projects`, with the tests that list the defaults (`grep -rln 'harness-board"' tests` shows them), as slice 1 did for the board. Turned off, the tab is not there.
 
 | Key (`plugins/projects/src/ui/i18n`, new) | en | pt |
 | --- | --- | --- |
@@ -64,43 +111,61 @@ Export: Mermaid (`flowchart TD`, one line for each node and need, titles escaped
 | `harness.projects.graph.ready` | Ready | Prontas |
 | `harness.projects.graph.done` | Done | Concluídas |
 | `harness.projects.graph.critical` | Critical path | Caminho crítico |
+| `harness.projects.graph.open` | Open the task | Abrir a tarefa |
 | `harness.projects.graph.run` | Run now | Executar agora |
 | `harness.projects.graph.waits` | Waits for {names} | Espera por {names} |
+| `harness.projects.graph.noAgent` | Choose an agent first. | Escolha um agente primeiro. |
+| `harness.projects.graph.agent` | Agent | Agente |
+| `harness.projects.graph.cost` | Cost | Custo |
 | `harness.projects.graph.treeCost` | Cost of this branch | Custo deste ramo |
+| `harness.projects.graph.priceUnknown` | price not known | preço desconhecido |
 | `harness.projects.graph.estimate` | Estimate | Estimativa |
+| `harness.projects.graph.minutes` | {n} min | {n} min |
 | `harness.projects.graph.export` | Export | Exportar |
 | `harness.projects.graph.replan` | Plan again | Replanejar |
+| `harness.projects.graph.name` | Title | Título |
+| `harness.projects.graph.description` | What has to be done | O que tem de ser feito |
+| `harness.projects.graph.needs` | Starts after | Começa depois de |
+| `harness.projects.graph.add` | Add task | Adicionar tarefa |
+| `harness.projects.graph.remove` | Remove | Remover |
+| `harness.projects.graph.kept` | Not changed: they already started | Não mudam: já começaram |
+| `harness.projects.graph.cancel` | Cancel | Cancelar |
+| `harness.projects.graph.back` | Back | Voltar |
 | `harness.projects.graph.difference` | See the difference | Ver a diferença |
 | `harness.projects.graph.apply` | Apply | Aplicar |
 | `harness.projects.graph.added` | Added | Adicionadas |
 | `harness.projects.graph.changed` | Changed | Alteradas |
 | `harness.projects.graph.cancelled` | Cancelled | Canceladas |
+| `harness.projects.graph.nothing` | Nothing changes. | Nada muda. |
 | `harness.projects.graph.stale` | The tasks changed meanwhile. Look at the difference again. | As tarefas mudaram entretanto. Veja a diferença de novo. |
+
+"Mermaid" and "JSON" are names, given to the menu with `literal: true`. A cost whose `priceKnown` is false is not shown as if it were whole: the amount only when it is above 0, followed by `harness.projects.graph.priceUnknown`.
 
 ## Tests first
 
-`tests/unit/core/task/graph.test.ts` (add): the critical path in a chain, a diamond, two equal, with ended tasks left out.
-`tests/unit/core/task/replan.test.ts`: "adds, changes and cancels"; "never touches one that ran"; "a new title is a new task"; "the token changes with any revision".
-`tests/integration/core/task/task-plan.test.ts` (add): "the preview stores nothing"; "an old token gets 409 and stores nothing"; "the cost of a branch is the sum below".
-`graph-canvas.component.spec.ts` (add): "run now only on a ready node, else it says what it waits for"; "filters"; "with no new input nothing changed".
-`plugins/projects/src/ui/components/orchestration-graph/orchestration-graph.component.spec.ts`: "starts a node"; "shows the difference before applying"; "a conflict asks to look again"; "exports a title with quotes".
-`plugins/board/src/ui/components/orchestration/views.component.spec.ts` (add): "shows a tab for a view of another plugin and keeps it in the address"; "with only the board there is no strip of tabs".
+`tests/unit/core/task/graph.test.ts` (add): "the critical path": a chain, a diamond, two equal, with ended tasks left out, one task alone.
+`tests/unit/core/task/replan.test.ts`: "adds, changes and cancels"; "never touches one that ran", with a table of what keeps a task; "a new title is a new task"; "an absent field keeps what it was"; "the token changes with any revision and with any need".
+`tests/integration/core/task/task-plan.test.ts` (add): "the preview stores nothing"; "an old token gets 409 and stores nothing"; "two applies of one token at the same time: one is stored, the other gets 409"; "a write that fails leaves everything as it was"; "the cost of a branch is the sum below"; "a proposal of the lead changes nothing, waits for the person and is not told back to the agent"; "a main task with an open proposal is not finished, and goes on after it is applied"; "a need outside the filter is still named".
+`graph-canvas.component.spec.ts` (add): "run now only on a ready node, else it says what it waits for"; "filters"; "marks the critical path"; "with no new input nothing changed".
+`plugins/projects/src/ui/components/orchestration-graph/orchestration-graph.component.spec.ts`: "starts a node"; "a wide agent asks for the PIN"; "shows the difference before applying"; "a conflict asks to look again and keeps what was written"; "opens with the plan of the lead"; "reads nothing but its own graph"; "exports a title with quotes".
+`plugins/board/src/ui/components/orchestration/views.component.spec.ts` (add): "shows a tab for a view of another plugin and keeps it in the address"; "a view that is not there shows the board"; "with only the board there is no strip of tabs".
 
-The new routes also get their rows in the table "every route of the orchestration asks who calls" of `tests/integration/server/orchestration-lead.test.ts`.
+The new routes also get their rows in the table "every route of the orchestration asks who calls" of `tests/integration/server/orchestration-lead.test.ts`, and "`GET /graph` gives the cost of a task and of its branch" goes there too.
 
 ## Checks
 
 ```bash
-npm --prefix plugins/projects run build && npm --prefix plugins/board run build
-npx vitest run tests/unit/core/task tests/integration/core/task tests/unit/server/boot-config.test.ts   # all pass
-npm run test:frontend -- '../../../plugins/projects/src/ui/**/*.spec.ts' '../../../plugins/board/src/ui/**/*.spec.ts'   # all pass
+npm --prefix plugins/projects run build && npm --prefix plugins/board run build && npm run build
+npx vitest run tests/unit/core/task tests/integration/core/task tests/integration/server/orchestration-lead.test.ts tests/integration/server/orchestration-board.test.ts tests/unit/server/boot-config.test.ts   # all pass
+npm run test:frontend -- '../../../plugins/projects/src/ui/**/*.spec.ts' '../../../plugins/board/src/ui/**/*.spec.ts' '../../../plugins/core/src/ui/undrawn/**/*.spec.ts'   # all pass
 npx vitest run tests/unit/structure   # all pass
-grep -rnE '<(input|select|textarea|button)[ >]' plugins/projects/src/ui/components/orchestration-graph plugins/board/src/ui/components/orchestration   # prints nothing
+grep -rnE '<(input|select|textarea|button)[ >]' plugins/projects/src/ui/components/orchestration-graph plugins/board/src/ui/components/orchestration --include=*.html   # prints nothing
 ```
+Run also each other test file that you changed for the list of the default plugins.
 
 ## Documentation in the same change
 
-README of the canvas, of the view and of `orchestration`; `plugins/projects/README.md`; `workdocs/ai/skills/harness-plugin/SKILL.md` where the slots are listed (`orchestration.view`); root `AGENTS.md`, the default plugins; `PARITY.md`.
+README of the canvas, of the view and of `orchestration` (the slot and its two inputs); `plugins/projects/README.md` and `plugins/projects/AGENTS.md`; `workdocs/ai/skills/harness-plugin/SKILL.md` where the slots are listed (`orchestration.view`); root `AGENTS.md`, the default plugins; `PARITY.md`.
 
 ### Rules of a screen (all of them, always)
 

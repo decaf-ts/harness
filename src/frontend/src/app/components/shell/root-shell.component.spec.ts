@@ -237,6 +237,7 @@ describe('RootShellComponent', () => {
     await vi.waitFor(() => {
       fixture.detectChanges();
       expect(shell.rightWidth()).toBe(640);
+      expect(TestBed.inject(DcfHarnessSidePanelStateService).panelWidth()).toBe(640);
     });
     requestRightPanelEntry('test.panel', undefined, { key: 'b', title: 'b', side: 'right', minWidth: 400 });
     await vi.waitFor(() => {
@@ -353,6 +354,66 @@ describe('RootShellComponent', () => {
       resize(800);
       fixture.detectChanges();
       expect(handle()).toBeNull();
+      fixture.destroy();
+    });
+
+    it('a menu at its largest settles in a window of 1250 px and stays', async () => {
+      vi.stubGlobal('innerWidth', 1250);
+      stubViewport(1250);
+      const observers: Array<(entries: ResizeObserverEntry[]) => void> = [];
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(callback: (entries: ResizeObserverEntry[]) => void) {
+            observers.push(callback);
+          }
+          observe(): void {}
+          unobserve(): void {}
+          disconnect(): void {}
+        }
+      );
+      localStorage.setItem(KEY, '480');
+      const fixture = TestBed.createComponent(ResizableMenuHostComponent);
+      const menu = fixture.debugElement.children[0].injector.get(NgxMenuService);
+      menu.fixed.set(true);
+      menu.collapsed.set(false);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(observers.length).toBeGreaterThan(0);
+      const shellEl = (fixture.nativeElement as HTMLElement).querySelector('ngx-decaf-shell') as HTMLElement;
+      const widthVar = () => shellEl.style.getPropertyValue('--dcf-sidebar-width-expanded');
+      const feed = (): void => {
+        const width = 1250 - parseInt(widthVar() || '0', 10);
+        for (const callback of observers) callback([{ contentRect: { width, height: 800 } } as ResizeObserverEntry]);
+      };
+      const seen: string[] = [];
+      for (let turn = 0; turn < 8; turn += 1) {
+        feed();
+        fixture.detectChanges();
+        TestBed.tick();
+        fixture.detectChanges();
+        seen.push(widthVar());
+      }
+      expect(widthVar()).toBe('480px');
+      expect(seen.slice(-3)).toEqual(['480px', '480px', '480px']);
+      feed();
+      fixture.detectChanges();
+      expect(widthVar()).toBe('480px');
+      fixture.destroy();
+    });
+
+    it('the handle takes the pointer on both sides of the menu edge', () => {
+      const { fixture, handle } = openMenu();
+      const sep = handle()!;
+      pointer(sep, 'pointerdown', 240);
+      pointer(sep, 'pointermove', 300);
+      pointer(sep, 'pointerup', 300);
+      fixture.detectChanges();
+      const wrapper = sep.closest<HTMLElement>('[data-testid="root-shell-sidebar-handle"]');
+      expect(wrapper).not.toBeNull();
+      expect(wrapper!.style.left).toBe('296px');
+      expect(classSet(wrapper!.className)).toContain('w-2');
+      expect(classSet(wrapper!.className)).toContain('fixed');
       fixture.destroy();
     });
   });

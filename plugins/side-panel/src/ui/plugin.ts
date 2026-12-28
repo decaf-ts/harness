@@ -20,6 +20,7 @@ const LOADING_KEY = "draft:";
 /** The side panel: tabs, launcher and split panes, and the three settings that open and close it. */
 export class SidePanelPlugin extends HarnessPlugin {
   readonly id = "side-panel";
+  override readonly settingsGroup = "basics";
   override readonly settings = SidePanelSettings;
   override readonly texts = { en, pt };
 

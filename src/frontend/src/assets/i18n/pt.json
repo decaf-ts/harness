@@ -2731,6 +2731,12 @@
         "label": "Iniciar com o computador",
         "description": "Abre o Decaf Harness ao entrar no sistema, oculto na bandeja enquanto fechar para a bandeja estiver ligado."
       }
+    },
+    "groups": {
+      "basics": "Básico",
+      "agents": "IA e agentes",
+      "tools": "Ferramentas",
+      "data": "Dados e estatísticas"
     }
   },
   "main": {

@@ -138,7 +138,8 @@ promise- and `AbortSignal`-based: `list`, `read`, `blob`, `search`,
   context menu of the root. With `treeTitle` the component draws the first line (folder icon, the repository
   name once, the menu and the `x` that emits `closeEvent`) and the search sits below it with the short
   placeholder (`harness.workspaces.files.searchShort`). The header is then one line with the search field and
-  the menu (`workspace-files-more`, `workspace-files-more-menu-<row>`): new file, new folder, copy path, hidden
+  the menu (`workspace-files-more`, `workspace-files-more-menu-<row>`): new file, new folder, copy path (copies
+  the absolute folder of the root), hidden
   entries (checked), search settings, sort (submenu), refresh, upload files and upload folder; with the plugin
   off, sort and refresh. Without `treeTitle` the menu sits on the search line. The background is transparent
   (`rootMenu`, `treePaneMenu`). `Mod+P`, `savedState` and `focusRequest` belong to the tab of the right panel

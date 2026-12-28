@@ -50,8 +50,8 @@ export class DcfHarnessRemoteSettingsComponent {
     { value: "cloudflare", text: "Cloudflare" },
   ];
   protected readonly accessOptions = [
-    { value: "full", text: "remote.panel.accesses.full" },
-    { value: "limited", text: "remote.panel.accesses.limited" },
+    { value: "full", text: "remote.panel.accessOptions.full" },
+    { value: "limited", text: "remote.panel.accessOptions.limited" },
   ];
   protected readonly tunnelOptions = [
     { value: "quick", text: "remote.panel.tunnels.quick" },

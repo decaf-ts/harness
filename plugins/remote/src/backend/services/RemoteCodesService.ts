@@ -164,10 +164,12 @@ function parseStoredPin(value: string): { salt: Buffer; expected: Buffer } | und
  * PIN is 4 to 12 digits the person chooses, kept in the vault as a scrypt hash
  * with its own salt; the vault secret's presence means on. Ten wrong tries in a
  * row from everybody together turn it off, and that count is stored with the
- * settings row. Limits are checked before the code or PIN is looked at, a try is
- * counted when it arrives and given back when right, and memory stays bounded
- * without a timer for each address. A code is taken out of memory in the turn it
- * is found right, before any await, so two phones make one device.
+ * settings row; a try is counted and stored before the PIN is compared, one at
+ * a time, and a write the store refuses refuses the try without comparing. A
+ * right PIN sets the count back to 0. Limits are checked before the code or PIN
+ * is looked at, and memory stays bounded without a timer for each address. A
+ * code is taken out of memory in the turn it is found right, before any await,
+ * so two phones make one device.
  * @class RemoteCodesService
  * @extends Service
  * @category Plugins
@@ -187,6 +189,8 @@ export class RemoteCodesService extends Service {
   private pinPausedUntil = 0;
   private pinPauseMs = PIN_PAUSE_BASE_MS;
   private pinWrongsFallback = 0;
+  /** One PIN try at a time: counted and stored before comparing. */
+  private pinQueue: Promise<void> = Promise.resolve();
 
   constructor() {
     super();
@@ -438,42 +442,86 @@ export class RemoteCodesService extends Service {
     }
     const stamp = this.beginAddressTry(key, now);
     const pinStamp = this.beginPinTry(now);
-    const stored = await this.readPin(...args);
-    if (!stored) {
+    return this.serializedPinTry(async () => {
+      const refuse = (): never => {
+        const end = Date.now();
+        this.finishAddressWrong(key, stamp, end);
+        this.finishPinWrong(pinStamp, end);
+        throw new RemoteUnauthorizedError("The entry PIN is not valid");
+      };
+      const stored = await this.readPin(...args);
+      if (!stored) {
+        this.removeAddressTry(key, stamp);
+        this.removePinTry(pinStamp);
+        throw new RemoteUnauthorizedError("The entry PIN is not valid");
+      }
+      const counted = await this.countPinTry(...args);
+      if (!counted.ok) return refuse();
+      if (counted.count > PIN_MAX_WRONGS) {
+        await this.turnOffPin(generation, args);
+        return refuse();
+      }
+      const valid = await this.verifyPin(pin, stored);
+      if (!valid) {
+        if (counted.count >= PIN_MAX_WRONGS) await this.turnOffPin(generation, args);
+        return refuse();
+      }
+      if (generation !== this.pinGeneration || this.pinDisabled) {
+        this.removeAddressTry(key, stamp);
+        this.removePinTry(pinStamp);
+        throw new RemoteUnauthorizedError("The entry PIN is not valid");
+      }
       this.removeAddressTry(key, stamp);
       this.removePinTry(pinStamp);
-      throw new RemoteUnauthorizedError("The entry PIN is not valid");
-    }
-    const valid = await this.verifyPin(pin, stored);
-    if (!valid) {
-      const end = Date.now();
-      this.finishAddressWrong(key, stamp, end);
-      this.finishPinWrong(pinStamp, end);
-      await this.recordPinWrong(...args);
-      throw new RemoteUnauthorizedError("The entry PIN is not valid");
-    }
-    if (generation !== this.pinGeneration || this.pinDisabled) {
-      this.removeAddressTry(key, stamp);
-      this.removePinTry(pinStamp);
-      throw new RemoteUnauthorizedError("The entry PIN is not valid");
-    }
-    this.removeAddressTry(key, stamp);
-    this.removePinTry(pinStamp);
-    this.resetPinPause();
-    await this.resetPinWrongCount(...args).catch(() => undefined);
-    const cookie = await this.devicesService().createDevice(
-      context.label,
-      context.way,
-      context.host,
-      context.enteredBy,
-      ...args
+      this.resetPinPause();
+      await this.resetPinWrongCount(...args).catch(() => undefined);
+      const cookie = await this.devicesService().createDevice(
+        context.label,
+        context.way,
+        context.host,
+        context.enteredBy,
+        ...args
+      );
+      if (generation !== this.pinGeneration || this.pinDisabled) {
+        await this.devicesService().leave(cookie, ...args).catch(() => undefined);
+        throw new RemoteUnauthorizedError("The entry PIN is not valid");
+      }
+      log.info("A device entered by the entry PIN");
+      return cookie;
+    });
+  }
+
+  /** Runs one PIN try after the one before it ended. */
+  private serializedPinTry<T>(step: () => Promise<T>): Promise<T> {
+    const run = this.pinQueue.then(step, step);
+    this.pinQueue = run.then(
+      () => undefined,
+      () => undefined
     );
-    if (generation !== this.pinGeneration || this.pinDisabled) {
-      await this.devicesService().leave(cookie, ...args).catch(() => undefined);
-      throw new RemoteUnauthorizedError("The entry PIN is not valid");
+    return run;
+  }
+
+  /** Counts and stores the try before the PIN is compared; refuses when the store does not take it. */
+  private async countPinTry(
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<{ ok: true; count: number } | { ok: false }> {
+    if (!this.pinState) return { ok: true, count: ++this.pinWrongsFallback };
+    try {
+      const count = Number(await this.pinState.addPinWrong(...args));
+      return Number.isFinite(count) ? { ok: true, count } : { ok: false };
+    } catch {
+      return { ok: false };
     }
-    log.info("A device entered by the entry PIN");
-    return cookie;
+  }
+
+  /** Turns the PIN off when its stored count reached the limit, for this generation only. */
+  private async turnOffPin(generation: number, args: MaybeContextualArg<any>[]): Promise<void> {
+    if (generation !== this.pinGeneration) return;
+    try {
+      await this.clearPin(...args);
+    } catch {
+      // the PIN is already dead in memory; the durable marker is still written by clearPin
+    }
   }
 
   private lookup(lookup?: () => Promise<string | null>): Promise<string | null> {
@@ -662,24 +710,6 @@ export class RemoteCodesService extends Service {
   private async pinWrongCount(...args: MaybeContextualArg<any>[]): Promise<number> {
     if (!this.pinState) return this.pinWrongsFallback;
     return Number(await this.pinState.pinWrongCount(...args));
-  }
-
-  private async recordPinWrong(...args: MaybeContextualArg<any>[]): Promise<void> {
-    let count: number;
-    try {
-      count = this.pinState
-        ? Number(await this.pinState.addPinWrong(...args))
-        : ++this.pinWrongsFallback;
-    } catch {
-      return;
-    }
-    if (count >= PIN_MAX_WRONGS) {
-      try {
-        await this.clearPin(...args);
-      } catch {
-        // the PIN is already dead in memory; the durable marker is still written by clearPin
-      }
-    }
   }
 
   private async resetPinWrongCount(...args: MaybeContextualArg<any>[]): Promise<void> {

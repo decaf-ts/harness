@@ -1,0 +1,128 @@
+<div [class]="theme.root + ' ' + className()" data-testid="archived-list">
+  <div [class]="theme.filters">
+    <ngx-decaf-input
+      type="search"
+      [name]="uid() + '-search'"
+      [ariaLabel]="'harness.workspaces.archived.search' | translate"
+      [placeholder]="'harness.workspaces.archived.search' | translate"
+      [className]="theme.search"
+      [value]="search()"
+      data-testid="archived-search"
+      (inputEvent)="onSearch($event)"
+    ></ngx-decaf-input>
+    <ngx-decaf-select
+      [name]="uid() + '-workspace'"
+      [label]="'harness.workspaces.archived.filter' | translate"
+      [options]="workspaceOptions()"
+      [value]="workspaceFilter()"
+      [translatable]="true"
+      [className]="theme.filter"
+      data-testid="archived-workspace-filter"
+      (changeEvent)="onWorkspaceFilter($event)"
+    ></ngx-decaf-select>
+  </div>
+
+  @if (!store.canDeleteConversations()) {
+    <p [class]="theme.notice" data-testid="archived-delete-off">
+      <span>{{ "harness.workspaces.archived.deleteOff" | translate }}</span>
+      <ngx-decaf-button
+        type="button"
+        fill="outline"
+        size="small"
+        data-testid="archived-open-settings"
+        (clickEvent)="openSettings()"
+      >
+        {{ "harness.workspaces.archived.openSettings" | translate }}
+      </ngx-decaf-button>
+    </p>
+  }
+
+  @if (store.error(); as message) {
+    <div [class]="theme.state" role="alert" data-testid="archived-error">
+      <p [class]="theme.stateText">{{ "harness.workspaces.archived.loadError" | translate }}</p>
+      <p [class]="theme.stateText">{{ message }}</p>
+      <ngx-decaf-button type="button" fill="outline" size="small" data-testid="archived-retry" (clickEvent)="store.refresh()">
+        {{ "settings.retry" | translate }}
+      </ngx-decaf-button>
+    </div>
+  } @else if (store.loading() && store.sessions().length === 0) {
+    <div [class]="theme.state" data-testid="archived-loading">
+      <ngx-decaf-spinner name="crescent" color="primary" [label]="'main.loading' | translate" />
+    </div>
+  } @else if (total() === 0) {
+    <ngx-decaf-harness-settings-empty
+      data-testid="archived-empty"
+      icon="archive"
+      [title]="'harness.workspaces.archived.empty'"
+    />
+  } @else if (groups().length === 0) {
+    <p [class]="theme.stateText" role="status" data-testid="archived-no-results">
+      {{ "harness.workspaces.archived.noResults" | translate }}
+    </p>
+  } @else {
+    @for (group of groups(); track group.key) {
+      <ngx-decaf-card [className]="theme.card" [attr.data-testid]="'archived-group-' + (group.key || 'none')">
+        <div [class]="theme.cardHead">
+          <h3 [class]="theme.cardTitle" [attr.title]="group.title" [attr.data-testid]="'archived-group-title-' + (group.key || 'none')">
+            {{ group.title | translate }}
+          </h3>
+          <span [class]="theme.cardCount">
+            {{ "harness.workspaces.archived.count" | translate: { count: group.rows.length } }}
+          </span>
+          @if (store.canDeleteConversations()) {
+            <ngx-decaf-button
+              type="button"
+              fill="outline"
+              color="error"
+              size="small"
+              [disabled]="busy()"
+              [attr.data-testid]="'archived-delete-group-' + (group.key || 'none')"
+              (clickEvent)="deleteGroup(group)"
+            >
+              {{ "harness.workspaces.archived.deleteAll" | translate }}
+            </ngx-decaf-button>
+          }
+        </div>
+
+        @for (row of group.rows.slice(0, limitOf(group)); track row.sessionId) {
+          <div [class]="theme.row" data-testid="archived-row" [attr.data-session-id]="row.sessionId">
+            <div [class]="theme.rowMain">
+              <p [class]="theme.rowTitle" [attr.title]="row.title">{{ row.title }}</p>
+              <time [class]="theme.rowDate" [attr.datetime]="isoOf(row.updatedAt)">
+                {{ dateOf(row.updatedAt) }}
+              </time>
+            </div>
+            <div [class]="theme.rowActions">
+              <ngx-decaf-button type="button" fill="outline" size="small" data-testid="archived-open" (clickEvent)="open(row)">
+                {{ "harness.workspaces.archived.open" | translate }}
+              </ngx-decaf-button>
+              <ngx-decaf-button type="button" fill="outline" size="small" data-testid="archived-restore" (clickEvent)="restore(row)">
+                {{ "harness.workspaces.archived.restore" | translate }}
+              </ngx-decaf-button>
+              @if (store.canDeleteConversations()) {
+                <ngx-decaf-button
+                  type="button"
+                  fill="outline"
+                  color="error"
+                  size="small"
+                  data-testid="archived-delete"
+                  (clickEvent)="remove(row)"
+                >
+                  {{ "harness.workspaces.archived.delete" | translate }}
+                </ngx-decaf-button>
+              }
+            </div>
+          </div>
+        }
+
+        @if (group.rows.length > limitOf(group)) {
+          <ngx-decaf-button type="button" fill="clear" size="small" data-testid="archived-show-more" (clickEvent)="showMore(group)">
+            {{ "harness.workspaces.archived.showMore" | translate }}
+          </ngx-decaf-button>
+        }
+      </ngx-decaf-card>
+    }
+  }
+
+  <ngx-decaf-harness-workspaces-delete-dialog />
+</div>

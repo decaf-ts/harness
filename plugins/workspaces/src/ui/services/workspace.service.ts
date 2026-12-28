@@ -314,7 +314,10 @@ export class WorkspaceService implements HarnessWorkspacePage {
     await this.panes.openSession(sessionId, title, workspaceId);
   }
 
-  /** Opens a conversation in the second pane, with the focus. */
+  /**
+   * Opens a conversation in the second pane, with the focus.
+   * @summary A conversation already open in the only pane moves there, and the first pane shows a new conversation of the same workspace.
+   */
   async openSplit(sessionId: string, title?: string, workspaceId?: string | null): Promise<void> {
     await this.panes.openSplit(sessionId, title, workspaceId);
   }

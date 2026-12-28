@@ -20,7 +20,9 @@ Tabbed host of the side panel. Lists the panels registered with
   root shell to open the right region — or the narrow drawer — on every new request token) and
   `pendingRightPanelRequest` (unserved request). A request instance may carry `side` and `minWidth`:
   the shell grows the docked panel to `minWidth` (never shrinking it, leaving the floating panel), and
-  the tab opens beside only once its final panel width is 560 px or more; under that it stays a tab.
+  the tab opens beside only once the final panel width the shell gives (`DcfHarnessSidePanelStateService.panelWidth`,
+  never a mid-transition measurement) is 560 px or more; under that it stays a tab. A file already open as a tab
+  in the pane of the tree moves to the side when `side` is asked again and the pane has room.
   The panel serves the pending request once: it
   opens or activates the entry's tab, forwards `data` as component inputs over the entry's static
   `data`, and calls `acknowledgeRightPanelRequest(token)`. A panel mounted after the request
@@ -95,11 +97,12 @@ workspaces used last are kept.
 Drag a tab to a pane edge to split, to its centre or strip to join; an empty pane goes away;
 dividers resize with `ngx-decaf-harness-resize-handle`. Panels stay mounted while they move.
 
-- `requestRightPanelEntry(id, data, { key, title, side })`: `side: "right"` opens beside the
-  focused pane, `"down"` in the lower pane (split once, joined afterwards).
+- `requestRightPanelEntry(id, data, { key, title, side })`: `side: "right"` opens in the pane beside the
+  tab via `besideOf` and, when there is none, splits the tab's own pane; a pane below is never taken.
+  `side: "down"` opens in the lower pane (split once, joined afterwards).
 - `RightPanelEntry.badge(key?, context?)`: count or short text on the entry's tabs; nothing when empty.
 - `hostInputs: ["savedState", "saveState"]`: state kept with the tab while the page lives.
 - `hostInputs: ["split", "setSplit"]`: `split` is `true` when the pane of the tab has a pane beside
-  it (a pane below is not beside), `false` when it has none but the panel has another tab to put
+  it (a pane below is not beside), `false` when it has none but its own pane has another tab to put
   beside, `null` otherwise. `setSplit(true)` opens the tab at the right; `setSplit(false)` joins every
   tab of its pane to the pane beside, and the tab stays the active one. One function per tab.

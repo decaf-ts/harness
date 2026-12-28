@@ -3,7 +3,8 @@
  * @summary The QR code control draws once, copies its link, cancels and leaves at zero or when state ends it.
  */
 import { TestBed } from "@angular/core/testing";
-import { TranslateService, provideTranslateService } from "@ngx-translate/core";
+import { TranslateService, provideTranslateParser, provideTranslateService } from "@ngx-translate/core";
+import { I18nParser } from "@decaf-ts/for-angular";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import en from "../../i18n/en.json";
 import { DcfHarnessRemoteQrComponent } from "./qr.component";
@@ -25,14 +26,14 @@ function build(status: "on" | "off" = "on", qrExpiresAt: number | null = null, e
   TestBed.configureTestingModule({
     imports: [DcfHarnessRemoteQrComponent],
     providers: [
-      provideTranslateService(),
+      provideTranslateService({ parser: provideTranslateParser(I18nParser) }),
       { provide: REMOTE_TRANSPORT, useValue: transport },
     ],
   });
   TestBed.inject(TranslateService).setTranslation("en", en);
   TestBed.inject(TranslateService).use("en");
   const fixture = TestBed.createComponent(DcfHarnessRemoteQrComponent);
-  fixture.componentRef.setInput("state", { status, qrExpiresAt, pin: false, pinTurnedOff: false });
+  fixture.componentRef.setInput("state", { status, qrExpiresAt, pin: false, pinTurnedOff: false, install: null });
   fixture.componentRef.setInput("run", runner);
   fixture.detectChanges();
   const root = fixture.nativeElement as HTMLElement;
@@ -83,7 +84,7 @@ describe("DcfHarnessRemoteQrComponent", () => {
       fixture.detectChanges();
       expect(root.querySelector('[data-testid="remote-qr-drawing"]')).not.toBeNull();
     });
-    fixture.componentRef.setInput("state", { status: "on", qrExpiresAt: null, pin: false, pinTurnedOff: false });
+    fixture.componentRef.setInput("state", { status: "on", qrExpiresAt: null, pin: false, pinTurnedOff: false, install: null });
     fixture.detectChanges();
     expect(root.querySelector('[data-testid="remote-qr-drawing"]')).toBeNull();
   });

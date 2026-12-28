@@ -13,6 +13,8 @@ export type {
   HarnessPluginConnection,
   HarnessPluginOptions,
   HarnessPluginSettings,
+  SettingsGroup,
+  SettingsSection,
 } from "./plugin/plugin";
 export { registerPanelSlots, registerPluginPanels } from "./plugin/panels";
 export type { PanelSlots, PluginPanel, PluginPanelClass } from "./plugin/panels";

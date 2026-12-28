@@ -2,7 +2,7 @@
  * @module app/pages/usage/UsagePage
  * @description Route model of the Usage page.
  * @summary Rendered by the default lazy page through the route's `model` loader: the title in `top` and, in `main`,
- * the screens of the usage plugin, the same component its tab of the providers settings draws.
+ * the screens of the usage plugin, the same component its section of the settings draws.
  */
 import { model, type ModelArg } from "@decaf-ts/decorator-validation";
 import { uielement, uilayout, uilayoutprop } from "@decaf-ts/ui-decorators";

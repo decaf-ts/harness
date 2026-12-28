@@ -16,9 +16,10 @@ import { PROVIDERS_SLOTS } from "./slots";
  * @class ProvidersPlugin
  * @extends HarnessPlugin
  */
-@panel({ id: "providers.settings", pluginId: "providers", slot: "sidebar.settings", title: "settings.menu.providers" })
+@panel({ id: "providers.settings", pluginId: "providers", slot: "sidebar.settings", title: "settings.menu.providers", order: 10 })
 export class ProvidersPlugin extends HarnessPlugin {
   readonly id = "providers";
+  override readonly settingsGroup = "agents";
   override readonly panels = [ProvidersOnboardingPanel];
   override readonly providers = [OnboardingStepScope];
   override readonly texts = { en, pt };

@@ -23,7 +23,7 @@
     </div>
   } @else {
     @if (store.scopedGroup(); as group) {
-      @if (!shownView()) {
+      @if (!treeDrawn()) {
       <div [ngClass]="[theme.header, theme.headerFixed]" data-testid="sessions-list-header">
         <ngx-decaf-harness-workspaces-folder [sessionGroup]="group" />
         @if (showOrchestration() && group.workspaceId) {
@@ -47,7 +47,7 @@
               [ariaLabel]="label"
               [attr.title]="label"
               data-testid="sessions-list-view-toggle"
-              (clickEvent)="store.toggleSidebarView()"
+              (clickEvent)="handleToggleView()"
             >
               <ngx-decaf-icon [name]="view.icon" [size]="16" aria-hidden="true" />
             </ngx-decaf-button>
@@ -92,6 +92,7 @@
             [workspaceId]="group.workspaceId"
             [workspacePath]="group.path"
             [title]="group.title"
+            [focusRequest]="viewFocus()"
             (closeEvent)="handleCloseView()"
           />
         } @else if (store.archivedFilter() === 'only' && !group.rows.length) {

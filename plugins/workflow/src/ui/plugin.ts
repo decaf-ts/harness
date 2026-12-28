@@ -10,6 +10,7 @@ import pt from "./i18n/pt.json";
 /** The Workflow settings section. */
 export class WorkflowPlugin extends HarnessPlugin {
   readonly id = "workflow";
+  override readonly settingsGroup = "agents";
   override readonly settings = WorkflowPreferences;
   override readonly texts = { en, pt };
 

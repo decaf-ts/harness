@@ -39,6 +39,8 @@ export interface RemoteMissing {
   readonly link?: string;
   /** The command that builds what is missing, when one does. */
   readonly command?: string;
+  /** What the one-click Install button installs, when it is offered on this computer. */
+  readonly install?: "tailscale" | "cloudflared";
 }
 
 /** One admitted device as the screen sees it; never its token or hash. */
@@ -86,6 +88,23 @@ export interface RemoteDownloadView {
   readonly code?: string;
 }
 
+/** State of the one-click install of what is missing, as the screen reads it. */
+export interface RemoteInstallView {
+  readonly kind: "tailscale" | "cloudflared";
+  readonly state:
+    | "absent"
+    | "downloading"
+    | "verifying"
+    | "extracting"
+    | "authorizing"
+    | "ready"
+    | "failed";
+  /** Share of the download received, 0 to 1; 1 when the install ended ready. */
+  readonly progress: number;
+  /** Why the install failed, when it did; never text of a process. */
+  readonly code?: string;
+}
+
 /** The state the screen reads from `GET /remote/state`; never a secret. */
 export interface RemoteState {
   readonly status: RemoteStatus;
@@ -106,6 +125,8 @@ export interface RemoteState {
   readonly tokenSaved: boolean;
   /** The download of `cloudflared` when this way is chosen and no program was found. */
   readonly download: RemoteDownloadView | null;
+  /** State of the one-click install of what is missing, when one ran or runs. */
+  readonly install: RemoteInstallView | null;
   /** How much admitted devices may do now. */
   readonly access: RemoteAccess;
   /** True when this answer is shown to an admitted device (the page offers Leave). */

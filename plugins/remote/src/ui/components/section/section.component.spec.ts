@@ -4,15 +4,19 @@
  */
 import { Component } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
-import { TranslateService, provideTranslateService } from "@ngx-translate/core";
+import { By } from "@angular/platform-browser";
+import { DcfSelectComponent, I18nParser } from "@decaf-ts/for-angular";
+import { TranslateService, provideTranslateParser, provideTranslateService } from "@ngx-translate/core";
 import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import en from "../../i18n/en.json";
+import pt from "../../i18n/pt.json";
 import { DcfHarnessRemoteAboutComponent } from "../about/about.component";
 import { DcfHarnessRemoteStatusComponent } from "../status/status.component";
 import { DcfHarnessRemoteSectionComponent } from "./section.component";
 import { REMOTE_TRANSPORT } from "../../transport/remote.transport";
 import { REMOTE_CONFIRM } from "../../services/confirm";
+import { rightPanelRequest } from "@decaf-ts/harness-side-panel/ui/shell";
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -53,6 +57,7 @@ function build(
     qrExpiresAt: null,
     tokenSaved: false,
     download: null,
+    install: null,
     access: "limited",
     device: false,
     devices,
@@ -78,6 +83,8 @@ function build(
     setTunnelToken: vi.fn().mockResolvedValue({ saved: true }),
     startCloudflared: vi.fn().mockResolvedValue({ ...state, download: null }),
     cancelCloudflared: vi.fn().mockResolvedValue({ ...state, download: { state: "absent", code: "cancelled" } }),
+    startInstall: vi.fn().mockResolvedValue({ ...state, install: { kind: "tailscale", state: "authorizing", progress: 0 } }),
+    cancelInstall: vi.fn().mockResolvedValue({ ...state, install: null }),
     revokeDevice: vi.fn().mockResolvedValue({ ...state, devices: [] }),
     revokeAll: vi.fn().mockResolvedValue({ ...state, devices: [] }),
     showQr: vi.fn().mockResolvedValue({ link: "https://box.tail1234.ts.net/sign-in#code=abc", expiresAt: now + 120000 }),
@@ -90,7 +97,7 @@ function build(
   TestBed.configureTestingModule({
     imports: [PageHost],
     providers: [
-      provideTranslateService(),
+      provideTranslateService({ parser: provideTranslateParser(I18nParser) }),
       { provide: REMOTE_TRANSPORT, useValue: transport },
       { provide: REMOTE_CONFIRM, useValue: confirm },
       { provide: HARNESS_UPDATES, useValue: options.updates ?? { observe: vi.fn(() => () => undefined) } },
@@ -372,7 +379,7 @@ describe("DcfHarnessRemoteSectionComponent", () => {
     expect(off.root.querySelector('[data-testid="remote-setting-tunnel"]')).not.toBeNull();
     expect(off.root.querySelector('[data-testid="remote-setting-hostname"]')).toBeNull();
     expect(off.root.querySelector('[data-testid="remote-setting-restore"]')).toBeNull();
-    expect(off.root.querySelector('[data-testid="remote-temp-notice"]')!.textContent).toContain("changes each time");
+    expect(off.root.querySelector('[data-testid="remote-tunnel-help"]')!.textContent).toContain("changes each time");
     expect(off.root.querySelector('[data-testid="remote-token"]')).toBeNull();
     expect(off.root.querySelector('[data-testid="remote-cloudflare"]')).not.toBeNull();
     (off.root.querySelector<HTMLElement>('[data-testid="remote-start"] button') ?? off.root.querySelector<HTMLElement>('[data-testid="remote-start"]'))!.click();
@@ -387,6 +394,8 @@ describe("DcfHarnessRemoteSectionComponent", () => {
       settings: quickSettings,
     });
     await on.until(() => expect(on.root.querySelector('[data-testid="remote-address"]')).not.toBeNull());
+    expect(on.root.querySelector('[data-testid="remote-address"]')!.className).toContain("break-words");
+    expect(on.root.querySelector('[data-testid="remote-address"]')!.className).not.toContain("break-all");
     expect(on.root.querySelector('[data-testid="remote-show-qr"]')).not.toBeNull();
     const copy = on.root.querySelector<HTMLElement>('[data-testid="remote-copy-address"] button') ?? on.root.querySelector<HTMLElement>('[data-testid="remote-copy-address"]');
     copy!.click();
@@ -424,6 +433,218 @@ describe("DcfHarnessRemoteSectionComponent", () => {
     hostname().dispatchEvent(new Event("change", { bubbles: true }));
     fixture.detectChanges();
     await until(() => expect(transport.saveSettings).toHaveBeenCalledWith({ hostname: "other.example.test" }));
+
+    const selectOf = (testId: string): any =>
+      fixture.debugElement
+        .queryAll(By.directive(DcfSelectComponent))
+        .find((debug) => (debug.nativeElement as HTMLElement).getAttribute("data-testid") === testId)!
+        .componentInstance;
+    const asked = confirm.mock.calls.length;
+    confirm.mockResolvedValueOnce(false);
+    selectOf("remote-setting-way").handleSelect("tailscale");
+    fixture.detectChanges();
+    await until(() => expect(confirm).toHaveBeenCalledTimes(asked + 1));
+    expect(transport.saveSettings).not.toHaveBeenCalledWith({ way: "tailscale" });
+    await until(() => expect(selectOf("remote-setting-way").value()).toBe("cloudflare"));
+
+    confirm.mockResolvedValueOnce(false);
+    selectOf("remote-setting-tunnel").handleSelect("quick");
+    fixture.detectChanges();
+    await until(() => expect(confirm).toHaveBeenCalledTimes(asked + 2));
+    expect(transport.saveSettings).not.toHaveBeenCalledWith({ tunnel: "quick" });
+    await until(() => expect(selectOf("remote-setting-tunnel").value()).toBe("named"));
+  });
+
+  it("asks once when Enter in the domain commits the same change as leaving the field", async () => {
+    const { fixture, root, transport, until, confirm } = build([], [], {
+      state: { status: "on", way: "cloudflare", tunnel: "named", address: "https://box.example.test" },
+      settings: {
+        way: "cloudflare",
+        tunnel: "named",
+        hostname: "box.example.test",
+        port: 3085,
+        restore: true,
+        terminal: false,
+        access: "limited",
+      },
+    });
+    await until(() => expect(root.querySelector('[data-testid="remote-setting-hostname"]')).not.toBeNull());
+    const hostname = root.querySelector<HTMLInputElement>('input[name="remote-hostname"]')!;
+    confirm.mockResolvedValue(false);
+    hostname.value = "other.example.test";
+    hostname.dispatchEvent(new Event("input", { bubbles: true }));
+    hostname.dispatchEvent(new Event("change", { bubbles: true }));
+    hostname.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    fixture.detectChanges();
+    await until(() => expect(confirm).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(transport.saveSettings).not.toHaveBeenCalled();
+  });
+
+  it("asks before a closing change while remote control is starting", async () => {
+    const { fixture, root, transport, until, confirm } = build([], [], {
+      state: { status: "starting", way: "cloudflare", tunnel: "named", address: null },
+      settings: {
+        way: "cloudflare",
+        tunnel: "named",
+        hostname: "box.example.test",
+        port: 3085,
+        restore: true,
+        terminal: false,
+        access: "limited",
+      },
+    });
+    await until(() => expect(root.querySelector('[data-testid="remote-setting-tunnel"]')).not.toBeNull());
+    const tunnel = fixture.debugElement
+      .queryAll(By.directive(DcfSelectComponent))
+      .find((debug) => (debug.nativeElement as HTMLElement).getAttribute("data-testid") === "remote-setting-tunnel")!
+      .componentInstance as any;
+    confirm.mockResolvedValue(false);
+    tunnel.handleSelect("quick");
+    fixture.detectChanges();
+    await until(() => expect(confirm).toHaveBeenCalledTimes(1));
+    expect(transport.saveSettings).not.toHaveBeenCalled();
+  });
+
+  it("shows Install, the command with Copy, the terminal and the link last, copies the command and opens the terminal", async () => {
+    const command = "curl -fsSL https://tailscale.com/install.sh | sh";
+    const { root, transport, until } = build([], [], {
+      state: {
+        status: "off",
+        address: null,
+        missing: {
+          code: "command",
+          message: "Tailscale is not installed.",
+          instruction: "Install Tailscale from https://tailscale.com/download",
+          command,
+          link: "https://tailscale.com/download",
+          install: "tailscale",
+        },
+      },
+    });
+    await until(() => expect(root.querySelector('[data-testid="remote-missing"]')).not.toBeNull());
+    const install = root.querySelector('[data-testid="remote-install"]')!;
+    const commandBox = root.querySelector('[data-testid="remote-command"]')!;
+    const terminal = root.querySelector('[data-testid="remote-open-terminal"]')!;
+    const link = root.querySelector('[data-testid="remote-link"]')!;
+    expect(install).not.toBeNull();
+    expect(commandBox).not.toBeNull();
+    expect(terminal).not.toBeNull();
+    expect(link).not.toBeNull();
+    const order = [install, commandBox, terminal, link];
+    for (let index = 0; index < order.length - 1; index += 1) {
+      expect(order[index].compareDocumentPosition(order[index + 1]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+    expect(commandBox.textContent).toContain(command);
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    (root.querySelector<HTMLElement>('[data-testid="remote-copy-command"]')!.querySelector("button") ?? root.querySelector<HTMLElement>('[data-testid="remote-copy-command"]')!).click();
+    await until(() => expect(writeText).toHaveBeenCalledWith(command));
+    const before = rightPanelRequest()?.token ?? 0;
+    (root.querySelector<HTMLElement>('[data-testid="remote-open-terminal"]')!.querySelector("button") ?? root.querySelector<HTMLElement>('[data-testid="remote-open-terminal"]')!).click();
+    await until(() => expect((rightPanelRequest()?.token ?? 0) > before));
+    expect(rightPanelRequest()?.id).toBe("terminal.panel");
+    expect(rightPanelRequest()?.data).toEqual({ typed: command });
+    expect(rightPanelRequest()?.instance?.key).toBeTruthy();
+    (root.querySelector<HTMLElement>('[data-testid="remote-install"]')!.querySelector("button") ?? root.querySelector<HTMLElement>('[data-testid="remote-install"]')!).click();
+    await until(() => expect(transport.startInstall).toHaveBeenCalledWith(true));
+  });
+
+  it("offers neither Install nor the terminal on a remote device", async () => {
+    const { root, until } = build([], [], {
+      state: {
+        status: "off",
+        address: null,
+        device: true,
+        missing: {
+          code: "command",
+          message: "Tailscale is not installed.",
+          instruction: "Install Tailscale from https://tailscale.com/download",
+          command: "curl -fsSL https://tailscale.com/install.sh | sh",
+          install: "tailscale",
+        },
+      },
+    });
+    await until(() => expect(root.querySelector('[data-testid="remote-missing"]')).not.toBeNull());
+    expect(root.querySelector('[data-testid="remote-install"]')).toBeNull();
+    expect(root.querySelector('[data-testid="remote-open-terminal"]')).toBeNull();
+    expect(root.querySelector('[data-testid="remote-command"]')).not.toBeNull();
+  });
+
+  it("shows the install steps, a refused authorization lets try again, and Cancel stops it", async () => {
+    const { root, transport, until } = build([], [], {
+      state: {
+        status: "off",
+        address: null,
+        missing: {
+          code: "command",
+          message: "Tailscale is not installed.",
+          instruction: "Install Tailscale from https://tailscale.com/download",
+          command: "curl -fsSL https://tailscale.com/install.sh | sh",
+          install: "tailscale",
+        },
+        install: { kind: "tailscale", state: "failed", progress: 0, code: "declined" },
+      },
+    });
+    await until(() => expect(root.querySelector('[data-testid="remote-install-error"]')).not.toBeNull());
+    expect(root.querySelector('[data-testid="remote-install-error"]')!.textContent).toContain("declined");
+    const installButton = root.querySelector<HTMLButtonElement>('[data-testid="remote-install"] button');
+    expect(installButton?.disabled ?? false).toBe(false);
+    (root.querySelector<HTMLElement>('[data-testid="remote-install"]')!.querySelector("button") ?? root.querySelector<HTMLElement>('[data-testid="remote-install"]')!).click();
+    await until(() => expect(transport.startInstall).toHaveBeenCalledWith(true));
+  });
+
+  it("shows the progress of a running install and cancels it", async () => {
+    const { root, transport, until } = build([], [], {
+      state: {
+        status: "off",
+        address: null,
+        missing: {
+          code: "command",
+          message: "Tailscale is not installed.",
+          instruction: "Install Tailscale from https://tailscale.com/download",
+          command: "curl -fsSL https://tailscale.com/install.sh | sh",
+          install: "tailscale",
+        },
+        install: { kind: "tailscale", state: "authorizing", progress: 0 },
+      },
+    });
+    await until(() => expect(root.querySelector('[data-testid="remote-install-progress"]')).not.toBeNull());
+    expect(root.querySelector('[data-testid="remote-install-status"]')!.textContent).toContain("system permission");
+    (root.querySelector<HTMLElement>('[data-testid="remote-install-cancel"]')!.querySelector("button") ?? root.querySelector<HTMLElement>('[data-testid="remote-install-cancel"]')!).click();
+    await until(() => expect(transport.cancelInstall).toHaveBeenCalled());
+  });
+
+  it("shows the instruction of what is missing in the active language", async () => {
+    const { fixture, root, until } = build([], [], {
+      state: {
+        status: "off",
+        address: null,
+        missing: {
+          code: "https",
+          message: "Tailscale needs permission to enable HTTPS.",
+          instruction: "Open the link to allow HTTPS, then start remote control again.",
+          link: "https://login.tailscale.com/a/consent",
+        },
+      },
+    });
+    await until(() => expect(root.querySelector('[data-testid="remote-command"]')).not.toBeNull());
+    expect(root.querySelector('[data-testid="remote-command"]')!.textContent).toContain(
+      "Open the link to allow HTTPS"
+    );
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation("pt", pt);
+    translate.use("pt");
+    fixture.detectChanges();
+    await until(() =>
+      expect(root.querySelector('[data-testid="remote-command"]')!.textContent).toContain(
+        "Abra a ligação para permitir HTTPS"
+      )
+    );
+    expect(root.querySelector('[data-testid="remote-command"]')!.textContent).not.toContain("Open the link");
+    expect(root.textContent).not.toContain("Definições");
+    expect(root.textContent).toContain("Configurações");
   });
 
   it("draws the empty state when no device has entered", async () => {

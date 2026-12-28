@@ -26,7 +26,18 @@ export type InstallDownload = {
   keep?: string[];
 };
 
-/** A plan: downloads into `externals`, or system packages, which need root. */
+/**
+ * Ids of the constant privileged scripts of `privileged.ts`; a plan names one
+ * of them, never free text, and no value of a request enters them.
+ */
+export type InstallScript =
+  | "tailscale-apt"
+  | "tailscale-dnf"
+  | "tailscale-pacman"
+  | "tailscale-operator"
+  | "cloudflared-pacman";
+
+/** A plan: downloads into `externals`, or system packages or one script, which need root. */
 export type InstallPlan =
   | {
       id: string;
@@ -40,6 +51,13 @@ export type InstallPlan =
       id: string;
       packages: { apt?: string[]; dnf?: string[]; pacman?: string[] };
       /** Checks the installed packages. */
+      verify?(): Promise<void>;
+    }
+  | {
+      id: string;
+      /** Id of one constant script run as root through `pkexec`; never free text. */
+      script: InstallScript;
+      /** Checks what the script installed. */
       verify?(): Promise<void>;
     };
 

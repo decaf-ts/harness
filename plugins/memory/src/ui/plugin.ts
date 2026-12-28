@@ -14,6 +14,7 @@ const NUMBERS = new Set(["maxProjectionCharacters", "maxSnapshotCharacters"]);
 /** The memory settings section and its line of the session info box. */
 export class MemoryPlugin extends HarnessPlugin {
   readonly id = "memory";
+  override readonly settingsGroup = "agents";
   override readonly settings = MemorySettings;
   override readonly texts = { en, pt };
   override readonly panels = [MemoryInfoPanel];

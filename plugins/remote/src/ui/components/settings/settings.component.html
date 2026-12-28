@@ -39,7 +39,11 @@
     </ngx-decaf-harness-settings-item>
 
     @if (form.way === "cloudflare") {
-      <ngx-decaf-harness-settings-item label="remote.panel.tunnel">
+      <ngx-decaf-harness-settings-item
+        data-testid="remote-tunnel-help"
+        label="remote.panel.tunnel"
+        [helperText]="'remote.panel.tunnelHelps.' + (form.tunnel ?? 'quick')"
+      >
         <ngx-decaf-select
           name="remote-tunnel"
           [options]="tunnelOptions"
@@ -51,9 +55,6 @@
           data-testid="remote-setting-tunnel"
           (changeEvent)="page.save('tunnel', inputValue($event))"
         />
-        @if (form.tunnel === "quick") {
-          <p itemText data-testid="remote-temp-notice" [class]="theme.note">{{ "remote.panel.tempNotice" | translate }}</p>
-        }
         @if (page.rowFailure()?.field === "tunnel") {
           <p itemText role="alert" data-testid="remote-error" [class]="theme.error">{{ "remote.panel.error" | translate: { reason: page.rowFailure()!.reason } }}</p>
         }

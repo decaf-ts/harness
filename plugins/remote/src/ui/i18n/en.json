@@ -32,12 +32,12 @@
       "entered": "Entered",
       "lastSeen": "Last seen",
       "address": "Address",
-      "timeLeft": "{{seconds}} s left",
+      "timeLeft": "{seconds} s left",
       "missing": "Missing",
       "reason": "Reason",
       "open": "Open the link",
-      "running": "Remote control is on at {{address}}",
-      "error": "The action failed: {{reason}}",
+      "running": "Remote control is on at {address}",
+      "error": "The action failed: {reason}",
       "addressUnknown": "address not known",
       "identity": "Tailscale",
       "code": "Code",
@@ -78,32 +78,63 @@
         "domain": "The Cloudflare tunnel domain is missing or not valid.",
         "websocket": "This Node cannot take the WebSocket that the temporary address uses; use Node ^22.21.0 || >=24.9.0."
       },
+      "missingInstructions": {
+        "client": "npm run build:client",
+        "way": "Choose a way in the settings.",
+        "command": "Install Tailscale from https://tailscale.com/download",
+        "login": "tailscale up",
+        "stopped": "tailscale up",
+        "https": "Open the link to allow HTTPS, then start remote control again.",
+        "permission": "sudo tailscale set --operator=$USER",
+        "ports": "Free port 443 or 8443 in Tailscale, then start again.",
+        "port": "Choose another port in the settings.",
+        "status": "tailscale status",
+        "address": "tailscale status",
+        "program": "Download cloudflared from https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/",
+        "token": "Save the tunnel token in the settings.",
+        "domain": "Type one DNS name in lower case, without scheme, port or path.",
+        "websocket": "Use Node ^22.21.0 || >=24.9.0",
+        "failed": "Try again."
+      },
       "access": "Device access",
+      "accessOptions": {
+        "full": "Full access",
+        "limited": "Limited access"
+      },
       "accesses": {
-        "full": "Full access: whoever holds an admitted device controls this computer until the device is put out or leaves.",
-        "limited": "Limited access: the device stays in the restricted list; it cannot use the full mode, secrets, plugins or add workspaces, and may use the terminal only when you turn it on."
+        "full": "Whoever holds an admitted device controls this computer until the device is put out or leaves.",
+        "limited": "The device stays in the restricted list; it cannot use the full mode, secrets, plugins or add workspaces, and may use the terminal only when you turn it on."
       },
       "phoneCode": "Code shown on the phone",
       "publicTitle": "Open a public address?",
       "publicNotice": "The address is public: anyone can open the sign-in page, Cloudflare can read the traffic, and a device you admit controls this computer (or what limited access allows).",
       "tunnels": {
-        "quick": "Temporary address (no account)",
+        "quick": "Temporary address",
         "named": "My domain"
+      },
+      "tunnelHelps": {
+        "quick": "No account. The address changes each time, its devices are put out when it closes, and Cloudflare means it for tests.",
+        "named": "Your own domain through a Cloudflare named tunnel."
       },
       "tempNotice": "The address changes each time, its devices are put out when it closes, and Cloudflare means the temporary address for tests.",
       "copy": "Copy",
       "copied": "Copied",
-      "requestCount": "{{count}} waiting",
+      "requestCount": "{count} waiting",
       "admitCode": "Admit with this code",
       "requestsFull": "The waiting list is full. Use the QR code to enter: it has a way of its own.",
       "changeTitle": "Change remote control settings?",
-      "changeNotice": "Remote control is on. Changing this closes it and puts every device out."
+      "changeNotice": "Remote control is on. Changing this closes it and puts every device out.",
+      "install": "Install",
+      "givePermission": "Give permission",
+      "openTerminal": "Open in the terminal",
+      "signIn": "Sign in to Tailscale",
+      "terminalTitle": "Terminal"
     },
     "qr": {
       "title": "Connection",
       "show": "Show QR code",
       "label": "QR code to enter this computer",
-      "timeLeft": "{{seconds}} s left",
+      "timeLeft": "{seconds} s left",
       "copy": "Copy link",
       "copied": "Link copied",
       "cancel": "Cancel"
@@ -138,10 +169,10 @@
       },
       "download": {
         "title": "cloudflared",
-        "version": "Version: {{version}}",
-        "source": "Source: {{source}}",
-        "size": "Size: {{size}}",
-        "progress": "Downloading… {{percent}}%",
+        "version": "Version: {version}",
+        "source": "Source: {source}",
+        "size": "Size: {size}",
+        "progress": "Downloading… {percent}%",
         "download": "Download",
         "cancel": "Cancel",
         "failed": "The download failed.",
@@ -171,8 +202,32 @@
         "missing": "Something is missing",
         "starting": "Starting…",
         "consent": "Waiting for HTTPS consent",
-        "on": "On at {{address}}",
+        "on": "On at {address}",
         "failed": "Failed"
+      }
+    },
+    "install": {
+      "cancel": "Cancel",
+      "states": {
+        "absent": "Not installed",
+        "downloading": "Downloading…",
+        "verifying": "Checking the file…",
+        "extracting": "Unpacking…",
+        "authorizing": "Waiting for the system permission…",
+        "ready": "Installed",
+        "failed": "The install failed."
+      },
+      "errors": {
+        "network": "The network could not be reached.",
+        "integrity": "The file does not match its hash and was removed.",
+        "too-large": "The file is larger than expected.",
+        "extract": "The archive could not be opened.",
+        "verify": "The downloaded program could not be checked.",
+        "unsupported": "Install is not offered for this system.",
+        "declined": "The authorization was declined.",
+        "unavailable": "The system permission dialog is not available.",
+        "cancelled": "The install was cancelled.",
+        "failed": "The download failed."
       }
     }
   },

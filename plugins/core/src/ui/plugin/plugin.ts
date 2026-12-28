@@ -38,6 +38,29 @@ export interface HarnessPluginOptions {
 /** Values of a settings form, by field. */
 export type HarnessPluginSettings = Record<string, unknown>;
 
+/** Group of the settings menu that holds a section, in the order of the type. */
+export type SettingsGroup = "basics" | "agents" | "tools" | "data";
+
+/**
+ * @description One settings section of a plugin besides `settings` and `layout`
+ * @summary Each section has its own key (`/settings/<key>`) and its own layout, and is listed while its plugin is on.
+ * @interface SettingsSection
+ */
+export interface SettingsSection {
+  /** Key of the route `/settings/<key>`; unique among all sections. */
+  readonly key: string;
+  /** Translation key (or text) of the menu label and card title. */
+  readonly title: string;
+  /** Menu icon; the icon of the plugin when absent. */
+  readonly icon?: string;
+  /** Order inside its group; by name among equals. */
+  readonly order?: number;
+  /** Group of the menu; the `settingsGroup` of the plugin when absent. */
+  readonly group?: SettingsGroup;
+  /** Layout of the section, loaded when the section opens. */
+  readonly layout: () => Promise<new () => Model>;
+}
+
 /**
  * @description Base of every plugin: a plugin states what it has and overrides only the exception
  * @summary `provideHarnessPlugins` turns it on and off with the plugin of the same id on the server, and the
@@ -58,6 +81,10 @@ export abstract class HarnessPlugin {
    * is drawn and `settings` only names the fields `saveSettings` sends.
    */
   readonly layout?: () => Promise<new () => Model>;
+  /** Group of the settings menu that holds this plugin's sections. No plugin in the browser goes to `tools`. */
+  readonly settingsGroup: SettingsGroup = "tools";
+  /** More settings sections of this plugin, each with its own key, title and layout. */
+  readonly sections: readonly SettingsSection[] = [];
   /** How the updates this plugin observes (`HARNESS_UPDATES`) travel; given to the constructor. */
   readonly connection: HarnessPluginConnection;
   /** Classes with `@panel`; a slot the application does not have is ignored. */

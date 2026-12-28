@@ -49,7 +49,7 @@
         "id": "side-panel.settings",
         "title": "sidePanel.settings.title",
         "description": "sidePanel.settings.description",
-        "order": 55
+        "order": 20
       }
     }
   },

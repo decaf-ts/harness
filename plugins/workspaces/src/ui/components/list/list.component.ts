@@ -26,6 +26,7 @@ import {
   input,
   model,
   output,
+  signal,
   untracked,
 } from "@angular/core";
 import {
@@ -42,7 +43,7 @@ import {
   generateRandomValue,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
-import { isPluginActive } from "@decaf-ts/harness-core/ui/common";
+import { componentFailed, componentOf, isPluginActive } from "@decaf-ts/harness-core/ui/common";
 import {
   DcfHarnessWorkspacesListStore,
 } from "../../services/session-list.store";
@@ -189,6 +190,14 @@ export class DcfHarnessWorkspacesListComponent implements IDecafComponent {
   });
   /** That view while it is the chosen one. */
   protected readonly shownView = computed(() => (this.store.sidebarView() === "files" ? this.viewEntry() : null));
+  /** Whether the tree really takes the place of the sessions: chosen, not searching, loaded and not failed. */
+  protected readonly treeDrawn = computed(() => {
+    const entry = this.shownView();
+    if (!entry || this.store.searching()) return false;
+    return !!componentOf(entry) && !componentFailed(entry);
+  });
+  /** Sequence asking the tree to open its search field; only the toggle button raises it. */
+  protected readonly viewFocus = signal<number | null>(null);
 
   /** Root theme classes joined with caller classes. */
   readonly elementClass = computed(() =>
@@ -255,6 +264,16 @@ export class DcfHarnessWorkspacesListComponent implements IDecafComponent {
   }
 
   /**
+   * Changes the Sessions section for the registered view and back; showing the tree raises its search focus request.
+   * @return {void}
+   * @method
+   */
+  protected handleToggleView(): void {
+    this.store.toggleSidebarView();
+    if (this.shownView()) this.viewFocus.update((value) => (value ?? 0) + 1);
+  }
+
+  /**
    * Leaves the other view for the sessions when it asks to close; the toggle button takes the focus.
    * @return {void}
    * @method
@@ -282,11 +301,12 @@ export class DcfHarnessWorkspacesListComponent implements IDecafComponent {
   }
 
   /**
-   * @description Expand the inline search box and focus its input.
+   * @description Expand the inline search box and focus its input, leaving the tree view first.
    * @return {void}
    * @method
    */
   focusSearch(): void {
+    this.leaveTreeForSearch();
     this.store.searchExpanded.set(true);
     this.focusSearchInput();
   }
@@ -301,8 +321,14 @@ export class DcfHarnessWorkspacesListComponent implements IDecafComponent {
       this.store.closeSearch();
       return;
     }
+    this.leaveTreeForSearch();
     this.store.searchExpanded.set(true);
     this.focusSearchInput();
+  }
+
+  /** Closes the tree view before the search box opens, so its header and field are drawn. */
+  private leaveTreeForSearch(): void {
+    if (this.shownView()) this.store.toggleSidebarView();
   }
 
   /**

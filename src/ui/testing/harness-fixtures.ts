@@ -95,6 +95,8 @@ export type HarnessApiMethod =
   | 'workspaces'
   | 'workspaceBaseline'
   | 'createWorkspace'
+  | 'renameWorkspace'
+  | 'workspaceBranch'
   | 'workspacePickerList'
   | 'workspacePickerCreate'
   | 'workspaceFileMeta'
@@ -981,6 +983,8 @@ export function createHarnessApi<S = HarnessApiStub>(
       )
     ),
     createWorkspace: spy(() => of({ workspace: workspaceView({ workspaceId: 'w1' }), created: true })),
+    renameWorkspace: spy((workspaceId: string, title: string) => of({ workspace: workspaceView({ workspaceId, title }) })),
+    workspaceBranch: spy(() => of({ branch: null })),
     workspacePickerList: spy(() => of({ path: '/tmp', entries: [], truncated: false })),
     workspacePickerCreate: spy(() => of('/tmp/created')),
     workspaceFileMeta: spy(() => of({ path: 'README.md', type: 'file', size: 0, mtimeMs: 0 })),

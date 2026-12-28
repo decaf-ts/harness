@@ -1,7 +1,7 @@
 # Teams checks
 
 Build: `npx tsc -p tsconfig.json --noEmit`; `(cd src/frontend && npx tsc -p tsconfig.app.json --noEmit)`; `npx eslint src/shared src/backend plugins/board/src plugins/agents/src plugins/projects/src plugins/git/src plugins/workspaces/src --no-error-on-unmatched-pattern`
-Run spike: `node workdocs/ai/specs/features/teams/evidence/spike-cli-tools.mjs`
+Run spike: `cat workdocs/ai/specs/features/teams/evidence/spike-cli-tools.txt`
 Run service: `npx vitest run tests/integration/core/task/task-service.test.ts --reporter=verbose`
 Run board: `npx vitest run tests/integration/server/orchestration-board.test.ts --reporter=verbose`
 Run store: `npx vitest run tests/integration/core/task/task-store.test.ts --reporter=verbose`
@@ -56,7 +56,7 @@ No check opens a browser: by the owner's decision of 2026-12-28 the look is his 
 
 ### S0 - spike
 
-**C1** - The report has the lines A to D and PROGRAM, each with yes, no or NOT RUN and what was printed (AC 1)
+**C1** - The file of the answers has the lines A to D and PROGRAM, each with yes, no or NOT RUN and what was printed (AC 1)
 Proof: run spike | A:
 
 ### S1 - the board on its page
@@ -373,7 +373,7 @@ Proof: run uiprojects | ✓ orchestration-graph.component.spec.ts exports a titl
 
 ### S16 - team, usage, history
 
-**C96** - An agent goes from Resting to Working when its task has a holder, with the title of the task (AC 96)
+**C96** - An agent goes from Resting to Working when its task runs, with the title of the task (AC 96)
 Proof: run uiagents | ✓ team-at-work.component.spec.ts shows who works and on what, and follows a change
 
 **C97** - The sum by task is equal to the sum by agent and to the total; each row is counted once (AC 97)

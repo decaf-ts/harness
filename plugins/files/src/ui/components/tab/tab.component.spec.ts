@@ -1782,6 +1782,23 @@ describe("HarnessWorkspaceFilesTab file view, layout and keyboard", () => {
     fixture.destroy();
   });
 
+  it("copy path of the tree root copies the absolute folder", async () => {
+    entriesFixture(transport, { ".": [entry("a.ts")] });
+    const fixture = mount({
+      workspaceId: "w1",
+      workspacePath: "/repo/ws",
+      treeOnly: true,
+      treeTitle: "ws",
+    });
+    await flush(fixture);
+    byTestId(fixture, "workspace-files-more")?.querySelector("button")?.click();
+    await flush(fixture, 2);
+    byTestId(fixture, "workspace-files-more-menu-copy-path")?.click();
+    await flush(fixture);
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith("/repo/ws");
+    fixture.destroy();
+  });
+
   it("the menu of the tree creates a file at the root", async () => {
     entriesFixture(transport, { ".": [] });
     const fixture = mount({

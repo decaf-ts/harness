@@ -19,6 +19,7 @@ import { WORKSPACE_SLOTS } from "./slots";
  */
 export class WorkspacesPlugin extends HarnessPlugin {
   readonly id = "workspaces";
+  override readonly settingsGroup = "data";
   override readonly panels = [
     EnvironmentPanel,
     ConnectorsPanel,
@@ -28,6 +29,22 @@ export class WorkspacesPlugin extends HarnessPlugin {
   ];
   override readonly providers = [OnboardingStepScope];
   override readonly texts = { en, pt };
+  override readonly sections = [
+    {
+      key: "projects",
+      title: "settings.menu.projects",
+      order: 20,
+      group: "data" as const,
+      layout: () => import("./layout/ProjectsLayoutModel").then((m) => m.ProjectsLayoutModel),
+    },
+    {
+      key: "archived",
+      title: "settings.menu.archived",
+      order: 40,
+      group: "data" as const,
+      layout: () => import("./layout/ArchivedLayoutModel").then((m) => m.ArchivedLayoutModel),
+    },
+  ];
 
   override start(): void {
     const destroyRef = inject(DestroyRef);

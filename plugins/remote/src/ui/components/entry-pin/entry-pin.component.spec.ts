@@ -3,7 +3,8 @@
  * @summary The entry PIN row: switch, two equal PINs to turn on, Change PIN and the turned-off alert.
  */
 import { TestBed } from "@angular/core/testing";
-import { TranslateService, provideTranslateService } from "@ngx-translate/core";
+import { TranslateService, provideTranslateParser, provideTranslateService } from "@ngx-translate/core";
+import { I18nParser } from "@decaf-ts/for-angular";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import en from "../../i18n/en.json";
 import type { RemoteState } from "../../../shared/contracts";
@@ -22,7 +23,7 @@ function build(state: Partial<RemoteState> = {}) {
   const runner = vi.fn<RemoteActionRunner>(async (action) => action());
   TestBed.configureTestingModule({
     imports: [DcfHarnessRemoteEntryPinComponent],
-    providers: [provideTranslateService(), { provide: REMOTE_TRANSPORT, useValue: transport }],
+    providers: [provideTranslateService({ parser: provideTranslateParser(I18nParser) }), { provide: REMOTE_TRANSPORT, useValue: transport }],
   });
   TestBed.inject(TranslateService).setTranslation("en", en);
   TestBed.inject(TranslateService).use("en");
@@ -31,6 +32,7 @@ function build(state: Partial<RemoteState> = {}) {
     status: "off",
     pin: false,
     pinTurnedOff: false,
+    install: null,
     qrExpiresAt: null,
     ...state,
   } as RemoteState);
@@ -107,5 +109,37 @@ describe("DcfHarnessRemoteEntryPinComponent", () => {
     switchInput().click();
     await vi.waitFor(() => expect(transport.setPin).toHaveBeenCalledWith(false, undefined, undefined));
     expect(changed).toHaveBeenCalled();
+  });
+
+  it("puts the switch back to the server value when the window is cancelled", async () => {
+    const { fixture, root, switchInput, click } = build({ pin: false });
+    switchInput().click();
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(root.querySelector('[data-testid="remote-entry-pin-dialog"]')).not.toBeNull());
+    expect(switchInput().checked).toBe(true);
+    click("remote-entry-pin-cancel");
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(root.querySelector('[data-testid="remote-entry-pin-dialog"]')).toBeNull());
+    expect(switchInput().checked).toBe(false);
+  });
+
+  it("shows why the server refused the entry PIN inside the window", async () => {
+    const { fixture, root, transport, switchInput, type, click } = build({ pin: false });
+    transport.setPin.mockRejectedValueOnce(
+      Object.assign(new Error("The entry PIN could not be saved"), { status: 500 })
+    );
+    switchInput().click();
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(root.querySelector('[data-testid="remote-entry-pin-dialog"]')).not.toBeNull());
+    await type(0, "4821");
+    await type(1, "4821");
+    click("remote-entry-pin-save");
+    fixture.detectChanges();
+    await vi.waitFor(() =>
+      expect(root.querySelector('[data-testid="remote-entry-pin-error"]')?.textContent).toContain(
+        "The entry PIN could not be saved"
+      )
+    );
+    expect(root.querySelector('[data-testid="remote-entry-pin-dialog"]')).not.toBeNull();
   });
 });

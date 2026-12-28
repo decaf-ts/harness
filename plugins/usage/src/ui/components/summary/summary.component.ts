@@ -2,7 +2,7 @@
  * @module harness-usage/ui/components/summary
  * @description The calls and what they cost in each currency.
  * @summary Totals of each currency, the widgets the plugins registered and one line for each call. It only draws:
- * the calls come by input. It has no title: the page or the tab that shows it has one.
+ * the calls come by input. It has no title: the page or the section that shows it has one.
  */
 import { NgClass } from "@angular/common";
 import { ChangeDetectionStrategy, Component, computed, input, model } from "@angular/core";

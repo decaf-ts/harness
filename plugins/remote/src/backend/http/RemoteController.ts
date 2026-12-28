@@ -162,6 +162,23 @@ export class RemoteController {
     return this.shown(this.service().cancelCloudflaredDownload(this.context), headers);
   }
 
+  /** Installs what is missing with one click after the acceptance; answers 202 with the state. */
+  @Post("install")
+  @HttpCode(202)
+  async startInstall(
+    @Body() body: { accepted?: unknown } = {},
+    @Headers() headers: ApprovalAccessHeaders = {}
+  ): Promise<RemoteState> {
+    await requireApproval(headers);
+    return this.shown(this.service().startInstall(body?.accepted, this.context), headers);
+  }
+
+  /** Cancels the install of what is missing and answers the state. */
+  @Delete("install")
+  cancelInstall(@Headers() headers: ApprovalAccessHeaders = {}): Promise<RemoteState> {
+    return this.shown(this.service().cancelInstall(this.context), headers);
+  }
+
   /** Admits or denies a waiting request to enter. */
   @Post("requests/:id")
   @HttpCode(200)
