@@ -98,6 +98,15 @@ export interface TaskRoutingWorkflows {
     overrides: { approve?: () => Promise<unknown> },
     ...args: MaybeContextualArg<any>
   ): Promise<{ id: string; status: string; workflowId: string }>;
+  /**
+   * Asks the human check of the wide agents of the workflow, when it has one.
+   * Used to ask before a route cancels the run of the task.
+   */
+  checkApproval?(
+    id: string,
+    approve: () => Promise<unknown>,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void>;
   getRun?(
     runId: string,
     ...args: MaybeContextualArg<any>
@@ -186,6 +195,15 @@ function bound(value: string, max: number): string {
   return `${value.slice(0, max - 1)}\u2026`;
 }
 
+/** Asks the human check once for a route, even when the check and the start both use it. */
+function once(
+  approve: (() => Promise<unknown>) | undefined
+): (() => Promise<unknown>) | undefined {
+  if (!approve) return undefined;
+  let called: Promise<unknown> | undefined;
+  return () => (called ??= approve());
+}
+
 function boundedVariables(
   value: unknown
 ): Record<string, unknown> | undefined {
@@ -247,7 +265,8 @@ function requireDependency<T>(
  * {@link TaskFlowService} wired, `setRoute` is called only by the flow:
  * {@link TaskFlowService.assign} writes the new route and stops what the task
  * had in the queue of the task; {@link unroute} is the same step with no
- * target.
+ * target. `wait: true` also goes through it: the flow waits for the run it
+ * started before it answers.
  * @class TaskRoutingService
  * @category Tasks
  * @example
@@ -369,7 +388,7 @@ export class TaskRoutingService {
 
   /**
    * @description Start (or link) the task's agentic run.
-   * @summary Validates the profile and, with a flow wired and no `wait`, hands the route
+   * @summary Validates the profile and, with a flow wired, hands the route
    * to {@link TaskFlowService.assign}, which writes the route and starts the run in the
    * queue of the task after every check passed. Without a flow it seeds the run prompt from
    * the task context and starts the run with `task.projectId` when it is set so the run's
@@ -423,10 +442,14 @@ export class TaskRoutingService {
           runStatus,
         });
       }
-      if (this.deps.flow && request.wait !== true) {
+      if (this.deps.flow) {
         const updated = await this.deps.flow.assign(
           current.id,
-          { kind: "agent", agentProfileId },
+          {
+            kind: "agent",
+            agentProfileId,
+            ...(request.wait === true ? { wait: true } : {}),
+          },
           {
             by: "person",
             ...(request.approve ? { approve: request.approve } : {}),
@@ -539,7 +562,10 @@ export class TaskRoutingService {
           runStatus,
         });
       }
-      const startRun = async (fresh: TaskView) =>
+      const startRun = async (
+        fresh: TaskView,
+        approve: (() => Promise<unknown>) | undefined = request.approve
+      ) =>
         workflows.run(
           workflowId,
           {
@@ -563,16 +589,28 @@ export class TaskRoutingService {
               : {}),
             ...(request.wait !== undefined ? { wait: request.wait } : {}),
           },
-          request.approve ? { approve: request.approve } : {},
+          approve ? { approve } : {},
           ...args
         );
-      if (this.deps.flow && request.wait !== true) {
+      if (this.deps.flow) {
+        const runApprove = once(request.approve);
+        const checkApproval = workflows.checkApproval;
         const updated = await this.deps.flow.assign(
           current.id,
           {
             kind: "workflow",
             workflowId,
-            start: async (fresh) => ({ runId: (await startRun(fresh)).id }),
+            ...(checkApproval
+              ? {
+                  check: async () => {
+                    if (!runApprove) return;
+                    await checkApproval.call(workflows, workflowId, runApprove, ...args);
+                  },
+                }
+              : {}),
+            start: async (fresh) => ({
+              runId: (await startRun(fresh, runApprove)).id,
+            }),
           },
           {
             by: "person",

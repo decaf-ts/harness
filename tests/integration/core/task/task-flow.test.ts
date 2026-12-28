@@ -4,10 +4,7 @@ import type { AgentProfileService } from "../../../../src/backend/core/studio/Ag
 import type { AgenticRunView } from "../../../../src/backend/core/agentic/types";
 import { TaskFlowService } from "../../../../src/backend/core/task/TaskFlowService";
 import { TaskRoutingService } from "../../../../src/backend/core/task/TaskRoutingService";
-import {
-  TaskRoutingError,
-  TaskTransitionError,
-} from "../../../../src/backend/core/task/errors";
+import { TaskTransitionError } from "../../../../src/backend/core/task/errors";
 import { bootScopingUnit, type ScopingUnit } from "../scoping/support";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -1383,9 +1380,17 @@ describe("TaskFlowService over a RAM adapter (integration)", () => {
     });
   });
 
-  it("r3-1: a route with wait true while the flow is wired is refused and stops nothing", async () => {
-    let workflowStarts = 0;
+  it("r3-1: a route with wait true goes through the flow and stops the old run", async () => {
+    runs.endOnCancel = true;
     let agentStarts = 0;
+    let workflowWait: boolean | undefined;
+    const secondAgent = await profiles.create({
+      name: "Second worker",
+      persona: "Works too.",
+      provider: "mock",
+      model: "mock-model",
+      tools: [],
+    });
     const routing = new TaskRoutingService({
       tasks: unit.tasks,
       profiles: {
@@ -1401,47 +1406,57 @@ describe("TaskFlowService over a RAM adapter (integration)", () => {
             rootAgentId: request.rootAgentId,
           };
         },
+        get: async (runId: string) => ({ runId, status: "running" }),
       },
       workflows: {
         get: async (id: string) => ({ id, name: "Flow" }),
-        run: async (id: string) => {
-          workflowStarts += 1;
-          return { id: `wf-run-${workflowStarts}`, status: "running", workflowId: id };
+        run: async (
+          id: string,
+          request: { wait?: boolean }
+        ) => {
+          workflowWait = request.wait;
+          return { id: "wf-run-1", status: "running", workflowId: id };
         },
         getRun: async (runId: string) => ({ id: runId, status: "running" }),
       },
       flow,
     });
-    const task = await taskWithAgent({ title: "Wait bypass" });
+    const task = await taskWithAgent({ title: "Wait through flow" });
     await flow.start(task.id, { by: "person" });
-    const refusedWorkflow = await rejection(
-      routing.route(task.id, {
-        target: "workflow",
-        workflowId: "wf-1",
-        wait: true,
-      })
-    );
-    expect(refusedWorkflow).toBeInstanceOf(TaskRoutingError);
-    expect(refusedWorkflow.code).toBe(400);
-    const refusedAgent = await rejection(
-      routing.route(task.id, {
-        target: "agent",
-        agentProfileId: agentId,
-        wait: true,
-        force: true,
-      })
-    );
-    expect(refusedAgent).toBeInstanceOf(TaskRoutingError);
-    expect(refusedAgent.code).toBe(400);
-    expect(workflowStarts).toBe(0);
-    expect(agentStarts).toBe(0);
-    expect(runs.cancels()).toHaveLength(0);
     expect(runs.active.has("run-1")).toBe(true);
-    const stored = await unit.tasks.get(task.id);
-    expect(stored.status).toBe("in_progress");
-    expect(stored.agentProfileId).toBe(agentId);
-    expect(stored.runId).toBe("run-1");
-    expect(stored.workflowId).toBeUndefined();
+    const routedAgent = await routing.route(task.id, {
+      target: "agent",
+      agentProfileId: secondAgent.id,
+      wait: true,
+    });
+    expect(agentStarts).toBe(0);
+    expect(routedAgent.status).toBe("routed");
+    expect(routedAgent.runId).toBe("run-2");
+    expect(runs.starts()[1].request?.wait).toBe(true);
+    expect(runs.cancels().map((call) => call.runId)).toContain("run-1");
+    expect(runs.active.has("run-1")).toBe(false);
+    const storedAgent = await unit.tasks.get(task.id);
+    expect(storedAgent.status).toBe("in_progress");
+    expect(storedAgent.agentProfileId).toBe(secondAgent.id);
+    expect(storedAgent.runId).toBe("run-2");
+    expect(storedAgent.holder).toBeDefined();
+
+    const routedWorkflow = await routing.route(task.id, {
+      target: "workflow",
+      workflowId: "wf-1",
+      wait: true,
+    });
+    expect(workflowWait).toBe(true);
+    expect(routedWorkflow.status).toBe("routed");
+    expect(routedWorkflow.runId).toBe("wf-run-1");
+    expect(runs.cancels().map((call) => call.runId)).toContain("run-2");
+    expect(runs.active.has("run-2")).toBe(false);
+    const storedWorkflow = await unit.tasks.get(task.id);
+    expect(storedWorkflow.status).toBe("todo");
+    expect(storedWorkflow.workflowId).toBe("wf-1");
+    expect(storedWorkflow.agentProfileId).toBeUndefined();
+    expect(storedWorkflow.runId).toBe("wf-run-1");
+    expect(storedWorkflow.holder).toBeUndefined();
   });
 
   it("r3-2: a refused wide workflow asks before anything is cancelled or written", async () => {

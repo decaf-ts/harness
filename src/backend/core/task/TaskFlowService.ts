@@ -79,10 +79,17 @@ export interface TaskOrder {
  * @category Tasks
  */
 export type TaskAssignTarget =
-  | { kind: "agent"; agentProfileId: string }
+  | {
+      kind: "agent";
+      agentProfileId: string;
+      /** Waits for the new run to finish before answering, as the start does. */
+      wait?: boolean;
+    }
   | {
       kind: "workflow";
       workflowId: string;
+      /** Runs with the other checks of the change, before the old run is cancelled or anything is written; a throw leaves the task as it was. */
+      check?: () => Promise<void>;
       /** Starts the workflow run and answers the run id to store on the task. */
       start: (task: TaskView) => Promise<{ runId: string }>;
     }
@@ -244,7 +251,7 @@ export class TaskFlowService extends Service {
 
   /**
    * @description Approve a task in review
-   * @summary Only from `in_review`; cancels a run still active, closes the task with a `status`
+   * @summary Only from `in_review` and with no open child; cancels a run still active, closes the task with a `status`
    * row in the thread and starts what waited.
    * @param {string} taskId - the task.
    * @param {TaskOrder & { note?: string }} order - who approves and an optional note.
@@ -272,12 +279,13 @@ export class TaskFlowService extends Service {
    * @description Give a task to an agent, a workflow or a chat, or take it away
    * @summary The only place that changes who has a task. In the queue of the task: it reads
    * the task and refuses a closed one; checks what may refuse (the agent exists, the open
-   * needs of an agent start, the human check of a wide agent); stops what the task had (an
-   * active run is cancelled, a claim not yet started is lost); writes the new route once,
+   * needs of an agent start, the human check of a wide agent, the check a workflow target
+   * gives); stops what the task had (an active run is cancelled, a claim not yet started is lost); writes the new route once,
    * with `runId` and `sessionId` clear, `todo` when the old status was `in_progress`,
    * `blocked` or `in_review`, and a new holder for an agent (the old one is gone); then starts
-   * an agent as {@link start}, runs the start given for a workflow or a chat and stores the
-   * run or session it answers. A refusal leaves the old route, run and holder as they were.
+   * an agent as {@link start} (waiting for its run when the target asks to), runs the start
+   * given for a workflow or a chat and stores the run or session it answers. A refusal
+   * leaves the old route, run and holder as they were.
    * @param {string} taskId - the task.
    * @param {TaskAssignTarget} target - the agent, workflow or chat to give it to, or `null` to unassign.
    * @param {TaskOrder} order - who asks and the human check.
@@ -369,6 +377,9 @@ export class TaskFlowService extends Service {
       await this.assertNoOpenNeeds(taskId, ...args);
       await this.checkApproval(order, runtime.approvalMode, approveOnce);
     }
+    if (target?.kind === "workflow" && target.check) {
+      await target.check();
+    }
     if (task.runId) {
       await this.cancelRun(task.runId, undefined, ...args);
     }
@@ -396,7 +407,13 @@ export class TaskFlowService extends Service {
     );
     if (!target) return this.deps.tasks.get(taskId, ...args);
     if (target.kind === "agent") {
-      return this.runStart(taskId, order, holder as string, ...args);
+      return this.runStart(
+        taskId,
+        order,
+        holder as string,
+        target.wait === true,
+        ...args
+      );
     }
     const fresh = await this.deps.tasks.get(taskId, ...args);
     if (target.kind === "workflow") {
@@ -420,7 +437,7 @@ export class TaskFlowService extends Service {
     order: TaskOrder & { force?: boolean },
     ...args: MaybeContextualArg<any>
   ): Promise<TaskView> {
-    return this.runStart(taskId, order, undefined, ...args);
+    return this.runStart(taskId, order, undefined, false, ...args);
   }
 
   private memoizedApproval(
@@ -488,6 +505,7 @@ export class TaskFlowService extends Service {
     taskId: string,
     order: TaskOrder & { force?: boolean },
     preclaimed: string | undefined,
+    wait: boolean,
     ...args: MaybeContextualArg<any>
   ): Promise<TaskView> {
     const task = await this.deps.tasks.get(taskId, ...args);
@@ -579,6 +597,7 @@ export class TaskFlowService extends Service {
             rootAgentId: fresh.agentProfileId!,
             prompt,
             label: fresh.title,
+            ...(wait ? { wait: true } : {}),
             ...(fresh.workspaceId ? { workspaceId: fresh.workspaceId } : {}),
             ...(fresh.requesterSessionId
               ? { parentSessionId: fresh.requesterSessionId }
@@ -1011,6 +1030,7 @@ export class TaskFlowService extends Service {
         `Task "${taskId}" cannot be approved from ${task.status}`
       );
     }
+    await this.deps.tasks.assertCompletable(taskId, ...args);
     if (task.runId) {
       await this.cancelRun(task.runId, undefined, ...args);
     }
@@ -1111,7 +1131,13 @@ export class TaskFlowService extends Service {
     for (const entry of claimed) {
       void this.follow(
         this.enqueueTask(entry.taskId, () =>
-          this.runStart(entry.taskId, { by: "program" }, entry.holder, ...args)
+          this.runStart(
+            entry.taskId,
+            { by: "program" },
+            entry.holder,
+            false,
+            ...args
+          )
         )
       );
     }

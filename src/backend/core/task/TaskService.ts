@@ -763,6 +763,30 @@ export class TaskService extends Service {
     return this.enqueue(() => this.transitionRow(id, target, ...args));
   }
 
+  /**
+   * @description Refuse closing a task while a child task is still open
+   * @summary The check {@link transition} applies before it writes `done`, exposed so the
+   * task flow can ask it before it stops a run.
+   * @param {string} id - task id.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @throws {TaskTransitionError} when a child task is neither done nor cancelled.
+   */
+  async assertCompletable(
+    id: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const openChildren = ((await this.tasks()
+      .select()
+      .execute(...args)) as Task[]).filter(
+      (row) => row.parentId === id && !TERMINAL.has(row.status)
+    );
+    if (openChildren.length) {
+      throw new TaskTransitionError(
+        `Task "${id}" has ${openChildren.length} open child task(s) and cannot be marked done`
+      );
+    }
+  }
+
   private async transitionRow(
     id: string,
     target: TaskStatus,
@@ -777,16 +801,7 @@ export class TaskService extends Service {
       );
     }
     if (nextStatus === "done") {
-      const openChildren = ((await this.tasks()
-        .select()
-        .execute(...args)) as Task[]).filter(
-        (row) => row.parentId === id && !TERMINAL.has(row.status)
-      );
-      if (openChildren.length) {
-        throw new TaskTransitionError(
-          `Task "${id}" has ${openChildren.length} open child task(s) and cannot be marked done`
-        );
-      }
+      await this.assertCompletable(id, ...args);
     }
     let waiting: TaskWaiting | undefined = current.waiting;
     let holder: string | undefined = current.holder;

@@ -103,16 +103,21 @@ const COMPUTER_ONLY_STATUSES: readonly TaskStatus[] = [
   "cancelled",
 ];
 
+/** Whether the request comes from a limited remote device. */
+function isLimitedDevice(headers?: ApprovalAccessHeaders): boolean {
+  const visitor = remoteVisitorOf({
+    headers: (headers ?? {}) as Record<string | symbol, unknown>,
+  });
+  return remoteVisitorIsLimited(visitor);
+}
+
 /** Refuses a limited remote device a status that stays on the computer. */
 function assertTasksComputerOnly(
   headers?: ApprovalAccessHeaders,
   status?: TaskStatus
 ): void {
   if (status && !COMPUTER_ONLY_STATUSES.includes(status)) return;
-  const visitor = remoteVisitorOf({
-    headers: (headers ?? {}) as Record<string | symbol, unknown>,
-  });
-  if (remoteVisitorIsLimited(visitor)) {
+  if (isLimitedDevice(headers)) {
     throw new InternalError(
       "This route is not open to a remote device",
       "ComputerOnlyError",
@@ -229,6 +234,9 @@ export class TaskController {
     const current = await tasks().get(id, this.context);
     if (target && target !== current.status) {
       assertTasksComputerOnly(headers, target);
+      if (current.status === "in_progress") {
+        assertTasksComputerOnly(headers, "in_progress");
+      }
     }
     let updated: TaskView | undefined;
     if (Object.keys(patch).length > 0) {
@@ -260,16 +268,22 @@ export class TaskController {
    * @summary Idempotent: repeating the same target returns the existing link
    * unless `force` is set. References are validated before anything starts, and
    * an agent with a wide mode asks for the human credential (`401` without it).
-   * A limited remote device may route to a chat, not to an agent or a workflow.
+   * A limited remote device may route to a chat, not to an agent, a workflow or
+   * a running task.
    */
   @Post(":id/route")
-  route(
+  async route(
     @Param("id") id: string,
     @Body() body: RouteTaskRequest,
     @Headers() headers?: ApprovalAccessHeaders
   ) {
     if (body?.target === "agent" || body?.target === "workflow") {
       assertTasksComputerOnly(headers, "in_progress");
+    } else if (body?.target === "chat" && isLimitedDevice(headers)) {
+      const current = await tasks().get(id, this.context);
+      if (current.status === "in_progress") {
+        assertTasksComputerOnly(headers, "in_progress");
+      }
     }
     return this.routing.route(
       id,
@@ -402,6 +416,12 @@ export class TaskController {
   ) {
     const target = (body?.status ?? "todo") as TaskStatus;
     assertTasksComputerOnly(headers, target);
+    if (isLimitedDevice(headers)) {
+      const current = await tasks().get(id, this.context);
+      if (current.status === "in_progress" && target !== current.status) {
+        assertTasksComputerOnly(headers, "in_progress");
+      }
+    }
     return withApprovalWaiting(
       await flow().move(
         id,

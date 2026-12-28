@@ -655,7 +655,7 @@ describe("agents plugin slice 1c: the callers", () => {
     const firstTask = await createTask("C24 task one");
     calls.length = 0;
     script("pbravo", {
-      text: "task first",
+      text: "task first\nSTATUS: DONE",
       finishReason: "stop",
       before: () => publishMidRun(taskAgent.id, "TASK_V2"),
     });
@@ -668,7 +668,7 @@ describe("agents plugin slice 1c: the callers", () => {
     expect(calls[0].system).not.toContain("TASK_V2");
     const secondTask = await createTask("C24 task two");
     calls.length = 0;
-    script("pbravo", { text: "task second", finishReason: "stop" });
+    script("pbravo", { text: "task second\nSTATUS: DONE", finishReason: "stop" });
     const routedAgain = await postJson<any>(
       `${base}/tasks/${secondTask.id}/route`,
       { target: "agent", agentProfileId: taskAgent.id, wait: true }

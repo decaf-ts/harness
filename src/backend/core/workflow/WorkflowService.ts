@@ -615,18 +615,7 @@ export class WorkflowService extends Service {
         if (error instanceof HarnessError && error.code === 404) return undefined;
         throw error;
       });
-      const presets = Service.get<PermissionPresetService>(
-        "harness-permissions"
-      );
-      let asked = false;
-      const approveOnce = async (): Promise<void> => {
-        if (asked) return;
-        await overrides.approve!();
-        asked = true;
-      };
-      for (const agent of Object.values(row.agents ?? {})) {
-        await presets.approveAgentStart(agent.approvalMode, approveOnce);
-      }
+      await this.askAgents(row.agents, overrides.approve);
     }
     const created = await this.runs().create(row, ...args);
     const active = this.beginRun(created.id);
@@ -1359,6 +1348,60 @@ export class WorkflowService extends Service {
   }
 
   /**
+   * @description Ask the human check of every wide agent of a workflow before a run starts
+   * @summary The check {@link run} applies before it creates a run: for each agent of the
+   * document whose mode is wider than the default, `approve` is asked once. Task routing
+   * calls it before a route stops what the task had, so a refused check changes nothing.
+   * @param {string} id - the workflow id.
+   * @param {function(): Promise<unknown>} approve - the human check; throws when it fails.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<void>} resolves when every agent of the workflow may start.
+   * @throws {WorkflowValidationError} when the workflow document is invalid.
+   */
+  async checkApproval(
+    id: string,
+    approve: () => Promise<unknown>,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const workflow = await this.row(id, ...args);
+    const validation = validateWorkflowDocument(workflow.document);
+    if (!validation.valid) {
+      throw new WorkflowValidationError(
+        `Workflow "${id}" is invalid and cannot run`,
+        validation.issues
+      );
+    }
+    const agents = await this.agentsOfDocument(
+      workflow.document,
+      undefined,
+      ...args
+    ).catch((error: unknown) => {
+      if (error instanceof HarnessError && error.code === 404) return undefined;
+      throw error;
+    });
+    await this.askAgents(agents, approve);
+  }
+
+  /** Asks the human check once for each agent of the workflow whose mode is wider than the default. */
+  private async askAgents(
+    agents: Record<string, WorkflowAgentSelection> | undefined,
+    approve: () => Promise<unknown>
+  ): Promise<void> {
+    const presets = Service.get<PermissionPresetService>(
+      "harness-permissions"
+    );
+    let asked = false;
+    const approveOnce = async (): Promise<void> => {
+      if (asked) return;
+      await approve();
+      asked = true;
+    };
+    for (const agent of Object.values(agents ?? {})) {
+      await presets.approveAgentStart(agent.approvalMode, approveOnce);
+    }
+  }
+
+  /**
    * @description What each agent of a document is, for a whole run
    * @summary Asks `AgentProfileService.runtimeOf` once for each agent, when the
    * run starts. The run keeps the answers, so a block after a pause, or after a
@@ -1373,14 +1416,22 @@ export class WorkflowService extends Service {
     run: WorkflowRun,
     ...args: MaybeContextualArg<any>
   ): Promise<Record<string, WorkflowAgentSelection>> {
+    return this.agentsOfDocument(run.document, run.state?.results, ...args);
+  }
+
+  private async agentsOfDocument(
+    document: WorkflowDocument,
+    results: Record<string, WorkflowBlockResult> | undefined,
+    ...args: MaybeContextualArg<any>
+  ): Promise<Record<string, WorkflowAgentSelection>> {
     const profiles = tryService<Pick<AgentProfileService, "runtimeOf">>(
       "harness-agent-profiles"
     );
     const agents: Record<string, WorkflowAgentSelection> = {};
     if (!profiles) return agents;
-    for (const node of run.document.nodes ?? []) {
+    for (const node of document.nodes ?? []) {
       if (node.kind !== "agent" || !node.agentId || agents[node.agentId]) continue;
-      if (run.state?.results?.[node.id]?.status === "succeeded") continue;
+      if (results?.[node.id]?.status === "succeeded") continue;
       const runtime = await profiles.runtimeOf(
         node.agentId,
         undefined,
