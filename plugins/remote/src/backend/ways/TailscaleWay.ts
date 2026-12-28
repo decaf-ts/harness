@@ -41,6 +41,9 @@ import {
 /** Longest wait for the serve command to say it is serving. */
 export const TAILSCALE_START_TIMEOUT_MS = 30_000;
 
+/** Longest wait for `tailscale up` to print its sign-in link. */
+export const TAILSCALE_LOGIN_TIMEOUT_MS = 15_000;
+
 /** Install link shown when the command is missing. */
 export const TAILSCALE_INSTALL_LINK = "https://tailscale.com/download";
 
@@ -155,12 +158,19 @@ function basePermissionMissing(): RemoteMissing {
   return {
     code: "permission",
     message: "Tailscale needs permission to serve from this user.",
-    instruction: "sudo tailscale set --operator=$USER",
+    command: "sudo tailscale set --operator=$USER",
   };
 }
 
+/** Only the official sign-in host is accepted as a sign-in link. */
 function authLinkOf(value: unknown): string | undefined {
-  return typeof value === "string" && /^https:\/\/[^\s]+$/.test(value) ? value : undefined;
+  if (typeof value !== "string" || !/^https:\/\/[^\s]+$/.test(value)) return undefined;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && url.hostname === "login.tailscale.com" ? value : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 function hostnameOf(value: unknown): string {
@@ -175,10 +185,11 @@ function addressOf(hostname: string, publicPort: number): string {
 
 /**
  * @description The Tailscale way: `tailscale serve` in the foreground with HTTPS
- * @summary It never installs Tailscale, never signs in, never runs `sudo`, and
- * never resets or turns off a serve configuration it did not create. A missing
- * program, sign-in, stopped tailscaled, HTTPS consent or operator permission
- * gives its own reason and the instruction that fixes it.
+ * @summary It never installs Tailscale, never runs `sudo` and never signs in by itself:
+ * `signIn` starts `tailscale up` only when the person asks, reads the link it prints and
+ * stops listening. It never resets or turns off a serve configuration it did not create.
+ * A missing program, sign-in, stopped tailscaled, HTTPS consent or operator permission
+ * gives its own reason and the command or phrase that fixes it.
  * @class TailscaleWay
  * @category Plugins
  */
@@ -237,8 +248,9 @@ export class TailscaleWay implements ConnectionWay {
       code: "command",
       message: "Tailscale is not installed.",
       link: TAILSCALE_INSTALL_LINK,
-      instruction: `Install Tailscale from ${TAILSCALE_INSTALL_LINK}`,
-      ...(command ? { command } : {}),
+      ...(command
+        ? { command }
+        : { instruction: `Install Tailscale from ${TAILSCALE_INSTALL_LINK}` }),
       ...(install ? { install: "tailscale" as const } : {}),
     };
   }
@@ -251,14 +263,96 @@ export class TailscaleWay implements ConnectionWay {
     };
   }
 
-  private missingLogin(authUrl?: string): RemoteMissing {
+  private loginCommand(operatorMissing: boolean): string {
+    return operatorMissing ? "sudo tailscale up" : "tailscale up";
+  }
+
+  private missingLogin(operatorMissing: boolean, authUrl?: string): RemoteMissing {
     return {
       code: "login",
       message: "Tailscale needs sign-in.",
-      instruction: "tailscale up",
-      command: "tailscale up",
+      command: this.loginCommand(operatorMissing),
       ...(authUrl ? { link: authUrl } : {}),
     };
+  }
+
+  private missingStopped(operatorMissing: boolean): RemoteMissing {
+    return {
+      code: "stopped",
+      message: "Tailscale is stopped.",
+      command: this.loginCommand(operatorMissing),
+    };
+  }
+
+  /** Whether the operator of tailscaled is not this user, so `up` needs `sudo`. */
+  private async operatorMissing(binary: string): Promise<boolean> {
+    const result = await this.run(binary, ["serve", "status", "--json"], 4_000);
+    const text = `${result.stdout}\n${result.stderr}`;
+    return permissionText(text) || result.code !== 0;
+  }
+
+  /**
+   * @description Starts the Tailscale login as this user and reads the sign-in link it prints
+   * @summary Runs `tailscale up` with the child environment and stops listening once the link
+   * is printed or the time limit passes. Called only when the person asks to sign in.
+   * @param {number} [timeoutMs] - longest wait for the link, in milliseconds.
+   * @return {Promise<string | undefined>} the official sign-in link, or undefined when none came.
+   * @method
+   */
+  signIn(timeoutMs: number = TAILSCALE_LOGIN_TIMEOUT_MS): Promise<string | undefined> {
+    const binary = this.findBinary();
+    if (!binary) return Promise.resolve(undefined);
+    return new Promise<string | undefined>((resolve) => {
+      let settled = false;
+      let output = "";
+      let child: ChildProcess;
+      const finish = (link?: string): void => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(link);
+      };
+      try {
+        child = spawn(binary, ["up"], {
+          stdio: ["ignore", "pipe", "pipe"],
+          shell: false,
+          windowsHide: true,
+          env: this.options.childEnvironment(),
+        });
+      } catch {
+        resolve(undefined);
+        return;
+      }
+      const timer = setTimeout(() => {
+        try {
+          child.kill("SIGKILL");
+        } catch {
+          // already gone
+        }
+        finish(undefined);
+      }, timeoutMs);
+      timer.unref?.();
+      const read = (chunk: Buffer): void => {
+        output = (output + chunk.toString("utf8")).slice(-OUTPUT_MAX);
+        const match = /https:\/\/login\.tailscale\.com\/[^\s"'<>]+/.exec(output);
+        if (!match) return;
+        const link = authLinkOf(match[0]);
+        if (!link) return;
+        try {
+          child.kill("SIGTERM");
+        } catch {
+          // already gone
+        }
+        finish(link);
+      };
+      child.stdout?.on("data", read);
+      child.stderr?.on("data", read);
+      child.once("error", () => finish(undefined));
+      child.once("close", () => {
+        const match = /https:\/\/login\.tailscale\.com\/[^\s"'<>]+/.exec(output);
+        finish(match ? authLinkOf(match[0]) : undefined);
+      });
+    });
   }
 
   /**
@@ -393,32 +487,36 @@ export class TailscaleWay implements ConnectionWay {
     if (!parsed) {
       if (/needs login|log in|not logged in/i.test(statusText)) {
         const match = /https:\/\/login\.tailscale\.com\/[^\s"'<>]+/.exec(statusText);
-        return { missing: this.missingLogin(match ? authLinkOf(match[0]) : undefined) };
+        return {
+          missing: this.missingLogin(
+            await this.operatorMissing(binary),
+            match ? authLinkOf(match[0]) : undefined
+          ),
+        };
       }
       const line = redactLine(status.stderr.split("\n").find((text) => text.trim()) ?? "");
       return {
         missing: {
           code: "status",
           message: line ? `Tailscale did not answer: ${line}` : "Tailscale did not answer.",
-          instruction: "tailscale status",
+          command: "tailscale status",
         },
       };
     }
     const backendState = typeof parsed.BackendState === "string" ? parsed.BackendState : "";
     if (backendState !== "Running") {
       if (backendState === "NeedsLogin") {
-        return { missing: this.missingLogin(authLinkOf(parsed.AuthURL)) };
+        return { missing: this.missingLogin(await this.operatorMissing(binary), authLinkOf(parsed.AuthURL)) };
       }
       return {
-        missing: {
-          code: "stopped",
-          message:
-            backendState === "Stopped" || backendState === "NoState"
-              ? "Tailscale is stopped."
-              : `Tailscale is not connected (${backendState || "unknown"}).`,
-          instruction: "tailscale up",
-          command: "tailscale up",
-        },
+        missing:
+          backendState === "Stopped" || backendState === "NoState"
+            ? this.missingStopped(await this.operatorMissing(binary))
+            : {
+                code: "stopped",
+                message: `Tailscale is not connected (${backendState || "unknown"}).`,
+                command: this.loginCommand(await this.operatorMissing(binary)),
+              },
       };
     }
     const hostname = hostnameOf(parsed.Self?.DNSName);
@@ -427,7 +525,7 @@ export class TailscaleWay implements ConnectionWay {
         missing: {
           code: "address",
           message: "Tailscale gave no address for this computer.",
-          instruction: "tailscale status",
+          command: "tailscale status",
         },
       };
     }
@@ -621,7 +719,7 @@ export class TailscaleWay implements ConnectionWay {
                   missing: {
                     code: "https",
                     message: "Tailscale needs permission to enable HTTPS.",
-                    link: candidate,
+                    ...(host === "login.tailscale.com" ? { link: candidate } : {}),
                     instruction: "Open the link to allow HTTPS, then start remote control again.",
                   },
                 },
