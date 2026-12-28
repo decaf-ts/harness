@@ -2894,12 +2894,6 @@
         "added_line": "adicionada",
         "removed_line": "removida"
       },
-      "artifact_console": {
-        "clear": "Limpar",
-        "clear_label": "Limpar consola",
-        "empty": "Ainda sem saída",
-        "resize": "Redimensionar consola"
-      },
       "chat_reasoning": {
         "streaming": "A pensar…",
         "title": "Raciocínio"

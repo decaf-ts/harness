@@ -7,7 +7,6 @@ import { join } from 'node:path';
 import { NgxMediaService } from '@decaf-ts/for-angular';
 import { DcfChatAgentStepComponent } from './chat-agent-step/chat-agent-step.component';
 import { DcfChatApprovalComponent } from './chat-approval/chat-approval.component';
-import { DcfChatArtifactEditorComponent } from './chat-artifact-editor/chat-artifact-editor.component';
 import { DcfHarnessChatCodeBlockComponent } from '@decaf-ts/harness-core/ui';
 import { DcfChatNestedAgentComponent } from './chat-nested-agent/chat-nested-agent.component';
 import { DcfChatNotificationComponent } from './chat-notification/chat-notification.component';
@@ -102,9 +101,5 @@ describe('agent chat icons resolve to existing sprite symbols', () => {
     expect(symbols(host)).toContain('tabler-check');
     expect(symbols(host)).not.toContain('tabler-copy');
     expect(host.querySelector('button')?.textContent).toContain('component.agent.codeBlock.copied');
-  });
-
-  it('artifact editor image empty state shows the photo icon', () => {
-    expect(symbols(mount(DcfChatArtifactEditorComponent, { kind: 'image' }).nativeElement)).toContain('tabler-photo');
   });
 });

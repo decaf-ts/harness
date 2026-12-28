@@ -27,37 +27,6 @@ No `tests/parity` or `tests/fixtures` file leaves: none names these parts.
   - Imported by: its own stories and specs, and `src/ui/testing/fallback-pipe.spec.ts`; the files plugin entry exports it, and the chat plugin does not import that entry.
   - Leaves with it: its export line in `plugins/files/src/ui/public-api.ts`; the `file composer` case and import of `src/ui/testing/fallback-pipe.spec.ts`; `at-file-composer` in `COMPONENTS` and the composer assertions of C5 and C6 in `tests/unit/frontend/harness-ui/at-file-migration.test.ts`; its path in the `frozen` list of C12 (`tests/unit/structure/chat-move.test.ts`); the mentions in `README.md`, `plugins/files/README.md`, `plugins/files/workdocs/4-Description.md`, `workdocs/5-HowToUse.md` and the README of `at-file-dock` and `at-file-picker`; the doc comment of `AtFileService`. No i18n key.
 
-### Step 5 - the artifact panel
-
-- `src/ui/agent/components/chat-artifact`
-  - For: Artifact panel shell.
-  - Imported by: `index.ts`.
-  - Leaves with it: `tests/unit/frontend/harness-ui/b8-standards.test.ts`.
-- `src/ui/agent/components/chat-artifact-console`
-  - For: Resizable console output of an artifact.
-  - Imported by: `index.ts`.
-  - Leaves with it: `tests/unit/frontend/harness-ui/b13-standards.test.ts`.
-- `src/ui/agent/components/chat-artifact-document`
-  - For: Document viewer of an artifact. Imports `chat-artifact-skeleton`: delete both in the same step.
-  - Imported by: `index.ts`.
-  - Leaves with it: `tests/unit/frontend/harness-ui/b8-standards.test.ts`.
-- `src/ui/agent/components/chat-artifact-editor`
-  - For: Editor of text, code and sheet artifacts.
-  - Imported by: `chat-icons-sprite.spec.ts`, `index.ts`.
-  - Leaves with it: `tests/unit/frontend/harness-ui/b8-standards.test.ts`; its cases in `chat-icons-sprite.spec.ts`.
-- `src/ui/agent/components/chat-artifact-skeleton`
-  - For: Loading placeholder of an artifact.
-  - Imported by: `chat-artifact-document`, `index.ts`.
-  - Leaves with it: `tests/unit/frontend/harness-ui/b13-standards.test.ts`.
-- `src/ui/agent/components/chat-artifact-toolbar`
-  - For: Selector of the artifact kind.
-  - Imported by: `index.ts`.
-  - Leaves with it: `tests/unit/frontend/harness-ui/b13-standards.test.ts`.
-- `src/ui/agent/components/chat-artifact-version-footer`
-  - For: Version navigation of an artifact.
-  - Imported by: `index.ts`.
-  - Leaves with it: `tests/unit/frontend/harness-ui/b13-standards.test.ts`.
-
 ### Step 6 - message parts and demo tools no screen draws
 
 - `src/ui/agent/components/chat-agent-step`

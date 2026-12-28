@@ -11,10 +11,6 @@ const BASE_COMMIT = "11ac144";
 const B13_FOLDERS = [
   "src/ui/agent/components/chat-agent-step",
   "src/ui/agent/components/chat-approval",
-  "src/ui/agent/components/chat-artifact-console",
-  "src/ui/agent/components/chat-artifact-skeleton",
-  "src/ui/agent/components/chat-artifact-toolbar",
-  "src/ui/agent/components/chat-artifact-version-footer",
 ];
 
 const BEM_RE = /(?<![\w-])[A-Za-z][\w-]*(?:__|--)[\w-]+/;
@@ -167,27 +163,12 @@ describe("batch B13 standards", () => {
         });
       }
     }
-    const consoleTheme = read("src/ui/agent/components/chat-artifact-console/theme.ts");
-    expect(consoleTheme).not.toMatch(/level:\s*'[^']*\bopacity-/);
   });
 
   it("keeps dark accents on the AA-safe primary-300 step and variant slots non-duplicated", () => {
     for (const file of scopedFiles().filter((candidate) => candidate.endsWith("/theme.ts"))) {
       expect({ file, failing: /\bprimary-400\b/.test(read(file)) }).toEqual({ file, failing: false });
     }
-    expect(read("src/ui/agent/components/chat-artifact-toolbar/theme.ts")).toContain(
-      "border-[var(--dcf-harness-color-primary)]"
-    );
-    expect(
-      read("src/ui/agent/components/chat-artifact-console/theme.ts").match(/focus-visible:outline-\[var\(--dcf-harness-alias-border-focus\)\]/g) ?? []
-    ).toHaveLength(2);
-    const skeleton = read("src/ui/agent/components/chat-artifact-skeleton/theme.ts");
-    expect(skeleton).toContain("full: 'flex min-h-48 gap-2");
-    expect(skeleton).toContain("inline: 'flex gap-2'");
-    expect(skeleton).toMatch(/variant:\s*\{\s*full: 'flex-col',\s*inline: 'items-center',?\s*\}/);
-    expect(read("src/ui/agent/components/chat-artifact-skeleton/chat-artifact-skeleton.component.html")).toContain(
-      'data-variant'
-    );
   });
 
   it("keeps tests and component specs free of the removed B13 class hooks", () => {

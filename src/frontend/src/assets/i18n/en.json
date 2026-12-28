@@ -2894,12 +2894,6 @@
         "added_line": "added",
         "removed_line": "removed"
       },
-      "artifact_console": {
-        "clear": "Clear",
-        "clear_label": "Clear console",
-        "empty": "No output yet",
-        "resize": "Resize console"
-      },
       "chat_reasoning": {
         "streaming": "Thinking…",
         "title": "Reasoning"

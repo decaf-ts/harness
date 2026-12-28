@@ -9,9 +9,6 @@ const ROOT = path.resolve(__dirname, "../../../..");
 const BASE_COMMIT = "11ac144";
 
 const B8_FOLDERS = [
-  "src/ui/agent/components/chat-artifact",
-  "src/ui/agent/components/chat-artifact-document",
-  "src/ui/agent/components/chat-artifact-editor",
   "src/ui/agent/components/chat-attachment-part",
   "plugins/chat/src/ui/components/attachment-preview",
   "src/ui/agent/components/chat-tool-orders",
