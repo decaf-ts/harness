@@ -140,7 +140,7 @@ SESSION_ID=$(printf '%s' "$created" | python3 -c 'import json,sys; d=json.load(s
 OLD_ID=$(cat "$DATA/app/current") || fail "install" "app/current is missing"
 [ -f "$DATA/app/$OLD_ID/server/start.mjs" ] || fail "install" "app/current names an incomplete folder"
 stop_app
-ok - install
+ok "install"
 
 # Update: a newer package with one packed plugin changed.
 sudo DEBIAN_FRONTEND=noninteractive apt-get install -y "./$DEB2" >/tmp/apt-deb2.log 2>&1 ||
@@ -162,7 +162,7 @@ if not any((row.get("sessionId") or row.get("id")) == wanted for row in rows):
     raise SystemExit(f"conversation {wanted} is gone")
 ' || fail "update keeps the data" "the conversation was lost"
 stop_app
-ok - update keeps the data
+ok "update keeps the data"
 
 # A newer package that cannot install: the older complete code starts and the log says why.
 sudo DEBIAN_FRONTEND=noninteractive apt-get install -y "./$DEB3" >/tmp/apt-deb3.log 2>&1 ||
@@ -174,7 +174,7 @@ port=$(wait_port) || fail "update that fails uses the older code" "the app did n
 grep -Fq "The new version could not be prepared" "$LOG" || fail "update that fails uses the older code" "the log does not say why"
 grep -Fq "starting the previous version $NEW_ID" "$LOG" || fail "update that fails uses the older code" "the log does not name the older version"
 stop_app
-ok - update that fails uses the older code
+ok "update that fails uses the older code"
 
 # The rule taken away: the app opens, the application notice route says so and the log has the same line.
 sudo apparmor_parser -R "$RULE" >/dev/null 2>&1 || true
@@ -199,7 +199,7 @@ done
 [ "$found" -eq 1 ] || fail "isolation refused is said and the app opens" "the log has no isolation notice"
 [ "$(grep -Fc "$EXPECTED_NOTICE" "$LOG")" -eq 1 ] || fail "isolation refused is said and the app opens" "the notice is not one line in the log"
 stop_app
-ok - isolation refused is said and the app opens
+ok "isolation refused is said and the app opens"
 
 # Purge: nothing of the package and no rule left, the folders of door 2 untouched.
 # Put the rule back first so the purge itself has to unload and remove it.
@@ -218,4 +218,4 @@ done
 if loaded; then fail "purge keeps the data and leaves no rule" "the profile is still loaded"; fi
 after=$(snapshot)
 [ "$before" = "$after" ] || fail "purge keeps the data and leaves no rule" "the folders of door 2 changed"
-ok - purge keeps the data and leaves no rule
+ok "purge keeps the data and leaves no rule"

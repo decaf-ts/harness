@@ -186,7 +186,7 @@ Proof: run smoke | ok - start with the computer follows the setting
 **C43** - What a close does, for the 4 pairs of close to tray and tray present: hide only with both, else quit; the same table decides if `--hidden` shows a window (AC 34, 35)
 Proof: run rust | tray::tests::hides_only_when_it_can_come_back ... ok
 
-**C49** - On a session bus with a stand-in for the tray: closing hides the window and the server answers; a second launch shows the same window with the text typed in the page still there; "Quit" of the tray leaves 0 processes. With no stand-in, closing ends the app; with close to tray off too (AC 34)
+**C49** - On a session bus with a stand-in for the tray: closing hides the window and the server answers; a hidden window stays hidden when the tray host leaves (no auto-show); opening from the tray, "Try again" or a second launch shows the window again (the second launch keeps the page and its text as it was); "Quit" of the tray leaves 0 processes. With no stand-in, closing ends the app; with close to tray off too (AC 34)
 Proof: run smoke | ok - close hides, comes back and quits
 
 **C44** - With the server killed, the opening window comes back in the failure state with the log, and "Try again" opens the main window with the same settings (AC 36)

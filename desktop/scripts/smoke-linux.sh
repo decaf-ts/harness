@@ -204,6 +204,41 @@ dm.Event(qid, "clicked", dbus.String("", variant_level=1), 0)
 print("quit clicked")
 EOF
 
+cat > "$TOOLS/trayopen.py" <<'EOF'
+import dbus, sys
+log = sys.argv[1]
+sender = path = None
+for line in open(log):
+    if line.startswith("item:"):
+        sender, path = line.strip()[5:].split("|", 1)
+if not sender:
+    print("no tray item registered")
+    sys.exit(1)
+bus = dbus.SessionBus()
+obj = bus.get_object(sender, path)
+props = dbus.Interface(obj, dbus.PROPERTIES_IFACE)
+menu_path = props.Get("org.kde.StatusNotifierItem", "Menu")
+menu = bus.get_object(sender, menu_path)
+dm = dbus.Interface(menu, "com.canonical.dbusmenu")
+layout = dm.GetLayout(0, -1, [])
+def find(node):
+    id_, data, children = node
+    label = str(data.get("label", ""))
+    if "Open" in label or "Abrir" in label:
+        return id_
+    for child in children:
+        found = find(child)
+        if found is not None:
+            return found
+    return None
+oid = find(layout[1])
+if oid is None:
+    print("open item not found")
+    sys.exit(1)
+dm.Event(oid, "clicked", dbus.String("", variant_level=1), 0)
+print("open clicked")
+EOF
+
 cat > "$TOOLS/fixture-start.mjs" <<'EOF'
 import http from "node:http";
 import fs from "node:fs";
@@ -228,6 +263,11 @@ if (process.env.FIXTURE_LOG_SECRETS === "1") {
   process.stderr.write("API_KEY = fixture-eq-secret\n");
   process.stderr.write("https://fixture-token@example.com/path\n");
   process.stderr.write("TOKENIZER_PATH=/x\n");
+  process.stderr.write("Cookie: session=fixture-cookie-secret\n");
+  process.stderr.write("PASSWD=fixture-passwd-secret\n");
+  process.stderr.write("cli --api-key fixture-option-secret now\n");
+  process.stderr.write('{\\"apiKey\\":\\"fixture-escaped-secret\\"}\n');
+  process.stderr.write("Error: Unknown key: fixture-reason-word\n");
 }
 const closeToTray = env("FIXTURE_CLOSE_TO_TRAY", "true") === "true";
 const startWithComputer = env("FIXTURE_START_WITH_COMPUTER", "false") === "true";
@@ -1065,9 +1105,13 @@ check_c28() {
   [ -z "$(splash_window_id)" ] || fail "the opening window is still there"
   # The log is masked and keeps the tokenizer name.
   log_has "$env" "TOKENIZER_PATH=/x" || fail "TOKENIZER_PATH was changed in the log"
-  for secret in fixture-secret-xyz Zml4dHVyZS1iYXNpYy1zZWNyZXQ= fixture-x-key-secret fixture-json-secret fixture-eq-secret fixture-token; do
+  log_has "$env" "Error: Unknown key: fixture-reason-word" ||
+    fail "the error reason word was masked in the log: $(grep -F 'Unknown key' "$env/state/decaf-harness/log/desktop.log" | tail -1)"
+  for secret in fixture-secret-xyz Zml4dHVyZS1iYXNpYy1zZWNyZXQ= fixture-x-key-secret fixture-json-secret fixture-eq-secret fixture-token fixture-cookie-secret fixture-passwd-secret fixture-option-secret fixture-escaped-secret; do
     if log_has "$env" "$secret"; then fail "a secret reached the log file: $secret"; fi
   done
+  log_has "$env" "cli --api-key *** now" || fail "the --api-key option value was not masked"
+  log_has "$env" '{\"apiKey\":\"***\"}' || fail "the escaped JSON secret was not masked"
   local mode
   mode="$(stat -c '%a' "$env/state/decaf-harness/log/desktop.log" 2>/dev/null || true)"
   [ "$mode" = "600" ] || fail "log mode is $mode instead of 600"
@@ -1150,6 +1194,29 @@ check_c29() {
   [ "$(state_count 'loaded:' "$env2")" = "1" ] || fail "mixed launch with bus loaded the page again"
   stop_app
   wait_no_servers "$env2" 15 || fail "no-bus server left after quit"
+
+  # Opening the app again while it is closing: the new launch waits for the
+  # old one to end and starts normally, never showing a dying window.
+  local env3="$RUN/c29quitting"
+  prepare_fixture_env "$env3"
+  start_fixture_app "$env3" "$env3/app.out" "$env3/app.err" 1 FIXTURE_STOP_DELAY_MS=4000
+  wait_main_loaded "$env3" 30 || fail "quitting check: first instance did not load"
+  local old_pid="$APP"
+  local old_wid
+  old_wid="$(main_window_id)"
+  python3 "$TOOLS/xclose.py" "$old_wid"
+  wait_until 5 window_unmapped "$old_wid" || fail "quitting check: the closing window did not hide"
+  sleep 0.2
+  start_fixture_app "$env3" "$env3/second.out" "$env3/second.err" 1
+  local second_pid="$APP"
+  wait_until 20 loaded_at_least "$env3" 2 ||
+    fail "second launch during closing did not start normally; state: $(cat "$env3/fixture-state.txt" 2>/dev/null | tr '\n' ' ')"
+  wait_until 10 app_dead "$old_pid" || true
+  kill -0 "$second_pid" 2>/dev/null || fail "the second launch ended while the first was closing"
+  wait_until 15 main_window_mapped || fail "the second launch opened no window"
+  [ "$(server_count "$env3")" = "1" ] || fail "quitting check: server count is $(server_count "$env3")"
+  stop_app
+  wait_no_servers "$env3" 15 || fail "quitting check: server left after quit"
   ok "$TITLE"
 }
 
@@ -1336,15 +1403,15 @@ check_c31_c32() {
     fail "a blob: download did not reach the downloads folder: $(ls -la "$downloads" 2>/dev/null | tr '\n' ' ')"
   [ "$(cat "$downloads/blob-download.txt")" = "blob-download-content" ] || fail "blob download content is wrong"
 
-  # A new window of the app's own origin opens in the main window, with its
-  # size and rules, never in a tiny library window.
+  # A new window of the app's own origin is ignored: never a tiny library
+  # window, and never replacing the page the person is in.
   click_window "$wid" 110 358
-  wait_until 20 state_has "same-window:" "$env" || fail "a same-origin new window did not open"
-  local same width
-  same="$(grep '^same-window:' "$env/fixture-state.txt" | tail -1)"
-  width="${same#same-window:}"
-  width="${width%x*}"
-  [ "$width" -ge 600 ] || fail "a same-origin new window opened in a ${width}px window instead of the main one"
+  sleep 1.2
+  if state_has "same-window:" "$env"; then
+    fail "a same-origin new window replaced the page of the main window"
+  fi
+  [ "$(state_count 'loaded:' "$env")" = "1" ] ||
+    fail "the main window reloaded after a same-origin new window"
   [ -n "$(main_window_id)" ] || fail "the main window disappeared after the app's link"
   stop_app
   wait_no_servers "$env" 15 || fail "server left after quit"
@@ -1437,6 +1504,81 @@ check_c42() {
   [ "$main_seen" = "1" ] || fail "a hidden start without a tray stayed with no window"
   stop_app
   wait_no_servers "$env4" 15 || fail "server left after hidden no-tray quit"
+
+  # A second launch during a hidden start turns it into a normal one: the
+  # opening window appears while the start waits, then the main window.
+  local env5="$RUN/c42hiddensecond"
+  prepare_fixture_env "$env5"
+  start_tray "$env5"
+  start_fixture_app "$env5" "$env5/app.out" "$env5/app.err" 1 \
+    FIXTURE_CLOSE_TO_TRAY=true FIXTURE_SETTINGS_DELAY_MS=5000 -- --hidden
+  wait_until 20 state_has "port:" "$env5" || fail "hidden second-launch check did not start the server"
+  sleep 0.3
+  if splash_mapped || main_window_mapped; then
+    fail "a second launch check saw a window before the second launch"
+  fi
+  timeout 15 env XDG_DATA_HOME="$env5/data" XDG_CONFIG_HOME="$env5/config" \
+    XDG_CACHE_HOME="$env5/cache" XDG_STATE_HOME="$env5/state" HOME="$env5/home" \
+    DECAF_HARNESS_RESOURCES="$env5/resources" \
+    FIXTURE_STATE="$env5/fixture-state.txt" "$BIN" > "$env5/second.out" 2> "$env5/second.err"
+  [ $? -eq 0 ] || fail "second launch during hidden start exited with $?"
+  deadline=$(( $(date +%s) + 15 )) splash_seen=0 main_seen=0
+  while [ "$(date +%s)" -lt "$deadline" ]; do
+    if splash_mapped; then splash_seen=1; fi
+    if main_window_mapped; then main_seen=1; break; fi
+    sleep 0.05
+  done
+  [ "$splash_seen" = "1" ] || fail "a second launch during a hidden start showed no opening window"
+  [ "$main_seen" = "1" ] || fail "a hidden start turned normal by a second launch showed no main window"
+  stop_app
+  wait_no_servers "$env5" 15 || fail "server left after hidden second-launch quit"
+  stop_tray
+  wait_until 10 watcher_gone || true
+
+  # "Open" in the tray during a hidden start also turns it into a normal one.
+  local env6="$RUN/c42hiddenopen"
+  prepare_fixture_env "$env6"
+  start_tray "$env6"
+  start_fixture_app "$env6" "$env6/app.out" "$env6/app.err" 1 \
+    FIXTURE_CLOSE_TO_TRAY=true FIXTURE_SETTINGS_DELAY_MS=5000 -- --hidden
+  wait_until 20 state_has "port:" "$env6" || fail "hidden tray-open check did not start the server"
+  wait_until 10 tray_item_registered "$env6" || fail "hidden tray-open check made no tray icon"
+  sleep 0.3
+  python3 "$TOOLS/trayopen.py" "$env6/tray.log" >/dev/null || fail "could not click Open in the tray menu"
+  deadline=$(( $(date +%s) + 15 )) splash_seen=0 main_seen=0
+  while [ "$(date +%s)" -lt "$deadline" ]; do
+    if splash_mapped; then splash_seen=1; fi
+    if main_window_mapped; then main_seen=1; break; fi
+    sleep 0.05
+  done
+  [ "$splash_seen" = "1" ] || fail "Open in the tray during a hidden start showed no opening window"
+  [ "$main_seen" = "1" ] || fail "a hidden start turned normal by Open in the tray showed no main window"
+  stop_app
+  wait_no_servers "$env6" 15 || fail "server left after hidden tray-open quit"
+  stop_tray
+  wait_until 10 watcher_gone || true
+
+  # A hidden start that fails, then "Try again": the main window is shown.
+  local env7="$RUN/c42hiddenretry"
+  prepare_fixture_env "$env7"
+  start_tray "$env7"
+  start_fixture_app "$env7" "$env7/app.out" "$env7/app.err" 1 \
+    FIXTURE_CLOSE_TO_TRAY=true FIXTURE_SETTINGS_DELAY_MS=5000 -- --hidden
+  wait_until 20 state_has "port:" "$env7" || fail "hidden retry check did not start the server"
+  local port7
+  port7="$(grep '^port:' "$env7/fixture-state.txt" | tail -1 | cut -d: -f2)"
+  node -e 'fetch(process.argv[1]).catch(()=>{})' "http://127.0.0.1:$port7/exit" 2>/dev/null || true
+  wait_until 10 splash_mapped || fail "a hidden start that failed showed no opening window"
+  wait_until 10 splash_expanded || fail "the opening window did not open the details after the hidden start failed"
+  wait_until 10 log_has "$env7" "server ended" || fail "hidden start failure reason missing from log"
+  press_retry || fail "cannot press Try again after a hidden start failed"
+  wait_until 20 main_window_mapped || fail "Try again after a hidden start failed left the main window hidden"
+  wait_until 10 loaded_at_least "$env7" 1 || fail "Try again after a hidden start did not load the page"
+  app_alive || fail "the app ended after Try again on a hidden start"
+  stop_app
+  wait_no_servers "$env7" 15 || fail "server left after hidden retry quit"
+  stop_tray
+  wait_until 10 watcher_gone || true
   ok "$TITLE"
 }
 
@@ -1690,8 +1832,10 @@ check_tray_follows() {
   APP=""
   wait_until 10 no_servers_in "$env" || fail "server left after close with no tray host"
 
-  # A tray host that disappears while the window is hidden brings the window
-  # back (no icon could bring it back).
+  # A tray host that disappears while the window is hidden does not bring
+  # the window back: a window the person hid never comes back by itself.
+  # When the host returns, "Open" in the tray shows it; closing with no tray
+  # host quits.
   local env2="$RUN/traygone"
   prepare_fixture_env "$env2"
   start_tray "$env2"
@@ -1703,9 +1847,29 @@ check_tray_follows() {
   wait_until 10 window_unmapped "$wid2" || fail "closing did not hide with tray host"
   stop_tray
   wait_until 10 watcher_gone || true
+  sleep 1.5
+  if window_mapped "$wid2"; then
+    fail "a hidden window came back by itself when the tray host left"
+  fi
+  app_alive || fail "the hidden app ended when the tray host left"
+  [ "$(server_count "$env2")" = "1" ] || fail "server stopped when the tray host left"
+  # The tray host comes back: the icon is made again and its Open shows the
+  # hidden window.
+  mv "$env2/tray.log" "$env2/tray-first.log" 2>/dev/null || true
+  start_tray "$env2"
+  wait_until 10 tray_item_registered "$env2" ||
+    fail "no tray icon was made when the tray host returned"
+  sleep 1
+  local open_out
+  open_out="$(python3 "$TOOLS/trayopen.py" "$env2/tray.log" 2>&1)" ||
+    fail "could not click Open in the tray menu: $open_out"
   wait_until 10 window_mapped "$wid2" ||
-    fail "the window stayed hidden with no tray host to bring it back"
-  python3 "$TOOLS/xclose.py" "$wid2"
+    fail "Open in the tray did not show the hidden window after the host returned"
+  stop_tray
+  wait_until 10 watcher_gone || true
+  sleep 0.5
+  [ -n "$(main_window_id)" ] || fail "the visible main window went away with the tray host"
+  python3 "$TOOLS/xclose.py" "$(main_window_id)"
   wait_until 10 app_dead || fail "closing with no tray host did not end the app"
   wait "$APP" 2>/dev/null || true
   APP=""

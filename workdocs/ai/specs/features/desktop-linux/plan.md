@@ -124,6 +124,7 @@ stateDiagram-v2
     Failed --> Preparing : Try again
     Failed --> [*] : Close
     Open --> Hidden : close, with close to tray
+    Hidden --> Hidden : tray host leaves, stays hidden
     Hidden --> Open : tray or second launch
     Open --> Failed : server ended by itself
     Open --> [*] : quit
@@ -284,7 +285,7 @@ The person chooses if it stays in the tray and if it starts with the computer.
 33. WHEN the person changes one of them THEN the server SHALL store it and the shell SHALL follow it with no restart
     - start with the computer on -> an entry in `${XDG_CONFIG_HOME:-~/.config}/autostart`; off -> no entry
 34. WHEN the person closes the window THEN the system SHALL hide it if close to tray is on and the desktop shows tray icons, else end the app
-    - hidden -> the agents go on; "Open" in the tray or a second launch -> the window, with the page as it was; "Quit" in the tray -> criterion 24
+    - hidden -> the agents go on; a window the person hid never comes back by itself (when the tray host leaves, the app stays hidden); "Open" in the tray or a second launch -> the window, with the page as it was; "Quit" in the tray -> criterion 24; closing while there is no tray quits
 35. WHEN the app starts with the computer THEN the system SHALL stay in the tray with no window, if closing would hide it; else it SHALL open
 36. WHEN the server ends by itself with the app open THEN the system SHALL show the opening window in its failure state, with the log
 
