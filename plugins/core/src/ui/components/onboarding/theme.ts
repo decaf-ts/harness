@@ -9,16 +9,18 @@
 export interface IHarnessOnboardingTheme {
   /** The page: the whole window over the shell, always dark, scrolling inside when taller than the window. */
   readonly page: string;
-  /** Centred column of brand, card and footer, at least as tall as the page. */
+  /** Centred column of brand, card and footer, aligned to the same top in the three steps. */
   readonly pageInner: string;
-  /** Brand inside the card, above the step bar: logo over the name, centred; one line when the window is low. */
+  /** Brand inside the card, above the step bar: logo over the name, centred; one line in all steps when the window is low or narrow. */
   readonly brand: string;
-  /** Logo of the brand: 56 px; 32 px in the one-line brand. */
+  /** Logo of the brand: 56 px; 32 px in the one-line brand of a short window. */
   readonly brandLogo: string;
   /** Name of the brand: 24 px, semibold. */
   readonly brandName: string;
   /** Card that holds the wizard. */
   readonly card: string;
+  /** Wrapper of the spinner shown in the card while the window decides and the steps load. */
+  readonly loading: string;
   /** Language and theme below the card. */
   readonly footer: string;
   /** Small clear button of the footer. */
@@ -37,18 +39,20 @@ export interface IHarnessOnboardingTheme {
   readonly statusBusy: string;
   /** Wrapper of the alert shown when the end of the onboarding could not be stored. */
   readonly endError: string;
+  /** Wrapper of the alert shown when a language choice could not be stored. */
+  readonly languageError: string;
 }
 
 /** Class map of the onboarding window. */
 export const harnessOnboardingTheme = {
   page: "dcf-palette-dark fixed inset-0 overflow-y-auto bg-[var(--dcf-harness-bg)] text-[var(--dcf-harness-fg)] [color-scheme:dark]",
-  pageInner: "flex min-h-dvh flex-col items-center justify-center gap-4 px-4 py-8",
+  pageInner: "flex min-h-dvh flex-col items-center gap-4 px-4 py-8",
   brand:
-    "m-0 mb-7 flex flex-col items-center justify-center gap-3 text-[var(--dcf-harness-fg)] [@media(max-height:880px)]:flex-row [@media(max-height:880px)]:gap-2 [@media(max-height:940px)]:group-has-[[data-testid=onboarding-plugins]]:flex-row [@media(max-height:940px)]:group-has-[[data-testid=onboarding-plugins]]:gap-2",
-  brandLogo:
-    "size-14 shrink-0 [@media(max-height:880px)]:size-8 [@media(max-height:940px)]:group-has-[[data-testid=onboarding-plugins]]:size-8",
+    "m-0 mb-7 flex flex-col items-center justify-center gap-3 text-[var(--dcf-harness-fg)] [@media(max-height:880px)]:flex-row [@media(max-height:880px)]:gap-2",
+  brandLogo: "size-14 shrink-0 [@media(max-height:880px)]:size-8",
   brandName: "text-2xl font-semibold leading-6",
-  card: "group w-full max-w-[42.5rem] rounded-xl border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-card-background)] p-5 sm:p-7 [box-shadow:var(--dcf-harness-shadow-theme-sm)]",
+  card: "w-full max-w-[42.5rem] rounded-xl border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-card-background)] p-5 sm:p-7 [box-shadow:var(--dcf-harness-shadow-theme-sm)]",
+  loading: "flex items-center justify-center py-10",
   footer: "flex flex-wrap items-center justify-center gap-1 text-xs text-[var(--dcf-harness-fg-muted)]",
   footerButton:
     "dcf-button inline-flex h-[calc(var(--dcf-control-height)-0.5rem)] cursor-pointer items-center justify-center gap-1 rounded-md border-0 bg-transparent px-2 text-xs font-normal normal-case! text-[var(--dcf-harness-fg-muted)] transition-colors hover:bg-transparent motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:focus-visible:ring-primary-tint focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900",
@@ -59,6 +63,7 @@ export const harnessOnboardingTheme = {
   statusOk: "text-[var(--dcf-harness-color-text-success)]",
   statusBusy: "text-[var(--dcf-harness-fg-muted)]",
   endError: "mt-4",
+  languageError: "w-full max-w-[42.5rem]",
 } as const satisfies IHarnessOnboardingTheme;
 
 /** Theme of the library wizard: only the slots the design fixes; the others keep the default. */

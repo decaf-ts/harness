@@ -6,7 +6,7 @@
  * block of each manifest also while the plugin is off. Moving a switch changes only the choice; Next calls
  * {@link complete}, which asks the server for one plugin at a time and keeps the page if one is refused.
  */
-import { Injectable, computed, inject, signal } from "@angular/core";
+import { Injectable, computed, effect, inject, signal, untracked } from "@angular/core";
 import { TranslateService } from "@ngx-translate/core";
 import { ONBOARDING_DONE } from "../../shared/constants/general";
 import { HarnessPreferencesService } from "../preferences/harness-preferences.service";
@@ -15,6 +15,7 @@ import type {
   HarnessPluginOnboardingText,
   HarnessPluginOnboardingView,
 } from "../services/notices.service";
+import { DcfHarnessOnboardingService } from "./onboarding.service";
 import type { OnboardingStepStatus } from "./types";
 
 /** Direction of a plugin change: turned on or turned off. */
@@ -56,6 +57,21 @@ export class DcfHarnessOnboardingPluginsService {
   private readonly notices = inject(DcfHarnessNoticesService);
   private readonly preferences = inject(HarnessPreferencesService);
   private readonly translate = inject(TranslateService, { optional: true });
+  private readonly onboarding = inject(DcfHarnessOnboardingService, { optional: true });
+  private lastOpening = -1;
+
+  constructor() {
+    effect(() => {
+      // Every opening of the window is a new one: switches, failures and work start empty.
+      const opening = this.onboarding?.opening();
+      if (opening === undefined) return;
+      untracked(() => {
+        if (opening === this.lastOpening) return;
+        this.lastOpening = opening;
+        this.reset();
+      });
+    });
+  }
 
   /** Switch position chosen by the person, by package name. */
   private readonly choices = signal<Readonly<Record<string, boolean>>>({});
@@ -177,6 +193,8 @@ export class DcfHarnessOnboardingPluginsService {
       }
     }
     this.failures.set(failures);
+    const first = this.optional().find((row) => failures[row.name]);
+    if (first) this.onboarding?.requestFocus(`[data-testid="onboarding-plugin-${first.id}"] input[role="switch"]`);
     return Object.keys(failures).length === 0;
   }
 

@@ -18,6 +18,8 @@ interface Case {
   readonly providers?: () => Promise<unknown[]>;
   readonly required?: boolean;
   readonly asksProviders?: boolean;
+  readonly generalReady?: Promise<void>;
+  readonly noticesReady?: Promise<void>;
   readonly opens: boolean;
 }
 
@@ -72,11 +74,12 @@ describe("onboardingGuard", () => {
           provide: HarnessPreferencesService,
           useValue: {
             loaded: Promise.resolve(),
+            generalReady: entry.generalReady ?? Promise.resolve(),
             generalLoaded: signal(entry.generalRead ?? true),
             general: signal({ onboarding: entry.onboarding }),
           },
         },
-        { provide: DcfHarnessNoticesService, useValue: { ready: Promise.resolve() } },
+        { provide: DcfHarnessNoticesService, useValue: { ready: entry.noticesReady ?? Promise.resolve() } },
         { provide: HARNESS_PROVIDERS_API, useValue: { aiProviders } },
       ],
     });
@@ -110,6 +113,66 @@ describe("onboardingGuard", () => {
       expect(TestBed.inject(Router).serializeUrl(result as UrlTree)).toBe("/onboarding");
     } else {
       expect(result).toBe(true);
+    }
+  });
+
+  it("C52 done goes Home as soon as the general settings answer, without waiting for plugins or providers", async () => {
+    const never = new Promise<void>(() => undefined);
+    const result = await enter({
+      name: "done waits for nothing else",
+      onboarding: "done",
+      noticesReady: never,
+      providers: async () => [],
+      opens: false,
+      asksProviders: false,
+    });
+    expect(result).toBe(true);
+  });
+
+  it("C52 empty goes Home after the time limit when the general settings never answer", async () => {
+    vi.useFakeTimers();
+    try {
+      const never = new Promise<void>(() => undefined);
+      const aiProviders = vi.fn(async () => []);
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter([]),
+          {
+            provide: HarnessPreferencesService,
+            useValue: {
+              loaded: never,
+              generalReady: never,
+              generalLoaded: signal(true),
+              general: signal({ onboarding: "" }),
+            },
+          },
+          { provide: DcfHarnessNoticesService, useValue: { ready: Promise.resolve() } },
+          { provide: HARNESS_PROVIDERS_API, useValue: { aiProviders } },
+        ],
+      });
+      disposers.push(
+        registerOnboardingStep({
+          panel: {
+            kind: "panel",
+            id: "providers.onboarding",
+            slot: ONBOARDING_STEP_SLOT,
+            title: "test.title",
+            description: "",
+            order: 10,
+            props: { required: true },
+          },
+          injector: TestBed.inject(EnvironmentInjector),
+          siblings: [],
+        })
+      );
+      const pending = TestBed.runInInjectionContext(() =>
+        onboardingGuard({} as never, {} as never)
+      );
+      await vi.advanceTimersByTimeAsync(3100);
+      await expect(pending).resolves.toBe(true);
+      expect(aiProviders).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
     }
   });
 });

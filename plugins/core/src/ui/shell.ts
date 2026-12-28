@@ -41,11 +41,6 @@ export {
   registerOnboardingStep,
 } from "./onboarding";
 export { DcfHarnessOnboardingService } from "./onboarding/onboarding.service";
-export { DcfHarnessOnboardingPluginsService } from "./onboarding/onboarding-plugins.service";
-export type {
-  OnboardingPluginDirection,
-  OnboardingPluginRow,
-} from "./onboarding/onboarding-plugins.service";
 export type {
   OnboardingStep,
   OnboardingStepAction,

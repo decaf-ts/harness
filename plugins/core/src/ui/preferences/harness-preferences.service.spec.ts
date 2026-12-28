@@ -64,6 +64,39 @@ describe("HarnessPreferencesService general preferences", () => {
     expect(unread.general().onboarding).toBe("");
   });
 
+  it("answers the general settings alone before the other settings answer", async () => {
+    const never = new Promise<never>(() => undefined);
+    TestBed.resetTestingModule();
+    stored = { ...GENERAL_VALUES, onboarding: "providers.onboarding" };
+    const settings = vi.fn(() => never);
+    const workspace = vi.fn(() => never);
+    TestBed.configureTestingModule({
+      providers: [
+        provideTranslateService({ lang: "en" }),
+        { provide: HARNESS_PROVIDERS_API, useValue: { providerDefault: () => never } },
+        {
+          provide: HARNESS_PREFERENCES_API,
+          useValue: {
+            settings,
+            generalDefaults: GENERAL_VALUES,
+            workspaceDefaults: WORKSPACE_VALUES,
+            workspaceSettings: workspace,
+            saveWorkspaceSettings,
+            generalSettings,
+            saveGeneralSettings,
+          },
+        },
+      ],
+    });
+    const service = TestBed.inject(HarnessPreferencesService);
+    await service.generalReady;
+    expect(service.generalLoaded()).toBe(true);
+    expect(service.general().onboarding).toBe("providers.onboarding");
+    await Promise.resolve();
+    expect(settings).toHaveBeenCalledTimes(1);
+    expect(workspace).toHaveBeenCalledTimes(1);
+  });
+
   it("follows the browser when the language is empty, without storing a choice", async () => {
     const languages = vi.spyOn(navigator, "languages", "get").mockReturnValue(["fr-FR", "pt-BR", "en"]);
     const service = await start({});

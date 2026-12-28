@@ -109,10 +109,17 @@ export class HarnessPreferencesService {
   readonly generalLoaded = this.generalRead.asReadonly();
   /** Settles with the first load, so a reader can wait for the stored values. */
   readonly loaded: Promise<void>;
+  /**
+   * Settles as soon as the general settings answered (or failed), without waiting for the other
+   * settings: a first-start rule looks at `onboarding` before anything else.
+   */
+  readonly generalReady: Promise<void>;
+  private generalSettling: Promise<void> | null = null;
   private loadPromise: Promise<void> | null = null;
   private titleObserver: MutationObserver | null = null;
 
   constructor() {
+    this.generalReady = this.readGeneral();
     this.loaded = this.refresh();
     effect(() => {
       const branding = this.branding();
@@ -173,17 +180,17 @@ export class HarnessPreferencesService {
   }
 
   private async load(): Promise<void> {
-    try {
-      const document = await this.api.settings();
-      this.versions.set(brandingVersions(document?.values?.["branding"]));
-    } catch {
-      // Settings unavailable: keep the defaults.
-    }
-    try {
-      this.workspace.set(await this.api.workspaceSettings());
-    } catch {
-      // Not answered: keep the defaults.
-    }
+    const general = (this.generalSettling ??= this.readGeneral());
+    await Promise.all([this.readSettings(), this.readWorkspace(), general, this.readDefault()]);
+  }
+
+  /** Reads the general settings alone; a failure keeps `generalLoaded` false and the defaults. */
+  private async readGeneral(): Promise<void> {
+    if (!this.generalSettling) this.generalSettling = this.readGeneralNow();
+    return this.generalSettling;
+  }
+
+  private async readGeneralNow(): Promise<void> {
     try {
       const general = await this.api.generalSettings();
       this.generalRead.set(true);
@@ -191,6 +198,26 @@ export class HarnessPreferencesService {
     } catch {
       // The core plugin is off: keep the defaults.
     }
+  }
+
+  private async readSettings(): Promise<void> {
+    try {
+      const document = await this.api.settings();
+      this.versions.set(brandingVersions(document?.values?.["branding"]));
+    } catch {
+      // Settings unavailable: keep the defaults.
+    }
+  }
+
+  private async readWorkspace(): Promise<void> {
+    try {
+      this.workspace.set(await this.api.workspaceSettings());
+    } catch {
+      // Not answered: keep the defaults.
+    }
+  }
+
+  private async readDefault(): Promise<void> {
     try {
       const selected = await this.providers.providerDefault();
       this.defaultProvider.set(selected);

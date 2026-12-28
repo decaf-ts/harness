@@ -12,12 +12,16 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
+  HostListener,
   OnInit,
+  afterRenderEffect,
   computed,
   inject,
   input,
   runInInjectionContext,
   signal,
+  untracked,
 } from "@angular/core";
 import { FormArray, FormGroup } from "@angular/forms";
 import {
@@ -32,6 +36,7 @@ import {
 } from "@decaf-ts/for-angular";
 import type { ICrudWizardPageEvent } from "@decaf-ts/for-angular";
 import { TranslatePipe, TranslateService } from "@ngx-translate/core";
+import { NavigationEnd, Router } from "@angular/router";
 import {
   DcfHarnessMenuComponent,
   type IHarnessMenuItem,
@@ -39,7 +44,6 @@ import {
 import { DcfHarnessNoticesService } from "../../services/notices.service";
 import { HarnessPreferencesService } from "../../preferences/harness-preferences.service";
 import { DcfHarnessOnboardingService } from "../../onboarding/onboarding.service";
-import { DcfHarnessOnboardingPluginsService } from "../../onboarding/onboarding-plugins.service";
 import type {
   OnboardingStepAction,
   OnboardingStepStatus,
@@ -92,11 +96,12 @@ export class DcfHarnessOnboardingComponent implements OnInit {
   );
 
   private readonly onboarding = inject(DcfHarnessOnboardingService);
-  private readonly plugins = inject(DcfHarnessOnboardingPluginsService);
   private readonly preferences = inject(HarnessPreferencesService);
   private readonly notices = inject(DcfHarnessNoticesService);
   private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly router = inject(Router, { optional: true });
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   /** Language the application shows now, kept in step with the translations. */
   private readonly translatedLang = signal<"en" | "pt">("en");
 
@@ -105,6 +110,14 @@ export class DcfHarnessOnboardingComponent implements OnInit {
   protected readonly openMenu = signal<OpenMenu>(null);
   /** True once the window left for another page: `closed()` of the step is then not called again. */
   private leaving = false;
+  /** Whether the window is on screen for the opening in progress. */
+  private active = false;
+  /** Whether the route moved away without destroying this window: the next entry starts it again. */
+  private cached = false;
+  /** Number of the last start; an answer of an earlier start is ignored. */
+  private startNumber = 0;
+  /** Last focus request applied by the window. */
+  private appliedFocus = 0;
   /** True while the gate of the step works: a second call is ignored. */
   private completing = false;
   /** True while the window finishes or skips: a second press is ignored. */
@@ -123,6 +136,8 @@ export class DcfHarnessOnboardingComponent implements OnInit {
   protected readonly reopened = computed(() => this.onboarding.mode() === "reopened");
   /** Whether the end of the onboarding could not be stored and the window stays with its text. */
   protected readonly endError = signal(false);
+  /** Whether the last language choice could not be stored. */
+  protected readonly languageError = signal(false);
   /** Steps of the window, ordered by their panels. */
   protected readonly steps = this.onboarding.steps;
   /** Step shown now. */
@@ -204,22 +219,60 @@ export class DcfHarnessOnboardingComponent implements OnInit {
     );
     this.destroyRef.onDestroy(() => language?.unsubscribe());
     this.destroyRef.onDestroy(() => this.closed());
+    const navigation = this.router?.events.subscribe((event) => {
+      if (!(event instanceof NavigationEnd)) return;
+      const path = (event.urlAfterRedirects || "/").split(/[?#]/)[0] || "/";
+      if (path === "/onboarding") {
+        if (this.cached) {
+          this.cached = false;
+          this.enter();
+        }
+        return;
+      }
+      if (!this.active && !this.leaving) {
+        // A component kept alive while another page shows is a cache for the next opening.
+        this.cached = true;
+        return;
+      }
+      const wasActive = this.active;
+      this.active = false;
+      this.cached = true;
+      if (wasActive && !this.leaving) this.onboarding.closeSteps();
+    });
+    this.destroyRef.onDestroy(() => navigation?.unsubscribe());
+    afterRenderEffect(() => {
+      const request = this.onboarding.focusRequest();
+      if (!request || request.nonce === this.appliedFocus) return;
+      this.appliedFocus = request.nonce;
+      untracked(() => this.applyFocus(request.selector));
+    });
   }
 
   ngOnInit(): void {
+    this.enter();
+  }
+
+  /** Starts the window for a new opening, whatever a previous one left behind. */
+  private enter(): void {
+    this.leaving = false;
+    this.active = true;
     this.onboarding.reset();
-    this.plugins.reset();
     this.openMenu.set(null);
     this.endReady = false;
     this.endError.set(false);
-    this.loading();
+    this.languageError.set(false);
+    this.loaded.set(false);
+    void this.loading();
   }
 
   /** Decides the mode and starting page and stores the first progress; a failure leaves for Home. */
   private async loading(): Promise<void> {
+    const number = ++this.startNumber;
     const opened = await this.onboarding.begin();
+    if (number !== this.startNumber) return;
     if (!opened) {
       this.leaving = true;
+      this.active = false;
       await this.onboarding.leave(DEFAULT_LEAVE_ADDRESS);
       return;
     }
@@ -238,6 +291,8 @@ export class DcfHarnessOnboardingComponent implements OnInit {
     if (!step || !hooks?.complete) return Promise.resolve(true);
     if (this.completing) return Promise.resolve(false);
     this.completing = true;
+    const focusBefore = this.onboarding.focusRequest()?.nonce ?? 0;
+    let kept = false;
     this.onboarding.busy.set(true);
     const injector = step.panel.injector;
     let answered: Promise<boolean>;
@@ -257,11 +312,13 @@ export class DcfHarnessOnboardingComponent implements OnInit {
       )
       .then((ok) => {
         if (ok && this.isLastPage()) this.endReady = true;
+        if (!ok) kept = true;
         return ok;
       })
       .finally(() => {
         this.completing = false;
         this.onboarding.busy.set(false);
+        if (kept) this.restoreFocus(focusBefore);
       });
   }
 
@@ -336,6 +393,8 @@ export class DcfHarnessOnboardingComponent implements OnInit {
   /** Closes every step and leaves the window for an address. */
   private async leaveWindow(address?: string): Promise<void> {
     this.leaving = true;
+    this.active = false;
+    this.startNumber += 1;
     this.onboarding.closeSteps();
     await this.onboarding.leave(address || DEFAULT_LEAVE_ADDRESS);
   }
@@ -345,11 +404,61 @@ export class DcfHarnessOnboardingComponent implements OnInit {
     this.openMenu.update((open) => (open === menu ? null : menu));
   }
 
-  /** Chooses the language: stored in the general settings and applied at once. */
+  /** Chooses the language: stored in the general settings and applied at once; a refusal is told. */
   protected chooseLanguage(item: IHarnessMenuItem): void {
     this.openMenu.set(null);
     if (item.id !== "en" && item.id !== "pt") return;
-    void this.preferences.saveGeneral({ language: item.id }).catch(() => undefined);
+    void this.preferences.saveGeneral({ language: item.id }).then(
+      () => this.languageError.set(false),
+      () => this.languageError.set(true)
+    );
+  }
+
+  /**
+   * Enter in a field presses Next, for every step: a button, a text area, a select or a menu keeps its own Enter.
+   * @param {KeyboardEvent} event - the keydown event of the field.
+   * @return {void}
+   * @method
+   */
+  @HostListener("keydown.enter", ["$event"])
+  protected nextOnEnter(event: Event): void {
+    if (!this.ready() || this.busy() || this.finishing || event.defaultPrevented) return;
+    const target = event.target as HTMLElement | null;
+    if (!target || target.tagName !== "INPUT") return;
+    if (target.closest("button, [role='listbox'], [role='combobox'], [role='option']")) return;
+    const next = this.nextButton();
+    if (!next || next.disabled) return;
+    event.preventDefault();
+    next.click();
+  }
+
+  /** The Next (or submit) button of the wizard. */
+  private nextButton(): HTMLButtonElement | undefined {
+    const buttons = [...this.host.nativeElement.querySelectorAll<HTMLButtonElement>("form button")];
+    return buttons[buttons.length - 1];
+  }
+
+  /** Gives the focus back to Next when the step asked for none while keeping the page. */
+  private restoreFocus(before: number): void {
+    setTimeout(() => {
+      if (this.leaving || this.busy()) return;
+      const latest = this.onboarding.focusRequest()?.nonce ?? 0;
+      if (latest > before) return;
+      const next = this.nextButton();
+      if (next && !next.disabled) next.focus();
+    }, 0);
+  }
+
+  /** Moves the focus to the element a step asked for. */
+  private applyFocus(selector: string): void {
+    const scope = this.host.nativeElement.querySelector<HTMLElement>(selector);
+    if (!scope) return;
+    if (scope.matches("input, textarea, select, button, [tabindex]")) {
+      scope.focus();
+      return;
+    }
+    const control = scope.querySelector<HTMLElement>('input, textarea, select, [role="combobox"], button, [tabindex]');
+    (control ?? scope).focus();
   }
 
   /** Calls `closed()` of every step when the window is left before finishing. */

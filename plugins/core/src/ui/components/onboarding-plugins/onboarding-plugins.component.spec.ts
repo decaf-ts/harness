@@ -10,6 +10,7 @@ import type {
 } from "../../services/notices.service";
 import { DcfHarnessOnboardingPluginsService } from "../../onboarding/onboarding-plugins.service";
 import { DcfHarnessOnboardingPluginsComponent } from "./onboarding-plugins.component";
+import { DcfHarnessOnboardingService } from "../../onboarding/onboarding.service";
 
 const text = (en: string, pt: string) => ({ en, pt });
 
@@ -45,10 +46,12 @@ const TRANSLATIONS = {
 };
 
 function setup(list: readonly HarnessPluginStatusView[], setPluginEnabled = vi.fn()) {
+  const focus = vi.fn();
   TestBed.configureTestingModule({
     imports: [DcfHarnessOnboardingPluginsComponent],
     providers: [
       provideTranslateService(),
+      { provide: DcfHarnessOnboardingService, useValue: { requestFocus: focus, opening: signal(1) } },
       { provide: DcfHarnessNoticesService, useValue: { statuses: signal(list), ready: Promise.resolve(), setPluginEnabled } },
       { provide: HarnessPreferencesService, useValue: { general: signal({ onboarding: "", language: "en" }), loaded: Promise.resolve() } },
     ],
@@ -61,7 +64,7 @@ function setup(list: readonly HarnessPluginStatusView[], setPluginEnabled = vi.f
     DcfHarnessOnboardingPluginsComponent
   );
   fixture.detectChanges();
-  return { fixture, service, setPluginEnabled, root: fixture.nativeElement as HTMLElement };
+  return { fixture, service, setPluginEnabled, focus, root: fixture.nativeElement as HTMLElement };
 }
 
 const switchOf = (root: HTMLElement, id: string): HTMLInputElement =>
@@ -101,9 +104,11 @@ describe("DcfHarnessOnboardingPluginsComponent", () => {
       if (answers[id] === "no") throw new Error("refused");
       return status(id, { enabled });
     });
-    const { fixture, service, root } = setup(list, setPluginEnabled);
+    const { fixture, service, root, focus } = setup(list, setPluginEnabled);
     await expect(service.complete()).resolves.toBe(false);
     fixture.detectChanges();
+    // The focus goes to the first refused switch, through the window.
+    expect(focus).toHaveBeenLastCalledWith('[data-testid="onboarding-plugin-second"] input[role="switch"]');
     // The others are done; the reason is under the refused row only.
     expect(asked).toEqual([
       ["@decaf-ts/harness-first", true],

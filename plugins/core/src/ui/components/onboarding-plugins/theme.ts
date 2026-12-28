@@ -46,7 +46,7 @@ export interface IHarnessOnboardingPluginsTheme {
 
 /** Class map of the plugins step. */
 export const harnessOnboardingPluginsTheme = {
-  root: "flex flex-col gap-4",
+  root: "flex flex-col gap-3",
   informationGroup: "flex flex-col gap-2",
   heading: "m-0 text-sm font-medium text-[var(--dcf-harness-fg-muted)]",
   optionalHeading: "m-0 mb-1 text-sm font-medium text-[var(--dcf-harness-fg-muted)]",
@@ -57,7 +57,7 @@ export const harnessOnboardingPluginsTheme = {
   informationName: "min-w-0 break-words",
   optionalList: "m-0 grid list-none grid-cols-1 gap-x-6 p-0 sm:grid-cols-2",
   optionalRow:
-    "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 border-b border-[var(--dcf-harness-color-border)] py-3 last:border-b-0 sm:[&:nth-last-child(-n+2)]:border-b-0",
+    "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 border-b border-[var(--dcf-harness-color-border)] py-2.5 last:border-b-0 sm:[&:nth-last-child(-n+2)]:border-b-0",
   optionalText: "flex min-w-0 flex-col",
   pluginName: "text-sm font-medium",
   pluginDescription: "text-xs text-[var(--dcf-harness-fg-muted)]",
