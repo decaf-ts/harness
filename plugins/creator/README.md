@@ -89,7 +89,7 @@ removing plugins. Disable it while keeping the skills with
 | Variable | Default | Meaning |
 |:--|:--|:--|
 | `CREATOR__CONSOLE__ENABLED` | `true` | Mount the `/creator` console when the host supports it. |
-| `CREATOR__CONSOLE__SANDBOX_ROOT` | `HARNESS__HOME/creator-sandbox` | Root for per-request build/preview/backup workspaces. |
+| `CREATOR__CONSOLE__SANDBOX_ROOT` | `<ctx.harnessHome>/creator-sandbox` (OS temp `harness-creator-sandbox` when no host folder) | Root for per-request build/preview/backup workspaces. |
 | `CREATOR__CONSOLE__BUILD_STEP_TIMEOUT_MS` | `120000` | Per-step build/typecheck/test timeout. |
 | `CREATOR__CONSOLE__BUILD_TIMEOUT_MS` | `300000` | Total build stage timeout. |
 | `CREATOR__CONSOLE__BUILD_MAX_OUTPUT_BYTES` | `16384` | Bounded stdout/stderr tail size. |
@@ -128,7 +128,7 @@ the approval handler; both paths enforce the same human credential/nonce,
 server-derived actor, and loopback `401` fail-closed rules, and approval-kind
 terminal cancellation follows the same auth rule. Creator mode is
 loading-mode independent (D5), and the sandbox root persists at
-`<HARNESS__HOME>/creator-sandbox` with retention and boot reconciliation (D7).
+`<ctx.harnessHome>/creator-sandbox` (the harness folder resolved by the owner and passed in `ctx.harnessHome`; OS temp `harness-creator-sandbox` when no host folder is given) with retention and boot reconciliation (D7).
 Drive it over HTTP:
 
 ```bash

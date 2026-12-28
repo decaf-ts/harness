@@ -17,7 +17,7 @@ const homeRoot = mkdtempSync(join(tmpdir(), "harness-skill-library-home-"));
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-skill-library-ws-"));
 
 process.env.HOME = homeRoot;
-process.env.HARNESS__HOME = homeRoot;
+process.env.HARNESS__HOME = join(homeRoot, ".decaf-harness");
 process.env.HARNESS__LLM__PROVIDER = "mock";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 delete process.env.HARNESS__CORS__ORIGINS;

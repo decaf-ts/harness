@@ -3,7 +3,7 @@ import {
   env,
   envStringArray,
   resolveEnabledPlugins,
-  resolveHarnessHome,
+  resolveHarnessHomeForRead,
 } from "../../server";
 import { CliError } from "../errors";
 import { printJson, redact, writeOut } from "../output";
@@ -43,7 +43,7 @@ export interface ConfigSnapshot {
 export function configSnapshot(): ConfigSnapshot {
   return redact({
     harness: {
-      home: resolveHarnessHome(),
+      home: resolveHarnessHomeForRead(),
       host: env.harness.host,
       port: env.harness.port,
       profile: env.harness.profile,

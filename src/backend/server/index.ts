@@ -1,4 +1,5 @@
 export * from "../core/config";
+export { resolveHarnessHomeForRead } from "../core/home/harnessHome";
 export * from "./module";
 export * from "./bootstrap";
 export * from "./patch";

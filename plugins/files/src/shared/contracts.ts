@@ -297,6 +297,8 @@ export interface FilesBundleContext {
   readonly tools: FilesToolRegistry;
   /** Metadata of the plugin being registered. */
   readonly plugin: FilesInstalledPlugin;
+  /** Global folder of the harness resolved by the host (`HARNESS__HOME`, choice or default). */
+  readonly harnessHome?: string;
   /** Host command environment builder (capability services). */
   readonly commandEnvironment?: {
     readonly childEnvironment: (

@@ -6,6 +6,7 @@ import { homedir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 import { LoggedEnvironment } from "@decaf-ts/logging";
 import { BROWSER_MAX_TABS, SCREENCAST_GRACE_MS } from "../shared/constants.js";
+import { BrowserError } from "../shared/errors.js";
 
 /** Resolved backend configuration of the browser plugin. */
 export interface IBrowserConfig {
@@ -67,7 +68,9 @@ function positive(value: string | undefined, fallback: number): number {
 /**
  * @description Resolve the browser backend configuration.
  * @summary Folders default to `browser` and `externals` inside the harness home
- * given by the host (`ctx.harnessHome`). An invalid number falls back to its default.
+ * given by the host (`ctx.harnessHome`); with neither that folder nor
+ * `BROWSER__DATA_DIR`/`BROWSER__EXTERNALS_DIR` set they never fall back to the
+ * current folder. An invalid number falls back to its default.
  * @param {NodeJS.ProcessEnv} [env=process.env] - environment to read.
  * @param {string} [home] - user home folder.
  * @param {string} [harnessHome] - global harness folder given by the host (`ctx.harnessHome`).
@@ -78,10 +81,19 @@ export function resolveBrowserConfig(env: NodeJS.ProcessEnv = process.env, home:
   const homeRoot = typeof harnessHome === "string" && harnessHome.trim()
     ? expandHome(harnessHome.trim(), home)
     : "";
+  const dataRaw = text(env["BROWSER__DATA_DIR"], homeRoot ? join(homeRoot, "browser") : "");
+  const externalsRaw = text(env["BROWSER__EXTERNALS_DIR"], homeRoot ? join(homeRoot, "externals") : "");
+  if (!dataRaw || !externalsRaw) {
+    throw new BrowserError(
+      "The browser folders need the harness home given by the host",
+      "BrowserError",
+      500
+    );
+  }
   const executablePath = text(env["BROWSER__EXECUTABLE_PATH"], DEFAULTS.executablePath);
   return {
-    dataDir: expandHome(text(env["BROWSER__DATA_DIR"], homeRoot ? join(homeRoot, "browser") : ""), home),
-    externalsDir: expandHome(text(env["BROWSER__EXTERNALS_DIR"], homeRoot ? join(homeRoot, "externals") : ""), home),
+    dataDir: expandHome(dataRaw, home),
+    externalsDir: expandHome(externalsRaw, home),
     allowedLoopback: text(env["BROWSER__ALLOWED_LOOPBACK"], DEFAULTS.allowedLoopback),
     maxViews: positive(env["BROWSER__MAX_VIEWS"], DEFAULTS.maxViews),
     graceMs: positive(env["BROWSER__GRACE_MS"], DEFAULTS.graceMs),

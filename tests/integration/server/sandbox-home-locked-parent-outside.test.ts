@@ -49,18 +49,19 @@ describe("a harness home whose parent cannot be read outside the workspace", () 
     await removeDir(root);
   });
 
-  it("boots when the home sits under an unreadable folder outside the workspace", async () => {
-    booted = await bootHarness({
-      workspaceRoot: workspace,
-      persistence: { adapter: "fs", root: join(root, "data"), alias: "home-locked-parent" },
-      port: 0,
-      host: "127.0.0.1",
-      profile: "base",
-      patchPath: false,
-      pluginRoots: [],
-      enabledPlugins: [],
-    });
-    expect(booted).toBeDefined();
+  it("stops with a clear message when the home sits under an unreadable folder outside the workspace", async () => {
+    await expect(
+      bootHarness({
+        workspaceRoot: workspace,
+        persistence: { adapter: "fs", root: join(root, "data"), alias: "home-locked-parent" },
+        port: 0,
+        host: "127.0.0.1",
+        profile: "base",
+        patchPath: false,
+        pluginRoots: [],
+        enabledPlugins: [],
+      })
+    ).rejects.toMatchObject({ reason: "HARNESS_HOME_FOLDER_MISSING" });
     expect(existsSync(join(locked, "home"))).toBe(false);
   });
 });

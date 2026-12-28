@@ -17,7 +17,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.setConfig({ testTimeout: 90000, hookTimeout: 90000 });
 
-describe("an uncreatable harness home outside the workspace does not stop boot", () => {
+describe("an uncreatable harness home stops boot with a clear message", () => {
   let root: string;
   let workspace: string;
   let server: HarnessServer | undefined;
@@ -70,21 +70,23 @@ describe("an uncreatable harness home outside the workspace does not stop boot",
     });
   };
 
-  it("boots when the home parent is read-only outside the workspace", async () => {
+  it("stops when the home parent is read-only outside the workspace", async () => {
     readOnly = join(root, "readonly");
     mkdirSync(readOnly);
     chmodSync(readOnly, 0o555);
     const home = join(readOnly, "home");
-    server = await boot(home);
-    expect(server).toBeDefined();
+    await expect(boot(home)).rejects.toMatchObject({
+      reason: "HARNESS_HOME_FOLDER_MISSING",
+    });
     expect(existsSync(home)).toBe(false);
   });
 
-  it("boots when the home is a dangling link outside the workspace", async () => {
+  it("stops when the home is a dangling link outside the workspace", async () => {
     const home = join(root, "home");
     symlinkSync(join(root, "missing-target"), home);
-    server = await boot(home);
-    expect(server).toBeDefined();
+    await expect(boot(home)).rejects.toMatchObject({
+      reason: "HARNESS_HOME_FOLDER_MISSING",
+    });
     expect(lstatSync(home).isSymbolicLink()).toBe(true);
   });
 });

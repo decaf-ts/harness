@@ -1,5 +1,5 @@
 import "reflect-metadata";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import {
   chmod,
@@ -14,6 +14,7 @@ import {
 } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import { resolveHarnessHome, setResolvedHarnessHome } from "../../../../src/backend/core/config";
+import { newLockOwner } from "../../../../src/backend/core/persistence/lockOwner";
 import {
   HARNESS_HOME_CONFIG_VERSION,
   claimHarnessHome,
@@ -330,19 +331,49 @@ describe("the global folder of the harness, fix 2", () => {
     expect(defaultHome).toBeTruthy();
   });
 
-  it("H6 stops when HARNESS__HOME is missing; only the default may be missing", async () => {
+  it("F3 creates a missing HARNESS__HOME folder; stops only when it is not a folder or cannot be created", async () => {
     const { root, options } = await base();
     const missingEnv = join(root, "env-missing");
-    const failed = await rejected(
-      resolveHarnessHomeAtStart({ ...options, env: { ...options.env, HARNESS__HOME: missingEnv } })
-    );
-    const error = errorOf(failed);
-    expect(error?.reason).toBe("HARNESS_HOME_FOLDER_MISSING");
-    expect(error?.message).toContain(missingEnv);
-    expect(error?.message).toContain("HARNESS__HOME");
-    expect(existsSync(missingEnv)).toBe(false);
+    const created = await resolveHarnessHomeAtStart({
+      ...options,
+      env: { ...options.env, HARNESS__HOME: missingEnv },
+    });
+    expect(created.home).toBe(missingEnv);
+    expect(created.error).toBeNull();
+    expect(existsSync(missingEnv)).toBe(true);
+    expect((await lstat(missingEnv)).isDirectory()).toBe(true);
 
-    const firstRun = await resolveHarnessHomeAtStart(options);
+    const fileEnv = join(root, "env-file");
+    await writeFile(fileEnv, "not a folder", "utf8");
+    const notFolder = errorOf(
+      await rejected(
+        resolveHarnessHomeAtStart({
+          ...options,
+          env: { ...options.env, HARNESS__HOME: fileEnv },
+        })
+      )
+    );
+    expect(notFolder?.reason).toBe("HARNESS_HOME_FOLDER_MISSING");
+    expect(notFolder?.message).toContain(fileEnv);
+    expect(notFolder?.message).toContain("is not a folder");
+
+    const blocker = join(root, "blocker");
+    await writeFile(blocker, "file", "utf8");
+    const impossible = join(blocker, "sub");
+    const cannotCreate = errorOf(
+      await rejected(
+        resolveHarnessHomeAtStart({
+          ...options,
+          env: { ...options.env, HARNESS__HOME: impossible },
+        })
+      )
+    );
+    expect(cannotCreate?.reason).toBe("HARNESS_HOME_FOLDER_MISSING");
+    expect(cannotCreate?.message).toContain(impossible);
+    expect(cannotCreate?.message).toContain("cannot be created");
+    expect(existsSync(impossible)).toBe(false);
+
+    const firstRun = await resolveHarnessHomeAtStart({ ...options, env: { ...options.env } });
     expect(firstRun.home).toBe(join(options.homeDir!, ".decaf-harness"));
     expect(firstRun.error).toBeNull();
   });
@@ -616,5 +647,184 @@ describe("the global folder of the harness, fix 2", () => {
     });
     expect(stored.lastError.message).toBeUndefined();
     expect(warnings.join("\n")).toContain("disk full");
+  });
+
+  it("F1 two concurrent starts over a dead lock never overlap across 200 rounds", async () => {
+    const { root, homeDir, options } = await base();
+    const dead = spawn(process.execPath, ["-e", "process.exit(0)"], {
+      stdio: "ignore",
+    });
+    const deadPid = dead.pid!;
+    await new Promise<void>((resolve) => {
+      if (dead.exitCode !== null) return resolve();
+      dead.once("exit", () => resolve());
+    });
+    try {
+      for (let round = 0; round < 200; round += 1) {
+        setResolvedHarnessHome(undefined);
+        const roundRoot = join(root, `round-${round}`);
+        await mkdir(roundRoot, { recursive: true });
+        const configFile = join(roundRoot, "config", "decaf-harness", "home.json");
+        const roundOptions: HarnessHomeOptions = {
+          ...options,
+          configFile,
+          allowedRoots: [root],
+          lockWaitMs: 5000,
+        };
+        const target = join(roundRoot, "next");
+        await chooseHarnessHome({ path: target }, roundOptions);
+        const deadOwner = {
+          ...(await newLockOwner()),
+          pid: deadPid,
+          startedAt: "",
+        };
+        await writeFile(
+          `${configFile}.lock`,
+          JSON.stringify(deadOwner),
+          "utf8"
+        );
+        let inside = 0;
+        let maxInside = 0;
+        let overlaps = 0;
+        const competing: HarnessHomeOptions = {
+          ...roundOptions,
+          beforeCommit: async () => {
+            inside += 1;
+            maxInside = Math.max(maxInside, inside);
+            if (inside > 1) overlaps += 1;
+            await new Promise((resolve) => setTimeout(resolve, 10));
+            inside -= 1;
+          },
+        };
+        const [a, b] = await Promise.all([
+          resolveHarnessHomeAtStart(competing),
+          resolveHarnessHomeAtStart(competing),
+        ]);
+        expect(overlaps, `round ${round} overlaps`).toBe(0);
+        expect(maxInside, `round ${round} max inside`).toBeLessThanOrEqual(1);
+        expect(a.home, `round ${round} first`).toBe(target);
+        expect(b.home, `round ${round} second`).toBe(target);
+        expect(a.error, `round ${round} first error`).toBeNull();
+        expect(b.error, `round ${round} second error`).toBeNull();
+        const saved = JSON.parse(await readFile(configFile, "utf8"));
+        expect(saved.active, `round ${round} active`).toBe(target);
+        expect(saved.lastError, `round ${round} lastError`).toBeUndefined();
+        expect(homeDir).toBeTruthy();
+      }
+    } finally {
+      try {
+        dead.kill("SIGKILL");
+      } catch {
+        // already gone
+      }
+    }
+  });
+
+  it("F2 validates a record with a staging field before renaming or using its folder", async () => {
+    const { configFile, options } = await base();
+    const outside = await tempDir("harness-home-outside-f2-");
+    roots.push(outside);
+    const evil = join(outside, "evil");
+    const staging = join(outside, ".evil.harness-copy-11-abcd");
+    await mkdir(evil, { recursive: true });
+    await mkdir(staging, { recursive: true });
+    await writeFile(join(evil, "keep.txt"), "evil", "utf8");
+    await writeFile(join(staging, "key"), "staging", "utf8");
+    await mkdir(dirname(configFile), { recursive: true });
+
+    await writeFile(
+      configFile,
+      JSON.stringify({
+        version: HARNESS_HOME_CONFIG_VERSION,
+        home: evil,
+        active: evil,
+        history: [evil],
+        staging,
+      }),
+      "utf8"
+    );
+    setResolvedHarnessHome(undefined);
+    const refused = errorOf(await rejected(resolveHarnessHomeAtStart(options)));
+    expect(refused?.reason).toBe("HARNESS_HOME_NOT_ALLOWED");
+    expect(resolveHarnessHome()).not.toBe(evil);
+    expect(await readFile(join(evil, "keep.txt"), "utf8")).toBe("evil");
+    expect(existsSync(staging)).toBe(true);
+    expect(existsSync(join(evil, "key"))).toBe(false);
+
+    await writeFile(
+      configFile,
+      JSON.stringify({
+        version: HARNESS_HOME_CONFIG_VERSION,
+        home: evil,
+        active: evil,
+        staging,
+      }),
+      "utf8"
+    );
+    setResolvedHarnessHome(undefined);
+    const unknown = errorOf(await rejected(resolveHarnessHomeAtStart(options)));
+    expect(unknown?.reason).toBe("HARNESS_HOME_RECORD_INVALID");
+    expect(unknown?.message).toContain(evil);
+    expect(existsSync(staging)).toBe(true);
+  });
+
+  it("F4 starts from a steady record with a read-only config folder without a lock", async () => {
+    const { root, defaultHome, configDir, options } = await base();
+    await populateDefault(defaultHome);
+    const target = join(root, "steady-home");
+    await chooseHarnessHome({ path: target }, options);
+    const migrated = await resolveHarnessHomeAtStart(options);
+    expect(migrated.home).toBe(target);
+    setResolvedHarnessHome(undefined);
+    await chmod(configDir, 0o500);
+    try {
+      const state = await resolveHarnessHomeAtStart({
+        ...options,
+        lockWaitMs: 200,
+      });
+      expect(state.home).toBe(target);
+      expect(state.error).toBeNull();
+      expect(state.pending).toBeNull();
+      expect(existsSync(`${options.configFile}.lock`)).toBe(false);
+    } finally {
+      await chmod(configDir, 0o700);
+    }
+  });
+
+  it("F5 recovers an empty lock file after the short grace", async () => {
+    const { root, defaultHome, configFile, options } = await base();
+    await populateDefault(defaultHome);
+    const target = join(root, "empty-lock-home");
+    await chooseHarnessHome({ path: target }, options);
+    await writeFile(`${configFile}.lock`, "", "utf8");
+    const started = Date.now();
+    const state = await resolveHarnessHomeAtStart({
+      ...options,
+      lockWaitMs: 2000,
+    });
+    expect(state.home).toBe(target);
+    expect(state.error).toBeNull();
+    expect(Date.now() - started).toBeLessThan(2000);
+    expect(existsSync(`${configFile}.lock`)).toBe(false);
+  });
+
+  it("N2 a live lease on an unrelated folder does not block the switch", async () => {
+    const { root, defaultHome, options } = await base();
+    await populateDefault(defaultHome);
+    await resolveHarnessHomeAtStart(options);
+    const unrelated = join(root, "unrelated");
+    await mkdir(unrelated, { recursive: true });
+    setResolvedHarnessHome(unrelated);
+    const lease = await claimHarnessHome(options);
+    try {
+      const target = join(root, "after-unrelated");
+      await chooseHarnessHome({ path: target }, options);
+      const state = await resolveHarnessHomeAtStart(options);
+      expect(state.home).toBe(target);
+      expect(state.error).toBeNull();
+      expect(await readFile(join(target, "keep.txt"), "utf8")).toBe("kept\n");
+    } finally {
+      await lease.release();
+    }
   });
 });

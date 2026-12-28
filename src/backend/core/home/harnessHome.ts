@@ -18,7 +18,7 @@
  * rename beside it as `<folder>.previous-<date>`, never deleted.
  */
 import { createHash, randomBytes } from "node:crypto";
-import { createReadStream } from "node:fs";
+import { createReadStream, readFileSync, realpathSync, statSync } from "node:fs";
 import { constants as fsConstants, existsSync } from "node:fs";
 import {
   chmod,
@@ -57,6 +57,14 @@ import {
   type LockOwner,
 } from "../persistence/lockOwner";
 import {
+  createLockFile,
+  LOCK_RETRY_MS,
+  readLockFile,
+  removeDeadLockByClaim,
+  removeOwnLockFile,
+  type FoundLock,
+} from "../persistence/lockFile";
+import {
   currentResolvedHarnessHome,
   defaultHarnessHome,
   expandHarnessHomePath,
@@ -94,7 +102,8 @@ export const HARNESS_HOME_CONFIG_VERSION = 2;
 /** Time a second server waits for the folder record lock before it stops. */
 export const HARNESS_HOME_LOCK_WAIT_MS = 30_000;
 
-const LOCK_RETRY_MS = 25;
+/** Grace of an empty or unreadable folder lock file before a waiter may claim it as dead. */
+export const HARNESS_HOME_EMPTY_LOCK_GRACE_MS = 100;
 
 /** Tokens of the record locks this process holds right now. */
 const heldRecordLocks = new Set<string>();
@@ -232,6 +241,25 @@ async function canonicalize(path: string): Promise<string> {
   for (;;) {
     try {
       const real = await realpath(cursor);
+      return missing.length ? join(real, ...missing.reverse()) : real;
+    } catch (error: unknown) {
+      if (errorCode(error) !== "ENOENT") return target;
+      const parent = dirname(cursor);
+      if (parent === cursor) return target;
+      missing.push(basename(cursor));
+      cursor = parent;
+    }
+  }
+}
+
+/** Synchronous canonical path: real path of the existing part plus missing tail. */
+function canonicalizeSync(path: string): string {
+  const target = resolve(path);
+  const missing: string[] = [];
+  let cursor = target;
+  for (;;) {
+    try {
+      const real = realpathSync(cursor);
       return missing.length ? join(real, ...missing.reverse()) : real;
     } catch (error: unknown) {
       if (errorCode(error) !== "ENOENT") return target;
@@ -466,47 +494,49 @@ async function withRecordLock<T>(
   const lockPath = `${file}.lock`;
   await mkdir(dirname(file), { recursive: true, mode: 0o700 });
   const owner = await newLockOwner();
-  const body = JSON.stringify(owner);
   const waitMs = options?.lockWaitMs ?? HARNESS_HOME_LOCK_WAIT_MS;
   const deadline = Date.now() + waitMs;
-  const take = async (): Promise<boolean> => {
-    try {
-      await writeFile(lockPath, body, { mode: 0o600, flag: "wx" });
+  // A lock whose owner is dead, a leftover of this process that is not held
+  // here, or an empty/unreadable record older than a short grace may be
+  // claimed and removed under the exclusive `.claim` lock.
+  const staleRecordLock = async (found: FoundLock): Promise<boolean> => {
+    if (!found.owner) {
+      return (
+        Date.now() - found.mtimeMs >= HARNESS_HOME_EMPTY_LOCK_GRACE_MS
+      );
+    }
+    const current = found.owner;
+    if (current.pid === process.pid && !heldRecordLocks.has(current.token)) {
       return true;
+    }
+    const state = await ownerState(current);
+    if (state === "dead") return true;
+    return (
+      state === "unknown" &&
+      (await endedBeforeReboot(current, dirname(lockPath)))
+    );
+  };
+  for (;;) {
+    let token: string | undefined;
+    try {
+      token = await createLockFile(lockPath, owner);
     } catch (error: unknown) {
-      if (errorCode(error) === "EEXIST") return false;
       throw new HarnessHomeError(
         "HARNESS_HOME_COPY_FAILED",
         `Could not take the folder record lock "${lockPath}": ${errorMessage(error)}`
       );
     }
-  };
-  for (;;) {
-    if (await take()) {
+    if (token === owner.token) {
       heldRecordLocks.add(owner.token);
       break;
     }
-    let current: LockOwner | undefined;
-    try {
-      current = parseLockOwner(await readFile(lockPath, "utf8"));
-    } catch (error: unknown) {
-      if (errorCode(error) === "ENOENT") continue;
-    }
-    if (current) {
-      const state = await ownerState(current);
-      const leftover =
-        current.pid === process.pid && !heldRecordLocks.has(current.token);
-      const dead =
-        leftover ||
-        state === "dead" ||
-        (state === "unknown" &&
-          (await endedBeforeReboot(current, dirname(lockPath))));
-      if (dead) {
-        await unlink(lockPath).catch(() => undefined);
-        continue;
-      }
+    const found = await readLockFile(lockPath).catch(() => undefined);
+    if (found && (await staleRecordLock(found))) {
+      await removeDeadLockByClaim(lockPath, staleRecordLock);
+      continue;
     }
     if (Date.now() >= deadline) {
+      const current = found?.owner;
       const holder = current
         ? ` (held by process ${current.pid} on host "${current.host}")`
         : "";
@@ -520,12 +550,7 @@ async function withRecordLock<T>(
   }
   return work().finally(async () => {
     heldRecordLocks.delete(owner.token);
-    try {
-      const current = parseLockOwner(await readFile(lockPath, "utf8"));
-      if (current?.token === owner.token) await unlink(lockPath);
-    } catch {
-      // A lock already gone or unreadable is not ours to remove.
-    }
+    await removeOwnLockFile(lockPath, owner.token, "Folder record lock");
   });
 }
 
@@ -1075,72 +1100,6 @@ async function copyIntoStaging(
   }
 }
 
-/**
- * @description Copy the old folder to the new one and verify it before use
- * @summary Copies into a sibling staging folder keeping file, directory and
- * symlink entries and their modes, skips sockets and FIFOs with one warning,
- * rewrites absolute links that point into the source to the target, verifies
- * the full manifest (type, mode, size, stream SHA-256 of each file, link
- * target), then removes an empty target and renames the staging folder into
- * place. A failure removes only the staging folder.
- * @param {string} source - folder in use.
- * @param {string} target - chosen folder (new or empty).
- * @param {HarnessHomeOptions} [options] - test seams.
- * @return {Promise<void>} resolves when the target holds the verified copy.
- * @function migrateHarnessHome
- * @category Home
- */
-export async function migrateHarnessHome(
-  source: string,
-  target: string,
-  options?: HarnessHomeOptions
-): Promise<void> {
-  const sourcePath = await canonicalize(source);
-  const targetPath = await canonicalize(target);
-  let targetKind = "missing" as "missing" | "empty" | "occupied";
-  try {
-    const info = await lstat(targetPath);
-    if (!info.isDirectory()) {
-      throw new HarnessHomeError(
-        "HARNESS_HOME_NOT_EMPTY",
-        `"${targetPath}" is not a folder; choose a new or empty folder`
-      );
-    }
-    targetKind = (await readdir(targetPath)).length > 0 ? "occupied" : "empty";
-  } catch (error: unknown) {
-    if (error instanceof HarnessHomeError) throw error;
-    if (errorCode(error) !== "ENOENT") {
-      throw new HarnessHomeError(
-        "HARNESS_HOME_COPY_FAILED",
-        `Could not read "${targetPath}": ${errorMessage(error)}`
-      );
-    }
-  }
-  if (targetKind === "occupied") {
-    throw new HarnessHomeError(
-      "HARNESS_HOME_NOT_EMPTY",
-      `"${targetPath}" is not empty; choose a new or empty folder`
-    );
-  }
-  const sourceKind = await statKind(sourcePath);
-  if (sourceKind === "missing") {
-    throw folderMissingError(sourcePath, "is missing");
-  }
-  const staging = stagingPathFor(targetPath);
-  await copyIntoStaging(sourcePath, targetPath, staging, options);
-  try {
-    if (targetKind === "empty") await rmdir(targetPath);
-    await rename(staging, targetPath);
-  } catch (error: unknown) {
-    await rm(staging, { recursive: true, force: true }).catch(() => undefined);
-    if (error instanceof HarnessHomeError) throw error;
-    throw new HarnessHomeError(
-      "HARNESS_HOME_COPY_FAILED",
-      `Could not copy "${sourcePath}" to "${targetPath}": ${errorMessage(error)}`
-    );
-  }
-}
-
 /** Build the validation context from stored checks and the current homes. */
 async function contextFor(
   input: {
@@ -1292,15 +1251,174 @@ async function recordFailure(
 }
 
 /**
+ * @description Read the folder in use from the record, without copying or writing
+ * @summary For read-only callers such as `harness config`: `HARNESS__HOME`
+ * wins; else the record is read and validated like the start does (record
+ * shape and version, recorded folder present, known active folder) and its
+ * active folder is answered; else the default. Nothing is created, copied or
+ * written, and the process-wide resolved folder is not changed.
+ * @param {HarnessHomeEnvOptions} [options] - environment overrides.
+ * @return {string} the absolute folder in use.
+ * @function resolveHarnessHomeForRead
+ * @category Home
+ */
+export function resolveHarnessHomeForRead(
+  options?: HarnessHomeEnvOptions
+): string {
+  const iface = harnessHomeEnv(options);
+  if (iface) return iface;
+  const homeDir = homeOf(options);
+  const defaultHome = defaultHarnessHome(options);
+  const file = harnessHomeConfigFile(options);
+  let raw: string;
+  try {
+    raw = readFileSync(file, "utf8");
+  } catch (error: unknown) {
+    if (errorCode(error) === "ENOENT") return resolve(defaultHome);
+    throw recordError(file, `cannot read it: ${errorMessage(error)}`);
+  }
+  let config: HarnessHomeConfig;
+  try {
+    config = parseRecord(raw);
+  } catch (error: unknown) {
+    throw recordError(file, errorMessage(error));
+  }
+  const defaultCanonical = canonicalizeSync(defaultHome);
+  const active = config.active
+    ? canonicalizeSync(absolute(config.active, homeDir))
+    : defaultCanonical;
+  const history = uniquePaths(
+    (config.history ?? []).map((entry) =>
+      canonicalizeSync(absolute(entry, homeDir))
+    )
+  );
+  if (
+    config.version === 1 &&
+    active !== defaultCanonical &&
+    !history.includes(active)
+  ) {
+    history.push(active);
+  }
+  if (active !== defaultCanonical) {
+    if (!history.includes(active)) throw unknownActiveError(file, active);
+    let kind: "missing" | "directory" | "other" | "error";
+    try {
+      kind = statSync(active).isDirectory() ? "directory" : "other";
+    } catch (error: unknown) {
+      kind = errorCode(error) === "ENOENT" ? "missing" : "error";
+    }
+    if (kind === "missing" || kind === "error") {
+      throw folderMissingError(active, "is missing");
+    }
+    if (kind === "other") throw folderMissingError(active, "is not a folder");
+  }
+  return active;
+}
+
+/** Check that the active folder exists (only the default may be missing). */
+async function assertActiveFolderExists(
+  active: string,
+  defaultCanonical: string
+): Promise<void> {
+  const kind = await statKind(active);
+  if (kind === "missing" && active !== defaultCanonical) {
+    throw folderMissingError(active, "is missing");
+  }
+  if (kind === "error") {
+    throw new HarnessHomeError(
+      "HARNESS_HOME_FOLDER_MISSING",
+      `The harness folder "${active}" cannot be read. ` +
+        "Mount or restore that folder, or start the harness with HARNESS__HOME set to the folder to use."
+    );
+  }
+  if (kind === "other") {
+    throw folderMissingError(active, "is not a folder");
+  }
+}
+
+interface ActiveFolderChecks {
+  readonly file: string;
+  readonly defaultCanonical: string;
+  readonly history: readonly string[];
+  readonly context: HarnessHomeValidationContext;
+}
+
+/** One function for every path that ends in using a folder: all checks. */
+async function assertUsableFolder(
+  folder: string,
+  checks: ActiveFolderChecks
+): Promise<void> {
+  if (folder !== checks.defaultCanonical && !checks.history.includes(folder)) {
+    throw unknownActiveError(checks.file, folder);
+  }
+  if (folder !== checks.defaultCanonical) {
+    await validateHarnessHomeTarget(folder, checks.context, "active");
+  }
+}
+
+interface RecordLayout {
+  readonly defaultCanonical: string;
+  readonly configDirCanonical: string;
+  readonly active: string;
+  readonly desired: string;
+  readonly history: string[];
+  readonly checks: HarnessHomeChecks;
+}
+
+async function layoutOfRecord(
+  config: HarnessHomeConfig | undefined,
+  options: HarnessHomeOptions | undefined,
+  homeDir: string,
+  defaultHome: string
+): Promise<RecordLayout> {
+  const defaultCanonical = await canonicalize(defaultHome);
+  const configDirCanonical = await canonicalize(harnessHomeConfigDir(options));
+  const activeRaw = config?.active
+    ? absolute(config.active, homeDir)
+    : defaultHome;
+  const desiredRaw = config?.home ? absolute(config.home, homeDir) : activeRaw;
+  const active = await canonicalize(activeRaw);
+  const desired = await canonicalize(desiredRaw);
+  const history = uniquePaths(
+    await Promise.all(
+      (config?.history ?? []).map((entry) =>
+        canonicalize(absolute(entry, homeDir))
+      )
+    )
+  );
+  // Version 1 records had no history: their recorded active folder is one
+  // this record knows.
+  if (
+    config?.version === 1 &&
+    active !== defaultCanonical &&
+    !history.includes(active)
+  ) {
+    history.push(active);
+  }
+  return {
+    defaultCanonical,
+    configDirCanonical,
+    active,
+    desired,
+    history,
+    checks: config?.checks ?? defaultChecks(options),
+  };
+}
+
+/**
  * @description Resolve and apply the global folder at server start
  * @summary Under one exclusive lock beside `home.json`: environment wins (the
- * folder must exist), else the record is read again; an absent record is the
+ * folder is created when missing and stops only when it cannot be created or
+ * is not a folder), else the record is read again; an absent record is the
  * normal first run; an unusable record or a missing recorded folder stops the
  * start with a clear error naming the file or folder and the two ways out.
- * A pending choice is validated with the rules stored at the choice, checked
- * against live server leases, copied and verified into a staging folder whose
- * path is written in the record, recorded ready, and switched. Only then is the
- * new folder used. A copy failure keeps the old folder in use and records the
+ * A steady-state record is read without a lock and works with a read-only
+ * config folder. A pending choice is validated with the rules stored at the
+ * choice, checked against live server leases, copied and verified into a
+ * staging folder whose path is written in the record, recorded ready, and
+ * switched. Every path that ends in using a folder runs the same guards
+ * (history, default or active, and the target guards). Only then is the new
+ * folder used. A copy failure keeps the old folder in use and records the
  * reason code. An earlier folder named by the record may be chosen again: its
  * old content is renamed beside it as `<folder>.previous-<date>` first.
  * @param {HarnessHomeOptions} [options] - test seams and environment overrides.
@@ -1317,12 +1435,31 @@ export async function resolveHarnessHomeAtStart(
   const configDir = harnessHomeConfigDir(options);
   const iface = harnessHomeEnv(options);
   if (iface) {
-    const kind = await statKind(iface);
-    if (kind === "missing" || kind === "error") {
-      throw folderMissingError(iface, "is missing", true);
+    let kind = await statKind(iface);
+    if (kind === "other") {
+      throw folderMissingError(iface, "is not a folder", true);
     }
     if (kind !== "directory") {
+      try {
+        await mkdir(iface, { recursive: true, mode: 0o700 });
+        kind = await statKind(iface);
+      } catch (error: unknown) {
+        throw new HarnessHomeError(
+          "HARNESS_HOME_FOLDER_MISSING",
+          `HARNESS__HOME points to "${iface}", which cannot be created: ${errorMessage(error)}. ` +
+            "Choose a folder that can be created and written for HARNESS__HOME, or unset it to use the stored folder."
+        );
+      }
+    }
+    if (kind === "other") {
       throw folderMissingError(iface, "is not a folder", true);
+    }
+    if (kind !== "directory") {
+      throw new HarnessHomeError(
+        "HARNESS_HOME_FOLDER_MISSING",
+        `HARNESS__HOME points to "${iface}", which cannot be read. ` +
+          "Choose a readable folder for HARNESS__HOME, or unset it to use the stored folder."
+      );
     }
     const record = await readHarnessHomeRecord(options);
     const history =
@@ -1351,6 +1488,53 @@ export async function resolveHarnessHomeAtStart(
     return harnessHomeState(options);
   }
 
+  // A steady-state record has nothing to write: read it without a lock, so a
+  // read-only config folder does not stop the start.
+  const preflightLayout = await layoutOfRecord(
+    preflight.config,
+    options,
+    homeDir,
+    defaultHome
+  );
+  const steady =
+    preflight.config.version === HARNESS_HOME_CONFIG_VERSION &&
+    typeof preflight.config.home === "string" &&
+    typeof preflight.config.active === "string" &&
+    preflightLayout.active === preflightLayout.desired &&
+    !preflight.config.staging &&
+    !preflight.config.lastError;
+  if (steady) {
+    await assertActiveFolderExists(
+      preflightLayout.active,
+      preflightLayout.defaultCanonical
+    );
+    const context = await contextFor(
+      {
+        active: preflightLayout.active,
+        defaultHome: preflightLayout.defaultCanonical,
+        configDir: preflightLayout.configDirCanonical,
+        history: preflightLayout.history,
+        checks: preflight.config.checks,
+      },
+      options
+    );
+    await assertUsableFolder(preflightLayout.active, {
+      file,
+      defaultCanonical: preflightLayout.defaultCanonical,
+      history: preflightLayout.history,
+      context,
+    });
+    markProtectedPlaces([
+      preflightLayout.defaultCanonical,
+      preflightLayout.configDirCanonical,
+      preflightLayout.active,
+      preflightLayout.desired,
+      ...preflightLayout.history,
+    ]);
+    setResolvedHarnessHome(preflightLayout.active);
+    return harnessHomeState(options);
+  }
+
   return withRecordLock(options, async () => {
     const recordRead = await readHarnessHomeRecord(options);
     if (recordRead.state === "invalid") {
@@ -1360,33 +1544,13 @@ export async function resolveHarnessHomeAtStart(
     if (config && config.version > HARNESS_HOME_CONFIG_VERSION) {
       throw recordError(file, "the record has a newer version");
     }
-    const defaultCanonical = await canonicalize(defaultHome);
-    const configDirCanonical = await canonicalize(configDir);
-    const activeRaw = config?.active
-      ? absolute(config.active, homeDir)
-      : defaultHome;
-    const desiredRaw = config?.home
-      ? absolute(config.home, homeDir)
-      : activeRaw;
-    const active = await canonicalize(activeRaw);
-    const desired = await canonicalize(desiredRaw);
-    let history = uniquePaths(
-      await Promise.all(
-        (config?.history ?? []).map((entry) =>
-          canonicalize(absolute(entry, homeDir))
-        )
-      )
-    );
-    // Version 1 records had no history: their recorded active folder is one
-    // this record knows.
-    if (
-      config?.version === 1 &&
-      active !== defaultCanonical &&
-      !history.includes(active)
-    ) {
-      history.push(active);
-    }
-    const checks = config?.checks ?? defaultChecks(options);
+    const layout = await layoutOfRecord(config, options, homeDir, defaultHome);
+    const defaultCanonical = layout.defaultCanonical;
+    const configDirCanonical = layout.configDirCanonical;
+    const active = layout.active;
+    const desired = layout.desired;
+    let history = layout.history;
+    const checks = layout.checks;
     const placeList = (extra: readonly string[] = []): string[] =>
       uniquePaths([
         defaultCanonical,
@@ -1398,20 +1562,46 @@ export async function resolveHarnessHomeAtStart(
       ]);
     markProtectedPlaces(placeList());
 
-    const activeKind = await statKind(active);
-    if (activeKind === "missing" && active !== defaultCanonical) {
-      throw folderMissingError(active, "is missing");
-    }
-    if (activeKind === "error") {
-      throw new HarnessHomeError(
-        "HARNESS_HOME_FOLDER_MISSING",
-        `The harness folder "${active}" cannot be read. ` +
-          "Mount or restore that folder, or start the harness with HARNESS__HOME set to the folder to use."
-      );
-    }
-    if (activeKind === "other") {
-      throw folderMissingError(active, "is not a folder");
-    }
+    await assertActiveFolderExists(active, defaultCanonical);
+    const context = await contextFor(
+      {
+        active,
+        defaultHome: defaultCanonical,
+        configDir: configDirCanonical,
+        history,
+        checks: config?.checks,
+      },
+      options
+    );
+    const checksFor = (list: readonly string[], ctx: HarnessHomeValidationContext) => ({
+      file,
+      defaultCanonical,
+      history: list,
+      context: ctx,
+    });
+    const finishOn = async (
+      folder: string,
+      places: readonly string[]
+    ): Promise<HarnessHomeState> => {
+      markProtectedPlaces(places);
+      setResolvedHarnessHome(folder);
+      return harnessHomeState(options);
+    };
+    const clearRecordedStaging = async (
+      target: string,
+      staging: string
+    ): Promise<void> => {
+      if (isRecordedStaging(staging, target)) {
+        await rm(resolve(staging), {
+          recursive: true,
+          force: true,
+        }).catch(() => undefined);
+      } else {
+        options?.warn?.(
+          `Ignored a recorded staging folder that is not a staging folder of "${target}": ${staging}`
+        );
+      }
+    };
 
     const finalRecord = (
       nextHome: string,
@@ -1427,7 +1617,8 @@ export async function resolveHarnessHomeAtStart(
     });
 
     // A start stopped after the ready record and before (or after) the rename:
-    // finish the switch or clean the staging folder of that record.
+    // finish the switch or clean the staging folder of that record. The folder
+    // passes the same guards before anything is renamed or removed.
     if (
       config &&
       config.staging &&
@@ -1435,6 +1626,7 @@ export async function resolveHarnessHomeAtStart(
       config.home &&
       (await canonicalize(absolute(config.home, homeDir))) === desired
     ) {
+      await assertUsableFolder(desired, checksFor(history, context));
       if (isRecordedStaging(config.staging, desired)) {
         const staging = resolve(config.staging);
         if (!(await existsDirectory(desired)) && (await existsDirectory(staging))) {
@@ -1456,44 +1648,15 @@ export async function resolveHarnessHomeAtStart(
             )
         );
       }
-      markProtectedPlaces(placeList());
-      setResolvedHarnessHome(desired);
-      return harnessHomeState(options);
-    }
-
-    // Clean the staging folder a killed earlier start recorded, only when it
-    // is this record's own staging folder.
-    let stagingCleared = false;
-    if (config?.staging) {
-      if (isRecordedStaging(config.staging, desired)) {
-        await rm(resolve(config.staging), {
-          recursive: true,
-          force: true,
-        }).catch(() => undefined);
-      } else {
-        options?.warn?.(
-          `Ignored a recorded staging folder that is not a staging folder of "${desired}": ${config.staging}`
-        );
-      }
-      stagingCleared = true;
+      return finishOn(desired, placeList());
     }
 
     if (active === desired) {
-      if (active !== defaultCanonical && !history.includes(active)) {
-        throw unknownActiveError(file, active);
-      }
-      const context = await contextFor(
-        {
-          active,
-          defaultHome: defaultCanonical,
-          configDir: configDirCanonical,
-          history,
-          checks: config?.checks,
-        },
-        options
-      );
-      if (active !== defaultCanonical) {
-        await validateHarnessHomeTarget(active, context, "active");
+      await assertUsableFolder(active, checksFor(history, context));
+      let stagingCleared = false;
+      if (config?.staging) {
+        await clearRecordedStaging(desired, config.staging);
+        stagingCleared = true;
       }
       // The stored active folder is kept; only bookkeeping fields are cleaned.
       if (
@@ -1510,12 +1673,13 @@ export async function resolveHarnessHomeAtStart(
             )
         );
       }
-      markProtectedPlaces(placeList());
-      setResolvedHarnessHome(active);
-      return harnessHomeState(options);
+      return finishOn(active, placeList());
     }
 
     // Migration to a new desired folder.
+    await assertUsableFolder(active, checksFor(history, context));
+    history = uniquePaths([...history, active]);
+    let stagingCleared = false;
     const fail = async (
       reason: HarnessHomeReason,
       path: string,
@@ -1527,6 +1691,9 @@ export async function resolveHarnessHomeAtStart(
         active,
         ...(history.length ? { history } : {}),
         checks,
+        ...(config?.staging && !stagingCleared
+          ? { staging: config.staging }
+          : {}),
         lastError: { code: reason, path, at: Date.now() },
       };
       await recordFailure(options, next, expectedActive, file);
@@ -1535,26 +1702,9 @@ export async function resolveHarnessHomeAtStart(
       return harnessHomeState(options);
     };
 
-    if (active !== defaultCanonical && !history.includes(active)) {
-      throw unknownActiveError(file, active);
-    }
-    const context = await contextFor(
-      {
-        active,
-        defaultHome: defaultCanonical,
-        configDir: configDirCanonical,
-        history,
-        checks,
-      },
-      options
-    );
-    if (active !== defaultCanonical) {
-      await validateHarnessHomeTarget(active, context, "active");
-    }
-    history = uniquePaths([...history, active]);
-
+    // Only a live server using the folder being left blocks the switch.
     const leases = await liveLeases(options);
-    if (leases.some((lease) => lease.home !== desired)) {
+    if (leases.some((lease) => lease.home === active)) {
       return fail("HARNESS_HOME_IN_USE", active);
     }
 
@@ -1580,6 +1730,10 @@ export async function resolveHarnessHomeAtStart(
     let readyRecord = false;
     try {
       await validateHarnessHomeTarget(desired, context, "choice");
+      if (config?.staging) {
+        await clearRecordedStaging(desired, config.staging);
+        stagingCleared = true;
+      }
 
       staging = stagingPathFor(desired);
       // The staging path is in the record before the copy starts, so a killed
@@ -1613,6 +1767,12 @@ export async function resolveHarnessHomeAtStart(
       }
       await copyIntoStaging(active, desired, staging, options);
       const finalHistory = uniquePaths([...history, desired]);
+      // The folder about to be used passes the same guards before the ready
+      // record and the switch.
+      await assertUsableFolder(
+        desired,
+        checksFor(finalHistory, { ...context, history: finalHistory })
+      );
       // Copy, verify, record ready, switch: the record names the new folder
       // before the rename makes it the folder in use.
       try {
@@ -1683,6 +1843,7 @@ export async function resolveHarnessHomeAtStart(
       );
     }
 
+    const finalHistory = uniquePaths([...history, desired]);
     try {
       await options?.afterSwitch?.();
       await writeHarnessHomeConfig(
@@ -1690,7 +1851,7 @@ export async function resolveHarnessHomeAtStart(
           version: HARNESS_HOME_CONFIG_VERSION,
           home: desired,
           active: desired,
-          ...(history.length ? { history: uniquePaths([...history, desired]) } : {}),
+          ...(finalHistory.length ? { history: finalHistory } : {}),
           checks,
         },
         options
@@ -1702,9 +1863,7 @@ export async function resolveHarnessHomeAtStart(
         `Copied the harness home to "${desired}" but could not finish its record at "${file}": ${errorMessage(error)}`
       );
     }
-    markProtectedPlaces(placeList());
-    setResolvedHarnessHome(desired);
-    return harnessHomeState(options);
+    return finishOn(desired, placeList());
   });
 }
 

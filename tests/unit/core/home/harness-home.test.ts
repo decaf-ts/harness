@@ -7,7 +7,6 @@ import {
   chooseHarnessHome,
   harnessHomeConfigFile,
   harnessHomeState,
-  migrateHarnessHome,
   resolveHarnessHomeAtStart,
   type HarnessHomeOptions,
 } from "../../../../src/backend/core/home/harnessHome";
@@ -223,24 +222,23 @@ describe("the global folder of the harness", () => {
   });
 
   it("keeps the old folder when the target is not empty", async () => {
-    const { root, homeDir } = await base();
-    const source = join(root, "source-home");
+    const { root, homeDir, options } = await base();
+    const source = join(homeDir, ".decaf-harness");
     const target = join(root, "occupied-home");
     await mkdir(source, { recursive: true });
     await mkdir(target, { recursive: true });
     await writeFile(join(source, "a.txt"), "A", "utf8");
+    // The folder was empty at the choice and received content before the restart.
+    const chosen = await chooseHarnessHome({ path: target }, options);
+    expect(chosen.pending).toBe(target);
     await writeFile(join(target, "mine.txt"), "mine", "utf8");
-    let caught: unknown;
-    try {
-      await migrateHarnessHome(source, target);
-    } catch (error) {
-      caught = error;
-    }
-    expect(caught).toBeInstanceOf(HarnessHomeError);
-    expect((caught as HarnessHomeError).reason).toBe("HARNESS_HOME_NOT_EMPTY");
+    const state = await resolveHarnessHomeAtStart(options);
+    expect(state.home).toBe(source);
+    expect(state.pending).toBe(target);
+    expect(state.error).toBe("HARNESS_HOME_NOT_EMPTY");
+    expect(state.errorPath).toBe(target);
     expect(await readFile(join(target, "mine.txt"), "utf8")).toBe("mine");
     expect(await readFile(join(source, "a.txt"), "utf8")).toBe("A");
-    expect(homeDir).toBeTruthy();
   });
 
   it("reports the state of the global folder", async () => {

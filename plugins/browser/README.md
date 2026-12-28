@@ -135,7 +135,7 @@ extracts the portable Chrome for Testing build to:
 | `BROWSER__INSTALL_TIMEOUT_MS` | `600000` | Longest download |
 | `BROWSER__INSTALL_MAX_BYTES` | `1073741824` | Largest build on disk (linux x64 takes about 730 MB) |
 
-The harness home is `HARNESS__HOME`, or `~/.decaf-harness`. The user settings (visible browser,
+The plugin takes the harness home from the host (`ctx.harnessHome`, resolved by the harness home owner); its browser folders live under that folder and never fall back to the current folder. The user settings (visible browser,
 sandbox, viewport, approvals, limits) are one row of `harness_browser_settings`.
 
 ## Panel contract
