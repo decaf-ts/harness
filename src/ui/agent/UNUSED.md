@@ -27,25 +27,6 @@ No `tests/parity` or `tests/fixtures` file leaves: none names these parts.
   - Imported by: its own stories and specs, and `src/ui/testing/fallback-pipe.spec.ts`; the files plugin entry exports it, and the chat plugin does not import that entry.
   - Leaves with it: its export line in `plugins/files/src/ui/public-api.ts`; the `file composer` case and import of `src/ui/testing/fallback-pipe.spec.ts`; `at-file-composer` in `COMPONENTS` and the composer assertions of C5 and C6 in `tests/unit/frontend/harness-ui/at-file-migration.test.ts`; its path in the `frozen` list of C12 (`tests/unit/structure/chat-move.test.ts`); the mentions in `README.md`, `plugins/files/README.md`, `plugins/files/workdocs/4-Description.md`, `workdocs/5-HowToUse.md` and the README of `at-file-dock` and `at-file-picker`; the doc comment of `AtFileService`. No i18n key.
 
-### Step 4 - the harness shell that no screen mounts
-
-- `src/ui/agent/components/agent-composer-shell`
-  - For: Composer card with projection slots and the permissions trigger.
-  - Imported by: `index.ts`.
-  - Leaves with it: `tests/unit/frontend/harness-ui/b11-standards.test.ts`; its path in the `git status` list of `tests/unit/frontend/harness-ui/tokens-css.test.ts`; key `agent.composer.permissions`.
-- `src/ui/agent/components/agent-session-header`
-  - For: Session title and status bar.
-  - Imported by: `index.ts`.
-  - Leaves with it: `tests/unit/frontend/harness-ui/b11-standards.test.ts`; the same list of `tokens-css.test.ts`; key `agent.session.menu`.
-- `src/ui/agent/components/agent-settings-drawer`
-  - For: Settings drawer drawn by the renderer.
-  - Imported by: `index.ts`.
-  - Leaves with it: `tests/unit/frontend/harness-ui/b11-standards.test.ts`; the same list of `tokens-css.test.ts`; keys `agent.settings.title`, `agent.settings.empty`, `agent.settings.close`.
-- `src/ui/agent/components/agent-sidebar`
-  - For: Session sidebar with plugin status rows.
-  - Imported by: `index.ts`.
-  - Leaves with it: `tests/unit/frontend/harness-ui/b11-standards.test.ts`; the same list of `tokens-css.test.ts`; keys `agent.sidebar.newSession`, `agent.sidebar.sessions`, `agent.sidebar.plugins`; the `ngx-decaf-agent-sidebar` rule of `plugins/core/src/ui/styles/variables.css`. Keep `agent.sidebar.expand` and `agent.sidebar.collapse`: the header of the application uses them.
-
 ### Step 5 - the artifact panel
 
 - `src/ui/agent/components/chat-artifact`
@@ -165,7 +146,7 @@ No `tests/parity` or `tests/fixtures` file leaves: none names these parts.
 - `src/ui/agent/README.md`
   - For: README of the old entry.
   - Imported by: nothing.
-  - Leaves with it: the `README.md` assertion of `tests/unit/frontend/harness-ui/b11-standards.test.ts`; its path in `DOCUMENTATION_FILES` of `tests/unit/plugins/gen-ui/decaf-naming.test.ts`.
+  - Leaves with it: its path in `DOCUMENTATION_FILES` of `tests/unit/plugins/gen-ui/decaf-naming.test.ts`.
 - `src/ui/agent/UNUSED.md`
   - For: This list.
   - Imported by: nothing.

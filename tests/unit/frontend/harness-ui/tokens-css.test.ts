@@ -840,10 +840,6 @@ describe("[C14] owner precondition and token rename state", () => {
       "status",
       "--porcelain",
       "plugins/core/src/ui/styles",
-      "src/ui/agent/components/agent-composer-shell",
-      "src/ui/agent/components/agent-session-header",
-      "src/ui/agent/components/agent-settings-drawer",
-      "src/ui/agent/components/agent-sidebar",
     ]).trim();
     expect(status).toBe("");
   });

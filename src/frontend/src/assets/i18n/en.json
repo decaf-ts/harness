@@ -2449,35 +2449,6 @@
     }
   },
   "agent": {
-    "sidebar": {
-      "newSession": "New session",
-      "sessions": "Sessions",
-      "plugins": "Plugin status",
-      "collapse": "Collapse sidebar",
-      "expand": "Expand sidebar",
-      "plugin": {
-        "active": "Active",
-        "inactive": "Inactive",
-        "error": "Error"
-      }
-    },
-    "session": {
-      "menu": "Session actions",
-      "status": {
-        "idle": "Idle",
-        "running": "Running",
-        "done": "Done",
-        "error": "Error"
-      }
-    },
-    "composer": {
-      "permissions": "Permissions"
-    },
-    "settings": {
-      "title": "Settings",
-      "empty": "No settings available",
-      "close": "Close settings"
-    },
     "terminal": {
       "surface": {
         "title": "Terminal",

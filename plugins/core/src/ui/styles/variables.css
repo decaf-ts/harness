@@ -195,7 +195,3 @@ body.dark {
   }
 }
 
-ngx-decaf-agent-sidebar {
-  --dcf-sidebar-rail-width: 56px;
-  --dcf-sidebar-width: 260px;
-}
