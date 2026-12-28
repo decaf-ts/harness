@@ -17,7 +17,7 @@ import { UsagePage } from '../../../../src/frontend/src/app/pages/usage/UsagePag
 import { settingsEntries } from '../../../../src/frontend/src/app/pages/settings/plugin-settings.registry';
 import { HarnessApiClient } from '../../../../src/frontend/src/app/services/harness-api.client';
 import { lastDays } from './helpers/period';
-import { UsageLayoutModel } from './layout/UsageLayoutModel';
+import { UsageLayoutModel } from './layout/SettingsLayoutModel';
 import { UsagePlugin } from './plugin';
 import { flat, setup, texts } from './testing/setup';
 
