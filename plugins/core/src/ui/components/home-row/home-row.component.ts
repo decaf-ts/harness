@@ -11,6 +11,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  OnDestroy,
   inject,
   input,
   signal,
@@ -29,8 +30,16 @@ import {
 import type { HarnessHomeState } from "@decaf-ts/harness/shared";
 import { firstValueFrom } from "rxjs";
 import { DcfHarnessSettingsItemComponent } from "../settings/item/item.component";
-import { HARNESS_UI_API_BASE } from "../../api/harness-api.service";
+import { DcfHarnessApprovalQuestionComponent } from "../approval-question/approval-question.component";
+import {
+  HARNESS_UI_API_BASE,
+  HarnessUiApi,
+} from "../../api/harness-api.service";
 import { harnessErrorMessage } from "../../api/errors";
+import {
+  DcfHarnessApprovalService,
+  type HarnessApprovalOwner,
+} from "../../services/approval.service";
 import { harnessHomeRowTheme } from "./theme";
 import type { HomeRowErrorText, IHarnessHomeRowTheme } from "./theme";
 
@@ -44,6 +53,11 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
   HARNESS_HOME_FORBIDDEN: "home.errors.protected",
   HARNESS_HOME_NOT_ALLOWED: "home.errors.protected",
   HARNESS_HOME_ENV_READ_ONLY: "home.readOnly",
+  HARNESS_HOME_COPY_FAILED: "home.errors.copyFailed",
+  HARNESS_HOME_RECORD_INVALID: "home.errors.recordInvalid",
+  HARNESS_HOME_FOLDER_MISSING: "home.errors.folderMissing",
+  HARNESS_HOME_IN_USE: "home.errors.inUse",
+  HARNESS_HOME_LOCK_TIMEOUT: "home.errors.lockTimeout",
 };
 
 /**
@@ -73,12 +87,13 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
     DcfLabelComponent,
     DcfTranslatePipe,
     DcfHarnessSettingsItemComponent,
+    DcfHarnessApprovalQuestionComponent,
   ],
   templateUrl: "./home-row.component.html",
   styleUrl: "./home-row.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class DcfHarnessHomeRowComponent {
+export class DcfHarnessHomeRowComponent implements OnDestroy {
   /** Theme slots of the row. */
   readonly theme: IHarnessHomeRowTheme = harnessHomeRowTheme;
   /**
@@ -89,6 +104,19 @@ export class DcfHarnessHomeRowComponent {
   private readonly http = inject(HttpClient);
   private readonly base = `${inject(HARNESS_UI_API_BASE)}/harness-home`;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly api = inject(HarnessUiApi);
+  private readonly approvals = inject(DcfHarnessApprovalService);
+  /** Approval flow of the save: asks the configured credential or PIN on a `401`. */
+  protected readonly approval: HarnessApprovalOwner = this.approvals.owner();
+  private readonly outsideClick = (event: MouseEvent): void => {
+    if (!this.bordered() || !this.open() || !this.dirty()) return;
+    const target = event.target as Node | null;
+    if (target && this.host.nativeElement.contains(target)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.error.set({ key: "home.unsaved" });
+    setTimeout(() => this.focusInput(), 0);
+  };
 
   /** Id of the path input, shared with its label. */
   readonly inputId = `dcf-harness-home-row-path-${generateRandomValue()}`;
@@ -107,9 +135,49 @@ export class DcfHarnessHomeRowComponent {
   readonly error = signal<HomeRowErrorText | null>(null);
   /** Reason of a failed read, or `null`. */
   readonly loadError = signal<string | null>(null);
+  /** What the server asks the person to type for a refused save, when `401`. */
+  protected readonly prompt = this.approval.prompt;
 
   constructor() {
     void this.load();
+    this.host.nativeElement.ownerDocument?.addEventListener(
+      "click",
+      this.outsideClick,
+      true
+    );
+  }
+
+  /** Whether a path was typed and not saved. */
+  protected dirty(): boolean {
+    const value = this.path().trim();
+    return this.open() && value.length > 0 && value !== this.savedPath();
+  }
+
+  private savedPath(): string {
+    return this.state()?.pending ?? this.state()?.home ?? "";
+  }
+
+  /** Translation key of a state error code. */
+  protected reasonKey(code: string | null): string {
+    return (code && REASON_KEYS[code]) || "home.errors.generic";
+  }
+
+  /** Headers of the approval flow for the next save request. */
+  private approvalHeaders(): Record<string, string> | undefined {
+    const access = this.approval.headers();
+    const headers: Record<string, string> = {};
+    if (access.pin) headers["x-harness-approval-pin"] = access.pin;
+    if (access.token) headers["x-harness-approval-token"] = access.token;
+    return Object.keys(headers).length ? headers : undefined;
+  }
+
+  ngOnDestroy(): void {
+    this.host.nativeElement.ownerDocument?.removeEventListener(
+      "click",
+      this.outsideClick,
+      true
+    );
+    this.approval.release();
   }
 
   /**
@@ -118,9 +186,9 @@ export class DcfHarnessHomeRowComponent {
    * @method
    */
   handleChange(): void {
-    if (this.state()?.readOnly || this.open()) return;
+    if (!this.state() || this.state()?.readOnly || this.open()) return;
     this.error.set(null);
-    this.path.set(this.state()?.pending ?? this.state()?.home ?? "");
+    this.path.set(this.savedPath());
     this.open.set(true);
     setTimeout(() => this.focusInput(), 0);
   }
@@ -145,6 +213,7 @@ export class DcfHarnessHomeRowComponent {
     if (this.busy()) return;
     this.error.set(null);
     this.open.set(false);
+    setTimeout(() => this.focusChange(), 0);
   }
 
   /**
@@ -157,15 +226,37 @@ export class DcfHarnessHomeRowComponent {
    */
   async handleSave(): Promise<void> {
     if (this.busy()) return;
+    const value = this.path().trim();
+    if (!value) {
+      this.error.set({ key: "home.errors.empty" });
+      return;
+    }
     this.busy.set(true);
     this.error.set(null);
     try {
+      const headers = this.approvalHeaders();
       const stored = await firstValueFrom(
-        this.http.put<HarnessHomeState>(this.base, { path: this.path() })
+        this.http.put<HarnessHomeState>(
+          this.base,
+          { path: value },
+          headers ? { headers } : undefined
+        )
       );
       this.state.set(stored);
       this.open.set(false);
+      setTimeout(() => this.focusChange(), 0);
     } catch (cause: unknown) {
+      const status = (cause as { status?: unknown } | null)?.status;
+      if (
+        status === 401 &&
+        (await this.approval.request(
+          cause,
+          () => firstValueFrom(this.api.approvalAccess()),
+          () => void this.handleSave()
+        ))
+      ) {
+        return;
+      }
       this.error.set(this.refusal(cause));
     } finally {
       this.busy.set(false);
@@ -185,7 +276,12 @@ export class DcfHarnessHomeRowComponent {
     return { key: "home.failed", params: { reason: harnessErrorMessage(cause) } };
   }
 
-  private async load(): Promise<void> {
+  /**
+   * @description Read the state again after a read failed
+   * @return {Promise<void>} resolves when the read ended.
+   * @method
+   */
+  async load(): Promise<void> {
     this.loadError.set(null);
     try {
       const state = await firstValueFrom(this.http.get<HarnessHomeState>(this.base));
@@ -199,5 +295,16 @@ export class DcfHarnessHomeRowComponent {
     this.host.nativeElement
       .querySelector<HTMLInputElement>('ngx-decaf-input[data-testid="home-path-input"] input')
       ?.focus();
+  }
+
+  private focusChange(): void {
+    const target =
+      this.host.nativeElement.querySelector<HTMLElement>(
+        '[data-testid="home-change"] button'
+      ) ??
+      this.host.nativeElement.querySelector<HTMLElement>(
+        '[data-testid="home-change"]'
+      );
+    target?.focus();
   }
 }

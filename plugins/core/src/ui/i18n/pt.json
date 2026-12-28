@@ -2,7 +2,8 @@
   "onboarding": {
     "skip": "Pular por enquanto",
     "language": {
-      "label": "Idioma"
+      "label": "Idioma",
+      "error": "Não foi possível salvar o idioma. Tente de novo."
     },
     "wizard": {
       "previous": "Voltar",
@@ -56,9 +57,19 @@
     "errors": {
       "empty": "Informe o caminho da pasta.",
       "relative": "Informe o caminho completo da pasta.",
-      "notEmpty": "Escolha uma pasta nova ou vazia.",
-      "insideWorkspace": "Esta pasta está dentro de um workspace. Escolha outra pasta.",
-      "protected": "Esta pasta é protegida. Escolha outra pasta."
-    }
+      "notEmpty": "Escolha uma pasta nova ou vazia, ou uma pasta anterior deste registro.",
+      "insideWorkspace": "Esta pasta está dentro de um workspace, da pasta do servidor ou da pasta de dados. Escolha outra pasta.",
+      "protected": "Esta pasta é protegida. Escolha outra pasta.",
+      "copyFailed": "Não foi possível mudar para {path}. A pasta atual continua em uso.",
+      "recordInvalid": "O registro de pasta em {path} não pode ser lido. Restaure ou monte esse arquivo, ou inicie com HARNESS__HOME apontando para a pasta a usar.",
+      "folderMissing": "A pasta {path} não existe. Monte ou restaure-a, ou inicie com HARNESS__HOME apontando para a pasta a usar.",
+      "inUse": "Outro servidor em execução usa a pasta atual; a mudança espera ele fechar.",
+      "lockTimeout": "Outro servidor segurou o registro de pasta por tempo demais. Tente de novo quando ele terminar.",
+      "generic": "Não foi possível mudar a pasta global."
+    },
+    "loading": "Lendo a pasta global…",
+    "retry": "Tentar de novo",
+    "unsaved": "Há uma mudança de pasta não salva. Pressione Salvar ou Cancelar.",
+    "returnsEarlier": "Voltando para {path}: o conteúdo antigo dessa pasta é guardado ao lado como {path}.previous-<date>; nada é apagado."
   }
 }

@@ -9,7 +9,7 @@ Run provider: `NO_COLOR=1 npm run test:frontend -- '../../../plugins/providers/s
 Run workspace: `NO_COLOR=1 npm run test:frontend -- '../../../plugins/workspaces/src/ui/**/onboarding*.spec.ts' '../../../plugins/workspaces/src/ui/**/folder-browser*.spec.ts' '../../../plugins/workspaces/src/ui/**/harness-new-workspace-dialog*.spec.ts'`
 Run first: `NO_COLOR=1 npm run test:frontend -- '**/onboarding.guard.spec.ts' '**/main.component.spec.ts'`
 Run path: `npx vitest run tests/integration/server/onboarding.test.ts --reporter=verbose`
-Run folders: `npx vitest run tests/unit/core/workspace/work-folder.test.ts tests/unit/core/home/harness-home.test.ts tests/unit/plugins/workspaces/workspace-settings.test.ts --reporter=verbose`
+Run folders: `npx vitest run tests/unit/core/workspace/work-folder.test.ts tests/unit/core/home/harness-home.test.ts tests/unit/core/home/harness-home-fix2.test.ts tests/unit/core/skills/skill-fs-provider-roots.test.ts tests/unit/cli/config-home.test.ts tests/unit/structure/harness-home-owner.test.ts tests/unit/plugins/workspaces/workspace-settings.test.ts --reporter=verbose`
 Run folders path: `npx vitest run tests/integration/server/folders.test.ts --reporter=verbose`
 Run home row: `NO_COLOR=1 npm run test:frontend -- '../../../plugins/core/src/ui/components/home-row/*.spec.ts'`
 Plan: `.specs/features/onboarding/plan.md`
@@ -20,7 +20,7 @@ A `browser` proof is a picture of the running application at the size of the dra
 
 The drawings show the three steps together, and slices S1 to S3 do not have them all. There a `browser` proof compares the content of the step (from its title to the last field or row, the extra button and the status line) and leaves out the bar, Back, Skip and the words of Next. The `.running.png` files that count are the ones S4 takes, of all the states, with the three steps; the checks with a `browser` proof are closed only then.
 
-73 checks in 6 slices · 5 one-way doors · 0 open, of which 0 block
+83 checks in 6 slices · 5 one-way doors · 0 open, of which 0 block
 
 ## Checks
 
@@ -157,7 +157,7 @@ Proof: run provider | ✓ a change drops the test
 **C42** - Next with no test runs it and stays; with the test and no model it stays and marks the model (AC 32)
 Proof: run provider | ✓ next asks for what is missing
 
-**C43** - Order of the calls of Next: store off, test the model, turn on, set the default, turn Claude Code off when this window turned it on; the chosen model is first and the only one on; a refused model stops after the test, and the next attempt is a `PUT` of the same id; "Back to Settings" also turns off a Claude Code turned on here (AC 33, 35)
+**C43** - Order of the calls of Next: test the model with the values of the form before storing anything, create off, turn on, set the default, turn Claude Code off when this window turned it on; a refused model stores nothing; the chosen model is first and the only one on for a new provider; leaving while Claude Code is asked or turned on turns it off when the answer arrives; the window keeps Claude Code after Next with it and turns it off when a key is chosen; "Back to Settings" turns off a Claude Code turned on here (AC 33, 35)
 Proof: run provider | ✓ stores, tests, turns on, sets the default
 
 **C44** - The saving state matches `design/pictures/09-provider-saving-1440-dark.png` (AC 33)
@@ -167,12 +167,12 @@ Proof: browser - hold the answer of the model, save `09-provider-saving-1440-dar
 Proof: run path | ✓ the key is stored once and a refused provider is not offered
 Proof: run provider | ✓ the key does not outlive the save
 
-**C46** - With a provider stored, the step starts from the default, shows no key, says that one is kept, tests with the id of the provider and changes it, without turning it off first; one stored and off is picked up after a reload, with a `PUT` and no `POST` (AC 36)
+**C46** - With a provider stored, the step starts from the default, shows no key, says that one is kept, tells the model with the values of the form and changes the provider, without turning it off first; its records keep names, limits and switches, the chosen one turns on and newly listed ones are added off (the rule of Settings); a slow list never overwrites what was typed; a failed list is told and no provider is created until it answers; one stored and off is picked up after a reload, with a `PUT` and no `POST` (AC 36)
 Proof: run provider | ✓ starts from the provider that exists
 
 ### S3 - The first workspace
 
-**C47** - The name follows the folder until it is typed; with no folder nothing is called and the field is marked and focused; the empty, filled and choosing states match `design/pictures/13-workspace-empty-1440-dark.png`, `design/pictures/14-workspace-filled-1440-dark.png` and `design/pictures/15-workspace-choosing-1440-dark.png` (AC 37)
+**C47** - The name follows the folder until it is typed, also on Windows paths; with no folder nothing is called and the field is marked and focused; a chosen folder that does not exist lists the nearest folder that exists, keeps the message and creates a new folder there (the new-workspace dialog too); the empty, filled and choosing states match `design/pictures/13-workspace-empty-1440-dark.png`, `design/pictures/14-workspace-filled-1440-dark.png` and `design/pictures/15-workspace-choosing-1440-dark.png` (AC 37)
 Proof: run workspace | ✓ the name follows the folder
 Proof: browser - the three states, save `13-workspace-empty-1440-dark.running.png`, `14-workspace-filled-1440-dark.running.png` and `15-workspace-choosing-1440-dark.running.png`
 
@@ -191,19 +191,19 @@ Proof: run workspace | ✓ the dialog draws the shared folder browser
 
 ### S4 - The first start
 
-**C52** - Table-driven over 7 cases. Empty and no provider opens the window; empty and a provider, `done` with no provider, settings unreadable, providers unreadable, and no `required` step on open Home; a stored step opens the window with a provider listed too. With `done` no provider is asked for (AC 43, 44, 45, 46, 47)
+**C52** - Table-driven over 7 cases. Empty and no provider opens the window; empty and a provider, `done` with no provider, settings unreadable, providers unreadable, and no `required` step on open Home; a stored step opens the window with a provider listed too. With `done` no provider is asked for; Home decides as soon as the general settings answer, `done` first without waiting for plugins or providers, and a general settings read that never answers leads Home after the time limit; the window shows a spinner in the card meanwhile (AC 43, 44, 45, 46, 47)
 Proof: run first | ✓ when the window opens
 
 **C53** - It starts at the stored step, and at the first with an id that no panel has; the first id is stored before `complete()` of the first step, each next one when its page is shown by Next, none by Back (AC 45, 48)
 Proof: run window | ✓ where it continues and what it stores
 
-**C54** - Progress refused with 403 leads to Home, which does not lead back to the window in the same page load (AC 47)
+**C54** - Progress refused with 403 leads to Home and never holds the person, also when the stored step is the one shown; a 403 on Skip or finish leaves and Home stays Home in the same page load (AC 47)
 Proof: run window | ✓ never holds a person who cannot store
 
-**C55** - `done` is stored before the address changes, when finished and when skipped; refused, the page stays with its text and the next press tries again, creating no second workspace (AC 49)
+**C55** - `done` is stored before the address changes, when finished and when skipped; refused (not 403), the page stays with its text and the next press tries again, creating no second workspace (AC 49)
 Proof: run window | ✓ done is stored before leaving
 
-**C56** - The row of Settings opens the window at step 1, "Back to Settings" goes back, and nothing about progress is stored; it matches `design/pictures/17-reopened-1440-dark.png` (AC 50)
+**C56** - The row of Settings opens the window at step 1, "Back to Settings" goes back, and nothing about progress is stored; leaving replaces the window in history, a window kept alive by the router opens again at step 1 with the real router, and old text, typed values and opened browsers do not come back; it matches `design/pictures/17-reopened-1440-dark.png` (AC 50)
 Proof: run first | ✓ the row of settings opens it again
 Proof: browser - press Open in Settings, General, save `17-reopened-1440-dark.running.png`
 
@@ -211,13 +211,13 @@ Proof: browser - press Open in Settings, General, save `17-reopened-1440-dark.ru
 Proof: run path | ✓ what the three steps store survives a restart
 Proof: walk - the whole path in the browser on the demo server, once with the program of test and once with the local provider, a restart, and once closing at step 2
 
-**C58** - Nothing stored gives dark with the system in light; stored `system` follows the system; stored `light` gives light; the onboarding is dark in the three (AC 52)
+**C58** - Nothing stored gives dark with the system in light and keeps dark while the system changes and the app runs; stored `system` follows the system while it runs; stored `light` gives light and keeps it; the onboarding is dark in the three; the first paint reads the stored theme and `color-scheme` is owned by the palette class on the root, never by body (AC 52)
 Proof: run theme | ✓ defaults to dark when nothing is stored, with the system in light
 Proof: run theme | ✓ follows the system when system was stored
 Proof: run theme | ✓ keeps light when light was stored
 Proof: run theme | ✓ stores system and follows it when chosen, and keeps light and dark as chosen
 Proof: run window | ✓ the window is always dark, with no theme selector
-**C59** - The brand is inside the card, centred above the step bar, 24 to 32 px above it, in the three steps, and takes one line on a window lower than 880 px, or lower than 940 px on the plugins step (AC 53)
+**C59** - The brand is inside the card, centred above the step bar, 24 to 32 px above it, with the same look (logo 56, name 24 px 600) in the three steps at 1440x900; one line (logo 32) only by the size of the window (lower than 880 px), never by the step; the card top and brand position are aligned the same way in the three steps (AC 53)
 Proof: run window | ✓ the brand is inside the card, above the steps
 
 
@@ -238,31 +238,53 @@ Proof: run folders path | ✓ refuses a limited device with 403 and allows a ful
 **C63** - The system prompt of a conversation of a workspace names the absolute work folder for documents, plans and specs (AC 57)
 Proof: run folders | ✓ names the work folder in the workspace prompt section
 
-**C64** - A skill under `<workspace>/<workFolder>/skills` is listed in the `project` layer and loaded; a setting change and a new workspace appear without a restart (AC 58)
+**C64** - A skill under `<workspace>/<workFolder>/skills` of the server workspace root (or its `.git` project root) is listed in the `project` layer and loaded, with the same trust and scope as `.harness/skills`; no skill of another registered workspace enters the catalog; a setting change appears without a restart (AC 58)
 Proof: run folders | ✓ discovers skills of the work folder in the project layer
+Proof: run folders | ✓ H4 takes work-folder skills only from the server root, like .harness/skills
 
 **C65** - The work folder is not created when the workspace is created or the setting is saved, and exists after the first `fs_write` (AC 59)
 Proof: run folders | ✓ creates the work folder on the first write and not before
 
-**C66** - The global folder resolves `HARNESS__HOME` then the stored choice then `~/.decaf-harness`, and every reader uses it; with the variable set the state is read-only (AC 60)
+**C66** - The global folder resolves `HARNESS__HOME` then the stored choice then `~/.decaf-harness`, and every reader uses it through the owner; with the variable set the state is read-only; a missing `HARNESS__HOME` folder stops the start (AC 60)
 Proof: run folders | ✓ resolves the folder in the order env then choice then default
+Proof: run folders | ✓ only the home owner builds the path of the harness home or reads HARNESS__HOME
+Proof: run folders | ✓ prints the folder in use, not the environment default
+Proof: run folders | ✓ H6 stops when HARNESS__HOME is missing; only the default may be missing
 
-**C67** - `PUT /harness-home` stores a valid new or empty folder outside every workspace with `restartRequired: true`, refuses empty, relative, non-empty, inside a workspace, nested and protected paths with `400` and stores nothing; `GET`/`PUT /harness-home` answer `401` without the credential, `403` to a limited device and `200` to a full one (AC 61, AC 64)
+**C67** - `PUT /harness-home` stores a valid new, empty or earlier folder with `restartRequired: true` and the roots it was checked against, refuses empty, relative, non-empty, inside a workspace, server folder or persistence root, nested and protected paths with `400` and stores nothing, keeps the pending folder from workspaces, and asks the approval check; `GET`/`PUT /harness-home` answer `401` without the credential, `403` to a limited device and `200` to a full one (AC 61, AC 64)
 Proof: run folders | ✓ chooses a new folder only when it is new or empty and not inside a workspace
+Proof: run folders | ✓ M2 stores the roots checked with the choice and the start uses them
+Proof: run folders | ✓ M2 refuses the server root and the persistence root, and protects the pending folder from workspaces
 Proof: run folders path | ✓ refuses a limited device with 403 and allows a full one
 Proof: run folders path | ✓ reads the home state and refuses a missing credential with 401
 Proof: run folders path | ✓ refuses an invalid folder with 400 and stores nothing
 Proof: run folders path | ✓ answers 200 and waits for a restart when a valid folder is chosen
+Proof: run folders path | ✓ M2 refuses a folder inside the persistence root
+Proof: run folders path | ✓ M6 asks the approval credential before changing the folder
 
-**C68** - The next start copies the content keeping file, directory and link entries and modes, verifies them, renames into place and uses the new folder; the old folder stays (AC 62)
+**C68** - The next start, under one exclusive lock, copies the content keeping file, directory and link entries and modes, rewrites links into the source, verifies type, mode, size, stream SHA-256 and link target, records ready before the switch, then renames into place and uses the new folder; the old folder stays; sockets and FIFOs are skipped with one warning (AC 62)
 Proof: run folders | ✓ copies the content keeping modes and verifies it before using the new folder
+Proof: run folders | ✓ H1 one start at a time: a second server waits, re-reads the record and uses the same folder
+Proof: run folders | ✓ H1 does not switch while another live server uses the old folder
+Proof: run folders | ✓ M1 records the staging folder before the copy and records ready before the switch
+Proof: run folders | ✓ M1 uses the new folder after the ready record, and state answers the folder in use
+Proof: run folders | ✓ M3 rewrites absolute links into the source to the target and leaves outside links
+Proof: run folders | ✓ M4 removes the staging folder the record names, only after checking it
+Proof: run folders | ✓ L1 hashes a file larger than 2 GiB by stream
+Proof: run folders | ✓ L2 skips sockets and FIFOs with one warning
 
-**C69** - A failed or interrupted copy keeps the old folder in use, records the reason and leaves the new folder unused and the old content intact (AC 63)
+**C69** - A failed or interrupted copy keeps the old folder in use, records the reason code (never overwriting a newer active) and leaves the new folder unused and the old content intact; the next start removes the recorded staging folder; a cut, empty, unreadable or newer record, or a missing recorded folder, stops the start without creating an empty folder or new key (AC 63)
 Proof: run folders | ✓ keeps the old folder when the copy fails or is interrupted
+Proof: run folders | ✓ L3 keeps only the reason code in the state and record
+Proof: run folders | ✓ H6 stops on a cut, empty, unreadable or newer record without overwriting it
+Proof: run folders | ✓ H6 stops when the recorded folder is missing instead of creating an empty one
 Proof: run folders path | ✓ the server killed in the middle of the copy keeps the old folder
+Proof: run folders path | ✓ H6 stops the start on a cut record without creating the default folder
 
-**C70** - `GET /harness-home` answers `{ home, source, readOnly, pending, restartRequired, error, defaultHome }` for every state (AC 64)
+**C70** - `GET /harness-home` answers `{ home, source, readOnly, pending, restartRequired, error, errorPath, setsAsideEarlier, defaultHome }` for every state, with `home` from the folder in use (AC 64)
 Proof: run folders | ✓ reports the state of the global folder
+Proof: run folders | ✓ M1 uses the new folder after the ready record, and state answers the folder in use
+Proof: run folders | ✓ M5 allows going back to an earlier folder and sets its old content aside beside it
 
 **C71** - The global folder row of step 3 matches `design/pictures/18-workspace-work-folder-1440-dark.png`, `design/pictures/19-global-folder-open-1440-dark.png`, `design/pictures/20-global-folder-refused-1440-dark.png`, `design/pictures/21-global-folder-readonly-1440-dark.png` and `design/pictures/22-global-folder-restart-1440-dark.png` (AC 65)
 Proof: browser - open step 3 with the row closed, open, refused, read-only by the environment variable and waiting for a restart, save `18-workspace-work-folder-1440-dark.running.png`, `19-global-folder-open-1440-dark.running.png`, `20-global-folder-refused-1440-dark.running.png`, `21-global-folder-readonly-1440-dark.running.png` and `22-global-folder-restart-1440-dark.running.png`
@@ -270,12 +292,66 @@ Proof: browser - open step 3 with the row closed, open, refused, read-only by th
 **C72** - The global folder row of Settings, General matches `design/pictures/23-settings-global-folder-closed-1440-light.png`, `design/pictures/23-settings-global-folder-closed-1440-dark.png`, `design/pictures/24-settings-global-folder-open-1440-light.png`, `design/pictures/24-settings-global-folder-open-1440-dark.png`, `design/pictures/25-settings-global-folder-readonly-1440-light.png` and `design/pictures/25-settings-global-folder-readonly-1440-dark.png` (AC 66)
 Proof: browser - open Settings, General in light and dark with the row closed, open and read-only, save `23-settings-global-folder-closed-1440-light.running.png`, `23-settings-global-folder-closed-1440-dark.running.png`, `24-settings-global-folder-open-1440-light.running.png`, `24-settings-global-folder-open-1440-dark.running.png`, `25-settings-global-folder-readonly-1440-light.running.png` and `25-settings-global-folder-readonly-1440-dark.running.png`
 
-**C73** - The desktop shell lines say how door 2 `home` follows the owner, and the row component draws its closed, open, read-only, refused and waiting-for-restart states (AC 67)
+**C73** - The desktop shell lines say how door 2 `home` follows the owner and how the opening window shows the stop message of the start, and the row component draws its closed, open, read-only, refused, loading, read-failure, waiting-for-restart, earlier-folder and unsaved states with focus back on "Alterar" (AC 67)
 Proof: run home row | ✓ draws the global folder row closed and open
 Proof: run home row | ✓ shows the read-only state set by the environment variable
 Proof: run home row | ✓ says that a saved change waits for a restart
 Proof: run home row | ✓ shows the reason of a refused folder and of a failed copy
+Proof: run home row | ✓ finding 8: has no Change while loading, shows Try again after a read failure and never sends an empty path
+Proof: run home row | ✓ focus: returns to Change after Save and after Cancel
+Proof: run home row | ✓ M5 says the older content of an earlier folder is kept beside it
+Proof: run home row | ✓ finding 15: says a typed folder was not saved before leaving the row
 Proof: `grep -q "door 2" workdocs/ai/reports/onboarding-lines-folders.md`
+
+**C74** - One start at a time: the resolution, copy and switch run under one exclusive lock beside `home.json`; a second server waits a bounded time, re-reads the record and uses the same folder; a failure never overwrites a newer active; no switch while another live server uses the old folder (H1)
+Proof: run folders | ✓ H1 one start at a time: a second server waits, re-reads the record and uses the same folder
+Proof: run folders | ✓ H1 does not switch while another live server uses the old folder
+
+**C75** - Protected places include the folder in use, the pending one, the earlier folders of the record and the config folder of `home.json`; they are refused as workspace, to file tools and confined commands, also through a link; a stored active folder passes the same guards (H2, H3)
+Proof: run folders | ✓ H2 protects the config folder and checks the stored active folder
+Proof: run folders | ✓ H3 guards the folder in use, the pending one and the earlier folders as protected places
+Proof: run folders path | ✓ H2/H3 refuses the config folder, its parent and the folder in use as workspaces
+
+**C76** - A cut, empty, unreadable or newer record, or a missing chosen folder, stops the start with a clear message naming the file or folder and the two ways out; no empty folder or new key is created and the record is not overwritten; an absent record is the normal first run (H6)
+Proof: run folders | ✓ H6 stops on a cut, empty, unreadable or newer record without overwriting it
+Proof: run folders | ✓ H6 stops when the recorded folder is missing instead of creating an empty one
+Proof: run folders | ✓ H6 stops when HARNESS__HOME is missing; only the default may be missing
+Proof: run folders path | ✓ H6 stops the start on a cut record without creating the default folder
+
+**C77** - Copy, verify, record ready, switch: the record names the staging folder before the copy and the new folder before the switch; state answers the folder in use; the choice stores the roots checked; one validation function serves choice and start; server root and persistence root are checked (M1, M2)
+Proof: run folders | ✓ M1 records the staging folder before the copy and records ready before the switch
+Proof: run folders | ✓ M1 uses the new folder after the ready record, and state answers the folder in use
+Proof: run folders | ✓ M2 stores the roots checked with the choice and the start uses them
+Proof: run folders | ✓ M2 refuses the server root and the persistence root, and protects the pending folder from workspaces
+Proof: run folders path | ✓ M2 refuses a folder inside the persistence root
+
+**C78** - After the move, links into the source point into the target and outside links stay; the staging path is recorded and the next start removes only that verified staging folder; files over 2 GiB hash by stream; sockets and FIFOs are skipped with one warning (M3, M4, L1, L2)
+Proof: run folders | ✓ M3 rewrites absolute links into the source to the target and leaves outside links
+Proof: run folders | ✓ M4 removes the staging folder the record names, only after checking it
+Proof: run folders | ✓ L1 hashes a file larger than 2 GiB by stream
+Proof: run folders | ✓ L2 skips sockets and FIFOs with one warning
+Proof: run folders path | ✓ the server killed in the middle of the copy keeps the old folder
+
+**C79** - An earlier folder named by the record may be chosen again; its older content is set aside beside it as `<folder>.previous-<date>`, never deleted, the current content is copied there, the row says so in one line in both languages, and any other non-empty folder stays refused (M5)
+Proof: run folders | ✓ M5 allows going back to an earlier folder and sets its old content aside beside it
+Proof: run home row | ✓ M5 says the older content of an earlier folder is kept beside it
+
+**C80** - The server gives the reason code and the screen writes the text; skill roots refresh only when the root list changed and watchers of roots that left are closed (L3, L4)
+Proof: run folders | ✓ L3 keeps only the reason code in the state and record
+Proof: run folders | ✓ refreshes only when the root list changed and closes the watchers of roots that left
+
+**C81** - Every reader of the harness home asks the owner: providers CLI profiles, files extras, gen-ui engines, creator console and `harness config` take the owner's folder; the structure test refuses `.decaf-harness` and `HARNESS__HOME` outside the owner (H5, L5)
+Proof: run folders | ✓ only the home owner builds the path of the harness home or reads HARNESS__HOME
+Proof: run folders | ✓ prints the folder in use, not the environment default
+
+**C82** - `PUT /harness-home` asks the same approval check as widening the approval mode: configured credential, PIN when on, this computer as it is when neither (M6)
+Proof: run folders path | ✓ M6 asks the approval credential before changing the folder
+
+**C83** - The global folder row has no "Change" while loading, shows "Try again" after a read failure, never sends an empty path, says a typed folder was not saved before leaving the row, focuses "Change" after Save and Cancel, writes failure text from the code and shows the earlier-folder line (screens findings 8, 15, focus of 9)
+Proof: run home row | ✓ finding 8: has no Change while loading, shows Try again after a read failure and never sends an empty path
+Proof: run home row | ✓ finding 15: says a typed folder was not saved before leaving the row
+Proof: run home row | ✓ focus: returns to Change after Save and after Cancel
+Proof: run home row | ✓ M5 says the older content of an earlier folder is kept beside it
 
 ## Coverage
 

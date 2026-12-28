@@ -2,7 +2,8 @@
   "onboarding": {
     "skip": "Skip for now",
     "language": {
-      "label": "Language"
+      "label": "Language",
+      "error": "The language could not be saved. Try again."
     },
     "wizard": {
       "previous": "Back",
@@ -56,9 +57,19 @@
     "errors": {
       "empty": "Type the folder path.",
       "relative": "Type the full path of the folder.",
-      "notEmpty": "Choose a new or empty folder.",
-      "insideWorkspace": "This folder is inside a workspace. Choose another folder.",
-      "protected": "This folder is protected. Choose another folder."
-    }
+      "notEmpty": "Choose a new or empty folder, or an earlier folder of this record.",
+      "insideWorkspace": "This folder is inside a workspace, the server folder or the data folder. Choose another folder.",
+      "protected": "This folder is protected. Choose another folder.",
+      "copyFailed": "Could not switch to {path}. The current folder stays in use.",
+      "recordInvalid": "The folder record at {path} cannot be read. Restore or mount that file, or start with HARNESS__HOME set to the folder to use.",
+      "folderMissing": "The folder {path} is missing. Mount or restore it, or start with HARNESS__HOME set to the folder to use.",
+      "inUse": "Another running server uses the current folder, so the change waits for it to close.",
+      "lockTimeout": "Another server kept the folder record busy too long. Try again when it finishes.",
+      "generic": "Could not change the global folder."
+    },
+    "loading": "Reading the global folder…",
+    "retry": "Try again",
+    "unsaved": "There is a folder change not saved. Press Save or Cancel.",
+    "returnsEarlier": "Going back to {path}: the older content of that folder is kept beside it as {path}.previous-<date>; nothing is deleted."
   }
 }

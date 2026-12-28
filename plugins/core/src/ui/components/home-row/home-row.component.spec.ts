@@ -20,6 +20,8 @@ function state(overrides: Partial<HarnessHomeState> = {}): HarnessHomeState {
     pending: null,
     restartRequired: false,
     error: null,
+    errorPath: null,
+    setsAsideEarlier: false,
     defaultHome: DEFAULT_HOME,
     ...overrides,
   };
@@ -193,12 +195,108 @@ describe("DcfHarnessHomeRowComponent", () => {
       state({
         pending: "/home/you/new-harness-home",
         restartRequired: true,
-        error: "disk full",
+        error: "HARNESS_HOME_COPY_FAILED",
+        errorPath: "/home/you/new-harness-home",
       }),
       true
     );
-    expect(find('[data-testid="home-copy-error"]')?.textContent).toContain("disk full");
+    expect(find('[data-testid="home-copy-error"]')?.textContent).toContain("Could not switch to");
     expect(find('[data-testid="home-copy-error"]')?.textContent).toContain("/home/you/new-harness-home");
+    expect(find('[data-testid="home-copy-error"]')?.textContent).not.toContain("HarnessHomeError");
     expect(find('[data-testid="home-path"]')?.textContent?.trim()).toBe(DEFAULT_HOME);
+  });
+
+  it("finding 8: has no Change while loading, shows Try again after a read failure and never sends an empty path", async () => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [DcfHarnessHomeRowComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideTranslateService({ parser: provideTranslateParser(I18nParser) }),
+        { provide: HARNESS_UI_API_BASE, useValue: "/api" },
+      ],
+    });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation("en", { home: en.home });
+    translate.use("en");
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(DcfHarnessHomeRowComponent);
+    fixture.componentRef.setInput("bordered", true);
+    fixture.detectChanges();
+    expect(find('[data-testid="home-loading"]')).toBeTruthy();
+    expect(find('[data-testid="home-change"]')).toBeNull();
+
+    const failed = http.expectOne("/api/harness-home");
+    failed.flush({ status: 500, error: "boom" }, { status: 500, statusText: "Error" });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(find('[data-testid="home-load-error"]')).toBeTruthy();
+    expect(find('[data-testid="home-change"]')).toBeNull();
+    expect(find('[data-testid="home-retry"]')).toBeTruthy();
+
+    click("home-retry");
+    const retried = http.expectOne("/api/harness-home");
+    retried.flush(state());
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(find('[data-testid="home-change"]')).toBeTruthy();
+
+    click("home-change");
+    type("   ");
+    click("home-save");
+    http.expectNone("/api/harness-home");
+    expect(find('[data-testid="home-error"]')?.textContent).toContain("Type the folder path");
+  });
+
+  it("focus: returns to Change after Save and after Cancel", async () => {
+    await mount(state(), true);
+    click("home-change");
+    type("/home/you/new-harness-home");
+    click("home-save");
+    const request = http.expectOne("/api/harness-home");
+    request.flush(state({ pending: "/home/you/new-harness-home", restartRequired: true }));
+    await fixture.whenStable();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    fixture.detectChanges();
+    expect(find('[data-testid="home-path-input"]')).toBeNull();
+    expect((document.activeElement as HTMLElement | null)?.closest('[data-testid="home-change"]')).toBeTruthy();
+
+    click("home-change");
+    click("home-cancel");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    fixture.detectChanges();
+    expect(find('[data-testid="home-path-input"]')).toBeNull();
+    expect((document.activeElement as HTMLElement | null)?.closest('[data-testid="home-change"]')).toBeTruthy();
+  });
+
+  it("M5 says the older content of an earlier folder is kept beside it", async () => {
+    await mount(
+      state({
+        pending: "/home/you/.decaf-harness",
+        restartRequired: true,
+        setsAsideEarlier: true,
+      }),
+      true
+    );
+    expect(find('[data-testid="home-earlier"]')?.textContent).toContain("previous");
+    expect(find('[data-testid="home-earlier"]')?.textContent).toContain("nothing is deleted");
+  });
+
+  it("finding 15: says a typed folder was not saved before leaving the row", async () => {
+    await mount(state(), true);
+    click("home-change");
+    type("/home/you/unsaved-folder");
+    const outside = document.createElement("button");
+    outside.textContent = "Create and start";
+    document.body.appendChild(outside);
+    try {
+      outside.click();
+      fixture.detectChanges();
+      expect(find('[data-testid="home-error"]')?.textContent).toContain("not saved");
+      expect(find('[data-testid="home-path-input"]')).toBeTruthy();
+    } finally {
+      outside.remove();
+    }
   });
 });
