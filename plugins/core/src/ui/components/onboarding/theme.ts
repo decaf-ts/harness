@@ -9,8 +9,10 @@
 export interface IHarnessOnboardingTheme {
   /** The page: the whole window over the shell, always dark, scrolling inside when taller than the window. */
   readonly page: string;
-  /** Centred column of brand, card and footer, aligned to the same top in the three steps. */
+  /** Page column, at least as tall as the page; on a big window it centres the column of the tallest step. */
   readonly pageInner: string;
+  /** Column with brand, card and footer; its minimum height on a big window is the tallest step, so the top is the same in the three. */
+  readonly pageColumn: string;
   /** Brand inside the card, above the step bar: logo over the name, centred; one line in all steps when the window is low or narrow. */
   readonly brand: string;
   /** Logo of the brand: 56 px; 32 px in the one-line brand of a short window. */
@@ -46,7 +48,10 @@ export interface IHarnessOnboardingTheme {
 /** Class map of the onboarding window. */
 export const harnessOnboardingTheme = {
   page: "dcf-palette-dark fixed inset-0 overflow-y-auto bg-[var(--dcf-harness-bg)] text-[var(--dcf-harness-fg)] [color-scheme:dark]",
-  pageInner: "flex min-h-dvh flex-col items-center gap-4 px-4 py-8",
+  pageInner:
+    "flex min-h-dvh flex-col items-center px-4 py-8 [@media(min-width:640px)_and_(min-height:900px)]:justify-center",
+  pageColumn:
+    "flex w-full flex-col items-center gap-4 [@media(min-width:640px)_and_(min-height:900px)]:min-h-[52.25rem] [@media(min-width:2400px)]:min-h-[58rem]!",
   brand:
     "m-0 mb-7 flex flex-col items-center justify-center gap-3 text-[var(--dcf-harness-fg)] [@media(max-height:880px)]:flex-row [@media(max-height:880px)]:gap-2",
   brandLogo: "size-14 shrink-0 [@media(max-height:880px)]:size-8",

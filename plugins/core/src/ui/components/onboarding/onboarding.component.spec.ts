@@ -377,6 +377,14 @@ describe("DcfHarnessOnboardingComponent", () => {
     const { fixture, root } = await create();
     await settle(fixture);
     const brand = root.querySelector("h1")!;
+    const inner = root.querySelector('[data-testid="onboarding-window"] > div')!;
+    const column = root.querySelector('[data-testid="onboarding-column"]')!;
+    expect(inner.className).toContain("min-width:640px");
+    expect(inner.className).toContain("min-height:900px");
+    expect(inner.className).toContain("justify-center");
+    expect(column.className).toContain("min-h-[52.25rem]");
+    expect(column.className).toContain("min-width:2400px");
+    expect(column.className).toContain("min-h-[58rem]!");
     for (const page of [1, 2]) {
       const card = root.querySelector('[data-testid="onboarding-card"]')!;
       expect(card.contains(brand)).toBe(true);

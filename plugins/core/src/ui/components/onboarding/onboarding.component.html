@@ -1,5 +1,6 @@
 <main [class]="resolvedTheme().page" data-testid="onboarding-window">
   <div [class]="resolvedTheme().pageInner">
+  <div [class]="resolvedTheme().pageColumn" data-testid="onboarding-column">
   <section [class]="resolvedTheme().card" data-testid="onboarding-card">
     <h1 [class]="resolvedTheme().brand" data-testid="onboarding-brand">
       <img [class]="resolvedTheme().brandLogo" [src]="logo()" alt="" />
@@ -129,5 +130,6 @@
       />
     </div>
   }
+  </div>
   </div>
 </main>

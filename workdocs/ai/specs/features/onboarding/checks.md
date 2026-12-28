@@ -217,7 +217,7 @@ Proof: run theme | ✓ follows the system when system was stored
 Proof: run theme | ✓ keeps light when light was stored
 Proof: run theme | ✓ stores system and follows it when chosen, and keeps light and dark as chosen
 Proof: run window | ✓ the window is always dark, with no theme selector
-**C59** - The brand is inside the card, centred above the step bar, 24 to 32 px above it, with the same look (logo 56, name 24 px 600) in the three steps at 1440x900; one line (logo 32) only by the size of the window (lower than 880 px), never by the step; the card top and brand position are aligned the same way in the three steps (AC 53)
+**C59** - The brand is inside the card, centred above the step bar, 24 to 32 px above it, with the same look (logo 56, name 24 px 600) in the three steps at 1440x900; one line (logo 32) only by the size of the window (lower than 880 px), never by the step; the card top and brand position are aligned the same way in the three steps at 1440x900 (top 32, logo y 61), at 1920x1200 (top 182, logo y 211), at 2560x1440 (top 256, logo y 285), and 390x844 stays at top 32 with the one-line brand; on a big window the top grows as `max(32px, (height - tallest) / 2)`: 836 px at the 14 px text and 928 px at the 16 px text from 2400 px wide, with no scroll (AC 53)
 Proof: run window | ✓ the brand is inside the card, above the steps
 
 
