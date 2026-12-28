@@ -373,7 +373,7 @@ Proof: run uiprojects | ✓ orchestration-graph.component.spec.ts exports a titl
 
 ### S16 - team, usage, history
 
-**C96** - An agent goes from Resting to Working when its task has a holder, with the title of the task (AC 96)
+**C96** - An agent goes from Resting to Working when its task runs, with the title of the task (AC 96)
 Proof: run uiagents | ✓ team-at-work.component.spec.ts shows who works and on what, and follows a change
 
 **C97** - The sum by task is equal to the sum by agent and to the total; each row is counted once (AC 97)
