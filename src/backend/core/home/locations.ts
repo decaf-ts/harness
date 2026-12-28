@@ -2,7 +2,8 @@
  * @module home/locations
  * @description The one place that knows where the global folder of the harness
  * lives: `HARNESS__HOME`, the stored choice file in the OS config folder, the
- * default `~/.decaf-harness`, and the protected places derived from them.
+ * default `~/.decaf-harness` (or `HARNESS__DEFAULT_HOME`), and the protected
+ * places derived from them.
  * @summary No other file builds the path of the harness home or reads
  * `HARNESS__HOME` to find it. The guards of the workspace and of the sandbox
  * read {@link harnessHomeProtectedPlaces}, which the owner keeps up to date
@@ -10,7 +11,7 @@
  * and the config folder of `home.json`.
  */
 import { homedir } from "node:os";
-import { dirname, isAbsolute, join, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 
 /** Environment, home and platform overrides used by the owner and its callers. */
 export interface HarnessHomeEnvOptions {
@@ -67,7 +68,7 @@ export function configureHarnessHomeLocation(
  */
 export const DEFAULT_HARNESS_HOME = "~/.decaf-harness";
 
-/** Folder name inside the OS config base that holds `home.json`. */
+/** Fallback folder name inside the OS config base that holds `home.json`. */
 const CONFIG_FOLDER_NAME = "decaf-harness";
 
 function envOf(options?: HarnessHomeEnvOptions): NodeJS.ProcessEnv {
@@ -106,13 +107,21 @@ function absolute(value: string, home: string): string {
 
 /**
  * @description Default global folder (`~/.decaf-harness`)
+ * @summary The order is the explicit start option `defaultHome` (also the
+ * location configured by the desktop app), then the `HARNESS__DEFAULT_HOME`
+ * environment variable, then `~/.decaf-harness`. `HARNESS__DEFAULT_HOME` only
+ * changes the default folder: it never sets the folder read-only and
+ * `HARNESS__HOME` still wins over it.
  * @param {HarnessHomeEnvOptions} [options] - environment overrides.
  * @return {string} the absolute default folder.
  * @function defaultHarnessHome
  * @category Home
  */
 export function defaultHarnessHome(options?: HarnessHomeEnvOptions): string {
-  const configured = options?.defaultHome?.trim() || configuredLocation.defaultHome;
+  const configured =
+    options?.defaultHome?.trim() ||
+    configuredLocation.defaultHome ||
+    envOf(options).HARNESS__DEFAULT_HOME?.trim();
   if (configured) return absolute(configured, homeOf(options));
   return join(homeOf(options), ".decaf-harness");
 }
@@ -134,10 +143,13 @@ export function harnessHomeEnv(
 
 /**
  * @description Config file that keeps the choice outside the folder
- * @summary Uses the OS conventions: `$XDG_CONFIG_HOME/decaf-harness/home.json`
- * (or `~/.config/decaf-harness/home.json`) on POSIX, `%APPDATA%` or
- * `~/AppData/Roaming/decaf-harness/home.json` on Windows and
- * `~/Library/Application Support/decaf-harness/home.json` on macOS.
+ * @summary Uses the OS conventions: `$XDG_CONFIG_HOME/<name>/home.json`
+ * (or `~/.config/<name>/home.json`) on POSIX, `%APPDATA%` or
+ * `~/AppData/Roaming/<name>/home.json` on Windows and
+ * `~/Library/Application Support/<name>/home.json` on macOS. The folder
+ * `<name>` is the default folder's name without a leading dot, so a different
+ * default folder keeps its own record beside `decaf-harness`: `decaf-harness`
+ * for `~/.decaf-harness` and `decaf-harness-dev` for `~/.decaf-harness-dev`.
  * @param {HarnessHomeEnvOptions} [options] - environment, home and platform overrides.
  * @return {string} the absolute config file path.
  * @function harnessHomeConfigFile
@@ -159,7 +171,10 @@ export function harnessHomeConfigFile(
   } else {
     base = env.XDG_CONFIG_HOME?.trim() || join(home, ".config");
   }
-  return join(base, CONFIG_FOLDER_NAME, "home.json");
+  const name =
+    basename(defaultHarnessHome(options)).replace(/^\.+/, "") ||
+    CONFIG_FOLDER_NAME;
+  return join(base, name, "home.json");
 }
 
 /**
@@ -272,7 +287,8 @@ export function harnessHomeProtectedPlaces(
 /**
  * @description Resolve the harness home directory
  * @summary Returns the folder resolved at start when the owner set one; else
- * `HARNESS__HOME`, else the default `~/.decaf-harness`.
+ * `HARNESS__HOME`, else the default (`HARNESS__DEFAULT_HOME` or
+ * `~/.decaf-harness`).
  * @return {string} the absolute harness home path.
  * @function resolveHarnessHome
  * @category Core

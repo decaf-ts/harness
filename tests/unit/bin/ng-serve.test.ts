@@ -37,6 +37,7 @@ const CONCURRENTLY_STUB = `#!/bin/sh
   for arg in "$@"; do printf 'ARG:%s\\n' "$arg"; done
   printf 'ENV_HARNESS__PORT:%s\\n' "\${HARNESS__PORT:-}"
   printf 'ENV_HARNESS__HOME:%s\\n' "\${HARNESS__HOME:-}"
+  printf 'ENV_HARNESS__DEFAULT_HOME:%s\\n' "\${HARNESS__DEFAULT_HOME:-}"
   printf 'ENV_HARNESS__CORS__ORIGINS:%s\\n' "\${HARNESS__CORS__ORIGINS:-}"
 } > "$CONCURRENTLY_LOG"
 if [ -n "\${CONCURRENTLY_SLEEP:-}" ] && [ "\${CONCURRENTLY_SLEEP}" != "0" ]; then
@@ -153,6 +154,7 @@ function runServe(
   const base = { ...process.env };
   delete base.HARNESS__PORT;
   delete base.HARNESS__HOME;
+  delete base.HARNESS__DEFAULT_HOME;
   delete base.HARNESS__CORS__ORIGINS;
   delete base.HARNESS__OPEN_BROWSER;
   base.HOME = join(project.dir, "user");
@@ -355,16 +357,18 @@ describe("ng-serve.mjs", () => {
     expect(log).toContain("cd src/frontend && ng serve");
   });
 
-  it("gives the API process the development harness home when neither environment nor env file sets one", async () => {
+  it("gives the API process the development default harness home without locking it", async () => {
     const [apiPort, webPort] = [await findFreePort(), await findFreePort()];
     const project = prepareProject(apiPort, webPort);
 
     const result = runServe(project, ["--no-patch"]);
 
     expect(result.status).toBe(0);
-    expect(concurrentlyLog(project)).toContain(
-      `ENV_HARNESS__HOME:${join(project.dir, "user", ".decaf-harness-dev")}\n`,
+    const log = concurrentlyLog(project);
+    expect(log).toContain(
+      `ENV_HARNESS__DEFAULT_HOME:${join(project.dir, "user", ".decaf-harness-dev")}\n`,
     );
+    expect(log).toContain("ENV_HARNESS__HOME:\n");
   });
 
   it("leaves HARNESS__HOME to the env file when the file sets it", async () => {
@@ -381,7 +385,7 @@ describe("ng-serve.mjs", () => {
     expect(result.status).toBe(0);
     const log = concurrentlyLog(project);
     expect(log).toContain("ENV_HARNESS__HOME:\n");
-    expect(log).not.toContain(".decaf-harness-dev");
+    expect(log).not.toContain(`ENV_HARNESS__HOME:${join(project.dir, "from-file")}`);
   });
 
   it("keeps HARNESS__HOME from the process environment over the development default", async () => {
@@ -396,7 +400,9 @@ describe("ng-serve.mjs", () => {
     expect(result.status).toBe(0);
     const log = concurrentlyLog(project);
     expect(log).toContain(`ENV_HARNESS__HOME:${configured}\n`);
-    expect(log).not.toContain(".decaf-harness-dev");
+    expect(log).toContain(
+      `ENV_HARNESS__DEFAULT_HOME:${join(project.dir, "user", ".decaf-harness-dev")}\n`,
+    );
   });
 
   it("falls back to .env.local when --env names a missing file", async () => {

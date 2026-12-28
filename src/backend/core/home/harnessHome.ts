@@ -4,7 +4,9 @@
  * @summary Resolves the folder at start in a fixed order: the non-empty
  * `HARNESS__HOME` environment variable wins (the field is then read only), then
  * the stored choice kept outside the folder in the OS config folder, then the
- * default `~/.decaf-harness`. Resolution, copy, verify, record and switch run
+ * default `~/.decaf-harness` (an explicit `defaultHome` start option or
+ * `HARNESS__DEFAULT_HOME` change only that default, never make it read-only).
+ * Resolution, copy, verify, record and switch run
  * under one exclusive lock beside `home.json`; a second server waits a bounded
  * time and reads the record again. A stored choice different from the folder in
  * use is copied at the next start through a sibling staging folder whose path

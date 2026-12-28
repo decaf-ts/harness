@@ -128,7 +128,9 @@ function setEnv(name, value, overwrite = false) {
   }
 }
 
-setEnv("HARNESS__HOME", devHarnessHome(), true);
+if (!process.env.HARNESS__DEFAULT_HOME?.trim()) {
+  process.env.HARNESS__DEFAULT_HOME = devHarnessHome();
+}
 setEnv("PLUGINS__MODE", loadingMode, true);
 setEnv("PLUGINS__ROOTS__0", nodeModulesRoot);
 setEnv("PLUGINS__SOURCE_ROOTS__0", pluginRoot);

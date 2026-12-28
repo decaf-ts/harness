@@ -535,9 +535,13 @@ async function main() {
     HARNESS__CORS__ORIGINS: corsOrigins(fileValues, webPort),
   };
   // The env file is loaded by Node into the API process, and process values
-  // win over it there: set the development folder only when neither names one.
-  if (!process.env.HARNESS__HOME?.trim() && !fileValues.HARNESS__HOME?.trim()) {
-    childEnv.HARNESS__HOME = devHarnessHome();
+  // win over it there: set the development default folder only when neither
+  // names one. `HARNESS__HOME` still wins over it and locks the folder.
+  if (
+    !process.env.HARNESS__DEFAULT_HOME?.trim() &&
+    !fileValues.HARNESS__DEFAULT_HOME?.trim()
+  ) {
+    childEnv.HARNESS__DEFAULT_HOME = devHarnessHome();
   }
 
   const child = spawn(command, {

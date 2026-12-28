@@ -278,7 +278,7 @@ src/
       events/    EventBus (five dispatch modes), live observables
       registry/  HarnessRegistry capability locator
       updates/   the sources of updates (`harness-update-sources`): who follows which item, one watch for all pages; an update says changed or carries one piece (`changed(data)`)
-      home/      one owner of the global folder of the harness (`HARNESS__HOME` > stored choice in the OS config folder > `~/.decaf-harness`): `locations.ts` owns the location and the protected places (config folder, folder in use, pending and earlier folders); `harnessHome.ts` resolves it at start under one lock beside `home.json` with a live-server lease, copies and verifies the content at the next start into a staging folder named in the record (stream SHA-256, links rewritten into the target, sockets/FIFOs skipped), records ready before the switch, keeps the old folder on any failure, stops on an unusable record or missing folder, allows going back to an earlier folder keeping its old content beside it, and exposes `GET`/`PUT /harness-home` (approval check as a widening)
+      home/      one owner of the global folder of the harness (`HARNESS__HOME` > stored choice in the OS config folder > `HARNESS__DEFAULT_HOME` or `~/.decaf-harness`; `HARNESS__DEFAULT_HOME` only changes the default and never makes the folder read-only; the record folder is the default folder's name without a leading dot, `decaf-harness-dev` beside `decaf-harness`): `locations.ts` owns the location and the protected places (config folder, folder in use, pending and earlier folders); `harnessHome.ts` resolves it at start under one lock beside `home.json` with a live-server lease, copies and verifies the content at the next start into a staging folder named in the record (stream SHA-256, links rewritten into the target, sockets/FIFOs skipped), records ready before the switch, keeps the old folder on any failure, stops on an unusable record or missing folder, allows going back to an earlier folder keeping its old content beside it, and exposes `GET`/`PUT /harness-home` (approval check as a widening)
       session/   append-only SessionLogService, State Map (stateMap.ts),
                  projection publication (projectionRegistry.ts), provider-owned
                  SessionDataService (sessionData.ts), forks, compaction, titles,
@@ -506,8 +506,10 @@ plus the plugin context types; the public shared subpath is
 ## Commands
 
 - Repository scripts that boot the harness (`npm start`, `start:creator`,
-  `mmpm`, `cli`) take `HARNESS__HOME` from `bin/dev-home.cjs` (`HARNESS__HOME`
-  when set, else `<home>/.decaf-harness-dev`; an env-file value wins); the
+  `mmpm`, `cli`) set `HARNESS__DEFAULT_HOME` from `bin/dev-home.cjs`
+  (`HARNESS__DEFAULT_HOME` when set, else `<home>/.decaf-harness-dev`; an
+  env-file value wins) so the folder stays editable on the screen; an explicit
+  `HARNESS__HOME` from the person or env file still wins and locks it; the
   installed `bin/harness.cjs` and the server launcher `bin/server.cjs` keep
   `~/.decaf-harness`
 - `npm run build` / `npm run build:prod`

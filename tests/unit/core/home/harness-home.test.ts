@@ -6,11 +6,13 @@ import { resolveHarnessHome, setResolvedHarnessHome } from "../../../../src/back
 import {
   chooseHarnessHome,
   configureHarnessHomeLocation,
+  defaultHarnessHome,
   harnessHomeConfigFile,
   harnessHomeState,
   resolveHarnessHomeAtStart,
   type HarnessHomeOptions,
 } from "../../../../src/backend/core/home/harnessHome";
+import { harnessHomeProtectedPlaces } from "../../../../src/backend/core/home/locations";
 import { HarnessHomeError } from "../../../../src/backend/core/home/errors";
 import { removeDir, tempDir } from "../tools/support";
 import { afterEach, describe, expect, it } from "vitest";
@@ -351,5 +353,120 @@ describe("the global folder of the harness", () => {
     expect(
       harnessHomeConfigFile({ env: {}, homeDir, platform: "darwin" })
     ).toBe(join(homeDir, "Library", "Application Support", "decaf-harness", "home.json"));
+  });
+
+  it("uses HARNESS__DEFAULT_HOME as the default folder without locking it", async () => {
+    const { root, homeDir } = await base();
+    const devDefault = join(homeDir, ".decaf-harness-dev");
+    const env = { HOME: homeDir, XDG_CONFIG_HOME: join(root, "config"), HARNESS__DEFAULT_HOME: devDefault };
+    const devOptions: HarnessHomeOptions = {
+      env,
+      homeDir,
+      platform: "linux",
+      allowedRoots: [root],
+      workspaces: [],
+    };
+    expect(
+      defaultHarnessHome({ env, homeDir, defaultHome: join(root, "explicit") })
+    ).toBe(join(root, "explicit"));
+    const state = await resolveHarnessHomeAtStart(devOptions);
+    expect(state).toMatchObject({
+      home: devDefault,
+      defaultHome: devDefault,
+      source: "default",
+      readOnly: false,
+      pending: null,
+    });
+    expect(resolveHarnessHome()).toBe(devDefault);
+    expect(await harnessHomeState(devOptions)).toMatchObject({
+      home: devDefault,
+      defaultHome: devDefault,
+      source: "default",
+      readOnly: false,
+    });
+    const chosen = join(root, "chosen-dev");
+    const pending = await chooseHarnessHome({ path: chosen }, devOptions);
+    expect(pending.pending).toBe(chosen);
+  });
+
+  it("keeps the record apart for another default folder and protects its config folder", async () => {
+    const { root, homeDir } = await base();
+    const devDefault = join(homeDir, ".decaf-harness-dev");
+    const configBase = join(root, "config");
+    const env = { HOME: homeDir, XDG_CONFIG_HOME: configBase, HARNESS__DEFAULT_HOME: devDefault };
+    const devRecord = join(configBase, "decaf-harness-dev", "home.json");
+    const installedRecord = join(configBase, "decaf-harness", "home.json");
+    expect(harnessHomeConfigFile({ env, homeDir, platform: "linux" })).toBe(devRecord);
+    expect(
+      harnessHomeConfigFile({
+        env: { HOME: homeDir, XDG_CONFIG_HOME: configBase },
+        homeDir,
+        platform: "linux",
+      })
+    ).toBe(installedRecord);
+    const devOptions: HarnessHomeOptions = {
+      env,
+      homeDir,
+      platform: "linux",
+      allowedRoots: [root],
+      workspaces: [],
+    };
+    const chosen = join(root, "dev-chosen");
+    await chooseHarnessHome({ path: chosen }, devOptions);
+    expect(existsSync(devRecord)).toBe(true);
+    expect(existsSync(installedRecord)).toBe(false);
+    setResolvedHarnessHome(undefined);
+    const installed = await resolveHarnessHomeAtStart({
+      env: { HOME: homeDir, XDG_CONFIG_HOME: configBase },
+      homeDir,
+      platform: "linux",
+      allowedRoots: [root],
+      workspaces: [],
+    });
+    expect(installed).toMatchObject({
+      home: join(homeDir, ".decaf-harness"),
+      source: "default",
+      readOnly: false,
+      pending: null,
+      defaultHome: join(homeDir, ".decaf-harness"),
+    });
+    const previous = {
+      HARNESS__DEFAULT_HOME: process.env.HARNESS__DEFAULT_HOME,
+      XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
+      HOME: process.env.HOME,
+    };
+    try {
+      process.env.HARNESS__DEFAULT_HOME = devDefault;
+      process.env.XDG_CONFIG_HOME = configBase;
+      process.env.HOME = homeDir;
+      expect(harnessHomeProtectedPlaces("linux")).toContain(
+        join(configBase, "decaf-harness-dev")
+      );
+    } finally {
+      for (const [key, value] of Object.entries(previous)) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    }
+  });
+
+  it("keeps HARNESS__HOME winning over HARNESS__DEFAULT_HOME and locks the folder", async () => {
+    const { root, homeDir, options } = await base();
+    const devDefault = join(homeDir, ".decaf-harness-dev");
+    const envFolder = join(root, "from-env");
+    await mkdir(envFolder, { recursive: true });
+    const envOptions: HarnessHomeOptions = {
+      ...options,
+      env: { HOME: homeDir, HARNESS__HOME: envFolder, HARNESS__DEFAULT_HOME: devDefault },
+    };
+    expect(await harnessHomeState(envOptions)).toMatchObject({
+      home: envFolder,
+      source: "env",
+      readOnly: true,
+      defaultHome: devDefault,
+    });
+    await expect(
+      chooseHarnessHome({ path: join(root, "other") }, envOptions)
+    ).rejects.toMatchObject({ reason: "HARNESS_HOME_ENV_READ_ONLY" });
   });
 });

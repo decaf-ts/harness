@@ -204,7 +204,7 @@ The server environment is a single immutable `Environment.accumulate` shape defi
 
 | Key | Env override | Default | Description |
 |:--|:--|:--|:--|
-| `harness.home` | `HARNESS__HOME` | `~/.decaf-harness` | Harness home directory (vault key, patch overlay, plugins, commands, user skills, downloads). The repository development commands (`npm start`, `start:creator`, `mmpm`, `cli`) set `HARNESS__HOME` to `<home>/.decaf-harness-dev` through `bin/dev-home.cjs` when it is not already set (a value in the selected env file still wins), while `bin/harness.cjs` as the installed `harness` command and `bin/server.cjs` keep `~/.decaf-harness`; because the variable is set, Settings > General shows that folder as read-only. One owner, `src/backend/core/home/` (`locations.ts` + `harnessHome.ts`): `HARNESS__HOME` wins and is created at start when missing (it stops only when it cannot be created or is not a folder); else the stored record in the OS config folder (`$XDG_CONFIG_HOME/decaf-harness/home.json`, `%APPDATA%`, `Library/Application Support`) is read under one lock beside it; else the default. An absent record is the normal first run. A cut, empty, unreadable or newer record, or a recorded non-default folder that is missing (only the default may be missing), stops the start with a message naming the file or folder and the two ways out (mount/restore, or `HARNESS__HOME`). A steady record is read without a lock and works with a read-only config folder. A pending choice is validated with the stored checks, copied into a record-named staging folder (stream SHA-256, links rewritten into the target, sockets/FIFOs skipped), recorded ready, then switched; the old folder stays. An earlier folder of the record may be chosen again; its older content is renamed beside it as `<folder>.previous-<date>`, never deleted. The config folder, the folder in use, the pending one and earlier folders are protected places. The base bundle still refuses a home inside a workspace, as written or through links. |
+| `harness.home` | `HARNESS__HOME` | `~/.decaf-harness` | Harness home directory (vault key, patch overlay, plugins, commands, user skills, downloads). The repository development commands (`npm start`, `start:creator`, `mmpm`, `cli`) set `HARNESS__DEFAULT_HOME` to `<home>/.decaf-harness-dev` through `bin/dev-home.cjs` when it is not already set (a value in the selected env file still wins), while `bin/harness.cjs` as the installed `harness` command and `bin/server.cjs` keep `~/.decaf-harness`; `HARNESS__DEFAULT_HOME` only changes the default folder, so Settings > General keeps it editable; `HARNESS__HOME` from the person or env file still wins over it and makes the folder read-only. One owner, `src/backend/core/home/` (`locations.ts` + `harnessHome.ts`): `HARNESS__HOME` wins and is created at start when missing (it stops only when it cannot be created or is not a folder); else the stored record in the OS config folder (`$XDG_CONFIG_HOME/<name>/home.json`, `%APPDATA%`, `Library/Application Support`) is read under one lock beside it; else the default (`HARNESS__DEFAULT_HOME` or `~/.decaf-harness`). The record folder `<name>` is the default folder's name without a leading dot, so the development folder keeps its record beside the installed one (`decaf-harness-dev` beside `decaf-harness`). An absent record is the normal first run. A cut, empty, unreadable or newer record, or a recorded non-default folder that is missing (only the default may be missing), stops the start with a message naming the file or folder and the two ways out (mount/restore, or `HARNESS__HOME`). A steady record is read without a lock and works with a read-only config folder. A pending choice is validated with the stored checks, copied into a record-named staging folder (stream SHA-256, links rewritten into the target, sockets/FIFOs skipped), recorded ready, then switched; the old folder stays. An earlier folder of the record may be chosen again; its older content is renamed beside it as `<folder>.previous-<date>`, never deleted. The config folder, the folder in use, the pending one and earlier folders are protected places. The base bundle still refuses a home inside a workspace, as written or through links. |
 | `harness.host` | `HARNESS__HOST` | `127.0.0.1` | HTTP bind host |
 | `harness.port` | `HARNESS__PORT` | `3080` | HTTP port |
 | `harness.profile` | `HARNESS__PROFILE` | `web` | Built-in profile: `base` (headless) or `web` (default; adds the SSE bridge and web prompt section) |
@@ -340,12 +340,14 @@ node bin/harness.cjs web
 directory (see [First run, persistence, and reset](#first-run-persistence-and-reset)).
 The repository scripts that boot the harness (`npm run start`, `npm run
 start:creator`, `npm run mmpm`, `npm run cli`) use
-`<home>/.decaf-harness-dev` as the harness home unless `HARNESS__HOME` is set
-in the environment or in the selected env file (`bin/dev-home.cjs`); the
-installed `harness` command (`bin/harness.cjs`) and the packaged server
-launcher (`bin/server.cjs`) keep `~/.decaf-harness`, so development and the app
-never share a home. Settings > General shows the development folder as set by
-`HARNESS__HOME` and read-only.
+`<home>/.decaf-harness-dev` as the default harness home through
+`HARNESS__DEFAULT_HOME` (`bin/dev-home.cjs`) unless `HARNESS__DEFAULT_HOME` is
+set; the installed `harness` command (`bin/harness.cjs`) and the packaged
+server launcher (`bin/server.cjs`) keep `~/.decaf-harness`, so development and
+the app never share a home (each default folder keeps its own choice record).
+`HARNESS__DEFAULT_HOME` is only a default: `HARNESS__HOME` in the environment
+or in the selected env file still wins and locks the folder, and Settings >
+General lets the person change the folder in both.
 The CLI also exposes `serve`, `web`, `run`, `session`, `model`, `skills`,
 `plugin`, and `config`; run `node bin/harness.cjs --help` for the current list.
 

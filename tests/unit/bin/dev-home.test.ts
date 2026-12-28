@@ -1,7 +1,8 @@
 /**
- * Exercises `bin/dev-home.cjs`: the development harness home of the
- * repository scripts is `HARNESS__HOME` when set and not empty, otherwise
- * `<home>/.decaf-harness-dev`.
+ * Exercises `bin/dev-home.cjs`: the development default harness home of the
+ * repository scripts is `HARNESS__DEFAULT_HOME` when set and not empty,
+ * otherwise `<home>/.decaf-harness-dev`; it never sets `HARNESS__HOME`, so the
+ * folder stays editable.
  */
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -19,28 +20,42 @@ const { devHarnessHome, applyDevHarnessHome } = require(
 };
 
 describe("bin/dev-home.cjs", () => {
-  it("uses HARNESS__HOME when it is set and not empty", () => {
-    expect(devHarnessHome({ HARNESS__HOME: "  /some/harness  " })).toBe(
+  it("uses HARNESS__DEFAULT_HOME when it is set and not empty", () => {
+    expect(devHarnessHome({ HARNESS__DEFAULT_HOME: "  /some/harness  " })).toBe(
       "/some/harness"
     );
   });
 
-  it("falls back to <home>/.decaf-harness-dev when HARNESS__HOME is unset or empty", () => {
+  it("falls back to <home>/.decaf-harness-dev when HARNESS__DEFAULT_HOME is unset or empty", () => {
     const expected = join(homedir(), ".decaf-harness-dev");
     expect(devHarnessHome({})).toBe(expected);
-    expect(devHarnessHome({ HARNESS__HOME: "   " })).toBe(expected);
+    expect(devHarnessHome({ HARNESS__DEFAULT_HOME: "   " })).toBe(expected);
   });
 
-  it("sets HARNESS__HOME only when it is unset or empty", () => {
-    const empty: NodeJS.ProcessEnv = { HARNESS__HOME: "" };
+  it("sets HARNESS__DEFAULT_HOME only when it is unset or empty and leaves HARNESS__HOME alone", () => {
+    const empty: NodeJS.ProcessEnv = { HARNESS__DEFAULT_HOME: "" };
     expect(applyDevHarnessHome(empty)).toBe(
       join(homedir(), ".decaf-harness-dev")
     );
-    expect(empty.HARNESS__HOME).toBe(join(homedir(), ".decaf-harness-dev"));
+    expect(empty.HARNESS__DEFAULT_HOME).toBe(
+      join(homedir(), ".decaf-harness-dev")
+    );
+    expect(empty.HARNESS__HOME).toBeUndefined();
 
-    const configured: NodeJS.ProcessEnv = { HARNESS__HOME: "/kept/harness" };
-    expect(applyDevHarnessHome(configured)).toBe("/kept/harness");
-    expect(configured.HARNESS__HOME).toBe("/kept/harness");
+    const configured: NodeJS.ProcessEnv = {
+      HARNESS__DEFAULT_HOME: "/kept/default",
+    };
+    expect(applyDevHarnessHome(configured)).toBe("/kept/default");
+    expect(configured.HARNESS__DEFAULT_HOME).toBe("/kept/default");
+
+    const locked: NodeJS.ProcessEnv = { HARNESS__HOME: "/kept/harness" };
+    expect(applyDevHarnessHome(locked)).toBe(
+      join(homedir(), ".decaf-harness-dev")
+    );
+    expect(locked.HARNESS__HOME).toBe("/kept/harness");
+    expect(locked.HARNESS__DEFAULT_HOME).toBe(
+      join(homedir(), ".decaf-harness-dev")
+    );
   });
 
   it("leaves the installed command and the server launcher on the installed folder", () => {
