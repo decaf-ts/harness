@@ -15,10 +15,10 @@ export interface IHarnessRemoteSectionTheme {
 /** Theme of the column of alerts and cards. */
 export const remoteSectionTheme = {
   cards: "flex w-full flex-col gap-6",
-  line: "m-0 break-all",
+  line: "m-0 break-words",
   link: "underline",
   command: "flex flex-wrap items-center gap-2",
-  code: "break-all font-mono",
+  code: "break-words font-mono",
   installRow: "flex flex-wrap items-center gap-2",
   install: "flex flex-col gap-2",
   leave: "flex flex-wrap items-center justify-end gap-3 px-6 py-4",

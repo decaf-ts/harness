@@ -32,16 +32,16 @@
       "entered": "Entrou",
       "lastSeen": "Visto por último",
       "address": "Endereço",
-      "timeLeft": "{{seconds}} s restantes",
+      "timeLeft": "{seconds} s restantes",
       "missing": "Falta",
       "reason": "Motivo",
       "open": "Abrir a ligação",
-      "running": "O controle remoto está ligado em {{address}}",
-      "error": "A ação falhou: {{reason}}",
+      "running": "O controle remoto está ligado em {address}",
+      "error": "A ação falhou: {reason}",
       "addressUnknown": "endereço desconhecido",
       "identity": "Tailscale",
       "code": "Código",
-      "settings": "Definições",
+      "settings": "Configurações",
       "tunnel": "Túnel",
       "hostname": "Domínio",
       "port": "Porta",
@@ -78,22 +78,48 @@
         "domain": "O domínio do túnel Cloudflare falta ou não é válido.",
         "websocket": "Este Node não aceita o WebSocket que o endereço temporário usa; use Node ^22.21.0 || >=24.9.0."
       },
+      "missingInstructions": {
+        "client": "npm run build:client",
+        "way": "Escolha uma ligação nas configurações.",
+        "command": "Instale a Tailscale a partir de https://tailscale.com/download",
+        "login": "tailscale up",
+        "stopped": "tailscale up",
+        "https": "Abra a ligação para permitir HTTPS e depois ligue de novo o controle remoto.",
+        "permission": "sudo tailscale set --operator=$USER",
+        "ports": "Liberte a porta 443 ou a 8443 na Tailscale e tente de novo.",
+        "port": "Escolha outra porta nas configurações.",
+        "status": "tailscale status",
+        "address": "tailscale status",
+        "program": "Transfira o cloudflared de https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/",
+        "token": "Guarde o token do túnel nas configurações.",
+        "domain": "Escreva um nome DNS em minúsculas, sem esquema, porta ou caminho.",
+        "websocket": "Use Node ^22.21.0 || >=24.9.0",
+        "failed": "Tente de novo."
+      },
       "access": "Acesso dos dispositivos",
+      "accessOptions": {
+        "full": "Acesso total",
+        "limited": "Acesso limitado"
+      },
       "accesses": {
-        "full": "Acesso total: quem tiver um dispositivo admitido controla este computador até o dispositivo ser posto fora ou sair.",
-        "limited": "Acesso limitado: o dispositivo fica na lista restrita; não pode usar o modo total, segredos, plugins nem acrescentar áreas de trabalho, e só pode usar o terminal quando o ligar."
+        "full": "Quem tiver um dispositivo admitido controla este computador até o dispositivo ser posto fora ou sair.",
+        "limited": "O dispositivo fica na lista restrita; não pode usar o modo total, segredos, plugins nem acrescentar áreas de trabalho, e só pode usar o terminal quando o ligar."
       },
       "phoneCode": "Código mostrado no telefone",
       "publicTitle": "Abrir um endereço público?",
       "publicNotice": "O endereço é público: qualquer pessoa pode abrir a página de entrada, a Cloudflare pode ler o tráfego e um dispositivo que admitir controla este computador (ou o que o acesso limitado permitir).",
       "tunnels": {
-        "quick": "Endereço temporário (sem conta)",
+        "quick": "Endereço temporário",
         "named": "O meu domínio"
+      },
+      "tunnelHelps": {
+        "quick": "Sem conta. O endereço muda de cada vez, os dispositivos são postos fora quando fecha, e a Cloudflare quer o endereço temporário para testes.",
+        "named": "O seu próprio domínio através de um túnel nomeado da Cloudflare."
       },
       "tempNotice": "O endereço muda de cada vez, os dispositivos são postos fora quando fecha, e a Cloudflare quer o endereço temporário para testes.",
       "copy": "Copiar",
       "copied": "Copiado",
-      "requestCount": "{{count}} à espera",
+      "requestCount": "{count} à espera",
       "admitCode": "Admitir com este código",
       "requestsFull": "A lista de espera está cheia. Use o código QR para entrar: tem uma forma própria.",
       "changeTitle": "Mudar as definições do controle remoto?",
@@ -108,7 +134,7 @@
       "title": "Conexão",
       "show": "Mostrar código QR",
       "label": "Código QR para entrar neste computador",
-      "timeLeft": "{{seconds}} s restantes",
+      "timeLeft": "{seconds} s restantes",
       "copy": "Copiar ligação",
       "copied": "Ligação copiada",
       "cancel": "Cancelar"
@@ -143,10 +169,10 @@
       },
       "download": {
         "title": "cloudflared",
-        "version": "Versão: {{version}}",
-        "source": "Origem: {{source}}",
-        "size": "Tamanho: {{size}}",
-        "progress": "A transferir… {{percent}}%",
+        "version": "Versão: {version}",
+        "source": "Origem: {source}",
+        "size": "Tamanho: {size}",
+        "progress": "A transferir… {percent}%",
         "download": "Transferir",
         "cancel": "Cancelar",
         "failed": "A transferência falhou.",
@@ -176,7 +202,7 @@
         "missing": "Falta alguma coisa",
         "starting": "A iniciar…",
         "consent": "À espera do consentimento de HTTPS",
-        "on": "Ligado em {{address}}",
+        "on": "Ligado em {address}",
         "failed": "Falhou"
       }
     },

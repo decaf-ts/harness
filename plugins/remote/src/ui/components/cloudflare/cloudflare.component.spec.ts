@@ -3,7 +3,8 @@
  * @summary The Cloudflare setup: token field, dashboard service URL and the download box.
  */
 import { TestBed } from "@angular/core/testing";
-import { TranslateService, provideTranslateService } from "@ngx-translate/core";
+import { TranslateService, provideTranslateParser, provideTranslateService } from "@ngx-translate/core";
+import { I18nParser } from "@decaf-ts/for-angular";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import en from "../../i18n/en.json";
 import type { RemoteState } from "../../../shared/contracts";
@@ -46,7 +47,7 @@ function build(overrides: Partial<RemoteState> = {}, settings: Record<string, un
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     imports: [DcfHarnessRemoteCloudflareComponent],
-    providers: [provideTranslateService(), { provide: REMOTE_TRANSPORT, useValue: transport }],
+    providers: [provideTranslateService({ parser: provideTranslateParser(I18nParser) }), { provide: REMOTE_TRANSPORT, useValue: transport }],
   });
   TestBed.inject(TranslateService).setTranslation("en", en);
   TestBed.inject(TranslateService).use("en");
@@ -126,6 +127,11 @@ describe("DcfHarnessRemoteCloudflareComponent", () => {
     expect(root.querySelector('[data-testid="remote-download-version"]')!.textContent).toContain("2026.12.2");
     expect(root.querySelector('[data-testid="remote-download-source"]')!.textContent).toContain("cloudflared-linux-amd64");
     expect(root.querySelector('[data-testid="remote-download-size"]')!.textContent).toContain("MB");
+    for (const testId of ["remote-download-version", "remote-download-source", "remote-download-size"]) {
+      const line = root.querySelector(`[data-testid="${testId}"]`)!.textContent ?? "";
+      expect(line, testId).not.toContain("{");
+      expect(line, testId).not.toContain("}");
+    }
     (root.querySelector<HTMLElement>('[data-testid="remote-download-start"] button') ?? root.querySelector<HTMLElement>('[data-testid="remote-download-start"]'))!.click();
     await vi.waitFor(() => expect(transport.startCloudflared).toHaveBeenCalledWith(true));
 
@@ -137,6 +143,7 @@ describe("DcfHarnessRemoteCloudflareComponent", () => {
     } as RemoteState);
     fixture.detectChanges();
     expect(root.querySelector('[data-testid="remote-download-progress"]')!.textContent).toContain("50%");
+    expect(root.querySelector('[data-testid="remote-download-progress"]')!.textContent).not.toContain("{");
     (root.querySelector<HTMLElement>('[data-testid="remote-download-cancel"] button') ?? root.querySelector<HTMLElement>('[data-testid="remote-download-cancel"]'))!.click();
     await vi.waitFor(() => expect(transport.cancelCloudflared).toHaveBeenCalled());
 

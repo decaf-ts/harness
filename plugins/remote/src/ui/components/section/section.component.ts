@@ -82,9 +82,13 @@ export class DcfHarnessRemoteSectionComponent {
     inject(DestroyRef).onDestroy(() => clearTimeout(this.copiedTimer));
   }
 
-  /** The command to show, copy and type: the system command, else the instruction. */
-  protected commandOf(missing: { command?: string; instruction?: string }): string | undefined {
-    return missing.command ?? missing.instruction;
+  /** The command to show, copy and type: the system command, else the instruction in the page language. */
+  protected commandOf(missing: { code: string; command?: string; instruction?: string }): string | undefined {
+    if (missing.command) return missing.command;
+    if (!missing.instruction) return undefined;
+    const key = `remote.panel.missingInstructions.${missing.code}`;
+    const translated = this.translate ? (this.translate.instant(key) as string) : key;
+    return translated && translated !== key ? translated : missing.instruction;
   }
 
   /** Starts the one-click install of what is missing. */

@@ -3,7 +3,8 @@
  * @summary The remote line of the session info box: each state, the public notice, 401/403, a device turn-off, updates and the switch after an attempt.
  */
 import { TestBed } from "@angular/core/testing";
-import { TranslateService, provideTranslateService } from "@ngx-translate/core";
+import { TranslateService, provideTranslateParser, provideTranslateService } from "@ngx-translate/core";
+import { I18nParser } from "@decaf-ts/for-angular";
 import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import en from "../../i18n/en.json";
@@ -76,7 +77,7 @@ function setup(initial: Partial<RemoteState> | { error: unknown }) {
   TestBed.configureTestingModule({
     imports: [DcfHarnessRemoteInfoLineComponent],
     providers: [
-      provideTranslateService(),
+      provideTranslateService({ parser: provideTranslateParser(I18nParser) }),
       { provide: REMOTE_TRANSPORT, useValue: transport },
       { provide: REMOTE_CONFIRM, useValue: confirm },
       { provide: HARNESS_UPDATES, useValue: updates },
@@ -138,7 +139,7 @@ describe("DcfHarnessRemoteInfoLineComponent", () => {
     TestBed.configureTestingModule({
       imports: [DcfHarnessRemoteInfoLineComponent],
       providers: [
-        provideTranslateService(),
+        provideTranslateService({ parser: provideTranslateParser(I18nParser) }),
         { provide: REMOTE_TRANSPORT, useValue: transport },
         { provide: REMOTE_CONFIRM, useValue: vi.fn() },
         { provide: HARNESS_UPDATES, useValue: { observe: vi.fn(() => () => undefined) } },

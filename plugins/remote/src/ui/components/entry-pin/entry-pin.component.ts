@@ -91,6 +91,7 @@ export class DcfHarnessRemoteEntryPinComponent {
   protected close(): void {
     this.dialog.set(undefined);
     this.error.set(undefined);
+    this.shown.set(this.on());
   }
 
   /** Turns the entry PIN on only with two equal PINs of 4 to 12 digits. */
@@ -111,9 +112,14 @@ export class DcfHarnessRemoteEntryPinComponent {
     void (async () => {
       try {
         await this.run()(async (approvalPin) => {
-          await this.transport.setPin(true, pin, approvalPin);
-          this.dialog.set(undefined);
-          this.changed.emit();
+          try {
+            await this.transport.setPin(true, pin, approvalPin);
+            this.dialog.set(undefined);
+            this.changed.emit();
+          } catch (refusal: unknown) {
+            if ((refusal as { status?: number })?.status === 401) throw refusal;
+            this.error.set((refusal as Error)?.message ?? String(refusal));
+          }
         });
       } finally {
         this.switching.set(false);

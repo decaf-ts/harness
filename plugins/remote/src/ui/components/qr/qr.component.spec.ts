@@ -3,7 +3,8 @@
  * @summary The QR code control draws once, copies its link, cancels and leaves at zero or when state ends it.
  */
 import { TestBed } from "@angular/core/testing";
-import { TranslateService, provideTranslateService } from "@ngx-translate/core";
+import { TranslateService, provideTranslateParser, provideTranslateService } from "@ngx-translate/core";
+import { I18nParser } from "@decaf-ts/for-angular";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import en from "../../i18n/en.json";
 import { DcfHarnessRemoteQrComponent } from "./qr.component";
@@ -25,7 +26,7 @@ function build(status: "on" | "off" = "on", qrExpiresAt: number | null = null, e
   TestBed.configureTestingModule({
     imports: [DcfHarnessRemoteQrComponent],
     providers: [
-      provideTranslateService(),
+      provideTranslateService({ parser: provideTranslateParser(I18nParser) }),
       { provide: REMOTE_TRANSPORT, useValue: transport },
     ],
   });

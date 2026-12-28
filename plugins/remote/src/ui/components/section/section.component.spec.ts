@@ -4,10 +4,13 @@
  */
 import { Component } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
-import { TranslateService, provideTranslateService } from "@ngx-translate/core";
+import { By } from "@angular/platform-browser";
+import { DcfSelectComponent, I18nParser } from "@decaf-ts/for-angular";
+import { TranslateService, provideTranslateParser, provideTranslateService } from "@ngx-translate/core";
 import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import en from "../../i18n/en.json";
+import pt from "../../i18n/pt.json";
 import { DcfHarnessRemoteAboutComponent } from "../about/about.component";
 import { DcfHarnessRemoteStatusComponent } from "../status/status.component";
 import { DcfHarnessRemoteSectionComponent } from "./section.component";
@@ -94,7 +97,7 @@ function build(
   TestBed.configureTestingModule({
     imports: [PageHost],
     providers: [
-      provideTranslateService(),
+      provideTranslateService({ parser: provideTranslateParser(I18nParser) }),
       { provide: REMOTE_TRANSPORT, useValue: transport },
       { provide: REMOTE_CONFIRM, useValue: confirm },
       { provide: HARNESS_UPDATES, useValue: options.updates ?? { observe: vi.fn(() => () => undefined) } },
@@ -376,7 +379,7 @@ describe("DcfHarnessRemoteSectionComponent", () => {
     expect(off.root.querySelector('[data-testid="remote-setting-tunnel"]')).not.toBeNull();
     expect(off.root.querySelector('[data-testid="remote-setting-hostname"]')).toBeNull();
     expect(off.root.querySelector('[data-testid="remote-setting-restore"]')).toBeNull();
-    expect(off.root.querySelector('[data-testid="remote-temp-notice"]')!.textContent).toContain("changes each time");
+    expect(off.root.querySelector('[data-testid="remote-tunnel-help"]')!.textContent).toContain("changes each time");
     expect(off.root.querySelector('[data-testid="remote-token"]')).toBeNull();
     expect(off.root.querySelector('[data-testid="remote-cloudflare"]')).not.toBeNull();
     (off.root.querySelector<HTMLElement>('[data-testid="remote-start"] button') ?? off.root.querySelector<HTMLElement>('[data-testid="remote-start"]'))!.click();
@@ -391,6 +394,8 @@ describe("DcfHarnessRemoteSectionComponent", () => {
       settings: quickSettings,
     });
     await on.until(() => expect(on.root.querySelector('[data-testid="remote-address"]')).not.toBeNull());
+    expect(on.root.querySelector('[data-testid="remote-address"]')!.className).toContain("break-words");
+    expect(on.root.querySelector('[data-testid="remote-address"]')!.className).not.toContain("break-all");
     expect(on.root.querySelector('[data-testid="remote-show-qr"]')).not.toBeNull();
     const copy = on.root.querySelector<HTMLElement>('[data-testid="remote-copy-address"] button') ?? on.root.querySelector<HTMLElement>('[data-testid="remote-copy-address"]');
     copy!.click();
@@ -428,6 +433,78 @@ describe("DcfHarnessRemoteSectionComponent", () => {
     hostname().dispatchEvent(new Event("change", { bubbles: true }));
     fixture.detectChanges();
     await until(() => expect(transport.saveSettings).toHaveBeenCalledWith({ hostname: "other.example.test" }));
+
+    const selectOf = (testId: string): any =>
+      fixture.debugElement
+        .queryAll(By.directive(DcfSelectComponent))
+        .find((debug) => (debug.nativeElement as HTMLElement).getAttribute("data-testid") === testId)!
+        .componentInstance;
+    const asked = confirm.mock.calls.length;
+    confirm.mockResolvedValueOnce(false);
+    selectOf("remote-setting-way").handleSelect("tailscale");
+    fixture.detectChanges();
+    await until(() => expect(confirm).toHaveBeenCalledTimes(asked + 1));
+    expect(transport.saveSettings).not.toHaveBeenCalledWith({ way: "tailscale" });
+    await until(() => expect(selectOf("remote-setting-way").value()).toBe("cloudflare"));
+
+    confirm.mockResolvedValueOnce(false);
+    selectOf("remote-setting-tunnel").handleSelect("quick");
+    fixture.detectChanges();
+    await until(() => expect(confirm).toHaveBeenCalledTimes(asked + 2));
+    expect(transport.saveSettings).not.toHaveBeenCalledWith({ tunnel: "quick" });
+    await until(() => expect(selectOf("remote-setting-tunnel").value()).toBe("named"));
+  });
+
+  it("asks once when Enter in the domain commits the same change as leaving the field", async () => {
+    const { fixture, root, transport, until, confirm } = build([], [], {
+      state: { status: "on", way: "cloudflare", tunnel: "named", address: "https://box.example.test" },
+      settings: {
+        way: "cloudflare",
+        tunnel: "named",
+        hostname: "box.example.test",
+        port: 3085,
+        restore: true,
+        terminal: false,
+        access: "limited",
+      },
+    });
+    await until(() => expect(root.querySelector('[data-testid="remote-setting-hostname"]')).not.toBeNull());
+    const hostname = root.querySelector<HTMLInputElement>('input[name="remote-hostname"]')!;
+    confirm.mockResolvedValue(false);
+    hostname.value = "other.example.test";
+    hostname.dispatchEvent(new Event("input", { bubbles: true }));
+    hostname.dispatchEvent(new Event("change", { bubbles: true }));
+    hostname.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    fixture.detectChanges();
+    await until(() => expect(confirm).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(transport.saveSettings).not.toHaveBeenCalled();
+  });
+
+  it("asks before a closing change while remote control is starting", async () => {
+    const { fixture, root, transport, until, confirm } = build([], [], {
+      state: { status: "starting", way: "cloudflare", tunnel: "named", address: null },
+      settings: {
+        way: "cloudflare",
+        tunnel: "named",
+        hostname: "box.example.test",
+        port: 3085,
+        restore: true,
+        terminal: false,
+        access: "limited",
+      },
+    });
+    await until(() => expect(root.querySelector('[data-testid="remote-setting-tunnel"]')).not.toBeNull());
+    const tunnel = fixture.debugElement
+      .queryAll(By.directive(DcfSelectComponent))
+      .find((debug) => (debug.nativeElement as HTMLElement).getAttribute("data-testid") === "remote-setting-tunnel")!
+      .componentInstance as any;
+    confirm.mockResolvedValue(false);
+    tunnel.handleSelect("quick");
+    fixture.detectChanges();
+    await until(() => expect(confirm).toHaveBeenCalledTimes(1));
+    expect(transport.saveSettings).not.toHaveBeenCalled();
   });
 
   it("shows Install, the command with Copy, the terminal and the link last, copies the command and opens the terminal", async () => {
@@ -537,6 +614,37 @@ describe("DcfHarnessRemoteSectionComponent", () => {
     expect(root.querySelector('[data-testid="remote-install-status"]')!.textContent).toContain("system permission");
     (root.querySelector<HTMLElement>('[data-testid="remote-install-cancel"]')!.querySelector("button") ?? root.querySelector<HTMLElement>('[data-testid="remote-install-cancel"]')!).click();
     await until(() => expect(transport.cancelInstall).toHaveBeenCalled());
+  });
+
+  it("shows the instruction of what is missing in the active language", async () => {
+    const { fixture, root, until } = build([], [], {
+      state: {
+        status: "off",
+        address: null,
+        missing: {
+          code: "https",
+          message: "Tailscale needs permission to enable HTTPS.",
+          instruction: "Open the link to allow HTTPS, then start remote control again.",
+          link: "https://login.tailscale.com/a/consent",
+        },
+      },
+    });
+    await until(() => expect(root.querySelector('[data-testid="remote-command"]')).not.toBeNull());
+    expect(root.querySelector('[data-testid="remote-command"]')!.textContent).toContain(
+      "Open the link to allow HTTPS"
+    );
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation("pt", pt);
+    translate.use("pt");
+    fixture.detectChanges();
+    await until(() =>
+      expect(root.querySelector('[data-testid="remote-command"]')!.textContent).toContain(
+        "Abra a ligação para permitir HTTPS"
+      )
+    );
+    expect(root.querySelector('[data-testid="remote-command"]')!.textContent).not.toContain("Open the link");
+    expect(root.textContent).not.toContain("Definições");
+    expect(root.textContent).toContain("Configurações");
   });
 
   it("draws the empty state when no device has entered", async () => {

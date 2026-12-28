@@ -13,5 +13,5 @@ export const remoteQrTheme = {
   row: "flex justify-end px-6 py-4",
   actions: "flex flex-wrap items-center justify-end gap-2",
   drawing: "h-[200px] min-h-[200px] w-[200px] min-w-[200px] bg-white",
-  note: "m-0 text-xs break-all text-[var(--dcf-harness-fg-muted)]",
+  note: "m-0 text-xs break-words text-[var(--dcf-harness-fg-muted)]",
 } as const satisfies IHarnessRemoteQrTheme;
