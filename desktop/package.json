@@ -1,6 +1,6 @@
 {
   "name": "@decaf-ts/harness-desktop",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "private": true,
   "description": "Linux desktop shell of the Decaf Harness (Tauri 2)",
   "type": "module",
