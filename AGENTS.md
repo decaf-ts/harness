@@ -196,6 +196,12 @@ mandatory:** always invoke the matching one before touching its area; its rules
 override the global skills where they differ. The whole skill table is under
 [Frontend](#frontend-srcfrontend-rebuild-in-progress).
 
+### Documentation leaves with the component (mandatory, every time)
+
+A component created or changed updates its `README.md` and the skill that names it in the same change; with no skill for it,
+add it to the closest one or create one. Work without this is not done, delegated work included: put it in the prompt. An
+internal fix that changes nothing for who uses it needs neither.
+
 ### Creating or changing a plugin (mandatory, every time)
 
 Holds for a plugin, component, layout, model, panel or handler, new or existing, however small the change, and for delegated
