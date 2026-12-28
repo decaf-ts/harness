@@ -99,6 +99,7 @@ export class TaskMessage extends Model {
 It must have no generated route: do for it what is done for `CostRow` in `src/backend/server/module.ts` (the list near line 168 and `CostRow: false` near line 318) and in `src/backend/server/controllers/cost.controller.ts` (`expose("never")(CostRow)`), here in `tasks.controller.ts`. Leave `Task` and `TaskDependency` as they are in those lists.
 
 **`src/backend/core/task/TaskService.ts`**, new and changed methods:
+- `update`: the project and the workspace that result from the change (the new value of each, or the stored one) are tested as `create` tests them, before the write; a pair that does not match throws the same `TaskRouteReferenceError`. If slice 1 already does it, only add the test "a change to a project of another workspace is refused with 422".
 
 ```ts
 /** Runs one change of the store at a time. */

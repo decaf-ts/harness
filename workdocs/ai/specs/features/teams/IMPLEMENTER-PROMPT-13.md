@@ -18,7 +18,7 @@ You work only in the worktree you were given, from its root. Lines were read on 
 ## What to build
 
 **`TaskFlowService.recover(...args): Promise<void>`**, called once by `bootstrap.ts` after the plugins started and `useDelivery` was called, not awaited by the start of the server (`void`, failures logged). For each task that is not ended, in this order:
-1. A holder that no active run has → free it.
+1. A holder that no active run has → free it. When the task was still `todo` (the server stopped between taking it and storing its run) → `start` it again with `by: "program"`; the run that may have begun is not of the task any more, and its end is ignored.
 2. `in_progress` with a run whose last start or continue has no end → the run was cut. `facts: { cut: true }` in a `status` row. The first time in a row: `continueRun` with `The server stopped while you worked. Look at what is already done before you repeat anything, and go on.`. When the row before this one, with no report between them, is also a cut: `failed` is not used; `settle` to `blocked`, `waiting: { on: "person", who: "person", why: "Stopped twice by a restart" }`.
 3. `in_progress` with a run that ended and was not handled → `ended` with the view that is stored.
 4. `in_review` with `waiting.on` `checks` → the checks run again; `reviewer` → a new review, without counting a round; `folder` → `start` again.
