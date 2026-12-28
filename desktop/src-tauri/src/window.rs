@@ -39,19 +39,70 @@ pub enum PermissionAnswer {
     Default,
 }
 
-/// Decides a navigation from the main window: the app's own origin stays in
-/// the window; another `http`, `https` or `mailto` address goes to the
-/// browser of the person; everything else is refused.
-pub fn navigation_decision(target: &Url, app_origin: &Url) -> NavDecision {
-    if target.scheme() == app_origin.scheme()
-        && target.host_str() == app_origin.host_str()
-        && target.port_or_known_default() == app_origin.port_or_known_default()
-    {
+/// What to do with a new window request (`target="_blank"`, `window.open`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NewWindowDecision {
+    /// Open the address in the app's main window.
+    OpenInMain,
+    /// Open in the person's browser and leave the app where it is.
+    OpenExternal,
+    /// Refuse.
+    Ignore,
+}
+
+/// Whether `url` is a `blob:` address whose inner origin is the app's own.
+pub fn is_app_blob(url: &Url, app_origin: &Url) -> bool {
+    let Some(inner) = url.as_str().strip_prefix("blob:") else {
+        return false;
+    };
+    Url::parse(inner)
+        .map(|inner| is_app_origin(&inner, app_origin))
+        .unwrap_or(false)
+}
+
+/// Whether `url` may load in a frame or in the page without leaving the app:
+/// the app's own origin, `about:blank`, `about:srcdoc`, or a `blob:` of the
+/// app's own origin (generated visuals, document and PDF previews, downloads
+/// made by the page).
+pub fn stays_in_the_app(url: &Url, app_origin: &Url) -> bool {
+    if is_app_origin(url, app_origin) {
+        return true;
+    }
+    match url.scheme() {
+        "about" => matches!(url.path(), "blank" | "srcdoc"),
+        "blob" => is_app_blob(url, app_origin),
+        _ => false,
+    }
+}
+
+/// Decides a navigation from the main window or any frame of the page.
+///
+/// The app's own origin, `about:blank`, `about:srcdoc` and a `blob:` whose
+/// inner origin is the app's stay where they are. An outside `http`, `https`
+/// or `mailto` address goes to the browser of the person only after a click
+/// (`is_user_gesture`); without a gesture (a frame that redirects by itself)
+/// it is refused. Everything else is refused.
+pub fn navigation_decision(target: &Url, app_origin: &Url, is_user_gesture: bool) -> NavDecision {
+    if stays_in_the_app(target, app_origin) {
         return NavDecision::Allow;
     }
     match target.scheme() {
-        "http" | "https" | "mailto" => NavDecision::OpenExternal,
+        "http" | "https" | "mailto" if is_user_gesture => NavDecision::OpenExternal,
         _ => NavDecision::Block,
+    }
+}
+
+/// Decides a new window request. A new window of the app's own origin opens in
+/// the main window (no extra library window without our rules); an outside
+/// `http`, `https` or `mailto` address opens in the person's browser only after
+/// a click; anything else is refused.
+pub fn new_window_decision(target: &Url, app_origin: &Url, is_user_gesture: bool) -> NewWindowDecision {
+    if is_app_origin(target, app_origin) {
+        return NewWindowDecision::OpenInMain;
+    }
+    match target.scheme() {
+        "http" | "https" | "mailto" if is_user_gesture => NewWindowDecision::OpenExternal,
+        _ => NewWindowDecision::Ignore,
     }
 }
 
@@ -107,6 +158,9 @@ pub fn unique_download_path(dir: &Path, suggested: &str) -> PathBuf {
 /// WebKitGTK can finish a download before Tauri's requested-download hook has
 /// changed its destination, so the finished file is placed here as well.
 pub fn place_download(dir: &Path, source: &Path) -> std::io::Result<PathBuf> {
+    if source.parent() == Some(dir) {
+        return Ok(source.to_path_buf());
+    }
     let name = source
         .file_name()
         .map(|name| name.to_string_lossy().to_string())
@@ -164,32 +218,81 @@ mod tests {
     fn links_go_out() {
         let app = origin();
         assert_eq!(
-            navigation_decision(&Url::parse("http://127.0.0.1:17480/workspace").unwrap(), &app),
+            navigation_decision(&Url::parse("http://127.0.0.1:17480/workspace").unwrap(), &app, false),
+            NavDecision::Allow
+        );
+        // Previews and generated content stay inside: srcdoc, blank and blobs
+        // made by the app.
+        assert_eq!(
+            navigation_decision(&Url::parse("about:blank").unwrap(), &app, false),
             NavDecision::Allow
         );
         assert_eq!(
-            navigation_decision(&Url::parse("https://example.com/page").unwrap(), &app),
-            NavDecision::OpenExternal
+            navigation_decision(&Url::parse("about:srcdoc").unwrap(), &app, false),
+            NavDecision::Allow
         );
         assert_eq!(
-            navigation_decision(&Url::parse("http://example.com/page").unwrap(), &app),
-            NavDecision::OpenExternal
+            navigation_decision(
+                &Url::parse("blob:http://127.0.0.1:17480/49a3d1aa-4d3e-4a41-9a64-8d8f7c6a5b4e").unwrap(),
+                &app,
+                false
+            ),
+            NavDecision::Allow
         );
         assert_eq!(
-            navigation_decision(&Url::parse("mailto:person@example.com").unwrap(), &app),
-            NavDecision::OpenExternal
-        );
-        assert_eq!(
-            navigation_decision(&Url::parse("file:///etc/passwd").unwrap(), &app),
+            navigation_decision(&Url::parse("blob:https://evil.example/uuid").unwrap(), &app, false),
             NavDecision::Block
         );
         assert_eq!(
-            navigation_decision(&Url::parse("javascript:alert(1)").unwrap(), &app),
+            navigation_decision(&Url::parse("https://example.com/page").unwrap(), &app, true),
+            NavDecision::OpenExternal
+        );
+        assert_eq!(
+            navigation_decision(&Url::parse("https://example.com/page").unwrap(), &app, false),
             NavDecision::Block
         );
         assert_eq!(
-            navigation_decision(&Url::parse("http://127.0.0.1:17481/").unwrap(), &app),
+            navigation_decision(&Url::parse("http://example.com/page").unwrap(), &app, true),
             NavDecision::OpenExternal
+        );
+        assert_eq!(
+            navigation_decision(&Url::parse("mailto:person@example.com").unwrap(), &app, true),
+            NavDecision::OpenExternal
+        );
+        assert_eq!(
+            navigation_decision(&Url::parse("file:///etc/passwd").unwrap(), &app, true),
+            NavDecision::Block
+        );
+        assert_eq!(
+            navigation_decision(&Url::parse("javascript:alert(1)").unwrap(), &app, true),
+            NavDecision::Block
+        );
+        assert_eq!(
+            navigation_decision(&Url::parse("http://127.0.0.1:17481/").unwrap(), &app, true),
+            NavDecision::OpenExternal
+        );
+
+        // A new window of the app opens in the main window; outside addresses
+        // need a click; nothing makes a second library window.
+        assert_eq!(
+            new_window_decision(&Url::parse("http://127.0.0.1:17480/workspace").unwrap(), &app, true),
+            NewWindowDecision::OpenInMain
+        );
+        assert_eq!(
+            new_window_decision(&Url::parse("https://example.com/page").unwrap(), &app, true),
+            NewWindowDecision::OpenExternal
+        );
+        assert_eq!(
+            new_window_decision(&Url::parse("https://example.com/page").unwrap(), &app, false),
+            NewWindowDecision::Ignore
+        );
+        assert_eq!(
+            new_window_decision(&Url::parse("about:blank").unwrap(), &app, true),
+            NewWindowDecision::Ignore
+        );
+        assert_eq!(
+            new_window_decision(&Url::parse("file:///etc/passwd").unwrap(), &app, true),
+            NewWindowDecision::Ignore
         );
     }
 
@@ -218,6 +321,14 @@ mod tests {
         assert_eq!(placed, dir.join(format!("decaf-place-source-{}-{n}.txt", std::process::id())));
         assert_eq!(fs::read_to_string(&placed).unwrap(), "moved");
         assert!(!elsewhere.exists());
+
+        // A file WebKit already saved inside the downloads folder keeps its
+        // name; it is not renamed to "name (1)".
+        let already = dir.join("already.pdf");
+        fs::write(&already, "pdf").unwrap();
+        let same = place_download(&dir, &already).unwrap();
+        assert_eq!(same, already);
+        assert!(!dir.join("already (1).pdf").exists());
         let _ = fs::remove_dir_all(&dir);
     }
 }

@@ -48,11 +48,27 @@ pub fn resolve_xdg(value: Option<&str>, home: &Path, default_relative: &str) -> 
 impl Folders {
     /// Builds the folders from the environment lookup and the home folder.
     pub fn from_env(env: impl Fn(&str) -> Option<String>, home: &Path) -> Self {
+        Self::from_env_with_downloads(env, home, None)
+    }
+
+    /// Builds the folders, taking the person's downloads folder from the
+    /// environment when set, else from `special_download` (the folder GLib
+    /// reads from `user-dirs.dirs`), else `~/Downloads`.
+    pub fn from_env_with_downloads(
+        env: impl Fn(&str) -> Option<String>,
+        home: &Path,
+        special_download: Option<PathBuf>,
+    ) -> Self {
         let data = resolve_xdg(env("XDG_DATA_HOME").as_deref(), home, ".local/share").join("decaf-harness");
         let cache = resolve_xdg(env("XDG_CACHE_HOME").as_deref(), home, ".cache").join("decaf-harness");
         let state = resolve_xdg(env("XDG_STATE_HOME").as_deref(), home, ".local/state").join("decaf-harness");
         let config = resolve_xdg(env("XDG_CONFIG_HOME").as_deref(), home, ".config");
-        let user_downloads = resolve_xdg(env("XDG_DOWNLOAD_DIR").as_deref(), home, "Downloads");
+        let env_download = env("XDG_DOWNLOAD_DIR").filter(|raw| !raw.is_empty() && Path::new(raw).is_absolute());
+        let user_downloads = match (env_download, special_download) {
+            (Some(raw), _) => PathBuf::from(raw),
+            (None, Some(path)) if path.is_absolute() => path,
+            _ => home.join("Downloads"),
+        };
         Self {
             home: data.join("home"),
             db: data.join("db"),
@@ -72,7 +88,12 @@ impl Folders {
     /// Folders of the running user.
     pub fn system() -> Self {
         let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/tmp"));
-        Self::from_env(|key| std::env::var(key).ok(), &home)
+        let special = glib::user_special_dir(glib::UserDirectory::Downloads);
+        Self::from_env_with_downloads(
+            |key| std::env::var_os(key).map(|value| value.to_string_lossy().into_owned()),
+            &home,
+            special,
+        )
     }
 
     /// Creates every folder the app writes into.
@@ -157,6 +178,23 @@ mod tests {
             empty.log,
             PathBuf::from("/home/person/.local/state/decaf-harness/log/desktop.log")
         );
+
+        // The downloads folder comes from user-dirs.dirs through GLib when the
+        // environment does not carry it.
+        let from_user_dirs = Folders::from_env_with_downloads(
+            |key| (key == "XDG_DOWNLOAD_DIR").then(|| "relative/Downloads".to_string()),
+            home,
+            Some(PathBuf::from("/srv/files/downloads")),
+        );
+        assert_eq!(from_user_dirs.user_downloads, PathBuf::from("/srv/files/downloads"));
+        let env_wins = Folders::from_env_with_downloads(
+            |key| (key == "XDG_DOWNLOAD_DIR").then(|| "/from/env".to_string()),
+            home,
+            Some(PathBuf::from("/srv/files/downloads")),
+        );
+        assert_eq!(env_wins.user_downloads, PathBuf::from("/from/env"));
+        let no_special = Folders::from_env_with_downloads(|_| None, home, Some(PathBuf::from("relative")));
+        assert_eq!(no_special.user_downloads, PathBuf::from("/home/person/Downloads"));
 
         let relative = Folders::from_env(
             |key| match key {

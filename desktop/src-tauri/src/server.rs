@@ -5,18 +5,26 @@
 //! log (standard error). The server starts with `start.mjs`, its standard input
 //! stays open, and the end of that input means close.
 //!
+//! The server is never sent a death signal: when the shell ends, however it
+//! ends, the operating system closes standard input and the server has the 20 s
+//! of criterion 12 to stop its turns, its commands and itself. A keep-alive
+//! descriptor (the instance lock) stays open in the server so a new launch
+//! waits for an old server that is still closing.
+//!
 //! Before `ready`, a process that ends at once or a wait longer than the ready
 //! timeout is a failure with the last error line; after `ready`, a process that
 //! ends by itself reports `Ended`.
 
-use crate::process::configure_child;
+use crate::linux::process::inherit_fds;
 use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader};
+use std::os::fd::RawFd;
 use std::path::PathBuf;
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 /// A line the shell reads on standard output (door 3).
@@ -87,6 +95,8 @@ pub struct ServerSpec {
     pub cwd: PathBuf,
     /// Time allowed between start and `ready`.
     pub ready_timeout: Duration,
+    /// Descriptors kept open across `exec` (the instance lock).
+    pub keep_fds: Vec<RawFd>,
 }
 
 /// Sink that receives every [`ServerEvent`].
@@ -128,7 +138,7 @@ impl ServerHandle {
     }
 
     /// Closes standard input and waits up to `grace` for an orderly end, then
-    /// kills the process.
+    /// kills the process. Criterion 12 gives the server 20 s.
     pub fn shutdown(&mut self, grace: Duration) {
         self.close_input();
         let deadline = Instant::now() + grace;
@@ -154,9 +164,10 @@ impl Drop for ServerHandle {
 
 /// Starts the server and watches it.
 ///
-/// The child is spawned and waited on in one long-lived thread: on Linux
-/// `PR_SET_PDEATHSIG` fires when the thread that spawned the child ends, so
-/// the thread that starts it also waits for it.
+/// The server has no death signal: its standard input is its life. The reader
+/// threads finish before `Ended` (or the variant with the same meaning) is told,
+/// so the last error line always arrives first; an invalid UTF-8 byte in the
+/// output is replaced instead of ending the read.
 pub fn start(spec: &ServerSpec, sink: EventSink) -> std::io::Result<ServerHandle> {
     let ready = Arc::new(AtomicBool::new(false));
     let finished = Arc::new(AtomicBool::new(false));
@@ -173,7 +184,7 @@ pub fn start(spec: &ServerSpec, sink: EventSink) -> std::io::Result<ServerHandle
             .current_dir(&spec.cwd)
             .env_clear()
             .envs(&spec.env);
-        configure_child(&mut command);
+        inherit_fds(&mut command, spec.keep_fds.clone());
         let mut child = match command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -190,45 +201,67 @@ pub fn start(spec: &ServerSpec, sink: EventSink) -> std::io::Result<ServerHandle
         let stdout = child.stdout.take();
         let stderr = child.stderr.take();
         let pid = child.id();
+        let mut readers: Vec<JoinHandle<()>> = Vec::new();
         if let Some(stdout) = stdout {
             let sink = sink.clone();
             let ready = ready_thread.clone();
-            std::thread::spawn(move || {
-                let reader = BufReader::new(stdout);
-                for line in reader.lines().map_while(Result::ok) {
-                    match parse_line(&line) {
-                        Some(ShellLine::Ready { port }) => {
-                            ready.store(true, Ordering::SeqCst);
-                            sink(ServerEvent::Ready(port));
-                        }
-                        Some(ShellLine::Settings {
-                            close_to_tray,
-                            start_with_computer,
-                        }) => sink(ServerEvent::Settings {
-                            close_to_tray,
-                            start_with_computer,
-                        }),
-                        None => {
-                            if !line.trim().is_empty() {
-                                sink(ServerEvent::Stdout(line));
+            readers.push(std::thread::spawn(move || {
+                let mut reader = BufReader::new(stdout);
+                let mut bytes = Vec::new();
+                loop {
+                    bytes.clear();
+                    match reader.read_until(b'\n', &mut bytes) {
+                        Ok(0) | Err(_) => break,
+                        Ok(_) => {
+                            let line = String::from_utf8_lossy(&bytes)
+                                .trim_end_matches(['\n', '\r'])
+                                .to_string();
+                            match parse_line(&line) {
+                                Some(ShellLine::Ready { port }) => {
+                                    ready.store(true, Ordering::SeqCst);
+                                    sink(ServerEvent::Ready(port));
+                                }
+                                Some(ShellLine::Settings {
+                                    close_to_tray,
+                                    start_with_computer,
+                                }) => sink(ServerEvent::Settings {
+                                    close_to_tray,
+                                    start_with_computer,
+                                }),
+                                None => {
+                                    if !line.trim().is_empty() {
+                                        sink(ServerEvent::Stdout(line));
+                                    }
+                                }
                             }
                         }
                     }
                 }
-            });
+            }));
         }
         if let Some(stderr) = stderr {
             let sink = sink.clone();
-            std::thread::spawn(move || {
-                let reader = BufReader::new(stderr);
-                for line in reader.lines().map_while(Result::ok) {
-                    sink(ServerEvent::Stderr(line));
+            readers.push(std::thread::spawn(move || {
+                let mut reader = BufReader::new(stderr);
+                let mut bytes = Vec::new();
+                loop {
+                    bytes.clear();
+                    match reader.read_until(b'\n', &mut bytes) {
+                        Ok(0) | Err(_) => break,
+                        Ok(_) => {
+                            let line = String::from_utf8_lossy(&bytes)
+                                .trim_end_matches(['\n', '\r'])
+                                .to_string();
+                            sink(ServerEvent::Stderr(line));
+                        }
+                    }
                 }
-            });
+            }));
         }
         let _ = tx.send(Ok((stdin, pid)));
         monitor(
             child,
+            readers,
             ready_thread,
             finished_thread,
             kill_thread,
@@ -249,8 +282,23 @@ pub fn start(spec: &ServerSpec, sink: EventSink) -> std::io::Result<ServerHandle
     }
 }
 
+/// Waits a short moment for the output readers to drain the pipes of a process
+/// that already ended, so its last lines are told before it is reported ended.
+fn drain_readers(readers: Vec<JoinHandle<()>>) {
+    let deadline = Instant::now() + Duration::from_secs(1);
+    while !readers.iter().all(|reader| reader.is_finished()) && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    for reader in readers {
+        if reader.is_finished() {
+            let _ = reader.join();
+        }
+    }
+}
+
 fn monitor(
     mut child: Child,
+    readers: Vec<JoinHandle<()>>,
     ready: Arc<AtomicBool>,
     finished: Arc<AtomicBool>,
     kill: Arc<AtomicBool>,
@@ -265,8 +313,9 @@ fn monitor(
         }
         match child.try_wait() {
             Ok(Some(status)) => {
-                finished.store(true, Ordering::SeqCst);
                 let code = status.code();
+                drain_readers(readers);
+                finished.store(true, Ordering::SeqCst);
                 if ready.load(Ordering::SeqCst) {
                     sink(ServerEvent::Ended { code });
                 } else if timed_out {
@@ -284,6 +333,7 @@ fn monitor(
                 std::thread::sleep(Duration::from_millis(20));
             }
             Err(_) => {
+                drain_readers(readers);
                 finished.store(true, Ordering::SeqCst);
                 if ready.load(Ordering::SeqCst) {
                     sink(ServerEvent::Ended { code: None });
@@ -303,8 +353,8 @@ mod tests {
     use super::*;
     use std::fs;
     use std::path::Path;
-    use std::sync::mpsc;
     use std::sync::atomic::AtomicU32;
+    use std::sync::mpsc;
 
     fn temp_dir(tag: &str) -> PathBuf {
         static COUNTER: AtomicU32 = AtomicU32::new(0);
@@ -323,6 +373,7 @@ mod tests {
             env: std::env::vars().collect(),
             cwd: dir.to_path_buf(),
             ready_timeout: timeout,
+            keep_fds: Vec::new(),
         }
     }
 
@@ -360,17 +411,16 @@ mod tests {
         assert!(!handle.is_ready());
         assert!(handle.is_finished());
         let gone = Instant::now() + Duration::from_secs(2);
-        while Instant::now() < gone {
-            // SAFETY: signal 0 only checks whether the pid exists.
-            if unsafe { libc::kill(pid as i32, 0) } != 0 {
-                break;
-            }
+        while Instant::now() < gone && crate::linux::process::is_process_alive(pid) {
             std::thread::sleep(Duration::from_millis(25));
         }
-        assert_ne!(unsafe { libc::kill(pid as i32, 0) }, 0, "the timed-out server is gone");
+        assert!(
+            !crate::linux::process::is_process_alive(pid),
+            "the timed-out server is gone"
+        );
 
         // A server that ends at once is noticed at once and its last error line
-        // is the failure reason.
+        // comes before the end.
         let (tx, rx) = mpsc::channel();
         let sink: EventSink = Arc::new(move |event| {
             let _ = tx.send(event);
@@ -407,6 +457,87 @@ mod tests {
         let end = collect(&rx, 1, Duration::from_secs(3));
         assert_eq!(end, vec![ServerEvent::Ended { code: Some(0) }]);
 
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_last_error_line_always_comes_before_the_end() {
+        let dir = temp_dir("order");
+        for round in 0..20 {
+            let (tx, rx) = mpsc::channel();
+            let sink: EventSink = Arc::new(move |event| {
+                let _ = tx.send(event);
+            });
+            let script = "process.stderr.write('last error line\\n');\nprocess.exit(1);\n";
+            let _handle = start(&spec(&dir, script, Duration::from_secs(10)), sink).unwrap();
+            let events = collect(&rx, 2, Duration::from_secs(3));
+            let error_at = events
+                .iter()
+                .position(|event| matches!(event, ServerEvent::Stderr(line) if line == "last error line"));
+            let end_at = events
+                .iter()
+                .position(|event| matches!(event, ServerEvent::EndedBeforeReady { .. }));
+            assert!(error_at.is_some(), "round {round}: no error line in {events:?}");
+            assert!(
+                error_at < end_at,
+                "round {round}: the end came before the last error line: {events:?}"
+            );
+        }
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn an_invalid_byte_does_not_end_the_read() {
+        let dir = temp_dir("lossy");
+        let (tx, rx) = mpsc::channel();
+        let sink: EventSink = Arc::new(move |event| {
+            let _ = tx.send(event);
+        });
+        let script = "process.stderr.write(Buffer.from([0xff, 0xfe, 0x0a]));\n\
+                      process.stderr.write('after the bad byte\\n');\n\
+                      console.log(JSON.stringify({event:'ready',port:17480}));\n\
+                      process.stdin.resume();\n\
+                      process.stdin.on('end', () => process.exit(0));\n";
+        let mut handle = start(&spec(&dir, script, Duration::from_secs(5)), sink).unwrap();
+        let events = collect(&rx, 3, Duration::from_secs(3));
+        assert!(
+            events.iter().any(|event| matches!(event, ServerEvent::Stderr(line) if line.contains("after the bad byte"))),
+            "the reader stopped at the invalid byte: {events:?}"
+        );
+        assert!(handle.is_ready());
+        handle.close_input();
+        let end = collect(&rx, 1, Duration::from_secs(3));
+        assert_eq!(end, vec![ServerEvent::Ended { code: Some(0) }]);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn an_orderly_end_is_not_cut_short() {
+        let dir = temp_dir("orderly");
+        let marker = dir.join("marker.txt");
+        let (tx, rx) = mpsc::channel();
+        let sink: EventSink = Arc::new(move |event| {
+            let _ = tx.send(event);
+        });
+        let script = format!(
+            "import fs from 'node:fs';\n\
+             console.log(JSON.stringify({{event:'ready',port:17480}}));\n\
+             process.stdin.resume();\n\
+             process.stdin.on('end', () => {{\n\
+               fs.appendFileSync({:?}, 'eof\\n');\n\
+               setTimeout(() => {{\n\
+                 fs.appendFileSync({:?}, 'stopped\\n');\n\
+                 process.exit(0);\n\
+               }}, 600);\n\
+             }});\n",
+            marker.display().to_string(),
+            marker.display().to_string()
+        );
+        let mut handle = start(&spec(&dir, &script, Duration::from_secs(5)), sink).unwrap();
+        let _ready = collect(&rx, 1, Duration::from_secs(3));
+        handle.shutdown(Duration::from_secs(20));
+        let text = fs::read_to_string(&marker).unwrap_or_default();
+        assert_eq!(text, "eof\nstopped\n", "the server was cut before it could stop");
         let _ = fs::remove_dir_all(&dir);
     }
 }

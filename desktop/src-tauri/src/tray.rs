@@ -28,29 +28,6 @@ pub fn starts_hidden(hidden_arg: bool, close_to_tray: bool, tray_present: bool) 
     hidden_arg && close_to_tray && tray_present
 }
 
-/// Whether the desktop shows tray icons: a StatusNotifier watcher owns a name
-/// on the session bus.
-pub fn tray_present() -> bool {
-    let Ok(connection) = zbus::blocking::Connection::session() else {
-        return false;
-    };
-    ["org.kde.StatusNotifierWatcher", "org.freedesktop.StatusNotifierWatcher"]
-        .iter()
-        .any(|name| {
-            connection
-                .call_method(
-                    Some("org.freedesktop.DBus"),
-                    "/org/freedesktop/DBus",
-                    Some("org.freedesktop.DBus"),
-                    "NameHasOwner",
-                    &(name,),
-                )
-                .ok()
-                .and_then(|reply| reply.body().deserialize::<bool>().ok())
-                .unwrap_or(false)
-        })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

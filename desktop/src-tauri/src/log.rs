@@ -1,26 +1,28 @@
 //! The one log every reader shares.
 //!
 //! Every line that reaches the opening window, the log file or the clipboard
-//! passes [`mask`] once here. Streams that arrive in chunks keep a partial line
-//! until its newline, so a secret cut between two reads is still masked as a
-//! whole.
+//! passes [`mask`] once here, and only the masked text is kept: the failure
+//! state shows the same text the log hides.
 //!
-//! The file lives at `${XDG_STATE_HOME:-~/.local/state}/decaf-harness/log/desktop.log`
-//! with mode `0600`, at most [`MAX_FILE_BYTES`] (5 MB); the start before is kept
-//! as `desktop.1.log` and the file rotates to that name when it grows past the
-//! limit.
+//! The in-memory list keeps the last [`MAX_MEMORY_LINES`] lines, like the box
+//! of the opening window. The file lives at
+//! `${XDG_STATE_HOME:-~/.local/state}/decaf-harness/log/desktop.log` with mode
+//! `0600`, at most [`MAX_FILE_BYTES`] (5 MB); the start before is kept as
+//! `desktop.1.log`, and when the current file passes the limit it keeps its
+//! newest part without touching the start before.
 
+use crate::linux::file::{open_private, open_private_truncate};
 use serde::Serialize;
-use std::collections::HashMap;
-use std::fs::{self, File, OpenOptions};
+use std::fs::{self, File};
 use std::io::{self, Write};
-use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 
 /// Largest size of the current log file, in bytes.
 pub const MAX_FILE_BYTES: u64 = 5 * 1024 * 1024;
-/// Name of the file that keeps the previous start or the rotation.
+/// Name of the file that keeps the previous start.
 pub const ROTATED_FILE_NAME: &str = "desktop.1.log";
+/// Most lines kept in memory for the opening window and the clipboard.
+pub const MAX_MEMORY_LINES: usize = 2000;
 
 /// One masked line, as every reader receives it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -56,7 +58,6 @@ pub struct Logger {
     file: File,
     size: u64,
     lines: Vec<LogLine>,
-    partials: HashMap<String, String>,
 }
 
 impl Logger {
@@ -72,6 +73,7 @@ impl Logger {
                 let _ = fs::remove_file(&rotated);
             }
             let _ = fs::rename(path, &rotated);
+            let _ = crate::linux::file::set_mode(&rotated, 0o600);
         }
         let file = open_private(path)?;
         Ok(Self {
@@ -80,7 +82,6 @@ impl Logger {
             file,
             size: 0,
             lines: Vec::new(),
-            partials: HashMap::new(),
         })
     }
 
@@ -89,46 +90,18 @@ impl Logger {
         &self.path
     }
 
-    /// Takes one chunk of a stream, buffers a cut line and returns every line
-    /// completed by this chunk, masked.
-    pub fn feed(&mut self, stream: &str, chunk: &str) -> Vec<LogLine> {
-        let mut buffer = self.partials.remove(stream).unwrap_or_default();
-        buffer.push_str(chunk);
-        let mut completed = Vec::new();
-        while let Some(position) = buffer.find('\n') {
-            let raw: String = buffer.drain(..=position).collect();
-            completed.push(raw.trim_end_matches(['\n', '\r']).to_string());
-        }
-        if !buffer.is_empty() {
-            self.partials.insert(stream.to_string(), buffer);
-        }
-        completed
-            .into_iter()
-            .map(|line| self.record(level_for(&line).to_string(), mask(&line)))
-            .collect()
-    }
-
-    /// Emits what a stream left without a newline, masked.
-    pub fn finish_stream(&mut self, stream: &str) -> Option<LogLine> {
-        let rest = self.partials.remove(stream)?;
-        let line = rest.trim_end_matches(['\n', '\r']);
-        if line.is_empty() {
-            return None;
-        }
-        Some(self.record(level_for(line).to_string(), mask(line)))
-    }
-
-    /// Records a whole line of the shell itself, masked.
+    /// Records a whole line of the shell or the server, masked, and returns the
+    /// masked line every reader receives.
     pub fn log(&mut self, level: &str, text: &str) -> LogLine {
         self.record(level.to_string(), mask(text))
     }
 
-    /// Every masked line recorded since the start, in order.
+    /// The last [`MAX_MEMORY_LINES`] masked lines, in order.
     pub fn lines(&self) -> Vec<LogLine> {
         self.lines.clone()
     }
 
-    /// Text given to the clipboard: every masked line, one per row.
+    /// Text given to the clipboard: the kept masked lines, one per row.
     pub fn clipboard_text(&self) -> String {
         self.lines
             .iter()
@@ -140,6 +113,10 @@ impl Logger {
     fn record(&mut self, level: String, text: String) -> LogLine {
         let line = LogLine { level, text };
         self.lines.push(line.clone());
+        if self.lines.len() > MAX_MEMORY_LINES {
+            let excess = self.lines.len() - MAX_MEMORY_LINES;
+            self.lines.drain(..excess);
+        }
         self.write(&line.text);
         line
     }
@@ -152,7 +129,7 @@ impl Logger {
             bytes.push(b'\n');
         }
         if self.size + bytes.len() as u64 > self.max_bytes && self.size > 0 {
-            self.rotate();
+            self.trim_current();
         }
         if self.file.write_all(&bytes).is_ok() {
             self.size += bytes.len() as u64;
@@ -160,28 +137,27 @@ impl Logger {
         }
     }
 
-    fn rotate(&mut self) {
-        let rotated = self.path.with_file_name(ROTATED_FILE_NAME);
+    /// Keeps the newest part of the current file when it passes the limit.
+    /// `desktop.1.log`, the previous start, is left as it is.
+    fn trim_current(&mut self) {
         let _ = self.file.flush();
-        if rotated.exists() {
-            let _ = fs::remove_file(&rotated);
+        let Ok(existing) = fs::read(&self.path) else {
+            return;
+        };
+        let keep = (self.max_bytes / 2) as usize;
+        let mut start = existing.len().saturating_sub(keep);
+        while start < existing.len() && (existing[start] & 0xC0) == 0x80 {
+            start += 1;
         }
-        let _ = fs::rename(&self.path, &rotated);
-        if let Ok(file) = open_private(&self.path) {
-            self.file = file;
-            self.size = 0;
+        let tail = &existing[start..];
+        if let Ok(mut file) = open_private_truncate(&self.path) {
+            if file.write_all(tail).is_ok() {
+                let _ = file.flush();
+                self.file = file;
+                self.size = tail.len() as u64;
+            }
         }
     }
-}
-
-fn open_private(path: &Path) -> io::Result<File> {
-    let file = OpenOptions::new()
-        .create(true)
-        .append(true)
-        .mode(0o600)
-        .open(path)?;
-    let _ = fs::set_permissions(path, fs::Permissions::from_mode(0o600));
-    Ok(file)
 }
 
 /// Level of one line: `error` when it looks like an error, else `info`.
@@ -194,12 +170,14 @@ pub fn level_for(line: &str) -> &'static str {
     }
 }
 
-/// Masks the secrets of one line. Safe to call on text already masked.
+/// Masks the secrets of one line. Safe to call on text already masked, and on
+/// any text: no input can make it panic.
 pub fn mask(text: &str) -> String {
     let step1 = mask_url_credentials(text);
-    let step2 = mask_authorization(&step1);
-    let step3 = mask_named_secrets(&step2);
-    mask_prefixed_keys(&step3)
+    let step2 = mask_authorization_header(&step1);
+    let step3 = mask_bearer_words(&step2);
+    let step4 = mask_named_secrets(&step3);
+    mask_prefixed_keys(&step4)
 }
 
 const MASK: &str = "***";
@@ -211,24 +189,25 @@ fn mask_url_credentials(text: &str) -> String {
     while i < bytes.len() {
         let scheme_pos = text[i..].find("://").map(|p| i + p);
         if let Some(pos) = scheme_pos {
-            out.push_str(&text[i..pos + 3]);
-            let start = pos + 3;
-            let end = text[start..]
+            let cut = pos + 3;
+            out.push_str(&text[i..cut]);
+            let end = text[cut..]
                 .find(|c: char| c == '/' || c == '?' || c == '#' || c.is_whitespace())
-                .map(|p| start + p)
+                .map(|p| cut + p)
                 .unwrap_or(bytes.len());
-            let authority = &text[start..end];
+            let authority = &text[cut..end];
             if let Some(at) = authority.rfind('@') {
                 let userinfo = &authority[..at];
                 if let Some(colon) = userinfo.find(':') {
                     out.push_str(&userinfo[..=colon]);
                     out.push_str(MASK);
-                    out.push_str(&authority[at..]);
-                    i = end;
-                    continue;
+                } else if !userinfo.is_empty() {
+                    out.push_str(MASK);
                 }
+                out.push_str(&authority[at..]);
+            } else {
+                out.push_str(authority);
             }
-            out.push_str(authority);
             i = end;
             continue;
         }
@@ -238,7 +217,8 @@ fn mask_url_credentials(text: &str) -> String {
     out
 }
 
-fn mask_authorization(text: &str) -> String {
+/// Mask the value after every word `bearer`, wherever it appears.
+fn mask_bearer_words(text: &str) -> String {
     let lower = text.to_ascii_lowercase();
     let mut out = String::with_capacity(text.len());
     let mut cursor = 0;
@@ -247,18 +227,16 @@ fn mask_authorization(text: &str) -> String {
         let pos = search + found;
         let after = pos + "bearer".len();
         let boundary_before = pos == 0 || !lower.as_bytes()[pos - 1].is_ascii_alphanumeric();
-        let mut value_start = after;
-        while value_start < text.len() && text.as_bytes()[value_start] == b' ' {
-            value_start += 1;
-        }
-        let has_space = value_start > after;
-        if !boundary_before || !has_space {
+        if !boundary_before {
             search = after;
             continue;
         }
-        let window_start = pos.saturating_sub(48);
-        let has_header = lower[window_start..pos].contains("authorization");
-        if !has_header {
+        let mut value_start = after;
+        while value_start < text.len() && matches!(text.as_bytes()[value_start], b' ' | b'\t') {
+            value_start += 1;
+        }
+        let has_separator = value_start > after;
+        if !has_separator {
             search = after;
             continue;
         }
@@ -266,8 +244,82 @@ fn mask_authorization(text: &str) -> String {
             .find(|c: char| c.is_whitespace() || c == '"' || c == '\'' || c == ',' || c == ';')
             .map(|p| value_start + p)
             .unwrap_or(text.len());
+        if value_end <= value_start || value_end > text.len() {
+            search = after;
+            continue;
+        }
+        if value_start < cursor {
+            search = value_end;
+            continue;
+        }
+        out.push_str(&text[cursor..value_start]);
+        out.push_str(MASK);
+        cursor = value_end;
+        search = value_end;
+    }
+    out.push_str(&text[cursor..]);
+    out
+}
+
+/// Mask the value of an `Authorization:` / `Authorization =` header, whatever
+/// the scheme (`Basic`, `Bearer`, `Digest`, ...), and JSON `"authorization"`.
+fn mask_authorization_header(text: &str) -> String {
+    let lower = text.to_ascii_lowercase();
+    let mut out = String::with_capacity(text.len());
+    let mut cursor = 0;
+    let mut search = 0;
+    while let Some(found) = lower[search..].find("authorization") {
+        let pos = search + found;
+        let after = pos + "authorization".len();
+        let boundary_before = pos == 0 || !lower.as_bytes()[pos - 1].is_ascii_alphanumeric();
+        let boundary_after = after >= lower.len() || !lower.as_bytes()[after].is_ascii_alphanumeric();
+        if !boundary_before || !boundary_after {
+            search = after;
+            continue;
+        }
+        let mut at = after;
+        let bytes = text.as_bytes();
+        while at < bytes.len() && matches!(bytes[at], b' ' | b'\t') {
+            at += 1;
+        }
+        if at < bytes.len() && matches!(bytes[at], b'"' | b'\'') {
+            at += 1;
+            while at < bytes.len() && matches!(bytes[at], b' ' | b'\t') {
+                at += 1;
+            }
+        }
+        if at >= bytes.len() || !matches!(bytes[at], b':' | b'=') {
+            search = after;
+            continue;
+        }
+        at += 1;
+        while at < bytes.len() && matches!(bytes[at], b' ' | b'\t') {
+            at += 1;
+        }
+        let quote = if at < bytes.len() && matches!(bytes[at], b'"' | b'\'') {
+            let q = bytes[at];
+            at += 1;
+            Some(q)
+        } else {
+            None
+        };
+        let value_start = at;
+        let value_end = match quote {
+            Some(q) => text[value_start..]
+                .find(q as char)
+                .map(|p| value_start + p)
+                .unwrap_or(text.len()),
+            None => text[value_start..]
+                .find([';', '}', '\n', ','])
+                .map(|p| value_start + p)
+                .unwrap_or(text.len()),
+        };
         if value_end <= value_start {
             search = after;
+            continue;
+        }
+        if value_start < cursor {
+            search = value_end;
             continue;
         }
         out.push_str(&text[cursor..value_start]);
@@ -280,18 +332,28 @@ fn mask_authorization(text: &str) -> String {
 }
 
 fn is_named_secret(key: &str) -> bool {
-    let upper = key.to_ascii_uppercase();
-    let upper = upper.trim_start_matches('_');
-    upper == "KEY"
-        || upper == "TOKEN"
-        || upper == "SECRET"
-        || upper == "PASSWORD"
-        || upper.ends_with("_KEY")
-        || upper.ends_with("_TOKEN")
-        || upper.ends_with("_SECRET")
-        || upper.ends_with("_PASSWORD")
-        || upper.ends_with("AUTHTOKEN")
-        || upper.ends_with("_AUTH")
+    let normalized: String = key
+        .chars()
+        .filter(|c| *c != '_' && *c != '-')
+        .flat_map(|c| c.to_uppercase())
+        .collect();
+    if normalized.is_empty() {
+        return false;
+    }
+    normalized == "KEY"
+        || normalized == "TOKEN"
+        || normalized == "SECRET"
+        || normalized == "PASSWORD"
+        || normalized.ends_with("KEY")
+        || normalized.ends_with("TOKEN")
+        || normalized.ends_with("SECRET")
+        || normalized.ends_with("PASSWORD")
+        || normalized.ends_with("AUTHTOKEN")
+        || normalized.ends_with("AUTH")
+}
+
+fn is_key_char(c: u8) -> bool {
+    c.is_ascii_alphanumeric() || c == b'_' || c == b'-'
 }
 
 fn mask_named_secrets(text: &str) -> String {
@@ -299,20 +361,25 @@ fn mask_named_secrets(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut i = 0;
     while i < bytes.len() {
-        if bytes[i] == b'=' {
-            let mut key_start = i;
-            while key_start > 0 {
-                let c = bytes[key_start - 1];
-                if c.is_ascii_alphanumeric() || c == b'_' {
-                    key_start -= 1;
-                } else {
-                    break;
-                }
+        if bytes[i] == b'=' || bytes[i] == b':' {
+            let mut key_end = i;
+            while key_end > 0 && matches!(bytes[key_end - 1], b' ' | b'\t') {
+                key_end -= 1;
             }
-            let key = &text[key_start..i];
+            if key_end > 0 && matches!(bytes[key_end - 1], b'"' | b'\'') {
+                key_end -= 1;
+            }
+            let mut key_start = key_end;
+            while key_start > 0 && is_key_char(bytes[key_start - 1]) {
+                key_start -= 1;
+            }
+            let key = &text[key_start..key_end];
             if !key.is_empty() && is_named_secret(key) {
                 let mut value_start = i + 1;
-                let quote = if value_start < bytes.len() && (bytes[value_start] == b'"' || bytes[value_start] == b'\'') {
+                while value_start < bytes.len() && matches!(bytes[value_start], b' ' | b'\t') {
+                    value_start += 1;
+                }
+                let quote = if value_start < bytes.len() && matches!(bytes[value_start], b'"' | b'\'') {
                     let q = bytes[value_start];
                     value_start += 1;
                     Some(q)
@@ -326,7 +393,7 @@ fn mask_named_secrets(text: &str) -> String {
                         .unwrap_or(bytes.len())
                 } else {
                     text[value_start..]
-                        .find(|c: char| c.is_whitespace() || c == '&' || c == ';' || c == ',')
+                        .find(|c: char| c.is_whitespace() || c == '&' || c == ';' || c == ',' || c == '}' || c == ')')
                         .map(|p| value_start + p)
                         .unwrap_or(bytes.len())
                 };
@@ -338,44 +405,59 @@ fn mask_named_secrets(text: &str) -> String {
                 }
             }
         }
-        let ch = text[i..].chars().next().unwrap();
+        let ch = match text[i..].chars().next() {
+            Some(ch) => ch,
+            None => break,
+        };
         out.push(ch);
         i += ch.len_utf8();
     }
     out
 }
 
-fn is_key_char(c: char) -> bool {
-    c.is_ascii_alphanumeric() || c == '_' || c == '-'
-}
+const KEY_PREFIXES: [(&str, usize); 10] = [
+    ("github_pat_", 8),
+    ("sk-", 8),
+    ("ghp_", 8),
+    ("gho_", 8),
+    ("ghu_", 8),
+    ("ghs_", 8),
+    ("npm_", 20),
+    ("xoxb-", 8),
+    ("xoxp-", 8),
+    ("AIza", 16),
+];
 
 fn mask_prefixed_keys(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut i = 0;
     while i < text.len() {
         let rest = &text[i..];
-        let prefix = if rest.starts_with("sk-") {
-            Some("sk-")
-        } else if rest.starts_with("ghp_") {
-            Some("ghp_")
-        } else {
-            None
-        };
-        if let Some(prefix) = prefix {
+        let matched = KEY_PREFIXES
+            .iter()
+            .find(|(prefix, _)| rest.starts_with(prefix));
+        if let Some((prefix, min_len)) = matched {
             let boundary = out
                 .chars()
                 .next_back()
-                .map(|c| !c.is_ascii_alphanumeric() && c != '_')
+                .map(|c| !c.is_ascii_alphanumeric() && c != '_' && c != '-')
                 .unwrap_or(true);
             let token_rest = &rest[prefix.len()..];
-            let token_len: usize = token_rest.chars().take_while(|c| is_key_char(*c)).map(|c| c.len_utf8()).sum();
-            if boundary && token_len >= 8 {
+            let token_len: usize = token_rest
+                .chars()
+                .take_while(|c| *c == '_' || *c == '-' || c.is_ascii_alphanumeric())
+                .map(|c| c.len_utf8())
+                .sum();
+            if boundary && token_len >= *min_len {
                 out.push_str(MASK);
                 i += prefix.len() + token_len;
                 continue;
             }
         }
-        let ch = rest.chars().next().unwrap();
+        let ch = match rest.chars().next() {
+            Some(ch) => ch,
+            None => break,
+        };
         out.push(ch);
         i += ch.len_utf8();
     }
@@ -395,38 +477,56 @@ mod tests {
         dir
     }
 
+    fn log_line(logger: &mut Logger, line: &str) -> LogLine {
+        logger.log(level_for(line), line)
+    }
+
     #[test]
     fn masks_once_for_every_reader() {
         let dir = temp_dir("masks");
         let path = dir.join("desktop.log");
         let mut logger = Logger::open(&path, MAX_FILE_BYTES).unwrap();
 
-        let cases: [(&str, &str); 6] = [
+        let cases: [(&str, &str); 20] = [
             ("Authorization: Bearer abc", "abc"),
+            ("Authorization: Basic dXNlcjpwYXNz", "dXNlcjpwYXNz"),
             ("//registry/:_authToken=abc", "abc"),
             ("https://user:abc@example.com/path", "abc"),
+            ("https://token@example.com/path", "token"),
             ("API_KEY=abc", "abc"),
+            ("x-api-key: abc", "abc"),
+            ("\"apiKey\":\"abc\"", "abc"),
+            ("API_KEY: abc", "abc"),
+            ("API_KEY = abc", "abc"),
+            ("apiKey=abc", "abc"),
+            ("proxy header Bearer abc", "abc"),
             ("token is sk-abcdef1234567890 here", "abcdef1234567890"),
             ("token is ghp_abcdef1234567890 here", "abcdef1234567890"),
+            ("token is github_pat_11abcdefghijklmnop here", "11abcdefghijklmnop"),
+            ("token is npm_abcdefghijklmnopqrstuvwxyz0123456789 here", "abcdefghijklmnopqrstuvwxyz0123456789"),
+            ("token is xoxb-1234567890-abcdef here", "1234567890-abcdef"),
+            ("token is AIzaSyabcdefghijklmnopqrstuvwxyz here", "Syabcdefghijklmnopqrstuvwxyz"),
+            ("PASSWORD=hunter2", "hunter2"),
+            ("client_secret: abc", "abc"),
         ];
         let mut screen = Vec::new();
         for (line, secret) in cases {
-            screen.extend(logger.feed("stderr", &format!("{line}\n")));
-            let last = screen.last().unwrap();
-            assert!(!last.text.contains(secret), "secret leaked in {:?}", last.text);
+            let logged = log_line(&mut logger, line);
+            screen.push(logged.clone());
+            assert!(
+                !logged.text.contains(secret),
+                "secret leaked in {:?}",
+                logged.text
+            );
         }
 
-        // A key cut between two reads of the same stream is still masked whole.
-        logger.feed("stdout", "API_KEY=sec");
-        let cut = logger.feed("stdout", "ret-value\n");
-        screen.extend(cut.clone());
-        assert_eq!(cut.len(), 1);
-        assert!(!cut[0].text.contains("secret"), "cut secret leaked: {:?}", cut[0].text);
-
         // The name that only starts with TOKEN stays as it is.
-        let kept = logger.feed("stdout", "TOKENIZER_PATH=/x\n");
-        screen.extend(kept);
-        assert_eq!(screen.last().unwrap().text, "TOKENIZER_PATH=/x");
+        let kept = log_line(&mut logger, "TOKENIZER_PATH=/x");
+        screen.push(kept.clone());
+        assert_eq!(kept.text, "TOKENIZER_PATH=/x");
+        let npm_config = log_line(&mut logger, "npm_config_registry=https://registry.npmjs.org");
+        screen.push(npm_config.clone());
+        assert!(npm_config.text.starts_with("npm_config_registry="), "got {:?}", npm_config.text);
 
         let file_text = fs::read_to_string(&path).unwrap();
         let file_lines: Vec<String> = file_text.lines().map(String::from).collect();
@@ -434,8 +534,8 @@ mod tests {
         let clipboard_lines: Vec<String> = logger.clipboard_text().lines().map(String::from).collect();
         assert_eq!(screen_lines, file_lines);
         assert_eq!(screen_lines, clipboard_lines);
-        assert!(!file_text.contains("abc"));
-        assert!(!file_text.contains("sec"));
+        assert!(!file_text.contains("dXNlcjpwYXNz"));
+        assert!(!file_text.contains("token@example.com"));
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -453,18 +553,94 @@ mod tests {
         assert_eq!(fs::read_to_string(&rotated).unwrap(), "previous start\n");
 
         for n in 0..80 {
-            logger.feed("stderr", &format!("line {n:03} 012345678901234567890123456789\n"));
+            log_line(&mut logger, &format!("line {n:03} 012345678901234567890123456789"));
         }
 
-        let mode = fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+        let mode = crate::linux::file::mode(&path).unwrap();
         assert_eq!(mode, 0o600);
         assert!(fs::metadata(&path).unwrap().len() <= 400);
         assert!(fs::metadata(&path).unwrap().len() > 0);
-        let rotated_mode = fs::metadata(&rotated).unwrap().permissions().mode() & 0o777;
+        let rotated_mode = crate::linux::file::mode(&rotated).unwrap();
         assert_eq!(rotated_mode, 0o600);
         let rotated_text = fs::read_to_string(&rotated).unwrap();
-        assert!(rotated_text.contains("line "), "rotation kept earlier lines");
+        assert_eq!(
+            rotated_text, "previous start\n",
+            "the start before must survive the file passing its limit"
+        );
+        let current = fs::read_to_string(&path).unwrap();
+        assert!(current.contains("line 079"), "the current file keeps its newest lines: {current}");
 
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn keeps_only_the_last_lines_in_memory() {
+        let dir = temp_dir("memory");
+        let path = dir.join("desktop.log");
+        let mut logger = Logger::open(&path, MAX_FILE_BYTES).unwrap();
+        for n in 0..(MAX_MEMORY_LINES + 37) {
+            log_line(&mut logger, &format!("row {n}"));
+        }
+        let lines = logger.lines();
+        assert_eq!(lines.len(), MAX_MEMORY_LINES);
+        assert_eq!(lines.first().unwrap().text, "row 37");
+        assert_eq!(lines.last().unwrap().text, format!("row {}", MAX_MEMORY_LINES + 36));
+        assert_eq!(logger.clipboard_text().lines().count(), MAX_MEMORY_LINES);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn any_text_masks_without_panic() {
+        // Fixed samples in several scripts and with the masked words on
+        // character boundaries that used to be cut by byte 48.
+        let samples = [
+            "🔥éàüñ日本語テスト text before bearer abc",
+            "ãéíóúãéíóúãéíóúãéíóúãéíóúãéíóúãéíóú Authorization: Bearer secret",
+            "Authorization: Basic dXNlcjpwYXNz",
+            "Authorization: bearer",
+            "Bearer",
+            "bearer    ",
+            "\"apiKey\" : \"v\"\"",
+            "API_KEY===",
+            "API_KEY=\"\"",
+            "https://@host",
+            "https://user@host",
+            ":",
+            "=",
+            "token:",
+            "sk-",
+            "npm_",
+            "🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂Bearer 🙂",
+            "a\u{0301}bearer\u{0301}b",
+        ];
+        for sample in samples {
+            let masked = mask(sample);
+            assert_eq!(mask(&masked), masked, "masking must be stable on {sample:?}");
+        }
+
+        // Deterministic random text built from arbitrary bytes, including
+        // invalid UTF-8 and bytes that are continuation-like.
+        let mut state: u64 = 0x9e3779b97f4a7c15;
+        let mut next = || {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            state
+        };
+        let words = ["bearer", "Bearer", "authorization", "Authorization:", "Basic", "apiKey", "\"apiKey\":\"", "API_KEY", "=", ":", " ", "\n", "sk-", "npm_", "AIza", "@", "://", "https://", "é", "🔥", "語", "\0"];
+        for round in 0..3000 {
+            let len = (next() % 60) as usize;
+            let mut raw = Vec::with_capacity(len * 3);
+            for _ in 0..len {
+                if next() % 3 == 0 {
+                    raw.extend_from_slice(words[(next() as usize) % words.len()].as_bytes());
+                } else {
+                    raw.push((next() % 256) as u8);
+                }
+            }
+            let text = String::from_utf8_lossy(&raw).into_owned();
+            let masked = mask(&text);
+            assert!(masked.is_char_boundary(masked.len()), "round {round}: not valid text");
+        }
     }
 }

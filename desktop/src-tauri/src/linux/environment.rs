@@ -7,10 +7,11 @@
 //! the app's Node.
 
 use super::folders::Folders;
+use super::process::{dies_with_parent, new_session};
 use std::collections::BTreeMap;
 use std::io::Read;
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
 /// Prefixes of the variable groups removed from the server's environment.
@@ -25,9 +26,17 @@ const PATH_END: &str = "__END__";
 /// The base environment `server_env` starts from.
 pub type BaseEnv = BTreeMap<String, String>;
 
-/// Collects the process environment.
+/// Collects the process environment. A variable that is not UTF-8 is turned
+/// into text in place of failing the whole start.
 pub fn current_env() -> BaseEnv {
-    std::env::vars().collect()
+    std::env::vars_os()
+        .map(|(key, value)| {
+            (
+                key.to_string_lossy().into_owned(),
+                value.to_string_lossy().into_owned(),
+            )
+        })
+        .collect()
 }
 
 /// Builds the environment of the server: `base` without the five variable
@@ -63,25 +72,36 @@ pub fn server_env(
     env
 }
 
-/// Asks the login shell for its `PATH`, waiting at most `timeout`.
+/// Ends the login shell and its process group. The reader is not joined: a
+/// program the profile left in the background closes the pipe when it ends.
+fn stop_shell(child: &mut Child) {
+    // SAFETY: signal 0 checks whether the group still exists.
+    let alive = unsafe { libc::kill(-(child.id() as i32), 0) } == 0;
+    if alive {
+        // SAFETY: kills the process group created for this shell.
+        unsafe {
+            libc::kill(-(child.id() as i32), libc::SIGKILL);
+        }
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+}
+
+/// Asks the interactive login shell for its `PATH`, waiting at most `timeout`.
 ///
 /// A shell that does not answer in time, cannot be started or prints no marker
-/// gives `fallback_path`; a greeting printed before the marker is ignored.
+/// gives `fallback_path`; a greeting printed before the marker is ignored. The
+/// call returns as soon as the marker is printed, even when a profile left a
+/// program in the background holding standard output open. An interactive login
+/// shell in a session of its own picks up the tools written at the end of
+/// `.bashrc`, and no terminal signal reaches it.
 pub fn login_shell_path(shell: Option<&str>, timeout: Duration, fallback_path: &str) -> String {
     let shell = shell.filter(|value| !value.is_empty()).unwrap_or("/bin/sh");
     let script = format!("printf '{PATH_MARKER}%s{PATH_END}\\n' \"$PATH\"");
     let mut command = Command::new(shell);
-    command.arg("-l").arg("-c").arg(&script);
-    crate::process::configure_child(&mut command);
-    // SAFETY: `setpgid` is async-signal-safe; the group lets the timeout end
-    // the whole login shell and what it started.
-    unsafe {
-        use std::os::unix::process::CommandExt;
-        command.pre_exec(|| {
-            libc::setpgid(0, 0);
-            Ok(())
-        });
-    }
+    command.arg("-i").arg("-l").arg("-c").arg(&script);
+    dies_with_parent(&mut command);
+    new_session(&mut command);
     let mut child = match command
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -94,43 +114,71 @@ pub fn login_shell_path(shell: Option<&str>, timeout: Duration, fallback_path: &
     let mut stdout = match child.stdout.take() {
         Some(stdout) => stdout,
         None => {
-            let _ = child.kill();
-            let _ = child.wait();
+            stop_shell(&mut child);
             return fallback_path.to_string();
         }
     };
-    let reader = std::thread::spawn(move || {
-        let mut text = String::new();
-        let _ = stdout.read_to_string(&mut text);
-        text
+    let (tx, rx) = std::sync::mpsc::channel::<String>();
+    std::thread::spawn(move || {
+        let mut buffer = String::new();
+        let mut bytes = [0u8; 4096];
+        loop {
+            match stdout.read(&mut bytes) {
+                Ok(0) | Err(_) => break,
+                Ok(n) => {
+                    buffer.push_str(&String::from_utf8_lossy(&bytes[..n]));
+                    let done = extract_marker_path(&buffer).is_some();
+                    if tx.send(buffer.clone()).is_err() || done {
+                        break;
+                    }
+                }
+            }
+        }
     });
     let deadline = Instant::now() + timeout;
+    let mut collected = String::new();
     loop {
+        if let Some(path) = extract_marker_path(&collected) {
+            stop_shell(&mut child);
+            return path;
+        }
+        let now = Instant::now();
+        if now >= deadline {
+            stop_shell(&mut child);
+            return fallback_path.to_string();
+        }
         match child.try_wait() {
-            Ok(Some(_)) => break,
-            Ok(None) => {
-                if Instant::now() >= deadline {
-                    // SAFETY: kills the process group created for this shell.
-                    unsafe {
-                        libc::kill(-(child.id() as i32), libc::SIGKILL);
+            Ok(Some(_)) => {
+                // The shell ended; take what is already buffered, then answer.
+                let drain_until = (Instant::now() + Duration::from_millis(100)).min(deadline);
+                while Instant::now() < drain_until {
+                    match rx.recv_timeout(Duration::from_millis(10)) {
+                        Ok(chunk) => collected = chunk,
+                        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
+                        Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
                     }
-                    let _ = child.kill();
-                    let _ = child.wait();
-                    let _ = reader.join();
-                    return fallback_path.to_string();
                 }
-                std::thread::sleep(Duration::from_millis(20));
+                let found = extract_marker_path(&collected);
+                stop_shell(&mut child);
+                return found.unwrap_or_else(|| fallback_path.to_string());
             }
+            Ok(None) => {}
             Err(_) => {
-                let _ = child.kill();
-                let _ = child.wait();
-                let _ = reader.join();
+                stop_shell(&mut child);
                 return fallback_path.to_string();
             }
         }
+        let wait = deadline.saturating_duration_since(Instant::now()).min(Duration::from_millis(20));
+        match rx.recv_timeout(wait) {
+            Ok(chunk) => collected = chunk,
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
+                let found = extract_marker_path(&collected);
+                stop_shell(&mut child);
+                return found.unwrap_or_else(|| fallback_path.to_string());
+            }
+        }
     }
-    let output = reader.join().unwrap_or_default();
-    extract_marker_path(&output).unwrap_or_else(|| fallback_path.to_string())
 }
 
 fn extract_marker_path(output: &str) -> Option<String> {
@@ -153,7 +201,6 @@ fn extract_marker_path(output: &str) -> Option<String> {
 mod tests {
     use super::*;
     use std::fs;
-    use std::os::unix::fs::PermissionsExt;
     use std::path::PathBuf;
     use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -168,7 +215,7 @@ mod tests {
     fn script(dir: &Path, name: &str, body: &str) -> PathBuf {
         let path = dir.join(name);
         fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
-        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+        crate::linux::file::set_mode(&path, 0o755).unwrap();
         path
     }
 
@@ -241,7 +288,9 @@ mod tests {
         let good = script(
             &dir,
             "good.sh",
-            "echo 'Welcome to the shell'; echo '__DECAF_LOGIN_PATH__/good/bin:/usr/bin__END__'",
+            "if [ \"$1\" != \"-i\" ] || [ \"$2\" != \"-l\" ] || [ \"$3\" != \"-c\" ]; then echo 'wrong shell flags' >&2; exit 1; fi\n\
+             if [ \"$$\" != \"$(ps -o sid= -p $$ | tr -d ' ')\" ]; then echo 'not a session leader' >&2; exit 1; fi\n\
+             echo 'Welcome to the shell'; echo '__DECAF_LOGIN_PATH__/good/bin:/usr/bin__END__'",
         );
         let value = login_shell_path(good.to_str(), Duration::from_secs(2), fallback);
         assert_eq!(value, "/good/bin:/usr/bin");
@@ -257,6 +306,22 @@ mod tests {
         assert_eq!(value, fallback);
         assert!(start.elapsed() < Duration::from_secs(3), "slow shell is killed at the timeout");
 
+        // A profile that leaves a program in the background holding stdout open
+        // does not delay the answer.
+        let background = script(
+            &dir,
+            "background.sh",
+            "echo '__DECAF_LOGIN_PATH__/bg/bin__END__'; (sleep 30 &) ; exit 0",
+        );
+        let start = Instant::now();
+        let value = login_shell_path(background.to_str(), Duration::from_millis(800), fallback);
+        assert_eq!(value, "/bg/bin");
+        assert!(
+            start.elapsed() < Duration::from_secs(2),
+            "a background profile program delayed the startup by {:?}",
+            start.elapsed()
+        );
+
         let value = login_shell_path(Some("/nonexistent/shell-for-test"), Duration::from_millis(200), fallback);
         assert_eq!(value, fallback);
 
@@ -264,5 +329,21 @@ mod tests {
         assert!(!value.is_empty());
 
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_non_utf8_variable_does_not_panic() {
+        use std::ffi::OsString;
+        use std::os::unix::ffi::OsStringExt;
+        let key = "DECAF_HARNESS_TEST_NON_UTF8";
+        let value = OsString::from_vec(vec![0x66, 0xff, 0xfe, 0x6f]);
+        std::env::set_var(key, value);
+        let env = current_env();
+        std::env::remove_var(key);
+        let found = env
+            .iter()
+            .find(|(name, _)| name.as_str() == key)
+            .map(|(_, value)| value.clone());
+        assert_eq!(found.as_deref(), Some("f\u{fffd}\u{fffd}o"));
     }
 }

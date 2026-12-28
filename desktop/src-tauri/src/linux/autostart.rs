@@ -20,16 +20,23 @@ fn quote_exec(argument: &str) -> String {
             .any(|c| " \t\n\r\"'\\><~|&;$*?#()`".contains(c));
     let escaped = argument.replace('%', "%%");
     if needs_quotes {
-        format!("\"{}\"", escaped.replace('\\', "\\\\").replace('"', "\\\""))
+        let quoted = escaped
+            .replace('\\', "\\\\")
+            .replace('"', "\\\"")
+            .replace('$', "\\$")
+            .replace('`', "\\`");
+        format!("\"{quoted}\"")
     } else {
         escaped
     }
 }
 
-/// The content of the autostart entry for `exe`.
+/// The content of the autostart entry for `exe`. `TryExec` keeps the desktop
+/// from offering the entry after the package is removed.
 pub fn entry(exe: &Path) -> String {
     format!(
-        "[Desktop Entry]\nType=Application\nVersion=1.0\nName=Decaf Harness\nComment=Decaf Harness startup script\nExec={} --hidden\nStartupNotify=false\nTerminal=false\n",
+        "[Desktop Entry]\nType=Application\nVersion=1.0\nName=Decaf Harness\nComment=Decaf Harness startup script\nTryExec={}\nExec={} --hidden\nStartupNotify=false\nTerminal=false\n",
+        exe.display(),
         quote_exec(&exe.display().to_string())
     )
 }
@@ -80,6 +87,15 @@ mod tests {
         let text = entry(exe);
         assert!(text.contains("Name=Decaf Harness"));
         assert!(text.contains("Exec=/usr/bin/decaf-harness --hidden"));
+        assert!(text.contains("TryExec=/usr/bin/decaf-harness\n"));
+
+        // The desktop entry rules escape $ and the backtick inside quotes.
+        let special = entry(Path::new("/home/a b/$x/`y`/app"));
+        assert!(special.contains("TryExec=/home/a b/$x/`y`/app\n"));
+        assert!(
+            special.contains("Exec=\"/home/a b/\\$x/\\`y\\`/app\" --hidden"),
+            "got: {special}"
+        );
 
         let local = Folders::from_env(|_| None, &dir);
         apply(&local, exe, true).unwrap();

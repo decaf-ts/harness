@@ -1,37 +1,45 @@
 //! Wiring of the desktop shell: windows, tray, the pipeline from preparation
 //! to the server, and the splash commands.
 //!
-//! The rules live in `log`, `provision`, `server`, `tray`, `window`, `linux`
-//! and `instance`; this module only connects them to Tauri and keeps the state
-//! of the running app.
+//! The rules live in `log`, `linux`, `messages`, `provision`, `server`, `tray`,
+//! `window` and `instance`; this module only connects them to Tauri and keeps
+//! the state of the running app.
 
+use crate::instance::InstanceGuard;
 use crate::linux::folders::Folders;
-use crate::linux::{autostart, environment};
-use crate::log::{self, Logger};
+use crate::linux::{autostart, bus, clipboard, environment, space};
+use crate::log::{self, LogLine, Logger};
+use crate::messages::localize_reason;
 use crate::provision::{self, ProvisionEvent, ProvisionLayout, RuntimeConfig};
 use crate::server::{self, ServerEvent, ServerHandle, ServerSpec};
 use crate::tray::{self, CloseAction};
-use crate::window::{self, NavDecision, Permission, PermissionAnswer};
+use crate::window::{self, NavDecision, NewWindowDecision, Permission, PermissionAnswer};
 use serde_json::json;
+use std::panic::AssertUnwindSafe;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem};
-use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::webview::{DownloadEvent, NewWindowResponse, PermissionKind, PermissionResponse};
+use tauri::tray::TrayIconBuilder;
+use tauri::webview::{DownloadEvent, PermissionKind, PermissionResponse};
 use tauri::window::Color;
 use tauri::{
     AppHandle, Emitter, LogicalSize, Manager, Url, WebviewUrl, WebviewWindowBuilder, Window,
     WindowEvent,
 };
-use tauri_plugin_opener::OpenerExt;
+use webkit2gtk::glib::prelude::Cast;
+use webkit2gtk::{NavigationPolicyDecisionExt, PolicyDecisionExt, URIRequestExt, WebViewExt};
 
 const READY_TIMEOUT: Duration = Duration::from_secs(60);
+/// Time the server gets to stop its turns, commands and itself after its input
+/// closes (criterion 12).
+const QUIT_GRACE: Duration = Duration::from_secs(20);
 const SPLASH_WIDTH: f64 = 440.0;
 const SPLASH_HEIGHT: f64 = 300.0;
 const SPLASH_HEIGHT_EXPANDED: f64 = 500.0;
+const TRAY_ID: &str = "decaf-harness";
 /// Dark page background of the kit (dark `--dcf-harness-bg`, `#18191a`): the
 /// window paints it before its page is drawn, so no white flash shows.
 /// The shell cannot know the theme the person chose before the page is drawn
@@ -57,7 +65,9 @@ pub struct Resources {
 
 /// Finds the packaged resources: the environment override, the installed
 /// `/usr/lib/decaf-harness` beside `/usr/bin/decaf-harness`, the folder of the
-/// executable (`staging`), or the `desktop/` folder of the repository.
+/// executable (`staging`), or (in debug builds only) the `desktop/` folder of
+/// the repository. The release program never carries the folder of the build
+/// computer.
 pub fn resolve_resources() -> Resources {
     let mut candidates: Vec<PathBuf> = Vec::new();
     if let Some(value) = std::env::var_os("DECAF_HARNESS_RESOURCES") {
@@ -74,7 +84,21 @@ pub fn resolve_resources() -> Resources {
             candidates.push(dir.to_path_buf());
         }
     }
-    candidates.push(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(".."));
+    #[cfg(debug_assertions)]
+    {
+        if let Ok(exe) = std::env::current_exe() {
+            if let Some(src_tauri) = exe
+                .parent()
+                .and_then(|dir| dir.parent())
+                .and_then(|dir| dir.parent())
+            {
+                candidates.push(src_tauri.join(".."));
+            }
+        }
+        if let Ok(cwd) = std::env::current_dir() {
+            candidates.push(cwd.join("desktop"));
+        }
+    }
     let root = candidates
         .into_iter()
         .find(|dir| dir.join("runtime.json").is_file() || dir.join("pack").is_dir())
@@ -107,13 +131,16 @@ struct Inner {
     locale_pt: bool,
     close_to_tray: bool,
     start_with_computer: bool,
-    tray_present: bool,
+    settings_seen: bool,
+    tray_shown: bool,
     prepares: bool,
     reason: String,
     last_error: String,
     server: Option<ServerHandle>,
     cancel: Arc<AtomicBool>,
     generation: u64,
+    pending_origin: Option<Url>,
+    quitting: bool,
 }
 
 /// State of the running shell.
@@ -125,6 +152,19 @@ pub struct AppState {
     logger: Mutex<Logger>,
     inner: Mutex<Inner>,
     hidden_arg: bool,
+    session_bus: bool,
+    exe: Option<PathBuf>,
+    guard: Option<InstanceGuard>,
+}
+
+impl AppState {
+    fn lock_inner(&self) -> MutexGuard<'_, Inner> {
+        self.inner.lock().unwrap_or_else(|poison| poison.into_inner())
+    }
+
+    fn lock_logger(&self) -> MutexGuard<'_, Logger> {
+        self.logger.lock().unwrap_or_else(|poison| poison.into_inner())
+    }
 }
 
 /// Locale of the system: Portuguese when the message locale says so.
@@ -148,7 +188,7 @@ fn emit_splash(app: &AppHandle, payload: serde_json::Value) {
 fn splash_step(app: &AppHandle, step: &'static str) {
     let state = app.state::<AppState>();
     {
-        let mut inner = state.inner.lock().unwrap();
+        let mut inner = state.lock_inner();
         inner.step = step;
     }
     emit_splash(app, json!({"type": "step", "step": step}));
@@ -157,7 +197,7 @@ fn splash_step(app: &AppHandle, step: &'static str) {
 fn splash_progress(app: &AppHandle, value: f32) {
     let state = app.state::<AppState>();
     let clamped = {
-        let mut inner = state.inner.lock().unwrap();
+        let mut inner = state.lock_inner();
         let next = inner.progress.max(value.clamp(0.0, 1.0));
         if !inner.prepares {
             return;
@@ -168,14 +208,13 @@ fn splash_progress(app: &AppHandle, value: f32) {
     emit_splash(app, json!({"type": "progress", "value": clamped}));
 }
 
-/// Sends one line through the log (masked once) to every reader.
-fn push_log(app: &AppHandle, level: &str, text: &str) {
+/// Sends one line through the log (masked once) to every reader and returns the
+/// masked line.
+fn push_log(app: &AppHandle, level: &str, text: &str) -> LogLine {
     let state = app.state::<AppState>();
-    let line = {
-        let mut logger = state.logger.lock().unwrap();
-        logger.log(level, text)
-    };
-    emit_splash(app, json!({"type": "log", "lines": [line]}));
+    let line = state.lock_logger().log(level, text);
+    emit_splash(app, json!({"type": "log", "lines": [line.clone()]}));
+    line
 }
 
 fn build_splash_window(app: &AppHandle, folders: &Folders) -> tauri::Result<()> {
@@ -201,7 +240,7 @@ fn build_splash_window(app: &AppHandle, folders: &Folders) -> tauri::Result<()> 
 fn emit_snapshot(app: &AppHandle) {
     let state = app.state::<AppState>();
     let (locale_pt, prepares, step, progress, phase, reason) = {
-        let inner = state.inner.lock().unwrap();
+        let inner = state.lock_inner();
         (
             inner.locale_pt,
             inner.prepares,
@@ -211,7 +250,7 @@ fn emit_snapshot(app: &AppHandle) {
             inner.reason.clone(),
         )
     };
-    let lines = state.logger.lock().unwrap().lines();
+    let lines = state.lock_logger().lines();
     let locale = if locale_pt { "pt" } else { "en" };
     emit_splash(
         app,
@@ -233,42 +272,63 @@ fn emit_snapshot(app: &AppHandle) {
 
 fn is_current(app: &AppHandle, generation: u64) -> bool {
     let state = app.state::<AppState>();
-    let inner = state.inner.lock().unwrap();
+    let inner = state.lock_inner();
     inner.generation == generation && !inner.cancel.load(Ordering::SeqCst)
 }
 
+/// Shows a failure state. The reason is masked where it enters (the same
+/// owner as the log) before the window or the log keeps it, and shown in the
+/// language of the window.
 fn fail(app: &AppHandle, generation: u64, reason: String) {
     let state = app.state::<AppState>();
+    let locale_pt = {
+        let inner = state.lock_inner();
+        if inner.generation != generation {
+            return;
+        }
+        inner.locale_pt
+    };
+    let masked = log::mask(&reason);
+    let already_logged = {
+        let logger = state.lock_logger();
+        logger.lines().last().map(|line| line.text == masked).unwrap_or(false)
+    };
+    if !already_logged {
+        push_log(app, "error", &masked);
+    }
+    let display = localize_reason(&masked, locale_pt);
     {
-        let mut inner = state.inner.lock().unwrap();
+        let mut inner = state.lock_inner();
         if inner.generation != generation {
             return;
         }
         inner.phase = Phase::Failed;
-        inner.reason = reason.clone();
+        inner.reason = display.clone();
+        inner.last_error = masked;
         inner.step = "preparing";
-    }
-    let already_logged = {
-        let logger = state.logger.lock().unwrap();
-        logger.lines().last().map(|line| line.text == reason).unwrap_or(false)
-    };
-    if !already_logged {
-        push_log(app, "error", &reason);
+        inner.pending_origin = None;
     }
     if app.get_webview_window("splash").is_none() {
         let folders = state.folders.clone();
         let _ = build_splash_window(app, &folders);
     }
-    emit_splash(app, json!({"type": "failed", "reason": reason}));
+    if let Some(splash) = app.get_webview_window("splash") {
+        let _ = splash.show();
+    }
+    emit_splash(app, json!({"type": "failed", "reason": display}));
 }
 
 fn start_pipeline(app: AppHandle) {
     let state = app.state::<AppState>();
+    let old = {
+        let mut inner = state.lock_inner();
+        inner.server.take()
+    };
+    if let Some(mut handle) = old {
+        handle.shutdown(QUIT_GRACE);
+    }
     let (generation, prepares) = {
-        let mut inner = state.inner.lock().unwrap();
-        if let Some(mut handle) = inner.server.take() {
-            handle.shutdown(Duration::from_secs(2));
-        }
+        let mut inner = state.lock_inner();
         inner.generation += 1;
         let generation = inner.generation;
         inner.phase = Phase::Preparing;
@@ -276,14 +336,17 @@ fn start_pipeline(app: AppHandle) {
         inner.progress = 0.0;
         inner.reason.clear();
         inner.last_error.clear();
+        inner.pending_origin = None;
         inner.cancel = Arc::new(AtomicBool::new(false));
         let prepares = provision::read_pack(&state.resources.pack)
-            .map(|pack| !provision::is_complete(&state.layout.app, &pack.id))
+            .map(|pack| {
+                !provision::is_complete(&state.layout.app, &state.layout.runtime, &pack.id)
+            })
             .unwrap_or(true);
         inner.prepares = prepares;
         (generation, prepares)
     };
-    let locale_pt = state.inner.lock().unwrap().locale_pt;
+    let locale_pt = state.lock_inner().locale_pt;
     emit_splash(
         &app,
         json!({
@@ -293,8 +356,18 @@ fn start_pipeline(app: AppHandle) {
         }),
     );
     let thread_app = app.clone();
+    let panic_app = app.clone();
     std::thread::spawn(move || {
-        run_pipeline(thread_app, generation);
+        let result = std::panic::catch_unwind(AssertUnwindSafe(|| {
+            run_pipeline(thread_app, generation);
+        }));
+        if result.is_err() {
+            fail(
+                &panic_app,
+                generation,
+                "The desktop could not start the server (internal error).".into(),
+            );
+        }
     });
 }
 
@@ -317,7 +390,7 @@ fn run_pipeline(app: AppHandle, generation: u64) {
             return;
         }
     };
-    let cancel = state.inner.lock().unwrap().cancel.clone();
+    let cancel = state.lock_inner().cancel.clone();
     let pack = match provision::read_pack(&state.resources.pack) {
         Ok(pack) => pack,
         Err(error) => {
@@ -335,7 +408,9 @@ fn run_pipeline(app: AppHandle, generation: u64) {
             match event {
                 ProvisionEvent::Step(step) => splash_step(&app_events, step),
                 ProvisionEvent::Progress(value) => splash_progress(&app_events, value),
-                ProvisionEvent::Log(line) => push_log(&app_events, log::level_for(&line), &line),
+                ProvisionEvent::Log(line) => {
+                    push_log(&app_events, log::level_for(&line), &line);
+                }
             }
         };
         let result = provision::prepare(
@@ -343,7 +418,7 @@ fn run_pipeline(app: AppHandle, generation: u64) {
             &state.resources.pack,
             &runtime,
             &mut on_event,
-            &|path| provision::free_bytes(path),
+            &|path| space::free_bytes(path),
             &cancel,
         );
         match result {
@@ -352,9 +427,8 @@ fn run_pipeline(app: AppHandle, generation: u64) {
                 if error.0 == "Cancelled" {
                     return;
                 }
-                let stem = provision::node_stem(&runtime.node);
                 if let Some(older) =
-                    provision::fallback_current(&state.layout, &pack.id, &pack.version, &stem)
+                    provision::fallback_current(&state.layout, &pack.id, &pack.version)
                 {
                     push_log(
                         &app,
@@ -395,12 +469,18 @@ fn run_pipeline(app: AppHandle, generation: u64) {
         &prepared.node_bin,
         &login_path,
     );
+    let keep_fds = state
+        .guard
+        .as_ref()
+        .map(|guard| vec![guard.raw_fd()])
+        .unwrap_or_default();
     let spec = ServerSpec {
         program: prepared.node_bin.join("node"),
         args: vec![prepared.start_script.display().to_string()],
         env: server_env,
         cwd: state.folders.work.clone(),
         ready_timeout: READY_TIMEOUT,
+        keep_fds,
     };
     let sink_app = app.clone();
     let sink_id = prepared.id.clone();
@@ -415,11 +495,11 @@ fn run_pipeline(app: AppHandle, generation: u64) {
         }
     };
     {
-        let mut inner = state.inner.lock().unwrap();
+        let mut inner = state.lock_inner();
         if inner.generation != generation || inner.cancel.load(Ordering::SeqCst) {
             drop(inner);
             let mut handle = handle;
-            handle.shutdown(Duration::from_secs(2));
+            handle.shutdown(QUIT_GRACE);
             return;
         }
         inner.server = Some(handle);
@@ -436,14 +516,16 @@ fn handle_server_event(app: &AppHandle, generation: u64, prepared_id: &str, even
             close_to_tray,
             start_with_computer,
         } => {
-            {
-                let mut inner = state.inner.lock().unwrap();
+            let locale_pt = {
+                let mut inner = state.lock_inner();
                 inner.close_to_tray = close_to_tray;
                 inner.start_with_computer = start_with_computer;
-            }
+                inner.settings_seen = true;
+                inner.locale_pt
+            };
             let folders = state.folders.clone();
-            match std::env::current_exe() {
-                Ok(exe) => {
+            match state.exe.clone() {
+                Some(exe) => {
                     if let Err(error) = autostart::apply(&folders, &exe, start_with_computer) {
                         push_log(
                             app,
@@ -452,23 +534,38 @@ fn handle_server_event(app: &AppHandle, generation: u64, prepared_id: &str, even
                         );
                     }
                 }
-                Err(error) => {
+                None => {
                     push_log(
                         app,
                         "error",
-                        &format!("Could not find the program for the autostart entry: {error}"),
+                        "Could not find the program for the autostart entry: current_exe failed",
                     );
+                }
+            }
+            let _ = locale_pt;
+            // A hidden start shows the main window only after this first
+            // settings line (the real server prints ready before settings).
+            let pending = state.lock_inner().pending_origin.take();
+            if let Some(origin) = pending {
+                if let Err(error) = open_main_window(app, origin) {
+                    fail(app, generation, format!("Could not open the main window: {error}"));
+                    return;
+                }
+                if let Some(splash) = app.get_webview_window("splash") {
+                    let _ = splash.destroy();
                 }
             }
         }
         ServerEvent::Stderr(line) => {
-            {
-                let mut inner = state.inner.lock().unwrap();
-                inner.last_error = line.clone();
+            let logged = push_log(app, log::level_for(&line), &line);
+            if logged.level == "error" {
+                let mut inner = state.lock_inner();
+                inner.last_error = logged.text;
             }
-            push_log(app, log::level_for(&line), &line);
         }
-        ServerEvent::Stdout(line) => push_log(app, "info", &line),
+        ServerEvent::Stdout(line) => {
+            push_log(app, "info", &line);
+        }
         ServerEvent::Ready(port) => {
             let origin = match Url::parse(&format!("http://127.0.0.1:{port}")) {
                 Ok(origin) => origin,
@@ -478,7 +575,7 @@ fn handle_server_event(app: &AppHandle, generation: u64, prepared_id: &str, even
                 }
             };
             {
-                let mut inner = state.inner.lock().unwrap();
+                let mut inner = state.lock_inner();
                 inner.phase = Phase::Open;
                 inner.step = "opening";
             }
@@ -486,6 +583,19 @@ fn handle_server_event(app: &AppHandle, generation: u64, prepared_id: &str, even
             splash_progress(app, 1.0);
             let _ = provision::mark_current(&state.layout, prepared_id);
             provision::remove_older(&state.layout, prepared_id);
+            provision::remove_unused_nodes(&state.layout, prepared_id);
+            let wait_for_settings = {
+                let mut inner = state.lock_inner();
+                if state.hidden_arg && !inner.settings_seen {
+                    inner.pending_origin = Some(origin.clone());
+                    true
+                } else {
+                    false
+                }
+            };
+            if wait_for_settings {
+                return;
+            }
             if let Err(error) = open_main_window(app, origin) {
                 fail(app, generation, format!("Could not open the main window: {error}"));
                 return;
@@ -495,7 +605,7 @@ fn handle_server_event(app: &AppHandle, generation: u64, prepared_id: &str, even
             }
         }
         ServerEvent::EndedBeforeReady { code } => {
-            let last = state.inner.lock().unwrap().last_error.clone();
+            let last = state.lock_inner().last_error.clone();
             let reason = if last.is_empty() {
                 match code {
                     Some(code) => format!("The server ended before it was ready (code {code})."),
@@ -507,7 +617,7 @@ fn handle_server_event(app: &AppHandle, generation: u64, prepared_id: &str, even
             fail(app, generation, reason);
         }
         ServerEvent::Timeout => {
-            let last = state.inner.lock().unwrap().last_error.clone();
+            let last = state.lock_inner().last_error.clone();
             let reason = if last.is_empty() {
                 "The server did not answer in 60 s.".to_string()
             } else {
@@ -516,14 +626,20 @@ fn handle_server_event(app: &AppHandle, generation: u64, prepared_id: &str, even
             fail(app, generation, reason);
         }
         ServerEvent::Ended { code } => {
-            let (phase, last) = {
-                let mut inner = state.inner.lock().unwrap();
+            {
+                let mut inner = state.lock_inner();
                 inner.server = None;
-                (inner.phase, inner.last_error.clone())
-            };
-            if phase != Phase::Open {
-                return;
+                if inner.quitting {
+                    return;
+                }
+                if inner.phase != Phase::Open {
+                    return;
+                }
+                inner.prepares = false;
+                inner.progress = 0.0;
+                inner.pending_origin = None;
             }
+            let last = state.lock_inner().last_error.clone();
             let reason = if !last.is_empty() {
                 format!("The server ended: {last}")
             } else {
@@ -532,23 +648,11 @@ fn handle_server_event(app: &AppHandle, generation: u64, prepared_id: &str, even
                     None => "The server ended.".to_string(),
                 }
             };
-            {
-                let mut inner = state.inner.lock().unwrap();
-                inner.phase = Phase::Failed;
-                inner.reason = reason.clone();
-                inner.prepares = false;
-                inner.progress = 0.0;
-                inner.step = "preparing";
-            }
+            // The opening window exists before the main one goes away: Tauri
+            // ends the app when its last window is destroyed.
+            fail(app, generation, reason);
             if let Some(main) = app.get_webview_window("main") {
                 let _ = main.destroy();
-            }
-            push_log(app, "error", &reason);
-            let folders = state.folders.clone();
-            let _ = build_splash_window(app, &folders);
-            if let Some(splash) = app.get_webview_window("splash") {
-                let _ = splash.show();
-                emit_snapshot(app);
             }
         }
     }
@@ -563,76 +667,186 @@ fn open_main_window(app: &AppHandle, origin: Url) -> tauri::Result<()> {
     let state = app.state::<AppState>();
     let folders = state.folders.clone();
     let downloads_dir = folders.user_downloads.clone();
-    let (hidden_arg, close_to_tray, tray_present) = {
-        let inner = state.inner.lock().unwrap();
-        (state.hidden_arg, inner.close_to_tray, inner.tray_present)
+    let (hidden_arg, close_to_tray) = {
+        let inner = state.lock_inner();
+        (state.hidden_arg, inner.close_to_tray)
     };
+    let tray_present = state.session_bus && bus::tray_present();
     let hide = tray::starts_hidden(hidden_arg, close_to_tray, tray_present);
 
-    let origin_nav = origin.clone();
-    let origin_new = origin.clone();
     let origin_perm = origin.clone();
-    let opener_nav = app.clone();
-    let opener_new = app.clone();
-    let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(origin.clone()))
-        .title("Decaf Harness")
-        .inner_size(1280.0, 800.0)
-        .min_inner_size(640.0, 480.0)
-        .center()
-        .visible(false)
-        .background_color(PAGE_DARK)
-        .data_directory(folders.webview.clone())
-        .on_navigation(move |url| match window::navigation_decision(url, &origin_nav) {
-            NavDecision::Allow => true,
-            NavDecision::OpenExternal => {
-                let _ = opener_nav.opener().open_url(url.as_str(), None::<&str>);
-                false
+    let window = WebviewWindowBuilder::new(
+        app,
+        "main",
+        WebviewUrl::External(Url::parse("about:blank").expect("about:blank parses")),
+    )
+    .title("Decaf Harness")
+    .inner_size(1280.0, 800.0)
+    .min_inner_size(640.0, 480.0)
+    .center()
+    .visible(false)
+    .background_color(PAGE_DARK)
+    .data_directory(folders.webview.clone())
+    .on_download(move |_webview, event| {
+        match event {
+            DownloadEvent::Requested { destination, .. } => {
+                let suggested = destination
+                    .file_name()
+                    .map(|name| name.to_string_lossy().to_string())
+                    .unwrap_or_else(|| "download".to_string());
+                *destination = window::unique_download_path(&downloads_dir, &suggested);
             }
-            NavDecision::Block => false,
-        })
-        .on_new_window(move |url, _features| match window::navigation_decision(&url, &origin_new) {
-            NavDecision::Allow => NewWindowResponse::Allow,
-            NavDecision::OpenExternal => {
-                let _ = opener_new.opener().open_url(url.as_str(), None::<&str>);
-                NewWindowResponse::Deny
-            }
-            NavDecision::Block => NewWindowResponse::Deny,
-        })
-        .on_download(move |_webview, event| {
-            match event {
-                DownloadEvent::Requested { destination, .. } => {
-                    let suggested = destination
-                        .file_name()
-                        .map(|name| name.to_string_lossy().to_string())
-                        .unwrap_or_else(|| "download".to_string());
-                    *destination = window::unique_download_path(&downloads_dir, &suggested);
+            DownloadEvent::Finished { path, success: true, .. } => {
+                if let Some(path) = path.as_deref() {
+                    let _ = window::place_download(&downloads_dir, path);
                 }
-                DownloadEvent::Finished { path, success: true, .. } => {
-                    if let Some(path) = path.as_deref() {
-                        let _ = window::place_download(&downloads_dir, path);
+            }
+            _ => {}
+        }
+        true
+    })
+    .on_permission_request(move |webview, kind| {
+        let page_is_app = webview
+            .url()
+            .map(|url| window::is_app_origin(&url, &origin_perm))
+            .unwrap_or(false);
+        let kind = match kind {
+            PermissionKind::Microphone => Permission::Microphone,
+            PermissionKind::Camera => Permission::Camera,
+            _ => Permission::Other,
+        };
+        match window::permission_answer(kind, page_is_app) {
+            PermissionAnswer::Allow => PermissionResponse::Allow,
+            PermissionAnswer::Deny => PermissionResponse::Deny,
+            PermissionAnswer::Default => PermissionResponse::Default,
+        }
+    })
+    .build()?;
+
+    // WebKitGTK calls the navigation decision for every frame and for new
+    // windows; Tauri's handler sees only the address, so the rules are applied
+    // on WebKit's own decision, where the gesture and the frame scheme are
+    // known. The policy is attached before the app page is loaded.
+    let policy_origin = origin.clone();
+    window.with_webview(move |platform| {
+        let webview = platform.inner();
+        let origin = policy_origin;
+        let load = origin.as_str().to_string();
+        // Tauri installs its own `decide-policy` handler at creation (one that
+        // sees only the address) and it stops the signal for navigation
+        // actions. Remove the handlers of that signal and connect ours, so
+        // every navigation and new-window request is decided here with its
+        // scheme, origin and user gesture.
+        {
+            use webkit2gtk::glib::gobject_ffi::{
+                g_signal_handlers_disconnect_matched, g_signal_lookup, GObject, G_SIGNAL_MATCH_ID,
+            };
+            use webkit2gtk::glib::prelude::StaticType;
+            use webkit2gtk::glib::translate::{IntoGlib, ToGlibPtr};
+            let ptr: *mut webkit2gtk::ffi::WebKitWebView = webview.to_glib_none().0;
+            let instance = ptr as *mut GObject;
+            for signal in [b"decide-policy\0".as_slice(), b"create\0".as_slice()] {
+                let signal_id = unsafe {
+                    g_signal_lookup(
+                        signal.as_ptr() as *const i8,
+                        webkit2gtk::WebView::static_type().into_glib(),
+                    )
+                };
+                if signal_id != 0 {
+                    unsafe {
+                        g_signal_handlers_disconnect_matched(
+                            instance,
+                            G_SIGNAL_MATCH_ID,
+                            signal_id,
+                            0,
+                            std::ptr::null_mut(),
+                            std::ptr::null_mut(),
+                            std::ptr::null_mut(),
+                        );
                     }
                 }
-                _ => {}
             }
-            true
-        })
-        .on_permission_request(move |webview, kind| {
-            let page_is_app = webview
-                .url()
-                .map(|url| window::is_app_origin(&url, &origin_perm))
-                .unwrap_or(false);
-            let kind = match kind {
-                PermissionKind::Microphone => Permission::Microphone,
-                PermissionKind::Camera => Permission::Camera,
-                _ => Permission::Other,
-            };
-            match window::permission_answer(kind, page_is_app) {
-                PermissionAnswer::Allow => PermissionResponse::Allow,
-                PermissionAnswer::Deny => PermissionResponse::Deny,
-                PermissionAnswer::Default => PermissionResponse::Default,
+        }
+        let decide_origin = origin.clone();
+        webview.connect_decide_policy(move |webview, decision, decision_type| {
+            use webkit2gtk::PolicyDecisionType;
+            match decision_type {
+                PolicyDecisionType::NavigationAction | PolicyDecisionType::NewWindowAction => {
+                    let Some(policy) =
+                        decision.downcast_ref::<webkit2gtk::NavigationPolicyDecision>()
+                    else {
+                        return false;
+                    };
+                    let Some(action) = policy.navigation_action() else {
+                        return false;
+                    };
+                    let Some(request) = action.request() else {
+                        return false;
+                    };
+                    let Some(uri) = request.uri() else {
+                        return false;
+                    };
+                    let Ok(url) = Url::parse(uri.as_str()) else {
+                        decision.ignore();
+                        return true;
+                    };
+                    let gesture = action.is_user_gesture();
+                    if decision_type == PolicyDecisionType::NavigationAction {
+                        match window::navigation_decision(&url, &decide_origin, gesture) {
+                            NavDecision::Allow => decision.use_(),
+                            NavDecision::OpenExternal => {
+                                let _ = tauri_plugin_opener::open_url(
+                                    url.as_str(),
+                                    None::<&str>,
+                                );
+                                decision.ignore();
+                            }
+                            NavDecision::Block => decision.ignore(),
+                        }
+                    } else {
+                        match window::new_window_decision(&url, &decide_origin, gesture) {
+                            NewWindowDecision::OpenInMain => {
+                                decision.ignore();
+                                webview.load_uri(url.as_str());
+                            }
+                            NewWindowDecision::OpenExternal => {
+                                let _ = tauri_plugin_opener::open_url(
+                                    url.as_str(),
+                                    None::<&str>,
+                                );
+                                decision.ignore();
+                            }
+                            NewWindowDecision::Ignore => decision.ignore(),
+                        }
+                    }
+                    true
+                }
+                _ => false,
             }
-        })
-        .build()?;
+        });
+        let create_origin = origin.clone();
+        webview.connect_create(move |webview, action| {
+            let url = action
+                .request()
+                .and_then(|request| request.uri())
+                .and_then(|uri| Url::parse(uri.as_str()).ok());
+            if let Some(url) = url {
+                match window::new_window_decision(&url, &create_origin, action.is_user_gesture()) {
+                    NewWindowDecision::OpenInMain => {
+                        webview.load_uri(url.as_str());
+                    }
+                    NewWindowDecision::OpenExternal => {
+                        let _ = tauri_plugin_opener::open_url(url.as_str(), None::<&str>);
+                    }
+                    NewWindowDecision::Ignore => {}
+                }
+            }
+            None
+        });
+        // The policy is in place before the app page is requested: loading
+        // from here (not right after `build`) guarantees the order.
+        webview.load_uri(&load);
+    })?;
     if !hide {
         let _ = window.show();
         let _ = window.set_focus();
@@ -650,7 +864,7 @@ fn build_tray(app: &AppHandle, locale_pt: bool) -> tauri::Result<()> {
     let quit_item = MenuItem::with_id(app, "quit", quit_label, true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&open_item, &quit_item])?;
     let icon = Image::from_bytes(include_bytes!("../icons/32x32.png"))?;
-    TrayIconBuilder::with_id("decaf-harness")
+    TrayIconBuilder::with_id(TRAY_ID)
         .icon(icon)
         .tooltip("Decaf Harness")
         .menu(&menu)
@@ -660,18 +874,47 @@ fn build_tray(app: &AppHandle, locale_pt: bool) -> tauri::Result<()> {
             "quit" => quit_app(app),
             _ => {}
         })
-        .on_tray_icon_event(|tray, event| {
-            if let TrayIconEvent::Click {
-                button: MouseButton::Left,
-                button_state: MouseButtonState::Up,
-                ..
-            } = event
-            {
-                show_any_window(tray.app_handle());
-            }
-        })
         .build(app)?;
     Ok(())
+}
+
+/// Makes the tray icon follow the tray host on the session bus: creates it
+/// when the host appears, removes it when the host goes away (and brings a
+/// hidden main window back, since no icon could bring it back).
+fn apply_tray(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    let present = state.session_bus && bus::tray_present();
+    let shown = state.lock_inner().tray_shown;
+    if present && !shown {
+        let locale_pt = state.lock_inner().locale_pt;
+        if build_tray(app, locale_pt).is_ok() {
+            state.lock_inner().tray_shown = true;
+        }
+    } else if !present && shown {
+        let tray_id = tauri::tray::TrayIconId::new(TRAY_ID);
+        let _ = app.remove_tray_by_id(&tray_id);
+        state.lock_inner().tray_shown = false;
+        if let Some(main) = app.get_webview_window("main") {
+            if !main.is_visible().unwrap_or(false) {
+                let _ = main.show();
+                let _ = main.set_focus();
+            }
+        }
+    }
+}
+
+fn start_tray_watch(app: AppHandle) {
+    std::thread::spawn(move || loop {
+        let state = app.state::<AppState>();
+        let shown = state.lock_inner().tray_shown;
+        let present = state.session_bus && bus::tray_present();
+        if present != shown {
+            let handle = app.clone();
+            let for_closure = app.clone();
+            let _ = handle.run_on_main_thread(move || apply_tray(&for_closure));
+        }
+        std::thread::sleep(Duration::from_millis(300));
+    });
 }
 
 /// Shows the window the app already has: the main one when open, else the
@@ -687,19 +930,29 @@ pub fn show_any_window(app: &AppHandle) {
     }
 }
 
-/// Ends the app with its server.
+/// Ends the app with its server: hides the windows at once, closes the
+/// server's input, gives it criterion 12's 20 s to end what it started, then
+/// kills it. A second quit is ignored.
 pub fn quit_app(app: &AppHandle) {
+    let state = app.state::<AppState>();
     let handle = {
-        let state = app.state::<AppState>();
-        let mut inner = state.inner.lock().unwrap();
+        let mut inner = state.lock_inner();
+        if inner.quitting {
+            return;
+        }
+        inner.quitting = true;
         inner.cancel.store(true, Ordering::SeqCst);
         inner.server.take()
     };
+    for label in ["main", "splash"] {
+        if let Some(window) = app.get_webview_window(label) {
+            let _ = window.hide();
+        }
+    }
     if let Some(mut handle) = handle {
-        handle.close_input();
         let app_exit = app.clone();
         std::thread::spawn(move || {
-            handle.shutdown(Duration::from_secs(3));
+            handle.shutdown(QUIT_GRACE);
             app_exit.exit(0);
         });
     } else {
@@ -726,12 +979,23 @@ pub fn splash_set_expanded(app: AppHandle, expanded: bool) {
     }
 }
 
-/// Copies every masked line of the log to the clipboard.
+/// Copies every masked line of the log to the clipboard through GTK (the
+/// clipboard of the toolkit the window already links, no external program).
 #[tauri::command]
 pub fn splash_copy(app: AppHandle) -> Result<(), String> {
     let state = app.state::<AppState>();
-    let text = state.logger.lock().unwrap().clipboard_text();
-    copy_to_clipboard(&text)
+    let text = state.lock_logger().clipboard_text();
+    let (tx, rx) = std::sync::mpsc::channel();
+    let handle = app.clone();
+    handle
+        .run_on_main_thread(move || {
+            let _ = tx.send(clipboard::copy(&text));
+        })
+        .map_err(|error| error.to_string())?;
+    match rx.recv_timeout(Duration::from_secs(5)) {
+        Ok(result) => result,
+        Err(_) => Err("The clipboard did not answer.".into()),
+    }
 }
 
 /// Starts the pipeline again from the failure state.
@@ -739,8 +1003,8 @@ pub fn splash_copy(app: AppHandle) -> Result<(), String> {
 pub fn splash_retry(app: AppHandle) {
     let blocked = {
         let state = app.state::<AppState>();
-        let inner = state.inner.lock().unwrap();
-        inner.phase != Phase::Failed
+        let inner = state.lock_inner();
+        inner.phase != Phase::Failed || inner.quitting
     };
     if blocked {
         return;
@@ -754,42 +1018,12 @@ pub fn splash_close(app: AppHandle) {
     quit_app(&app);
 }
 
-fn copy_to_clipboard(text: &str) -> Result<(), String> {
-    let attempt = |program: &str, args: &[&str]| -> Result<(), String> {
-        let mut command = std::process::Command::new(program);
-        command
-            .args(args)
-            .stdin(std::process::Stdio::piped())
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null());
-        let mut child = command.spawn().map_err(|error| error.to_string())?;
-        if let Some(mut stdin) = child.stdin.take() {
-            use std::io::Write as _;
-            stdin.write_all(text.as_bytes()).map_err(|error| error.to_string())?;
-        }
-        let status = child.wait().map_err(|error| error.to_string())?;
-        if status.success() {
-            Ok(())
-        } else {
-            Err(format!("{program} ended with an error"))
-        }
-    };
-    if std::env::var_os("WAYLAND_DISPLAY").is_some() && attempt("wl-copy", &[]).is_ok() {
-        return Ok(());
-    }
-    if std::env::var_os("DISPLAY").is_some()
-        && attempt("xclip", &["-selection", "clipboard"]).is_ok()
-    {
-        return Ok(());
-    }
-    if attempt("wl-copy", &[]).is_ok() {
-        return Ok(());
-    }
-    Err("No clipboard program is available".into())
-}
-
 /// Builds the state, the tray and the opening window, and starts the pipeline.
-pub fn setup(app: &mut tauri::App, session_bus: bool) -> Result<(), Box<dyn std::error::Error>> {
+pub fn setup(
+    app: &mut tauri::App,
+    session_bus: bool,
+    guard: Option<InstanceGuard>,
+) -> Result<(), Box<dyn std::error::Error>> {
     let folders = Folders::system();
     folders.create_all()?;
     // The current folder is the app's work folder (door 2); downloads that
@@ -804,8 +1038,14 @@ pub fn setup(app: &mut tauri::App, session_bus: bool) -> Result<(), Box<dyn std:
     let runtime = provision::read_runtime(&resources.runtime_json).ok();
     let layout = ProvisionLayout::from_folders(&folders);
     let locale_pt = locale_is_pt();
-    let tray_present = session_bus && tray::tray_present();
     let hidden_arg = std::env::args().any(|arg| arg == "--hidden");
+    let prepares = provision::read_pack(&resources.pack)
+        .map(|pack| !provision::is_complete(&layout.app, &layout.runtime, &pack.id))
+        .unwrap_or(true);
+    // A hidden start without preparation makes no opening window: it shows the
+    // main window only after the first settings, or the failure if it fails.
+    let silent_hidden_start = hidden_arg && !prepares;
+    let exe = std::env::current_exe().ok();
     let state = AppState {
         folders: folders.clone(),
         resources,
@@ -819,46 +1059,69 @@ pub fn setup(app: &mut tauri::App, session_bus: bool) -> Result<(), Box<dyn std:
             locale_pt,
             close_to_tray: true,
             start_with_computer: false,
-            tray_present,
-            prepares: true,
+            settings_seen: false,
+            tray_shown: false,
+            prepares,
             reason: String::new(),
             last_error: String::new(),
             server: None,
             cancel: Arc::new(AtomicBool::new(false)),
             generation: 0,
+            pending_origin: None,
+            quitting: false,
         }),
         hidden_arg,
+        session_bus,
+        exe,
+        guard,
     };
     app.manage(state);
     let handle = app.handle().clone();
-    if tray_present {
-        let _ = build_tray(&handle, locale_pt);
+    if session_bus {
+        if bus::tray_present() && build_tray(&handle, locale_pt).is_ok() {
+            handle.state::<AppState>().lock_inner().tray_shown = true;
+        }
+        start_tray_watch(handle.clone());
     }
-    build_splash_window(&handle, &folders)?;
+    if !silent_hidden_start {
+        build_splash_window(&handle, &folders)?;
+    }
     start_pipeline(handle);
     Ok(())
 }
 
-/// Close of the main window: hide when close to tray is on and a tray is
-/// present, else quit. The opening window's close ends the app.
+/// Close of the main window: hide when close to tray is on and a tray host is
+/// present now, else quit. The opening window's close ends the app.
 pub fn on_window_event(window: &Window, event: &WindowEvent) {
     if let WindowEvent::CloseRequested { api, .. } = event {
         if window.label() == "main" {
             let app = window.app_handle();
             let state = app.state::<AppState>();
-            let (close_to_tray, tray_present) = {
-                let inner = state.inner.lock().unwrap();
-                (inner.close_to_tray, inner.tray_present)
-            };
             api.prevent_close();
+            if state.lock_inner().quitting {
+                return;
+            }
+            let close_to_tray = state.lock_inner().close_to_tray;
+            let tray_present = state.session_bus && bus::tray_present();
+            if tray_present && !state.lock_inner().tray_shown {
+                let locale_pt = state.lock_inner().locale_pt;
+                if build_tray(app, locale_pt).is_ok() {
+                    state.lock_inner().tray_shown = true;
+                }
+            }
             if tray::close_action(close_to_tray, tray_present) == CloseAction::Hide {
                 let _ = window.hide();
             } else {
                 quit_app(app);
             }
         } else if window.label() == "splash" {
+            let app = window.app_handle();
+            let state = app.state::<AppState>();
             api.prevent_close();
-            quit_app(window.app_handle());
+            if state.lock_inner().quitting {
+                return;
+            }
+            quit_app(app);
         }
     }
 }

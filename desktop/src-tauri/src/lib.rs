@@ -1,14 +1,14 @@
 //! Desktop shell of the Decaf Harness for Linux.
 //!
-//! `log`, `linux`, `provision`, `server`, `tray`, `window` and `instance` hold
-//! the rules with no window in them, tested by `cargo test`; `app` wires them
-//! to Tauri.
+//! `log`, `linux`, `messages`, `provision`, `server`, `tray`, `window` and
+//! `instance` hold the rules with no window in them, tested by `cargo test`;
+//! `app` wires them to Tauri.
 
 pub mod app;
 pub mod instance;
 pub mod linux;
 pub mod log;
-pub mod process;
+pub mod messages;
 pub mod provision;
 pub mod server;
 pub mod tray;
@@ -21,23 +21,23 @@ use crate::linux::folders::Folders;
 pub fn run() {
     let folders = Folders::system();
     let _ = folders.create_all();
-    let session_bus = instance::session_bus_available();
-    let _guard = if session_bus {
-        None
-    } else {
-        match instance::guard_without_bus(&folders) {
-            InstancePlace::First(guard) => Some(guard),
-            InstancePlace::AlreadyRunning { pid } => {
-                match pid {
-                    Some(pid) => eprintln!(
-                        "Decaf Harness is already running (pid {pid}); there is no session bus to show its window."
-                    ),
-                    None => eprintln!(
-                        "Decaf Harness is already running; there is no session bus to show its window."
-                    ),
-                }
-                std::process::exit(0);
-            }
+    let session_bus = crate::linux::bus::session_bus_available();
+    // Every launch takes `instance.lock`; the bus only serves to show the
+    // window of the first instance.
+    let guard = match crate::instance::take_place(&folders) {
+        InstancePlace::First(guard) => guard,
+        InstancePlace::AlreadyRunning { pid } => {
+            let args: Vec<String> = std::env::args().skip(1).collect();
+            let cwd = std::env::current_dir().unwrap_or_default();
+            crate::instance::show_or_report(&args, &cwd, pid);
+            std::process::exit(0);
+        }
+        InstancePlace::Unavailable { reason } => {
+            eprintln!(
+                "Decaf Harness cannot lock {}: {reason}",
+                folders.instance_lock.display()
+            );
+            std::process::exit(1);
         }
     };
 
@@ -48,7 +48,11 @@ pub fn run() {
         }));
     }
     builder
-        .plugin(tauri_plugin_opener::init())
+        .plugin(
+            tauri_plugin_opener::Builder::new()
+                .open_js_links_on_click(false)
+                .build(),
+        )
         .invoke_handler(tauri::generate_handler![
             app::splash_ready,
             app::splash_set_expanded,
@@ -57,7 +61,7 @@ pub fn run() {
             app::splash_close
         ])
         .on_window_event(app::on_window_event)
-        .setup(move |app| app::setup(app, session_bus))
+        .setup(move |app| app::setup(app, session_bus, Some(guard)))
         .run(tauri::generate_context!())
         .expect("error while running Decaf Harness");
 }
