@@ -386,6 +386,5 @@ describe("batch B11 rename and standards", () => {
     }
     expect(tokensCss).not.toMatch(OLD_IDENTIFIER_RE);
     expect(read("src/ui/agent/README.md")).not.toMatch(OLD_IDENTIFIER_RE);
-    expect(read("src/ui/agent/components/agent-chat/README.md")).not.toMatch(OLD_IDENTIFIER_RE);
   });
 });

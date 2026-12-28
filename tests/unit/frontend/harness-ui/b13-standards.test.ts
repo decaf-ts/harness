@@ -9,7 +9,6 @@ const ROOT = path.resolve(__dirname, "../../../..");
 const BASE_COMMIT = "11ac144";
 
 const B13_FOLDERS = [
-  "src/ui/agent/components/agent-chat",
   "src/ui/agent/components/chat-agent-step",
   "src/ui/agent/components/chat-approval",
   "src/ui/agent/components/chat-artifact-console",
@@ -168,8 +167,6 @@ describe("batch B13 standards", () => {
         });
       }
     }
-    const agentChatTheme = read("src/ui/agent/components/agent-chat/theme.ts");
-    expect(agentChatTheme).not.toMatch(/systemMessage:\s*'[^']*\bopacity-/);
     const consoleTheme = read("src/ui/agent/components/chat-artifact-console/theme.ts");
     expect(consoleTheme).not.toMatch(/level:\s*'[^']*\bopacity-/);
   });

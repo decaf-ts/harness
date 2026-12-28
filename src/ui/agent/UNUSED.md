@@ -27,13 +27,6 @@ No `tests/parity` or `tests/fixtures` file leaves: none names these parts.
   - Imported by: its own stories and specs, and `src/ui/testing/fallback-pipe.spec.ts`; the files plugin entry exports it, and the chat plugin does not import that entry.
   - Leaves with it: its export line in `plugins/files/src/ui/public-api.ts`; the `file composer` case and import of `src/ui/testing/fallback-pipe.spec.ts`; `at-file-composer` in `COMPONENTS` and the composer assertions of C5 and C6 in `tests/unit/frontend/harness-ui/at-file-migration.test.ts`; its path in the `frozen` list of C12 (`tests/unit/structure/chat-move.test.ts`); the mentions in `README.md`, `plugins/files/README.md`, `plugins/files/workdocs/4-Description.md`, `workdocs/5-HowToUse.md` and the README of `at-file-dock` and `at-file-picker`; the doc comment of `AtFileService`. No i18n key.
 
-### Step 2 - the old chat screen
-
-- `src/ui/agent/components/agent-chat`
-  - For: The first composition root of the chat. The harness used it only as a type.
-  - Imported by: `src/ui/agent/index.ts`.
-  - Leaves with it: `tests/unit/frontend/harness-ui/b13-standards.test.ts` (folder entry and the `agentChatTheme` assertions); the `agent-chat/README.md` assertion of `tests/unit/frontend/harness-ui/b11-standards.test.ts`. Once it is gone, nothing provides `AgentChatService` outside `provideHarnessChat`.
-
 ### Step 3 - parts only the old screen drew
 
 - `src/ui/agent/components/chat-header`
