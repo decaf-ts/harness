@@ -1,9 +1,9 @@
 /**
  * @module harness-agents/ui/layout/AgentsLimitsModel
  * @description Layout of the Limits tab of the agents settings.
- * @summary `top` the title of the tab; `main` the two cards of `AgentsSettings`: the limits of a
- * team run and the limits of the test bench. Each card reads and saves through a settings handler,
- * so every change is saved by itself.
+ * @summary `top` the title of the tab; `main` the three cards of `AgentsSettings`: the limits of
+ * a team run, the limits of the test bench and the defaults of a team's tasks. Each card reads and
+ * saves through a settings handler, so every change is saved by itself.
  */
 import { Model, model, type ModelArg } from "@decaf-ts/decorator-validation";
 import { uielement, uilayout } from "@decaf-ts/ui-decorators";
@@ -17,6 +17,15 @@ import { AgentsSettingsHandler } from "../handlers/settings.handler";
 const TEAM_RUN_FIELDS = ["maxDepth", "maxChildren", "maxSteps", "maxTokens", "maxOutputTokens"] as const;
 /** Fields of the card "Test". */
 const TEST_FIELDS = ["testCalls", "testSpend"] as const;
+/** Fields of the card "Tasks of a team". */
+const TASKS_FIELDS = [
+  "worktrees",
+  "tasksAtOnce",
+  "reviewRounds",
+  "talk",
+  "stallMinutes",
+  "protectedBranches",
+] as const;
 
 /**
  * @description Title of the Limits tab
@@ -35,11 +44,11 @@ export class AgentsLimitsHeadingModel extends Model {
 }
 
 /**
- * @description The two cards: one row for each, with the space of the settings cards
+ * @description The three cards: one row for each, with the space of the settings cards
  * @class AgentsLimitsCardsModel
  * @extends Model
  */
-@uilayout("ngx-decaf-section", 1, 2, { gap: "medium" })
+@uilayout("ngx-decaf-section", 1, 3, { gap: "medium" })
 @model()
 export class AgentsLimitsCardsModel extends Model {
   constructor(args: ModelArg<AgentsLimitsCardsModel> = {}) {
@@ -63,6 +72,15 @@ export class AgentsLimitsCardsModel extends Model {
     row: 2,
   })
   main!: string;
+
+  @uislot(DcfHarnessSettingsGroupComponent, {
+    title: "agents.limits.tasks",
+    settings: AgentsSettings,
+    fields: [...TASKS_FIELDS],
+    handler: AgentsSettingsHandler,
+    row: 3,
+  })
+  bottom!: string;
 }
 
 /**

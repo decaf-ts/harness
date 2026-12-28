@@ -12,6 +12,8 @@ import {
  * @summary One row in `harness_agent_hierarchies`. A hierarchy names a tree of
  * {@link AgentProfile} references, pins the orchestrator as `rootAgentId`, and
  * carries the depth/node ceilings that are enforced on every mutation and read.
+ * It also holds the rules of the team: its reviewer, who approves subtasks and
+ * the main task, review rounds, tasks at once, delivery and the rules text.
  * `namespace`/`ownerId` partition hierarchies so a run or a studio can resolve
  * only the trees it owns. `maxDepth`/`maxNodes` are lower bounds on the runtime
  * budget: the agentic run further caps them with its own hard limits.
@@ -72,6 +74,27 @@ export class AgentHierarchy extends Model {
   @required()
   @column("updated_at")
   updatedAt!: number;
+
+  @column("reviewer_agent_id")
+  reviewerAgentId?: string;
+
+  @column("approve_subtasks")
+  approveSubtasks?: "reviewer" | "person";
+
+  @column("approve_main")
+  approveMain?: "person" | "reviewer";
+
+  @column("review_rounds")
+  reviewRounds?: number;
+
+  @column("tasks_at_once")
+  tasksAtOnce?: number;
+
+  @column("delivery")
+  delivery?: "merge" | "pull-request";
+
+  @column("rules")
+  rules?: string;
 }
 
 /**
@@ -79,7 +102,8 @@ export class AgentHierarchy extends Model {
  * @summary One row in `harness_agent_hierarchy_nodes`. Nodes reference an
  * {@link AgentProfile} by `agentProfileId`, point at their parent node with
  * `parentNodeId` (absent for the single root), and carry a contiguous sibling
- * `order`, the computed `depth`, and an optional `instructions` override. A
+ * `order`, the computed `depth`, an optional `instructions` override and the
+ * place rules: its own reviewer and who is told after repeated failures. A
  * profile may appear at most once inside a hierarchy; cycles, orphans and
  * depth overruns are rejected by the service before any row is persisted.
  * @class AgentHierarchyNode
@@ -135,4 +159,10 @@ export class AgentHierarchyNode extends Model {
   @required()
   @column("updated_at")
   updatedAt!: number;
+
+  @column("reviewer_agent_id")
+  reviewerAgentId?: string;
+
+  @column("on_failure")
+  onFailure?: "requester" | "person";
 }

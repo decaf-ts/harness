@@ -87,7 +87,9 @@ export const AGENTS_SETTINGS_ID = "agents";
 /**
  * @description Every number the agents plugin settings hold
  * @summary `maxDepth`, `maxChildren`, `maxSteps`, `maxTokens` and `maxOutputTokens` feed
- * the team run; `testCalls` and `testSpend` feed the test bench, each minute for an agent.
+ * the team run; `tasksAtOnce` and `reviewRounds` are the defaults of every team that
+ * sets none; `stallMinutes` stops a task that shows no activity. `testCalls` and
+ * `testSpend` feed the test bench, each minute for an agent.
  * @const AGENTS_SETTINGS_LIMITS
  * @category Agents
  */
@@ -102,6 +104,9 @@ export const AGENTS_SETTINGS_LIMITS = {
     fallback: AGENT_DEFAULT_MAX_OUTPUT_TOKENS,
     ceilingEnv: AGENT_OUTPUT_TOKENS_CEILING_ENV,
   },
+  tasksAtOnce: { min: 1, max: 12, fallback: 3 },
+  reviewRounds: { min: 0, max: 5, fallback: 2 },
+  stallMinutes: { min: 1, max: 240, fallback: 20 },
   testCalls: { min: 1, max: 300, fallback: 30, ceilingEnv: "HARNESS__STUDIO__TESTBENCH__MAX_CALLS" },
   testSpend: {
     min: 0.01,
@@ -115,10 +120,90 @@ export const AGENTS_SETTINGS_LIMITS = {
 /** One field of {@link AGENTS_SETTINGS_LIMITS}. */
 export type AgentsSettingField = keyof typeof AGENTS_SETTINGS_LIMITS;
 
-/** The fields the settings hold, in the order of the table. */
+/** The numeric fields the settings hold, in the order of the table. */
 export const AGENTS_SETTINGS_FIELDS = Object.keys(
   AGENTS_SETTINGS_LIMITS
 ) as AgentsSettingField[];
+
+/**
+ * @description Every choice the agents plugin settings hold that is not a number
+ * @summary A switch (`worktrees`), an option (`talk`, one of its values) or a text
+ * (`protectedBranches`, at most its maximum characters). Each entry names what it
+ * accepts and its default when the row does not hold an accepted value.
+ * @const AGENTS_SETTINGS_CHOICES
+ * @category Agents
+ */
+export const AGENTS_SETTINGS_CHOICES = {
+  worktrees: { kind: "switch", fallback: true },
+  talk: { kind: "option", values: ["under", "team"], fallback: "under" },
+  protectedBranches: { kind: "text", max: 500, fallback: "main, master" },
+} as const;
+
+/** One field of {@link AGENTS_SETTINGS_CHOICES}. */
+export type AgentsSettingChoice = keyof typeof AGENTS_SETTINGS_CHOICES;
+
+/**
+ * @description Values of the choices of the agents settings, as they are stored
+ * @summary `worktrees` is a switch, `talk` one of its listed options and
+ * `protectedBranches` a text of at most 500 characters.
+ * @interface AgentsSettingsChoices
+ * @category Agents
+ */
+export interface AgentsSettingsChoices {
+  worktrees: boolean;
+  talk: "under" | "team";
+  protectedBranches: string;
+}
+
+/**
+ * @description Whether a value is accepted for a choice of the settings
+ * @summary Checks the kind of the field: a boolean for a switch, one of the
+ * listed values for an option, a string of at most the maximum characters for a
+ * text. A refusal names the field in the caller.
+ * @param {AgentsSettingChoice} field - the choice.
+ * @param {unknown} value - the value offered for it.
+ * @return {boolean} true when the value may be stored.
+ * @function acceptsAgentChoice
+ * @category Agents
+ */
+export function acceptsAgentChoice(
+  field: AgentsSettingChoice,
+  value: unknown
+): boolean {
+  const def = AGENTS_SETTINGS_CHOICES[field];
+  if (def.kind === "switch") return typeof value === "boolean";
+  if (def.kind === "option") {
+    return typeof value === "string" && (def.values as readonly string[]).includes(value);
+  }
+  return typeof value === "string" && value.length <= def.max;
+}
+
+/**
+ * @description Every choice at the value that really holds
+ * @summary The stored value when the field accepts it, else its default:
+ * `worktrees` on, `talk` only under it and protected branches `main, master`.
+ * @param {Partial<AgentsSettingsChoices>} [stored] - the stored values.
+ * @return {AgentsSettingsChoices} the effective choices.
+ * @function effectiveAgentsChoices
+ * @category Agents
+ */
+export function effectiveAgentsChoices(
+  stored: Partial<AgentsSettingsChoices> = {}
+): AgentsSettingsChoices {
+  const worktrees = acceptsAgentChoice("worktrees", stored.worktrees)
+    ? (stored.worktrees as boolean)
+    : AGENTS_SETTINGS_CHOICES.worktrees.fallback;
+  const talk = acceptsAgentChoice("talk", stored.talk)
+    ? (stored.talk as "under" | "team")
+    : AGENTS_SETTINGS_CHOICES.talk.fallback;
+  const protectedBranches = acceptsAgentChoice(
+    "protectedBranches",
+    stored.protectedBranches
+  )
+    ? (stored.protectedBranches as string)
+    : AGENTS_SETTINGS_CHOICES.protectedBranches.fallback;
+  return { worktrees, talk, protectedBranches };
+}
 
 /**
  * @description The values of the agents settings, with the fixed id of the one row
@@ -129,7 +214,7 @@ export const AGENTS_SETTINGS_FIELDS = Object.keys(
  */
 export type AgentsSettingsValues = Readonly<{ id: string }> & {
   readonly [K in AgentsSettingField]: number;
-};
+} & AgentsSettingsChoices;
 
 /**
  * @description Default of every field, with the fixed id of the only row
@@ -145,8 +230,14 @@ export const DEFAULT_AGENTS_SETTINGS: AgentsSettingsValues = {
   maxSteps: AGENTS_SETTINGS_LIMITS.maxSteps.fallback,
   maxTokens: AGENTS_SETTINGS_LIMITS.maxTokens.fallback,
   maxOutputTokens: AGENTS_SETTINGS_LIMITS.maxOutputTokens.fallback,
+  tasksAtOnce: AGENTS_SETTINGS_LIMITS.tasksAtOnce.fallback,
+  reviewRounds: AGENTS_SETTINGS_LIMITS.reviewRounds.fallback,
+  stallMinutes: AGENTS_SETTINGS_LIMITS.stallMinutes.fallback,
   testCalls: AGENTS_SETTINGS_LIMITS.testCalls.fallback,
   testSpend: AGENTS_SETTINGS_LIMITS.testSpend.fallback,
+  worktrees: AGENTS_SETTINGS_CHOICES.worktrees.fallback,
+  talk: AGENTS_SETTINGS_CHOICES.talk.fallback,
+  protectedBranches: AGENTS_SETTINGS_CHOICES.protectedBranches.fallback,
 };
 
 /**
@@ -233,12 +324,13 @@ export function effectiveAgentSetting(
 export function effectiveAgentsSettings(
   settings: (Partial<AgentsSettingsValues> & { id?: string }) | undefined = {}
 ): AgentsSettingsValues {
-  const values: Record<string, number | string> = {
+  const values: Record<string, number | string | boolean> = {
     id: settings.id ?? AGENTS_SETTINGS_ID,
   };
   for (const field of AGENTS_SETTINGS_FIELDS) {
     values[field] = effectiveAgentSetting(field, settings[field]);
   }
+  Object.assign(values, effectiveAgentsChoices(settings));
   return values as unknown as AgentsSettingsValues;
 }
 

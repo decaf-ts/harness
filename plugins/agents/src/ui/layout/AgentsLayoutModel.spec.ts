@@ -42,8 +42,14 @@ const SETTINGS: AgentsSettingsValues = {
   maxSteps: 4,
   maxTokens: 24_000,
   maxOutputTokens: 1024,
+  tasksAtOnce: 3,
+  reviewRounds: 2,
+  stallMinutes: 20,
   testCalls: 30,
   testSpend: 5,
+  worktrees: true,
+  talk: "under",
+  protectedBranches: "main, master",
 };
 
 let fixture: ComponentFixture<DcfRendererComponent>;
@@ -153,4 +159,33 @@ describe("the agents section", () => {
     expect(grid?.className).toContain("max-[640px]:gap-y-6");
   });
 
+  it("draws the card of the tasks with its six fields", async () => {
+    await open();
+    const tabs = (): HTMLElement[] =>
+      all('ngx-decaf-harness-settings-tabs [role="tab"]').filter(
+        (tab) => !tab.closest("ngx-decaf-harness-agents-list")
+      );
+    tabs().find((tab) => tab.textContent!.trim() === "Limits")!.click();
+    await until(() => expect(find('[data-testid="settings-card-title"]')).not.toBeNull());
+    await until(() => expect(document.body.textContent).toContain("Tasks of a team"));
+    const titles = all('[data-testid="settings-card-title"]');
+    const tasksTitle = titles.find((title) => title.textContent!.trim() === "Tasks of a team")!;
+    const card = tasksTitle.closest("section")!;
+    expect(card.querySelectorAll('[data-testid="settings-item"]')).toHaveLength(6);
+    for (const label of [
+      "A folder for each task",
+      "Tasks at once",
+      "Review rounds",
+      "Who an agent may talk to",
+      "Minutes without activity",
+      "Protected branches",
+    ]) {
+      expect(card.textContent).toContain(label);
+    }
+    for (const name of ["tasksAtOnce", "reviewRounds", "stallMinutes", "protectedBranches"]) {
+      expect(card.querySelector(`input[name="${name}"]`)).not.toBeNull();
+    }
+    expect(card.querySelector('[role="switch"]')).not.toBeNull();
+    expect(card.querySelector('[role="combobox"]')).not.toBeNull();
+  });
 });

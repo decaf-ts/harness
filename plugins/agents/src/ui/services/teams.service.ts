@@ -93,6 +93,20 @@ export class DcfHarnessAgentsTeamsService {
   readonly maxDepth = signal(3);
   /** Metadata draft: most agents. */
   readonly maxNodes = signal(32);
+  /** Metadata draft: reviewer of the team; empty means nobody. */
+  readonly reviewerAgentId = signal("");
+  /** Metadata draft: who approves a subtask. */
+  readonly approveSubtasks = signal<"reviewer" | "person">("reviewer");
+  /** Metadata draft: who approves the main task. */
+  readonly approveMain = signal<"person" | "reviewer">("person");
+  /** Metadata draft: review rounds; empty means the default. */
+  readonly reviewRounds = signal<number | "">("");
+  /** Metadata draft: tasks at once; empty means the default. */
+  readonly tasksAtOnce = signal<number | "">("");
+  /** Metadata draft: how the work is delivered. */
+  readonly delivery = signal<"merge" | "pull-request">("merge");
+  /** Metadata draft: rules for every agent of the team. */
+  readonly rules = signal("");
 
   /** Whether teams are being listed or read. */
   readonly loading = signal(false);
@@ -116,6 +130,10 @@ export class DcfHarnessAgentsTeamsService {
   readonly labelDraft = signal("");
   /** Draft of the instructions of the chosen place in this team. */
   readonly instructionsDraft = signal("");
+  /** Draft of the reviewer of the chosen place; empty means as the team. */
+  readonly nodeReviewerAgentId = signal("");
+  /** Draft of what happens after three failures of the chosen place; empty means the requester. */
+  readonly nodeOnFailure = signal<"requester" | "person" | "">("");
 
   private loaded = false;
   private loadingOnce?: Promise<void>;
@@ -178,7 +196,9 @@ export class DcfHarnessAgentsTeamsService {
     const stored = storedRaw && storedRaw !== agentName ? storedRaw : "";
     return (
       label !== stored ||
-      this.instructionsDraft().trim() !== (node.instructions ?? "").trim()
+      this.instructionsDraft().trim() !== (node.instructions ?? "").trim() ||
+      this.nodeReviewerAgentId() !== (node.reviewerAgentId ?? "") ||
+      this.nodeOnFailure() !== (node.onFailure ?? "")
     );
   });
   /** Whether the team data draft differs from the selected team. */
@@ -190,7 +210,14 @@ export class DcfHarnessAgentsTeamsService {
       (this.description() ?? "") !== (current.description ?? "") ||
       this.rootAgentId() !== current.rootAgentId ||
       this.maxDepth() !== current.maxDepth ||
-      this.maxNodes() !== current.maxNodes
+      this.maxNodes() !== current.maxNodes ||
+      this.reviewerAgentId() !== (current.reviewerAgentId ?? "") ||
+      this.approveSubtasks() !== (current.approveSubtasks ?? "reviewer") ||
+      this.approveMain() !== (current.approveMain ?? "person") ||
+      this.reviewRounds() !== (current.reviewRounds ?? "") ||
+      this.tasksAtOnce() !== (current.tasksAtOnce ?? "") ||
+      this.delivery() !== (current.delivery ?? "merge") ||
+      this.rules().trim() !== (current.rules ?? "").trim()
     );
   });
   /** Whether anything of the team or the chosen place is unsaved: the questions use both. */
@@ -373,6 +400,29 @@ export class DcfHarnessAgentsTeamsService {
       maxDepth: this.normalizeInt(this.maxDepth(), current.maxDepth),
       maxNodes: this.normalizeInt(this.maxNodes(), current.maxNodes),
     };
+    if (this.reviewerAgentId() !== (current.reviewerAgentId ?? "")) {
+      body.reviewerAgentId = this.reviewerAgentId() || null;
+    }
+    if (this.approveSubtasks() !== (current.approveSubtasks ?? "reviewer")) {
+      body.approveSubtasks = this.approveSubtasks();
+    }
+    if (this.approveMain() !== (current.approveMain ?? "person")) {
+      body.approveMain = this.approveMain();
+    }
+    const reviewRounds = this.reviewRounds();
+    if (reviewRounds !== (current.reviewRounds ?? "")) {
+      body.reviewRounds = reviewRounds === "" ? null : reviewRounds;
+    }
+    const tasksAtOnce = this.tasksAtOnce();
+    if (tasksAtOnce !== (current.tasksAtOnce ?? "")) {
+      body.tasksAtOnce = tasksAtOnce === "" ? null : tasksAtOnce;
+    }
+    if (this.delivery() !== (current.delivery ?? "merge")) {
+      body.delivery = this.delivery();
+    }
+    if (this.rules().trim() !== (current.rules ?? "").trim()) {
+      body.rules = this.rules().trim() || null;
+    }
     try {
       const hierarchy = await this.transport.updateHierarchy(current.id, body);
       this.upsert(hierarchy);
@@ -459,14 +509,24 @@ export class DcfHarnessAgentsTeamsService {
     }
   }
 
-  /** Stores the name and instructions of a place. */
+  /** Stores the name, instructions and rules of a place. */
   async saveNode(nodeId: string, body: UpdateAgentHierarchyNodeRequest): Promise<void> {
     const current = this.selected();
     if (!current || this.busy()) return;
+    const node = current.nodes.find((entry) => entry.id === nodeId);
+    const patch: UpdateAgentHierarchyNodeRequest = { ...body };
+    if (node) {
+      if (this.nodeReviewerAgentId() !== (node.reviewerAgentId ?? "")) {
+        patch.reviewerAgentId = this.nodeReviewerAgentId() || null;
+      }
+      if (this.nodeOnFailure() !== (node.onFailure ?? "")) {
+        patch.onFailure = this.nodeOnFailure() || null;
+      }
+    }
     this.resetFeedback();
     this.mutating.set(true);
     try {
-      const hierarchy = await this.transport.updateHierarchyNode(current.id, nodeId, body);
+      const hierarchy = await this.transport.updateHierarchyNode(current.id, nodeId, patch);
       this.upsert(hierarchy);
       if (!this.isCurrent(current.id)) return;
       this.selected.set(hierarchy);
@@ -549,6 +609,8 @@ export class DcfHarnessAgentsTeamsService {
     const agentName = node ? this.agentName(node.agentProfileId) : "";
     this.labelDraft.set(stored && stored !== agentName ? stored : "");
     this.instructionsDraft.set(node?.instructions ?? "");
+    this.nodeReviewerAgentId.set(node?.reviewerAgentId ?? "");
+    this.nodeOnFailure.set(node?.onFailure ?? "");
   }
 
   /** Keeps the agents read error in view while teams are read or chosen. */
@@ -581,6 +643,13 @@ export class DcfHarnessAgentsTeamsService {
     this.rootAgentId.set(hierarchy.rootAgentId);
     this.maxDepth.set(hierarchy.maxDepth);
     this.maxNodes.set(hierarchy.maxNodes);
+    this.reviewerAgentId.set(hierarchy.reviewerAgentId ?? "");
+    this.approveSubtasks.set(hierarchy.approveSubtasks ?? "reviewer");
+    this.approveMain.set(hierarchy.approveMain ?? "person");
+    this.reviewRounds.set(hierarchy.reviewRounds ?? "");
+    this.tasksAtOnce.set(hierarchy.tasksAtOnce ?? "");
+    this.delivery.set(hierarchy.delivery ?? "merge");
+    this.rules.set(hierarchy.rules ?? "");
   }
 
   private normalizeInt(value: number, fallback: number): number {

@@ -126,7 +126,8 @@
     },
     "limits": {
       "teamRun": "Team run",
-      "test": "Test"
+      "test": "Test",
+      "tasks": "Tasks of a team"
     },
     "settings": {
       "maxDepth": {
@@ -156,6 +157,34 @@
       "testSpend": {
         "label": "Cost each minute",
         "help": "What the tests of one agent may cost in a minute, in the currency of the provider."
+      },
+      "worktrees": {
+        "label": "A folder for each task",
+        "help": "Each code task works in its own copy of the repository. The box of the message changes it for one request."
+      },
+      "tasksAtOnce": {
+        "label": "Tasks at once",
+        "help": "How many tasks of one request run at the same time."
+      },
+      "reviewRounds": {
+        "label": "Review rounds",
+        "help": "How many times the reviewer may ask for changes before you decide."
+      },
+      "talk": {
+        "label": "Who an agent may talk to",
+        "help": "An agent may always answer who gave it the work.",
+        "options": {
+          "under": "Only the agents under it",
+          "team": "Anyone of its team"
+        }
+      },
+      "stallMinutes": {
+        "label": "Minutes without activity",
+        "help": "After this time a task that shows no activity is stopped and tried again."
+      },
+      "protectedBranches": {
+        "label": "Protected branches",
+        "help": "Only you approve a merge into them. Separate the names with commas."
       }
     },
     "use": {
@@ -316,6 +345,31 @@
         "provider": "Provider",
         "model": "Model",
         "tools": "Tools"
+      }
+    },
+    "team": {
+      "rules": {
+        "title": "How the team works",
+        "reviewer": "Reviewer",
+        "nobody": "Nobody",
+        "approveSubtasks": "Who approves a subtask",
+        "approveMain": "Who approves the main task",
+        "byReviewer": "The reviewer",
+        "byPerson": "You",
+        "delivery": "How the work is delivered",
+        "merge": "Merge into the base branch",
+        "pullRequest": "Open a pull request",
+        "rounds": "Review rounds",
+        "atOnce": "Tasks at once",
+        "default": "Default: {n}",
+        "text": "Rules for every agent of the team"
+      },
+      "place": {
+        "reviewer": "Reviewer of this agent",
+        "asTeam": "As the team",
+        "onFailure": "After 3 failures, tell",
+        "requester": "Who gave the work",
+        "person": "Me"
       }
     },
     "run": {

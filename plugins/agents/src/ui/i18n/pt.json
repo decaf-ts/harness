@@ -126,7 +126,8 @@
     },
     "limits": {
       "teamRun": "Execução de time",
-      "test": "Teste"
+      "test": "Teste",
+      "tasks": "Tarefas de uma equipe"
     },
     "settings": {
       "maxDepth": {
@@ -156,6 +157,34 @@
       "testSpend": {
         "label": "Custo por minuto",
         "help": "Quanto os testes de um agente podem custar em um minuto, na moeda do provedor."
+      },
+      "worktrees": {
+        "label": "Uma pasta para cada tarefa",
+        "help": "Cada tarefa de código trabalha na sua própria cópia do repositório. A caixa da mensagem muda isso para um pedido."
+      },
+      "tasksAtOnce": {
+        "label": "Tarefas ao mesmo tempo",
+        "help": "Quantas tarefas de um pedido correm ao mesmo tempo."
+      },
+      "reviewRounds": {
+        "label": "Rodadas de revisão",
+        "help": "Quantas vezes o revisor pode pedir mudanças antes de você decidir."
+      },
+      "talk": {
+        "label": "Com quem um agente pode falar",
+        "help": "Um agente pode sempre responder a quem lhe deu o trabalho.",
+        "options": {
+          "under": "Só os agentes abaixo dele",
+          "team": "Qualquer um da equipe"
+        }
+      },
+      "stallMinutes": {
+        "label": "Minutos sem atividade",
+        "help": "Depois deste tempo, uma tarefa sem atividade é parada e tentada de novo."
+      },
+      "protectedBranches": {
+        "label": "Branches protegidas",
+        "help": "Só você aprova um merge nelas. Separe os nomes com vírgulas."
       }
     },
     "use": {
@@ -316,6 +345,31 @@
         "provider": "Provedor",
         "model": "Modelo",
         "tools": "Ferramentas"
+      }
+    },
+    "team": {
+      "rules": {
+        "title": "Como a equipe trabalha",
+        "reviewer": "Revisor",
+        "nobody": "Ninguém",
+        "approveSubtasks": "Quem aprova uma subtarefa",
+        "approveMain": "Quem aprova a tarefa principal",
+        "byReviewer": "O revisor",
+        "byPerson": "Você",
+        "delivery": "Como o trabalho é entregue",
+        "merge": "Merge na branch base",
+        "pullRequest": "Abrir um pull request",
+        "rounds": "Rodadas de revisão",
+        "atOnce": "Tarefas ao mesmo tempo",
+        "default": "Padrão: {n}",
+        "text": "Regras para todos os agentes da equipe"
+      },
+      "place": {
+        "reviewer": "Revisor deste agente",
+        "asTeam": "Como a equipe",
+        "onFailure": "Depois de 3 falhas, avisar",
+        "requester": "Quem deu o trabalho",
+        "person": "Eu"
       }
     },
     "run": {

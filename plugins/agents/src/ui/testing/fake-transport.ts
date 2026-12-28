@@ -13,8 +13,11 @@ import {
   AGENT_PROFILE_LIMITS,
   AGENT_REPLY_STYLES,
   AGENT_TOOLS_MODES,
+  AGENTS_SETTINGS_CHOICES,
+  AGENTS_SETTINGS_FIELDS,
   DEFAULT_AGENTS_SETTINGS,
   HarnessError,
+  acceptsAgentChoice,
   acceptsAgentSetting,
   agentsSettingRule,
   effectiveAgentsSettings,
@@ -22,6 +25,7 @@ import {
   type AgentProfileVersionView,
   type AgentProfileView,
   type AgentTestBenchResult,
+  type AgentsSettingChoice,
   type AgentsSettingField,
   type AgentsSettingsValues,
   type CreateAgentProfileRequest,
@@ -391,12 +395,21 @@ export function fakeAgentsTransport(
             throw new HarnessError(`Unknown field "${field}"`, "BadRequestError", 400);
           continue;
         }
-        if (!acceptsAgentSetting(field as AgentsSettingField, value))
-          throw new HarnessError(
-            `${field} ${agentsSettingRule(field as AgentsSettingField)}`,
-            "BadRequestError",
-            400
-          );
+        if ((AGENTS_SETTINGS_FIELDS as string[]).includes(field)) {
+          if (!acceptsAgentSetting(field as AgentsSettingField, value))
+            throw new HarnessError(
+              `${field} ${agentsSettingRule(field as AgentsSettingField)}`,
+              "BadRequestError",
+              400
+            );
+          continue;
+        }
+        if (Object.prototype.hasOwnProperty.call(AGENTS_SETTINGS_CHOICES, field)) {
+          if (!acceptsAgentChoice(field as AgentsSettingChoice, value))
+            throw new HarnessError(`${field} is not an accepted value`, "BadRequestError", 400);
+          continue;
+        }
+        throw new HarnessError(`Unknown field "${field}"`, "BadRequestError", 400);
       }
       settings = effectiveAgentsSettings({ ...settings, ...patch });
       return { ...settings };

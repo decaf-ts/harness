@@ -9,8 +9,10 @@ import { DEFAULT_AGENTS_SETTINGS } from "@decaf-ts/harness-plugin-sdk/shared/age
 /**
  * @description The stored row of the agents plugin settings
  * @summary One row with the limits of a team run (`maxDepth`, `maxChildren`, `maxSteps`,
- * `maxTokens`, `maxOutputTokens`) and of the test bench (`testCalls`, `testSpend`). The
- * service checks every bound on its own; no generated route may write the row.
+ * `maxTokens`, `maxOutputTokens`), the defaults of every team (`worktrees`, `tasksAtOnce`,
+ * `reviewRounds`, `talk`, `stallMinutes`, `protectedBranches`) and the limits of the test
+ * bench (`testCalls`, `testSpend`). The service checks every bound on its own; no
+ * generated route may write the row.
  * @class AgentsSettings
  * @extends Model
  * @category Plugins
@@ -107,4 +109,78 @@ export class AgentsSettings extends Model {
     theme: { required: "hidden" },
   })
   testSpend!: number;
+
+  /** Whether every code task works in its own copy of the repository. */
+  @required()
+  @prop()
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "agents.settings.worktrees.label",
+    helperText: "agents.settings.worktrees.help",
+    switcher: true,
+  })
+  worktrees!: boolean;
+
+  /** How many tasks of one request run at the same time. */
+  @required()
+  @prop()
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "agents.settings.tasksAtOnce.label",
+    helperText: "agents.settings.tasksAtOnce.help",
+    type: "number",
+    theme: { required: "hidden" },
+  })
+  tasksAtOnce!: number;
+
+  /** How many times a reviewer may ask for changes before a person decides. */
+  @required()
+  @prop()
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "agents.settings.reviewRounds.label",
+    helperText: "agents.settings.reviewRounds.help",
+    type: "number",
+    theme: { required: "hidden" },
+  })
+  reviewRounds!: number;
+
+  /** Who an agent may start a talk with: only the agents under it, or anyone of its team. */
+  @required()
+  @prop()
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "agents.settings.talk.label",
+    helperText: "agents.settings.talk.help",
+    type: "select",
+    startEmpty: false,
+    options: [
+      {
+        value: "under",
+        text: "agents.settings.talk.options.under",
+      },
+      {
+        value: "team",
+        text: "agents.settings.talk.options.team",
+      },
+    ],
+  })
+  talk!: "under" | "team";
+
+  /** Minutes without activity after which a task is stopped and tried again. */
+  @required()
+  @prop()
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "agents.settings.stallMinutes.label",
+    helperText: "agents.settings.stallMinutes.help",
+    type: "number",
+    theme: { required: "hidden" },
+  })
+  stallMinutes!: number;
+
+  /** Branches named as protected, separated by commas. */
+  @required()
+  @prop()
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "agents.settings.protectedBranches.label",
+    helperText: "agents.settings.protectedBranches.help",
+    type: "text",
+  })
+  protectedBranches!: string;
 }

@@ -25,6 +25,7 @@ import type {
   ReorderAgentHierarchyRequest,
   ResolvedAgentHierarchy,
   ResolvedAgentHierarchyNode,
+  TeamRules,
   UpdateAgentHierarchyNodeRequest,
   UpdateAgentHierarchyRequest,
 } from "./types";
@@ -45,6 +46,16 @@ const MAX_NAMESPACE = 120;
 const MAX_OWNER = 120;
 const MAX_LABEL = 160;
 const MAX_INSTRUCTIONS = 20000;
+const MAX_RULES = 20000;
+const MIN_REVIEW_ROUNDS = 0;
+const MAX_REVIEW_ROUNDS = 5;
+const MIN_TASKS_AT_ONCE = 1;
+const MAX_TASKS_AT_ONCE = 12;
+
+const APPROVE_SUBTASKS = ["reviewer", "person"] as const;
+const APPROVE_MAIN = ["person", "reviewer"] as const;
+const DELIVERY = ["merge", "pull-request"] as const;
+const ON_FAILURE = ["requester", "person"] as const;
 
 const ROOT_DEPTH = 0;
 
@@ -98,6 +109,38 @@ function optionalInt(
   return Math.min(parsed, hardMax);
 }
 
+function optionalChoice<T extends string>(
+  value: unknown,
+  field: string,
+  values: readonly T[]
+): T | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== "string" || !values.includes(value as T)) {
+    throw new HierarchyError(`${field} must be one of ${values.join(", ")}`);
+  }
+  return value as T;
+}
+
+function optionalRangedNumber(
+  value: unknown,
+  field: string,
+  min: number,
+  max: number
+): number | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (
+    typeof value !== "number" ||
+    !Number.isSafeInteger(value) ||
+    value < min ||
+    value > max
+  ) {
+    throw new HierarchyError(
+      `${field} must be a whole number from ${min} to ${max}`
+    );
+  }
+  return value;
+}
+
 function compareSiblings(
   left: AgentHierarchyNode,
   right: AgentHierarchyNode
@@ -117,7 +160,9 @@ function sameNode(
     previous.depth === next.depth &&
     previous.order === next.order &&
     previous.instructions === next.instructions &&
-    previous.label === next.label
+    previous.label === next.label &&
+    previous.reviewerAgentId === next.reviewerAgentId &&
+    previous.onFailure === next.onFailure
   );
 }
 
@@ -150,6 +195,7 @@ export class AgentHierarchyService extends Service {
   private hierarchyRepo?: ModelService<AgentHierarchy>;
   private nodeRepo?: ModelService<AgentHierarchyNode>;
   private profilesRef?: AgentProfileService;
+  private teamDefaults = { reviewRounds: 2, tasksAtOnce: 3 };
 
   constructor() {
     super();
@@ -290,6 +336,7 @@ export class AgentHierarchyService extends Service {
     const maxDepth = boundedInt(request.maxDepth, "maxDepth", DEFAULT_MAX_DEPTH, HARD_MAX_DEPTH);
     const maxNodes = boundedInt(request.maxNodes, "maxNodes", DEFAULT_MAX_NODES, HARD_MAX_NODES);
     const now = Date.now();
+    const team = await this.parseTeamRules(request, ...args);
     const hierarchy = new AgentHierarchy({
       id: randomUUID(),
       name,
@@ -299,6 +346,7 @@ export class AgentHierarchyService extends Service {
       maxNodes,
       namespace: optionalText(request.namespace, "namespace", MAX_NAMESPACE),
       ownerId: optionalText(request.ownerId, "ownerId", MAX_OWNER),
+      ...team,
       revision: 1,
       createdAt: now,
       updatedAt: now,
@@ -347,6 +395,7 @@ export class AgentHierarchyService extends Service {
         );
       }
       await this.assertProfile(agentProfileId, "agentProfileId", ...args);
+      const place = await this.parsePlaceRules(input, agentProfileId, ...args);
       const node = new AgentHierarchyNode({
         id: randomUUID(),
         hierarchyId: hierarchy.id,
@@ -356,6 +405,7 @@ export class AgentHierarchyService extends Service {
         order: optionalInt(input.order, "order", HARD_MAX_NODES) ?? 0,
         instructions: optionalText(input.instructions, "instructions", MAX_INSTRUCTIONS),
         label: optionalText(input.label, "label", MAX_LABEL),
+        ...place,
         createdAt: now,
         updatedAt: now,
       });
@@ -435,6 +485,7 @@ export class AgentHierarchyService extends Service {
           : node
       );
     }
+    const team = await this.updateTeamRules(hierarchy, patch, ...args);
     const next = new AgentHierarchy({
       ...hierarchy,
       name:
@@ -465,6 +516,12 @@ export class AgentHierarchyService extends Service {
       revision: hierarchy.revision + 1,
       updatedAt: Date.now(),
     });
+    // `Model` skips an `undefined` given to the constructor, and storage clears only on an
+    // explicit `null`: a field the patch cleared is written as `null` here.
+    for (const [key, value] of Object.entries(team)) {
+      (next as unknown as Record<string, unknown>)[key] =
+        value === undefined ? null : value;
+    }
     const tree = this.normalize(next, candidate);
     await this.persist(nodes, tree.nodes, ...args);
     await this.hierarchies().update(next, ...args);
@@ -540,6 +597,7 @@ export class AgentHierarchyService extends Service {
       );
     }
     await this.assertProfile(agentProfileId, "agentProfileId", ...args);
+    const place = await this.parsePlaceRules(request, agentProfileId, ...args);
     const now = Date.now();
     const siblings = nodes.filter((node) => node.parentNodeId === parent.id);
     const order =
@@ -554,6 +612,7 @@ export class AgentHierarchyService extends Service {
       order,
       instructions: optionalText(request.instructions, "instructions", MAX_INSTRUCTIONS),
       label: optionalText(request.label, "label", MAX_LABEL),
+      ...place,
       createdAt: now,
       updatedAt: now,
     });
@@ -631,20 +690,48 @@ export class AgentHierarchyService extends Service {
       nextNode.parentNodeId = parent.id;
     }
     if (patch.instructions !== undefined) {
-      nextNode.instructions =
+      nextNode.instructions = (
         patch.instructions === null
-          ? undefined
-          : optionalText(patch.instructions, "instructions", MAX_INSTRUCTIONS);
+          ? null
+          : optionalText(patch.instructions, "instructions", MAX_INSTRUCTIONS)
+      ) as unknown as string | undefined;
     }
     if (patch.label !== undefined) {
-      nextNode.label =
+      nextNode.label = (
         patch.label === null
-          ? undefined
-          : optionalText(patch.label, "label", MAX_LABEL);
+          ? null
+          : optionalText(patch.label, "label", MAX_LABEL)
+      ) as unknown as string | undefined;
     }
     if (patch.order !== undefined) {
       nextNode.order =
         optionalInt(patch.order, "order", HARD_MAX_NODES) ?? nextNode.order;
+    }
+    if (patch.reviewerAgentId !== undefined) {
+      if (patch.reviewerAgentId === null) {
+        nextNode.reviewerAgentId = null as unknown as string | undefined;
+      } else {
+        const reviewerAgentId = optionalText(
+          patch.reviewerAgentId,
+          "reviewerAgentId",
+          MAX_OWNER
+        );
+        if (reviewerAgentId !== undefined) {
+          await this.assertReviewer(
+            reviewerAgentId,
+            "reviewerAgentId",
+            node.agentProfileId,
+            ...args
+          );
+        }
+        nextNode.reviewerAgentId = reviewerAgentId ?? (null as unknown as string | undefined);
+      }
+    }
+    if (patch.onFailure !== undefined) {
+      nextNode.onFailure =
+        patch.onFailure === null
+          ? (null as unknown as "requester" | "person" | undefined)
+          : optionalChoice(patch.onFailure, "onFailure", ON_FAILURE);
     }
     const candidate = nodes.map((entry) =>
       entry.id === node.id ? nextNode : entry
@@ -873,6 +960,275 @@ export class AgentHierarchyService extends Service {
     if (!rows.length) return undefined;
     rows.sort((left, right) => right.updatedAt - left.updatedAt);
     return this.resolve(rows[0].id, ...args);
+  }
+
+  /**
+   * @description Configure the defaults a team uses for the fields it does not store.
+   * @summary The agents settings row pushes them at the start and after every save, so a
+   * new value reaches the teams with no restart. Before anybody configures them, the
+   * defaults are 2 review rounds and 3 tasks at once.
+   * @param {object} defaults - the defaults to apply.
+   * @param {number} defaults.reviewRounds - review rounds of a team that sets none.
+   * @param {number} defaults.tasksAtOnce - tasks at once of a team that sets none.
+   * @param {...MaybeContextualArg<any>} _args - contextual arguments (unused).
+   * @returns {void}
+   * @category Hierarchy
+   * @memberOf module:harness/core/hierarchy
+   */
+  configureTeamDefaults(
+    defaults: { reviewRounds: number; tasksAtOnce: number },
+    ..._args: MaybeContextualArg<any>
+  ): void {
+    if (
+      typeof defaults?.reviewRounds === "number" &&
+      Number.isFinite(defaults.reviewRounds)
+    ) {
+      this.teamDefaults.reviewRounds = defaults.reviewRounds;
+    }
+    if (
+      typeof defaults?.tasksAtOnce === "number" &&
+      Number.isFinite(defaults.tasksAtOnce)
+    ) {
+      this.teamDefaults.tasksAtOnce = defaults.tasksAtOnce;
+    }
+  }
+
+  /**
+   * @description The rules of a team, as they apply to each agent of its tree.
+   * @summary Resolves the tree once and fills every field the team or its places do
+   * not store with its default: review rounds and tasks at once with the defaults
+   * of the agents settings (2 and 3 before anybody configures them), subtask
+   * approval with the reviewer, main approval with the person, delivery with a
+   * merge, rules with an empty text and failure notice with the requester. The
+   * reviewer of a place wins over the reviewer of the team, and an agent never
+   * reviews its own work.
+   * @param {string} teamId - the hierarchy id.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<TeamRules>} the rules that hold for the team.
+   * @throws {HierarchyNotFoundError} when no hierarchy has that id.
+   * @throws {HierarchyValidationError} when the persisted tree is invalid.
+   * @category Hierarchy
+   * @memberOf module:harness/core/hierarchy
+   */
+  async rulesOf(
+    teamId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TeamRules> {
+    const resolved = await this.resolve(teamId, ...args);
+    const nodes = new Map<string, ResolvedAgentHierarchyNode>();
+    const parentOf = new Map<string, string | undefined>();
+    const childrenOf = new Map<string, string[]>();
+    const walk = (
+      node: ResolvedAgentHierarchyNode,
+      parent: string | undefined
+    ): void => {
+      nodes.set(node.agentProfileId, node);
+      parentOf.set(node.agentProfileId, parent);
+      childrenOf.set(
+        node.agentProfileId,
+        node.children.map((child) => child.agentProfileId)
+      );
+      for (const child of node.children) walk(child, node.agentProfileId);
+    };
+    walk(resolved.root, undefined);
+    const defaults = { ...this.teamDefaults };
+    return {
+      teamId: resolved.hierarchyId,
+      leadAgentId: resolved.root.agentProfileId,
+      reviewerOf: (agentId) => {
+        const reviewer =
+          nodes.get(agentId)?.reviewerAgentId ?? resolved.reviewerAgentId;
+        return reviewer && reviewer !== agentId ? reviewer : undefined;
+      },
+      onFailureOf: (agentId) =>
+        nodes.get(agentId)?.onFailure ?? "requester",
+      approveSubtasks: resolved.approveSubtasks ?? "reviewer",
+      approveMain: resolved.approveMain ?? "person",
+      reviewRounds: resolved.reviewRounds ?? defaults.reviewRounds,
+      tasksAtOnce: resolved.tasksAtOnce ?? defaults.tasksAtOnce,
+      delivery: resolved.delivery ?? "merge",
+      rules: resolved.rules ?? "",
+      under: (agentId) => {
+        const out: string[] = [];
+        const visit = (id: string): void => {
+          for (const child of childrenOf.get(id) ?? []) {
+            out.push(child);
+            visit(child);
+          }
+        };
+        visit(agentId);
+        return out;
+      },
+      above: (agentId) => parentOf.get(agentId),
+      members: () => [...nodes.keys()],
+      instructionsOf: (agentId) => nodes.get(agentId)?.instructions,
+    };
+  }
+
+  private async parseTeamRules(
+    source: CreateAgentHierarchyRequest,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<{
+    reviewerAgentId?: string;
+    approveSubtasks?: "reviewer" | "person";
+    approveMain?: "person" | "reviewer";
+    reviewRounds?: number;
+    tasksAtOnce?: number;
+    delivery?: "merge" | "pull-request";
+    rules?: string;
+  }> {
+    const reviewerAgentId = optionalText(
+      source.reviewerAgentId,
+      "reviewerAgentId",
+      MAX_OWNER
+    );
+    if (reviewerAgentId !== undefined) {
+      await this.assertReviewer(
+        reviewerAgentId,
+        "reviewerAgentId",
+        undefined,
+        ...args
+      );
+    }
+    return {
+      reviewerAgentId,
+      approveSubtasks: optionalChoice(
+        source.approveSubtasks,
+        "approveSubtasks",
+        APPROVE_SUBTASKS
+      ),
+      approveMain: optionalChoice(source.approveMain, "approveMain", APPROVE_MAIN),
+      reviewRounds: optionalRangedNumber(
+        source.reviewRounds,
+        "reviewRounds",
+        MIN_REVIEW_ROUNDS,
+        MAX_REVIEW_ROUNDS
+      ),
+      tasksAtOnce: optionalRangedNumber(
+        source.tasksAtOnce,
+        "tasksAtOnce",
+        MIN_TASKS_AT_ONCE,
+        MAX_TASKS_AT_ONCE
+      ),
+      delivery: optionalChoice(source.delivery, "delivery", DELIVERY),
+      rules: optionalText(source.rules, "rules", MAX_RULES),
+    };
+  }
+
+  private async updateTeamRules(
+    hierarchy: AgentHierarchy,
+    patch: UpdateAgentHierarchyRequest,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<{
+    reviewerAgentId?: string;
+    approveSubtasks?: "reviewer" | "person";
+    approveMain?: "person" | "reviewer";
+    reviewRounds?: number;
+    tasksAtOnce?: number;
+    delivery?: "merge" | "pull-request";
+    rules?: string;
+  }> {
+    let reviewerAgentId = hierarchy.reviewerAgentId;
+    if (patch.reviewerAgentId === null) {
+      reviewerAgentId = undefined;
+    } else if (patch.reviewerAgentId !== undefined) {
+      reviewerAgentId = optionalText(
+        patch.reviewerAgentId,
+        "reviewerAgentId",
+        MAX_OWNER
+      );
+      if (reviewerAgentId !== undefined) {
+        await this.assertReviewer(
+          reviewerAgentId,
+          "reviewerAgentId",
+          undefined,
+          ...args
+        );
+      }
+    }
+    const choice = <T extends string>(
+      field: keyof UpdateAgentHierarchyRequest,
+      values: readonly T[]
+    ): T | undefined => {
+      const value = patch[field];
+      if (value === undefined) {
+        return hierarchy[field as keyof AgentHierarchy] as T | undefined;
+      }
+      if (value === null) return undefined;
+      return optionalChoice(value, field, values);
+    };
+    const number = (
+      field: "reviewRounds" | "tasksAtOnce",
+      min: number,
+      max: number
+    ): number | undefined => {
+      const value = patch[field];
+      if (value === undefined) return hierarchy[field];
+      if (value === null) return undefined;
+      return optionalRangedNumber(value, field, min, max);
+    };
+    return {
+      reviewerAgentId,
+      approveSubtasks: choice("approveSubtasks", APPROVE_SUBTASKS),
+      approveMain: choice("approveMain", APPROVE_MAIN),
+      reviewRounds: number("reviewRounds", MIN_REVIEW_ROUNDS, MAX_REVIEW_ROUNDS),
+      tasksAtOnce: number("tasksAtOnce", MIN_TASKS_AT_ONCE, MAX_TASKS_AT_ONCE),
+      delivery: choice("delivery", DELIVERY),
+      rules:
+        patch.rules === undefined
+          ? hierarchy.rules
+          : patch.rules === null
+            ? undefined
+            : optionalText(patch.rules, "rules", MAX_RULES),
+    };
+  }
+
+  private async parsePlaceRules(
+    source: { reviewerAgentId?: unknown; onFailure?: unknown },
+    agentProfileId: string,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<{
+    reviewerAgentId?: string;
+    onFailure?: "requester" | "person";
+  }> {
+    const reviewerAgentId = optionalText(
+      source.reviewerAgentId,
+      "reviewerAgentId",
+      MAX_OWNER
+    );
+    if (reviewerAgentId !== undefined) {
+      await this.assertReviewer(
+        reviewerAgentId,
+        "reviewerAgentId",
+        agentProfileId,
+        ...args
+      );
+    }
+    return {
+      reviewerAgentId,
+      onFailure: optionalChoice(source.onFailure, "onFailure", ON_FAILURE),
+    };
+  }
+
+  private async assertReviewer(
+    reviewerAgentId: string,
+    field: string,
+    selfAgentId: string | undefined,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<void> {
+    if (selfAgentId !== undefined && reviewerAgentId === selfAgentId) {
+      throw new HierarchyError("An agent cannot review its own work");
+    }
+    try {
+      await this.profiles.getStored(reviewerAgentId, ...args);
+    } catch (error: unknown) {
+      if (error instanceof HarnessError && error.code === 404) {
+        throw new HierarchyError(
+          `${field} "${reviewerAgentId}" does not name an agent profile`
+        );
+      }
+      throw error instanceof HarnessError ? error : new HierarchyError(error);
+    }
   }
 
   private nodeInputs(value: unknown): AgentHierarchyNodeInput[] {
@@ -1157,8 +1513,10 @@ export class AgentHierarchyService extends Service {
         memory: profile.memory,
         handoff: profile.handoff,
         settings: profile.settings,
-        instructions: node.instructions,
-        label: node.label,
+        instructions: node.instructions ?? undefined,
+        label: node.label ?? undefined,
+        reviewerAgentId: node.reviewerAgentId ?? undefined,
+        onFailure: node.onFailure ?? undefined,
         depth: node.depth,
         order: node.order,
         children,
@@ -1173,6 +1531,13 @@ export class AgentHierarchyService extends Service {
       maxNodes: hierarchy.maxNodes,
       namespace: hierarchy.namespace,
       ownerId: hierarchy.ownerId,
+      reviewerAgentId: hierarchy.reviewerAgentId ?? undefined,
+      approveSubtasks: hierarchy.approveSubtasks ?? undefined,
+      approveMain: hierarchy.approveMain ?? undefined,
+      reviewRounds: hierarchy.reviewRounds ?? undefined,
+      tasksAtOnce: hierarchy.tasksAtOnce ?? undefined,
+      delivery: hierarchy.delivery ?? undefined,
+      rules: hierarchy.rules ?? undefined,
       root: await build(tree.root),
     };
   }
@@ -1192,6 +1557,13 @@ export class AgentHierarchyService extends Service {
       maxNodes: hierarchy.maxNodes,
       namespace: hierarchy.namespace,
       ownerId: hierarchy.ownerId,
+      reviewerAgentId: hierarchy.reviewerAgentId ?? undefined,
+      approveSubtasks: hierarchy.approveSubtasks ?? undefined,
+      approveMain: hierarchy.approveMain ?? undefined,
+      reviewRounds: hierarchy.reviewRounds ?? undefined,
+      tasksAtOnce: hierarchy.tasksAtOnce ?? undefined,
+      delivery: hierarchy.delivery ?? undefined,
+      rules: hierarchy.rules ?? undefined,
       revision: hierarchy.revision,
       nodeCount: nodes.length,
       createdAt: hierarchy.createdAt,
@@ -1213,8 +1585,10 @@ export class AgentHierarchyService extends Service {
       parentAgentProfileId: parent?.agentProfileId,
       depth: node.depth,
       order: node.order,
-      instructions: node.instructions,
-      label: node.label,
+      instructions: node.instructions ?? undefined,
+      label: node.label ?? undefined,
+      reviewerAgentId: node.reviewerAgentId ?? undefined,
+      onFailure: node.onFailure ?? undefined,
       createdAt: node.createdAt,
       updatedAt: node.updatedAt,
     };

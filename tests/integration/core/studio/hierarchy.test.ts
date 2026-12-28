@@ -16,7 +16,9 @@ import type { AgentProfileView } from "../../../../src/backend/core/studio/types
 import type {
   AgentHierarchyView,
   ResolvedAgentHierarchy,
+  TeamRules,
 } from "../../../../src/backend/core/hierarchy/types";
+import type { AgentHierarchyService } from "../../../../src/backend/core/hierarchy/AgentHierarchyService";
 import type { HarnessServer } from "../../../../src/backend/server/bootstrap";
 import {
   assistantText,
@@ -866,5 +868,377 @@ describe("persisted agent hierarchies drive studio runs (mock LLM, RAM persisten
     // rootB has no tree in nsA, so the scoped lookup yields an empty body.
     expect(resolvedScoped.status).toBe(200);
     expect(resolvedScoped.body).toBeFalsy();
+  });
+  const hierarchyService = (): AgentHierarchyService =>
+    Service.get<AgentHierarchyService>("harness-agent-hierarchies");
+
+  it("keeps the rules of a team and of a place", async () => {
+    const view = await createHierarchy({
+      name: "Rules team",
+      rootAgentId: root.id,
+      namespace: `rules-${randomUUID()}`,
+      reviewerAgentId: alpha.id,
+      approveSubtasks: "person",
+      approveMain: "reviewer",
+      reviewRounds: 4,
+      tasksAtOnce: 7,
+      delivery: "pull-request",
+      rules: "Always cite sources.",
+      nodes: [
+        {
+          agentProfileId: beta.id,
+          parentAgentProfileId: root.id,
+          reviewerAgentId: gamma.id,
+          onFailure: "person",
+        },
+      ],
+    });
+    expect(view.reviewerAgentId).toBe(alpha.id);
+    expect(view.approveSubtasks).toBe("person");
+    expect(view.approveMain).toBe("reviewer");
+    expect(view.reviewRounds).toBe(4);
+    expect(view.tasksAtOnce).toBe(7);
+    expect(view.delivery).toBe("pull-request");
+    expect(view.rules).toBe("Always cite sources.");
+    const betaNode = view.nodes.find((node) => node.agentProfileId === beta.id)!;
+    expect(betaNode.reviewerAgentId).toBe(gamma.id);
+    expect(betaNode.onFailure).toBe("person");
+
+    const fetched = await request<AgentHierarchyView>(
+      `${baseUrl}/hierarchies/${encodeURIComponent(view.id)}`
+    );
+    expect(fetched.status).toBe(200);
+    expect(fetched.body.reviewerAgentId).toBe(alpha.id);
+    expect(fetched.body.reviewRounds).toBe(4);
+    expect(fetched.body.rules).toBe("Always cite sources.");
+    const fetchedBeta = fetched.body.nodes.find((node) => node.agentProfileId === beta.id)!;
+    expect(fetchedBeta.reviewerAgentId).toBe(gamma.id);
+    expect(fetchedBeta.onFailure).toBe("person");
+  });
+
+  it("null clears, absent keeps", async () => {
+    const view = await createHierarchy({
+      name: "Clear team",
+      rootAgentId: root.id,
+      namespace: `clear-${randomUUID()}`,
+      reviewerAgentId: alpha.id,
+      approveSubtasks: "person",
+      approveMain: "reviewer",
+      reviewRounds: 4,
+      tasksAtOnce: 7,
+      delivery: "pull-request",
+      rules: "Keep me.",
+      nodes: [
+        {
+          agentProfileId: beta.id,
+          parentAgentProfileId: root.id,
+          reviewerAgentId: gamma.id,
+          onFailure: "person",
+        },
+      ],
+    });
+    const betaNode = view.nodes.find((node) => node.agentProfileId === beta.id)!;
+
+    const cleared = await patchJson<AgentHierarchyView>(
+      `${baseUrl}/hierarchies/${encodeURIComponent(view.id)}`,
+      { reviewerAgentId: null, reviewRounds: null }
+    );
+    expect(cleared.status).toBe(200);
+    expect(cleared.body.reviewerAgentId).toBeUndefined();
+    expect(cleared.body.reviewRounds).toBeUndefined();
+    expect(cleared.body.approveSubtasks).toBe("person");
+    expect(cleared.body.delivery).toBe("pull-request");
+    expect(cleared.body.rules).toBe("Keep me.");
+
+    const kept = await patchJson<AgentHierarchyView>(
+      `${baseUrl}/hierarchies/${encodeURIComponent(view.id)}`,
+      { tasksAtOnce: 5 }
+    );
+    expect(kept.status).toBe(200);
+    expect(kept.body.tasksAtOnce).toBe(5);
+    expect(kept.body.approveMain).toBe("reviewer");
+    expect(kept.body.delivery).toBe("pull-request");
+    expect(kept.body.rules).toBe("Keep me.");
+    expect(kept.body.reviewerAgentId).toBeUndefined();
+
+    const nodeCleared = await patchJson<AgentHierarchyView>(
+      `${baseUrl}/hierarchies/${encodeURIComponent(view.id)}/nodes/${encodeURIComponent(betaNode.id)}`,
+      { onFailure: null }
+    );
+    expect(nodeCleared.status).toBe(200);
+    const afterClear = nodeCleared.body.nodes.find((node) => node.id === betaNode.id)!;
+    expect(afterClear.onFailure).toBeUndefined();
+    expect(afterClear.reviewerAgentId).toBe(gamma.id);
+
+    const nodeKept = await patchJson<AgentHierarchyView>(
+      `${baseUrl}/hierarchies/${encodeURIComponent(view.id)}/nodes/${encodeURIComponent(betaNode.id)}`,
+      { instructions: "New text." }
+    );
+    expect(nodeKept.status).toBe(200);
+    const afterKeep = nodeKept.body.nodes.find((node) => node.id === betaNode.id)!;
+    expect(afterKeep.reviewerAgentId).toBe(gamma.id);
+    expect(afterKeep.instructions).toBe("New text.");
+  });
+
+  it("a cleared instruction or label is absent from the answers", async () => {
+    const view = await createHierarchy({
+      name: "Cleared texts",
+      rootAgentId: root.id,
+      namespace: `cleared-${randomUUID()}`,
+      nodes: [
+        {
+          agentProfileId: alpha.id,
+          parentAgentProfileId: root.id,
+          instructions: ALPHA_INSTRUCTIONS,
+          label: "alpha",
+        },
+      ],
+    });
+    const alphaNode = view.nodes.find((node) => node.agentProfileId === alpha.id)!;
+    const cleared = await patchJson<AgentHierarchyView>(
+      `${baseUrl}/hierarchies/${encodeURIComponent(view.id)}/nodes/${encodeURIComponent(alphaNode.id)}`,
+      { instructions: null, label: null }
+    );
+    expect(cleared.status).toBe(200);
+    const clearedNode = cleared.body.nodes.find((entry) => entry.id === alphaNode.id)!;
+    expect(clearedNode.instructions).toBeUndefined();
+    expect(clearedNode.label).toBeUndefined();
+
+    const fetched = await request<AgentHierarchyView>(
+      `${baseUrl}/hierarchies/${encodeURIComponent(view.id)}`
+    );
+    expect(fetched.status).toBe(200);
+    const fetchedNode = fetched.body.nodes.find((entry) => entry.id === alphaNode.id)!;
+    expect(fetchedNode.instructions).toBeUndefined();
+    expect(fetchedNode.label).toBeUndefined();
+
+    const resolved = await request<ResolvedAgentHierarchy>(
+      `${baseUrl}/hierarchies/${encodeURIComponent(view.id)}/resolve`
+    );
+    expect(resolved.status).toBe(200);
+    expect(resolved.body.root.children).toHaveLength(1);
+    const resolvedAlpha = resolved.body.root.children[0];
+    expect(resolvedAlpha.agentProfileId).toBe(alpha.id);
+    expect(resolvedAlpha.instructions).toBeUndefined();
+    expect(resolvedAlpha.label).toBeUndefined();
+  });
+
+  it("refuses a reviewer that does not exist and one that reviews itself", async () => {
+    const missing = await postJson(`${baseUrl}/hierarchies`, {
+      name: "Missing reviewer",
+      rootAgentId: root.id,
+      namespace: `missing-${randomUUID()}`,
+      reviewerAgentId: randomUUID(),
+    });
+    expect(missing.status).toBe(400);
+    expect(missing.text).toContain("reviewerAgentId");
+
+    const selfReview = await postJson(`${baseUrl}/hierarchies`, {
+      name: "Self review",
+      rootAgentId: root.id,
+      namespace: `self-${randomUUID()}`,
+      nodes: [
+        {
+          agentProfileId: beta.id,
+          parentAgentProfileId: root.id,
+          reviewerAgentId: beta.id,
+        },
+      ],
+    });
+    expect(selfReview.status).toBe(400);
+    expect(selfReview.text).toContain("An agent cannot review its own work");
+
+    const view = await createHierarchy({
+      name: "Valid rules",
+      rootAgentId: root.id,
+      namespace: `valid-${randomUUID()}`,
+      nodes: [{ agentProfileId: alpha.id, parentAgentProfileId: root.id }],
+    });
+    const alphaNode = view.nodes.find((node) => node.agentProfileId === alpha.id)!;
+    const nodeSelf = await patchJson(
+      `${baseUrl}/hierarchies/${encodeURIComponent(view.id)}/nodes/${encodeURIComponent(alphaNode.id)}`,
+      { reviewerAgentId: alpha.id }
+    );
+    expect(nodeSelf.status).toBe(400);
+    expect(nodeSelf.text).toContain("An agent cannot review its own work");
+    const nodeUnknown = await patchJson(
+      `${baseUrl}/hierarchies/${encodeURIComponent(view.id)}/nodes/${encodeURIComponent(alphaNode.id)}`,
+      { reviewerAgentId: randomUUID() }
+    );
+    expect(nodeUnknown.status).toBe(400);
+    expect(nodeUnknown.text).toContain("reviewerAgentId");
+
+    const badChoice = await patchJson(
+      `${baseUrl}/hierarchies/${encodeURIComponent(view.id)}`,
+      { approveSubtasks: "nobody" }
+    );
+    expect(badChoice.status).toBe(400);
+    expect(badChoice.text).toContain("approveSubtasks");
+    const badNumber = await patchJson(
+      `${baseUrl}/hierarchies/${encodeURIComponent(view.id)}`,
+      { reviewRounds: 6 }
+    );
+    expect(badNumber.status).toBe(400);
+    expect(badNumber.text).toContain("reviewRounds");
+    const badTasks = await patchJson(
+      `${baseUrl}/hierarchies/${encodeURIComponent(view.id)}`,
+      { tasksAtOnce: 0 }
+    );
+    expect(badTasks.status).toBe(400);
+    expect(badTasks.text).toContain("tasksAtOnce");
+    const badDelivery = await patchJson(
+      `${baseUrl}/hierarchies/${encodeURIComponent(view.id)}`,
+      { delivery: "rebase" }
+    );
+    expect(badDelivery.status).toBe(400);
+    expect(badDelivery.text).toContain("delivery");
+    const badFailure = await patchJson(
+      `${baseUrl}/hierarchies/${encodeURIComponent(view.id)}/nodes/${encodeURIComponent(alphaNode.id)}`,
+      { onFailure: "nobody" }
+    );
+    expect(badFailure.status).toBe(400);
+    expect(badFailure.text).toContain("onFailure");
+    const longRules = await patchJson(
+      `${baseUrl}/hierarchies/${encodeURIComponent(view.id)}`,
+      { rules: "x".repeat(20_001) }
+    );
+    expect(longRules.status).toBe(400);
+    expect(longRules.text).toContain("rules");
+  });
+
+  it("a team of before reads with the defaults", async () => {
+    const view = await createHierarchy({
+      name: "Old team",
+      rootAgentId: root.id,
+      namespace: `old-${randomUUID()}`,
+      nodes: [{ agentProfileId: alpha.id, parentAgentProfileId: root.id }],
+    });
+    expect(view.reviewerAgentId).toBeUndefined();
+    expect(view.approveSubtasks).toBeUndefined();
+    expect(view.approveMain).toBeUndefined();
+    expect(view.reviewRounds).toBeUndefined();
+    expect(view.tasksAtOnce).toBeUndefined();
+    expect(view.delivery).toBeUndefined();
+    expect(view.rules).toBeUndefined();
+    const alphaNode = view.nodes.find((node) => node.agentProfileId === alpha.id)!;
+    expect(alphaNode.reviewerAgentId).toBeUndefined();
+    expect(alphaNode.onFailure).toBeUndefined();
+
+    const rules = await hierarchyService().rulesOf(view.id);
+    expect(rules.teamId).toBe(view.id);
+    expect(rules.leadAgentId).toBe(root.id);
+    expect(rules.reviewerOf(root.id)).toBeUndefined();
+    expect(rules.reviewerOf(alpha.id)).toBeUndefined();
+    expect(rules.onFailureOf(alpha.id)).toBe("requester");
+    expect(rules.approveSubtasks).toBe("reviewer");
+    expect(rules.approveMain).toBe("person");
+    expect(rules.reviewRounds).toBe(2);
+    expect(rules.tasksAtOnce).toBe(3);
+    expect(rules.delivery).toBe("merge");
+    expect(rules.rules).toBe("");
+    expect(rules.instructionsOf(alpha.id)).toBeUndefined();
+  });
+
+  it("the rules of a place win over the ones of the team", async () => {
+    const view = await createHierarchy({
+      name: "Place rules",
+      rootAgentId: root.id,
+      namespace: `place-${randomUUID()}`,
+      reviewerAgentId: alpha.id,
+      approveSubtasks: "person",
+      nodes: [
+        {
+          agentProfileId: beta.id,
+          parentAgentProfileId: root.id,
+          reviewerAgentId: gamma.id,
+          onFailure: "person",
+          instructions: "BETA_PLACE: review carefully.",
+        },
+        { agentProfileId: gamma.id, parentAgentProfileId: beta.id },
+      ],
+    });
+    const rules: TeamRules = await hierarchyService().rulesOf(view.id);
+    expect(rules.reviewerOf(beta.id)).toBe(gamma.id);
+    expect(rules.reviewerOf(gamma.id)).toBe(alpha.id);
+    expect(rules.reviewerOf(root.id)).toBe(alpha.id);
+    expect(rules.onFailureOf(beta.id)).toBe("person");
+    expect(rules.onFailureOf(gamma.id)).toBe("requester");
+    expect(rules.approveSubtasks).toBe("person");
+    expect(rules.instructionsOf(beta.id)).toBe("BETA_PLACE: review carefully.");
+  });
+
+  it("under and above follow the tree with three levels", async () => {
+    const view = await createHierarchy({
+      name: "Three levels",
+      rootAgentId: root.id,
+      namespace: `levels-${randomUUID()}`,
+      nodes: [
+        { agentProfileId: alpha.id, parentAgentProfileId: root.id },
+        { agentProfileId: gamma.id, parentAgentProfileId: alpha.id },
+      ],
+    });
+    const rules = await hierarchyService().rulesOf(view.id);
+    expect(rules.above(root.id)).toBeUndefined();
+    expect(rules.above(alpha.id)).toBe(root.id);
+    expect(rules.above(gamma.id)).toBe(alpha.id);
+    expect(rules.under(root.id)).toEqual([alpha.id, gamma.id]);
+    expect(rules.under(alpha.id)).toEqual([gamma.id]);
+    expect(rules.under(gamma.id)).toEqual([]);
+    expect(rules.members().sort()).toEqual([root.id, alpha.id, gamma.id].sort());
+  });
+
+  it("a team created with its places keeps their reviewer and failure", async () => {
+    const view = await createHierarchy({
+      name: "Places with rules",
+      rootAgentId: root.id,
+      namespace: `places-${randomUUID()}`,
+      nodes: [
+        {
+          agentProfileId: beta.id,
+          parentAgentProfileId: root.id,
+          reviewerAgentId: alpha.id,
+          onFailure: "person",
+        },
+        {
+          agentProfileId: gamma.id,
+          parentAgentProfileId: beta.id,
+          reviewerAgentId: root.id,
+          onFailure: "requester",
+        },
+      ],
+    });
+    const betaNode = view.nodes.find((node) => node.agentProfileId === beta.id)!;
+    const gammaNode = view.nodes.find((node) => node.agentProfileId === gamma.id)!;
+    expect(betaNode.reviewerAgentId).toBe(alpha.id);
+    expect(betaNode.onFailure).toBe("person");
+    expect(gammaNode.reviewerAgentId).toBe(root.id);
+    expect(gammaNode.onFailure).toBe("requester");
+
+    const stored = await request<ResolvedAgentHierarchy>(
+      `${baseUrl}/hierarchies/${encodeURIComponent(view.id)}/resolve`
+    );
+    expect(stored.status).toBe(200);
+    const resolvedBeta = stored.body.root.children[0];
+    expect(resolvedBeta.agentProfileId).toBe(beta.id);
+    expect(resolvedBeta.reviewerAgentId).toBe(alpha.id);
+    expect(resolvedBeta.onFailure).toBe("person");
+  });
+
+  it("a reviewer of the team that is one of its agents has no reviewer for its own work", async () => {
+    const view = await createHierarchy({
+      name: "Reviewer inside",
+      rootAgentId: root.id,
+      namespace: `inside-${randomUUID()}`,
+      reviewerAgentId: beta.id,
+      nodes: [
+        { agentProfileId: alpha.id, parentAgentProfileId: root.id },
+        { agentProfileId: beta.id, parentAgentProfileId: root.id },
+      ],
+    });
+    expect(view.reviewerAgentId).toBe(beta.id);
+    const rules = await hierarchyService().rulesOf(view.id);
+    expect(rules.reviewerOf(beta.id)).toBeUndefined();
+    expect(rules.reviewerOf(alpha.id)).toBe(beta.id);
+    expect(rules.reviewerOf(root.id)).toBe(beta.id);
   });
 });

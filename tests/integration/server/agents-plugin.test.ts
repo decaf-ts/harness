@@ -31,8 +31,14 @@ const DEFAULTS = {
   maxSteps: 4,
   maxTokens: 24_000,
   maxOutputTokens: 1_024,
+  tasksAtOnce: 3,
+  reviewRounds: 2,
+  stallMinutes: 20,
   testCalls: 30,
   testSpend: 5,
+  worktrees: true,
+  talk: "under",
+  protectedBranches: "main, master",
 };
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-agents-ws-"));
@@ -453,6 +459,103 @@ describe("harness server integration: the agents plugin", () => {
       await close(booted.server);
       delete process.env.HARNESS__AGENTIC__MAX_CHILDREN;
       delete process.env.HARNESS__AGENTIC__MAX_TOKENS;
+    }
+  });
+  it("the settings answer the new fields with their defaults", async () => {
+    const { server, base } = await boot();
+    try {
+      const read = await call(base, "GET", "/agents/settings");
+      expect(read.status, read.text).toBe(200);
+      expect(read.body).toMatchObject({
+        worktrees: true,
+        tasksAtOnce: 3,
+        reviewRounds: 2,
+        talk: "under",
+        stallMinutes: 20,
+        protectedBranches: "main, master",
+      });
+    } finally {
+      await close(server);
+    }
+  });
+
+  it("a switch, an option and a text are stored, and a wrong one is refused with its name", async () => {
+    const { server, base } = await boot();
+    try {
+      const saved = await call(base, "PUT", "/agents/settings", {
+        worktrees: false,
+        talk: "team",
+        protectedBranches: "main",
+      });
+      expect(saved.status, saved.text).toBe(200);
+      expect(saved.body).toMatchObject({
+        worktrees: false,
+        talk: "team",
+        protectedBranches: "main",
+      });
+      const kept = await call(base, "GET", "/agents/settings");
+      expect(kept.status, kept.text).toBe(200);
+      expect(kept.body).toMatchObject({
+        worktrees: false,
+        talk: "team",
+        protectedBranches: "main",
+      });
+
+      const refused: Array<[string, unknown]> = [
+        ["worktrees", "yes"],
+        ["talk", "everyone"],
+        ["protectedBranches", "x".repeat(501)],
+        ["tasksAtOnce", 13],
+        ["reviewRounds", 6],
+        ["stallMinutes", 0],
+      ];
+      for (const [field, value] of refused) {
+        const answer = await call(base, "PUT", "/agents/settings", { [field]: value });
+        expect(answer.status, `${field}: ${answer.text}`).toBe(400);
+        expect(answer.text).toContain(field);
+      }
+      const after = await call(base, "GET", "/agents/settings");
+      expect(after.status, after.text).toBe(200);
+      expect(after.body).toMatchObject({
+        worktrees: false,
+        talk: "team",
+        protectedBranches: "main",
+        tasksAtOnce: 3,
+        reviewRounds: 2,
+        stallMinutes: 20,
+      });
+    } finally {
+      await close(server);
+    }
+  });
+
+  it("the new defaults reach the teams with no restart", async () => {
+    const { server, base } = await boot();
+    try {
+      const agent = await createAgent(base, { name: "Defaults root", persona: "root" });
+      const team = await call(base, "POST", "/hierarchies", {
+        name: "Defaults team",
+        rootAgentId: agent.id,
+      });
+      expect(team.status, team.text).toBe(201);
+      const hierarchies = await libService<{
+        rulesOf(id: string): Promise<{ reviewRounds: number; tasksAtOnce: number }>;
+      }>("harness-agent-hierarchies");
+      expect(await hierarchies.rulesOf(team.body.id)).toMatchObject({
+        reviewRounds: 2,
+        tasksAtOnce: 3,
+      });
+      const saved = await call(base, "PUT", "/agents/settings", {
+        reviewRounds: 4,
+        tasksAtOnce: 7,
+      });
+      expect(saved.status, saved.text).toBe(200);
+      expect(await hierarchies.rulesOf(team.body.id)).toMatchObject({
+        reviewRounds: 4,
+        tasksAtOnce: 7,
+      });
+    } finally {
+      await close(server);
     }
   });
 });
