@@ -46,6 +46,11 @@ export interface OnboardingStepHooks {
    */
   status?(): Signal<OnboardingStepStatus | null>;
   /**
+   * Translation prefix of the wizard buttons (previous, next, submit, saving), or `null` for the default.
+   * @return {Signal<string>} the prefix.
+   */
+  locale?(): Signal<string | null>;
+  /**
    * Where Skip (or the last step's finish) leads.
    * @return {Promise<string>} the address to open.
    */

@@ -141,7 +141,8 @@
         "choose": "Choose",
         "empty": "Choose a folder.",
         "protected": "This folder is protected. Choose the folder of a project.",
-        "notFound": "This folder does not exist, or it is a file."
+        "notFound": "This folder does not exist, or it is a file.",
+        "description": "Optional. You can create a workspace later, on the home screen."
       },
       "name": {
         "label": "Name",

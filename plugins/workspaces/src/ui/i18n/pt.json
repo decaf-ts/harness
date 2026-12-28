@@ -141,7 +141,8 @@
         "choose": "Escolher",
         "empty": "Escolha uma pasta.",
         "protected": "Esta pasta é protegida. Escolha a pasta de um projeto.",
-        "notFound": "Esta pasta não existe ou é um arquivo."
+        "notFound": "Esta pasta não existe ou é um arquivo.",
+        "description": "Opcional. Você pode criar um workspace depois, na tela inicial."
       },
       "name": {
         "label": "Nome",

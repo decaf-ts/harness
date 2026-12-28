@@ -10,10 +10,6 @@
  * start-with-computer state of the person. The end of standard input means
  * close: the process sends itself `SIGTERM`, which `closeOnSignal` turns into
  * an orderly shutdown of turns, commands and the server, and ends with code 0.
- *
- * The shell gives the app's own default global folder and its own record file
- * with `--harness-home-default <path>` and `--harness-home-record <path>`;
- * both travel to the server's home owner as start options.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -21,20 +17,6 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { format } from "node:util";
 
 const here = dirname(fileURLToPath(import.meta.url));
-
-function argument(name) {
-  const index = process.argv.indexOf(name);
-  if (index < 0 || index + 1 >= process.argv.length) return undefined;
-  const value = process.argv[index + 1];
-  return typeof value === "string" && value.trim() ? value.trim() : undefined;
-}
-
-const defaultHome = argument("--harness-home-default");
-const homeRecord = argument("--harness-home-record");
-const harnessHome = {
-  ...(defaultHome ? { defaultHome } : {}),
-  ...(homeRecord ? { configFile: homeRecord } : {}),
-};
 
 // A closed reader (the app died or was killed) must never end the server
 // before its orderly stop runs: swallow stream errors and stop writing once
@@ -120,7 +102,6 @@ try {
     harnessVersion: version,
     enabledPlugins: [...DEFAULT_ENABLED_PLUGINS, SANDBOX_PLUGIN, TERMINAL_PLUGIN],
     ...(pluginsRoot ? { pluginSourceRoots: [pluginsRoot] } : {}),
-    ...(Object.keys(harnessHome).length ? { harnessHome } : {}),
   });
 } catch (error) {
   if (error && typeof error === "object" && typeof error.reason === "string") {

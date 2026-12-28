@@ -106,6 +106,9 @@ export class DcfHarnessWorkspacesOnboardingService {
     };
   });
 
+  /** Translation prefix for the wizard buttons: Start while the folder is empty. */
+  readonly wizardLocale = computed(() => (this.folder().trim() ? "onboarding.wizard" : "onboarding.wizardStart"));
+
   /** Whether the person typed a name of their own; until then the name follows the folder. */
   private nameTyped = false;
   /** Whether the person chose a mode; a late settings load no longer moves it. */
@@ -243,11 +246,6 @@ export class DcfHarnessWorkspacesOnboardingService {
     if (this.busy()) return false;
     const session = this.session;
     const path = this.folder().trim();
-    if (!path) {
-      this.error.set({ key: "onboarding.workspace.folder.empty" });
-      this.focusField("folder");
-      return false;
-    }
     this.busy.set(true);
     this.error.set(null);
     this.workFolderError.set(null);
@@ -271,6 +269,10 @@ export class DcfHarnessWorkspacesOnboardingService {
         return false;
       }
       if (session !== this.session) return false;
+      if (!path) {
+        this.created.set(null);
+        return true;
+      }
       let created: WorkspaceView;
       try {
         const title = this.name().trim();
@@ -299,6 +301,7 @@ export class DcfHarnessWorkspacesOnboardingService {
    * @method
    */
   async leave(): Promise<string> {
+    if (!this.folder().trim()) return "/home";
     const created = this.created();
     if (created) return `/workspace/${encodeURIComponent(created.workspaceId)}`;
     const active = this.page?.activeWorkspaceId?.() ?? null;

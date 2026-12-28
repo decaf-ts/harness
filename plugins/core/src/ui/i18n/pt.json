@@ -37,6 +37,12 @@
     },
     "end": {
       "error": "Não foi possível salvar. Tente de novo."
+    },
+    "wizardStart": {
+      "previous": "Voltar",
+      "next": "Próximo",
+      "submit": "Começar",
+      "saving": "Salvando…"
     }
   },
   "home": {

@@ -115,12 +115,19 @@ function lazyStatus(): Signal<OnboardingStepStatus | null> {
   return computed(() => holder.loaded()?.status() ?? null);
 }
 
+function lazyLocale(): Signal<string> {
+  const injector = inject(Injector);
+  const holder = workspacesStepHolder(injector);
+  void loadWorkspacesStep().catch(() => undefined);
+  return computed(() => holder.loaded()?.wizardLocale() ?? "onboarding.wizard");
+}
+
 function closeWorkspacesStep(): void {
   const holder = workspacesStepHolder(inject(Injector));
   holder.loaded()?.closed();
 }
 
-/** Step of the onboarding window that creates the first workspace; it may be skipped. */
+/** Step of the onboarding window that creates the first workspace. */
 @panel({
   id: "workspaces.onboarding",
   pluginId: "workspaces",
@@ -129,7 +136,6 @@ function closeWorkspacesStep(): void {
   description: "onboarding.workspace.description",
   order: 30,
   component: "OnboardingComponent",
-  props: { skippable: true },
 })
 export class WorkspacesOnboardingPanel {
   static readonly components = {
@@ -139,6 +145,7 @@ export class WorkspacesOnboardingPanel {
   static readonly hooks: OnboardingStepHooks = {
     complete: () => loadWorkspacesStep().then((service) => service.complete()),
     status: () => lazyStatus(),
+    locale: () => lazyLocale(),
     leave: () => loadWorkspacesStep().then((service) => service.leave()),
     closed: () => closeWorkspacesStep(),
   };

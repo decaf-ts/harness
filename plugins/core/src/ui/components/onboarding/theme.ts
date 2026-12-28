@@ -47,11 +47,11 @@ export interface IHarnessOnboardingTheme {
 
 /** Class map of the onboarding window. */
 export const harnessOnboardingTheme = {
-  page: "dcf-palette-dark fixed inset-0 overflow-y-auto bg-[var(--dcf-harness-bg)] text-[var(--dcf-harness-fg)] [color-scheme:dark]",
+  page: "dcf-palette-dark fixed inset-0 overflow-y-auto bg-[var(--dcf-harness-bg)] text-[var(--dcf-harness-fg)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [color-scheme:dark]",
   pageInner:
-    "flex min-h-dvh flex-col items-center px-4 py-8 [@media(min-width:640px)_and_(min-height:900px)]:justify-center",
+    "flex min-h-full flex-col items-center px-4 py-8 [@media(min-width:640px)_and_(min-height:900px)]:justify-center",
   pageColumn:
-    "flex w-full flex-col items-center gap-4 [@media(min-width:640px)_and_(min-height:900px)]:min-h-[52.25rem] [@media(min-width:2400px)]:min-h-[58rem]!",
+    "flex w-full flex-col items-center gap-4 [@media(min-width:640px)_and_(min-height:900px)]:min-h-[52.25rem] [@media(min-width:2400px)_and_(min-height:992px)]:min-h-[58rem]!",
   brand:
     "m-0 mb-7 flex flex-col items-center justify-center gap-3 text-[var(--dcf-harness-fg)] [@media(max-height:880px)]:flex-row [@media(max-height:880px)]:gap-2",
   brandLogo: "size-14 shrink-0 [@media(max-height:880px)]:size-8",

@@ -73,6 +73,8 @@ export class DcfHarnessWorkspacesOnboardingComponent {
   readonly folderInputId = `dcf-harness-workspaces-onboarding-folder-${generateRandomValue()}`;
   /** Id of the error line under the folder field. */
   readonly folderErrorId = `dcf-harness-workspaces-onboarding-folder-error-${generateRandomValue()}`;
+  /** Id of the helper line under the folder field. */
+  readonly folderHintId = `dcf-harness-workspaces-onboarding-folder-hint-${generateRandomValue()}`;
   /** Id of the name input, shared with its label. */
   readonly nameInputId = `dcf-harness-workspaces-onboarding-name-${generateRandomValue()}`;
   /** Id of the approval mode select, shared with its label. */

@@ -156,6 +156,14 @@ export class DcfHarnessOnboardingComponent implements OnInit {
   );
   /** Theme of the wizard for the page shown. */
   protected readonly wizardTheme = computed(() => onboardingWizardTheme(this.onboarding.page()));
+  /** Translation prefix of the wizard button labels, as the step configures it. */
+  protected readonly wizardLocale = computed(() => {
+    const step = this.current();
+    const hooks = step?.hooks;
+    const injector = step?.panel.injector;
+    if (!hooks?.locale || !injector) return "onboarding.wizard";
+    return runInInjectionContext(injector, () => hooks.locale!()()) ?? "onboarding.wizard";
+  });
   /** One empty form group per page: the wizard validates it and the steps validate themselves. */
   protected readonly parentForm = computed(
     () => new FormArray(this.steps().map(() => new FormGroup({})))
