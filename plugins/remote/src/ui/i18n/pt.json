@@ -95,7 +95,9 @@
       "copied": "Copiado",
       "requestCount": "{{count}} à espera",
       "admitCode": "Admitir com este código",
-      "requestsFull": "A lista de espera está cheia. Use o código QR para entrar: tem uma forma própria."
+      "requestsFull": "A lista de espera está cheia. Use o código QR para entrar: tem uma forma própria.",
+      "changeTitle": "Mudar as definições do controle remoto?",
+      "changeNotice": "O controle remoto está ligado. Mudar isto fecha o controle e tira todos os dispositivos."
     },
     "qr": {
       "title": "Conexão",

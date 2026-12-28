@@ -1927,13 +1927,17 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
       const logText = readFileSync(cloudflaredFake.log, "utf8");
       expect(logText).not.toContain(token);
 
-      // Saving another domain closes the stored open flag; what runs goes on until stopped.
+      // Saving another domain closes remote control at once and puts every device out.
+      const beforeChange = await state();
+      const deviceCount = (beforeChange.devices as unknown[]).length;
+      expect(deviceCount).toBeGreaterThanOrEqual(0);
       const changed = await mainJson("PUT", "/remote/settings", { hostname: "other.example.com" });
       expect(changed.status).toBe(200);
       expect(changed.body.open).toBe(false);
       const still = await state();
-      expect(still.status).toBe("on");
-      expect(still.address).toBe("https://box.example.com");
+      expect(still.status).toBe("off");
+      expect(still.address).toBeNull();
+      expect(still.devices).toEqual([]);
       await mainJson("POST", "/remote/stop");
 
       // An error line shows no token and no long text.

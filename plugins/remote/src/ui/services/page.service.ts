@@ -129,8 +129,36 @@ export class DcfHarnessRemotePageService {
   save(field: RemoteField, value: unknown): Promise<void> {
     const saved = this.saved();
     if (!saved) return Promise.resolve();
-    this.edit(field, value);
     if (saved[field] === value && !this.queue.busy(QUEUE_KEY)) return Promise.resolve();
+    const closes = field === "way" || field === "tunnel" || field === "hostname";
+    if (closes && this.state()?.status === "on") {
+      return this.confirmChange(field, saved[field], value);
+    }
+    return this.enqueueSave(field, value);
+  }
+
+  /** Asks before a change that closes remote control; Cancel puts the old value back in the field. */
+  private async confirmChange(field: RemoteField, old: unknown, value: unknown): Promise<void> {
+    const yes = await this.confirm(
+      this.text("remote.panel.changeTitle"),
+      this.text("remote.panel.changeNotice")
+    );
+    if (!yes) {
+      this.draft.update((draft) => {
+        if (!(field in draft)) return draft;
+        const next = { ...draft };
+        delete next[field];
+        return next;
+      });
+      return;
+    }
+    this.enqueueSave(field, value);
+  }
+
+  private enqueueSave(field: RemoteField, value: unknown): Promise<void> {
+    const saved = this.saved();
+    if (!saved) return Promise.resolve();
+    this.edit(field, value);
     const patch = {
       [field]: value,
       ...(field === "tunnel" && value === "quick" && saved.hostname ? { hostname: "" } : {}),

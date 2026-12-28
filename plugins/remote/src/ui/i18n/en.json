@@ -95,7 +95,9 @@
       "copied": "Copied",
       "requestCount": "{{count}} waiting",
       "admitCode": "Admit with this code",
-      "requestsFull": "The waiting list is full. Use the QR code to enter: it has a way of its own."
+      "requestsFull": "The waiting list is full. Use the QR code to enter: it has a way of its own.",
+      "changeTitle": "Change remote control settings?",
+      "changeNotice": "Remote control is on. Changing this closes it and puts every device out."
     },
     "qr": {
       "title": "Connection",

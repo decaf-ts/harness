@@ -393,6 +393,39 @@ describe("DcfHarnessRemoteSectionComponent", () => {
     await on.until(() => expect(writeText).toHaveBeenCalledWith("https://quiet-words.trycloudflare.com"));
   });
 
+  it("asks before changing way, tunnel or domain while remote control is on; Cancel puts the old value back and sends nothing", async () => {
+    const { fixture, root, transport, until, confirm } = build([], [], {
+      state: { status: "on", way: "cloudflare", tunnel: "named", address: "https://box.example.test" },
+      settings: {
+        way: "cloudflare",
+        tunnel: "named",
+        hostname: "box.example.test",
+        port: 3085,
+        restore: true,
+        terminal: false,
+        access: "limited",
+      },
+    });
+    await until(() => expect(root.querySelector('[data-testid="remote-setting-hostname"]')).not.toBeNull());
+    const hostname = (): HTMLInputElement => root.querySelector<HTMLInputElement>('input[name="remote-hostname"]')!;
+    confirm.mockResolvedValueOnce(false);
+    hostname().value = "other.example.test";
+    hostname().dispatchEvent(new Event("input", { bubbles: true }));
+    hostname().dispatchEvent(new Event("change", { bubbles: true }));
+    fixture.detectChanges();
+    await until(() => expect(confirm).toHaveBeenCalled());
+    expect(confirm.mock.calls[0][1]).toContain("Remote control is on. Changing this closes it and puts every device out.");
+    expect(transport.saveSettings).not.toHaveBeenCalled();
+    await until(() => expect(hostname().value).toBe("box.example.test"));
+
+    confirm.mockResolvedValueOnce(true);
+    hostname().value = "other.example.test";
+    hostname().dispatchEvent(new Event("input", { bubbles: true }));
+    hostname().dispatchEvent(new Event("change", { bubbles: true }));
+    fixture.detectChanges();
+    await until(() => expect(transport.saveSettings).toHaveBeenCalledWith({ hostname: "other.example.test" }));
+  });
+
   it("draws the empty state when no device has entered", async () => {
     const { root, until } = build();
     await until(() => expect(root.querySelector('[data-testid="remote-empty"]')).not.toBeNull());

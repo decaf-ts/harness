@@ -528,6 +528,20 @@ export class RemoteService extends Service {
     const saved = await this.settingsService().update(patch, ...args);
     this.applySettings(saved);
     this.cloudflaredPresent = undefined;
+    const closes =
+      saved.way !== before.way ||
+      saved.tunnel !== before.tunnel ||
+      String(saved.hostname ?? "") !== String(before.hostname ?? "");
+    if (closes && (this.status === "on" || this.starting || this.running)) {
+      // A change of way, tunnel or domain closes remote control at once and puts every device out.
+      try {
+        await this.stop(...args);
+      } catch {
+        // the state is read again below; the old connection is gone either way
+      }
+      await this.devices().revokeAll(...args).catch(() => undefined);
+      this.applySettings(saved);
+    }
     if (saved.access === "limited" && before.terminal && !saved.terminal) {
       // Turning the terminal switch off cuts the open terminal/other device connections.
       const devices = await this.devices().views(...args);
