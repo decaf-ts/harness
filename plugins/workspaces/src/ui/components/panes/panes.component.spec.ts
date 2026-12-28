@@ -3,7 +3,7 @@
  * @summary Two conversations side by side, with the real services, chats, router and page stack.
  */
 import { Location } from '@angular/common';
-import { EnvironmentInjector, createEnvironmentInjector } from '@angular/core';
+import { EnvironmentInjector, computed, createEnvironmentInjector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { getNgxToast } from '@decaf-ts/for-angular';
 import {
@@ -70,6 +70,26 @@ describe('two conversations side by side', () => {
     ]);
     await focus(0);
     expect(regions().map((region) => region.getAttribute('aria-current'))).toEqual(['true', null]);
+  });
+
+  it('C22b the page signals of the active conversation follow the focus to the other pane', async () => {
+    await openTwo();
+    const active = computed(() => app.page.activeSessionId());
+    expect(active()).toBe('b');
+    await app.panes.focusPane(0);
+    await app.settle();
+    expect(active()).toBe('a');
+  });
+
+  it('C22c the page signals of the active conversation follow closing the focused pane', async () => {
+    await app.open('/workspace/w1?sessionId=a');
+    await app.page.openSplit('a');
+    await app.settle();
+    const active = computed(() => app.page.activeSessionId());
+    expect(active()).toBe('a');
+    await app.page.closePane(1);
+    await app.settle();
+    expect(active()).toBeNull();
   });
 
   it('C23 the other heading keeps 4.5 to 1', () => {
