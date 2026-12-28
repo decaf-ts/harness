@@ -17,7 +17,8 @@ Workspace, and the same conversation as a search result.
 - Clicking the row calls `handleSelectSession` of `DcfHarnessWorkspacesListStore` (an archived row says it cannot
   be opened instead). The menu button toggles the row menu and asks the store for the applications of this computer
   when a menu opens for the first time; its rows come from `conversation-menu` through `conversationMenu` of the
-  store (Open in with New window and the installed applications, Pin/Unpin, Mark as unread/read, Rename, Fork,
+  store (Open in with New window, Split view and the installed applications; Split view at the first level with the
+  key S, also inside Open in there without the key; Pin/Unpin, Mark as unread/read, Rename, Fork,
   Export, Archive and, while the workspace setting `deleteConversations` is on, Delete; an archived row has Rename,
   Export, Unarchive and Delete). Every row carries its key.
 - The host element is `display: contents`, so the row is laid out exactly as it was inside the list.

@@ -102,6 +102,7 @@ See [plugin loading modes](../../workdocs/plugin-loading-modes.md) and the
 The Workspace page draws one or two panes with `DcfHarnessWorkspacesPanesComponent`; each pane has its own `DcfHarnessConversationService`, and `DcfHarnessPanesService` owns the rest:
 
 - **Address** (`split`, `splitWorkspace`): `goTo` of a pane and what opens or closes one end in one writer, which gives back its failure. `workspaceChanged` writes no address.
+- **Each chat in its pane**: with two panes the body of each pane is positioned (`relative`), so the absolutely placed chat (`[data-testid="workspace-chat"]` of `global.scss`) fills its own pane and not the whole page. The menu of a conversation has Split view at the first level with the key `S`, and again inside Open in without the key.
 - **Rest**: the pane with the focus always has its objects. The other has them while the page is on screen and has room for two; otherwise it is only its address, follows nothing and asks nothing. The component only tells whether there is room.
 - **What is not sent** is kept before a pane rests, closes, or is drawn again on the page of another workspace (`suspend`). The chat of a pane is not made again when the other opens or closes.
 - **A conversation or a workspace that is gone** goes once to the panes (`forgetSession`, `forgetWorkspace`), never to each conversation. With two, its pane closes, also at rest, and what was not sent goes to the new conversation of that workspace, with a notice.

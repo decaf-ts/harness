@@ -29,6 +29,26 @@ describe('conversation split menu', () => {
     expect(conversationMenu(row({ archived: true }), calls, { canDelete: false, openInApps: [] }).some((entry) => entry.id === 'open-in')).toBe(false);
   });
 
+  it('Split view is in the menu and in Open in, and the key S opens it once', () => {
+    const calls = actions();
+    const target = row();
+    const menu = conversationMenu(target, calls, { canDelete: false, openInApps: [] });
+    const ids = menu.map((entry) => entry.id);
+    expect(ids.slice(0, 2)).toEqual(['open-in', 'split']);
+    const top = menu.find((entry) => entry.id === 'split')! as IHarnessListMenuItem;
+    expect([top.label, top.key, top.icon]).toEqual(['harness.sessionsList.session.splitView', 'S', 'layout-columns']);
+    const openIn = menu.find((entry) => entry.id === 'open-in')! as IHarnessListMenuItem;
+    const child = openIn.children!.find((entry) => entry.id === 'split')! as IHarnessListMenuItem;
+    expect(child.key).toBeUndefined();
+    const withKey = menu.filter((entry) => entry.key?.toLowerCase() === 's');
+    expect(withKey).toEqual([top]);
+    withKey[0].run?.();
+    expect(calls.split).toHaveBeenCalledExactlyOnceWith(target);
+    const noSplit = conversationMenu(target, { ...calls, split: undefined }, { canDelete: false, openInApps: [] });
+    expect(noSplit.some((entry) => entry.id === 'split')).toBe(false);
+    expect(noSplit.find((entry) => entry.id === 'open-in')!.children!.some((entry) => entry.id === 'split')).toBe(false);
+  });
+
   it('F5 hides New window only in the desktop application', () => {
     const calls = actions();
     const target = row();

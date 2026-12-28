@@ -100,6 +100,18 @@ describe('two conversations side by side', () => {
     }
   });
 
+  it('C25b in two panes each chat fills its own pane', async () => {
+    await openTwo();
+    expect(regions()).toHaveLength(2);
+    for (const region of regions()) {
+      const chat = region.querySelector('[data-testid="workspace-chat"]');
+      expect(chat).not.toBeNull();
+      let holder: HTMLElement | null = chat!.parentElement;
+      while (holder && holder !== region && !holder.classList.contains('relative')) holder = holder.parentElement;
+      expect(holder && holder !== region).toBe(true);
+    }
+  });
+
   describe('the width', () => {
     /** Part of the width each pane asks for. */
     const shares = () => regions().map((region) => Math.round(Number(region.style.flexGrow) * 10) / 10);

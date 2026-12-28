@@ -259,6 +259,7 @@ describe("DcfHarnessWorkspacesRowComponent", () => {
     const rows = menuRows(fixture);
     expect(rows.map((entry) => entry.dataset["row"])).toEqual([
       "open-in",
+      "split",
       "pin",
       "unread",
       "rename",
@@ -269,6 +270,7 @@ describe("DcfHarnessWorkspacesRowComponent", () => {
     ]);
     expect(rows.map((entry) => entry.getAttribute("aria-keyshortcuts"))).toEqual([
       "O",
+      "S",
       "P",
       "U",
       "R",
@@ -278,10 +280,11 @@ describe("DcfHarnessWorkspacesRowComponent", () => {
       "D",
     ]);
     expect(rows[0].textContent).toContain("harness.sessionsList.session.openIn");
-    expect(rows[1].textContent).toContain("harness.sessionsList.session.pin");
-    expect(rows[2].textContent).toContain("harness.sessionsList.session.markUnread");
-    expect(rows[6].textContent).toContain("harness.sessionsList.session.archive");
-    expect(rows[7].textContent).toContain("harness.sessionsList.session.delete");
+    expect(rows[1].textContent).toContain("harness.sessionsList.session.splitView");
+    expect(rows[2].textContent).toContain("harness.sessionsList.session.pin");
+    expect(rows[3].textContent).toContain("harness.sessionsList.session.markUnread");
+    expect(rows[7].textContent).toContain("harness.sessionsList.session.archive");
+    expect(rows[8].textContent).toContain("harness.sessionsList.session.delete");
 
     fixture.componentInstance.row.set(
       row({ sessionId: "s-archived", archived: true, title: "Archived task" })
@@ -376,7 +379,7 @@ describe("DcfHarnessWorkspacesRowComponent", () => {
     openMenu(fixture);
     await settle();
     const ids = fixture.componentInstance.store.conversationMenu(row()).map((entry) => entry.id);
-    expect(ids).toEqual(["open-in", "pin", "unread", "rename", "fork", "export", "archive"]);
+    expect(ids).toEqual(["open-in", "split", "pin", "unread", "rename", "fork", "export", "archive"]);
     const children = fixture.componentInstance.store
       .conversationMenu(row())
       .find((entry) => entry.id === "open-in")!

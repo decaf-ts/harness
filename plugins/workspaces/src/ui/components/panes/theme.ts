@@ -30,5 +30,6 @@ export const harnessWorkspacesPanesTheme = {
   action:
     'inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-[var(--dcf-harness-fg-muted)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-1 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   divider: 'relative z-10 w-px shrink-0 bg-[var(--dcf-harness-color-border)]',
-  body: 'min-h-0 min-w-0 flex-1 overflow-hidden',
+  // Positioned so the absolutely placed chat of a pane fills that pane alone, never the whole page.
+  body: 'relative min-h-0 min-w-0 flex-1 overflow-hidden',
 } as const satisfies IHarnessWorkspacesPanesTheme;
