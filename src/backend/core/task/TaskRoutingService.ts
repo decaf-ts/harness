@@ -12,6 +12,7 @@ import type {
   TaskRouteView,
   TaskView,
 } from "./types";
+import type { TaskFlowService } from "./TaskFlowService";
 
 const MAX_CONTEXT_CHARS = 8_000;
 const MAX_PROMPT_CHARS = 20_000;
@@ -148,6 +149,8 @@ export interface TaskRoutingDependencies {
   workflows?: TaskRoutingWorkflows;
   sessions?: TaskRoutingSessions;
   sessionLog?: TaskRoutingSessionLog;
+  /** Task flow that starts the run of an agent route, when wired. */
+  flow?: Pick<TaskFlowService, "start">;
 }
 
 function requiredText(
@@ -382,7 +385,6 @@ export class TaskRoutingService {
         120
       );
       const profiles = requireDependency(this.deps.profiles, "agent profile");
-      const agentic = requireDependency(this.deps.agentic, "agentic run");
       try {
         await profiles.runtimeOf(agentProfileId, undefined, undefined, ...args);
       } catch (error: unknown) {
@@ -416,6 +418,37 @@ export class TaskRoutingService {
           this.taskContext(current),
         MAX_PROMPT_CHARS
       );
+      if (this.deps.flow && request.wait !== true) {
+        const force =
+          Boolean(request.force) ||
+          Boolean(current.workflowId) ||
+          Boolean(
+            current.agentProfileId &&
+              current.agentProfileId !== agentProfileId
+          );
+        await this.deps.tasks.setRoute(
+          current.id,
+          { agentProfileId, workflowId: null },
+          ...args
+        );
+        const started = await this.deps.flow.start(
+          current.id,
+          {
+            by: "person",
+            ...(request.approve ? { approve: request.approve } : {}),
+            force,
+          },
+          ...args
+        );
+        const runStatus = await this.runStatus("agent", started, ...args);
+        return this.view(started, "agent", "routed", {
+          agentProfileId,
+          runId: started.runId,
+          sessionId: started.sessionId,
+          runStatus,
+        });
+      }
+      const agentic = requireDependency(this.deps.agentic, "agentic run");
       const run = await agentic.start(
         {
           rootAgentId: agentProfileId,

@@ -15,6 +15,13 @@ export const AGENTIC_RUN_START_EVENT = "agentic/run-start";
  */
 export const AGENTIC_RUN_END_EVENT = "agentic/run-end";
 /**
+ * @description Session event emitted when a finished or cut run gets another turn.
+ * @const AGENTIC_RUN_CONTINUE_EVENT
+ * @category Agentic
+ * @memberOf module:harness/core/agentic
+ */
+export const AGENTIC_RUN_CONTINUE_EVENT = "agentic/run-continue";
+/**
  * @description Event recording that a session belongs to an agentic run.
  * @const AGENTIC_SESSION_EVENT
  * @category Agentic
@@ -98,6 +105,10 @@ export function registerAgenticEventTypes(
     registry.register({
       type: AGENTIC_RUN_END_EVENT,
       description: "An agentic Studio run reached a terminal state",
+    }),
+    registry.register({
+      type: AGENTIC_RUN_CONTINUE_EVENT,
+      description: "An agentic Studio run got another turn",
     }),
     registry.register({
       type: AGENTIC_SESSION_EVENT,

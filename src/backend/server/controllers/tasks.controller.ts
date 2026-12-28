@@ -12,17 +12,25 @@ import {
 } from "@nestjs/common";
 import { DecafRequestContext, expose } from "@decaf-ts/for-nest";
 import { Service } from "@decaf-ts/core";
+import { InternalError } from "@decaf-ts/db-decorators";
+import {
+  remoteVisitorIsLimited,
+  remoteVisitorOf,
+  type ApprovalAccessHeaders,
+} from "@decaf-ts/harness-plugin-sdk/shared";
 import { TaskService } from "../../core/task/TaskService";
+import { TaskFlowService } from "../../core/task/TaskFlowService";
 import { TaskRoutingService } from "../../core/task/TaskRoutingService";
 import { TaskMessage } from "../../core/task/models";
 import { TaskError } from "../../core/task/errors";
-import type { ApprovalAccessHeaders } from "@decaf-ts/harness-plugin-sdk/shared";
+import type { InteractionService } from "../../core/interaction/InteractionService";
 import { personCheck } from "../auth/approval-access";
 import type {
   CreateTaskRequest,
   DecomposeRequest,
   RouteTaskRequest,
   TaskStatus,
+  TaskView,
   UpdateTaskRequest,
 } from "../../core/task/types";
 
@@ -85,6 +93,48 @@ function tasks(): TaskService {
   return Service.get<TaskService>("harness-tasks");
 }
 
+function flow(): TaskFlowService {
+  return Service.get<TaskFlowService>("harness-task-flow");
+}
+
+const COMPUTER_ONLY_STATUSES: readonly TaskStatus[] = [
+  "in_progress",
+  "done",
+  "cancelled",
+];
+
+/** Refuses a limited remote device a status that stays on the computer. */
+function assertTasksComputerOnly(
+  headers?: ApprovalAccessHeaders,
+  status?: TaskStatus
+): void {
+  if (status && !COMPUTER_ONLY_STATUSES.includes(status)) return;
+  const visitor = remoteVisitorOf({
+    headers: (headers ?? {}) as Record<string | symbol, unknown>,
+  });
+  if (remoteVisitorIsLimited(visitor)) {
+    throw new InternalError(
+      "This route is not open to a remote device",
+      "ComputerOnlyError",
+      403
+    );
+  }
+}
+
+/** Adds whether a tool approval of the conversation of the task waits for a person. */
+function withApprovalWaiting(task: TaskView): TaskView {
+  if (!task.sessionId) return { ...task, approvalWaiting: false };
+  let waiting: boolean;
+  try {
+    waiting = Service.get<InteractionService>("harness-interactions")
+      .answerable(task.sessionId)
+      .some((item) => item.kind === "approval");
+  } catch {
+    waiting = false;
+  }
+  return { ...task, approvalWaiting: waiting };
+}
+
 /**
  * @description REST surface for the task board engine.
  * @summary Mounted at `/tasks`. Exposes create/list/patch plus the decomposition
@@ -104,14 +154,14 @@ export class TaskController {
    * @description List tasks filtered by status, project, workspace, parent, or source.
    */
   @Get()
-  list(
+  async list(
     @Query("status") status?: string,
     @Query("projectId") projectId?: string,
     @Query("workspaceId") workspaceId?: string,
     @Query("parentId") parentId?: string,
     @Query("source") source?: string
   ) {
-    return tasks().list(
+    const listed = await tasks().list(
       {
         status: status as TaskStatus | undefined,
         projectId,
@@ -121,16 +171,19 @@ export class TaskController {
       },
       this.context
     );
+    return listed.map(withApprovalWaiting);
   }
 
   /**
    * @description Create a task.
    */
   @Post()
-  create(@Body() body: CreateTaskRequest) {
-    return tasks().create(
-      pick<CreateTaskRequest>(body, CREATE_TASK_FIELDS),
-      this.context
+  async create(@Body() body: CreateTaskRequest) {
+    return withApprovalWaiting(
+      await tasks().create(
+        pick<CreateTaskRequest>(body, CREATE_TASK_FIELDS),
+        this.context
+      )
     );
   }
 
@@ -138,8 +191,8 @@ export class TaskController {
    * @description Read one task.
    */
   @Get(":id")
-  get(@Param("id") id: string) {
-    return tasks().get(id, this.context);
+  async get(@Param("id") id: string) {
+    return withApprovalWaiting(await tasks().get(id, this.context));
   }
 
   /**
@@ -176,15 +229,36 @@ export class TaskController {
   }
 
   /**
-   * @description Patch mutable task fields; a changed status goes through the transition gate.
+   * @description Patch mutable task fields; a changed status goes through the flow.
    */
   @Patch(":id")
-  update(@Param("id") id: string, @Body() body: UpdateTaskRequest) {
-    return tasks().update(
-      id,
-      pick<UpdateTaskRequest>(body, UPDATE_TASK_FIELDS),
-      this.context
-    );
+  async update(
+    @Param("id") id: string,
+    @Body() body: UpdateTaskRequest,
+    @Headers() headers?: ApprovalAccessHeaders
+  ) {
+    const patch = pick<UpdateTaskRequest>(body, UPDATE_TASK_FIELDS);
+    const target = patch.status;
+    delete patch.status;
+    const current = await tasks().get(id, this.context);
+    if (target && target !== current.status) {
+      assertTasksComputerOnly(headers, target);
+    }
+    let updated: TaskView | undefined;
+    if (Object.keys(patch).length > 0) {
+      updated = await tasks().update(id, patch, this.context);
+    }
+    if (target && target !== current.status) {
+      return withApprovalWaiting(
+        await flow().move(
+          id,
+          target,
+          { by: "person", approve: personCheck(headers) },
+          this.context
+        )
+      );
+    }
+    return withApprovalWaiting(updated ?? current);
   }
 
   /**
@@ -226,19 +300,117 @@ export class TaskController {
    * @description Decompose a task into child tasks linked by `parentId`.
    */
   @Post(":id/decompose")
-  decompose(@Param("id") id: string, @Body() body: DecomposeRequest) {
-    return tasks().decompose(id, body, this.context);
+  async decompose(@Param("id") id: string, @Body() body: DecomposeRequest) {
+    return (await tasks().decompose(id, body, this.context)).map(
+      withApprovalWaiting
+    );
   }
 
   /**
-   * @description Apply a validated status transition.
+   * @description Start the agent of a task, or continue the conversation of its run.
+   */
+  @Post(":id/start")
+  async start(
+    @Param("id") id: string,
+    @Body() body: { force?: boolean },
+    @Headers() headers?: ApprovalAccessHeaders
+  ) {
+    assertTasksComputerOnly(headers);
+    return withApprovalWaiting(
+      await flow().start(
+        id,
+        {
+          by: "person",
+          approve: personCheck(headers),
+          ...(body?.force ? { force: true } : {}),
+        },
+        this.context
+      )
+    );
+  }
+
+  /**
+   * @description Cancel a task, its run and the open tasks below it.
+   */
+  @Post(":id/cancel")
+  async cancel(
+    @Param("id") id: string,
+    @Body() body: { reason?: string },
+    @Headers() headers?: ApprovalAccessHeaders
+  ) {
+    assertTasksComputerOnly(headers);
+    return withApprovalWaiting(
+      await flow().cancel(
+        id,
+        {
+          by: "person",
+          approve: personCheck(headers),
+          ...(body?.reason ? { reason: body.reason } : {}),
+        },
+        this.context
+      )
+    );
+  }
+
+  /**
+   * @description Try a blocked or reviewed task again.
+   */
+  @Post(":id/retry")
+  async retry(
+    @Param("id") id: string,
+    @Headers() headers?: ApprovalAccessHeaders
+  ) {
+    assertTasksComputerOnly(headers);
+    return withApprovalWaiting(
+      await flow().retry(
+        id,
+        { by: "person", approve: personCheck(headers) },
+        this.context
+      )
+    );
+  }
+
+  /**
+   * @description Approve a task in review.
+   */
+  @Post(":id/approve")
+  async approve(
+    @Param("id") id: string,
+    @Body() body: { note?: string },
+    @Headers() headers?: ApprovalAccessHeaders
+  ) {
+    assertTasksComputerOnly(headers);
+    return withApprovalWaiting(
+      await flow().approve(
+        id,
+        {
+          by: "person",
+          approve: personCheck(headers),
+          ...(body?.note ? { note: body.note } : {}),
+        },
+        this.context
+      )
+    );
+  }
+
+  /**
+   * @description Apply a validated status transition through the task flow.
    */
   @Post(":id/transition")
-  transition(@Param("id") id: string, @Body() body: { status?: TaskStatus }) {
-    return tasks().transition(
-      id,
-      (body?.status ?? "todo") as TaskStatus,
-      this.context
+  async transition(
+    @Param("id") id: string,
+    @Body() body: { status?: TaskStatus },
+    @Headers() headers?: ApprovalAccessHeaders
+  ) {
+    const target = (body?.status ?? "todo") as TaskStatus;
+    assertTasksComputerOnly(headers, target);
+    return withApprovalWaiting(
+      await flow().move(
+        id,
+        target,
+        { by: "person", approve: personCheck(headers) },
+        this.context
+      )
     );
   }
 
@@ -254,14 +426,16 @@ export class TaskController {
    * @description Replace the dependencies of a task, rejecting cycles.
    */
   @Post(":id/dependencies")
-  setDependencies(
+  async setDependencies(
     @Param("id") id: string,
     @Body() body: { dependsOnTaskIds?: string[] }
   ) {
-    return tasks().setDependencies(
-      id,
-      body?.dependsOnTaskIds ?? [],
-      this.context
-    );
+    return (
+      await tasks().setDependencies(
+        id,
+        body?.dependsOnTaskIds ?? [],
+        this.context
+      )
+    ).map(withApprovalWaiting);
   }
 }

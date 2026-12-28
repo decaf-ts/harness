@@ -221,6 +221,63 @@ export class HarnessUiApi {
   }
 
   /**
+   * @description Start the agent of a task, or continue the conversation of its run.
+   * @param {string} id - the task id.
+   * @param {HarnessApprovalHeaders} [approval] - human approval headers for a wide agent.
+   * @return {Observable<TaskView>} the started task.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  startTask(id: string, approval?: HarnessApprovalHeaders): Observable<TaskView> {
+    return this.http.post<TaskView>(
+      this.url(`/tasks/${encodeURIComponent(id)}/start`),
+      {},
+      this.approvalOptions(approval)
+    );
+  }
+
+  /**
+   * @description Cancel a task, its run and the open tasks below it.
+   * @param {string} id - the task id.
+   * @param {string} [reason] - why it was cancelled.
+   * @return {Observable<TaskView>} the cancelled task.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  cancelTask(id: string, reason?: string): Observable<TaskView> {
+    return this.http.post<TaskView>(
+      this.url(`/tasks/${encodeURIComponent(id)}/cancel`),
+      reason ? { reason } : {}
+    );
+  }
+
+  /**
+   * @description Try a blocked or reviewed task again.
+   * @param {string} id - the task id.
+   * @return {Observable<TaskView>} the retried task.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  retryTask(id: string): Observable<TaskView> {
+    return this.http.post<TaskView>(this.url(`/tasks/${encodeURIComponent(id)}/retry`), {});
+  }
+
+  /**
+   * @description Approve a task in review.
+   * @param {string} id - the task id.
+   * @param {string} [note] - optional note of the person.
+   * @return {Observable<TaskView>} the approved task.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  approveTask(id: string, note?: string): Observable<TaskView> {
+    return this.http.post<TaskView>(
+      this.url(`/tasks/${encodeURIComponent(id)}/approve`),
+      note ? { note } : {}
+    );
+  }
+
+  /**
    * @description Read the current route of a task.
    * @param {string} id - the task id.
    * @return {Observable<TaskRouteCurrentView>} the task and its route target.

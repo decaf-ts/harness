@@ -14,6 +14,7 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  EnvironmentInjector,
   computed,
   effect,
   inject,
@@ -24,7 +25,7 @@ import {
 } from "@angular/core";
 import { NgStyle } from "@angular/common";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
-import { firstValueFrom } from "rxjs";
+import { firstValueFrom, type Observable } from "rxjs";
 import { Router, ActivatedRoute } from "@angular/router";
 import { TranslateService } from "@ngx-translate/core";
 import {
@@ -54,12 +55,15 @@ import type { BoardSourceDescriptor, BoardView, TaskPriority, TaskRouteView, Tas
 import { BOARD_UPDATES } from "@decaf-ts/harness/shared";
 import type { AgentProfileView } from "@decaf-ts/harness/shared";
 import { DcfHarnessBoardNewTaskComponent } from "../new-task/new-task.component";
+import { HARNESS_BOARD_CONFIRM } from "../../helpers/confirm";
 import type { IHarnessBoardPageTheme } from "./theme";
 import { harnessBoardPageTheme } from "./theme";
 
 interface TransitionAction {
-  readonly status: TaskStatus;
+  readonly kind: "move" | "approve" | "retry";
+  readonly name: string;
   readonly labelKey: string;
+  readonly status?: TaskStatus;
 }
 
 interface BoardActivity {
@@ -82,13 +86,44 @@ interface TaskCost {
 }
 
 const NEXT_ACTIONS: Partial<Record<TaskStatus, TransitionAction[]>> = {
-  backlog: [{ status: "todo", labelKey: "harness.board.action.start" }],
-  todo: [{ status: "in_progress", labelKey: "harness.board.action.run" }],
-  blocked: [{ status: "in_progress", labelKey: "harness.board.action.resume" }],
-  in_progress: [
-    { status: "in_review", labelKey: "harness.board.action.review" },
+  backlog: [
+    {
+      kind: "move",
+      name: "todo",
+      status: "todo",
+      labelKey: "harness.board.action.start",
+    },
   ],
-  in_review: [{ status: "done", labelKey: "harness.board.action.done" }],
+  todo: [
+    {
+      kind: "move",
+      name: "in_progress",
+      status: "in_progress",
+      labelKey: "harness.board.action.run",
+    },
+  ],
+  blocked: [
+    {
+      kind: "retry",
+      name: "retry",
+      labelKey: "harness.board.action.retry",
+    },
+  ],
+  in_progress: [
+    {
+      kind: "move",
+      name: "in_review",
+      status: "in_review",
+      labelKey: "harness.board.action.review",
+    },
+  ],
+  in_review: [
+    {
+      kind: "approve",
+      name: "approve",
+      labelKey: "harness.board.action.approve",
+    },
+  ],
 };
 
 /**
@@ -133,6 +168,8 @@ export class HarnessBoardPage implements IDecafComponent {
   /** Theme slots of the board page. */
   readonly theme: IHarnessBoardPageTheme = harnessBoardPageTheme;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(EnvironmentInjector);
+  private readonly confirmBoard = inject(HARNESS_BOARD_CONFIRM);
   private readonly mediaService = inject(NgxMediaService);
   private readonly api = inject(HarnessUiApi);
   /** The shared approval question flow for a wide route. */
@@ -232,6 +269,12 @@ export class HarnessBoardPage implements IDecafComponent {
   readonly nextActions = computed<readonly TransitionAction[]>(() => {
     const task = this.selectedTask();
     return task ? (NEXT_ACTIONS[task.status] ?? []) : [];
+  });
+
+  /** Cancel is offered in every open status. */
+  readonly canCancel = computed(() => {
+    const task = this.selectedTask();
+    return Boolean(task && task.status !== "done" && task.status !== "cancelled");
   });
 
   /** Options of the drawer agent select: the placeholder entry plus one per agent profile. */
@@ -617,6 +660,26 @@ export class HarnessBoardPage implements IDecafComponent {
   }
 
   /**
+   * @description For whom or for what a task waits.
+   * @param {TaskView} task - the task.
+   * @return {string|null} the waiting key of `harness.board.waiting.*`, or `null`.
+   */
+  waitingKey(task: TaskView): string | null {
+    if (task.approvalWaiting) return "approval";
+    return task.waiting?.on ?? null;
+  }
+
+  /**
+   * @description Display text of for whom or for what a task waits.
+   * @param {TaskView} task - the task.
+   * @return {string} the translated waiting text, empty when the task does not wait.
+   */
+  waitingText(task: TaskView): string {
+    const key = this.waitingKey(task);
+    return key ? this.translate.instant(`harness.board.waiting.${key}`) : "";
+  }
+
+  /**
    * @description Record the scope chosen in the board scope select.
    * @param {unknown} value - the library select event detail (`{ value }`) or bare value.
    * @return {void}
@@ -915,12 +978,83 @@ export class HarnessBoardPage implements IDecafComponent {
       });
   }
 
+  /**
+   * @description Move a task to a status; to In progress it starts its agent through the flow.
+   * @param {TaskView} task - the task.
+   * @param {TaskStatus} status - the target status.
+   * @return {void}
+   */
   transition(task: TaskView, status: TaskStatus): void {
+    if (status === "in_progress") {
+      this.requestStart(task);
+      return;
+    }
+    this.writeTask(() => this.api.transitionTask(task.id, status));
+  }
+
+  /**
+   * @description Run the drawer action chosen for a task.
+   * @param {TaskView} task - the task.
+   * @param {TransitionAction} action - the action to run.
+   * @return {void}
+   */
+  runAction(task: TaskView, action: TransitionAction): void {
+    if (action.kind === "approve") {
+      this.writeTask(() => this.api.approveTask(task.id));
+      return;
+    }
+    if (action.kind === "retry") {
+      this.writeTask(() => this.api.retryTask(task.id));
+      return;
+    }
+    if (action.status) this.transition(task, action.status);
+  }
+
+  /**
+   * @description Ask before cancelling a task, then cancel it.
+   * @param {TaskView} task - the task.
+   * @return {Promise<void>}
+   */
+  async askCancel(task: TaskView): Promise<void> {
+    if (this.busy()) return;
+    if (!(await this.confirmBoard(this.translate, this.injector))) return;
+    this.writeTask(() => this.api.cancelTask(task.id));
+  }
+
+  /** Starts a task through the flow, asking for approval when the server asks for it. */
+  private requestStart(task: TaskView): void {
     if (this.busy()) return;
     this.busy.set(true);
     this.actionError.set(null);
-    this.api
-      .transitionTask(task.id, status)
+    const approval = this.approval.headers();
+    const request =
+      approval.pin || approval.token
+        ? this.api.startTask(task.id, approval)
+        : this.api.startTask(task.id);
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.busy.set(false);
+        this.reload();
+      },
+      error: (error: unknown) => {
+        this.busy.set(false);
+        this.actionError.set(harnessErrorMessage(error));
+        this.reload();
+        void this.approval.request(
+          error,
+          () => firstValueFrom(this.api.approvalAccess()),
+          () => this.requestStart(task)
+        );
+      },
+    });
+  }
+
+  /** Sends one task write and reloads the board on the answer. */
+  private writeTask(run: () => Observable<unknown>): void {
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.actionError.set(null);
+    run()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {

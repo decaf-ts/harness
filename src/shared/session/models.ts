@@ -256,6 +256,11 @@ export class Session extends Model {
    */
   @prop()
   agentRevision?: number;
+
+  /** Task whose agent works in this conversation */
+  @prop()
+  @column()
+  taskId?: string;
 }
 
 /**

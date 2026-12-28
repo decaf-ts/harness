@@ -42,6 +42,7 @@ const SERVICE_KEYS = [
   "IntegrationBindingService",
   "TaskService",
   "TaskDependencyService",
+  "TaskMessageService",
   "AgentProfileService",
 ] as const;
 

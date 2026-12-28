@@ -157,6 +157,14 @@
                 >
                   {{ statusLabel($any(task)) }}
                 </span>
+                @if (waitingKey($any(task))) {
+                  <ngx-decaf-badge
+                    color="warning"
+                    size="small"
+                    data-testid="board-card-waiting"
+                    [content]="waitingText($any(task))"
+                  ></ngx-decaf-badge>
+                }
                 @if (costForTask($any(task)); as cost) {
                   <span [class]="theme.pillCost">{{ cost }}</span>
                 }
@@ -198,6 +206,18 @@
             </ngx-decaf-button>
           </div>
           <h2 [class]="theme.drawerTitle">{{ task.title }}</h2>
+          @if (waitingKey(task)) {
+            <div [class]="theme.drawerSection" data-testid="board-drawer-waiting">
+              <ngx-decaf-badge
+                color="warning"
+                size="small"
+                [content]="waitingText(task)"
+              ></ngx-decaf-badge>
+              @if (task.waiting?.why) {
+                <p [class]="theme.drawerText">{{ task.waiting?.why }}</p>
+              }
+            </div>
+          }
           <p [class]="theme.drawerMeta">
             <span>{{ 'harness.board.status.' + task.status | translate }}</span>
             @if (task.parentId) {
@@ -434,16 +454,16 @@
           </div>
 
           <div [class]="theme.drawerActions">
-            @for (action of nextActions(); track action.status) {
+            @if (canCancel()) {
               <ngx-decaf-button
                 type="button"
                 [unstyled]="true"
-                [className]="theme.actionPrimary"
-                [attr.data-testid]="'board-action-' + action.status"
+                [className]="theme.actionGhost"
+                data-testid="board-action-cancel"
                 [disabled]="busy()"
-                (clickEvent)="transition(task, action.status)"
+                (clickEvent)="askCancel(task)"
               >
-                {{ action.labelKey | translate }}
+                {{ 'harness.board.action.cancel' | translate }}
               </ngx-decaf-button>
             }
             <ngx-decaf-button
@@ -455,6 +475,18 @@
             >
               {{ 'harness.common.close' | translate }}
             </ngx-decaf-button>
+            @for (action of nextActions(); track action.name) {
+              <ngx-decaf-button
+                type="button"
+                [unstyled]="true"
+                [className]="theme.actionPrimary"
+                [attr.data-testid]="'board-action-' + action.name"
+                [disabled]="busy()"
+                (clickEvent)="runAction(task, action)"
+              >
+                {{ action.labelKey | translate }}
+              </ngx-decaf-button>
+            }
           </div>
         </aside>
       }

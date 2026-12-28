@@ -416,6 +416,7 @@ export function createHarnessServerModule(
             workflows: tryService("harness-workflows"),
             sessions: tryService("harness-session-api"),
             sessionLog: tryService("harness-sessions"),
+            flow: tryService("harness-task-flow"),
           }),
       },
       {

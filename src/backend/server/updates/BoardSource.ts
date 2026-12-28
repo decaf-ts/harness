@@ -1,6 +1,7 @@
 import { HarnessError } from "../../../shared/errors";
 import { BOARD_UPDATES } from "../../../shared/updates";
 import type { TaskService } from "../../core/task/TaskService";
+import type { SseBridgeService } from "../events/sse";
 
 /**
  * @description The task board as a source of updates
@@ -15,8 +16,12 @@ export class BoardSource {
 
   /**
    * @param {Pick<TaskService, "onChange">} tasks - the task service that announces its writes.
+   * @param {SseBridgeService} bridge - the service whose notices say what a conversation does now.
    */
-  constructor(private readonly tasks: Pick<TaskService, "onChange">) {}
+  constructor(
+    private readonly tasks: Pick<TaskService, "onChange">,
+    private readonly bridge: SseBridgeService
+  ) {}
 
   /**
    * @param {string} id - the item; only `all`.
@@ -39,15 +44,23 @@ export class BoardSource {
     changed: (data?: unknown) => Promise<void>
   ): Promise<() => void> {
     let pending: ReturnType<typeof setImmediate> | null = null;
-    const stop = this.tasks.onChange(() => {
+    const announce = (): void => {
       if (pending) return;
       pending = setImmediate(() => {
         pending = null;
         void changed();
       });
+    };
+    const stop = this.tasks.onChange(announce);
+    const notices = this.bridge.noticeStream().subscribe({
+      next: (notice) => {
+        if (notice.type === "session-live") announce();
+      },
+      error: () => undefined,
     });
     return () => {
       stop();
+      notices.unsubscribe();
       if (pending) {
         clearImmediate(pending);
         pending = null;

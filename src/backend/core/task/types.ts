@@ -298,6 +298,8 @@ export interface TaskView {
   rounds?: number;
   budgetUsd?: number;
   budgetTokens?: number;
+  /** True while a tool approval of the conversation of the task waits for a person. */
+  approvalWaiting?: boolean;
 }
 
 /**

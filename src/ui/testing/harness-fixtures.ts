@@ -74,6 +74,10 @@ export type HarnessApiMethod =
   | 'createTask'
   | 'updateTask'
   | 'transitionTask'
+  | 'startTask'
+  | 'cancelTask'
+  | 'retryTask'
+  | 'approveTask'
   | 'taskRoute'
   | 'routeTask'
   | 'approvalAccess'
@@ -944,6 +948,10 @@ export function createHarnessApi<S = HarnessApiStub>(
     createTask: spy(() => of(taskView({ id: 'created', title: 'Created', status: 'todo' }))),
     updateTask: spy(() => of(taskView({ id: 'updated', title: 'Updated', status: 'todo' }))),
     transitionTask: spy(() => of(taskView({ id: 'transitioned', title: 'Transitioned', status: 'todo' }))),
+    startTask: spy(() => of(taskView({ id: 'started', title: 'Started', status: 'in_progress' }))),
+    cancelTask: spy(() => of(taskView({ id: 'cancelled', title: 'Cancelled', status: 'cancelled' }))),
+    retryTask: spy(() => of(taskView({ id: 'retried', title: 'Retried', status: 'in_progress' }))),
+    approveTask: spy(() => of(taskView({ id: 'approved', title: 'Approved', status: 'done' }))),
     taskRoute: spy(() =>
       of({
         task: taskView({ id: 'task-1', title: 'Task', status: 'todo' }),

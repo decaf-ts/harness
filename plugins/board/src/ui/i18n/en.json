@@ -24,6 +24,25 @@
       },
       "view": {
         "board": "Board"
+      },
+      "waiting": {
+        "person": "Waits for you",
+        "agent": "Waits for an agent",
+        "reviewer": "Waits for the reviewer",
+        "task": "Waits for a task",
+        "checks": "Checks are running",
+        "folder": "Waits for the folder",
+        "budget": "Budget reached",
+        "external": "Blocked",
+        "approval": "Waits for your approval"
+      },
+      "action": {
+        "approve": "Approve",
+        "retry": "Try again",
+        "cancel": "Cancel task"
+      },
+      "cancel": {
+        "question": "Cancel this task? Its agent stops, and the open tasks below it are cancelled too."
       }
     }
   }

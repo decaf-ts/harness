@@ -143,6 +143,8 @@ export interface CreateSessionInput {
   agentProfileId?: string;
   /** Published agent revision frozen for this conversation; absent is the draft. */
   agentRevision?: number;
+  /** Task whose agent works in this conversation. */
+  taskId?: string;
 }
 
 /**
@@ -1746,13 +1748,16 @@ export class SessionLogService extends Service {
     for (const running of [...this.turnControllers.keys()]) {
       if (running === sessionId) continue;
       let child = await this.readExistingSession(running, ...args);
+      let taskOwned = Boolean(child?.taskId);
       while (
         child?.parentSessionId &&
         child.parentSessionId !== sessionId &&
         DELEGATED_SESSION_ORIGINS.has(child.origin ?? "")
       ) {
         child = await this.readExistingSession(child.parentSessionId, ...args);
+        if (child?.taskId) taskOwned = true;
       }
+      if (taskOwned) continue;
       if (
         child?.parentSessionId === sessionId &&
         DELEGATED_SESSION_ORIGINS.has(child.origin ?? "")
@@ -2066,6 +2071,7 @@ export class SessionLogService extends Service {
       ...(input.agentRevision !== undefined
         ? { agentRevision: input.agentRevision }
         : {}),
+      ...(input.taskId ? { taskId: input.taskId } : {}),
       ...(deviceOrigin ? { deviceOrigin: true } : {}),
     });
     this.assertMayOpen(session);

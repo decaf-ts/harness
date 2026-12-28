@@ -24,6 +24,25 @@
       },
       "view": {
         "board": "Quadro"
+      },
+      "waiting": {
+        "person": "Espera por você",
+        "agent": "Espera por um agente",
+        "reviewer": "Espera pelo revisor",
+        "task": "Espera por uma tarefa",
+        "checks": "As verificações estão em curso",
+        "folder": "Espera pela pasta",
+        "budget": "Orçamento atingido",
+        "external": "Bloqueada",
+        "approval": "Espera pela sua aprovação"
+      },
+      "action": {
+        "approve": "Aprovar",
+        "retry": "Tentar de novo",
+        "cancel": "Cancelar tarefa"
+      },
+      "cancel": {
+        "question": "Cancelar esta tarefa? O agente para, e as tarefas abertas abaixo dela também são canceladas."
       }
     }
   }

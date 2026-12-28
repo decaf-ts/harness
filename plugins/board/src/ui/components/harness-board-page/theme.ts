@@ -278,7 +278,7 @@ export const harnessBoardPageTheme = {
   budgetRow:
     'flex items-center justify-between rounded-lg border border-gray-200 px-[9px] py-[7px] text-xs text-gray-900 dark:border-gray-700 dark:text-white',
   mono: 'font-mono text-gray-500 dark:text-gray-400',
-  drawerActions: 'mt-auto flex flex-wrap gap-1.5',
+  drawerActions: 'mt-auto flex flex-wrap justify-end gap-1.5',
   action:
     'min-h-8 cursor-pointer rounded-lg border border-gray-200 bg-gray-100 px-3 text-xs text-gray-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:bg-white/10 dark:text-white dark:focus-visible:outline-primary-400',
   actionPrimary:

@@ -23,6 +23,7 @@ import {
   mountHarness,
   normalizeText,
 } from '@harness/testing/harness-ui-testing';
+import { HARNESS_BOARD_CONFIRM } from '../../helpers/confirm';
 import { harnessBoardPageTheme } from './theme';
 
 function runTask(status: TaskView['status']): TaskView {
@@ -140,9 +141,11 @@ describe('HarnessBoardPage', () => {
   let updates: HarnessPageUpdates;
   let boardChanged: () => void;
   let stopObserving: Mock;
+  let confirmBoard: Mock;
 
   beforeEach(() => {
     api = createFakeHarnessApi();
+    confirmBoard = vi.fn(async () => false);
     stopObserving = vi.fn();
     updates = {
       observe: vi.fn((_name: string, _id: string, changed: (data?: unknown) => void) => {
@@ -156,6 +159,7 @@ describe('HarnessBoardPage', () => {
         ...harnessTestProviders(api),
         mediaProvider(),
         { provide: HARNESS_PAGE_UPDATES, useValue: updates },
+        { provide: HARNESS_BOARD_CONFIRM, useValue: confirmBoard },
       ],
     });
   });
@@ -287,7 +291,7 @@ describe('HarnessBoardPage', () => {
     expect(buttonByText(fixture, 'harness.board.intake Jira')?.disabled).toBe(true);
   });
 
-  it('runs review -> done through transitionTask and reloads the board between steps', () => {
+  it('runs review -> done through transitionTask and approveTask and reloads the board between steps', () => {
     const run = runTask('in_progress');
     const review = runTask('in_review');
     const done = runTask('done');
@@ -298,6 +302,7 @@ describe('HarnessBoardPage', () => {
     api.transitionTask.mockImplementation((id: string, status: TaskView['status']) =>
       of(taskView({ id, title: 'Ship the board', status }))
     );
+    api.approveTask.mockReturnValue(of(taskView({ id: 't1', title: 'Ship the board', status: 'done' })));
 
     const fixture = mount();
     fixture.componentInstance.selectedId.set('t1');
@@ -312,14 +317,112 @@ describe('HarnessBoardPage', () => {
     expect(api.board).toHaveBeenCalledTimes(2);
     expect(fixture.componentInstance.selectedTask()?.status).toBe('in_review');
 
-    const doneButton = buttonByText(fixture, 'harness.board.action.done');
+    const doneButton = buttonByText(fixture, 'harness.board.action.approve');
     expect(doneButton).not.toBeNull();
     doneButton?.click();
     fixture.detectChanges();
 
-    expect(api.transitionTask).toHaveBeenNthCalledWith(2, 't1', 'done');
+    expect(api.approveTask).toHaveBeenCalledWith('t1');
     expect(api.board).toHaveBeenCalledTimes(3);
     expect(fixture.componentInstance.selectedTask()?.status).toBe('done');
+  });
+
+  it('dragging to In progress asks to start and shows the refusal', () => {
+    const task = taskView({ id: 't1', title: 'Ship the board', status: 'todo' });
+    api.board.mockReturnValue(
+      of(
+        boardView([
+          boardColumn('todo', ['todo'], [task]),
+          boardColumn('in_progress', ['in_progress'], []),
+        ])
+      )
+    );
+    api.startTask.mockReturnValue(
+      throwError(() => ({ status: 409, error: { message: 'Choose an agent first' } }))
+    );
+
+    const fixture = mount();
+    fixture.componentInstance.onMoved({
+      task,
+      fromColumn: 'todo',
+      toColumn: 'in_progress',
+      previousIndex: 0,
+      currentIndex: 0,
+    });
+    fixture.detectChanges();
+
+    expect(api.startTask).toHaveBeenCalledWith('t1');
+    expect(api.transitionTask).not.toHaveBeenCalled();
+    const alert = harnessRoot(fixture).querySelector('[data-testid="board-alert"]');
+    expect(normalizeText(alert?.textContent)).toContain('Choose an agent first');
+  });
+
+  it('shows for whom a card waits', () => {
+    const waiting = taskView({
+      id: 't1',
+      title: 'Waits for a person',
+      status: 'in_review',
+      waiting: { on: 'person', who: 'person', why: 'Ready for approval' },
+    });
+    const approval = taskView({
+      id: 't2',
+      title: 'Waits for approval',
+      status: 'in_progress',
+      sessionId: 'session-1',
+      approvalWaiting: true,
+    });
+    api.board.mockReturnValue(
+      of(
+        boardView(
+          [
+            boardColumn('in_review', ['in_review'], [waiting]),
+            boardColumn('in_progress', ['in_progress'], [approval]),
+          ]
+        )
+      )
+    );
+
+    const fixture = mount();
+    const root = harnessRoot(fixture);
+    const waitingCard = root.querySelector('[data-testid="board-card-t1"]');
+    const waitingBadge = waitingCard?.querySelector('[data-testid="board-card-waiting"]');
+    expect(normalizeText(waitingBadge?.textContent)).toContain('harness.board.waiting.person');
+    const approvalCard = root.querySelector('[data-testid="board-card-t2"]');
+    const approvalBadge = approvalCard?.querySelector('[data-testid="board-card-waiting"]');
+    expect(normalizeText(approvalBadge?.textContent)).toContain('harness.board.waiting.approval');
+
+    fixture.componentInstance.selectedId.set('t1');
+    fixture.detectChanges();
+    const drawerWaiting = root.querySelector('[data-testid="board-drawer-waiting"]');
+    expect(normalizeText(drawerWaiting?.textContent)).toContain('harness.board.waiting.person');
+    expect(normalizeText(drawerWaiting?.textContent)).toContain('Ready for approval');
+  });
+
+  it('asks before cancelling', async () => {
+    const task = taskView({ id: 't1', title: 'Cancel me', status: 'todo' });
+    api.board.mockReturnValue(of(viewFor(task)));
+    api.cancelTask.mockReturnValue(of(taskView({ id: 't1', title: 'Cancel me', status: 'cancelled' })));
+    const fixture = mount();
+    fixture.componentInstance.selectedId.set('t1');
+    fixture.detectChanges();
+
+    const button = () => harnessRoot(fixture).querySelector('[data-testid="board-action-cancel"]') as HTMLButtonElement | null;
+    confirmBoard.mockResolvedValue(false);
+    button()?.click();
+    await fixture.whenStable();
+    await Promise.resolve();
+    await Promise.resolve();
+    fixture.detectChanges();
+    expect(confirmBoard).toHaveBeenCalled();
+    expect(api.cancelTask).not.toHaveBeenCalled();
+
+    confirmBoard.mockResolvedValue(true);
+    button()?.click();
+    await fixture.whenStable();
+    await Promise.resolve();
+    await Promise.resolve();
+    fixture.detectChanges();
+    expect(api.cancelTask).toHaveBeenCalledWith('t1');
   });
 
   it('surfaces a move-rejected error through translate.instant', () => {
@@ -429,6 +532,7 @@ describe('HarnessBoardPage', () => {
         ...harnessTestProviders(api),
         mediaProvider(),
         { provide: HARNESS_PAGE_UPDATES, useValue: updates },
+        { provide: HARNESS_BOARD_CONFIRM, useValue: confirmBoard },
       ],
     });
     const empty = mount({ workspaceId: 'workspace-1' });
@@ -463,6 +567,7 @@ describe('HarnessBoardPage', () => {
         ...harnessTestProviders(api),
         mediaProvider(),
         { provide: HARNESS_PAGE_UPDATES, useValue: updates },
+        { provide: HARNESS_BOARD_CONFIRM, useValue: confirmBoard },
       ],
     });
     const olderError = new Subject<BoardView>();
@@ -677,9 +782,9 @@ describe('HarnessBoardPage', () => {
     const cases: Array<[TaskView['status'], string]> = [
       ['backlog', 'board-action-todo'],
       ['todo', 'board-action-in_progress'],
-      ['blocked', 'board-action-in_progress'],
+      ['blocked', 'board-action-retry'],
       ['in_progress', 'board-action-in_review'],
-      ['in_review', 'board-action-done'],
+      ['in_review', 'board-action-approve'],
     ];
     api.board.mockReturnValue(
       of(

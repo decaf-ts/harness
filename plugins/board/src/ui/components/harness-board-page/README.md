@@ -62,7 +62,8 @@ and observes the `Board` item `all`.
 | `tasks` | Computed | Every task of every column. |
 | `kanbanConfig` | Computed | Kanban id/title/status/columns config. |
 | `selectedTask` | Computed | Task behind `selectedId`, or `null`. |
-| `nextActions` | Computed | `NEXT_ACTIONS` transitions of the selected status. |
+| `nextActions` | Computed | Drawer actions of the selected status: move to `todo`/`in_review`, `retry` on `blocked`, `approve` on `in_review`. |
+| `canCancel` | Computed | Whether Cancel is offered (every status but `done` and `cancelled`). |
 | `agentSelectOptions` | Computed | Drawer agent select options: `chooseAgent` placeholder plus each agent profile. |
 | `scopeOptions` | Computed | Scope select options: `workspace` and `project`, by their `harness.board.scope.*` keys. |
 | `scopeKnown` | Computed | Whether the scope select is offered (`knownProjectId` is set). |
@@ -77,18 +78,22 @@ and observes the `Board` item `all`.
 Public methods: `columnTitle`, `columnTitleFor`, `shortId`, `initials`, `priorityCode`,
 `childTasks`, `subtaskProgress`, `cardMeta`, `relativeTime`, `formatTime`, `isRunning`,
 `statusLabel`, `statusTone`, `statusGlyph`, `drawerChildren`, `costForTask`,
-`tokenSummary`, `activityFor`, `needsText`, `onScopePick`, `onCreated`, `reload`, `load`, `routeLabel`, `routeKind`,
+`tokenSummary`, `activityFor`, `needsText`, `waitingKey`, `waitingText`, `onScopePick`, `onCreated`, `reload`, `load`, `routeLabel`, `routeKind`,
 `fieldId`, `valueOf`, `onAgentPick`, `onWorkflowPick`, `routeWithAgent`, `routeWithWorkflow`, `chatAboutTask`,
-`openSession`, `clearRoute`, `newTask`, `intake`, `transition`, `onMoved`,
+`openSession`, `clearRoute`, `newTask`, `intake`, `transition`, `runAction`, `askCancel`, `onMoved`,
 `onMoveRejected`.
 
 ## Data flow
 
 All reads and writes go through `HarnessUiApi`: `board(projectId, workspaceId)` (the scope picks
 which one is sent), `aiCostRows()`, `agents()`, `workflows(projectId)` for the reads, and
-`createTask`, `transitionTask`, `routeTask`, `unrouteTask`, `boardIntake` for the writes. Every
-write guards on `busy()`/`routeBusy()`, sets its feedback signal and reloads the board on
-success. `reload()` keeps the loading state off while a board is already on screen, so the
+`createTask`, `transitionTask`, `startTask`, `approveTask`, `retryTask`, `cancelTask`, `routeTask`, `unrouteTask`, `boardIntake` for the writes. Moving a task to `in_progress` (by drag or
+button) asks `startTask` with the same approval question as `submitRoute`; `in_review` asks
+`approveTask`, `blocked` asks `retryTask`, and Cancel asks `confirmBoardCancel`
+(`presentModalConfirm`) before `cancelTask`. Every write guards on `busy()`/`routeBusy()`, sets
+its feedback signal and reloads the board on success. A card and the drawer show for whom a task
+waits (`waiting.on`, or a waiting tool approval through `approvalWaiting`) with the
+`harness.board.waiting.*` texts. `reload()` keeps the loading state off while a board is already on screen, so the
 columns stay visible during a reload from the `Board` update item. The route selection syncs the
 drawer pickers through an effect guarded by `lastRoutedSelectionId`. The page persists nothing
 locally (no `localStorage`).
@@ -115,9 +120,11 @@ Static: `board-page`, `board-new-task`, `board-alert`,
 `board-drawer-cost`, `board-drawer-agent-select`, `board-route-agent`,
 `board-drawer-workflow-select`, `board-route-workflow`, `board-route-chat`,
 `board-open-session`, `board-route-clear`, `board-route-status`, `board-route-error`,
-`board-drawer-dismiss`, `board-scope`, `board-card-needs`.
+`board-drawer-dismiss`, `board-scope`, `board-card-needs`, `board-card-waiting`,
+`board-drawer-waiting`.
 
-Dynamic: `board-intake-<sourceId>`, `board-card-<taskId>`, `board-action-<status>`.
+Dynamic: `board-intake-<sourceId>`, `board-card-<taskId>`, `board-action-<name>`
+(`todo`, `in_progress`, `in_review`, `approve`, `retry`, `cancel`).
 
 Card and drawer anatomy hooks stay as attributes: `data-slot` values `card-id`, `card-title`,
 `avatar`, `card-assignee`, `status-pill`, `graph-node` and `cost-row` mark the card/drawer

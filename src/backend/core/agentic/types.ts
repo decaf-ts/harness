@@ -102,6 +102,24 @@ export interface AgenticRunRequest {
    * read from a request body; absent when no person starts it.
    */
   approve?: () => Promise<unknown>;
+  /** Task the run works on. Such a run takes no limit of steps, tokens or children of the team run, and offers no child agent. */
+  taskId?: string;
+  /** Conversation that asked: the new one is its child, never wider than it, and never listed. */
+  parentSessionId?: string;
+  /** Text of the place of the agent in its team. */
+  placeInstructions?: string;
+}
+
+/**
+ * @description Input of another turn of a task run.
+ * @interface AgenticRunContinueInput
+ * @category Agentic
+ * @memberOf module:harness/core/agentic
+ */
+export interface AgenticRunContinueInput {
+  prompt: string;
+  messageId: string;
+  source: { kind: "task"; taskId: string };
 }
 
 /**
@@ -156,6 +174,12 @@ export interface AgenticRunView {
   createdAt: number;
   updatedAt: number;
   error?: string;
+  /** Last text of the root agent. */
+  content?: string;
+  /** Task the run works on, when it belongs to one. */
+  taskId?: string;
+  /** 1 for the start, plus 1 for each `agentic/run-continue`. */
+  turn: number;
 }
 
 /**

@@ -8,7 +8,11 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { DecafRequestContext } from "@decaf-ts/for-nest";
+import { REMOTE_VISITOR, type RemoteVisitor } from "@decaf-ts/harness-plugin-sdk/shared";
 import { ConnectionAdapter } from "../../../plugins/core/src/ui/connection/ConnectionAdapter";
+import { TaskController } from "../../../src/backend/server/controllers/tasks.controller";
+import { TaskRoutingService } from "../../../src/backend/core/task/TaskRoutingService";
 import { DEFAULT_ENABLED_PLUGINS } from "../../../src/backend/core/config";
 import { BOARD_UPDATES, CONNECTION_TYPE } from "../../../src/shared/updates";
 import type { HarnessServer } from "../../../src/backend/server/bootstrap";
@@ -137,5 +141,72 @@ describe("orchestration board on the real server", () => {
     const enabled = await postJson(`/plugins/${encodeURIComponent(BOARD)}/enable`, {});
     expect(enabled.status, enabled.text).toBe(201);
     expect(enabled.body.enabled).toBe(true);
+  });
+});
+
+
+describe("the task flow over the routes", () => {
+  it("a limited device cannot start, finish or cancel by transition nor by PATCH", async () => {
+    const limited: RemoteVisitor = {
+      id: "device-1",
+      label: "Phone",
+      terminal: false,
+      access: "limited",
+    };
+    const headers = { [REMOTE_VISITOR]: limited } as unknown as Record<string, string>;
+    const controller = new TaskController(
+      new DecafRequestContext({} as any),
+      server.app.get(TaskRoutingService)
+    );
+    const todo = await postJson("/tasks", { title: "Limited todo", status: "todo" });
+    expect(todo.status, todo.text).toBe(201);
+    const review = await postJson("/tasks", { title: "Limited review", status: "in_review" });
+    expect(review.status, review.text).toBe(201);
+
+    const cases: Array<() => Promise<unknown>> = [
+      () => controller.transition(todo.body.id, { status: "in_progress" }, headers),
+      () => controller.transition(review.body.id, { status: "done" }, headers),
+      () => controller.transition(todo.body.id, { status: "cancelled" }, headers),
+      () => controller.update(todo.body.id, { status: "in_progress" }, headers),
+      () => controller.update(review.body.id, { status: "done" }, headers),
+      () => controller.update(todo.body.id, { status: "cancelled" }, headers),
+    ];
+    for (const run of cases) {
+      let refused: unknown;
+      try {
+        await run();
+      } catch (error) {
+        refused = error;
+      }
+      expect((refused as { code?: number } | undefined)?.code).toBe(403);
+    }
+    const stored = await request<any>(`${baseUrl}/tasks/${todo.body.id}`);
+    expect(stored.body.status).toBe("todo");
+  });
+
+  it("a change of status by PATCH goes through the flow", async () => {
+    const agent = await postJson("/agents", {
+      name: "Board worker",
+      persona: "Works on tasks.",
+      provider: "mock",
+      model: "mock-model",
+      tools: [],
+    });
+    expect(agent.status, agent.text).toBe(201);
+    const task = await postJson("/tasks", {
+      title: "Started by patch",
+      status: "todo",
+      agentProfileId: agent.body.id,
+    });
+    expect(task.status, task.text).toBe(201);
+    const patched = await request<any>(`${baseUrl}/tasks/${task.body.id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ status: "in_progress" }),
+    });
+    expect(patched.status, patched.text).toBe(200);
+    expect(patched.body.status).toBe("in_progress");
+    expect(patched.body.runId).toBeTruthy();
+    expect(patched.body.sessionId).toBeTruthy();
   });
 });

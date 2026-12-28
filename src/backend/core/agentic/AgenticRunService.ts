@@ -21,6 +21,7 @@ import {
   AGENTIC_CHILD_END_EVENT,
   AGENTIC_DELEGATE_EVENT,
   AGENTIC_ERROR_EVENT,
+  AGENTIC_RUN_CONTINUE_EVENT,
   AGENTIC_RUN_END_EVENT,
   AGENTIC_RUN_START_EVENT,
   AGENTIC_SESSION_EVENT,
@@ -35,7 +36,7 @@ import type { LlmSelector } from "../llm/LlmSelector";
 import type { LlmRequest, LlmResponse } from "../llm/LlmService";
 import type { LlmChunkHandler } from "../llm/LlmService";
 import type { SessionLogService } from "../session/SessionLogService";
-import type { SessionEvent } from "../../../shared/session/models";
+import type { SessionEvent, LlmMessage } from "../../../shared/session/models";
 import { usageTokens } from "../../../shared/session/projections";
 import {
   AGENT_DEFAULT_MAX_OUTPUT_TOKENS,
@@ -65,6 +66,7 @@ import type {
   AgenticHierarchyResolution,
   AgenticRunBudget,
   AgenticRunBudgetInput,
+  AgenticRunContinueInput,
   AgenticRunDependencies,
   AgenticRunEventFrame,
   AgenticRunRequest,
@@ -244,6 +246,18 @@ interface RunState {
   runtimes: Map<string, AgentRuntime>;
   requestedOutputCap?: number;
   prompt: string;
+  /** Turn input of a continuation: content, message id and durable message. */
+  turnInput?: {
+    content: string;
+    id: string;
+    message: LlmMessage;
+  };
+  /** Task the run works on, when it belongs to one. */
+  taskId?: string;
+  /** 1 for the start, plus 1 for each `agentic/run-continue`. */
+  turn: number;
+  /** Last text of the root agent. */
+  content?: string;
   /**
    * Credential scope shared by the root turn and every delegated turn, copied
    * from the start request so the whole run resolves against one
@@ -393,6 +407,8 @@ export class AgenticRunService extends Service {
   private llmRef?: LlmServiceLike;
   private defaultsRef: Partial<AgenticRunBudget> = {};
   private readonly active = new Map<string, RunState>();
+  private readonly continuing = new Set<string>();
+  private readonly endListeners = new Set<(view: AgenticRunView) => void>();
 
   constructor() {
     super();
@@ -566,11 +582,15 @@ export class AgenticRunService extends Service {
     const { log } = (await this.logCtx(args, "start", true)).for(this.start);
     const rootAgentId = requiredText(request?.rootAgentId, "rootAgentId", 200);
     const prompt = requiredText(request?.prompt, "prompt", MAX_PROMPT_CHARS);
-    const hierarchy = await this.loadHierarchy(
-      request?.hierarchyId,
-      rootAgentId,
-      ...args
-    );
+    const taskId = optionalText(request?.taskId);
+    const parentSessionId = optionalText(request?.parentSessionId);
+    const hierarchy = taskId
+      ? undefined
+      : await this.loadHierarchy(
+          request?.hierarchyId,
+          rootAgentId,
+          ...args
+        );
     const budget = this.budget(request?.budget);
     if (hierarchy) {
       const requestedDepth = request?.budget?.maxDepth;
@@ -585,7 +605,7 @@ export class AgenticRunService extends Service {
     const rootNode = hierarchy?.byAgent.get(rootAgentId);
     const rootRuntime = await this.profiles.runtimeForRun(
       rootAgentId,
-      rootNode?.instructions,
+      taskId ? request?.placeInstructions : rootNode?.instructions,
       ...args
     );
     if (request.approve) {
@@ -635,6 +655,13 @@ export class AgenticRunService extends Service {
           : {}),
         status: "active",
         ...(workspaceId ? { workspaceId } : {}),
+        ...(taskId
+          ? {
+              origin: "agentic",
+              taskId,
+              ...(parentSessionId ? { parentSessionId } : {}),
+            }
+          : {}),
       },
       ...args
     );
@@ -651,6 +678,8 @@ export class AgenticRunService extends Service {
       runtimes: new Map([[rootAgentId, rootRuntime]]),
       requestedOutputCap,
       prompt,
+      ...(taskId ? { taskId } : {}),
+      turn: 1,
       credentialScope,
       budget,
       status: "running",
@@ -682,6 +711,7 @@ export class AgenticRunService extends Service {
           ...(hierarchy
             ? { hierarchyId: hierarchy.hierarchyId, hierarchyName: hierarchy.resolved.name }
             : {}),
+          ...(taskId ? { taskId } : {}),
           session: rootMeta,
           startedAt: now,
         },
@@ -705,6 +735,206 @@ export class AgenticRunService extends Service {
       log.error(`Agentic run "${runId}" crashed`, error);
     });
     return this.viewOfState(state);
+  }
+
+  /**
+   * @description Another turn in the conversation of a run of a task that ended or was cut
+   * @summary One continuation of a run at a time: the active map and the set of runs being
+   * continued are tested and the id enters the set before the first await. A run that is
+   * active or in the set is `BUSY` (409); a run without a task in its start event is
+   * `INVALID_REQUEST`. The state is rebuilt from the conversation and its agent with
+   * `runtimeOfSession`, the durable `agentic/run-continue` event is appended, and the turn
+   * runs as `start` without `wait`. A message id already in the log runs nothing and answers
+   * the present view.
+   * @param {string} runId - the run id.
+   * @param {AgenticRunContinueInput} input - prompt, message id and source of the turn.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<AgenticRunView>} the running (or present) run view.
+   * @throws {AgenticRunError} `BUSY` when the run is active or being continued, or
+   * `INVALID_REQUEST` when the run has no task or the input is malformed.
+   * @throws {AgenticRunNotFoundError} when the run id is unknown.
+   * @category Agentic
+   * @memberOf module:harness/core/agentic
+   */
+  async continueRun(
+    runId: string,
+    input: AgenticRunContinueInput,
+    ...args: MaybeContextualArg<any>
+  ): Promise<AgenticRunView> {
+    const id = requiredText(runId, "runId", 200);
+    if (this.active.has(id) || this.continuing.has(id)) {
+      throw new AgenticRunError(`Agentic run "${id}" is busy`, "BUSY");
+    }
+    this.continuing.add(id);
+    try {
+      const prompt = requiredText(input?.prompt, "prompt", MAX_PROMPT_CHARS);
+      const messageId = requiredText(input?.messageId, "messageId", 120);
+      const source = input?.source;
+      if (
+        !source ||
+        source.kind !== "task" ||
+        typeof source.taskId !== "string" ||
+        !source.taskId.trim()
+      ) {
+        throw new AgenticRunError(
+          "A continuation must name the task that asked for it",
+          "INVALID_REQUEST"
+        );
+      }
+      if (await this.hasStoredMessage(id, messageId, ...args)) {
+        return await this.get(id, ...args);
+      }
+      let history: SessionEvent[];
+      try {
+        history = await this.sessions.history(id, ...args);
+      } catch (error: unknown) {
+        if (error instanceof SessionNotFoundError) {
+          throw new AgenticRunNotFoundError(`Agentic run "${id}" was not found`);
+        }
+        throw error;
+      }
+      const start = history.find(
+        (event) => event.type === AGENTIC_RUN_START_EVENT
+      );
+      if (!start) {
+        throw new AgenticRunNotFoundError(`Agentic run "${id}" was not found`);
+      }
+      const taskId = optionalText(start.payload?.taskId);
+      if (!taskId) {
+        throw new AgenticRunError(
+          `Agentic run "${id}" does not belong to a task`,
+          "INVALID_REQUEST"
+        );
+      }
+      const session = await this.sessions.getSession(id, ...args);
+      const rootRuntime = await this.profiles.runtimeOfSession(session, ...args);
+      const now = Date.now();
+      await this.sessions.append(
+        id,
+        AGENTIC_RUN_CONTINUE_EVENT,
+        { runId: id, startedAt: now },
+        ...args
+      );
+      const continues =
+        history.filter((event) => event.type === AGENTIC_RUN_CONTINUE_EVENT)
+          .length + 1;
+      const rootAgentId =
+        optionalText(session.agentProfileId) ??
+        optionalText(start.payload?.rootAgentId) ??
+        rootRuntime.agentId;
+      const rootMeta =
+        this.sessionMetaOf(start.payload?.session) ?? {
+          sessionId: id,
+          parentSessionId: null,
+          agentId: rootAgentId,
+          label: optionalText(session.title) ?? rootRuntime.name ?? rootAgentId,
+          depth: 0,
+        };
+      const lastEnd = [...history]
+        .reverse()
+        .find((event) => event.type === AGENTIC_RUN_END_EVENT);
+      const usage = lastEnd?.payload?.usage
+        ? {
+            inputTokens: Number(lastEnd.payload.usage.inputTokens ?? 0),
+            outputTokens: Number(lastEnd.payload.usage.outputTokens ?? 0),
+            totalTokens: Number(lastEnd.payload.usage.totalTokens ?? 0),
+          }
+        : this.usageFromEvents(history);
+      const budget = lastEnd?.payload?.budget
+        ? { ...DEFAULT_BUDGET, ...lastEnd.payload.budget }
+        : { ...DEFAULT_BUDGET };
+      const credentialScope =
+        session.projectId || session.workspaceId
+          ? {
+              ...(session.projectId ? { projectId: session.projectId } : {}),
+              ...(session.workspaceId ? { workspaceId: session.workspaceId } : {}),
+            }
+          : undefined;
+      const previousContent = optionalText(lastEnd?.payload?.content);
+      let resolveCompletion!: () => void;
+      const completion = new Promise<void>((resolve) => {
+        resolveCompletion = resolve;
+      });
+      const state: RunState = {
+        runId: id,
+        rootSessionId: id,
+        rootAgentId,
+        rootRuntime,
+        runtimes: new Map([[rootAgentId, rootRuntime]]),
+        prompt,
+        turnInput: {
+          content: prompt,
+          id: messageId,
+          message: {
+            id: messageId,
+            role: "user",
+            content: prompt,
+            source,
+          },
+        },
+        taskId,
+        turn: 1 + continues,
+        ...(previousContent !== undefined ? { content: previousContent } : {}),
+        credentialScope,
+        budget,
+        status: "running",
+        usage,
+        sessions: new Map([[id, rootMeta]]),
+        createdAt: Number(start.payload?.startedAt ?? start.ts),
+        updatedAt: now,
+        controller: new AbortController(),
+        childCount: 0,
+        toolCounter: 0,
+        budgetExceeded: false,
+        completion,
+        resolveCompletion,
+      };
+      this.active.set(id, state);
+      this.continuing.delete(id);
+      const execution = this.execute(state, ...args);
+      const { log } = (await this.logCtx(args, "continueRun", true)).for(
+        this.continueRun
+      );
+      log.info(`Continued agentic run "${id}"`, { taskId, turn: state.turn });
+      void execution.catch((error: unknown) => {
+        log.error(`Agentic run "${id}" crashed`, error);
+      });
+      return this.viewOfState(state);
+    } catch (error: unknown) {
+      this.continuing.delete(id);
+      throw error;
+    }
+  }
+
+  /**
+   * @description Listen to the end of every run
+   * @summary Called at the end of `finish` for every run, after the active run left the map.
+   * @param {function(AgenticRunView): void} listener - called with the finished view.
+   * @returns {function(): void} stops listening.
+   * @category Agentic
+   * @memberOf module:harness/core/agentic
+   */
+  onRunEnd(listener: (view: AgenticRunView) => void): () => void {
+    this.endListeners.add(listener);
+    return () => {
+      this.endListeners.delete(listener);
+    };
+  }
+
+  private async hasStoredMessage(
+    sessionId: string,
+    messageId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<boolean> {
+    try {
+      const events = await this.sessions.history(sessionId, ...args);
+      return events.some(
+        (event) =>
+          event.type === "user/message" && event.payload?.id === messageId
+      );
+    } catch {
+      return false;
+    }
   }
 
   /**
@@ -804,7 +1034,7 @@ export class AgenticRunService extends Service {
    */
   liveRun(
     runId: string,
-    ...args: MaybeContextualArg<any>[]
+    ...args: MaybeContextualArg<any>
   ): Observable<AgenticRunEventFrame> {
     const id = requiredText(runId, "runId", 200);
     return new Observable<AgenticRunEventFrame>((subscriber) => {
@@ -898,7 +1128,7 @@ export class AgenticRunService extends Service {
   streamFrom(
     runId: string,
     after: number | undefined,
-    ...args: MaybeContextualArg<any>[]
+    ...args: MaybeContextualArg<any>
   ): Observable<AgenticRunEventFrame> {
     const id = requiredText(runId, "runId", 200);
     return new Observable<AgenticRunEventFrame>((subscriber) => {
@@ -914,14 +1144,14 @@ export class AgenticRunService extends Service {
         subscriber.complete();
       };
 
-      const send = (frame: AgenticRunEventFrame) => {
+      const send = (frame: AgenticRunEventFrame, allowEnd = true) => {
         if (closed || completed) return;
         const key = `${frame.sessionId}:${frame.seq ?? ""}`;
         if (seen.has(key)) return;
         seen.add(key);
         if (after !== undefined && typeof frame.seq === "number" && frame.seq <= after) return;
         subscriber.next(frame);
-        if (frame.type === AGENTIC_RUN_END_EVENT) finish();
+        if (allowEnd && frame.type === AGENTIC_RUN_END_EVENT) finish();
       };
 
       const live = this.liveRun(id, ...args).subscribe({
@@ -949,8 +1179,15 @@ export class AgenticRunService extends Service {
             payload: { ...loaded.view },
             ts: Date.now(),
           });
-          for (const entry of loaded.events) {
-            send(frameOf(id, entry.event, entry.meta));
+          let lastContinue = -1;
+          loaded.events.forEach((entry, index) => {
+            if (entry.event.type === AGENTIC_RUN_CONTINUE_EVENT) {
+              lastContinue = index;
+            }
+          });
+          for (let index = 0; index < loaded.events.length; index += 1) {
+            const entry = loaded.events[index];
+            send(frameOf(id, entry.event, entry.meta), index > lastContinue);
             if (completed) break;
           }
           replaying = false;
@@ -958,7 +1195,14 @@ export class AgenticRunService extends Service {
             for (const frame of buffered) send(frame);
             buffered.length = 0;
           }
-          if (!completed && loaded.view.status !== "running") finish();
+          if (!completed && loaded.view.status !== "running") {
+            const lastEnd = loaded.events.reduce(
+              (found, entry, index) =>
+                entry.event.type === AGENTIC_RUN_END_EVENT ? index : found,
+              -1
+            );
+            if (!(lastContinue > lastEnd)) finish();
+          }
         })
         .catch((error: unknown) => subscriber.error(error));
 
@@ -979,12 +1223,12 @@ export class AgenticRunService extends Service {
         await this.selector.ensureReady(...args);
       }
       state.baseLlm = this.llmRef ?? this.selector;
-      await this.preloadRuntimes(state, ...args);
+      if (!state.taskId) await this.preloadRuntimes(state, ...args);
       const outcome = await this.runAgent(
         state,
         this.rootResolution(state),
         state.rootSessionId,
-        state.prompt,
+        state.turnInput ?? state.prompt,
         0,
         null,
         ...args
@@ -1031,15 +1275,17 @@ export class AgenticRunService extends Service {
     state: RunState,
     profile: AgenticChildResolution,
     sessionId: string,
-    prompt: string,
+    prompt: string | { content: string; id?: string; message?: LlmMessage },
     depth: number,
     parentSessionId: string | null,
     ...args: MaybeContextualArg<any>
   ): Promise<{ content: string; cancelled: boolean }> {
     const children =
-      depth < state.budget.maxDepth
-        ? await this.resolveChildren(state, profile, depth, ...args)
-        : [];
+      state.taskId
+        ? []
+        : depth < state.budget.maxDepth
+          ? await this.resolveChildren(state, profile, depth, ...args)
+          : [];
     let toolName: string | undefined;
     let disposeTool: (() => void) | undefined;
     if (children.length > 0) {
@@ -1078,29 +1324,49 @@ export class AgenticRunService extends Service {
         .filter((text) => text.trim().length > 0)
         .join("\n\n");
       const cap = state.requestedOutputCap ?? agentOutputTokensCeiling();
-      const options: AgentTurnOptions = {
-        agentId: profile.agentId,
-        runId: state.runId,
-        signal: state.controller.signal,
-        maxSteps: state.budget.maxSteps,
-        ...(state.credentialScope ? state.credentialScope : {}),
-        ...(toolName ? { toolNames: [toolName] } : {}),
-        toolLimits: { maxConcurrent: 1 },
-        ...(systemPrompt ? { systemPrompt } : {}),
-        maxTokens: this.outputLimitFor(state, runtime),
-        // The default of the application is the one of the start of the run.
-        ...(runtime.route.model
-          ? {
-              model: {
-                provider: runtime.route.provider || undefined,
-                model: runtime.route.model,
-              },
-            }
-          : {}),
-        llm: state.baseLlm as LlmServiceLike,
-        wrapClient: (client) => new BudgetedLlm(client, state, cap),
-      };
+      const options: AgentTurnOptions = state.taskId
+        ? {
+            agentId: profile.agentId,
+            runId: state.runId,
+            taskId: state.taskId,
+            signal: state.controller.signal,
+            ...(state.credentialScope ? state.credentialScope : {}),
+            ...(systemPrompt ? { systemPrompt } : {}),
+            // The default of the application is the one of the start of the run.
+            ...(runtime.route.model
+              ? {
+                  model: {
+                    provider: runtime.route.provider || undefined,
+                    model: runtime.route.model,
+                  },
+                }
+              : {}),
+            llm: state.baseLlm as LlmServiceLike,
+          }
+        : {
+            agentId: profile.agentId,
+            runId: state.runId,
+            signal: state.controller.signal,
+            maxSteps: state.budget.maxSteps,
+            ...(state.credentialScope ? state.credentialScope : {}),
+            ...(toolName ? { toolNames: [toolName] } : {}),
+            toolLimits: { maxConcurrent: 1 },
+            ...(systemPrompt ? { systemPrompt } : {}),
+            maxTokens: this.outputLimitFor(state, runtime),
+            // The default of the application is the one of the start of the run.
+            ...(runtime.route.model
+              ? {
+                  model: {
+                    provider: runtime.route.provider || undefined,
+                    model: runtime.route.model,
+                  },
+                }
+              : {}),
+            llm: state.baseLlm as LlmServiceLike,
+            wrapClient: (client) => new BudgetedLlm(client, state, cap),
+          };
       const turn = await this.agents.runTurn(sessionId, prompt, options, ...args);
+      if (state.taskId) addUsage(state.usage, turn.usage);
       const cancelled = Boolean(turn.cancelled);
       if (cancelled && parentSessionId === null && !state.controller.signal.aborted) {
         state.controller.abort(new AgenticCancelledError("the agentic run was stopped"));
@@ -1324,7 +1590,7 @@ export class AgenticRunService extends Service {
   private async loadHierarchy(
     hierarchyId: string | undefined,
     rootAgentId: string,
-    ...args: MaybeContextualArg<any>[]
+    ...args: MaybeContextualArg<any>
   ): Promise<AgenticHierarchyResolution | undefined> {
     const service = this.hierarchies;
     if (!service) return undefined;
@@ -1381,7 +1647,7 @@ export class AgenticRunService extends Service {
 
   private async preloadRuntimes(
     state: RunState,
-    ...args: MaybeContextualArg<any>[]
+    ...args: MaybeContextualArg<any>
   ): Promise<void> {
     const load = async (
       agentId: string,
@@ -1461,7 +1727,7 @@ export class AgenticRunService extends Service {
     state: RunState,
     profile: AgenticChildResolution,
     depth: number,
-    ...args: MaybeContextualArg<any>[]
+    ...args: MaybeContextualArg<any>
   ): Promise<AgenticChildResolution[]> {
     if (state.hierarchy) {
       const node = state.hierarchy.byAgent.get(profile.agentId);
@@ -1562,11 +1828,12 @@ export class AgenticRunService extends Service {
     state: RunState,
     status: AgenticRunStatus,
     extra: { content?: string; error?: string },
-    ...args: MaybeContextualArg<any>[]
+    ...args: MaybeContextualArg<any>
   ): Promise<void> {
     state.status = status;
     state.updatedAt = Date.now();
     state.error = extra.error;
+    state.content = extra.content;
     const payload = {
       runId: state.runId,
       status,
@@ -1596,13 +1863,21 @@ export class AgenticRunService extends Service {
     }
     if (this.active.get(state.runId) === state) this.active.delete(state.runId);
     state.resolveCompletion();
+    const view = this.viewOfState(state);
+    for (const listener of [...this.endListeners]) {
+      try {
+        listener(view);
+      } catch {
+        // A listener that throws never breaks the end of the run.
+      }
+    }
   }
 
   private async appendSafe(
     sessionId: string,
     type: string,
     payload: Record<string, any>,
-    ...args: MaybeContextualArg<any>[]
+    ...args: MaybeContextualArg<any>
   ): Promise<void> {
     try {
       await this.sessions.append(sessionId, type, payload, ...args);
@@ -1627,12 +1902,15 @@ export class AgenticRunService extends Service {
       createdAt: state.createdAt,
       updatedAt: state.updatedAt,
       error: state.error,
+      ...(state.content !== undefined ? { content: state.content } : {}),
+      ...(state.taskId ? { taskId: state.taskId } : {}),
+      turn: state.turn,
     };
   }
 
   private async loadRun(
     runId: string,
-    ...args: MaybeContextualArg<any>[]
+    ...args: MaybeContextualArg<any>
   ): Promise<LoadedRun> {
     let rootHistory: SessionEvent[];
     try {
@@ -1700,7 +1978,19 @@ export class AgenticRunService extends Service {
       return left.event.seq - right.event.seq;
     });
 
+    let lastContinueIndex = -1;
+    rootHistory.forEach((event, index) => {
+      if (event.type === AGENTIC_RUN_CONTINUE_EVENT) lastContinueIndex = index;
+    });
     const end = [...rootHistory]
+      .map((event, index) => ({ event, index }))
+      .reverse()
+      .find(
+        (entry) =>
+          entry.event.type === AGENTIC_RUN_END_EVENT &&
+          entry.index > lastContinueIndex
+      )?.event;
+    const lastEnd = [...rootHistory]
       .reverse()
       .find((event) => event.type === AGENTIC_RUN_END_EVENT);
     const active = this.active.get(runId);
@@ -1718,7 +2008,17 @@ export class AgenticRunService extends Service {
       ? { ...DEFAULT_BUDGET, ...end.payload.budget }
       : { ...DEFAULT_BUDGET };
     const createdAt = Number(start.payload?.startedAt ?? start.ts);
-    const updatedAt = end?.ts ?? events[events.length - 1]?.event.ts ?? createdAt;
+    const updatedAt =
+      end?.ts ??
+      rootHistory[rootHistory.length - 1]?.ts ??
+      events[events.length - 1]?.event.ts ??
+      createdAt;
+    const taskId = optionalText(start.payload?.taskId);
+    const content = optionalText(lastEnd?.payload?.content);
+    const turn =
+      1 +
+      rootHistory.filter((event) => event.type === AGENTIC_RUN_CONTINUE_EVENT)
+        .length;
     return {
       view: {
         runId,
@@ -1734,6 +2034,9 @@ export class AgenticRunService extends Service {
         createdAt,
         updatedAt,
         error: optionalText(end?.payload?.error),
+        ...(content !== undefined ? { content } : {}),
+        ...(taskId ? { taskId } : {}),
+        turn,
       },
       sessions: [...meta.values()].sort(compareSessionMeta),
       events,

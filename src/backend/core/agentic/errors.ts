@@ -13,7 +13,8 @@ export type AgenticRunErrorCode =
   | "NOT_FOUND"
   | "BUDGET_EXCEEDED"
   | "CANCELLED"
-  | "CHILD_FAILED";
+  | "CHILD_FAILED"
+  | "BUSY";
 
 const STATUS_BY_CODE: Record<AgenticRunErrorCode, number> = {
   INVALID_REQUEST: 400,
@@ -21,6 +22,7 @@ const STATUS_BY_CODE: Record<AgenticRunErrorCode, number> = {
   BUDGET_EXCEEDED: 429,
   CANCELLED: 409,
   CHILD_FAILED: 500,
+  BUSY: 409,
 };
 
 /**
