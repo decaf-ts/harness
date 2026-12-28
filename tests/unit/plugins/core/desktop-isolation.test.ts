@@ -89,6 +89,30 @@ describe("desktop isolation notice", () => {
     lookup.mockRestore();
   });
 
+  it("logs the refused notice once across repeated refusals and keeps asking", async () => {
+    const confine = vi
+      .fn()
+      .mockRejectedValueOnce(
+        new Error("bwrap: Creating new namespace failed: Operation not permitted")
+      )
+      .mockRejectedValueOnce(
+        new Error("bwrap: Creating new namespace failed: Operation not permitted")
+      );
+    const lookup = vi.spyOn(Service, "get").mockImplementation(((key: unknown) =>
+      key === "harness-sandbox-policy" ? { confine } : undefined) as never);
+    const warn = vi.fn();
+    const service = Object.create(DesktopIsolationService.prototype) as DesktopIsolationService;
+    vi.spyOn(service, "logCtx").mockResolvedValue({
+      for: () => ({ log: { warn } }),
+    } as never);
+    await expect(service.isolated()).resolves.toBe(false);
+    await expect(service.isolated()).resolves.toBe(false);
+    expect(confine).toHaveBeenCalledTimes(2);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(DESKTOP_ISOLATION_REFUSED_MESSAGE);
+    lookup.mockRestore();
+  });
+
   it("does not report another sandbox failure as a missing namespace", async () => {
     const confine = vi.fn(async () => {
       throw new Error(

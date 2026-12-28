@@ -30,7 +30,7 @@ function isNamespaceRefusal(error: unknown): boolean {
  * refusal is asked again on the next call, but the sandbox runner keeps its own
  * failed availability probe until the process restarts, so the notice says to
  * restart the app after loading the rule. Only a namespace refusal writes the
- * refused notice to the log once per refusal; another failure (for example the
+ * refused notice to the log once per process; another failure (for example the
  * sandbox plugin turned off) is logged with its own reason and thrown. The
  * application shows the notice through its notices service.
  * @class DesktopIsolationService
@@ -40,6 +40,7 @@ function isNamespaceRefusal(error: unknown): boolean {
 @service("harness-desktop-isolation")
 export class DesktopIsolationService extends Service {
   private answer?: Promise<boolean>;
+  private refusedNoticeLogged = false;
 
   /**
    * @description Whether the confined modes can isolate commands on this computer
@@ -65,7 +66,10 @@ export class DesktopIsolationService extends Service {
         return true;
       } catch (error: unknown) {
         if (isNamespaceRefusal(error)) {
-          log.warn(DESKTOP_ISOLATION_REFUSED_MESSAGE);
+          if (!this.refusedNoticeLogged) {
+            this.refusedNoticeLogged = true;
+            log.warn(DESKTOP_ISOLATION_REFUSED_MESSAGE);
+          }
           return false;
         }
         const reason = error instanceof Error ? error.message : String(error ?? "");
