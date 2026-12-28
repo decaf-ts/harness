@@ -80,6 +80,11 @@ export class PageSlotsService {
     const name = this.activeModelName();
     const model = name ? (Model.get(name) as object | undefined) : undefined;
     if (!model) return;
+    const shell = (model as { readonly shell?: { readonly resizableMenu?: boolean } }).shell;
+    if (shell?.resizableMenu === true) {
+      this.menu.setResizableMenu(true);
+      this.disposers.push(() => this.menu.setResizableMenu(false));
+    }
     for (const entry of getModelUiSlots(model)) {
       if (typeof entry.component !== 'function') continue;
       if (entry.slot === 'left') {

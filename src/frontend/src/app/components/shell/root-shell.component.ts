@@ -58,13 +58,35 @@ import type { IRootShellTheme } from './theme';
 import { rootShellTheme } from './theme';
 import { ShellTopComponent } from './top/top.component';
 import type { ShellDockPosition, ShellPoint, ShellRegionPosition } from './types';
-import { SHELL_FOOTER_MIN_HEIGHT, SIDEBAR_COLLAPSE_PAGES, SHELL_RIGHT_MIN_WIDTH } from './types';
+import { SHELL_FOOTER_MIN_HEIGHT, SIDEBAR_COLLAPSE_PAGES, SHELL_RIGHT_MIN_WIDTH, SHELL_SIDEBAR_DEFAULT_WIDTH, SHELL_SIDEBAR_MAX_WIDTH, SHELL_SIDEBAR_MIN_WIDTH, SHELL_SIDEBAR_WIDTH_KEY } from './types';
+import { ShellResizeHandleComponent } from '@decaf-ts/harness-core/ui/common';
+import { clampNumber } from './types';
 
 /** Sidebar logo size in pixels, the same on every page: icon side and full-logo height. */
 const SHELL_LOGO_SIZE = 24;
 
 /** Debounce, in milliseconds, of layout writes to the persisted store. */
 const PERSIST_DEBOUNCE_MS = 250;
+
+/** Reads the kept side-menu width, brought into the absolute limits; the default on failure. */
+function readSidebarWidth(): number {
+  try {
+    const value = Number(localStorage.getItem(SHELL_SIDEBAR_WIDTH_KEY));
+    if (!Number.isFinite(value) || value <= 0) return SHELL_SIDEBAR_DEFAULT_WIDTH;
+    return clampNumber(Math.round(value), SHELL_SIDEBAR_MIN_WIDTH, SHELL_SIDEBAR_MAX_WIDTH);
+  } catch {
+    return SHELL_SIDEBAR_DEFAULT_WIDTH;
+  }
+}
+
+/** Writes the side-menu width to this browser; no storage keeps it for the page only. */
+function writeSidebarWidth(value: number): void {
+  try {
+    localStorage.setItem(SHELL_SIDEBAR_WIDTH_KEY, String(Math.round(value)));
+  } catch {
+    // No storage: the width holds for this page only.
+  }
+}
 
 /**
  * @description Root layout shell of the harness client.
@@ -113,6 +135,7 @@ const PERSIST_DEBOUNCE_MS = 250;
     ShellFooterComponent,
     ShellMainComponent,
     DcfHarnessWorkspacesActionsComponent,
+    ShellResizeHandleComponent,
     ShellRightComponent,
     ShellTopComponent,
     TranslatePipe,
@@ -242,6 +265,41 @@ export class RootShellComponent {
   /** Accessible label of the inspector region. */
   readonly inspectorLabel = input('Inspector');
 
+  /** Whether the page lets the side menu be resized from its right edge (the Workspace only). */
+  readonly resizableMenu = input(false);
+  /** Width in pixels of the resized side menu, as kept in this browser. */
+  readonly sidebarWidth = signal(readSidebarWidth());
+  /** Whether the side-menu handle is being dragged (no width transition then). */
+  protected readonly sidebarDragging = signal(false);
+  /** Least width in pixels of the side menu, for the handle. */
+  protected readonly minSidebarWidth = SHELL_SIDEBAR_MIN_WIDTH;
+
+  /** Width bound of the side menu that still leaves the center column its minimum. */
+  protected readonly maxSidebarWidth = computed(() =>
+    Math.max(
+      SHELL_SIDEBAR_MIN_WIDTH,
+      Math.min(SHELL_SIDEBAR_MAX_WIDTH, this.shellSize().width - this.centerMin())
+    )
+  );
+  /** Width of the side menu in pixels, within its bounds. */
+  protected readonly sidebarWidthPx = computed(() =>
+    clampNumber(this.sidebarWidth(), SHELL_SIDEBAR_MIN_WIDTH, this.maxSidebarWidth())
+  );
+  /** The library's expanded-width variable, set only for a page that asks to resize the menu. */
+  protected readonly sidebarWidthVar = computed(() =>
+    this.resizableMenu() ? `${this.sidebarWidthPx()}px` : null
+  );
+  /** Whether the menu handle shows: the menu is open and fixed on a desktop viewport. */
+  protected readonly sidebarHandleShown = computed(
+    () =>
+      this.resizableMenu() &&
+      this.desktop() &&
+      this.menuService.visible() &&
+      !this.minimal() &&
+      !this.menuService.collapsed() &&
+      this.menuService.fixed()
+  );
+
   /** Left part of the page, drawn in the menu in place of the item list; `null` keeps the items. */
   readonly menuMain = input<Type<unknown> | null>(null);
 
@@ -289,6 +347,28 @@ export class RootShellComponent {
    */
   protected hasSlot(slot: ShellSlot): boolean {
     return this.projectedSlots().has(slot);
+  }
+
+  /**
+   * @description Takes a new side-menu width from the handle, within its bounds.
+   * @param {number} value - Width in pixels asked by the handle.
+   * @returns {void}
+   */
+  protected handleSidebarWidth(value: number): void {
+    if (Number.isFinite(value)) this.sidebarWidth.set(clampNumber(Math.round(value), SHELL_SIDEBAR_MIN_WIDTH, this.maxSidebarWidth()));
+  }
+
+  /** Keeps the side-menu width when a drag or key gesture ends. */
+  protected handleSidebarCommit(value: number): void {
+    this.handleSidebarWidth(value);
+    this.sidebarDragging.set(false);
+    writeSidebarWidth(this.sidebarWidthPx());
+  }
+
+  /** A double click on the handle gives the menu its default width back. */
+  protected handleSidebarReset(): void {
+    this.sidebarWidth.set(SHELL_SIDEBAR_DEFAULT_WIDTH);
+    writeSidebarWidth(SHELL_SIDEBAR_DEFAULT_WIDTH);
   }
 
   /** Whether the right sidebar is open (docked, floating or drawer). */

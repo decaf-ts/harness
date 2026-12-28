@@ -46,7 +46,7 @@ export interface IRootShellTheme {
  */
 export const rootShellTheme = {
   root: 'relative grid h-full min-w-0 overflow-hidden bg-[var(--dcf-harness-bg)] text-[var(--dcf-harness-fg)] [grid-template-columns:var(--rs-dock-left,0px)_minmax(var(--rs-center-min,0px),1fr)_var(--rs-dock-right,0px)] [grid-template-rows:var(--rs-dock-top,0px)_auto_auto_minmax(0,1fr)_auto_var(--rs-dock-bottom,0px)_var(--rs-footer,0px)] transition-[grid-template-columns] duration-300 ease-in-out has-[[role=separator]:active]:transition-none',
-  menuMain: 'flex h-full min-h-0 w-full flex-col gap-3',
+  menuMain: 'relative flex h-full min-h-0 w-full flex-col gap-3',
   menuMainInset: 'px-2',
   menuTop: 'mb-3 w-full',
   backdrop: 'fixed inset-0 z-[999] bg-[var(--dcf-harness-alias-surface-scrim)]',

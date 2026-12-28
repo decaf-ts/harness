@@ -262,6 +262,11 @@ app-root-shell ion-content {
   --ion-background-color: var(--dcf-harness-bg);
 }
 
+/* While the side-menu width handle is dragged the menu follows the pointer with no easing delay. */
+.dcf-harness-sidebar-resizing ngx-decaf-imenu > ion-menu {
+  transition: none;
+}
+
 ngx-decaf-harness-side-panel-tabs ngx-decaf-searchbar [class~="bg-white"] {
   background-color: var(--dcf-harness-bg-1);
   border-color: var(--dcf-harness-color-border);

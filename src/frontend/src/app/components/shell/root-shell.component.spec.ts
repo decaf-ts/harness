@@ -85,6 +85,20 @@ class MenuHeaderHostComponent {
 
 @Component({
   standalone: true,
+  imports: [RootShellComponent, ShellSlotDirective],
+  template: `
+    <app-root-shell [menuMain]="leftPart" [resizableMenu]="resizable()">
+      <section main data-testid="p-main">main</section>
+    </app-root-shell>
+  `,
+})
+class ResizableMenuHostComponent {
+  readonly leftPart = TestLeftPartComponent;
+  readonly resizable = signal(true);
+}
+
+@Component({
+  standalone: true,
   selector: 'ngx-test-files-panel',
   template: `<div data-testid="test-files-panel">{{ focusRequest() }}</div>`,
 })
@@ -200,12 +214,110 @@ describe('RootShellComponent', () => {
     await TestBed.inject(Router).navigateByUrl('/');
     localStorage.removeItem(SHELL_LAYOUT_PERSIST_NAME);
     localStorage.removeItem(NgxMenuService.STORAGE_MENU_STATE_KEY);
+    localStorage.removeItem('dcf-harness-sidebar-width.v1');
   });
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
     localStorage.removeItem(SHELL_LAYOUT_PERSIST_NAME);
     localStorage.removeItem(NgxMenuService.STORAGE_MENU_STATE_KEY);
+    localStorage.removeItem('dcf-harness-sidebar-width.v1');
+  });
+
+  describe('the width of the side menu', () => {
+    const KEY = 'dcf-harness-sidebar-width.v1';
+    const openMenu = (resizable = true) => {
+      const resize = stubViewport(1400);
+      const fixture = TestBed.createComponent(ResizableMenuHostComponent);
+      fixture.componentInstance.resizable.set(resizable);
+      const menu = fixture.debugElement.children[0].injector.get(NgxMenuService);
+      menu.fixed.set(true);
+      menu.collapsed.set(false);
+      fixture.detectChanges();
+      const el = fixture.nativeElement as HTMLElement;
+      const shellEl = el.querySelector('ngx-decaf-shell') as HTMLElement;
+      const handle = () => el.querySelector<HTMLElement>('ngx-decaf-harness-resize-handle [role="separator"]');
+      const widthVar = () => shellEl.style.getPropertyValue('--dcf-sidebar-width-expanded');
+      return { fixture, el, menu, shellEl, handle, widthVar, resize };
+    };
+    const pointer = (sep: HTMLElement, type: string, clientX: number) =>
+      sep.dispatchEvent(Object.assign(new MouseEvent(type, { clientX, button: 0, bubbles: true }), { pointerId: 1 }));
+
+    it('the menu takes the dragged width only in the Workspace', () => {
+      const { fixture, handle, widthVar } = openMenu();
+      expect(widthVar()).toBe('240px');
+      const sep = handle()!;
+      expect(sep).not.toBeNull();
+      pointer(sep, 'pointerdown', 240);
+      pointer(sep, 'pointermove', 320);
+      pointer(sep, 'pointerup', 320);
+      fixture.detectChanges();
+      expect(widthVar()).toBe('320px');
+      expect(localStorage.getItem(KEY)).toBe('320');
+      fixture.destroy();
+
+      const other = openMenu(false);
+      expect(other.widthVar()).toBe('');
+      expect(other.handle()).toBeNull();
+      other.fixture.destroy();
+    });
+
+    it('the width comes back after a reload and stays within the limits', () => {
+      const first = openMenu();
+      const sep = first.handle()!;
+      pointer(sep, 'pointerdown', 240);
+      pointer(sep, 'pointermove', 1000);
+      pointer(sep, 'pointerup', 1000);
+      first.fixture.detectChanges();
+      expect(first.widthVar()).toBe('480px');
+      first.fixture.destroy();
+
+      const second = openMenu();
+      expect(second.widthVar()).toBe('480px');
+      second.fixture.destroy();
+
+      localStorage.setItem(KEY, '50');
+      const low = openMenu();
+      expect(low.widthVar()).toBe('200px');
+      low.fixture.destroy();
+    });
+
+    it('a double click gives the default back', () => {
+      const { fixture, handle, widthVar } = openMenu();
+      const sep = handle()!;
+      pointer(sep, 'pointerdown', 240);
+      pointer(sep, 'pointermove', 360);
+      pointer(sep, 'pointerup', 360);
+      fixture.detectChanges();
+      expect(widthVar()).toBe('360px');
+      sep.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+      fixture.detectChanges();
+      expect(widthVar()).toBe('240px');
+      expect(localStorage.getItem(KEY)).toBe('240');
+      fixture.destroy();
+    });
+
+    it('no handle in the rail nor in the drawer', () => {
+      const { fixture, menu, handle, resize } = openMenu();
+      menu.fixed.set(false);
+      menu.collapsed.set(true);
+      fixture.detectChanges();
+      expect(handle()).toBeNull();
+      const prefs = TestBed.inject(HarnessPreferencesService);
+      prefs.general.set({ ...prefs.general(), sideMenu: 'hover' });
+      menu.fixed.set(false);
+      menu.collapsed.set(false);
+      fixture.detectChanges();
+      expect(handle()).toBeNull();
+      prefs.general.set({ ...prefs.general(), sideMenu: 'button' });
+      menu.fixed.set(true);
+      menu.collapsed.set(false);
+      fixture.detectChanges();
+      resize(800);
+      fixture.detectChanges();
+      expect(handle()).toBeNull();
+      fixture.destroy();
+    });
   });
 
   it('projects every slot into its region component', () => {

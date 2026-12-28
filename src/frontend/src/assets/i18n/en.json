@@ -2508,7 +2508,8 @@
       "overflow": "More actions",
       "brand": "Decaf Harness"
     },
-    "expandSidebar": "Expand sidebar"
+    "expandSidebar": "Expand sidebar",
+    "resizeSidebar": "Resize side menu"
   },
   "settings": {
     "active": {
