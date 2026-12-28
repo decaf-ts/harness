@@ -105,7 +105,7 @@ describe("the move of the chat into its plugin", () => {
     expect(await lint("eslint.config.js", ui, "@decaf-ts/harness-chat/ui")).toBe(true);
     expect(await lint("eslint.config.js", ui, "@decaf-ts/harness-chat/ui/shell")).toBe(false);
     expect(await lint("eslint.config.js", ui, "@decaf-ts/harness-chat/shared")).toBe(false);
-    for (const frozen of ["src/ui/agent/probe.ts", "plugins/files/src/ui/undrawn/at-file-composer/probe.ts"]) {
+    for (const frozen of ["plugins/files/src/ui/undrawn/at-file-composer/probe.ts"]) {
       expect(await lint("eslint.config.js", frozen, "@decaf-ts/harness-chat/ui")).toBe(false);
       expect(await lint("eslint.config.js", frozen, "@decaf-ts/harness-chat/shared")).toBe(false);
     }

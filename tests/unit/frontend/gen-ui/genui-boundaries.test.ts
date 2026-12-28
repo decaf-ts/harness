@@ -35,9 +35,9 @@ const LINKS = [
 ];
 
 describe("the generated UI and its readers", () => {
-  it("GU6: src/ui/agent and the other plugins import nothing of the generated UI", () => {
+  it("GU6: the other plugins import nothing of the generated UI", () => {
     const others = uiFolders().filter((folder) => !folder.startsWith("src/ui") && folder !== "plugins/gen-ui/src/ui");
-    const found = ["src/ui/agent", ...others].flatMap(sources).filter((file) => !LINKS.includes(file)).filter((file) =>
+    const found = others.flatMap(sources).filter((file) => !LINKS.includes(file)).filter((file) =>
       /['"](@harness\/gen-ui|@decaf-ts\/harness-genui)|['"](\.\.\/)+gen-ui\//.test(read(file)),
     );
     expect(found).toEqual([]);

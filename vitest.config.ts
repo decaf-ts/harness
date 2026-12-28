@@ -81,7 +81,6 @@ export default defineConfig({
       { find: /^@decaf-ts\/harness-studio-workflows\/ui\/shell$/, replacement: root("./plugins/studio-workflows/src/ui/shell.ts") },
       { find: /^@decaf-ts\/harness-session-auto-resume\/ui$/, replacement: root("./plugins/session-auto-resume/src/ui/public-api.ts") },
       { find: /^@decaf-ts\/harness-session-auto-resume\/ui\/shell$/, replacement: root("./plugins/session-auto-resume/src/ui/shell.ts") },
-      { find: /^@harness\/agent$/, replacement: root("./src/ui/agent/public-api.ts") },
       { find: /^@decaf-ts\/harness-chat\/shared$/, replacement: root("./plugins/chat/src/shared/index.ts") },
       { find: /^@decaf-ts\/harness-chat\/ui$/, replacement: root("./plugins/chat/src/ui/public-api.ts") },
       { find: /^@decaf-ts\/harness-chat\/ui\/shell$/, replacement: root("./plugins/chat/src/ui/shell.ts") },

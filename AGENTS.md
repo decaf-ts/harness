@@ -308,7 +308,6 @@ src/
 src/frontend/  for-angular app (Angular CLI project under src/):
                src/app shell, pages, transport, runtime, plugin contribution plane
 src/ui/        what belongs to no plugin, consumed through its remaining @harness/* aliases:
-  agent/       frozen: components no screen draws, listed in `src/ui/agent/UNUSED.md`
   stories/     Storybook mock application and shared story data
   testing/     test support and fixtures for the screen specs
 plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated)
@@ -455,10 +454,9 @@ Hard rules (from the library contract):
   `/menu`, `/markdown` and `/shell` import nothing of the core outside their folders.
   `ui/common` imports no settings component, and undrawn components (no route or slot draws
   them yet) live under `plugins/core/src/ui/undrawn`.
-  `src/ui/agent` is frozen: nothing outside it imports it (`src/ui/agent/UNUSED.md`), and
-  `src/ui/stories` and `src/ui/testing` hold Storybook and test support only. What remains
-  in `src/ui` is imported through its own `tsconfig` aliases (`@harness/stories/*` and
-  `@harness/testing/*` for the story and test folders). The workspace files tab and the moved
+  `src/ui/stories` and `src/ui/testing` hold Storybook and test support only. They are
+  imported through their own `tsconfig` aliases (`@harness/stories/*` and
+  `@harness/testing/*`). The workspace files tab and the moved
   `@path` widgets are plugin UI in `plugins/files/src/ui`, imported as
   `@decaf-ts/harness-files/ui`.
   Never import from `@decaf-ts/for-angular/harness-ui`, `.../gen-ui`, `.../slots`, `.../agent`
@@ -496,7 +494,6 @@ Hard rules (from the library contract):
 | `src/frontend/src/` | `@decaf-ts/harness/shared`, `<plugin>/shared`, `<plugin>/ui`, `@decaf-ts/harness-plugin-sdk` |
 | `plugins/<id>/src/shared/` | framework-free contracts only: no `node:*`, NestJS or Angular, and nothing of `ui/` or `backend/` (`plugin-rules.ts`) |
 | `plugins/<id>/src/ui/` | plugin `shared/` and `ui/` entries, `@decaf-ts/harness/shared`, core plugin entries and external packages; never its own or another plugin's backend (`plugin-rules.ts`) |
-| `src/ui/agent/` | the frozen agent entry, its own imports and external packages; never a backend folder |
 | `src/ui/stories/`, `src/ui/testing/` | `@decaf-ts/harness-chat/shared`, `@decaf-ts/harness-chat/ui/shell` and external packages, never a backend folder |
 
 The package root (`src/index.ts`) exports `./shared` (including `llmProvider`)

@@ -54,10 +54,6 @@ const JEST_FILE_EXCEPTIONS: ReadonlyArray<{ file: string; reason: string }> = [
     reason: "source comment; src is not changed by this task",
   },
   {
-    file: "src/ui/agent/UNUSED.md",
-    reason: "historical removal note under src, which this task does not change",
-  },
-  {
     file: "src/ui/testing/harness-ui-testing.ts",
     reason: "Angular test helper comment; src is not changed by this task",
   },

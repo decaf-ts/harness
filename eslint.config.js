@@ -247,14 +247,8 @@ export default [
     ],
     "the frontend may import only @decaf-ts/harness/shared, plugin shared/ui entries and @decaf-ts/harness-plugin-sdk"
   ),
-  // What still belongs to no plugin: the frozen `src/ui/agent` (the chat components it uses are allowed),
-  // the story mock app and its test support, which mirror the frontend shell on purpose.
-  {
-    files: ["src/ui/agent/**/*.ts"],
-    rules: {
-      "no-restricted-imports": uiBoundaryRule([...uiBackendBoundary, ...uiFrontendBoundary]),
-    },
-  },
+  // What still belongs to no plugin: the story mock app and its test support,
+  // which mirror the frontend shell on purpose.
   boundaryBlock(
     "plugins/*/src/ui/**/*.ts",
     uiFrontendBoundary,

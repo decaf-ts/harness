@@ -1266,7 +1266,8 @@ node bin/harness.cjs web
 The reusable UI (`ngx-decaf-harness-at-file-composer`, `-picker`, `-dock`, `-settings`)
 lives in `plugins/files/src/ui/undrawn/` (imported through `@decaf-ts/harness-files/ui`). The
 chat has its own `@` file search; `ngx-decaf-harness-at-file-composer`, which wraps
-`ngx-decaf-harness-chat-composer`, is on no screen (`src/ui/agent/UNUSED.md`).
+`ngx-decaf-harness-chat-composer`, is on no screen (see
+`workdocs/ai/analisys/unused-screens/README.md`).
 
 ### Shipped plugin: `@decaf-ts/harness-genui`
 

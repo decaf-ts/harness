@@ -24,12 +24,12 @@ const screens = uiFolders().filter(
   (folder) => !readdirSync("plugins").some((id) => folder.startsWith(`plugins/${id}/`) && !plugins.includes(id)),
 );
 
-/** Every source file of the screens and of what they share with the server. `src/ui/agent` is drawn by no screen. */
+/** Every source file of the screens and of what they share with the server. */
 const sources = [...screens, "src/frontend/src", "src/shared", ...plugins.map((id) => `plugins/${id}/src/shared`)]
   .filter((root) => existsSync(root))
   .flatMap((root) => readdirSync(root, { recursive: true, encoding: "utf8" }).map((file) => join(root, file)))
   .filter((file) => /\.(ts|html)$/.test(file) && !/\.(spec|test|stories|d)\.ts$/.test(file))
-  .filter((file) => !/\/(testing|stories|node_modules|dist)\//.test(file) && !file.startsWith("src/ui/agent/"))
+  .filter((file) => !/\/(testing|stories|node_modules|dist)\//.test(file))
   // Comments, the names of injection tokens and the names of the slots of the shell are no keys.
   .map((file) => readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->|^\s*\/\/.*$|InjectionToken(<[^(]*>)?\([^,)]*|["']shell\.(top|bottom|footer|right|absolute|actions)["']/gm, ""));
 

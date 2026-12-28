@@ -26,7 +26,7 @@ const OLD = Object.values(MOVED_FROM).flatMap((folder) => {
   const prefix = bare ? "" : "Dcf";
   return [path, `ngx-decaf-${old}`, `${prefix}${pascal(old)}Component`];
 });
-const named = new RegExp(`(?<![\\w-])(${[...OLD, "@harness/agent"].join("|")})(?![\\w-])`, "g");
+const named = new RegExp(`(?<![\\w-])(${OLD.join("|")})(?![\\w-])`, "g");
 /** A regular expression written in a test reads `\bName`: the letter before the name is not part of it. */
 const oldNamesIn = (file: string): string[] => [...new Set(read(file).replace(/\\b/g, " ").match(named) ?? [])];
 

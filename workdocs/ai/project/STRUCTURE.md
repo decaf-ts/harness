@@ -14,7 +14,7 @@
 | `src/backend/sdk/` | SDK JSON-RPC server/client (stdio); bootHarnessSdkRuntime reuses bootstrapHarnessServer | src/backend/sdk/server.ts:228-240, 375, 721-778 |
 | `src/backend/acp/` | ACP JSON-RPC client (child process) over the SDK runtime | AGENTS.md module map; src/backend/acp/client.ts:114 |
 | `src/backend/cli/` | harness command line (bin.ts entry; runtime.ts, headless.ts) | AGENTS.md module map; bin/harness.cjs |
-| `src/ui/` | What belongs to no plugin: frozen `agent/`, Storybook `stories/` and test support `testing/` (`@harness/agent`, `@harness/stories/*`, `@harness/testing/*`); screens live in `plugins/<id>/src/ui` and the shared core plugin; slots live in `plugins/core/src/ui/slots` (@decaf-ts/harness-core/ui/slots) | AGENTS.md Frontend section; tsconfig.json aliases |
+| `src/ui/` | What belongs to no plugin: Storybook `stories/` and test support `testing/` (`@harness/stories/*`, `@harness/testing/*`); screens live in `plugins/<id>/src/ui` and the shared core plugin; slots live in `plugins/core/src/ui/slots` (@decaf-ts/harness-core/ui/slots) | AGENTS.md Frontend section; tsconfig.json aliases |
 | `src/frontend/` | Angular app: shell, pages, harness-api.client.ts, harness-agent-chat.transport.ts, runtime/connection/sse-stream.ts, i18n en/pt | codegraph paths; src/frontend/tsconfig.json |
 | `harness-plugin-sdk/` | npm workspace: thin adapter of the integrations plugin SDK + skills BundledSkillProvider | README:42; package.json workspaces |
 | `plugins/` | 27 npm-workspace plugin packages (list in STACK.md §2b) | ls plugins/; scripts.build:plugins |
@@ -51,7 +51,7 @@ covered by tests/unit/structure/import-boundaries.test.ts (AGENTS.md Module boun
 
 - Files: kebab-case under src/ui, src/frontend, plugins (harness-agent-chat.transport.ts); PascalCase class files under src/backend/core, src/backend/server (SessionLogService.ts, bootstrap.ts)
 - Dirs kebab-case; plugin packages named @decaf-ts/harness-<name>
-- Aliases: @harness/agent, @harness/stories/*, @harness/testing/* (tsconfig.json), plugin entries @decaf-ts/harness-<id>/ui; slots: @decaf-ts/harness-core/ui/slots
+- Aliases: @harness/stories/*, @harness/testing/* (tsconfig.json), plugin entries @decaf-ts/harness-<id>/ui; slots: @decaf-ts/harness-core/ui/slots
 - Tests: .test.ts under tests/; *.spec.ts beside Angular sources only (AGENTS.md Conventions)
 - Build output (lib/, dist/, .angular/, angular-lib/, .codegraph, graphify-out) is never source: never document conventions from it
 

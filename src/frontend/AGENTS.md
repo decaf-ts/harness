@@ -8,8 +8,8 @@ transport services, plugin contribution plane and i18n dictionaries.
 ## Where components live
 
 No component of a feature lives here: it lives in the plugin that owns it
-(`plugins/<id>/src/ui`). What belongs to no plugin stays in `src/ui` (`agent/`, `stories/`,
-`testing/`) and is imported through the `@harness/agent`, `@harness/stories/*` and
+(`plugins/<id>/src/ui`). What belongs to no plugin stays in `src/ui` (`stories/`,
+`testing/`) and is imported through the `@harness/stories/*` and
 `@harness/testing/*` aliases. The side menu and the rest of the Workspace page are plugin UI in
 `plugins/workspaces/src/ui` (`components/{actions,sidebar,folder,filter,pinned,conversations,row,archive-dialog,list}`
 for the menu; `components/{bottom,harness-new-workspace-dialog,harness-workspace-approval-selector,harness-workspace-topbar,harness-workspace-topbar-host,harness-workspaces-list}`

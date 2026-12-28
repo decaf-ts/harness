@@ -57,7 +57,6 @@ const DOCUMENTATION_FILES = [
   "workdocs/plugin-catalog.md",
   "workdocs/user-guide/storyboard.scenario.ts",
   "workdocs/ui-ux-proposal/mockups/extensions.html",
-  "src/ui/agent/README.md",
   "plugins/gen-ui/src/ui/README.md",
   "plugins/gen-ui/src/ui/components/fence/README.md",
 ];
