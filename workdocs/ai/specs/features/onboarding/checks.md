@@ -217,7 +217,7 @@ Proof: run theme | ✓ follows the system when system was stored
 Proof: run theme | ✓ keeps light when light was stored
 Proof: run theme | ✓ stores system and follows it when chosen, and keeps light and dark as chosen
 Proof: run window | ✓ the window is always dark, with no theme selector
-**C59** - The brand is inside the card, centred above the step bar, in the three steps, and takes one line on a window lower than 880 px (AC 53)
+**C59** - The brand is inside the card, centred above the step bar, 24 to 32 px above it, in the three steps, and takes one line on a window lower than 880 px, or lower than 940 px on the plugins step (AC 53)
 Proof: run window | ✓ the brand is inside the card, above the steps
 
 
@@ -331,4 +331,4 @@ Proof: `grep -q "door 2" workdocs/ai/reports/onboarding-lines-folders.md`
 - **Dispatched:** none
 - **Boundary:** none
 - **Abandoned:** none
-- **Walked:** none
+- **Walked:** C57 in the browser on the demo server (built page build/onboarding-s4, harness from built lib/esm, isolated temp data folders, local fake claude and a local OpenAI-compatible provider): first start at `/` opens `/onboarding` at step 1 (progress `providers.onboarding`); Next shows Plugins (`core.onboarding`); Next shows Your first workspace (`workspaces.onboarding`); Create and start ends at `/workspace/<id>` with progress `done` and the default provider (claude-cli once, local-demo with a key once); after a restart `/` opens Home. Closed at step 2, `/` opens step 2 again (same server and after a restart); Skip at step 3 stores `done` and opens Home; an install with a provider listed opens Home and stores nothing (also after a reload), and a typed `/onboarding` counts as reopened (Back to Settings, progress still empty). Reopened from Settings > General opens step 1 with Back to Settings and keeps `done`. The theme matrix (nothing stored with the system in light gives dark; stored system follows the system; stored light gives light; stored dark gives dark; the onboarding is dark in all and Back to Settings restores the person's theme) and the keyboard path of SPEC §8 (focus on the region named Plugins, 8 switches, Back, Next, Language; Escape closes the language menu and never the window) were walked too. 0 console errors of the application in the onboarding (the workspace chat page logs one pre-existing 404 of `/sessions/<id>/commands`).

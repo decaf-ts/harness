@@ -44,10 +44,11 @@ export const harnessOnboardingTheme = {
   page: "dcf-palette-dark fixed inset-0 overflow-y-auto bg-[var(--dcf-harness-bg)] text-[var(--dcf-harness-fg)] [color-scheme:dark]",
   pageInner: "flex min-h-dvh flex-col items-center justify-center gap-4 px-4 py-8",
   brand:
-    "m-0 mb-2 flex flex-col items-center justify-center gap-3 text-[var(--dcf-harness-fg)] [@media(max-height:880px)]:mb-4 [@media(max-height:880px)]:flex-row [@media(max-height:880px)]:gap-2",
-  brandLogo: "size-14 shrink-0 [@media(max-height:880px)]:size-8",
+    "m-0 mb-7 flex flex-col items-center justify-center gap-3 text-[var(--dcf-harness-fg)] [@media(max-height:880px)]:flex-row [@media(max-height:880px)]:gap-2 [@media(max-height:940px)]:group-has-[[data-testid=onboarding-plugins]]:flex-row [@media(max-height:940px)]:group-has-[[data-testid=onboarding-plugins]]:gap-2",
+  brandLogo:
+    "size-14 shrink-0 [@media(max-height:880px)]:size-8 [@media(max-height:940px)]:group-has-[[data-testid=onboarding-plugins]]:size-8",
   brandName: "text-2xl font-semibold leading-6",
-  card: "w-full max-w-[42.5rem] rounded-xl border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-card-background)] p-5 sm:p-7 [box-shadow:var(--dcf-harness-shadow-theme-sm)]",
+  card: "group w-full max-w-[42.5rem] rounded-xl border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-card-background)] p-5 sm:p-7 [box-shadow:var(--dcf-harness-shadow-theme-sm)]",
   footer: "flex flex-wrap items-center justify-center gap-1 text-xs text-[var(--dcf-harness-fg-muted)]",
   footerButton:
     "dcf-button inline-flex h-[calc(var(--dcf-control-height)-0.5rem)] cursor-pointer items-center justify-center gap-1 rounded-md border-0 bg-transparent px-2 text-xs font-normal normal-case! text-[var(--dcf-harness-fg-muted)] transition-colors hover:bg-transparent motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:focus-visible:ring-primary-tint focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900",

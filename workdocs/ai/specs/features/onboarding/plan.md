@@ -262,7 +262,7 @@ The window opens by itself when it should, and only then.
 50. WHEN the person presses "Open" in the row "First-run setup" of Settings, General THEN the system SHALL open the window at step 1 with "Back to Settings" below the card, as in `design/pictures/17-reopened-1440-dark.png`, and store no progress
 51. WHERE the server is new, with an empty data folder, the whole path SHALL end in the chat of the new workspace with a default provider, and after a restart Home SHALL open
 52. WHEN the application starts with no theme stored THEN the system SHALL be dark, also with the system in light, and the theme buttons SHALL show dark as chosen; a stored `system` SHALL follow the system, a stored `light` SHALL be light, and the onboarding SHALL be dark in all three (owner, 2026-12-27, 19:35)
-53. The brand (logo 56 and name 24 px, 600) SHALL sit inside the card, centred above the step bar, in the three steps, with no gradient and nothing of the brand outside the card; on a window lower than 880 px it SHALL take one line, logo 32 beside the name (owner, 2026-12-27, 20:20)
+53. The brand (logo 56 and name 24 px, 600) SHALL sit inside the card, centred above the step bar, in the three steps, with no gradient and nothing of the brand outside the card; on a window lower than 880 px, or lower than 940 px while the step is the plugins one, it SHALL take one line, logo 32 beside the name; the name sits 24 to 32 px above the step bar (owner, 2026-12-27, 20:20)
 
 ## Out of scope
 
