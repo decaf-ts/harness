@@ -10,13 +10,13 @@
  *   and the test folders left in the system temporary folder (only our
  *   prefixes, only of this user, older than one hour, none in use);
  * - heavy: `desktop/src-tauri/target` (finished installers found under its
- *   `bundle` folders move to `desktop/` first), `desktop/.cache` and the Angular
- *   caches.
+ *   `bundle` folders move to `desktop/` first), `desktop/.cache`, the Angular
+ *   caches and the tool caches in `node_modules` (`.cache`, `.vite*`, `.vitest`).
  *
  * Usage: `npm run clean` (both groups), `npm run clean -- --light` (light
  * only), `--dry-run` (list each entry with its size, remove nothing).
  *
- * Never removes installers at `desktop/*.deb`, `node_modules`, `angular-lib`,
+ * Never removes installers at `desktop/*.deb`, the packages of `node_modules`, `angular-lib`,
  * `lib`, `dist`, `workdocs/**`, `graphify-out`, `.codegraph`, worktrees, env
  * files, the harness homes, any versioned file (git is asked per target inside
  * the repository) or the contents of a symbolic link (links are not followed).
@@ -75,6 +75,7 @@ const TEMP_PREFIXES = [
   "hook-store-",
   "init-env-test-",
   "integrations-sync-",
+  "jest_",
   "ng-serve-block-",
   "ng-serve-test-",
   "office-env-",
@@ -144,6 +145,10 @@ export const CLEAN = {
       "desktop/.cache",
       ".angular",
       "src/frontend/.angular",
+      "node_modules/.cache",
+      "node_modules/.vite",
+      "node_modules/.vite-temp",
+      "node_modules/.vitest",
     ],
   },
 };
