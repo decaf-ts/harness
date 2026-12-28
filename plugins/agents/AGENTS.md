@@ -13,7 +13,8 @@ settings row of agent limits. Layout and rules: skills `harness-plugin` and `har
   `src/shared/agents`); `models/AgentsSettings.ts` is the settings row.
 - `src/backend/`: `bundle.ts` registers the settings model, the settings controller (first) and
   the agent controller, and hands the stored limits to the core services at the start;
-  `settings.service.ts` validates and persists the row; `settings.controller.ts` serves
+  `settings.service.ts` validates and persists the row, a field known by its numeric table or its
+  choices table, and hands the team defaults to `AgentHierarchyService.configureTeamDefaults`; `settings.controller.ts` serves
   `GET`/`PUT /agents/settings`; `agents.controller.ts` serves the `/agents` roster routes;
   `contracts.ts` holds the service keys and the small shapes of the core the plugin calls.
 - The routes of the core `AgenticRunController` (`/agents/runs*`) stay in the core; the plugin
@@ -93,9 +94,10 @@ settings row of agent limits. Layout and rules: skills `harness-plugin` and `har
   (`DcfHarnessConfirmService`, from `@decaf-ts/harness-core/ui/common`) on Escape, the mask or the
   close button when something changed; focus starts in the first field and returns to the opener.
 - `src/ui/services/teams.service.ts` (`DcfHarnessAgentsTeamsService`, root injector): the teams,
-  the selected one with its resolved tree, the metadata draft, the chosen place and its drafts; it
-  creates, saves, deletes and reorders through `AGENTS_TRANSPORT`, keeps the 422 issues and resolves
-  the tree again after every change. `src/ui/services/agents.service.ts` (`DcfHarnessAgentsService`, root injector): the list, the
+  the selected one with its resolved tree, the metadata and rules drafts, the chosen place and its
+  drafts; it creates, saves, deletes and reorders through `AGENTS_TRANSPORT`, keeps the 422 issues
+  and resolves the tree again after every change. A cleared rule, number or place rule is sent as
+  `null`, and a field not changed is not sent; the dirty guards cover the rules. `src/ui/services/agents.service.ts` (`DcfHarnessAgentsService`, root injector): the list, the
   selection, the provider catalogue of the application (`HARNESS_PROVIDERS_API`), the tool roster
   and skill catalogue of the windows and the saves through `DcfHarnessSettingsSaveQueueService`,
   one key for each agent (`agent:<id>`), so a save made for one agent lands in it. A refused
@@ -115,7 +117,8 @@ settings row of agent limits. Layout and rules: skills `harness-plugin` and `har
 - Texts in `i18n/{en,pt}.json` use single braces `{name}` for interpolation.
 - `src/ui/handlers/`: `AgentsHeadingHandler` (the New agent button), `AgentsTeamHeadingHandler`
   ("Run without a team" and "New team") and `AgentsSettingsHandler` (`HarnessSettingsHandler` for the
-  Limits cards: numbers converted, blank ones left out).
+  Limits cards: numbers converted by the numeric table with blank ones left out, a switch to `true`
+  or `false`, and the other choices sent as text).
 - `src/ui` never imports `src/backend`, and `src/shared` imports neither. The UI uses
   `@decaf-ts/harness-core/ui/shell`, `@decaf-ts/harness-core/ui/common`,
   `@decaf-ts/harness-core/ui`, `@decaf-ts/harness/shared` and `@decaf-ts/for-angular`.
