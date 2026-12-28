@@ -422,9 +422,10 @@ export class DcfHarnessOnboardingComponent implements OnInit {
    * @method
    */
   @HostListener("keydown.enter", ["$event"])
-  protected nextOnEnter(event: KeyboardEvent): void {
+  protected nextOnEnter(event: Event): void {
+    const key = event as KeyboardEvent;
     if (!this.ready() || this.busy() || this.finishing) return;
-    if (event.defaultPrevented || event.isComposing || event.repeat) return;
+    if (key.defaultPrevented || key.isComposing || key.repeat) return;
     const target = event.target as HTMLInputElement | null;
     if (!target || target.tagName !== "INPUT" || ["button", "submit", "reset"].includes(target.type)) return;
     if (target.getAttribute("aria-expanded") === "true") return;
