@@ -33,6 +33,7 @@ Only `subagent_spawn` **with an agent** changes. Without one, `subagent_fork`, `
 4. **`consultEnded(taskId, end)`**, in the queue of the task, only while it is `in_progress`: the row `report`, id `report-<childSessionId>`, author the agent, with the text; then one `settle` with no holder:
    - it answered → `done`, `notice: "due"`; no text → "(the agent wrote nothing)". No status line is read or asked for;
    - it failed → `done`, `notice: "due"`, and the text is `The agent failed: <message>`. It is not tried again: who called decides;
+   - it was stopped by a cap of the budget (slice 14) → `done`, `notice: "due"`, and the text is `The agent stopped: <budgetText>`. A task of kind `consult` never becomes `blocked`: it is on no board, so nobody could unblock it. For it the `stopped` of slice 14 calls `consultEnded` with that text in place of its own `settle`. Test: "a consult stopped by a cap answers with the text of the cap and wakes who asked";
    - it was stopped (`cancelled`), by whoever → `cancelled`, `notice: "due"`, with the text "The agent was stopped.".
    Then `wake(requester)`.
 5. **The wake** (`wake.ts`) of a conversation with no `orchestration` and no `taskId` is the one of a lead, with four differences:
