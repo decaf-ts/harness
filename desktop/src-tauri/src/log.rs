@@ -406,13 +406,16 @@ fn mask_named_secrets(text: &str) -> String {
             if separator == b':' && matches!(normalized_key.as_str(), "COOKIE" | "SETCOOKIE") {
                 cookie = true;
             }
-            // A bare word like `key` or `token` after a colon in an error
-            // sentence (`Unknown key: foo`) names what failed, not a secret.
-            let bare_word_reason = separator == b':'
-                && is_generic_secret_name(key)
-                && !key_quoted
-                && !at_assignment_start(bytes, key_start);
-            if !key.is_empty() && (cookie || (is_named_secret(key) && !bare_word_reason)) {
+            // When in doubt, mask: a bare `key`/`token`/`password`/`secret`
+            // after a colon keeps its value only when an error word
+            // immediately before it says the value is the failure reason
+            // (`Unknown key: sessionId`), never in ordinary prose
+            // (`refresh token: ...`, `the password: ...`).
+            let mut reason_word = false;
+            if separator == b':' && is_generic_secret_name(key) && !key_quoted {
+                reason_word = preceded_by_error_word(text, key_start);
+            }
+            if !key.is_empty() && (cookie || (is_named_secret(key) && !reason_word)) {
                 let mut value_start = i + 1;
                 while value_start < bytes.len() && matches!(bytes[value_start], b' ' | b'\t') {
                     value_start += 1;
@@ -493,18 +496,57 @@ fn mask_named_secrets(text: &str) -> String {
     out
 }
 
-/// Whether a key begins an assignment (line start, quote, or after an opening
-/// separator), not a word inside an error phrase such as `Unknown key:`.
-fn at_assignment_start(bytes: &[u8], key_start: usize) -> bool {
-    let mut pos = key_start;
-    while pos > 0 && matches!(bytes[pos - 1], b' ' | b'\t') {
-        pos -= 1;
+/// Error words that may introduce a bare `key:`/`token:` reason in natural
+/// language (`Unknown key: sessionId`, `Invalid token: reason-word`). Any
+/// other preceding word keeps the value masked.
+const ERROR_WORDS: [&str; 16] = [
+    "unknown",
+    "invalid",
+    "missing",
+    "bad",
+    "wrong",
+    "unexpected",
+    "unrecognized",
+    "unrecognised",
+    "unsupported",
+    "unreadable",
+    "malformed",
+    "absent",
+    "required",
+    "empty",
+    "expired",
+    "mismatched",
+];
+
+const ERROR_PHRASES: [&str; 5] = [
+    "could not find",
+    "not found",
+    "no such",
+    "does not exist",
+    "failed to find",
+];
+
+/// Whether the words immediately before a bare secret name are an error word
+/// or a closed error phrase. Time stamps and levels before the phrase do not
+/// change that: only the words right before the key count.
+fn preceded_by_error_word(text: &str, key_start: usize) -> bool {
+    let mut before = &text[..key_start];
+    if let Some(line_start) = before.rfind(['\n', '\r']) {
+        before = &before[line_start + 1..];
     }
-    pos == 0
-        || matches!(
-            bytes[pos - 1],
-            b'{' | b'[' | b',' | b';' | b'(' | b'\n' | b'\r' | b'"' | b'\''
-        )
+    let words: Vec<String> = before
+        .split(|c: char| !c.is_ascii_alphanumeric() && c != '\'')
+        .filter(|word| !word.is_empty())
+        .map(|word| word.to_ascii_lowercase())
+        .collect();
+    if words.is_empty() {
+        return false;
+    }
+    if ERROR_WORDS.contains(&words[words.len() - 1].as_str()) {
+        return true;
+    }
+    let tail = words.join(" ");
+    ERROR_PHRASES.iter().any(|phrase| tail.ends_with(phrase))
 }
 
 fn trim_line_end(text: &str, start: usize, end: usize) -> usize {
@@ -702,14 +744,32 @@ mod tests {
         screen.push(kept.clone());
         assert_eq!(kept.text, "TOKENIZER_PATH=/x");
 
-        // Reasons keep the word that explains the error.
+        // Reasons keep the word that explains the error, also with a time and
+        // a level before them.
         for reason in [
             "Error: Unknown key: sessionId",
             "Unknown token: foo",
             "Invalid password: missing",
             "Error: bad auth: expired",
+            "2026-12-27T23:04:00.000Z ERROR Error: Unknown key: sessionId",
+            "23:04:00 WARN Invalid token: reason-word",
+            "could not find key: sessionId",
         ] {
             assert_eq!(mask(reason), reason, "a reason was masked: {reason:?}");
+        }
+        // Any other word before a bare generic name masks the value.
+        for (line, secret) in [
+            ("OAuth refresh token: refresh-secret-12345", "refresh-secret-12345"),
+            ("the password: pw-secret-999", "pw-secret-999"),
+            ("2026-12-27T23:04:00.000Z ERROR OAuth refresh token: refresh-secret-12345", "refresh-secret-12345"),
+            ("23:04:00 WARN the password: pw-secret-999", "pw-secret-999"),
+            ("token: start-secret", "start-secret"),
+            ("secret: value-secret", "value-secret"),
+            ("key: value-key", "value-key"),
+            ("unknown\nrefresh token: across-lines-secret", "across-lines-secret"),
+        ] {
+            let masked = mask(line);
+            assert!(!masked.contains(secret), "secret leaked in {masked:?}");
         }
         assert_eq!(mask("Cookie: session=abc"), "Cookie: ***");
         assert_eq!(mask("run --api-key abc-option now"), "run --api-key *** now");
@@ -807,6 +867,9 @@ mod tests {
             "a\u{0301}bearer\u{0301}b",
             "Error: Unknown key: sessionId",
             "Unknown token: foo",
+            "unknown\nrefresh token: across-lines-secret",
+            "OAuth refresh token: refresh-secret-12345",
+            "the password: pw-secret-999",
             "Cookie: session=v",
             "run --api-key v now",
             "{\\\"apiKey\\\":\\\"v\\\"}",

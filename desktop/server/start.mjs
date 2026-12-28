@@ -14,12 +14,35 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { format } from "node:util";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
+// A closed reader (the app died or was killed) must never end the server
+// before its orderly stop runs: swallow stream errors and stop writing once
+// the pipe is gone.
+function guardedWriter(stream) {
+  let broken = false;
+  stream.on("error", () => {
+    broken = true;
+  });
+  return (text) => {
+    if (broken) return;
+    try {
+      stream.write(text);
+    } catch {
+      broken = true;
+    }
+  };
+}
+const writeOut = guardedWriter(process.stdout);
+const writeErr = guardedWriter(process.stderr);
+const logLine = (...args) => writeErr(`${format(...args)}\n`);
+
 // Everything except the JSON lines is log, and log goes to standard error.
+console.error = logLine;
 for (const method of ["log", "info", "debug", "warn", "trace"]) {
-  console[method] = (...args) => console.error(...args);
+  console[method] = logLine;
 }
 
 const SANDBOX_PLUGIN = "@decaf-ts/harness-sandbox-bwrap";
@@ -102,14 +125,14 @@ const closeOnInputEnd = () => {
 };
 process.stdin.on("end", closeOnInputEnd);
 process.stdin.on("close", closeOnInputEnd);
-process.stdout.write(`${JSON.stringify({ event: "ready", port: server.port })}\n`);
+writeOut(`${JSON.stringify({ event: "ready", port: server.port })}\n`);
 // The desktop choices go to the shell as a `settings` line now and after every save.
 let Service;
 try {
   ({ Service } = await import("@decaf-ts/core"));
   const generalSettings = Service.get("harness-general-settings");
   await generalSettings.attachDesktopSettings(({ closeToTray, startWithComputer }) => {
-    process.stdout.write(`${JSON.stringify({ event: "settings", closeToTray, startWithComputer })}\n`);
+    writeOut(`${JSON.stringify({ event: "settings", closeToTray, startWithComputer })}\n`);
   });
 } catch (error) {
   // The window is already open: a failed settings read only goes to the log and

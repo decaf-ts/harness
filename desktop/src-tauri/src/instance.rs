@@ -106,7 +106,9 @@ pub fn take_place(folders: &Folders) -> InstancePlace {
         if wait {
             // The app that took the lock is gone or quitting, but its server
             // may still be stopping with the lock descriptor inherited. Wait
-            // for it, then start normally as the first instance.
+            // for it, then start normally as the first instance. If another
+            // launch of the same close takes the place first, read the new
+            // owner and leave at once so it can show its window.
             let deadline = Instant::now() + STALE_LOCK_WAIT;
             while Instant::now() < deadline {
                 std::thread::sleep(Duration::from_millis(100));
@@ -114,9 +116,20 @@ pub fn take_place(folders: &Folders) -> InstancePlace {
                     locked = true;
                     break;
                 }
+                match read_owner(&mut file) {
+                    LockOwner::Pid(owner) if is_process_alive(owner) => {
+                        return InstancePlace::AlreadyRunning { pid: Some(owner) };
+                    }
+                    _ => {}
+                }
             }
         }
         if !locked {
+            let latest = read_owner(&mut file);
+            let pid = match latest {
+                LockOwner::Pid(pid) => Some(pid),
+                _ => pid,
+            };
             return InstancePlace::AlreadyRunning { pid };
         }
     }
@@ -290,6 +303,51 @@ mod tests {
             "a new launch takes the place once the quitting app ends"
         );
         assert!(start.elapsed() >= Duration::from_millis(250));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_wait_that_sees_a_live_owner_stops_at_once() {
+        let dir = temp_dir("live-owner");
+        let folders = Folders::from_env(|_| None, &dir);
+        std::fs::create_dir_all(folders.instance_lock.parent().unwrap()).unwrap();
+        let mut held = OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .read(true)
+            .write(true)
+            .open(&folders.instance_lock)
+            .unwrap();
+        held.try_lock().unwrap();
+        writeln!(held, "{QUITTING_MARKER}").unwrap();
+        held.flush().unwrap();
+        let lock_path = folders.instance_lock.clone();
+        let handle = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(250));
+            let mut owner = OpenOptions::new()
+                .write(true)
+                .truncate(true)
+                .open(&lock_path)
+                .unwrap();
+            writeln!(owner, "{}", std::process::id()).unwrap();
+            owner.flush().unwrap();
+            std::thread::sleep(Duration::from_millis(500));
+            drop(held);
+        });
+        let start = Instant::now();
+        let place = take_place(&folders);
+        let elapsed = start.elapsed();
+        handle.join().unwrap();
+        match place {
+            InstancePlace::AlreadyRunning { pid } => {
+                assert_eq!(pid, Some(std::process::id()));
+            }
+            _ => panic!("a live new owner must be reported without waiting the stale lock"),
+        }
+        assert!(
+            elapsed < Duration::from_secs(2),
+            "the third launch waited {elapsed:?} instead of leaving for the new owner"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 

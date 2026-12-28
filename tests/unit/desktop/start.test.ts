@@ -103,6 +103,66 @@ describe("desktop server entry", () => {
   });
 
   it(
+    "keeps the orderly stop when the app closes its output pipes first",
+    async () => {
+      const root = fixture();
+      const marker = join(root, "closed.txt");
+      write(
+        join(root, "lib/esm/backend/server/index.js"),
+        [
+          'import { writeFileSync } from "node:fs";',
+          "export const DEFAULT_ENABLED_PLUGINS = [];",
+          "export async function startHarnessServer() {",
+          "  return {",
+          "    port: 17480,",
+          "    async close() {",
+          `      writeFileSync(${JSON.stringify(marker)}, "closed");`,
+          "      await new Promise((resolve) => setTimeout(resolve, 30));",
+          "    },",
+          "  };",
+          "}",
+          "export function closeOnSignal(server, say) {",
+          "  return new Promise(() => {",
+          "    const shutdown = async (signal) => {",
+          "      say(`received ${signal}, shutting down`);",
+          "      await server.close();",
+          "      console.error('stopped');",
+          "      process.exit(0);",
+          "    };",
+          "    for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => void shutdown(signal));",
+          "  });",
+          "}",
+        ].join("\n")
+      );
+      const child = spawn(process.execPath, [join(root, "desktop/server/start.mjs")], {
+        cwd: root,
+        env: { PATH: process.env.PATH ?? "", HOME: root },
+        stdio: ["pipe", "pipe", "pipe"],
+      });
+      let stdout = "";
+      child.stdout.on("data", (chunk) => (stdout += chunk.toString("utf8")));
+      const exited = new Promise<number | null>((done) => child.once("exit", (code) => done(code)));
+      const deadline = Date.now() + 10_000;
+      while (Date.now() < deadline && !stdout.includes('"ready"')) {
+        await new Promise((done) => setTimeout(done, 20));
+      }
+      // The app died: its read ends of both output pipes are gone too.
+      child.stdout.destroy();
+      child.stderr.destroy();
+      await new Promise((done) => setTimeout(done, 50));
+      child.stdin.end();
+      const code = await Promise.race([
+        exited,
+        new Promise<"hung">((done) => setTimeout(() => done("hung"), 5_000)),
+      ]);
+      if (code === "hung") child.kill("SIGKILL");
+      expect(code).toBe(0);
+      expect(readFileSync(marker, "utf8")).toBe("closed");
+    },
+    10_000
+  );
+
+  it(
     "ends itself 20 s after standard input closes when shutdown hangs",
     async () => {
       const root = fixture();
