@@ -17,9 +17,6 @@
 const { existsSync } = require("node:fs");
 const { join } = require("node:path");
 const { pathToFileURL } = require("node:url");
-const { applyDevHarnessHome } = require("./dev-home.cjs");
-
-applyDevHarnessHome();
 
 const esm = join(__dirname, "..", "lib", "esm", "backend", "server", "index.js");
 const cjs = join(__dirname, "..", "lib", "cjs", "backend", "server", "index.cjs");

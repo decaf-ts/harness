@@ -504,9 +504,10 @@ plus the plugin context types; the public shared subpath is
 ## Commands
 
 - Repository scripts that boot the harness (`npm start`, `start:creator`,
-  `mmpm`, `cli`, `bin/server.cjs`) take `HARNESS__HOME` from `bin/dev-home.cjs`
-  (`HARNESS__HOME` when set, else `<home>/.decaf-harness-dev`; an env-file
-  value wins); the installed `bin/harness.cjs` keeps `~/.decaf-harness`
+  `mmpm`, `cli`) take `HARNESS__HOME` from `bin/dev-home.cjs` (`HARNESS__HOME`
+  when set, else `<home>/.decaf-harness-dev`; an env-file value wins); the
+  installed `bin/harness.cjs` and the server launcher `bin/server.cjs` keep
+  `~/.decaf-harness`
 - `npm run build` / `npm run build:prod`
 - `npm run build:plugins` — builds `harness-plugin-sdk` and every `plugins/*`
   package; required before booting with a plugin allowlisted (`npm start` builds
