@@ -87,12 +87,21 @@ try {
 
 const closing = closeOnSignal(server, (line) => console.error(line));
 process.stdin.resume();
-process.stdin.on("end", () => {
+let closingInput = false;
+const closeOnInputEnd = () => {
+  if (closingInput) return;
+  closingInput = true;
+  // Criterion 12: after standard input ends the server has 20 s to stop its
+  // turns, its commands and itself; then it ends and the exit handler kills
+  // what its commands left.
+  setTimeout(() => {
+    console.error("The server did not stop within 20 s; ending it");
+    process.exit(0);
+  }, 20_000);
   process.kill(process.pid, "SIGTERM");
-});
-process.stdin.on("close", () => {
-  process.kill(process.pid, "SIGTERM");
-});
+};
+process.stdin.on("end", closeOnInputEnd);
+process.stdin.on("close", closeOnInputEnd);
 process.stdout.write(`${JSON.stringify({ event: "ready", port: server.port })}\n`);
 // The desktop choices go to the shell as a `settings` line now and after every save.
 let Service;
