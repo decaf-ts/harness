@@ -185,6 +185,15 @@ describe("the task flow over the routes", () => {
           headers
         ),
       () => controller.unroute(running.body.id, headers),
+      () =>
+        controller.route(
+          running.body.id,
+          { target: "chat", force: true },
+          headers
+        ),
+      () => controller.route(running.body.id, { target: "chat" }, headers),
+      () => controller.transition(running.body.id, { status: "todo" }, headers),
+      () => controller.update(running.body.id, { status: "todo" }, headers),
     ];
     for (const run of cases) {
       let refused: unknown;
@@ -197,6 +206,11 @@ describe("the task flow over the routes", () => {
     }
     const stored = await request<any>(`${baseUrl}/tasks/${todo.body.id}`);
     expect(stored.body.status).toBe("todo");
+    const storedRunning = await request<any>(
+      `${baseUrl}/tasks/${running.body.id}`
+    );
+    expect(storedRunning.body.status).toBe("in_progress");
+    expect(storedRunning.body.sessionId).toBeUndefined();
   });
 
   it("a change of status by PATCH goes through the flow", async () => {

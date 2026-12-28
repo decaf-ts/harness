@@ -4,7 +4,10 @@ import type { AgentProfileService } from "../../../../src/backend/core/studio/Ag
 import type { AgenticRunView } from "../../../../src/backend/core/agentic/types";
 import { TaskFlowService } from "../../../../src/backend/core/task/TaskFlowService";
 import { TaskRoutingService } from "../../../../src/backend/core/task/TaskRoutingService";
-import { TaskTransitionError } from "../../../../src/backend/core/task/errors";
+import {
+  TaskRoutingError,
+  TaskTransitionError,
+} from "../../../../src/backend/core/task/errors";
 import { bootScopingUnit, type ScopingUnit } from "../scoping/support";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -1378,6 +1381,165 @@ describe("TaskFlowService over a RAM adapter (integration)", () => {
       who: "person",
       why: "Stopped from its conversation",
     });
+  });
+
+  it("r3-1: a route with wait true while the flow is wired is refused and stops nothing", async () => {
+    let workflowStarts = 0;
+    let agentStarts = 0;
+    const routing = new TaskRoutingService({
+      tasks: unit.tasks,
+      profiles: {
+        runtimeOf: async (id: string) => ({ agentId: id, name: "Worker" }),
+      },
+      agentic: {
+        start: async (request: Record<string, any>) => {
+          agentStarts += 1;
+          return {
+            runId: `legacy-run-${agentStarts}`,
+            status: "running",
+            rootSessionId: `legacy-session-${agentStarts}`,
+            rootAgentId: request.rootAgentId,
+          };
+        },
+      },
+      workflows: {
+        get: async (id: string) => ({ id, name: "Flow" }),
+        run: async (id: string) => {
+          workflowStarts += 1;
+          return { id: `wf-run-${workflowStarts}`, status: "running", workflowId: id };
+        },
+        getRun: async (runId: string) => ({ id: runId, status: "running" }),
+      },
+      flow,
+    });
+    const task = await taskWithAgent({ title: "Wait bypass" });
+    await flow.start(task.id, { by: "person" });
+    const refusedWorkflow = await rejection(
+      routing.route(task.id, {
+        target: "workflow",
+        workflowId: "wf-1",
+        wait: true,
+      })
+    );
+    expect(refusedWorkflow).toBeInstanceOf(TaskRoutingError);
+    expect(refusedWorkflow.code).toBe(400);
+    const refusedAgent = await rejection(
+      routing.route(task.id, {
+        target: "agent",
+        agentProfileId: agentId,
+        wait: true,
+        force: true,
+      })
+    );
+    expect(refusedAgent).toBeInstanceOf(TaskRoutingError);
+    expect(refusedAgent.code).toBe(400);
+    expect(workflowStarts).toBe(0);
+    expect(agentStarts).toBe(0);
+    expect(runs.cancels()).toHaveLength(0);
+    expect(runs.active.has("run-1")).toBe(true);
+    const stored = await unit.tasks.get(task.id);
+    expect(stored.status).toBe("in_progress");
+    expect(stored.agentProfileId).toBe(agentId);
+    expect(stored.runId).toBe("run-1");
+    expect(stored.workflowId).toBeUndefined();
+  });
+
+  it("r3-2: a refused wide workflow asks before anything is cancelled or written", async () => {
+    let workflowStarts = 0;
+    let asked = 0;
+    const routing = new TaskRoutingService({
+      tasks: unit.tasks,
+      profiles: {
+        runtimeOf: async (id: string) => ({ agentId: id, name: "Worker" }),
+      },
+      workflows: {
+        get: async (id: string) => ({ id, name: "Wide flow" }),
+        checkApproval: async (
+          _id: string,
+          approve: () => Promise<unknown>
+        ) => {
+          await approve();
+        },
+        run: async (
+          id: string,
+          _request: Record<string, any>,
+          overrides: { approve?: () => Promise<unknown> }
+        ) => {
+          if (overrides.approve) await overrides.approve();
+          workflowStarts += 1;
+          return { id: "wf-run-1", status: "running", workflowId: id };
+        },
+        getRun: async (runId: string) => ({ id: runId, status: "running" }),
+      },
+      flow,
+    });
+    const task = await taskWithAgent({ title: "Wide workflow" });
+    await flow.start(task.id, { by: "person" });
+    const refused = await within(
+      rejection(
+        routing.route(task.id, {
+          target: "workflow",
+          workflowId: "wf-1",
+          approve: async () => {
+            asked += 1;
+            throw new TaskTransitionError("A PIN is required");
+          },
+        })
+      ),
+      5000,
+      "refused workflow route"
+    );
+    expect((refused as Error).message).toContain("A PIN is required");
+    expect(asked).toBe(1);
+    expect(runs.cancels()).toHaveLength(0);
+    expect(runs.active.has("run-1")).toBe(true);
+    expect(workflowStarts).toBe(0);
+    const afterRefusal = await unit.tasks.get(task.id);
+    expect(afterRefusal.status).toBe("in_progress");
+    expect(afterRefusal.agentProfileId).toBe(agentId);
+    expect(afterRefusal.runId).toBe("run-1");
+    expect(afterRefusal.workflowId).toBeUndefined();
+
+    const routed = await within(
+      routing.route(task.id, {
+        target: "workflow",
+        workflowId: "wf-1",
+        approve: async () => {
+          asked += 1;
+        },
+      }),
+      5000,
+      "approved workflow route"
+    );
+    expect(routed.status).toBe("routed");
+    expect(routed.runId).toBe("wf-run-1");
+    expect(asked).toBe(2);
+    expect(workflowStarts).toBe(1);
+    expect(runs.cancels().map((call) => call.runId)).toContain("run-1");
+  });
+
+  it("r3-3: approving with an open child refuses before stopping the run", async () => {
+    const task = await taskWithAgent({ title: "Parent review" });
+    await flow.start(task.id, { by: "person" });
+    await flow.move(task.id, "in_review", { by: "person" });
+    const child = await unit.tasks.create({
+      title: "Open child",
+      status: "todo",
+      parentId: task.id,
+    });
+    const refused = await rejection(flow.approve(task.id, { by: "person" }));
+    expect(refused).toBeInstanceOf(TaskTransitionError);
+    expect((refused as Error).message).toContain("open child");
+    expect(runs.cancels()).toHaveLength(0);
+    expect(runs.active.has("run-1")).toBe(true);
+    const stored = await unit.tasks.get(task.id);
+    expect(stored.status).toBe("in_review");
+    expect(stored.runId).toBe("run-1");
+
+    await unit.tasks.transition(child.id, "cancelled");
+    const approved = await flow.approve(task.id, { by: "person" });
+    expect(approved.status).toBe("done");
+    expect(runs.cancels().map((call) => call.runId)).toContain("run-1");
   });
 
   it(
