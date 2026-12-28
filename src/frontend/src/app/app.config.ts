@@ -1,4 +1,5 @@
-import { ApplicationConfig, inject, provideAppInitializer, provideZoneChangeDetection } from '@angular/core';
+import { ApplicationConfig, computed, inject, provideAppInitializer, provideZoneChangeDetection } from '@angular/core';
+import { toObservable } from '@angular/core/rxjs-interop';
 import {
   CPTKN,
   DECAF_MENU_CONFIG,
@@ -24,6 +25,7 @@ import {
   DEFAULT_THEME_MODE,
   ThemeModeService,
   ThemePaletteService,
+  isPluginActive,
 } from '@decaf-ts/harness-core/ui/common';
 import { WorkspaceService } from '@decaf-ts/harness-workspaces/ui/shell';
 import { requestRightPanelEntry } from '@decaf-ts/harness-side-panel/ui/shell';
@@ -51,6 +53,9 @@ import { HarnessSessionFollower } from './transport/session.follower';
 import { HarnessAgentCommandTransport } from './transport/harness-agent-command.transport';
 import { HarnessApiClient } from './services/harness-api.client';
 
+/** First path of a page -> id of the plugin that draws it; its menu item is gone while the plugin is off. */
+const PLUGIN_PATHS: Record<string, string> = { orchestration: "board" };
+
 /**
  * @description Configuration of the library menu: the items a page pushed to {@link MenuService} in place of those of the
  * routes, and the footer of the application.
@@ -58,13 +63,22 @@ import { HarnessApiClient } from './services/harness-api.client';
  */
 function menuConfig(): IDecafMenuConfig {
   const menu = inject(MenuService);
+  const plugins = toObservable(
+    computed(() => Object.values(PLUGIN_PATHS).map((id) => isPluginActive(id)).join()),
+  );
   return {
     footer: ShellMenuFooterComponent,
     handlers: {
-      build: (routes) => menu.items() ?? builMenu(routes),
+      build: (routes) =>
+        menu.items() ??
+        builMenu(routes.filter((route) => isPluginActive(PLUGIN_PATHS[route.path ?? ""]))),
       refresh: (refresh: () => void) => {
         const changes = menu.itemsChange.subscribe(() => refresh());
-        return () => changes.unsubscribe();
+        const active = plugins.subscribe(() => refresh());
+        return () => {
+          changes.unsubscribe();
+          active.unsubscribe();
+        };
       },
     },
   };

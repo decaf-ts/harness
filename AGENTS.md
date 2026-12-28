@@ -250,7 +250,7 @@ package is retired; this single package replaces both profiles.
   `process.cwd()/node_modules`, or `~/.decaf-harness/plugins`.
   `@decaf-ts/harness-genui`, `@decaf-ts/harness-open-in-app`,
   `@decaf-ts/harness-files`, `@decaf-ts/harness-git`, `@decaf-ts/harness-core`, `@decaf-ts/harness-commands`, `@decaf-ts/harness-skills`,
-  `@decaf-ts/harness-providers`, `@decaf-ts/harness-workspaces`, `@decaf-ts/harness-usage`, `@decaf-ts/harness-chat`, `@decaf-ts/harness-side-panel` and `@decaf-ts/harness-agents` are default plugins
+  `@decaf-ts/harness-providers`, `@decaf-ts/harness-workspaces`, `@decaf-ts/harness-usage`, `@decaf-ts/harness-chat`, `@decaf-ts/harness-side-panel`, `@decaf-ts/harness-agents` and `@decaf-ts/harness-board` are default plugins
   (`DEFAULT_ENABLED_PLUGINS`): enabled on every boot unless `PLUGINS__DISABLED__N` disables them, and an
   explicit `enabledPlugins` boot option replaces the whole allowlist. The plugins of `LOCKED_PLUGINS`
   (`@decaf-ts/harness-core`, `@decaf-ts/harness-workspaces`, `@decaf-ts/harness-chat`, `@decaf-ts/harness-side-panel`, `@decaf-ts/harness-agents`) can never be turned off or removed: neither
@@ -318,7 +318,7 @@ src/ui/        what belongs to no plugin, consumed through its remaining @harnes
   testing/     test support and fixtures for the screen specs
 plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated)
   audit/       append-only activity trail from core events, read controllers, page and rail badge
-  board/       board page, columns and local board source
+  board/       the board page, its new-task window and the orchestration views (`/orchestration/:workspaceId`), reading the task store through the task engine, plus the local board source; default plugin
   board-github/ GitHub board source for the board page
   board-jira/  Jira board source for the board page
   browser/     agent browser tools, live screencast panel, site permissions and the browser settings section; the view and install progress are

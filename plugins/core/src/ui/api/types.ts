@@ -89,8 +89,12 @@ export interface TaskView {
   status: TaskStatus;
   priority: TaskPriority;
   projectId?: string;
+  /** Workspace the task belongs to, inside its project. */
+  workspaceId?: string;
   parentId?: string;
   assignee?: string;
+  /** Needs of the task that are not done. */
+  openNeeds?: number;
   /** Agent profile the task is routed to, when assigned to an agent. */
   agentProfileId?: string;
   /** Workflow the task is routed to, when assigned to a workflow. */
@@ -120,9 +124,13 @@ export interface CreateTaskRequest {
   title: string;
   description?: string;
   projectId?: string;
+  /** Workspace the task belongs to, inside its project. */
+  workspaceId?: string;
   parentId?: string;
   priority?: TaskPriority;
   assignee?: string;
+  /** Agent profile the task is routed to, when chosen at creation. */
+  agentProfileId?: string;
   status?: TaskStatus;
   source?: TaskSource;
   externalId?: string;

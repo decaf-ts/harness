@@ -32,11 +32,14 @@ export class BoardController {
   constructor(private readonly context: DecafRequestContext) {}
 
   /**
-   * @description Aggregate board view for the optional project.
+   * @description Aggregate board view for the optional project and workspace.
    */
   @Get("board")
-  view(@Query("projectId") projectId?: string) {
-    return board().view({ projectId }, this.context);
+  view(
+    @Query("projectId") projectId?: string,
+    @Query("workspaceId") workspaceId?: string
+  ) {
+    return board().view({ projectId, workspaceId }, this.context);
   }
 
   /**
@@ -82,11 +85,14 @@ export class BoardController {
   }
 
   /**
-   * @description Project the task DAG for the optional project.
+   * @description Project the task DAG for the optional project and workspace.
    */
   @Get("graph")
-  graph(@Query("projectId") projectId?: string) {
-    return tasks().graph({ projectId }, this.context);
+  graph(
+    @Query("projectId") projectId?: string,
+    @Query("workspaceId") workspaceId?: string
+  ) {
+    return tasks().graph({ projectId, workspaceId }, this.context);
   }
 
   /**

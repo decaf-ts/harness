@@ -4,9 +4,23 @@
       {{ 'harness.board.title' | translate }}
     </h1>
     <div [class]="theme.toolbar" role="toolbar" [attr.aria-label]="'harness.board.title' | translate">
-      <span [class]="theme.chip" data-testid="board-project-chip">
-        {{ 'harness.board.toolbar.project' | translate }}
-      </span>
+      @if (scopeKnown()) {
+        <ngx-decaf-label
+          [for]="fieldId('scope')"
+          [label]="'harness.board.scope.label'"
+          [className]="theme.fieldLabel"
+        ></ngx-decaf-label>
+        <ngx-decaf-select
+          [for]="fieldId('scope')"
+          [name]="'scope'"
+          [className]="theme.select"
+          data-testid="board-scope"
+          [options]="scopeOptions()"
+          [value]="scope()"
+          [placeholder]="'harness.board.scope.label'"
+          (changeEvent)="onScopePick($event)"
+        ></ngx-decaf-select>
+      }
       @if (sources().length) {
         <div [class]="theme.sources" role="group" [attr.aria-label]="'harness.board.sources' | translate">
           @for (source of sources(); track source.id) {
@@ -129,6 +143,13 @@
                   {{ initials(routeLabel($any(task))) }}
                 </span>
                 <span [class]="theme.cardAssignee" data-slot="card-assignee">{{ routeLabel($any(task)) }}</span>
+                @if ($any(task).openNeeds > 0) {
+                  <ngx-decaf-badge
+                    color="warning"
+                    data-testid="board-card-needs"
+                    [content]="needsText($any(task).openNeeds)"
+                  ></ngx-decaf-badge>
+                }
                 <span [class]="theme.spacer"></span>
                 <span
                   [class]="toneClass(theme.pillTone, statusTone($any(task))) || theme.pill"
@@ -439,4 +460,11 @@
       }
     </div>
   }
+
+  <ngx-decaf-harness-board-new-task
+    [(open)]="creating"
+    [workspaceId]="workspaceId()"
+    [agents]="agentProfiles()"
+    (createdEvent)="onCreated()"
+  ></ngx-decaf-harness-board-new-task>
 </section>

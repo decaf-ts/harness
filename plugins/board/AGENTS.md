@@ -2,22 +2,29 @@
 
 `@decaf-ts/harness-board` (id `board`): the board plugin. It owns the board screens under `src/ui/`
 and its contract and bundle under `src/`; the task model, `/board` routes and board engine live in
-the harness core. Layout and rules: skills `harness-plugin` and `harness-ui-components`.
+the harness core. It is in `DEFAULT_ENABLED_PLUGINS` and not in `LOCKED_PLUGINS`: on by default,
+and can be turned off. Layout and rules: skills `harness-plugin` and `harness-ui-components`.
 
 ## Layout
 
 - `src/contracts.ts`, `src/index.ts`: the contribution contract and bundle the loader reads.
 - `src/ui/`: the Angular side, compiled from source and left out of the `tsc` build. `plugin.ts`
-  (`BoardPlugin`), `shell.ts` (the light entry `@decaf-ts/harness-board/ui/shell`) and
-  `public-api.ts` (`@decaf-ts/harness-board/ui`).
-- `src/ui/components/`: the board page component and its templates, styles, theme, spec, stories
-  and README.
+  (`BoardPlugin`), `shell.ts` (the light entry `@decaf-ts/harness-board/ui/shell`),
+  `public-api.ts` (`@decaf-ts/harness-board/ui`), `i18n/` and `helpers/address.ts`.
+- `src/ui/components/harness-board-page/`: the board page component and its templates, styles,
+  theme, spec, stories and README.
+- `src/ui/components/new-task/`: the new-task window (`ngx-decaf-harness-board-new-task`).
+- `src/ui/components/orchestration/`: the orchestration views (`ngx-decaf-harness-board-views`),
+  the Board view of the `/orchestration/:workspaceId` page.
 
 ## Boundaries
 
 - `src/ui` never imports `src/backend`, and `src/shared` imports neither.
-- The screens are in this plugin; the task data and its transitions stay in the core. No route or
-  slot draws the board screens today.
+- The screens are in this plugin; the task data and its transitions stay in the core. The
+  application route `/orchestration/:workspaceId` mounts `DcfHarnessBoardViewsComponent` through
+  `OrchestrationPage`; no plugin imports another.
+- The board follows the `Board` update item (id `all`) through `HARNESS_PAGE_UPDATES`, with the
+  source in `src/backend/server/updates/BoardSource.ts`.
 - Do not import host internals. The UI uses `@decaf-ts/harness-core/ui/shell`,
   `@decaf-ts/harness-core/ui/common`, `@decaf-ts/harness/shared` and `@decaf-ts/for-angular`.
 - Failures are `BaseError` subclasses; never a raw `Error`, never `console.*`.

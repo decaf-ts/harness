@@ -1,0 +1,30 @@
+{
+  "harness": {
+    "board": {
+      "scope": {
+        "label": "Tasks of",
+        "workspace": "This workspace",
+        "project": "Whole project"
+      },
+      "card": {
+        "needs": "waits for {n}"
+      },
+      "route": {
+        "noWorkspace": "This task has no workspace, so its conversation cannot be opened."
+      },
+      "form": {
+        "title": "New task",
+        "name": "Title",
+        "description": "What has to be done",
+        "acceptance": "How to know that it is done, one in each line",
+        "agent": "Agent",
+        "create": "Create task",
+        "titleRequired": "Write a title.",
+        "failed": "The task was not created: {reason}"
+      },
+      "view": {
+        "board": "Board"
+      }
+    }
+  }
+}

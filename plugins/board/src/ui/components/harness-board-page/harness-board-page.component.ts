@@ -1,11 +1,13 @@
 /**
  * @module harness-ui/board/harness-board-page/harness-board-page.component
  * @description Harness board page (`ngx-decaf-harness-board-page`).
- * @summary Standalone kanban page for the harness task board. Renders a page toolbar (project,
- * sources intake, new task), the project-scoped columns and a right-hand task drawer through the
- * external template and the {@link harnessBoardPageTheme} slots; the host palette follows
- * {@link NgxMediaService}. Every read and write goes through {@link HarnessUiApi}; the server owns
- * transition validation, so a rejected move is surfaced as an alert and the board reloads.
+ * @summary Standalone kanban page for the harness task board. Renders a page toolbar (scope,
+ * sources intake, new task), the columns of the workspace or of its whole project and a right-hand
+ * task drawer through the external template and the {@link harnessBoardPageTheme} slots; the host
+ * palette follows {@link NgxMediaService}. Every read and write goes through {@link HarnessUiApi};
+ * the server owns transition validation, so a rejected move is surfaced as an alert and the board
+ * reloads. It follows the `Board` update item and reads the board again when a task changes, and
+ * opens the new-task window for a task created by hand.
  */
 import {
   ChangeDetectionStrategy,
@@ -27,6 +29,7 @@ import { Router, ActivatedRoute } from "@angular/router";
 import { TranslateService } from "@ngx-translate/core";
 import {
   AngularEngineKeys,
+  DcfBadgeComponent,
   DcfButtonComponent,
   DcfLabelComponent,
   DcfSelectComponent,
@@ -45,10 +48,12 @@ import {
 } from "@decaf-ts/for-angular/kanban";
 import { DcfHarnessApprovalService, HarnessUiApi } from "@decaf-ts/harness-core/ui/common";
 import { DcfHarnessApprovalQuestionComponent } from "@decaf-ts/harness-core/ui";
-import { harnessErrorMessage } from "@decaf-ts/harness-core/ui/common";
+import { HARNESS_PAGE_UPDATES, harnessErrorMessage } from "@decaf-ts/harness-core/ui/common";
 import type { HarnessCostRow } from "@decaf-ts/harness-core/ui/common";
 import type { BoardSourceDescriptor, BoardView, TaskPriority, TaskRouteView, TaskStatus, TaskView, WorkflowView } from "@decaf-ts/harness-core/ui/common";
+import { BOARD_UPDATES } from "@decaf-ts/harness/shared";
 import type { AgentProfileView } from "@decaf-ts/harness/shared";
+import { DcfHarnessBoardNewTaskComponent } from "../new-task/new-task.component";
 import type { IHarnessBoardPageTheme } from "./theme";
 import { harnessBoardPageTheme } from "./theme";
 
@@ -89,15 +94,17 @@ const NEXT_ACTIONS: Partial<Record<TaskStatus, TransitionAction[]>> = {
 /**
  * @description Harness board page (`ngx-decaf-harness-board-page`).
  * @summary Standalone kanban page for the harness task board. Renders a page
- * toolbar (project, sources intake, new task), the project-scoped columns, and
- * a right-hand task drawer with the assigned agent, description, status
- * transition actions, activity and budget. All reads and writes go through
- * {@link HarnessUiApi}; the server owns transition validation, so a rejected
- * move is surfaced as an alert and the board reloads. Column titles follow the
- * Stage-2 proposal (Intake → Planned → In progress → Review → Blocked → Done)
- * while the underlying status ids remain the P1 board-contract values. Every
- * visual class comes from {@link harnessBoardPageTheme}, the component
- * implements {@link IDecafComponent}, and the host palette follows
+ * toolbar (scope, sources intake, new task), the workspace- or project-scoped
+ * columns, and a right-hand task drawer with the assigned agent, description,
+ * status transition actions, activity and budget. All reads and writes go
+ * through {@link HarnessUiApi}; the server owns transition validation, so a
+ * rejected move is surfaced as an alert and the board reloads. It follows the
+ * `Board` update item through `HARNESS_PAGE_UPDATES` and reads the board again
+ * when a task changes, keeping the columns already on screen. Column titles
+ * follow the Stage-2 proposal (Intake → Planned → In progress → Review →
+ * Blocked → Done) while the underlying status ids remain the P1 board-contract
+ * values. Every visual class comes from {@link harnessBoardPageTheme}, the
+ * component implements {@link IDecafComponent}, and the host palette follows
  * {@link NgxMediaService}.
  * @class HarnessBoardPage
  * @category Harness UI
@@ -108,8 +115,10 @@ const NEXT_ACTIONS: Partial<Record<TaskStatus, TransitionAction[]>> = {
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    DcfBadgeComponent,
     DcfButtonComponent,
     DcfHarnessApprovalQuestionComponent,
+    DcfHarnessBoardNewTaskComponent,
     DcfKanbanBoardComponent,
     DcfKanbanCardDirective,
     DcfLabelComponent,
@@ -145,6 +154,10 @@ export class HarnessBoardPage implements IDecafComponent {
   readonly enableDarkMode = input(true);
 
   readonly projectId = input<string | null>(null);
+  /** Workspace the board reads when its scope is `workspace`. */
+  readonly workspaceId = input<string | null>(null);
+  /** Task whose drawer is open when the board mounts or the address names it. */
+  readonly selectedTaskId = input<string | null>(null);
 
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
@@ -153,6 +166,12 @@ export class HarnessBoardPage implements IDecafComponent {
   readonly view = signal<BoardView | null>(null);
   readonly selectedId = signal<string | null>(null);
   readonly costRows = signal<readonly HarnessCostRow[]>([]);
+  /** Whether the board shows the tasks of the workspace or of its whole project. */
+  readonly scope = signal<"workspace" | "project">("workspace");
+  /** Project of the tasks shown, kept when found so the project scope can read them. */
+  readonly knownProjectId = signal<string | null>(null);
+  /** Whether the new-task window is open. */
+  readonly creating = signal(false);
 
   /** Agent profiles offered by the task drawer's assignee picker. */
   readonly agentProfiles = signal<readonly AgentProfileView[]>([]);
@@ -224,6 +243,15 @@ export class HarnessBoardPage implements IDecafComponent {
     ]
   );
 
+  /** Options of the scope select: the tasks of this workspace or of its whole project. */
+  readonly scopeOptions = computed<{ value: string; text: string }[]>(() => [
+    { value: "workspace", text: "harness.board.scope.workspace" },
+    { value: "project", text: "harness.board.scope.project" },
+  ]);
+
+  /** The scope select is drawn only when the tasks shown name a project. */
+  readonly scopeKnown = computed(() => this.knownProjectId() !== null);
+
   /** Options of the drawer workflow select: the placeholder entry plus one per workflow. */
   readonly workflowSelectOptions = computed<{ value: string; text: string }[]>(
     () => [
@@ -242,6 +270,9 @@ export class HarnessBoardPage implements IDecafComponent {
 
   constructor() {
     this.destroyRef.onDestroy(() => this.approval.release());
+    const updates = inject(HARNESS_PAGE_UPDATES);
+    const stopUpdates = updates.observe(BOARD_UPDATES, "all", () => this.reload());
+    this.destroyRef.onDestroy(stopUpdates);
     this.route?.paramMap
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((params) => {
@@ -249,9 +280,17 @@ export class HarnessBoardPage implements IDecafComponent {
         if (taskId) this.selectedId.set(taskId);
       });
     effect(() => {
+      const selected = this.selectedTaskId();
+      if (selected) this.selectedId.set(selected);
+    });
+    effect(() => {
       const projectId = this.projectId();
-      this.load(projectId ?? undefined);
-      this.loadRoutingCatalogs(projectId ?? undefined);
+      this.workspaceId();
+      this.scope();
+      untracked(() => {
+        this.load();
+        this.loadRoutingCatalogs(projectId ?? undefined);
+      });
     });
     effect(() => {
       const task = this.selectedTask();
@@ -562,20 +601,46 @@ export class HarnessBoardPage implements IDecafComponent {
     return entries.sort((a, b) => a.at - b.at).slice(-6);
   }
 
-  reload(): void {
-    this.load(this.projectId() ?? undefined);
+  /**
+   * @description Display text of the open needs of a card.
+   * @param {number} n - number of needs that are not done.
+   * @return {string} the translated text with the count.
+   */
+  needsText(n: number): string {
+    return this.translate.instant("harness.board.card.needs", { n });
   }
 
-  load(projectId?: string): void {
-    this.loading.set(true);
+  /**
+   * @description Record the scope chosen in the board scope select.
+   * @param {unknown} value - the library select event detail (`{ value }`) or bare value.
+   * @return {void}
+   */
+  onScopePick(value: unknown): void {
+    this.scope.set(this.valueOf(value) === "project" ? "project" : "workspace");
+  }
+
+  reload(): void {
+    this.load();
+  }
+
+  /**
+   * @description Read the board for the current scope without dropping the columns already shown.
+   * @return {void}
+   */
+  load(): void {
+    if (!this.view()) this.loading.set(true);
     this.error.set(null);
     this.loadCosts();
+    const projectId = this.scope() === "project" ? this.knownProjectId() : null;
+    const workspaceId = this.scope() === "workspace" ? this.workspaceId() : null;
     this.api
-      .board(projectId)
+      .board(projectId, workspaceId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (view) => {
           this.view.set(view);
+          const first = view.columns.flatMap((column) => column.tasks)[0];
+          if (first?.projectId) this.knownProjectId.set(first.projectId);
           this.loading.set(false);
         },
         error: (error: unknown) => {
@@ -713,8 +778,8 @@ export class HarnessBoardPage implements IDecafComponent {
         this.routeError.set(this.translate.instant("harness.board.route.noSession"));
         return;
       }
+      if (!this.openInWorkspace(task, result.sessionId)) return;
       this.routeStatus.set(this.translate.instant("harness.board.route.chatDone"));
-      void this.router.navigate(["/chat", result.sessionId]);
     });
   }
 
@@ -752,7 +817,20 @@ export class HarnessBoardPage implements IDecafComponent {
   /** Navigate to the conversation already linked to a task. */
   openSession(task: TaskView): void {
     if (!task.sessionId) return;
-    void this.router.navigate(["/chat", task.sessionId]);
+    this.openInWorkspace(task, task.sessionId);
+  }
+
+  /** Opens a conversation of a task in the Workspace page; false when the task names no workspace. */
+  private openInWorkspace(task: TaskView, sessionId: string): boolean {
+    const workspace = task.workspaceId ?? this.workspaceId();
+    if (!workspace) {
+      this.routeError.set(this.translate.instant("harness.board.route.noWorkspace"));
+      return false;
+    }
+    void this.router.navigate(["/workspace", workspace], {
+      queryParams: { sessionId },
+    });
+    return true;
   }
 
   /** Clear every routing link on a task without cancelling the run/session. */
@@ -783,25 +861,13 @@ export class HarnessBoardPage implements IDecafComponent {
 
   newTask(): void {
     if (this.busy()) return;
-    this.busy.set(true);
-    this.actionError.set(null);
-    this.api
-      .createTask({
-        title: this.translate.instant("harness.board.toolbar.newTask"),
-        status: "backlog",
-        projectId: this.projectId() ?? undefined,
-      })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: () => {
-          this.busy.set(false);
-          this.reload();
-        },
-        error: (error: unknown) => {
-          this.busy.set(false);
-          this.actionError.set(harnessErrorMessage(error));
-        },
-      });
+    this.creating.set(true);
+  }
+
+  /** Closes the new-task window and reads the board after the task was created. */
+  onCreated(): void {
+    this.creating.set(false);
+    this.reload();
   }
 
   /**

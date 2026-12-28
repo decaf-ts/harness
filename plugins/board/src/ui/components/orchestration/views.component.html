@@ -1,0 +1,19 @@
+<div [class]="theme.root + ' ' + className()">
+  <ng-template #boardView>
+    <ngx-decaf-harness-board-page
+      [workspaceId]="workspaceId()"
+      [selectedTaskId]="selectedTaskId()"
+    ></ngx-decaf-harness-board-page>
+  </ng-template>
+  @if (views().length > 1) {
+    <ngx-decaf-tab [items]="items()" [(activeIndex)]="activeIndex">
+      <ng-template let-index="index">
+        @if (views()[index].id === "board") {
+          <ng-container *ngTemplateOutlet="boardView"></ng-container>
+        }
+      </ng-template>
+    </ngx-decaf-tab>
+  } @else {
+    <ng-container *ngTemplateOutlet="boardView"></ng-container>
+  }
+</div>

@@ -47,6 +47,11 @@ export class Task extends Model {
   @column()
   projectId?: string;
 
+  /** Workspace the task belongs to, inside its project. */
+  @prop()
+  @column()
+  workspaceId?: string;
+
   @prop()
   @column()
   parentId?: string;

@@ -5,14 +5,21 @@ work, with canonical columns and a local board source.
 
 ## What it does
 
-- Contributes the `/board` page (`HarnessBoardPage`).
+- Owns the orchestration page `/orchestration/:workspaceId` (`DcfHarnessBoardViewsComponent`,
+  mounted by the application route `OrchestrationPage`) and its side-menu item: the board of the
+  workspace, or of its whole project, updated by the `Board` update item.
+- Contributes the board page (`HarnessBoardPage`), its new-task window
+  (`DcfHarnessBoardNewTaskComponent`) and the orchestration views
+  (`DcfHarnessBoardViewsComponent`).
 - Contributes the six canonical board columns (Intake, Planned, In progress,
   Review, Blocked, Done) as `boardColumn` descriptors.
 - Contributes the local `boardSource`, so tasks created in the harness never
   disappear when an external source is disabled.
 
-The task model, `/board` controller, and transition validation live in harness
-core; disabling this plugin only hides the board screen and its columns. Task
+The plugin is on by default (`DEFAULT_ENABLED_PLUGINS`, not locked): turning it off removes the
+Orchestration item from the side menu, leads `/orchestration` to Home and leaves an open
+orchestration page. The task model, `/board` controller, update source and transition validation
+live in harness core; disabling this plugin only hides the board screens and their columns. Task
 data stays queryable.
 
 ## Quick start
@@ -33,8 +40,9 @@ PLUGINS__ENABLED__0=@decaf-ts/harness-board node bin/harness.cjs web
    curl -X POST http://127.0.0.1:3080/plugins/@decaf-ts%2Fharness-board/enable
    ```
 
-2. Open **Board** in the rail (or go to `/board`).
-3. Create a task with **New task**, or pull from a configured source with the
+2. Open **Orchestration** in the side menu (or go to `/orchestration`); it opens the last
+   workspace, else the first one, else Home.
+3. Create a task with **New task** from the board, or pull from a configured source with the
    source chip in the toolbar.
 4. Select a card to open the task drawer and advance it through the columns.
 
@@ -57,8 +65,8 @@ PLUGINS__ENABLED__0=@decaf-ts/harness-board node bin/harness.cjs web
 
 - **Board is empty** — either no tasks exist for the project, or the local
   source has not been used yet. Use **New task** to create one.
-- **Board route redirects to Sessions** — the plugin is disabled. Enable it
-  from **Extensions → Installed** and reload.
+- **Orchestration leads to Home** — the plugin is disabled. Enable it from
+  **Extensions → Installed** and reload.
 - **Transitions fail** — the server rejected the move (WIP limit or invalid
   transition); the board reloads and shows the reason in an alert.
 - **Sources missing** — ticketing sources are contributed by their own plugins

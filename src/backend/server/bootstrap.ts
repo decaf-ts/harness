@@ -48,6 +48,7 @@ import "../core/studio/AgentProfileService";
 import "../core/hierarchy/AgentHierarchyService";
 import "../core/agentic/AgenticRunService";
 import "../core/task/TaskService";
+import type { TaskService } from "../core/task/TaskService";
 import "../core/workflow/WorkflowService";
 import "../core/workspace/WorkspaceDirectoryPicker";
 import "../core/workspace/WorkspaceFiles";
@@ -195,6 +196,7 @@ import { listExpressRoutes, type ServerRoute } from "./remote/inventory";
 import { UpdateSubscriptions } from "./updates/UpdateSubscriptions";
 import { WebSocketUpdates } from "./updates/WebSocketUpdates";
 import { AgenticRunSource, WorkflowRunSource } from "./updates/RunSources";
+import { BoardSource } from "./updates/BoardSource";
 import { NoticeSource } from "./updates/NoticeSource";
 import { SessionSource } from "./updates/SessionSource";
 import type { AgenticRunService } from "../core/agentic/AgenticRunService";
@@ -2555,6 +2557,9 @@ export async function bootstrapHarnessServer(
       context
     )
   );
+  const unregisterBoardSource = updateSources.register(
+    new BoardSource(Service.get<TaskService>("harness-tasks"))
+  );
   const subscriptions = new UpdateSubscriptions(updateSources);
 
   const module = createHarnessServerModule({
@@ -2894,6 +2899,7 @@ export async function bootstrapHarnessServer(
       unregisterSessionSource();
       unregisterWorkflowRunSource();
       unregisterAgenticRunSource();
+      unregisterBoardSource();
       updateSources.stop();
       while (coreSeamCleanups.length) {
         try {

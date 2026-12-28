@@ -12,8 +12,11 @@ import {
   TaskCycleError,
   TaskError,
   TaskNotFoundError,
+  TaskRouteReferenceError,
   TaskTransitionError,
 } from "./errors";
+import type { ProjectService } from "../project/ProjectService";
+import type { AgentProfileService } from "../studio/AgentProfileService";
 import { findCycle, topologicalOrder } from "./graph";
 import { dependencyId, Task, TaskDependency } from "./models";
 import type {
@@ -143,9 +146,32 @@ function priority(value: unknown): TaskPriority {
 export class TaskService extends Service {
   private taskRepo?: ModelService<Task>;
   private dependencyRepo?: ModelService<TaskDependency>;
+  private readonly listeners = new Set<() => void>();
 
   constructor() {
     super();
+  }
+
+  /**
+   * @description Listen to every successful write of a task or of a dependency.
+   * @param {function(): void} listener - called after each successful create, update, route, transition and dependency write.
+   * @returns {function(): void} stops listening.
+   */
+  onChange(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  private notify(): void {
+    for (const listener of [...this.listeners]) {
+      try {
+        listener();
+      } catch {
+        // A listener that throws never breaks the write.
+      }
+    }
   }
 
   private tasks(): ModelService<Task> {
@@ -170,6 +196,7 @@ export class TaskService extends Service {
    * @param {object} [filter] - optional filter.
    * @param {TaskStatus} [filter.status] - restrict to one status.
    * @param {string} [filter.projectId] - restrict to one project.
+   * @param {string} [filter.workspaceId] - restrict to one workspace.
    * @param {string} [filter.parentId] - restrict to one parent task.
    * @param {string} [filter.source] - restrict to one task source.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
@@ -179,6 +206,7 @@ export class TaskService extends Service {
     filter: {
       status?: TaskStatus;
       projectId?: string;
+      workspaceId?: string;
       parentId?: string;
       source?: string;
     } = {},
@@ -187,10 +215,25 @@ export class TaskService extends Service {
     const rows = (await this.tasks()
       .select()
       .execute(...args)) as Task[];
+    const dependencies = (await this.dependencies()
+      .select()
+      .execute(...args)) as TaskDependency[];
+    const statusById = new Map(rows.map((row) => [row.id, row.status]));
+    const openNeeds = new Map<string, number>();
+    for (const dependency of dependencies) {
+      const target = statusById.get(dependency.dependsOnTaskId);
+      if (target === undefined || target === "done") continue;
+      openNeeds.set(
+        dependency.taskId,
+        (openNeeds.get(dependency.taskId) ?? 0) + 1
+      );
+    }
     return rows
       .filter((row) => {
         if (filter.status && row.status !== filter.status) return false;
         if (filter.projectId && row.projectId !== filter.projectId) return false;
+        if (filter.workspaceId && row.workspaceId !== filter.workspaceId)
+          return false;
         if (filter.parentId && row.parentId !== filter.parentId) return false;
         if (filter.source && row.source !== filter.source) return false;
         return true;
@@ -199,7 +242,7 @@ export class TaskService extends Service {
         if (left.order !== right.order) return left.order - right.order;
         return left.createdAt - right.createdAt;
       })
-      .map((row) => this.view(row));
+      .map((row) => this.view(row, openNeeds.get(row.id) ?? 0));
   }
 
   /**
@@ -227,13 +270,51 @@ export class TaskService extends Service {
       throw new TaskError("A task create request is required");
     }
     if (request.parentId) await this.row(request.parentId, ...args);
+    const workspaceId = optionalText(request.workspaceId, "workspaceId", 120);
+    let projectId = optionalText(request.projectId, "projectId", 120);
+    if (workspaceId) {
+      const projects = Service.get<ProjectService>("harness-projects");
+      if (!projectId) {
+        const matches = await projects.listByWorkspace(workspaceId, ...args);
+        if (matches.length === 1) projectId = matches[0].id;
+      } else {
+        try {
+          const project = await projects.get(projectId, ...args);
+          if (project.workspaceId && project.workspaceId !== workspaceId) {
+            throw new TaskRouteReferenceError(
+              "The workspace belongs to another project"
+            );
+          }
+        } catch (error: unknown) {
+          if (error instanceof TaskRouteReferenceError) throw error;
+          // An unknown project leaves the project id the caller gave.
+        }
+      }
+    }
+    const agentProfileId = optionalText(
+      request.agentProfileId,
+      "agentProfileId",
+      120
+    );
+    if (agentProfileId) {
+      try {
+        await Service.get<AgentProfileService>(
+          "harness-agent-profiles"
+        ).getStored(agentProfileId, ...args);
+      } catch (error: unknown) {
+        if (error instanceof HarnessError && error.code !== 404) throw error;
+        throw new TaskRouteReferenceError(
+          `Agent profile "${agentProfileId}" was not found`
+        );
+      }
+    }
     const existing = (await this.tasks()
       .select()
       .execute(...args)) as Task[];
     const now = Date.now();
     const order = existing.filter(
       (row) =>
-        row.projectId === request.projectId &&
+        row.projectId === projectId &&
         row.source === (request.source ?? "local")
     ).length;
     const row = new Task({
@@ -242,9 +323,11 @@ export class TaskService extends Service {
       description: optionalText(request.description, "description", 20000),
       status: status(request.status, "todo"),
       priority: priority(request.priority),
-      projectId: optionalText(request.projectId, "projectId", 120),
+      projectId,
+      workspaceId,
       parentId: optionalText(request.parentId, "parentId", 120),
       assignee: optionalText(request.assignee, "assignee", 120),
+      agentProfileId,
       source: request.source ?? "local",
       externalId: optionalText(request.externalId, "externalId", 240),
       externalUrl: optionalText(request.externalUrl, "externalUrl", 2000),
@@ -254,6 +337,7 @@ export class TaskService extends Service {
       updatedAt: now,
     });
     const created = await this.tasks().create(row, ...args);
+    this.notify();
     return this.view(created);
   }
 
@@ -291,6 +375,10 @@ export class TaskService extends Service {
         patch.projectId === undefined
           ? current.projectId
           : optionalText(patch.projectId, "projectId", 120),
+      workspaceId:
+        patch.workspaceId === undefined
+          ? current.workspaceId
+          : optionalText(patch.workspaceId, "workspaceId", 120),
       priority:
         patch.priority === undefined
           ? current.priority
@@ -305,7 +393,9 @@ export class TaskService extends Service {
           : optionalText(patch.branch, "branch", 240),
       updatedAt: Date.now(),
     });
-    return this.view(await this.tasks().update(next, ...args));
+    const updated = await this.tasks().update(next, ...args);
+    this.notify();
+    return this.view(updated);
   }
 
   /**
@@ -352,7 +442,9 @@ export class TaskService extends Service {
       ),
       updatedAt: Date.now(),
     } as any);
-    return this.view(await this.tasks().update(next, ...args));
+    const updated = await this.tasks().update(next, ...args);
+    this.notify();
+    return this.view(updated);
   }
 
   /**
@@ -395,7 +487,9 @@ export class TaskService extends Service {
       status: nextStatus,
       updatedAt: Date.now(),
     });
-    return this.view(await this.tasks().update(next, ...args));
+    const updated = await this.tasks().update(next, ...args);
+    this.notify();
+    return this.view(updated);
   }
 
   /**
@@ -432,6 +526,7 @@ export class TaskService extends Service {
             priority: item.priority,
             assignee: item.assignee,
             projectId: parent.projectId,
+            workspaceId: parent.workspaceId,
             parentId: parent.id,
             source: parent.source,
           },
@@ -509,6 +604,7 @@ export class TaskService extends Service {
       );
       created.push(this.view(await this.row(target, ...args)));
     }
+    this.notify();
     return created;
   }
 
@@ -537,20 +633,23 @@ export class TaskService extends Service {
   }
 
   /**
-   * @description Project the task graph, optionally scoped to a project.
-   * @param {object} [filter] - optional project scope.
+   * @description Project the task graph, optionally scoped to a project or workspace.
+   * @param {object} [filter] - optional project and workspace scope.
    * @param {string} [filter.projectId] - restrict the graph to one project.
+   * @param {string} [filter.workspaceId] - restrict the graph to one workspace.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @returns {Promise<TaskGraphView>} nodes, edges, and a topological order.
    */
   async graph(
-    filter: { projectId?: string } = {},
+    filter: { projectId?: string; workspaceId?: string } = {},
     ...args: MaybeContextualArg<any>
   ): Promise<TaskGraphView> {
     const tasks = ((await this.tasks()
       .select()
       .execute(...args)) as Task[]).filter(
-      (row) => !filter.projectId || row.projectId === filter.projectId
+      (row) =>
+        (!filter.projectId || row.projectId === filter.projectId) &&
+        (!filter.workspaceId || row.workspaceId === filter.workspaceId)
     );
     const ids = new Set(tasks.map((row) => row.id));
     const deps = ((await this.dependencies()
@@ -614,13 +713,14 @@ export class TaskService extends Service {
 
   /**
    * @description Group tasks into the canonical board columns.
-   * @param {object} [filter] - optional project scope.
+   * @param {object} [filter] - optional project and workspace scope.
    * @param {string} [filter.projectId] - restrict the board to one project.
+   * @param {string} [filter.workspaceId] - restrict the board to one workspace.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @returns {Promise<BoardColumnView[]>} the board columns.
    */
   async columns(
-    filter: { projectId?: string } = {},
+    filter: { projectId?: string; workspaceId?: string } = {},
     ...args: MaybeContextualArg<any>
   ): Promise<BoardColumnView[]> {
     const tasks = await this.list(filter, ...args);
@@ -646,7 +746,7 @@ export class TaskService extends Service {
     }
   }
 
-  private view(row: Task): TaskView {
+  private view(row: Task, openNeeds?: number): TaskView {
     return {
       id: row.id,
       title: row.title,
@@ -654,8 +754,10 @@ export class TaskService extends Service {
       status: row.status,
       priority: row.priority,
       projectId: row.projectId,
+      workspaceId: row.workspaceId,
       parentId: row.parentId,
       assignee: row.assignee,
+      ...(openNeeds !== undefined ? { openNeeds } : {}),
       agentProfileId: row.agentProfileId ?? undefined,
       workflowId: row.workflowId ?? undefined,
       sessionId: row.sessionId ?? undefined,

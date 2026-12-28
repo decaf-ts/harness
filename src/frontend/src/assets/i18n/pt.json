@@ -2483,6 +2483,7 @@
   "menu": {
     "home": "Início",
     "workspace": "Workspace",
+    "orchestration": "Orquestração",
     "settings": "Configurações"
   },
   "login": {

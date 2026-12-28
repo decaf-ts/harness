@@ -6,34 +6,43 @@ touching the component internals.
 ## What it is
 
 Task board page of the board plugin (`plugins/board/src/ui/components/harness-board-page`, entry
-`@decaf-ts/harness-board/ui`). It renders a page toolbar (project chip, source
-intake, new task), the project-scoped kanban columns and a right-hand task drawer with
-the assignee, route kind, subtask graph, activity timeline, budget and routing actions.
-The board hosts the already-ported kanban entry (`ngx-decaf-kanban-board` with the
-`ngx-decaf-kanban-card` template) by tag. Styling comes from `harnessBoardPageTheme`
-(`theme.ts`); the component implements `IDecafComponent`, carries `@Dynamic()` and
-OnPush, and follows the media service's dark palette. The server owns transition
-validation, so a rejected move surfaces as the `moveRejected` alert and the board
-reloads. Every action button is an unstyled `ngx-decaf-button` (`(clickEvent)`), the drawer
-agent/workflow pickers are `ngx-decaf-select` controls labelled by linked `ngx-decaf-label`
-elements with uid-derived ids, and the status/alert regions carry one explicit `aria-live`.
+`@decaf-ts/harness-board/ui`). It renders a page toolbar (scope select, source intake, new task),
+the workspace- or project-scoped kanban columns and a right-hand task drawer with the assignee,
+route kind, subtask graph, activity timeline, budget and routing actions. The board hosts the
+already-ported kanban entry (`ngx-decaf-kanban-board` with the `ngx-decaf-kanban-card` template)
+by tag. Styling comes from `harnessBoardPageTheme` (`theme.ts`); the component implements
+`IDecafComponent`, carries `@Dynamic()` and OnPush, and follows the media service's dark palette.
+It follows the `Board` update item through `HARNESS_PAGE_UPDATES` and reads the board again when a
+task changes, keeping the columns already on screen. The server owns transition validation, so a
+rejected move surfaces as the `moveRejected` alert and the board reloads. Every action button is an
+unstyled `ngx-decaf-button` (`(clickEvent)`), the drawer agent/workflow pickers and the scope
+select are `ngx-decaf-select` controls labelled by linked `ngx-decaf-label` elements with
+uid-derived ids, and the status/alert regions carry one explicit `aria-live`.
 
 ## Consumer API
 
 ```html
 <ngx-decaf-harness-board-page
-  [projectId]="projectId()"   <!-- string | null; default null (unscoped) -->
-  [className]="extra"         <!-- appended to the root slot -->
-  [enableDarkMode]="true"     <!-- follows NgxMediaService.isDarkModeSignal() when true -->
+  [projectId]="projectId()"     <!-- string | null; default null; intake and workflow catalog scope -->
+  [workspaceId]="workspaceId()" <!-- string | null; default null; workspace scope of the board -->
+  [selectedTaskId]="task()"     <!-- string | null; default null; opens the drawer of that card -->
+  [className]="extra"           <!-- appended to the root slot -->
+  [enableDarkMode]="true"       <!-- follows NgxMediaService.isDarkModeSignal() when true -->
 ></ngx-decaf-harness-board-page>
 ```
 
-Selector `ngx-decaf-harness-board-page`; one input `projectId`; **no outputs**. The page
-navigates through the router instead (see below).
+Selector `ngx-decaf-harness-board-page`; **no outputs**. The page navigates through the router
+instead (see below). It injects `HARNESS_PAGE_UPDATES` (from `@decaf-ts/harness-core/ui/common`)
+and observes the `Board` item `all`.
 
 | Member | Default | Contract |
 | --- | --- | --- |
-| `projectId` | `null` | Input; scopes the board, the intake and the workflow catalog requests. |
+| `projectId` | `null` | Input; scopes the intake and the workflow catalog requests; the board reads it only when its scope is `project`. |
+| `workspaceId` | `null` | Input; workspace the board reads when its scope is `workspace`. |
+| `selectedTaskId` | `null` | Input; task whose drawer opens when set. |
+| `scope` | `"workspace"` | Signal; `workspace` sends only `workspaceId` to `board()`, `project` sends only the project of the tasks shown (`knownProjectId`). |
+| `knownProjectId` | `null` | Signal; project of the first task shown, kept when found; the scope select is drawn only when it is known. |
+| `creating` | `false` | Signal; whether the new-task window (`ngx-decaf-harness-board-new-task`) is open. |
 | `loading` | `false` | Signal; board request in flight. |
 | `error` | `null` | Signal; board load failure (renders the error state with retry). |
 | `actionError` | `null` | Signal; intake/new-task/transition/move failure (renders the action alert). |
@@ -55,6 +64,8 @@ navigates through the router instead (see below).
 | `selectedTask` | Computed | Task behind `selectedId`, or `null`. |
 | `nextActions` | Computed | `NEXT_ACTIONS` transitions of the selected status. |
 | `agentSelectOptions` | Computed | Drawer agent select options: `chooseAgent` placeholder plus each agent profile. |
+| `scopeOptions` | Computed | Scope select options: `workspace` and `project`, by their `harness.board.scope.*` keys. |
+| `scopeKnown` | Computed | Whether the scope select is offered (`knownProjectId` is set). |
 | `workflowSelectOptions` | Computed | Drawer workflow select options: `chooseWorkflow` placeholder plus each workflow. |
 | `uid` | Generated | `dcf-harness-board-page-<random>` instance id. |
 | `locale` | `''` | Shared `IDecafComponent` locale model. |
@@ -66,39 +77,45 @@ navigates through the router instead (see below).
 Public methods: `columnTitle`, `columnTitleFor`, `shortId`, `initials`, `priorityCode`,
 `childTasks`, `subtaskProgress`, `cardMeta`, `relativeTime`, `formatTime`, `isRunning`,
 `statusLabel`, `statusTone`, `statusGlyph`, `drawerChildren`, `costForTask`,
-`tokenSummary`, `activityFor`, `reload`, `load`, `routeLabel`, `routeKind`,
+`tokenSummary`, `activityFor`, `needsText`, `onScopePick`, `onCreated`, `reload`, `load`, `routeLabel`, `routeKind`,
 `fieldId`, `valueOf`, `onAgentPick`, `onWorkflowPick`, `routeWithAgent`, `routeWithWorkflow`, `chatAboutTask`,
 `openSession`, `clearRoute`, `newTask`, `intake`, `transition`, `onMoved`,
 `onMoveRejected`.
 
 ## Data flow
 
-All reads and writes go through `HarnessUiApi`: `board(projectId)`, `aiCostRows()`,
-`agents()`, `workflows(projectId)` for the reads, and `createTask`, `transitionTask`,
-`routeTask`, `unrouteTask`, `boardIntake` for the writes. Every write guards on
-`busy()`/`routeBusy()`, sets its feedback signal and reloads the board on success. The
-route selection syncs the drawer pickers through an effect guarded by
-`lastRoutedSelectionId`. The page persists nothing locally (no `localStorage`).
+All reads and writes go through `HarnessUiApi`: `board(projectId, workspaceId)` (the scope picks
+which one is sent), `aiCostRows()`, `agents()`, `workflows(projectId)` for the reads, and
+`createTask`, `transitionTask`, `routeTask`, `unrouteTask`, `boardIntake` for the writes. Every
+write guards on `busy()`/`routeBusy()`, sets its feedback signal and reloads the board on
+success. `reload()` keeps the loading state off while a board is already on screen, so the
+columns stay visible during a reload from the `Board` update item. The route selection syncs the
+drawer pickers through an effect guarded by `lastRoutedSelectionId`. The page persists nothing
+locally (no `localStorage`).
 
-`chatAboutTask` routes the task to `chat` and navigates to `/chat/<sessionId>`;
-`openSession` navigates to the session already linked to the task.
+`newTask` opens the new-task window (`ngx-decaf-harness-board-new-task`) with the workspace and
+the agent profiles; `onCreated` closes it and reads the board again. `chatAboutTask` routes the
+task to `chat` and, like `openSession`, navigates to
+`/workspace/<workspace>?sessionId=<id>` where the workspace is `task.workspaceId ?? workspaceId()`;
+when neither exists it sets `routeError` to `harness.board.route.noWorkspace`.
 
 ## i18n keys
 
 `harness.board.*` and `harness.common.*` are resolved through `DcfTranslatePipe` /
-`TranslateService.instant`; the `harness.board.*` family is consumer-owned per the
-entry README ("Catalog contract"). No key is added, renamed or owned by this component.
+`TranslateService.instant`. The new keys (`harness.board.scope.*`, `harness.board.card.needs`,
+`harness.board.route.noWorkspace`, `harness.board.view.board`) live in `plugins/board/src/ui/i18n`;
+the older `harness.board.*` keys stay in the application catalogue.
 
 ## data-testid contract (do not regress)
 
-Static: `board-page`, `board-project-chip`, `board-new-task`, `board-alert`,
+Static: `board-page`, `board-new-task`, `board-alert`,
 `board-alert-dismiss`, `board-retry`, `board-error`, `board-columns`,
 `board-card-progress`, `board-drawer`, `board-drawer-close`, `board-drawer-assignee`,
 `board-drawer-route-kind`, `board-drawer-graph`, `board-drawer-activity`,
 `board-drawer-cost`, `board-drawer-agent-select`, `board-route-agent`,
 `board-drawer-workflow-select`, `board-route-workflow`, `board-route-chat`,
 `board-open-session`, `board-route-clear`, `board-route-status`, `board-route-error`,
-`board-drawer-dismiss`.
+`board-drawer-dismiss`, `board-scope`, `board-card-needs`.
 
 Dynamic: `board-intake-<sourceId>`, `board-card-<taskId>`, `board-action-<status>`.
 
@@ -145,7 +162,9 @@ npm run test:fast -- --include='**/harness-board-page*.spec.ts'
 ```
 
 `harness-board-page.component.spec.ts` proves the load/error/empty states, the toolbar
-and intake writes, the transition flow, the card anatomy, the drawer routing actions
+and intake writes, the `Board` update reload that keeps the columns, the scope select and the
+workspace filter, the open-needs badge, the workspace navigation, the new-task window, the
+transition flow, the card anatomy, the drawer routing actions
 with their feedback, the move-rejected alert, the em-dash guards, every theme slot and
 keyed record entry through the DOM, the `IDecafComponent` surface, the dark palette
 reaction and WCAG A/AA.

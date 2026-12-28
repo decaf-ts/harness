@@ -56,6 +56,9 @@ export const WORKFLOW_RUN_UPDATES = "WorkflowRun";
 /** Update item of one agentic run; the item is the run id. */
 export const AGENTIC_RUN_UPDATES = "AgenticRun";
 
+/** Update item of the board; the item is always `all`. A page reads its own filter again. */
+export const BOARD_UPDATES = "Board";
+
 /**
  * @description Limits of the updates entry
  * @summary `retryMinMs` doubles up to `retryMaxMs` between two connections of a page.

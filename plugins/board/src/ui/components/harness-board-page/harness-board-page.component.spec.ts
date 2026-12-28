@@ -7,6 +7,9 @@ import { TranslateService } from '@ngx-translate/core';
 import { Subject, of, throwError } from 'rxjs';
 
 import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
+import { HARNESS_PAGE_UPDATES } from '@decaf-ts/harness-core/ui/common';
+import type { HarnessPageUpdates } from '@decaf-ts/harness-core/ui/common';
+import { BOARD_UPDATES } from '@decaf-ts/harness/shared';
 import { HarnessBoardPage } from './harness-board-page.component';
 import type { BoardView, TaskView } from '@decaf-ts/harness-core/ui/common';
 import type { HarnessCostRow } from '@decaf-ts/harness-core/ui/common';
@@ -134,12 +137,26 @@ function mediaProvider(): { provide: unknown; useValue: unknown } {
 
 describe('HarnessBoardPage', () => {
   let api: ReturnType<typeof createFakeHarnessApi>;
+  let updates: HarnessPageUpdates;
+  let boardChanged: () => void;
+  let stopObserving: Mock;
 
   beforeEach(() => {
     api = createFakeHarnessApi();
+    stopObserving = vi.fn();
+    updates = {
+      observe: vi.fn((_name: string, _id: string, changed: (data?: unknown) => void) => {
+        boardChanged = () => changed();
+        return stopObserving;
+      }),
+    } as unknown as HarnessPageUpdates;
     TestBed.configureTestingModule({
       imports: [HarnessBoardPage],
-      providers: [...harnessTestProviders(api), mediaProvider()],
+      providers: [
+        ...harnessTestProviders(api),
+        mediaProvider(),
+        { provide: HARNESS_PAGE_UPDATES, useValue: updates },
+      ],
     });
   });
 
@@ -321,30 +338,163 @@ describe('HarnessBoardPage', () => {
     expect(fixture.componentInstance.actionError()).toContain('wip-limit');
   });
 
-  it('renders the toolbar testids and creates a task before reloading the board', () => {
+  it('renders the toolbar testids and opens the new-task window', () => {
     api.board.mockReturnValue(of(boardView([])));
 
     const fixture = mount();
     const root = harnessRoot(fixture);
 
     expect(root.querySelector('[data-testid="board-page"]')).not.toBeNull();
-    expect(root.querySelector('[data-testid="board-project-chip"]')).not.toBeNull();
     expect(root.querySelector('[data-testid="board-columns"]')).not.toBeNull();
+    expect(root.querySelector('[data-testid="board-scope"]')).toBeNull();
 
     const newTask = root.querySelector('[data-testid="board-new-task"]') as HTMLButtonElement | null;
     expect(newTask).not.toBeNull();
 
     newTask?.click();
     fixture.detectChanges();
+    fixture.detectChanges();
 
-    expect(api.createTask).toHaveBeenCalledTimes(1);
-    expect(api.createTask).toHaveBeenCalledWith({
-      title: 'harness.board.toolbar.newTask',
-      status: 'backlog',
-      projectId: undefined,
-    });
-    expect(api.board).toHaveBeenCalledTimes(2);
+    expect(fixture.componentInstance.creating()).toBe(true);
+    expect(root.querySelector('[data-testid="board-new-task-form"]')).not.toBeNull();
+    expect(api.createTask).not.toHaveBeenCalled();
     expect(fixture.componentInstance.busy()).toBe(false);
+  });
+
+  it('reads again when the board changes and keeps the columns on screen', () => {
+    const task = taskView({ id: 't1', title: 'Ship the board', status: 'todo' });
+    api.board.mockReturnValue(of(viewFor(task)));
+
+    const fixture = mount();
+    const root = harnessRoot(fixture);
+    expect(fixture.componentInstance.loading()).toBe(false);
+    expect(root.querySelector('[data-testid="board-card-t1"]')).not.toBeNull();
+
+    expect(updates.observe).toHaveBeenCalledWith(BOARD_UPDATES, 'all', expect.any(Function));
+    const pending = new Subject<BoardView>();
+    api.board.mockReturnValue(pending.asObservable());
+
+    boardChanged();
+    fixture.detectChanges();
+
+    expect(api.board).toHaveBeenCalledTimes(2);
+    expect(fixture.componentInstance.loading()).toBe(false);
+    expect(root.querySelector('[data-testid="board-card-t1"]')).not.toBeNull();
+
+    const changedTask = taskView({ id: 't1', title: 'Ship the board', status: 'todo', openNeeds: 1 });
+    pending.next(viewFor(changedTask));
+    pending.complete();
+    fixture.detectChanges();
+
+    expect(root.querySelector('[data-testid="board-card-t1"]')).not.toBeNull();
+    expect(normalizeText(root.querySelector('[data-testid="board-card-needs"]')?.textContent)).toContain(
+      'harness.board.card.needs'
+    );
+
+    fixture.destroy();
+    expect(stopObserving).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers the scope only with a project', () => {
+    const withProject = taskView({
+      id: 't1',
+      title: 'Project task',
+      status: 'todo',
+      projectId: 'project-1',
+    });
+    api.board.mockReturnValue(of(viewFor(withProject)));
+
+    const fixture = mount({ workspaceId: 'workspace-1' });
+    const root = harnessRoot(fixture);
+
+    expect(api.board).toHaveBeenCalledWith(null, 'workspace-1');
+    expect(root.querySelector('[data-testid="board-scope"]')).not.toBeNull();
+    expect(drawerOptionLabels(fixture, root, 'board-scope')).toEqual([
+      'harness.board.scope.workspace',
+      'harness.board.scope.project',
+    ]);
+
+    pickDrawerOption(fixture, root, 'board-scope', 'harness.board.scope.project');
+    fixture.detectChanges();
+
+    expect(api.board).toHaveBeenLastCalledWith('project-1', null);
+
+    api.board.mockReturnValue(of(boardView([])));
+    TestBed.resetTestingModule();
+    api = createFakeHarnessApi();
+    boardChanged = () => undefined;
+    TestBed.configureTestingModule({
+      imports: [HarnessBoardPage],
+      providers: [
+        ...harnessTestProviders(api),
+        mediaProvider(),
+        { provide: HARNESS_PAGE_UPDATES, useValue: updates },
+      ],
+    });
+    const empty = mount({ workspaceId: 'workspace-1' });
+    expect(harnessRoot(empty).querySelector('[data-testid="board-scope"]')).toBeNull();
+  });
+
+  it('shows the needs of a card', () => {
+    const waiting = taskView({
+      id: 't1',
+      title: 'Waiting task',
+      status: 'todo',
+      openNeeds: 2,
+    });
+    const free = taskView({ id: 't2', title: 'Free task', status: 'todo', openNeeds: 0 });
+    api.board.mockReturnValue(
+      of(boardView([boardColumn('todo', ['todo'], [waiting, free])]))
+    );
+
+    const fixture = mount();
+    const root = harnessRoot(fixture);
+
+    const needs = root.querySelector('[data-testid="board-card-needs"]');
+    expect(needs).not.toBeNull();
+    expect(normalizeText(needs?.textContent)).toContain('harness.board.card.needs');
+    expect(normalizeText(needs?.textContent)).toContain('n=2');
+    expect(root.querySelectorAll('[data-testid="board-card-needs"]')).toHaveLength(1);
+  });
+
+  it('opens the conversation in the workspace', () => {
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    api.routeTask.mockReturnValue(
+      of(
+        taskRouteView({
+          taskId: 'task-route',
+          target: 'chat',
+          sessionId: 'session-42',
+        })
+      )
+    );
+
+    const { fixture, root } = mountRoutedTask({ workspaceId: 'workspace-9' });
+
+    drawerButton(root, 'board-route-chat')!.click();
+    fixture.detectChanges();
+
+    expect(navigate).toHaveBeenCalledWith(['/workspace', 'workspace-9'], {
+      queryParams: { sessionId: 'session-42' },
+    });
+    expect(normalizeText(root.querySelector('[data-testid="board-route-status"]')?.textContent)).toContain(
+      'harness.board.route.chatDone'
+    );
+  });
+
+  it('names the missing workspace when a conversation cannot be opened', () => {
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const { fixture, root } = mountRoutedTask({ sessionId: 'session-7' });
+
+    drawerButton(root, 'board-open-session')!.click();
+    fixture.detectChanges();
+
+    expect(navigate).not.toHaveBeenCalled();
+    expect(normalizeText(root.querySelector('[data-testid="board-route-error"]')?.textContent)).toContain(
+      'harness.board.route.noWorkspace'
+    );
   });
 
   it('maps the P1 column ids to the Stage-2 proposal titles', () => {
@@ -751,7 +901,7 @@ describe('HarnessBoardPage', () => {
       )
     );
 
-    const { task, fixture, root } = mountRoutedTask();
+    const { task, fixture, root } = mountRoutedTask({ workspaceId: 'workspace-9' });
 
     drawerButton(root, 'board-route-chat')!.click();
     fixture.detectChanges();
@@ -760,7 +910,9 @@ describe('HarnessBoardPage', () => {
       target: 'chat',
       title: `Task: ${task.title}`,
     });
-    expect(navigate).toHaveBeenCalledWith(['/chat', 'session-42']);
+    expect(navigate).toHaveBeenCalledWith(['/workspace', 'workspace-9'], {
+      queryParams: { sessionId: 'session-42' },
+    });
     expect(normalizeText(root.querySelector('[data-testid="board-route-status"]')?.textContent)).toContain(
       'harness.board.route.chatDone'
     );
@@ -800,13 +952,17 @@ describe('HarnessBoardPage', () => {
     const router = TestBed.inject(Router);
     const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
 
-    const { root } = mountRoutedTask({ sessionId: 'session-7' });
+    const { fixture, root } = mountRoutedTask({ sessionId: 'session-7', workspaceId: 'workspace-9' });
 
     const open = drawerButton(root, 'board-open-session');
     expect(open).not.toBeNull();
     open!.click();
+    fixture.detectChanges();
 
-    expect(navigate).toHaveBeenCalledWith(['/chat', 'session-7']);
+    expect(navigate).toHaveBeenCalledWith(['/workspace', 'workspace-9'], {
+      queryParams: { sessionId: 'session-7' },
+    });
+    expect(fixture.componentInstance.routeError()).toBeNull();
   });
 
   it('falls back to the legacy free-text assignee when no route exists', () => {
@@ -866,7 +1022,6 @@ describe('HarnessBoardPage', () => {
       theme.header,
       theme.title,
       theme.toolbar,
-      theme.chip,
       theme.chipAction,
       theme.sources,
       theme.newTask,

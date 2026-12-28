@@ -3,6 +3,7 @@ import { applicationConfig } from '@storybook/angular-vite';
 import { expect, userEvent, waitFor } from 'storybook/test';
 import { NEVER, of, throwError } from 'rxjs';
 import { HarnessBoardPage } from './harness-board-page.component';
+import { HARNESS_PAGE_UPDATES } from '@decaf-ts/harness-core/ui/common';
 import { DcfThemeToggleButtonComponent } from '@decaf-ts/for-angular';
 import { darkModeTemplate } from '@harness/stories/dark-mode';
 import { getStoryMeta } from '@harness/stories/story-meta';
@@ -25,7 +26,10 @@ const meta: Meta<Args> = {
   component: HarnessBoardPage,
   ...getStoryMeta(
     [DcfThemeToggleButtonComponent],
-    harnessStoryProviders(createHarnessStoryApi()),
+    [
+      ...harnessStoryProviders(createHarnessStoryApi()),
+      { provide: HARNESS_PAGE_UPDATES, useValue: { observe: () => () => undefined } },
+    ],
     {
       argTypes: {
         projectId: { control: 'text', description: 'Project scope forwarded to board and intake requests' },

@@ -72,13 +72,14 @@ export class BoardService extends Service {
 
   /**
    * @description Build the aggregate board view.
-   * @param {object} [filter] - optional project scope.
+   * @param {object} [filter] - optional project and workspace scope.
    * @param {string} [filter.projectId] - restrict the board to one project.
+   * @param {string} [filter.workspaceId] - restrict the board to one workspace.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @returns {Promise<BoardView>} columns plus the available board sources.
    */
   async view(
-    filter: { projectId?: string } = {},
+    filter: { projectId?: string; workspaceId?: string } = {},
     ...args: MaybeContextualArg<any>
   ): Promise<BoardView> {
     return {

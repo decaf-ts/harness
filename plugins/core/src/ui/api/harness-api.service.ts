@@ -157,10 +157,17 @@ export class HarnessUiApi {
     return headers.keys().length ? { headers } : undefined;
   }
 
-  board(projectId?: string | null): Observable<BoardView> {
-    return this.http.get<BoardView>(this.url('/board'), {
-      params: withParam(new HttpParams(), 'projectId', projectId),
-    });
+  /**
+   * @description Read the aggregate board, optionally scoped to one project or one workspace.
+   * @param {string} [projectId] - project scope; omitted or empty leaves the board unscoped.
+   * @param {string} [workspaceId] - workspace scope; omitted or empty leaves the board unscoped.
+   * @return {Observable<BoardView>} the board columns and sources.
+   * @method
+   */
+  board(projectId?: string | null, workspaceId?: string | null): Observable<BoardView> {
+    let params = withParam(new HttpParams(), 'projectId', projectId);
+    params = withParam(params, 'workspaceId', workspaceId);
+    return this.http.get<BoardView>(this.url('/board'), { params });
   }
 
   boardSources(): Observable<BoardSourceDescriptor[]> {

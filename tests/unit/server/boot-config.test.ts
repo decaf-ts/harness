@@ -499,6 +499,7 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
           "@decaf-ts/harness-chat",
           "@decaf-ts/harness-side-panel",
           "@decaf-ts/harness-agents",
+          "@decaf-ts/harness-board",
           "cli-plugin",
         ],
         resolved.enabledPlugins,
@@ -563,6 +564,7 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
             "@decaf-ts/harness-chat",
             "@decaf-ts/harness-side-panel",
             "@decaf-ts/harness-agents",
+            "@decaf-ts/harness-board",
           ],
           unset.enabledPlugins,
           "default plugins present with no env list"
@@ -601,6 +603,7 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
             "@decaf-ts/harness-chat",
             "@decaf-ts/harness-side-panel",
             "@decaf-ts/harness-agents",
+            "@decaf-ts/harness-board",
           ],
           configModule.resolveEnabledPlugins([], []),
           "resolveEnabledPlugins returns the defaults"
@@ -623,6 +626,7 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
             "@decaf-ts/harness-chat",
             "@decaf-ts/harness-side-panel",
             "@decaf-ts/harness-agents",
+            "@decaf-ts/harness-board",
             "my-plugin",
           ],
           withOther.enabledPlugins,
@@ -646,6 +650,7 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
             "@decaf-ts/harness-chat",
             "@decaf-ts/harness-side-panel",
             "@decaf-ts/harness-agents",
+            "@decaf-ts/harness-board",
           ],
           emptySlot.enabledPlugins,
           "empty template slot yields exactly the defaults"
@@ -682,6 +687,7 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
           "@decaf-ts/harness-chat",
           "@decaf-ts/harness-side-panel",
           "@decaf-ts/harness-agents",
+          "@decaf-ts/harness-board",
         ],
         resolveEnabledPlugins([], []),
         "the default plugins, in order"

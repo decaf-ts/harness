@@ -15,6 +15,7 @@ import {
 } from "@decaf-ts/for-angular";
 import { leaveWorkspaceGuard } from "@decaf-ts/harness-workspaces/ui/shell";
 import { onboardingGuard } from "./guards/onboarding.guard";
+import { orchestrationEntryGuard, orchestrationGuard } from "./guards/orchestration.guard";
 import { usageGuard } from "./guards/usage.guard";
 import { workspaceEntryGuard } from "./guards/workspace-entry.guard";
 
@@ -77,6 +78,26 @@ export class AppRoutes {
   })
   @uicandeactivate(leaveWorkspaceGuard)
   workspace!: IDcfUiRouteConfig;
+
+  @uipage<DcfPageComponent>({
+    path: "orchestration",
+    pathMatch: "full",
+    menu: { label: "menu.orchestration", icon: "ti-sitemap" },
+  })
+  @uicanactivate(orchestrationEntryGuard)
+  orchestrationEntry!: IDcfUiRouteConfig;
+
+  @uipage<DcfPageComponent>({
+    path: "orchestration/:workspaceId",
+    runGuardsAndResolvers: "paramsChange",
+    model: () =>
+      import("./pages/orchestration/OrchestrationPage").then((m) => m.OrchestrationPage),
+    isCrud: false,
+    title: "menu.orchestration",
+    page: { fullscreen: true, card: "blank" },
+  })
+  @uicanactivate(orchestrationGuard)
+  orchestration!: IDcfUiRouteConfig;
 
   @uipage<DcfPageComponent>({
     path: "usage",

@@ -1,0 +1,90 @@
+<ngx-decaf-harness-modal
+  [(open)]="open"
+  [title]="'harness.board.form.title' | translate"
+  (closeEvent)="requestClose()"
+  data-testid="board-new-task-modal"
+>
+  <div [class]="resolvedTheme().form + ' ' + className()" data-testid="board-new-task-form">
+    <div [class]="resolvedTheme().field">
+      <ngx-decaf-label [for]="titleId()" [label]="'harness.board.form.name'" [required]="true"></ngx-decaf-label>
+      <ngx-decaf-input
+        type="text"
+        [for]="titleId()"
+        [name]="'title'"
+        [className]="resolvedTheme().input"
+        data-testid="board-new-task-title"
+        autocomplete="off"
+        [value]="title()"
+        (inputEvent)="onTitle($event)"
+      ></ngx-decaf-input>
+      @if (titleError()) {
+        <p [class]="resolvedTheme().error" role="alert" data-testid="board-new-task-title-error">
+          {{ titleError() }}
+        </p>
+      }
+    </div>
+    <div [class]="resolvedTheme().field">
+      <ngx-decaf-label [for]="descriptionId()" [label]="'harness.board.form.description'"></ngx-decaf-label>
+      <ngx-decaf-text-area
+        [rows]="3"
+        [for]="descriptionId()"
+        [name]="'description'"
+        [className]="resolvedTheme().input"
+        data-testid="board-new-task-description"
+        [value]="description()"
+        (inputEvent)="description.set(textOf($event))"
+      ></ngx-decaf-text-area>
+    </div>
+    <div [class]="resolvedTheme().field">
+      <ngx-decaf-label [for]="acceptanceId()" [label]="'harness.board.form.acceptance'"></ngx-decaf-label>
+      <ngx-decaf-text-area
+        [rows]="3"
+        [for]="acceptanceId()"
+        [name]="'acceptance'"
+        [className]="resolvedTheme().input"
+        data-testid="board-new-task-acceptance"
+        [value]="acceptance()"
+        (inputEvent)="acceptance.set(textOf($event))"
+      ></ngx-decaf-text-area>
+    </div>
+    <div [class]="resolvedTheme().field">
+      <ngx-decaf-label [for]="agentId()" [label]="'harness.board.form.agent'"></ngx-decaf-label>
+      <ngx-decaf-select
+        [for]="agentId()"
+        [name]="'agent'"
+        [className]="resolvedTheme().input"
+        data-testid="board-new-task-agent"
+        [options]="agentOptions()"
+        [value]="agentProfileId()"
+        [placeholder]="'harness.board.form.agent'"
+        [disabled]="busy()"
+        (changeEvent)="onAgent($event)"
+      ></ngx-decaf-select>
+    </div>
+    @if (error()) {
+      <p [class]="resolvedTheme().error" role="alert" data-testid="board-new-task-error">{{ error() }}</p>
+    }
+  </div>
+  <div dcfModalFooter [class]="resolvedTheme().footer + ' justify-end'">
+    <ngx-decaf-button
+      type="button"
+      fill="outline"
+      size="small"
+      data-testid="board-new-task-cancel"
+      [disabled]="busy()"
+      (clickEvent)="close()"
+    >
+      {{ "harness.common.cancel" | translate }}
+    </ngx-decaf-button>
+    <ngx-decaf-button
+      type="button"
+      color="primary"
+      size="small"
+      data-testid="board-new-task-create"
+      [disabled]="busy()"
+      (clickEvent)="submit()"
+    >
+      {{ "harness.board.form.create" | translate }}
+    </ngx-decaf-button>
+  </div>
+</ngx-decaf-harness-modal>

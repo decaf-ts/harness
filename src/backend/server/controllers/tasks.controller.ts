@@ -44,12 +44,13 @@ export class TaskController {
   ) {}
 
   /**
-   * @description List tasks filtered by status, project, parent, or source.
+   * @description List tasks filtered by status, project, workspace, parent, or source.
    */
   @Get()
   list(
     @Query("status") status?: string,
     @Query("projectId") projectId?: string,
+    @Query("workspaceId") workspaceId?: string,
     @Query("parentId") parentId?: string,
     @Query("source") source?: string
   ) {
@@ -57,6 +58,7 @@ export class TaskController {
       {
         status: status as TaskStatus | undefined,
         projectId,
+        workspaceId,
         parentId,
         source,
       },

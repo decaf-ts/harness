@@ -1,0 +1,30 @@
+{
+  "harness": {
+    "board": {
+      "scope": {
+        "label": "Tarefas de",
+        "workspace": "Este workspace",
+        "project": "Projeto inteiro"
+      },
+      "card": {
+        "needs": "espera por {n}"
+      },
+      "route": {
+        "noWorkspace": "Esta tarefa não tem workspace, por isso a conversa não pode ser aberta."
+      },
+      "form": {
+        "title": "Nova tarefa",
+        "name": "Título",
+        "description": "O que tem de ser feito",
+        "acceptance": "Como saber que está feito, um por linha",
+        "agent": "Agente",
+        "create": "Criar tarefa",
+        "titleRequired": "Escreva um título.",
+        "failed": "A tarefa não foi criada: {reason}"
+      },
+      "view": {
+        "board": "Quadro"
+      }
+    }
+  }
+}

@@ -1,5 +1,11 @@
 import "reflect-metadata";
-import { TaskNotFoundError, TaskCycleError, TaskTransitionError } from "../../../../src/backend/core/task/errors";
+import {
+  TaskNotFoundError,
+  TaskCycleError,
+  TaskRouteReferenceError,
+  TaskTransitionError,
+} from "../../../../src/backend/core/task/errors";
+import { bootScopingUnit, type ScopingUnit } from "../scoping/support";
 import { bootTaskUnit, type TaskUnit } from "./support";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -203,5 +209,140 @@ describe("TaskService over a RAM adapter (integration)", () => {
     ]);
     expect(report.hasCycle).toBe(true);
     expect(report.cycle).toEqual(["a", "b", "c"]);
+  });
+});
+
+describe("TaskService workspaces, listeners and needs over a RAM adapter (integration)", () => {
+  let unit: ScopingUnit;
+
+  beforeEach(async () => {
+    unit = await bootScopingUnit("harness-task-workspaces");
+  });
+
+  afterEach(async () => {
+    await unit.dispose();
+  });
+
+  it("a task of a workspace takes its only project", async () => {
+    const { tasks, projects, newWorkspace } = unit;
+    const workspaceId = await newWorkspace("Only project");
+    const emptyWorkspaceId = await newWorkspace("No project");
+    const project = await projects.create({
+      name: "Only project",
+      key: "ONLY",
+      workspaceId,
+    });
+
+    const created = await tasks.create({ title: "Own task", workspaceId });
+    expect(created.workspaceId).toBe(workspaceId);
+    expect(created.projectId).toBe(project.id);
+
+    const orphan = await tasks.create({
+      title: "No project task",
+      workspaceId: emptyWorkspaceId,
+    });
+    expect(orphan.workspaceId).toBe(emptyWorkspaceId);
+    expect(orphan.projectId).toBeUndefined();
+  });
+
+  it("a workspace of another project is refused with 422", async () => {
+    const { tasks, projects, newWorkspace } = unit;
+    const firstWorkspace = await newWorkspace("First");
+    const secondWorkspace = await newWorkspace("Second");
+    const project = await projects.create({
+      name: "First project",
+      key: "FIRST",
+      workspaceId: firstWorkspace,
+    });
+
+    const error = await rejection(
+      tasks.create({
+        title: "Wrong workspace",
+        projectId: project.id,
+        workspaceId: secondWorkspace,
+      })
+    );
+    expect(error).toBeInstanceOf(TaskRouteReferenceError);
+    expect((error as TaskRouteReferenceError).code).toBe(422);
+
+    const accepted = await tasks.create({
+      title: "Right workspace",
+      projectId: project.id,
+      workspaceId: firstWorkspace,
+    });
+    expect(accepted.workspaceId).toBe(firstWorkspace);
+  });
+
+  it("the filter of the workspace leaves the others out", async () => {
+    const { tasks, board, newWorkspace } = unit;
+    const firstWorkspace = await newWorkspace("Filter first");
+    const secondWorkspace = await newWorkspace("Filter second");
+    const first = await tasks.create({ title: "First task", workspaceId: firstWorkspace });
+    const second = await tasks.create({ title: "Second task", workspaceId: secondWorkspace });
+
+    const listed = await tasks.list({ workspaceId: firstWorkspace });
+    expect(listed.map((task) => task.id)).toEqual([first.id]);
+
+    const graph = await tasks.graph({ workspaceId: firstWorkspace });
+    expect(graph.nodes.map((node) => node.id)).toEqual([first.id]);
+
+    const columns = await tasks.columns({ workspaceId: firstWorkspace });
+    expect(columns.flatMap((column) => column.tasks).map((task) => task.id)).toEqual([first.id]);
+
+    const view = await board.view({ workspaceId: firstWorkspace });
+    expect(view.columns.flatMap((column) => column.tasks).map((task) => task.id)).toEqual([first.id]);
+    expect(second.id).not.toBe(first.id);
+  });
+
+  it("a change tells the listeners once, and a listener that throws breaks nothing", async () => {
+    const { tasks } = unit;
+    let calls = 0;
+    const stopThrowing = tasks.onChange(() => {
+      throw new Error("listener fails");
+    });
+    const stopCounting = tasks.onChange(() => {
+      calls += 1;
+    });
+
+    const created = await tasks.create({ title: "Listened" });
+    expect(calls).toBe(1);
+
+    await tasks.update(created.id, { title: "Listened again" });
+    expect(calls).toBe(2);
+
+    await tasks.transition(created.id, "in_progress");
+    expect(calls).toBe(3);
+
+    await tasks.setRoute(created.id, { agentProfileId: "agent-any" });
+    expect(calls).toBe(4);
+
+    const other = await tasks.create({ title: "Needs the first" });
+    expect(calls).toBe(5);
+
+    await tasks.setDependencies(other.id, [created.id]);
+    expect(calls).toBe(6);
+
+    stopThrowing();
+    stopCounting();
+    await tasks.update(other.id, { title: "Silent" });
+    expect(calls).toBe(6);
+  });
+
+  it("needs that are not done are counted", async () => {
+    const { tasks } = unit;
+    const first = await tasks.create({ title: "First need" });
+    const second = await tasks.create({ title: "Second need" });
+    const waiting = await tasks.create({ title: "Waiting task" });
+    await tasks.setDependencies(waiting.id, [first.id, second.id]);
+
+    let listed = await tasks.list({ parentId: waiting.parentId });
+    expect(listed.find((task) => task.id === waiting.id)?.openNeeds).toBe(2);
+
+    await tasks.transition(first.id, "in_progress");
+    await tasks.transition(first.id, "in_review");
+    await tasks.transition(first.id, "done");
+
+    listed = await tasks.list({ parentId: waiting.parentId });
+    expect(listed.find((task) => task.id === waiting.id)?.openNeeds).toBe(1);
   });
 });
