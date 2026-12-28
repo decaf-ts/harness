@@ -150,7 +150,7 @@ export interface TaskRoutingDependencies {
   sessions?: TaskRoutingSessions;
   sessionLog?: TaskRoutingSessionLog;
   /** Task flow that starts the run of an agent route, when wired. */
-  flow?: Pick<TaskFlowService, "start">;
+  flow?: Pick<TaskFlowService, "start" | "move">;
 }
 
 function requiredText(
@@ -336,9 +336,9 @@ export class TaskRoutingService {
 
   /**
    * @description Clear every routing link on a task.
-   * @summary Unassigning does not cancel the started run or archive the linked
-   * conversation; it only removes the task link so the task can be routed
-   * again.
+   * @summary A task with a run in progress goes through the flow first: its run is
+   * cancelled, the task is freed and goes back to `todo`; then every routing link is
+   * removed so the task can be routed again.
    * @param {string} taskId - the task to unroute.
    * @param {...MaybeContextualArg<any>} args - decaf request context.
    * @returns {Promise<TaskView>} the updated task.
@@ -347,8 +347,15 @@ export class TaskRoutingService {
     taskId: string,
     ...args: MaybeContextualArg<any>
   ): Promise<TaskView> {
+    const id = requiredText(taskId, "taskId", 120);
+    if (this.deps.flow) {
+      const current = await this.deps.tasks.get(id, ...args);
+      if (current.status === "in_progress") {
+        await this.deps.flow.move(id, "todo", { by: "person" }, ...args);
+      }
+    }
     return this.deps.tasks.setRoute(
-      requiredText(taskId, "taskId", 120),
+      id,
       {
         agentProfileId: null,
         workflowId: null,
@@ -419,6 +426,17 @@ export class TaskRoutingService {
         MAX_PROMPT_CHARS
       );
       if (this.deps.flow && request.wait !== true) {
+        const routeChanged =
+          Boolean(current.workflowId) ||
+          Boolean(
+            current.agentProfileId &&
+              current.agentProfileId !== agentProfileId
+          ) ||
+          Boolean(
+            !current.agentProfileId &&
+              !current.workflowId &&
+              current.sessionId
+          );
         const force =
           Boolean(request.force) ||
           Boolean(current.workflowId) ||
@@ -426,9 +444,15 @@ export class TaskRoutingService {
             current.agentProfileId &&
               current.agentProfileId !== agentProfileId
           );
+        const previousRunId =
+          routeChanged && current.runId ? current.runId : undefined;
         await this.deps.tasks.setRoute(
           current.id,
-          { agentProfileId, workflowId: null },
+          {
+            agentProfileId,
+            workflowId: null,
+            ...(routeChanged ? { runId: null, sessionId: null } : {}),
+          },
           ...args
         );
         const started = await this.deps.flow.start(
@@ -437,6 +461,7 @@ export class TaskRoutingService {
             by: "person",
             ...(request.approve ? { approve: request.approve } : {}),
             force,
+            ...(previousRunId ? { previousRunId } : {}),
           },
           ...args
         );

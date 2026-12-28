@@ -1033,6 +1033,32 @@ describe('HarnessBoardPage', () => {
     expect(root.querySelector('[data-testid="board-approval"]')).toBeNull();
   });
 
+  it('asks for the approval credential when trying a blocked task again', async () => {
+    api.approvalAccess.mockReturnValue(of({ secret: 'token' }));
+    api.retryTask
+      .mockReturnValueOnce(
+        throwError(() => ({ status: 401, error: '[ApprovalRequiredError][401] approval required' }))
+      )
+      .mockReturnValue(of(taskView({ id: 'task-route', title: 'Route this task', status: 'in_progress' })));
+    const { task, fixture, root } = mountRoutedTask({ status: 'blocked' });
+
+    drawerButton(root, 'board-action-retry')!.click();
+    await flushBoard(fixture);
+    expect(root.querySelector('[data-testid="board-approval"]')).not.toBeNull();
+    const input = root
+      .querySelector('[data-testid="board-approval-token"]')!
+      .querySelector('input') as HTMLInputElement;
+    input.value = 'the-token';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await flushBoard(fixture);
+    root.querySelector('[data-testid="board-approval-submit"]')!.querySelector('button')!.click();
+    await flushBoard(fixture);
+
+    expect(api.retryTask).toHaveBeenCalledTimes(2);
+    expect(api.retryTask).toHaveBeenLastCalledWith(task.id, { token: 'the-token' });
+    expect(root.querySelector('[data-testid="board-approval"]')).toBeNull();
+  });
+
   it('surfaces a route failure through board-route-error', () => {
     api.agents.mockReturnValue(of([agentProfileView({ id: 'agent-1', name: 'Routing Reviewer' })]));
     api.routeTask.mockReturnValue(throwError(() => ({ status: 422, error: 'unknown-agent' })));

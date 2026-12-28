@@ -18,6 +18,7 @@ import "../core/session/SessionLogService";
 import "../core/session/graphInvolvement";
 import "../core/interaction/InteractionService";
 import type { InteractionService } from "../core/interaction/InteractionService";
+import type { PermissionPresetService } from "../core/interaction/PermissionPresetService";
 import "../core/interaction/PermissionPresetService";
 import "../core/prompt/SystemPromptService";
 import "../core/skills/SkillRegistryService";
@@ -2568,6 +2569,7 @@ export async function bootstrapHarnessServer(
     runs: Service.get<AgenticRunService>("harness-agentic-runs"),
     profiles: Service.get<AgentProfileService>("harness-agent-profiles"),
     sessions: Service.get<SessionLogService>("harness-sessions"),
+    permissions: Service.get<PermissionPresetService>("harness-permissions"),
   });
   const subscriptions = new UpdateSubscriptions(updateSources);
 

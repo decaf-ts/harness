@@ -23,8 +23,8 @@ import { TaskFlowService } from "../../core/task/TaskFlowService";
 import { TaskRoutingService } from "../../core/task/TaskRoutingService";
 import { TaskMessage } from "../../core/task/models";
 import { TaskError } from "../../core/task/errors";
-import type { InteractionService } from "../../core/interaction/InteractionService";
 import { personCheck } from "../auth/approval-access";
+import { withApprovalWaiting } from "./approval-waiting";
 import type {
   CreateTaskRequest,
   DecomposeRequest,
@@ -119,20 +119,6 @@ function assertTasksComputerOnly(
       403
     );
   }
-}
-
-/** Adds whether a tool approval of the conversation of the task waits for a person. */
-function withApprovalWaiting(task: TaskView): TaskView {
-  if (!task.sessionId) return { ...task, approvalWaiting: false };
-  let waiting: boolean;
-  try {
-    waiting = Service.get<InteractionService>("harness-interactions")
-      .answerable(task.sessionId)
-      .some((item) => item.kind === "approval");
-  } catch {
-    waiting = false;
-  }
-  return { ...task, approvalWaiting: waiting };
 }
 
 /**
@@ -274,6 +260,7 @@ export class TaskController {
    * @summary Idempotent: repeating the same target returns the existing link
    * unless `force` is set. References are validated before anything starts, and
    * an agent with a wide mode asks for the human credential (`401` without it).
+   * A limited remote device may route to a chat, not to an agent or a workflow.
    */
   @Post(":id/route")
   route(
@@ -281,6 +268,9 @@ export class TaskController {
     @Body() body: RouteTaskRequest,
     @Headers() headers?: ApprovalAccessHeaders
   ) {
+    if (body?.target === "agent" || body?.target === "workflow") {
+      assertTasksComputerOnly(headers, "in_progress");
+    }
     return this.routing.route(
       id,
       { ...body, approve: personCheck(headers) },
@@ -290,9 +280,17 @@ export class TaskController {
 
   /**
    * @description Clear every routing link on a task (unassign).
+   * @summary A limited remote device may not clear the route of a running task.
    */
   @Delete(":id/route")
-  unroute(@Param("id") id: string) {
+  async unroute(
+    @Param("id") id: string,
+    @Headers() headers?: ApprovalAccessHeaders
+  ) {
+    const current = await tasks().get(id, this.context);
+    if (current.status === "in_progress") {
+      assertTasksComputerOnly(headers, "in_progress");
+    }
     return this.routing.unroute(id, this.context);
   }
 

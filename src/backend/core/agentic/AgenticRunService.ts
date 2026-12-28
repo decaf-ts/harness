@@ -1117,7 +1117,9 @@ export class AgenticRunService extends Service {
    * state frame first and only persisted or live events whose `seq` is greater
    * than `after`; a reopening page does not receive the history it already has.
    * The live frames come from {@link AgenticRunService#liveRun}, subscribed
-   * before the replay is read so nothing is lost in between.
+   * before the replay is read so nothing is lost in between. The stream completes
+   * at the last end with no later continue, or after the replay when the run is
+   * neither active nor being continued.
    * @param {string} runId - the run id to stream.
    * @param {number} [after] - exclusive lower bound; omitted returns all.
    * @param {...MaybeContextualArg<any>} args - contextual arguments.
@@ -1195,13 +1197,12 @@ export class AgenticRunService extends Service {
             for (const frame of buffered) send(frame);
             buffered.length = 0;
           }
-          if (!completed && loaded.view.status !== "running") {
-            const lastEnd = loaded.events.reduce(
-              (found, entry, index) =>
-                entry.event.type === AGENTIC_RUN_END_EVENT ? index : found,
-              -1
-            );
-            if (!(lastContinue > lastEnd)) finish();
+          if (
+            !completed &&
+            !this.active.has(id) &&
+            !this.continuing.has(id)
+          ) {
+            finish();
           }
         })
         .catch((error: unknown) => subscriber.error(error));
@@ -2010,7 +2011,6 @@ export class AgenticRunService extends Service {
     const createdAt = Number(start.payload?.startedAt ?? start.ts);
     const updatedAt =
       end?.ts ??
-      rootHistory[rootHistory.length - 1]?.ts ??
       events[events.length - 1]?.event.ts ??
       createdAt;
     const taskId = optionalText(start.payload?.taskId);

@@ -20,9 +20,9 @@ const STATUS_LINE =
 
 /**
  * @description Read the ending a report declares on its last non-empty line.
- * @summary The line is taken without `*`, backticks and `>` around it and matched against
- * `STATUS: DONE`, `STATUS: BLOCKED - <reason>` or `STATUS: QUESTION - <reason>`. `BLOCKED` or
- * `QUESTION` with no reason reads as `missing`.
+ * @summary The line is taken without `*`, backticks and `>` around its ends (an asterisk
+ * inside the reason is kept) and matched against `STATUS: DONE`, `STATUS: BLOCKED - <reason>`
+ * or `STATUS: QUESTION - <reason>`. `BLOCKED` or `QUESTION` with no reason reads as `missing`.
  * @param {string} text - the whole report.
  * @returns {TaskEnding} the ending, with the whole text as its report.
  * @function readStatusLine
@@ -32,11 +32,15 @@ export function readStatusLine(text: string): TaskEnding {
   const report = typeof text === "string" ? text : "";
   const line = report
     .split(/\r?\n/)
-    .map((entry) => entry.replace(/[*`>]/g, "").trim())
+    .map((entry) => entry.trim())
     .reverse()
     .find((entry) => entry.length > 0);
   if (!line) return { status: "missing", report };
-  const match = STATUS_LINE.exec(line);
+  const cleaned = line
+    .replace(/^[\s>*`]+/, "")
+    .replace(/[\s*`]+$/, "")
+    .trim();
+  const match = STATUS_LINE.exec(cleaned);
   if (!match) return { status: "missing", report };
   const kind = match[1].toUpperCase();
   if (kind === "DONE") return { status: "done", report };

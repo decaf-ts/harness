@@ -48,6 +48,15 @@ describe("readStatusLine", () => {
       { status: "missing", report: "STATUS: DONE\nthanks for reading" },
     ],
     [
+      "an asterisk inside the reason",
+      "Report\nSTATUS: BLOCKED - need access to *.example",
+      {
+        status: "blocked",
+        reason: "need access to *.example",
+        report: "Report\nSTATUS: BLOCKED - need access to *.example",
+      },
+    ],
+    [
       "no reason",
       "STATUS: BLOCKED",
       { status: "missing", report: "STATUS: BLOCKED" },

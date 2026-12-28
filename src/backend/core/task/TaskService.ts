@@ -47,6 +47,25 @@ import {
 } from "./types";
 
 const DEFAULT_PRIORITY: TaskPriority = "medium";
+/** Limit of any row of the thread except a report. */
+const MAX_MESSAGE_CHARS = 20_000;
+/** Limit of a report row; a longer report is cut in the middle. */
+const MAX_REPORT_CHARS = 200_000;
+
+function cutReport(value: string, max: number): string {
+  if (value.length <= max) return value;
+  let marker = "";
+  let keep = max;
+  for (let round = 0; round < 3; round += 1) {
+    const omitted = value.length - keep;
+    marker = `\n\n[... ${omitted} characters left out ...]\n\n`;
+    keep = Math.max(0, max - marker.length);
+  }
+  const room = Math.max(0, max - marker.length);
+  const head = Math.ceil(room / 2);
+  const tail = room - head;
+  return `${value.slice(0, head)}${marker}${tail > 0 ? value.slice(value.length - tail) : ""}`;
+}
 const DEFAULT_WAITING: TaskWaiting = {
   on: "person",
   who: "person",
@@ -1035,7 +1054,9 @@ export class TaskService extends Service {
 
   /**
    * @description Adds one row to the thread of a task.
-   * @summary An id that exists answers the stored row and adds nothing.
+   * @summary An id that exists answers the stored row and adds nothing. A `report`
+   * takes up to 200000 characters; a longer one is cut in the middle with a line
+   * that says how much was left out. Any other row is at most 20000 characters.
    * @param {Omit<TaskMessageView, "id" | "createdAt"> & { id?: string }} message - the row to say.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @returns {Promise<TaskMessageView>} the stored row.
@@ -1061,15 +1082,20 @@ export class TaskService extends Service {
       if (typeof message.text !== "string") {
         throw new TaskError("text must be a string");
       }
-      if (message.text.length > 20000) {
-        throw new TaskError("text must be at most 20000 characters");
+      const stored =
+        kind === "report"
+          ? cutReport(message.text, MAX_REPORT_CHARS)
+          : message.text;
+      const limit = kind === "report" ? MAX_REPORT_CHARS : MAX_MESSAGE_CHARS;
+      if (stored.length > limit) {
+        throw new TaskError(`text must be at most ${limit} characters`);
       }
       const row = new TaskMessage({
         id: id ?? randomUUID(),
         taskId,
         kind,
         author,
-        text: message.text,
+        text: stored,
         question: message.question,
         facts: message.facts,
         createdAt: Date.now(),

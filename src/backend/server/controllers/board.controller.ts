@@ -5,24 +5,11 @@ import { Service } from "@decaf-ts/core";
 import { BoardService } from "../../core/board/BoardService";
 import { BoardSourceRegistry } from "../../core/board/BoardSourceRegistry";
 import { TaskService } from "../../core/task/TaskService";
-import type { InteractionService } from "../../core/interaction/InteractionService";
-import type { BoardView, TaskView } from "../../core/task/types";
+import type { BoardView } from "../../core/task/types";
+import { withApprovalWaiting } from "./approval-waiting";
 
 function board(): BoardService {
   return Service.get<BoardService>("harness-board");
-}
-
-function withApprovalWaiting(task: TaskView): TaskView {
-  if (!task.sessionId) return { ...task, approvalWaiting: false };
-  let waiting: boolean;
-  try {
-    waiting = Service.get<InteractionService>("harness-interactions")
-      .answerable(task.sessionId)
-      .some((item) => item.kind === "approval");
-  } catch {
-    waiting = false;
-  }
-  return { ...task, approvalWaiting: waiting };
 }
 
 function boardWithApprovals(view: BoardView): BoardView {

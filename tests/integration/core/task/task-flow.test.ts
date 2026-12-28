@@ -5,6 +5,7 @@ import type { AgenticRunView } from "../../../../src/backend/core/agentic/types"
 import { TaskFlowService } from "../../../../src/backend/core/task/TaskFlowService";
 import { TaskRoutingService } from "../../../../src/backend/core/task/TaskRoutingService";
 import { TaskTransitionError } from "../../../../src/backend/core/task/errors";
+import type { TaskView } from "../../../../src/backend/core/task/types";
 import { bootScopingUnit, type ScopingUnit } from "../scoping/support";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -22,11 +23,20 @@ class FakeRuns {
   listeners = new Set<(view: AgenticRunView) => void>();
   counter = 0;
   failStart?: Error;
+  failContinue?: Error;
+  holdStart?: (request: Record<string, any>, runId: string) => Promise<void> | undefined;
+  holdContinue?: (runId: string, input: Record<string, any>) => Promise<void> | undefined;
   endInsideStart?: (view: AgenticRunView) => Partial<AgenticRunView> | undefined;
+  endOnCancel?: boolean;
+  /** Runs started and not ended or cancelled since. */
+  active = new Set<string>();
 
   async start(request: Record<string, any>, ..._args: any[]) {
     if (this.failStart) throw this.failStart;
+    if (request.approve) await request.approve();
     const runId = `run-${++this.counter}`;
+    const hold = this.holdStart?.(request, runId);
+    if (hold) await hold;
     this.calls.push({ kind: "start", runId, request });
     const view: AgenticRunView = {
       runId,
@@ -49,7 +59,7 @@ class FakeRuns {
       turn: 1,
     };
     this.views.set(runId, view);
-    if (request.approve) await request.approve();
+    this.active.add(runId);
     if (this.endInsideStart) {
       const patch = this.endInsideStart(view);
       if (patch) this.finish(runId, patch);
@@ -58,6 +68,9 @@ class FakeRuns {
   }
 
   async continueRun(runId: string, input: Record<string, any>, ..._args: any[]) {
+    if (this.failContinue) throw this.failContinue;
+    const hold = this.holdContinue?.(runId, input);
+    if (hold) await hold;
     this.calls.push({ kind: "continue", runId, input });
     const current = this.views.get(runId)!;
     const next: AgenticRunView = {
@@ -67,11 +80,16 @@ class FakeRuns {
       content: undefined,
     };
     this.views.set(runId, next);
+    this.active.add(runId);
     return next;
   }
 
   async cancel(runId: string, reason?: string, ..._args: any[]) {
     this.calls.push({ kind: "cancel", runId, reason });
+    if (this.endOnCancel) {
+      this.active.delete(runId);
+      if (this.views.has(runId)) this.finish(runId, { status: "cancelled" });
+    }
     return { runId, cancelled: true };
   }
 
@@ -94,6 +112,7 @@ class FakeRuns {
     const current = this.views.get(runId)!;
     const view = { ...current, ...patch } as AgenticRunView;
     this.views.set(runId, view);
+    this.active.delete(runId);
     for (const listener of [...this.listeners]) listener(view);
     return view;
   }
@@ -124,6 +143,27 @@ async function rejection(promise: Promise<unknown>): Promise<unknown> {
   throw new Error("expected the promise to reject, but it resolved");
 }
 
+async function within<T>(
+  work: Promise<T>,
+  ms = 5000,
+  label = "operation"
+): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      work,
+      new Promise<T>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error(`${label} did not answer within ${ms} ms`)),
+          ms
+        );
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 describe("TaskFlowService over a RAM adapter (integration)", () => {
   let unit: ScopingUnit;
   let flow: TaskFlowService;
@@ -132,9 +172,11 @@ describe("TaskFlowService over a RAM adapter (integration)", () => {
   let agentId: string;
   let closing = false;
   let stop: () => void;
+  let runtimeGate: ((id: string) => Promise<void> | undefined) | undefined;
 
   beforeEach(async () => {
     closing = false;
+    runtimeGate = undefined;
     unit = await bootScopingUnit("harness-task-flow");
     profiles = Service.get<AgentProfileService>("harness-agent-profiles");
     const agent = await profiles.create({
@@ -150,7 +192,23 @@ describe("TaskFlowService over a RAM adapter (integration)", () => {
     stop = flow.initialize({
       tasks: unit.tasks,
       runs: runs as any,
-      profiles,
+      profiles: {
+        getStored: (id: string, ...args: any[]) =>
+          (profiles.getStored as any)(id, ...args),
+        runtimeForRun: async (id: string, place?: string, ...args: any[]) => {
+          const wait = runtimeGate?.(id);
+          if (wait) await wait;
+          return (profiles.runtimeForRun as any)(id, place, ...args);
+        },
+      } as any,
+      permissions: {
+        approveAgentStart: async (
+          mode: string | undefined,
+          approve?: () => Promise<unknown>
+        ) => {
+          if ((mode === "auto" || mode === "full") && approve) await approve();
+        },
+      },
       sessions: { isClosing: () => closing } as any,
     });
   });
@@ -161,18 +219,15 @@ describe("TaskFlowService over a RAM adapter (integration)", () => {
   });
 
   async function drain(): Promise<void> {
-    for (let round = 0; round < 30; round += 1) {
-      const maps = [(flow as any).taskQueues, (flow as any).nextQueues] as Map<
-        string,
-        Promise<void>
-      >[];
-      const pending = [...maps[0].values(), ...maps[1].values()];
+    for (let round = 0; round < 40; round += 1) {
+      const pending = [...(flow as any).taskQueues.values()] as Promise<void>[];
+      const choosing = (flow as any).choosing as Promise<void>;
       if (!pending.length) {
         await new Promise((resolve) => setTimeout(resolve, 1));
-        const still = [...maps[0].values(), ...maps[1].values()];
-        if (!still.length) return;
+        const still = [...(flow as any).taskQueues.values()];
+        if (!still.length && (flow as any).choosing === choosing) return;
       }
-      await Promise.all(pending);
+      await Promise.all([...pending, choosing]);
       await new Promise((resolve) => setImmediate(resolve));
     }
   }
@@ -670,4 +725,578 @@ describe("TaskFlowService over a RAM adapter (integration)", () => {
     expect(stored.runId).toBe("run-1");
     expect(runs.continues()).toHaveLength(0);
   });
+
+  it("1: approving one task while another is cancelled does not stop the flow", async () => {
+    const need = await unit.tasks.create({
+      title: "Approved need",
+      status: "in_review",
+      requesterSessionId: "req-1",
+    });
+    const dependent = await asChild(
+      await taskWithAgent({ title: "Waiting dependent" }),
+      "req-1"
+    );
+    await unit.tasks.setDependencies(dependent.id, [need.id]);
+    const other = await unit.tasks.create({
+      title: "Other approver",
+      status: "in_review",
+    });
+    const settled = await within(
+      Promise.allSettled([
+        flow.approve(need.id, { by: "person" }),
+        flow.cancel(dependent.id, { by: "person" }),
+        flow.approve(other.id, { by: "person" }),
+      ]),
+      5000,
+      "approve and cancel flow"
+    );
+    expect(settled.every((entry) => entry.status === "fulfilled")).toBe(true);
+    await drain();
+    await within(
+      flow.approve(
+        (await unit.tasks.create({ title: "Later", status: "in_review" })).id,
+        { by: "person" }
+      ),
+      5000,
+      "later approve"
+    );
+  });
+
+  it("2: a child starting when its parent is cancelled is stopped", async () => {
+    const top = await taskWithAgent({ title: "Parent top" });
+    const child = await taskWithAgent({ title: "Child start", parentId: top.id });
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    runs.holdStart = (request) =>
+      request.taskId === child.id ? gate : undefined;
+    const starting = flow.start(child.id, { by: "person" });
+    await waitUntil(async () => (runs as any).counter >= 1);
+    const cancelling = flow.cancel(top.id, { by: "person", reason: "stop" });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    release();
+    await within(
+      Promise.allSettled([starting, cancelling]),
+      5000,
+      "child start and parent cancel"
+    );
+    await drain();
+    expect(runs.cancels().map((call) => call.runId)).toContain("run-1");
+    expect((await unit.tasks.get(child.id)).status).toBe("cancelled");
+    expect(runs.starts()).toHaveLength(1);
+  });
+
+  it("2: an end on a done task stores only its report", async () => {
+    const task = await taskWithAgent({ title: "Done before end" });
+    await flow.start(task.id, { by: "person" });
+    await flow.move(task.id, "in_review", { by: "person" });
+    await flow.approve(task.id, { by: "person" });
+    runs.finish("run-1", { status: "done", content: "No status line here." });
+    await drain();
+    const stored = await unit.tasks.get(task.id);
+    expect(stored.status).toBe("done");
+    expect(runs.continues()).toHaveLength(0);
+    expect(
+      (await unit.tasks.thread(task.id)).some(
+        (row) => row.id === "report-run-1-1"
+      )
+    ).toBe(true);
+  });
+
+  it("3: a long report still ends the task", async () => {
+    const task = await taskWithAgent({ title: "Long report" });
+    await flow.start(task.id, { by: "person" });
+    runs.finish("run-1", {
+      status: "done",
+      content: `${"x".repeat(200_050)}\nSTATUS: DONE`,
+    });
+    await drain();
+    const stored = await unit.tasks.get(task.id);
+    expect(stored.status).toBe("in_review");
+    expect(stored.holder).toBeUndefined();
+    const report = (await unit.tasks.thread(task.id)).find(
+      (row) => row.id === "report-run-1-1"
+    );
+    expect(report?.text.length).toBeLessThanOrEqual(200_000);
+    expect(report?.text).toContain("characters left out");
+    expect(report?.text.trimEnd().endsWith("STATUS: DONE")).toBe(true);
+  });
+
+  it("4: a refused wide agent does not cancel the run before the question", async () => {
+    const wide = await profiles.create({
+      name: "Wide worker",
+      persona: "Works far.",
+      provider: "mock",
+      model: "mock-model",
+      tools: [],
+      approvalMode: "full",
+    });
+    const task = await taskWithAgent({ title: "Wide force", agentProfileId: wide.id });
+    await flow.start(task.id, { by: "person" });
+    const refused = await within(
+      rejection(
+        flow.start(task.id, {
+          by: "person",
+          force: true,
+          approve: async () => {
+            throw new TaskTransitionError("A PIN is required");
+          },
+        })
+      ),
+      5000,
+      "refused force start"
+    );
+    expect((refused as Error).message).toContain("A PIN is required");
+    expect(runs.cancels()).toHaveLength(0);
+    const stored = await unit.tasks.get(task.id);
+    expect(stored.status).toBe("in_progress");
+    expect(stored.runId).toBe("run-1");
+    const restarted = await flow.start(task.id, {
+      by: "person",
+      force: true,
+      approve: async () => undefined,
+    });
+    expect(restarted.runId).toBe("run-2");
+    expect(runs.cancels().map((call) => call.runId)).toContain("run-1");
+  });
+
+  it("5: a program start that fails early leaves no holder", async () => {
+    const doneNeed = await unit.tasks.create({ title: "Done", status: "done" });
+    const ghost = await taskWithAgent({ title: "Deleted agent task" });
+    await unit.tasks.setDependencies(ghost.id, [doneNeed.id]);
+    await profiles.remove(agentId);
+    const approver = await unit.tasks.create({
+      title: "Approver",
+      status: "in_review",
+    });
+    await within(
+      flow.approve(approver.id, { by: "person" }),
+      5000,
+      "approve trigger"
+    );
+    await waitUntil(async () => {
+      const current = await unit.tasks.get(ghost.id);
+      return current.status === "blocked";
+    });
+    const stored = await unit.tasks.get(ghost.id);
+    expect(stored.holder).toBeUndefined();
+    expect(stored.waiting?.on).toBe("person");
+    expect(stored.waiting?.why).toContain("It could not start:");
+    expect(runs.starts()).toHaveLength(0);
+  });
+
+  it("6: a refused continuation leaves the task waiting for a person", async () => {
+    const task = await taskWithAgent({ title: "Refused continue" });
+    await flow.start(task.id, { by: "person" });
+    runs.failContinue = new Error("the agent is gone");
+    runs.finish("run-1", { status: "error", error: "boom" });
+    await drain();
+    const stored = await unit.tasks.get(task.id);
+    expect(stored.status).toBe("blocked");
+    expect(stored.holder).toBeUndefined();
+    expect(stored.waiting?.on).toBe("person");
+    expect(stored.waiting?.why).toContain("It could not continue:");
+    expect(stored.waiting?.why).toContain("the agent is gone");
+  });
+
+  it("7: a refused change of agent does not keep the old run for the next start", async () => {
+    const secondAgent = await profiles.create({
+      name: "Second worker",
+      persona: "Works too.",
+      provider: "mock",
+      model: "mock-model",
+      tools: [],
+    });
+    const task = await taskWithAgent({ title: "Rerouted" });
+    const routing = new TaskRoutingService({
+      tasks: unit.tasks,
+      profiles: {
+        runtimeOf: async (id: string) => ({ agentId: id, name: "Worker" }),
+      },
+      flow,
+    });
+    await flow.start(task.id, { by: "person" });
+    runs.finish("run-1", { status: "done", content: "Done.\nSTATUS: DONE" });
+    await drain();
+    expect((await unit.tasks.get(task.id)).status).toBe("in_review");
+    const need = await unit.tasks.create({
+      title: "Open need",
+      status: "in_review",
+    });
+    await unit.tasks.setDependencies(task.id, [need.id]);
+    const refused = await rejection(
+      routing.route(task.id, {
+        target: "agent",
+        agentProfileId: secondAgent.id,
+      })
+    );
+    expect(refused).toBeInstanceOf(TaskTransitionError);
+    expect((refused as Error).message).toContain("Waits for: Open need");
+    const afterRefusal = await unit.tasks.get(task.id);
+    expect(afterRefusal.agentProfileId).toBe(secondAgent.id);
+    expect(afterRefusal.runId).toBeUndefined();
+    expect(afterRefusal.sessionId).toBeUndefined();
+    await unit.tasks.transition(need.id, "done");
+    const retried = await flow.retry(task.id, { by: "person" });
+    expect(runs.continues()).toHaveLength(0);
+    expect(runs.starts()).toHaveLength(2);
+    expect(runs.starts()[1].request?.rootAgentId).toBe(secondAgent.id);
+    expect(retried.status).toBe("in_progress");
+  });
+
+  it("8: unroute of a running task cancels its run and frees the task", async () => {
+    const routing = new TaskRoutingService({
+      tasks: unit.tasks,
+      profiles: {
+        runtimeOf: async (id: string) => ({ agentId: id, name: "Worker" }),
+      },
+      flow,
+    });
+    const task = await taskWithAgent({ title: "Unroute running" });
+    await flow.start(task.id, { by: "person" });
+    const cleared = await routing.unroute(task.id);
+    await drain();
+    expect(runs.cancels().map((call) => call.runId)).toContain("run-1");
+    const stored = await unit.tasks.get(task.id);
+    expect(stored.status).toBe("todo");
+    expect(stored.holder).toBeUndefined();
+    expect(stored.agentProfileId).toBeUndefined();
+    expect(stored.runId).toBeUndefined();
+    expect(stored.sessionId).toBeUndefined();
+    expect(cleared.status).toBe("todo");
+  });
+
+  it("9: more than three tasks of one requester never run", async () => {
+    const requester = "req-9";
+    const first = await asChild(
+      await taskWithAgent({ title: "Runs one" }),
+      requester
+    );
+    const second = await asChild(
+      await taskWithAgent({ title: "Runs two" }),
+      requester
+    );
+    await flow.start(first.id, { by: "person" });
+    await flow.start(second.id, { by: "person" });
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const third = await asChild(
+      await taskWithAgent({ title: "Person third" }),
+      requester
+    );
+    runs.holdStart = (request) =>
+      request.taskId === third.id ? gate : undefined;
+    const startingThird = flow.start(third.id, { by: "person" });
+    await waitUntil(async () => (runs as any).counter >= 3);
+    const doneNeed = await unit.tasks.create({ title: "Done", status: "done" });
+    const waitingOne = await asChild(
+      await taskWithAgent({ title: "Waiting one" }),
+      requester
+    );
+    const waitingTwo = await asChild(
+      await taskWithAgent({ title: "Waiting two" }),
+      requester
+    );
+    await unit.tasks.setDependencies(waitingOne.id, [doneNeed.id]);
+    await unit.tasks.setDependencies(waitingTwo.id, [doneNeed.id]);
+    const approver = await unit.tasks.create({
+      title: "Trigger",
+      status: "in_review",
+    });
+    await flow.approve(approver.id, { by: "person" });
+    await within((flow as any).choosing, 5000, "choosing queue");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const waitingIds = new Set([waitingOne.id, waitingTwo.id]);
+    expect(
+      runs.starts().filter((call) => waitingIds.has(call.request?.taskId))
+    ).toHaveLength(0);
+    release();
+    await within(startingThird, 5000, "third start");
+    await drain();
+    const stored = await unit.tasks.get(third.id);
+    expect(stored.status).toBe("in_progress");
+    const started = runs
+      .starts()
+      .map((call) => call.request?.taskId)
+      .filter((id) => id && [first.id, second.id, third.id, ...waitingIds].includes(id));
+    expect(started).toHaveLength(3);
+  });
+
+  it("10: a forced start does not make the queued start mark the card blocked", async () => {
+    const doneNeed = await unit.tasks.create({ title: "Done", status: "done" });
+    const task = await taskWithAgent({ title: "Taken over" });
+    await unit.tasks.setDependencies(task.id, [doneNeed.id]);
+    const approver = await unit.tasks.create({
+      title: "Trigger",
+      status: "in_review",
+    });
+    let entered!: () => void;
+    const enteredGate = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    runtimeGate = (id) => {
+      if (id === agentId) {
+        runtimeGate = undefined;
+        entered();
+        return gate;
+      }
+      return undefined;
+    };
+    const forced = flow.start(task.id, { by: "person", force: true });
+    await within(enteredGate, 5000, "force start entering runtime");
+    const approving = flow.approve(approver.id, { by: "person" });
+    await waitUntil(async () => {
+      const current = await unit.tasks.get(task.id);
+      return Boolean(current.holder);
+    });
+    await within(approving, 5000, "approve trigger");
+    release();
+    await within(forced, 5000, "forced start");
+    await drain();
+    const stored = await unit.tasks.get(task.id);
+    expect(stored.status).toBe("in_progress");
+    expect(stored.waiting).toBeUndefined();
+    expect(stored.runId).toBe("run-1");
+    expect(runs.continues()).toHaveLength(0);
+  });
+
+  it("12: moving a running card by hand cancels its run first", async () => {
+    const toTodo = await taskWithAgent({ title: "To todo" });
+    await flow.start(toTodo.id, { by: "person" });
+    await flow.move(toTodo.id, "todo", { by: "person" });
+    expect(runs.cancels().map((call) => call.runId)).toContain("run-1");
+    const storedTodo = await unit.tasks.get(toTodo.id);
+    expect(storedTodo.status).toBe("todo");
+    expect(storedTodo.holder).toBeUndefined();
+    runs.finish("run-1", { status: "done", content: "Late.\nSTATUS: DONE" });
+    await drain();
+    expect((await unit.tasks.get(toTodo.id)).status).toBe("todo");
+    expect(
+      (await unit.tasks.thread(toTodo.id)).filter((row) => row.kind === "report")
+    ).toHaveLength(1);
+
+    const toBlocked = await taskWithAgent({ title: "To blocked" });
+    await flow.start(toBlocked.id, { by: "person" });
+    await flow.move(toBlocked.id, "blocked", { by: "person" });
+    expect(runs.cancels().map((call) => call.runId)).toContain("run-2");
+    const storedBlocked = await unit.tasks.get(toBlocked.id);
+    expect(storedBlocked.status).toBe("blocked");
+    expect(storedBlocked.holder).toBeUndefined();
+    expect(storedBlocked.waiting?.why).toBe("Moved by a person");
+  });
+
+  it(
+    "fifty tasks of five requesters, starts, ends and cancels at random with a fixed seed: never more than three running for one requester, no run on a closed task, nothing held at the end",
+    async () => {
+      runs.endOnCancel = true;
+      stop();
+      await unit.dispose();
+      const requesterCount = 5;
+      const taskCount = 50;
+      const steps = 40;
+      let counterState = 1;
+      const nextRandom = (): number => {
+        counterState = (counterState * 1664525 + 1013904223) >>> 0;
+        return counterState / 0x1_0000_0000;
+      };
+      const activeRunFor = (taskId: string): string | undefined => {
+        for (const runId of runs.active) {
+          if (runs.viewOf(runId)?.taskId === taskId) return runId;
+        }
+        return undefined;
+      };
+
+      for (let seed = 1; seed <= 20; seed += 1) {
+        if (seed > 1) {
+          stop();
+          await unit.dispose();
+        }
+        unit = await bootScopingUnit(`harness-task-stress-${seed}`);
+        profiles = Service.get<AgentProfileService>("harness-agent-profiles");
+        const agent = await profiles.create({
+          name: "Worker",
+          persona: "Works on tasks.",
+          provider: "mock",
+          model: "mock-model",
+          tools: [],
+        });
+        agentId = agent.id;
+        runs = new FakeRuns();
+        runs.endOnCancel = true;
+        flow = new TaskFlowService();
+        stop = flow.initialize({
+          tasks: unit.tasks,
+          runs: runs as any,
+          profiles: {
+            getStored: (id: string, ...args: any[]) =>
+              (profiles.getStored as any)(id, ...args),
+            runtimeForRun: async (id: string, place?: string, ...args: any[]) => {
+              const wait = runtimeGate?.(id);
+              if (wait) await wait;
+              return (profiles.runtimeForRun as any)(id, place, ...args);
+            },
+          } as any,
+          permissions: {
+            approveAgentStart: async (
+              mode: string | undefined,
+              approve?: () => Promise<unknown>
+            ) => {
+              if ((mode === "auto" || mode === "full") && approve) {
+                await approve();
+              }
+            },
+          },
+          sessions: { isClosing: () => closing } as any,
+        });
+        counterState = seed;
+        const prefix = `seed-${seed}`;
+        const need = await unit.tasks.create({
+          title: `${prefix} need`,
+          status: "done",
+        });
+        const created: TaskView[] = [];
+        for (let index = 0; index < taskCount; index += 1) {
+          const requester = `${prefix}-req-${index % requesterCount}`;
+          const task = await taskWithAgent({
+            title: `${prefix} task ${index}`,
+          });
+          await unit.tasks.settle(task.id, { requesterSessionId: requester });
+          await unit.tasks.setDependencies(task.id, [need.id]);
+          created.push({ ...task, requesterSessionId: requester });
+        }
+        const seedIds = new Set(created.map((task) => task.id));
+        const requesterOf = new Map(
+          created.map((task) => [task.id, task.requesterSessionId ?? ""])
+        );
+
+        for (let step = 0; step < steps; step += 1) {
+          const all = await unit.tasks.list({});
+          const seedTasks = all.filter((task) => seedIds.has(task.id));
+          const running = new Map<string, number>();
+          for (const task of seedTasks) {
+            if (task.status !== "in_progress" && !task.holder) continue;
+            const requester = requesterOf.get(task.id) ?? "";
+            running.set(requester, (running.get(requester) ?? 0) + 1);
+          }
+          const picked =
+            seedTasks[Math.floor(nextRandom() * seedTasks.length)] ??
+            seedTasks[0];
+          if (!picked) break;
+          const roll = nextRandom();
+          const active = activeRunFor(picked.id);
+          if (roll < 0.3 && picked.status !== "done" && picked.status !== "cancelled") {
+            await within(
+              flow.cancel(picked.id, { by: "person" }).catch(() => undefined),
+              5000,
+              "stress cancel"
+            );
+          } else if (roll < 0.55 && active) {
+            const kind = nextRandom();
+            if (kind < 0.35) {
+              runs.finish(active, {
+                status: "done",
+                content: "Completed.\nSTATUS: DONE",
+              });
+            } else if (kind < 0.55) {
+              runs.finish(active, {
+                status: "done",
+                content: "Stuck.\nSTATUS: BLOCKED - needs input",
+              });
+            } else if (kind < 0.7) {
+              runs.finish(active, {
+                status: "done",
+                content: "Unsure.\nSTATUS: QUESTION - which way?",
+              });
+            } else {
+              runs.finish(active, { status: "error", error: "boom" });
+            }
+          } else if (roll < 0.75 && picked.status === "in_review") {
+            await within(
+              flow.approve(picked.id, { by: "person" }).catch(() => undefined),
+              5000,
+              "stress approve"
+            );
+          } else if (
+            !picked.holder &&
+            picked.status !== "done" &&
+            picked.status !== "cancelled" &&
+            picked.status !== "in_progress" &&
+            (running.get(requesterOf.get(picked.id) ?? "") ?? 0) < 3
+          ) {
+            await within(
+              flow.start(picked.id, { by: "person" }).catch(() => undefined),
+              5000,
+              "stress start"
+            );
+          } else if (active) {
+            runs.finish(active, {
+              status: "done",
+              content: "Completed.\nSTATUS: DONE",
+            });
+          }
+          await drain();
+          const after = await unit.tasks.list({});
+          const afterSeed = after.filter((task) => seedIds.has(task.id));
+          const counts = new Map<string, number>();
+          for (const task of afterSeed) {
+            if (task.status !== "in_progress" && !task.holder) continue;
+            const requester = requesterOf.get(task.id) ?? "";
+            counts.set(requester, (counts.get(requester) ?? 0) + 1);
+          }
+          for (const count of counts.values()) {
+            expect(count).toBeLessThanOrEqual(3);
+          }
+          const byId = new Map(after.map((task) => [task.id, task]));
+          for (const runId of runs.active) {
+            const taskId = runs.viewOf(runId)?.taskId;
+            if (!taskId) continue;
+            const task = byId.get(taskId);
+            if (!task) continue;
+            const detail = `seed ${seed} step ${step} run ${runId} task ${taskId}`;
+            expect(task.status, detail).not.toBe("done");
+            expect(task.status, detail).not.toBe("cancelled");
+          }
+        }
+
+        await Promise.allSettled(
+          (
+            await unit.tasks.list({})
+          )
+            .filter(
+              (task) =>
+                seedIds.has(task.id) &&
+                task.status !== "done" &&
+                task.status !== "cancelled"
+            )
+            .map((task) =>
+              within(
+                flow.cancel(task.id, { by: "person" }).catch(() => undefined),
+                5000,
+                "stress cleanup cancel"
+              )
+            )
+        );
+        await drain();
+        const ended = (await unit.tasks.list({})).filter((task) =>
+          seedIds.has(task.id)
+        );
+        for (const task of ended) {
+          expect(task.holder, `held task ${task.id} in seed ${seed}`).toBeUndefined();
+        }
+        const leftover = [...runs.active].filter((runId) => {
+          const taskId = runs.viewOf(runId)?.taskId;
+          return Boolean(taskId && seedIds.has(taskId));
+        });
+        expect(leftover, `active runs left in seed ${seed}`).toEqual([]);
+      }
+    },
+    120_000
+  );
 });

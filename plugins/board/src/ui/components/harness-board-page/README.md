@@ -89,7 +89,7 @@ All reads and writes go through `HarnessUiApi`: `board(projectId, workspaceId)` 
 which one is sent), `aiCostRows()`, `agents()`, `workflows(projectId)` for the reads, and
 `createTask`, `transitionTask`, `startTask`, `approveTask`, `retryTask`, `cancelTask`, `routeTask`, `unrouteTask`, `boardIntake` for the writes. Moving a task to `in_progress` (by drag or
 button) asks `startTask` with the same approval question as `submitRoute`; `in_review` asks
-`approveTask`, `blocked` asks `retryTask`, and Cancel asks `confirmBoardCancel`
+`approveTask`, `blocked` asks `retryTask` with the same approval question as a start, and Cancel asks `confirmBoardCancel`
 (`presentModalConfirm`) before `cancelTask`. Every write guards on `busy()`/`routeBusy()`, sets
 its feedback signal and reloads the board on success. A card and the drawer show for whom a task
 waits (`waiting.on`, or a waiting tool approval through `approvalWaiting`) with the

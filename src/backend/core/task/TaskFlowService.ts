@@ -6,6 +6,7 @@ import type { AgenticRunService } from "../agentic/AgenticRunService";
 import type { AgenticRunView } from "../agentic/types";
 import type { AgentProfileService } from "../studio/AgentProfileService";
 import type { SessionLogService } from "../session/SessionLogService";
+import type { PermissionPresetService } from "../interaction/PermissionPresetService";
 import { TaskTransitionError } from "./errors";
 import type { TaskService } from "./TaskService";
 import { readStatusLine } from "./statusLine";
@@ -15,6 +16,14 @@ import type { TaskPriority, TaskStatus, TaskView, TaskWaiting } from "./types";
 const TASKS_AT_ONCE = 3;
 /** Failures in a row before a task waits for the person. */
 const MAX_FAILURES = 3;
+/** Statuses a run may be started from. */
+const CLAIMABLE: readonly TaskStatus[] = [
+  "backlog",
+  "todo",
+  "blocked",
+  "in_review",
+  "in_progress",
+];
 
 const PROMPT_END = [
   "Work only on this task. When you stop, write a full report: what you did, how you verified it, what is left. End with one line, the last one:",
@@ -44,28 +53,35 @@ export interface TaskFlowDependencies {
     AgenticRunService,
     "start" | "continueRun" | "cancel" | "get" | "onRunEnd"
   >;
-  profiles: Pick<AgentProfileService, "getStored">;
+  profiles: Pick<AgentProfileService, "getStored" | "runtimeForRun">;
   sessions: SessionLogService;
+  /** The owner of the human check of a wide agent, when wired. */
+  permissions?: Pick<PermissionPresetService, "approveAgentStart">;
 }
 
 /**
  * @description Who ordered one change of a task
- * @summary `by` is `person`, `program`, or the id of an agent profile.
+ * @summary `by` is `person`, `program`, or the id of an agent profile. `previousRunId`
+ * names the run of the route being replaced; with `force`, the flow cancels it when the
+ * stored run does not name it.
  * @interface TaskOrder
  * @category Tasks
  */
 export interface TaskOrder {
   by: string;
   approve?: () => Promise<unknown>;
+  previousRunId?: string;
 }
 
 /**
  * @description Decides what happens next to a task after a run ends or a person acts on it
  * @summary Starts a task on its agent, continues the conversation when the run ended or was
  * cut, reads the status line of the report, retries a failed run, starts the tasks that waited
- * for the ones that ended and cancels the open tasks below a cancelled one. Every step of one
- * task runs one after the other, in a queue of the task; the tasks that wait for a requester
- * share a queue of their own. No model is called to decide any of it.
+ * for the ones that ended and cancels the open tasks below a cancelled one. Two kinds of queue,
+ * never one inside the other: one queue for each task, for what changes that one task, and one
+ * choosing queue for the whole service, which reads, counts, chooses and claims and nothing
+ * else. `next()` enters the choosing queue and starts each claimed task afterwards, in its own
+ * queue. No model is called to decide any of it.
  * @class TaskFlowService
  * @extends Service
  * @category Tasks
@@ -74,13 +90,13 @@ export interface TaskOrder {
 export class TaskFlowService extends Service {
   private deps!: TaskFlowDependencies;
   private readonly taskQueues = new Map<string, Promise<void>>();
-  private readonly nextQueues = new Map<string, Promise<void>>();
+  private choosing: Promise<void> = Promise.resolve();
   private readonly missingAsked = new Set<string>();
   private readonly cancelledByFlow = new Set<string>();
 
   /**
    * @description Store the collaborators and listen to the end of every run
-   * @param {TaskFlowDependencies} deps - task store, runs, profiles and session log.
+   * @param {TaskFlowDependencies} deps - task store, runs, profiles, session log and permissions.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @returns {function(): void} stops listening to the ends of runs.
    * @category Tasks
@@ -128,7 +144,8 @@ export class TaskFlowService extends Service {
   /**
    * @description Move a task through the flow
    * @summary To `in_progress` starts it, `done` from `in_review` approves it, `cancelled` cancels it;
-   * any other move goes through the task store.
+   * leaving `in_progress` by hand to `todo` or `blocked` cancels its run first, and to `in_review`
+   * lets the end of the run store only its report; any other move goes through the task store.
    * @param {string} taskId - the task.
    * @param {TaskStatus} status - the target status.
    * @param {TaskOrder} order - who asks.
@@ -145,11 +162,22 @@ export class TaskFlowService extends Service {
   ): Promise<TaskView> {
     await this.logCtx(args, "move", true);
     const id = String(taskId ?? "");
-    return this.enqueueTask(id, () => this.moveNow(id, status, order, ...args));
+    const moved = await this.enqueueTask(id, () =>
+      this.moveNow(id, status, order, ...args)
+    );
+    if (status === "cancelled") {
+      await this.cancelBelow(id, order, ...args);
+      void this.follow(this.next(...args));
+    } else if (status === "done") {
+      void this.follow(this.next(...args));
+    }
+    return moved;
   }
 
   /**
    * @description Cancel a task, its run and the open tasks below it
+   * @summary Stores the cancellation of the task in its own queue, then cancels each open
+   * child in its own queue, deepest first, one after the other, and chooses what starts next.
    * @param {string} taskId - the task.
    * @param {TaskOrder & { reason?: string }} order - who asks and the reason of the stop.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
@@ -164,7 +192,12 @@ export class TaskFlowService extends Service {
   ): Promise<TaskView> {
     await this.logCtx(args, "cancel", true);
     const id = String(taskId ?? "");
-    return this.enqueueTask(id, () => this.cancelNow(id, order, ...args));
+    const cancelled = await this.enqueueTask(id, () =>
+      this.cancelNow(id, order, ...args)
+    );
+    await this.cancelBelow(id, order, ...args);
+    void this.follow(this.next(...args));
+    return cancelled;
   }
 
   /**
@@ -206,7 +239,11 @@ export class TaskFlowService extends Service {
   ): Promise<TaskView> {
     await this.logCtx(args, "approve", true);
     const id = String(taskId ?? "");
-    return this.enqueueTask(id, () => this.approveNow(id, order, ...args));
+    const approved = await this.enqueueTask(id, () =>
+      this.approveNow(id, order, ...args)
+    );
+    void this.follow(this.next(...args));
+    return approved;
   }
 
   private enqueueTask<T>(taskId: string, work: () => Promise<T>): Promise<T> {
@@ -231,6 +268,16 @@ export class TaskFlowService extends Service {
     return result;
   }
 
+  private choose<T>(work: () => Promise<T>): Promise<T> {
+    const previous = this.choosing;
+    const result = previous.then(work, work);
+    this.choosing = result.then(
+      () => undefined,
+      () => undefined
+    );
+    return result;
+  }
+
   private follow(work: Promise<unknown>): void {
     void work.catch((error: unknown) => {
       const { log } = this.logCtx(withHarnessContext([]), this.follow);
@@ -246,17 +293,42 @@ export class TaskFlowService extends Service {
     return this.runStart(taskId, order, undefined, ...args);
   }
 
-  private async runStart(
-    taskId: string,
-    order: TaskOrder & { force?: boolean },
-    preclaimed: string | undefined,
-    ...args: MaybeContextualArg<any>
-  ): Promise<TaskView> {
-    const task = await this.deps.tasks.get(taskId, ...args);
+  private memoizedApproval(
+    order: TaskOrder
+  ): (() => Promise<unknown>) | undefined {
+    const approve = order.approve;
+    if (!approve) return undefined;
+    let called: Promise<unknown> | undefined;
+    return () => {
+      called ??= approve();
+      return called;
+    };
+  }
+
+  private approveFor(
+    task: TaskView,
+    order: TaskOrder,
+    approveOnce: (() => Promise<unknown>) | undefined
+  ): (() => Promise<unknown>) | undefined {
+    if (order.by === "person") return approveOnce;
+    if (task.requesterSessionId) return undefined;
+    return async () => {
+      throw new TaskTransitionError(
+        "This agent has a wider mode: start it yourself"
+      );
+    };
+  }
+
+  private assertAgent(task: TaskView): void {
     if (!task.agentProfileId) {
       throw new TaskTransitionError("Choose an agent first");
     }
-    await this.deps.profiles.getStored(task.agentProfileId, ...args);
+  }
+
+  private async assertNoOpenNeeds(
+    taskId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
     const open = (await this.deps.tasks.dependenciesOf(taskId, ...args)).filter(
       (need) => need.status !== "done"
     );
@@ -265,22 +337,60 @@ export class TaskFlowService extends Service {
         `Waits for: ${open.map((need) => need.title).join(", ")}`
       );
     }
-    let holder = preclaimed;
+  }
+
+  private async checkApproval(
+    order: TaskOrder,
+    mode: string | undefined,
+    approve: (() => Promise<unknown>) | undefined
+  ): Promise<void> {
+    if (order.by !== "person" || !approve || !mode) return;
+    const permissions =
+      this.deps.permissions ??
+      Service.get<PermissionPresetService>("harness-permissions");
+    await permissions.approveAgentStart(
+      mode as Parameters<PermissionPresetService["approveAgentStart"]>[0],
+      approve
+    );
+  }
+
+  private async runStart(
+    taskId: string,
+    order: TaskOrder & { force?: boolean },
+    preclaimed: string | undefined,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView> {
+    const task = await this.deps.tasks.get(taskId, ...args);
+    this.assertAgent(task);
     const originalStatus = task.status;
-    if (order.force) {
-      if (
-        !["backlog", "todo", "in_progress", "blocked", "in_review"].includes(
-          task.status
-        )
-      ) {
+    const fallbackStatus: TaskStatus =
+      originalStatus === "in_progress" ? "todo" : originalStatus;
+    const force = Boolean(order.force) && !preclaimed;
+    const approveOnce = this.memoizedApproval(order);
+    let holder = preclaimed;
+
+    if (preclaimed) {
+      if (task.status !== "todo" || task.holder !== preclaimed) return task;
+    } else if (force) {
+      // Every check that may refuse happens before the old run is cancelled or any field cleared.
+      const runtime = await this.deps.profiles.runtimeForRun(
+        task.agentProfileId!,
+        undefined,
+        ...args
+      );
+      await this.assertNoOpenNeeds(taskId, ...args);
+      await this.checkApproval(order, runtime.approvalMode, approveOnce);
+      const current = await this.deps.tasks.get(taskId, ...args);
+      if (!CLAIMABLE.includes(current.status)) {
         throw new TaskTransitionError(
-          `Task "${taskId}" cannot be claimed from ${task.status}`
+          `Task "${taskId}" cannot be claimed from ${current.status}`
         );
       }
-      holder = holder ?? `flow-${randomUUID()}`;
-      if (task.runId) {
-        this.cancelledByFlow.add(task.runId);
-        await this.deps.runs.cancel(task.runId, undefined, ...args);
+      holder = `flow-${randomUUID()}`;
+      const obsolete = current.runId ?? order.previousRunId;
+      if (obsolete) {
+        this.cancelledByFlow.add(obsolete);
+        await this.deps.runs.cancel(obsolete, undefined, ...args);
       }
       await this.deps.tasks.settle(
         taskId,
@@ -288,12 +398,12 @@ export class TaskFlowService extends Service {
           holder,
           runId: null,
           sessionId: null,
-          ...(task.status === "in_progress" ? { status: "todo" } : {}),
-          ...(preclaimed ? {} : { expectedHolder: task.holder ?? null }),
+          ...(current.status === "in_progress" ? { status: "todo" } : {}),
+          expectedHolder: current.holder ?? null,
         },
         ...args
       );
-    } else if (!holder) {
+    } else {
       holder = `flow-${randomUUID()}`;
       await this.deps.tasks.claim(
         taskId,
@@ -301,34 +411,63 @@ export class TaskFlowService extends Service {
         ...args
       );
     }
-    const prompt = await this.promptOf(task, ...args);
+
     try {
+      if (!force) {
+        await this.deps.profiles.runtimeForRun(
+          task.agentProfileId!,
+          undefined,
+          ...args
+        );
+        await this.assertNoOpenNeeds(taskId, ...args);
+      }
+      const fresh = await this.deps.tasks.get(taskId, ...args);
+      if (
+        fresh.holder !== holder ||
+        fresh.status === "done" ||
+        fresh.status === "cancelled"
+      ) {
+        return fresh;
+      }
+      if (preclaimed && fresh.status !== "todo") return fresh;
+      this.assertAgent(fresh);
+      const prompt = await this.promptOf(fresh, ...args);
       let started: { runId: string; rootSessionId: string };
-      if (order.force || !task.runId) {
-        const approve = this.approveFor(task, order);
+      if (force || !fresh.runId) {
+        const approve = this.approveFor(fresh, order, approveOnce);
         started = await this.deps.runs.start(
           {
             taskId,
-            rootAgentId: task.agentProfileId,
+            rootAgentId: fresh.agentProfileId!,
             prompt,
-            label: task.title,
-            ...(task.workspaceId ? { workspaceId: task.workspaceId } : {}),
-            ...(task.requesterSessionId
-              ? { parentSessionId: task.requesterSessionId }
+            label: fresh.title,
+            ...(fresh.workspaceId ? { workspaceId: fresh.workspaceId } : {}),
+            ...(fresh.requesterSessionId
+              ? { parentSessionId: fresh.requesterSessionId }
               : {}),
-            ...(task.projectId ? { projectId: task.projectId } : {}),
+            ...(fresh.projectId ? { projectId: fresh.projectId } : {}),
             ...(approve ? { approve } : {}),
           },
           ...args
         );
       } else {
         started = await this.deps.runs.continueRun(
-          task.runId,
+          fresh.runId,
           {
             prompt,
             messageId: `task-${randomUUID()}`,
             source: { kind: "task", taskId },
           },
+          ...args
+        );
+      }
+      const after = await this.deps.tasks.get(taskId, ...args);
+      if (after.status === "cancelled") {
+        this.cancelledByFlow.add(started.runId);
+        await this.deps.runs.cancel(started.runId, undefined, ...args);
+        return await this.deps.tasks.settle(
+          taskId,
+          { runId: started.runId },
           ...args
         );
       }
@@ -342,53 +481,54 @@ export class TaskFlowService extends Service {
         ...args
       );
     } catch (error: unknown) {
-      const reason = error instanceof Error ? error.message : String(error);
-      try {
-        await this.deps.tasks.say(
-          { taskId, kind: "warning", author: order.by, text: reason },
-          ...args
-        );
-      } catch {
-        // A failed warning never hides why the start failed.
-      }
-      if (order.by === "person") {
-        await this.deps.tasks.settle(
-          taskId,
-          { status: originalStatus, holder: null },
-          ...args
-        );
-        throw error;
-      }
-      if (originalStatus === "backlog") {
-        await this.deps.tasks.settle(taskId, { status: "todo" }, ...args);
-      }
-      return await this.deps.tasks.settle(
-        taskId,
-        {
-          status: "blocked",
-          holder: null,
-          waiting: {
-            on: "person",
-            who: "person",
-            why: `It could not start: ${reason}`,
-          },
-        },
-        ...args
-      );
+      return this.failStart(taskId, order, fallbackStatus, error, ...args);
     }
   }
 
-  private approveFor(
-    task: TaskView,
-    order: TaskOrder
-  ): (() => Promise<unknown>) | undefined {
-    if (order.by === "person") return order.approve;
-    if (task.requesterSessionId) return undefined;
-    return async () => {
-      throw new TaskTransitionError(
-        "This agent has a wider mode: start it yourself"
+  /** One private method leaves a failed start out of `in_progress` and free. */
+  private async failStart(
+    taskId: string,
+    order: TaskOrder,
+    fallbackStatus: TaskStatus,
+    error: unknown,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView> {
+    const reason = error instanceof Error ? error.message : String(error);
+    try {
+      await this.deps.tasks.say(
+        { taskId, kind: "warning", author: order.by, text: reason },
+        ...args
       );
-    };
+    } catch {
+      // A failed warning never hides why the start failed.
+    }
+    if (order.by === "person") {
+      await this.deps.tasks.settle(
+        taskId,
+        {
+          status: fallbackStatus === "in_progress" ? "todo" : fallbackStatus,
+          holder: null,
+        },
+        ...args
+      );
+      throw error;
+    }
+    if (fallbackStatus === "backlog") {
+      await this.deps.tasks.settle(taskId, { status: "todo" }, ...args);
+    }
+    return await this.deps.tasks.settle(
+      taskId,
+      {
+        status: "blocked",
+        holder: null,
+        waiting: {
+          on: "person",
+          who: "person",
+          why: `It could not start: ${reason}`,
+        },
+      },
+      ...args
+    );
   }
 
   private async promptOf(
@@ -437,6 +577,10 @@ export class TaskFlowService extends Service {
   ): Promise<void> {
     const taskId = view.taskId;
     if (!taskId) return;
+    const byFlow =
+      view.status === "cancelled"
+        ? this.cancelledByFlow.delete(view.runId)
+        : false;
     const task = await this.deps.tasks.get(taskId, ...args);
     if (task.runId !== view.runId) return;
     const rowId = `report-${view.runId}-${view.turn}`;
@@ -444,19 +588,23 @@ export class TaskFlowService extends Service {
     if (thread.some((row) => row.id === rowId)) return;
     const current = await this.deps.runs.get(view.runId, ...args);
     if (view.turn < current.turn) return;
-    await this.deps.tasks.say(
-      {
-        id: rowId,
-        taskId,
-        kind: "report",
-        author: view.rootAgentId,
-        text: view.content ?? view.error ?? "",
-      },
-      ...args
-    );
-    if (task.holder) {
-      await this.deps.tasks.release(taskId, task.holder, ...args);
+    try {
+      await this.deps.tasks.say(
+        {
+          id: rowId,
+          taskId,
+          kind: "report",
+          author: view.rootAgentId,
+          text: view.content ?? view.error ?? "",
+        },
+        ...args
+      );
+    } catch (error: unknown) {
+      const { log } = (await this.logCtx(args, "ended", true)).for(this.ended);
+      log.error("Could not store the report of a task run", error);
     }
+    if (task.status !== "in_progress") return;
+    const holder = task.holder;
     if (view.status === "done") {
       const ending = readStatusLine(view.content ?? "");
       if (ending.status === "done") {
@@ -464,6 +612,7 @@ export class TaskFlowService extends Service {
           taskId,
           {
             status: "in_review",
+            holder: null,
             waiting: {
               on: "person",
               who: "person",
@@ -484,6 +633,7 @@ export class TaskFlowService extends Service {
           taskId,
           {
             status: ending.status === "blocked" ? "blocked" : "in_review",
+            holder: null,
             waiting,
           },
           ...args
@@ -492,13 +642,11 @@ export class TaskFlowService extends Service {
       }
       if (!this.missingAsked.has(view.runId)) {
         this.missingAsked.add(view.runId);
-        await this.deps.runs.continueRun(
+        await this.continueTask(
+          task,
           view.runId,
-          {
-            prompt: MISSING_STATUS_PROMPT,
-            messageId: `task-${randomUUID()}`,
-            source: { kind: "task", taskId },
-          },
+          MISSING_STATUS_PROMPT,
+          holder,
           ...args
         );
         return;
@@ -511,7 +659,7 @@ export class TaskFlowService extends Service {
       return;
     }
     if (view.status === "cancelled") {
-      if (this.cancelledByFlow.has(view.runId)) {
+      if (byFlow || this.cancelledByFlow.has(view.runId)) {
         this.cancelledByFlow.delete(view.runId);
         return;
       }
@@ -520,6 +668,7 @@ export class TaskFlowService extends Service {
         taskId,
         {
           status: "blocked",
+          holder: null,
           waiting: {
             on: "person",
             who: "person",
@@ -533,32 +682,73 @@ export class TaskFlowService extends Service {
     await this.failed(task, view.error ?? "The run stopped", ...args);
   }
 
+  private async continueTask(
+    task: TaskView,
+    runId: string,
+    prompt: string,
+    holder: string | undefined,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const fresh = await this.deps.tasks.get(task.id, ...args);
+    if (
+      !holder ||
+      fresh.holder !== holder ||
+      fresh.status !== "in_progress" ||
+      fresh.runId !== runId
+    ) {
+      return;
+    }
+    try {
+      await this.deps.runs.continueRun(
+        runId,
+        {
+          prompt,
+          messageId: `task-${randomUUID()}`,
+          source: { kind: "task", taskId: task.id },
+        },
+        ...args
+      );
+    } catch (error: unknown) {
+      const reason = error instanceof Error ? error.message : String(error);
+      await this.deps.tasks.settle(
+        task.id,
+        {
+          status: "blocked",
+          holder: null,
+          waiting: {
+            on: "person",
+            who: "person",
+            why: `It could not continue: ${reason}`,
+          },
+        },
+        ...args
+      );
+    }
+  }
+
   private async failed(
     task: TaskView,
     why: string,
     ...args: MaybeContextualArg<any>
   ): Promise<void> {
     const attempts = (task.attempts ?? 0) + 1;
-    if (attempts < MAX_FAILURES) {
+    if (attempts < MAX_FAILURES && task.runId) {
       await this.deps.tasks.settle(task.id, { attempts }, ...args);
-      if (task.runId) {
-        await this.deps.runs.continueRun(
-          task.runId,
-          {
-            prompt: `The last run stopped: ${why}. Check what is already done, do not repeat it, and go on.`,
-            messageId: `task-${randomUUID()}`,
-            source: { kind: "task", taskId: task.id },
-          },
-          ...args
-        );
-        return;
-      }
+      await this.continueTask(
+        task,
+        task.runId,
+        `The last run stopped: ${why}. Check what is already done, do not repeat it, and go on.`,
+        task.holder,
+        ...args
+      );
+      return;
     }
     await this.deps.tasks.settle(
       task.id,
       {
         attempts,
         status: "blocked",
+        holder: null,
         waiting: {
           on: "person",
           who: "person",
@@ -585,6 +775,19 @@ export class TaskFlowService extends Service {
     if (status === "cancelled") {
       return this.cancelNow(taskId, order, ...args);
     }
+    if (
+      task.status === "in_progress" &&
+      (status === "todo" || status === "blocked" || status === "in_review")
+    ) {
+      if (status !== "in_review" && task.runId) {
+        this.cancelledByFlow.add(task.runId);
+        await this.deps.runs.cancel(task.runId, undefined, ...args);
+      }
+      if (task.holder) {
+        await this.deps.tasks.release(taskId, task.holder, ...args);
+      }
+      return this.deps.tasks.transition(taskId, status, ...args);
+    }
     return this.deps.tasks.transition(taskId, status, ...args);
   }
 
@@ -597,27 +800,27 @@ export class TaskFlowService extends Service {
     if (task.status === "done") {
       return this.deps.tasks.transition(taskId, "cancelled", ...args);
     }
+    if (task.status === "cancelled") return task;
     if (task.runId) {
       this.cancelledByFlow.add(task.runId);
       await this.deps.runs.cancel(task.runId, order.reason, ...args);
     }
-    const cancelled = await this.deps.tasks.transition(
-      taskId,
-      "cancelled",
-      ...args
-    );
+    return this.deps.tasks.transition(taskId, "cancelled", ...args);
+  }
+
+  private async cancelBelow(
+    taskId: string,
+    order: TaskOrder & { reason?: string },
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
     const below = await this.descendants(taskId, ...args);
     for (const childId of below) {
-      const child = await this.deps.tasks.get(childId, ...args);
-      if (child.status === "done" || child.status === "cancelled") continue;
-      if (child.runId) {
-        this.cancelledByFlow.add(child.runId);
-        await this.deps.runs.cancel(child.runId, order.reason, ...args);
-      }
-      await this.deps.tasks.transition(childId, "cancelled", ...args);
+      await this.enqueueTask(childId, async () => {
+        const child = await this.deps.tasks.get(childId, ...args);
+        if (child.status === "done" || child.status === "cancelled") return;
+        await this.cancelNow(childId, order, ...args);
+      });
     }
-    await this.next(task.requesterSessionId, ...args);
-    return cancelled;
   }
 
   private async descendants(
@@ -692,16 +895,11 @@ export class TaskFlowService extends Service {
       },
       ...args
     );
-    await this.next(task.requesterSessionId, ...args);
     return approved;
   }
 
-  private next(
-    requesterSessionId: string | undefined,
-    ...args: MaybeContextualArg<any>
-  ): Promise<void> {
-    const key = requesterSessionId ?? "";
-    return this.serial(this.nextQueues, key, async () => {
+  private async next(...args: MaybeContextualArg<any>): Promise<void> {
+    const claimed = await this.choose(async () => {
       const tasks = await this.deps.tasks.list({}, ...args);
       const graph = await this.deps.tasks.graph({}, ...args);
       const nodes = new Map(graph.nodes.map((node) => [node.id, node]));
@@ -739,7 +937,7 @@ export class TaskFlowService extends Service {
       }
       const running = new Map<string, number>();
       for (const task of tasks) {
-        if (task.status !== "in_progress") continue;
+        if (task.status !== "in_progress" && !task.holder) continue;
         const requester = task.requesterSessionId ?? "";
         running.set(requester, (running.get(requester) ?? 0) + 1);
       }
@@ -759,7 +957,7 @@ export class TaskFlowService extends Service {
           if (priority !== 0) return priority;
           return left.createdAt - right.createdAt;
         });
-      const starts: Promise<unknown>[] = [];
+      const picked: Array<{ taskId: string; holder: string }> = [];
       for (const task of candidates) {
         const requester = task.requesterSessionId ?? "";
         if ((running.get(requester) ?? 0) >= TASKS_AT_ONCE) continue;
@@ -771,22 +969,16 @@ export class TaskFlowService extends Service {
           throw error;
         }
         running.set(requester, (running.get(requester) ?? 0) + 1);
-        starts.push(
-          this.following(
-            this.enqueueTask(task.id, () =>
-              this.runStart(task.id, { by: "program" }, holder, ...args)
-            )
-          )
-        );
+        picked.push({ taskId: task.id, holder });
       }
-      await Promise.all(starts);
+      return picked;
     });
-  }
-
-  private following(work: Promise<unknown>): Promise<unknown> {
-    return work.catch((error: unknown) => {
-      const { log } = this.logCtx(withHarnessContext([]), this.following);
-      log.error("Task flow start failed", error);
-    });
+    for (const entry of claimed) {
+      void this.follow(
+        this.enqueueTask(entry.taskId, () =>
+          this.runStart(entry.taskId, { by: "program" }, entry.holder, ...args)
+        )
+      );
+    }
   }
 }

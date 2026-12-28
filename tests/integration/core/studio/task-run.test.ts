@@ -320,6 +320,97 @@ describe("an agentic run of a task", () => {
     expect(row.taskId).toBe(taskId);
   });
 
+  it("15: the stream of a run cut after a continue completes", async () => {
+    const agent = await createAgent();
+    mock.enqueue({ text: "First.\nSTATUS: DONE", finishReason: "stop" });
+    const taskId = randomUUID();
+    const started = await runs.start({
+      rootAgentId: agent.id,
+      prompt: "First.",
+      taskId,
+      wait: true,
+    });
+    await sessions.append(started.runId, "agentic/run-continue", {
+      runId: started.runId,
+      startedAt: Date.now(),
+    });
+    const frames: AgenticRunEventFrame[] = [];
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(
+        () => reject(new Error("streamFrom did not complete")),
+        3_000
+      );
+      runs.streamFrom(started.runId, undefined).subscribe({
+        next: (frame) => frames.push(frame),
+        error: (error) => {
+          clearTimeout(timer);
+          reject(error);
+        },
+        complete: () => {
+          clearTimeout(timer);
+          resolve();
+        },
+      });
+    });
+    expect(frames.some((frame) => frame.type === "agentic/run-continue")).toBe(
+      true
+    );
+  });
+
+  it("16: a run whose child wrote last keeps the newest time", async () => {
+    const agent = await createAgent();
+    const runId = `agentic-${randomUUID()}`;
+    const childId = `agentic-child-${randomUUID()}`;
+    await sessions.createSession({ sessionId: runId, title: "Root" });
+    await sessions.createSession({
+      sessionId: childId,
+      title: "Child",
+      parentSessionId: runId,
+    });
+    await sessions.append(runId, "agentic/run-start", {
+      runId,
+      rootSessionId: runId,
+      rootAgentId: agent.id,
+      prompt: "Root prompt",
+      budget: {
+        maxDepth: 1,
+        maxChildren: 1,
+        maxSteps: 1,
+        maxTokens: 100,
+        maxOutputTokensPerCall: 100,
+      },
+      session: {
+        sessionId: runId,
+        parentSessionId: null,
+        agentId: agent.id,
+        label: "Root",
+        depth: 0,
+      },
+      startedAt: Date.now(),
+    });
+    await sessions.append(runId, "agentic/delegate", {
+      runId,
+      childSessionId: childId,
+      agentId: agent.id,
+      label: "Child",
+      depth: 1,
+    });
+    const rootLast = (await sessions.history(runId)).at(-1)!.ts;
+    await new Promise((resolve) => setTimeout(resolve, 15));
+    const childEvent = await sessions.append(childId, "agentic/child-end", {
+      runId,
+      childSessionId: childId,
+      agentId: agent.id,
+      label: "Child",
+      depth: 1,
+      status: "done",
+      content: "Child done",
+    });
+    expect(childEvent.ts).toBeGreaterThan(rootLast);
+    const view = await runs.get(runId);
+    expect(view.updatedAt).toBe(childEvent.ts);
+  });
+
   it("the stop of the parent leaves the conversation of a task running, and stops an ordinary subagent", async () => {
     const parent = await sessions.createSession({ title: "Stopper" });
     const taskSession = await sessions.createSession({

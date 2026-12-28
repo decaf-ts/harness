@@ -162,6 +162,8 @@ describe("the task flow over the routes", () => {
     expect(todo.status, todo.text).toBe(201);
     const review = await postJson("/tasks", { title: "Limited review", status: "in_review" });
     expect(review.status, review.text).toBe(201);
+    const running = await postJson("/tasks", { title: "Limited running", status: "in_progress" });
+    expect(running.status, running.text).toBe(201);
 
     const cases: Array<() => Promise<unknown>> = [
       () => controller.transition(todo.body.id, { status: "in_progress" }, headers),
@@ -170,6 +172,19 @@ describe("the task flow over the routes", () => {
       () => controller.update(todo.body.id, { status: "in_progress" }, headers),
       () => controller.update(review.body.id, { status: "done" }, headers),
       () => controller.update(todo.body.id, { status: "cancelled" }, headers),
+      () =>
+        controller.route(
+          todo.body.id,
+          { target: "agent", agentProfileId: "any-agent" },
+          headers
+        ),
+      () =>
+        controller.route(
+          todo.body.id,
+          { target: "workflow", workflowId: "any-workflow" },
+          headers
+        ),
+      () => controller.unroute(running.body.id, headers),
     ];
     for (const run of cases) {
       let refused: unknown;

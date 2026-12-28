@@ -253,13 +253,20 @@ export class HarnessUiApi {
 
   /**
    * @description Try a blocked or reviewed task again.
+   * @summary A blocked card whose agent is wider than the default asks for the human
+   * check like a start.
    * @param {string} id - the task id.
+   * @param {HarnessApprovalHeaders} [approval] - human approval headers for a wide agent.
    * @return {Observable<TaskView>} the retried task.
    * @method
    * @memberOf HarnessUiApi
    */
-  retryTask(id: string): Observable<TaskView> {
-    return this.http.post<TaskView>(this.url(`/tasks/${encodeURIComponent(id)}/retry`), {});
+  retryTask(id: string, approval?: HarnessApprovalHeaders): Observable<TaskView> {
+    return this.http.post<TaskView>(
+      this.url(`/tasks/${encodeURIComponent(id)}/retry`),
+      {},
+      this.approvalOptions(approval)
+    );
   }
 
   /**

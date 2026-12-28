@@ -51,7 +51,7 @@ import { DcfHarnessApprovalService, HarnessUiApi } from "@decaf-ts/harness-core/
 import { DcfHarnessApprovalQuestionComponent } from "@decaf-ts/harness-core/ui";
 import { HARNESS_PAGE_UPDATES, harnessErrorMessage } from "@decaf-ts/harness-core/ui/common";
 import type { HarnessCostRow } from "@decaf-ts/harness-core/ui/common";
-import type { BoardSourceDescriptor, BoardView, TaskPriority, TaskRouteView, TaskStatus, TaskView, WorkflowView } from "@decaf-ts/harness-core/ui/common";
+import type { BoardSourceDescriptor, BoardView, HarnessApprovalHeaders, TaskPriority, TaskRouteView, TaskStatus, TaskView, WorkflowView } from "@decaf-ts/harness-core/ui/common";
 import { BOARD_UPDATES } from "@decaf-ts/harness/shared";
 import type { AgentProfileView } from "@decaf-ts/harness/shared";
 import { DcfHarnessBoardNewTaskComponent } from "../new-task/new-task.component";
@@ -1004,7 +1004,7 @@ export class HarnessBoardPage implements IDecafComponent {
       return;
     }
     if (action.kind === "retry") {
-      this.writeTask(() => this.api.retryTask(task.id));
+      this.requestRetry(task);
       return;
     }
     if (action.status) this.transition(task, action.status);
@@ -1023,14 +1023,29 @@ export class HarnessBoardPage implements IDecafComponent {
 
   /** Starts a task through the flow, asking for approval when the server asks for it. */
   private requestStart(task: TaskView): void {
+    this.requestWithApproval(task, (approval) =>
+      approval ? this.api.startTask(task.id, approval) : this.api.startTask(task.id)
+    );
+  }
+
+  /** Tries a task again through the flow, asking for approval when the server asks for it. */
+  private requestRetry(task: TaskView): void {
+    this.requestWithApproval(task, (approval) =>
+      approval ? this.api.retryTask(task.id, approval) : this.api.retryTask(task.id)
+    );
+  }
+
+  /** Sends one flow action and asks for the approval credential when the server refuses with 401. */
+  private requestWithApproval(
+    task: TaskView,
+    run: (approval?: HarnessApprovalHeaders) => Observable<unknown>
+  ): void {
     if (this.busy()) return;
     this.busy.set(true);
     this.actionError.set(null);
     const approval = this.approval.headers();
     const request =
-      approval.pin || approval.token
-        ? this.api.startTask(task.id, approval)
-        : this.api.startTask(task.id);
+      approval.pin || approval.token ? run(approval) : run();
     request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.busy.set(false);
@@ -1043,7 +1058,7 @@ export class HarnessBoardPage implements IDecafComponent {
         void this.approval.request(
           error,
           () => firstValueFrom(this.api.approvalAccess()),
-          () => this.requestStart(task)
+          () => this.requestWithApproval(task, run)
         );
       },
     });
