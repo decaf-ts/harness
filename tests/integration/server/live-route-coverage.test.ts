@@ -311,7 +311,11 @@ describe("SAA-3800 live route coverage (real built backend, all plugins)", () =>
     expect(ctx.childAgentId).toBeTruthy();
 
     const task = await hit("API-TaskController-118", "POST", "/tasks", {
-      body: { title: "SAA-3800 task", projectId: ctx.projectId },
+      body: {
+        title: "SAA-3800 task",
+        projectId: ctx.projectId,
+        agentProfileId: ctx.agentId,
+      },
     });
     ctx.taskId = task.json?.id;
     expect(ctx.taskId).toBeTruthy();
