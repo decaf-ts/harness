@@ -137,6 +137,33 @@ export class DcfHarnessOnboardingService {
   }
 
   /**
+   * @description Whether a first run is still waiting when the general settings answer late
+   * @summary Used by the guard of Home after a first decision went Home without an answer: waits for
+   * the general settings, then for the plugin statuses, and returns `true` only for a first run
+   * (nothing stored and no provider listed). A stored value, including `done`, never opens; a
+   * failure or timeout never opens. The caller checks that the person is still on Home and has
+   * touched nothing before navigating.
+   * @return {Promise<boolean>} `true` when a first run may still open the window.
+   * @method
+   */
+  async lateFirstRun(): Promise<boolean> {
+    if (this.blocked) return false;
+    try {
+      const preferences = this.injector.get(HarnessPreferencesService);
+      const general = await preferences.generalReady.then(() => true, () => false);
+      if (!general || this.blocked || !preferences.generalLoaded()) return false;
+      if ((preferences.general()?.onboarding ?? "") !== "") return false;
+      const notices = this.injector.get(DcfHarnessNoticesService);
+      const ready = await notices.ready.then(() => true, () => false);
+      if (!ready || this.blocked || !this.hasRequiredStep()) return false;
+      const listed = await withDeadline(this.providerListed(), null);
+      return listed === false && !this.blocked;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
    * @description Decides how the window runs, where it starts and stores its first progress
    * @summary A new opening starts here: the steps of the last opening are closed and the opening number
    * changes. First run or reopened is decided here, and does not change after: an install that does not

@@ -97,6 +97,16 @@ describe("HarnessPreferencesService general preferences", () => {
     expect(workspace).toHaveBeenCalledTimes(1);
   });
 
+  it("reads the general settings again when refresh is called again", async () => {
+    const service = await start({ onboarding: "" });
+    const before = generalSettings.mock.calls.length;
+    generalSettings.mockResolvedValueOnce({ ...GENERAL_VALUES, onboarding: "core.onboarding" });
+    await service.refresh();
+    expect(generalSettings.mock.calls.length).toBe(before + 1);
+    expect(service.general().onboarding).toBe("core.onboarding");
+    expect(service.generalLoaded()).toBe(true);
+  });
+
   it("follows the browser when the language is empty, without storing a choice", async () => {
     const languages = vi.spyOn(navigator, "languages", "get").mockReturnValue(["fr-FR", "pt-BR", "en"]);
     const service = await start({});

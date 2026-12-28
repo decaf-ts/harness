@@ -180,13 +180,20 @@ export class HarnessPreferencesService {
   }
 
   private async load(): Promise<void> {
-    const general = (this.generalSettling ??= this.readGeneral());
-    await Promise.all([this.readSettings(), this.readWorkspace(), general, this.readDefault()]);
+    await Promise.all([this.readSettings(), this.readWorkspace(), this.readGeneral(), this.readDefault()]);
   }
 
-  /** Reads the general settings alone; a failure keeps `generalLoaded` false and the defaults. */
-  private async readGeneral(): Promise<void> {
-    if (!this.generalSettling) this.generalSettling = this.readGeneralNow();
+  /**
+   * Reads the general settings alone; a failure keeps `generalLoaded` false and the defaults.
+   * The settled promise is dropped, so a later `refresh()` reads the general settings again, while
+   * callers during one load share the read in flight (`generalReady`).
+   */
+  private readGeneral(): Promise<void> {
+    if (!this.generalSettling) {
+      this.generalSettling = this.readGeneralNow().finally(() => {
+        this.generalSettling = null;
+      });
+    }
     return this.generalSettling;
   }
 
