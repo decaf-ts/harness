@@ -312,9 +312,48 @@ export class DcfHarnessWorkspacesFolderBrowserComponent implements OnInit {
         },
         error: (error: unknown) => {
           if (requestId !== this.requestId) return;
-          this.browseLoading.set(false);
-          this.browseError.set(harnessErrorMessage(error));
-          if (options.focus) this.focusList();
+          const message = harnessErrorMessage(error);
+          if (!path) {
+            this.browseLoading.set(false);
+            this.browseError.set(message);
+            if (options.focus) this.focusList();
+            return;
+          }
+          // The folder does not exist yet: show the nearest folder that does, keeping the message,
+          // so New folder can create it there.
+          this.loadNearest(path, requestId, message, options.focus === true);
+        },
+      });
+  }
+
+  /** Lists the nearest ancestor of a missing folder; keeps the message of the refused path. */
+  private loadNearest(
+    missing: string,
+    requestId: number,
+    message: string,
+    focus: boolean,
+    depth = 0
+  ): void {
+    const parent = parentPath(missing);
+    if (!parent || parent === missing || depth > 64) {
+      if (requestId !== this.requestId) return;
+      this.browseLoading.set(false);
+      this.browseError.set(message);
+      if (focus) this.focusList();
+      return;
+    }
+    this.api
+      .workspacePickerList(parent)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (listing) => {
+          if (requestId !== this.requestId) return;
+          this.applyListing(listing, focus);
+          this.browseError.set(message);
+        },
+        error: () => {
+          if (requestId !== this.requestId) return;
+          this.loadNearest(parent, requestId, message, focus, depth + 1);
         },
       });
   }
@@ -468,7 +507,6 @@ export class DcfHarnessWorkspacesFolderBrowserComponent implements OnInit {
    */
   handleStartCreate(): void {
     this.newFolderName.set("");
-    this.browseError.set(null);
     this.creatingFolder.set(true);
     this.focusCreateInput();
   }
@@ -481,7 +519,6 @@ export class DcfHarnessWorkspacesFolderBrowserComponent implements OnInit {
   handleCancelCreate(): void {
     this.creatingFolder.set(false);
     this.newFolderName.set("");
-    this.browseError.set(null);
   }
 
   /**
@@ -507,7 +544,6 @@ export class DcfHarnessWorkspacesFolderBrowserComponent implements OnInit {
     const name = this.newFolderName().trim();
     if (!name || !this.browsePath() || this.browseBusy()) return;
     this.browseBusy.set(true);
-    this.browseError.set(null);
     this.api
       .workspacePickerCreate(this.browsePath(), name)
       .pipe(takeUntilDestroyed(this.destroyRef))

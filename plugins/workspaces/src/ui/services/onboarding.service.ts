@@ -5,7 +5,7 @@
  * workspace and tells the address the window leaves for. The step component only draws it; the
  * window calls its hooks (`complete`, `status`, `leave`) in the injector of the workspaces plugin.
  */
-import { Injectable, computed, inject, signal } from "@angular/core";
+import { Injectable, computed, effect, inject, signal, untracked } from "@angular/core";
 import type { Signal } from "@angular/core";
 import { TranslateService } from "@ngx-translate/core";
 import { firstValueFrom } from "rxjs";
@@ -18,6 +18,7 @@ import {
   harnessErrorMessage,
 } from "@decaf-ts/harness-core/ui/common";
 import type { WorkspaceView } from "@decaf-ts/harness-core/ui/common";
+import { DcfHarnessOnboardingService } from "@decaf-ts/harness-core/ui/shell";
 import type { OnboardingStepStatus } from "@decaf-ts/harness-core/ui/shell";
 import { DEFAULT_WORKSPACE_SETTINGS } from "../../shared/settings";
 
@@ -51,9 +52,9 @@ export const ONBOARDING_WORKSPACE_CREATING_KEY = "onboarding.workspace.status.cr
  * @function onboardingFolderName
  */
 export function onboardingFolderName(path: string): string {
-  const trimmed = path.trim().replace(/\/+$/, "");
-  if (!trimmed) return "";
-  const parts = trimmed.split("/");
+  const trimmed = path.trim().replace(/[\\/]+$/, "");
+  if (!trimmed || /^[A-Za-z]:$/.test(trimmed)) return "";
+  const parts = trimmed.split(/[\\/]+/).filter(Boolean);
   return parts[parts.length - 1] ?? "";
 }
 
@@ -67,12 +68,13 @@ export function onboardingFolderName(path: string): string {
  * @class DcfHarnessWorkspacesOnboardingService
  * @category Harness UI
  */
-@Injectable()
+@Injectable({ providedIn: "root" })
 export class DcfHarnessWorkspacesOnboardingService {
   private readonly api = inject(HarnessUiApi);
   private readonly preferences = inject(HarnessPreferencesService);
   private readonly page = inject(HARNESS_WORKSPACE_PAGE, { optional: true });
   private readonly translate = inject(TranslateService, { optional: true });
+  private readonly onboarding = inject(DcfHarnessOnboardingService, { optional: true });
 
   /** Folder typed or chosen in the folder field. */
   readonly folder = signal("");
@@ -107,14 +109,67 @@ export class DcfHarnessWorkspacesOnboardingService {
   private modeChosen = false;
   /** Whether the person typed a work folder; a late settings load no longer moves it. */
   private workFolderTyped = false;
+  /** Number of the opening: answers of an earlier opening are dropped. */
+  private session = 0;
+  /** Opening this service last read; a repeated call in the same opening does nothing. */
+  private openedAt = -1;
 
   constructor() {
+    this.open();
+    effect(() => {
+      // Every opening of the window is a new one: typed values are dropped and stored values read again.
+      const opening = this.onboarding?.opening();
+      if (opening === undefined) return;
+      untracked(() => this.open(opening));
+    });
+  }
+
+  /**
+   * @description Starts the step for the opening of the window: drops what was typed and reads the stored values again
+   * @param {number} [opening] - opening number; the current one by default.
+   * @return {void}
+   * @method
+   */
+  open(opening = this.onboarding?.opening() ?? 0): void {
+    if (this.openedAt === opening) return;
+    this.openedAt = opening;
+    const session = ++this.session;
+    this.clear();
     this.mode.set(this.storedMode());
     this.workFolder.set(this.storedWorkFolder());
     void this.preferences.loaded.then(() => {
+      if (session !== this.session) return;
       if (!this.modeChosen) this.mode.set(this.storedMode());
       if (!this.workFolderTyped) this.workFolder.set(this.storedWorkFolder());
     });
+  }
+
+  /** The window was left without finishing the step: forget what was typed and the workspace created. */
+  closed(): void {
+    this.session += 1;
+    this.openedAt = -1;
+    this.clear();
+  }
+
+  /** Forgets the typed and derived state of the step. */
+  private clear(): void {
+    this.folder.set("");
+    this.name.set("");
+    this.nameTyped = false;
+    this.modeChosen = false;
+    this.workFolderTyped = false;
+    this.workFolder.set(DEFAULT_WORKSPACE_SETTINGS.workFolder);
+    this.mode.set(ONBOARDING_DEFAULT_APPROVAL_MODE);
+    this.error.set(null);
+    this.workFolderError.set(null);
+    this.created.set(null);
+    this.busy.set(false);
+  }
+
+  /** Asks the window to move the focus to the field the rule names. */
+  private focusField(field: "folder" | "workFolder"): void {
+    const testId = field === "folder" ? "onboarding-workspace-folder" : "onboarding-workspace-workfolder";
+    this.onboarding?.requestFocus(`ngx-decaf-input[data-testid="${testId}"] input`);
   }
 
   /**
@@ -174,9 +229,11 @@ export class DcfHarnessWorkspacesOnboardingService {
    */
   async complete(): Promise<boolean> {
     if (this.busy()) return false;
+    const session = this.session;
     const path = this.folder().trim();
     if (!path) {
       this.error.set({ key: "onboarding.workspace.folder.empty" });
+      this.focusField("folder");
       return false;
     }
     this.busy.set(true);
@@ -187,29 +244,38 @@ export class DcfHarnessWorkspacesOnboardingService {
       try {
         await this.preferences.saveWorkspace({ workFolder });
       } catch (cause: unknown) {
+        if (session !== this.session) return false;
         this.workFolderError.set(workFolderError(cause));
+        this.focusField("workFolder");
         return false;
       }
+      if (session !== this.session) return false;
       try {
         await this.preferences.saveGeneral({ sessionPermission: this.mode() });
       } catch (cause: unknown) {
+        if (session !== this.session) return false;
         this.error.set(failedError(cause));
+        this.focusField("folder");
         return false;
       }
+      if (session !== this.session) return false;
       let created: WorkspaceView;
       try {
         const title = this.name().trim();
         const result = await firstValueFrom(this.api.createWorkspace({ path, ...(title ? { title } : {}) }));
         created = result.workspace;
       } catch (cause: unknown) {
+        if (session !== this.session) return false;
         this.error.set(createError(cause));
+        this.focusField("folder");
         return false;
       }
+      if (session !== this.session) return false;
       this.created.set(created);
       await this.page?.refresh().catch(() => undefined);
-      return true;
+      return session === this.session;
     } finally {
-      this.busy.set(false);
+      if (session === this.session) this.busy.set(false);
     }
   }
 

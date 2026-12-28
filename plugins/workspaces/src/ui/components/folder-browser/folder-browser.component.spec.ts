@@ -213,6 +213,33 @@ describe('DcfHarnessWorkspacesFolderBrowserComponent', () => {
     expect(byTestId(fixture, 'new-workspace-browser-empty')?.textContent).toContain('No folders here.');
   });
 
+  it('lists the nearest folder that exists when the chosen folder does not, and creates a folder there', () => {
+    let created = false;
+    api.workspacePickerList.mockImplementation((path?: string) => {
+      if (path === '/home/me/new-project' && !created)
+        return throwError(() => new Error('This folder does not exist'));
+      if (path === '/home/me')
+        return of(listing('/home/me', [{ name: 'other', type: 'directory' }]));
+      return of(listing(path ?? '/home', []));
+    });
+    api.workspacePickerCreate.mockImplementation(() => {
+      created = true;
+      return of('/home/me/new-project');
+    });
+    const fixture = mount({ path: '/home/me/new-project' });
+    // The nearest folder that exists is listed; the message of the refused path stays.
+    expect(byTestId(fixture, 'new-workspace-browser-entry-other')).not.toBeNull();
+    expect(root(fixture).querySelector('[role="alert"]')?.textContent).toContain('This folder does not exist');
+    expect(fixture.componentInstance.browsePath()).toBe('/home/me');
+    // New folder works in that folder and creates the folder that was typed.
+    clickTestId(fixture, 'new-workspace-browser-new');
+    typeFolderName(fixture, 'new-project');
+    clickTestId(fixture, 'new-workspace-browser-create');
+    expect(api.workspacePickerCreate).toHaveBeenCalledWith('/home/me', 'new-project');
+    expect(api.workspacePickerList).toHaveBeenLastCalledWith('/home/me/new-project');
+    expect(root(fixture).querySelector('[role="alert"]')).toBeNull();
+  });
+
   it('shows an alert when listing fails', () => {
     api.workspacePickerList.mockReturnValue(throwError(() => new Error('denied')));
     const fixture = mount();

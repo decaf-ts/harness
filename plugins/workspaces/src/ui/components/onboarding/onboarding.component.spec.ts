@@ -28,6 +28,7 @@ import { createHarnessApi, workspaceView } from '@harness/testing/harness-fixtur
 import type { HarnessApiMethod } from '@harness/testing/harness-fixtures';
 import en from '../../i18n/en.json';
 import { DcfHarnessWorkspacesOnboardingComponent } from './onboarding.component';
+import { DcfHarnessOnboardingService } from '@decaf-ts/harness-core/ui/shell';
 import { DcfHarnessWorkspacesOnboardingService } from '../../services/onboarding.service';
 import type { OnboardingApprovalMode } from '../../services/onboarding.service';
 import { onboardingTheme } from './theme';
@@ -175,6 +176,9 @@ describe('DcfHarnessWorkspacesOnboardingComponent', () => {
     return fixture;
   }
 
+  const requested = (): string | undefined =>
+    TestBed.inject(DcfHarnessOnboardingService).focusRequest()?.selector;
+
   function root(fixture: ReturnType<typeof mount>): HTMLElement {
     return fixture.nativeElement as HTMLElement;
   }
@@ -238,7 +242,7 @@ describe('DcfHarnessWorkspacesOnboardingComponent', () => {
     expect(folder.getAttribute('aria-invalid')).toBe('true');
     expect(folder.getAttribute('aria-describedby')).toBe(fixture.componentInstance.folderErrorId);
     expect(root(fixture).querySelector(`[id="${fixture.componentInstance.folderErrorId}"]`)).toBeTruthy();
-    expect(document.activeElement).toBe(folder);
+    expect(requested()).toBe('ngx-decaf-input[data-testid="onboarding-workspace-folder"] input');
   });
 
   it('fills the folder with the chosen directory through the shared browser', async () => {
@@ -271,9 +275,7 @@ describe('DcfHarnessWorkspacesOnboardingComponent', () => {
     document.dispatchEvent(escape);
     fixture.detectChanges();
     expect(root(fixture).querySelector('ngx-decaf-harness-workspaces-folder-browser')).toBeNull();
-    expect(document.activeElement).toBe(
-      root(fixture).querySelector('[data-testid="onboarding-workspace-choose"] button')
-    );
+    expect(requested()).toBe('[data-testid="onboarding-workspace-choose"] button');
   });
 
   it('moves the list when the folder field names an existing folder', () => {
@@ -383,7 +385,8 @@ describe('DcfHarnessWorkspacesOnboardingComponent', () => {
     const field = input(fixture, 'onboarding-workspace-workfolder');
     expect(field.getAttribute('aria-invalid')).toBe('true');
     expect(field.getAttribute('aria-describedby')).toBe(fixture.componentInstance.workFolderErrorId);
-    expect(document.activeElement).toBe(field);
+    expect(requested()).toBe('ngx-decaf-input[data-testid="onboarding-workspace-workfolder"] input');
+    expect(field).toBeTruthy();
     expect(api.createWorkspace).not.toHaveBeenCalled();
   });
 

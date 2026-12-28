@@ -10,7 +10,6 @@ import { CommonModule } from "@angular/common";
 import {
   ChangeDetectionStrategy,
   Component,
-  ElementRef,
   computed,
   effect,
   inject,
@@ -28,6 +27,7 @@ import {
   generateRandomValue,
 } from "@decaf-ts/for-angular";
 import { DcfHarnessHomeRowComponent } from "@decaf-ts/harness-core/ui";
+import { DcfHarnessOnboardingService } from "@decaf-ts/harness-core/ui/shell";
 import { DcfHarnessWorkspacesFolderBrowserComponent } from "../folder-browser/folder-browser.component";
 import { DcfHarnessWorkspacesOnboardingService } from "../../services/onboarding.service";
 import type { OnboardingApprovalMode } from "../../services/onboarding.service";
@@ -67,7 +67,7 @@ export class DcfHarnessWorkspacesOnboardingComponent {
   /** Theme slots of the step content. */
   readonly theme: IOnboardingTheme = onboardingTheme;
   protected readonly service = inject(DcfHarnessWorkspacesOnboardingService);
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly onboarding = inject(DcfHarnessOnboardingService);
 
   /** Id of the folder input, shared with its label. */
   readonly folderInputId = `dcf-harness-workspaces-onboarding-folder-${generateRandomValue()}`;
@@ -99,14 +99,11 @@ export class DcfHarnessWorkspacesOnboardingComponent {
 
   constructor() {
     effect(() => {
-      const workFolderError = this.service.workFolderError();
-      const folderError = this.service.error();
-      if (!workFolderError && !folderError) return;
+      // A new opening starts with the folder browser closed, whatever this cached component held.
+      this.onboarding.opening();
       untracked(() => {
-        const testId = workFolderError ? "onboarding-workspace-workfolder" : "onboarding-workspace-folder";
-        this.host.nativeElement
-          .querySelector<HTMLInputElement>(`ngx-decaf-input[data-testid="${testId}"] input`)
-          ?.focus();
+        this.browserOpen.set(false);
+        this.browserNewFolderName.set("");
       });
     });
   }
@@ -183,15 +180,11 @@ export class DcfHarnessWorkspacesOnboardingComponent {
    */
   handleBrowserClose(): void {
     this.browserOpen.set(false);
-    this.host.nativeElement
-      .querySelector<HTMLElement>('[data-testid="onboarding-workspace-choose"] button')
-      ?.focus();
+    this.onboarding.requestFocus('[data-testid="onboarding-workspace-choose"] button');
   }
 
   /** Move focus to the folder input after a folder is chosen. */
   private focusFolderInput(): void {
-    this.host.nativeElement
-      .querySelector<HTMLElement>('ngx-decaf-input[data-testid="onboarding-workspace-folder"] input')
-      ?.focus();
+    this.onboarding.requestFocus('ngx-decaf-input[data-testid="onboarding-workspace-folder"] input');
   }
 }

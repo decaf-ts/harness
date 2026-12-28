@@ -67,7 +67,8 @@
       <li [class]="theme.state">
         <p [class]="theme.error" role="alert" aria-live="assertive">{{ message }}</p>
       </li>
-    } @else if (browseLoading()) {
+    }
+    @if (browseLoading()) {
       <li [class]="theme.hint" role="status" aria-live="polite" data-testid="new-workspace-browser-loading">
         <span class="sr-only">{{ 'harness.workspaces.picker.loading' | translate }}</span>
       </li>

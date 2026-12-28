@@ -19,6 +19,7 @@ import {
 } from '@decaf-ts/harness-core/ui/common';
 import type { HarnessGeneralValues } from '@decaf-ts/harness-core/ui/common';
 import { GENERAL_VALUES } from '@harness/testing/general-values';
+import { DcfHarnessOnboardingService } from '@decaf-ts/harness-core/ui/shell';
 import { createHarnessApi, workspaceView } from '@harness/testing/harness-fixtures';
 import type { HarnessApiMethod } from '@harness/testing/harness-fixtures';
 import {
@@ -42,6 +43,7 @@ describe('DcfHarnessWorkspacesOnboardingService', () => {
   let saveWorkspace: Mock;
   let loaded: Promise<void>;
   let page: PageStub;
+  let core: { opening: WritableSignal<number>; requestFocus: Mock };
 
   function configure(values: Partial<HarnessGeneralValues> = {}, workFolder = 'workdocs/ai'): void {
     general = signal<HarnessGeneralValues>({ ...GENERAL_VALUES, ...values });
@@ -56,9 +58,11 @@ describe('DcfHarnessWorkspacesOnboardingService', () => {
     });
     loaded = Promise.resolve();
     page = { activeWorkspaceId: signal<string | null>(null), refresh: vi.fn(async () => undefined) };
+    core = { opening: signal(1), requestFocus: vi.fn() };
     api = createHarnessApi<Mock>((implementation) => vi.fn(implementation));
     TestBed.configureTestingModule({
       providers: [
+        { provide: DcfHarnessOnboardingService, useValue: core },
         DcfHarnessWorkspacesOnboardingService,
         provideTranslateService(),
         { provide: HarnessUiApi, useValue: api },
@@ -101,6 +105,11 @@ describe('DcfHarnessWorkspacesOnboardingService', () => {
     expect(onboardingFolderName('/')).toBe('');
     expect(onboardingFolderName('')).toBe('');
     expect(onboardingFolderName('   ')).toBe('');
+    expect(onboardingFolderName('C:\\Users\\ana\\projetos\\loja')).toBe('loja');
+    expect(onboardingFolderName('C:\\Users\\ana\\loja\\')).toBe('loja');
+    expect(onboardingFolderName('C:\\')).toBe('');
+    expect(onboardingFolderName('D:/work/site/')).toBe('site');
+    expect(onboardingFolderName('\\\\server\\share\\docs')).toBe('docs');
   });
 
   it('creates or skips', async () => {
@@ -239,9 +248,11 @@ describe('DcfHarnessWorkspacesOnboardingService', () => {
       return workspace();
     });
     page = { activeWorkspaceId: signal<string | null>(null), refresh: vi.fn(async () => undefined) };
+    core = { opening: signal(1), requestFocus: vi.fn() };
     api = createHarnessApi<Mock>((implementation) => vi.fn(implementation));
     TestBed.configureTestingModule({
       providers: [
+        { provide: DcfHarnessOnboardingService, useValue: core },
         DcfHarnessWorkspacesOnboardingService,
         provideTranslateService(),
         { provide: HarnessUiApi, useValue: api },
@@ -329,6 +340,48 @@ describe('DcfHarnessWorkspacesOnboardingService', () => {
     await expect(failed.complete()).resolves.toBe(false);
     expect(failed.workFolderError()?.key).toBe('onboarding.workspace.error.failed');
     expect(failed.workFolderError()?.params?.['reason']).toBe('disk full');
+  });
+
+  it('a new opening drops what was typed and reads the stored values again', async () => {
+    api.createWorkspace.mockReturnValue(of({ workspace: workspaceView({ workspaceId: 'ws-old' }), created: true }));
+    const subject = service();
+    subject.setName('Antigo');
+    subject.setFolder('/tmp/antigo');
+    subject.setWorkFolder('old/ai');
+    subject.setMode('full');
+    await expect(subject.complete()).resolves.toBe(true);
+    expect(subject.created()).not.toBeNull();
+
+    general.set({ ...general(), sessionPermission: 'agent' });
+    workspace.set({ workFolder: 'docs/ai' });
+    core.opening.set(2);
+    TestBed.tick();
+    await loaded;
+    expect(subject.folder()).toBe('');
+    expect(subject.name()).toBe('');
+    expect(subject.mode()).toBe('agent');
+    expect(subject.workFolder()).toBe('docs/ai');
+    expect(subject.created()).toBeNull();
+    await expect(subject.leave()).resolves.toBe('/home');
+
+    subject.setFolder('/tmp/novo');
+    subject.closed();
+    expect(subject.folder()).toBe('');
+    expect(subject.created()).toBeNull();
+  });
+
+  it('asks the window to focus the field with the error', async () => {
+    const subject = service();
+    await expect(subject.complete()).resolves.toBe(false);
+    expect(core.requestFocus).toHaveBeenLastCalledWith('ngx-decaf-input[data-testid="onboarding-workspace-folder"] input');
+    subject.setFolder('/tmp/proj');
+    saveWorkspace.mockRejectedValueOnce({ status: 400, error: 'bad' });
+    await expect(subject.complete()).resolves.toBe(false);
+    expect(core.requestFocus).toHaveBeenLastCalledWith('ngx-decaf-input[data-testid="onboarding-workspace-workfolder"] input');
+    subject.setWorkFolder('docs/ai');
+    api.createWorkspace.mockReturnValueOnce(throwError(() => ({ status: 403 })));
+    await expect(subject.complete()).resolves.toBe(false);
+    expect(core.requestFocus).toHaveBeenLastCalledWith('ngx-decaf-input[data-testid="onboarding-workspace-folder"] input');
   });
 
   it('the panel offers the step with its hooks in the plugin injector', async () => {
