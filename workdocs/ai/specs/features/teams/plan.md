@@ -350,6 +350,7 @@ The person opens Orchestration in the side menu and sees the real tasks.
 **Acceptance Criteria**
 
 87. WHEN the project, the provider, the company or the task reached its cap THEN the system SHALL make no further model call for it, keep what was done, and block the task naming the cap and the person
+    - the cap of a task counts the tasks below it, and stops them too; a stop by a cap wakes nobody, for only the person raises it
 88. WHEN the person raises the cap and uses Retry THEN the task SHALL go on in the same conversation
 89. The system SHALL store each call of a task as a cost row with its task, project, agent and run
 90. IF a model has no known price THEN the drawer SHALL say "price not known", and the cap in tokens of the task SHALL hold
