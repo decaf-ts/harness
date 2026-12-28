@@ -1115,6 +1115,13 @@ describe("session info service (unit)", () => {
     const ws = join(root, "ws");
     const sub = join(ws, "sub");
     const outside = join(root, "outside");
+    // The default harness folder under this fake home, as when no folder was chosen.
+    const previousHarnessHome = process.env.HARNESS__HOME;
+    process.env.HARNESS__HOME = join(home, ".decaf-harness");
+    cleanups.push(() => {
+      if (previousHarnessHome === undefined) delete process.env.HARNESS__HOME;
+      else process.env.HARNESS__HOME = previousHarnessHome;
+    });
     await mkdir(join(home, ".decaf-harness"), { recursive: true });
     await mkdir(sub, { recursive: true });
     await mkdir(outside, { recursive: true });

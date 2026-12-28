@@ -2,6 +2,7 @@ import { realpath } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join, posix, win32 } from "node:path";
 import { WorkspaceError } from "./errors";
+import { harnessHomeProtectedPlaces } from "../home/locations";
 
 export function fullyQualifiedWorkspacePath(
   path: string,
@@ -106,7 +107,6 @@ const HOME_SECRET_SUBTREES = [
   ".gnupg",
   ".kube",
   ".password-store",
-  ".decaf-harness",
   join(".config", "gcloud"),
   join(".config", "op"),
 ];
@@ -137,7 +137,35 @@ export function forbiddenPlaces(
   return [
     ...systemPlaces(platform),
     ...HOME_SECRET_SUBTREES.map((subtree) => join(home, subtree)),
+    ...harnessHomeProtectedPlaces(platform),
   ];
+}
+
+/**
+ * @description Test whether a path is a protected system or secret location
+ * @summary The system folders and the secret subtrees of the user, without the
+ * harness homes: the home owner checks those apart, so an earlier folder of
+ * the record can be chosen again while still refusing nesting with the others.
+ * @param {string} path - the canonical path to test.
+ * @param {NodeJS.Platform} [platform] - path flavour; defaults to the current process.
+ * @return {boolean} true when the path must not be used as a workspace root.
+ * @function isForbiddenBaseWorkspaceRoot
+ * @category Workspace
+ */
+export function isForbiddenBaseWorkspaceRoot(
+  path: string,
+  platform: NodeJS.Platform = process.platform
+): boolean {
+  const pathApi = platform === "win32" ? win32 : posix;
+  if (isFilesystemRoot(path, platform)) return true;
+  const home = pathApi.resolve(homedir());
+  if (pathApi.resolve(path) === home) return true;
+  const homeSecrets = HOME_SECRET_SUBTREES.map((subtree) => join(home, subtree));
+  const places = [
+    ...systemPlaces(platform),
+    ...(platform === "win32" ? homeSecrets : homeSecrets),
+  ];
+  return places.some((place) => isSameOrInside(place, path, platform));
 }
 
 /**
@@ -146,8 +174,10 @@ export function forbiddenPlaces(
  * user home directory itself, platform system directories (`/etc`, `/proc`,
  * `/sys`, `/dev`, `/boot`, ... on POSIX; the Windows/Program Files/ProgramData
  * trees on Windows), and the credential subtrees under the home directory
- * (`.ssh`, `.aws`, `.gnupg`, `.kube`, `.password-store`, `.decaf-harness`,
- * `.config/gcloud`, `.config/op`).
+ * (`.ssh`, `.aws`, `.gnupg`, `.kube`, `.password-store`, `.config/gcloud`,
+ * `.config/op`), and every place of the harness home owner (the default, the
+ * folder in use, the pending and earlier folders of the record, and the config
+ * folder of `home.json`), inside or around it.
  * @param {string} path - the canonical path to test.
  * @param {NodeJS.Platform} [platform] - path flavour; defaults to the current process.
  * @return {boolean} true when the path must not be used as a workspace root.
@@ -158,13 +188,10 @@ export function isForbiddenWorkspaceRoot(
   path: string,
   platform: NodeJS.Platform = process.platform
 ): boolean {
-  const pathApi = platform === "win32" ? win32 : posix;
-  if (isFilesystemRoot(path, platform)) return true;
-  const home = pathApi.resolve(homedir());
-  if (pathApi.resolve(path) === home) return true;
-  const places =
-    platform === "win32" ? systemPlaces(platform) : forbiddenPlaces(platform);
-  return places.some((place) =>
-    isSameOrInside(place, path, platform)
+  if (isForbiddenBaseWorkspaceRoot(path, platform)) return true;
+  const homes = harnessHomeProtectedPlaces(platform);
+  return (
+    homes.some((place) => isSameOrInside(place, path, platform)) ||
+    homes.some((place) => isSameOrInside(path, place, platform))
   );
 }

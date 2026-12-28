@@ -24,6 +24,7 @@ import { SkillFsProvider, parseFrontmatter } from "../../../../src/backend/core/
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 const previousHome = process.env.HOME;
+const previousHarnessHome = process.env.HARNESS__HOME;
 let home = "";
 
 function writeSkill(
@@ -44,11 +45,15 @@ const library = () => skillLibraryRoot();
 beforeEach(() => {
   home = mkdtempSync(join(tmpdir(), "harness-skill-library-"));
   process.env.HOME = home;
+  // Each test keeps its own global folder, as the fixtures of the user home expect.
+  process.env.HARNESS__HOME = join(home, ".decaf-harness");
 });
 
 afterEach(() => {
   rmSync(home, { recursive: true, force: true });
   process.env.HOME = previousHome;
+  if (previousHarnessHome === undefined) delete process.env.HARNESS__HOME;
+  else process.env.HARNESS__HOME = previousHarnessHome;
 });
 
 describe("skill library", () => {

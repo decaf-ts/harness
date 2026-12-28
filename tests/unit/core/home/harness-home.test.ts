@@ -80,6 +80,7 @@ describe("the global folder of the harness", () => {
     expect(await readFile(join(chosen, "keep.txt"), "utf8")).toBe("kept\n");
 
     const envFolder = join(root, "from-env");
+    await mkdir(envFolder, { recursive: true });
     const envOptions: HarnessHomeOptions = { ...options, env: { HARNESS__HOME: envFolder } };
     const withEnv = await harnessHomeState(envOptions);
     expect(withEnv).toMatchObject({
@@ -206,7 +207,7 @@ describe("the global folder of the harness", () => {
     expect(state.home).toBe(source);
     expect(state.pending).toBe(target);
     expect(state.restartRequired).toBe(true);
-    expect(state.error).toContain("disk full");
+    expect(state.error).toBe("HARNESS_HOME_COPY_FAILED");
     expect(resolveHarnessHome()).toBe(source);
     expect(existsSync(target)).toBe(false);
     expect(await readFile(join(source, "important.txt"), "utf8")).toBe("never lost\n");
@@ -253,6 +254,8 @@ describe("the global folder of the harness", () => {
       pending: null,
       restartRequired: false,
       error: null,
+      errorPath: null,
+      setsAsideEarlier: false,
       defaultHome,
     });
     const target = join(root, "pending-home");
@@ -264,6 +267,8 @@ describe("the global folder of the harness", () => {
       pending: target,
       restartRequired: true,
       error: null,
+      errorPath: null,
+      setsAsideEarlier: false,
       defaultHome,
     });
   });

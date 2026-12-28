@@ -4,6 +4,8 @@ import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { REMOTE_VISITOR, type RemoteVisitor } from "@decaf-ts/harness-plugin-sdk/shared";
+import { Service } from "@decaf-ts/core";
+import { APPROVAL_ACCESS_SERVICE_KEY } from "@decaf-ts/harness-plugin-sdk/shared";
 import { HarnessHomeController } from "../../../src/backend/server/controllers/harness-home.controller";
 import { remoteRouteAllowed } from "../../../src/backend/server/remote/policy";
 import { harnessHomeConfigFile, readHarnessHomeConfig, writeHarnessHomeConfig } from "../../../src/backend/core/home/harnessHome";
@@ -100,6 +102,8 @@ describe("harness server integration: the global folder", () => {
       pending: null,
       restartRequired: false,
       error: null,
+      errorPath: null,
+      setsAsideEarlier: false,
       defaultHome,
     });
   });
@@ -114,6 +118,10 @@ describe("harness server integration: the global folder", () => {
     expect(remoteRouteAllowed("PUT", "/harness-home", full)).toBe(true);
     expect(remoteRouteAllowed("PUT", "/workspace-settings", full)).toBe(true);
 
+    await boot("folders-remote", root);
+    await Service.get<{ bind(host: string): void } & Service>(
+      APPROVAL_ACCESS_SERVICE_KEY
+    ).bind("127.0.0.1");
     const controller = new HarnessHomeController();
     const target = join(root, "full-device-home");
     let refused: unknown;
@@ -129,7 +137,10 @@ describe("harness server integration: the global folder", () => {
     expect(String((refused as { message?: string } | undefined)?.message)).toContain("may not change the folders");
     const allowed = await controller.choose(
       { path: target },
-      { [REMOTE_VISITOR]: full } as unknown as Record<string, string>
+      {
+        [REMOTE_VISITOR]: full,
+        authorization: `Bearer ${TOKEN}`,
+      } as unknown as Record<string, string>
     );
     expect(allowed.pending).toBe(target);
     expect(allowed.restartRequired).toBe(true);
@@ -267,6 +278,9 @@ describe("harness server integration: the global folder", () => {
     const config = await readHarnessHomeConfig({ env: { ...process.env, HOME: homeDir, XDG_CONFIG_HOME: configDir }, homeDir });
     expect(config?.active).toBe(defaultHome);
     expect(config?.home).toBe(target);
+    expect(config?.staging, "the staging path is recorded for the next start").toContain(stagingPrefix);
+    const staleStaging = (await readdir(root)).filter((name) => name.startsWith(stagingPrefix));
+    expect(staleStaging.length).toBeGreaterThan(0);
 
     // The next start finishes the copy and uses the new folder.
     const base = await boot("folders-kill-next", root);
@@ -275,5 +289,125 @@ describe("harness server integration: the global folder", () => {
     expect(state.body).toMatchObject({ home: target, source: "choice", restartRequired: false, error: null });
     expect(await readFile(join(target, "plugins", "pkg-7", "file-7.txt"), "utf8")).toContain("7-7-");
     expect(await readFile(join(defaultHome, "plugins", "pkg-7", "file-7.txt"), "utf8")).toContain("7-7-");
+    const left = (await readdir(root)).filter((name) => name.startsWith(stagingPrefix));
+    expect(left, "the next start removes the recorded staging folder").toEqual([]);
+    const finished = await readHarnessHomeConfig({ env: { ...process.env, HOME: homeDir, XDG_CONFIG_HOME: configDir }, homeDir });
+    expect(finished?.staging).toBeUndefined();
+  });
+
+  it("H6 stops the start on a cut record without creating the default folder", async () => {
+    const { root, homeDir, configDir, defaultHome } = await layout();
+    const configFile = join(configDir, "decaf-harness", "home.json");
+    await mkdir(join(configDir, "decaf-harness"), { recursive: true });
+    const cut = '{"version":2,"home":';
+    await writeFile(configFile, cut, "utf8");
+    let failed: unknown;
+    try {
+      await bootHarness({
+        persistence: { adapter: "ram", alias: "folders-cut" } as never,
+        port: 0,
+        host: "127.0.0.1",
+        patchPath: false,
+        enabledPlugins: [],
+      });
+    } catch (error) {
+      failed = error;
+    }
+    const error = failed as { reason?: string; message?: string } | undefined;
+    expect(error?.reason).toBe("HARNESS_HOME_RECORD_INVALID");
+    expect(error?.message).toContain(configFile);
+    expect(error?.message).toContain("HARNESS__HOME");
+    expect(await readFile(configFile, "utf8")).toBe(cut);
+    expect(existsSync(defaultHome)).toBe(false);
+    expect(homeDir).toBeTruthy();
+    expect(root).toBeTruthy();
+  });
+
+  it("H2/H3 refuses the config folder, its parent and the folder in use as workspaces", async () => {
+    const { root, homeDir, configDir, defaultHome } = await layout();
+    const base = await boot("folders-protect", root);
+    await mkdir(defaultHome, { recursive: true });
+    await writeFile(join(defaultHome, "provider-secrets.key"), "fake-key", "utf8");
+    const create = (path: string) =>
+      request<Record<string, unknown>>(
+        `${base}/workspaces`,
+        auth({ method: "POST", body: JSON.stringify({ path }) })
+      );
+    const forbidden = await create(defaultHome);
+    expect(forbidden.status, forbidden.text).toBe(403);
+    const configFolder = join(configDir, "decaf-harness");
+    await mkdir(configFolder, { recursive: true });
+    expect((await create(configFolder)).status).toBe(403);
+    expect((await create(configDir)).status).toBe(403);
+
+    const target = join(root, "moved-protected");
+    const chosen = await request<Record<string, unknown>>(
+      `${base}/harness-home`,
+      auth({ method: "PUT", body: JSON.stringify({ path: target }) })
+    );
+    expect(chosen.status, chosen.text).toBe(200);
+    await close(servers[0]);
+    const second = await boot("folders-protect-2", root);
+    const state = await request<Record<string, unknown>>(`${second}/harness-home`, auth());
+    expect(state.body.home).toBe(target);
+    const createSecond = (path: string) =>
+      request<Record<string, unknown>>(
+        `${second}/workspaces`,
+        auth({ method: "POST", body: JSON.stringify({ path }) })
+      );
+    expect((await createSecond(target)).status).toBe(403);
+    expect((await createSecond(root)).status).toBe(403);
+    expect((await createSecond(defaultHome)).status).toBe(403);
+    expect(homeDir).toBeTruthy();
+  });
+
+  it("M2 refuses a folder inside the persistence root", async () => {
+    const { root } = await layout();
+    const alias = "folders-persistence";
+    const persistenceRoot = join(root, "data", alias);
+    const base = await boot(alias, root);
+    await mkdir(persistenceRoot, { recursive: true });
+    const answer = await request<Record<string, unknown>>(
+      `${base}/harness-home`,
+      auth({
+        method: "PUT",
+        body: JSON.stringify({ path: join(persistenceRoot, "home") }),
+      })
+    );
+    expect(answer.status, answer.text).toBe(400);
+    expect(answer.body.reason).toBe("HARNESS_HOME_INSIDE_WORKSPACE");
+  });
+
+  it("M6 asks the approval credential before changing the folder", async () => {
+    const { root } = await layout();
+    const original = process.env.HARNESS__APPROVAL__TOKEN;
+    const originalAuth = process.env.HARNESS__AUTH__TOKEN;
+    process.env.HARNESS__APPROVAL__TOKEN = "folder-approval-token";
+    delete process.env.HARNESS__AUTH__TOKEN;
+    try {
+      const base = await boot("folders-approval", root);
+      const target = join(root, "approved-home");
+      const refused = await request<Record<string, unknown>>(
+        `${base}/harness-home`,
+        auth({ method: "PUT", body: JSON.stringify({ path: target }) })
+      );
+      expect(refused.status, refused.text).toBe(401);
+      expect(existsSync(target)).toBe(false);
+      const allowed = await request<Record<string, unknown>>(
+        `${base}/harness-home`,
+        auth({
+          method: "PUT",
+          body: JSON.stringify({ path: target }),
+          headers: { "x-harness-approval-token": "folder-approval-token" },
+        })
+      );
+      expect(allowed.status, allowed.text).toBe(200);
+      expect(allowed.body.pending).toBe(target);
+    } finally {
+      if (original === undefined) delete process.env.HARNESS__APPROVAL__TOKEN;
+      else process.env.HARNESS__APPROVAL__TOKEN = original;
+      if (originalAuth === undefined) delete process.env.HARNESS__AUTH__TOKEN;
+      else process.env.HARNESS__AUTH__TOKEN = originalAuth;
+    }
   });
 });

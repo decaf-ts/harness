@@ -1,7 +1,9 @@
 import "reflect-metadata";
 import { Body, Controller, Get, Headers, Put } from "@nestjs/common";
+import { Service } from "@decaf-ts/core";
 import { InternalError } from "@decaf-ts/db-decorators";
 import {
+  APPROVAL_ACCESS_SERVICE_KEY,
   remoteVisitorIsLimited,
   remoteVisitorOf,
   type ApprovalAccessHeaders,
@@ -64,6 +66,9 @@ export class HarnessHomeController {
         403
       );
     }
+    await Service.get<
+      Service & { verify(headers: ApprovalAccessHeaders): Promise<unknown> }
+    >(APPROVAL_ACCESS_SERVICE_KEY).verify(headers);
     return chooseHarnessHome(body);
   }
 }
