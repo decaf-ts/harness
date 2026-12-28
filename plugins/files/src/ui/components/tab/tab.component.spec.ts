@@ -26,6 +26,7 @@ import { WORKSPACE_FILES_EXTRAS } from "../../transport/extras.transport";
 import { SEARCH_PREFERENCES_STORAGE_KEY } from "../../helpers/search-preferences";
 import { HarnessWorkspaceFilesTab } from "./tab.component";
 import { dropFileBuffer, keepFileBuffer } from "../../helpers/buffers";
+import { filesSplitView } from "../../helpers/split-view";
 import { harnessWorkspaceFilesTabTheme } from "./theme";
 
 type FakeTransport = {
@@ -404,6 +405,7 @@ function entriesFixture(
 }
 
 beforeEach(() => {
+  filesSplitView.set(true);
   observed.clear();
   updates.observe.mockClear();
   resizeWidth = 800;
@@ -1724,7 +1726,7 @@ describe("HarnessWorkspaceFilesTab file view, layout and keyboard", () => {
     await flush(fixture);
     rowButton(fixture, "a.ts")?.click();
     await flush(fixture);
-    expect(openFile).toHaveBeenCalledWith("a.ts");
+    expect(openFile).toHaveBeenCalledWith("a.ts", true);
     expect(byTestId(fixture, "workspace-files-file-view")).toBeNull();
     await openRowMenu(fixture, "a.ts");
     expect(menuItemIds(fixture)).toContain("workspace-files-menu-open-tab");
@@ -2308,5 +2310,80 @@ describe("HarnessWorkspaceFilesTab visibility, workspace lifecycle and disabled 
       );
       fixture.destroy();
     }
+  });
+
+  describe("split view", () => {
+    const tabsHost = () => {
+      const openFile = vi.fn();
+      TestBed.overrideProvider(WORKSPACE_FILES_TABS, { useValue: { openFile } });
+      entriesFixture(transport, { ".": [entry("a.ts"), entry("b.ts")] });
+      return openFile;
+    };
+
+    it("opens a file beside the tree", async () => {
+      const openFile = tabsHost();
+      const fixture = mount({ workspaceId: "w1" });
+      await flush(fixture);
+      rowButton(fixture, "a.ts")?.click();
+      expect(openFile).toHaveBeenCalledWith("a.ts", true);
+      filesSplitView.set(false);
+      rowButton(fixture, "b.ts")?.click();
+      expect(openFile).toHaveBeenLastCalledWith("b.ts", false);
+      fixture.destroy();
+    });
+
+    it("a file clicked beside a file never makes a third pane", async () => {
+      const openFile = tabsHost();
+      const fixture = mount({ workspaceId: "w1", openRequest: { path: "a.ts", token: 1 } });
+      await flush(fixture);
+      await showTree(fixture);
+      rowButton(fixture, "b.ts")?.click();
+      expect(openFile).toHaveBeenCalledWith("b.ts", false);
+      fixture.destroy();
+    });
+
+    it("a narrow panel opens it in a tab", async () => {
+      const openFile = tabsHost();
+      const fixture = mount({ workspaceId: "w1" });
+      await flush(fixture);
+      resizeViewport(400);
+      await flush(fixture);
+      rowButton(fixture, "a.ts")?.click();
+      expect(openFile).toHaveBeenCalledWith("a.ts", false);
+      fixture.componentRef.setInput("split", true);
+      rowButton(fixture, "b.ts")?.click();
+      expect(openFile).toHaveBeenLastCalledWith("b.ts", true);
+      fixture.destroy();
+    });
+
+    it("the button joins the panes and splits them again, and the choice is saved", async () => {
+      tabsHost();
+      const setSplit = vi.fn();
+      const fixture = mount({ workspaceId: "w1", openRequest: { path: "a.ts", token: 1 }, setSplit, split: true });
+      await flush(fixture);
+      const button = () => byTestId(fixture, "workspace-files-split")?.querySelector("button") as HTMLButtonElement;
+      expect(button().getAttribute("aria-pressed")).toBe("true");
+      button().click();
+      expect(setSplit).toHaveBeenLastCalledWith(false);
+      expect(filesSplitView()).toBe(false);
+      expect(transport.saveSetting).toHaveBeenLastCalledWith({ field: "splitView", value: false });
+      fixture.componentRef.setInput("split", false);
+      await flush(fixture);
+      button().click();
+      expect(setSplit).toHaveBeenLastCalledWith(true);
+      expect(transport.saveSetting).toHaveBeenLastCalledWith({ field: "splitView", value: true });
+      fixture.componentRef.setInput("split", null);
+      await flush(fixture);
+      expect(button().disabled).toBe(true);
+      fixture.destroy();
+    });
+
+    it("draws no split button on the tree tab", async () => {
+      tabsHost();
+      const fixture = mount({ workspaceId: "w1", setSplit: vi.fn(), split: false });
+      await flush(fixture);
+      expect(byTestId(fixture, "workspace-files-split")).toBeNull();
+      fixture.destroy();
+    });
   });
 });

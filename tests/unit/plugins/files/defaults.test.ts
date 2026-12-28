@@ -152,6 +152,7 @@ describe("files plugin defaults", () => {
       gitGutter: true,
       pinnedApps: [],
       openInPlace: false,
+      splitView: true,
       askUnsaved: false,
     });
   });

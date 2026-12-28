@@ -646,6 +646,21 @@
     >
       <ngx-decaf-icon name="refresh" [size]="16" aria-hidden="true" />
     </ngx-decaf-button>
+    @if (openRequest() && setSplit()) {
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="theme.iconButton"
+        [ariaLabel]="(split() ? 'harness.workspaces.files.splitOff' : 'harness.workspaces.files.splitOn') | translate"
+        [attr.title]="(split() ? 'harness.workspaces.files.splitOff' : 'harness.workspaces.files.splitOn') | translate"
+        [ariaPressed]="split() === true"
+        [disabled]="split() === null"
+        data-testid="workspace-files-split"
+        (clickEvent)="handleToggleSplit()"
+      >
+        <ngx-decaf-icon [name]="split() ? 'square' : 'layout-columns'" [size]="16" aria-hidden="true" />
+      </ngx-decaf-button>
+    }
     <span
       [class]="theme.tooltipHost"
       [ngx-decaf-tooltip]="{

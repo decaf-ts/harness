@@ -124,6 +124,11 @@ promise- and `AbortSignal`-based: `list`, `read`, `blob`, `search`,
   choice is kept for the next files. The separator is on the left edge of the
   tree (ArrowLeft widens, 20 px a key, Home and End). The header path is a field:
   Enter opens the typed path, Escape or leaving it restores the open one.
+- **Split view:** setting `splitView` (on by default; `filesSplitView` in `helpers/split-view.ts` is its
+  one owner on the page). A file clicked in a tab that shows no file opens at the right when the pane already
+  has one beside it or the tab is 560 px wide or more; from a tab that shows a file it opens in its own pane.
+  The host inputs `split` and `setSplit` of the right panel drive the button `workspace-files-split` of the
+  file view (file tabs only): it joins or splits the panes and saves the setting.
 - **One tab per file:** when the host
   provides `WORKSPACE_FILES_TABS`, choosing a file asks it for a tab and the
   `openRequest` input shows a file in the tab. Without the token the file opens

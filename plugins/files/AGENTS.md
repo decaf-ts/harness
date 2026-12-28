@@ -83,6 +83,8 @@ allowlist.
   the shared renderer and shows `DcfHarnessFilesExtrasComponent` below the form.
   `openInPlace` defaults to off (one right-panel tab per file); on, a file opens
   in place inside the Files tab.
+  `splitView` defaults to on: a file clicked in the tree tab opens in a pane at its
+  right when there is room (a pane beside, or 560 px).
 - The right-panel entry `files.panel` is a `@panel` of `src/ui/panels.ts`, with host inputs
   `workspaceId`, `workspacePath` and `shortcut: "Mod+P"`.
 

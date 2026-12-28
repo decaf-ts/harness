@@ -178,6 +178,14 @@ export class FilesSettings extends Model {
   })
   openInPlace?: boolean;
 
+  /** Whether a file clicked in the tree opens in a pane beside it; on by default. */
+  @prop()
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "harness.files.settings.splitView.label",
+    switcher: true,
+  })
+  splitView?: boolean;
+
   /** Whether closing or leaving a file with unsaved text asks to discard it; off keeps the text. */
   @prop()
   @uielement("ngx-decaf-harness-settings-item", {

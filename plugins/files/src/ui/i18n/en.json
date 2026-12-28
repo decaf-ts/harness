@@ -40,6 +40,9 @@
         },
         "openInPlace": {
           "label": "Open files in place"
+        },
+        "splitView": {
+          "label": "Open files beside the tree"
         }
       },
       "extras": {
@@ -177,6 +180,8 @@
         "resizeTree": "Resize the file tree",
         "fileView": "File view",
         "toggleNavigator": "Toggle file tree",
+        "splitOn": "Show beside the tree",
+        "splitOff": "Use a single panel",
         "closeTree": "Close file tree",
         "closeFile": "Close file",
         "fileError": "Could not open the file: {reason}",

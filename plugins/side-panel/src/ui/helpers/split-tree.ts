@@ -132,6 +132,24 @@ export function keepTabs(node: PaneNode, keep: ReadonlySet<string>): PaneNode {
     .reduce(removeTab, node);
 }
 
+/**
+ * @description The pane beside the one of a tab
+ * @summary The nearest ancestor split side by side (`row`) decides: from its second child, the last
+ * pane of the first; from its first, the first pane of the second. A pane below is not beside.
+ * @param {PaneNode} node - panel tree.
+ * @param {string} tab - tab id.
+ * @returns {PaneLeaf | undefined} the pane beside, or `undefined` when there is none.
+ */
+export function besideOf(node: PaneNode, tab: string): PaneLeaf | undefined {
+  if (!isSplit(node)) return undefined;
+  const inFirst = !!leafOf(node.first, tab);
+  const own = inFirst ? node.first : node.second;
+  if (!leafOf(own, tab)) return undefined;
+  const nearer = besideOf(own, tab);
+  if (nearer || node.dir !== "row") return nearer;
+  return inFirst ? leaves(node.second)[0] : leaves(node.first).at(-1);
+}
+
 /** The first pane under a horizontal split, if the panel has one. */
 export function lowerPane(node: PaneNode): PaneLeaf | undefined {
   if (!isSplit(node)) return undefined;

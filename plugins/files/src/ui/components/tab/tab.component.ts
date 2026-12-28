@@ -111,6 +111,7 @@ import {
   readWorkspaceSearchPreferences,
   writeWorkspaceSearchPreferences,
 } from "../../helpers/search-preferences";
+import { filesSplitView } from "../../helpers/split-view";
 import { uploadItemsFromDrop, uploadItemsFromFiles } from "../../helpers/upload-items";
 import type { UploadItem } from "../../helpers/upload-items";
 import { hasUnsavedText } from "../../helpers/buffers";
@@ -315,6 +316,11 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
   /** Keeps the file open in place with the tab. */
   readonly saveState = input<((state: unknown) => void) | undefined>(undefined);
   private restored = false;
+
+  /** Whether the pane of this tab has one beside it; `null` when there is nothing to split. */
+  readonly split = input<boolean | null>(null);
+  /** Puts this tab in a pane at the right, or joins it with the pane beside it. */
+  readonly setSplit = input<((on: boolean) => void) | undefined>(undefined);
 
   /** Emits the file entry when a file is activated. */
   readonly fileSelected = output<WorkspaceFilesListEntry>();
@@ -1395,6 +1401,7 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
         if (generation !== this.workspaceGeneration) return;
         this.pinnedApps.set(settings?.pinnedApps ?? []);
         this.openInPlace.set(settings?.openInPlace === true);
+        filesSplitView.set(settings?.splitView !== false);
       })
       // Off with the plugin: the menus then have no pinned application.
       .catch(() => undefined);
@@ -1425,7 +1432,10 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
     this.openFile({ name: path.slice(path.lastIndexOf("/") + 1), path, type: "file" });
   }
 
-  /** Opens a file the user chose: in a tab of its own when the host has tabs. */
+  /**
+   * Opens a file the user chose: in a tab of its own when the host has tabs, beside the tree when
+   * the split view is on, this tab is the tree and there is room for two panes.
+   */
   protected openFile(entry: WorkspaceFilesListEntry): void {
     if (!isOpenableEntry(entry) || !this.workspaceId()) return;
     if (!this.tabs || this.openInPlace()) {
@@ -1433,7 +1443,9 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
       return;
     }
     this.fileSelected.emit(entry);
-    this.tabs.openFile(entry.path);
+    const side =
+      filesSplitView() && !this.currentFile() && (this.split() === true || this.containerWidth() >= 560);
+    this.tabs.openFile(entry.path, side);
   }
 
   private openHere(entry: WorkspaceFilesListEntry): void {
@@ -2286,6 +2298,16 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
     this.pinnedApps.set(next);
     void this.runAction("harness.workspaces.files.menu.openWith", () =>
       this.transport.saveSetting({ field: "pinnedApps", value: next })
+    );
+  }
+
+  /** Splits or joins the panes and keeps the choice for the files opened next. */
+  protected handleToggleSplit(): void {
+    const value = this.split() !== true;
+    this.setSplit()?.(value);
+    filesSplitView.set(value);
+    void this.runAction(value ? "harness.workspaces.files.splitOn" : "harness.workspaces.files.splitOff", () =>
+      this.transport.saveSetting({ field: "splitView", value })
     );
   }
 
