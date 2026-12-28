@@ -9,7 +9,7 @@ Run provider: `NO_COLOR=1 npm run test:frontend -- '../../../plugins/providers/s
 Run workspace: `NO_COLOR=1 npm run test:frontend -- '../../../plugins/workspaces/src/ui/**/onboarding*.spec.ts' '../../../plugins/workspaces/src/ui/**/folder-browser*.spec.ts' '../../../plugins/workspaces/src/ui/**/harness-new-workspace-dialog*.spec.ts'`
 Run first: `NO_COLOR=1 npm run test:frontend -- '**/onboarding.guard.spec.ts' '**/main.component.spec.ts'`
 Run path: `npx vitest run tests/integration/server/onboarding.test.ts --reporter=verbose`
-Run folders: `npx vitest run tests/unit/core/workspace/work-folder.test.ts tests/unit/core/home/harness-home.test.ts tests/unit/core/home/harness-home-fix2.test.ts tests/unit/core/skills/skill-fs-provider-roots.test.ts tests/unit/cli/config-home.test.ts tests/unit/structure/harness-home-owner.test.ts tests/unit/plugins/workspaces/workspace-settings.test.ts --reporter=verbose`
+Run folders: `npx vitest run tests/unit/core/workspace/work-folder.test.ts tests/unit/core/home/harness-home.test.ts tests/unit/core/home/harness-home-fix2.test.ts tests/unit/core/skills/skill-fs-provider-roots.test.ts tests/unit/cli/config-home.test.ts tests/unit/structure/harness-home-owner.test.ts tests/unit/plugins/browser/config.test.ts tests/unit/plugins/workspaces/workspace-settings.test.ts --reporter=verbose`
 Run folders path: `npx vitest run tests/integration/server/folders.test.ts --reporter=verbose`
 Run home row: `NO_COLOR=1 npm run test:frontend -- '../../../plugins/core/src/ui/components/home-row/*.spec.ts'`
 Plan: `.specs/features/onboarding/plan.md`
@@ -20,7 +20,7 @@ A `browser` proof is a picture of the running application at the size of the dra
 
 The drawings show the three steps together, and slices S1 to S3 do not have them all. There a `browser` proof compares the content of the step (from its title to the last field or row, the extra button and the status line) and leaves out the bar, Back, Skip and the words of Next. The `.running.png` files that count are the ones S4 takes, of all the states, with the three steps; the checks with a `browser` proof are closed only then.
 
-83 checks in 6 slices · 5 one-way doors · 0 open, of which 0 block
+88 checks in 6 slices · 5 one-way doors · 0 open, of which 0 block
 
 ## Checks
 
@@ -245,11 +245,11 @@ Proof: run folders | ✓ H4 takes work-folder skills only from the server root, 
 **C65** - The work folder is not created when the workspace is created or the setting is saved, and exists after the first `fs_write` (AC 59)
 Proof: run folders | ✓ creates the work folder on the first write and not before
 
-**C66** - The global folder resolves `HARNESS__HOME` then the stored choice then `~/.decaf-harness`, and every reader uses it through the owner; with the variable set the state is read-only; a missing `HARNESS__HOME` folder stops the start (AC 60)
+**C66** - The global folder resolves `HARNESS__HOME` then the stored choice then `~/.decaf-harness`, and every reader uses it through the owner; with the variable set the state is read-only; a missing `HARNESS__HOME` folder is created and stops only when it cannot be created or is not a folder (AC 60)
 Proof: run folders | ✓ resolves the folder in the order env then choice then default
 Proof: run folders | ✓ only the home owner builds the path of the harness home or reads HARNESS__HOME
-Proof: run folders | ✓ prints the folder in use, not the environment default
-Proof: run folders | ✓ H6 stops when HARNESS__HOME is missing; only the default may be missing
+Proof: run folders | ✓ prints the folder of the stored record through the real command, without copying or writing
+Proof: run folders | ✓ F3 creates a missing HARNESS__HOME folder; stops only when it is not a folder or cannot be created
 
 **C67** - `PUT /harness-home` stores a valid new, empty or earlier folder with `restartRequired: true` and the roots it was checked against, refuses empty, relative, non-empty, inside a workspace, server folder or persistence root, nested and protected paths with `400` and stores nothing, keeps the pending folder from workspaces, and asks the approval check; `GET`/`PUT /harness-home` answer `401` without the credential, `403` to a limited device and `200` to a full one (AC 61, AC 64)
 Proof: run folders | ✓ chooses a new folder only when it is new or empty and not inside a workspace
@@ -303,26 +303,31 @@ Proof: run home row | ✓ M5 says the older content of an earlier folder is kept
 Proof: run home row | ✓ finding 15: says a typed folder was not saved before leaving the row
 Proof: `grep -q "door 2" workdocs/ai/reports/onboarding-lines-folders.md`
 
-**C74** - One start at a time: the resolution, copy and switch run under one exclusive lock beside `home.json`; a second server waits a bounded time, re-reads the record and uses the same folder; a failure never overwrites a newer active; no switch while another live server uses the old folder (H1)
+**C74** - One start at a time: the resolution, copy and switch run under one exclusive lock beside `home.json` whose owner is written atomically and whose dead-lock recovery runs under an exclusive `.claim` (two starts over a dead lock never overlap; an empty lock is claimed after a short grace); a second server waits a bounded time, re-reads the record and uses the same folder; a failure never overwrites a newer active; a live lease blocks the switch only when it uses the folder being left (H1, F1, F5, N2)
 Proof: run folders | ✓ H1 one start at a time: a second server waits, re-reads the record and uses the same folder
 Proof: run folders | ✓ H1 does not switch while another live server uses the old folder
+Proof: run folders | ✓ F1 two concurrent starts over a dead lock never overlap across 200 rounds
+Proof: run folders | ✓ F5 recovers an empty lock file after the short grace
+Proof: run folders | ✓ N2 a live lease on an unrelated folder does not block the switch
 
-**C75** - Protected places include the folder in use, the pending one, the earlier folders of the record and the config folder of `home.json`; they are refused as workspace, to file tools and confined commands, also through a link; a stored active folder passes the same guards (H2, H3)
+**C75** - Protected places include the folder in use, the pending one, the earlier folders of the record and the config folder of `home.json`; they are refused as workspace, to file tools and confined commands, also through a link; a stored active folder passes the same guards, including a record carrying `staging` before anything is renamed or used (H2, H3, F2)
 Proof: run folders | ✓ H2 protects the config folder and checks the stored active folder
 Proof: run folders | ✓ H3 guards the folder in use, the pending one and the earlier folders as protected places
+Proof: run folders | ✓ F2 validates a record with a staging field before renaming or using its folder
 Proof: run folders path | ✓ H2/H3 refuses the config folder, its parent and the folder in use as workspaces
 
-**C76** - A cut, empty, unreadable or newer record, or a missing chosen folder, stops the start with a clear message naming the file or folder and the two ways out; no empty folder or new key is created and the record is not overwritten; an absent record is the normal first run (H6)
+**C76** - A cut, empty, unreadable or newer record, or a missing folder the record names, stops the start with a clear message naming the file or folder and the two ways out; no empty folder or new key is created and the record is not overwritten; an absent record is the normal first run; a missing `HARNESS__HOME` folder is created and stops only when it cannot be created or is not a folder (H6, F3)
 Proof: run folders | ✓ H6 stops on a cut, empty, unreadable or newer record without overwriting it
 Proof: run folders | ✓ H6 stops when the recorded folder is missing instead of creating an empty one
-Proof: run folders | ✓ H6 stops when HARNESS__HOME is missing; only the default may be missing
+Proof: run folders | ✓ F3 creates a missing HARNESS__HOME folder; stops only when it is not a folder or cannot be created
 Proof: run folders path | ✓ H6 stops the start on a cut record without creating the default folder
 
-**C77** - Copy, verify, record ready, switch: the record names the staging folder before the copy and the new folder before the switch; state answers the folder in use; the choice stores the roots checked; one validation function serves choice and start; server root and persistence root are checked (M1, M2)
+**C77** - Copy, verify, record ready, switch: the record names the staging folder before the copy and the new folder before the switch; state answers the folder in use; the choice stores the roots checked; one validation function serves choice and start; server root and persistence root are checked; a steady-state record takes no lock and works with a read-only config folder (M1, M2, F4)
 Proof: run folders | ✓ M1 records the staging folder before the copy and records ready before the switch
 Proof: run folders | ✓ M1 uses the new folder after the ready record, and state answers the folder in use
 Proof: run folders | ✓ M2 stores the roots checked with the choice and the start uses them
 Proof: run folders | ✓ M2 refuses the server root and the persistence root, and protects the pending folder from workspaces
+Proof: run folders | ✓ F4 starts from a steady record with a read-only config folder without a lock
 Proof: run folders path | ✓ M2 refuses a folder inside the persistence root
 
 **C78** - After the move, links into the source point into the target and outside links stay; the staging path is recorded and the next start removes only that verified staging folder; files over 2 GiB hash by stream; sockets and FIFOs are skipped with one warning (M3, M4, L1, L2)
@@ -340,9 +345,9 @@ Proof: run home row | ✓ M5 says the older content of an earlier folder is kept
 Proof: run folders | ✓ L3 keeps only the reason code in the state and record
 Proof: run folders | ✓ refreshes only when the root list changed and closes the watchers of roots that left
 
-**C81** - Every reader of the harness home asks the owner: providers CLI profiles, files extras, gen-ui engines, creator console and `harness config` take the owner's folder; the structure test refuses `.decaf-harness` and `HARNESS__HOME` outside the owner (H5, L5)
+**C81** - Every reader of the harness home asks the owner: providers CLI profiles, files extras, gen-ui engines, creator console and `harness config` take the owner's folder (`harness config` reads the record without copying or writing); the structure test refuses `.decaf-harness` and `HARNESS__HOME` outside the owner (H5, L5, F6)
 Proof: run folders | ✓ only the home owner builds the path of the harness home or reads HARNESS__HOME
-Proof: run folders | ✓ prints the folder in use, not the environment default
+Proof: run folders | ✓ prints the folder of the stored record through the real command, without copying or writing
 
 **C82** - `PUT /harness-home` asks the same approval check as widening the approval mode: configured credential, PIN when on, this computer as it is when neither (M6)
 Proof: run folders path | ✓ M6 asks the approval credential before changing the folder
@@ -352,6 +357,24 @@ Proof: run home row | ✓ finding 8: has no Change while loading, shows Try agai
 Proof: run home row | ✓ finding 15: says a typed folder was not saved before leaving the row
 Proof: run home row | ✓ focus: returns to Change after Save and after Cancel
 Proof: run home row | ✓ M5 says the older content of an earlier folder is kept beside it
+
+**C84** - The folder record lock uses the shared file lock protocol: the owner is written atomically, a dead lock is recovered only under an atomic `.claim`, two starts over a dead lock never overlap across 200 rounds, and an empty lock is claimed after a short grace (F1, F5)
+Proof: run folders | ✓ F1 two concurrent starts over a dead lock never overlap across 200 rounds
+Proof: run folders | ✓ F5 recovers an empty lock file after the short grace
+
+**C85** - A record carrying `staging` passes the same folder guards and known-active rule before anything is renamed, removed or used (F2)
+Proof: run folders | ✓ F2 validates a record with a staging field before renaming or using its folder
+
+**C86** - A missing `HARNESS__HOME` folder is created at start; the start stops only when it cannot be created or is not a folder; the missing-folder stop is only for the folder the record names (F3)
+Proof: run folders | ✓ F3 creates a missing HARNESS__HOME folder; stops only when it is not a folder or cannot be created
+
+**C87** - A steady-state record starts without a lock and works with a read-only config folder (F4)
+Proof: run folders | ✓ F4 starts from a steady record with a read-only config folder without a lock
+
+**C88** - `harness config` prints the folder in use read from the stored record by the real command without copying or writing; a live lease blocks only when it uses the folder being left; browser folders never default to the current folder (F6, N2, N7)
+Proof: run folders | ✓ prints the folder of the stored record through the real command, without copying or writing
+Proof: run folders | ✓ N2 a live lease on an unrelated folder does not block the switch
+Proof: run folders | ✓ never defaults to the current folder
 
 ## Coverage
 

@@ -99,8 +99,13 @@
   first-run onboarding; drawn as the "First-run setup" row. `HarnessPreferencesService.generalLoaded` says whether the row was
   read, so an unread setting is never taken for an empty one.
 - `plugins/core/src/ui/theme/theme-mode.service.ts`: the default theme is `DEFAULT_THEME_MODE` (`dark`), the one owner used
-  by `provideDecafDarkMode` in `app.config.ts` and by the dark first paint of `index.html`; a stored `light` or `dark` keeps
-  its scheme and a stored `system` follows the OS.
+  by `provideDecafDarkMode` in `app.config.ts` and by the dark first paint of `index.html`, which reads the stored choice
+  before the first frame; a stored `light` or `dark` keeps its scheme and a stored `system` (stored explicitly as `system`)
+  follows the OS. With nothing stored the default holds while the OS changes and the app runs. `index.html` scopes the
+  first-paint background to `html` and `html.dcf-palette-dark`; `color-scheme` belongs to the palette class of the library,
+  never to `body`. The onboarding window and its three steps live under `onboarding/` and `components/onboarding`; their
+  step rules load with the component (lazy panel hooks), leaving replaces the window in history and the brand is the same
+  in the three steps.
 
 - `plugins/core/src/ui/components/info-group/`: `ngx-decaf-harness-info-group`, one group of the session info box, and the class map
   of its rows (`harnessInfoRowTheme`), used by the plugins that give a group.

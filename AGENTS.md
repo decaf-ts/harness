@@ -121,19 +121,25 @@ design; update it with every token or menu change.
     information only, no `selected` is not ticked, absent is not listed; an invalid block is ignored
     with one warning. Progress is `GeneralSettings.onboarding`: `""` never opened, `"done"` finished,
     else the id of the panel to continue at (`/^[a-z][a-z0-9.-]{0,63}$/`).
-    The guard of Home (`onboarding.guard.ts`) asks `DcfHarnessOnboardingService.homeEntry`: after the
-    preferences loaded, `done` opens Home and asks for no provider; a step id opens the window; an empty
-    value asks `HARNESS_PROVIDERS_API.aiProviders()` once per page load and opens the window when none is
-    listed, while a step with `props.required` is registered; nothing unreadable or failed opens it. The
-    window calls `begin()` when it opens: a first run continues at the stored step and stores the id of
-    the step shown before any step acts (each next id when Next shows its page; Back stores nothing; a
-    refused write sends Home and the service does not lead back in that page load), and a reopened
-    window (opened after the end, or from the row "First-run setup" of Settings > General) starts at step
-    1, keeps `done` and stores nothing. Finishing or skipping stores `done` before leaving for the address
-    of `leave()`; a refused `done` keeps the page with its text and the next press tries only what is
-    missing. The window is always dark, with no theme selector; the application default theme is dark
-    (`DEFAULT_THEME_MODE` of `ThemeModeService`, passed to `provideDecafDarkMode`, dark first paint in
-    `index.html`), while a stored light, dark or system choice keeps its scheme.
+    The guard of Home (`onboarding.guard.ts`) asks `DcfHarnessOnboardingService.homeEntry`: as soon as the
+    general settings answer, `done` first, with a time limit that leads Home, `done` opens Home and asks
+    for no provider; a step id opens the window; an empty value asks `HARNESS_PROVIDERS_API.aiProviders()`
+    once per page load and opens the window when none is listed, while a step with `props.required` is
+    registered; nothing unreadable or failed opens it. The window calls `begin()` when it opens: a first
+    run continues at the stored step and stores the id of the step shown before any step acts (each next
+    id when Next shows its page; Back stores nothing; a refused write gives Home, marks the service
+    blocked so it does not lead back, and a 403 never holds the person), and a reopened window (opened
+    after the end, or from the row "First-run setup" of Settings > General) starts at step 1, keeps
+    `done` and stores nothing. Finishing or skipping stores `done` before leaving for the address of
+    `leave()`; a refused `done` (not 403) keeps the page with its text and the next press tries only what
+    is missing. Each opening has a number that closes the last one and drops its late answers; leaving
+    replaces the window in history and the route coming back starts it anew. The window is always dark,
+    with no theme selector; the application default theme is dark (`DEFAULT_THEME_MODE` of
+    `ThemeModeService`, passed to `provideDecafDarkMode`, dark first paint in `index.html`), holds when
+    the system changes while the app runs, while a stored light, dark or `system` choice (stored
+    explicitly) keeps its scheme; `color-scheme` follows the palette class on the root. The brand is the
+    same in the three steps (one line only by window size under 880 px) and the card top is aligned in
+    the three.
 
 ## Upstream reference
 

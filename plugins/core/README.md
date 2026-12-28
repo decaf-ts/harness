@@ -22,8 +22,12 @@ whose rules live in `DcfHarnessOnboardingPluginsService`. Each manifest lists ho
 empty and no provider is listed (or names a step) and a `required` step is registered; the window continues at the stored
 step, stores the step shown and `done` before leaving, and a reopened window (from the row "First-run setup" of Settings >
 General or an address on an install that needs none) starts at step 1 with "Back to Settings" and stores nothing. The window
-is always dark, with no theme selector; the application default theme is dark (`ThemeModeService` `DEFAULT_THEME_MODE`), while
-a stored light, dark or system choice keeps its scheme.
+is always dark, with no theme selector; the application default theme is dark (`ThemeModeService` `DEFAULT_THEME_MODE`), which
+holds while the system changes and the app runs, while a stored light, dark or system choice keeps its scheme (`system` is
+stored explicitly as `system`; `color-scheme` follows the palette class on the root, never body, and the first paint reads the
+stored choice). The brand is the same in the three steps (stacked at 1440x900, one line only by window size under 880 px),
+the card top is aligned in the three, and leaving replaces the window in history and starts it anew wherever the route
+strategy kept it alive.
 
 The Markdown reader is `ngx-decaf-harness-markdown` (`plugins/core/src/ui/components/markdown`), imported from `@decaf-ts/harness-core/ui/markdown`.
 

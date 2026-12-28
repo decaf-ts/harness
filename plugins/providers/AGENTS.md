@@ -103,12 +103,20 @@
   (order 10, `required`): its content is `components/onboarding`, its hooks run
   `DcfHarnessProvidersOnboardingService` (`src/ui/services/onboarding.service.ts`) in the injector of the plugin.
   Every rule of the step lives in that service; the component only draws it and moves the focus.
-- The step stores the key provider turned off (`POST /providers`, or `PUT` when the row exists), tests one
-  message on the chosen model, then turns it on (`PUT { enabled: true }`) and sets it as the default. The chosen
-  model goes first and on, the others off. A refused model leaves the provider off and the next attempt is a
-  `PUT` of the same id. A CLI is chosen from `GET /cli`, turned on with `PUT /cli/:id { on: true }` to read its
-  models, and turned off on the way out when a key is chosen instead and this window turned it on; nothing starts
-  the program while its login waits for renewal.
+- The step tests one message on the chosen model with the values of the form (`POST /providers/test-model`,
+  saving nothing) before storing anything: a refused model stores nothing and no second provider is created. It
+  then stores the key provider turned off (`POST /providers`, or `PUT` when the row exists), turns it on
+  (`PUT { enabled: true }`) and sets it as the default. For a new provider the chosen model goes first and on,
+  the others off; for a provider that exists its records keep their names, limits and switches, the chosen one
+  turns on and newly listed ones are added off (`mergeProviderModels` and `withChosenModel` in shared, the rule
+  of Settings). A slow list never overwrites a field the person typed; a failed list is told and no provider is
+  created until it lists again. A CLI is chosen from `GET /cli`, turned on with `PUT /cli/:id { on: true }` to
+  read its models, and turned off on the way out when a key is chosen instead and this window turned it on (the
+  intention is noted before the call; an answer after the opening ended turns it off); nothing starts the
+  program while its login waits for renewal. Next waits while a CLI reads its models, and the key card stays
+  reachable by keyboard meanwhile. The step service is `providedIn: "root"` and its panel hooks load it with its
+  component. The step service loads with its component and reads the stored state at every opening (opening
+  number of `DcfHarnessOnboardingService`).
 - The typed key stays in the memory of the service alone (never a signal), goes only in the body of the test and
   of the save with `apiKeyOrigin`, and is dropped after Next finishes and when the window closes.
 - `ProviderModelsResult` carries `status` and `timedOut` so the screen says the reason of a refused listing in

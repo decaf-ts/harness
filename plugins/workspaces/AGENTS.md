@@ -19,9 +19,13 @@
   microphone, bottom part, and the two places of the session info box) are this plugin's; `WorkspacesPlugin` (`src/ui/plugin.ts`) registers them. The light entry is
   `@decaf-ts/harness-workspaces/ui/shell`, which imports no component.
 - `src/ui/components/onboarding/` is the first-workspace step of the onboarding window (`workspaces.onboarding`, slot
-  `onboarding.step`, order 30, `props.skippable: true`, hooks `complete`/`status`/`leave` in `src/ui/panels.ts`).
-  All rules live in `src/ui/services/onboarding.service.ts` (`DcfHarnessWorkspacesOnboardingService`, in the providers
-  of `WorkspacesPlugin`): the name follows the folder until typed, the work folder field stores
+  `onboarding.step`, order 30, `props.skippable: true`, hooks `complete`/`status`/`leave`/`closed` in `src/ui/panels.ts`,
+  loaded lazily with the component). All rules live in `src/ui/services/onboarding.service.ts`
+  (`DcfHarnessWorkspacesOnboardingService`, `providedIn: "root"`): it reads the stored mode and work folder again at
+  every opening (opening number of `DcfHarnessOnboardingService`), drops typed values and the created workspace when the
+  opening ends or the window is closed, ignores answers of an earlier opening, and asks the window to focus the field
+  with an error; the name takes the last part of a Windows or POSIX path; the folder browser lists the nearest existing
+  folder when a chosen path does not exist. The name follows the folder until typed, the work folder field stores
   `WorkspaceSettings.workFolder` (default `workdocs/ai`) before the mode in `sessionPermission`, "Create and start"
   creates the workspace and refreshes the page list, and a refused folder or work folder keeps the values and
   says why under the field; the step also draws the core `ngx-decaf-harness-home-row`. `src/ui/components/folder-browser/` is the shared server-side folder browser drawn inside
