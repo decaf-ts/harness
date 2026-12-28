@@ -309,6 +309,98 @@ describe("DcfHarnessGitWorktreesComponent", () => {
     expect(row.querySelector('[data-testid="worktrees-copy-path"] button')?.getAttribute("aria-label")).toContain("wt/fix");
   });
 
+  it("removes the owner's own worktree last when no registered workspace is the main checkout", async () => {
+    api.workspaceBaseline.mockReturnValue(
+      of({
+        items: [
+          workspaceView({ workspaceId: "wt-ws", title: "wt: feature", path: "/work/alpha/.harness/worktrees/feature" }),
+          workspaceView({ workspaceId: "made-ws", title: "fix-login", path: "/work/alpha/.harness/worktrees/fix" }),
+        ],
+        workspaceIds: ["wt-ws", "made-ws"],
+        archivedSessionIds: [],
+        pinnedSessionIds: [],
+        unreadSessionIds: [],
+      })
+    );
+    api.sessions.mockReturnValue(of([]));
+    transport["worktrees"].mockResolvedValue({
+      root: "/work/alpha",
+      worktrees: [
+        { path: "/work/alpha", branch: "main", head: "a", main: true, current: true, changes: 0, managed: false, ownCommits: 0 },
+        worktree("/work/alpha/.harness/worktrees/feature"),
+        worktree("/work/alpha/.harness/worktrees/fix"),
+      ],
+    });
+    const calls: string[] = [];
+    transport["removeWorktree"].mockImplementation(async (workspaceId: string, path: string) => {
+      calls.push(`${workspaceId}:${path.split("/").pop()}`);
+      return { ok: true };
+    });
+    fixture.componentInstance.ngOnInit();
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(byTestId("worktrees-group-wt-ws")).not.toBeNull());
+    await vi.waitFor(() =>
+      expect((byTestId("worktrees-remove-unused")!.querySelector("button") as HTMLButtonElement).disabled).toBe(false)
+    );
+    byTestId("worktrees-remove-unused")!.querySelector("button")!.click();
+    fixture.detectChanges();
+    byTestId("worktrees-unused-confirm")!.querySelector("button")!.click();
+    await vi.waitFor(() => expect(calls).toHaveLength(2));
+    expect(calls).toEqual(["wt-ws:fix", "wt-ws:feature"]);
+  });
+
+  it("asks again when a conversation appears between the question and the confirmation", async () => {
+    api.sessions.mockReturnValue(of([]));
+    await vi.waitFor(() => expect(all("worktrees-row")).toHaveLength(2));
+    let answers = 0;
+    presentModalConfirm.mockImplementation(async () => ({
+      present: async () => undefined,
+      onDidDismiss: async () => {
+        answers += 1;
+        if (answers === 1) {
+          api.sessions.mockReturnValue(
+            of([{ sessionId: "s2", title: "Fresh talk", workspaceId: "wt-ws", createdAt: NOW, updatedAt: NOW }])
+          );
+        }
+        return { role: "confirm" };
+      },
+    }));
+    const instant = vi.spyOn(TestBed.inject(TranslateService), "instant");
+    const row = all("worktrees-row").find((entry) => entry.getAttribute("data-path")?.endsWith("/feature"))!;
+    row.querySelector<HTMLElement>('[data-testid="worktrees-remove"] button')!.click();
+    await vi.waitFor(() =>
+      expect(transport["removeWorktree"]).toHaveBeenCalledWith("main", "/work/alpha/.harness/worktrees/feature", {})
+    );
+    expect(presentModalConfirm).toHaveBeenCalledTimes(2);
+    expect(presentModalConfirm.mock.calls[0][0].message).toBe("harness.git.worktrees.removeConfirmMessage");
+    expect(presentModalConfirm.mock.calls[1][0].message).toBe("harness.git.worktrees.removeConfirmWithConversation");
+    expect(instant).toHaveBeenCalledWith("harness.git.worktrees.removeConfirmWithConversation", {
+      branch: "wt/feature",
+      path: "/work/alpha/.harness/worktrees/feature",
+      conversation: "Fresh talk",
+    });
+  });
+
+  it("says when the conversations could not be read in the remove question", async () => {
+    api.sessions.mockReturnValue(throwError(() => new Error("offline")));
+    fixture.componentInstance.ngOnInit();
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(all("worktrees-row")).toHaveLength(2));
+    confirmOnce();
+    const instant = vi.spyOn(TestBed.inject(TranslateService), "instant");
+    const row = all("worktrees-row").find((entry) => entry.getAttribute("data-path")?.endsWith("/feature"))!;
+    row.querySelector<HTMLElement>('[data-testid="worktrees-remove"] button')!.click();
+    await vi.waitFor(() => expect(presentModalConfirm).toHaveBeenCalledOnce());
+    expect(presentModalConfirm.mock.calls[0][0].message).toBe("harness.git.worktrees.removeConfirmUnknownConversations");
+    expect(instant).toHaveBeenCalledWith("harness.git.worktrees.removeConfirmUnknownConversations", {
+      branch: "wt/feature",
+      path: "/work/alpha/.harness/worktrees/feature",
+    });
+    await vi.waitFor(() =>
+      expect(transport["removeWorktree"]).toHaveBeenCalledWith("main", "/work/alpha/.harness/worktrees/feature", {})
+    );
+  });
+
   it("asks again naming the losses before accepting them, and never forces without that answer", async () => {
     transport["removeWorktree"].mockResolvedValueOnce({
       ok: false,
