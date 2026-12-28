@@ -250,6 +250,12 @@ ngx-decaf-page:has([data-testid="workspace-chat"]) {
   }
 }
 
+// Onboarding route: the window covers the whole shell, so the page behind it must not scroll. WebKitGTK (the desktop
+// app) paints the scrollbar of that page over the window.
+ngx-decaf-page:has([data-testid="onboarding-window"]) ion-content {
+  --overflow: hidden;
+}
+
 /* Library surfaces on the app shell that class maps cannot reach: take the harness tokens. */
 app-root-shell ion-split-pane,
 app-root-shell ion-content {

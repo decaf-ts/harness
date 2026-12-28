@@ -142,8 +142,8 @@ design; update it with every token or menu change.
     `ThemeModeService`, passed to `provideDecafDarkMode`, dark first paint in `index.html`), holds when
     the system changes while the app runs, while a stored light, dark or `system` choice (stored
     explicitly) keeps its scheme; `color-scheme` follows the palette class on the root. The brand is the
-    same in every step (one line only by window size under 880 px) and the card top is aligned in every
-    step; on a window at least 640x900 the column is centred. Step services are held by
+    same in every step (one line only by window size under 880 px) and the column is centred in
+    the window at any size, in every step. Step services are held by
     `OnboardingStepScope` of their plugin injector and disposed when the plugin is off.
 
 ## Upstream reference
