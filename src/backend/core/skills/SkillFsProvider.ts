@@ -374,6 +374,8 @@ export class SkillFsProvider implements SkillProvider {
   private readonly extraProjectRoots?: () => Promise<string[]>;
   /** Last resolved extra project roots, used by the synchronous mutation check. */
   private resolvedExtraRoots: string[] = [];
+  /** Root list of the last watcher pass, to refresh only when it changed. */
+  private watchedRoots: string[] = [];
   private watchEnabled: boolean;
   private readonly debounceMs: number;
   private readonly watchers = new Map<string, FSWatcher>();
@@ -436,16 +438,41 @@ export class SkillFsProvider implements SkillProvider {
   }
 
   /**
-   * @description Re-resolve the dynamic project roots after a workspace or setting change
-   * @summary Starts watchers for the roots now present and schedules one
-   * change notification, so the catalog picks up a new workspace's work folder
-   * skills or a changed `workFolder` setting without a restart.
+   * @description Re-resolve the dynamic project roots after a setting change
+   * @summary Compares the full root list of every layer with the watched one;
+   * only when it changed does it start watchers for the roots now present and
+   * schedule one change notification. Watchers and ancestor watchers of roots
+   * that left the list are closed either way, so a changed `workFolder` leaves
+   * nothing behind.
    * @return {void}
    * @category Skills
    */
   refreshRoots(): void {
     if (this.disposed) return;
-    if (this.watchEnabled) void this.startWatchers();
+    void this.applyRoots();
+  }
+
+  private async applyRoots(): Promise<void> {
+    if (this.disposed) return;
+    const roots: string[] = [];
+    for (const layer of SKILL_LAYERS) {
+      for (const root of await this.rootsFor(layer)) {
+        if (!roots.includes(root)) roots.push(root);
+      }
+    }
+    const keep = new Set(roots);
+    for (const root of [...this.watchers.keys()]) {
+      if (!keep.has(root)) this.closeWatcher(root);
+    }
+    for (const root of [...this.ancestorWatchers.keys()]) {
+      if (!keep.has(root)) this.closeAncestor(root);
+    }
+    const changed =
+      roots.length !== this.watchedRoots.length ||
+      roots.some((root, index) => root !== this.watchedRoots[index]);
+    if (!changed) return;
+    this.watchedRoots = roots;
+    if (this.watchEnabled) await this.startWatchers();
     this.schedule();
   }
 
@@ -752,11 +779,21 @@ export class SkillFsProvider implements SkillProvider {
   }
 
   private async startWatchers(): Promise<void> {
+    const roots: string[] = [];
     for (const layer of SKILL_LAYERS) {
       for (const root of await this.rootsFor(layer)) {
-        void this.ensureWatched(root);
+        if (!roots.includes(root)) roots.push(root);
       }
     }
+    const keep = new Set(roots);
+    for (const root of [...this.watchers.keys()]) {
+      if (!keep.has(root)) this.closeWatcher(root);
+    }
+    for (const root of [...this.ancestorWatchers.keys()]) {
+      if (!keep.has(root)) this.closeAncestor(root);
+    }
+    this.watchedRoots = roots;
+    for (const root of roots) void this.ensureWatched(root);
   }
 
   /**

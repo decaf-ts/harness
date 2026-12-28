@@ -53,6 +53,8 @@ export const CREATOR_PLUGIN_ID = "creator";
 export interface CreatorBundleContext extends BackendPluginContext {
   /** Installed plugin package, present under the harness loader. */
   readonly plugin?: { readonly directory?: string };
+  /** Global folder of the harness resolved by the host (`HARNESS__HOME`, choice or default). */
+  readonly harnessHome?: string;
   /** Harness decaf context forwarded to skill providers. */
   readonly context?: unknown;
   /** Harness plugin loader, used by the creator console apply/rollback stages. */
@@ -233,6 +235,7 @@ async function registerConsole(
         decafContext: context.context,
         environment,
         settings: options.console,
+        harnessHome: context.harnessHome,
       })
       .catch((error: unknown) => {
         log.warn("Creator boot reconciliation failed", {

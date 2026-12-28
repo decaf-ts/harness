@@ -1,10 +1,9 @@
 import "reflect-metadata";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
-import { ExtraFailure, FilesConflictError, FilesNotFoundError } from "../../shared/errors";
+import { ExtraFailure, FilesConflictError, FilesError, FilesNotFoundError } from "../../shared/errors";
 import {
   FILES_EXTRA_MAX_BYTES,
   FILES_EXTRA_TIMEOUT_MS,
@@ -25,6 +24,8 @@ const MARKER = "INSTALLED.json";
 export interface FilesExtrasOptions {
   /** Install folder; default `<harness home>/externals/files`. */
   readonly directory?: string;
+  /** Harness home given by the host (`ctx.harnessHome`); used when `directory` is absent. */
+  readonly harnessHome?: string;
   readonly extras?: readonly FilesExtra[];
   readonly maxBytes?: number;
   readonly timeoutMs?: number;
@@ -38,9 +39,15 @@ interface Job {
 
 const sha256 = (bytes: Buffer): string => createHash("sha256").update(bytes).digest("hex");
 
-function defaultDirectory(env: NodeJS.ProcessEnv = process.env): string {
-  const home = env["HARNESS__HOME"]?.trim() || join(homedir(), ".decaf-harness");
-  return resolve(home.replace(/^~(?=$|\/)/, homedir()), "externals", "files");
+function defaultDirectory(harnessHome: string | undefined): string {
+  if (typeof harnessHome !== "string" || !harnessHome.trim()) {
+    throw new FilesError(
+      "The harness home is not configured for the files extras",
+      "FilesError",
+      500
+    );
+  }
+  return resolve(harnessHome.trim(), "externals", "files");
 }
 
 /**
@@ -212,7 +219,7 @@ export class FilesExtrasService extends Service {
   }
 
   private directory(): string {
-    return this.options.directory ?? defaultDirectory();
+    return this.options.directory ?? defaultDirectory(this.options.harnessHome);
   }
 
   private folder(extra: FilesExtra): string {

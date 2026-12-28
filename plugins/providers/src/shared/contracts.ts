@@ -10,6 +10,8 @@ import type { ProviderModelRecord } from "./models/CustomProviderModel";
  */
 export interface HarnessBundleContext {
   readonly pluginId?: string;
+  /** Global folder of the harness resolved by the host (`HARNESS__HOME`, choice or default). */
+  readonly harnessHome?: string;
   effect(disposer: () => void): void;
 }
 
@@ -295,6 +297,26 @@ export interface ProviderModelsRequest {
   id?: string;
   /** Key typed in the form; used for this one request and never kept. */
   apiKey?: string;
+  credentialRef?: string;
+}
+
+/**
+ * @description Request to send one minimal message to a model with the values of the form
+ * @summary The address, protocol and key are the ones typed in the form, saved or not. `id` names
+ * a saved provider, whose stored credential is used only while `baseUrl` is the address it was
+ * saved with. Nothing is stored.
+ * @interface ProviderModelTestRequest
+ * @category Providers
+ */
+export interface ProviderModelTestRequest {
+  model: string;
+  baseUrl: string;
+  protocol?: string;
+  id?: string;
+  /** Key typed in the form; used for this one request and never kept. */
+  apiKey?: string;
+  /** Address `apiKey` was typed for. */
+  apiKeyOrigin?: string;
   credentialRef?: string;
 }
 

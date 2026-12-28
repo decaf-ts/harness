@@ -1,4 +1,4 @@
-import { homedir } from "node:os";
+import { tmpdir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 import { LoggedEnvironment } from "@decaf-ts/logging";
 
@@ -113,24 +113,29 @@ function expandHome(value: string): string {
 /**
  * @description Resolves the confined creator sandbox root directory
  * @param {NodeJS.ProcessEnv} [environment] Environment providing overrides.
+ * @param {string} [harnessHome] Global harness folder given by the host (`ctx.harnessHome`).
  * @return {string} absolute sandbox root path.
  * @function creatorSandboxRoot
  * @memberOf module:harness-creator
  * @category Plugins
  */
 export function creatorSandboxRoot(
-  environment: NodeJS.ProcessEnv = process.env
+  environment: NodeJS.ProcessEnv = process.env,
+  harnessHome?: string
 ): string {
   const override = environment.CREATOR__CONSOLE__SANDBOX_ROOT?.trim();
   if (override) {
     const expanded = expandHome(override);
     return isAbsolute(expanded) ? expanded : resolve(expanded);
   }
-  const rawHome = environment.HARNESS__HOME?.trim();
-  const home = rawHome
-    ? expandHome(rawHome)
-    : join(homedir(), ".decaf-harness");
-  return join(isAbsolute(home) ? home : resolve(home), "creator-sandbox");
+  if (typeof harnessHome === "string" && harnessHome.trim()) {
+    const expanded = expandHome(harnessHome.trim());
+    return join(
+      isAbsolute(expanded) ? expanded : resolve(expanded),
+      "creator-sandbox"
+    );
+  }
+  return join(tmpdir(), "harness-creator-sandbox");
 }
 
 function envBoolean(value: string | undefined, fallback: boolean): boolean {
@@ -162,7 +167,8 @@ function envNumber(value: string | undefined, fallback: number): number {
  */
 export function resolveCreatorConsoleSettings(
   environment: NodeJS.ProcessEnv = process.env,
-  overrides: Partial<CreatorConsoleSettings> = {}
+  overrides: Partial<CreatorConsoleSettings> = {},
+  harnessHome?: string
 ): CreatorConsoleSettings {
   const defaults = CreatorEnvironment.creator.console;
   const env = environment ?? {};
@@ -176,7 +182,7 @@ export function resolveCreatorConsoleSettings(
           const expanded = expandHome(configuredRoot.trim());
           return isAbsolute(expanded) ? expanded : resolve(expanded);
         })()
-      : creatorSandboxRoot(env);
+      : creatorSandboxRoot(env, harnessHome);
   const configuredSourceRoots =
     overrides.sourceRoots !== undefined
       ? overrides.sourceRoots

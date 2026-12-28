@@ -66,19 +66,22 @@ function positive(value: string | undefined, fallback: number): number {
 
 /**
  * @description Resolve the browser backend configuration.
- * @summary Folders default to `browser` and `externals` inside the harness home, which is
- * `HARNESS__HOME` or `~/.decaf-harness`. An invalid number falls back to its default.
+ * @summary Folders default to `browser` and `externals` inside the harness home
+ * given by the host (`ctx.harnessHome`). An invalid number falls back to its default.
  * @param {NodeJS.ProcessEnv} [env=process.env] - environment to read.
  * @param {string} [home] - user home folder.
+ * @param {string} [harnessHome] - global harness folder given by the host (`ctx.harnessHome`).
  * @returns {IBrowserConfig} resolved configuration.
  * @function resolveBrowserConfig
  */
-export function resolveBrowserConfig(env: NodeJS.ProcessEnv = process.env, home: string = homedir()): IBrowserConfig {
-  const harnessHome = expandHome(text(env["HARNESS__HOME"], join(home, ".decaf-harness")), home);
+export function resolveBrowserConfig(env: NodeJS.ProcessEnv = process.env, home: string = homedir(), harnessHome?: string): IBrowserConfig {
+  const homeRoot = typeof harnessHome === "string" && harnessHome.trim()
+    ? expandHome(harnessHome.trim(), home)
+    : "";
   const executablePath = text(env["BROWSER__EXECUTABLE_PATH"], DEFAULTS.executablePath);
   return {
-    dataDir: expandHome(text(env["BROWSER__DATA_DIR"], join(harnessHome, "browser")), home),
-    externalsDir: expandHome(text(env["BROWSER__EXTERNALS_DIR"], join(harnessHome, "externals")), home),
+    dataDir: expandHome(text(env["BROWSER__DATA_DIR"], homeRoot ? join(homeRoot, "browser") : ""), home),
+    externalsDir: expandHome(text(env["BROWSER__EXTERNALS_DIR"], homeRoot ? join(homeRoot, "externals") : ""), home),
     allowedLoopback: text(env["BROWSER__ALLOWED_LOOPBACK"], DEFAULTS.allowedLoopback),
     maxViews: positive(env["BROWSER__MAX_VIEWS"], DEFAULTS.maxViews),
     graceMs: positive(env["BROWSER__GRACE_MS"], DEFAULTS.graceMs),

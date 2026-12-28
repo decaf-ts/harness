@@ -147,7 +147,7 @@ describe("the work folder of a workspace", () => {
     expect(existsSync(join(location.absolute, "plan.md"))).toBe(true);
   });
 
-  it("resolves the workspace roots and their skill roots without repeats", async () => {
+  it("resolves only the given workspace roots, never the registered workspaces", async () => {
     const first = await workspace();
     const second = await workspace();
     storedWorkFolder("docs");
@@ -161,14 +161,45 @@ describe("the work folder of a workspace", () => {
       throw new Error(`no service ${key}`);
     });
     restore.push(() => spy.mockRestore());
-    expect(await workFolderPaths([first])).toEqual([
-      join(first, "docs"),
-      join(second, "docs"),
-    ]);
-    expect(await workFolderSkillRoots([first])).toEqual([
-      join(first, "docs", "skills"),
-      join(second, "docs", "skills"),
-    ]);
+    expect(await workFolderPaths([first, first])).toEqual([join(first, "docs")]);
+    expect(await workFolderSkillRoots(first)).toEqual([join(first, "docs", "skills")]);
+  });
+
+  it("H4 takes work-folder skills only from the server root, like .harness/skills", async () => {
+    const server = await workspace();
+    const other = await workspace();
+    storedWorkFolder("workdocs/ai");
+    const write = async (root: string, name: string, text: string): Promise<void> => {
+      const dir = join(root, "workdocs", "ai", "skills", name);
+      await mkdir(dir, { recursive: true });
+      await writeFile(join(dir, "SKILL.md"), `---\nname: ${name}\ndescription: ${name} skill\n---\n\n${text}\n`, "utf8");
+    };
+    await write(server, "server-skill", "SERVER OWN");
+    await write(other, "other-skill", "OTHER WORKSPACE");
+    const spy = vi.spyOn(Service, "get").mockImplementation((key: string) => {
+      if (key === "harness-workspace-settings") return { get: async () => ({ workFolder: "workdocs/ai" }) } as never;
+      if (key === "harness-workspace-registry") {
+        return { list: async () => [{ path: server }, { path: other }] } as never;
+      }
+      throw new Error(`no service ${key}`);
+    });
+    restore.push(() => spy.mockRestore());
+    const provider = new SkillFsProvider({
+      workspaceRoot: server,
+      watch: false,
+      userRoots: [],
+      userAgentRoots: [],
+      extraProjectRoots: () => workFolderSkillRoots(server),
+    });
+    const registry = new SkillRegistryService();
+    const dispose = registry.registerProvider(provider);
+    try {
+      const snapshot = await registry.snapshot();
+      expect(snapshot.skills.map((skill) => skill.name)).toEqual(["server-skill"]);
+      await expect(registry.load("other-skill")).rejects.toThrow();
+    } finally {
+      dispose();
+    }
   });
 
   it("normalises a stored value and falls back to the default for an invalid one", () => {

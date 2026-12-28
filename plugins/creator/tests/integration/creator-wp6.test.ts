@@ -635,20 +635,27 @@ describe("creator WP6 pipeline", () => {
     }
   });
 
-  it("defaults the sandbox root under HARNESS__HOME and supports env overrides", () => {
+  it("defaults the sandbox root under the harness home given by the host and supports env overrides", () => {
     expect(
-      creatorSandboxRoot({ HARNESS__HOME: "/tmp/harness-home" })
+      creatorSandboxRoot({ HARNESS__HOME: "/tmp/ignored" }, "/tmp/harness-home")
     ).toBe("/tmp/harness-home/creator-sandbox");
     expect(
-      creatorSandboxRoot({
-        HARNESS__HOME: "/tmp/harness-home",
-        CREATOR__CONSOLE__SANDBOX_ROOT: "/tmp/explicit",
-      })
+      creatorSandboxRoot(
+        {
+          HARNESS__HOME: "/tmp/ignored",
+          CREATOR__CONSOLE__SANDBOX_ROOT: "/tmp/explicit",
+        },
+        "/tmp/harness-home"
+      )
     ).toBe("/tmp/explicit");
-    const settings = resolveCreatorConsoleSettings({
-      HARNESS__HOME: "/tmp/harness-home",
-      CREATOR__CONSOLE__BUILD_TIMEOUT_MS: "1234",
-    });
+    const settings = resolveCreatorConsoleSettings(
+      {
+        HARNESS__HOME: "/tmp/ignored",
+        CREATOR__CONSOLE__BUILD_TIMEOUT_MS: "1234",
+      },
+      {},
+      "/tmp/harness-home"
+    );
     expect(settings.sandboxRoot).toBe("/tmp/harness-home/creator-sandbox");
     expect(settings.buildTimeoutMs).toBe(1234);
     expect(settings.allowDependencyInstall).toBe(false);

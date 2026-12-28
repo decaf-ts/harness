@@ -10,6 +10,7 @@
  */
 import { join, resolve } from "node:path";
 import { Service, type MaybeContextualArg } from "@decaf-ts/core";
+import { findSkillProjectRoot } from "../skills/SkillFsProvider";
 
 /**
  * @description Default relative work folder of a workspace
@@ -45,10 +46,6 @@ export interface WorkFolderLocation {
 
 interface WorkspaceSettingsReader {
   get(...args: MaybeContextualArg<any>[]): Promise<{ workFolder?: unknown }>;
-}
-
-interface WorkspaceLister {
-  list(...args: MaybeContextualArg<any>[]): Promise<Array<{ path?: string }>>;
 }
 
 /**
@@ -123,57 +120,51 @@ export function workFolderPromptLine(location: WorkFolderLocation): string {
 }
 
 /**
- * @description Resolve every workspace root used for work-folder skills
- * @summary Combines the extra roots given by the caller (the server workspace
- * root) with the registered workspaces and resolves each work folder.
- * @param {readonly string[]} [extraRoots] - roots added before the registry.
+ * @description Resolve the work folders of the given workspace roots
+ * @summary Resolves each root through {@link resolveWorkFolder}; only the
+ * roots given are used, never the list of registered workspaces.
+ * @param {readonly string[]} [roots] - workspace roots to resolve.
  * @param {...MaybeContextualArg<any>} args - trailing contextual arguments.
  * @return {Promise<string[]>} absolute work folder paths, without repeats.
  * @function workFolderPaths
  * @category Workspace
  */
 export async function workFolderPaths(
-  extraRoots: readonly string[] = [],
+  roots: readonly string[] = [],
   ...args: MaybeContextualArg<any>[]
 ): Promise<string[]> {
-  const roots: string[] = [];
-  const add = (root: unknown): void => {
-    if (typeof root !== "string" || !root.trim()) return;
-    const absolute = resolve(root);
-    if (!roots.includes(absolute)) roots.push(absolute);
-  };
-  for (const root of extraRoots) add(root);
-  try {
-    const registry = Service.get<WorkspaceLister & Service>(
-      "harness-workspace-registry"
-    );
-    for (const view of await registry.list(...args)) add(view?.path);
-  } catch {
-    // No registry: the extra roots are the whole list.
-  }
   const folders: string[] = [];
   for (const root of roots) {
-    const location = await resolveWorkFolder(root, ...args);
+    if (typeof root !== "string" || !root.trim()) continue;
+    const location = await resolveWorkFolder(resolve(root), ...args);
     if (!folders.includes(location.absolute)) folders.push(location.absolute);
   }
   return folders;
 }
 
 /**
- * @description Resolve the project skill roots of every work folder
- * @summary `<workspace>/<workFolder>/skills` per workspace, discovered in the
- * `project` skill layer like `<workspace>/.harness/skills`.
- * @param {readonly string[]} [extraRoots] - roots added before the registry.
+ * @description Resolve the project skill roots of one workspace's work folder
+ * @summary Same trust and scope as `<workspace>/.harness/skills`: the work
+ * folder skills of the server workspace root and, when it differs, of its
+ * nearest `.git` project root, discovered in the `project` layer. No skill of
+ * another registered workspace enters the catalog.
+ * @param {string} workspaceRoot - workspace root of the server.
  * @param {...MaybeContextualArg<any>} args - trailing contextual arguments.
  * @return {Promise<string[]>} absolute skill root paths, without repeats.
  * @function workFolderSkillRoots
  * @category Workspace
  */
 export async function workFolderSkillRoots(
-  extraRoots: readonly string[] = [],
+  workspaceRoot: string,
   ...args: MaybeContextualArg<any>[]
 ): Promise<string[]> {
-  return (await workFolderPaths(extraRoots, ...args)).map((folder) =>
-    join(folder, "skills")
-  );
+  const absoluteRoot = resolve(workspaceRoot);
+  const location = await resolveWorkFolder(absoluteRoot, ...args);
+  const projectRoot = findSkillProjectRoot(absoluteRoot);
+  const roots = [join(location.absolute, "skills")];
+  if (projectRoot !== absoluteRoot) {
+    const projectSkills = join(projectRoot, ...location.relative.split("/"), "skills");
+    if (!roots.includes(projectSkills)) roots.push(projectSkills);
+  }
+  return roots;
 }

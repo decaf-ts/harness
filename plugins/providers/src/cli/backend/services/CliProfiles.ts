@@ -2,7 +2,6 @@ import { ModelService } from "@decaf-ts/core";
 import { NotFoundError } from "@decaf-ts/db-decorators";
 import { randomBytes } from "node:crypto";
 import { chmod, mkdir, realpath, rm } from "node:fs/promises";
-import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import {
   ProviderConflictError,
@@ -47,12 +46,6 @@ export interface CliProfileUse {
 
 /** The part of a state that is kept with the profile. */
 type LastState = Pick<CliStatus, "signedIn" | "account" | "organization" | "plan">;
-
-/** The home folder of the harness, by the same rule as the core. */
-function harnessHome(): string {
-  const home = process.env["HARNESS__HOME"]?.trim() || "~/.decaf-harness";
-  return resolve(home.replace(/^~(?=$|[\\/])/, () => homedir()));
-}
 
 /** The name as it is kept. A name is only shown: it is never part of a path. */
 function profileName(value: unknown): string {
@@ -125,6 +118,17 @@ export class CliProfiles {
   private stamp = 0;
 
   constructor(private readonly host: CliService) {}
+
+  /** The harness home given by the host; the profile folders live under it. */
+  private harnessHome(): string {
+    const home = this.host.deps.harnessHome;
+    if (typeof home !== "string" || !home.trim()) {
+      throw new ProviderConflictError(
+        "The harness home is not configured for the CLI profiles"
+      );
+    }
+    return resolve(home.trim());
+  }
 
   private repo(): ModelService<CliProfile> {
     return ModelService.forModel<CliProfile, ModelService<CliProfile>>(CliProfile);
@@ -513,7 +517,7 @@ export class CliProfiles {
   }
 
   private folder(cli: string, profile: string): string {
-    return join(harnessHome(), "cli", cli, profile);
+    return join(this.harnessHome(), "cli", cli, profile);
   }
 
   /**

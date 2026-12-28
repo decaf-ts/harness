@@ -121,11 +121,7 @@ export async function activateBrowser(
 ): Promise<void> {
   const config =
     options.config ??
-    resolveBrowserConfig(
-      ctx.harnessHome
-        ? { ...process.env, HARNESS__HOME: ctx.harnessHome }
-        : process.env
-    );
+    resolveBrowserConfig(process.env, undefined, ctx.harnessHome);
   const settings = Service.get<BrowserSettingsService>("harness-browser-settings");
   const chrome = Service.get<ChromeResolverService>("harness-browser-chrome");
   const runtime = Service.get<BrowserRuntimeService>("harness-browser-runtime");

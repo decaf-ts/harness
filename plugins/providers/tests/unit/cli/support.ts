@@ -72,6 +72,7 @@ export async function openBench(
   const note = (message: string, meta?: object) =>
     void log.push({ message, meta: meta as Record<string, unknown> });
   const deps: CliDependencies = {
+    harnessHome: join(root, "harness"),
     llm: llm as never,
     llmCore: llmCore as unknown as LlmCore,
     registerLlmProvider: (contribution) => llm.registerProvider(contribution as never),

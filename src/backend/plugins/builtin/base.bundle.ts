@@ -129,7 +129,6 @@ import { registerSubagentArchiveAdmission } from "../../core/subagent/archiveAdm
 import { registerSessionArchiveAdmission } from "../../core/session/archiveAdmission";
 import { sessionSecrets } from "../../core/interaction/SessionSecretService";
 import {
-  WORKSPACE_REGISTRY_CHANNEL,
   WORKSPACE_SESSION_ARCHIVED_CHANNEL,
   WorkspaceRegistry,
 } from "../../core/workspace/WorkspaceRegistry";
@@ -148,6 +147,7 @@ import {
   resolveToolGuardMode,
   resolveHarnessHome,
 } from "../../core/config";
+import { harnessHomeConfigDir } from "../../core/home/locations";
 import { HarnessError } from "../../../shared/errors";
 import { registerHarnessInspectTool } from "../tools/harness-inspect.tool";
 
@@ -641,6 +641,7 @@ export const baseBundle: HarnessBundle = {
         workspaceRoot,
         protectedRoots: [
           harnessHome,
+          harnessHomeConfigDir(),
           ...(isPathInside(workspaceRoot, attachmentBlobRoot)
             ? [attachmentBlobRoot]
             : []),
@@ -841,23 +842,9 @@ export const baseBundle: HarnessBundle = {
     const provider = new SkillFsProvider({
       workspaceRoot,
       watch: true,
-      extraProjectRoots: () => workFolderSkillRoots([workspaceRoot]),
+      extraProjectRoots: () => workFolderSkillRoots(workspaceRoot),
     });
     ctx.effect(ctx.skills.registerProvider(provider, ctx.context));
-    ctx.effect(
-      ctx.bus.register(
-        WORKSPACE_REGISTRY_CHANNEL,
-        "emit",
-        (frame: { type?: unknown } | null | undefined) => {
-          // Only workspace add/remove change the work-folder roots; `index`
-          // frames come from reading the list and would loop with discovery.
-          if (frame?.type === "upsert" || frame?.type === "remove") {
-            provider.refreshRoots();
-          }
-        },
-        ctx.context
-      )
-    );
     ctx.effect(
       ctx.bus.register(
         WORKSPACE_SETTINGS_CHANNEL,

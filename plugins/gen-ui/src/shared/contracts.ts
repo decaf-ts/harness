@@ -178,6 +178,8 @@ export interface GenuiBundleContext {
   readonly skills: GenuiSkillService;
   /** Installed plugin metadata. */
   readonly plugin: GenuiInstalledPlugin;
+  /** Global folder of the harness resolved by the host (`HARNESS__HOME`, choice or default). */
+  readonly harnessHome?: string;
   /** Collects a reversible effect for this registration. */
   effect(disposer: () => void): void;
   /** Adds a Nest controller to the generated HTTP surface. */

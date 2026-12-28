@@ -55,6 +55,7 @@ export async function registerCliBackend(
   await service.attach(
     {
       pluginId: ctx.pluginId ?? "providers",
+      ...(ctx.harnessHome ? { harnessHome: ctx.harnessHome } : {}),
       ...(backend.llm ? { llm: backend.llm } : {}),
       ...(backend.llmCore ? { llmCore: backend.llmCore as LlmCore } : {}),
       ...(backend.secrets ? { secrets: backend.secrets } : {}),
