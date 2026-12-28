@@ -59,7 +59,7 @@ The statuses it gives are `running` (only from `resume`), `awaiting_human`, `suc
 
 **Who calls it**
 - `routeToWorkflow`, when there is a `flow` and `request.wait` is not `true`: inside `serializeTask`, with the task read again, after every validation of today and the answer `linked`. It answers the same `TaskRouteView`, with `runStatus` `running`: the run is not waited for any more. `wait: true`, or no flow, keeps the path of today, and that card does not move by itself.
-- `start` of a task with a `workflowId` and no agent, so also `retry` and a drag to "In progress": always a new run, from the first block. `next()` takes such a task as one with an agent.
+- `start` of a task with a `workflowId` and no agent, so also `retry` and a drag to "In progress": always a new run, from the first block. `next()` takes such a task as one with an agent, and so does `ready` of `TaskGraphNode` (slice 15), so that "Run now" and the reason beside it are right.
 - `tell` for a task with a `workflowId`: there is no conversation to continue, so the row is in the thread and a new run starts, whose input has it. This is what "Ask for changes" does. `message` only stores the row, and the next run has it.
 
 **The state of a run** arrives by `onRunState`. The listener returns at once; with a `taskId` it enters the queue of that task and reads it. A task with another `runId`, with no holder, or ended → nothing: this also makes an end count once.
