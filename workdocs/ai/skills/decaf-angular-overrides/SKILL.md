@@ -68,6 +68,28 @@ Owned by the renderer and page skills; the short map:
 - Route `handlers: { ... }` merge after the model's `@uihandlers` and win per key.
 - Recipes: `decaf-angular-pages` (`model-template.md` §5, `modal-template.md` §5),
   `decaf-angular-renderer` (`references/handler-driven-state.md`).
+- A handler key that repeats an output name is also picked up by the engine's node-event dispatch
+  (the emitted output key finds the callback in the node registries, runs bound to the node and
+  consumes the emission). When the component also calls that key itself, it runs twice with different
+  signatures. Use a key that is not an output name.
+- Handler classes are resolved by the engine only (model, route, `ngx-decaf-renderer [handlers]`). In a component
+  placed in your own template, `[handlers]` takes plain functions.
+- **A handler that may hold the flow** answers a question of the component (wizard `pageChange`): only `false`, a
+  rejection or a synchronous throw holds; anything else, `undefined` included, goes on. The component waits for a
+  promise, blocks its own controls and only logs an error, so the handler shows the message and does not await it.
+  It can run again for the same step: save with an upsert. Outputs (`pageEvent`) only inform; they hold nothing.
+
+### Extending `ngx-decaf-crud-wizard` without copying it
+
+The wizard is the reference for extending a library component by API; its README holds the full
+contract. No fork, no subclass:
+
+| Need | Use |
+| --- | --- |
+| Follow the flow | `(pageEvent)` — `{ page, total, data, completed, direction }`: `completed: true` for a valid page completed by Next (before any move), `completed: false` for the page shown after Next or Back. `submitEvent` keeps its merged flat payload |
+| Hold a page (async gate) | `handlers: { pageChange: (event) => boolean \| void \| Promise<boolean \| void> }` (`CRUD_WIZARD_PAGE_CHANGE_HANDLER`), template `[handlers]`, `@uihandlers` or route `handlers`. Only `false`, a rejection or a sync throw holds the page; a pending promise puts the wizard in its busy state; a sync answer keeps the move synchronous |
+| Extra actions in the button row | direct children marked `wizardActions`, projected between Back and Next (paginated mode only, no wrapper). Wizard rendered from a model: the content of `ngx-decaf-renderer`, attribute not needed. Ready block in the library repository: `skills/decaf-angular-ui/blocks/wizard-with-save-gate` |
+| Labels and look | `locale` translation prefix (`.previous`, `.next`, `.submit`, `.cancel`, `.saving`) and the `theme` input |
 
 ## 4. Class extension + swap
 
@@ -116,9 +138,10 @@ Keep the `protected readonly host` constructor parameter: the provider's type co
 
 ## 5. Sizing tokens (CSS)
 
-- Control size: set `--dcf-control-height` on `:root` or any container; the subtree resizes.
+- Control size: set `--dcf-control-height` on `:root` or any container; the subtree resizes, including sub-elements (checkbox box, chevrons, clear buttons, close buttons) that derive as fractions of it. Touch minimums are floors over it.
 - Font size: set `--dcf-font-size` on `:root` only; `--text-xs`..`--text-xl` re-derive. A consumer `@theme` override of `--text-*` loses to the library's unlayered `:root` values; a scoped font change must set `--text-*` on that scope.
-- Repeat `@media (max-width: 767.98px), (pointer: coarse)` in the override, or the touch size (44px / 16px) is lost.
+- Repeat `@media (pointer: coarse)` in the override, or the touch size (42px / 16px; the 42px is the `--dcf-size-touch` token, override that one token to move every touch size, never redefine it per library) is lost.
+- Side menu colours: `--dcf-menu-background`, `--dcf-menu-text`, `--dcf-menu-hover`, `--dcf-menu-active` on `:root` or any ancestor (read where used). Widths: `--dcf-sidebar-width-expanded` (240px open), `--dcf-sidebar-width` (48px rail, imenu) and `--dcf-sidebar-width-mobile` (288px drawer, imenu) on `:root` or above the split pane, because the page margin and the Ion menu `--width` read them; the plain `ngx-decaf-menu` keeps its 90px rail. Details: `decaf-angular-styling/references/menu-theming.md`. Shell inset mode (`ShellModel.inset`): `--dcf-shell-inset-gap` (0.5rem), `--dcf-shell-inset-radius` (0.5rem) and `--dcf-shell-inset-frame-color` (light gray-50, dark gray-950) on `:root` or above the split pane; `--dcf-menu-background` still wins for the menu.
 
 ## Rules
 

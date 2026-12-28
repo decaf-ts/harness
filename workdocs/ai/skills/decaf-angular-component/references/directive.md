@@ -55,6 +55,6 @@ export class Dcf<Name>Directive {
 
 - Class `Dcf<Name>Directive`; selector prefix `ngx-decaf-` for attribute directives. Interfaces and types without `Dcf`.
 - No `@Dynamic()`: directives are not rendered by tag, so they are never registered in the engine nor listed in `ngxProviders`. Consumers add them to `imports`.
-- Accessibility: a directive that changes semantics sets the ARIA attributes itself (tooltip sets `aria-label` / `aria-describedby`); unique ids from a sequence or `uid()`, never static.
+- Accessibility: a directive that changes semantics sets the ARIA attributes itself (tooltip sets `aria-label` / `aria-describedby` and writes a `role` only when it names a host that has none: `img` for text-level hosts and icons, `group` for wrappers and custom elements; `announce: false` leaves the host untouched); unique ids from a sequence or `uid()`, never static.
 - No user-visible hardcoded text: i18n keys.
 - Same naming, shared-first reuse and test rules as components: [`../SKILL.md`](../SKILL.md).

@@ -61,11 +61,12 @@ export class App<Name>Component extends DcfBaseDirective {
 The component registers when its module is evaluated. List it ONCE, in the `static ngxProviders` of the route model that renders it by tag:
 
 ```ts
-import { App<Name>Component } from '../components/<name>/<name>.component';
+// src/app/pages/<page>/<Page>Page.ts
+import { App<Name>Component } from '../../components/<name>/<name>.component';
 
 @uilayout('ngx-decaf-section', true)
 @model()
-export class <Page>PageModel extends Model {
+export class <Page>Page extends Model {
   static ngxProviders = [App<Name>Component];
 
   @uielement('app-<name>', { option: true })

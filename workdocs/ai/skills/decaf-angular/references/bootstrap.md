@@ -53,10 +53,10 @@ export class AppComponent {
 }
 ```
 
-`ShellModel` props: `menu` (`when` media query, `glassEffect`, `fixedOnly`, `filterHandler`), `header`
+`ShellModel` props: `inset` (`false` default; `true` draws the page as an inset panel on the desktop split pane — frame `--dcf-shell-inset-frame-color`, gap `--dcf-shell-inset-gap`, radius `--dcf-shell-inset-radius`; below the breakpoint it does not exist), `menu` (`when` media query, `glassEffect`, `fixedOnly`, `hoverable` (default `true`; `false` = open/closed only, starts open), `collapseButtonPosition` (`'inline'` default | `'below'`), `borders` (`'all'` default | `'none'` | `'top'` | `'bottom'`; inline resolves `all` to `bottom`), `filterHandler`), `header`
 (`showSearch`, `showThemeButton`, `showLangButton: false | 'icon' | 'full'`, `searchBreakpoint`, `mobileOnly`),
-`logo` (`title`, `subtitle`, `iconSrc`, `logoSrc`, `logoSrcDark`, `logoWidth`, `logoHeight`, `iconSize`, `alt`).
-Without `[model]` the shell uses the defaults (demo: `<ngx-decaf-shell></ngx-decaf-shell>`). Routes with
+`logo` (`title`, `subtitle`, `iconSrc`, `logoSrc`, `logoSrcDark`, `logoWidth`, `logoHeight`, `iconSize`, `alt`). Path fields are optional: an absent path falls back to the `logo` of `provideDecafEnvironment` (`icon`, `src`, `srcDark` then `src`) and then the built-in Decaf assets.
+Without `[model]` the shell uses the defaults; the demo passes `new ShellModel({ inset: true, menu: new ShellMenu({ hoverable: false }) })`. Routes with
 `showMenu: false` / `showHeader: false` hide the chrome (login screens).
 
 ## 4. Styles (`angular.json` `build.options.styles`, in this order)

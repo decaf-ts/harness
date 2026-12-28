@@ -1,6 +1,6 @@
 ---
 name: decaf-angular
-description: 'ENTRY POINT for any work with Decaf in Angular (@decaf-ts/for-angular). Use it FIRST, before anything else, whenever the user asks to create or change anything in an Angular app that uses Decaf, even in a short prompt: "create a page", "create a page for X", "new page", "new screen", "add a screen for X", "create a component", "create a directive", "create a form", "create a model", "create a CRUD", "create a service", "create a pipe", "create a handler", "add a route", "add it to the menu", "protect the route", "how do I use component X". Default for everything is the Decaf pattern (a page is a Decaf page model: model + handler + route, no page class); Ionic only when the user literally says Ionic. Holds the request → skill → folder table, where each component README lives, bootstrap providers, styles order, component map, registration, theming, i18n and verification. Do NOT use for migrating an app from the legacy API (decaf-angular-consumer-migration).'
+description: 'ENTRY POINT for any work with Decaf in Angular (@decaf-ts/for-angular). Use it FIRST, before anything else, whenever the user asks to create or change anything in an Angular app that uses Decaf, even in a short prompt: "create a page", "create a page for X", "new page", "new screen", "add a screen for X", "create a component", "create a directive", "create a form", "create a model", "create a CRUD", "create a service", "create a pipe", "create a handler", "add a route", "add it to the menu", "protect the route", "how do I use component X". Default for everything is the Decaf pattern (a page is a Decaf page model in src/app/pages/<name>/<Name>Page.ts + handler + route, no Angular page class); Ionic only when the user literally says Ionic. Holds the request → skill → folder table, where each component README lives, bootstrap providers, styles order, component map, registration, theming, i18n and verification. Do NOT use for migrating an app from the legacy API (decaf-angular-consumer-migration).'
 ---
 
 # decaf-angular
@@ -15,7 +15,7 @@ Short requests are complete requests. "Create a dog breeds page", "create an ava
 
 | User asks for | Build (default) | Files go in | Skill |
 | --- | --- | --- | --- |
-| a page / tela / screen | Decaf page model: model + route, no page class | `src/app/models/<Name>PageModel.ts`, behavior in `src/app/handlers/<Name>Handler.ts`, route in `src/app/AppRoutes.ts`, strings in `src/assets/i18n/en.json` + `pt.json` | `decaf-angular-pages` → `references/page-types.md` (type A) |
+| a page / tela / screen | Decaf page model: model + route, no Angular page class | `src/app/pages/<name>/<Name>Page.ts` (class `<Name>Page`), behavior in `src/app/handlers/<Name>Handler.ts`, route in `src/app/AppRoutes.ts`, strings in `src/assets/i18n/en.json` + `pt.json` | `decaf-angular-pages` → `references/page-types.md` (type A) |
 | an Ionic page (said explicitly, or a page with very complex logic / heavy customization) | Ionic page class | `src/app/pages/<name>/<name>.page.{ts,html,scss}` | `decaf-angular-pages` → `references/page-types.md` (type B) |
 | a form / formulário | Decaf model without repository (no primary-key decorator) | `src/app/forms/<Name>Form.ts` + submit handler in `src/app/handlers/` | `decaf-angular-pages` → `references/form-template.md` |
 | a model / entity / CRUD | Decaf model (has a primary-key decorator), list + CRUD route | `src/app/models/<Name>Model.ts` | `decaf-angular-pages` → `references/model-template.md` |
@@ -25,14 +25,14 @@ Short requests are complete requests. "Create a dog breeds page", "create an ava
 | a service | Decaf service (`Ngx<Name>Service` style of the folder) | `src/lib/services/<name>/`; app service: `src/app/services/` | app service: `references/app-component-template.md`; library service: `decaf-angular-component` |
 | a pipe | Decaf pipe | `src/lib/pipes/<name>/` | `decaf-angular-component` |
 | a handler / action / behavior | `NgxEventHandler` subclass | `src/app/handlers/<Name>Handler.ts` | `decaf-angular-renderer` → `references/handler-driven-state.md` |
-| a route / menu entry / guard | `@uipage` field / `@uiguard` | `src/app/AppRoutes.ts` | `decaf-angular-pages` → `references/route-declaration-variants.md`; guards: `decaf-angular-route-access` |
+| a route / menu entry / guard | `@uipage` field / `@uiguard` (recommended for access rules: it is the decorator meant for access and keeps access in one place) | `src/app/AppRoutes.ts` | `decaf-angular-pages` → `references/route-declaration-variants.md`; guards: `decaf-angular-route-access` |
 | styles / visual change | Tailwind + tokens | in the component | `decaf-angular-styling` |
-| a story | Storybook story | `src/stories/` | `decaf-angular-storybook` |
+| a story | Storybook story | beside its component (in `src/stories/` only `configure`, `form-elements-gallery`, `dashboard.page`, `model-builder.page`) | `decaf-angular-storybook` |
 | a test | Vitest spec beside the file | `<file>.spec.ts` | `decaf-angular-testing` |
 
 Model vs form: A form is a model without a repository (no primary-key decorator): same `@model()` and decorators, lives in `src/app/forms/`. A model has a repository and a primary-key decorator, lives in `src/app/models/`.
 
-A Decaf page model lives in `src/app/models/<Name>PageModel.ts`; only an Ionic page class (when asked) lives in `src/app/pages/<name>/` as `<name>.page.{ts,html,scss}`.
+Both kinds of page live in `src/app/pages/<name>/`; the file name tells them apart. `<Name>Page.ts` (one file, `extends Model`, route key `model`) is the Decaf page model, the recommended default. `<name>.page.{ts,html,scss}` (`@Component`, route key `loadComponent`) is the Ionic page class, only when asked or for a very complex page.
 
 
 
@@ -51,7 +51,7 @@ src/
     ├── handlers/          behavior classes
     ├── layouts/           page layouts
     ├── models/            entity models
-    ├── pages/             Ionic page classes
+    ├── pages/             screens: page models (default), Ionic page classes (when asked)
     ├── services/          app services
     ├── shared/            shared app code
     ├── utils/             pure helpers
@@ -70,8 +70,8 @@ src/
 | `guards/` | Route guards read by `@uiguard` (see `decaf-angular-route-access`), for example the app guard and named access rules. |
 | `handlers/` | `NgxEventHandler` subclasses, `<Name>Handler.ts`: submit, click, render hooks and every other behavior a model or page triggers. |
 | `layouts/` | Layout components that frame the screens (page frames, shells, section arrangements), shared by several pages. |
-| `models/` | Entity models: `@model()` classes with a repository, named `<Name>Model.ts` (the key property carries `@pk()` or `@id()`), plus the Decaf page models `<Name>PageModel.ts` (default screen definition). |
-| `pages/` | Ionic page classes only (when asked): one folder per screen, `pages/<name>/<name>.page.{ts,html,scss}`. |
+| `models/` | Entity models: `@model()` classes with a repository, named `<Name>Model.ts` (the key property carries `@pk()` or `@id()`). Page models do not go here. |
+| `pages/` | One folder per screen. Default: the Decaf page model `pages/<name>/<Name>Page.ts`, with its child block models in the same file. Only when asked or for a very complex page: the Ionic page class `pages/<name>/<name>.page.{ts,html,scss}`. |
 | `services/` | The app's own injectable services (API clients, session, state). |
 | `shared/` | Code used by several folders above: types, interfaces, constants, enums, tokens. Never redeclare what the library already exports. |
 | `utils/` | Pure helper functions with no Angular dependency. |
@@ -106,14 +106,14 @@ The folder is usually the tag without `ngx-decaf-`, but not always (`ngx-decaf-c
    `/kanban`, ...). A selector or input not in these files does not exist in the version you run.
 2. Each component's README: `<lib-repo>/src/lib/components/<name>/README.md` (inputs, outputs, gotchas). Entry
    points ship their README in the package (`node_modules/@decaf-ts/for-angular/<entry>/README.md`) when present.
-3. The demo consumer: `<lib-repo>/src/app` (`app.config.ts`, `AppRoutes.ts`, `models/`, `forms/`, `handlers/`).
+3. The demo consumer: `<lib-repo>/src/app` (`app.config.ts`, `AppRoutes.ts`, `models/`, `forms/`, `handlers/`). Its page models are still `models/*PageModel.ts`: they predate the `pages/<name>/<Name>Page.ts` convention, so copy their content, not their location or name.
 4. The sibling skills below, for the usage rules they already hold.
 
 ## Sibling skills: what applies to a consumer
 
 | Skill | Apply | Ignore (library-internal) |
 | --- | --- | --- |
-| `decaf-angular-pages` | **start here for any screen**: page types and where each piece lives ([`references/page-types.md`](../decaf-angular-pages/references/page-types.md), page model is the default), route keys and recipes ([`references/route-declaration-variants.md`](../decaf-angular-pages/references/route-declaration-variants.md#writing-a-route-in-approutests)), `views`, route `handlers`, registration rules, menu footer | `src/app/pages` layout, relative `../../lib/...` imports, "never import `@decaf-ts/for-angular`" (a consumer imports only from the package), `for-angular-app` commands |
+| `decaf-angular-pages` | **start here for any screen**: page types and where each piece lives ([`references/page-types.md`](../decaf-angular-pages/references/page-types.md), page model is the default), route keys and recipes ([`references/route-declaration-variants.md`](../decaf-angular-pages/references/route-declaration-variants.md#writing-a-route-in-approutests)), `views`, route `handlers`, registration rules, menu footer | relative `../../lib/...` imports, "never import `@decaf-ts/for-angular`" (a consumer imports only from the package), `for-angular-app` commands |
 | `decaf-angular-renderer` | model decorators usage ([`references/model-decorators.md`](../decaf-angular-renderer/references/model-decorators.md)), public contract, globals, `@uichild` inheritance, handler-driven state | engine internals, model-builder preview |
 | `decaf-angular-route-access` | `@uiguard`, slot decorators, app guard, `*visibleWhen`, `provideDecafAccessRules` | demo access pages |
 | `decaf-angular-providers` | every `provide*` in `app.config.ts`, injection tokens, factory providers for handlers that need a service, environment file | none |

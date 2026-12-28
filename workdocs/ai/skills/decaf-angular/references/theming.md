@@ -19,11 +19,22 @@ ignore its `theme.ts`, `dcf-` prefix, Figma and `ionic.scss` editing rules (libr
   `provideDecafDarkMode()`; `provideDecafDarkMode(WindowColorSchemes.light)` starts light whatever the OS says.
   Component SCSS uses `:host-context(.dcf-palette-dark)`, never `prefers-color-scheme`; code reads
   `NgxMediaService.isDarkModeSignal()`.
+- A theme change the user asks for crossfades the page for 200ms (View Transition; direct without it,
+  with reduced motion, on load and on a system change). The class and the signals change together
+  one frame later inside the transition, and `setColorScheme` resolves after it. Code that reads
+  `isDarkModeSignal()` right after `toggleDarkMode()` without awaiting still sees the old value;
+  `toggleDarkMode()` returns the newly requested scheme.
 - An app override of a library component goes in one app stylesheet section per gap, with a comment naming the
   gap. Prefer an input of the component when one exists.
 
 ## Menu drawer
 
-Recolouring the drawer breaks hover, the collapse button and the focus ring unless every state is covered:
-follow `decaf-angular-styling/references/menu-theming.md` and its checklist. Logo sources and sizes come from
-`ShellLogo` (`logoSrc`, `logoSrcDark`, `iconSrc`, `logoWidth`, `logoHeight`, `iconSize`, `alt`).
+With `ShellModel.inset: true` the desktop shell frames the page with `--dcf-shell-inset-gap` (0.5rem), `--dcf-shell-inset-radius` (0.5rem) and `--dcf-shell-inset-frame-color` (light gray-50, dark gray-950); the menu follows the frame colour unless `--dcf-menu-background` is set.
+
+The drawer is themed by tokens: set `--dcf-menu-background`, `--dcf-menu-text`, `--dcf-menu-hover`
+and `--dcf-menu-active` on `:root` or any ancestor, and the widths (`--dcf-sidebar-width-expanded`,
+`--dcf-sidebar-width`, `--dcf-sidebar-width-mobile`) on `:root` or above the split pane. Unset,
+they follow the palette. Read `decaf-angular-styling/references/menu-theming.md` before
+overriding classes. Logo sources and sizes come from
+`ShellLogo` (`logoSrc`, `logoSrcDark`, `iconSrc`, `logoWidth`, `logoHeight`, `iconSize`, `alt`); the three
+path fields are optional and fall back to the `logo` of `provideDecafEnvironment`, then the built-in Decaf assets.
