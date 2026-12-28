@@ -112,6 +112,44 @@ describe('two conversations side by side', () => {
     }
   });
 
+  describe('splitting', () => {
+    it('moves a conversation open in the only pane to the second pane, with the focus, and opens a new one in the first', async () => {
+      await app.open('/workspace/w1?sessionId=a');
+      await app.type(0, 'of a');
+      await app.page.openSplit('a');
+      await app.settle();
+      expect(app.panes.count()).toBe(2);
+      expect(app.panes.paneInfos().map((pane) => ({ sessionId: pane.sessionId, focused: pane.focused }))).toEqual([
+        { sessionId: null, focused: false },
+        { sessionId: 'a', focused: true },
+      ]);
+      expect(app.url).toBe('/workspace/w1?split=a');
+      expect(app.written).toEqual(['', 'of a']);
+      expect(app.panes.conversationAt(0).activeWorkspaceId()).toBe('w1');
+      expect(app.panes.conversationAt(0).activeSessionId()).toBeNull();
+      expect(app.panes.conversationAt(0).draftSessionId()).toBeTruthy();
+      expect(app.panes.conversationAt(1).activeSessionId()).toBe('a');
+    });
+
+    it('opens a conversation chosen while another is open side by side', async () => {
+      await app.open('/workspace/w1?sessionId=a');
+      await app.page.openSplit('b');
+      await app.settle();
+      expect(app.panes.paneInfos().map((pane) => pane.sessionId)).toEqual(['a', 'b']);
+      expect(app.panes.focusedIndex()).toBe(1);
+      expect(app.url).toBe('/workspace/w1?sessionId=a&split=b');
+    });
+
+    it('only takes the focus when two panes exist and the conversation is in one of them', async () => {
+      await openTwo();
+      await app.page.openSplit('a');
+      await app.settle();
+      expect(app.panes.count()).toBe(2);
+      expect(app.panes.focusedIndex()).toBe(0);
+      expect(app.panes.paneInfos().map((pane) => pane.sessionId)).toEqual(['a', 'b']);
+    });
+  });
+
   describe('the width', () => {
     /** Part of the width each pane asks for. */
     const shares = () => regions().map((region) => Math.round(Number(region.style.flexGrow) * 10) / 10);
