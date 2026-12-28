@@ -17,7 +17,7 @@ You work only in the worktree you were given, from its root. Lines were read on 
 
 ## Server
 
-**Two tools**, in `task.tools.ts`:
+**Two tools**, in `task.tools.ts`. The listener of slice 5 (`teamTurn.ts`) offers `task_ask` in every conversation with a `taskId`, a card with no team included, where `to` is always the person, and to the lead; `task_answer` where `task_plan` or `talk: "team"` is; none in a review.
 
 | Tool | Arguments | Answer |
 | --- | --- | --- |
@@ -30,16 +30,16 @@ Descriptions, literal:
 
 Who may ask whom, in one function `mayTalk(rules, talk, from, to)` in `src/backend/core/task/talk.ts`: the person, always; who gave the work, always; an agent under it, always; anyone of the team, only with `talk: "team"`; else refused with "You may ask: <names>".
 
-**`TaskFlowService.ask(sessionId, request)`**: only from a conversation with a `taskId`, or from the lead about its main task. Row `question` in the thread (id `question-<uuid>`), `settle` with `status: "in_review"`, `waiting: { on: "person" | "agent", who, why: <first 200 characters>, messageId }`. A task has one open question at a time: a second one is refused with "Your question <id> still waits".
-**The end of the run**: `ended` with an open question on the task → nothing else happens, whatever its last line. `STATUS: QUESTION` with no open question makes one: `to` = who gave the work, with the reason as the text.
-**Waking who must answer**: `to` is an agent → that agent is woken at once, by the path of `wake.ts` (the lead, or an agent with a task of the same main task whose conversation is idle), with `The agent of "<title>" asks (question <id>): <text>`, the options, and `Answer with task_answer.`. When that agent has no conversation in this request, the question goes to who gave the work, and the row says so. `to` is the person → nobody is woken.
-**`answer(taskId, messageId, { option?, text?, by })`**: at least one of the two; `option` must be a label; `closeQuestion` (`409` for a second one); row `answer`; `settle` back to `in_progress`; `tell` with `Answer to your question "<text>": <answer>`. By an agent: only the one named; else refused.
+**`TaskFlowService.ask(sessionId, request)`**: only from a conversation with a `taskId`, or from the lead about its main task (none open → refused, "There is no open task to ask about"). `to` absent, in a task with no requester, is the person. Row `question` in the thread (id `question-<uuid>`), `settle` with `status: "in_review"`, `waiting: { on: "person" | "agent", who, why: <first 200 characters>, messageId }`. A task has one open question at a time: a second one is refused with "Your question <id> still waits". The task keeps its holder while the turn goes on. A question gives no `notice`: who must answer is told by the rule below, and by no wake line (it replaces item 4 of "The end of a run" of slice 5).
+**The end of the run**: `ended`, before every other step of slice 5: the row `report` is stored and the holder is free; with an open question on the task → nothing else happens, whatever its last line, and the messages that wait go on waiting; with a question that was answered while the agent worked, and whose answer is not in its log → it is told now. `STATUS: QUESTION` with no open question makes one: `to` = who gave the work, with the reason as the text.
+**Waking who must answer**: `to` is an agent → that agent is woken by the path of `wake.ts`: the lead, or an agent whose own task, of the same main task, is `in_progress`. At rest it is woken at once; at work, at the end of its turn, before its status line is read, as the messages that wait. The id of the message is `<id of the question>-asked`, with `The agent of "<title>" asks (question <id>): <text>`, the options, and `Answer with task_answer.`. When that agent has no such task, the question goes to who gave the work, and the row says so. When the turn that was woken by the question ends and the question is still open, it goes to the person: `TaskService.redirectQuestion(messageId, to)`, which changes `question.to` only while there is no answer, `waiting: { on: "person", who: "person", ... }` and a `status` row. A question never waits for an agent that already saw it and rests. `to` is the person → nobody is woken.
+**`answer(taskId, messageId, { option?, text?, by })`**: at least one of the two; `option` must be a label; `closeQuestion` (`409` for a second one); row `answer`; `settle` back to `in_progress`; `tell` with `Answer to your question "<text>": <answer>`, with the id `<id of the question>-answer`. While the agent still works, nothing is told and the status stays: its end tells it (above). `tell` gains `plain?: true`: the lead receives the text alone, with no `needs more work` around it. By an agent: only the one named; else refused. `task_message` to a task with an open question is refused with `It waits for an answer: use task_answer.`; a message of the person waits for the answer.
 **Follow the recommendation**: `followAt` in the row. One timer in the flow, armed for the nearest `followAt` (`setTimeout`, never an interval; `unref`), read again from the thread rows at start; at the time, `answer` with the recommendation, `by: "program"`, and the text of the row says "Nobody answered in time: the recommendation was followed.".
 **Cancel** closes the open question with `answer: ""`, `answeredBy: "cancelled"`.
 
 `AgentLoopService` is not touched. The tool `ask_user_question` stays refused in these conversations as today.
 
-**Route**: `POST /tasks/:id/questions/:messageId/answer` `{ option?, text? }`: `201`, `400`, `401`, `404`, `409`. In `device-routes.ts`: allowed, as the answers to the questions of a conversation are. `GET /board` adds `questions: number`, the open ones for the person in that filter.
+**Route**: `POST /tasks/:id/questions/:messageId/answer` `{ option?, text? }`: `201`, `400`, `401`, `404`, `409`. In `device-routes.ts`: allowed, as the answers to the questions of a conversation are. What waits for the person is already in `GET /board`: the tasks with `waiting.on` `person` and `waiting.messageId`.
 
 ## Screen
 
@@ -48,9 +48,9 @@ Who may ask whom, in one function `mayTalk(rules, talk, from, to)` in `src/backe
 | the question, first in the drawer | `ngx-decaf-harness-decisions` (`HarnessDecisionsComponent`, from `@decaf-ts/harness-core/ui`) | `[decisions]`: one `HarnessDecision` made from the row: `kind: "question"`, `options`, `recommendation`, `chosen`, `status: "pending"` or `"answered"`, `decidedBy`, `createdAt`; `(choose)` → the option; `(discuss)` → shows the text box below |
 | free answer | `ngx-decaf-label`, `ngx-decaf-text-area`, `ngx-decaf-button` at the right | the text |
 | mark on the card | the badge of slice 3 | `harness.board.waiting.person` or `.agent`, with the reason |
-| how many wait for me, in the bar of the page | `ngx-decaf-button` with `ngx-decaf-badge` | shows only above 0; a click goes to the first card (`?task=<id>`), the next click to the next |
+| how many wait for me, in the bar of the page | `ngx-decaf-button` with `ngx-decaf-badge` | shows only above 0. The bar reads `HarnessUiApi.board` with the scope of the board (the open orchestration, else the workspace), again at each `BOARD_UPDATES`, and counts the tasks above, in the order of the columns. A click goes to the first card, the next click to the next: `router.navigate([], { queryParams: { task: <id> }, queryParamsHandling: "merge" })` |
 
-The component leaves `undrawn`: move the folder to `plugins/core/src/ui/components/decisions/` with `git mv`, change the export in `public-api.ts`, keep the selector and the class name. Its spec passes unchanged.
+The component leaves `undrawn`: move the folder to `plugins/core/src/ui/components/decisions/` with `git mv`, change the export in `public-api.ts`, keep the selector, the class name and the names of the files. Its spec passes unchanged. Two tests name the folder and take the new one: `tests/unit/frontend/harness-ui/moved-folders.json` and `tests/unit/frontend/harness-ui/b1-standards.test.ts` (`B1_FOLDERS`).
 
 | Key (`plugins/board/src/ui/i18n`) | en | pt |
 | --- | --- | --- |
@@ -61,7 +61,7 @@ The component leaves `undrawn`: move the folder to `plugins/core/src/ui/componen
 
 ## Tests first
 
-`tests/integration/core/task/task-question.test.ts`: "a question keeps the agent, goes to review and makes no card"; "the answer wakes the same conversation once, and a second answer gets 409"; "a question to an agent wakes it, and only it or the person may answer"; "the setting refuses an agent that is not under it, and lets who gave the work" (both values of `talk`); "after its time the recommendation is followed, also when the server was off at that time" (fake clock); "other tasks go on"; "a status line with no question makes one"; "cancelling closes it".
+`tests/integration/core/task/task-question.test.ts`: "a question keeps the agent, goes to review and makes no card"; "the answer wakes the same conversation once, and a second answer gets 409"; "a question to an agent wakes it, and only it or the person may answer"; "the setting refuses an agent that is not under it, and lets who gave the work" (both values of `talk`); "after its time the recommendation is followed, also when the server was off at that time" (fake clock); "other tasks go on"; "a status line with no question makes one"; "cancelling closes it"; "an answer that comes while the agent works is told at its end, once"; "an agent woken by a question that does not answer passes it to the person"; "a question to an agent at work waits for its turn"; "the lead receives an answer with no other text"; "a card with no team asks the person".
 `tests/integration/server/orchestration-lead.test.ts` (add): the statuses of the route.
 `plugins/board/src/ui/components/drawer/drawer.component.spec.ts` (add): "answers with an option"; "answers with a text"; "an answered question is only read".
 `plugins/board/src/ui/components/topbar/topbar.component.spec.ts` (add): "counts what waits and goes from one to the next".
@@ -74,7 +74,7 @@ The new routes also get their rows in the table "every route of the orchestratio
 npm --prefix plugins/board run build
 npx vitest run tests/integration/core/task tests/unit/core/task tests/integration/server/orchestration-lead.test.ts   # all pass
 npm run test:frontend -- '../../../plugins/board/src/ui/**/*.spec.ts' '../../../plugins/core/src/ui/**/*decisions*.spec.ts'   # all pass
-npx vitest run tests/unit/structure   # all pass
+npx vitest run tests/unit/structure tests/unit/frontend/harness-ui   # all pass
 grep -rn "setInterval" src/backend/core/task   # prints nothing
 grep -rn "undrawn/harness-decisions" src plugins --include=*.ts   # prints nothing
 ```
