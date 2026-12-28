@@ -91,4 +91,12 @@ describe('spendCharts', () => {
     const charts = spendCharts([row({ totalCost: 0.1 }), row({ totalCost: 0.2 })], 'day');
     expect(charts[0].points[0].cost).toBe(0.3);
   });
+
+  it('formats the day and month labels in the given language', () => {
+    const date = new Date(2026, 0, 15, 12);
+    const rows = [row({ createdAt: date, totalCost: 1 })];
+    const label = (options: Intl.DateTimeFormatOptions) => date.toLocaleDateString('pt', options);
+    expect(spendCharts(rows, 'day', false, 'pt')[0].points[0].label).toBe(label({ month: 'short', day: 'numeric' }));
+    expect(spendCharts(rows, 'month', false, 'pt')[0].points[0].label).toBe(label({ month: 'short', year: 'numeric' }));
+  });
 });

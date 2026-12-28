@@ -1,4 +1,5 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { TranslateService } from '@ngx-translate/core';
 import { By } from '@angular/platform-browser';
 import { DcfApexBarChartComponent, DcfApexLineChartComponent } from '@decaf-ts/for-angular/charts';
 import type { HarnessCostRow } from '@decaf-ts/harness-core/ui/common';
@@ -22,7 +23,7 @@ const byTestId = (fixture: Fixture, id: string): HTMLElement | null => root(fixt
 const count = (value: number): string => new Intl.NumberFormat().format(value);
 const money = (value: number, currency: string): string =>
   new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(value);
-const day = (date: string): string => new Date(date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+const day = (date: string, locale = 'en'): string => new Date(date).toLocaleDateString(locale, { month: 'short', day: 'numeric' });
 const lines = (fixture: Fixture) =>
   fixture.debugElement.queryAll(By.directive(DcfApexLineChartComponent)).map((node) => node.componentInstance as DcfApexLineChartComponent);
 const bars = (fixture: Fixture) =>
@@ -272,6 +273,16 @@ describe('DcfHarnessUsageAttributionComponent', () => {
     expect(press('month')).toMatchObject([{ cost: 3.5 }, { cost: 4 }]);
     expect(press('quarter')).toMatchObject([{ label: 'Q1 2026' }, { label: 'Q2 2026' }]);
     expect(byTestId(fixture, 'usage-cost-scope-quarter')!.querySelector('button')!.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('writes the chart labels in the language of the interface', async () => {
+    const fixture = mount({ rows: DAYS });
+    TestBed.inject(TranslateService).use('pt');
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(lines(fixture)[0].data()).toMatchObject([{ label: day('2026-01-02T03:04:05.000Z', 'pt') }]);
+      expect(bars(fixture)[0].data()).toMatchObject([{ label: day('2026-01-02T03:04:05.000Z', 'pt') }]);
+    });
   });
 
   it('C49 draws no part without data', () => {

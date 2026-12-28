@@ -165,6 +165,57 @@ describe("DcfHarnessSettingsItemComponent", () => {
     expect(root.querySelector('[data-testid="settings-item-helper"]')).toBeNull();
   });
 
+  it("translates the options with the language and follows a change", async () => {
+    TestBed.configureTestingModule({
+      imports: [DcfRendererComponent, DcfHarnessSettingsItemComponent],
+      providers: [provideTranslateService()],
+    });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation("en", { settings: { pref: { options: { a: "Alpha", b: "Beta" } } } });
+    translate.setTranslation("pt", { settings: { pref: { options: { a: "Alfa", b: "Beta-pt" } } } });
+    translate.use("en");
+    const renderer = TestBed.createComponent(DcfRendererComponent);
+    renderer.componentRef.setInput("definition", {
+      tag: "ngx-decaf-harness-settings-item",
+      props: {
+        name: "field",
+        label: "Name",
+        type: "select",
+        required: true,
+        startEmpty: false,
+        value: "a",
+        formControl: new FormControl("a"),
+        options: [
+          { value: "a", text: "settings.pref.options.a" },
+          { value: "b", text: "settings.pref.options.b" },
+        ],
+      },
+    });
+    const root = renderer.nativeElement as HTMLElement;
+    const drawn = () => {
+      const select = renderer.debugElement.query((node) => node.componentInstance instanceof DcfSelectComponent);
+      return ((select?.componentInstance as DcfSelectComponent | undefined)?.options() ?? []) as { value: unknown; text: string }[];
+    };
+    await vi.waitFor(() => {
+      renderer.detectChanges();
+      expect(drawn().map(({ value, text }) => [value, text])).toEqual([
+        ["a", "Alpha"],
+        ["b", "Beta"],
+      ]);
+      expect(root.querySelector('[role="combobox"]')?.textContent).toContain("Alpha");
+    });
+    translate.use("pt");
+    await vi.waitFor(() => {
+      renderer.detectChanges();
+      expect(drawn().map(({ value, text }) => [value, text])).toEqual([
+        ["a", "Alfa"],
+        ["b", "Beta-pt"],
+      ]);
+      expect(root.querySelector('[role="combobox"]')?.textContent).toContain("Alfa");
+    });
+    renderer.destroy();
+  });
+
   it("carries every theme slot, and an override replaces only its slot", () => {
     const root = mount();
     const rendered = (classes: string): boolean =>
