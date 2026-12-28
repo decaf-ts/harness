@@ -122,9 +122,15 @@ export class DcfHarnessPanesService {
     });
   }
 
-  /** The conversation of the pane with the focus. */
+  /**
+   * @description The conversation of the pane with the focus
+   * @summary Reading it in a reactive context tracks the focus and the list of panes, so a
+   * `computed` follows the pane that has the focus.
+   * @return {DcfHarnessConversationService} the conversation of that pane.
+   */
   focused(): DcfHarnessConversationService {
-    return untracked(() => this.withObjects(this.focusedNode())).conversation!;
+    const node = this.focusedNode();
+    return untracked(() => this.withObjects(node)).conversation!;
   }
 
   /** The injector of the pane with the focus. */

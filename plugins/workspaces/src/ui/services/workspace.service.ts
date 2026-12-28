@@ -4,12 +4,12 @@
  * @summary Holds the workspaces and conversations lists, the model catalogue, last used models,
  * the saved default, favourites and open tabs, the removed workspaces and the notices of what
  * was removed, and reads the route. For the focused pane it gives the members somebody outside a
- * chat reads, as getters of that pane's signals. The rules of one conversation live in
+ * chat reads, as signals that follow the pane with the focus. The rules of one conversation live in
  * {@link DcfHarnessConversationService}; what survives a pane lives in
  * {@link DcfHarnessDraftsService}; the panes and the address live in
  * {@link DcfHarnessPanesService}.
  */
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
@@ -38,7 +38,7 @@ import { DcfHarnessDraftsService } from './drafts.service';
 import { DcfHarnessPanesService, routeSelectionOf, workspaceIdOfRoute } from './panes.service';
 import type { DcfHarnessConversationService } from './conversation.service';
 import type { DcfHarnessRouteSelection } from './panes.service';
-import type { Signal, WritableSignal } from '@angular/core';
+import type { Signal } from '@angular/core';
 
 export type { WorkspaceLiveFrame } from '@decaf-ts/harness-core/ui/common';
 export type { WorkspaceQueuedMessage } from '../helpers/workspace-queue-state';
@@ -185,68 +185,52 @@ export class WorkspaceService implements HarnessWorkspacePage {
   /** Conversations the server has shown to this page, by a good read or a stored event; see {@link shownByServer}. */
   private readonly shown = new Set<string>();
 
+  /**
+   * The conversation of the pane with the focus. Reading it tracks the focus and the list of panes,
+   * so the signals below follow the pane that has the focus, not the one of the first read.
+   */
+  private readonly focusedPane = computed(() => this.panes.focused());
+
   /** Active workspace id of the focused pane (route parameter `workspaceId`). */
-  get activeWorkspaceId(): WritableSignal<string | null> {
-    return this.panes.focused().activeWorkspaceId;
-  }
+  readonly activeWorkspaceId: Signal<string | null> = computed(() => this.focusedPane().activeWorkspaceId());
 
   /** Active session id of the focused pane (query param `sessionId`). */
-  get activeSessionId(): WritableSignal<string | null> {
-    return this.panes.focused().activeSessionId;
-  }
+  readonly activeSessionId: Signal<string | null> = computed(() => this.focusedPane().activeSessionId());
 
   /**
    * Id the first message of the empty conversation will use, or `null` when a session is open.
    * The panel of the conversation works with it before anything is saved.
    */
-  get draftSessionId(): WritableSignal<string | null> {
-    return this.panes.focused().draftSessionId;
-  }
+  readonly draftSessionId: Signal<string | null> = computed(() => this.focusedPane().draftSessionId());
 
   /** Active workspace descriptor of the focused pane, or `null`. */
-  get activeWorkspace(): Signal<WorkspaceSummary | null> {
-    return this.panes.focused().activeWorkspace;
-  }
+  readonly activeWorkspace: Signal<WorkspaceSummary | null> = computed(() => this.focusedPane().activeWorkspace());
 
   /** Active session row of the focused pane, or `null`. */
-  get activeSession(): Signal<HarnessSession | null> {
-    return this.panes.focused().activeSession;
-  }
+  readonly activeSession: Signal<HarnessSession | null> = computed(() => this.focusedPane().activeSession());
 
   /** Display title of the active session. */
-  get activeTitle(): Signal<string> {
-    return this.panes.focused().activeTitle;
-  }
+  readonly activeTitle: Signal<string> = computed(() => this.focusedPane().activeTitle());
 
   /** Selected model of the focused pane, or `null` until the catalogue loads. */
-  get selectedModel(): Signal<AgentChatModel | null> {
-    return this.panes.focused().selectedModel;
-  }
+  readonly selectedModel: Signal<AgentChatModel | null> = computed(() => this.focusedPane().selectedModel());
 
   /** Selected reasoning effort id of the focused pane, or `null` for the provider default. */
-  get selectedEffort(): Signal<string | null> {
-    return this.panes.focused().selectedEffort;
-  }
+  readonly selectedEffort: Signal<string | null> = computed(() => this.focusedPane().selectedEffort());
 
   /** Selected approval mode of the focused pane. */
-  get approvalMode(): Signal<WorkspaceApprovalMode | 'read-only'> {
-    return this.panes.focused().approvalMode;
-  }
+  readonly approvalMode: Signal<WorkspaceApprovalMode | 'read-only'> = computed(() => this.focusedPane().approvalMode());
 
   /** Whether the worktree choice applies to the open new conversation of the focused pane. */
-  get newSessionIsolationAvailable(): Signal<boolean> {
-    return this.panes.focused().newSessionIsolationAvailable;
-  }
+  readonly newSessionIsolationAvailable: Signal<boolean> = computed(() =>
+    this.focusedPane().newSessionIsolationAvailable()
+  );
 
   /** Worktree choice of the open new conversation of the focused pane. */
-  get newSessionIsolate(): Signal<boolean> {
-    return this.panes.focused().newSessionIsolate;
-  }
+  readonly newSessionIsolate: Signal<boolean> = computed(() => this.focusedPane().newSessionIsolate());
 
   /** Whether the worktree of a new conversation is being created for its first message. */
-  get newSessionIsolating(): Signal<boolean> {
-    return this.panes.focused().newSessionIsolating;
-  }
+  readonly newSessionIsolating: Signal<boolean> = computed(() => this.focusedPane().newSessionIsolating());
 
   constructor() {
     const destroyRef = inject(DestroyRef);
