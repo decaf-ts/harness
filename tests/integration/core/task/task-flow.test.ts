@@ -66,6 +66,9 @@ class FakeRuns {
       const patch = this.endInsideStart(view);
       if (patch) this.finish(runId, patch);
     }
+    if (request.wait) {
+      return await this.waitForRun(runId);
+    }
     return view;
   }
 
@@ -99,6 +102,20 @@ class FakeRuns {
 
   async get(runId: string) {
     return this.views.get(runId)!;
+  }
+
+  waitForRun(runId: string): Promise<AgenticRunView> {
+    const current = this.views.get(runId);
+    if (current && current.status !== "running") {
+      return Promise.resolve(current);
+    }
+    return new Promise((resolve) => {
+      const stop = this.onRunEnd((view) => {
+        if (view.runId !== runId) return;
+        stop();
+        resolve(view);
+      });
+    });
   }
 
   onRunEnd(listener: (view: AgenticRunView) => void) {
@@ -1555,6 +1572,149 @@ describe("TaskFlowService over a RAM adapter (integration)", () => {
     const approved = await flow.approve(task.id, { by: "person" });
     expect(approved.status).toBe("done");
     expect(runs.cancels().map((call) => call.runId)).toContain("run-1");
+  });
+
+  it("r4-1: Cancel and Unassign answer during a waited agent run and the card shows the run", async () => {
+    runs.endOnCancel = true;
+    const routing = new TaskRoutingService({
+      tasks: unit.tasks,
+      profiles: {
+        runtimeOf: async (id: string) => ({ agentId: id, name: "Worker" }),
+      },
+      agentic: {
+        start: async () => {
+          throw new Error("the flow starts the agent run");
+        },
+        get: async (runId: string) => runs.get(runId),
+        waitForRun: async (runId: string) => runs.waitForRun(runId),
+      },
+      flow,
+    });
+    const cancelling = await taskWithAgent({ title: "Waited cancel" });
+    const cancelledRoute = routing.route(cancelling.id, {
+      target: "agent",
+      agentProfileId: agentId,
+      wait: true,
+    });
+    await waitUntil(async () =>
+      Boolean((await unit.tasks.get(cancelling.id)).runId)
+    );
+    const whileWaiting = await unit.tasks.get(cancelling.id);
+    expect(whileWaiting.status).toBe("in_progress");
+    expect(whileWaiting.runId).toBe("run-1");
+    expect(whileWaiting.sessionId).toBe("run-1");
+    expect(runs.starts()[0].request?.wait).toBeUndefined();
+    const cancelled = await within(
+      flow.cancel(cancelling.id, { by: "person" }),
+      500,
+      "cancel during a waited agent run"
+    );
+    expect(cancelled.status).toBe("cancelled");
+    await within(cancelledRoute, 500, "waited agent route after cancel");
+
+    const unassigning = await taskWithAgent({ title: "Waited unassign" });
+    const unassignedRoute = routing.route(unassigning.id, {
+      target: "agent",
+      agentProfileId: agentId,
+      wait: true,
+    });
+    await waitUntil(async () =>
+      Boolean((await unit.tasks.get(unassigning.id)).runId)
+    );
+    const beforeUnassign = await unit.tasks.get(unassigning.id);
+    expect(beforeUnassign.status).toBe("in_progress");
+    expect(beforeUnassign.runId).toBe("run-2");
+    expect(beforeUnassign.sessionId).toBe("run-2");
+    const unassigned = await within(
+      routing.unroute(unassigning.id),
+      500,
+      "unroute during a waited agent run"
+    );
+    expect(unassigned.status).toBe("todo");
+    expect(unassigned.agentProfileId).toBeUndefined();
+    expect(unassigned.runId).toBeUndefined();
+    await within(unassignedRoute, 500, "waited agent route after unroute");
+  });
+
+  it("r4-2: Cancel and Unassign answer during a waited workflow run and the card shows the run", async () => {
+    const gates: Array<() => void> = [];
+    let workflowRuns = 0;
+    const workflowWaits: Array<boolean | undefined> = [];
+    const routing = new TaskRoutingService({
+      tasks: unit.tasks,
+      profiles: {
+        runtimeOf: async (id: string) => ({ agentId: id, name: "Worker" }),
+      },
+      workflows: {
+        get: async (id: string) => ({ id, name: "Flow" }),
+        run: async (id: string, request: { wait?: boolean }) => {
+          workflowWaits.push(request.wait);
+          workflowRuns += 1;
+          const runId = `wf-run-${workflowRuns}`;
+          if (request.wait !== false) {
+            await new Promise<void>((resolve) => {
+              gates.push(resolve);
+            });
+          }
+          return { id: runId, status: "running", workflowId: id };
+        },
+        waitForRun: (runId: string) =>
+          new Promise((resolve) => {
+            gates.push(() => resolve({ id: runId, status: "succeeded" }));
+          }),
+        getRun: async (runId: string) => ({ id: runId, status: "running" }),
+      },
+      flow,
+    });
+    const cancelling = await taskWithAgent({ title: "Waited workflow cancel" });
+    const cancelledRoute = routing.route(cancelling.id, {
+      target: "workflow",
+      workflowId: "wf-1",
+      wait: true,
+    });
+    await waitUntil(async () =>
+      Boolean((await unit.tasks.get(cancelling.id)).runId)
+    );
+    const whileWaiting = await unit.tasks.get(cancelling.id);
+    expect(whileWaiting.status).toBe("todo");
+    expect(whileWaiting.workflowId).toBe("wf-1");
+    expect(whileWaiting.runId).toBe("wf-run-1");
+    expect(workflowWaits).toEqual([false]);
+    const cancelled = await within(
+      flow.cancel(cancelling.id, { by: "person" }),
+      500,
+      "cancel during a waited workflow run"
+    );
+    expect(cancelled.status).toBe("cancelled");
+    gates.shift()?.();
+    await within(cancelledRoute, 500, "waited workflow route after cancel");
+
+    const unassigning = await taskWithAgent({
+      title: "Waited workflow unassign",
+    });
+    const unassignedRoute = routing.route(unassigning.id, {
+      target: "workflow",
+      workflowId: "wf-1",
+      wait: true,
+    });
+    await waitUntil(async () =>
+      Boolean((await unit.tasks.get(unassigning.id)).runId)
+    );
+    const beforeUnassign = await unit.tasks.get(unassigning.id);
+    expect(beforeUnassign.status).toBe("todo");
+    expect(beforeUnassign.workflowId).toBe("wf-1");
+    expect(beforeUnassign.runId).toBe("wf-run-2");
+    expect(workflowWaits).toEqual([false, false]);
+    const unassigned = await within(
+      routing.unroute(unassigning.id),
+      500,
+      "unroute during a waited workflow run"
+    );
+    expect(unassigned.status).toBe("todo");
+    expect(unassigned.workflowId).toBeUndefined();
+    expect(unassigned.runId).toBeUndefined();
+    gates.shift()?.();
+    await within(unassignedRoute, 500, "waited workflow route after unroute");
   });
 
   it(
