@@ -895,6 +895,23 @@ api_json_file() {
   node -e 'const o=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); console.log((o.session&&o.session.sessionId)||o.sessionId||(o.workspace&&o.workspace.workspaceId)||o.workspaceId||o.id||"")' "$out" 2>/dev/null
 }
 
+wait_home_card() {
+  local env="$1" i
+  for i in $(seq 1 50); do
+    ffmpeg -loglevel error -y -f x11grab -video_size 1280x1024 -i "$DISPLAY" -frames:v 1 "$env/home.png" >/dev/null 2>&1 || true
+    if python3 - "$env/home.png" <<'PYHOME'
+import sys
+from PIL import Image
+im = Image.open(sys.argv[1]).convert("RGB")
+r, g, b = im.getpixel((535, 524))
+raise SystemExit(0 if (0.299 * r + 0.587 * g + 0.114 * b) < 150 else 1)
+PYHOME
+    then return 0; fi
+    sleep 0.5
+  done
+  return 1
+}
+
 # B1/B2 in the real application served by the pack: a generated GenUI visual
 # (sandboxed srcdoc frame) and a PDF preview (blob frame) rendered in the real
 # window with the real client and server.
@@ -974,11 +991,12 @@ PYPDF
   xdotool windowfocus "$wid" 2>/dev/null || true
   sleep 0.2
   xdotool key F5
-  sleep 2.5
+  sleep 1
+  wait_home_card "$env" || fail "the workspace card did not appear in the real app after reload"
   click_window "$wid" 535 412
-  sleep 3
+  sleep 4
   click_window "$wid" 90 281
-  sleep 3
+  sleep 4
   ffmpeg -loglevel error -y -f x11grab -video_size 1280x1024 -i "$DISPLAY" -frames:v 1 "$env/visual.png" || fail "could not take the visual screenshot"
   if ! python3 - "$env/visual.png" <<'PYVIS'
 import sys
