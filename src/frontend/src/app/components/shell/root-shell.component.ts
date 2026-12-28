@@ -274,13 +274,20 @@ export class RootShellComponent {
   /** Least width in pixels of the side menu, for the handle. */
   protected readonly minSidebarWidth = SHELL_SIDEBAR_MIN_WIDTH;
 
-  /** Width bound of the side menu that still leaves the center column its minimum. */
-  protected readonly maxSidebarWidth = computed(() =>
-    Math.max(
+  /**
+   * Width bound of the side menu that still leaves the center column its minimum.
+   * @summary Computed from the whole window (the content beside the menu plus the menu width in
+   * force), so the bound does not change when the menu itself changes width.
+   */
+  protected readonly maxSidebarWidth = computed(() => {
+    const menu = this.sidebarHandleShown()
+      ? clampNumber(this.sidebarWidth(), SHELL_SIDEBAR_MIN_WIDTH, SHELL_SIDEBAR_MAX_WIDTH)
+      : 0;
+    return Math.max(
       SHELL_SIDEBAR_MIN_WIDTH,
-      Math.min(SHELL_SIDEBAR_MAX_WIDTH, this.shellSize().width - this.centerMin())
-    )
-  );
+      Math.min(SHELL_SIDEBAR_MAX_WIDTH, this.shellSize().width + menu - this.centerMin())
+    );
+  });
   /** Width of the side menu in pixels, within its bounds. */
   protected readonly sidebarWidthPx = computed(() =>
     clampNumber(this.sidebarWidth(), SHELL_SIDEBAR_MIN_WIDTH, this.maxSidebarWidth())
@@ -299,6 +306,20 @@ export class RootShellComponent {
       !this.menuService.collapsed() &&
       this.menuService.fixed()
   );
+
+  /** Width in pixels the shell gives the right region right now; `0` while it is closed. */
+  private readonly rightPanelWidth = computed(() => {
+    if (!this.rightOpen()) return 0;
+    if (this.narrow()) {
+      const viewport = typeof innerWidth === "number" ? innerWidth : 1280;
+      return Math.min(320, Math.floor(viewport * 0.92));
+    }
+    const position = this.rightPosition();
+    if (position === "floating") return this.rightFloatingWidth();
+    if (this.rightExpanded()) return this.shellSize().width;
+    if (position === "left" || position === "right") return Math.min(this.rightWidth(), this.maxRightWidth());
+    return this.shellSize().width;
+  });
 
   /** Left part of the page, drawn in the menu in place of the item list; `null` keeps the items. */
   readonly menuMain = input<Type<unknown> | null>(null);
@@ -580,6 +601,12 @@ export class RootShellComponent {
     };
     follow(() => `(max-width: ${this.mobileBreakpoint()}px)`, this.narrow);
     follow(() => this.shellModel().menu.when, this.desktop);
+
+    // The side panel reads the width the shell gave its region, never a mid-transition measurement.
+    effect(() => {
+      const width = this.rightPanelWidth();
+      if (this.panels) untracked(() => this.panels!.panelWidth.set(width));
+    });
 
     afterNextRender(() => {
       const root = this.shellRoot()?.nativeElement;

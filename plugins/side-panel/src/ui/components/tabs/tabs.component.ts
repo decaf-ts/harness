@@ -426,7 +426,7 @@ export class DcfHarnessSidePanelTabsComponent {
     const own = leafOf(tree, id);
     if (!own) return null;
     if (besideOf(tree, id)) return true;
-    return own.tabs.length > 1 || leaves(tree).length > 1 ? false : null;
+    return own.tabs.length > 1 ? false : null;
   }
 
   private splitterOf(id: string): (on: boolean) => void {
@@ -576,12 +576,12 @@ export class DcfHarnessSidePanelTabsComponent {
     this.setActive(id);
   }
 
-  /** Moves a tab to the pane at the right or below, splitting when there is none. */
+  /** Moves a tab to the pane at the right or below, splitting its own pane when there is none. */
   private toSide(id: string, side: "right" | "down"): void {
-    const own = leafOf(this.layout(), id);
+    const tree = keepTabs(this.layout(), new Set(this.listed().map((tab) => tab.id)));
+    const own = leafOf(tree, id);
     if (!own) return;
-    const panes = leaves(this.layout());
-    const target = side === "down" ? lowerPane(this.layout()) : panes[panes.indexOf(own) + 1];
+    const target = side === "down" ? lowerPane(tree) : besideOf(tree, id);
     if (target) this.place(id, target.id, "center");
     else if (own.tabs.length > 1) this.place(id, own.id, side);
   }
@@ -650,6 +650,10 @@ export class DcfHarnessSidePanelTabsComponent {
       this.handleActivate(existing.id);
       const launcher = this.tabs().find((tab) => tab.id === activeId && tab.entryId === null);
       if (launcher) this.handleClose(launcher.id);
+      if (instance?.side) {
+        const own = leafOf(keepTabs(this.layout(), new Set(this.listed().map((tab) => tab.id))), existing.id);
+        if (own && own.tabs.length > 1) this.openSide(existing.id, instance.side, instance.minWidth);
+      }
       this.scrollActiveIntoView();
       return;
     }
@@ -680,8 +684,8 @@ export class DcfHarnessSidePanelTabsComponent {
   }
 
   /**
-   * Moves a tab to a side pane; with a requested `minWidth` it waits for the panel's final
-   * width and leaves it as a tab when that width is under {@link SIDE_MIN_WIDTH}.
+   * Moves a tab to a side pane; with a requested `minWidth` it reads the final width the shell
+   * gives the right panel and leaves it as a tab when that width is under {@link SIDE_MIN_WIDTH}.
    */
   private openSide(id: string, side: "right" | "down", minWidth?: number): void {
     if (minWidth === undefined) {
@@ -691,7 +695,7 @@ export class DcfHarnessSidePanelTabsComponent {
     afterNextRender(
       () => {
         if (!this.tabs().some((tab) => tab.id === id)) return;
-        if (this.host.nativeElement.getBoundingClientRect().width < SIDE_MIN_WIDTH) return;
+        if (this.store.panelWidth() < SIDE_MIN_WIDTH) return;
         this.toSide(id, side);
       },
       { injector: this.injector }
