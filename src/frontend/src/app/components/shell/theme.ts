@@ -18,7 +18,8 @@
  * @property {string} menuMainInset - Inline inset of that column in the open menu and the drawer, as the library insets its
  * own items; the rail has none.
  * @property {string} menuTop - Box of the part above the item list, apart from the first item.
- * @property {string} sidebarHandle - Fixed hit area of the side-menu resize handle, centred on the menu edge.
+ * @property {string} sidebarHandle - Fixed hit area of the side-menu resize handle, centred on the menu edge, at the
+ * layer of the other handles of the shell so it stays under the lists and windows that are open.
  * @property {string} backdrop - Narrow drawer dismiss layer.
  * @property {string} expandSidebarButton - Logo button, without a box, shown while the collapsed sidebar is hidden.
  * @property {string} expandSidebarFloating - Cell of that button on a page without a top bar: alone at the top-left corner.
@@ -51,7 +52,7 @@ export const rootShellTheme = {
   menuMain: 'relative flex h-full min-h-0 w-full flex-col gap-3',
   menuMainInset: 'px-2',
   menuTop: 'mb-3 w-full',
-  sidebarHandle: 'fixed inset-y-0 z-[999] w-2',
+  sidebarHandle: 'fixed inset-y-0 z-10 w-2',
   backdrop: 'fixed inset-0 z-[999] bg-[var(--dcf-harness-alias-surface-scrim)]',
   expandSidebarButton:
     'inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',

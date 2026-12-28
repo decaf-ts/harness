@@ -402,6 +402,15 @@ describe('RootShellComponent', () => {
       fixture.destroy();
     });
 
+    it('keeps the handle under the open lists, at the layer of the other handles of the shell', () => {
+      const { fixture, handle } = openMenu();
+      expect(handle()).not.toBeNull();
+      const wrapper = handle()!.closest<HTMLElement>('[data-testid="root-shell-sidebar-handle"]')!;
+      expect(classSet(wrapper.className)).toContain('z-10');
+      expect(classSet(wrapper.className)).not.toContain('z-[999]');
+      fixture.destroy();
+    });
+
     it('the handle takes the pointer on both sides of the menu edge', () => {
       const { fixture, handle } = openMenu();
       const sep = handle()!;
