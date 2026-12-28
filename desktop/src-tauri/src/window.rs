@@ -42,11 +42,9 @@ pub enum PermissionAnswer {
 /// What to do with a new window request (`target="_blank"`, `window.open`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NewWindowDecision {
-    /// Open the address in the app's main window.
-    OpenInMain,
     /// Open in the person's browser and leave the app where it is.
     OpenExternal,
-    /// Refuse.
+    /// Begin no window and leave the page where it is.
     Ignore,
 }
 
@@ -92,13 +90,13 @@ pub fn navigation_decision(target: &Url, app_origin: &Url, is_user_gesture: bool
     }
 }
 
-/// Decides a new window request. A new window of the app's own origin opens in
-/// the main window (no extra library window without our rules); an outside
-/// `http`, `https` or `mailto` address opens in the person's browser only after
-/// a click; anything else is refused.
+/// Decides a new window request. A new window of the app's own origin is
+/// ignored: the page the person is in is never replaced by it, and no library
+/// window is opened. An outside `http`, `https` or `mailto` address opens in
+/// the person's browser only after a click; anything else is refused.
 pub fn new_window_decision(target: &Url, app_origin: &Url, is_user_gesture: bool) -> NewWindowDecision {
     if is_app_origin(target, app_origin) {
-        return NewWindowDecision::OpenInMain;
+        return NewWindowDecision::Ignore;
     }
     match target.scheme() {
         "http" | "https" | "mailto" if is_user_gesture => NewWindowDecision::OpenExternal,
@@ -272,11 +270,11 @@ mod tests {
             NavDecision::OpenExternal
         );
 
-        // A new window of the app opens in the main window; outside addresses
-        // need a click; nothing makes a second library window.
+        // A new window of the app is ignored and never replaces the page;
+        // outside addresses need a click; nothing makes a second library window.
         assert_eq!(
             new_window_decision(&Url::parse("http://127.0.0.1:17480/workspace").unwrap(), &app, true),
-            NewWindowDecision::OpenInMain
+            NewWindowDecision::Ignore
         );
         assert_eq!(
             new_window_decision(&Url::parse("https://example.com/page").unwrap(), &app, true),

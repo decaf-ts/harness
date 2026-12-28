@@ -177,7 +177,8 @@ pub fn mask(text: &str) -> String {
     let step2 = mask_authorization_header(&step1);
     let step3 = mask_bearer_words(&step2);
     let step4 = mask_named_secrets(&step3);
-    mask_prefixed_keys(&step4)
+    let step5 = mask_option_secrets(&step4);
+    mask_prefixed_keys(&step5)
 }
 
 const MASK: &str = "***";
@@ -344,12 +345,28 @@ fn is_named_secret(key: &str) -> bool {
         || normalized == "TOKEN"
         || normalized == "SECRET"
         || normalized == "PASSWORD"
+        || normalized == "PASSWD"
+        || normalized == "PASSPHRASE"
         || normalized.ends_with("KEY")
         || normalized.ends_with("TOKEN")
         || normalized.ends_with("SECRET")
         || normalized.ends_with("PASSWORD")
+        || normalized.ends_with("PASSWD")
+        || normalized.ends_with("PASSPHRASE")
         || normalized.ends_with("AUTHTOKEN")
         || normalized.ends_with("AUTH")
+}
+
+fn is_generic_secret_name(key: &str) -> bool {
+    let normalized: String = key
+        .chars()
+        .filter(|c| *c != '_' && *c != '-')
+        .flat_map(|c| c.to_uppercase())
+        .collect();
+    matches!(
+        normalized.as_str(),
+        "KEY" | "TOKEN" | "SECRET" | "PASSWORD" | "PASSWD" | "PASSPHRASE" | "AUTH"
+    )
 }
 
 fn is_key_char(c: u8) -> bool {
@@ -362,46 +379,201 @@ fn mask_named_secrets(text: &str) -> String {
     let mut i = 0;
     while i < bytes.len() {
         if bytes[i] == b'=' || bytes[i] == b':' {
+            let separator = bytes[i];
             let mut key_end = i;
             while key_end > 0 && matches!(bytes[key_end - 1], b' ' | b'\t') {
                 key_end -= 1;
             }
+            let mut key_quoted = false;
             if key_end > 0 && matches!(bytes[key_end - 1], b'"' | b'\'') {
+                key_quoted = true;
                 key_end -= 1;
+                while key_end > 0 && bytes[key_end - 1] == b'\\' {
+                    key_end -= 1;
+                }
             }
             let mut key_start = key_end;
             while key_start > 0 && is_key_char(bytes[key_start - 1]) {
                 key_start -= 1;
             }
             let key = &text[key_start..key_end];
-            if !key.is_empty() && is_named_secret(key) {
+            let mut cookie = false;
+            let normalized_key: String = key
+                .chars()
+                .filter(|c| *c != '_' && *c != '-')
+                .flat_map(|c| c.to_uppercase())
+                .collect();
+            if separator == b':' && matches!(normalized_key.as_str(), "COOKIE" | "SETCOOKIE") {
+                cookie = true;
+            }
+            // A bare word like `key` or `token` after a colon in an error
+            // sentence (`Unknown key: foo`) names what failed, not a secret.
+            let bare_word_reason = separator == b':'
+                && is_generic_secret_name(key)
+                && !key_quoted
+                && !at_assignment_start(bytes, key_start);
+            if !key.is_empty() && (cookie || (is_named_secret(key) && !bare_word_reason)) {
                 let mut value_start = i + 1;
                 while value_start < bytes.len() && matches!(bytes[value_start], b' ' | b'\t') {
                     value_start += 1;
                 }
-                let quote = if value_start < bytes.len() && matches!(bytes[value_start], b'"' | b'\'') {
-                    let q = bytes[value_start];
-                    value_start += 1;
-                    Some(q)
+                if cookie {
+                    let value_end = text[value_start..]
+                        .find('\n')
+                        .map(|p| value_start + p)
+                        .unwrap_or(bytes.len());
+                    let end = trim_line_end(text, value_start, value_end);
+                    if end > value_start {
+                        out.push_str(&text[i..value_start]);
+                        out.push_str(MASK);
+                        i = end;
+                        continue;
+                    }
+                }
+                let mut prefix_end = value_start;
+                let quote = if value_start < bytes.len()
+                    && bytes[value_start] == b'\\'
+                    && value_start + 1 < bytes.len()
+                    && matches!(bytes[value_start + 1], b'"' | b'\'')
+                {
+                    prefix_end = value_start + 2;
+                    Some((bytes[value_start + 1], true))
+                } else if value_start < bytes.len()
+                    && matches!(bytes[value_start], b'"' | b'\'')
+                {
+                    prefix_end = value_start + 1;
+                    Some((bytes[value_start], false))
                 } else {
                     None
                 };
-                let value_end = if let Some(q) = quote {
-                    text[value_start..]
+                let value_end = match quote {
+                    Some((q, true)) => {
+                        let mut found = None;
+                        let mut pos = prefix_end;
+                        while pos + 1 < bytes.len() {
+                            if bytes[pos] == b'\\' && bytes[pos + 1] == q {
+                                found = Some(pos);
+                                break;
+                            }
+                            pos += 1;
+                        }
+                        found.unwrap_or(bytes.len())
+                    }
+                    Some((q, false)) => text[prefix_end..]
                         .find(q as char)
-                        .map(|p| value_start + p)
-                        .unwrap_or(bytes.len())
-                } else {
-                    text[value_start..]
-                        .find(|c: char| c.is_whitespace() || c == '&' || c == ';' || c == ',' || c == '}' || c == ')')
-                        .map(|p| value_start + p)
-                        .unwrap_or(bytes.len())
+                        .map(|p| prefix_end + p)
+                        .unwrap_or(bytes.len()),
+                    None => text[prefix_end..]
+                        .find(|c: char| {
+                            c.is_whitespace()
+                                || c == '&'
+                                || c == ';'
+                                || c == ','
+                                || c == '}'
+                                || c == ')'
+                        })
+                        .map(|p| prefix_end + p)
+                        .unwrap_or(bytes.len()),
                 };
-                if value_end > value_start {
-                    out.push_str(&text[i..value_start]);
+                if value_end > prefix_end {
+                    out.push_str(&text[i..prefix_end]);
                     out.push_str(MASK);
                     i = value_end;
                     continue;
+                }
+            }
+        }
+        let ch = match text[i..].chars().next() {
+            Some(ch) => ch,
+            None => break,
+        };
+        out.push(ch);
+        i += ch.len_utf8();
+    }
+    out
+}
+
+/// Whether a key begins an assignment (line start, quote, or after an opening
+/// separator), not a word inside an error phrase such as `Unknown key:`.
+fn at_assignment_start(bytes: &[u8], key_start: usize) -> bool {
+    let mut pos = key_start;
+    while pos > 0 && matches!(bytes[pos - 1], b' ' | b'\t') {
+        pos -= 1;
+    }
+    pos == 0
+        || matches!(
+            bytes[pos - 1],
+            b'{' | b'[' | b',' | b';' | b'(' | b'\n' | b'\r' | b'"' | b'\''
+        )
+}
+
+fn trim_line_end(text: &str, start: usize, end: usize) -> usize {
+    let mut trimmed = end;
+    while trimmed > start
+        && matches!(text.as_bytes()[trimmed - 1], b'\r' | b' ' | b'\t')
+    {
+        trimmed -= 1;
+    }
+    trimmed
+}
+
+/// Masks the value of a secret option written as a separate word:
+/// `--api-key value`, `--token value`.
+fn mask_option_secrets(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = String::with_capacity(text.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'-'
+            && (i == 0 || !(bytes[i - 1].is_ascii_alphanumeric() || bytes[i - 1] == b'-'))
+        {
+            let mut j = i;
+            while j < bytes.len() && bytes[j] == b'-' && j - i < 2 {
+                j += 1;
+            }
+            let key_start = j;
+            while j < bytes.len() && is_key_char(bytes[j]) {
+                j += 1;
+            }
+            let key = &text[key_start..j];
+            if !key.is_empty() && is_named_secret(key) && j < bytes.len() && matches!(bytes[j], b' ' | b'\t') {
+                let mut value_start = j;
+                while value_start < bytes.len() && matches!(bytes[value_start], b' ' | b'\t') {
+                    value_start += 1;
+                }
+                if value_start < bytes.len() && !matches!(bytes[value_start], b'\n' | b'\r') {
+                    let mut prefix_end = value_start;
+                    let quote = if value_start < bytes.len()
+                        && matches!(bytes[value_start], b'"' | b'\'')
+                    {
+                        prefix_end = value_start + 1;
+                        Some(bytes[value_start])
+                    } else {
+                        None
+                    };
+                    let value_end = match quote {
+                        Some(q) => text[prefix_end..]
+                            .find(q as char)
+                            .map(|p| prefix_end + p)
+                            .unwrap_or(bytes.len()),
+                        None => text[prefix_end..]
+                            .find(|c: char| {
+                                c.is_whitespace()
+                                    || c == '&'
+                                    || c == ';'
+                                    || c == ','
+                                    || c == '}'
+                                    || c == ')'
+                            })
+                            .map(|p| prefix_end + p)
+                            .unwrap_or(bytes.len()),
+                    };
+                    if value_end > prefix_end {
+                        out.push_str(&text[i..prefix_end]);
+                        out.push_str(MASK);
+                        i = value_end;
+                        continue;
+                    }
                 }
             }
         }
@@ -487,7 +659,7 @@ mod tests {
         let path = dir.join("desktop.log");
         let mut logger = Logger::open(&path, MAX_FILE_BYTES).unwrap();
 
-        let cases: [(&str, &str); 20] = [
+        let cases: [(&str, &str); 25] = [
             ("Authorization: Bearer abc", "abc"),
             ("Authorization: Basic dXNlcjpwYXNz", "dXNlcjpwYXNz"),
             ("//registry/:_authToken=abc", "abc"),
@@ -508,6 +680,11 @@ mod tests {
             ("token is AIzaSyabcdefghijklmnopqrstuvwxyz here", "Syabcdefghijklmnopqrstuvwxyz"),
             ("PASSWORD=hunter2", "hunter2"),
             ("client_secret: abc", "abc"),
+            ("Cookie: session=abc-cookie", "abc-cookie"),
+            ("PASSWD=abc-passwd", "abc-passwd"),
+            ("run --api-key abc-option now", "abc-option"),
+            ("run --token abc-opt-token now", "abc-opt-token"),
+            ("{\\\"apiKey\\\":\\\"abc-escaped\\\"}", "abc-escaped"),
         ];
         let mut screen = Vec::new();
         for (line, secret) in cases {
@@ -524,6 +701,22 @@ mod tests {
         let kept = log_line(&mut logger, "TOKENIZER_PATH=/x");
         screen.push(kept.clone());
         assert_eq!(kept.text, "TOKENIZER_PATH=/x");
+
+        // Reasons keep the word that explains the error.
+        for reason in [
+            "Error: Unknown key: sessionId",
+            "Unknown token: foo",
+            "Invalid password: missing",
+            "Error: bad auth: expired",
+        ] {
+            assert_eq!(mask(reason), reason, "a reason was masked: {reason:?}");
+        }
+        assert_eq!(mask("Cookie: session=abc"), "Cookie: ***");
+        assert_eq!(mask("run --api-key abc-option now"), "run --api-key *** now");
+        assert_eq!(
+            mask("{\\\"apiKey\\\":\\\"abc-escaped\\\"}"),
+            "{\\\"apiKey\\\":\\\"***\\\"}"
+        );
         let npm_config = log_line(&mut logger, "npm_config_registry=https://registry.npmjs.org");
         screen.push(npm_config.clone());
         assert!(npm_config.text.starts_with("npm_config_registry="), "got {:?}", npm_config.text);
@@ -612,6 +805,11 @@ mod tests {
             "npm_",
             "🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂Bearer 🙂",
             "a\u{0301}bearer\u{0301}b",
+            "Error: Unknown key: sessionId",
+            "Unknown token: foo",
+            "Cookie: session=v",
+            "run --api-key v now",
+            "{\\\"apiKey\\\":\\\"v\\\"}",
         ];
         for sample in samples {
             let masked = mask(sample);

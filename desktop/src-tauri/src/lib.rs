@@ -30,7 +30,25 @@ pub fn run() {
             let args: Vec<String> = std::env::args().skip(1).collect();
             let cwd = std::env::current_dir().unwrap_or_default();
             crate::instance::show_or_report(&args, &cwd, pid);
-            std::process::exit(0);
+            // While the first app quits it hides its windows and holds the
+            // lock until its server ends. If it began quitting while the
+            // show request was in flight, wait for it and start normally
+            // instead of leaving a dead launch and no window.
+            if crate::instance::lock_is_closing_or_free(&folders) {
+                match crate::instance::take_place(&folders) {
+                    InstancePlace::First(guard) => guard,
+                    InstancePlace::AlreadyRunning { .. } => std::process::exit(0),
+                    InstancePlace::Unavailable { reason } => {
+                        eprintln!(
+                            "Decaf Harness cannot lock {}: {reason}",
+                            folders.instance_lock.display()
+                        );
+                        std::process::exit(1);
+                    }
+                }
+            } else {
+                std::process::exit(0);
+            }
         }
         InstancePlace::Unavailable { reason } => {
             eprintln!(

@@ -32,10 +32,81 @@ fn name_has_owner(connection: &zbus::blocking::Connection, name: &str) -> bool {
 /// Whether the desktop shows tray icons: a StatusNotifier watcher owns a name
 /// on the session bus.
 pub fn tray_present() -> bool {
-    let Ok(connection) = zbus::blocking::Connection::session() else {
-        return false;
-    };
-    WATCHER_NAMES.iter().any(|name| name_has_owner(&connection, name))
+    session_connection()
+        .map(|connection| tray_present_on(&connection))
+        .unwrap_or(false)
+}
+
+pub fn session_connection() -> Option<zbus::blocking::Connection> {
+    zbus::blocking::Connection::session().ok()
+}
+
+pub fn tray_present_on(connection: &zbus::blocking::Connection) -> bool {
+    WATCHER_NAMES
+        .iter()
+        .any(|name| name_has_owner(connection, name))
+}
+
+/// One kept session-bus connection for tray presence and its changes.
+#[derive(Clone)]
+pub struct TrayBus {
+    connection: zbus::blocking::Connection,
+}
+
+impl TrayBus {
+    /// Opens the one connection; `None` when there is no session bus.
+    pub fn connect() -> Option<Self> {
+        session_connection().map(|connection| Self { connection })
+    }
+
+    /// Whether a tray host is present now, on the kept connection.
+    pub fn present(&self) -> bool {
+        tray_present_on(&self.connection)
+    }
+
+    /// Reports the current presence and then every change, following
+    /// `NameOwnerChanged` on the same connection (no polling, no new
+    /// connection per check).
+    pub fn watch<F>(&self, mut on_change: F)
+    where
+        F: FnMut(bool),
+    {
+        let mut last = self.present();
+        on_change(last);
+        let rule = match zbus::MatchRule::builder()
+            .msg_type(zbus::message::Type::Signal)
+            .sender("org.freedesktop.DBus")
+            .and_then(|rule| rule.interface("org.freedesktop.DBus"))
+            .and_then(|rule| rule.member("NameOwnerChanged"))
+        {
+            Ok(rule) => rule.build(),
+            Err(_) => return,
+        };
+        let Ok(mut messages) =
+            zbus::blocking::MessageIterator::for_match_rule(rule, &self.connection, Some(16))
+        else {
+            return;
+        };
+        for message in &mut messages {
+            let Ok(message) = message else {
+                break;
+            };
+            let Some(signal) = zbus::fdo::NameOwnerChanged::from_message(message) else {
+                continue;
+            };
+            let Ok(args) = signal.args() else {
+                continue;
+            };
+            if !WATCHER_NAMES.contains(&args.name().as_str()) {
+                continue;
+            }
+            let present = self.present();
+            if present != last {
+                last = present;
+                on_change(present);
+            }
+        }
+    }
 }
 
 /// Tells the first instance, over the session bus, to show its window.

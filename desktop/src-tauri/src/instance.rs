@@ -16,8 +16,11 @@ use std::io::{Read, Seek, SeekFrom, Write};
 use std::os::fd::{AsRawFd, RawFd};
 use std::time::{Duration, Instant};
 
-/// How long a launch waits for a lock held by an old server whose app is gone.
-const STALE_LOCK_WAIT: Duration = Duration::from_secs(25);
+/// How long a launch waits for a lock held by an old server whose app is gone
+/// or by an app that is already quitting.
+const STALE_LOCK_WAIT: Duration = Duration::from_secs(35);
+/// Text written in the lock file when the app begins an orderly quit.
+const QUITTING_MARKER: &str = "quitting";
 
 /// Result of taking the instance place.
 pub enum InstancePlace {
@@ -90,11 +93,20 @@ pub fn take_place(folders: &Folders) -> InstancePlace {
         }
     }
     if !locked {
-        let pid = read_pid(&mut file);
-        let owner_alive = pid.map(is_process_alive).unwrap_or(true);
-        if !owner_alive {
-            // The app that took the lock is gone, but its server may still be
-            // stopping with the lock descriptor inherited. Wait for it.
+        let owner = read_owner(&mut file);
+        let pid = match owner {
+            LockOwner::Pid(pid) => Some(pid),
+            LockOwner::Quitting | LockOwner::Unknown => None,
+        };
+        let wait = match owner {
+            LockOwner::Quitting => true,
+            LockOwner::Pid(pid) => !is_process_alive(pid),
+            LockOwner::Unknown => false,
+        };
+        if wait {
+            // The app that took the lock is gone or quitting, but its server
+            // may still be stopping with the lock descriptor inherited. Wait
+            // for it, then start normally as the first instance.
             let deadline = Instant::now() + STALE_LOCK_WAIT;
             while Instant::now() < deadline {
                 std::thread::sleep(Duration::from_millis(100));
@@ -115,11 +127,58 @@ pub fn take_place(folders: &Folders) -> InstancePlace {
     InstancePlace::First(InstanceGuard { file })
 }
 
-fn read_pid(file: &mut File) -> Option<u32> {
+enum LockOwner {
+    Pid(u32),
+    Quitting,
+    Unknown,
+}
+
+fn read_owner(file: &mut File) -> LockOwner {
     let mut text = String::new();
     let _ = file.seek(SeekFrom::Start(0));
     let _ = file.read_to_string(&mut text);
-    text.trim().parse::<u32>().ok()
+    let trimmed = text.trim();
+    if trimmed == QUITTING_MARKER {
+        return LockOwner::Quitting;
+    }
+    match trimmed.parse::<u32>() {
+        Ok(pid) => LockOwner::Pid(pid),
+        Err(_) => LockOwner::Unknown,
+    }
+}
+
+/// Marks the lock as quitting at once, before windows close and the server
+/// begins its stop, so another launch waits for this app instead of showing a
+/// window that is about to disappear.
+pub fn mark_quitting(folders: &Folders) {
+    if let Ok(mut file) = OpenOptions::new()
+        .write(true)
+        .truncate(true)
+        .open(&folders.instance_lock)
+    {
+        let _ = writeln!(file, "{QUITTING_MARKER}");
+        let _ = file.flush();
+    }
+}
+
+/// Whether the lock is free now or its holder has begun quitting. Used after
+/// asking a first instance to show itself, to catch the short race in which
+/// that instance started quitting while the request was in flight.
+pub fn lock_is_closing_or_free(folders: &Folders) -> bool {
+    let Ok(mut file) = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(&folders.instance_lock)
+    else {
+        return true;
+    };
+    match file.try_lock() {
+        Ok(()) => true,
+        Err(std::fs::TryLockError::WouldBlock) => {
+            matches!(read_owner(&mut file), LockOwner::Quitting)
+        }
+        Err(_) => false,
+    }
 }
 
 /// Tells the first instance to show its window: over the session bus when it
@@ -198,6 +257,37 @@ mod tests {
         assert!(
             matches!(place, InstancePlace::First(_)),
             "a new launch takes the place once the old server ends"
+        );
+        assert!(start.elapsed() >= Duration::from_millis(250));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn waits_for_a_lock_left_by_a_quitting_app() {
+        let dir = temp_dir("quitting");
+        let folders = Folders::from_env(|_| None, &dir);
+        std::fs::create_dir_all(folders.instance_lock.parent().unwrap()).unwrap();
+        let mut held = OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .read(true)
+            .write(true)
+            .open(&folders.instance_lock)
+            .unwrap();
+        held.try_lock().unwrap();
+        writeln!(held, "{QUITTING_MARKER}").unwrap();
+        held.flush().unwrap();
+        assert!(lock_is_closing_or_free(&folders));
+        let handle = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(300));
+            drop(held);
+        });
+        let start = Instant::now();
+        let place = take_place(&folders);
+        handle.join().unwrap();
+        assert!(
+            matches!(place, InstancePlace::First(_)),
+            "a new launch takes the place once the quitting app ends"
         );
         assert!(start.elapsed() >= Duration::from_millis(250));
         let _ = std::fs::remove_dir_all(&dir);

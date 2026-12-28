@@ -1,107 +1,127 @@
 //! Texts of a failure reason in the language of the window.
 //!
-//! Errors and logs stay in English (the log and the checks read them); what
-//! the opening window shows is this text in the person's language. The mapping
-//! is by known prefix so a masked secret inside the reason is carried over
-//! untouched.
+//! Errors and logs stay in English with their address and technical cause (the
+//! log and the checks read them); what the opening window shows is only what
+//! the person can do, in the person's language.
 
-const PREFIXES: [(&str, &str); 34] = [
+const CLEAR_START_EN: &str = "The start was cancelled.";
+const CLEAR_START_PT: &str = "A inicialização foi cancelada.";
+const FILES_EN: &str = "The app files could not be read. Reinstall the application.";
+const FILES_PT: &str = "Não foi possível ler os arquivos do aplicativo. Reinstale o aplicativo.";
+const FOLDERS_EN: &str = "The app folders could not be created. Check the disk and try again.";
+const FOLDERS_PT: &str = "Não foi possível criar as pastas do aplicativo. Confira o disco e tente novamente.";
+const PREPARE_EN: &str = "The application files could not be prepared. Try again.";
+const PREPARE_PT: &str = "Não foi possível preparar os arquivos do aplicativo. Tente novamente.";
+const UNPACK_EN: &str = "The Node download could not be unpacked. Try again.";
+const UNPACK_PT: &str = "Não foi possível descompactar o Node. Tente novamente.";
+const SAVE_NODE_EN: &str = "The Node download could not be saved. Check the disk and try again.";
+const SAVE_NODE_PT: &str = "Não foi possível salvar o download do Node. Confira o disco e tente novamente.";
+const SERVER_START_EN: &str = "The server could not be started. Try again.";
+const SERVER_START_PT: &str = "Não foi possível iniciar o servidor. Tente novamente.";
+const MAIN_WINDOW_EN: &str = "The main window could not be opened. Try again.";
+const MAIN_WINDOW_PT: &str = "Não foi possível abrir a janela principal. Tente novamente.";
+const SERVER_STOPPED_EN: &str = "The server stopped. Try again.";
+const SERVER_STOPPED_PT: &str = "O servidor parou. Tente novamente.";
+const SERVER_SILENT_EN: &str = "The server did not answer. Try again.";
+const SERVER_SILENT_PT: &str = "O servidor não respondeu. Tente novamente.";
+const AUTOSTART_EN: &str = "The start with the computer setting could not be saved. Try again.";
+const AUTOSTART_PT: &str = "Não foi possível salvar a opção de iniciar com o computador. Tente novamente.";
+
+const DISPLAY: [(&str, &str, &str); 22] = [
+    ("Cancelled", CLEAR_START_EN, CLEAR_START_PT),
+    ("The start was cancelled.", CLEAR_START_EN, CLEAR_START_PT),
     (
-        "The desktop runtime file is missing or invalid: ",
-        "O arquivo de runtime da área de trabalho está ausente ou inválido: ",
+        "The first start needs internet",
+        "The first start needs internet to download Node.",
+        "A primeira abertura precisa de internet para baixar o Node.",
     ),
     (
-        "Could not start the server: ",
-        "Não foi possível iniciar o servidor: ",
-    ),
-    ("Bad server port ", "Porta do servidor inválida "),
-    (
-        "Could not open the main window: ",
-        "Não foi possível abrir a janela principal: ",
-    ),
-    ("The server ended: ", "O servidor terminou: "),
-    ("The server ended (code ", "O servidor terminou (código "),
-    ("The server ended before it was ready (code ", "O servidor terminou antes de ficar pronto (código "),
-    (
-        "The server did not answer in 60 s: ",
-        "O servidor não respondeu em 60 s: ",
-    ),
-    ("Cannot read ", "Não é possível ler "),
-    (
-        "The first start needs at least 1 GB of free space in ",
-        "A primeira execução precisa de pelo menos 1 GB de espaço livre em ",
-    ),
-    ("Cannot create the downloads folder: ", "Não é possível criar a pasta de downloads: "),
-    ("Cannot create the runtime folder: ", "Não é possível criar a pasta de runtime: "),
-    ("Cannot create the app folder: ", "Não é possível criar a pasta de aplicativos: "),
-    (
-        "Cannot read the Node archive to check its checksum: ",
-        "Não é possível ler o arquivo do Node para conferir o checksum: ",
+        "The first start needs at least 1 GB",
+        "The first start needs at least 1 GB of free space.",
+        "A primeira abertura precisa de pelo menos 1 GB de espaço livre.",
     ),
     (
-        "The Node archive failed the checksum check (",
-        "O arquivo do Node falhou na verificação de checksum (",
+        "The desktop runtime file is missing or invalid",
+        FILES_EN,
+        FILES_PT,
     ),
     (
-        "Cannot create the runtime staging folder: ",
-        "Não é possível criar a pasta temporária do runtime: ",
+        "Cannot read the Node archive",
+        "The Node download could not be checked. Try again.",
+        "Não foi possível conferir o download do Node. Tente novamente.",
     ),
-    ("Could not unpack Node: ", "Não foi possível descompactar o Node: "),
-    ("The Node archive does not contain ", "O arquivo do Node não contém "),
+    ("Cannot read ", FILES_EN, FILES_PT),
+    ("Cannot create the ", FOLDERS_EN, FOLDERS_PT),
     (
-        "Cannot move the unpacked Node into place: ",
-        "Não é possível mover o Node descompactado para o lugar: ",
+        "The Node archive failed the checksum",
+        "The Node download was damaged and was removed. Try again.",
+        "O download do Node estava danificado e foi removido. Tente novamente.",
     ),
-    ("Cannot copy the pack into place: ", "Não é possível copiar o pacote para o lugar: "),
+    ("Could not unpack Node", UNPACK_EN, UNPACK_PT),
     (
-        "Cannot record the Node folder of the pack: ",
-        "Não é possível registrar a pasta do Node do pacote: ",
+        "The Node archive does not contain",
+        "The Node archive is invalid. Reinstall the application.",
+        "O arquivo do Node é inválido. Reinstale o aplicativo.",
+    ),
+    ("Cannot move the unpacked Node", UNPACK_EN, UNPACK_PT),
+    ("Cannot copy the pack into place", PREPARE_EN, PREPARE_PT),
+    (
+        "Cannot record the Node folder of the pack",
+        PREPARE_EN,
+        PREPARE_PT,
     ),
     (
-        "Cannot give the prepared folder its final name: ",
-        "Não é possível dar o nome final à pasta preparada: ",
+        "Cannot give the prepared folder its final name",
+        PREPARE_EN,
+        PREPARE_PT,
     ),
+    ("Cannot write the Node download", SAVE_NODE_EN, SAVE_NODE_PT),
+    ("Cannot keep the Node download", SAVE_NODE_EN, SAVE_NODE_PT),
     (
-        "The first start needs internet to download Node from ",
-        "A primeira execução precisa de internet para baixar o Node de ",
+        "The desktop could not start the server",
+        SERVER_START_EN,
+        SERVER_START_PT,
     ),
-    (
-        "The first start needs internet to download Node",
-        "A primeira execução precisa de internet para baixar o Node",
-    ),
-    ("Cannot write the Node download: ", "Não é possível gravar o download do Node: "),
-    ("Cannot keep the Node download: ", "Não é possível guardar o download do Node: "),
-    (
-        "The desktop could not start the server (internal error).",
-        "A área de trabalho não conseguiu iniciar o servidor (erro interno).",
-    ),
-    ("Could not update the start with the computer entry: ", "Não foi possível atualizar a entrada de iniciar com o computador: "),
-    ("Could not find the program for the autostart entry: ", "Não foi possível encontrar o programa da entrada de inicialização automática: "),
-    ("The server ended before it was ready.", "O servidor terminou antes de ficar pronto."),
-    ("The server ended.", "O servidor terminou."),
-    ("The server did not answer in 60 s.", "O servidor não respondeu em 60 s."),
-    ("The start was cancelled.", "A inicialização foi cancelada."),
-    ("Cannot read the pack: ", "Não é possível ler o pacote: "),
+    ("Could not start the server", SERVER_START_EN, SERVER_START_PT),
+    ("Bad server port ", SERVER_START_EN, SERVER_START_PT),
+    ("Could not open the main window", MAIN_WINDOW_EN, MAIN_WINDOW_PT),
+    ("Could not update the start with the computer entry", AUTOSTART_EN, AUTOSTART_PT),
 ];
 
-/// Localizes a failure reason for the opening window; English stays as is.
+/// Turns a masked English failure reason into the short sentence the opening
+/// window shows in the language of the window. Addresses, paths and library
+/// errors stay in the log only.
 pub fn localize_reason(reason: &str, pt: bool) -> String {
-    if !pt {
-        return reason.to_string();
+    if let Some(rest) = reason.strip_prefix("Installing packages for the first start failed") {
+        let network = rest.contains("needs internet");
+        return if network {
+            if pt {
+                "A primeira abertura precisa de internet para baixar os pacotes. Confira sua conexão e tente novamente.".to_string()
+            } else {
+                "The first start needs internet to download the packages. Check your connection and try again.".to_string()
+            }
+        } else if pt {
+            "Não foi possível instalar os pacotes da primeira abertura. Tente novamente.".to_string()
+        } else {
+            "The packages for the first start could not be installed. Try again.".to_string()
+        };
     }
-    if let Some(rest) = reason.strip_prefix("Installing packages for the first start failed: ") {
-        let shell = rest.strip_suffix('.').unwrap_or(rest);
-        let translated = shell.replace(
-            " The first start needs internet to download the packages",
-            " A primeira execução precisa de internet para baixar os pacotes",
-        );
-        return format!("A instalação dos pacotes da primeira execução falhou: {translated}.");
+    if let Some((_, english, portuguese)) = DISPLAY
+        .iter()
+        .find(|(prefix, _, _)| reason.starts_with(prefix))
+    {
+        return if pt { *portuguese } else { *english }.to_string();
     }
-    for (english, portuguese) in PREFIXES {
-        if let Some(rest) = reason.strip_prefix(english) {
-            return format!("{portuguese}{rest}");
-        }
+    if reason.starts_with("The server ended") {
+        return if pt { SERVER_STOPPED_PT } else { SERVER_STOPPED_EN }.to_string();
     }
+    if reason.starts_with("The server did not answer") {
+        return if pt { SERVER_SILENT_PT } else { SERVER_SILENT_EN }.to_string();
+    }
+    if reason.starts_with("Could not find the program for the autostart entry") {
+        return if pt { AUTOSTART_PT } else { AUTOSTART_EN }.to_string();
+    }
+    // An unknown reason stays as it is; every built-in reason is above.
     reason.to_string()
 }
 
@@ -111,45 +131,105 @@ mod tests {
 
     #[test]
     fn reasons_are_portuguese_in_the_portuguese_window() {
+        let internet = "The first start needs internet to download Node from http://127.0.0.1:9/node.tar.xz: error sending request for url (http://127.0.0.1:9/node.tar.xz)";
+        assert_eq!(
+            localize_reason(internet, true),
+            "A primeira abertura precisa de internet para baixar o Node."
+        );
+        assert_eq!(
+            localize_reason(internet, false),
+            "The first start needs internet to download Node."
+        );
+        assert!(!localize_reason(internet, true).contains("http://"));
+        assert!(!localize_reason(internet, false).contains("error sending request"));
+
         let cases = [
             (
-                "The server ended before it was ready (code 3).",
-                "O servidor terminou antes de ficar pronto (código 3).",
-            ),
-            ("The server ended.", "O servidor terminou."),
-            (
-                "The server did not answer in 60 s: timeout",
-                "O servidor não respondeu em 60 s: timeout",
-            ),
-            (
                 "The first start needs internet to download Node from https://nodejs.org: refused",
-                "A primeira execução precisa de internet para baixar o Node de https://nodejs.org: refused",
+                "A primeira abertura precisa de internet para baixar o Node.",
+                "The first start needs internet to download Node.",
             ),
             (
                 "The first start needs at least 1 GB of free space in /data (only 12 MB free).",
-                "A primeira execução precisa de pelo menos 1 GB de espaço livre em /data (only 12 MB free).",
+                "A primeira abertura precisa de pelo menos 1 GB de espaço livre.",
+                "The first start needs at least 1 GB of free space.",
+            ),
+            (
+                "The Node archive failed the checksum check (expected abc, got def); the file was deleted.",
+                "O download do Node estava danificado e foi removido. Tente novamente.",
+                "The Node download was damaged and was removed. Try again.",
+            ),
+            (
+                "Could not unpack Node: tar failed: permission denied",
+                "Não foi possível descompactar o Node. Tente novamente.",
+                "The Node download could not be unpacked. Try again.",
             ),
             (
                 "Could not start the server: refused",
-                "Não foi possível iniciar o servidor: refused",
+                "Não foi possível iniciar o servidor. Tente novamente.",
+                "The server could not be started. Try again.",
+            ),
+            (
+                "The server ended: API_KEY=***",
+                "O servidor parou. Tente novamente.",
+                "The server stopped. Try again.",
+            ),
+            (
+                "The server ended before it was ready (code 3).",
+                "O servidor parou. Tente novamente.",
+                "The server stopped. Try again.",
+            ),
+            (
+                "The server did not answer in 60 s: timeout",
+                "O servidor não respondeu. Tente novamente.",
+                "The server did not answer. Try again.",
+            ),
+            (
+                "Could not open the main window: display failure",
+                "Não foi possível abrir a janela principal. Tente novamente.",
+                "The main window could not be opened. Try again.",
+            ),
+            (
+                "The desktop runtime file is missing or invalid: /opt/x/runtime.json",
+                "Não foi possível ler os arquivos do aplicativo. Reinstale o aplicativo.",
+                "The app files could not be read. Reinstall the application.",
             ),
         ];
-        for (english, portuguese) in cases {
+        for (english, portuguese, short_english) in cases {
             assert_eq!(localize_reason(english, true), portuguese);
-            assert_eq!(localize_reason(english, false), english);
+            assert_eq!(localize_reason(english, false), short_english);
+            assert!(!localize_reason(english, true).contains("/data"));
+            assert!(!localize_reason(english, true).contains("expected abc"));
+            assert!(!localize_reason(english, true).contains("refused"));
+            assert!(!localize_reason(english, true).contains("permission denied"));
+            assert!(!localize_reason(english, true).contains("display failure"));
+            assert!(!localize_reason(english, true).contains("/opt/x"));
         }
 
         let npm = "Installing packages for the first start failed: code ECONNREFUSED; FetchError. The first start needs internet to download the packages.";
-        let translated = localize_reason(npm, true);
-        assert!(translated.starts_with("A instalação dos pacotes da primeira execução falhou: code ECONNREFUSED"));
-        assert!(translated.contains("A primeira execução precisa de internet para baixar os pacotes"));
-        assert!(!translated.contains("first start needs internet"));
-
-        // A reason already masked keeps the masked value.
-        let masked = "The server ended: API_KEY=***";
         assert_eq!(
-            localize_reason(masked, true),
-            "O servidor terminou: API_KEY=***"
+            localize_reason(npm, true),
+            "A primeira abertura precisa de internet para baixar os pacotes. Confira sua conexão e tente novamente."
         );
+        assert_eq!(
+            localize_reason(npm, false),
+            "The first start needs internet to download the packages. Check your connection and try again."
+        );
+        assert!(!localize_reason(npm, true).contains("ECONNREFUSED"));
+        assert!(!localize_reason(npm, false).contains("FetchError"));
+
+        let npm_other = "Installing packages for the first start failed: npm ended with code 1.";
+        assert_eq!(
+            localize_reason(npm_other, true),
+            "Não foi possível instalar os pacotes da primeira abertura. Tente novamente."
+        );
+        assert_eq!(
+            localize_reason(npm_other, false),
+            "The packages for the first start could not be installed. Try again."
+        );
+        assert!(!localize_reason(npm_other, true).contains("code 1"));
+
+        // An unknown reason is left as it came.
+        assert_eq!(localize_reason("Something else happened.", true), "Something else happened.");
     }
 }

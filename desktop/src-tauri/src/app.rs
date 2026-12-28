@@ -33,9 +33,13 @@ use webkit2gtk::glib::prelude::Cast;
 use webkit2gtk::{NavigationPolicyDecisionExt, PolicyDecisionExt, URIRequestExt, WebViewExt};
 
 const READY_TIMEOUT: Duration = Duration::from_secs(60);
-/// Time the server gets to stop its turns, commands and itself after its input
-/// closes (criterion 12).
-const QUIT_GRACE: Duration = Duration::from_secs(20);
+/// Seconds the server gives itself to finish an orderly stop after its input
+/// closes (`desktop/server/start.mjs`, criterion 12).
+const SERVER_STOP_LIMIT_SECS: u64 = 20;
+/// Time the app waits for the server after its input closes: the server's own
+/// limit plus a margin, so the app never kills it before its last cleanup can
+/// finish.
+const QUIT_GRACE: Duration = Duration::from_secs(SERVER_STOP_LIMIT_SECS + 5);
 const SPLASH_WIDTH: f64 = 440.0;
 const SPLASH_HEIGHT: f64 = 300.0;
 const SPLASH_HEIGHT_EXPANDED: f64 = 500.0;
@@ -134,6 +138,9 @@ struct Inner {
     settings_seen: bool,
     tray_shown: bool,
     prepares: bool,
+    /// Whether the start is still a hidden one; a second launch, "Open" in
+    /// the tray or "Try again" turns it into a normal start.
+    hidden: bool,
     reason: String,
     last_error: String,
     server: Option<ServerHandle>,
@@ -151,8 +158,8 @@ pub struct AppState {
     layout: ProvisionLayout,
     logger: Mutex<Logger>,
     inner: Mutex<Inner>,
-    hidden_arg: bool,
     session_bus: bool,
+    tray_bus: Option<bus::TrayBus>,
     exe: Option<PathBuf>,
     guard: Option<InstanceGuard>,
 }
@@ -164,6 +171,15 @@ impl AppState {
 
     fn lock_logger(&self) -> MutexGuard<'_, Logger> {
         self.logger.lock().unwrap_or_else(|poison| poison.into_inner())
+    }
+
+    fn tray_present(&self) -> bool {
+        self.session_bus
+            && self
+                .tray_bus
+                .as_ref()
+                .map(bus::TrayBus::present)
+                .unwrap_or(false)
     }
 }
 
@@ -588,7 +604,7 @@ fn handle_server_event(app: &AppHandle, generation: u64, prepared_id: &str, even
             provision::remove_unused_nodes(&state.layout, prepared_id);
             let wait_for_settings = {
                 let mut inner = state.lock_inner();
-                if state.hidden_arg && !inner.settings_seen {
+                if inner.hidden && !inner.settings_seen {
                     inner.pending_origin = Some(origin.clone());
                     true
                 } else {
@@ -669,12 +685,12 @@ fn open_main_window(app: &AppHandle, origin: Url) -> tauri::Result<()> {
     let state = app.state::<AppState>();
     let folders = state.folders.clone();
     let downloads_dir = folders.user_downloads.clone();
-    let (hidden_arg, close_to_tray) = {
+    let (hidden, close_to_tray) = {
         let inner = state.lock_inner();
-        (state.hidden_arg, inner.close_to_tray)
+        (inner.hidden, inner.close_to_tray)
     };
-    let tray_present = state.session_bus && bus::tray_present();
-    let hide = tray::starts_hidden(hidden_arg, close_to_tray, tray_present);
+    let tray_present = state.tray_present();
+    let hide = tray::starts_hidden(hidden, close_to_tray, tray_present);
 
     let origin_perm = origin.clone();
     let window = WebviewWindowBuilder::new(
@@ -770,7 +786,7 @@ fn open_main_window(app: &AppHandle, origin: Url) -> tauri::Result<()> {
             }
         }
         let decide_origin = origin.clone();
-        webview.connect_decide_policy(move |webview, decision, decision_type| {
+        webview.connect_decide_policy(move |_webview, decision, decision_type| {
             use webkit2gtk::PolicyDecisionType;
             match decision_type {
                 PolicyDecisionType::NavigationAction | PolicyDecisionType::NewWindowAction => {
@@ -807,10 +823,6 @@ fn open_main_window(app: &AppHandle, origin: Url) -> tauri::Result<()> {
                         }
                     } else {
                         match window::new_window_decision(&url, &decide_origin, gesture) {
-                            NewWindowDecision::OpenInMain => {
-                                decision.ignore();
-                                webview.load_uri(url.as_str());
-                            }
                             NewWindowDecision::OpenExternal => {
                                 let _ = tauri_plugin_opener::open_url(
                                     url.as_str(),
@@ -827,16 +839,13 @@ fn open_main_window(app: &AppHandle, origin: Url) -> tauri::Result<()> {
             }
         });
         let create_origin = origin.clone();
-        webview.connect_create(move |webview, action| {
+        webview.connect_create(move |_webview, action| {
             let url = action
                 .request()
                 .and_then(|request| request.uri())
                 .and_then(|uri| Url::parse(uri.as_str()).ok());
             if let Some(url) = url {
                 match window::new_window_decision(&url, &create_origin, action.is_user_gesture()) {
-                    NewWindowDecision::OpenInMain => {
-                        webview.load_uri(url.as_str());
-                    }
                     NewWindowDecision::OpenExternal => {
                         let _ = tauri_plugin_opener::open_url(url.as_str(), None::<&str>);
                     }
@@ -881,47 +890,53 @@ fn build_tray(app: &AppHandle, locale_pt: bool) -> tauri::Result<()> {
 }
 
 /// Makes the tray icon follow the tray host on the session bus: creates it
-/// when the host appears, removes it when the host goes away (and brings a
-/// hidden main window back, since no icon could bring it back).
-fn apply_tray(app: &AppHandle) {
+/// when the host appears and removes it when the host goes away. A hidden
+/// window stays hidden: a window the person hid never comes back by itself,
+/// and "Open" in the tray or a second launch shows it.
+fn apply_tray(app: &AppHandle, present: bool) {
     let state = app.state::<AppState>();
-    let present = state.session_bus && bus::tray_present();
     let shown = state.lock_inner().tray_shown;
     if present && !shown {
         let locale_pt = state.lock_inner().locale_pt;
         if build_tray(app, locale_pt).is_ok() {
             state.lock_inner().tray_shown = true;
         }
-    } else if !present && shown {
-        let tray_id = tauri::tray::TrayIconId::new(TRAY_ID);
-        let _ = app.remove_tray_by_id(&tray_id);
-        state.lock_inner().tray_shown = false;
-        if let Some(main) = app.get_webview_window("main") {
-            if !main.is_visible().unwrap_or(false) {
-                let _ = main.show();
-                let _ = main.set_focus();
-            }
+    } else if shown {
+        // Keep the one indicator object and toggle its visibility: dropping
+        // and recreating it on Linux collides with the exported indicator
+        // path and leaves a dead menu when the tray host comes back.
+        if let Some(tray) = app.tray_by_id(&tauri::tray::TrayIconId::new(TRAY_ID)) {
+            let _ = tray.set_visible(present);
         }
     }
 }
 
 fn start_tray_watch(app: AppHandle) {
-    std::thread::spawn(move || loop {
-        let state = app.state::<AppState>();
-        let shown = state.lock_inner().tray_shown;
-        let present = state.session_bus && bus::tray_present();
-        if present != shown {
+    let Some(tray_bus) = app.state::<AppState>().tray_bus.clone() else {
+        return;
+    };
+    std::thread::spawn(move || {
+        tray_bus.watch(move |present| {
             let handle = app.clone();
             let for_closure = app.clone();
-            let _ = handle.run_on_main_thread(move || apply_tray(&for_closure));
-        }
-        std::thread::sleep(Duration::from_millis(300));
+            let _ = handle.run_on_main_thread(move || apply_tray(&for_closure, present));
+        });
     });
 }
 
-/// Shows the window the app already has: the main one when open, else the
-/// opening one.
+/// Shows the window the app already has (the main one when open, else the
+/// opening one). On a hidden start, a second launch or "Open" in the tray
+/// turns it into a normal start: the opening window appears until the main
+/// one is ready, and the main window shows in the end.
 pub fn show_any_window(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    {
+        let mut inner = state.lock_inner();
+        if inner.quitting {
+            return;
+        }
+        inner.hidden = false;
+    }
     let target = app
         .get_webview_window("main")
         .or_else(|| app.get_webview_window("splash"));
@@ -929,12 +944,21 @@ pub fn show_any_window(app: &AppHandle) {
         let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
+        return;
+    }
+    let folders = state.folders.clone();
+    if build_splash_window(app, &folders).is_ok() {
+        if let Some(splash) = app.get_webview_window("splash") {
+            let _ = splash.unminimize();
+            let _ = splash.show();
+            let _ = splash.set_focus();
+        }
     }
 }
 
-/// Ends the app with its server: hides the windows at once, closes the
-/// server's input, gives it criterion 12's 20 s to end what it started, then
-/// kills it. A second quit is ignored.
+/// Ends the app with its server: hides the windows at once, marks the lock
+/// quitting, closes the server's input, gives it longer than its own 20 s
+/// stop limit to end what it started, then kills it. A second quit is ignored.
 pub fn quit_app(app: &AppHandle) {
     let state = app.state::<AppState>();
     let handle = {
@@ -946,6 +970,7 @@ pub fn quit_app(app: &AppHandle) {
         inner.cancel.store(true, Ordering::SeqCst);
         inner.server.take()
     };
+    crate::instance::mark_quitting(&state.folders);
     for label in ["main", "splash"] {
         if let Some(window) = app.get_webview_window(label) {
             let _ = window.hide();
@@ -1000,13 +1025,18 @@ pub fn splash_copy(app: AppHandle) -> Result<(), String> {
     }
 }
 
-/// Starts the pipeline again from the failure state.
+/// Starts the pipeline again from the failure state. A hidden start that
+/// failed becomes a normal start, so the main window is shown when it works.
 #[tauri::command]
 pub fn splash_retry(app: AppHandle) {
     let blocked = {
         let state = app.state::<AppState>();
-        let inner = state.lock_inner();
-        inner.phase != Phase::Failed || inner.quitting
+        let mut inner = state.lock_inner();
+        let blocked = inner.phase != Phase::Failed || inner.quitting;
+        if !blocked {
+            inner.hidden = false;
+        }
+        blocked
     };
     if blocked {
         return;
@@ -1048,6 +1078,11 @@ pub fn setup(
     // main window only after the first settings, or the failure if it fails.
     let silent_hidden_start = hidden_arg && !prepares;
     let exe = std::env::current_exe().ok();
+    let tray_bus = if session_bus {
+        bus::TrayBus::connect()
+    } else {
+        None
+    };
     let state = AppState {
         folders: folders.clone(),
         resources,
@@ -1064,6 +1099,7 @@ pub fn setup(
             settings_seen: false,
             tray_shown: false,
             prepares,
+            hidden: hidden_arg,
             reason: String::new(),
             last_error: String::new(),
             server: None,
@@ -1072,15 +1108,17 @@ pub fn setup(
             pending_origin: None,
             quitting: false,
         }),
-        hidden_arg,
         session_bus,
+        tray_bus,
         exe,
         guard,
     };
     app.manage(state);
     let handle = app.handle().clone();
     if session_bus {
-        if bus::tray_present() && build_tray(&handle, locale_pt).is_ok() {
+        if handle.state::<AppState>().tray_present()
+            && build_tray(&handle, locale_pt).is_ok()
+        {
             handle.state::<AppState>().lock_inner().tray_shown = true;
         }
         start_tray_watch(handle.clone());
@@ -1104,7 +1142,7 @@ pub fn on_window_event(window: &Window, event: &WindowEvent) {
                 return;
             }
             let close_to_tray = state.lock_inner().close_to_tray;
-            let tray_present = state.session_bus && bus::tray_present();
+            let tray_present = state.tray_present();
             if tray_present && !state.lock_inner().tray_shown {
                 let locale_pt = state.lock_inner().locale_pt;
                 if build_tray(app, locale_pt).is_ok() {
@@ -1125,5 +1163,21 @@ pub fn on_window_event(window: &Window, event: &WindowEvent) {
             }
             quit_app(app);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn quit_grace_outlives_the_server_stop_limit() {
+        let server_stop_limit = Duration::from_secs(SERVER_STOP_LIMIT_SECS);
+        assert_eq!(server_stop_limit, Duration::from_secs(20));
+        assert_eq!(QUIT_GRACE, Duration::from_secs(25));
+        assert!(
+            QUIT_GRACE > server_stop_limit,
+            "the app must give the server longer than its own stop limit"
+        );
     }
 }
