@@ -24,10 +24,12 @@ describe("side menu look", () => {
 
   it("restyles no element of the library menu", () => {
     for (const sheet of sheets) {
-      // The scrollbar skin of the application names the two menu scrollers only to leave them alone.
+      // The scrollbar skin of the application names the two menu scrollers only to leave them alone,
+      // and the width handle stops the library menu easing while it is dragged.
       const css = code(read(sheet))
         .replace(/:where\(:not\(\.dcf-menu-nav, \.dcf-menu-footer\)\)/g, "")
-        .replace(/\.dcf-menu-nav,\s*\.dcf-menu-footer\s*\{\s*scrollbar-color: auto;\s*\}/, "");
+        .replace(/\.dcf-menu-nav,\s*\.dcf-menu-footer\s*\{\s*scrollbar-color: auto;\s*\}/, "")
+        .replace(/\.dcf-harness-sidebar-resizing ngx-decaf-imenu > ion-menu\s*\{\s*transition: none;\s*\}/, "");
       expect({ sheet, hit: css.match(/ngx-decaf-imenu|\.dcf-menu-[a-z-]+/)?.[0] }).toEqual({ sheet, hit: undefined });
     }
   });
@@ -64,7 +66,9 @@ describe("side menu look", () => {
     }
     expect(slot(footer, "language")).toContain("[&_ngx-decaf-button>div]:w-full");
     expect(slot(footer, "actionHost")).toBe("[&>div]:w-full [&>div>button]:w-full");
+    expect(slot(footer, "logoutHost")).toContain("[&>div]:w-full [&>div>button]:w-full");
     const template = read(`${app}/menu-footer/shell-menu-footer.component.html`);
-    expect(template.match(/collapsed\(\) \? '' : theme\.actionHost/g)).toHaveLength(2);
+    expect(template.match(/collapsed\(\) \? '' : theme\.actionHost/g)).toHaveLength(1);
+    expect(template.match(/collapsed\(\) \? '' : theme\.logoutHost/g)).toHaveLength(1);
   });
 });

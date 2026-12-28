@@ -23,7 +23,11 @@ describe('DcfHarnessChatMicButtonComponent', () => {
     await fixture.whenStable();
     const root = fixture.nativeElement as HTMLElement;
     const button = () => root.querySelector('button')!;
-    const tooltip = () => root.querySelector('.dcf-tooltip')!.textContent!.trim();
+    const tooltipHost = () => root.querySelector('.dcf-tooltip-parent')!;
+    const tooltip = () => {
+      tooltipHost().dispatchEvent(new MouseEvent('mouseenter'));
+      return root.querySelector('.dcf-tooltip')!.textContent!.trim();
+    };
     return { fixture, button, tooltip, toggle };
   }
 
@@ -53,7 +57,7 @@ describe('DcfHarnessChatMicButtonComponent', () => {
     expect(button().getAttribute('aria-label')).toBe('Stop dictation');
     expect(tooltip()).toBe('Stop dictation');
     // Said once: the balloon is hidden from assistive technology and describes nothing.
-    expect(fixture.nativeElement.querySelector('.dcf-tooltip').getAttribute('aria-hidden')).toBe('true');
+    expect(fixture.nativeElement.querySelector('.dcf-tooltip-parent .dcf-tooltip').getAttribute('aria-hidden')).toBe('true');
     expect(fixture.nativeElement.querySelector('[aria-describedby]')).toBeNull();
     expect(button().getAttribute('aria-pressed')).toBe('false');
     fixture.componentRef.setInput('recording', true);

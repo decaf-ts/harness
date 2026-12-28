@@ -1247,7 +1247,10 @@ describe("voice section of the settings", () => {
     return {
       chat,
       refresh,
-      tooltip: () => host.querySelector('.dcf-tooltip')!.textContent!.trim(),
+      tooltip: () => {
+        host.querySelector('.dcf-tooltip-parent')!.dispatchEvent(new MouseEvent('mouseenter'));
+        return host.querySelector('.dcf-tooltip')!.textContent!.trim();
+      },
       press: async () => {
         host.querySelector<HTMLButtonElement>('[data-testid="chat-mic-button"] button')!.click();
         await refresh();

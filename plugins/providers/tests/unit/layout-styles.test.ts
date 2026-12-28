@@ -52,7 +52,7 @@ const declared = (pattern: RegExp): string => pattern.exec(MODEL)![1]!;
 const COLUMNS = declared(/@uislot\(ProvidersBodyModel, \{[^}]*?\bcols: (\d+),/);
 const LIST = declared(/@uislot\(DcfHarnessProvidersListComponent, \{\}, \{ layout: (\d+) \}/);
 const DETAIL = declared(/@uislot\(ProviderDetailModel, \{[^}]*?\bcol: (\d+)/);
-const THEME = declared(/layout: "([^"]*dcf-grid-divider[^"]*)"/);
+const THEME = declared(/layout:\s*"([^"]*dcf-grid-divider[^"]*)"/);
 
 // jsdom misreads class names that hold `::` and the like, so the page and the selectors both write
 // every such sign as `_`.
