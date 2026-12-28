@@ -1057,7 +1057,6 @@ PYPDF
   # The first page opened the onboarding on an empty install and stored the
   # step it showed there. A provider and a workspace now exist: finish the
   # onboarding progress and open the app again so Home opens directly.
-  api_json_file "$port" PUT /general-settings '{"onboarding":"done"}' "$env/onboarding.json" >/dev/null
   stop_app
   wait_no_servers "$env" 15 || fail "server left after the first visual setup"
   start_real_app "$env" "$env/resources" "$env/app.out" "$env/app.err" 1 LANG=C.UTF-8
@@ -1070,8 +1069,22 @@ PYPDF
   [ -n "$port" ] || fail "real app server did not answer after reopen; log: $(tail -5 "$env/state/decaf-harness/log/desktop.log" 2>/dev/null)"
   wait_until 20 main_window_mapped || fail "real app main window is not visible after reopen"
   sleep 1.5
+  # The reopened page's onboarding stores the step it shows; keep the finished
+  # value until it stays, then reload the page so the guard opens Home.
+  for i in $(seq 1 20); do
+    api_json_file "$port" PUT /general-settings '{"onboarding":"done"}' "$env/onboarding.json" >/dev/null
+    sleep 0.4
+    if curl -s "http://127.0.0.1:$port/api/general-settings" | grep -Fq '"onboarding":"done"'; then
+      sleep 0.4
+      if curl -s "http://127.0.0.1:$port/api/general-settings" | grep -Fq '"onboarding":"done"'; then break; fi
+    fi
+  done
   local wid
   wid="$(main_window_id)"
+  xdotool windowfocus "$wid" 2>/dev/null || true
+  sleep 0.2
+  xdotool key F5
+  sleep 2
   wait_home_card "$env" || fail "the workspace card did not appear in the real app after reopen"
   click_window "$wid" 535 412
   sleep 4
