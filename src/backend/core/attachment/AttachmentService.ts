@@ -154,7 +154,7 @@ export class AttachmentService extends Service {
     deps: AttachmentServiceDependencies = {},
     config: AttachmentServiceConfig = {},
     ...args: MaybeContextualArg<any>
-  ): Promise<() => void> {
+  ): Promise<() => Promise<void>> {
     const { log } = this.logCtx(withHarnessContext(args), this.initialize);
     if (
       isContextLike(deps) &&
@@ -163,7 +163,7 @@ export class AttachmentService extends Service {
       log.debug(
         "Skipping attachment service auto-boot until explicitly configured"
       );
-      return () => undefined;
+      return async () => undefined;
     }
     this.deps = {
       ...this.deps,
@@ -175,9 +175,7 @@ export class AttachmentService extends Service {
     log.debug(
       `Attachment service ready on adapter "${this.adapterAlias ?? "none"}"`
     );
-    return () => {
-      void this.dispose();
-    };
+    return () => this.dispose();
   }
 
   async upload(

@@ -110,13 +110,13 @@ export class DeliverableService extends Service {
     deps: DeliverableServiceDependencies = {},
     config: DeliverableServiceConfig = {},
     ...args: MaybeContextualArg<any>
-  ): Promise<() => void> {
+  ): Promise<() => Promise<void>> {
     const { log } = this.logCtx(withHarnessContext(args), this.initialize);
     if (isContextLike(deps) && (!config || Object.keys(config).length === 0)) {
       log.debug(
         "Skipping deliverable service auto-boot until explicitly configured"
       );
-      return () => undefined;
+      return async () => undefined;
     }
     this.config = { ...this.config, ...config };
     this.releasePersistence();
@@ -124,9 +124,7 @@ export class DeliverableService extends Service {
     log.debug(
       `Deliverable service ready on adapter "${this.adapterAlias ?? "none"}"`
     );
-    return () => {
-      void this.dispose();
-    };
+    return () => this.dispose();
   }
 
   /**

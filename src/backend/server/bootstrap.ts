@@ -135,6 +135,7 @@ import { SkillRegistryService } from "../core/skills/SkillRegistryService";
 import { SkillCatalogPublisher } from "../core/skills/SkillCatalogPublisher";
 import { ToolRegistry } from "../core/tools/ToolRegistry";
 import {
+  PLUGIN_STOP_BUDGET_MS,
   PluginLoaderService,
   registerAdapterModel,
 } from "../plugins/PluginLoaderService";
@@ -644,11 +645,11 @@ export interface HarnessServer {
    */
   listen(): Promise<HarnessServer>;
   /**
-   * Stops the server: disables active plugins under their per-plugin lifecycle
-   * locks (each plugin disposer bounded by the loader's
-   * `effectDisposeTimeoutMs`), drains every registered bundle effect and every
-   * always-registered plugin effect in reverse order awaiting sync or async
-   * disposers with a fixed 30000ms bound per disposer, disposes the contribution
+   * Stops the server: stops all active plugins and their always-registered
+   * effects within one shared stop budget (`PLUGIN_STOP_BUDGET_MS`, below the
+   * desktop server's 20 s limit), process-owning plugins first and concurrently
+   * so a hung disposer never keeps another from ending; drains registered
+   * bundle effects under the remaining budget, disposes the contribution
    * catalog, and closes the Nest application. Bundle unwind failures are
    * secret-redacted and logged without aborting the remaining unwinds.
    * @returns {Promise<void>} resolves once the server has closed.
@@ -2756,12 +2757,9 @@ export async function bootstrapHarnessServer(
           void 0;
         }
       }
+      const stopDeadline = Date.now() + PLUGIN_STOP_BUDGET_MS;
       try {
-        const statuses = await loader.status();
-        for (const status of statuses) {
-          if (status.enabled) await loader.disable(status.name);
-        }
-        await loader.unwindAlwaysEffects();
+        await loader.stopAllForShutdown(PLUGIN_STOP_BUDGET_MS);
       } catch (error) {
         log.error(
           "Failed to unwind plugins during shutdown",
@@ -2769,8 +2767,30 @@ export async function bootstrapHarnessServer(
         );
       }
       while (unwinders.length) {
+        const remaining = stopDeadline - Date.now();
+        if (remaining <= 0) {
+          // Out of the one plugin stop budget: start what is left detached
+          // so no collector drops it, but do not wait past the budget.
+          for (const disposer of unwinders.splice(0)) {
+            try {
+              void Promise.resolve()
+                .then(() => disposer())
+                .catch(() => undefined);
+            } catch {
+              // A synchronous throw from a detached disposer is ignored too.
+            }
+          }
+          log.error(
+            "Harness bundle stop budget exhausted",
+            new HarnessError(
+              "Bundle unwind exceeded the plugin stop budget",
+              "BundleUnloadError"
+            )
+          );
+          break;
+        }
         try {
-          await disposeBundleEffect(unwinders.pop()!);
+          await disposeBundleEffect(unwinders.pop()!, remaining);
         } catch (error) {
           try {
             const detail = redactSecrets(describeError(error));
@@ -2850,27 +2870,24 @@ export async function startHarnessServer(
 }
 
 /**
- * @description Maximum time in milliseconds to await one harness bundle disposer on server close
- * @summary Bundle effects registered by built-in profile bundles are bounded by
- * this fixed timeout; plugin effects use the loader's configurable
- * `effectDisposeTimeoutMs`.
- * @const BUNDLE_EFFECT_DISPOSE_TIMEOUT_MS
- * @category Server
- */
-const BUNDLE_EFFECT_DISPOSE_TIMEOUT_MS = 30_000;
-
-/**
- * @description Awaits one harness bundle disposer with a bounded timeout
- * @summary Races the bundle `EffectDisposer` against an unref'd 30000ms timer
- * and clears the timer when the disposer settles. A timeout rejects with an
- * `Error` that `HarnessServer.close()` secret-redacts and logs before
+ * @description Awaits one harness bundle disposer within the shared stop budget
+ * @summary Races the bundle `EffectDisposer` against the remaining plugin stop
+ * budget and clears the timer when the disposer settles. A timeout rejects with
+ * an `Error` that `HarnessServer.close()` secret-redacts and logs before
  * continuing with the remaining bundle unwinds.
  * @param {EffectDisposer} disposer - Sync or async bundle disposer to await.
+ * @param {number} timeoutMs - Remaining milliseconds from the one plugin stop budget.
  * @return {Promise<void>} Resolves when the disposer settles; rejects on disposer error or timeout.
  * @function disposeBundleEffect
  * @category Server
  */
-async function disposeBundleEffect(disposer: EffectDisposer): Promise<void> {
+async function disposeBundleEffect(
+  disposer: EffectDisposer,
+  timeoutMs: number
+): Promise<void> {
+  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
+    throw new Error("Disposer timed out: plugin stop budget exhausted");
+  }
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     await Promise.race([
@@ -2879,11 +2896,9 @@ async function disposeBundleEffect(disposer: EffectDisposer): Promise<void> {
         timer = setTimeout(
           () =>
             reject(
-              new Error(
-                `Disposer timed out after ${BUNDLE_EFFECT_DISPOSE_TIMEOUT_MS}ms`
-              )
+              new Error(`Disposer timed out after ${timeoutMs}ms`)
             ),
-          BUNDLE_EFFECT_DISPOSE_TIMEOUT_MS
+          timeoutMs
         );
         (timer as { unref?: () => void }).unref?.();
       }),

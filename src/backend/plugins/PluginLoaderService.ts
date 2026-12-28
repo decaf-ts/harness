@@ -524,11 +524,43 @@ function snapshotResolutionModeKey(): string {
   return preserveSymlinks ? "preserve-symlinks" : "";
 }
 const BACKUP_DIR = ".backups";
-const DEFAULT_EFFECT_DISPOSE_TIMEOUT_MS = 30_000;
+/**
+ * Total time, in milliseconds, the server gives every plugin effect to end on
+ * shutdown (all plugins share this one budget). It stays below the desktop
+ * server's 20 s stop limit (`desktop/server/start.mjs`).
+ */
+export const PLUGIN_STOP_BUDGET_MS = 8_000;
+/**
+ * Longest time an interactive plugin switch (Settings) waits for effect
+ * disposal before answering; the remaining unwinding continues detached.
+ */
+export const PLUGIN_SWITCH_ANSWER_MS = 2_000;
+const DEFAULT_EFFECT_DISPOSE_TIMEOUT_MS = PLUGIN_STOP_BUDGET_MS;
 const MAX_EFFECT_LABEL_CHARS = 128;
 const MAX_UNWIND_MESSAGE_CHARS = 500;
 const execFileAsync = promisify(execFile);
 const DEFAULT_PLUGIN_INSTALL_TIMEOUT_MS = 120_000;
+
+/** Plugins that own long-running processes end first on shutdown. */
+const PROCESS_OWNER_PLUGINS = new Set([
+  "@decaf-ts/harness-terminal",
+  "@decaf-ts/harness-browser",
+  "@decaf-ts/harness-providers",
+  "@decaf-ts/harness-remote",
+  "@decaf-ts/harness-office",
+  "@decaf-ts/harness-hooks",
+  "terminal",
+  "browser",
+  "providers",
+  "remote",
+  "office",
+  "hooks",
+]);
+
+interface UnwindOptions {
+  /** Absolute epoch milliseconds after which disposal stops waiting. */
+  deadline?: number;
+}
 
 const NPM_PACKAGE_NAME_PATTERN =
   /^(?:@[a-z0-9-*~][a-z0-9-*._~]*\/)?[a-z0-9-~][a-z0-9-._~]*$/;
@@ -2314,7 +2346,8 @@ export class PluginLoaderService extends Service {
       error: (message: string, error: unknown) => void;
       info: (message: string, meta?: any) => void;
     },
-    handle?: LifecycleLockHandle
+    handle?: LifecycleLockHandle,
+    options: UnwindOptions = {}
   ): Promise<void> {
     await this.withLifecycleLock(
       entry.plugin.name,
@@ -2324,7 +2357,7 @@ export class PluginLoaderService extends Service {
       current.transition = "disabling";
       current.unwindErrors = undefined;
       try {
-        await this.unwind(current, log);
+        await this.unwind(current, log, options);
       } finally {
         current.enabled = false;
         current.trusted = false;
@@ -3053,13 +3086,16 @@ export class PluginLoaderService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<PluginStatus> {
     const resolved = await this.resolveEntry(name, ...args);
-    return this.disableWithHandle(resolved.plugin.name, undefined, args);
+    return this.disableWithHandle(resolved.plugin.name, undefined, args, {
+      deadline: Date.now() + PLUGIN_SWITCH_ANSWER_MS,
+    });
   }
 
   private async disableWithHandle(
     name: string,
     handle: LifecycleLockHandle | undefined,
-    args: MaybeContextualArg<any>[]
+    args: MaybeContextualArg<any>[],
+    options: UnwindOptions = {}
   ): Promise<PluginStatus> {
     const { log } = (await this.logCtx(args, "disable", true)).for(
       this.disable
@@ -3069,13 +3105,13 @@ export class PluginLoaderService extends Service {
       const dependents = this.dependentStopOrder(entry);
       for (const dependent of dependents) {
         if (!dependent.enabled) continue;
-        await this.stopDependentRuntime(dependent, log, lock);
+        await this.stopDependentRuntime(dependent, log, lock, options);
       }
       entry.unwindErrors = undefined;
       entry.transition = "disabling";
       entry.desired = false;
       try {
-        await this.unwind(entry, log);
+        await this.unwind(entry, log, options);
       } finally {
         entry.enabled = false;
         entry.trusted = false;
@@ -3128,6 +3164,77 @@ export class PluginLoaderService extends Service {
         failures.push(...(await this.unwindAlways(current, log)));
       });
     }
+    return failures;
+  }
+
+  /** Whether a plugin owns long-running processes and must stop first. */
+  private stopsProcessesFirst(name: string): boolean {
+    const entry = this.installed.get(name);
+    const id = entry?.plugin.manifest.id?.toLowerCase();
+    return (
+      PROCESS_OWNER_PLUGINS.has(name.toLowerCase()) ||
+      (id !== undefined && PROCESS_OWNER_PLUGINS.has(id))
+    );
+  }
+
+  /**
+   * @description Stops every installed plugin within one shared shutdown budget
+   * @summary All enabled plugins unwind concurrently so one hung disposer
+   * never keeps another from ending; plugins that own processes start first.
+   * Every effect stack shares the same absolute deadline, and always-registered
+   * effects drain under that deadline too. A disposer past the deadline is
+   * left running in the background and recorded as a timeout failure.
+   * @param {number} [budgetMs] - total budget in milliseconds for all plugins.
+   * @param {...MaybeContextualArg<any>} args - trailing contextual arguments.
+   * @return {Promise<PluginUnwindFailure[]>} always-effect failures recorded.
+   * @method
+   */
+  async stopAllForShutdown(
+    budgetMs: number = PLUGIN_STOP_BUDGET_MS,
+    ...args: MaybeContextualArg<any>
+  ): Promise<PluginUnwindFailure[]> {
+    const { log } = (await this.logCtx(args, "stopAllForShutdown", true)).for(
+      this.stopAllForShutdown
+    );
+    this.assertInitialized();
+    const deadline = Date.now() + Math.max(0, budgetMs);
+    const names = [...this.installed.keys()].sort(
+      (left, right) =>
+        Number(this.stopsProcessesFirst(right)) -
+        Number(this.stopsProcessesFirst(left))
+    );
+    const failures: PluginUnwindFailure[] = [];
+    await Promise.all(
+      names.map(async (name) => {
+        const entry = this.installed.get(name);
+        if (!entry) return;
+        try {
+          if (entry.enabled) {
+            await this.disableWithHandle(name, undefined, args, { deadline });
+          }
+          await this.withLifecycleLock(name, async () => {
+            const current = this.installed.get(name);
+            if (!current) return;
+            failures.push(
+              ...(await this.unwindAlways(current, log, { deadline }))
+            );
+          });
+        } catch (error) {
+          try {
+            log.error(
+              `Failed to stop plugin "${name}" during shutdown`,
+              asHarnessError(
+                error,
+                `Failed to stop plugin "${name}" during shutdown`,
+                "PluginUnloadError"
+              )
+            );
+          } catch {
+            // Diagnostics must never stop another plugin from ending.
+          }
+        }
+      })
+    );
     return failures;
   }
 
@@ -3647,7 +3754,9 @@ export class PluginLoaderService extends Service {
       try {
         status = enabled
           ? await this.activateWithHandle(plugin, lock, args, "toggle")
-          : await this.disableWithHandle(plugin, lock, args);
+          : await this.disableWithHandle(plugin, lock, args, {
+              deadline: Date.now() + PLUGIN_SWITCH_ANSWER_MS,
+            });
         if (status.enabled !== enabled) {
           // A pending activation must not happen later, behind a refused request.
           const entry = this.installed.get(plugin);
@@ -5444,13 +5553,15 @@ export class PluginLoaderService extends Service {
 
   private async unwindAlways(
     entry: LoadedPlugin,
-    log: { error: (message: string, error?: unknown) => void }
+    log: { error: (message: string, error?: unknown) => void },
+    options: UnwindOptions = {}
   ): Promise<PluginUnwindFailure[]> {
     const failures = await this.runEffectStack(
       entry.alwaysDisposers,
       entry,
       log,
-      "registered"
+      "registered",
+      options
     );
     entry.alwaysRegistered = false;
     return failures;
@@ -5496,13 +5607,15 @@ export class PluginLoaderService extends Service {
    */
   private async unwind(
     entry: LoadedPlugin,
-    log: { error: (message: string, error: unknown) => void }
+    log: { error: (message: string, error: unknown) => void },
+    options: UnwindOptions = {}
   ): Promise<PluginUnwindFailure[]> {
     const failures = await this.runEffectStack(
       entry.disposers,
       entry,
       log,
-      "registered"
+      "registered",
+      options
     );
     entry.configHandlers = [];
     return failures;
@@ -5532,9 +5645,15 @@ export class PluginLoaderService extends Service {
    * @param {EffectRecord} record - Effect record whose `dispose` callback is awaited.
    * @return {Promise<void>} Resolves when the disposer settles; rejects on disposer error or timeout.
    */
-  private async disposeWithTimeout(record: EffectRecord): Promise<void> {
-    const timeoutMs = this.effectDisposeTimeoutMs();
-    if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
+  private async disposeWithTimeout(
+    record: EffectRecord,
+    timeoutOverride?: number
+  ): Promise<void> {
+    const configured =
+      timeoutOverride === undefined
+        ? this.effectDisposeTimeoutMs()
+        : timeoutOverride;
+    if (!Number.isFinite(configured) || configured <= 0) {
       await record.dispose();
       return;
     }
@@ -5545,8 +5664,8 @@ export class PluginLoaderService extends Service {
         new Promise<never>((_resolve, reject) => {
           timer = setTimeout(
             () =>
-              reject(new Error(`Disposer timed out after ${timeoutMs}ms`)),
-            timeoutMs
+              reject(new Error(`Disposer timed out after ${configured}ms`)),
+            configured
           );
           (timer as { unref?: () => void }).unref?.();
         }),
@@ -5581,14 +5700,47 @@ export class PluginLoaderService extends Service {
     entry: LoadedPlugin,
     log: { error: (message: string, error: unknown) => void },
     phase: "in-flight" | "registered",
-    options: { detach?: (record: EffectRecord) => void } = {}
+    options: { detach?: (record: EffectRecord) => void; deadline?: number } = {}
   ): Promise<PluginUnwindFailure[]> {
     const failures: PluginUnwindFailure[] = [];
+    const configuredTimeout = this.effectDisposeTimeoutMs();
     while (stack.length) {
       const record = stack.pop()!;
       options.detach?.(record);
+      let timeoutMs: number | undefined;
+      if (options.deadline !== undefined) {
+        const remaining = options.deadline - Date.now();
+        if (remaining <= 0) {
+          // Out of the shared stop budget: let the disposer run detached
+          // so a process still begins ending, but stop waiting for it.
+          try {
+            void Promise.resolve()
+              .then(() => record.dispose())
+              .catch(() => undefined);
+          } catch {
+            // A synchronous throw from a detached disposer is ignored too.
+          }
+          try {
+            const label = sanitizeDiagnostic(
+              record.label,
+              MAX_EFFECT_LABEL_CHARS
+            );
+            failures.push({
+              label,
+              message: "Disposer timed out: plugin stop budget exhausted",
+            });
+          } catch {
+            // Diagnostics must never stop remaining disposers.
+          }
+          continue;
+        }
+        timeoutMs =
+          Number.isFinite(configuredTimeout) && configuredTimeout > 0
+            ? Math.min(configuredTimeout, remaining)
+            : remaining;
+      }
       try {
-        await this.disposeWithTimeout(record);
+        await this.disposeWithTimeout(record, timeoutMs);
       } catch (error) {
         try {
           const message =

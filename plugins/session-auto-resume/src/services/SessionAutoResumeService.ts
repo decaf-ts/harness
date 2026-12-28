@@ -274,6 +274,7 @@ export class SessionAutoResumeService extends Service {
   private previousRun: SessionAutoResumePreviousRun = "settled";
   private settleTimer?: ReturnType<typeof setTimeout>;
   private stopping = false;
+  private runAbort = new AbortController();
   private statePersistence?: ModelService<AutoResumeState>;
   private markerPersistence?: ModelService<AutoResumeMarker>;
   private reportPersistence?: ModelService<AutoResumeRun>;
@@ -400,6 +401,7 @@ export class SessionAutoResumeService extends Service {
     this.detach();
     this.deps = deps;
     this.stopping = false;
+    this.runAbort = new AbortController();
     try {
       this.coreBus = Service.get(
         SESSION_AUTO_RESUME_BUS_KEY
@@ -490,18 +492,20 @@ export class SessionAutoResumeService extends Service {
   }
 
   /**
-   * @description Stop the service and wait for in-flight workers
-   * @summary Clears the settle timer and detaches subscriptions; a stopped
-   * service writes no further markers, so disabling the plugin leaves stored
-   * markers and reports for the next enable.
-   * @returns {Promise<void>} resolves once workers settle.
+   * @description Stop the service and abort in-flight workers
+   * @summary Clears the settle timer, detaches subscriptions and aborts the
+   * signal of every running restoration. It does not wait for a turn to end:
+   * the turn loop receives the signal and stops on its own; a stopped service
+   * writes no further markers.
+   * @returns {Promise<void>} resolves at once after the abort.
    * @method
    * @memberOf SessionAutoResumeService
    */
   async stop(): Promise<void> {
     this.stopping = true;
+    this.runAbort.abort();
+    this.queue.length = 0;
     this.detach();
-    await Promise.allSettled([...this.workers]);
     this.deps = undefined;
   }
 
@@ -592,6 +596,7 @@ export class SessionAutoResumeService extends Service {
     this.startedByService.clear();
     this.reports.clear();
     this.stopping = false;
+    this.runAbort = new AbortController();
   }
 
   private async handleEvent(event: SessionEventLike): Promise<void> {
@@ -693,12 +698,13 @@ export class SessionAutoResumeService extends Service {
   private async resume(sessionId: string): Promise<void> {
     if (this.items.get(sessionId)?.status !== "queued") return;
     const ctxArgs = callArgs(this.deps?.context, []);
+    const signal = this.runAbort.signal;
     try {
       if (typeof this.deps?.sessions?.assertDeviceMayWrite === "function") {
         await this.deps.sessions.assertDeviceMayWrite(sessionId);
       }
       this.updateItem(sessionId, { status: "resuming" });
-      if (this.stopping || !this.deps) {
+      if (this.stopping || signal.aborted || !this.deps) {
         this.items.delete(sessionId);
         return;
       }
@@ -725,7 +731,7 @@ export class SessionAutoResumeService extends Service {
         });
         return;
       }
-      if (this.stopping || this.continued.has(sessionId)) {
+      if (this.stopping || signal.aborted || this.continued.has(sessionId)) {
         this.items.delete(sessionId);
         return;
       }
@@ -745,15 +751,17 @@ export class SessionAutoResumeService extends Service {
           content: SESSION_AUTO_RESUME_CONTINUATION_TEXT,
           message,
         },
-        model ? { model } : {},
+        { ...(model ? { model } : {}), signal },
         ...ctxArgs
       );
+      if (this.stopping || signal.aborted) return;
       await this.deleteMarker(sessionId);
       this.updateItem(sessionId, { status: "resumed" });
       log.info(`Resumed interrupted session "${sessionId}"`, {
         runId: this.runId,
       });
     } catch (error: unknown) {
+      if (this.stopping || signal.aborted) return;
       const errorCode = codeOf(error);
       try {
         await this.deleteMarker(sessionId);

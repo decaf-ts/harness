@@ -322,6 +322,45 @@ describe("session auto-resume service (unit)", () => {
     expect(await listMarkers()).toEqual([]);
   });
 
+  it("stop aborts an in-flight restoration without waiting for its turn", async () => {
+    const sessionId = "stop-abort-session";
+    await seedState(true);
+    await seedMarker(sessionId);
+    let captured: AbortSignal | undefined;
+    let releaseTurn!: () => void;
+    const runTurn = vi.fn(
+      (_sessionId: string, _input: unknown, options?: { signal?: AbortSignal }) => {
+        captured = options?.signal;
+        return new Promise<void>((resolve) => {
+          releaseTurn = resolve;
+        });
+      }
+    );
+    const dependency = deps({
+      agents: { agentStatus: () => undefined, runTurn },
+    });
+    const instance = service({
+      policy: "resume",
+      unsettledPolicy: "resume",
+      concurrency: 1,
+      settleMs: 60_000,
+    });
+    instance.attach(dependency);
+    await instance.start();
+    await waitFor(
+      () => runTurn.mock.calls.length,
+      (calls) => calls >= 1
+    );
+    expect(captured?.aborted).toBe(false);
+
+    const started = Date.now();
+    await instance.stop();
+    expect(Date.now() - started).toBeLessThan(250);
+    expect(captured?.aborted).toBe(true);
+    releaseTurn();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+
   it("validates recovery decisions before applying them", () => {
     expect(normalizeDecision({})).toEqual({
       resume: [],

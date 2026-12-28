@@ -134,8 +134,8 @@ Reversibility is the core invariant: disabling a bundle unwinds its effects in
 reverse order, awaiting each sync or async disposer before running the next, so
 **every** registration a bundle performs must push its disposer through
 `effect(...)`; an unpushed registration leaks on disable. Each disposer await is
-bounded by `PluginLoaderConfig.effectDisposeTimeoutMs` (default 30000ms;
-`0`/`Infinity` waits indefinitely). A throwing, rejecting, or timed-out disposer
+bounded by `PluginLoaderConfig.effectDisposeTimeoutMs` (default 8000ms, the
+`PLUGIN_STOP_BUDGET_MS` value; `0`/`Infinity` waits indefinitely). A throwing, rejecting, or timed-out disposer
 is logged once and recorded in `PluginStatus.unwindErrors` with sanitized
 diagnostics, but does not stop the remaining disposers; diagnostic failures also
 cannot abort the stack. Optional `{ label, group }` metadata is redacted with
@@ -232,8 +232,12 @@ win.
    `disabling` transition so `isEnabled` returns `false` and plugin
    routes/controllers answer `404` while unwinding, then pops effect records in
    reverse order (or `dependentStopOrder`) and awaits each disposer within
-   `effectDisposeTimeoutMs` (default 30000ms; `0`/`Infinity` waits
-   indefinitely). Throw, rejection, and timeout failures are logged once with
+   `effectDisposeTimeoutMs` (default 8000ms; `0`/`Infinity` waits
+   indefinitely). Interactive switches (`setEnabled`) share `PLUGIN_SWITCH_ANSWER_MS`
+   (2000ms) and server shutdown shares `PLUGIN_STOP_BUDGET_MS` (8000ms, below the
+   20 s desktop server limit), stopping process-owning plugins first and all
+   plugins concurrently so a hung disposer never keeps another from ending.
+   Throw, rejection, and timeout failures are logged once with
    redacted, control/ANSI-stripped labels/messages, surfaced in
    `PluginStatus.unwindErrors` (truncated to 128/500 characters), and never skip
    the remaining disposers. Both `disable()` and dependent stops clear the

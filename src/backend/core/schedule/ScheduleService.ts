@@ -289,7 +289,7 @@ export class ScheduleService extends Service {
     deps: ScheduleServiceDependencies = {},
     config: ScheduleServiceConfig = {},
     ...args: MaybeContextualArg<any>
-  ): () => void {
+  ): () => Promise<void> {
     void args;
     this.disposed = false;
     this.deps = { ...this.deps, ...deps };
@@ -317,9 +317,7 @@ export class ScheduleService extends Service {
     if (this.config.autoStart) {
       void this.ensureReady().catch(() => undefined);
     }
-    return () => {
-      void this.dispose();
-    };
+    return () => this.dispose();
   }
 
   /** Adapter alias, once persistence has been built. */
