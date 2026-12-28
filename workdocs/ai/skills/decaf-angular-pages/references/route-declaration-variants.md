@@ -22,8 +22,8 @@ One route-declaration matrix for every model-driven route. Model metadata and ac
 | 4 | Fixed operation | `operation: OperationKeys.CREATE` | Route owns operation for this model. |
 | 5 | Dedicated page | `loadComponent: () => import('./pages/x/x.page').then((m) => m.XPage)` | Use custom page for behavior default shell cannot provide. |
 | 6 | Explicit view tag | `views.list.tag` or `views.crud.tag` | Override decorated tag for that view while retaining model source. |
-| 7 | Component model (no form, no list) | Lazy `model` loader for `XPageModel` whose `@uimodel('<tag>', { ...inputs })` carries component tag and its inputs, plus `isCrud: false`, `title` and `menu`; app components it renders by tag go in `XPageModel`'s `static ngxProviders` | Render existing component through default page without writing page; see example below. |
-| 8 | Component model, eager | `model: XPageModel` plus `providers: [...XPageModel.ngxProviders]` (when it declares any), `title` and `menu`; no `isCrud: false` needed, decoration is readable | Same screen as row 7 when route needs class at declaration or eager screen is wanted. |
+| 7 | Component model (no form, no list) | Lazy `model` loader for the page model `XPage` (`./pages/x/XPage`) whose `@uimodel('<tag>', { ...inputs })` carries component tag and its inputs, plus `isCrud: false`, `title` and `menu`; app components it renders by tag go in `XPage`'s `static ngxProviders` | Render existing component through default page without writing page; see example below. |
+| 8 | Component model, eager | `model: XPage` plus `providers: [...XPage.ngxProviders]` (when it declares any), `title` and `menu`; no `isCrud: false` needed, decoration is readable | Same screen as row 7 when route needs class at declaration or eager screen is wanted. |
 
 Rows compose: entity routes use row 3 (lazy or eager); fixed operation routes may also set view tag. `isCrud: true` forces CRUD child expansion and `isCrud: false` suppresses it.
 
@@ -47,20 +47,20 @@ Always prefer lazy loading: loaders for models, `loadComponent: () => import(...
 - View models (`list: { model }`, `crud: { model }`) carry own `static ngxProviders` (eager class view model's list is spread into route `providers` too); no component may appear in lists of two models of one route.
 
 ```ts
-// src/app/models/ClockPageModel.ts
+// src/app/pages/clock/ClockPage.ts
 @uimodel('ngx-decaf-section', {})
 @model()
-export class ClockPageModel extends Model {
+export class ClockPage extends Model {
   static ngxProviders = [AppClockPanelComponent]; // keeps the import alive; the engine never reads it
   @uielement('app-clock-panel', {})
   panel!: string;
 }
 
 // src/app/AppRoutes.ts — lazy (always preferred): nothing listed, the model chunk carries the import
-{ path: 'clock', model: () => import('./models/ClockPageModel').then((m) => m.ClockPageModel), isCrud: false },
+{ path: 'clock', model: () => import('./pages/clock/ClockPage').then((m) => m.ClockPage), isCrud: false },
 
 // src/app/AppRoutes.ts — eager (valid reference form): constructor plus the model's list spread
-{ path: 'clock', model: ClockPageModel, providers: [...ClockPageModel.ngxProviders] },
+{ path: 'clock', model: ClockPage, providers: [...ClockPage.ngxProviders] },
 
 // src/app/app.config.ts — only components rendered outside every route; none is fine
 { provide: CPTKN, useValue: provideDecafDynamicComponents() },
@@ -102,18 +102,31 @@ export class AppRoutes {
 | `showMenu`, `showHeader` | shell | `false` hides the lateral menu / the header for this route (login). Deepest defined value wins. |
 | `providers` | Angular `Route.providers` | Only the eager spread `[...XModel.ngxProviders]`. Never component registration otherwise. |
 | `data` | Angular route data | Extra data for a custom page (`data: { operation: OperationKeys.READ }`). |
-| `redirectTo`, `pathMatch`, `canActivate`, `resolve`, ... | Angular route, verbatim | Standard Angular keys (`RouteReservedKeys` in `src/lib/engine/routes.ts`). |
+| `redirectTo`, `pathMatch`, `canActivate`, `resolve`, ... | Angular route, verbatim | Standard Angular keys (`RouteReservedKeys` in `src/lib/engine/routes.ts`). A `matcher` route gets no default `path` (Angular rejects both together), and a `canLoad` declared in `@uipage` stays on its own route only. |
 
-Access control (`@uiguard`, `requires`, `roles`, `*visibleWhen`): skill `decaf-angular-route-access`.
+Access rules (`blockOperations`, `requires`, `roles`, `namespaces`): declare them in `@uiguard`, the
+decorator meant for access, so they stay in one place. `@uipage` tolerates the four keys (`@uiguard`
+wins) and drops any other unknown key. See also `*visibleWhen`: skill `decaf-angular-route-access`.
 
 ### Recipes (copied from `AppRoutes.ts`)
+
+The demo's `./models/*PageModel` paths below are real files that predate the convention. A new page model is `./pages/<name>/<Name>Page` (the "Page model" recipe right after the redirect).
 
 ```ts
 // Redirect
 @uipage({ path: '', redirectTo: 'login', pathMatch: 'full' })
 root!: IDcfUiRouteConfig;
 
-// Page model (type A, our default) — lazy, inside a group's children (demo: the `features` group)
+// Page model (type A, our default) — lazy, inside a group's children
+{
+  path: '<name>',
+  model: () => import('./pages/<name>/<Name>Page').then((m) => m.<Name>Page),
+  isCrud: false,
+  title: 'menu.<key>',
+  menu: { label: 'menu.<key>', icon: 'ti-<tabler-icon>' },
+},
+
+// Same, real demo route in the `features` group (older file location)
 {
   path: 'scrum',
   model: () => import('./models/ScrumPageModel').then((m) => m.ScrumPageModel),
@@ -127,9 +140,8 @@ root!: IDcfUiRouteConfig;
   path: 'dashboard',
   model: () => import('./models/BuilderDashboardModel').then((m) => m.BuilderDashboardModel),
   isCrud: false,
-  operation: OperationKeys.CREATE,
   page: { card: 'blank', fullscreen: true },
-  menu: { label: 'menu.builder', icon: 'ti-tool' },
+  menu: { label: 'menu.builder', icon: 'ti-layout-grid' },
 },
 
 // Page model, eager (only when the class is needed at declaration)
@@ -235,6 +247,8 @@ Placement: put a new route inside the `children` of the group whose menu it belo
 Default `DcfPageComponent` selects active `list` or `crud` view and forwards its model, tag and globals to renderer.
 
 ## Example: component model route (kanban board)
+
+Real demo names: `KanbanPageModel` predates the convention; a new one is `src/app/pages/<name>/<Name>Page.ts`, class `<Name>Page`.
 
 Bare root model carries component tag and its inputs as `@uimodel` props; default `DcfPageComponent` materializes it through renderer, so no local page is needed (same shape as `LoginForm`, `ModelBuilderPageModel`).
 

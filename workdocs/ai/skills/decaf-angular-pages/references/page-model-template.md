@@ -2,11 +2,11 @@
 
 Copy these blocks to create a page. Replace `<Name>` (PascalCase, `DogBreeds`), `<name>` (kebab-case, `dog-breeds`) and `<key>` (i18n prefix, `dogBreeds`). Delete the blocks the page does not need.
 
-A Decaf page has four pieces and NO page class, NO template, NO scss:
+A Decaf page has four pieces and NO Angular page class, NO template, NO scss (`<name>.page.{ts,html,scss}` is the Ionic page, [`template.md`](./template.md)):
 
 | Piece | File |
 | --- | --- |
-| Model (the whole layout) | `src/app/models/<Name>PageModel.ts` |
+| Model (the whole layout) | `src/app/pages/<name>/<Name>Page.ts` |
 | Handler (state and actions; only when the page has any) | `src/app/handlers/<Name>Handler.ts` |
 | Route + menu entry | `src/app/AppRoutes.ts` |
 | Strings | `src/assets/i18n/en.json` and `pt.json` |
@@ -15,7 +15,7 @@ A Decaf page has four pieces and NO page class, NO template, NO scss:
 
 ```ts
 /**
- * @module app/models/<Name>PageModel
+ * @module app/pages/<name>/<Name>Page
  * @description Route model for the <name> page.
  */
 import { model, Model, type ModelArg } from '@decaf-ts/decorator-validation';
@@ -24,8 +24,8 @@ import { <Name>Handler } from '../../handlers/<Name>Handler';
 
 @uilayout('ngx-decaf-section', true)
 @model()
-export class <Name>PageModel extends Model {
-  constructor(args: ModelArg<<Name>PageModel> = {}) {
+export class <Name>Page extends Model {
+  constructor(args: ModelArg<<Name>Page> = {}) {
     super(args);
   }
 
@@ -100,12 +100,12 @@ export class <Name>ContentModel extends Model {
 /** Root: the route model. */
 @uilayout('ngx-decaf-section', true)
 @model()
-export class <Name>PageModel extends Model {
+export class <Name>Page extends Model {
   /** Tags NOT served at boot: components from a secondary entry (`@decaf-ts/for-angular/<entry>`) or
    *  created in this app. Never list core library components (button, section, card-title, searchbar...). */
   static ngxProviders = [/* Dcf<MainComponent>Component, App<X>Component */];
 
-  constructor(args: ModelArg<<Name>PageModel> = {}) {
+  constructor(args: ModelArg<<Name>Page> = {}) {
     super(args);
   }
 
@@ -120,6 +120,20 @@ export class <Name>PageModel extends Model {
 ```
 
 Layout values of `@uilayoutprop(col, row)`: `'full'` whole row, `'auto'` keeps its width, `'expand'` takes the free space, a number = column span; `row` = order.
+
+### A form as a block
+
+The form stays in `src/app/forms/<Name>Form.ts` ([`form-template.md`](./form-template.md)); the page links it with `@uichild`:
+
+```ts
+import { <Name>Form } from '../../forms/<Name>Form';
+
+  @uichild(<Name>Form.name, 'ngx-decaf-crud-form', { buttons: { clear: false } })
+  @uilayoutprop('full', 2)
+  credentials!: <Name>Form;
+```
+
+The submit data of a `@uichild` form is nested under the parent property name: the submit handler reads `event.data['credentials']['username']`, not `event.data['username']`. A handler that also serves the form as its own route accepts both: `const values = (data['credentials'] || data) as KeyValue`.
 
 ## 3. Handler
 
@@ -192,7 +206,7 @@ A handler can only change inputs declared as `model()` on the component (check i
 ```ts
 {
   path: '<name>',
-  model: () => import('./models/<Name>PageModel').then((m) => m.<Name>PageModel),
+  model: () => import('./pages/<name>/<Name>Page').then((m) => m.<Name>Page),
   isCrud: false,                         // required with a lazy model: no CRUD children
   title: 'menu.<key>',                   // header text (i18n key); omit if the model renders its own title
   menu: { label: 'menu.<key>', icon: 'ti-<tabler-icon>' },

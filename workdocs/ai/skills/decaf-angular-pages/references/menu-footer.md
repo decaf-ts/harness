@@ -68,3 +68,32 @@ Project any element carrying `menuFooter` directly inside `<ngx-decaf-menu>` or 
   <app-menu-footer menuFooter />
 </ngx-decaf-imenu>
 ```
+
+## Replacing the item list (`menuMain`)
+
+A direct child carrying `menuMain` replaces the menu item list inside the scrolling `<nav>`; header
+and footer stay. With nothing projected (or an `@if` that is off) the item list renders as usual.
+Through the shell, it is a direct child of `<ngx-decaf-shell>`; on a standalone menu, of the
+`<ngx-decaf-menu>` / `<ngx-decaf-imenu>`.
+
+```typescript
+@Component({
+  selector: 'app-root',
+  imports: [DcfShellComponent, IonRouterOutlet],
+  template: `
+    <ngx-decaf-shell>
+      <div menuMain class="px-3">Custom panel</div>
+      <div main class="flex h-full"><ion-router-outlet /></div>
+    </ngx-decaf-shell>
+  `,
+})
+export class AppComponent {}
+```
+
+- Arrow/Home/End navigation of the menu ignores projected `menuMain` content; its controls keep
+  their own keys and tab order.
+- The collapsed rail does not hide or restyle it: through the shell read `NgxMenuService.collapsed()`
+  / `fixed()`, on a standalone menu read its own `[(collapsed)]` / `[(fixed)]`, or style with
+  `:host-context(.dcf-collapsed)`.
+- `main` on the shell replaces the outlet area as well and must bring its own `ion-router-outlet`;
+  keep that element always present (`@if` off leaves the content empty).

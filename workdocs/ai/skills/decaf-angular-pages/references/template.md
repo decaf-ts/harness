@@ -8,7 +8,7 @@ Replace the placeholders:
 - `<Name>` — PascalCase class prefix (`DogBreeds`)
 - `<key>` — i18n prefix (`dogBreeds`)
 
-Files: `src/app/pages/<name>/<name>.page.ts`, `<name>.page.html`, `<name>.page.scss`. Imports come from the package (`@decaf-ts/for-angular`); a component from a secondary entry comes from `@decaf-ts/for-angular/<entry>`.
+Files: `src/app/pages/<name>/<name>.page.ts`, `<name>.page.html`, `<name>.page.scss` (`<Name>Page.ts` in the same `pages/` tree is a page model, type A, not this template). Imports come from the package (`@decaf-ts/for-angular`); a component from a secondary entry comes from `@decaf-ts/for-angular/<entry>`.
 
 ## `<name>.page.ts`
 

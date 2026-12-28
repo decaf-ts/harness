@@ -4,20 +4,32 @@ Read this FIRST when you must create a page. There are three ways to build a scr
 
 | # | Type | Pick it when | Page class? | Template |
 | --- | --- | --- | --- | --- |
-| A | **Page model** (`decaf-page-model`: the model builds the whole layout) | **Default for every page** (owner rule: Decaf is ours, Ionic is an accessory) | **No** | [`page-model-template.md`](./page-model-template.md) |
+| A | **Page model** (`decaf-page-model`: the model builds the whole layout) | **Default for every page** (owner rule: Decaf is ours, Ionic is an accessory) | **No** (a Decaf model, not an Angular class) | [`page-model-template.md`](./page-model-template.md) |
 | B | **Ionic page class** (custom component) | Accessory: when the user says Ionic, or the page has very complex logic, leaves the engine patterns or needs heavy customization (avoids override logic against the library) | Yes | [`template.md`](./template.md) and the login example below |
 | C | **CRUD / form model route** | The screen is a persisted model (list + create/read/update/delete) or one form | No | [`model-decorators.md`](../../decaf-angular-renderer/references/model-decorators.md) + CRUD recipe in [`route-declaration-variants.md`](./route-declaration-variants.md#writing-a-route-in-approutests) |
 
 **Type A (page model) is the default for every page** (owner rule): Decaf is ours, Ionic is an accessory. Use C for a persisted model or one form. Use B (Ionic page class) when the user asks for Ionic or the page is too complex for a page model; say in the file header why B was chosen.
 
-**When to use an Ionic page instead of a page model:** pages with very complex logic, that leave the engine patterns, or that need heavy customization are built as an Ionic page (`src/app/pages/<name>/`), so the library is not bent by override logic. Do not force them into a page model with handlers that work around the engine. The Ionic page still uses library components and models (render the model with `ngx-decaf-renderer` or bind a component such as `ngx-decaf-list` directly).
+**When to use an Ionic page instead of a page model:** pages with very complex logic, that leave the engine patterns, or that need heavy customization are built as an Ionic page (`src/app/pages/<name>/<name>.page.{ts,html,scss}`), so the library is not bent by override logic. Do not force them into a page model with handlers that work around the engine. The Ionic page still uses library components and models (render the model with `ngx-decaf-renderer` or bind a component such as `ngx-decaf-list` directly).
+
+## Two kinds of file under `pages/`
+
+Types A and B both live in `src/app/pages/<name>/` and both name the class `<Name>Page`. The file name and the route key tell them apart:
+
+| | Type A, page model (recommended default) | Type B, Ionic page class (accessory) |
+| --- | --- | --- |
+| File | `<Name>Page.ts` (PascalCase), one file | `<name>.page.ts` + `.html` + `.scss` (kebab-case, `.page` suffix) |
+| Class | `@model() class <Name>Page extends Model` | `@Component() class <Name>Page` |
+| Route key | `model:` + `isCrud: false` | `loadComponent:` |
+
+Never add `.html` or `.scss` for type A, and never use the `PageModel` suffix in new files. The `*PageModel.ts` files in the demo's `src/app/models/` (`ScrumPageModel`, `KanbanPageModel`...) predate this convention and stay where they are: follow their content, not their location or name.
 
 ## Where each piece lives
 
 | Piece | Type A | Type B | Type C |
 | --- | --- | --- | --- |
-| Route | `AppRoutes.ts`, `model: () => import('./models/<Name>PageModel').then((m) => m.<Name>PageModel)` + `isCrud: false` | `src/app/AppRoutes.ts`, `loadComponent: () => import('./pages/<name>/<name>.page')` | `AppRoutes.ts`, `model: () => import(...)`; CRUD children are generated |
-| Screen definition | `src/app/models/<Name>PageModel.ts` (root + one child model per block, same file) | `src/app/pages/<name>/<name>.page.{ts,html,scss}` | `src/app/models/<Name>Model.ts` (persisted, has `@pk()`/`@id()`) or `src/app/forms/<Name>Form.ts` (no `@pk()`/`@id()`) |
+| Route | `AppRoutes.ts`, `model: () => import('./pages/<name>/<Name>Page').then((m) => m.<Name>Page)` + `isCrud: false` | `src/app/AppRoutes.ts`, `loadComponent: () => import('./pages/<name>/<name>.page')` | `AppRoutes.ts`, `model: () => import(...)`; CRUD children are generated |
+| Screen definition | `src/app/pages/<name>/<Name>Page.ts` (root + one child model per block, same file) | `src/app/pages/<name>/<name>.page.{ts,html,scss}` | `src/app/models/<Name>Model.ts` (persisted, has `@pk()`/`@id()`) or `src/app/forms/<Name>Form.ts` (no `@pk()`/`@id()`) |
 | Behavior | Static handler `src/app/handlers/<Name>Handler.ts` | Methods on the page class | Handler classes bound with `@uihandlers` / `@uion*` |
 | Shell | `DcfPageComponent` (default page) wraps the render | You write it (`ion-content`, container, card) | `DcfPageComponent` |
 | Registration of tags | Route root model `static ngxProviders` | Library `Dcf*`: `imports` only. | Route root model `static ngxProviders` |
@@ -30,7 +42,7 @@ Imports in every example come from the package: `@decaf-ts/for-angular` and `@de
 
 ## Type A — Page model (the model builds the whole layout) — OUR DEFAULT
 
-No page class, no template. The route points at a decorated model; the default `DcfPageComponent` renders it through `ngx-decaf-renderer`. Full copy-paste template (model, handler, route, i18n): [`page-model-template.md`](./page-model-template.md).
+No Angular page class, no template. The route points at a decorated model; the default `DcfPageComponent` renders it through `ngx-decaf-renderer`. Full copy-paste template (model, handler, route, i18n): [`page-model-template.md`](./page-model-template.md).
 
 ### Where to learn each part
 
@@ -52,32 +64,33 @@ No page class, no template. The route points at a decorated model; the default `
 | Consumer app bootstrap, providers, styles order | skill `decaf-angular` |
 | Specs for the handler and the route | skill `decaf-angular-testing` |
 
-Order of work: model file in `src/app/models/<Name>PageModel.ts` → handler in `src/app/handlers/<Name>Handler.ts` (only if the screen has state or actions) → route inside the right group's `children` in `src/app/AppRoutes.ts` → i18n keys in `src/assets/i18n/en.json` + `pt.json` → open the route live.
+Order of work: model file in `src/app/pages/<name>/<Name>Page.ts` → handler in `src/app/handlers/<Name>Handler.ts` (only if the screen has state or actions) → route inside the right group's `children` in `src/app/AppRoutes.ts` → i18n keys in `src/assets/i18n/en.json` + `pt.json` → open the route live.
 
 ### 1. Route
 
 ```ts
 @uipage({
-  path: 'scrum',
-  model: () => import('./models/ScrumPageModel').then((m) => m.ScrumPageModel),
+  path: 'hello',
+  model: () => import('./pages/hello/HelloPage').then((m) => m.HelloPage),
   isCrud: false,                       // a loader's decoration is unreadable at declaration
-  title: 'menu.features.scrum',        // i18n key; omit when the model renders its own card-title
-  menu: { label: 'menu.features.scrum', icon: 'ti-layout-kanban' },
+  // title: 'menu.hello',              // i18n key; omitted: HelloPage renders its own card-title
+  menu: { label: 'menu.hello', icon: 'ti-hand-stop' },
 })
-scrumModel!: IDcfUiRouteConfig;
+hello!: IDcfUiRouteConfig;
 ```
 
-The route lists no component. The lazy model chunk registers what it imports. Place it in the `children` of the menu group it belongs to: the demo feature page models sit in the `features` group (`path: 'features'`), so the URL is `/features/scrum`. Every key and more recipes: [`route-declaration-variants.md`](./route-declaration-variants.md#writing-a-route-in-approutests).
+The route lists no component. The lazy model chunk registers what it imports. Place it in the `children` of the menu group it belongs to: the demo feature page models sit in the `features` group (`path: 'features'`), so their URL is `/features/<name>`. Every key and more recipes: [`route-declaration-variants.md`](./route-declaration-variants.md#writing-a-route-in-approutests).
 
 ### 2. Smallest model: one section, a title and a button
 
 Excerpt (full version in [`page-model-template.md`](./page-model-template.md)):
 
 ```ts
+// src/app/pages/hello/HelloPage.ts
 @uilayout('ngx-decaf-section', true)
 @model()
-export class HelloPageModel extends Model {
-  constructor(args: ModelArg<HelloPageModel> = {}) { super(args); }
+export class HelloPage extends Model {
+  constructor(args: ModelArg<HelloPage> = {}) { super(args); }
 
   @uielement('ngx-decaf-card-title', { content: 'hello.title', translatable: true })
   @uilayoutprop('full', 1)            // 'full' = whole row, 1 = order
@@ -94,7 +107,7 @@ Property type is `string`: the value is unused, the decorators render the compon
 
 ### 3. Sections: root model + one child model per block
 
-Example — a scrum board page: each block is its own small `@model()` class, the root links them with `@uichild`.
+Example — the demo's scrum board page (`src/app/models/ScrumPageModel.ts`, predates the convention; a new one would be `ScrumPage` in `src/app/pages/scrum/ScrumPage.ts`): each block is its own small `@model()` class, the root links them with `@uichild`.
 
 ```ts
 @uilayout('ngx-decaf-section', true)

@@ -79,7 +79,7 @@ export class <Name>Form extends Model {
   password?: string;
 
   @minlength(5)
-  @uielement('ngx-decaf-crud-field', { label: '<key>.notes.label', type: HTML5InputTypes.TEXTAREA, rows: 4 })
+  @uielement('ngx-decaf-crud-field', { label: '<key>.notes.label', type: HTML5InputTypes.TEXTAREA })
   notes?: string;
 
   @required()
@@ -194,7 +194,7 @@ A nested group inside a step: `@uichild(OtherModel.name, 'ngx-decaf-fieldset', {
 
 ## 2. Submit handler (the handler owns the flow)
 
-File `src/app/handlers/<Name>SubmitHandler.ts`. `handle` receives the submit event; `event.data` holds the form values.
+File `src/app/handlers/<Name>SubmitHandler.ts`. `handle` receives the submit event; `event.data` holds the form values; when a page model hosts the form with `@uichild`, they are nested under the page's property name ([`page-model-template.md` → A form as a block](./page-model-template.md#a-form-as-a-block)).
 
 ```ts
 /**

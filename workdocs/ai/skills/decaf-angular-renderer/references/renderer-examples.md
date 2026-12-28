@@ -70,7 +70,12 @@ A model builder creates a decorated runtime model and previews it through the sa
 <ngx-decaf-model-builder [preview]="true" />
 ```
 
-Before preview, every component the generated model can materialize must be registered. The builder already keeps its renderable catalog in its own `providers` (`{ provide: CPTKN, useValue: provideDecafDynamicComponents(DcfCrudFormComponent, ...) }`), and every listed component is a library component that registers itself through `@Dynamic()`. The hosting page or route therefore lists nothing: not the builder, not the form components. A registry gap (an app component the model renders by tag, never imported) makes the renderer appear empty even though the host page loaded correctly; list such an app component once, in the generated or route model's `static ngxProviders` (or import its module before preview); a lazy route model (always preferred) lists nothing in the route, an eager constructor route spreads `providers: [...XModel.ngxProviders]`.
+`DcfModelBuilderComponent` is exported from `@decaf-ts/for-angular/builders`: importing it registers
+`ngx-decaf-model-builder` through `@Dynamic()`, and a lazy route model that renders it by tag lists it
+in `static ngxProviders = [DcfModelBuilderComponent]`. The graph editor reaches it through
+`{ provide: GRAPH_MODEL_BUILDER_COMPONENT, useValue: DcfModelBuilderComponent }`.
+
+Before preview, every component the generated model can materialize must be registered. The builder already keeps its renderable catalog in its own `providers` (`{ provide: CPTKN, useValue: provideDecafDynamicComponents(DcfCrudFormComponent, ...) }`), and every listed component is a library component that registers itself through `@Dynamic()`. The hosting page or route therefore lists nothing: not the builder's form components, only the builder for an app component rendered by tag. A registry gap (an app component the model renders by tag, never imported) makes the renderer appear empty even though the host page loaded correctly; list such an app component once, in the generated or route model's `static ngxProviders` (or import its module before preview); a lazy route model (always preferred) lists nothing in the route, an eager constructor route spreads `providers: [...XModel.ngxProviders]`.
 
 Never register components imperatively through `NgxRenderingEngine` in a constructor or page.
 

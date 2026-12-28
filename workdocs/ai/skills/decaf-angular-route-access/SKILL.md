@@ -54,10 +54,17 @@ reports!: IDcfUiRouteConfig;
 | `@uiguard` props must not contain Angular guard-slot keys or `inheritKeys`. | Route construction throws `InternalError` naming the invalid key; use a slot decorator or the second `inheritKeys` argument. |
 | Generated CRUD and declared children receive the parent's effective inheritance keys. A child's declared value wins, including `[]` and `''`. | Omitted `inheritKeys` defaults to `true`, copying all eligible keys. |
 | **Build-time inheritance** copies keys absent on the child from the already-resolved parent route. | Plain route arrays start with `DEFAULT_INHERIT_KEYS`: `blockOperations`, `canActivate`, `canDeactivate`, `runGuardsAndResolvers`, `requires`. |
-| `inheritKeys` omitted means `true`; an array adds named keys to the effective list; `false` resets before this route receives parent keys and starts an empty list for descendants. | Arrays accumulate down that branch. `true` excludes structural fields (`path`, `children`, `loadComponent`, `component`, `loadChildren`, `outlet`, `resolve`, `menu`, `data`, `redirectTo`, `pathMatch`, `providers`) and all four guard slots. A lower route may choose a new array or `true` after a reset. |
+| `inheritKeys` omitted means `true`; an array adds named keys to the effective list; `false` resets before this route receives parent keys and starts an empty list for descendants. | Arrays accumulate down that branch. `true` excludes structural fields (`path`, `children`, `loadComponent`, `component`, `loadChildren`, `outlet`, `resolve`, `menu`, `data`, `redirectTo`, `pathMatch`, `providers`, `matcher`) and the four guard slots; `canLoad` is inherited like any other key. A lower route may choose a new array or `true` after a reset. |
 | On a CRUD route, prefer `@uicanactivatechild(fn)` when one check per navigation should see the child; use `@uicanactivate(fn)` when the route itself must run. | A component-less parent's `canActivate` does not re-run when switching children. Keep guard functions side-effect free. |
 | Keep guards side-effect free                                                                                                                                                                            | A child guard runs on every child navigation                                                                                                                                                                                                                                |
 | Class decorator is lowercase `@uiroutes()`; metadata keys are `RouteKeys` and `RouteActivationHandlerKeys`                                                                                              | Mirrors ui-decorators; `UiRoutes` no longer exists                                                                                                                                                                                                                          |
+
+### Declare access keys in `@uiguard`
+
+Use `@uiguard` for `blockOperations`, `requires`, `roles` and `namespaces`: it is the decorator meant
+for access, so every access rule of the app is in one place. `@uipage` also copies these four keys to
+the route (a tolerance, not the recommended form); on the same key `@uiguard` wins, `[]` included.
+Application keys with any other name work only in `@uiguard` (`@uipage` drops them).
 
 ### `blockOperations` rules
 

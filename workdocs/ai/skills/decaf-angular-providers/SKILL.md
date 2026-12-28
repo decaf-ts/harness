@@ -32,7 +32,7 @@ export const appConfig: ApplicationConfig = {
 
 | Provider | Registers | Options and notes |
 | --- | --- | --- |
-| `provideDecafEnvironment(env)` | app initializer writing `window.ENV` | `env: DecafEnvConfig` (below). Keys already on `window.ENV` stay; the given env wins on conflict; `NODE_ENV` is derived from `env.env` for `@decaf-ts/logging`. |
+| `provideDecafEnvironment(env)` | `DECAF_ENVIRONMENT` (the given object) and an app initializer writing `window.ENV` | `env: DecafEnvConfig` (below). Keys already on `window.ENV` stay; the given env wins on conflict; `NODE_ENV` is derived from `env.env` for `@decaf-ts/logging`. |
 | `provideDecafDynamicComponents(...extra)` | value for `CPTKN` | Boots the engine once and always merges renderer, page, toast, empty-state and loading. Pass only app components rendered outside every route; route components go in the route model's `static ngxProviders` (`decaf-angular-pages`). |
 | `provideDecafDbAdapter(Class, options?, flavour?)` | `DB_ADAPTER_PROVIDER_TOKEN` | Instantiates the `@decaf-ts/core` adapter and registers its flavour. Library exports `RamAdapter`, `SessionRamAdapter`. `getDbAdapterEnvInjector()` returns the environment injector it captured. A handler reads the adapter through `this.adapter` (`NgxEventHandler`). |
 | `provideDecafRoutes(source, options?)` | `provideRouter` + reuse strategy | `source`: `@uiroutes()` class or route array. `options`: `reuseStrategy` (default `IonicRouteStrategy`, `false` omits), `features` (extra `RouterFeatures`), `menu` (same object as `provideDecafMenu`), `pageComponent` (lazy default page loader). Adds `withComponentInputBinding()`. |
@@ -43,10 +43,10 @@ export const appConfig: ApplicationConfig = {
 | `provideDecafDarkMode(defaultScheme?)` | environment initializer | Adds `has-dark-mode` to the root. `WindowColorSchemes.light` / `.dark` forces the first scheme instead of the OS preference. Without it the app never goes dark. |
 | `provideDecafPageTransition()` | `provideIonicAngular` with the library animation | Use instead of `provideIonicAngular()`, not with it. |
 | `provideDecafModelTransactionHandler(Class)` | `DECAF_MODEL_TRANSACTION_HANDLER` | App-wide submit/read pipeline; the class extends `NgxTransactionHandler`. Override rules: `decaf-angular-overrides`. |
-| Secondary entries | e.g. `provideGenui(...)` from `@decaf-ts/for-angular/gen-ui` | Read the entry README in `node_modules/@decaf-ts/for-angular/<entry>/README.md`. |
+| Secondary entries | providers of a secondary entry | Read the entry README in `node_modules/@decaf-ts/for-angular/<entry>/README.md`. |
 
 Injection tokens the app may read or provide directly: `DB_ADAPTER_PROVIDER_TOKEN`, `CPTKN`, `I18N_CONFIG_TOKEN`,
-`LOCALE_ROOT_TOKEN`, `DECAF_MENU_CONFIG`, `DECAF_MODEL_TRANSACTION_HANDLER`, `ACCESS_RULES`. Prefer the `provide*`
+`LOCALE_ROOT_TOKEN`, `DECAF_ENVIRONMENT`, `DECAF_MENU_CONFIG`, `DECAF_MODEL_TRANSACTION_HANDLER`, `ACCESS_RULES`. Prefer the `provide*`
 function; provide the token yourself only for the factory case below.
 
 ## Providers that need a service
@@ -83,7 +83,12 @@ export const Environment: DecafEnvConfig = {
 };
 ```
 
-- `DecafEnvConfig = Partial<LoggingConfig> & { app; env; api?: { host; protocol }; level? }`.
+- `DecafEnvConfig = Partial<LoggingConfig> & { app; env; api?: { host; protocol }; level?; logo?: { src?; srcDark?; icon? } }`.
+- An accumulated environment (`LoggedEnvironment.accumulate`) answers a missing key with a proxy, not `undefined`:
+  `??` and truthiness checks do not fall through. Accept a value only after a type check (non-empty string).
+- `logo`: brand paths used by every `ngx-decaf-logo` (shell included) that receives none. Order per path: input,
+  environment, built-in Decaf asset; `srcDark` falls back to `src`. Read by injection (`DECAF_ENVIRONMENT`), not
+  from `window.ENV`.
 - `provideDecafEnvironment` goes FIRST: other providers and `@decaf-ts/*` packages read `window.ENV` while they
   initialize.
 - Per-environment values: one file per Angular configuration (`fileReplacements`) or generated from env files.

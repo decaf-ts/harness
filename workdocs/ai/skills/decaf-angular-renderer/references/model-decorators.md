@@ -11,7 +11,7 @@ Every model carries `@model()` as the last class decorator written (keep the ord
 | Decorator | Signature | Where |
 | --- | --- | --- |
 | `@uimodel` | `(tag?, props?)` | class: the component that renders the model (`ngx-decaf-crud-form`, any component tag) |
-| `@uilayout` | `(tag, colsMode?: number \| boolean, rows?: number \| string[], props?)` | class: root rendered as a layout (`ngx-decaf-section`, `ngx-decaf-crud-form`); `true` = flex mode |
+| `@uilayout` | `(tag, colsMode?: number \| boolean, rows?: number \| string[], props?)` | class: root rendered as a layout (`ngx-decaf-section`, `ngx-decaf-crud-form`); `true` = flex mode. Keep columns and flex weights at 6 or below: no width class exists above that, and the child takes the whole row |
 | `@uisteppedmodel` | `(tag, pages?: number \| {title, description}[], paginated?, props?)` | class: wizard (`ngx-decaf-crud-wizard`) |
 | `@uilistmodel` | `(itemTag?, props?)` | class: enables LIST mode; item tag (container is always `ngx-decaf-list`) |
 | `@uihandlers` | `({ [event]: HandlerClass })` | class: behavior per event (`ComponentEventNames.Submit`, custom keys like `login`) |
@@ -111,9 +111,11 @@ export class SteppedForm extends Model {
 
 ### 4. Page model (default for every page)
 
-Sections with `@uilayout('ngx-decaf-section', true)`, blocks with `@uichild`, components with `@uielement` + `@uilayoutprop`, behavior with `@uionrender`/`@uionclick` → handler. Full recipe: [`page-types.md` → Type A](../../decaf-angular-pages/references/page-types.md). Handler rules: [`handler-driven-state.md`](./handler-driven-state.md).
+File `src/app/pages/<name>/<Name>Page.ts`, class `<Name>Page`. Sections with `@uilayout('ngx-decaf-section', true)`, blocks with `@uichild`, components with `@uielement` + `@uilayoutprop`, behavior with `@uionrender`/`@uionclick` → handler. Full recipe: [`page-types.md` → Type A](../../decaf-angular-pages/references/page-types.md). Handler rules: [`handler-driven-state.md`](./handler-driven-state.md).
 
 ### 5. Component model (one component, no form, no list)
+
+A page model with a single component: same file and class name as shape 4. The demo's `KanbanPageModel` below predates that convention.
 
 ```ts
 @uimodel('ngx-decaf-kanban-board', { items: TASKS, config: CONFIG })

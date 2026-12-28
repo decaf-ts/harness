@@ -2,7 +2,7 @@
 
 > Where the handler fits in a page model (model file, route, i18n, order of work): [`page-types.md` → Type A](../../decaf-angular-pages/references/page-types.md).
 
-Model route has no page template, so nothing binds `[loading]`, `[filter]` or `[content]` to signals as hand-written page does. State page used to own lives in a **handler class with static members** wired through `@uionrender` / `@uionclick`. Reference implementation: `KanbanHandler.ts` with model `KanbanPageModel.ts` and spec `KanbanHandler.spec.ts` (kanban toolbar: search, state radio, status badge, reset). `ew-frontend` uses same shape (`EwBaseHandler.instance`, `LeafletResolverHandler.listComponent`).
+Model route has no page template, so nothing binds `[loading]`, `[filter]` or `[content]` to signals as hand-written page does. State page used to own lives in a **handler class with static members** wired through `@uionrender` / `@uionclick`. Reference implementation: `KanbanHandler.ts` with model `src/app/models/KanbanPageModel.ts` (predates the `src/app/pages/<name>/<Name>Page.ts` convention for page models) and spec `KanbanHandler.spec.ts` (kanban toolbar: search, state radio, status badge, reset). `ew-frontend` uses same shape (`EwBaseHandler.instance`, `LeafletResolverHandler.listComponent`).
 
 ## The recipe
 
