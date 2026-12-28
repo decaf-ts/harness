@@ -592,21 +592,6 @@
    "DarkMode"
   ]
  },
- "harness-rewind-confirm.stories.ts": {
-  "title": "Libraries/Harness/Rewind Confirm",
-  "stories": [
-   "Default",
-   "Running",
-   "Busy",
-   "Error",
-   "NoPreview",
-   "Closed",
-   "FocusAndKeyboard",
-   "CallerClasses",
-   "CustomText",
-   "DarkMode"
-  ]
- },
  "harness-run-graph-mini.stories.ts": {
   "title": "Libraries/Harness/Run Graph Mini",
   "stories": [

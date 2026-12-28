@@ -51,11 +51,7 @@
       "reply": "Resposta escolhida",
       "changed": "A conversa mudou enquanto a pergunta estava aberta. Nada foi revertido.",
       "confirm": "Voltar e continuar",
-      "cancel": "Cancelar",
-      "running": {
-        "label": "Turno em curso",
-        "value": "Cancelado antes da bifurcação"
-      }
+      "cancel": "Cancelar"
     },
     "error": "Não foi possível reverter a mensagem"
   },

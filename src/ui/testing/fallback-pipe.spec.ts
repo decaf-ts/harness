@@ -16,7 +16,6 @@ import { AtFilePickerComponent } from '@decaf-ts/harness-files/ui';
 import { AtFileSettingsComponent } from '@decaf-ts/harness-files/ui';
 import { HarnessRecoverableGroupComponent } from '@decaf-ts/harness-session-auto-resume/ui';
 import { HarnessRecoveryCardComponent } from '@decaf-ts/harness-session-auto-resume/ui';
-import { HarnessRewindConfirmComponent } from '@decaf-ts/harness-core/ui';
 import { HarnessSessionActivitiesComponent } from '@decaf-ts/harness-core/ui';
 
 const CASES: Array<[string, Type<unknown>, Record<string, unknown>, string, ((component: any) => void)?]> = [
@@ -26,7 +25,6 @@ const CASES: Array<[string, Type<unknown>, Record<string, unknown>, string, ((co
     { sections: [{ key: 'k', id: 'i', label: 'x', items: [{ id: 'a', title: 't', status: 'running' }] }] },
     'Activities',
   ],
-  ['rewind confirm', HarnessRewindConfirmComponent, { open: true }, 'Retract this message?'],
   ['recoverable group', HarnessRecoverableGroupComponent, { items: [{ sessionId: 's', status: 'awaiting' }] }, 'Recoverable'],
   [
     'recovery card',

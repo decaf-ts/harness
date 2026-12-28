@@ -35,7 +35,6 @@ import * as s24 from '../../../plugins/files/src/ui/undrawn/at-file-picker/at-fi
 import * as s25 from '../../../plugins/files/src/ui/undrawn/at-file-settings/at-file-settings.stories';
 import * as s26 from '../../../plugins/board/src/ui/components/harness-board-page/harness-board-page.stories';
 import * as s27 from '../../../plugins/core/src/ui/undrawn/harness-decisions/harness-decisions.stories';
-import * as s28 from '../../../plugins/core/src/ui/undrawn/harness-rewind-confirm/harness-rewind-confirm.stories';
 import * as s29 from '../../../plugins/core/src/ui/undrawn/session-activities/harness-session-activities.stories';
 import * as s30 from '../../../plugins/core/src/ui/undrawn/harness-command-palette/harness-command-palette.stories';
 import * as s31 from '../../../plugins/evals/src/ui/components/harness-evals/harness-eval-results-page.stories';
@@ -104,7 +103,6 @@ const FILES: Record<string, object> = {
   'plugins/files/src/ui/undrawn/at-file-settings/at-file-settings.stories.ts': s25,
   'plugins/board/src/ui/components/harness-board-page/harness-board-page.stories.ts': s26,
   'plugins/core/src/ui/undrawn/harness-decisions/harness-decisions.stories.ts': s27,
-  'plugins/core/src/ui/undrawn/harness-rewind-confirm/harness-rewind-confirm.stories.ts': s28,
   'plugins/core/src/ui/undrawn/session-activities/harness-session-activities.stories.ts': s29,
   'plugins/core/src/ui/undrawn/harness-command-palette/harness-command-palette.stories.ts': s30,
   'plugins/evals/src/ui/components/harness-evals/harness-eval-results-page.stories.ts': s31,

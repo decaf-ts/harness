@@ -51,11 +51,7 @@
       "reply": "Chosen reply",
       "changed": "The conversation changed while the question was open. Nothing was rolled back.",
       "confirm": "Roll back and continue",
-      "cancel": "Cancel",
-      "running": {
-        "label": "Running turn",
-        "value": "Cancelled before the fork"
-      }
+      "cancel": "Cancel"
     },
     "error": "The message could not be retracted"
   },

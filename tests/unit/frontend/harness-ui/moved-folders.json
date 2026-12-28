@@ -22,7 +22,6 @@
   "plugins/core/src/ui/undrawn/harness-decisions": "src/ui/harness/chat/harness-decisions",
   "plugins/core/src/ui/undrawn/harness-path-input": "src/ui/harness/path-input/harness-path-input",
   "plugins/core/src/ui/undrawn/harness-rail": "src/ui/harness/shell/harness-rail",
-  "plugins/core/src/ui/undrawn/harness-rewind-confirm": "src/ui/harness/chat/harness-rewind-confirm",
   "plugins/core/src/ui/undrawn/harness-scoped-credentials": "src/ui/harness/projects/harness-scoped-credentials",
   "plugins/core/src/ui/undrawn/harness-scoped-integrations": "src/ui/harness/projects/harness-scoped-integrations",
   "plugins/core/src/ui/undrawn/harness-shell": "src/ui/harness/shell/harness-shell",

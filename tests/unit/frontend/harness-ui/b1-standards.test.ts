@@ -9,7 +9,6 @@ const BASE_COMMIT = "11ac144";
 
 const B1_FOLDERS = [
   "plugins/core/src/ui/undrawn/harness-decisions",
-  "plugins/core/src/ui/undrawn/harness-rewind-confirm",
   "plugins/core/src/ui/undrawn/session-activities",
   "plugins/core/src/ui/undrawn/harness-command-palette",
   "plugins/core/src/ui/undrawn/harness-breadcrumb",
