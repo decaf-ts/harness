@@ -136,6 +136,10 @@ export function isWebBindingAllowed(
   platform: ShortcutPlatform,
 ): boolean {
   if (binding.secondCode !== undefined) return false;
+  // Any combination led by the platform's primary modifier is allowed in the browser: the reserved
+  // browser shortcuts are refused by `bindingIssue`, and the harness itself binds Mod+P and Mod+K.
+  const leading = platform === "macos" ? "meta" : "control";
+  if (binding.modifiers.includes(leading)) return true;
   if (platform === "windows" || platform === "macos") {
     if (binding.modifiers.length >= 3) return true;
     const primary = platform === "macos" ? "meta" : "control";

@@ -15,5 +15,14 @@ export class VoicePlugin extends HarnessPlugin {
   override readonly settingsGroup = "basics";
   override readonly panels = [VoiceMicPanel];
   override readonly texts = { en, pt };
+  override readonly shortcuts = [
+    {
+      id: "voice.dictate",
+      title: "shortcuts.actions.voiceDictate",
+      group: "shortcuts.groups.voice",
+      fixed: [{ code: "F8", modifiers: [] }],
+      keys: ["F8"],
+    },
+  ];
   override readonly layout = () => import("./layout/VoiceLayoutModel").then((m) => m.VoiceLayoutModel);
 }

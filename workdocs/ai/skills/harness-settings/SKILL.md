@@ -53,6 +53,7 @@ One class per plugin, `plugins/<id>/src/ui/plugin.ts`, extends `HarnessPlugin` (
 | `saveSettings(api, values)` | `PUT /<id>/settings` with the fields of the model only; model sections only. Answer a JSON object, or the call rejects even on 200 |
 | `settingsGroup` | group of the settings menu that holds its sections: `basics`, `agents`, `tools` (default) or `data`; groups are ordered by that type and their sections by `order`, then by name |
 | `sections` | more sections of the same plugin: `{ key, title, icon?, order?, group?, layout }`, each at `/settings/<key>` with its own layout, listed while the plugin is on; `group` defaults to `settingsGroup`, and `key` is unique among all sections |
+| `shortcuts` | the plugin's keyboard shortcuts `{ id, title, group, defaults?, run?, fixed?, keys? }`, registered through `HARNESS_SHORTCUTS` (`@decaf-ts/harness-core/ui/common`) while the plugin is on: Settings > Keyboard shortcuts lists them and turning the plugin off takes them away |
 | `texts` | `{ en, pt }` of the plugin, under the texts of the application. They stay while the plugin is off |
 | `providers`, `start()` | the injector of the plugin, which lives while it is on |
 

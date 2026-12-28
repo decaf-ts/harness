@@ -230,7 +230,7 @@ describe('settings menu', () => {
     expect(plugins.filter(({ settings, layout, panels, providers }) =>
       Boolean(settings) || Boolean(layout) || panels.length > 0 || providers.length > 0)).toEqual([]);
     const entries = settingsEntries([]);
-    expect(entries.map(({ key }) => key).filter((key) => screenOnly.includes(key))).toEqual([]);
+    expect(entries.filter(({ plugin }) => plugin && screenOnly.includes(plugin)).map(({ key }) => key)).toEqual([]);
     // A plugin with no settings model or layout shows no section, even if the catalogue names it.
     const listed = screenOnly.map((pluginId) => ({ ...TERMINAL, pluginId, id: `${pluginId}.settings`, title: pluginId }));
     expect(settingsEntries(listed)).toEqual(entries);
@@ -248,9 +248,10 @@ describe('settings menu', () => {
     const entries = settingsEntries([browser, genui, memory, modlens, git, terminal, workflow]);
     expect(entries.find(({ key }) => key === 'git')).toMatchObject({ plugin: 'git', label: 'Git', model: GitSettings, group: 'tools' });
     expect(entries.map(({ key }) => key)).toEqual([
-      'general', 'voice', 'remote',
+      'general', 'shortcuts', 'voice', 'remote',
       'providers', 'agents', 'skills', 'commands', 'hooks', 'memory', 'workflow', 'modlens',
       'browser', 'terminal', 'git', 'genui',
+      'usage', 'projects', 'worktrees', 'archived',
     ]);
   });
 

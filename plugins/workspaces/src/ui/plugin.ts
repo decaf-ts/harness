@@ -3,7 +3,7 @@
  * @description The workspaces plugin in the browser.
  */
 import { DestroyRef, Injector, inject, untracked } from "@angular/core";
-import { HarnessPlugin, OnboardingStepScope, registerPanelSlots } from "@decaf-ts/harness-core/ui/shell";
+import { HarnessPlugin, OnboardingStepScope, registerPanelSlots, shortcutDefaults } from "@decaf-ts/harness-core/ui/shell";
 import { registerRightPanelPage } from "@decaf-ts/harness-side-panel/ui/shell";
 import { WorkspaceService } from "./services/workspace.service";
 import en from "./i18n/en.json";
@@ -29,6 +29,43 @@ export class WorkspacesPlugin extends HarnessPlugin {
   ];
   override readonly providers = [OnboardingStepScope];
   override readonly texts = { en, pt };
+  override readonly shortcuts = [
+    {
+      id: "workspace.search",
+      title: "shortcuts.actions.workspaceSearch",
+      group: "shortcuts.groups.workspace",
+      defaults: shortcutDefaults("KeyK", ["primary"]),
+    },
+    {
+      id: "workspace.newConversation",
+      title: "shortcuts.actions.workspaceNewConversation",
+      group: "shortcuts.groups.workspace",
+      defaults: shortcutDefaults("KeyN", ["primary"]),
+    },
+    {
+      id: "workspace.closePane",
+      title: "shortcuts.actions.workspaceClosePane",
+      group: "shortcuts.groups.workspace",
+      defaults: shortcutDefaults("KeyW", ["primary", "shift"]),
+    },
+    ...([
+      ["conversation.menu.open", "shortcuts.actions.menuOpen", "O"],
+      ["conversation.menu.newWindow", "shortcuts.actions.menuNewWindow", "N"],
+      ["conversation.menu.pin", "shortcuts.actions.menuPin", "P"],
+      ["conversation.menu.unread", "shortcuts.actions.menuUnread", "U"],
+      ["conversation.menu.rename", "shortcuts.actions.menuRename", "R"],
+      ["conversation.menu.fork", "shortcuts.actions.menuFork", "F"],
+      ["conversation.menu.export", "shortcuts.actions.menuExport", "E"],
+      ["conversation.menu.archive", "shortcuts.actions.menuArchive", "A"],
+      ["conversation.menu.delete", "shortcuts.actions.menuDelete", "D"],
+    ] as const).map(([id, title, key]) => ({
+      id,
+      title,
+      group: "shortcuts.groups.workspace",
+      fixed: [{ code: `Key${key}`, modifiers: [] }],
+      keys: [key],
+    })),
+  ];
   override readonly sections = [
     {
       key: "projects",
