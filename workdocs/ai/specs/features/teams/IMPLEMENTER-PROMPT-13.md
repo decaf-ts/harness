@@ -10,34 +10,72 @@ You work only in the worktree you were given, from its root. Lines were read on 
 
 ## Read first
 
-1. `workdocs/ai/specs/features/teams/plan.md`: criteria 82 to 86. `src/backend/core/task/TaskFlowService.ts`, `wake.ts`.
-2. `plugins/session-auto-resume/src/services/SessionAutoResumeService.ts`: `scan` (636), `resume`, `writeMarker` (907), and where its tests are: `plugins/session-auto-resume/tests/unit/session-auto-resume.service.test.ts`.
-3. `src/backend/core/agentic/AgenticRunService.ts`, `loadRun` (1633): how a run cut by a restart is read.
-4. `src/backend/server/bootstrap.ts`: the order of start (the plugins first, then what listens).
+1. `workdocs/ai/specs/features/teams/plan.md`: criteria 82 to 86. `src/backend/core/task/TaskFlowService.ts`, `wake.ts`, `review.ts`.
+2. `plugins/session-auto-resume/src/services/SessionAutoResumeService.ts`: `handleEvent` (602), `scan` (636), `writeMarker` (907), and where its tests are: `plugins/session-auto-resume/tests/unit/session-auto-resume.service.test.ts`.
+3. `src/backend/core/agentic/AgenticRunService.ts`, `loadRun`, `finish` and `cancel`: how a run cut by a restart is read.
+4. `src/backend/server/bootstrap.ts`: the order of start (the bundles, the plugins, the flow, then `listen`) and of `close`.
+5. `src/backend/core/agent/AgentLoopService.ts`, `closeTurns` (809): a turn cut by a close has no `turn/end`.
 
 ## What to build
 
-**`TaskFlowService.recover(...args): Promise<void>`**, called once by `bootstrap.ts` after the plugins started and `useDelivery` was called, not awaited by the start of the server (`void`, failures logged). For each task that is not ended, in this order:
-1. A holder that no active run has → free it. When the task was still `todo` (the server stopped between taking it and storing its run) → `start` it again with `by: "program"`; the run that may have begun is not of the task any more, and its end is ignored.
-2. `in_progress` with a run whose last start or continue has no end → the run was cut. `facts: { cut: true }` in a `status` row. The first time in a row: `continueRun` with `The server stopped while you worked. Look at what is already done before you repeat anything, and go on.`. When the row before this one, with no report between them, is also a cut: `failed` is not used; `settle` to `blocked`, `waiting: { on: "person", who: "person", why: "Stopped twice by a restart" }`.
-3. `in_progress` with a run that ended and was not handled → `ended` with the view that is stored.
-4. `in_review` with `waiting.on` `checks` → the checks run again; `reviewer` → a new review, without counting a round; `folder` → `start` again.
-5. A merge in the middle: the branch of the task is already inside its base (`TaskDelivery` gains `merged(worktree): Promise<boolean>`, in git `merge-base --is-ancestor`) → finish it as merged; else back to what waited before the approval, and the person approves again.
-6. A notice `due` → `wake` of its requester; the message id already in the log only settles it (slice 5).
-7. The lead with a turn cut (`turn/start` with no end): the same as 2, by the path of `wake.ts`.
-8. `followAt` of the questions (slice 12), and `next()`.
-At most 3 continue at the same time for each main task, by the number of the team.
+### Part 1: five corrections that the recovery needs
 
-**`session-auto-resume`**: in `scan()`, and wherever a marker is written for a turn that starts, a conversation with `orchestration`, or with `taskId`, is not its work: delete the marker and go on. `SessionRowLike` gains the two optional fields. An ordinary conversation is as today.
+1. **A closing server writes no end.** A close stops the turn, and `AgenticRunService.finish` still writes `agentic/run-end` with `cancelled`. In `ended`, a view that is `cancelled` while `sessions.isClosing()` returns **before** it stores the row `report` and before it frees the holder.
+2. **An end can go on from the middle.** Split `ended`: what comes after the row `report` is stored becomes the private `afterReport(task, view)`, and `ended` calls it. The row `verdict` of a review takes the id `verdict-<runId>-<view.turn>`, so that the end of a review also counts once.
+3. **A merge says that it began.** Before it calls `delivery.merge`, `approveNow` stores a row `status` with `facts: { step: "merge", by: <order.by> }`. `finished` and `reviewed` do not change.
+4. **A long report is not lost.** `TaskService.say` throws above 20,000 characters, and the end of the run would be lost with it. For the kinds `report` and `verdict` the limit is 200,000, and a longer text keeps its last 200,000 characters: the status line is at the end.
+5. **`tellNow` writes `in_progress` before it calls `continueRun`**, and puts back the status and the waiting that were there when the call throws. A server that stops between the two leaves a task `in_progress`, which part 2 finds.
 
-**Activity and stall**
-- The flow keeps, for each run of a task, the time of the last event of its conversation: it listens to `SESSION_EVENT_CHANNEL` (`src/backend/core/events/EventBus.ts`, line 57; the example of a listener is `src/backend/core/session/turnTracking.ts`, line 239). The pieces of text of a turn are not events: when the timer fires, compare `AgentLoopService.partialText(sessionId)?.pieces` (line 710) with the value read when it was armed; a different number is activity.
-- One `setTimeout` for each run, armed again at each activity, of `stallMinutes` of `settings()`. When it fires: the conversation waits for an approval → arm it again (it waits for the person, it is not stuck); a command of the conversation still runs and has its own limit → arm it again; else `runs.cancel(runId)` and `failed(task, "No activity for <n> minutes")`.
-- `TaskView.lastActivityAt?: number`, answered by the flow for the tasks that run, not stored.
-- `TaskView.reserve?: { provider: string; model: string }`: the turn used a reserve model. Read it from the last event `ai/routing-fallback` of the present turn (`LLM_FALLBACK_EVENT_TYPE`, `src/backend/core/ai/routing/LlmRoutingService.ts`, line 37; its payload is `LlmFallbackTrigger`, `src/backend/core/ai/models.ts`, line 218: `to` and `reason`), not from a new one.
-- The tries of one model call inside the provider adapter have no event, and stay without one: their own policy bounds them (`src/backend/core/llm/LlmRetryPolicy.ts`). The try the card shows is the one of the flow: `attempts`, as `harness.board.card.attempt`.
+### Part 2: `TaskFlowService.recover(...args): Promise<void>`
 
-**Board**: in the card that runs, `harness.board.card.activity` with the relative time, as text, and `harness.board.card.reserve` as an `ngx-decaf-badge` when there is a reserve. The relative time is `relativeTime` of the board page itself (`harness-board-page.component.ts`, line 422). It is written again only when the board is read again.
+**Who calls it.** `listen()` of the server in `bootstrap.ts`, once, after `app.listen`, not awaited (`void`, a failure goes to `log.error`). Never `bootstrapHarnessServer` itself: a command of one shot and the SDK boot the same server beside one that works, and would continue its tasks. Two servers may share one data root: `ScheduleService` gains the public `ownsData(...args): Promise<boolean>` (`ensureReady`, then the answer of its lease as `deliverDue` reads it, `true` with no lease; a close gives the lease up). `listen` asks the instance of `ScheduleService.current()`; when it answers `false`, `listen` recovers nothing and writes one `log.warn`.
+
+**What it passes over.** People work while it runs. The flow keeps the holders it gave since `initialize` in a private `Set`, emptied by `initialize`. A task whose holder is in that set, or whose run is active, belongs to this start: leave it. Each task is read again inside its own queue, and the steps below call the private versions (`startNow`, `approveNow`, `tellNow`), as slice 3 says. A failure of one task is a `log.warn` with its id, and the next one goes on. When `sessions.isClosing()`, stop.
+
+**When a run was cut.** Read the view of the run and the events of its conversation after the last `agentic/run-start` or `agentic/run-continue`. It was cut when the status is `interrupted`, or when it is `cancelled` and there is neither `turn/end` nor `agentic/cancel` among them.
+
+**The text of a cut**, one function for an agent and for a lead:
+- the id of the message is `task-cut-<id of the conversation>-<seq of the last turn/start, or 0>`, and its text `The server stopped while you worked. Look at what is already done before you repeat anything, and go on.`;
+- when those events have no `user/message`, the agent never received what it was asked. Put before that sentence: `promptOf(task)` when the conversation has no `user/message` at all, else the text of the rows `verdict`, `check` (only the ones that failed) and `answer` that came after the last `report`;
+- **two in a row**: the last `turn/start` has an `inputId` that begins with `task-cut-`. Then nothing is sent: the task goes to `blocked`, `waiting: { on: "person", who: "person", why: "Stopped twice by a restart" }`. `attempts` does not change.
+Each cut leaves a row `status`, id `cut-<the same end of the id>`, `facts: { cut: true }`.
+
+**For each task that is not ended, the oldest first**, the first rule that fits, and only that one:
+1. The task above it is `cancelled` → `cancelNow` with `silent: true`: a cancel was cut in the middle.
+2. A task with a `workflowId`, or whose run has no `taskId` (it is of before slice 3) → leave it.
+3. Its `runId` has no conversation any more → `settle` to `blocked` with `runId: null`, `sessionId: null`, `holder: null`, waiting for the person, "The conversation of this task is gone". Try again starts a new one.
+4. The thread has a row `step: "merge"` later than its last `report`, and the task is `in_review` → the merge was cut, or was refused before the stop. `TaskDelivery` gains `merged(worktree: TaskWorktree): Promise<boolean>`, in git `merge-base --is-ancestor <branch> <base>`. It is asked **only here**: a branch with no commit of its own is also inside its base, and nobody approved it. `true` → go on from after the merge: row `merge`, `close`, `done`, `next()`. `false` and `facts.by` is not `person` → `approveNow` again by the program. `false` and it is `person` → free the holder, and he approves again.
+5. `in_review` with `waiting.messageId`, an open question → free the holder and arm `followAt` (slice 12). A question to an agent: its message `<id>-asked` is not in the log of that agent → wake it again; it is there, and the run of that agent is not cut → the question goes to the person, as slice 12 does when a turn ends without an answer.
+6. A question that was answered and whose `<id>-answer` is not in the log of the agent → free the holder and tell it now.
+7. `waiting.on` is `reviewer`: the review is the run named by the holder. It ended, and its row `verdict-<runId>-<turn>` is not there → handle that end. Else → a new review of the same round, with no round counted.
+8. `waiting.who` is `program` (the setup, or the checks) → free the holder. A row `report` came after the last `agentic/run-start` or `run-continue` of its run, or it is the main task of a lead → `finished(task, <text of the last report>)` again. Else → `startNow` with `by: "program"`.
+9. `in_review` with `waiting.on` `folder` and `waiting.who` a task: when the agent of that task does not work now → `approveNow` again by the program. Else leave it: the end of that run does it.
+10. The task is `in_progress` or has a holder, and its run was cut → free the holder and `continueRun` with the text above; `status: "in_progress"` in the `settle`.
+11. A holder is there and none of the rules above took the task → the server stopped between taking it and storing its run. Free it and `startNow` with `by: "program"`, from `todo`, `backlog`, `blocked` or `in_review`. A run that may have begun is not of the task any more, and its end is ignored.
+12. `in_progress` with a run that ended: when the row `report-<runId>-<turn>` is not there → `ended` with the view. When it is there, no subtask of the task is open and none has `notice: "due"` → `afterReport`: the server stopped between the row and what follows. With an open subtask the agent rests, and with a notice `due` its wake comes below.
+A main task of a lead has no `runId`: rules 3, 10 and 12 never fit it, and the leads come below. Everything else waits for a person, for an agent, or for the approval of the file of the checks (`checks` with `who: "person"`): leave it.
+
+**Then**, once, in this order:
+- **The leads.** `sessions.listSessions()`, the ones with `orchestration` that are not archived, or whose main task is open. The last `turn/start` has no `turn/end` → it was cut: the text above by `wake.ts`, in the queue of the wake of that conversation. Two in a row → its open main task goes to `blocked` as above; with no main task nothing is sent. This also holds for a lead cut before it divided the work.
+- **The wakes.** `wake` for each requester with a notice `due`; an id already in the log only settles it (slice 5). A lead or an agent that was just continued is at work, and its wake waits for the end of the turn. Then item 9 of "The notice and the wake" of slice 5 for each lead that rests.
+- `next()` for each requester, and once for the tasks with none.
+There is no other limit of how many continue: they are the ones that worked before the stop, and `next()` counts them as running.
+
+**`session-auto-resume`**: a conversation with `orchestration`, or with `taskId`, is not its work. `SessionRowLike` gains the two optional fields. In `handleEvent`, at `turn/start`, read the row and write no marker for such a conversation. In `scan`, before the policy, read the row of each marker: such a conversation → delete the marker and go on. A row that cannot be read is as today, and an ordinary conversation is as today.
+
+### Part 3: activity and stall
+
+- The flow keeps, for each run of a task and for each review, `{ taskId, lastActivityAt, pieces, reserve?, timer }` by session id, from `start` or `continueRun` until its end. It listens to `SESSION_EVENT_CHANNEL` (`src/backend/core/events/EventBus.ts`, line 57) with `bus.register(channel, "emit", handler)`, as `src/backend/core/session/turnTracking.ts` (line 233) does. The pieces of text of a turn are not events: when the timer fires, compare `agents.partialText(sessionId)?.pieces` (`AgentLoopService.ts`, line 716) with the number read when it was armed; a different number, or a number where there was none, is activity.
+- One `setTimeout` for each run, `unref`, armed again at each activity, of `stallMinutes` of `settings()`. When it fires, in this order: there was activity → arm it again; `InteractionService.answerable(sessionId)` is not empty → arm it again (it waits for the person, it is not stuck; the flow gets that service as the dependency `interactions`, optional); the log has a `tool/call` of the present turn with no `tool/result` of the same call id → arm it again, **three times in a row at most** (a command has its own limit, and a tool with none would never be found); else it is stuck.
+- **Stuck**: write the run id with its minutes in a private `Map`, then `runs.cancel(runId, "no activity")`, and nothing more. `cancel` answers before the run ended, and to continue it at once would be `BUSY`. Its end comes to `ended` as `cancelled`: a run id of that map is taken out of it and goes to `failed(task, "No activity for <n> minutes")`; for a review, to what slice 10 does with a failed review. A run whose end has not come one minute later (a tool that ignores the stop) → the task goes to `blocked`, waiting for the person, "The run did not stop". In `ended`, a `cancelled` view of a task that is already `blocked` stores its row, frees the holder and changes nothing else.
+- The disposer of `initialize` clears every timer.
+- `TaskView.lastActivityAt?: number` and `TaskView.reserve?: { provider: string; model: string }`, not stored. `TaskFlowService.activityOf(taskId): { lastActivityAt?: number; reserve?: { provider: string; model: string } }` answers them from that memory, and the controllers of the board and of the tasks add them in the same function that adds `approvalWaiting` (slice 3). The same two fields go in `TaskView` of `plugins/core/src/ui/api/types.ts`.
+- `reserve`: the turn used a reserve model. It is `to` of the last event `ai/routing-fallback` of the present turn (`LLM_FALLBACK_EVENT_TYPE`, `src/backend/core/ai/routing/LlmRoutingService.ts`, line 37; its payload is `LlmFallbackTrigger`, `src/backend/core/ai/models.ts`, line 220), and `turn/start` clears it. No new event.
+- The tries of one model call inside the provider adapter have no event, and stay without one: their own policy bounds them (`src/backend/core/llm/LlmRetryPolicy.ts`).
+
+### Part 4: the board
+
+In the card of a task with `lastActivityAt`: `harness.board.card.activity` with the relative time, as text in the slot that has the "updated" line today, and `harness.board.card.reserve` as an `ngx-decaf-badge` (`color="light"`, `size="small"`, `data-testid="board-card-reserve"`) when there is a reserve. In the card of a task with `attempts` above 0 that is not ended: `harness.board.card.attempt`, `n` = `attempts` + 1 and at most 3, as text. The relative time is `relativeTime`, which slice 11 moved to `plugins/board/src/ui/helpers/`. It is written again only when the board is read again.
 
 | Key (`plugins/board/src/ui/i18n`) | en | pt |
 | --- | --- | --- |
@@ -45,26 +83,34 @@ At most 3 continue at the same time for each main task, by the number of the tea
 | `harness.board.card.attempt` | Try {n} of 3 | Tentativa {n} de 3 |
 | `harness.board.card.reserve` | Reserve model: {model} | Modelo reserva: {model} |
 
+## Decisions already taken
+
+- A failure whose next try was cut before it began is counted again: one try less, never one more run.
+- A setup and the checks that were cut run again from the first command.
+
 ## Tests first
 
-`tests/integration/core/task/task-recover.test.ts` (store on the file adapter; "stop" is a new flow over the same files, as `tests/integration/server/fs-roundtrip.test.ts` opens twice): one test for each number of `recover`, with the count of calls to `continueRun` and `runTurn`; "a second recover does nothing"; "two cuts in a row wait for the person"; "a cut, a report, and a cut later continues again".
-`tests/integration/core/task/task-stall.test.ts` (fake clock): "stops a run with no activity and tries again"; "an event or a piece of text arms it again"; "waiting for an approval is not a stall"; "asking for the list of tasks is not activity".
-`plugins/session-auto-resume/tests/unit/session-auto-resume.service.test.ts` (add): "leaves the conversations of a team alone and continues the others".
-`tests/integration/server/orchestration-worktrees.test.ts` (add): "the server is closed while an agent works and opened again: the task ends, with one run and one wake".
-`harness-board-page.component.spec.ts` (add): "shows the last activity and the reserve model".
+`tests/integration/core/task/task-recover.test.ts` (store on the file adapter, opened twice as `tests/integration/core/task/task-files.test.ts` of slice 2 does; "stop" is a new flow over the same files; fake `runs`, `agents`, `delivery` and `checks` that record their calls): one test for each of the twelve rules and for the leads and the wakes, with the count of calls to `start`, `continueRun` and `runTurn`; "a second recover does nothing"; "two cuts in a row wait for the person"; "a cut, a report, and a cut later continues again"; "a run closed with the server is a cut, and leaves no report"; "a task with no change and no approval is not finished by a restart"; "a message that never arrived is sent again"; "a task started by a person while it runs is left alone"; "a lead cut before it divided the work goes on".
+`tests/integration/core/task/task-stall.test.ts` (fake clock): "stops a run with no activity and tries again"; "an event or a piece of text arms it again"; "waiting for an approval is not a stall"; "asking for the list of tasks is not activity"; "a tool at work is not a stall, and one that never ends is"; "a review with no activity starts again"; "the next try begins only after the stopped run ended" (the fake `continueRun` throws `BUSY` until the end is given).
+`tests/integration/core/task/task-store.test.ts` (add): "a report of 300,000 characters keeps its end".
+`plugins/session-auto-resume/tests/unit/session-auto-resume.service.test.ts` (add): "leaves the conversations of a team alone and continues the others", at `turn/start` and in the scan of an old marker.
+`tests/integration/server/orchestration-worktrees.test.ts` (add): "the server is closed while an agent works and opened again: the task ends, with one run and one wake". `bootGitServer` keeps everything in memory: here call `bootHarnessFromLib` with the same options and `persistence: { adapter: "fs", root: <a temporary folder>, alias }`, twice. "One run" is one `agentic/run-start` and one `agentic/run-continue` in the log.
+`tests/integration/plugins/git/task-delivery.test.ts` (add): "merged is true after the merge, and false before it".
+`harness-board-page.component.spec.ts` (add): "shows the last activity and the reserve model"; "shows the try".
 
 ## Checks
 
 ```bash
-npm --prefix plugins/git run build && npm --prefix plugins/session-auto-resume run build && npm --prefix plugins/board run build
-npx vitest run tests/integration/core/task plugins/session-auto-resume/tests tests/integration/server/session-auto-resume-plugin.test.ts tests/integration/server/orchestration-worktrees.test.ts   # all pass
+npm --prefix plugins/git run build && npm --prefix plugins/session-auto-resume run build && npm --prefix plugins/board run build && npm run build
+npx vitest run tests/integration/core/task plugins/session-auto-resume/tests tests/integration/plugins/git/task-delivery.test.ts tests/integration/server/session-auto-resume-plugin.test.ts tests/integration/server/orchestration-worktrees.test.ts tests/unit/core/schedule   # all pass
 npm run test:frontend -- '../../../plugins/board/src/ui/**/*.spec.ts'   # all pass
 grep -rn "setInterval" src/backend/core/task   # prints nothing
+grep -rn "\.recover(" src/backend --include=*.ts   # prints one line, in src/backend/server/bootstrap.ts
 ```
 
 ## Documentation in the same change
 
-`plugins/session-auto-resume/README.md` (what is not its work); `src/backend/core/AGENTS.md`; README of the board page; `PARITY.md`.
+`plugins/session-auto-resume/README.md` (what is not its work); `plugins/git/README.md` (`merged`); `src/backend/core/AGENTS.md`; README of the board page; `PARITY.md`.
 
 ### Rules of a screen (all of them, always)
 
