@@ -56,7 +56,7 @@ import {
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { HarnessFilePreviewComponent, filePreviewKind } from "@decaf-ts/harness-core/ui";
-import { harnessErrorMessage } from "@decaf-ts/harness-core/ui/common";
+import { HarnessInnerAriaDirective, harnessErrorMessage } from "@decaf-ts/harness-core/ui/common";
 import { mentionToken } from "@decaf-ts/harness-core/ui/common";
 import type { HarnessFilePreviewKind } from "@decaf-ts/harness-core/ui";
 import {
@@ -237,6 +237,7 @@ function ignoreAbort(error: unknown): string {
     DcfHarnessFileEditorComponent,
     DcfHarnessFileFrameComponent,
     HarnessFilePreviewComponent,
+    HarnessInnerAriaDirective,
   ],
   templateUrl: "./tab.component.html",
   styleUrl: "./tab.component.scss",

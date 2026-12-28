@@ -280,7 +280,7 @@
           name="workspace-files-rule-input"
           [value]="newRuleText()"
           [placeholder]="'harness.workspaces.files.settings.addPlaceholder' | translate"
-          [attr.aria-label]="'harness.workspaces.files.settings.addPlaceholder' | translate"
+          [harnessInnerAria]="{ 'aria-label': ('harness.workspaces.files.settings.addPlaceholder' | translate) }"
           data-testid="workspace-files-rule-input"
           (inputEvent)="handleNewRuleInput($event)"
         />

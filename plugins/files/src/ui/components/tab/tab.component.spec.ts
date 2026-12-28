@@ -1046,6 +1046,9 @@ describe("HarnessWorkspaceFilesTab search", () => {
     const input = byTestId(fixture, "workspace-files-rule-input")?.querySelector(
       "input"
     ) as HTMLInputElement;
+    expect(input.getAttribute("aria-label")).toBe(
+      lookup(CATALOGUES.en, "harness.workspaces.files.settings.addPlaceholder")
+    );
     input.value = "*.log";
     input.dispatchEvent(new Event("input", { bubbles: true }));
     fixture.detectChanges();
