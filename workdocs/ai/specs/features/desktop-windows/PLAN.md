@@ -1,6 +1,6 @@
 # Desktop app for Windows
 
-**Status**: draft, waits for the owner. No Windows code is written before the approval.
+**Approved**: 2026-12-28 - user: "Aprovo", with every recommendation of section 8 (D1 to D9).
 Decisions already taken: [SCOPE.md](./SCOPE.md). The Linux app this extends: [desktop-linux/plan.md](../desktop-linux/plan.md).
 
 Marks: **[read]** = seen in our code or in the current documentation; **[to prove]** = believed, only a real Windows can tell.
