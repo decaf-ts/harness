@@ -238,9 +238,9 @@ describe("external installer", () => {
 
   it("C10 runs pkexec with the arguments of the system", async () => {
     for (const [osRelease, args] of [
-      ["ID=ubuntu\nID_LIKE=debian\n", ["apt-get", "install", "-y", "a1"]],
-      ["ID=fedora\n", ["dnf", "install", "-y", "d1"]],
-      ["ID=arch\n", ["pacman", "-S", "--needed", "--noconfirm", "p1"]],
+      ["ID=ubuntu\nID_LIKE=debian\n", ["/usr/bin/apt-get", "install", "-y", "a1"]],
+      ["ID=fedora\n", ["/usr/bin/dnf", "install", "-y", "d1"]],
+      ["ID=arch\n", ["/usr/bin/pacman", "-S", "--needed", "--noconfirm", "p1"]],
     ] as const) {
       const { calls } = system(osRelease);
       expect(installer.start("sys")).toEqual({ id: "sys", state: "authorizing" });
@@ -271,7 +271,7 @@ describe("external installer", () => {
         id: "sys",
         state: "failed",
         code,
-        manualCommand: "sudo apt-get install -y a1",
+        manualCommand: "sudo /usr/bin/apt-get install -y a1",
       });
     }
   });
@@ -304,7 +304,7 @@ describe("external installer", () => {
       spawn: ubuntu.spawn,
       platform: "linux",
       osRelease: async () => "ID=ubuntu\nID_LIKE=debian\nVERSION_CODENAME=noble\n",
-      user: "demerson",
+      user: "ana",
     });
     installer.register({ id: "ts-apt", script: "tailscale-apt" });
     expect(installer.start("ts-apt")).toEqual({ id: "ts-apt", state: "authorizing" });
@@ -318,7 +318,7 @@ describe("external installer", () => {
     expect(script).toContain("https://pkgs.tailscale.com/stable/ubuntu/noble.tailscale-keyring.list");
     expect(script).toContain("/usr/bin/apt-get install -y tailscale");
     expect(script).toContain("/usr/bin/systemctl enable --now tailscaled");
-    expect(script).toContain("/usr/bin/tailscale set --operator=demerson");
+    expect(script).toContain("/usr/bin/tailscale set --operator=ana");
     expect(script).toContain("PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin");
     expect(script).toContain("curl -fsSL");
     expect(script).toContain("wget -qO");
@@ -337,7 +337,7 @@ describe("external installer", () => {
       spawn: launcher().spawn,
       platform: "linux",
       osRelease: async () => "ID=ubuntu\nVERSION_CODENAME=Focal-1\n",
-      user: "demerson",
+      user: "ana",
     });
     installer.register({ id: "bad-codename", script: "tailscale-apt" });
     installer.start("bad-codename");
@@ -371,7 +371,7 @@ describe("external installer", () => {
       spawn: fake.spawn,
       platform: "linux",
       osRelease: async () => "ID=ubuntu\nID_LIKE=debian\nUBUNTU_CODENAME=noble\n",
-      user: "demerson",
+      user: "ana",
     });
     installer.register({ id: "ts-apt", script: "tailscale-apt" });
     let script = "";

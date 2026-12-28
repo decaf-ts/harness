@@ -194,6 +194,9 @@ export interface InstallSystemFacts {
 /** A codename a repository address may carry: lower case letters only. */
 export const INSTALL_CODENAME = /^[a-z]+$/;
 
+/** A login name a root script may carry: lower case letters, digits and the usual marks. */
+export const INSTALL_USER = /^[a-z_][a-z0-9_-]*$/;
+
 function osReleaseField(osRelease: string, name: string): string {
   return (
     new RegExp(`^${name}=["']?([^"'\\n]*)`, "m").exec(osRelease)?.[1]?.toLowerCase().trim() ?? ""
@@ -203,9 +206,10 @@ function osReleaseField(osRelease: string, name: string): string {
 /**
  * @description Read the family, distribution and codename of a system from `/etc/os-release`
  * @summary The one owner of that decision: `packageCommand` of the core, the root scripts and the
- * shown commands of the plugins ask it. `UBUNTU_CODENAME` wins over `VERSION_CODENAME` (as the
- * official Tailscale script reads it), so Mint and Pop find the Ubuntu repository they are built on.
- * Lives here because a plugin build does not resolve the harness package.
+ * shown commands of the plugins ask it. `UBUNTU_CODENAME`, then `DEBIAN_CODENAME`, wins over
+ * `VERSION_CODENAME` (as the official Tailscale script reads it), so Mint and Pop find the Ubuntu
+ * repository they are built on and LMDE the Debian one. Lives here because a plugin build does not
+ * resolve the harness package.
  * @param {string} osRelease - contents of `/etc/os-release`.
  * @return {InstallSystemFacts} family, Tailscale repository distribution and codename.
  * @function installSystemFacts
@@ -227,7 +231,10 @@ export function installSystemFacts(osRelease: string): InstallSystemFacts {
         ? id
         : ((families.find((name) => name === "ubuntu" || name === "debian") as "ubuntu" | "debian" | undefined) ?? "")
       : "";
-  const rawCodename = osReleaseField(osRelease, "UBUNTU_CODENAME") || osReleaseField(osRelease, "VERSION_CODENAME");
+  const rawCodename =
+    osReleaseField(osRelease, "UBUNTU_CODENAME") ||
+    osReleaseField(osRelease, "DEBIAN_CODENAME") ||
+    osReleaseField(osRelease, "VERSION_CODENAME");
   const codename = INSTALL_CODENAME.test(rawCodename) ? rawCodename : "";
   return { family, distro, codename };
 }

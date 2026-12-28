@@ -7,6 +7,7 @@
  */
 export {
   INSTALL_CODENAME,
+  INSTALL_USER,
   installSystemFacts,
   type InstallSystemFacts,
   type InstallSystemFamily,

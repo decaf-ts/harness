@@ -8,6 +8,7 @@
 import { spawn, type ChildProcess, type SpawnOptions } from "node:child_process";
 import { userInfo } from "node:os";
 import {
+  INSTALL_USER,
   installSystemFacts,
   type InstallErrorCode,
   type InstallSystemFacts,
@@ -70,12 +71,14 @@ export function packageCommand(
   osRelease: string
 ): string[] | undefined {
   const { family } = installSystemFacts(osRelease);
-  if (family === "debian" && packages.apt?.length) return ["apt-get", "install", "-y", ...packages.apt];
+  if (family === "debian" && packages.apt?.length) {
+    return ["/usr/bin/apt-get", "install", "-y", ...packages.apt];
+  }
   if ((family === "fedora" || family === "rhel") && packages.dnf?.length) {
-    return ["dnf", "install", "-y", ...packages.dnf];
+    return ["/usr/bin/dnf", "install", "-y", ...packages.dnf];
   }
   if (family === "arch" && packages.pacman?.length) {
-    return ["pacman", "-S", "--needed", "--noconfirm", ...packages.pacman];
+    return ["/usr/bin/pacman", "-S", "--needed", "--noconfirm", ...packages.pacman];
   }
   return undefined;
 }
@@ -88,9 +91,6 @@ export interface InstallScriptContext {
   /** User of the process of the server, already validated. */
   readonly user: string;
 }
-
-/** A login name a root script may carry: lower case letters, digits and the usual marks. */
-export const INSTALL_USER = /^[a-z_][a-z0-9_-]*$/;
 
 function safeUser(context: InstallScriptContext): string | undefined {
   return INSTALL_USER.test(context.user) ? context.user : undefined;

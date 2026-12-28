@@ -10,11 +10,12 @@ import { userInfo } from "node:os";
 import { delimiter, join } from "node:path";
 import {
   INSTALL_CODENAME,
+  INSTALL_USER,
   installSystemFacts,
   type InstallSystemFamily,
 } from "@decaf-ts/harness-plugin-sdk/utils";
 
-export { INSTALL_CODENAME };
+export { INSTALL_CODENAME, INSTALL_USER };
 
 /** What can be installed from the missing alert. */
 export type RemoteInstallKind = "tailscale" | "cloudflared";
@@ -28,7 +29,7 @@ export interface InstallSystem {
   readonly family: InstallFamily;
   /** `/etc/os-release` ID, when it is ubuntu or debian; empty otherwise. */
   readonly distro: "ubuntu" | "debian" | "";
-  /** `/etc/os-release` codename (`UBUNTU_CODENAME` first), lower case letters only when valid; else empty. */
+  /** `/etc/os-release` codename (`UBUNTU_CODENAME`, `DEBIAN_CODENAME`, then `VERSION_CODENAME`), lower case letters only when valid; else empty. */
   readonly codename: string;
   /** Login name of the user of the server process, when valid; else empty. */
   readonly user: string;
@@ -46,9 +47,6 @@ export interface InstallSystemOptions {
 export type InstallChoice =
   | { readonly kind: "download" }
   | { readonly kind: "script"; readonly planId: string; readonly script: string };
-
-/** A login name a root script may carry. */
-export const INSTALL_USER = /^[a-z_][a-z0-9_-]*$/;
 
 /** Ids of the privileged script plans the remote control registers with the core installer. */
 export const REMOTE_INSTALL_PLANS = [
