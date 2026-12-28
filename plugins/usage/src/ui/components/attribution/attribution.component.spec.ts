@@ -278,10 +278,13 @@ describe('DcfHarnessUsageAttributionComponent', () => {
   it('writes the chart labels in the language of the interface', async () => {
     const fixture = mount({ rows: DAYS });
     TestBed.inject(TranslateService).use('pt');
+    const first = day('2026-01-02T03:04:05.000Z', 'pt');
+    const second = day('2026-01-03T03:04:05.000Z', 'pt');
+    const labels = (points: unknown): unknown[] => (points as { label: string }[]).map(({ label }) => label);
     await vi.waitFor(() => {
       fixture.detectChanges();
-      expect(lines(fixture)[0].data()).toMatchObject([{ label: day('2026-01-02T03:04:05.000Z', 'pt') }]);
-      expect(bars(fixture)[0].data()).toMatchObject([{ label: day('2026-01-02T03:04:05.000Z', 'pt') }]);
+      expect(labels(lines(fixture)[0].data())).toEqual([first, second]);
+      expect(labels(bars(fixture)[0].data())).toEqual([first, second, second]);
     });
   });
 

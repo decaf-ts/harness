@@ -166,13 +166,18 @@ export class DcfHarnessUsageAttributionComponent implements IDecafComponent {
   protected readonly scope = signal<SpendScope>("day");
 
   protected readonly dailyBudget = computed(() => Math.max(0, this.budget()?.limit ?? 0) / 30);
-  private readonly texts = toSignal<Record<string, string>>(inject(TranslateService).stream([SPEND, DAILY_BUDGET]));
+  private readonly translate = inject(TranslateService);
+  private readonly texts = toSignal<Record<string, string>>(this.translate.stream([SPEND, DAILY_BUDGET]));
+  /** The language of the interface; the chart labels follow it. */
+  private readonly language = toSignal(this.translate.onLangChange);
 
   /** Spend in time of each currency; by day, the budget is a second line in the chart of its currency. */
   protected readonly spend = computed(() => {
+    this.language();
+    const locale = this.translate.currentLang || undefined;
     const budget = this.scope() === "day" && this.dailyBudget() ? this.budget() : null;
     const texts = this.texts();
-    return spendCharts(this.rows(), this.scope()).map(({ currency, points }) => {
+    return spendCharts(this.rows(), this.scope(), false, locale).map(({ currency, points }) => {
       const budgeted = budget?.currency.toUpperCase() === currency;
       const config: Partial<LineChartConfig> = { xField: "label", yField: "cost", seriesField: "series", legend: budgeted };
       return {
@@ -189,7 +194,10 @@ export class DcfHarnessUsageAttributionComponent implements IDecafComponent {
   });
 
   /** Spend of each project by day, whatever the scope of the other chart. */
-  protected readonly daily = computed(() => spendCharts(this.rows(), "day", true));
+  protected readonly daily = computed(() => {
+    this.language();
+    return spendCharts(this.rows(), "day", true, this.translate.currentLang || undefined);
+  });
   protected readonly dailyConfig: Partial<BarChartConfig> = {
     xField: "label",
     yField: "cost",
