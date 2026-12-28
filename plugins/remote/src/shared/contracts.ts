@@ -29,6 +29,7 @@ export interface RemoteMissing {
     | "address"
     | "program"
     | "token"
+    | "vault"
     | "domain"
     | "websocket"
     | "failed";

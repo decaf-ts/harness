@@ -474,6 +474,7 @@ describe("install commands", () => {
       client: true,
       way: false,
       port: false,
+      vault: false,
       failed: false,
     };
     const codes = new Set(found.map((row) => row.code));

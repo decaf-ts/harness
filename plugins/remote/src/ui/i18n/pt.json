@@ -49,7 +49,7 @@
       "terminal": "Terminal nos dispositivos",
       "enteredBy": "Entrou por",
       "leave": "Sair deste dispositivo",
-      "deviceNotice": "As definições do controle remoto estão no computador. Sair termina este dispositivo nele.",
+      "deviceNotice": "As configurações do controle remoto estão no computador. Sair termina este dispositivo nele.",
       "pinPrompt": "Esta ação precisa do PIN de confirmação.",
       "ways": {
         "tailscale": "Tailscale",
@@ -75,6 +75,7 @@
         "failed": "O arranque falhou.",
         "program": "O cloudflared não está instalado.",
         "token": "O token do túnel Cloudflare não está guardado.",
+        "vault": "O cofre de segredos não respondeu.",
         "domain": "O domínio do túnel Cloudflare falta ou não é válido.",
         "websocket": "Este Node não aceita o WebSocket que o endereço temporário usa; use Node ^22.21.0 || >=24.9.0."
       },
@@ -92,6 +93,7 @@
         "address": "tailscale status",
         "program": "Transfira o cloudflared de https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/",
         "token": "Guarde o token do túnel nas configurações.",
+        "vault": "Tente de novo; o cofre não respondeu.",
         "domain": "Escreva um nome DNS em minúsculas, sem esquema, porta ou caminho.",
         "websocket": "Use Node ^22.21.0 || >=24.9.0",
         "failed": "Tente de novo."
@@ -122,7 +124,7 @@
       "requestCount": "{count} à espera",
       "admitCode": "Admitir com este código",
       "requestsFull": "A lista de espera está cheia. Use o código QR para entrar: tem uma forma própria.",
-      "changeTitle": "Mudar as definições do controle remoto?",
+      "changeTitle": "Mudar as configurações do controle remoto?",
       "changeNotice": "O controle remoto está ligado. Mudar isto fecha o controle e tira todos os dispositivos.",
       "install": "Instalar",
       "givePermission": "Dar permissão",
@@ -194,7 +196,7 @@
     "info": {
       "name": "Controle remoto",
       "switch": "Ligar ou desligar o controle remoto",
-      "pinRequired": "O PIN de confirmação está ligado: abra as definições",
+      "pinRequired": "O PIN de confirmação está ligado: abra as configurações",
       "deviceOffTitle": "Desligar o controle remoto?",
       "deviceOffNotice": "Este dispositivo perde a ligação de imediato, e só o computador o pode voltar a ligar.",
       "states": {

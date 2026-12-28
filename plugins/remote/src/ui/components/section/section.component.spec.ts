@@ -724,6 +724,46 @@ describe("DcfHarnessRemoteSectionComponent", () => {
     );
   });
 
+  it("R5 the secret vault that did not answer has its own code and Try again text", async () => {
+    const settings = {
+      way: "cloudflare",
+      tunnel: "named",
+      hostname: "box.example.com",
+      port: 3085,
+      restore: true,
+      terminal: false,
+      access: "limited",
+    };
+    const { root, until } = build([], [], {
+      state: {
+        status: "missing",
+        way: "cloudflare",
+        tunnel: "named",
+        address: null,
+        missing: {
+          code: "vault",
+          message: "The Cloudflare tunnel token could not be read from the vault.",
+          instruction: "Try again; the vault did not answer.",
+        },
+      },
+      settings,
+    });
+    await until(() => expect(root.querySelector('[data-testid="remote-missing"]')).not.toBeNull());
+    expect(root.querySelector('[data-testid="remote-missing"]')!.textContent).toContain(
+      "The secret vault did not answer."
+    );
+    expect(root.querySelector('[data-testid="remote-instruction"]')!.textContent).toContain(
+      "Try again; the vault did not answer."
+    );
+    expect(root.querySelector('[data-testid="remote-missing"]')!.textContent).not.toContain(
+      "Save the tunnel token"
+    );
+  });
+
+  it("R7 the Portuguese texts say configurações, never definições", () => {
+    expect(JSON.stringify(pt)).not.toContain("definições");
+  });
+
   it("M2 Sign in to Tailscale starts the login and opens the link the server printed", async () => {
     const open = vi.spyOn(window, "open").mockImplementation(() => null);
     const { root, transport, until } = build([], [], {

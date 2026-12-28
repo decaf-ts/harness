@@ -2034,6 +2034,29 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
     }
   });
 
+  it("R5 a tunnel token vault that does not answer is its own missing step with Try again", async () => {
+    if ((await state()).status === "on") await mainJson("POST", "/remote/stop");
+    const token = "test-tunnel-token-not-a-real-secret-0123456789";
+    expect((await mainFetch("PUT", "/remote/tunnel-token", { token })).status).toBe(200);
+    expect(
+      (await mainJson("PUT", "/remote/settings", { way: "cloudflare", tunnel: "named", hostname: "box.example.com", restore: false })).status
+    ).toBe(200);
+    const secrets = Service.get<any>("harness-secret-store");
+    const originalExists = secrets.exists;
+    secrets.exists = vi.fn().mockRejectedValue(new Error("vault unavailable"));
+    try {
+      const current = await state();
+      expect(current.missing).toMatchObject({
+        code: "vault",
+        message: "The Cloudflare tunnel token could not be read from the vault.",
+        instruction: "Try again; the vault did not answer.",
+      });
+    } finally {
+      secrets.exists = originalExists;
+      await mainJson("PUT", "/remote/settings", { way: "tailscale", tunnel: "quick", hostname: "", restore: true });
+    }
+  });
+
   it("C36 changing way, tunnel or domain closes open and a restart opens nothing", async () => {
     process.env.PATH = `${cloudflaredFake.dir}${delimiter}${basePath}`;
     const root = join(workRoot, "s3-restart");

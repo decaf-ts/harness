@@ -75,6 +75,7 @@
         "failed": "The start failed.",
         "program": "cloudflared is not installed.",
         "token": "The Cloudflare tunnel token is not saved.",
+        "vault": "The secret vault did not answer.",
         "domain": "The Cloudflare tunnel domain is missing or not valid.",
         "websocket": "This Node cannot take the WebSocket that the temporary address uses; use Node ^22.21.0 || >=24.9.0."
       },
@@ -92,6 +93,7 @@
         "address": "tailscale status",
         "program": "Download cloudflared from https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/",
         "token": "Save the tunnel token in the settings.",
+        "vault": "Try again; the vault did not answer.",
         "domain": "Type one DNS name in lower case, without scheme, port or path.",
         "websocket": "Use Node ^22.21.0 || >=24.9.0",
         "failed": "Try again."

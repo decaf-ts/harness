@@ -509,7 +509,7 @@ export class RemoteService extends Service {
     const vaultMissing =
       this.tokenVaultError && settings.way === "cloudflare" && settings.tunnel === "named" && !this.missing
         ? {
-            code: "token" as const,
+            code: "vault" as const,
             message: "The Cloudflare tunnel token could not be read from the vault.",
             instruction: "Try again; the vault did not answer.",
           }
