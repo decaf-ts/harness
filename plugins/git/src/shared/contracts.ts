@@ -316,6 +316,12 @@ export interface GitWorktree {
   changes: number;
   /** Whether the harness may remove it: a linked checkout under the worktrees folder. */
   managed?: boolean;
+  /**
+   * Commits of the checkout that exist only there (none on another branch, tag or remote); `0` for the
+   * primary checkout. Read for the Worktrees settings section: a worktree with none, no change and no
+   * conversation is unused.
+   */
+  ownCommits?: number;
 }
 
 /** Wire shape of `GET .../git/worktrees`. */

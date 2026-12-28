@@ -331,7 +331,42 @@
           "not-allowed": "Your account is not allowed to create pull requests in this repository.",
           "create-failed": "GitHub refused to create the pull request. Try again."
         }
+      },
+      "worktrees": {
+        "hint": "The worktree folder and the isolation of new sessions are in the Git settings.",
+        "gitSettings": "Open Git settings",
+        "removeUnused": "Remove the unused ones",
+        "unusedTitle": "Remove unused worktrees",
+        "unusedIntro": "These worktrees have no uncommitted changes, no commits of their own and no conversation:",
+        "unusedConfirm": "Remove {count}",
+        "openConversation": "Open conversation",
+        "openIn": "Open in",
+        "copyPath": "Copy path",
+        "copied": "Path copied",
+        "remove": "Remove",
+        "branchDetached": "Detached HEAD",
+        "changes": "{count} uncommitted",
+        "madeByConversation": "From conversation “{title}”",
+        "madeByAgent": "Made by the agent tool",
+        "madeByPerson": "Made by a person",
+        "lastUse": "Last used {date}",
+        "neverUsed": "Not used yet",
+        "removeLossesTitle": "Remove this worktree and lose changes?",
+        "removeLossesMessage": "Removing “{branch}” loses: {losses}. Remove it anyway?",
+        "lossUncommitted": "uncommitted files",
+        "lossOwnCommits": "commits that exist only there",
+        "removed": "Worktree removed",
+        "removedKeptBranch": "The worktree was removed, but branch \"{branch}\" was kept: git refused to delete it.",
+        "unusedRemoved": "Removed {count} unused worktrees.",
+        "unusedSkipped": "{count} worktrees could not be removed.",
+        "loadError": "Could not read the worktrees.",
+        "empty": "No worktrees yet."
       }
+    }
+  },
+  "settings": {
+    "menu": {
+      "worktrees": "Worktrees"
     }
   }
 }

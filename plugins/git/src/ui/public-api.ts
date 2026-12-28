@@ -24,3 +24,5 @@ export { DcfHarnessGitBranchLineComponent } from "./components/branch-line/branc
 export { DcfHarnessGitChangesSummaryComponent } from "./components/changes-summary/changes-summary.component";
 export { DcfHarnessGitPullRequestButtonComponent } from "./components/pull-request-button/pull-request-button.component";
 export { DcfHarnessGitPullRequestComponent } from "./components/pull-request/pull-request.component";
+export { DcfHarnessGitWorktreesComponent } from "./components/worktrees/worktrees.component";
+export { WorktreesLayoutModel } from "./layout/WorktreesLayoutModel";

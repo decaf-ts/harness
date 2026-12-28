@@ -38,6 +38,15 @@ export class GitPlugin extends HarnessPlugin {
     DcfHarnessGitInfoService,
     DcfHarnessGitPullRequestStore,
   ];
+  override readonly sections = [
+    {
+      key: "worktrees",
+      title: "settings.menu.worktrees",
+      order: 30,
+      group: "data" as const,
+      layout: () => import("./layout/WorktreesLayoutModel").then((m) => m.WorktreesLayoutModel),
+    },
+  ];
 
   /** Builds the host: a new session asks it first, whether or not a git screen was opened. */
   override start(): void {

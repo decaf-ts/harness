@@ -1,0 +1,165 @@
+<div [class]="theme.root + ' ' + className()" data-testid="worktrees-list">
+  <div [class]="theme.toolbar">
+    <p [class]="theme.hint">
+      {{ "harness.git.worktrees.hint" | translate }}
+      <a [class]="theme.link" routerLink="/settings/git" data-testid="worktrees-git-settings-link">
+        {{ "harness.git.worktrees.gitSettings" | translate }}
+      </a>
+    </p>
+    <ngx-decaf-button
+      type="button"
+      fill="outline"
+      size="small"
+      [disabled]="busy() || unused().length === 0"
+      data-testid="worktrees-remove-unused"
+      (clickEvent)="openUnused()"
+    >
+      {{ "harness.git.worktrees.removeUnused" | translate }}
+    </ngx-decaf-button>
+  </div>
+
+  @if (error(); as message) {
+    <div [class]="theme.state" role="alert" data-testid="worktrees-error">
+      <p [class]="theme.stateText">{{ "harness.git.worktrees.loadError" | translate }}</p>
+      <p [class]="theme.stateText">{{ message }}</p>
+      <ngx-decaf-button type="button" fill="outline" size="small" data-testid="worktrees-retry" (clickEvent)="load()">
+        {{ "settings.retry" | translate }}
+      </ngx-decaf-button>
+    </div>
+  } @else if (loading() && groups().length === 0) {
+    <div [class]="theme.state" data-testid="worktrees-loading">
+      <ngx-decaf-spinner name="crescent" color="primary" [label]="'main.loading' | translate" />
+    </div>
+  } @else if (groups().length === 0) {
+    <ngx-decaf-harness-settings-empty
+      data-testid="worktrees-empty"
+      icon="git-branch"
+      [title]="'harness.git.worktrees.empty'"
+    />
+  } @else {
+    @for (group of groups(); track group.key) {
+      <ngx-decaf-card [className]="theme.card" [attr.data-testid]="'worktrees-group-' + group.key">
+        <div [class]="theme.cardHead">
+          <h3 [class]="theme.cardTitle" [attr.title]="group.title">{{ group.title }}</h3>
+        </div>
+        @for (row of group.rows; track row.worktree.path) {
+          <div [class]="theme.row" data-testid="worktrees-row" [attr.data-path]="row.worktree.path">
+            <div [class]="theme.rowMain">
+              <div [class]="theme.rowHead">
+                <ngx-decaf-icon name="git-branch" [size]="13" aria-hidden="true" />
+                <span [class]="theme.branch" data-testid="worktrees-branch">{{ branchLabel(row) }}</span>
+              </div>
+              <code [class]="theme.path" [attr.title]="row.worktree.path" data-testid="worktrees-path">
+                {{ row.worktree.path }}
+              </code>
+              <p [class]="theme.meta">
+                @if (row.maker === "conversation") {
+                  <span data-testid="worktrees-maker">
+                    {{ "harness.git.worktrees.madeByConversation" | translate: { title: conversationTitle(row) } }}
+                  </span>
+                } @else {
+                  <span data-testid="worktrees-maker">{{ makerText(row) | translate }}</span>
+                }
+                <span data-testid="worktrees-changes">
+                  {{ "harness.git.worktrees.changes" | translate: { count: row.worktree.changes } }}
+                </span>
+                <span data-testid="worktrees-last-use">
+                  @if (row.lastUse) {
+                    {{ "harness.git.worktrees.lastUse" | translate: { date: dateOf(row.lastUse) } }}
+                  } @else {
+                    {{ "harness.git.worktrees.neverUsed" | translate }}
+                  }
+                </span>
+              </p>
+            </div>
+            <div [class]="theme.rowActions">
+              <ngx-decaf-button
+                type="button"
+                fill="outline"
+                size="small"
+                [disabled]="!row.conversation || !row.registered"
+                data-testid="worktrees-open-conversation"
+                (clickEvent)="openConversation(row)"
+              >
+                {{ "harness.git.worktrees.openConversation" | translate }}
+              </ngx-decaf-button>
+              @if (openInItems(row).length) {
+                <span #openInAnchor class="inline-flex">
+                  <ngx-decaf-button
+                    type="button"
+                    fill="outline"
+                    size="small"
+                    [ariaHasPopup]="'menu'"
+                    [ariaExpanded]="openInFor() === row.worktree.path"
+                    data-testid="worktrees-open-in"
+                    (clickEvent)="openInFor.set(openInFor() === row.worktree.path ? null : row.worktree.path)"
+                  >
+                    {{ "harness.git.worktrees.openIn" | translate }}
+                  </ngx-decaf-button>
+                  <ngx-decaf-harness-menu
+                    [open]="openInFor() === row.worktree.path"
+                    [anchor]="openInAnchor"
+                    [label]="'harness.git.worktrees.openIn' | translate"
+                    [items]="openInItems(row)"
+                    [testId]="'worktrees-open-in-menu-' + row.worktree.path"
+                    (selectEvent)="runOpenIn(row, $event)"
+                    (closeEvent)="openInFor.set(null)"
+                  ></ngx-decaf-harness-menu>
+                </span>
+              }
+              <ngx-decaf-button type="button" fill="outline" size="small" data-testid="worktrees-copy-path" (clickEvent)="copyPath(row)">
+                {{ "harness.git.worktrees.copyPath" | translate }}
+              </ngx-decaf-button>
+              @if (removable(row)) {
+                <ngx-decaf-button
+                  type="button"
+                  fill="outline"
+                  color="error"
+                  size="small"
+                  [disabled]="busy()"
+                  data-testid="worktrees-remove"
+                  (clickEvent)="remove(row)"
+                >
+                  {{ "harness.git.worktrees.remove" | translate }}
+                </ngx-decaf-button>
+              }
+            </div>
+          </div>
+        }
+      </ngx-decaf-card>
+    }
+  }
+</div>
+
+<ngx-decaf-harness-modal
+  [(open)]="unusedOpen"
+  [title]="'harness.git.worktrees.unusedTitle' | translate"
+  size="default"
+  (closeEvent)="closeUnused()"
+  data-testid="worktrees-unused-modal"
+>
+  <div [class]="theme.modalBody">
+    <p [class]="theme.stateText">{{ "harness.git.worktrees.unusedIntro" | translate }}</p>
+    <ul [class]="theme.list" data-testid="worktrees-unused-list">
+      @for (row of unused(); track row.worktree.path) {
+        <li [attr.data-path]="row.worktree.path">
+          <strong>{{ branchLabel(row) }}</strong> — <code>{{ row.worktree.path }}</code>
+        </li>
+      }
+    </ul>
+    <div [class]="theme.actions">
+      <ngx-decaf-button
+        type="button"
+        color="error"
+        fill="solid"
+        data-testid="worktrees-unused-confirm"
+        (clickEvent)="removeUnused()"
+      >
+        {{ "harness.git.worktrees.unusedConfirm" | translate: { count: unused().length } }}
+      </ngx-decaf-button>
+      <ngx-decaf-button type="button" fill="outline" data-testid="worktrees-unused-cancel" (clickEvent)="closeUnused()">
+        {{ "settings.cancel" | translate }}
+      </ngx-decaf-button>
+    </div>
+  </div>
+</ngx-decaf-harness-modal>
