@@ -2858,6 +2858,12 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
         const asked = await mainJson("POST", "/remote/install", { accepted: true });
         expect(asked.status, asked.text).toBe(202);
         await until(async () => (calls.length === before + 1 ? true : undefined));
+        if (code === "operator-set") {
+          // A failure looks again too: with the program present the next step shows by itself.
+          copyFileSync(fake.binary, join(pkexecDir, "tailscale"));
+          chmodSync(join(pkexecDir, "tailscale"), 0o755);
+          process.env.FAKE_STATUS = JSON.stringify({ BackendState: "NeedsLogin" });
+        }
         calls.at(-1)!.child.emit("close", exit);
         await until(async () => {
           const row = await state();
@@ -2867,7 +2873,20 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
         if (code === "no-curl") {
           expect(failed.manualCommand).toBe("sudo apt-get install -y curl");
         }
+        if (code === "operator-set") {
+          await until(async () => {
+            const row = await state();
+            return row.missing?.code === "login" ? row : undefined;
+          }, 4_000);
+        }
       }
+      // Changing the way drops the failure of the old one.
+      expect((await mainJson("PUT", "/remote/settings", { way: "cloudflare", tunnel: "quick" })).status).toBe(200);
+      expect((await state()).install).toBeNull();
+      expect((await mainJson("PUT", "/remote/settings", { way: "tailscale", tunnel: "quick", hostname: "" })).status).toBe(200);
+      rmSync(join(pkexecDir, "tailscale"));
+      expect((await mainJson("POST", "/remote/start", { accepted: true })).status).toBe(200);
+      expect((await state()).missing).toMatchObject({ code: "command", install: "tailscale" });
 
       // Cancel before the authorization stops the waiting dialog at once.
       const beforeCancel = calls.length;
