@@ -231,6 +231,38 @@
             (valueChange)="state.instructionsDraft.set($event)"
           ></ngx-decaf-harness-text-editor>
         </div>
+        <div [class]="theme.fields + ' mt-4'">
+          <div [class]="theme.field">
+            <ngx-decaf-label [for]="uid + '-node-reviewer'" label="agents.team.place.reviewer"></ngx-decaf-label>
+            <ngx-decaf-select
+              [for]="uid + '-node-reviewer'"
+              [name]="'nodeReviewer'"
+              [className]="theme.control"
+              data-testid="hierarchy-node-reviewer"
+              [options]="nodeReviewerOptions()"
+              [value]="state.nodeReviewerAgentId()"
+              [translatable]="false"
+              [placeholder]="'agents.team.place.asTeam' | translate"
+              [disableClear]="true"
+              (changeEvent)="state.nodeReviewerAgentId.set(textOf($event))"
+            ></ngx-decaf-select>
+          </div>
+          <div [class]="theme.field">
+            <ngx-decaf-label [for]="uid + '-node-failure'" label="agents.team.place.onFailure"></ngx-decaf-label>
+            <ngx-decaf-select
+              [for]="uid + '-node-failure'"
+              [name]="'nodeOnFailure'"
+              [className]="theme.control"
+              data-testid="hierarchy-node-on-failure"
+              [options]="onFailureOptions()"
+              [value]="state.nodeOnFailure()"
+              [translatable]="false"
+              [placeholder]="'agents.team.place.asTeam' | translate"
+              [disableClear]="true"
+              (changeEvent)="setNodeOnFailure($event)"
+            ></ngx-decaf-select>
+          </div>
+        </div>
         <div [class]="theme.saveRow">
           <ngx-decaf-button
             type="button"
@@ -290,6 +322,107 @@
           [value]="state.description()"
           (inputEvent)="state.description.set(textOf($event))"
         ></ngx-decaf-text-area>
+      </div>
+      <h3 [class]="theme.sectionHeading + ' mt-4'" data-testid="hierarchy-team-rules-title">{{ "agents.team.rules.title" | translate }}</h3>
+      <div [class]="theme.fields">
+        <div [class]="theme.field">
+          <ngx-decaf-label [for]="uid + '-team-reviewer'" label="agents.team.rules.reviewer"></ngx-decaf-label>
+          <ngx-decaf-select
+            [for]="uid + '-team-reviewer'"
+            [name]="'teamReviewer'"
+            [className]="theme.control"
+            data-testid="hierarchy-team-reviewer"
+            [options]="reviewerOptions()"
+            [value]="state.reviewerAgentId()"
+            [translatable]="false"
+            [placeholder]="'agents.team.rules.nobody' | translate"
+            [disableClear]="true"
+            (changeEvent)="state.reviewerAgentId.set(textOf($event))"
+          ></ngx-decaf-select>
+        </div>
+        <div [class]="theme.field">
+          <ngx-decaf-label [for]="uid + '-approve-subtasks'" label="agents.team.rules.approveSubtasks"></ngx-decaf-label>
+          <ngx-decaf-select
+            [for]="uid + '-approve-subtasks'"
+            [name]="'approveSubtasks'"
+            [className]="theme.control"
+            data-testid="hierarchy-approve-subtasks"
+            [options]="approveOptions()"
+            [value]="state.approveSubtasks()"
+            [translatable]="false"
+            [disableClear]="true"
+            (changeEvent)="setApproveSubtasks($event)"
+          ></ngx-decaf-select>
+        </div>
+        <div [class]="theme.field">
+          <ngx-decaf-label [for]="uid + '-approve-main'" label="agents.team.rules.approveMain"></ngx-decaf-label>
+          <ngx-decaf-select
+            [for]="uid + '-approve-main'"
+            [name]="'approveMain'"
+            [className]="theme.control"
+            data-testid="hierarchy-approve-main"
+            [options]="approveOptions()"
+            [value]="state.approveMain()"
+            [translatable]="false"
+            [disableClear]="true"
+            (changeEvent)="setApproveMain($event)"
+          ></ngx-decaf-select>
+        </div>
+        <div [class]="theme.field">
+          <ngx-decaf-label [for]="uid + '-delivery'" label="agents.team.rules.delivery"></ngx-decaf-label>
+          <ngx-decaf-select
+            [for]="uid + '-delivery'"
+            [name]="'delivery'"
+            [className]="theme.control"
+            data-testid="hierarchy-delivery"
+            [options]="deliveryOptions()"
+            [value]="state.delivery()"
+            [translatable]="false"
+            [disableClear]="true"
+            (changeEvent)="setDelivery($event)"
+          ></ngx-decaf-select>
+        </div>
+        <div [class]="theme.field">
+          <ngx-decaf-label [for]="uid + '-review-rounds'" label="agents.team.rules.rounds"></ngx-decaf-label>
+          <ngx-decaf-input
+            type="number"
+            min="0"
+            max="5"
+            [for]="uid + '-review-rounds'"
+            [name]="'reviewRounds'"
+            [className]="theme.control"
+            data-testid="hierarchy-review-rounds"
+            [value]="state.reviewRounds()"
+            [placeholder]="reviewRoundsPlaceholder()"
+            (inputEvent)="state.reviewRounds.set(numberOrBlank($event))"
+          ></ngx-decaf-input>
+        </div>
+        <div [class]="theme.field">
+          <ngx-decaf-label [for]="uid + '-tasks-at-once'" label="agents.team.rules.atOnce"></ngx-decaf-label>
+          <ngx-decaf-input
+            type="number"
+            min="1"
+            max="12"
+            [for]="uid + '-tasks-at-once'"
+            [name]="'tasksAtOnce'"
+            [className]="theme.control"
+            data-testid="hierarchy-tasks-at-once"
+            [value]="state.tasksAtOnce()"
+            [placeholder]="tasksAtOncePlaceholder()"
+            (inputEvent)="state.tasksAtOnce.set(numberOrBlank($event))"
+          ></ngx-decaf-input>
+        </div>
+      </div>
+      <div [class]="theme.field + ' mt-4'">
+        <ngx-decaf-harness-text-editor
+          testId="hierarchy-team-rules-input"
+          label="agents.team.rules.text"
+          language="markdown"
+          height="xs"
+          [documentId]="(state.selected()?.id ?? '') + ':rules'"
+          [value]="state.rules()"
+          (valueChange)="state.rules.set($event)"
+        ></ngx-decaf-harness-text-editor>
       </div>
       <div [class]="theme.fields + ' mt-4'">
         <div [class]="theme.field">

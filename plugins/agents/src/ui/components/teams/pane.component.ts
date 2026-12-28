@@ -3,8 +3,9 @@
  * @description The selected team: its header, the graph of who calls whom, the chosen agent, and
  * the team details saved by its button.
  * @summary Right position of the Teams tab. The graph is the editable one; under it the chosen
- * agent has its name, its facts, the name and the instructions of the place, always open. The
- * metadata of the team is saved by `Salvar`, which asks before discarding a change.
+ * agent has its name, its facts, the name, the instructions and the rules of the place, always open.
+ * The metadata of the team and the block "How the team works" are saved by `Salvar`, which asks
+ * before discarding a change.
  */
 import {
   ChangeDetectionStrategy,
@@ -35,6 +36,7 @@ import {
 } from "@decaf-ts/harness-core/ui";
 import type { IHarnessMenuItem } from "@decaf-ts/harness-core/ui";
 import type { AgentHierarchyNodeView } from "@decaf-ts/harness-core/ui/common";
+import { DEFAULT_AGENTS_SETTINGS } from "@decaf-ts/harness/shared";
 import { TranslateService } from "@ngx-translate/core";
 import { retryAlertButtons } from "../../helpers/actions";
 import { numberOf, textOf } from "../../helpers/values";
@@ -119,6 +121,50 @@ export class DcfHarnessAgentsTeamPaneComponent {
     return nodes.map((node) => ({ value: node.id, text: this.state.nodeLabel(node) }));
   });
 
+  /** Options of the reviewer of the team: nobody and every agent. */
+  protected readonly reviewerOptions = computed(() => [
+    { value: "", text: this.translate.instant("agents.team.rules.nobody") },
+    ...this.agentOptions(),
+  ]);
+
+  /** Options of who approves a subtask or the main task. */
+  protected readonly approveOptions = computed(() => [
+    { value: "reviewer", text: this.translate.instant("agents.team.rules.byReviewer") },
+    { value: "person", text: this.translate.instant("agents.team.rules.byPerson") },
+  ]);
+
+  /** Options of how the work is delivered. */
+  protected readonly deliveryOptions = computed(() => [
+    { value: "merge", text: this.translate.instant("agents.team.rules.merge") },
+    { value: "pull-request", text: this.translate.instant("agents.team.rules.pullRequest") },
+  ]);
+
+  /** Options of the reviewer of the chosen place: as the team and every agent other than the place's own. */
+  protected readonly nodeReviewerOptions = computed(() => {
+    const chosen = this.node();
+    return [
+      { value: "", text: this.translate.instant("agents.team.place.asTeam") },
+      ...this.agentOptions().filter((option) => option.value !== chosen?.agentProfileId),
+    ];
+  });
+
+  /** Options of what happens after three failures of the chosen place. */
+  protected readonly onFailureOptions = computed(() => [
+    { value: "", text: this.translate.instant("agents.team.place.asTeam") },
+    { value: "requester", text: this.translate.instant("agents.team.place.requester") },
+    { value: "person", text: this.translate.instant("agents.team.place.person") },
+  ]);
+
+  /** Placeholder of the review-rounds field: the default of the settings. */
+  protected readonly reviewRoundsPlaceholder = computed(() =>
+    this.translate.instant("agents.team.rules.default", { n: DEFAULT_AGENTS_SETTINGS.reviewRounds })
+  );
+
+  /** Placeholder of the tasks-at-once field: the default of the settings. */
+  protected readonly tasksAtOncePlaceholder = computed(() =>
+    this.translate.instant("agents.team.rules.default", { n: DEFAULT_AGENTS_SETTINGS.tasksAtOnce })
+  );
+
   /** Place the new agent is added under: the chosen place, or the main one. */
   protected readonly addParentId = computed(
     () => this.state.selectedNodeId() ?? this.state.rootNode()?.id ?? ""
@@ -160,6 +206,35 @@ export class DcfHarnessAgentsTeamPaneComponent {
 
   protected readonly textOf = textOf;
   protected readonly numberOf = numberOf;
+
+  /** A number field where empty means the default. */
+  protected numberOrBlank(event: unknown): number | "" {
+    const typed = textOf(event).trim();
+    if (!typed) return "";
+    const parsed = Number(typed);
+    return Number.isFinite(parsed) ? Math.trunc(parsed) : "";
+  }
+
+  /** Reads the choice of who approves a subtask. */
+  protected setApproveSubtasks(event: unknown): void {
+    this.state.approveSubtasks.set(textOf(event) === "person" ? "person" : "reviewer");
+  }
+
+  /** Reads the choice of who approves the main task. */
+  protected setApproveMain(event: unknown): void {
+    this.state.approveMain.set(textOf(event) === "reviewer" ? "reviewer" : "person");
+  }
+
+  /** Reads the choice of how the work is delivered. */
+  protected setDelivery(event: unknown): void {
+    this.state.delivery.set(textOf(event) === "pull-request" ? "pull-request" : "merge");
+  }
+
+  /** Reads the failure choice of the chosen place. */
+  protected setNodeOnFailure(event: unknown): void {
+    const value = textOf(event);
+    this.state.nodeOnFailure.set(value === "person" || value === "requester" ? value : "");
+  }
 
   /** Retry of a tree that failed to resolve, at the end of its alert line. */
   protected resolveRetryButtons() {

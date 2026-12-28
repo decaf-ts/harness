@@ -1565,6 +1565,8 @@ export interface AgentHierarchyNodeView {
   order: number;
   instructions?: string;
   label?: string;
+  reviewerAgentId?: string;
+  onFailure?: "requester" | "person";
   createdAt: number;
   updatedAt: number;
 }
@@ -1586,6 +1588,13 @@ export interface AgentHierarchyView {
   maxNodes: number;
   namespace?: string;
   ownerId?: string;
+  reviewerAgentId?: string;
+  approveSubtasks?: "reviewer" | "person";
+  approveMain?: "person" | "reviewer";
+  reviewRounds?: number;
+  tasksAtOnce?: number;
+  delivery?: "merge" | "pull-request";
+  rules?: string;
   revision: number;
   nodeCount: number;
   createdAt: number;
@@ -1607,6 +1616,8 @@ export interface AgentHierarchyNodeInput {
   instructions?: string;
   label?: string;
   order?: number;
+  reviewerAgentId?: string;
+  onFailure?: "requester" | "person";
 }
 
 /**
@@ -1623,6 +1634,13 @@ export interface CreateAgentHierarchyRequest {
   maxNodes?: number;
   namespace?: string;
   ownerId?: string;
+  reviewerAgentId?: string;
+  approveSubtasks?: "reviewer" | "person";
+  approveMain?: "person" | "reviewer";
+  reviewRounds?: number;
+  tasksAtOnce?: number;
+  delivery?: "merge" | "pull-request";
+  rules?: string;
   nodes?: AgentHierarchyNodeInput[];
 }
 
@@ -1640,6 +1658,13 @@ export interface UpdateAgentHierarchyRequest {
   maxNodes?: number;
   namespace?: string;
   ownerId?: string;
+  reviewerAgentId?: string | null;
+  approveSubtasks?: "reviewer" | "person" | null;
+  approveMain?: "person" | "reviewer" | null;
+  reviewRounds?: number | null;
+  tasksAtOnce?: number | null;
+  delivery?: "merge" | "pull-request" | null;
+  rules?: string | null;
 }
 
 /**
@@ -1655,6 +1680,8 @@ export interface AddAgentHierarchyNodeRequest {
   instructions?: string;
   label?: string;
   order?: number;
+  reviewerAgentId?: string;
+  onFailure?: "requester" | "person";
 }
 
 /**
@@ -1668,6 +1695,8 @@ export interface UpdateAgentHierarchyNodeRequest {
   instructions?: string | null;
   label?: string | null;
   order?: number;
+  reviewerAgentId?: string | null;
+  onFailure?: "requester" | "person" | null;
 }
 
 /**
@@ -1714,6 +1743,8 @@ export interface ResolvedAgentHierarchyNode {
   settings?: Record<string, unknown>;
   instructions?: string;
   label?: string;
+  reviewerAgentId?: string;
+  onFailure?: "requester" | "person";
   depth: number;
   order: number;
   children: ResolvedAgentHierarchyNode[];
@@ -1733,5 +1764,12 @@ export interface ResolvedAgentHierarchy {
   maxNodes: number;
   namespace?: string;
   ownerId?: string;
+  reviewerAgentId?: string;
+  approveSubtasks?: "reviewer" | "person";
+  approveMain?: "person" | "reviewer";
+  reviewRounds?: number;
+  tasksAtOnce?: number;
+  delivery?: "merge" | "pull-request";
+  rules?: string;
   root: ResolvedAgentHierarchyNode;
 }

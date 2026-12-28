@@ -62,6 +62,15 @@ const settle = async (): Promise<void> => {
   fixture.detectChanges();
 };
 
+const chooseIn = async (testId: string, text: string): Promise<void> => {
+  byId(testId)!.querySelector<HTMLElement>('[role="combobox"]')!.click();
+  await settle();
+  [...document.querySelectorAll<HTMLElement>('[role="option"]')]
+    .find((entry) => entry.textContent!.trim() === text)!
+    .click();
+  await settle();
+};
+
 beforeEach(() => document.body.replaceChildren());
 afterEach(() => {
   fixture?.destroy();
@@ -283,5 +292,83 @@ describe("DcfHarnessAgentsTeamPaneComponent", () => {
     undo(editorOf("hierarchy-node-instructions-input"));
     await settle();
     expect(editorText("hierarchy-node-instructions-input")).toBe("Same text");
+  });
+  it("saves the rules of the team in one request", async () => {
+    await mount();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(byId("hierarchy-team-rules-input")?.querySelector(".cm-editor")).not.toBeNull();
+    });
+    await chooseIn("hierarchy-approve-subtasks", "You");
+    const rounds = byId("hierarchy-review-rounds")!.querySelector<HTMLInputElement>("input")!;
+    rounds.value = "4";
+    rounds.dispatchEvent(new Event("input", { bubbles: true }));
+    typeInto("hierarchy-team-rules-input", "Cite every source.");
+    await settle();
+    expect(byId("hierarchy-dirty")).not.toBeNull();
+    byId("hierarchy-save")!.querySelector<HTMLButtonElement>("button")!.click();
+    await vi.waitFor(() => expect(transport.updateHierarchy).toHaveBeenCalledTimes(1));
+    expect(transport.updateHierarchy).toHaveBeenCalledWith("t1", expect.objectContaining({
+      approveSubtasks: "person",
+      reviewRounds: 4,
+      rules: "Cite every source.",
+    }));
+    await settle();
+    expect(transport.updateHierarchy).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks before leaving with a rule not saved", async () => {
+    await mount([sampleTeam(), { ...sampleTeam(), id: "t2", name: "Suporte", nodes: [] }]);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(byId("hierarchy-team-rules-input")?.querySelector(".cm-editor")).not.toBeNull();
+    });
+    typeInto("hierarchy-team-rules-input", "Rule not saved.");
+    await settle();
+    const state = TestBed.inject(DcfHarnessAgentsTeamsService);
+    expect(state.teamDirty()).toBe(true);
+    const other = state.hierarchies().find((team) => team.id === "t2")!;
+    await state.requestSelect(other);
+    expect(discard).toHaveBeenCalledTimes(1);
+    expect(state.selected()?.id).toBe("t1");
+    discard.mockResolvedValueOnce(true);
+    await state.requestSelect(other);
+    expect(state.selected()?.id).toBe("t2");
+    await settle();
+  });
+
+  it("saves the reviewer of a place", async () => {
+    await mount();
+    (document.querySelector('[data-node-id="n-child"]') as HTMLElement).click();
+    await settle();
+    await chooseIn("hierarchy-node-reviewer", "Revisor");
+    byId("hierarchy-node-save")!.querySelector<HTMLButtonElement>("button")!.click();
+    await vi.waitFor(() =>
+      expect(transport.updateHierarchyNode).toHaveBeenCalledWith("t1", "n-child", expect.objectContaining({
+        reviewerAgentId: "a3",
+      }))
+    );
+    const body = (transport.updateHierarchyNode as unknown as { mock: { calls: Array<[string, string, Record<string, unknown>]> } })
+      .mock.calls[0][2];
+    expect(body).not.toHaveProperty("onFailure");
+  });
+
+  it("a number emptied is sent as null", async () => {
+    const team = { ...sampleTeam(), reviewRounds: 4 };
+    await mount([team]);
+    const rounds = byId("hierarchy-review-rounds")!.querySelector<HTMLInputElement>("input")!;
+    expect(rounds.value).toBe("4");
+    rounds.value = "";
+    rounds.dispatchEvent(new Event("input", { bubbles: true }));
+    await settle();
+    byId("hierarchy-save")!.querySelector<HTMLButtonElement>("button")!.click();
+    await vi.waitFor(() =>
+      expect(transport.updateHierarchy).toHaveBeenCalledWith("t1", expect.objectContaining({
+        reviewRounds: null,
+      }))
+    );
+    const body = (transport.updateHierarchy as unknown as { mock: { calls: Array<[string, Record<string, unknown>]> } })
+      .mock.calls[0][1];
+    expect(body).not.toHaveProperty("tasksAtOnce");
   });
 });
