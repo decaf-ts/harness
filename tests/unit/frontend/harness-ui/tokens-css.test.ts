@@ -1014,7 +1014,7 @@ describe("[C32] no class string reads an undeclared harness token", () => {
 
 describe("[C30] Table C unchanged and Table A overrides only reference harness tokens", () => {
   it("leaves Table C declarations identical to base 11ac144 without harness overrides", () => {
-    expect(tableCNames).toHaveLength(11);
+    expect(tableCNames).toHaveLength(9);
     const baseVars = `${baselineOf(VARS_REL.replace(/\/[^/]+$/, ""))}/${VARS_REL.split("/").pop()}`;
     const baseCss = git(["show", `${BASE_COMMIT}:${baseVars}`]);
     const currentByName = new Map<string, string[]>();

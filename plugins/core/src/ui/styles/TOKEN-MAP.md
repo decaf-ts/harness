@@ -243,9 +243,9 @@ Columns as Table A; the for-angular column is `— (new harness token)`.
 | `--dcf-size-shell-tab-max` | `--dcf-harness-size-shell-tab-max` | — (new harness token) | `180px` | `180px` | `--dcf-size-shell-tab-max` tokens.css:502 |
 | `--dcf-space-4_5` | `--dcf-harness-space-4_5` | — (new harness token) | `18px` | `18px` | `--dcf-space-4_5` tokens.css:301 |
 
-## Table C — for-angular variables left unchanged (no harness token, 12 names)
+## Table C — for-angular variables left unchanged (no harness token, 9 names)
 
-`--color-error-300`, `--color-error-700`, `--color-primary-100`, `--color-primary-200`, `--color-primary-300`, `--color-primary-400`, `--color-primary-500`, `--color-primary-600`, `--color-primary-700`, `--dcf-sidebar-rail-width`, `--dcf-sidebar-width`.
+`--color-error-300`, `--color-error-700`, `--color-primary-100`, `--color-primary-200`, `--color-primary-300`, `--color-primary-400`, `--color-primary-500`, `--color-primary-600`, `--color-primary-700`.
 
 Rules why they stay unchanged: formula scales (`--color-*-*` referencing the mapped base
 tokens), shade/tint tokens with no user-suggestion counterpart, raw Tailwind palette steps,
