@@ -6,9 +6,10 @@
  * library components (`decaf-angular-ui/api.json`).
  * @summary Reports unknown `ngx-decaf-*` tags, inputs and outputs, unknown decorator-tag inputs,
  * native form controls in plugin templates, stale generated artifacts and missing component
- * guides. Harness and library attribute directives, tooltip and modal projection marks are known
- * names, not unknown inputs. With paths, checks those files only; with no paths, checks the
- * workspace and the generated files.
+ * guides. Directives and static position marks learned from the sources are known names; only the
+ * configured host attributes (with their reasons) are accepted on any host, and anything else must
+ * be a declared input. Cases in `pending.json` are reported as kept, not as failures. With paths,
+ * checks those files only; with no paths, checks the workspace and the generated files.
  * @memberOf module:workdocs/ai/skills/harness-ui/scripts
  */
 
@@ -18,7 +19,6 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import ts from 'typescript';
 import {
   BindingType,
-  DomElementSchemaRegistry,
   ParsedEventType,
   TmplAstElement,
   TmplAstRecursiveVisitor,
@@ -46,8 +46,8 @@ const PROJECTION_ATTRS = new Set([
   'offcanvasFooter',
   'offcanvasHeader',
 ]);
-const GLOBAL_ATTRS = new Set(['class', 'style', 'role', 'tabindex', 'slot', 'autocomplete']);
-const schema = new DomElementSchemaRegistry();
+/** Host attributes accepted on any component when the configuration names none (`aria-*`/`data-*` are prefixes). */
+const DEFAULT_HOST_ATTRIBUTES = ['class', 'id', 'hidden', 'title', 'style', 'role', 'aria-*', 'data-*'];
 
 const NATIVE_EVENTS = new Set([
   'click',
@@ -133,13 +133,16 @@ function readJson(file) {
  * plugin sources, and the library's own directives and projection attributes.
  * @param {object} [config] Parsed configuration.
  * @param {string} [rootDir] Repository root.
- * @returns {{directives: Set<string>, projections: Set<string>}} Known names.
+ * @returns {{directives: Set<string>, projections: Set<string>, hostAttributes: Set<string>}} Known names.
  */
 export function learnedNames(config = readConfig(), rootDir = ROOT_DIR) {
   const directives = new Set(
     config.directives || ['harnessInnerAria', 'ngx-decaf-tooltip', 'dcfOverlayPanel', 'visibleWhen', 'dcf-grid', 'ngx-decaf-svg'],
   );
   const projections = new Set([...PROJECTION_ATTRS, ...(config.projectionAttributes || [])]);
+  const hostAttributes = new Set(
+    (config.hostAttributes || DEFAULT_HOST_ATTRIBUTES.map((name) => ({ name }))).map((entry) => entry.name),
+  );
   const pluginsDir = path.join(rootDir, 'plugins');
   const roots = [];
   if (fs.existsSync(pluginsDir)) {
@@ -175,7 +178,7 @@ export function learnedNames(config = readConfig(), rootDir = ROOT_DIR) {
       }
     }
   }
-  return { directives, projections };
+  return { directives, projections, hostAttributes };
 }
 
 /**
@@ -220,19 +223,25 @@ function lineIndex(text) {
 }
 
 function isDirectiveName(name, learned) {
-  return DIRECTIVE_NAME.test(name) || ROUTER_EXTRAS.has(name) || PROJECTION_ATTRS.has(name) || learned.projections.has(name) || learned.directives.has(name);
+  return DIRECTIVE_NAME.test(name) || ROUTER_EXTRAS.has(name) || learned.directives.has(name);
 }
 
-function isGlobalName(tag, name) {
-  if (GLOBAL_ATTRS.has(name) || name.startsWith('aria-') || name.startsWith('data-') || name.startsWith('xmlns')) return true;
-  return schema.hasProperty(tag, schema.getMappedPropName(name), []);
+function isProjectionName(name, learned) {
+  return PROJECTION_ATTRS.has(name) || learned.projections.has(name);
+}
+
+function isGlobalName(name, learned) {
+  for (const pattern of learned.hostAttributes) {
+    if (pattern.endsWith('*') ? name.startsWith(pattern.slice(0, -1)) : name === pattern) return true;
+  }
+  return false;
 }
 
 function checkElement(element, record, report, learned, snippet = false) {
   const tag = element.name;
   const unknown = (kind, name) => report(element, `unknown ${kind} '${name}' on '${tag}'`, tag, { rule: `unknown-${kind}` , name });
   for (const { name } of element.attributes) {
-    if (name.startsWith('i18n') || record.inputs[name] || isDirectiveName(name, learned) || isGlobalName(tag, name)) continue;
+    if (name.startsWith('i18n') || record.inputs[name] || isDirectiveName(name, learned) || isProjectionName(name, learned) || isGlobalName(name, learned)) continue;
     // `...` is the elision placeholder of README examples (`<tag [a]="x" ... />`).
     if (snippet && name.startsWith('...')) continue;
     unknown('input', name);
@@ -246,7 +255,8 @@ function checkElement(element, record, report, learned, snippet = false) {
     }
     // attr., class., style. and animation bindings are never component inputs.
     if (type !== BindingType.Property || name.startsWith('animate.') || name.startsWith('@')) continue;
-    if (record.inputs[name] || isDirectiveName(name, learned) || isGlobalName(tag, name)) continue;
+    // A position mark (`select="[attr]"`) is only accepted as a static attribute, never as a binding.
+    if (record.inputs[name] || isDirectiveName(name, learned) || isGlobalName(name, learned)) continue;
     unknown('input', name);
   }
   for (const event of element.outputs) {
@@ -593,10 +603,12 @@ const REQUIRED_GUIDE_SECTIONS = [
 ];
 
 /**
- * Validates the generated artifacts (`api.json`, `INDEX.md`, the generated table of every guide)
- * and that each configured shared component has its README guide with the hand-written sections.
+ * Validates the generated artifacts (`api.json`, `INDEX.md`, the generated table of every guide),
+ * the guides that exist and the required blocks. Without a generator (no checkout of the library
+ * and no packaged `tools/ui-skill`) or with an older generator that does not export `loadConfig`,
+ * the generated-file comparison is skipped and every check that needs no generator still runs.
  * @param {{rootDir?: string, configPath?: string, generator?: string}} [options] Options.
- * @returns {Promise<{errors: Array<object>, issues: Array<object>}>} Validation result.
+ * @returns {Promise<{errors: Array<object>, issues: Array<object>, skipped: string|null}>} Validation result; `skipped` names why the generated-file comparison did not run (`missing` or `outdated`), else `null`.
  */
 export async function validateGenerated({ rootDir = ROOT_DIR, configPath = CONFIG_PATH, generator } = {}) {
   const errors = [];
@@ -606,46 +618,89 @@ export async function validateGenerated({ rootDir = ROOT_DIR, configPath = CONFI
     const runner = await import(pathToFileURL(path.join(rootDir, 'bin/ui-skill.mjs')).href);
     generatorPath = runner.resolveGenerator(config);
   }
-  const module = await import(pathToFileURL(generatorPath).href);
-  const rendered = module.renderSkill({ rootDir, configPath });
-  const cfg = rendered.config;
-  const readText = (file) => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null);
-
-  const apiActual = readText(rendered.apiPath);
-  if (apiActual === null) errors.push(issue(displayPath(rendered.apiPath), 'api.json is missing; run npm run ui-skill', { rule: 'stale-api' }));
-  else if (apiActual !== rendered.apiText) errors.push(issue(displayPath(rendered.apiPath), 'api.json is stale; run npm run ui-skill', { rule: 'stale-api' }));
-  const indexActual = readText(rendered.indexPath);
-  if (indexActual === null) errors.push(issue(displayPath(rendered.indexPath), 'INDEX.md is missing; run npm run ui-skill', { rule: 'stale-index' }));
-  else if (indexActual !== rendered.indexText) errors.push(issue(displayPath(rendered.indexPath), 'INDEX.md is stale; run npm run ui-skill', { rule: 'stale-index' }));
-
-  const guidesBySelector = new Map();
-  for (const guide of rendered.guides) {
-    const display = displayPath(guide.file);
-    const { start, end } = cfg.guides;
-    const startAt = guide.text.indexOf(start);
-    const endAt = guide.text.indexOf(end);
-    if (startAt === -1 || endAt === -1 || endAt < startAt) {
-      errors.push(issue(display, `guide has no ${start}/${end} block; run npm run ui-skill`, { rule: 'missing-guide', selector: guide.name }));
-      continue;
+  let cfg = config;
+  let rendered = null;
+  let skipped = null;
+  if (!generatorPath) {
+    skipped = 'missing';
+  } else {
+    const module = await import(pathToFileURL(generatorPath).href);
+    if (typeof module.loadConfig !== 'function') {
+      skipped = 'outdated';
+      errors.push(
+        issue(displayPath(generatorPath), 'generator is too old: it exports no loadConfig; update the @decaf-ts/for-angular checkout or installed package, then run npm run ui-skill', {
+          rule: 'generator-outdated',
+        }),
+      );
+    } else {
+      rendered = module.renderSkill({ rootDir, configPath });
+      cfg = rendered.config;
     }
-    const actualSection = guide.text.slice(startAt, endAt + end.length);
-    const expected = rendered.guideSections.get(guide.file);
-    if (actualSection !== expected) {
-      errors.push(issue(display, 'generated API table is stale; run npm run ui-skill', { rule: 'stale-guide', selector: guide.name }));
-    }
+  }
+  const checkGuideSections = (display, name, text) => {
     for (const [label, pattern] of REQUIRED_GUIDE_SECTIONS) {
-      if (!pattern.test(guide.body)) {
-        errors.push(issue(display, `guide for '${guide.name}' is missing the ${label} section`, { rule: 'missing-guide-section', selector: guide.name, name: label }));
+      if (!pattern.test(text)) {
+        errors.push(issue(display, `guide for '${name}' is missing the ${label} section`, { rule: 'missing-guide-section', selector: name, name: label }));
       }
     }
-    guidesBySelector.set(guide.name, guide);
-  }
-  for (const selector of cfg.guides.selectors || []) {
-    if (!guidesBySelector.has(selector)) {
-      errors.push(issue(displayPath(rendered.indexPath), `shared component '${selector}' has no guide`, { rule: 'missing-guide', selector }));
+  };
+  const skillDir = path.dirname(configPath);
+  const apiFile = path.join(skillDir, 'api.json');
+  if (rendered) {
+    const readText = (file) => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null);
+    const apiActual = readText(rendered.apiPath);
+    if (apiActual === null) errors.push(issue(displayPath(rendered.apiPath), 'api.json is missing; run npm run ui-skill', { rule: 'stale-api' }));
+    else if (apiActual !== rendered.apiText) errors.push(issue(displayPath(rendered.apiPath), 'api.json is stale; run npm run ui-skill', { rule: 'stale-api' }));
+    const indexActual = readText(rendered.indexPath);
+    if (indexActual === null) errors.push(issue(displayPath(rendered.indexPath), 'INDEX.md is missing; run npm run ui-skill', { rule: 'stale-index' }));
+    else if (indexActual !== rendered.indexText) errors.push(issue(displayPath(rendered.indexPath), 'INDEX.md is stale; run npm run ui-skill', { rule: 'stale-index' }));
+
+    const guidesBySelector = new Map();
+    for (const guide of rendered.guides) {
+      const display = displayPath(guide.file);
+      const { start, end } = cfg.guides;
+      const startAt = guide.text.indexOf(start);
+      const endAt = guide.text.indexOf(end);
+      if (startAt === -1 || endAt === -1 || endAt < startAt) {
+        errors.push(issue(display, `guide has no ${start}/${end} block; run npm run ui-skill`, { rule: 'missing-guide', selector: guide.name }));
+        continue;
+      }
+      const actualSection = guide.text.slice(startAt, endAt + end.length);
+      const expected = rendered.guideSections.get(guide.file);
+      if (actualSection !== expected) {
+        errors.push(issue(display, 'generated API table is stale; run npm run ui-skill', { rule: 'stale-guide', selector: guide.name }));
+      }
+      checkGuideSections(display, guide.name, guide.body);
+      guidesBySelector.set(guide.name, guide);
+    }
+    for (const selector of cfg.guides.selectors || []) {
+      if (!guidesBySelector.has(selector)) {
+        errors.push(issue(displayPath(rendered.indexPath), `shared component '${selector}' has no guide`, { rule: 'missing-guide', selector }));
+      }
+    }
+  } else {
+    const api = readJson(apiFile);
+    for (const selector of cfg.guides.selectors || []) {
+      const record = api[selector];
+      if (!record || !record.file) {
+        errors.push(issue(displayPath(apiFile), `shared component '${selector}' has no guide`, { rule: 'missing-guide', selector }));
+        continue;
+      }
+      const readme = path.join(rootDir, path.dirname(record.file), 'README.md');
+      if (!fs.existsSync(readme)) {
+        errors.push(issue(displayPath(readme), `shared component '${selector}' has no guide`, { rule: 'missing-guide', selector }));
+        continue;
+      }
+      const text = fs.readFileSync(readme, 'utf8');
+      const { start, end } = cfg.guides;
+      const startAt = text.indexOf(start);
+      const endAt = text.indexOf(end);
+      if (startAt === -1 || endAt === -1 || endAt < startAt) {
+        errors.push(issue(displayPath(readme), `guide has no ${start}/${end} block; run npm run ui-skill`, { rule: 'missing-guide', selector }));
+      }
+      checkGuideSections(displayPath(readme), selector, text);
     }
   }
-  const skillDir = path.dirname(configPath);
   for (const slug of cfg.requiredBlocks || []) {
     const dir = path.join(skillDir, cfg.blocks.dir, slug);
     const blockFile = path.join(dir, cfg.blocks.file);
@@ -656,7 +711,18 @@ export async function validateGenerated({ rootDir = ROOT_DIR, configPath = CONFI
     const hasCode = fs.existsSync(dir) && fs.readdirSync(dir).some((name) => name.endsWith('.ts'));
     if (!hasCode) errors.push(issue(displayPath(blockFile), `required block '${slug}' has no TypeScript file`, { rule: 'missing-block', selector: slug }));
   }
-  return { errors, issues: errors };
+  return { errors, issues: errors, skipped };
+}
+
+/**
+ * Reads the pending table (`pending.json` next to the configuration): the cases kept today,
+ * shared by this command and the structure test.
+ * @param {string} [file] Pending table file.
+ * @returns {Array<{rule: string, file: string, name: string, count: number}>} Pending entries.
+ */
+export function readPending(file = path.join(SKILL_DIR, 'pending.json')) {
+  if (!fs.existsSync(file)) return [];
+  return JSON.parse(fs.readFileSync(file, 'utf8'));
 }
 
 function formatIssue(entry) {
@@ -679,16 +745,40 @@ async function runCli(argv) {
   const api = readApi();
   const learned = learnedNames(readConfig(configPath), rootDir);
   let issues = [];
+  let skipped = null;
   if (paths.length > 0) {
     issues = checkPaths(paths, { api, learned, rootDir });
   } else {
     if (!skipWorkspace) issues.push(...checkWorkspace({ api, learned, rootDir }));
-    if (!skipGenerated) issues.push(...(await validateGenerated({ rootDir, configPath })).errors);
+    if (!skipGenerated) {
+      const generated = await validateGenerated({ rootDir, configPath });
+      issues.push(...generated.errors);
+      skipped = generated.skipped;
+    }
   }
-  for (const entry of issues) console.error(formatIssue(entry));
-  if (issues.length === 0) console.log(`harness-ui check passed: ${Object.keys(api).length} components known`);
-  else console.error(`harness-ui check failed: ${issues.length} issue(s)`);
-  return issues.length === 0 ? 0 : 1;
+  const pending = readPending(path.join(path.dirname(configPath), 'pending.json'));
+  const allowed = new Map(pending.map((entry) => [`${entry.rule}|${entry.file}|${entry.name}`, entry.count]));
+  const used = new Map();
+  let kept = 0;
+  const reported = [];
+  for (const entry of issues) {
+    const key = `${entry.rule}|${entry.file}|${entry.name}`;
+    const limit = allowed.get(key) || 0;
+    const seen = used.get(key) || 0;
+    if (seen < limit) {
+      used.set(key, seen + 1);
+      kept += 1;
+      continue;
+    }
+    reported.push(entry);
+  }
+  if (skipped === 'missing') {
+    console.log('ui-skill: generator not found; generated-file comparison skipped (set DECAF_FOR_ANGULAR_DIR or run npm run lib:sync)');
+  }
+  for (const entry of reported) console.error(formatIssue(entry));
+  if (reported.length === 0) console.log(`harness-ui check passed: ${Object.keys(api).length} components known; ${kept} pending case(s) kept`);
+  else console.error(`harness-ui check failed: ${reported.length} issue(s)`);
+  return reported.length === 0 ? 0 : 1;
 }
 
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === __filename) {

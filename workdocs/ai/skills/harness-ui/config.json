@@ -145,6 +145,17 @@
     "plugins/dummy/**",
     "src/ui/agent/**"
   ],
+  "hostAttributes": [
+    { "name": "class", "reason": "CSS classes on the host element, styled through theme classes" },
+    { "name": "id", "reason": "host element id, used for anchors, aria-controls and aria-labelledby references" },
+    { "name": "hidden", "reason": "hides the host element from layout and the accessibility tree" },
+    { "name": "title", "reason": "native tooltip and accessible description of the host" },
+    { "name": "style", "reason": "inline style on the host, where the template writes it; [style.prop] bindings are skipped as attribute bindings" },
+    { "name": "role", "reason": "ARIA role of the host element" },
+    { "name": "tabindex", "reason": "focus order of the host element, such as -1 to make an alert focusable through data-focus" },
+    { "name": "aria-*", "reason": "ARIA state and property attributes of the host" },
+    { "name": "data-*", "reason": "data attributes such as data-testid and slot markers" }
+  ],
   "directives": [
     "harnessInnerAria",
     "ngx-decaf-tooltip",

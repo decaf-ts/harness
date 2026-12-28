@@ -9104,6 +9104,11 @@
         "default": "undefined",
         "required": false
       },
+      "typed": {
+        "type": "string | undefined",
+        "default": "undefined",
+        "required": false
+      },
       "workspaceId": {
         "type": "string | undefined",
         "default": "undefined",
@@ -10023,6 +10028,71 @@
     "outputs": {},
     "internal": true
   },
+  "ngx-decaf-harness-workspaces-archived": {
+    "class": "DcfHarnessWorkspacesArchivedComponent",
+    "entry": "workspaces",
+    "file": "plugins/workspaces/src/ui/components/archived/archived.component.ts",
+    "inputs": {
+      "className": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "enableDarkMode": {
+        "type": "boolean",
+        "default": "true",
+        "required": false
+      },
+      "locale": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "refreshing": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "uid": {
+        "type": "string",
+        "default": "`dcf-harness-workspaces-archived-${generateRandomValue()}`",
+        "required": false
+      }
+    },
+    "outputs": {
+      "localeChange": {
+        "type": "string"
+      },
+      "newSession": {
+        "type": "{ workspaceId?: string }"
+      },
+      "orchestrationClick": {
+        "type": "{ workspaceId: string }"
+      },
+      "refreshDone": {
+        "type": "void"
+      },
+      "refreshingChange": {
+        "type": "boolean"
+      },
+      "sessionArchived": {
+        "type": "{ sessionId: string }"
+      },
+      "sessionDeleted": {
+        "type": "{ sessionId: string }"
+      },
+      "sessionSelected": {
+        "type": "{ sessionId: string; workspaceId?: string }"
+      },
+      "sessionUnarchived": {
+        "type": "{ sessionId: string }"
+      },
+      "workspaceSelected": {
+        "type": "{ workspaceId?: string }"
+      }
+    },
+    "internal": true
+  },
   "ngx-decaf-harness-workspaces-bottom": {
     "class": "DcfHarnessWorkspacesBottomComponent",
     "entry": "workspaces",
@@ -10293,6 +10363,47 @@
     "outputs": {},
     "internal": true
   },
+  "ngx-decaf-harness-workspaces-projects": {
+    "class": "DcfHarnessWorkspacesProjectsComponent",
+    "entry": "workspaces",
+    "file": "plugins/workspaces/src/ui/components/projects/projects.component.ts",
+    "inputs": {
+      "className": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "enableDarkMode": {
+        "type": "boolean",
+        "default": "true",
+        "required": false
+      },
+      "locale": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "refreshing": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "uid": {
+        "type": "string",
+        "default": "`dcf-harness-workspaces-projects-${generateRandomValue()}`",
+        "required": false
+      }
+    },
+    "outputs": {
+      "localeChange": {
+        "type": "string"
+      },
+      "refreshingChange": {
+        "type": "boolean"
+      }
+    },
+    "internal": true
+  },
   "ngx-decaf-harness-workspaces-rename-dialog": {
     "class": "DcfHarnessWorkspacesRenameDialogComponent",
     "entry": "workspaces",
@@ -10459,6 +10570,11 @@
         "type": "WorkspaceSidebarViewEntry",
         "default": null,
         "required": true
+      },
+      "focusRequest": {
+        "type": "number | string | null",
+        "default": "null",
+        "required": false
       },
       "theme": {
         "type": "Partial<IWorkspacesViewTheme>",

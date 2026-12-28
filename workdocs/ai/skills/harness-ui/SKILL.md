@@ -44,9 +44,20 @@ The shared components of the harness and their guides. Every component's guide i
   `undrawn/`, `src/ui/agent` and `plugins/dummy` that are not one of the ten are `internal`: they
   are known to the checker, not offered as shared.
 - `config.json` — the configuration that reads the `public-api.ts` of each plugin, the tsconfig,
-  the excluded paths, the ten guide selectors and the directives the checker learns.
+  the excluded paths, the ten guide selectors, the directives the checker learns and the short list
+  of DOM host attributes accepted on any component, each with its reason; any other name must be a
+  declared input.
 - A component README's guide is hand-written (intention, words in Portuguese and English, "not
   for", example, common mistakes, accessibility) plus the generated table between the markers.
+
+## What the check does not see
+
+- Decorator props given by a constant identifier (`@uielement("ngx-decaf-input", props)`), an
+  object spread (`{ ...p }`) or an options object of `@uislot`/`@uichild` are not checked; only
+  inline object literals in `@uielement`, `@uimodel`, `@uilistmodel`, `@uisteppedmodel`,
+  `@uilayout` and `@uichild` are.
+- A position mark (`select="[attr]"`) is accepted only as a static attribute, never as a
+  `[binding]`; a DOM host attribute counts only when `config.json#hostAttributes` names it.
 
 ## Maintain it
 
@@ -58,12 +69,16 @@ npx vitest run tests/unit/structure/ui-skill.test.ts  # the structure test with 
 
 Edit only the hand-written parts of a README and `config.json`; the generator overwrites the table
 between the markers. A new shared component is added to `config.json` (`guides.selectors`) and to
-the `SHARED` list of `tests/unit/structure/ui-skill.test.ts`. The pending table in that test lists
-the cases kept today (native form controls in plugin templates and the two components of
-`plugins/core/src/ui/undrawn` used by the projects screens); it only goes down: when a case is
-fixed, remove its row.
+the `SHARED` list of `tests/unit/structure/ui-skill.test.ts`. The pending table is
+`workdocs/ai/skills/harness-ui/pending.json`, read by both the check command and the test; each rule
+has a ceiling in the test that may only go down. It lists the cases kept today (native form
+controls in plugin templates and the two components of `plugins/core/src/ui/undrawn` used by the
+projects screens); when a fixed case is resolved, remove its row and lower the ceiling.
 
 The generator lives in `@decaf-ts/for-angular`; `bin/ui-skill.mjs` resolves it from
 `config.json#generator` (`$DECAF_FOR_ANGULAR_DIR/bin/build-ui-skill.mjs`) with the fallback to
 `node_modules/@decaf-ts/for-angular/tools/ui-skill/build-ui-skill.mjs`. When the library ships its
-`tools/` folder in the installed package, the fallback is used with no local variable.
+`tools/` folder in the installed package, the fallback is used with no local variable. With no
+generator, `npm run ui-skill` says so and exits 0 without writing, and the structure test skips only
+the generated-file comparison (guides, marks and the pending table still run). A generator that
+does not export `loadConfig` (an older checkout) is refused before anything is written.

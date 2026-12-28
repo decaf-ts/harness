@@ -9,7 +9,7 @@
  * `$DECAF_FOR_ANGULAR_DIR`) are read from the environment and then from `.env.local`, the same
  * convention as `bin/lib-sync.sh`. Until the package ships the generator under `tools/`, the path
  * points at the library checkout; the fallback is `node_modules/@decaf-ts/for-angular/tools/ui-skill/build-ui-skill.mjs`.
- * @summary `npm run ui-skill [-- --config <path>]`.
+ * @summary `npm run ui-skill [-- --config <path>]`; exits 0 without writing when no generator is available, and refuses a generator without `loadConfig`.
  */
 
 import fs from 'node:fs';
@@ -48,7 +48,7 @@ function expandPlaceholders(value, seen = new Set()) {
  * Resolves the generator script: the configured path first (placeholders expanded), the packaged
  * `tools/` fallback second.
  * @param {{generator?: string}} config Parsed skill configuration.
- * @returns {string} Absolute path of an existing generator script.
+ * @returns {string|null} Absolute path of an existing generator script, or `null` when neither the configured checkout nor the installed package has one.
  */
 export function resolveGenerator(config) {
   const candidates = [];
@@ -60,11 +60,16 @@ export function resolveGenerator(config) {
   for (const candidate of candidates) {
     if (fs.existsSync(candidate)) return candidate;
   }
-  throw new Error(
-    `ui-skill generator not found. Tried: ${candidates.join(', ')}. Set DECAF_FOR_ANGULAR_DIR or run npm run lib:sync.`,
-  );
+  return null;
 }
 
+/**
+ * Builds the skill from the configured generator. With no generator it says so and writes
+ * nothing; a generator that does not export `loadConfig` (an older library checkout) is refused
+ * before anything is written.
+ * @param {string[]} argv CLI arguments (`--config <path>`).
+ * @returns {Promise<object|null>} Generator summary, or `null` when no generator is available.
+ */
 async function main(argv) {
   let configPath = DEFAULT_CONFIG;
   for (let i = 0; i < argv.length; i += 1) {
@@ -73,9 +78,19 @@ async function main(argv) {
   const absoluteConfig = path.resolve(ROOT, configPath);
   const config = JSON.parse(fs.readFileSync(absoluteConfig, 'utf8'));
   const generator = resolveGenerator(config);
+  if (!generator) {
+    console.log(
+      'ui-skill: generator not found; nothing written (set DECAF_FOR_ANGULAR_DIR to the @decaf-ts/for-angular checkout or run npm run lib:sync)',
+    );
+    return null;
+  }
   const module = await import(pathToFileURL(generator).href);
-  const summary = module.buildSkill({ configPath: absoluteConfig });
-  return summary;
+  if (typeof module.loadConfig !== 'function') {
+    throw new Error(
+      `ui-skill: generator ${generator} is too old (it exports no loadConfig); nothing written. Update the @decaf-ts/for-angular checkout to a version that ships the configurable generator (branch DECAF-26-ui-skill-generator or a newer lib:sync), then run npm run ui-skill.`,
+    );
+  }
+  return module.buildSkill({ configPath: absoluteConfig });
 }
 
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
