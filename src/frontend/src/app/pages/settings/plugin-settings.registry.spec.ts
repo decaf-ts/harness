@@ -261,5 +261,6 @@ describe('settings menu', () => {
     expect(entries.find(({ key }) => key === 'providers')?.group).toBe('agents');
     expect(entries.find(({ key }) => key === 'git')?.group).toBe('tools');
     expect(entries.find(({ key }) => key === 'voice')?.group).toBe('basics');
+    expect(entries.find(({ key }) => key === 'usage')).toMatchObject({ plugin: 'usage', group: 'data', order: 10 });
   });
 });

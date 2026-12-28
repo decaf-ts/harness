@@ -277,6 +277,12 @@ export class SettingsMenuService {
       this.clearPages();
       return;
     }
+    // The usage tab of the providers settings is a section of its own: an old address with that tab goes there.
+    const hash = this.router.url.split("#")[1];
+    if (plugin === "providers" && (hash === "usage" || hash === "usage.providers")) {
+      void this.router.navigateByUrl(`${this.base}/usage`, { replaceUrl: true });
+      return;
+    }
     const tab = plugin ? SETTINGS_ALIASES[plugin] : undefined;
     if (tab) {
       void this.router.navigateByUrl(`${this.base}/${tab}`, { replaceUrl: true });

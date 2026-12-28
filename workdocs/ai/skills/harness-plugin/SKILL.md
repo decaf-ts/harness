@@ -118,7 +118,7 @@ The last one belongs to the providers plugin (`plugins/providers/src/ui/slots.ts
 | `workspace.dock.bottom` | bottom part of the page; one component | `hostInputs`, `settingsKey` | its name and the link to its settings |
 | `workspace.info.group` | a group of the session info box, by `order`; a panel with no `component` is a line "On"/"Off" | `hostInputs` (`sessionId`, `workspaceId`, `provider`, `apiBaseUrl`, `apiToken`), `settingsKey` | with `settingsKey` its name, "Off" and the link to its settings; without it, nothing |
 | `workspace.info.environment` | a line of the Environment group of that box, same rules | same | same |
-| `settings.providers.tab` | tab of the providers settings, after "By key"; its text is `title`, its place `order`. Example: `plugins/usage/src/ui/panels.ts` | none | nothing |
+| `settings.providers.tab` | tab of the providers settings, after "By key"; its text is `title`, its place `order`. No plugin uses it today (empty: the usage has its own settings section) | none | nothing |
 | `onboarding.step` | a page of the onboarding window (`/onboarding`), by `order`: `title` and `description` are its texts, `component` its content, `hooks` the `OnboardingStepHooks` (`complete()`, `action?()`, `status?()`, `leave?()`, `closed?()`) and `props` `skippable`/`required`; the core plugin owns the slot | `skippable`, `required` | the page is not drawn |
 
 In a place for one component the last panel registered wins. What a tab of the right panel can do is in

@@ -1,7 +1,7 @@
 # screens
 
 `DcfHarnessUsageScreensComponent` (`ngx-decaf-harness-usage-screens`): the attribution and, under it, the summary, with the saved
-calls of the last 92 days. The page `/usage` and the tab "Usage" of the providers settings draw this same component.
+calls of the last 92 days. The page `/usage` and the usage section of the settings (`/settings/usage`) draw this same component.
 
 - It reads `GET /ai/cost?from&to` once, when it is created, with `USAGE_COST_CLIENT` (`../../transport/cost.client.ts`), a token of
   the root because the page draws it outside the injector of the plugin. The days are local, never UTC.

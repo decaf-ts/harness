@@ -271,6 +271,12 @@ describe('SettingsMenuService groups', () => {
     ]);
   });
 
+  it('takes an old address with the usage tab of the providers to the usage section', async () => {
+    const { router } = configure('/settings/providers#usage');
+    TestBed.inject(SettingsMenuService);
+    await vi.waitFor(() => expect(router.navigateByUrl).toHaveBeenCalledWith('/settings/usage', { replaceUrl: true }));
+  });
+
   it('the bare address opens the first section of the first group', async () => {
     (PLUGIN_SETTINGS as PluginSettingsEntry[]).push(
       { key: 'providers', label: 'Providers', group: 'agents' } as PluginSettingsEntry,
