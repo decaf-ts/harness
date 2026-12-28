@@ -154,9 +154,16 @@ function isReservedWebBinding(
   if (!binding.modifiers.includes(primary)) return false;
   const rest = binding.modifiers.filter((modifier) => modifier !== primary);
   if (rest.length === 0) {
-    return (WEB_RESERVED_CODES as readonly string[]).includes(binding.code);
+    return (
+      (WEB_RESERVED_CODES as readonly string[]).includes(binding.code) ||
+      /^Digit[1-9]$/u.test(binding.code)
+    );
   }
-  return binding.code === "KeyW" && rest.length === 1 && rest[0] === "shift";
+  return (
+    rest.length === 1 &&
+    rest[0] === "shift" &&
+    ["KeyW", "KeyT", "KeyN"].includes(binding.code)
+  );
 }
 
 export function bindingIssue(
