@@ -286,10 +286,12 @@ export class TailscaleWay implements ConnectionWay {
 
   /**
    * @description Whether the operator of tailscaled is not this user, so `up` and `serve` need `sudo`
-   * @summary Reads `OperatorUser` from `tailscale debug prefs`, which any local user may read; an
-   * empty, refused or unreadable answer counts as no operator.
+   * @summary Only Linux checks the operator. Elsewhere every connected user may write, so no operator
+   * is asked for; on Linux it reads `OperatorUser` from `tailscale debug prefs`, which any local user
+   * may read; an empty, refused or unreadable answer counts as no operator.
    */
   private async operatorMissing(binary: string): Promise<boolean> {
+    if (this.platform !== "linux") return false;
     const result = await this.run(binary, ["debug", "prefs"], 4_000);
     if (result.code !== 0) return true;
     try {
