@@ -24,6 +24,7 @@ import {
   type ProviderConnectionTestResult,
   type ProviderContributionLike,
   type ProviderDefaultView,
+  type ProviderModelTestRequest,
   type ProviderModelsRequest,
   type ProviderModelsResult,
   type ProviderModelTestResult,
@@ -1342,6 +1343,91 @@ export class ProvidersService extends Service {
         this.keyOfRow(row, reference, row.credentialBindingId, ...args),
     });
     log.info(`Tested a model of LLM provider "${row.id}"`, {
+      ok: result.ok,
+      status: result.status,
+      latencyMs: result.latencyMs,
+    });
+    return result;
+  }
+
+  /**
+   * @description Send one minimal message to a model with the values of the form
+   * @summary Works on a saved provider, a provider that is off, or one not saved yet. The key
+   * typed in the form, or the credential of the saved `id`, goes only to the address it was
+   * saved with; nothing is stored. Same egress and credential rules as {@link testModel}.
+   * @param {ProviderModelTestRequest} request - the model and the connection of the form.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {Promise<ProviderModelTestResult>} the secret-safe result.
+   * @throws {ProviderValidationError} when the request is invalid.
+   * @method
+   */
+  async testModelInForm(
+    request: ProviderModelTestRequest,
+    ...args: MaybeContextualArg<any>
+  ): Promise<ProviderModelTestResult> {
+    const { log } = (await this.logCtx(args, "testModelInForm", true)).for(
+      this.testModelInForm
+    );
+    if (!request || typeof request !== "object") {
+      throw new ProviderValidationError("A provider model test request is required");
+    }
+    const model = typeof request.model === "string" ? request.model.trim() : "";
+    if (!model) throw new ProviderValidationError("A model is required");
+    const baseUrl = requireProviderAddress(request.baseUrl);
+    const asked = coerceProtocol(request.protocol);
+    const typed = typeof request.apiKey === "string" ? request.apiKey.trim() : "";
+    const token = /^(\$\{credential:|secretRef:)/i.test(typed);
+    if (typed && request.credentialRef) {
+      throw new ProviderValidationError(
+        "Supply either credentialRef or apiKey, not both"
+      );
+    }
+    if (!token && /[^\x21-\x7e]/.test(typed)) {
+      throw new ProviderValidationError("The provider API key is not valid");
+    }
+    if (!token) requireKeyHost(request.apiKey, request.apiKeyOrigin, baseUrl);
+    const reference = normalizeCredentialReference(
+      token ? typed : request.credentialRef
+    );
+    const id = typeof request.id === "string" ? request.id.trim() : "";
+    const rows = id ? await this.listRows(...args) : [];
+    const saved = rows.find(
+      (row) =>
+        row.id === id && plainAddress(row.baseUrl) === plainAddress(baseUrl)
+    );
+    if (reference && !saved) {
+      throw new ProviderValidationError(
+        "A credential reference is sent only to the address its provider was saved with; save the provider first"
+      );
+    }
+    const credentialRef = reference ?? (typed ? undefined : saved?.credentialRef);
+    const { llmCore } = this.deps;
+    if (!llmCore) {
+      throw new ProvidersError(
+        "No LLM client is available to test a model",
+        "ProviderTestError",
+        503
+      );
+    }
+    const result = await testProviderModel({
+      ...this.deps.egress,
+      llmCore,
+      providerId: saved?.id ?? (id || "provider"),
+      model,
+      baseUrl,
+      protocol: request.protocol === undefined ? saved?.protocol : asked,
+      ...(typed && !token ? { apiKey: typed } : {}),
+      ...(credentialRef ? { credentialRef } : {}),
+      // a reference is used only with the saved row it was checked against
+      resolveCredential: (value) =>
+        this.keyOfRow(
+          saved as CustomProvider,
+          value,
+          reference ? undefined : saved?.credentialBindingId,
+          ...args
+        ),
+    });
+    log.info("Tested a model of an LLM provider from the form", {
       ok: result.ok,
       status: result.status,
       latencyMs: result.latencyMs,

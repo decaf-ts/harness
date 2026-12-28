@@ -35,6 +35,7 @@ interface ApiMock {
   create: MockFn;
   update: MockFn;
   testModel: MockFn;
+  testModelInForm: MockFn;
   setDefault: MockFn;
 }
 
@@ -132,6 +133,10 @@ describe('DcfHarnessProvidersOnboardingService', () => {
       testModel: vi.fn(async (id: string, model: string) => {
         order.push('testModel');
         return { ok: true, providerId: id, model, latencyMs: 1 };
+      }),
+      testModelInForm: vi.fn(async (body: { model: string; id?: string }) => {
+        order.push('testModelInForm');
+        return { ok: true, providerId: body.id ?? 'created-id', model: body.model, latencyMs: 1 };
       }),
       setDefault: vi.fn(async (provider: string, model?: string) => {
         order.push('setDefault');
@@ -420,7 +425,14 @@ describe('DcfHarnessProvidersOnboardingService', () => {
     await service.test();
     service.setModel('m2');
     expect(await service.complete()).toBe(true);
-    expect(order).toEqual(['create', 'testModel', 'update', 'setDefault', 'cli.on:false']);
+    expect(order).toEqual(['testModelInForm', 'create', 'update', 'setDefault', 'cli.on:false']);
+    expect(api.testModelInForm).toHaveBeenCalledExactlyOnceWith({
+      model: 'm2',
+      baseUrl: 'https://openrouter.ai/api/v1',
+      protocol: 'openai-completions',
+      apiKey: 'sk-secret',
+      apiKeyOrigin: 'https://openrouter.ai/api/v1',
+    });
     expect(api.create).toHaveBeenCalledExactlyOnceWith({
       label: 'OpenRouter',
       protocol: 'openai-completions',
@@ -434,7 +446,6 @@ describe('DcfHarnessProvidersOnboardingService', () => {
       apiKey: 'sk-secret',
       apiKeyOrigin: 'https://openrouter.ai/api/v1',
     });
-    expect(api.testModel).toHaveBeenCalledExactlyOnceWith('created-id', 'm2');
     expect(api.update).toHaveBeenCalledExactlyOnceWith('created-id', { enabled: true });
     expect(api.setDefault).toHaveBeenCalledExactlyOnceWith('created-id', 'm2');
     expect(cli.update).toHaveBeenLastCalledWith('claude', { on: false });
@@ -446,16 +457,17 @@ describe('DcfHarnessProvidersOnboardingService', () => {
     await fillForm();
     api.models.mockResolvedValueOnce({ supported: true, models: [{ id: 'm1' }] });
     await service.test();
-    api.testModel.mockResolvedValueOnce({
+    api.testModelInForm.mockResolvedValueOnce({
       ok: false,
-      providerId: 'created-id',
+      providerId: '',
       model: 'm1',
       latencyMs: 1,
       status: 401,
       reason: 'denied',
     });
     expect(await service.complete()).toBe(false);
-    expect(api.create).toHaveBeenCalledTimes(1);
+    // The model answers before anything is stored: a refused model stores nothing.
+    expect(api.create).not.toHaveBeenCalled();
     expect(api.update).not.toHaveBeenCalled();
     expect(api.setDefault).not.toHaveBeenCalled();
     expect(service.alert()?.key).toBe('onboarding.provider.error.modelRefused');
@@ -463,18 +475,19 @@ describe('DcfHarnessProvidersOnboardingService', () => {
     order.length = 0;
     expect(await service.complete()).toBe(true);
     expect(api.create).toHaveBeenCalledTimes(1);
-    expect(api.update).toHaveBeenNthCalledWith(1, 'created-id', {
+    expect(api.create).toHaveBeenCalledExactlyOnceWith({
       label: 'OpenRouter',
       protocol: 'openai-completions',
       baseUrl: 'https://openrouter.ai/api/v1',
       models: [{ id: 'm1', enabled: true }],
+      enabled: false,
       apiKey: 'sk-secret',
       apiKeyOrigin: 'https://openrouter.ai/api/v1',
     });
-    expect(api.update).toHaveBeenNthCalledWith(2, 'created-id', { enabled: true });
-    expect(api.testModel).toHaveBeenLastCalledWith('created-id', 'm1');
+    expect(api.update).toHaveBeenCalledExactlyOnceWith('created-id', { enabled: true });
+    expect(api.testModelInForm).toHaveBeenCalledTimes(2);
     expect(api.setDefault).toHaveBeenCalledExactlyOnceWith('created-id', 'm1');
-    expect(order).toEqual(['update', 'testModel', 'update', 'setDefault']);
+    expect(order).toEqual(['testModelInForm', 'create', 'update', 'setDefault']);
   });
 
   it('C43 leaving without finishing turns Claude Code off and drops the key', async () => {
@@ -529,7 +542,17 @@ describe('DcfHarnessProvidersOnboardingService', () => {
   });
 
   it('C46 starts from the provider that exists', async () => {
-    rows = [row({ id: 'openrouter', enabled: true, hasCredential: true })];
+    rows = [
+      row({
+        id: 'openrouter',
+        enabled: true,
+        hasCredential: true,
+        models: [
+          { id: 'openai/gpt-5', contextWindow: 200000, enabled: true },
+          { id: 'kept', name: 'Kept model', enabled: false },
+        ],
+      }),
+    ];
     present = { provider: 'openrouter', model: 'openai/gpt-5', updatedAt: 5 };
     summaries = [summary({ on: true })];
     cliModels = [{ id: 'model-a' }];
@@ -556,17 +579,211 @@ describe('DcfHarnessProvidersOnboardingService', () => {
     expect(api.create).not.toHaveBeenCalled();
     expect(await service.complete()).toBe(true);
     expect(api.create).not.toHaveBeenCalled();
+    // The stored records keep their names, limits and switches; only the chosen one turns on and
+    // the newly listed model is added off.
     expect(api.update).toHaveBeenNthCalledWith(1, 'openrouter', {
       label: 'OpenRouter',
       protocol: 'openai-completions',
       baseUrl: 'https://openrouter.ai/api/v1',
       models: [
-        { id: 'openai/gpt-5', enabled: true },
+        { id: 'openai/gpt-5', contextWindow: 200000, enabled: true },
+        { id: 'kept', name: 'Kept model', enabled: false },
         { id: 'other', enabled: false },
       ],
     });
+    expect(api.testModelInForm).toHaveBeenCalledWith({
+      model: 'openai/gpt-5',
+      baseUrl: 'https://openrouter.ai/api/v1',
+      protocol: 'openai-completions',
+      id: 'openrouter',
+    });
     expect(api.update).toHaveBeenNthCalledWith(2, 'openrouter', { enabled: true });
     expect(api.setDefault).toHaveBeenCalledExactlyOnceWith('openrouter', 'openai/gpt-5');
+  });
+
+  it('C46 a provider that exists turns on the chosen stored model and keeps the other switches', async () => {
+    rows = [
+      row({
+        id: 'openrouter',
+        enabled: true,
+        hasCredential: true,
+        models: [
+          { id: 'a', contextWindow: 128000, enabled: true },
+          { id: 'b', name: 'Named b', maxTokens: 4096, enabled: false },
+          { id: 'typed', enabled: true },
+        ],
+      }),
+    ];
+    present = { provider: 'openrouter', model: 'a', updatedAt: 5 };
+    await service.open();
+    await settle();
+    api.models.mockResolvedValueOnce({ supported: true, models: [{ id: 'a' }, { id: 'b' }, { id: 'new' }] });
+    expect(await service.complete()).toBe(false);
+    service.setModel('b');
+    expect(await service.complete()).toBe(true);
+    expect(api.create).not.toHaveBeenCalled();
+    expect(api.update).toHaveBeenNthCalledWith(1, 'openrouter', {
+      label: 'OpenRouter',
+      protocol: 'openai-completions',
+      baseUrl: 'https://openrouter.ai/api/v1',
+      models: [
+        { id: 'a', contextWindow: 128000, enabled: true },
+        { id: 'b', name: 'Named b', maxTokens: 4096, enabled: true },
+        { id: 'typed', enabled: true },
+        { id: 'new', enabled: false },
+      ],
+    });
+    expect(api.setDefault).toHaveBeenCalledExactlyOnceWith('openrouter', 'b');
+  });
+
+  it('C43 leaving while Claude Code is being turned on turns it off when the answer arrives', async () => {
+    summaries = [summary({ on: false })];
+    let release!: (view: CliView) => void;
+    cli.update.mockImplementationOnce(
+      () =>
+        new Promise<CliView>((resolve) => {
+          release = resolve;
+        })
+    );
+    const opening = service.open();
+    await settle();
+    service.closed();
+    release(cliView({ id: 'claude', on: true, models: [{ id: 'model-a' }] }));
+    await opening;
+    await settle();
+    expect(cli.update).toHaveBeenLastCalledWith('claude', { on: false });
+    expect(service.choice()).toBe('');
+  });
+
+  it('C43 leaving while Claude Code is asked turns nothing on when the answer arrives', async () => {
+    let release!: (value: CliSummary[]) => void;
+    cli.list.mockImplementationOnce(() => new Promise<CliSummary[]>((resolve) => (release = resolve)));
+    const opening = service.open();
+    await settle();
+    service.closed();
+    release([summary({ on: false })]);
+    await opening;
+    await settle();
+    expect(cli.update).not.toHaveBeenCalled();
+    expect(service.clis()).toEqual([]);
+  });
+
+  it('C43 the window that turned Claude Code on keeps it after Next with it and turns it off when a key is chosen', async () => {
+    summaries = [summary({ on: false })];
+    await service.open();
+    await settle();
+    expect(cli.update).toHaveBeenCalledWith('claude', { on: true });
+    expect(await service.complete()).toBe(true);
+    expect(service.choice()).toBe('claude');
+    // Back to the step and a key chosen instead: the CLI turned on here is turned off.
+    await fillForm();
+    api.models.mockResolvedValueOnce({ supported: true, models: [{ id: 'm1' }] });
+    await service.test();
+    cli.update.mockClear();
+    expect(await service.complete()).toBe(true);
+    expect(cli.update).toHaveBeenCalledWith('claude', { on: false });
+  });
+
+  it('C46 a slow list of providers does not overwrite what the person typed', async () => {
+    let release!: (value: ProviderSettingsView[]) => void;
+    api.list.mockImplementationOnce(() => new Promise<ProviderSettingsView[]>((resolve) => (release = resolve)));
+    rows = [row({ id: 'openrouter', enabled: false, hasCredential: true, label: 'OpenRouter', baseUrl: 'https://openrouter.ai/api/v1' })];
+    const opening = service.open();
+    await settle();
+    service.choose(KEY_CHOICE);
+    service.setLabel('Mine');
+    service.setAddress('https://mine.test/v1');
+    release(rows.map((entry) => ({ ...entry })));
+    await opening;
+    await settle();
+    expect(service.choice()).toBe(KEY_CHOICE);
+    expect(service.label()).toBe('Mine');
+    expect(service.address()).toBe('https://mine.test/v1');
+    expect(service.existingId()).toBe('openrouter');
+  });
+
+  it('C46 a failed list is told and never creates a second provider', async () => {
+    rows = [row({ id: 'openrouter', enabled: false, hasCredential: true })];
+    api.list.mockRejectedValueOnce(new Error('offline'));
+    await service.open();
+    await settle();
+    expect(service.alert()?.key).toBe('onboarding.provider.error.list');
+    await fillForm();
+    api.models.mockResolvedValueOnce({ supported: true, models: [{ id: 'm1' }] });
+    await service.test();
+    // The list answers now: the existing provider is changed, never a second one.
+    expect(await service.complete()).toBe(true);
+    expect(api.create).not.toHaveBeenCalled();
+    expect(api.update).toHaveBeenNthCalledWith(
+      1,
+      'openrouter',
+      expect.objectContaining({ label: 'OpenRouter', baseUrl: 'https://openrouter.ai/api/v1' })
+    );
+
+    TestBed.resetTestingModule();
+    order.length = 0;
+    summaries = [summary({ installed: false, signedIn: false })];
+    rows = [];
+    cli = {
+      list: vi.fn(async () => summaries.map((entry) => ({ ...entry }))),
+      get: vi.fn(async (id: string) => cliView({ id, on: true, models: cliModels })),
+      update: vi.fn(async (id: string, body: { on?: boolean }) => cliView({ id, on: body.on ?? false, models: cliModels })),
+    };
+    const base = api.create.getMockImplementation();
+    api = {
+      ...api,
+      list: vi.fn(async () => {
+        throw new Error('still offline');
+      }),
+      create: vi.fn(base as never),
+      update: vi.fn(async () => row({ id: 'created-id' })),
+      testModelInForm: vi.fn(async (body: { model: string }) => ({ ok: true, providerId: '', model: body.model, latencyMs: 1 })),
+      setDefault: vi.fn(async (provider: string, model?: string) => ({ provider, model: model ?? '', updatedAt: 1 })),
+    } as unknown as ApiMock;
+    TestBed.configureTestingModule({
+      providers: [
+        provideTranslateService({ parser: { provide: TranslateParser, useClass: I18nParser } }),
+        DcfHarnessProvidersOnboardingService,
+        { provide: PROVIDERS_TRANSPORT, useValue: api },
+        { provide: CLI_TRANSPORT, useValue: cli },
+      ],
+    });
+    translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', {
+      onboarding: en.onboarding,
+      harness: { ai: { cli: { install: en.harness.ai.cli.install } } },
+    });
+    translate.use('en');
+    service = TestBed.inject(DcfHarnessProvidersOnboardingService);
+    await service.open();
+    await settle();
+    await fillForm();
+    api.models.mockResolvedValueOnce({ supported: true, models: [{ id: 'm1' }] });
+    await service.test();
+    expect(await service.complete()).toBe(false);
+    expect(api.create).not.toHaveBeenCalled();
+    expect(service.alert()?.key).toBe('onboarding.provider.error.list');
+  });
+
+  it('C44 Next while Claude Code reads its models waits for the list instead of saying choose', async () => {
+    summaries = [summary({ on: false })];
+    let release!: (view: CliView) => void;
+    cli.update.mockImplementationOnce(
+      () =>
+        new Promise<CliView>((resolve) => {
+          release = resolve;
+        })
+    );
+    const opening = service.open();
+    await settle();
+    expect(service.clis()[0].state).toBe('reading');
+    const next = service.complete();
+    await settle();
+    expect(service.alert()).toBeNull();
+    release(cliView({ id: 'claude', on: true, models: [{ id: 'model-a' }] }));
+    await opening;
+    await expect(next).resolves.toBe(true);
+    expect(api.setDefault).toHaveBeenCalledExactlyOnceWith('claude-cli', 'model-a');
   });
 
   it('C46 a provider stored and off is picked up after a reload', async () => {

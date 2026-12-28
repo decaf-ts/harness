@@ -10,9 +10,7 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
-  ElementRef,
   OnInit,
-  afterRenderEffect,
   computed,
   effect,
   inject,
@@ -38,6 +36,7 @@ import {
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { HarnessInnerAriaDirective } from "@decaf-ts/harness-core/ui/common";
+import { DcfHarnessOnboardingService } from "@decaf-ts/harness-core/ui/shell";
 import { resolveProviderMark } from "@decaf-ts/harness-chat/shared";
 import { TranslateService } from "@ngx-translate/core";
 import { cliProviderId } from "../../../cli/shared/provider-id";
@@ -46,7 +45,6 @@ import { followTheme } from "../../helpers/theme";
 import {
   DcfHarnessProvidersOnboardingService,
   KEY_CHOICE,
-  type OnboardingFocusTarget,
 } from "../../services/onboarding.service";
 import {
   harnessProvidersOnboardingTheme,
@@ -100,7 +98,7 @@ export class DcfHarnessProvidersOnboardingComponent implements IDecafComponent, 
   /** The rules of the step. */
   protected readonly state = inject(DcfHarnessProvidersOnboardingService);
   private readonly translate = inject(TranslateService);
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly onboarding = inject(DcfHarnessOnboardingService);
   private readonly change = inject(ChangeDetectorRef);
 
   /** The key typed in the form: a plain field, never a signal. */
@@ -176,11 +174,6 @@ export class DcfHarnessProvidersOnboardingComponent implements IDecafComponent, 
         this.change.markForCheck();
       });
     });
-    afterRenderEffect(() => {
-      const request = this.state.focusRequest();
-      if (!request) return;
-      untracked(() => this.moveFocus(request.target));
-    });
   }
 
   /** Reads the state of the step and fills the key field when it was typed before. */
@@ -251,29 +244,10 @@ export class DcfHarnessProvidersOnboardingComponent implements IDecafComponent, 
    */
   protected async checkAgain(id: string): Promise<void> {
     await this.state.checkAgain();
-    setTimeout(() => {
-      const card = this.state.clis().find((entry) => entry.id === id);
-      const selector =
-        card?.state === "ready" ? `[data-testid="connect-${id}"] button` : `[data-testid="connect-check-${id}"] button`;
-      this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus();
-    });
-  }
-
-  /**
-   * Enter in a field presses Next, as the window asks; a list, a button or a menu keeps its own Enter
-   * @param {Event} event - the keydown event of the field.
-   * @return {void}
-   * @method
-   */
-  protected nextOnEnter(event: Event): void {
-    const target = event.target as HTMLElement | null;
-    if (!target || target.closest("button, [role='listbox'], [role='combobox']")) return;
-    const form = target.closest("form");
-    const buttons = [...(form?.querySelectorAll<HTMLButtonElement>("button") ?? [])];
-    const next = buttons[buttons.length - 1];
-    if (!next || next.disabled) return;
-    event.preventDefault();
-    next.click();
+    const card = this.state.clis().find((entry) => entry.id === id);
+    const selector =
+      card?.state === "ready" ? `[data-testid="connect-${id}"] button` : `[data-testid="connect-check-${id}"] button`;
+    this.onboarding.requestFocus(selector);
   }
 
   /** Copies the command of a program and names the button "Copied". */
@@ -286,11 +260,15 @@ export class DcfHarnessProvidersOnboardingComponent implements IDecafComponent, 
     return [...this.state.clis().filter((card) => card.state === "ready").map((card) => card.id), KEY_CHOICE];
   }
 
-  /** Roving tabindex of the radiogroup: the chosen card, or the first that can be chosen. */
+  /**
+   * Roving tabindex of the radiogroup: the chosen card; while a chosen card cannot be chosen yet
+   * (it is reading its models), the first card that can be chosen takes the focus, so the key card
+   * stays reachable by keyboard.
+   */
   protected tabIndexOf(target: string, canChoose: boolean): number {
     if (!canChoose) return -1;
     const chosen = this.state.choice();
-    if (chosen) return chosen === target ? 0 : -1;
+    if (chosen && this.choosable().includes(chosen)) return chosen === target ? 0 : -1;
     return this.choosable()[0] === target ? 0 : -1;
   }
 
@@ -309,20 +287,6 @@ export class DcfHarnessProvidersOnboardingComponent implements IDecafComponent, 
     if (!next) return;
     event.preventDefault();
     this.state.choose(next);
-    setTimeout(() =>
-      this.host.nativeElement.querySelector<HTMLElement>(`[data-testid="connect-${next}"] button`)?.focus()
-    );
-  }
-
-  /** Puts the focus where the service asked. */
-  private moveFocus(target: OnboardingFocusTarget): void {
-    const scope = this.host.nativeElement.querySelector<HTMLElement>(`[data-focus="${target}"]`);
-    if (!scope) return;
-    if (target === "alert") {
-      scope.focus();
-      return;
-    }
-    const control = scope.querySelector<HTMLElement>('input, textarea, [role="combobox"], button');
-    (control ?? scope).focus();
+    this.onboarding.requestFocus(`[data-testid="connect-${next}"] button`);
   }
 }

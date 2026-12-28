@@ -77,6 +77,15 @@ try {
       apiKey: key,
     });
     out.listing = { status: listing.status, models: (listing.body?.models ?? []).map((m) => m.id) };
+    // The model answers before anything is stored: a refused model stores nothing.
+    const asked = await post("/providers/test-model", {
+      model: "good-model",
+      baseUrl: providerUrl,
+      protocol: "openai-completions",
+      apiKey: key,
+      apiKeyOrigin: providerUrl,
+    });
+    out.asked = { status: asked.status, ok: asked.body?.ok };
     const created = await post("/providers", {
       label: "Onboarding Test",
       protocol: "openai-completions",
@@ -91,8 +100,6 @@ try {
     });
     out.created = { status: created.status, enabled: created.body?.enabled };
     out.providerId = created.body?.id;
-    const asked = await post(`/providers/${encodeURIComponent(out.providerId)}/test-model`, { model: "good-model" });
-    out.asked = { status: asked.status, ok: asked.body?.ok };
     const enabled = await call(`/providers/${encodeURIComponent(out.providerId)}`, "PUT", { enabled: true });
     calls.push("PUT /providers/:id {enabled}");
     out.enabled = enabled.status;

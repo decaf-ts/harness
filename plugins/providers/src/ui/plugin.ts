@@ -8,7 +8,6 @@ import { panel } from "@decaf-ts/ui-decorators/plugin";
 import en from "./i18n/en.json";
 import pt from "./i18n/pt.json";
 import { ProvidersOnboardingPanel } from "./panels";
-import { DcfHarnessProvidersOnboardingService } from "./services/onboarding.service";
 import { PROVIDERS_SLOTS } from "./slots";
 
 /**
@@ -21,7 +20,6 @@ import { PROVIDERS_SLOTS } from "./slots";
 export class ProvidersPlugin extends HarnessPlugin {
   readonly id = "providers";
   override readonly panels = [ProvidersOnboardingPanel];
-  override readonly providers = [DcfHarnessProvidersOnboardingService];
   override readonly texts = { en, pt };
   override readonly layout = () => import("./layout/ProvidersTabsLayoutModel").then((m) => m.ProvidersTabsLayoutModel);
 

@@ -7,8 +7,9 @@
  * on and sets the default. The typed key lives in the memory of this service alone and is
  * dropped when the provider is stored and when the window closes.
  */
-import { Injectable, computed, inject, signal } from "@angular/core";
+import { Injectable, computed, effect, inject, signal, untracked } from "@angular/core";
 import { TranslateService } from "@ngx-translate/core";
+import { DcfHarnessOnboardingService } from "@decaf-ts/harness-core/ui/shell";
 import type { OnboardingStepAction, OnboardingStepStatus } from "@decaf-ts/harness-core/ui/shell";
 import { cliProviderId } from "../../cli/shared/provider-id";
 import type { CliSummary, CliView } from "../../cli/shared/contracts";
@@ -26,6 +27,7 @@ import {
   PROVIDER_PROTOCOLS,
   type ProviderProtocol,
 } from "../../shared/models/CustomProvider";
+import { mergeProviderModels, withChosenModel } from "../../shared/models/CustomProviderModel";
 import type { ProviderModelRecord } from "../../shared/models/CustomProviderModel";
 import { PROVIDERS_TRANSPORT } from "../transport/providers.transport";
 import { reasonOf } from "../helpers/values";
@@ -102,11 +104,12 @@ const FIELD_ERRORS = {
  * @implements {OnboardingStepHooks}
  * @category Harness UI
  */
-@Injectable()
+@Injectable({ providedIn: "root" })
 export class DcfHarnessProvidersOnboardingService {
   private readonly providers = inject(PROVIDERS_TRANSPORT);
   private readonly cli = inject(CLI_TRANSPORT);
   private readonly translate = inject(TranslateService);
+  private readonly onboarding = inject(DcfHarnessOnboardingService, { optional: true });
 
   /** The protocols of the select of the API type, in their product names. */
   readonly protocols = PROVIDER_PROTOCOLS;
@@ -149,6 +152,20 @@ export class DcfHarnessProvidersOnboardingService {
 
   /** The typed key: in the memory of this service alone, never in a signal. */
   private typedKey = "";
+  /** Number of the current opening: an answer of an earlier opening is dropped. */
+  private session = 0;
+  /** Opening this service last read; a repeated call in the same opening does nothing. */
+  private openedAt = -1;
+  /** Reading of the models of a program in flight, waited by Next. */
+  private reading?: Promise<void>;
+  /** Fields the person touched: a late answer of the stored providers does not overwrite them. */
+  private readonly touched = { label: false, protocol: false, address: false, model: false };
+  /** The list of stored providers failed; a provider is not created until it is read. */
+  private listFailed = false;
+  /** Stored model records of the provider being changed, kept as they are. */
+  private storedModels: ProviderModelRecord[] = [];
+  /** CLI chosen as the default here: kept on when the window ends. */
+  private chosenCli: string | null = null;
   /** The address the stored row was saved with: a kept key follows only that origin. */
   private storedAddress = "";
   /** The default selection as the server answered it when the step opened. */
@@ -157,8 +174,6 @@ export class DcfHarnessProvidersOnboardingService {
   private readonly enabledHere = new Set<string>();
   /** Numbers the test requests: a change drops the answer on its way. */
   private testNumber = 0;
-  /** Whether the step already read its state in this window. */
-  private opened = false;
   private completing?: Promise<boolean>;
   private focusNonce = 0;
 
@@ -200,6 +215,12 @@ export class DcfHarnessProvidersOnboardingService {
   constructor() {
     this.lang.set(this.translate.currentLang ?? "");
     this.translate.onLangChange?.subscribe(({ lang }) => this.lang.set(lang));
+    effect(() => {
+      // Every opening of the window is a new one: read the stored state again.
+      const opening = this.onboarding?.opening();
+      if (opening === undefined) return;
+      untracked(() => void this.open(opening));
+    });
   }
 
   /**
@@ -210,13 +231,15 @@ export class DcfHarnessProvidersOnboardingService {
    * @return {Promise<void>} resolves when both answers are applied.
    * @method
    */
-  async open(): Promise<void> {
-    if (this.opened) return;
-    this.opened = true;
+  async open(opening = this.onboarding?.opening() ?? 0): Promise<void> {
+    if (this.openedAt === opening) return;
+    this.openedAt = opening;
+    const session = ++this.session;
     this.reset();
     this.clis.set(KNOWN_CLIS.map(({ id, label }) => this.card(id, label, "checking")));
-    await this.loadStored();
-    await this.askCli();
+    await this.loadStored(session);
+    if (session !== this.session) return;
+    await this.askCli(session);
   }
 
   /**
@@ -227,9 +250,11 @@ export class DcfHarnessProvidersOnboardingService {
    * @method
    */
   closed(): void {
-    const off = [...this.enabledHere];
+    const off = [...this.enabledHere].filter((id) => id !== this.chosenCli);
     this.enabledHere.clear();
-    this.opened = false;
+    this.chosenCli = null;
+    this.session += 1;
+    this.openedAt = -1;
     this.reset();
     for (const id of off) void this.cli.update(id, { on: false }).catch(() => undefined);
   }
@@ -245,7 +270,7 @@ export class DcfHarnessProvidersOnboardingService {
     if (!card || card.state !== "ready") return;
     this.choice.set(target);
     this.alert.set(null);
-    if (!card.models.length) void this.enableCli(target);
+    if (!card.models.length) this.reading = this.enableCli(target, this.session);
   }
 
   /**
@@ -257,16 +282,22 @@ export class DcfHarnessProvidersOnboardingService {
    */
   async checkAgain(): Promise<void> {
     const before = this.choice();
+    const session = this.session;
     await this.askCli();
+    if (session !== this.session) return;
     const ready = this.clis().find((card) => card.state === "ready");
     if (ready && this.choice() !== ready.id && (before === "" || before === KEY_CHOICE)) {
       this.choice.set(ready.id);
-      if (!ready.models.length) await this.enableCli(ready.id);
+      if (!ready.models.length) {
+        this.reading = this.enableCli(ready.id, this.session);
+        await this.reading;
+      }
     }
   }
 
   /** The name of the provider. */
   setLabel(value: string): void {
+    this.touched.label = true;
     this.label.set(value);
     this.clearError("name");
   }
@@ -276,12 +307,14 @@ export class DcfHarnessProvidersOnboardingService {
     const protocol = PROVIDER_PROTOCOLS.some((option) => option.value === value)
       ? (value as ProviderProtocol)
       : DEFAULT_PROVIDER_PROTOCOL;
+    this.touched.protocol = true;
     this.protocol.set(protocol);
     this.dropTest();
   }
 
   /** The address; a change drops the test and its answer. */
   setAddress(value: string): void {
+    this.touched.address = true;
     this.address.set(value);
     this.clearError("address");
     this.dropTest();
@@ -296,6 +329,7 @@ export class DcfHarnessProvidersOnboardingService {
 
   /** The chosen model; clears the error of the field. */
   setModel(value: string): void {
+    this.touched.model = true;
     this.model.set(value);
     this.clearError("model");
   }
@@ -345,7 +379,13 @@ export class DcfHarnessProvidersOnboardingService {
   }
 
   private async completeCli(id: string): Promise<boolean> {
-    const card = this.cliCard(id);
+    const session = this.session;
+    let card = this.cliCard(id);
+    if (card?.state === "reading" || card?.state === "checking") {
+      if (this.reading) await this.reading;
+      if (session !== this.session) return false;
+      card = this.cliCard(id);
+    }
     const model = this.cliModel();
     if (!card || card.state !== "ready" || !model) {
       this.alert.set({ key: "onboarding.provider.error.choose" });
@@ -354,8 +394,9 @@ export class DcfHarnessProvidersOnboardingService {
     }
     try {
       await this.providers.setDefault(cliProviderId(id), model);
-      // The chosen CLI stays on: the window leaves it as it is.
-      this.enabledHere.delete(id);
+      if (session !== this.session) return false;
+      // Chosen here: kept on when the window ends; it stays in the list until then.
+      this.chosenCli = id;
       return true;
     } catch (error) {
       this.fail({ key: "onboarding.provider.error.other", params: { reason: reasonOf(error) } });
@@ -364,6 +405,13 @@ export class DcfHarnessProvidersOnboardingService {
   }
 
   private async completeKey(): Promise<boolean> {
+    if (this.listFailed) {
+      await this.loadStored(this.session);
+      if (this.listFailed) {
+        this.requestFocus("alert");
+        return false;
+      }
+    }
     if (!this.validate()) {
       this.focusFirstError();
       return false;
@@ -375,6 +423,7 @@ export class DcfHarnessProvidersOnboardingService {
         return false;
       }
       // The test just passed: the page stays so the person sees the result and the model.
+      this.requestFocus("model");
       return false;
     }
     if (!this.model().trim()) {
@@ -398,34 +447,57 @@ export class DcfHarnessProvidersOnboardingService {
       baseUrl: address,
       models,
     };
+    const session = this.session;
+    const existing = this.existingId();
     this.saving.set(true);
-    this.savingPhase.set("saving");
     try {
-      const id = await this.storeProvider(fields, key, address);
+      // The model answers before anything is stored: a refused model stores nothing.
       this.savingPhase.set("asking");
       const tested = await this.providers
-        .testModel(id, model)
-        .catch((error: unknown) => ({ ok: false, providerId: id, model, latencyMs: 0, reason: reasonOf(error) }));
+        .testModelInForm({
+          model,
+          baseUrl: address,
+          protocol: fields.protocol,
+          ...(existing ? { id: existing } : {}),
+          ...(key ? { apiKey: key, apiKeyOrigin: address } : {}),
+        })
+        .catch((error: unknown) => ({
+          ok: false,
+          providerId: existing ?? "",
+          model,
+          latencyMs: 0,
+          reason: reasonOf(error),
+        }));
+      if (session !== this.session) return false;
       if (!tested.ok) {
         this.fail({ key: "onboarding.provider.error.modelRefused", params: { model } });
         return false;
       }
+      this.savingPhase.set("saving");
+      const id = await this.storeProvider(fields, key, address);
+      if (session !== this.session) return false;
       await this.providers.update(id, { enabled: true });
+      if (session !== this.session) return false;
       try {
         await this.providers.setDefault(id, model);
       } catch {
+        if (session !== this.session) return false;
         this.fail({ key: "onboarding.provider.error.savedNoDefault" });
         return false;
       }
+      if (session !== this.session) return false;
       this.afterSave(address);
       await this.turnOffEnabledHere();
       return true;
     } catch (error) {
+      if (session !== this.session) return false;
       this.fail({ key: "onboarding.provider.error.other", params: { reason: reasonOf(error) } });
       return false;
     } finally {
-      this.saving.set(false);
-      this.savingPhase.set(null);
+      if (session === this.session) {
+        this.saving.set(false);
+        this.savingPhase.set(null);
+      }
     }
   }
 
@@ -454,9 +526,16 @@ export class DcfHarnessProvidersOnboardingService {
     this.keyCleared.update((count) => count + 1);
   }
 
-  /** The list to store: the chosen one first and on, the others off. */
+  /**
+   * The list to store: a provider that exists keeps its records as they are, with the chosen one on
+   * and the new ones off (the rule of Settings); a new one has the chosen first and on, the others off.
+   */
   private modelsToSave(chosen: string): ProviderModelRecord[] {
     const listed = this.modelListed() ? this.testModels() : [];
+    if (this.existingId()) {
+      const merged = mergeProviderModels(this.storedModels, listed).models;
+      return withChosenModel(merged, chosen);
+    }
     if (!listed.length) return [{ id: chosen, enabled: true }];
     const first = listed.find((model) => model.id === chosen) ?? { id: chosen };
     return [
@@ -469,6 +548,7 @@ export class DcfHarnessProvidersOnboardingService {
   private async turnOffEnabledHere(): Promise<void> {
     const off = [...this.enabledHere];
     this.enabledHere.clear();
+    this.chosenCli = null;
     for (const id of off) {
       try {
         await this.cli.update(id, { on: false });
@@ -478,8 +558,13 @@ export class DcfHarnessProvidersOnboardingService {
     }
   }
 
-  /** Reads the stored providers and the default, and fills the form or chooses the CLI. */
-  private async loadStored(): Promise<void> {
+  /**
+   * Reads the stored providers and the default, and fills the form or chooses the CLI.
+   * A failure is told and leaves the step unable to create a provider until the list answers;
+   * a late answer never overwrites a field the person typed.
+   */
+  private async loadStored(session: number): Promise<void> {
+    this.listFailed = false;
     let rows: ProviderSettingsView[];
     let present: ProviderDefaultView | undefined;
     try {
@@ -488,25 +573,34 @@ export class DcfHarnessProvidersOnboardingService {
         this.providers.getDefault().catch(() => undefined),
       ]);
     } catch {
+      if (session !== this.session) return;
+      this.listFailed = true;
+      this.alert.set({ key: "onboarding.provider.error.list" });
       return;
     }
+    if (session !== this.session) return;
+    if (this.alert()?.key === "onboarding.provider.error.list") this.alert.set(null);
     this.defaultSelection = present;
     const byDefault = present ? rows.find((row) => row.id === present?.provider) : undefined;
     const off = present ? undefined : rows.find((row) => row.enabled === false);
     const row = byDefault ?? off;
     if (!row) return;
     this.existingId.set(row.id);
-    this.label.set(row.label);
-    this.protocol.set(row.protocol ?? DEFAULT_PROVIDER_PROTOCOL);
-    this.address.set(row.baseUrl);
+    this.storedModels = Array.isArray(row.models)
+      ? row.models.map((model) => (typeof model === "string" ? { id: model } : { ...model }))
+      : [];
+    if (!this.touched.label) this.label.set(row.label);
+    if (!this.touched.protocol) this.protocol.set(row.protocol ?? DEFAULT_PROVIDER_PROTOCOL);
+    if (!this.touched.address) this.address.set(row.baseUrl);
     this.storedAddress = row.baseUrl;
     this.hasKey.set(!!row.hasCredential);
-    this.model.set((present?.provider === row.id ? present?.model : row.defaultModel) ?? "");
-    this.choice.set(KEY_CHOICE);
+    if (!this.touched.model)
+      this.model.set((present?.provider === row.id ? present?.model : row.defaultModel) ?? "");
+    if (!this.choice()) this.choice.set(KEY_CHOICE);
   }
 
   /** Asks the programs on this computer and chooses a ready one when nothing was chosen. */
-  private async askCli(): Promise<void> {
+  private async askCli(session: number = this.session): Promise<void> {
     const known = this.clis().length
       ? this.clis().map(({ id, label }) => ({ id, label }))
       : KNOWN_CLIS;
@@ -515,10 +609,12 @@ export class DcfHarnessProvidersOnboardingService {
     try {
       summaries = await this.cli.list();
     } catch {
+      if (session !== this.session) return;
       this.isOn = {};
       this.clis.set(known.map(({ id, label }) => this.card(id, label, "unanswered")));
       return;
     }
+    if (session !== this.session) return;
     this.remember(summaries);
     const cards = summaries.map((summary) => {
       const id = summary.id;
@@ -529,7 +625,8 @@ export class DcfHarnessProvidersOnboardingService {
     const ready = cards.find((card) => card.state === "ready");
     if (!this.choice() && ready) {
       this.choice.set(ready.id);
-      await this.enableCli(ready.id);
+      this.reading = this.enableCli(ready.id, session);
+      await this.reading;
       return;
     }
     if (!this.choice() && (cards.length === 0 || cards.every((card) => card.state === "absent"))) {
@@ -569,21 +666,29 @@ export class DcfHarnessProvidersOnboardingService {
   }
 
   /** Turns the program on (when it is off) and reads the models that are on. */
-  private async enableCli(id: string): Promise<void> {
+  private async enableCli(id: string, session: number): Promise<void> {
     const card = this.cliCard(id);
     if (!card) return;
     this.setCli(this.card(id, card.label, "reading"));
+    const summary = this.summaryOf(id);
+    // The intention is noted before the call: leaving meanwhile still turns the program off.
+    const turnedOn = !(summary && summary.on);
+    if (turnedOn) this.enabledHere.add(id);
     try {
-      const summary = this.summaryOf(id);
       let view: CliView;
-      if (summary && summary.on) {
+      if (!turnedOn) {
         view = await this.cli.get(id);
+        if (session !== this.session) return;
         if (!view.models.some((model) => model.enabled !== false)) {
           view = await this.cli.update(id, { on: true });
         }
       } else {
         view = await this.cli.update(id, { on: true });
-        this.enabledHere.add(id);
+      }
+      if (session !== this.session) {
+        // The window ended while the program was being turned on: turn it off again.
+        if (turnedOn) void this.cli.update(id, { on: false }).catch(() => undefined);
+        return;
       }
       const models = view.models.filter((model) => model.enabled !== false);
       if (!models.length) {
@@ -600,6 +705,8 @@ export class DcfHarnessProvidersOnboardingService {
           : models[0].id;
       if (!models.some((model) => model.id === this.cliModel())) this.cliModel.set(preferred);
     } catch {
+      if (session !== this.session) return;
+      this.enabledHere.delete(id);
       this.setCli(this.card(id, card.label, "unanswered"));
       if (this.choice() === id) this.choice.set("");
     }
@@ -730,8 +837,10 @@ export class DcfHarnessProvidersOnboardingService {
       this.testModels.set(result.models);
       this.testState.set("ok");
       const current = this.model();
-      if (result.models.length === 1) this.model.set(result.models[0].id);
-      else if (!result.models.some((model) => model.id === current)) this.model.set("");
+      if (result.models.length === 1) {
+        this.touched.model = true;
+        this.model.set(result.models[0].id);
+      } else if (!result.models.some((model) => model.id === current)) this.model.set("");
       return;
     }
     this.testState.set("failed");
@@ -757,6 +866,8 @@ export class DcfHarnessProvidersOnboardingService {
 
   private requestFocus(target: OnboardingFocusTarget): void {
     this.focusRequest.set({ target, nonce: ++this.focusNonce });
+    // The window is the one place that moves the focus; the step names the control.
+    this.onboarding?.requestFocus(target === "alert" ? '[data-focus="alert"]' : `[data-focus="${target}"]`);
   }
 
   /** Forgets everything the step holds; the typed key included. */
@@ -776,8 +887,17 @@ export class DcfHarnessProvidersOnboardingService {
     this.savingPhase.set(null);
     this.defaultSelection = undefined;
     this.storedAddress = "";
+    this.storedModels = [];
+    this.listFailed = false;
+    this.reading = undefined;
+    this.chosenCli = null;
+    this.touched.label = false;
+    this.touched.protocol = false;
+    this.touched.address = false;
+    this.touched.model = false;
     this.isOn = {};
     this.enabledHere.clear();
+    this.clis.set([]);
     this.dropTest();
     this.typedKey = "";
     this.keyCleared.update((count) => count + 1);

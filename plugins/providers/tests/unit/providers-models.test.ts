@@ -411,6 +411,43 @@ describe("model records, protocol and listing of a provider", () => {
     }
   });
 
+  it("tests one model with the values of the form and stores nothing", async () => {
+    let sent: unknown;
+    answer = async (init) => {
+      sent = JSON.parse(String(init.body));
+      return new Response('data: {"choices":[]}\n\n');
+    };
+    const result = await service.testModelInForm({
+      model: "alpha",
+      baseUrl: BASE_URL,
+      protocol: "openai-completions",
+      apiKey: "typed-key",
+      apiKeyOrigin: BASE_URL,
+    });
+    expect(result).toMatchObject({ ok: true, status: 200, model: "alpha" });
+    expect(sent).toMatchObject({ model: "alpha", max_tokens: 1 });
+    expect(calls).toEqual([{ url: `${BASE_URL}/chat/completions`, auth: "Bearer typed-key" }]);
+    expect(await service.list()).toEqual([]);
+    await expect(
+      service.testModelInForm({ model: "", baseUrl: BASE_URL, apiKey: "typed-key" })
+    ).rejects.toBeInstanceOf(ProviderValidationError);
+    await expect(
+      service.testModelInForm({
+        model: "alpha",
+        baseUrl: BASE_URL,
+        apiKey: "typed-key",
+        apiKeyOrigin: "https://other.example.com/v1",
+      })
+    ).rejects.toBeInstanceOf(ProviderValidationError);
+    await expect(
+      service.testModelInForm({
+        model: "alpha",
+        baseUrl: BASE_URL,
+        credentialRef: "${credential:MODEL_TEST_KEY}",
+      })
+    ).rejects.toBeInstanceOf(ProviderValidationError);
+  });
+
   it("reads vision and reasoning levels the listing tells, and no other", async () => {
     answer = async () =>
       Response.json({

@@ -3,11 +3,59 @@
  * @description The first step of the onboarding window, the default provider, declared with `@panel`.
  * @summary Nothing here may import a component.
  */
-import { inject } from "@angular/core";
+import { Injector, computed, inject, signal } from "@angular/core";
+import type { Signal } from "@angular/core";
 import { panel } from "@decaf-ts/ui-decorators/plugin";
 import { ONBOARDING_STEP_SLOT } from "@decaf-ts/harness-core/ui/shell";
-import type { OnboardingStepHooks } from "@decaf-ts/harness-core/ui/shell";
-import { DcfHarnessProvidersOnboardingService } from "./services/onboarding.service";
+import type { OnboardingStepAction, OnboardingStepHooks, OnboardingStepStatus } from "@decaf-ts/harness-core/ui/shell";
+import type { DcfHarnessProvidersOnboardingService } from "./services/onboarding.service";
+
+/** Service of the provider step loaded with its component, per plugin injector. */
+interface ProviderStepHolder {
+  readonly loaded: ReturnType<typeof signal<DcfHarnessProvidersOnboardingService | null>>;
+  loading: Promise<DcfHarnessProvidersOnboardingService> | null;
+}
+
+const providerStepHolders = new WeakMap<Injector, ProviderStepHolder>();
+
+function providerStepHolder(injector: Injector): ProviderStepHolder {
+  let holder = providerStepHolders.get(injector);
+  if (!holder) {
+    holder = { loaded: signal<DcfHarnessProvidersOnboardingService | null>(null), loading: null };
+    providerStepHolders.set(injector, holder);
+  }
+  return holder;
+}
+
+function loadProviderStep(): Promise<DcfHarnessProvidersOnboardingService> {
+  const injector = inject(Injector);
+  const holder = providerStepHolder(injector);
+  const current = holder.loaded();
+  if (current) return Promise.resolve(current);
+  holder.loading ??= import("./services/onboarding.service").then((module) => {
+    const service = injector.get(module.DcfHarnessProvidersOnboardingService);
+    holder.loaded.set(service);
+    return service;
+  });
+  return holder.loading;
+}
+
+function providerAction(): Signal<OnboardingStepAction | null> {
+  const holder = providerStepHolder(inject(Injector));
+  void loadProviderStep().catch(() => undefined);
+  return computed(() => holder.loaded()?.action() ?? null);
+}
+
+function providerStatus(): Signal<OnboardingStepStatus | null> {
+  const holder = providerStepHolder(inject(Injector));
+  void loadProviderStep().catch(() => undefined);
+  return computed(() => holder.loaded()?.status() ?? null);
+}
+
+function closeProviderStep(): void {
+  const holder = providerStepHolder(inject(Injector));
+  holder.loaded()?.closed();
+}
 
 /** Step of the onboarding window that connects the default provider; it is required. */
 @panel({
@@ -26,9 +74,9 @@ export class ProvidersOnboardingPanel {
       import("./components/onboarding/onboarding.component").then((m) => m.DcfHarnessProvidersOnboardingComponent),
   };
   static readonly hooks: OnboardingStepHooks = {
-    complete: () => inject(DcfHarnessProvidersOnboardingService).complete(),
-    action: () => inject(DcfHarnessProvidersOnboardingService).action,
-    status: () => inject(DcfHarnessProvidersOnboardingService).status,
-    closed: () => inject(DcfHarnessProvidersOnboardingService).closed(),
+    complete: () => loadProviderStep().then((service) => service.complete()),
+    action: () => providerAction(),
+    status: () => providerStatus(),
+    closed: () => closeProviderStep(),
   };
 }

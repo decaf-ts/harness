@@ -14,6 +14,7 @@ import type { ProviderModelsResult, ProviderSettingsView, ProviderWriteRequest }
 import en from '../../i18n/en.json';
 import { DcfHarnessProvidersOnboardingService } from '../../services/onboarding.service';
 import { PROVIDERS_TRANSPORT } from '../../transport/providers.transport';
+import { DcfHarnessOnboardingService } from '@decaf-ts/harness-core/ui/shell';
 import { DcfHarnessProvidersOnboardingComponent } from './onboarding.component';
 
 const settle = async (): Promise<void> => {
@@ -56,6 +57,7 @@ describe('DcfHarnessProvidersOnboardingComponent', () => {
     create: MockFn;
     update: MockFn;
     testModel: MockFn;
+    testModelInForm: MockFn;
     setDefault: MockFn;
   };
   let summaries: CliSummary[];
@@ -88,6 +90,7 @@ describe('DcfHarnessProvidersOnboardingComponent', () => {
       create: vi.fn(async (body: ProviderWriteRequest) => created(body)),
       update: vi.fn(async (id: string, body: Record<string, unknown>) => ({ ...created(body as unknown as ProviderWriteRequest), id })),
       testModel: vi.fn(async (id: string, model: string) => ({ ok: true, providerId: id, model, latencyMs: 1 })),
+      testModelInForm: vi.fn(async (body: { model: string; id?: string }) => ({ ok: true, providerId: body.id ?? 'created-id', model: body.model, latencyMs: 1 })),
       setDefault: vi.fn(async (provider: string, model?: string) => ({ provider, model: model ?? '', updatedAt: 1 })),
     };
     TestBed.configureTestingModule({
@@ -116,6 +119,8 @@ describe('DcfHarnessProvidersOnboardingComponent', () => {
 
   const find = <T extends HTMLElement = HTMLElement>(selector: string): T | null =>
     (fixture.nativeElement as HTMLElement).querySelector<T>(selector);
+  const requested = (): string | undefined =>
+    TestBed.inject(DcfHarnessOnboardingService).focusRequest()?.selector;
   const until = (check: () => void): Promise<void> =>
     vi.waitFor(() => {
       fixture.detectChanges();
@@ -149,14 +154,14 @@ describe('DcfHarnessProvidersOnboardingComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Give it a name.');
     expect(fixture.nativeElement.textContent).toContain('Type the address.');
     expect(fixture.nativeElement.textContent).toContain('Paste the API key.');
-    await until(() => expect(document.activeElement).toBe(find('[data-testid="connect-name"] input')));
+    await until(() => expect(requested()).toBe('[data-focus="name"]'));
 
     type('[data-testid="connect-name"] input', 'OpenRouter');
     type('[data-testid="connect-key-field"] input', 'sk-secret');
     type('[data-testid="connect-address"] input', 'https://user:pass@openrouter.test/v1');
     await fixture.whenStable();
     service.action()!.run();
-    await until(() => expect(document.activeElement).toBe(find('[data-testid="connect-address"] input')));
+    await until(() => expect(requested()).toBe('[data-focus="address"]'));
     expect(fixture.nativeElement.textContent).toContain(
       'Type an http:// or https:// address, with no user, query or fragment.'
     );
@@ -166,8 +171,37 @@ describe('DcfHarnessProvidersOnboardingComponent', () => {
     type('[data-testid="connect-name"] input', '');
     await fixture.whenStable();
     expect(await service.complete()).toBe(false);
-    await until(() => expect(document.activeElement).toBe(find('[data-testid="connect-name"] input')));
+    await until(() => expect(requested()).toBe('[data-focus="name"]'));
     expect(api.models).not.toHaveBeenCalled();
+  });
+
+  it('C42 Next that only runs the test asks the window to focus the model field', async () => {
+    await mount();
+    type('[data-testid="connect-name"] input', 'OpenRouter');
+    type('[data-testid="connect-address"] input', 'https://openrouter.ai/api/v1');
+    type('[data-testid="connect-key-field"] input', 'sk-secret');
+    await fixture.whenStable();
+    api.models.mockResolvedValueOnce({ supported: true, models: [{ id: 'm1' }, { id: 'm2' }] });
+    expect(await service.complete()).toBe(false);
+    await until(() => expect(find('[data-testid="connect-model"]')).not.toBeNull());
+    expect(requested()).toBe('[data-focus="model"]');
+  });
+
+  it('C28 while Claude Code reads its models the key card is reachable by keyboard', async () => {
+    summaries = [summary({ on: false })];
+    let release!: (view: CliView) => void;
+    cli.update.mockImplementationOnce(
+      () =>
+        new Promise<CliView>((resolve) => {
+          release = resolve;
+        })
+    );
+    await mount();
+    await until(() => expect(service.clis()[0]?.state).toBe('reading'));
+    fixture.detectChanges();
+    expect(find('[data-testid="connect-key"] button')!.getAttribute('tabindex')).toBe('0');
+    release(cliView({ id: 'claude', on: true, models: [{ id: 'model-a' }] }));
+    await until(() => expect(service.clis()[0]?.state).toBe('ready'));
   });
 
   it('C45 the key does not outlive the save', async () => {
@@ -229,26 +263,26 @@ describe('DcfHarnessProvidersOnboardingComponent', () => {
     keyCard.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
     await settle();
     expect(service.choice()).toBe('key');
-    expect(document.activeElement).toBe(keyCard);
+    await until(() => expect(requested()).toBe('[data-testid="connect-key"] button'));
 
     summaries = [summary({ on: false })];
     find('[data-testid="connect-check-claude"] button')!.click();
     await until(() => expect(service.choice()).toBe('claude'));
-    await until(() => expect(document.activeElement).toBe(cliCard));
+    await until(() => expect(requested()).toBe('[data-testid="connect-claude"] button'));
     fixture.detectChanges();
     expect(service.choice()).toBe('claude');
     expect(cliCard.getAttribute('aria-disabled')).toBeNull();
     expect(cliCard.getAttribute('tabindex')).toBe('0');
     expect(keyCard.getAttribute('tabindex')).toBe('-1');
     cliCard.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
-    await until(() => expect(document.activeElement).toBe(keyCard));
+    await until(() => expect(requested()).toBe('[data-testid="connect-key"] button'));
     expect(service.choice()).toBe('key');
     keyCard.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
-    await until(() => expect(document.activeElement).toBe(cliCard));
+    await until(() => expect(requested()).toBe('[data-testid="connect-claude"] button'));
     expect(service.choice()).toBe('claude');
   });
 
-  it('Enter in a field presses Next, except in a list', async () => {
+  it('leaves Enter to the window: the step component does not press Next twice', async () => {
     await mount();
     const form = document.createElement('form');
     const actions = document.createElement('div');
@@ -263,13 +297,13 @@ describe('DcfHarnessProvidersOnboardingComponent', () => {
     const name = find('[data-testid="connect-name"] input')!;
     const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
     name.dispatchEvent(enter);
-    expect(pressed).toHaveBeenCalledTimes(1);
-    expect(enter.defaultPrevented).toBe(true);
+    expect(pressed).not.toHaveBeenCalled();
+    expect(enter.defaultPrevented).toBe(false);
     const combobox = document.createElement('div');
     combobox.setAttribute('role', 'combobox');
     name.parentElement!.appendChild(combobox);
     const inCombobox = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
     combobox.dispatchEvent(inCombobox);
-    expect(pressed).toHaveBeenCalledTimes(1);
+    expect(pressed).not.toHaveBeenCalled();
   });
 });

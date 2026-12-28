@@ -49,6 +49,7 @@ import { providerAddress } from "../../../shared/address";
 import type { ProviderDefaultView } from "../../../shared/contracts";
 import {
   CustomProviderModel,
+  mergeProviderModels,
   providerModelRecords,
   reasoningEffortsFromText,
   reasoningParametersFromText,
@@ -348,15 +349,12 @@ export class DcfHarnessProvidersModelsComponent implements IDecafComponent {
         );
         return;
       }
-      const known = new Set(this.models().map((model) => model.id));
-      const added = providerModelRecords(result.models)
-        .filter((model) => !known.has(model.id))
-        .map((model) => ({ ...model, enabled: false }));
-      if (added.length) {
-        this.write([...this.models(), ...added]);
+      const { models, added } = mergeProviderModels(this.models(), result.models);
+      if (added) {
+        this.write(models);
         this.list()?.restart();
       }
-      this.notice.set({ key: "harness.ai.providers.fetched", count: added.length });
+      this.notice.set({ key: "harness.ai.providers.fetched", count: added });
     } catch (error) {
       if (asked === this.asked())
         this.notice.set({ key: "harness.ai.providers.fetchFailed", reason: reasonOf(error) });

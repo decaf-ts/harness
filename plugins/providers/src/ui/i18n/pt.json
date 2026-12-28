@@ -228,7 +228,8 @@
         "noModels": "O provedor não deu nenhum modelo. Confira o endereço e o tipo de API.",
         "modelRefused": "{model} não respondeu. Escolha outro modelo ou confira a sua conta no provedor.",
         "savedNoDefault": "O provedor foi salvo, mas não virou o padrão. Tente de novo.",
-        "other": "Falhou: {reason}"
+        "other": "Falhou: {reason}",
+        "list": "Não foi possível ler os provedores salvos. Confira a conexão e tente de novo."
       }
     }
   }

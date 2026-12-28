@@ -228,7 +228,8 @@
         "noModels": "The provider gave no model. Check the address and the API type.",
         "modelRefused": "{model} did not answer. Choose another model or check your account at the provider.",
         "savedNoDefault": "The provider was saved, but it could not become the default. Try again.",
-        "other": "It failed: {reason}"
+        "other": "It failed: {reason}",
+        "list": "The stored providers could not be read. Check the connection and try again."
       }
     }
   }

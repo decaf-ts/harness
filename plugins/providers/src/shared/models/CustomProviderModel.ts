@@ -178,6 +178,54 @@ export function providerModelRecords(value: unknown): ProviderModelRecord[] {
 }
 
 /**
+ * @description Keeps the stored model records and adds the listed ones that are unknown, off
+ * @summary The rule of Settings and of the onboarding step for a provider that exists: a known
+ * record keeps its name, context window, limits and switch; a new listed model is added off.
+ * @param {unknown} stored - the model records of the provider.
+ * @param {unknown} listed - the model records the provider listed.
+ * @return {{ models: ProviderModelRecord[]; added: number }} the merged records and how many were added.
+ * @function mergeProviderModels
+ * @category Providers
+ */
+export function mergeProviderModels(
+  stored: unknown,
+  listed: unknown
+): { models: ProviderModelRecord[]; added: number } {
+  const base = providerModelRecords(stored).map((model) => {
+    const original = (Array.isArray(stored) ? stored : []).find(
+      (entry) => !!entry && typeof entry === "object" && (entry as { id?: unknown }).id === model.id
+    ) as { enabled?: unknown } | undefined;
+    return typeof original?.enabled === "boolean" ? { ...model, enabled: original.enabled } : model;
+  });
+  const known = new Set(base.map((model) => model.id));
+  const added = providerModelRecords(listed)
+    .filter((model) => !known.has(model.id))
+    .map((model) => ({ ...model, enabled: false }));
+  return { models: [...base, ...added], added: added.length };
+}
+
+/**
+ * @description Marks the chosen model as on, adding it when no record has it yet
+ * @summary Every other record keeps its switch as it was; the chosen one is the model the step
+ * turns on and sets as the default.
+ * @param {readonly ProviderModelRecord[]} models - the model records to keep.
+ * @param {string} chosen - the chosen model id.
+ * @return {ProviderModelRecord[]} the records with the chosen one enabled.
+ * @function withChosenModel
+ * @category Providers
+ */
+export function withChosenModel(
+  models: readonly ProviderModelRecord[],
+  chosen: string
+): ProviderModelRecord[] {
+  if (!chosen) return [...models];
+  if (models.some((model) => model.id === chosen)) {
+    return models.map((model) => (model.id === chosen ? { ...model, enabled: true } : { ...model }));
+  }
+  return [...models.map((model) => ({ ...model })), { id: chosen, enabled: true }];
+}
+
+/**
  * @description Reasoning levels typed as text
  * @summary One level per line or separated by commas, low to high.
  * @param {string} text - the typed text.

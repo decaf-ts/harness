@@ -6,6 +6,7 @@ import type { LlmProviderDescriptor } from "@decaf-ts/harness/shared";
 import type {
   ProviderConnectionTestResult,
   ProviderDefaultView,
+  ProviderModelTestRequest,
   ProviderModelTestResult,
   ProviderModelsRequest,
   ProviderModelsResult,
@@ -73,6 +74,10 @@ export class ProvidersClient implements ProvidersTransport {
 
   testModel(id: string, model: string): Promise<ProviderModelTestResult> {
     return this.request("POST", `${this.path(id)}/test-model`, { model });
+  }
+
+  testModelInForm(request: ProviderModelTestRequest): Promise<ProviderModelTestResult> {
+    return this.request("POST", "/providers/test-model", request);
   }
 
   models(body: ProviderModelsRequest): Promise<ProviderModelsResult> {

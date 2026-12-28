@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { mkdtempSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -136,6 +136,7 @@ describe("harness server integration: onboarding default provider", () => {
     for (const name of names) saved[name] = process.env[name];
     provider = await startProvider();
     delete process.env.HARNESS__AUTH__TOKEN;
+    mkdirSync(join(workRoot, "home"), { recursive: true });
     process.env.HARNESS__HOME = join(workRoot, "home");
     process.env.HARNESS__PROVIDERS__ALLOWED_HOSTS = "127.0.0.1";
     process.env.HARNESS__SECRETS__KEY_SECRET = "integration-only-master-key";
@@ -316,8 +317,8 @@ describe("harness server integration: the onboarding path across a restart", () 
       "GET /general-settings",
       "PUT /general-settings onboarding",
       "POST /providers/models",
+      "POST /providers/test-model",
       "POST /providers",
-      `POST /providers/${path.providerId}/test-model`,
       "PUT /providers/:id {enabled}",
       "PUT /providers/default provider,model",
       "PUT /general-settings onboarding",

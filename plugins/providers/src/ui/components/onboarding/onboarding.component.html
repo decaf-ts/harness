@@ -120,7 +120,6 @@
           [harnessInnerAria]="{ 'aria-required': 'true' }"
           data-testid="connect-name"
           (inputEvent)="state.setLabel(valueOf($event))"
-          (keydown.enter)="nextOnEnter($event)"
         />
         <ngx-decaf-field-error [error]="errorTexts().name" [errorId]="uid() + '-name-error'" />
       </div>
@@ -152,7 +151,6 @@
           [harnessInnerAria]="{ 'aria-required': 'true' }"
           data-testid="connect-address"
           (inputEvent)="state.setAddress(valueOf($event))"
-          (keydown.enter)="nextOnEnter($event)"
         />
         <ngx-decaf-field-error [error]="errorTexts().address" [errorId]="uid() + '-address-error'" />
       </div>
@@ -171,7 +169,6 @@
           [harnessInnerAria]="{ 'aria-required': 'true' }"
           data-testid="connect-key-field"
           (inputEvent)="keyTyped($event)"
-          (keydown.enter)="nextOnEnter($event)"
         />
         <ngx-decaf-field-error [error]="errorTexts().key" [errorId]="uid() + '-key-error'" />
       </div>
@@ -212,7 +209,6 @@
             [harnessInnerAria]="{ 'aria-required': 'true' }"
             data-testid="connect-model-id"
             (inputEvent)="state.setModel(valueOf($event))"
-            (keydown.enter)="nextOnEnter($event)"
           />
         }
         <ngx-decaf-field-error [error]="errorTexts().model" [errorId]="uid() + '-model-error'" />
