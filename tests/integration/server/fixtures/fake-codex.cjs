@@ -214,6 +214,9 @@ function serve() {
         return;
       }
       case "turn/steer": {
+        if (state.turnSteerError) {
+          return fail(state.turnSteerError.code, state.turnSteerError.message);
+        }
         const turnId = activeTurn ? activeTurn.id : "";
         return reply({ turnId });
       }

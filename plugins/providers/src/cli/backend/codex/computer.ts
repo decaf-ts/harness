@@ -230,8 +230,20 @@ export function codexTrustsFolder(toml: string | undefined, cwd: string): boolea
   return false;
 }
 
-/** The codex configuration of one MCP server of the settings. */
-function serverConfig({ name, command, url }: CliMcpServerRecord): Record<string, unknown> {
+/**
+ * @description The codex configuration of one MCP server of the settings
+ * @summary A command server carries `command` and its `args`; a URL server carries `url`; one
+ * with neither is disabled. Every one is `enabled: true` unless it has nothing to start.
+ * @param {CliMcpServerRecord} server - the MCP server of the settings.
+ * @return {Record<string, unknown>} the `mcp_servers` entry of the server.
+ * @function codexServerConfig
+ * @category Providers
+ */
+export function codexServerConfig({
+  name,
+  command,
+  url,
+}: CliMcpServerRecord): Record<string, unknown> {
   void name;
   const [program, ...args] = command ?? [];
   if (program) return { command: program, ...(args.length ? { args } : {}), enabled: true };
@@ -256,7 +268,7 @@ export function codexIsolationConfig(
 ): Record<string, unknown> {
   const mcp_servers: Record<string, unknown> = {};
   for (const name of codexMcpServerNames(homeConfig)) mcp_servers[name] = { enabled: false };
-  for (const server of servers) mcp_servers[server.name] = serverConfig(server);
+  for (const server of servers) mcp_servers[server.name] = codexServerConfig(server);
   return {
     model_provider: "openai",
     notify: [],

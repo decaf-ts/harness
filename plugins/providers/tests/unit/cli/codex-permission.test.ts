@@ -524,6 +524,26 @@ describe("Codex approvals, questions and activity", () => {
     const edits = received("thread/start").at(-1)!.params.config?.mcp_servers;
     expect(edits?.home?.default_tools_approval_mode).toBeUndefined();
     expect(edits?.ours?.default_tools_approval_mode).toBe("prompt");
+
+    // Not isolated: the settings servers get their prompt mode in every mode, and the home
+    // servers only in the modes that ask the person.
+    await bench!.service.update("codex", { isolated: false });
+    fake.forget();
+    await answer({ permission: "edits", gate: stubGate([]) });
+    const localEdits = received("thread/start").at(-1)!.params.config?.mcp_servers;
+    expect(localEdits?.home?.default_tools_approval_mode).toBeUndefined();
+    expect(localEdits?.ours).toMatchObject({
+      command: "node",
+      args: ["server.js"],
+      enabled: true,
+      default_tools_approval_mode: "prompt",
+    });
+
+    fake.forget();
+    await answer({ permission: "ask", gate: stubGate([]) });
+    const localAsk = received("thread/start").at(-1)!.params.config?.mcp_servers;
+    expect(localAsk?.home?.default_tools_approval_mode).toBe("prompt");
+    expect(localAsk?.ours?.default_tools_approval_mode).toBe("prompt");
   });
 
   it("[C39] follows a narrower mode", async () => {
@@ -825,6 +845,57 @@ describe("Codex approvals, questions and activity", () => {
     expect(starts[1]!.params.threadId).toBe(starts[0]!.params.threadId);
     expect(starts[1]!.params.input).toEqual([{ type: "text", text: "A" }]);
     expect(texts(lateChunks)).toEqual(["after"]);
+
+    // A refused turn/steer does not drop the answer: a new turn in the same thread carries it.
+    fake.forget();
+    fake.set({
+      turnSteerError: { code: -32600, message: "turn is not running" },
+      turns: [
+        [
+          {
+            notify: [
+              "item/started",
+              {
+                threadId: "{{threadId}}",
+                turnId: "{{turnId}}",
+                item: {
+                  type: "agentMessage",
+                  id: "am-refused",
+                  text: "",
+                  phase: null,
+                  memoryCitation: null,
+                  delivery: "async",
+                  questions: [{ title: "Pick", options: ["A"] }],
+                  fileEnvironment: null,
+                },
+              },
+            ],
+          },
+          { sleep: 100 },
+          { complete: "completed" },
+        ],
+        [
+          {
+            notify: [
+              "item/agentMessage/delta",
+              { threadId: "{{threadId}}", turnId: "{{turnId}}", itemId: "a", delta: "again" },
+            ],
+          },
+          { complete: "completed" },
+        ],
+      ],
+    });
+    const refused = await answer({
+      permission: "ask",
+      gate: stubGate([]),
+      askUser: async () => ({ Pick: "A" }),
+    });
+    expect(received("turn/steer")).toHaveLength(1);
+    const refusedStarts = received("turn/start");
+    expect(refusedStarts).toHaveLength(2);
+    expect(refusedStarts[1]!.params.threadId).toBe(refusedStarts[0]!.params.threadId);
+    expect(refusedStarts[1]!.params.input).toEqual([{ type: "text", text: "A" }]);
+    expect(texts(refused)).toEqual(["again"]);
   });
 
   it("[C43] nobody can answer", async () => {

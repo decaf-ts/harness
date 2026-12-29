@@ -46,6 +46,8 @@ export interface FakeCodexState {
   resumeError?: string | { code: number; message: string };
   /** JSON-RPC error of `turn/start`. */
   turnStartError?: { code: number; message: string };
+  /** JSON-RPC error of `turn/steer`. */
+  turnSteerError?: { code: number; message: string };
   /** Steps of every turn that has no script of its own. */
   turnScript?: FakeCodexStep[];
   /** Steps of each turn, in order, across processes of the program. */

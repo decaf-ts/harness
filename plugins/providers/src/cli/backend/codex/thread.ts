@@ -28,6 +28,7 @@ import {
   codexHasRules,
   codexIsolationConfig,
   codexMcpServerNames,
+  codexServerConfig,
   codexTrustsFolder,
   prepareCodexHome,
   readCodexConfig,
@@ -218,12 +219,6 @@ async function refuseRules(request: CliRequest): Promise<void> {
   if (mode !== "read-only" && mode !== "ask") return;
   if (!(await codexHasRules(activeCodexHome(request.config)))) return;
   throw new ProvidersError(RULES_REFUSAL, "CliTurnError", 409);
-}
-
-function recordOf(value: unknown): Record<string, unknown> {
-  return value && typeof value === "object" && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {};
 }
 
 /**
@@ -423,7 +418,7 @@ export class CodexThread {
   onNotification(method: string, params: Record<string, unknown>): void {
     const active = this.active;
     if (!active || active.done) return;
-    const item = recordOf(params["item"]);
+    const item = record(params["item"]);
     if ((method === "item/started" || method === "item/completed") && item["type"] === "fileChange") {
       const id = text(item["id"]);
       if (id) active.items.set(id, item);
@@ -471,7 +466,7 @@ export class CodexThread {
         return;
       }
       case "thread/tokenUsage/updated": {
-        const usage = recordOf(params["tokenUsage"]);
+        const usage = record(params["tokenUsage"]);
         const total = totalsOf(usage["total"]);
         if (!total) return;
         if (!active.baselineSet) {
@@ -483,14 +478,14 @@ export class CodexThread {
         return;
       }
       case "turn/started": {
-        const id = text(recordOf(params["turn"])["id"]) ?? text(params["turnId"]);
+        const id = text(record(params["turn"])["id"]) ?? text(params["turnId"]);
         if (id) this.setTurnId(active, id);
         return;
       }
       case "turn/completed": {
-        const turn = recordOf(params["turn"]);
+        const turn = record(params["turn"]);
         const status = typeof turn["status"] === "string" ? turn["status"] : "completed";
-        const message = text(recordOf(turn["error"])["message"]) ?? active.lastError;
+        const message = text(record(turn["error"])["message"]) ?? active.lastError;
         if (active.grace !== undefined) {
           clearTimeout(active.grace);
           active.grace = undefined;
@@ -506,7 +501,7 @@ export class CodexThread {
       }
       case "error": {
         if (params["willRetry"] === true) return;
-        const message = text(recordOf(params["error"])["message"]);
+        const message = text(record(params["error"])["message"]);
         if (message) active.lastError = message;
         return;
       }
@@ -686,23 +681,35 @@ export class CodexThread {
     })();
   }
 
-  /** Sends the answer of an asynchronous question to the turn, or starts one in the same thread. */
-  private async deliverAnswer(active: Turn, text: string): Promise<void> {
+  /**
+   * Sends the answer of an asynchronous question to the turn, or starts one in the same thread.
+   * A refused `turn/steer` means the turn is over: the answer goes to the turn that replaced it,
+   * waits for the continuation after a mode change, or starts a new turn itself.
+   */
+  private async deliverAnswer(active: Turn, text: string, retried = false): Promise<void> {
     if (!this.threadId || active.done || active.stopped !== undefined) return;
     if (!active.turnFinished && active.turnId) {
+      const steering = active.turnId;
       try {
         await this.server.request("turn/steer", {
           threadId: this.threadId,
-          expectedTurnId: active.turnId,
+          expectedTurnId: steering,
           input: [{ type: "text", text }],
         });
         return;
       } catch {
-        // The turn ended while the answer was on its way: start a new one below.
+        if (active.done || active.stopped !== undefined) return;
+        if (active.restartForMode) {
+          active.pendingSteers.push(text);
+          return;
+        }
+        if (!retried && active.turnId && active.turnId !== steering && !active.turnFinished) {
+          return this.deliverAnswer(active, text, true);
+        }
       }
     }
-    if (!active.turnFinished) {
-      if (!active.turnId) active.pendingSteers.push(text);
+    if (!active.turnFinished && !active.turnId) {
+      active.pendingSteers.push(text);
       return;
     }
     active.turnFinished = false;
@@ -844,27 +851,34 @@ export class CodexThread {
     const homeNames = codexMcpServerNames(homeConfig);
     const promptHome = mode === "read-only" || mode === "ask";
     if (request.config.isolated) {
-      const servers = recordOf(overrides["mcp_servers"]);
+      const servers = record(overrides["mcp_servers"]);
       for (const name of homeNames) {
         if (!promptHome) continue;
         servers[name] = {
-          ...recordOf(servers[name]),
+          ...record(servers[name]),
           default_tools_approval_mode: "prompt",
         };
       }
       for (const server of request.config.mcpServers) {
         servers[server.name] = {
-          ...recordOf(servers[server.name]),
+          ...record(servers[server.name]),
           default_tools_approval_mode: "prompt",
         };
       }
       if (Object.keys(servers).length > 0) overrides["mcp_servers"] = servers;
       return;
     }
-    if (!promptHome || homeNames.length === 0) return;
     const servers: Record<string, unknown> = {};
-    for (const name of homeNames) servers[name] = { default_tools_approval_mode: "prompt" };
-    overrides["mcp_servers"] = servers;
+    if (promptHome) {
+      for (const name of homeNames) servers[name] = { default_tools_approval_mode: "prompt" };
+    }
+    for (const server of request.config.mcpServers) {
+      servers[server.name] = {
+        ...codexServerConfig(server),
+        default_tools_approval_mode: "prompt",
+      };
+    }
+    if (Object.keys(servers).length > 0) overrides["mcp_servers"] = servers;
   }
 
   private startTurn(
@@ -892,9 +906,10 @@ export class CodexThread {
     answering.turnFinished = false;
     answering.turnId = undefined;
     answering.interruptSent = false;
+    answering.interruptPending = false;
     this.server.request("turn/start", params).then(
       (result) => {
-        const id = text(recordOf(recordOf(result)["turn"])["id"]);
+        const id = text(record(record(result)["turn"])["id"]);
         if (id) this.setTurnId(answering, id);
       },
       (error: unknown) =>
