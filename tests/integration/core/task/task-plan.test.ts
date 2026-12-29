@@ -8,7 +8,7 @@ import { SessionLogService } from "../../../../src/backend/core/session/SessionL
 import { AgentProfileService } from "../../../../src/backend/core/studio/AgentProfileService";
 import { TaskFlowService } from "../../../../src/backend/core/task/TaskFlowService";
 import { bootScopingUnit, type ScopingUnit } from "../scoping/support";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 interface RunCall {
   kind: "start" | "continue" | "cancel";
@@ -571,5 +571,223 @@ describe("TaskFlowService.plan over RAM", () => {
     });
     const child = await unit.tasks.get(plan.tasks[0].id);
     expect(child.waiting?.why).toBe("The team of this task was deleted");
+  });
+
+  it("a main task of a lead cannot be assigned", async () => {
+    const session = await leadSession();
+    const plan = await flow.plan(
+      { sessionId: session.sessionId },
+      {
+        main: { title: "Main assigned", description: "D" },
+        tasks: [
+          { key: "a", title: "Subtask", description: "D", agent: "worker-one" },
+        ],
+      }
+    );
+    const error = await rejection(
+      flow.assign(
+        plan.main.id,
+        { kind: "agent", agentProfileId: worker.id },
+        { by: "person" }
+      )
+    );
+    expect(error.message).toContain(
+      "The lead works on this task: write to it in its conversation"
+    );
+    expect(runs.calls.filter((call) => call.taskId === plan.main.id)).toEqual([]);
+    const main = await unit.tasks.get(plan.main.id);
+    expect(main.agentProfileId).toBe(lead.id);
+    expect(main.status).toBe("in_progress");
+  });
+
+  it("a planned task belongs to the project of its workspace", async () => {
+    const project = await unit.projects.create({
+      name: "Plan project",
+      key: "PLAN",
+      workspaceId,
+    });
+    const session = await leadSession();
+    const plan = await flow.plan(
+      { sessionId: session.sessionId },
+      {
+        main: { title: "Project main", description: "D" },
+        tasks: [
+          { key: "a", title: "Project task", description: "D", agent: "worker-one" },
+        ],
+      }
+    );
+    const main = await unit.tasks.get(plan.main.id);
+    expect(main.projectId).toBe(project.id);
+    const child = await unit.tasks.get(plan.tasks[0].id);
+    expect(child.projectId).toBe(project.id);
+    const columns = await unit.tasks.columns({ projectId: project.id });
+    const shown = columns.flatMap((column) => column.tasks).map((task) => task.id);
+    expect(shown).toContain(plan.tasks[0].id);
+  });
+
+  it("refuses to give work to an agent above the caller and stores nothing", async () => {
+    const middle = await newProfile("Middle Agent");
+    const sub = await newProfile("Sub Worker");
+    const team = await hierarchies.create({
+      name: "Middle Team",
+      rootAgentId: lead.id,
+      nodes: [
+        { agentProfileId: middle.id, parentAgentProfileId: lead.id },
+        { agentProfileId: sub.id, parentAgentProfileId: middle.id },
+      ],
+    });
+    const task = await unit.tasks.create({
+      title: "Middle task",
+      status: "in_progress",
+      agentProfileId: middle.id,
+      workspaceId,
+    });
+    await unit.tasks.settle(task.id, { teamId: team.id });
+    const session = await sessions.createSession({
+      title: "Middle conversation",
+      model: "mock-model",
+      agentProfileId: middle.id,
+      taskId: task.id,
+      workspaceId,
+    });
+    const before = (await unit.tasks.list({})).length;
+    const error = await rejection(
+      flow.plan(
+        { sessionId: session.sessionId },
+        {
+          tasks: [
+            { key: "a", title: "Up", description: "D", agent: "lead-agent" },
+          ],
+        }
+      )
+    );
+    expect(error.message).toContain(
+      "It waits for you: the result returns by itself"
+    );
+    expect((await unit.tasks.list({})).length).toBe(before);
+  });
+
+  it("a title still open is answered whatever its case", async () => {
+    const session = await leadSession();
+    const first = await flow.plan(
+      { sessionId: session.sessionId },
+      {
+        main: { title: "Case main", description: "D" },
+        tasks: [
+          { key: "a", title: "Fix bug", description: "D", agent: "worker-one" },
+        ],
+      }
+    );
+    const count = (await unit.tasks.list({})).length;
+    const again = await flow.plan(
+      { sessionId: session.sessionId },
+      {
+        tasks: [
+          { key: "b", title: "fix bug", description: "D", agent: "worker-two" },
+        ],
+      }
+    );
+    expect(again.tasks[0].id).toBe(first.tasks[0].id);
+    expect((await unit.tasks.list({})).length).toBe(count);
+  });
+
+  it("refuses needs that would change an open task", async () => {
+    const session = await leadSession();
+    const first = await flow.plan(
+      { sessionId: session.sessionId },
+      {
+        main: { title: "Needs main", description: "D" },
+        tasks: [
+          { key: "need", title: "Need", description: "D", agent: "worker-one" },
+          {
+            key: "dep",
+            title: "Dependent",
+            description: "D",
+            agent: "worker-two",
+            needs: ["need"],
+          },
+        ],
+      }
+    );
+    const repeat = await flow.plan(
+      { sessionId: session.sessionId },
+      {
+        tasks: [
+          { key: "need2", title: "Need", description: "D", agent: "worker-one" },
+          {
+            key: "dep2",
+            title: "Dependent",
+            description: "D",
+            agent: "worker-two",
+            needs: ["need2"],
+          },
+        ],
+      }
+    );
+    expect(repeat.tasks.map((task) => task.id)).toEqual(
+      first.tasks.map((task) => task.id)
+    );
+    const before = (await unit.tasks.list({})).length;
+    const error = await rejection(
+      flow.plan(
+        { sessionId: session.sessionId },
+        {
+          tasks: [
+            { key: "new", title: "New need", description: "D", agent: "worker-one" },
+            {
+              key: "dep",
+              title: "Dependent",
+              description: "D",
+              agent: "worker-two",
+              needs: ["new"],
+            },
+          ],
+        }
+      )
+    );
+    expect(error.message).toMatch(/needs/);
+    expect((await unit.tasks.list({})).length).toBe(before);
+  });
+
+  it("a failed write deletes what the plan wrote", async () => {
+    const session = await leadSession();
+    const repo = (unit.tasks as any).tasks();
+    const original = repo.create.bind(repo);
+    let calls = 0;
+    const spy = vi
+      .spyOn(repo, "create")
+      .mockImplementation(async (...args: any[]) => {
+        calls += 1;
+        if (calls === 2) throw new Error("disk full");
+        return original(...args);
+      });
+    try {
+      await rejection(
+        flow.plan(
+          { sessionId: session.sessionId },
+          {
+            main: { title: "Broken main", description: "D" },
+            tasks: [
+              {
+                key: "a",
+                title: "A",
+                description: "D",
+                agent: "worker-one",
+                needs: ["b"],
+              },
+              { key: "b", title: "B", description: "D", agent: "worker-two" },
+            ],
+          }
+        )
+      );
+      expect(await unit.tasks.list({})).toEqual([]);
+      const dependencies = await (unit.tasks as any)
+        .dependencies()
+        .select()
+        .execute();
+      expect(dependencies).toEqual([]);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
