@@ -8,12 +8,13 @@
     * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
     html, body { width: 100%; height: 100%; overflow: hidden; background: transparent;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    body { display: flex; align-items: center; justify-content: center; }
     #orb-root {
-      width: 44px; height: 44px; border-radius: 22px; background: #202124;
+      width: 44px; height: 44px; flex: none; border-radius: 22px; background: #202124;
       border: 1px solid rgba(255, 255, 255, 0.13);
       box-shadow: inset 0 1px rgba(255, 255, 255, 0.05);
       display: flex; align-items: center; justify-content: center;
-      cursor: grab; position: absolute; top: 0; left: 0; color: #fff;
+      cursor: grab; position: relative; color: #fff;
       padding: 0 10px; overflow: hidden; opacity: var(--harness-orb-opacity, 0.9);
       transition: width 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), background 0.22s ease,
         border-color 0.22s ease, opacity 0.22s ease;
@@ -24,13 +25,13 @@
     #orb-root:hover { background: #26272b; border-color: rgba(255, 255, 255, 0.2); }
     #orb-root:active { transform: scale(0.95); }
     #orb-root.recording {
-      width: 134px; border-color: rgba(239, 68, 68, 0.55); background: #26272b;
+      border-color: rgba(239, 68, 68, 0.55); background: #26272b;
       animation: orb-pop 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
     }
     #orb-root.transcribing { border-color: rgba(59, 130, 246, 0.5); }
     #orb-root.done { border-color: rgba(34, 197, 94, 0.6); }
-    #orb-root.result { width: 140px; border-color: rgba(34, 197, 94, 0.5); }
-    #orb-root.error { width: 180px; border-color: rgba(239, 68, 68, 0.6); }
+    #orb-root.result { border-color: rgba(34, 197, 94, 0.5); }
+    #orb-root.error { border-color: rgba(239, 68, 68, 0.6); }
     .icon-wrap { position: relative; width: 24px; height: 24px; flex: none; }
     .icon-wrap > * { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); transition: opacity 0.18s ease; }
     .icon-mic { width: 20px; height: 20px; fill: none; stroke: #f1f1f1; stroke-width: 2;
@@ -38,8 +39,8 @@
     .icon-check { width: 20px; height: 20px; fill: none; stroke: #22c55e; stroke-width: 2.4;
       stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
     .wave-svg { position: absolute; left: 11px; top: 50%; transform: translateY(-50%);
-      width: 112px; height: 24px; overflow: visible; opacity: 0; }
-    .wave-svg line { stroke: #f1f1f1; stroke-width: 2.5; stroke-linecap: round; }
+      width: 112px; height: 24px; overflow: visible; opacity: 0; color: #f1f1f1; }
+    .wave-svg line { stroke: currentColor; stroke-width: 3; stroke-linecap: round; }
     .spinner { width: 16px; height: 16px; border: 2px solid rgba(255, 255, 255, 0.2);
       border-top-color: #3b82f6; border-radius: 50%; opacity: 0; animation: spin 0.8s linear infinite; }
     @keyframes spin {
@@ -61,7 +62,7 @@
 </head>
 <body>
   <div id="orb-root" data-testid="orb" data-phase="idle" role="button" aria-label="Dictate">
-    <svg class="wave-svg" viewBox="0 0 112 40" preserveAspectRatio="none" aria-hidden="true"></svg>
+    <svg class="wave-svg" viewBox="0 0 640 40" preserveAspectRatio="none" aria-hidden="true"></svg>
     <div class="icon-wrap">
       <svg class="icon-mic" viewBox="0 0 24 24">
         <path d="M9 5a3 3 0 0 1 3 -3a3 3 0 0 1 3 3v5a3 3 0 0 1 -3 3a3 3 0 0 1 -3 -3l0 -5" />
@@ -157,21 +158,61 @@
       let meterTimer = null;
       let silenceTimer = null;
       let maxTimer = null;
-      let waveFrame = null;
-      let lastDraw = 0;
+      let waveTimer = null;
+      let cueCtx = null;
 
-      const BAR_COUNT = 28;
+      // Bars ported from the chat capture row (`plugins/voice/src/ui/components/capture-bar`):
+      // 80 lines in a 640 x 40 viewBox, a new level at the end every 50 ms.
+      const BAR_COUNT = 80;
+      const WAVE_EVERY_MS = 50;
+      const still = (globalThis.matchMedia && globalThis.matchMedia("(prefers-reduced-motion: reduce)").matches) || false;
+      const halfHeight = (level) => 1 + Math.min(1, level * 5) * 17;
+      const waveBars = new Array(BAR_COUNT).fill(halfHeight(0));
       const barLines = [];
       for (let i = 0; i < BAR_COUNT; i++) {
         const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
-        line.setAttribute("x1", String(i * 4 + 2));
-        line.setAttribute("x2", String(i * 4 + 2));
+        line.setAttribute("x1", String(i * 8 + 4));
+        line.setAttribute("x2", String(i * 8 + 4));
+        line.setAttribute("stroke", "currentColor");
+        line.setAttribute("stroke-width", "3");
+        line.setAttribute("stroke-linecap", "round");
+        line.setAttribute("opacity", String(0.25 + i / 120));
         line.setAttribute("y1", "19");
         line.setAttribute("y2", "21");
-        line.setAttribute("opacity", String(0.3 + i / 60));
-        line._level = 0;
         waveSvg.appendChild(line);
         barLines.push(line);
+      }
+
+      function renderWave() {
+        for (let i = 0; i < barLines.length; i++) {
+          const line = barLines[i];
+          const bar = waveBars[i];
+          line.setAttribute("y1", String(20 - bar));
+          line.setAttribute("y2", String(20 + bar));
+        }
+      }
+
+      function startWave() {
+        stopWave();
+        waveTimer = setInterval(() => {
+          const next = halfHeight(lastAmplitude);
+          if (still) {
+            waveBars.fill(next);
+          } else {
+            waveBars.shift();
+            waveBars.push(next);
+          }
+          renderWave();
+        }, WAVE_EVERY_MS);
+      }
+
+      function stopWave() {
+        if (waveTimer !== null) {
+          clearInterval(waveTimer);
+          waveTimer = null;
+        }
+        waveBars.fill(halfHeight(0));
+        renderWave();
       }
 
       function reportPhase(next) {
@@ -180,16 +221,77 @@
         invoke("orb_phase", { phase: next }).catch(() => {});
       }
 
-      let lastWidth = 44;
-      function setPillState(state, text, width) {
+      let nativeWidth = 44;
+      let resizeSeq = 0;
+
+      function invokeResize(width) {
+        return Promise.resolve(invoke("orb_resize", { width, height: 44 })).catch(() => {});
+      }
+
+      function widthTransitionEnd() {
+        return new Promise((resolve) => {
+          let settled = false;
+          const finish = () => {
+            if (settled) return;
+            settled = true;
+            orbRoot.removeEventListener("transitionend", onEnd);
+            clearTimeout(timer);
+            resolve();
+          };
+          const onEnd = (event) => {
+            if (event.target === orbRoot && event.propertyName === "width") finish();
+          };
+          orbRoot.addEventListener("transitionend", onEnd);
+          const timer = setTimeout(finish, 340);
+        });
+      }
+
+      // The native window never cuts the pill: it grows before the width
+      // transition starts and shrinks only after the transition ends.
+      async function setPillState(state, text, width) {
+        const target = width || 44;
+        const seq = ++resizeSeq;
         orbRoot.className = state;
-        orbRoot.style.width = "";
         statusLabel.textContent = text || "";
-        const next = width || 44;
-        if (next !== lastWidth) {
-          lastWidth = next;
-          invoke("orb_resize", { width: next, height: 44 }).catch(() => {});
+        if (target > nativeWidth) {
+          nativeWidth = target;
+          await invokeResize(target);
+          if (seq !== resizeSeq) return;
+          orbRoot.style.width = target + "px";
+          return;
         }
+        const shrinking = target < nativeWidth;
+        orbRoot.style.width = target + "px";
+        if (!shrinking) return;
+        await widthTransitionEnd();
+        if (seq !== resizeSeq) return;
+        nativeWidth = target;
+        await invokeResize(target);
+      }
+
+      // Cues are synthesized on their own AudioContext and reach only the
+      // speakers: the capture chain records the microphone stream alone, so
+      // neither cue enters the recorded samples.
+      function playCue(kind) {
+        try {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return;
+          if (!cueCtx) cueCtx = new Ctx();
+          void Promise.resolve(cueCtx.resume && cueCtx.resume()).catch(() => {});
+          const now = cueCtx.currentTime;
+          const length = 0.12;
+          const oscillator = cueCtx.createOscillator();
+          const gain = cueCtx.createGain();
+          oscillator.type = "sine";
+          oscillator.frequency.setValueAtTime(kind === "start" ? 660 : 440, now);
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.exponentialRampToValueAtTime(kind === "start" ? 0.05 : 0.04, now + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + length);
+          oscillator.connect(gain);
+          gain.connect(cueCtx.destination);
+          oscillator.start(now);
+          oscillator.stop(now + length);
+        } catch { /* a cue never breaks recording */ }
       }
 
       function resetToIdle() {
@@ -225,34 +327,6 @@
         noticeTimer = setTimeout(() => {
           if (phase === "notice") resetToIdle();
         }, 2200);
-      }
-
-      function drawWave(now) {
-        if (now - lastDraw >= 50) {
-          lastDraw = now;
-          let next = lastAmplitude;
-          for (const line of barLines) {
-            const previous = line._level;
-            line._level = next;
-            next = previous;
-            const height = 1 + Math.min(1, line._level * 5) * 17;
-            line.setAttribute("y1", String(20 - height));
-            line.setAttribute("y2", String(20 + height));
-          }
-        }
-        waveFrame = requestAnimationFrame(drawWave);
-      }
-
-      function stopWave() {
-        if (waveFrame !== null) {
-          cancelAnimationFrame(waveFrame);
-          waveFrame = null;
-        }
-        for (const line of barLines) {
-          line._level = 0;
-          line.setAttribute("y1", "19");
-          line.setAttribute("y2", "21");
-        }
       }
 
       function clearTimers() {
@@ -396,7 +470,8 @@
 
           setPillState("recording", "", 134);
           reportPhase("recording");
-          waveFrame = requestAnimationFrame(drawWave);
+          playCue("start");
+          startWave();
           const gate = Number(settings.noiseGate ?? 0.01);
           let heard = Date.now();
           meterTimer = setInterval(() => {
@@ -453,6 +528,7 @@
         if (phase !== "recording") return;
         clearTimers();
         stopWave();
+        playCue("end");
         const turn = ++generation;
         setPillState("transcribing", "", 44);
         reportPhase("transcribing");

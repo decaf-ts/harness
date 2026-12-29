@@ -15,9 +15,21 @@ the asset input of `src/frontend/angular.json`). It is inert without the Tauri b
   4 px drags (no recording, place saved by `orb_drag_end` + `PUT /api/voice/settings`); busy phases
   ignore key and click. Silence below `noiseGate` for `silenceSeconds` and 600 seconds always end
   a recording.
-- **States:** idle 44x44 (resized through `orb_resize`), recording waveform bars, transcribing
-  spinner, notices (pasted, copied, nothing heard, failure reason) for 2.2 s. `docked`/`floating`,
-  opacity, always-on-top and shortcut arrive through `window.__harnessOrb.setConfig` from the
-  shell's `voice` line.
+- **States:** idle 44x44 (resized through `orb_resize`), recording waveform bars (80 lines in a
+  640x40 viewBox, a new level at the end every 50 ms, drawn like the chat capture row; with
+  `prefers-reduced-motion` every line shows the present level), transcribing spinner, notices
+  (pasted, copied, nothing heard, failure reason) for 2.2 s. `docked`/`floating`, opacity,
+  always-on-top and shortcut arrive through `window.__harnessOrb.setConfig` from the shell's
+  `voice` line.
+- **Window and animation:** the pill fills the native window and the page drives `orb_resize`
+  in order: the window grows to the new width before the CSS width transition starts and
+  shrinks only after the transition ends (`transitionend`, 340 ms fallback), so the window edge
+  never cuts the pill. The native side keeps the window's horizontal center (floating, clamped
+  inside its monitor; docked keeps its bottom-center place) while it resizes, and the page
+  centers the pill in the window.
+- **Sound cues:** a short sine tone on its own `AudioContext` that reaches only the speakers: a
+  higher one (660 Hz) when a capture starts, a lower one (440 Hz) when it ends. The capture
+  chain records the microphone stream alone, so no cue enters the recorded samples; a cue that
+  fails is ignored and never breaks the capture.
 - **Delivery:** calls `dictation_deliver` with the text and shows what happened: pasted, only
   copied or the reason.

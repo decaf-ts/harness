@@ -1753,8 +1753,8 @@ pub fn orb_drag_end(window: WebviewWindow, app: AppHandle) -> Result<serde_json:
     }))
 }
 
-/// Resizes the orb window while keeping its top-left corner (floating) or
-/// its bottom-center place (docked).
+/// Resizes the orb window around its horizontal center, kept inside its
+/// monitor (floating), or at its bottom-center place (docked).
 #[tauri::command]
 pub fn orb_resize(window: WebviewWindow, app: AppHandle, width: f64, height: f64) -> Result<(), String> {
     if window.label() != "orb" {
@@ -1769,11 +1769,12 @@ pub fn orb_resize(window: WebviewWindow, app: AppHandle, width: f64, height: f64
     window
         .set_size(LogicalSize::new(width, height))
         .map_err(|error| error.to_string())?;
-    let display = {
+    let (display, old_width) = {
         let state = app.state::<AppState>();
         let mut inner = state.lock_inner();
+        let old_width = inner.orb_size.0;
         inner.orb_size = (width, height);
-        inner.voice.display
+        (inner.voice.display, old_width)
     };
     if display == DisplayMode::Docked {
         let (monitors, primary) = orb_monitors(&app);
@@ -1783,7 +1784,17 @@ pub fn orb_resize(window: WebviewWindow, app: AppHandle, width: f64, height: f64
             let _ = window.set_position(LogicalPosition::new(x, y));
         }
     } else if let Some(previous) = previous {
-        let _ = window.set_position(PhysicalPosition::new(previous.x, previous.y));
+        let scale = window.scale_factor().unwrap_or(1.0);
+        let (monitors, primary) = orb_monitors(&app);
+        let (x, y) = orb::resize_position(
+            previous.x as f64 / scale,
+            previous.y as f64 / scale,
+            old_width,
+            width,
+            &monitors,
+            primary,
+        );
+        let _ = window.set_position(LogicalPosition::new(x, y));
     }
     Ok(())
 }
