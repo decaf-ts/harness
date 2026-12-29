@@ -189,8 +189,8 @@ export const DEFAULT_REVIEWER_INSTRUCTIONS = [
  * @summary `maxDepth`, `maxChildren`, `maxSteps`, `maxTokens` and `maxOutputTokens` feed
  * the team run; `tasksAtOnce` and `reviewRounds` are the defaults of every team that
  * sets none; `stallMinutes` stops a task that shows no activity and `checkMinutes` is how
- * often the lead looks at the progress. `testCalls` and `testSpend` feed the test bench,
- * each minute for an agent.
+ * often the program looks at the running tasks. `testCalls` and `testSpend` feed the test
+ * bench, each minute for an agent.
  * @const AGENTS_SETTINGS_LIMITS
  * @category Agents
  */

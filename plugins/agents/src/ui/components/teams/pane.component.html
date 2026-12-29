@@ -481,7 +481,7 @@
           [disableClear]="true"
           (changeEvent)="setPhase($event)"
         ></ngx-decaf-select>
-        <p [class]="theme.help">{{ phaseWho() }}</p>
+        <p [class]="theme.help" data-testid="hierarchy-phase-who">{{ phaseWho() }}</p>
       </div>
       <div [class]="theme.field + ' mt-4'">
         <ngx-decaf-harness-text-editor

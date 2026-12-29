@@ -38,7 +38,7 @@ import {
 } from "@decaf-ts/harness-core/ui";
 import type { IHarnessMenuItem } from "@decaf-ts/harness-core/ui";
 import type { AgentHierarchyNodeView } from "@decaf-ts/harness-core/ui/common";
-import { DEFAULT_AGENTS_SETTINGS, TEAM_PHASES, type TeamPhaseName } from "@decaf-ts/harness/shared";
+import { DEFAULT_AGENTS_SETTINGS, TEAM_PHASES, TEAM_ROLE_PHASES, type TeamPhaseName, type TeamPosition } from "@decaf-ts/harness/shared";
 import { TranslateService } from "@ngx-translate/core";
 import { retryAlertButtons } from "../../helpers/actions";
 import { numberOf, textOf } from "../../helpers/values";
@@ -52,16 +52,19 @@ interface AgentFact {
   readonly value: string;
 }
 
-/** Who hears each phase: the key under `agents.team.phases.who`. */
-const PHASE_WHO: Record<TeamPhaseName, "lead" | "divides" | "works" | "reviews"> = {
-  interview: "lead",
-  plan: "divides",
-  research: "divides",
-  execute: "works",
-  verify: "works",
-  repair: "works",
-  review: "reviews",
-};
+/**
+ * The `agents.team.phases.who` key of a phase, from who hears it in {@link TEAM_ROLE_PHASES}:
+ * the reviewer alone, the lead with the agents that have others under it, only the lead, or
+ * every agent on a task.
+ */
+function phaseWhoKey(phase: TeamPhaseName): "lead" | "divides" | "works" | "reviews" {
+  const heard = (Object.keys(TEAM_ROLE_PHASES) as TeamPosition[]).filter((position) =>
+    TEAM_ROLE_PHASES[position].includes(phase)
+  );
+  if (heard.includes("reviewer")) return "reviews";
+  if (heard.includes("lead")) return heard.includes("middle") ? "divides" : "lead";
+  return "works";
+}
 
 /** Minutes the lead check select offers besides the stored one. */
 const LEAD_CHECK_CHOICES = ["", 5, 10, 15, 30, 60] as const;
@@ -213,7 +216,7 @@ export class DcfHarnessAgentsTeamPaneComponent {
 
   /** Who hears the phase on screen. */
   protected readonly phaseWho = computed(() =>
-    this.translate.instant(`agents.team.phases.who.${PHASE_WHO[this.state.phase()]}`)
+    this.translate.instant(`agents.team.phases.who.${phaseWhoKey(this.state.phase())}`)
   );
 
   /** Instructions of the phase on screen. */

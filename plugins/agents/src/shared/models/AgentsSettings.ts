@@ -169,7 +169,7 @@ export class AgentsSettings extends Model {
   })
   talk!: "under" | "team";
 
-  /** Minutes between two checks of the lead at the progress of its agents. */
+  /** Minutes between two checks of the running tasks by the program. */
   @required()
   @prop()
   @uielement("ngx-decaf-harness-settings-item", {
