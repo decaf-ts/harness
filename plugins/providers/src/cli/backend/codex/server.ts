@@ -17,6 +17,30 @@ interface Pending {
   reject(error: Error): void;
 }
 
+/** The answer this driver gives to a request of the program. */
+export type CodexServerAnswer =
+  | { result: unknown }
+  | { error: { code: number; message: string } };
+
+/** What a server of the program does besides answering the driver. */
+export interface CodexServerHandlers {
+  /** A notification of the program, by its method. */
+  notification?(method: string, params: Record<string, unknown>): void;
+  /** A request of the program; `undefined` answers `-32601`. */
+  request?(
+    method: string,
+    params: Record<string, unknown>
+  ): CodexServerAnswer | Promise<CodexServerAnswer> | undefined;
+  /** The process ended; every pending request failed with the same error. */
+  close?(error: CodexRequestError): void;
+}
+
+function object(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
 /**
  * @description A question of the driver that `codex app-server` failed or did not answer
  * @summary The message is the reason of the program, with the secrets of the run masked; `rpcCode`
@@ -52,8 +76,14 @@ export class CodexServer {
   private readonly pending = new Map<number, Pending>();
   private ended?: Error;
 
-  /** @param {ChildProcess} child - the process started through `CliProcesses`. */
-  constructor(private readonly child: ChildProcess) {
+  /**
+   * @param {ChildProcess} child - the process started through `CliProcesses`.
+   * @param {CodexServerHandlers} [handlers] - what to do with notifications, requests and the end.
+   */
+  constructor(
+    private readonly child: ChildProcess,
+    private readonly handlers: CodexServerHandlers = {}
+  ) {
     child.stdin?.on("error", () => undefined);
     child.stderr?.resume();
     child.stdout?.setEncoding("utf8");
@@ -127,13 +157,39 @@ export class CodexServer {
       return;
     }
     if (id !== undefined && id !== null && typeof method === "string") {
-      // A request of the program this driver does not know.
-      this.write({
-        jsonrpc: "2.0",
-        id,
-        error: { code: -32601, message: `Unsupported server request: ${method.slice(0, 200)}` },
-      });
+      this.onRequest(id, method, object(frame.params));
+      return;
     }
+    if (typeof method === "string") this.handlers.notification?.(method, object(frame.params));
+  }
+
+  /** Answers a request of the program; one this driver does not know is told `-32601`. */
+  private onRequest(id: unknown, method: string, params: Record<string, unknown>): void {
+    const reply = (answer: CodexServerAnswer | undefined): void => {
+      if (answer && "result" in answer) {
+        this.write({ jsonrpc: "2.0", id, result: answer.result });
+      } else if (answer && "error" in answer) {
+        this.write({ jsonrpc: "2.0", id, error: answer.error });
+      } else {
+        this.write({
+          jsonrpc: "2.0",
+          id,
+          error: { code: -32601, message: `Unsupported server request: ${method.slice(0, 200)}` },
+        });
+      }
+    };
+    let answer: CodexServerAnswer | Promise<CodexServerAnswer> | undefined;
+    try {
+      answer = this.handlers.request?.(method, params);
+    } catch {
+      reply({ error: { code: -32603, message: "The request could not be answered" } });
+      return;
+    }
+    if (answer instanceof Promise) {
+      answer.then(reply, () =>
+        reply({ error: { code: -32603, message: "The request could not be answered" } })
+      );
+    } else reply(answer);
   }
 
   private rpcError(error: unknown): CodexRequestError {
@@ -155,7 +211,25 @@ export class CodexServer {
       this.pending.delete(id);
       pending.reject(this.ended);
     }
+    this.handlers.close?.(this.ended);
   }
+}
+
+/**
+ * @description Say hello to a server of the program
+ * @summary Sends `initialize` with the experimental API and then the `initialized` notification.
+ * @param {CodexServer} server - the server of the process.
+ * @return {Promise<void>} resolves when the program answered.
+ * @throws {CodexRequestError} when it refuses or ends first.
+ * @function handshake
+ * @category Providers
+ */
+export async function handshake(server: CodexServer): Promise<void> {
+  await server.request("initialize", {
+    clientInfo: CLIENT_INFO,
+    capabilities: { experimentalApi: true },
+  });
+  server.notify("initialized", {});
 }
 
 /**
@@ -199,16 +273,7 @@ export async function askCodex<T>(
   });
   let ended = "the question was answered";
   try {
-    await Promise.race([
-      (async () => {
-        await server.request("initialize", {
-          clientInfo: CLIENT_INFO,
-          capabilities: { experimentalApi: true },
-        });
-        server.notify("initialized", {});
-      })(),
-      late,
-    ]);
+    await Promise.race([handshake(server), late]);
     return await Promise.race([work(server), late]);
   } catch (error: unknown) {
     ended = "the question failed";
