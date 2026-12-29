@@ -831,7 +831,9 @@ describe('HarnessBoardPage', () => {
     const rounds = root.querySelector('[data-testid="board-drawer-rounds"]');
     expect(rounds).not.toBeNull();
     expect(normalizeText(rounds?.textContent)).toContain('harness.board.drawer.rounds n=2');
-    expect(root.querySelector('[data-testid="board-drawer-cost"]')?.contains(rounds ?? null)).toBe(true);
+    const cost = root.querySelector('[data-testid="board-drawer-cost"]');
+    expect(cost?.contains(rounds ?? null)).toBe(true);
+    expect(cost?.lastElementChild).toBe(rounds);
   });
 
   it('renders an em dash for a non-finite updatedAt instead of a NaN relative time', () => {

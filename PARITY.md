@@ -1782,7 +1782,7 @@ groups to it through the slots `workspace.info.group` and `workspace.info.enviro
   failed review; a failed review (error, missing twice or a throwing `runs.start`) writes a `failed`
   row and starts another without counting a round, three failed verdict rows in a row wait for the
   person 'The review failed 3 times'; a cancelled review the flow did not cancel waits for the
-  person 'The review was stopped' with no new review; `cancel` cancels the review holder;
+  person 'The review was stopped' with no new review; `cancel`, `move` out of `in_review` and `assign` stop the review holder (`stopReviewHolder`) and release it; `isReview` treats a missing run as not a review and throws when the run cannot be read (the guard refuses);
   `approveNow` by the program of a code task with a folder of its own whose last non-failed verdict
   is `approve` compares `delivery.head` and `delivery.snapshot` with `facts.head` (newest `status`
   row `facts: { head }` after the verdict wins) and `facts.content`: a change writes the `status`

@@ -488,7 +488,9 @@ export class TaskFlowService extends Service {
    * @description Whether a conversation is that of a review of a task
    * @summary True for a conversation with `taskId` whose run (the id of a run is
    * the id of its conversation) carries `role: "review"`; read from the start
-   * event of the run, so it holds after a restart.
+   * event of the run, so it holds after a restart. A run that does not exist is
+   * not a review; any other failure to read the run throws, so the guard refuses
+   * the call instead of falling back to another policy.
    * @param {string} sessionId - the conversation.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @returns {Promise<boolean>} true when the conversation is a review.
@@ -503,12 +505,18 @@ export class TaskFlowService extends Service {
     if (!id) return false;
     const session = await this.sessionOf(id, ...args);
     if (!session?.taskId) return false;
+    let view: AgenticRunView | undefined;
     try {
-      const view = await this.deps.runs.get(id, ...args);
-      return view?.role === "review";
-    } catch {
-      return false;
+      view = await this.deps.runs.get(id, ...args);
+    } catch (error: unknown) {
+      const notFound =
+        (error instanceof HarnessError && error.code === 404) ||
+        (error as { agenticCode?: string } | undefined)?.agenticCode ===
+          "NOT_FOUND";
+      if (notFound) return false;
+      throw error;
     }
+    return view?.role === "review";
   }
 
   /**
@@ -1510,7 +1518,7 @@ export class TaskFlowService extends Service {
 
   /**
    * @description Approve a task in review
-   * @summary Only from `in_review` and with no open child; cancels a run still active, closes the task with a `status`
+   * @summary Only from `in_review` and with no open child; a program approval of a code task whose branch or content moved after the approving review re-runs its checks and review instead (once, then waits for the person); otherwise cancels a run still active, closes the task with a `status`
    * row in the thread and starts what waited.
    * @param {string} taskId - the task.
    * @param {TaskOrder & { note?: string }} order - who approves and an optional note.
@@ -2124,6 +2132,7 @@ export class TaskFlowService extends Service {
     if (target?.kind === "workflow" && target.check) {
       await target.check();
     }
+    await this.stopReviewHolder(task, undefined, ...args);
     if (task.runId) {
       await this.cancelRun(task.runId, undefined, ...args);
     }
@@ -3131,9 +3140,9 @@ export class TaskFlowService extends Service {
    * The one way on after a `done`, of an agent or of the lead
    * @summary Stores the report row when `rowId` is given (so it counts once),
    * commits and records the folder of a code task, runs its checks when it
-   * changed something (or with no delivery the change is not known) and
-   * settles it `in_review` waiting for the person; a subtask whose team
-   * approves by reviewer is approved at once as the program.
+   * changed something (or with no delivery the change is not known) and hands
+   * the task to `settleReady`, which starts the review or applies the rule of
+   * approvals (waits for the person or approves as the program).
    */
   private async finished(
     task: TaskView,
@@ -5607,6 +5616,11 @@ export class TaskFlowService extends Service {
     if (status === "cancelled") {
       return this.cancelNow(taskId, order, {}, ...args);
     }
+    if (task.status === "in_review" && task.holder && status !== "done") {
+      if (await this.stopReviewHolder(task, undefined, ...args)) {
+        await this.deps.tasks.release(taskId, task.holder, ...args);
+      }
+    }
     if (
       task.status === "in_progress" &&
       (status === "todo" || status === "blocked" || status === "in_review")
@@ -5622,6 +5636,25 @@ export class TaskFlowService extends Service {
     return this.deps.tasks.transition(taskId, status, ...args);
   }
 
+  /**
+   * Cancels the review run that holds a task and forgets its pending review;
+   * a work, checks or folder holder is left alone. Answers whether it stopped one.
+   */
+  private async stopReviewHolder(
+    task: TaskView,
+    reason: string | undefined,
+    ...args: MaybeContextualArg<any>
+  ): Promise<boolean> {
+    const holder = task.holder;
+    if (!holder || holder === task.runId) return false;
+    if (!(this.reviews.has(holder) || holder.startsWith("agentic-"))) {
+      return false;
+    }
+    await this.cancelRun(holder, reason, ...args);
+    this.reviews.delete(holder);
+    return true;
+  }
+
   private async cancelNow(
     taskId: string,
     order: TaskOrder & { reason?: string },
@@ -5634,15 +5667,7 @@ export class TaskFlowService extends Service {
     }
     if (task.status === "cancelled") return task;
     this.abortChecks(taskId);
-    if (
-      task.holder &&
-      task.holder !== task.runId &&
-      (this.reviews.has(task.holder) ||
-        task.holder.startsWith("agentic-"))
-    ) {
-      await this.cancelRun(task.holder, order.reason, ...args);
-      this.reviews.delete(task.holder);
-    }
+    await this.stopReviewHolder(task, order.reason, ...args);
     if (
       task.sessionId &&
       typeof this.deps.sessions.cancelRunningTurns === "function" &&

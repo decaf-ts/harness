@@ -57,6 +57,27 @@ describe("reviewPrompt", () => {
     expect(text).toContain("- src/a.ts");
   });
 
+  it("exactly 64 KiB goes whole", () => {
+    const patch = patchOf(64 * 1024);
+    const text = reviewPrompt({
+      task: task(),
+      report: "Did it.",
+      checks: [],
+      change: {
+        patch,
+        stat: "1 file changed",
+        files: ["src/a.ts"],
+        empty: false,
+        bytes: 64 * 1024,
+      },
+      since: "abc123",
+      round: 1,
+    });
+    expect(text).toContain("```diff");
+    expect(text).toContain(patch);
+    expect(text).not.toContain("The change is too large to include.");
+  });
+
   it("a fence inside the patch does not end the block", () => {
     const patch = "diff\n```ts\nconst x = 1;\n```\n";
     const text = reviewPrompt({

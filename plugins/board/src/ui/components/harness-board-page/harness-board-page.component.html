@@ -393,15 +393,15 @@
                 <span>{{ 'harness.board.drawer.costSoFar' | translate }}</span>
                 <b [class]="theme.costValue">{{ costForTask(task) || '—' }}</b>
               </div>
+              <div [class]="theme.costRow" data-slot="cost-row">
+                <span>{{ 'harness.board.drawer.budgetCap' | translate }}</span>
+                <b [class]="theme.costValue">{{ 'harness.board.drawer.noBudget' | translate }}</b>
+              </div>
               @if ((task.rounds ?? 0) > 0) {
                 <div [class]="theme.costRow" data-testid="board-drawer-rounds">
                   <span>{{ 'harness.board.drawer.rounds' | translate: { n: task.rounds } }}</span>
                 </div>
               }
-              <div [class]="theme.costRow" data-slot="cost-row">
-                <span>{{ 'harness.board.drawer.budgetCap' | translate }}</span>
-                <b [class]="theme.costValue">{{ 'harness.board.drawer.noBudget' | translate }}</b>
-              </div>
             </div>
           </div>
 

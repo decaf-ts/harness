@@ -270,8 +270,10 @@ class FakeDelivery implements TaskDelivery {
     return { committed: false };
   }
 
+  snapshotImpl?: () => string;
+
   async snapshot(): Promise<string> {
-    return this.snapshotValue;
+    return this.snapshotImpl ? this.snapshotImpl() : this.snapshotValue;
   }
 
   async changes() {
@@ -295,6 +297,32 @@ class FakeDelivery implements TaskDelivery {
   }
 }
 
+class FakeChecks {
+  resolveImpl: () => any = () => ({
+    workspaceId: "",
+    source: "none",
+    setupMinutes: 30,
+    checks: [],
+  });
+  runImpl?: () => Promise<any[]>;
+
+  async resolve() {
+    return this.resolveImpl();
+  }
+
+  async setup() {
+    return undefined;
+  }
+
+  async run() {
+    return this.runImpl ? this.runImpl() : [];
+  }
+
+  async approveFile() {
+    return this.resolveImpl();
+  }
+}
+
 describe("TaskFlowService with the reviewer (fakes)", () => {
   let unit: ScopingUnit;
   let flow: TaskFlowService;
@@ -311,6 +339,8 @@ describe("TaskFlowService with the reviewer (fakes)", () => {
   let workspaceId: string;
   let stop: () => void;
   let disposeDelivery: () => void;
+  let checks: FakeChecks;
+  let deps: any;
   let sessionCounter = 0;
 
   beforeEach(async () => {
@@ -352,8 +382,8 @@ describe("TaskFlowService with the reviewer (fakes)", () => {
     runs = new FakeRuns(sessions);
     agents = new FakeAgents(sessions);
     delivery = new FakeDelivery();
-    flow = new TaskFlowService();
-    stop = flow.initialize({
+    checks = new FakeChecks();
+    deps = {
       tasks: unit.tasks,
       runs: runs as any,
       profiles: {
@@ -374,7 +404,9 @@ describe("TaskFlowService with the reviewer (fakes)", () => {
       sessions: sessions as any,
       agents: agents as any,
       hierarchies,
-    });
+    };
+    flow = new TaskFlowService();
+    stop = flow.initialize(deps);
     disposeDelivery = flow.useDelivery(delivery);
     hierarchies.useInUse((id, ...args) => flow.teamAtWork(id, ...args));
   });
@@ -645,7 +677,6 @@ describe("TaskFlowService with the reviewer (fakes)", () => {
       parentId: main.id,
     });
     delivery.changedFiles = [];
-    const workRun = runs.workStarts(task.id);
     await flow.start(task.id, { by: "person" });
     await drain();
     const started = runs.workStarts(task.id).at(-1)!;
@@ -665,7 +696,6 @@ describe("TaskFlowService with the reviewer (fakes)", () => {
     expect(stored.rounds ?? 0).toBe(0);
     await waitUntil(() => agents.turns.length > 0);
     expect(agents.turns.some((turn) => turn.content.includes("BLOCKED - No change was made"))).toBe(true);
-    expect(workRun).toHaveLength(0);
   });
 
   it("a missing verdict is asked once", async () => {
@@ -1047,15 +1077,101 @@ describe("TaskFlowService with the reviewer (fakes)", () => {
   it("a file that the checks left does not start another review", async () => {
     const teamId = await team();
     const leadChat = await leadSession(teamId);
+    disposeDelivery();
+    stop();
+    flow = new TaskFlowService();
+    stop = flow.initialize({ ...deps, checks: checks as any });
+    disposeDelivery = flow.useDelivery(delivery);
     const task = await subtask(teamId, leadChat, { kind: "code" });
-    delivery.changedFiles = ["a.txt", "untracked.txt"];
+    delivery.snapshotImpl = () => `tree:${delivery.changedFiles.join(",")}`;
+    checks.resolveImpl = () => ({
+      workspaceId: "",
+      source: "stored",
+      setupMinutes: 30,
+      checks: [{ name: "types", run: "npx tsc --noEmit", minutes: 10 }],
+    });
+    checks.runImpl = async () => {
+      delivery.changedFiles = ["a.txt", "untracked.txt"];
+      return [{ name: "types", result: "pass", seconds: 1, tail: "ok" }];
+    };
     await startWork(task);
+    await waitUntil(() => runs.reviews(task.id).length > 0);
     const review = await reviewOf(task);
     await finishReview(review.runId!);
     const stored = await unit.tasks.get(task.id);
     expect(stored.status).toBe("done");
     expect(runs.reviews(task.id)).toHaveLength(1);
     expect(delivery.merges).toHaveLength(1);
+    const thread = await unit.tasks.thread(task.id);
+    const verdict = thread.find((row) => row.kind === "verdict");
+    expect(verdict?.facts?.content).toBe("tree:a.txt,untracked.txt");
+  });
+
+  it("moving an in-review task while its review runs stops the review and frees the task", async () => {
+    const teamId = await team();
+    const leadChat = await leadSession(teamId);
+    const task = await subtask(teamId, leadChat);
+    const workRun = await startWork(task);
+    const review = await reviewOf(task);
+    const moved = await flow.move(task.id, "blocked", { by: "person" });
+    await drain();
+    expect(moved.status).toBe("blocked");
+    const after = await unit.tasks.get(task.id);
+    expect(after.holder).toBeUndefined();
+    expect(
+      runs.calls.some(
+        (call) => call.kind === "cancel" && call.runId === review.runId
+      )
+    ).toBe(true);
+    runs.finish(review.runId!, { status: "cancelled" } as Partial<AgenticRunView>);
+    await drain();
+    const thread = await unit.tasks.thread(task.id);
+    expect(thread.some((row) => row.kind === "verdict")).toBe(false);
+    const retried = await flow.retry(task.id, { by: "person" });
+    await drain();
+    expect(retried.status).toBe("in_progress");
+    expect(workRun).toBeTruthy();
+  });
+
+  it("assigning a task while its review runs stops the review", async () => {
+    const teamId = await team();
+    const leadChat = await leadSession(teamId);
+    const task = await subtask(teamId, leadChat);
+    await startWork(task);
+    const review = await reviewOf(task);
+    const assigned = await flow.assign(
+      task.id,
+      { kind: "agent", agentProfileId: worker.id },
+      { by: "person" }
+    );
+    await drain();
+    expect(
+      runs.calls.some(
+        (call) => call.kind === "cancel" && call.runId === review.runId
+      )
+    ).toBe(true);
+    expect(assigned.holder).not.toBe(review.runId);
+    expect(assigned.status).toBe("in_progress");
+  });
+
+  it("a review whose run cannot be read is refused instead of reading freely", async () => {
+    const teamId = await team();
+    const leadChat = await leadSession(teamId);
+    const task = await subtask(teamId, leadChat);
+    await startWork(task);
+    const review = await reviewOf(task);
+    const original = runs.get.bind(runs);
+    runs.get = async (runId: string) => {
+      if (runId === review.runId) throw new Error("run store gone");
+      return original(runId);
+    };
+    try {
+      await expect(flow.readsOnly(review.runId)).rejects.toThrow(
+        "run store gone"
+      );
+    } finally {
+      runs.get = original;
+    }
   });
 
   it("a task of kind work is reviewed again with a new report", async () => {
