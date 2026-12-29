@@ -222,6 +222,19 @@ export class RootShellComponent {
   /** Address of the page on screen. */
   private readonly url = signal(this.shellRouter.url);
 
+  /**
+   * @description Class string given to the library shell for the Settings menu group titles.
+   * @summary The library shell hosts `ngx-decaf-imenu` without forwarding a menu `theme` input, so the
+   * `settingsMenuTitles` descendant variants travel on the shell host, and only on the settings route: the
+   * other menus keep their headings as the library draws them.
+   * @type {Signal<string>}
+   */
+  protected readonly menuTitlesClass = computed(() => {
+    const path = this.url().split(/[?#]/)[0];
+    const settings = path === '/settings' || path.startsWith('/settings/');
+    return settings ? this.resolvedTheme().settingsMenuTitles : '';
+  });
+
   /** Whether the menu is the collapsed rail. */
   protected readonly menuRail = computed(() => this.menuService.collapsed() && !this.menuService.fixed());
 

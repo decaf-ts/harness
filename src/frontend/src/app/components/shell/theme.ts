@@ -26,6 +26,10 @@ import { shellResizeBorder } from '@decaf-ts/harness-core/ui/common';
  * @property {string} expandSidebarButton - Logo button, without a box, shown while the collapsed sidebar is hidden.
  * @property {string} expandSidebarFloating - Cell of that button on a page without a top bar: alone at the top-left corner.
  * @property {string} expandSidebarStart - Cell of that button as the first item of the top bar.
+ * @property {string} settingsMenuTitles - Descendant variants given to the library shell on the settings route: the group
+ * titles of the Settings menu take `--text-xs` (one step below the item text, `--text-sm` = `--dcf-font-size`) and, from
+ * the second title on, the section gets the `mt-3` space step above it; the first title and the other menus keep the
+ * library classes.
  * @interface IRootShellTheme
  * @memberOf module:components/root-shell/theme
  */
@@ -41,6 +45,7 @@ export interface IRootShellTheme {
   readonly expandSidebarStart: string;
   readonly topToggle: string;
   readonly topToggleButton: string;
+  readonly settingsMenuTitles: string;
 }
 
 /**
@@ -63,4 +68,6 @@ export const rootShellTheme = {
   topToggle: 'flex gap-1 h-[var(--dcf-harness-size-session-topbar)] shrink-0 items-center border-b border-[var(--dcf-harness-color-border)] pe-2',
   topToggleButton:
     'inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[var(--dcf-harness-fg-muted)] hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
+  settingsMenuTitles:
+    '[&_.dcf-menu-separator-heading]:[font-size:var(--text-xs)] [&_ul>li:not(:first-child)_.dcf-menu-separator-section]:mt-3',
 } as const satisfies IRootShellTheme;

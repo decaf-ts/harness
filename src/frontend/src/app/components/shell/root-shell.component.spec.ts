@@ -4,7 +4,7 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { provideTranslateService } from '@ngx-translate/core';
-import { DcfIMenuComponent, NgxMenuService } from '@decaf-ts/for-angular';
+import { DECAF_MENU_CONFIG, DcfIMenuComponent, type IDcfMenuItem, NgxMenuService } from '@decaf-ts/for-angular';
 import { generalSettingsValues } from '@decaf-ts/harness-core/ui';
 import { workspaceSettingsValues } from '@decaf-ts/harness-workspaces/ui';
 import { HARNESS_PREFERENCES_API, HARNESS_PROVIDERS_API, HARNESS_SHORTCUTS, HARNESS_UI_API_BASE, HarnessPreferencesService, shellResizeBorder } from '@decaf-ts/harness-core/ui/common';
@@ -181,9 +181,14 @@ const shortcutMatches = vi.fn((id: string, event: KeyboardEvent) => {
 });
 
 describe('RootShellComponent', () => {
+  let menuItems: IDcfMenuItem[] = [];
+  const MENU_TITLE_SIZE = '[&_.dcf-menu-separator-heading]:[font-size:var(--text-xs)]';
+  const MENU_TITLE_SPACE = '[&_ul>li:not(:first-child)_.dcf-menu-separator-section]:mt-3';
+
   beforeEach(async () => {
     registeredShortcuts.splice(0);
     shortcutMatches.mockClear();
+    menuItems = [];
     TestBed.configureTestingModule({
       providers: [
         provideTranslateService(),
@@ -193,7 +198,10 @@ describe('RootShellComponent', () => {
           { path: 'workspace/:workspaceId', children: [] },
           { path: 'closed', children: [], canActivate: [() => false] },
           { path: 'login', children: [], data: { showMenu: false, showHeader: false } },
+          { path: 'settings', children: [] },
+          { path: 'settings/:plugin', children: [] },
         ]),
+        { provide: DECAF_MENU_CONFIG, useValue: { handlers: { build: () => menuItems } } },
         {
           provide: HARNESS_SHORTCUTS,
           useValue: {
@@ -1179,5 +1187,71 @@ describe('RootShellComponent', () => {
     };
     expect(order(ActionsHostComponent)).toEqual(['root-shell-top-footer-toggle', 'p-actions', 'root-shell-top-right-toggle']);
     expect(order(OnlyActionsHostComponent)).toEqual(['p-actions']);
+  });
+
+  describe('the group titles of the Settings menu', () => {
+    const settingsItems = (): IDcfMenuItem[] => [
+      { label: 'settings.groups.basics', separator: true },
+      { label: 'General', url: '/settings/general', icon: 'ti-settings' },
+      { label: 'settings.groups.tools', separator: true },
+      { label: 'Commands', url: '/settings/commands', icon: 'ti-terminal' },
+    ];
+
+    const headings = (el: HTMLElement): HTMLElement[] =>
+      [...el.querySelectorAll<HTMLElement>('.dcf-menu-separator-heading')];
+
+    const sectionsOf = (el: HTMLElement): HTMLElement[] =>
+      [...el.querySelectorAll<HTMLElement>('.dcf-menu-separator-section')];
+
+    it('gives the titles the small text step and the space above from the second one on', async () => {
+      stubViewport(1400);
+      menuItems = settingsItems();
+      await TestBed.inject(Router).navigateByUrl('/settings/general');
+      const { fixture, el } = create();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(headings(el).length).toBe(2);
+      });
+      const shellEl = el.querySelector('ngx-decaf-shell') as HTMLElement;
+      expect(classSet(shellEl.className)).toContain(MENU_TITLE_SIZE);
+      expect(classSet(shellEl.className)).toContain(MENU_TITLE_SPACE);
+      const [first, second] = sectionsOf(el);
+      expect(first.matches('li:not(:first-child) .dcf-menu-separator-section')).toBe(false);
+      expect(second.matches('li:not(:first-child) .dcf-menu-separator-section')).toBe(true);
+    });
+
+    it('gives no extra space to the first title when the search hides the groups before it', async () => {
+      stubViewport(1400);
+      menuItems = [
+        { label: 'settings.groups.tools', separator: true },
+        { label: 'Browser', url: '/settings/browser', icon: 'ti-world' },
+      ];
+      await TestBed.inject(Router).navigateByUrl('/settings/browser');
+      const { fixture, el } = create();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(headings(el).length).toBe(1);
+      });
+      const [only] = sectionsOf(el);
+      expect(only.matches('li:not(:first-child) .dcf-menu-separator-section')).toBe(false);
+    });
+
+    it('leaves a heading of another menu as the library draws it', async () => {
+      stubViewport(1400);
+      menuItems = [
+        { label: 'Group', separator: true },
+        { label: 'Page', url: '/home', icon: 'ti-home' },
+      ];
+      await TestBed.inject(Router).navigateByUrl('/home');
+      const { fixture, el } = create();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(headings(el).length).toBe(1);
+      });
+      const shellEl = el.querySelector('ngx-decaf-shell') as HTMLElement;
+      expect(classSet(shellEl.className)).not.toContain(MENU_TITLE_SIZE);
+      expect(classSet(shellEl.className)).not.toContain(MENU_TITLE_SPACE);
+      expect(classSet(headings(el)[0].className)).toContain('text-sm');
+    });
   });
 });
