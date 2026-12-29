@@ -1,6 +1,6 @@
 ---
 name: harness-plugin
-description: Create, wire and enable a v2 plugin in the decaf harness (backend services/tools/controllers plus client UI contributions). Use when adding a new capability to the harness as a plugin, deciding where backend and frontend files go, attaching a panel/page to a UI slot, or registering a tool, model, controller or LLM provider. Uses plugins/dummy as the reference model. Do NOT use for the settings page and settings model of a plugin (harness-settings).
+description: Create, wire and enable a v2 plugin in the decaf harness (backend services/tools/controllers plus client UI contributions). Use when adding a new capability to the harness as a plugin, deciding where backend and frontend files go, attaching a panel/page to a UI slot, or registering a tool, model, controller or LLM provider. Uses plugins/dummy as the reference model. Do NOT use to turn a plugin on in an application, put a plugin component on a page, or configure another Angular app that uses the plugins (harness-consumer), for the settings page and settings model of a plugin (harness-settings), or to make a component (harness-ui-components).
 ---
 
 # Harness plugin: create and use
@@ -9,6 +9,7 @@ description: Create, wire and enable a v2 plugin in the decaf harness (backend s
 
 **This skill answers: what is a plugin and how does it declare itself?** How to make a component: `harness-ui-components`.
 How to make a settings page: `harness-settings`.
+To use a plugin in an application (turn it on, put its component on a page, configure another Angular app), `harness-consumer`.
 
 A plugin is an npm package under `plugins/<name>/` (workspace) with a
 `package.json#decaf.plugin` manifest. The package owns its whole capability:
