@@ -122,7 +122,8 @@ error.
 The open session adds up to three counters: turns (`ti-brand-speedtest`), input tokens
 (`ti-arrow-up`) and output tokens (`ti-arrow-down`); a zero counter is hidden. Their labels are
 `Turns: N`, `Input: N` and `Output: N` (`Turnos`, `Entrada`, `Saída` in Portuguese); the numeric
-value repeats only when the composer is narrower than 609 px, the width below which the labels no
+value repeats only when the composer's content box is narrower than 723 px (the outer column is
+755 px, since the composer's `px-4` pads 16 px each side), the width below which the labels no
 longer fit on one line with a 24-character branch and counts such as `279.6K`. The full text
 (`Turns: N`, `Input tokens: N`, `Output tokens: N`) stays for screen readers and as the item
 `title`.

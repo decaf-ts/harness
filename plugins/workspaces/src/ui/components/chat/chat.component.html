@@ -100,7 +100,7 @@
         <span
           [class]="theme.footerItem"
           [attr.data-testid]="'workspace-footer-' + counter.id"
-          [attr.title]="'harness.workspace.footer.' + counter.id + 'Title' | translate: { count: counter.label }"
+          [attr.title]="'harness.workspace.footer.' + counter.title | translate: { count: counter.label }"
         >
           <span [class]="theme.footerIcon" aria-hidden="true"><ngx-decaf-icon [name]="counter.icon" [size]="14" /></span>
           <span [class]="theme.footerCounterLabel">{{ 'harness.workspace.footer.' + counter.id | translate: { count: counter.label } }}</span>

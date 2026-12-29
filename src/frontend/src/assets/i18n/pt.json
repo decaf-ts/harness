@@ -380,7 +380,6 @@
       "footer": {
         "branch": "Branch",
         "turns": "Turnos: {count}",
-        "turnsTitle": "Turnos: {count}",
         "input": "Entrada: {count}",
         "inputTitle": "Tokens de entrada: {count}",
         "output": "Saída: {count}",

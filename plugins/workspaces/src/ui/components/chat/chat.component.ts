@@ -256,7 +256,11 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
     ];
     return counters
       .filter((counter) => counter.value > 0)
-      .map((counter) => ({ ...counter, label: formatTokenCount(counter.value) }));
+      .map((counter) => ({
+        ...counter,
+        label: formatTokenCount(counter.value),
+        title: counter.id === "turns" ? "turns" : `${counter.id}Title`,
+      }));
   });
 
   /** Branch-seat entry drawn in place of the footer label while its plugin is active. */

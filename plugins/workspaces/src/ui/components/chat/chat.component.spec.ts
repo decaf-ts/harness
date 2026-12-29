@@ -38,6 +38,7 @@ import { DcfHarnessPanesService } from '../../services/panes.service';
 import { DcfHarnessConversationService } from '../../services/conversation.service';
 import { HARNESS_PANE } from '../../helpers/workspace-pane';
 import { DcfHarnessWorkspacesChatComponent } from './chat.component';
+import { harnessWorkspaceChatTheme } from './theme';
 import { DcfHarnessVoiceMicButtonComponent } from '../../../../../voice/src/ui/components/mic-button/mic-button.component';
 import { fakeBrowser } from '../../../../../voice/src/ui/helpers/fakes';
 import { VOICE_SETTINGS_TRANSPORT, VOICE_TRANSPORT } from '../../../../../voice/src/ui/transport/voice.client';
@@ -1905,19 +1906,31 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
     const load = (lang: string) =>
       JSON.parse(readFileSync(join(process.cwd(), `src/assets/i18n/${lang}.json`), 'utf8')).harness.workspace.footer;
     const en = load('en');
-    expect(en.turns).toBe('Turns: {count}');
-    expect(en.turnsTitle).toBe('Turns: {count}');
-    expect(en.input).toBe('Input: {count}');
-    expect(en.inputTitle).toBe('Input tokens: {count}');
-    expect(en.output).toBe('Output: {count}');
-    expect(en.outputTitle).toBe('Output tokens: {count}');
     const pt = load('pt');
-    expect(pt.turns).toBe('Turnos: {count}');
-    expect(pt.turnsTitle).toBe('Turnos: {count}');
-    expect(pt.input).toBe('Entrada: {count}');
-    expect(pt.inputTitle).toBe('Tokens de entrada: {count}');
-    expect(pt.output).toBe('Saída: {count}');
-    expect(pt.outputTitle).toBe('Tokens de saída: {count}');
+    for (const footer of [en, pt]) {
+      expect(Object.keys(footer).sort()).toEqual(['branch', 'input', 'inputTitle', 'output', 'outputTitle', 'turns']);
+      for (const id of ['turns', 'input', 'output']) {
+        expect(footer[id]).toMatch(/^[^:]+: \{count\}$/);
+        expect(footer[id].toLowerCase()).not.toContain('token');
+      }
+      for (const id of ['input', 'output']) {
+        expect(footer[id + 'Title'].toLowerCase()).toContain('token');
+        expect(footer[id + 'Title'].length).toBeGreaterThan(footer[id].length);
+        expect(footer[id + 'Title']).toContain('{count}');
+      }
+      expect(footer.input).not.toBe(footer.output);
+      expect(footer.inputTitle).not.toBe(footer.outputTitle);
+    }
+    expect(en.input).not.toBe(pt.input);
+    expect(en.output).not.toBe(pt.output);
+    expect(en.inputTitle).not.toBe(pt.inputTitle);
+  });
+
+  it('C35 hides the footer counter labels below the measured one-line width', () => {
+    // Same container-query bound on both slots: below it the values show and the labels stay for screen readers.
+    const bound = (value: string) => /@max-\[(\d+)px\]:/.exec(value)?.[1];
+    expect(bound(harnessWorkspaceChatTheme.footerCounterLabel)).toBe('723');
+    expect(bound(harnessWorkspaceChatTheme.footerCounterValue)).toBe('723');
   });
 
   it('C33 the footer shows the branch seat with git on, the label with git off and nothing without a repository', async () => {
@@ -1935,7 +1948,11 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
       setActivePlugins(['git']);
       fixture.detectChanges();
       expect(root().querySelector('[data-testid="test-branch-seat"]')?.textContent?.trim()).toBe('ws-1');
-      expect(root().querySelector('[data-testid="workspace-footer"] > span.-mx-2 [data-testid="test-branch-seat"]')).not.toBeNull();
+      const seatClasses = fixture.componentInstance.theme.footerSeat.split(/\s+/).filter(Boolean);
+      const seatWrapper = Array.from(root().querySelectorAll('[data-testid="workspace-footer"] > span')).find((el) =>
+        seatClasses.every((name) => el.classList.contains(name))
+      );
+      expect(seatWrapper?.querySelector('[data-testid="test-branch-seat"]')).not.toBeNull();
       expect(root().querySelector('[data-testid="workspace-footer-branch"]')).toBeNull();
 
       conversation.activeSessionId.set('session-running');

@@ -33,10 +33,11 @@ export const harnessWorkspaceChatTheme = {
   footerItem: 'inline-flex min-w-0 items-center gap-1.5',
   footerIcon: 'inline-flex size-3.5 shrink-0 items-center justify-center',
   footerLabel: 'whitespace-nowrap',
-  // Icon and value only when the composer is narrower than 609px, where the labels no longer fit on one line
-  // (24-character branch, 279.6K counts, Portuguese the longest); the label stays for screen readers.
-  footerCounterLabel: '@max-[609px]:sr-only whitespace-nowrap',
-  footerCounterValue: 'hidden whitespace-nowrap @max-[609px]:inline',
+  // Icon and value only when the composer content box is narrower than 723px (755px outer, since the
+  // composer's px-4 pads 16px each side), where the labels no longer fit on one line with a
+  // 24-character branch and counts such as 279.6K; the label stays for screen readers.
+  footerCounterLabel: '@max-[723px]:sr-only whitespace-nowrap',
+  footerCounterValue: 'hidden whitespace-nowrap @max-[723px]:inline',
   footerBranch: 'min-w-0 overflow-hidden whitespace-nowrap',
   // Cancels the branch seat's own px-2 so folder, branch and counters sit the footer gap apart.
   footerSeat: '-mx-2 flex min-w-0 items-center',
