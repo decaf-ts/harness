@@ -26,7 +26,6 @@
       "searchPlaceholder": "Search skills by title…",
       "import": "Import",
       "rescan": "Scan again",
-      "loading": "Scanning…",
       "error": "Failed to load the skills section.",
       "empty": "No skills in the global skills folder.",
       "noMatch": "No skill matches the search.",

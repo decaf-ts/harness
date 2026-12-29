@@ -26,7 +26,6 @@
       "searchPlaceholder": "Pesquisar skills por título…",
       "import": "Importar",
       "rescan": "Escanear de novo",
-      "loading": "Escaneando…",
       "error": "Falha ao carregar a seção de skills.",
       "empty": "Nenhuma skill na pasta global de skills.",
       "noMatch": "Nenhuma skill corresponde à pesquisa.",
