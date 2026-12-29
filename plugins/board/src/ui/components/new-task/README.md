@@ -15,8 +15,8 @@ line) and, when the board has them, an agent, and creates the task through `Harn
 ></ngx-decaf-harness-board-new-task>
 ```
 
-- The window is `ngx-decaf-harness-modal`; its footer (`dcfModalFooter`) is aligned to the right,
-  with Cancel (`fill="outline"`) first and Create task (`color="primary"`) last.
+- The window is `ngx-decaf-harness-modal`; its footer (`dcfModalFooter`, the modal's own row, no
+  class) is aligned to the end, with Cancel (`fill="outline"`) first and Create task (`color="primary"`) last.
 - Fields are the kit pieces `ngx-decaf-label`, `ngx-decaf-input`, `ngx-decaf-text-area` and
   `ngx-decaf-select`, each label linked to its field by a uid-derived id.
 - The criteria travel as the `acceptance` list of the request, one item for each non-empty line.

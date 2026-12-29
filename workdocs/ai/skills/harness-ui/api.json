@@ -850,6 +850,73 @@
     },
     "internal": true
   },
+  "ngx-decaf-harness-board-new-task": {
+    "class": "DcfHarnessBoardNewTaskComponent",
+    "entry": "board",
+    "file": "plugins/board/src/ui/components/new-task/new-task.component.ts",
+    "inputs": {
+      "agents": {
+        "type": "readonly AgentProfileView[]",
+        "default": "[]",
+        "required": false
+      },
+      "className": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "enableDarkMode": {
+        "type": "boolean",
+        "default": "true",
+        "required": false
+      },
+      "locale": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "open": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "refreshing": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "theme": {
+        "type": "Partial<IHarnessBoardNewTaskTheme>",
+        "default": null,
+        "required": false
+      },
+      "uid": {
+        "type": "string",
+        "default": "`dcf-harness-board-new-task-${generateRandomValue()}`",
+        "required": false
+      },
+      "workspaceId": {
+        "type": "string | null",
+        "default": "null",
+        "required": false
+      }
+    },
+    "outputs": {
+      "createdEvent": {
+        "type": "TaskView"
+      },
+      "localeChange": {
+        "type": "string"
+      },
+      "openChange": {
+        "type": "boolean"
+      },
+      "refreshingChange": {
+        "type": "boolean"
+      }
+    },
+    "internal": true
+  },
   "ngx-decaf-harness-board-page": {
     "class": "HarnessBoardPage",
     "entry": "board",
@@ -880,13 +947,72 @@
         "default": "false",
         "required": false
       },
+      "selectedTaskId": {
+        "type": "string | null",
+        "default": "null",
+        "required": false
+      },
       "uid": {
         "type": "string",
         "default": "`dcf-harness-board-page-${generateRandomValue()}`",
         "required": false
+      },
+      "workspaceId": {
+        "type": "string | null",
+        "default": "null",
+        "required": false
       }
     },
     "outputs": {
+      "localeChange": {
+        "type": "string"
+      },
+      "refreshingChange": {
+        "type": "boolean"
+      }
+    },
+    "internal": true
+  },
+  "ngx-decaf-harness-board-views": {
+    "class": "DcfHarnessBoardViewsComponent",
+    "entry": "board",
+    "file": "plugins/board/src/ui/components/orchestration/views.component.ts",
+    "inputs": {
+      "activeIndex": {
+        "type": "number",
+        "default": "0",
+        "required": false
+      },
+      "className": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "enableDarkMode": {
+        "type": "boolean",
+        "default": "true",
+        "required": false
+      },
+      "locale": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "refreshing": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "uid": {
+        "type": "string",
+        "default": "`dcf-harness-board-views-${generateRandomValue()}`",
+        "required": false
+      }
+    },
+    "outputs": {
+      "activeIndexChange": {
+        "type": "number"
+      },
       "localeChange": {
         "type": "string"
       },
@@ -5865,6 +5991,62 @@
     "outputs": {},
     "internal": true
   },
+  "ngx-decaf-harness-git-worktrees": {
+    "class": "DcfHarnessGitWorktreesComponent",
+    "entry": "git",
+    "file": "plugins/git/src/ui/components/worktrees/worktrees.component.ts",
+    "inputs": {
+      "apiBaseUrl": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "apiToken": {
+        "type": "string | undefined",
+        "default": "undefined",
+        "required": false
+      },
+      "className": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "enableDarkMode": {
+        "type": "boolean",
+        "default": "true",
+        "required": false
+      },
+      "locale": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "refreshing": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "transport": {
+        "type": "IGitTransport | undefined",
+        "default": "undefined",
+        "required": false
+      },
+      "uid": {
+        "type": "string",
+        "default": "`dcf-harness-git-worktrees-${generateRandomValue()}`",
+        "required": false
+      }
+    },
+    "outputs": {
+      "localeChange": {
+        "type": "string"
+      },
+      "refreshingChange": {
+        "type": "boolean"
+      }
+    },
+    "internal": true
+  },
   "ngx-decaf-harness-graph-canvas": {
     "class": "GraphCanvas",
     "entry": "projects",
@@ -8739,7 +8921,7 @@
         "required": false
       },
       "total": {
-        "type": "number | undefined",
+        "type": "number",
         "default": null,
         "required": false
       },
@@ -8955,6 +9137,47 @@
       "activeIndexChange": {
         "type": "number"
       },
+      "localeChange": {
+        "type": "string"
+      },
+      "refreshingChange": {
+        "type": "boolean"
+      }
+    },
+    "internal": true
+  },
+  "ngx-decaf-harness-shortcuts": {
+    "class": "DcfHarnessShortcutsComponent",
+    "entry": "core",
+    "file": "plugins/core/src/ui/components/shortcuts/shortcuts.component.ts",
+    "inputs": {
+      "className": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "enableDarkMode": {
+        "type": "boolean",
+        "default": "true",
+        "required": false
+      },
+      "locale": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "refreshing": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "uid": {
+        "type": "string",
+        "default": "`dcf-harness-shortcuts-${generateRandomValue()}`",
+        "required": false
+      }
+    },
+    "outputs": {
       "localeChange": {
         "type": "string"
       },
@@ -9725,6 +9948,14 @@
     "class": "DcfHarnessVoiceModelsComponent",
     "entry": "voice",
     "file": "plugins/voice/src/ui/components/models/models.component.ts",
+    "inputs": {},
+    "outputs": {},
+    "internal": true
+  },
+  "ngx-decaf-harness-voice-panel": {
+    "class": "DcfHarnessVoicePanelComponent",
+    "entry": "voice",
+    "file": "plugins/voice/src/ui/components/panel/panel.component.ts",
     "inputs": {},
     "outputs": {},
     "internal": true
