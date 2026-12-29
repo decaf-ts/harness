@@ -51,7 +51,10 @@ model of for-os | `browser` | `whisper` | `parakeet` | `remote` OpenAI-compatibl
 given to for-os), `endpoint`/`model`/`credential` (remote), `device`, `keywords`,
 `shortcut` (one key,
 `F8` default; Escape stays free to cancel), `shortcutMode` (`toggle` default: press to start and
-press to stop; `hold`: records while the key is held), `whisperModel`, `silenceSeconds`, `noiseGate`,
+press to stop; `hold`: records while the key is held), `desktopDisplay` (`floating` default, or
+`docked`: visible only while recording or with a notice), `desktopOpacity` (`0.2` to `1`, default
+`0.9`), `desktopAlwaysOnTop` (default `true`), `desktopX`/`desktopY` (saved logical place, `null`
+until dragged), `whisperModel`, `silenceSeconds`, `noiseGate`,
 `gpuEnabled`, `gpuVariant`, `gain`, `echoCancellation`, `noiseSuppression`, `autoGainControl`,
 `normalize`. `device` is the name of a microphone as the browser gives it, found again by name in
 each browser; empty, or a name this browser does not have, is the default one.
@@ -110,6 +113,18 @@ the browser (`browser-speech.ts`), started again when it ends on its own (at mos
 is opened on the system default only for the level bars. With no language chosen the recognition
 uses the language of the application. The capture test uses it and
 never writes in the chat. It needs HTTPS or localhost.
+
+## Desktop app (Linux)
+
+In the Linux desktop app (`desktop/`) the plugin also draws the movable microphone orb and its
+panel. The shell reads `{"event":"voice","enabled":…,"shortcut":…,"shortcutMode":…,"display":…,"opacity":…,"alwaysOnTop":…,"x":…,"y":…}` from `desktop/server/start.mjs` (written at start, after each `VoiceSettings` save and when the plugin is turned on or off; it never carries the endpoint, a credential or a text).
+
+- **Orb.** The window `orb` opens on `/desktop/orb.html` (the static page `src/desktop/orb.html`, copied into the built page by `src/frontend/angular.json`): 44 by 44, transparent, never focused, movable by drag (a press that moves over 4 px is a drag and records nothing; a smaller move is a click), with the styles of the DSH widget (`floating`/`docked` display, opacity, always on top). `src/desktop/orb.html` records raw samples with `AudioContext` (no `MediaRecorder`), applies volume, filters and `?locale=`, resamples to 16 kHz mono PCM16 and posts to `POST /voice/transcriptions`; `silenceSeconds` and 600 seconds end a recording. With `resolved: "browser"` it opens no microphone and shows the reason of `fallback`. Without the Tauri bridge the page does nothing.
+- **Panel.** The window `panel` opens on `/desktop/panel` (route with no menu and no header), 320 by 420 near the top right of the main monitor. "Voice capture" opens the voice row and "Settings" opens the settings row. `DcfHarnessVoicePanelComponent` (`src/ui/components/panel/`) reads `GET /voice/settings` and `GET /plugins`, saves each control at once (`PUT /voice/settings`, `POST /plugins/voice/enable|disable`), shows the engine or its fallback reason, saves the five desktop fields and hides 300 ms after it loses focus or on `Escape`. With the plugin off it opens with the switch only and asks no microphone.
+- **Global key and delivery.** While the plugin is on and the session is X11, the shell holds `shortcut` with `global-hotkey` (`orb` gets press and release events, repeats are dropped; a taken key is reported in `voice_state` and the app goes on). `dictation_deliver` is accepted only from the `orb` window: `desktop/src-tauri/src/deliver.rs` cleans the text, writes clipboard and primary selection through one long-lived `arboard` owner, waits 100 ms and sends `Shift+Insert` for terminals or `Ctrl+V` otherwise (`enigo`), selected by the whole `WM_CLASS` of the active window (`desktop/src-tauri/src/linux/session.rs`, `x11rb`). On Wayland it copies only and says so.
+- **Window commands.** Window `orb` alone: `orb_drag_start`, `orb_drag_end`, `orb_resize`, `orb_phase`, `dictation_deliver`. Window `panel` alone: `panel_ready`, `panel_close`, `orb_show`, `voice_state`. Capabilities: `desktop/src-tauri/capabilities/{orb,panel}.json`.
+- **Tray.** The app's single tray has nine items, in English and Portuguese: Show window, Voice capture, Settings, Minimize to tray on close, Quit on close, Show logs, Restart server, Restart, Quit. The close items save `GeneralSettings.closeToTray` and are marked exclusively; the tray never starts a recording.
+- **Tests.** `desktop/tests/orb.spec.ts` (Playwright, false microphone), `desktop/scripts/smoke-microphone.sh all` (Xvfb with the `.deb`, never a real microphone), `npx vitest run tests/unit/desktop`, `src/ui/components/panel/panel.component.spec.ts`.
 
 ## FFmpeg
 
