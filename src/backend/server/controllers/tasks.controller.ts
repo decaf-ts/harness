@@ -270,6 +270,42 @@ export class TaskController {
   }
 
   /**
+   * @description Answer an open question of a task as the person.
+   * @summary Takes an option label and/or free text; at least one is required.
+   * @throws {TaskError} (400) when neither option nor text is given, or the option is not a label.
+   * @throws {TaskTransitionError} (409) when the question was already answered.
+   */
+  @Post(":id/questions/:messageId/answer")
+  async answerQuestion(
+    @Param("id") id: string,
+    @Param("messageId") messageId: string,
+    @Body() body: { option?: string; text?: string }
+  ) {
+    const option = body?.option;
+    const text = body?.text;
+    const hasOption =
+      typeof option === "string" && option.trim().length > 0;
+    const hasText = typeof text === "string" && text.trim().length > 0;
+    if (
+      (option !== undefined && option !== null && typeof option !== "string") ||
+      (text !== undefined && text !== null && typeof text !== "string") ||
+      (!hasOption && !hasText)
+    ) {
+      throw new TaskError("option or text is required");
+    }
+    return flow().answer(
+      id,
+      messageId,
+      {
+        ...(hasOption ? { option } : {}),
+        ...(hasText ? { text } : {}),
+        by: "person",
+      },
+      this.context
+    );
+  }
+
+  /**
    * @description Patch mutable task fields; a changed status goes through the flow.
    */
   @Patch(":id")

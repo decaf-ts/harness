@@ -36,12 +36,13 @@ import type {
 } from "./checks/TaskChecksService";
 import { scrubSensitivePatterns } from "../llm/redaction";
 import type { ToolExecutionContext } from "../tools/Tool";
-import { TaskCycleError, TaskError, TaskTransitionError } from "./errors";
+import { TaskCycleError, TaskError, TaskNotFoundError, TaskTransitionError } from "./errors";
 import { descendantsOf, findCycle } from "./graph";
 import type { TaskPlanInput, TaskService } from "./TaskService";
 import { readStatusLine, readVerdict } from "./statusLine";
 import { reviewPrompt } from "./review";
 import { isProtected } from "./protectedBranches";
+import { mayTalk } from "./talk";
 import type {
   TaskEvidence,
   TaskEvidenceCheck,
@@ -98,6 +99,78 @@ const PRIORITY_ORDER: Record<TaskPriority, number> = {
 
 /** What telling one text to the agent or the lead of a task did. */
 type TellOutcome = "delivered" | "held" | "none";
+
+/** Text of the answer row when the program follows a recommendation after its time. */
+const FOLLOWED_ANSWER = "Nobody answered in time: the recommendation was followed.";
+
+/** One option of a question of a task. */
+export interface TaskQuestionOption {
+  label: string;
+  consequence?: string;
+  estimate?: string;
+}
+
+/**
+ * @description What {@link TaskFlowService.ask} stores as a question of a task
+ * @interface TaskAskRequest
+ * @category Tasks
+ */
+export interface TaskAskRequest {
+  question: string;
+  options?: TaskQuestionOption[];
+  /** One of the option labels. */
+  recommendation?: string;
+  /** `person` or the call name of an agent; absent is who gave the work. */
+  to?: string;
+  /** Minutes before the recommendation is followed; only with a recommendation. */
+  followAfterMinutes?: number;
+}
+
+/**
+ * @description What {@link TaskFlowService.answer} records as the answer of a question
+ * @interface TaskAnswerRequest
+ * @category Tasks
+ */
+export interface TaskAnswerRequest {
+  /** One of the option labels. */
+  option?: string;
+  text?: string;
+  /** `person`, the id of the agent asked, or `program` when its time passed. */
+  by: string;
+}
+
+/** Open question rows of a thread: kind `question` and no answer yet. */
+function openQuestionRows(
+  thread: readonly TaskMessageView[]
+): TaskMessageView[] {
+  return thread.filter(
+    (row) =>
+      row.kind === "question" &&
+      Boolean(row.question) &&
+      row.question!.answer === undefined
+  );
+}
+
+/** The message the asked agent reads: who asks, the question, its options and how to answer. */
+function questionMessageText(title: string, row: TaskMessageView): string {
+  const options = row.question?.options ?? [];
+  const lines = [`The agent of "${title}" asks (question ${row.id}): ${row.text}`];
+  if (options.length > 0) {
+    lines.push("");
+    options.forEach((option, index) => {
+      const head = `${String.fromCharCode(65 + index)}. ${option.label}`;
+      const extra = [option.consequence, option.estimate]
+        .filter((part) => Boolean(part))
+        .join(" · ");
+      lines.push(extra ? `${head} (${extra})` : head);
+    });
+  }
+  if (row.question?.recommendation) {
+    lines.push("", `Recommended: ${row.question.recommendation}`);
+  }
+  lines.push("", "Answer with task_answer.");
+  return lines.join("\n");
+}
 
 /** What one review run read when it began, kept until its verdict arrives. */
 interface PendingReview {
@@ -310,6 +383,10 @@ export class TaskFlowService extends Service {
     { requester: string; tasks: Array<{ id: string; revision: number }> }
   >();
   private flowSettings: TaskFlowSettings = { ...DEFAULT_FLOW_SETTINGS };
+  /** The one timer of the recommendation of a question that waits for its time. */
+  private followTimer?: ReturnType<typeof setTimeout>;
+  /** Set when the flow is stopped: a pending follow pass arms no timer. */
+  private followStopped = false;
 
   /**
    * @description Replace the settings the flow reads
@@ -560,8 +637,9 @@ export class TaskFlowService extends Service {
    * @param {string} taskId - the task.
    * @param {string} text - what the agent reads.
    * @param {string} messageId - id of the durable user message, `task-message-<row id>`.
-   * @param {{ status?: TaskStatus; by?: string }} [order] - status the task takes
-   * (`in_progress` when absent) and who asks (`person`, an agent id or `program`).
+   * @param {{ status?: TaskStatus; by?: string; plain?: true }} [order] - status the task takes
+   * (`in_progress` when absent), who asks (`person`, an agent id or `program`) and `plain`,
+   * which gives the lead the text alone, with no wrapper around it.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @returns {Promise<boolean>} whether it was handed to a run or a lead turn.
    * @category Tasks
@@ -570,7 +648,7 @@ export class TaskFlowService extends Service {
     taskId: string,
     text: string,
     messageId: string,
-    order: { status?: TaskStatus; by?: string } = {},
+    order: { status?: TaskStatus; by?: string; plain?: true } = {},
     ...args: MaybeContextualArg<any>
   ): Promise<boolean> {
     await this.logCtx(args, "tell", true);
@@ -646,7 +724,10 @@ export class TaskFlowService extends Service {
    * `when it starts`; a busy run, a busy lead turn or a closed task leaves the
    * row waiting. A person writing to a task he stopped releases it in one turn
    * with his text first and the rows that waited after it; a message for a task
-   * the person stopped answers `held`. A cancelled task delivers nothing.
+   * the person stopped answers `held`. A cancelled task delivers nothing. A
+   * message of an agent to a task with an open question is refused with
+   * "It waits for an answer: use task_answer."; a message of the person waits
+   * for the answer.
    * @param {string} taskId - the task.
    * @param {{ author: string; text: string }} input - who says it and what.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
@@ -663,6 +744,12 @@ export class TaskFlowService extends Service {
   }> {
     await this.logCtx(args, "message", true);
     const id = String(taskId ?? "");
+    if (
+      input?.author !== "person" &&
+      (await this.hasOpenQuestion(id, ...args))
+    ) {
+      throw new TaskError("It waits for an answer: use task_answer.");
+    }
     const row = await this.deps.tasks.say(
       { taskId: id, kind: "message", author: input.author, text: input.text },
       ...args
@@ -683,6 +770,9 @@ export class TaskFlowService extends Service {
     delivered: "now" | "when its turn ends" | "when it starts" | "held";
   }> {
     const task = await this.deps.tasks.get(taskId, ...args);
+    if (await this.hasOpenQuestion(taskId, ...args)) {
+      return { row, delivered: "when its turn ends" };
+    }
     if (task.holder && this.programHolder(task.holder)) {
       return { row, delivered: "when its turn ends" };
     }
@@ -745,6 +835,860 @@ export class TaskFlowService extends Service {
       row,
       delivered: outcome === "delivered" ? "now" : "when its turn ends",
     };
+  }
+
+  /**
+   * @description Ask for a decision a conversation of a task cannot take alone
+   * @summary Only from a conversation with a `taskId`, or from the lead about its open main
+   * task. Stores a `question` row (`question-<uuid>`) with its options and recommendation,
+   * settles the task `in_review` with `waiting` on the target (keeping its holder), and wakes
+   * an agent target by the path of the wake. A second open question on the task is refused.
+   * @param {string} sessionId - the conversation that asks.
+   * @param {TaskAskRequest} request - the question, its options, recommendation and target.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<{ asked: string; to: string }>} the row id and the resolved target.
+   * @throws {TaskError} (400) when the request or the target is refused.
+   * @throws {TaskTransitionError} (409) when the task cannot take a question.
+   * @category Tasks
+   */
+  async ask(
+    sessionId: string,
+    request: TaskAskRequest,
+    ...args: MaybeContextualArg<any>
+  ): Promise<{ asked: string; to: string }> {
+    await this.logCtx(args, "ask", true);
+    const sessionIdValue = String(sessionId ?? "");
+    const session = await this.deps.sessions.getSession(
+      sessionIdValue,
+      ...args
+    );
+    const settings = this.settings();
+    let task: TaskView | undefined;
+    let callerAgentId: string;
+    let rules: TeamRules | undefined;
+    if (session.taskId) {
+      task = await this.deps.tasks.get(session.taskId, ...args);
+      if (task.status === "done" || task.status === "cancelled") {
+        throw new TaskTransitionError("This task is closed");
+      }
+      callerAgentId =
+        task.agentProfileId ?? session.agentProfileId ?? "program";
+      if (task.teamId && this.deps.hierarchies) {
+        rules = await this.rulesFor(task, ...args);
+        if (!rules) throw new TaskError("The team of this task was deleted");
+      }
+    } else if (session.orchestration) {
+      if (!this.deps.hierarchies) {
+        throw new TaskError("Only an agent of a team may ask");
+      }
+      rules = await this.deps.hierarchies.rulesOf(
+        session.orchestration.teamId,
+        ...args
+      );
+      const tasks = await this.deps.tasks.list({}, ...args);
+      task = tasks.find(
+        (entry) =>
+          !entry.parentId &&
+          entry.sessionId === sessionIdValue &&
+          entry.status !== "done" &&
+          entry.status !== "cancelled"
+      );
+      if (!task) throw new TaskError("There is no open task to ask about");
+      callerAgentId = rules.leadAgentId;
+    } else {
+      throw new TaskError("There is no open task to ask about");
+    }
+    if (!request || typeof request !== "object") {
+      throw new TaskError("A question is required");
+    }
+    const question =
+      typeof request.question === "string" ? request.question.trim() : "";
+    if (!question.length || question.length > 4000) {
+      throw new TaskError("question must be between 1 and 4000 characters");
+    }
+    const rawOptions = request.options === undefined ? [] : request.options;
+    if (!Array.isArray(rawOptions)) {
+      throw new TaskError("options must be a list");
+    }
+    if (rawOptions.length > 6) {
+      throw new TaskError("A question takes at most 6 options");
+    }
+    const options: TaskQuestionOption[] = [];
+    for (const raw of rawOptions) {
+      if (!raw || typeof raw !== "object") {
+        throw new TaskError("Each option must be an object");
+      }
+      const label = typeof raw.label === "string" ? raw.label.trim() : "";
+      if (!label.length || label.length > 240) {
+        throw new TaskError("Each option needs a label");
+      }
+      if (options.some((option) => option.label === label)) {
+        throw new TaskError(`duplicate option label "${label}"`);
+      }
+      if (
+        raw.consequence !== undefined &&
+        typeof raw.consequence !== "string"
+      ) {
+        throw new TaskError("consequence must be a string");
+      }
+      if (raw.estimate !== undefined && typeof raw.estimate !== "string") {
+        throw new TaskError("estimate must be a string");
+      }
+      const consequence =
+        typeof raw.consequence === "string" && raw.consequence.trim().length
+          ? raw.consequence.trim()
+          : undefined;
+      const estimate =
+        typeof raw.estimate === "string" && raw.estimate.trim().length
+          ? raw.estimate.trim()
+          : undefined;
+      options.push({
+        label,
+        ...(consequence ? { consequence } : {}),
+        ...(estimate ? { estimate } : {}),
+      });
+    }
+    let recommendation: string | undefined;
+    if (request.recommendation !== undefined) {
+      if (
+        typeof request.recommendation !== "string" ||
+        !options.some((option) => option.label === request.recommendation)
+      ) {
+        throw new TaskError("recommendation must be one of the labels");
+      }
+      recommendation = request.recommendation;
+    }
+    let followAt: number | undefined;
+    if (request.followAfterMinutes !== undefined) {
+      if (!recommendation) {
+        throw new TaskError("followAfterMinutes needs a recommendation");
+      }
+      const minutes = request.followAfterMinutes;
+      if (
+        typeof minutes !== "number" ||
+        !Number.isInteger(minutes) ||
+        minutes < 5 ||
+        minutes > 1440
+      ) {
+        throw new TaskError("followAfterMinutes must be between 5 and 1440");
+      }
+      followAt = Date.now() + minutes * 60_000;
+    }
+    const thread = await this.deps.tasks.wholeThread(task.id, ...args);
+    const open = openQuestionRows(thread)[0];
+    if (open) throw new TaskError(`Your question ${open.id} still waits`);
+    const profiles =
+      typeof this.deps.profiles.list === "function"
+        ? await this.deps.profiles.list(...args)
+        : [];
+    const callNames = agentCallNames(profiles);
+    const byCallName = new Map<string, string>();
+    for (const [agentId, name] of callNames) byCallName.set(name, agentId);
+    const requester = await this.requesterAgentOf(task, rules, ...args);
+    const requesterAgentId =
+      requester && requester !== callerAgentId ? requester : undefined;
+    let to: string;
+    if (request.to === undefined || request.to === null || request.to === "") {
+      to = requesterAgentId ?? "person";
+    } else if (typeof request.to !== "string") {
+      throw new TaskError("to must be person or the call name of an agent");
+    } else if (request.to === "person") {
+      to = "person";
+    } else {
+      const resolved = byCallName.get(request.to);
+      if (!resolved) throw new TaskError(`Unknown agent: ${request.to}`);
+      to = resolved;
+    }
+    const decision = mayTalk(
+      rules,
+      settings.talk,
+      { agentId: callerAgentId, requesterAgentId },
+      to
+    );
+    if (!decision.allowed) {
+      const labels = decision.targets.map((id) =>
+        id === "person" ? "person" : callNames.get(id) ?? id
+      );
+      throw new TaskError(`You may ask: ${labels.join(", ")}`);
+    }
+    const row = await this.deps.tasks.say(
+      {
+        id: `question-${randomUUID()}`,
+        taskId: task.id,
+        kind: "question",
+        author: callerAgentId,
+        text: question,
+        question: {
+          to,
+          options,
+          ...(recommendation ? { recommendation } : {}),
+          ...(followAt ? { followAt } : {}),
+        },
+      },
+      ...args
+    );
+    await this.deps.tasks.settle(
+      task.id,
+      {
+        status: "in_review",
+        waiting: {
+          on: to === "person" ? "person" : "agent",
+          who: to,
+          why: question.slice(0, 200),
+          messageId: row.id,
+        },
+      },
+      ...args
+    );
+    await this.routeQuestion(task, row, to, false, ...args);
+    if (followAt) this.follow(this.armFollow(...args));
+    return { asked: row.id, to };
+  }
+
+  /**
+   * @description Answer an open question of a task
+   * @summary At least one of `option` or `text`; `option` must be a label. Only the
+   * person or the agent named may answer. Closes the question, stores an `answer` row and
+   * wakes the agent that asked with `Answer to your question "<text>": <answer>` (the lead
+   * alone, with no wrapper). While the agent still works nothing is told and the status
+   * stays; the end of its turn tells it. On a task the person stopped, the person's answer
+   * releases it in one turn with the answer first, and any other answer stays held with the
+   * task blocked and no `messageId`. The row of the program's own answer follows the
+   * recommendation after its time.
+   * @param {string} taskId - the task of the question.
+   * @param {string} messageId - the row of the question.
+   * @param {TaskAnswerRequest} input - what was answered and by whom.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<{ answered: true }>} always true when accepted.
+   * @throws {TaskNotFoundError} (404) when the row is unknown.
+   * @throws {TaskError} (400) for a missing or invalid answer.
+   * @throws {TaskTransitionError} (409) when the question was already answered or by is not allowed.
+   * @category Tasks
+   */
+  async answer(
+    taskId: string,
+    messageId: string,
+    input: TaskAnswerRequest,
+    ...args: MaybeContextualArg<any>
+  ): Promise<{ answered: true }> {
+    await this.logCtx(args, "answer", true);
+    const id = String(taskId ?? "");
+    return this.enqueueTask(id, () =>
+      this.answerNow(id, String(messageId ?? ""), input, ...args)
+    );
+  }
+
+  /** The body of {@link TaskFlowService.answer}, already in the queue of the task. */
+  private async answerNow(
+    taskId: string,
+    messageId: string,
+    input: TaskAnswerRequest,
+    ...args: MaybeContextualArg<any>
+  ): Promise<{ answered: true }> {
+    const task = await this.deps.tasks.get(taskId, ...args);
+    const thread = await this.deps.tasks.wholeThread(taskId, ...args);
+    const questionRow = thread.find((row) => row.id === messageId);
+    if (!questionRow) {
+      throw new TaskNotFoundError(
+        `Task message "${messageId}" was not found`
+      );
+    }
+    if (questionRow.kind !== "question" || !questionRow.question) {
+      throw new TaskError(`Task message "${messageId}" is not a question`);
+    }
+    if (questionRow.question.answer !== undefined) {
+      throw new TaskTransitionError(
+        `Task message "${messageId}" was already answered`
+      );
+    }
+    const by = typeof input?.by === "string" ? input.by.trim() : "";
+    if (!by) throw new TaskError("by is required");
+    const question = questionRow.question;
+    if (by !== "person" && by !== "program" && question.to !== by) {
+      throw new TaskTransitionError(
+        "Only the agent asked or the person may answer this question"
+      );
+    }
+    const option =
+      typeof input?.option === "string" && input.option.trim().length
+        ? input.option.trim()
+        : undefined;
+    const text =
+      typeof input?.text === "string" && input.text.trim().length
+        ? input.text
+        : undefined;
+    if (!option && !text) {
+      throw new TaskError("option or text is required");
+    }
+    if (option && !question.options.some((entry) => entry.label === option)) {
+      throw new TaskError("option must be one of the labels of the question");
+    }
+    if (text && text.length > 20000) {
+      throw new TaskError("text must be at most 20000 characters");
+    }
+    const value =
+      by === "program"
+        ? option ?? text!
+        : option && text
+          ? `${option}\n\n${text}`
+          : (option ?? text)!;
+    await this.deps.tasks.closeQuestion(
+      messageId,
+      { answer: value, answeredBy: by },
+      ...args
+    );
+    const answerRow = await this.deps.tasks.say(
+      {
+        taskId,
+        kind: "answer",
+        author: by,
+        text: by === "program" ? FOLLOWED_ANSWER : value,
+        facts: {
+          question: messageId,
+          ...(option && by !== "program" ? { option } : {}),
+        },
+      },
+      ...args
+    );
+    const leadMain =
+      !task.runId && task.sessionId
+        ? await this.isLeadMain(task, ...args)
+        : false;
+    const order = {
+      status: "in_progress" as TaskStatus,
+      by,
+      ...(leadMain ? { plain: true as const } : {}),
+    };
+    const messageIdForAnswer = `task-message-${answerRow.id}`;
+    if (task.stoppedBy === "person") {
+      if (by === "person") {
+        const fresh = await this.deps.tasks.get(taskId, ...args);
+        const waiting = await this.waitingMessages(fresh, ...args);
+        const others = waiting.filter((row) => row.id !== answerRow.id);
+        const first = `Answer to your question "${questionRow.text}": ${value}`;
+        const answerText = await this.releaseFirstText(
+          first,
+          others,
+          ...args
+        );
+        await this.tellNow(
+          taskId,
+          answerText,
+          messageIdForAnswer,
+          { status: "in_progress", by: "person", ...(leadMain ? { plain: true as const } : {}) },
+          ...args
+        );
+      } else {
+        await this.deps.tasks.settle(
+          taskId,
+          {
+            waiting: {
+              on: "person",
+              who: "person",
+              why: task.waiting?.why ?? "Stopped by the person",
+            },
+          },
+          ...args
+        );
+      }
+      return { answered: true };
+    }
+    const working = task.runId
+      ? await this.runActive(task, ...args)
+      : leadMain && task.sessionId
+        ? Boolean(this.deps.sessions.isTurnRunning?.(task.sessionId))
+        : false;
+    if (working) return { answered: true };
+    await this.deps.tasks.settle(
+      taskId,
+      { status: "in_progress", waiting: null },
+      ...args
+    );
+    const tell = `Answer to your question "${questionRow.text}": ${value}`;
+    await this.tellNow(
+      taskId,
+      tell,
+      messageIdForAnswer,
+      order,
+      ...args
+    );
+    this.follow(this.armFollow(...args));
+    return { answered: true };
+  }
+
+  /** The requester's agent of a task, when the request came from an agent conversation. */
+  private async requesterAgentOf(
+    task: TaskView,
+    rules: TeamRules | undefined,
+    ...args: MaybeContextualArg<any>
+  ): Promise<string | undefined> {
+    if (!task.requesterSessionId) return undefined;
+    const session = await this.sessionOf(task.requesterSessionId, ...args);
+    if (!session) return undefined;
+    return session.orchestration
+      ? rules?.leadAgentId ?? session.agentProfileId
+      : session.agentProfileId;
+  }
+
+  /** The task at the top of the parent chain of one task. */
+  private mainRootOf(
+    tasks: readonly TaskView[],
+    task: TaskView
+  ): TaskView {
+    const byId = new Map(tasks.map((entry) => [entry.id, entry]));
+    let current = byId.get(task.id) ?? task;
+    const seen = new Set<string>();
+    while (current.parentId && byId.has(current.parentId) && !seen.has(current.id)) {
+      seen.add(current.id);
+      current = byId.get(current.parentId)!;
+    }
+    return current;
+  }
+
+  /** Every open question row of the given tasks. */
+  private async openQuestionsByTask(
+    tasks: readonly TaskView[],
+    ...args: MaybeContextualArg<any>
+  ): Promise<Array<{ task: TaskView; row: TaskMessageView }>> {
+    const out: Array<{ task: TaskView; row: TaskMessageView }> = [];
+    for (const task of tasks) {
+      if (task.status === "done" || task.status === "cancelled") continue;
+      const thread = await this.deps.tasks
+        .wholeThread(task.id, ...args)
+        .catch(() => []);
+      for (const row of openQuestionRows(thread)) out.push({ task, row });
+    }
+    return out;
+  }
+
+  /**
+   * Wakes who must answer a question to an agent: the lead, or the agent of an
+   * `in_progress` task of the same main task. At rest it is woken at once; at work
+   * it waits for the end of its turn. With no such task the question goes to who
+   * gave the work, and a row of `status` says so.
+   */
+  private async routeQuestion(
+    task: TaskView,
+    row: TaskMessageView,
+    target: string,
+    fromRequester: boolean,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    if (target === "person") return;
+    const tasks = await this.deps.tasks.list({}, ...args);
+    const root = this.mainRootOf(tasks, task);
+    const rules =
+      task.teamId && this.deps.hierarchies
+        ? await this.rulesFor(task, ...args)
+        : undefined;
+    if (rules && target === rules.leadAgentId && root.sessionId) {
+      const leadSession = await this.sessionOf(root.sessionId, ...args);
+      if (leadSession?.orchestration) {
+        await this.deliverQuestionToLead(
+          task,
+          row,
+          root.sessionId,
+          rules.leadAgentId,
+          ...args
+        );
+        return;
+      }
+    }
+    const targetTask = rules?.leadAgentId === target
+      ? undefined
+      : tasks.find(
+          (entry) =>
+            entry.id !== task.id &&
+            entry.agentProfileId === target &&
+            entry.status === "in_progress" &&
+            Boolean(entry.runId) &&
+            this.mainRootOf(tasks, entry).id === root.id
+        );
+    if (!targetTask) {
+      const requester = await this.requesterAgentOf(task, rules, ...args);
+      const next =
+        requester && requester !== row.author && requester !== target
+          ? requester
+          : "person";
+      if (fromRequester || next === target) {
+        await this.redirectQuestionTo(
+          task,
+          row,
+          "person",
+          "The agent has no task at work: the question goes to the person",
+          ...args
+        );
+        return;
+      }
+      const profiles =
+        typeof this.deps.profiles.list === "function"
+          ? await this.deps.profiles.list(...args)
+          : [];
+      const callNames = agentCallNames(profiles);
+      const label = next === "person" ? "person" : callNames.get(next) ?? next;
+      const updated = await this.redirectQuestionTo(
+        task,
+        row,
+        next,
+        `The agent is not at work: the question goes to ${label}`,
+        ...args
+      );
+      await this.routeQuestion(task, updated, next, true, ...args);
+      return;
+    }
+    const active = await this.runActive(targetTask, ...args);
+    if (active) return;
+    const askedId = `${row.id}-asked`;
+    const history = targetTask.sessionId
+      ? await this.historyOf(targetTask.sessionId, ...args).catch(() => [])
+      : [];
+    const asked = history.some(
+      (event) =>
+        event.type === "user/message" && event.payload?.id === askedId
+    );
+    if (asked) {
+      await this.redirectQuestionTo(
+        task,
+        row,
+        "person",
+        "The agent did not answer: the question goes to the person",
+        ...args
+      );
+      return;
+    }
+    const outcome = await this.enqueueTask(targetTask.id, () =>
+      this.tellNow(
+        targetTask.id,
+        questionMessageText(task.title, row),
+        askedId,
+        { status: "in_progress", by: "program" },
+        ...args
+      )
+    );
+    if (outcome === "delivered" || fromRequester) return;
+    const requester = await this.requesterAgentOf(task, rules, ...args);
+    const next =
+      requester && requester !== row.author && requester !== target
+        ? requester
+        : "person";
+    const profiles =
+      typeof this.deps.profiles.list === "function"
+        ? await this.deps.profiles.list(...args)
+        : [];
+    const callNames = agentCallNames(profiles);
+    const label = next === "person" ? "person" : callNames.get(next) ?? next;
+    const updated = await this.redirectQuestionTo(
+      task,
+      row,
+      next,
+      `The agent cannot answer: the question goes to ${label}`,
+      ...args
+    );
+    await this.routeQuestion(task, updated, next, true, ...args);
+  }
+
+  /** Starts a lead turn with the question message when the lead rests; at work it waits for the turn end. */
+  private async deliverQuestionToLead(
+    task: TaskView,
+    row: TaskMessageView,
+    leadSessionId: string,
+    leadAgentId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    if (this.deps.sessions.isTurnRunning?.(leadSessionId)) return;
+    const askedId = `${row.id}-asked`;
+    await startLeadTurn(
+      this.deps,
+      leadSessionId,
+      questionMessageText(task.title, row),
+      askedId,
+      { kind: "task", taskId: task.id },
+      {
+        inputGuard: async () => {
+          const thread = await this.deps.tasks
+            .wholeThread(task.id, ...args)
+            .catch(() => []);
+          const current = thread.find((entry) => entry.id === row.id);
+          return Boolean(
+            current?.question &&
+              current.question.answer === undefined &&
+              current.question.to === leadAgentId
+          );
+        },
+      },
+      ...args
+    );
+  }
+
+  /** Changes where an open question waits and says so in a status row. */
+  private async redirectQuestionTo(
+    task: TaskView,
+    row: TaskMessageView,
+    to: string,
+    why: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskMessageView> {
+    const updated = await this.deps.tasks.redirectQuestion(
+      row.id,
+      to,
+      ...args
+    );
+    await this.deps.tasks.settle(
+      task.id,
+      {
+        waiting: {
+          on: to === "person" ? "person" : "agent",
+          who: to,
+          why: row.text.slice(0, 200),
+          messageId: row.id,
+        },
+      },
+      ...args
+    );
+    await this.deps.tasks.say(
+      {
+        taskId: task.id,
+        kind: "status",
+        author: "program",
+        text: why,
+      },
+      ...args
+    );
+    return updated;
+  }
+
+  /** Questions addressed to the lead of a resting lead conversation: deliver one or pass it to the person. */
+  private async leadQuestions(
+    session: Session,
+    requester: string,
+    above: TaskView | undefined,
+    tasks: readonly TaskView[],
+    ...args: MaybeContextualArg<any>
+  ): Promise<boolean> {
+    if (!session?.orchestration || !above || !this.deps.hierarchies) {
+      return false;
+    }
+    if (this.deps.sessions.isTurnRunning?.(requester)) return false;
+    let rules: TeamRules;
+    try {
+      rules = await this.deps.hierarchies.rulesOf(
+        session.orchestration.teamId,
+        ...args
+      );
+    } catch {
+      return false;
+    }
+    const leadId = rules.leadAgentId;
+    const root = this.mainRootOf(tasks, above);
+    const entries = await this.openQuestionsByTask(
+      tasks.filter((entry) => this.mainRootOf(tasks, entry).id === root.id),
+      ...args
+    );
+    const history = await this.historyOf(requester, ...args);
+    const stored = new Set<string>();
+    for (const event of history) {
+      if (
+        event.type === "user/message" &&
+        typeof event.payload?.id === "string"
+      ) {
+        stored.add(event.payload.id);
+      }
+    }
+    for (const entry of entries) {
+      if (entry.row.question?.to !== leadId) continue;
+      const askedId = `${entry.row.id}-asked`;
+      if (!stored.has(askedId)) {
+        await startLeadTurn(
+          this.deps,
+          requester,
+          questionMessageText(entry.task.title, entry.row),
+          askedId,
+          { kind: "task", taskId: entry.task.id },
+          {
+            inputGuard: async () => {
+              const thread = await this.deps.tasks
+                .wholeThread(entry.task.id, ...args)
+                .catch(() => []);
+              const current = thread.find(
+                (row) => row.id === entry.row.id
+              );
+              return Boolean(
+                current?.question &&
+                  current.question.answer === undefined &&
+                  current.question.to === leadId
+              );
+            },
+          },
+          ...args
+        );
+        return true;
+      }
+      await this.redirectQuestionTo(
+        entry.task,
+        entry.row,
+        "person",
+        "The agent did not answer: the question goes to the person",
+        ...args
+      );
+      return true;
+    }
+    return false;
+  }
+
+  /**
+   * Questions addressed to the agent of a task whose turn ended: delivers one not yet
+   * read (true, so its end stops there) or passes one already read to the person.
+   */
+  private async answerQuestionsAtEnd(
+    task: TaskView,
+    ...args: MaybeContextualArg<any>
+  ): Promise<boolean> {
+    if (!task.agentProfileId || !task.sessionId) return false;
+    const tasks = await this.deps.tasks.list({}, ...args);
+    const root = this.mainRootOf(tasks, task);
+    const entries = await this.openQuestionsByTask(
+      tasks.filter((entry) => this.mainRootOf(tasks, entry).id === root.id),
+      ...args
+    );
+    if (!entries.length) return false;
+    const history = await this.historyOf(task.sessionId, ...args).catch(
+      () => []
+    );
+    const stored = new Set<string>();
+    for (const event of history) {
+      if (
+        event.type === "user/message" &&
+        typeof event.payload?.id === "string"
+      ) {
+        stored.add(event.payload.id);
+      }
+    }
+    for (const entry of entries) {
+      if (entry.row.question?.to !== task.agentProfileId) continue;
+      const askedId = `${entry.row.id}-asked`;
+      if (!stored.has(askedId)) {
+        const outcome = await this.tellNow(
+          task.id,
+          questionMessageText(entry.task.title, entry.row),
+          askedId,
+          { status: "in_progress", by: "program" },
+          ...args
+        );
+        if (outcome === "delivered") return true;
+        continue;
+      }
+      await this.redirectQuestionTo(
+        entry.task,
+        entry.row,
+        "person",
+        "The agent did not answer: the question goes to the person",
+        ...args
+      );
+    }
+    return false;
+  }
+
+  /**
+   * Arms the one timer of the nearest recommendation to follow; reads the open
+   * questions of the thread rows again, so a restart recovers what was due.
+   */
+  private async armFollow(
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    if (this.followStopped) return;
+    let tasks: TaskView[];
+    try {
+      tasks = await this.deps.tasks.list({}, ...args);
+    } catch {
+      return;
+    }
+    let nearest: number | undefined;
+    for (const entry of await this.openQuestionsByTask(tasks, ...args)) {
+      const at = entry.row.question?.followAt;
+      if (
+        typeof at === "number" &&
+        entry.row.question?.recommendation &&
+        (nearest === undefined || at < nearest)
+      ) {
+        nearest = at;
+      }
+    }
+    if (this.followTimer) {
+      clearTimeout(this.followTimer);
+      this.followTimer = undefined;
+    }
+    if (nearest === undefined || this.followStopped) return;
+    const delay = Math.max(0, nearest - Date.now());
+    const timer = setTimeout(() => {
+      if (this.followTimer === timer) this.followTimer = undefined;
+      this.follow(this.runFollow(...args));
+    }, delay);
+    if (typeof (timer as { unref?: () => void }).unref === "function") {
+      (timer as unknown as { unref: () => void }).unref();
+    }
+    this.followTimer = timer;
+  }
+
+  /** Follows the recommendation of every open question whose time came. */
+  private async runFollow(
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    if (this.followStopped) return;
+    let tasks: TaskView[];
+    try {
+      tasks = await this.deps.tasks.list({}, ...args);
+    } catch {
+      return;
+    }
+    const now = Date.now();
+    for (const entry of await this.openQuestionsByTask(tasks, ...args)) {
+      const at = entry.row.question?.followAt;
+      const recommendation = entry.row.question?.recommendation;
+      if (typeof at !== "number" || at > now || !recommendation) continue;
+      try {
+        await this.answer(
+          entry.task.id,
+          entry.row.id,
+          { option: recommendation, by: "program" },
+          ...args
+        );
+      } catch (error: unknown) {
+        if (!(error instanceof TaskTransitionError)) throw error;
+      }
+    }
+    await this.armFollow(...args);
+  }
+
+  /** The text that releases a stopped agent: one first line, then what waited. */
+  private async releaseFirstText(
+    first: string,
+    waiting: readonly TaskMessageView[],
+    ...args: MaybeContextualArg<any>
+  ): Promise<string> {
+    if (!waiting.length) return first;
+    const names = await this.profileNameMap(...args);
+    const line = (row: TaskMessageView, text: string): string => {
+      const label =
+        WAITED_LABELS[row.kind] ??
+        (row.author === "person"
+          ? "From the person"
+          : `From ${names.get(row.author) ?? row.author}`);
+      return `- ${label}: ${text}`;
+    };
+    const compose = (texts: readonly string[]): string =>
+      [
+        first,
+        "",
+        "This waited for you while you were stopped, in the order it was said:",
+        ...waiting.map((row, index) => line(row, texts[index])),
+      ].join("\n");
+    let texts = waiting.map((row) => row.text);
+    let whole = compose(texts);
+    if (whole.length > 200_000) {
+      texts = texts.map((text) => `(cut)\n${text.slice(-10_000)}`);
+      whole = compose(texts);
+    }
+    return whole;
   }
 
   /**
@@ -1131,7 +2075,8 @@ export class TaskFlowService extends Service {
     if (
       isLead &&
       parentTask &&
-      (parentTask.status === "in_review" || parentTask.status === "blocked")
+      (parentTask.status === "in_review" || parentTask.status === "blocked") &&
+      !(await this.hasOpenQuestion(parentTask.id, ...args))
     ) {
       try {
         await this.deps.tasks.settle(
@@ -1326,7 +2271,19 @@ export class TaskFlowService extends Service {
     this.reviews.clear();
     this.pendingWakes.clear();
     this.checkAborts.clear();
+    this.followStopped = false;
+    if (this.followTimer) {
+      clearTimeout(this.followTimer);
+      this.followTimer = undefined;
+    }
     const stops: Array<() => void> = [];
+    stops.push(() => {
+      this.followStopped = true;
+      if (this.followTimer) {
+        clearTimeout(this.followTimer);
+        this.followTimer = undefined;
+      }
+    });
     stops.push(() => {
       for (const controller of this.checkAborts.values()) controller.abort();
       this.checkAborts.clear();
@@ -1410,7 +2367,13 @@ export class TaskFlowService extends Service {
       );
     }
     log.info("Initialized task flow");
+    this.follow(this.armFollow(...args));
     return () => {
+      this.followStopped = true;
+      if (this.followTimer) {
+        clearTimeout(this.followTimer);
+        this.followTimer = undefined;
+      }
       while (stops.length) stops.pop()!();
     };
   }
@@ -2996,7 +3959,17 @@ export class TaskFlowService extends Service {
       const { log } = (await this.logCtx(args, "ended", true)).for(this.ended);
       log.error("Could not store the report of a task run", error);
     }
-    if (task.status !== "in_progress") return;
+    if (openQuestionRows(thread).length > 0) {
+      if (task.status !== "done" && task.status !== "cancelled") {
+        try {
+          await this.deps.tasks.settle(taskId, { holder: null }, ...args);
+        } catch (error: unknown) {
+          if (!(error instanceof TaskTransitionError)) throw error;
+        }
+      }
+      return;
+    }
+    if (task.status !== "in_progress" && task.status !== "in_review") return;
     let rules: TeamRules | undefined;
     if (task.teamId && this.deps.hierarchies) {
       rules = await this.rulesFor(task, ...args);
@@ -3005,6 +3978,7 @@ export class TaskFlowService extends Service {
         return;
       }
     }
+    if (await this.answerQuestionsAtEnd(task, ...args)) return;
     const stoppedByPerson =
       task.stoppedBy === "person" ||
       (view.status === "cancelled" &&
@@ -3021,6 +3995,7 @@ export class TaskFlowService extends Service {
       await this.tellNow(taskId, text, messageId, {}, ...args);
       return;
     }
+    if (task.status !== "in_progress") return;
     if (view.status === "done") {
       const subtasks = await this.subtasksOf(task, ...args);
       if (
@@ -3043,8 +4018,12 @@ export class TaskFlowService extends Service {
         await this.finished(task, view.content ?? "", {}, ...args);
         return;
       }
-      if (ending.status === "blocked" || ending.status === "question") {
+      if (ending.status === "blocked") {
         await this.endedWaiting(task, ending, rules, ...args);
+        return;
+      }
+      if (ending.status === "question") {
+        await this.questionFromEnd(task, ending.reason, rules, ...args);
         return;
       }
       if (!this.missingAsked.has(view.runId)) {
@@ -3087,6 +4066,17 @@ export class TaskFlowService extends Service {
     await this.failed(task, view.error ?? "The run stopped", rules, {}, ...args);
   }
 
+  /** Whether the task has a question without an answer. */
+  private async hasOpenQuestion(
+    taskId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<boolean> {
+    const thread = await this.deps.tasks
+      .wholeThread(taskId, ...args)
+      .catch(() => []);
+    return openQuestionRows(thread).length > 0;
+  }
+
   /** The stored messages that wait for the agent of a task. */
   private async waitingMessages(
     task: TaskView,
@@ -3123,52 +4113,71 @@ export class TaskFlowService extends Service {
     return descendantsOf(tasks, task.id);
   }
 
-  /** Settles a task that ended with a `blocked` or `question` status line. */
-  private async endedWaiting(
+  /**
+   * A question made by a `STATUS: QUESTION` line with no question asked yet: a
+   * `question` row goes to who gave the work (or to the person), the task waits
+   * `in_review` with its holder freed, and an agent target is woken.
+   */
+  private async questionFromEnd(
     task: TaskView,
-    ending: { status: string; reason: string },
+    reason: string,
     rules: TeamRules | undefined,
     ...args: MaybeContextualArg<any>
   ): Promise<void> {
-    if (task.requesterSessionId) {
-      if (ending.status === "question") {
-        const requester = await this.sessionOf(task.requesterSessionId, ...args);
-        const who =
-          requester?.agentProfileId ?? rules?.leadAgentId ?? "person";
-        await this.deps.tasks.settle(
-          task.id,
-          {
-            status: "in_review",
-            holder: null,
-            waiting: { on: "agent", who, why: ending.reason },
-            notice: "due",
-          },
-          ...args
-        );
-      } else {
-        await this.deps.tasks.settle(
-          task.id,
-          {
-            status: "blocked",
-            holder: null,
-            waiting: { on: "external", who: "person", why: ending.reason },
-            notice: "due",
-          },
-          ...args
-        );
-      }
-      return;
-    }
-    const waiting: TaskWaiting =
-      ending.status === "blocked"
-        ? { on: "external", who: "person", why: ending.reason }
-        : { on: "person", who: "person", why: ending.reason };
+    const requester = await this.requesterAgentOf(task, rules, ...args);
+    const to =
+      requester && requester !== task.agentProfileId ? requester : "person";
+    const question =
+      typeof reason === "string" && reason.trim().length
+        ? reason.trim()
+        : "Question";
+    const row = await this.deps.tasks.say(
+      {
+        id: `question-${randomUUID()}`,
+        taskId: task.id,
+        kind: "question",
+        author: task.agentProfileId ?? "program",
+        text: question,
+        question: { to, options: [] },
+      },
+      ...args
+    );
     await this.deps.tasks.settle(
       task.id,
       {
-        status: ending.status === "blocked" ? "blocked" : "in_review",
+        status: "in_review",
+        holder: null,
+        waiting: {
+          on: to === "person" ? "person" : "agent",
+          who: to,
+          why: question.slice(0, 200),
+          messageId: row.id,
+        },
+      },
+      ...args
+    );
+    await this.routeQuestion(task, row, to, false, ...args);
+  }
+
+  /** Settles a task that ended with a `blocked` status line. */
+  private async endedWaiting(
+    task: TaskView,
+    ending: { status: string; reason: string },
+    _rules: TeamRules | undefined,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const waiting: TaskWaiting = {
+      on: "external",
+      who: "person",
+      why: ending.reason,
+    };
+    await this.deps.tasks.settle(
+      task.id,
+      {
+        status: "blocked",
         holder: null,
         waiting,
+        ...(task.requesterSessionId ? { notice: "due" as const } : {}),
       },
       ...args
     );
@@ -4996,6 +6005,16 @@ export class TaskFlowService extends Service {
     if (!session.orchestration && !session.taskId) return;
     const tasks = await this.deps.tasks.list({}, ...args);
     const above = this.requesterTask(session, requester, tasks);
+    if (session.orchestration) {
+      const answered = await this.leadQuestions(
+        session,
+        requester,
+        above,
+        tasks,
+        ...args
+      );
+      if (answered) return;
+    }
     const due = tasks.filter(
       (task) => task.requesterSessionId === requester && task.notice === "due"
     );
@@ -5161,7 +6180,9 @@ export class TaskFlowService extends Service {
       if (isBusyError(error)) return;
       throw error;
     }
-    await this.settleStarted(above.id, "in_progress", ...args);
+    if (!(await this.hasOpenQuestion(above.id, ...args))) {
+      await this.settleStarted(above.id, "in_progress", ...args);
+    }
     await this.markStoppedTold(stopped, ...args);
   }
 
@@ -5276,6 +6297,7 @@ export class TaskFlowService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<void> {
     if (!main || main.status !== "in_progress") return;
+    if (await this.hasOpenQuestion(main.id, ...args)) return;
     if (this.deps.sessions.isTurnRunning?.(requester)) return;
     const subtasks = descendantsOf(tasks, main.id);
     if (subtasks.length === 0) return;
@@ -5342,7 +6364,7 @@ export class TaskFlowService extends Service {
     taskId: string,
     text: string,
     messageId: string,
-    order: { status?: TaskStatus; by?: string } = {},
+    order: { status?: TaskStatus; by?: string; plain?: true } = {},
     ...args: MaybeContextualArg<any>
   ): Promise<TellOutcome> {
     return runWithDeviceOrigin(false, async () => {
@@ -5389,7 +6411,9 @@ export class TaskFlowService extends Service {
         ) {
           return "none";
         }
-        const content = `The task "${task.title}" needs more work:\n\n${text}\n\nAdd a subtask that solves it with task_plan.`;
+        const content = order.plain
+          ? text
+          : `The task "${task.title}" needs more work:\n\n${text}\n\nAdd a subtask that solves it with task_plan.`;
         const outcome = await startLeadTurn(
           this.deps,
           task.sessionId,
@@ -5409,7 +6433,9 @@ export class TaskFlowService extends Service {
             },
             onCommitted: async ({ fallback }) => {
               if (!fallback) {
-                await this.settleStarted(taskId, status, ...args);
+                if (!(await this.hasOpenQuestion(taskId, ...args))) {
+                  await this.settleStarted(taskId, status, ...args);
+                }
               }
             },
           },
@@ -5474,7 +6500,9 @@ export class TaskFlowService extends Service {
       return "none";
     }
     if (continued && continued.status !== "running") return "none";
-    await this.settleStarted(task.id, status, ...args);
+    if (!(await this.hasOpenQuestion(task.id, ...args))) {
+      await this.settleStarted(task.id, status, ...args);
+    }
     return "delivered";
   }
 
@@ -5834,6 +6862,20 @@ export class TaskFlowService extends Service {
     }
     if (task.runId) {
       await this.cancelRun(task.runId, order.reason, ...args);
+    }
+    const openQuestions = openQuestionRows(
+      await this.deps.tasks.wholeThread(taskId, ...args).catch(() => [])
+    );
+    for (const question of openQuestions) {
+      try {
+        await this.deps.tasks.closeQuestion(
+          question.id,
+          { answer: "Cancelled", answeredBy: "cancelled" },
+          ...args
+        );
+      } catch (error: unknown) {
+        if (!(error instanceof TaskTransitionError)) throw error;
+      }
     }
     const due = !options.silent && Boolean(task.requesterSessionId);
     const cancelled = await this.deps.tasks.settle(

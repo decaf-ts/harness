@@ -96,8 +96,10 @@ function copyDefinition(
  * receives the text of the reviewer (its instructions, the `review` phase, its
  * place and the rules of the team), the skills of that phase and none of the
  * `task_*`, `subagent_*` or `team_*` tools; a review of a card with no team
- * receives none of that text. A team that is gone leaves no
- * text and no `task_*` tool.
+ * receives none of that text. A card with no team receives `task_ask` and asks
+ * the person only. A team conversation receives `task_ask` and, when
+ * `task_plan` is offered or `talk` is `team`, `task_answer`. A team that is
+ * gone leaves no text and no `task_*` tool.
  * @param {EventBus} bus - the event bus.
  * @param {TeamTurnDependencies} deps - sessions, flow, hierarchies, profiles and tools.
  * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
@@ -194,6 +196,11 @@ export function registerTeamTurn(
             ...payload,
             assembly: { ...payload.assembly, sections, tools: filtered, system },
           });
+        }
+        // A card with no team asks the person only.
+        if (task) {
+          const askDefinition = copyDefinition(deps.tools, "task_ask", ...args);
+          if (askDefinition) filtered.push(askDefinition);
         }
         const workspaceId = session.workspaceId ?? task?.workspaceId;
         const workspaceTitle = workspaceId
@@ -388,6 +395,16 @@ export function registerTeamTurn(
         for (const name of TASK_TOOL_NAMES) {
           const definition = copyDefinition(deps.tools, name, ...args);
           if (definition) nextTools.push(definition);
+        }
+        const askDefinition = copyDefinition(deps.tools, "task_ask", ...args);
+        if (askDefinition) nextTools.push(askDefinition);
+        if (underIds.length > 0 || settings.talk === "team") {
+          const answerDefinition = copyDefinition(
+            deps.tools,
+            "task_answer",
+            ...args
+          );
+          if (answerDefinition) nextTools.push(answerDefinition);
         }
       }
       if (!review && underIds.length > 0) {

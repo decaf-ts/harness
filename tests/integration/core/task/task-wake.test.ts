@@ -748,17 +748,21 @@ describe("TaskFlowService wake over RAM", () => {
     await drain(flow);
     const calls = agents.forSession(session.sessionId);
     expect(calls).toHaveLength(1);
+    const rowId = calls[0].content.match(/\(question ([^)]+)\)/)?.[1];
+    expect(rowId, calls[0].content).toMatch(/^question-/);
+    expect(calls[0].id).toBe(`${rowId}-asked`);
     expect(calls[0].content).toContain(
-      `- Curious task [${first.id}]: QUESTION - Which database?`
+      `The agent of "Curious task" asks (question ${rowId}): Which database?`
     );
-    expect(calls[0].content).toContain("1 task(s) still work.");
+    const thread = await unit.tasks.wholeThread(first.id);
+    const row = thread.find((entry) => entry.id === rowId);
+    expect(row?.kind).toBe("question");
+    expect(row?.text).toBe("Which database?");
+    expect(row?.question?.options).toEqual([]);
     const question = await unit.tasks.get(first.id);
     expect(question.status).toBe("in_review");
-    expect(question.waiting).toEqual({
-      on: "agent",
-      who: lead.id,
-      why: "Which database?",
-    });
+    expect(question.waiting?.who).toBe("person");
+    expect(question.waiting?.messageId).toBe(rowId);
   });
 
   it("cancelling the task above wakes nobody", async () => {

@@ -1680,6 +1680,47 @@ export class TaskService extends Service {
   }
 
   /**
+   * @description Changes the `to` of one question row while it has no answer
+   * @summary Used when a question addressed to an agent must go to who gave the work,
+   * or to the person once the agent it was addressed to saw it and did not answer.
+   * @param {string} messageId - row of the thread.
+   * @param {string} to - `person` or the agent profile id it goes to now.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<TaskMessageView>} the updated row.
+   * @throws {TaskNotFoundError} when the row is unknown.
+   * @throws {TaskError} when the row is not a question.
+   * @throws {TaskTransitionError} (409) when the question was already answered.
+   */
+  async redirectQuestion(
+    messageId: string,
+    to: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskMessageView> {
+    return this.enqueue(async () => {
+      const id = text(messageId, "messageId", 120);
+      const target = text(to, "to", 120);
+      const current = await this.findMessage(id, ...args);
+      if (!current) {
+        throw new TaskNotFoundError(`Task message "${id}" was not found`);
+      }
+      if (!current.question) {
+        throw new TaskError(`Task message "${id}" is not a question`);
+      }
+      if (current.question.answer !== undefined) {
+        throw new TaskTransitionError(
+          `Task message "${id}" was already answered`
+        );
+      }
+      const next = new TaskMessage({
+        ...current,
+        question: { ...current.question, to: target },
+      });
+      const updated = await this.messages().update(next, ...args);
+      return this.messageView(updated);
+    });
+  }
+
+  /**
    * @description Read one page of the thread of a task
    * @summary The newest `limit` rows (50 when absent, 1 to 200), older than
    * the row `before`, answered from the oldest to the newest. `more` says

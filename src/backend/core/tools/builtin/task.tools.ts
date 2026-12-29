@@ -6,6 +6,8 @@ import type { TaskService } from "../../task/TaskService";
 import type {
   TaskFlowService,
   TaskPlanRequest,
+  TaskAskRequest,
+  TaskAnswerRequest,
 } from "../../task/TaskFlowService";
 import type { TaskView } from "../../task/types";
 import { descendantsOf } from "../../task/graph";
@@ -25,6 +27,8 @@ export const TASK_READ_TOOL_NAME = "task_read";
 export const TASK_MESSAGE_TOOL_NAME = "task_message";
 export const TASK_CANCEL_TOOL_NAME = "task_cancel";
 export const TASK_STOP_TOOL_NAME = "task_stop";
+export const TASK_ASK_TOOL_NAME = "task_ask";
+export const TASK_ANSWER_TOOL_NAME = "task_answer";
 
 const LIMITED_DEVICE_REFUSAL =
   "A device with limited access cannot divide or change the work of a team.";
@@ -127,6 +131,43 @@ const STOP_PARAMETERS: JsonSchema = {
   properties: {
     taskId: { type: "string" },
     reason: { type: "string", minLength: 1, maxLength: 500 },
+  },
+};
+
+const ASK_PARAMETERS: JsonSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["question"],
+  properties: {
+    question: { type: "string", minLength: 1, maxLength: 4000 },
+    options: {
+      type: "array",
+      maxItems: 6,
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["label"],
+        properties: {
+          label: { type: "string" },
+          consequence: { type: "string" },
+          estimate: { type: "string" },
+        },
+      },
+    },
+    recommendation: { type: "string" },
+    to: { type: "string" },
+    followAfterMinutes: { type: "number", minimum: 5, maximum: 1440 },
+  },
+};
+
+const ANSWER_PARAMETERS: JsonSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["taskId", "questionId", "answer"],
+  properties: {
+    taskId: { type: "string" },
+    questionId: { type: "string" },
+    answer: { type: "string" },
   },
 };
 
@@ -535,10 +576,110 @@ export class TaskStopTool extends Tool {
 }
 
 /**
+ * @description Ask for a decision a task cannot take alone
+ * @class TaskAskTool
+ * @extends Tool
+ * @category Tools
+ */
+export class TaskAskTool extends Tool {
+  readonly name = TASK_ASK_TOOL_NAME;
+  readonly description =
+    "Ask for a decision you cannot take. The question stays on your task. After it end your turn with the line STATUS: QUESTION - <the question in a few words>; the answer wakes you. Do what does not need the answer before asking.";
+  readonly parameters = ASK_PARAMETERS;
+
+  constructor(private readonly deps: TaskToolDependencies) {
+    super();
+  }
+
+  async execute(
+    args: Record<string, any>,
+    context: ToolExecutionContext,
+    ...ctxArgs: MaybeContextualArg<any>[]
+  ): Promise<ToolOutput> {
+    try {
+      const request: TaskAskRequest = {
+        question: args?.question,
+        ...(args?.options !== undefined ? { options: args.options } : {}),
+        ...(args?.recommendation !== undefined
+          ? { recommendation: args.recommendation }
+          : {}),
+        ...(args?.to !== undefined ? { to: args.to } : {}),
+        ...(args?.followAfterMinutes !== undefined
+          ? { followAfterMinutes: args.followAfterMinutes }
+          : {}),
+      };
+      const answer = await this.deps
+        .flow()
+        .ask(context.sessionId, request, ...ctxArgs);
+      return ok(answer);
+    } catch (error: unknown) {
+      return refuse(error);
+    }
+  }
+}
+
+/**
+ * @description Answer a question another agent asked about its task
+ * @class TaskAnswerTool
+ * @extends Tool
+ * @category Tools
+ */
+export class TaskAnswerTool extends Tool {
+  readonly name = TASK_ANSWER_TOOL_NAME;
+  readonly description =
+    "Answer the question of an agent. It is woken with your answer.";
+  readonly parameters = ANSWER_PARAMETERS;
+
+  constructor(private readonly deps: TaskToolDependencies) {
+    super();
+  }
+
+  async execute(
+    args: Record<string, any>,
+    context: ToolExecutionContext,
+    ...ctxArgs: MaybeContextualArg<any>[]
+  ): Promise<ToolOutput> {
+    try {
+      if (currentRequestIsLimitedDevice()) {
+        return refuse(LIMITED_DEVICE_REFUSAL);
+      }
+      const taskId = typeof args?.taskId === "string" ? args.taskId : "";
+      const questionId =
+        typeof args?.questionId === "string" ? args.questionId : "";
+      const answer =
+        typeof args?.answer === "string" ? args.answer : "";
+      if (!taskId || !questionId) {
+        return refuse("taskId and questionId are required");
+      }
+      if (!answer.trim().length) {
+        return refuse("answer must be a non-empty string");
+      }
+      const thread = await this.deps
+        .tasks()
+        .wholeThread(taskId, ...ctxArgs)
+        .catch(() => []);
+      const row = thread.find((entry) => entry.id === questionId);
+      const isLabel = Boolean(
+        row?.question?.options.some((option) => option.label === answer)
+      );
+      const input: TaskAnswerRequest = {
+        by: await authorOf(this.deps, context.sessionId, ...ctxArgs),
+        ...(isLabel ? { option: answer } : { text: answer }),
+      };
+      await this.deps.flow().answer(taskId, questionId, input, ...ctxArgs);
+      return ok({ answered: true });
+    } catch (error: unknown) {
+      return refuse(error);
+    }
+  }
+}
+
+/**
  * @description Register the team task tools on a registry
  * @summary Registers `task_plan`, `task_list`, `task_read`, `task_message`,
- * `task_cancel` and `task_stop`. None asks for approval; the listener of a team
- * turn is the one that offers them, and each tool checks who calls it.
+ * `task_cancel`, `task_stop`, `task_ask` and `task_answer`. None asks for
+ * approval; the listener of a team turn is the one that offers them, and each
+ * tool checks who calls it.
  * @param {ToolRegistry} registry - the tool registry.
  * @param {TaskToolDependencies} deps - the flow, task store and session log.
  * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
@@ -558,6 +699,8 @@ export function registerTaskTools(
     new TaskMessageTool(deps),
     new TaskCancelTool(deps),
     new TaskStopTool(deps),
+    new TaskAskTool(deps),
+    new TaskAnswerTool(deps),
   ];
   const disposers = tools.map((tool) => registry.register(tool, ...args));
   let disposed = false;

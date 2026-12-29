@@ -733,6 +733,40 @@ describe("the lead of a team on the real server", () => {
     expect(noReviewer.status, noReviewer.text).toBe(409);
     expect(noReviewer.text).toContain("This task has no reviewer");
 
+    const questionRow = await tasks.say({
+      id: `question-${randomUUID()}`,
+      taskId: id,
+      kind: "question",
+      author: "agent",
+      text: "Which one?",
+      question: { to: "person", options: [{ label: "A" }, { label: "B" }] },
+    });
+    const badAnswer = await call(
+      "POST",
+      `/tasks/${id}/questions/${questionRow.id}/answer`,
+      {}
+    );
+    expect(badAnswer.status, badAnswer.text).toBe(400);
+    const missingAnswer = await call(
+      "POST",
+      `/tasks/${id}/questions/missing-row/answer`,
+      { text: "A" }
+    );
+    expect(missingAnswer.status, missingAnswer.text).toBe(404);
+    const answered = await call(
+      "POST",
+      `/tasks/${id}/questions/${questionRow.id}/answer`,
+      { option: "A" }
+    );
+    expect(answered.status, answered.text).toBe(201);
+    expect(answered.body).toEqual({ answered: true });
+    const answeredAgain = await call(
+      "POST",
+      `/tasks/${id}/questions/${questionRow.id}/answer`,
+      { text: "B" }
+    );
+    expect(answeredAgain.status, answeredAgain.text).toBe(409);
+
     const context = new DecafRequestContext({} as any);
     const taskController = new TaskController(
       context,
@@ -764,6 +798,13 @@ describe("the lead of a team on the real server", () => {
         (rule) => rule.method === "POST" && rule.path === "/tasks/:id/review"
       )
     ).toBe(false);
+    expect(
+      DEVICE_ROUTES.some(
+        (rule) =>
+          rule.method === "POST" &&
+          rule.path === "/tasks/:id/questions/:messageId/answer"
+      )
+    ).toBe(true);
     expect(
       DEVICE_ROUTES.some(
         (rule) =>
@@ -871,6 +912,7 @@ describe("the lead of a team on the real server", () => {
       ["POST", "/tasks/missing/approve"],
       ["POST", "/tasks/missing/request-changes", { text: "x" }],
       ["POST", "/tasks/missing/review"],
+      ["POST", "/tasks/missing/questions/missing-row/answer", { text: "x" }],
       ["POST", "/tasks/missing/stop", { reason: "x" }],
       ["POST", "/tasks/missing/message", { text: "hi" }],
       ["POST", "/orchestrations", { workspaceId, teamId }],
@@ -898,6 +940,7 @@ describe("the lead of a team on the real server", () => {
       ["POST", "/tasks/missing/approve"],
       ["POST", "/tasks/missing/request-changes", { text: "x" }],
       ["POST", "/tasks/missing/review"],
+      ["POST", "/tasks/missing/questions/missing-row/answer", { text: "x" }],
       ["POST", "/tasks/missing/stop", { reason: "x" }],
       ["POST", "/tasks/missing/message", { text: "hi" }],
       ["POST", "/orchestrations", { workspaceId, teamId: "missing-team" }],
@@ -910,6 +953,7 @@ describe("the lead of a team on the real server", () => {
 
     const wrongBodies: Array<[string, string, unknown]> = [
       ["POST", "/tasks/missing/message", { text: "" }],
+      ["POST", `/tasks/${todo.body.id}/questions/missing-row/answer`, {}],
       ["POST", "/tasks/missing/request-changes", { text: "" }],
       ["POST", "/tasks/missing/request-changes", { text: "x".repeat(20_001) }],
       ["GET", "/tasks/missing/thread?limit=0"],
