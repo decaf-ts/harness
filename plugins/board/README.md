@@ -15,6 +15,10 @@ work, with canonical columns and a local board source.
   Review, Blocked, Done) as `boardColumn` descriptors.
 - Contributes the local `boardSource`, so tasks created in the harness never
   disappear when an external source is disabled.
+- Declares the slot `orchestration.conversation` (`src/ui/slots.ts`, registered in `BoardPlugin.start()`):
+  the read-only conversation the drawer window opens, given by the agents plugin with
+  `DcfHarnessAgentsRunConversationComponent` (`plugins/agents/src/ui/panels.ts`). A plugin that is off
+  gives no injector and then the Open conversation button for a run is not shown.
 
 The plugin is on by default (`DEFAULT_ENABLED_PLUGINS`, not locked): turning it off removes the
 Orchestration item from the side menu, leads `/orchestration` to Home and leaves an open

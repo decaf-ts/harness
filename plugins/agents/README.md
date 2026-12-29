@@ -131,6 +131,10 @@ orchestrator); without a team the orchestrator is chosen by hand. The workspace 
 asked for and sent when workspaces exist. Run and Stop control the run; the screen follows it by
 `HARNESS_PAGE_UPDATES` and shows state, tokens, the delegation tree, each conversation (messages by
 role, tool calls and results, delegation and status markers) and the tool calls waiting for a
-human with a link to their conversation. A start wider than the default answers `401`: the screen
+human with a link to their conversation. The conversation panel
+(`DcfHarnessAgentsRunConversationComponent`) also reads a conversation by its `sessionId` and follows
+it through the `Session` update item; the agents plugin gives it to the board drawer on the slot
+`orchestration.conversation` (`panels.ts`, listed in `panels` of `AgentsPlugin`). A start wider than
+the default answers `401`: the screen
 asks for the approval PIN (one call) or the configured credential (kept for that screen only and released
 when the screen is destroyed) and starts again. The answer of a run names the team it used (`hierarchyName`).

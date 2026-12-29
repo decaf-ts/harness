@@ -8,8 +8,14 @@ touching the component internals.
 Task board page of the board plugin (`plugins/board/src/ui/components/harness-board-page`, entry
 `@decaf-ts/harness-board/ui`). It renders a page bar (title, scope chip, agent and source filters,
 the cost of today, one Sync button for each source and New task), the workspace- or
-project-scoped kanban columns and a right-hand task drawer with the assignee, route kind, subtask
-graph, activity timeline, budget and routing actions. The agent and source filters act on the
+project-scoped kanban columns and a right-hand task drawer with, in the order of its map: head
+(identifier, priority, state, close), title, meta, why it waits or was stopped, description,
+criteria, assigned agent (with who is above and a live badge while it runs), the agent/workflow
+pickers of a card with no team, subtask graph, what changed, checks and reviews, the activity
+thread by page, tokens/cost/cap with the rounds, the message to the agent and the actions (menu,
+Open conversation, main button last). A card also shows the one line of `taskReason` under its
+meta line (`board-card-reason`). The second budget block and the Close button at the foot are
+gone: the head carries Close. The agent and source filters act on the
 cards in the browser only. The bar, filters, card badges, progress, action alert, failure alert
 and clear-filters state are the kit pieces (`ngx-decaf-select`, `ngx-decaf-badge`,
 `ngx-decaf-button`, `ngx-decaf-progress`, `ngx-decaf-alert`, `ngx-decaf-harness-settings-card`
@@ -94,7 +100,12 @@ and observes the `Board` item `all`.
 | `costTodayText` | Computed | Text of the cost-of-today badge: the amounts joined by ` · `, `Price not known` after an amount with `priceKnown === false`, `0` when nothing was spent, by `harness.board.filter.today`. |
 | `kanbanConfig` | Computed | Kanban id/title/status/columns config. |
 | `selectedTask` | Computed | Task behind `selectedId`, or `null`. |
-| `nextActions` | Computed | Drawer actions of the selected status: move to `todo`/`in_review`, `retry` on `blocked`, `approve` on `in_review`. |
+| `nextActions` | Computed | Legacy board actions of the selected status for a card with no team: move to `todo`, `in_progress` (named `in_review`, label `harness.board.action.toReview`). |
+| `actions` | Computed | `taskActions(task, own)` (`helpers/actions.ts`): the main action and the menu rows of the open card. |
+| `menuItems` | Computed | Rows of `ngx-decaf-harness-menu`: the card actions, Chat about this task for a card with no team, Clear routing when routed, Cancel last. |
+| `menuOpen`, `changesOpen`, `changesText`, `changesBusy`, `messageText` | signals | State of the actions menu, the "What has to change?" window and the message to the agent. |
+| `conversationOpen`, `conversationSessionId` | signals | State of the read-only conversation window of the slot `orchestration.conversation`. |
+| `conversations`, `conversationEntry`, `conversationType`, `conversationInputs` | Computed | Entries of the slot `orchestration.conversation`, the one whose plugin is on, its loaded component and `{ sessionId }`. |
 | `canCancel` | Computed | Whether Cancel is offered (every status but `done` and `cancelled`). |
 | `checksFile` | Computed | The checks file state of the view (`null` when there is none). |
 | `checksSetup` | Computed | Setup command of the window: the file's, else the stored one. |
@@ -113,14 +124,21 @@ and observes the `Board` item `all`.
 | `enableDarkMode` | `true` | Toggles `AngularEngineKeys.DARK_PALETTE_CLASS` on the host from the media signal. |
 
 Public methods: `columnTitle`, `columnTitleFor`, `shortId`, `initials`, `priorityCode`,
-`priorityColor`, `statusColor`, `childTasks`, `subtaskProgress`, `cardMeta`, `relativeTime`,
-`formatTime`, `isRunning`, `statusLabel`, `statusGlyph`, `drawerChildren`, `costForTask`,
-`tokenSummary`, `activityFor`, `needsText`, `waitingKey`, `waitingText`, `onScopePick`,
+`priorityColor`, `statusColor`, `childTasks`, `subtaskProgress`, `cardMeta`, `reasonText`,
+`relativeTime`, `formatTime`, `isRunning`, `statusLabel`, `statusGlyph`, `drawerChildren`,
+`underName`, `routeSectionVisible`, `messageVisible`, `messageHelp`,
+`conversationButtonVisible`, `authorLabel`, `reviewSession`, `resultColor`, `verdictColor`,
+`failedCheck`, `verdictLabel`, `summaryText`, `summaryFiles`, `summaryMore`, `changeTooLarge`,
+`costForTask`, `tokenSummary`, `needsText`, `waitingKey`, `waitingText`, `onScopePick`,
 `onAgentFilterPick`, `onSourceFilterPick`, `clearFilters`, `onCreated`, `reload`, `load`,
 `routeLabel`, `routeKind`, `fieldId`, `valueOf`, `onAgentPick`, `onWorkflowPick`,
-`routeWithAgent`, `routeWithWorkflow`, `chatAboutTask`, `openSession`, `clearRoute`, `newTask`,
-`intake`, `transition`, `runAction`, `askCancel`, `onMoved`, `onMoveRejected`, `openChecks`,
-`loadChecks`, `closeChecks`, `approveChecks`.
+`routeWithAgent`, `routeWithWorkflow`, `chatAboutTask`, `openConversation`, `openSession`,
+`openReview`, `closeConversation`, `clearRoute`, `newTask`, `intake`, `transition`, `runAction`,
+`onMenuSelect`, `openChanges`, `closeChanges`, `sendChanges`, `sendMessage`, `askCancel`,
+`onMoved`, `onMoveRejected`, `openChecks`, `loadChecks`, `closeChecks`, `approveChecks`.
+The helpers `shortId` and `relativeTime` live in `helpers/format.ts`; `taskReason`
+(`helpers/reason.ts`) gives the one-line reason of a card and `taskActions`
+(`helpers/actions.ts`) the main action and the menu rows by state.
 
 ## Data flow
 
@@ -134,8 +152,15 @@ its feedback signal and reloads the board on success. A card and the drawer show
 waits (`waiting.on`, or a waiting tool approval through `approvalWaiting`) with the
 `harness.board.waiting.*` texts. `reload()` keeps the loading state off while a board is already on screen, so the
 columns stay visible during a reload from the `Board` update item. The route selection syncs the
-drawer pickers through an effect guarded by `lastRoutedSelectionId`. The page persists nothing
-locally (no `localStorage`).
+drawer pickers through an effect guarded by `lastRoutedSelectionId`. The drawer reads through `DcfHarnessBoardTaskService`
+(`services/task.service.ts`, provided in the component `providers`): `open(task)` reads the newest
+50 rows of the thread (`taskThread(id, { limit: 50 })`) and the evidence (`taskEvidence(id)`) when a
+task opens and again when its `revision` or `noteAt` changes, keeping the older pages already read;
+`earlier()` reads the page before (`before` = first loaded row id) and prepends it; `retry()` reads
+again; an answer for a task that is no longer open is thrown away. The actions are `stopTask`,
+`reviewTask` and `requestTaskChanges` (both asking the shared approval question on `401`),
+`messageTask` for the message to the agent, and `approveTask`/`retryTask`/`cancelTask` as before.
+The page persists nothing locally (no `localStorage`).
 
 The bar filters are browser only: `shownTasks` feeds the kanban and is never sent to the server
 nor kept in the address. A chosen filter value that is no longer an option after a board read
@@ -165,16 +190,22 @@ keys stay in the application catalogue.
 Static: `board-page`, `board-title`, `board-new-task`, `board-agent-filter`,
 `board-source-filter`, `board-cost-today`, `board-no-result`, `board-filter-clear`,
 `board-alert`, `board-retry`, `board-error`, `board-columns`,
-`board-card-progress`, `board-card-cost`, `board-drawer`, `board-drawer-close`, `board-drawer-assignee`,
-`board-drawer-route-kind`, `board-drawer-graph`, `board-drawer-activity`,
-`board-drawer-cost`, `board-drawer-rounds`, `board-drawer-agent-select`, `board-route-agent`,
-`board-drawer-workflow-select`, `board-route-workflow`, `board-route-chat`,
-`board-open-session`, `board-route-clear`, `board-route-status`, `board-route-error`,
-`board-drawer-dismiss`, `board-scope`, `board-card-needs`, `board-card-waiting`,
-`board-drawer-waiting`.
+`board-card-progress`, `board-card-cost`, `board-card-reason`, `board-drawer`, `board-drawer-close`,
+`board-drawer-state`, `board-drawer-title`, `board-drawer-meta`, `board-drawer-assignee`,
+`board-drawer-live`, `board-drawer-route-kind`, `board-drawer-description`,
+`board-drawer-acceptance`, `board-drawer-graph`, `board-drawer-change`, `board-drawer-patch`,
+`board-summary`, `board-summary-files`, `board-summary-none`, `board-drawer-evidence`,
+`board-drawer-activity`, `board-thread-earlier`, `board-drawer-cost`, `board-drawer-rounds`,
+`board-drawer-agent-select`, `board-route-agent`, `board-drawer-workflow-select`,
+`board-route-workflow`, `board-route-chat`, `board-open-session`, `board-route-clear`,
+`board-route-status`, `board-route-error`, `board-scope`, `board-card-needs`,
+`board-card-waiting`, `board-drawer-waiting`, `board-message`, `board-message-input`,
+`board-message-send`, `board-actions-more`, `board-actions-menu`, `board-changes`,
+`board-changes-text`, `board-changes-send`, `board-conversation`.
 
-Dynamic: `board-intake-<sourceId>`, `board-card-<taskId>`, `board-action-<name>`
-(`todo`, `in_progress`, `in_review`, `approve`, `retry`, `cancel`).
+Dynamic: `board-intake-<sourceId>`, `board-card-<taskId>`, `board-action-<name>` (main and menu
+rows: `todo`, `in_progress`, `in_review`, `approve`, `retry`, `stop`, `changes`, `review`,
+`cancel`), `board-thread-review-<rowId>`.
 
 Card and drawer anatomy hooks stay as attributes: `data-slot` values `card-id`, `card-title`,
 `card-meta`, `avatar`, `card-assignee`, `status-pill`, `graph-node` and `cost-row` mark the
@@ -211,7 +242,8 @@ selectors of the story plays and the demo page spec.
   family. Concatenating a tone over a base that paints the same property leaves the winner to the
   compiled Tailwind order and the neutral base wins in both palettes (B1 review finding,
   2026-12-16). The spec asserts the exclusivity through `expectToneExclusive`. `priority`,
-  `priorityTone` and `pillRun` stay for the drawer until the drawer slice.
+  The dead pill and action slots were removed when the drawer took the kit buttons; the route
+  chip keeps its colour only through `routeTone`.
 - **Palette only.** No off-palette hex and no `color-mix` literal; every colour class
   carries its `dark:` counterpart in `theme.ts`. Fill-based primary buttons keep
   `text-white` in light and `dark:text-gray-950` in dark, because the dark primary token is

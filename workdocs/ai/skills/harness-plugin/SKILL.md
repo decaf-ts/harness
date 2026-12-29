@@ -104,7 +104,7 @@ The core knows no page and names one slot only, `onboarding.step`, since it owns
 
 ### The slots that exist today
 
-The last one belongs to the providers plugin (`plugins/providers/src/ui/slots.ts`), the others to the workspaces plugin (`plugins/workspaces/src/ui/slots.ts`).
+`settings.providers.tab` belongs to the providers plugin (`plugins/providers/src/ui/slots.ts`), `orchestration.conversation` to the board plugin (`plugins/board/src/ui/slots.ts`), the others to the workspaces plugin (`plugins/workspaces/src/ui/slots.ts`).
 
 | Slot | Place | `props` | While the plugin of the panel is off |
 |:--|:--|:--|:--|
@@ -119,6 +119,7 @@ The last one belongs to the providers plugin (`plugins/providers/src/ui/slots.ts
 | `workspace.info.group` | a group of the session info box, by `order`; a panel with no `component` is a line "On"/"Off" | `hostInputs` (`sessionId`, `workspaceId`, `provider`, `apiBaseUrl`, `apiToken`), `settingsKey` | with `settingsKey` its name, "Off" and the link to its settings; without it, nothing |
 | `workspace.info.environment` | a line of the Environment group of that box, same rules | same | same |
 | `settings.providers.tab` | tab of the providers settings, after "By key"; its text is `title`, its place `order`. No plugin uses it today (empty: the usage has its own settings section) | none | nothing |
+| `orchestration.conversation` | read-only conversation of the drawer of the board, in a large window; one component, by `order`. Example: `plugins/agents/src/ui/panels.ts` | `hostInputs` (`sessionId`) | nothing (the Open conversation button of a run is not shown) |
 | `onboarding.step` | a page of the onboarding window (`/onboarding`), by `order`: `title` and `description` are its texts, `component` its content, `hooks` the `OnboardingStepHooks` (`complete()`, `action?()`, `status?()`, `leave?()`, `closed?()`) and `props` `skippable`/`required`; the core plugin owns the slot | `skippable`, `required` | the page is not drawn |
 
 In a place for one component the last panel registered wins. What a tab of the right panel can do is in

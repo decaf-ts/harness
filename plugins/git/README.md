@@ -96,7 +96,10 @@ wrong branch, an operation in progress and the changes of the person (a staged
 change, or a path the merge would touch) in that order, aborts a conflict
 unless `leaveConflict` is set, and merges with `--no-ff`. `close` removes the
 folder and the branch only when nothing would be lost. `open`, `commitAll`,
-`merge` and `close` run one at a time for each repository. The bundle hands the
+`merge` and `close` run one at a time for each repository. `pullRequest`
+reads the pull-request view of the folder for the base branch of the task
+(`worktree.base`) and confirms `create` with its fields and texts (`draft: false`);
+a blocking code or a refusal code becomes the reason, never an exception. The bundle hands the
 service to `harness-task-flow` through `useDelivery` inside a `try`; without
 the flow the plugin works as before.
 
