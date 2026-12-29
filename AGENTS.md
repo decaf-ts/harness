@@ -250,7 +250,7 @@ package is retired; this single package replaces both profiles.
   `process.cwd()/node_modules`, or `~/.decaf-harness/plugins`.
   `@decaf-ts/harness-genui`, `@decaf-ts/harness-open-in-app`,
   `@decaf-ts/harness-files`, `@decaf-ts/harness-git`, `@decaf-ts/harness-core`, `@decaf-ts/harness-commands`, `@decaf-ts/harness-skills`,
-  `@decaf-ts/harness-providers`, `@decaf-ts/harness-workspaces`, `@decaf-ts/harness-usage`, `@decaf-ts/harness-chat`, `@decaf-ts/harness-side-panel`, `@decaf-ts/harness-agents` and `@decaf-ts/harness-board` are default plugins
+  `@decaf-ts/harness-providers`, `@decaf-ts/harness-workspaces`, `@decaf-ts/harness-usage`, `@decaf-ts/harness-chat`, `@decaf-ts/harness-side-panel`, `@decaf-ts/harness-agents`, `@decaf-ts/harness-board` and `@decaf-ts/harness-projects` are default plugins
   (`DEFAULT_ENABLED_PLUGINS`): enabled on every boot unless `PLUGINS__DISABLED__N` disables them, and an
   explicit `enabledPlugins` boot option replaces the whole allowlist. The plugins of `LOCKED_PLUGINS`
   (`@decaf-ts/harness-core`, `@decaf-ts/harness-workspaces`, `@decaf-ts/harness-chat`, `@decaf-ts/harness-side-panel`, `@decaf-ts/harness-agents`) can never be turned off or removed: neither
@@ -340,7 +340,7 @@ plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated
   modlens/     @liustack/modlens capability port: modlens_read_image vision bridge, provider failover, SSRF-guarded remote images, agent-CLI isolation, skill
   office/      standalone backend-only Office document tools: sandboxed render/convert/recalculate, absent-safe
   open-in-app/   open-in-app: discovers installed editors, terminals and file managers, serves their icons and launches them in a workspace folder, and owns its split button of the Workspace top bar (`plugins/open-in-app/src/ui`, `@decaf-ts/harness-open-in-app/ui`); another thing from the host surface open-in-app (`src/backend/server/host/open-in-app/`)
-  projects/    projects page and settings contributions
+  projects/    projects page and settings contributions, the task graph canvas and the view Graph of the orchestration page (`orchestration.view`) with the window "Plan again"
   remote/      remote control of this computer from another device: `RemoteSettings`, `RemoteDevice`,
                the entry listener, the Tailscale way and the Cloudflare tunnel (named or temporary; off by default)
   providers/   the user's AI providers: `CustomProvider` rows with their models, the adapters of the four API formats, model listing and test, the CLIs installed on this computer (`src/cli`, `/cli` routes, the tab CLIs), the default provider step of the first-run onboarding window (`providers.onboarding`, `src/ui/components/onboarding`), and the settings layout (`plugins/providers/src/ui`, `@decaf-ts/harness-providers/ui`)

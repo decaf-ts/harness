@@ -24,7 +24,7 @@ function escapeMermaidTitle(title: string): string {
 /**
  * @description The task graph as a Mermaid flowchart
  * @summary One node per task, named `t<index>` by its place in `nodes` (never by its id): `-->` for a
- * task and its subtask, `-.->` for a need, drawn from the task to the need as the edge is stored.
+ * task and its subtask, and `t<need> -.-> t<task>` for a need, drawn from the need to the task that waits (the reverse of the stored edge).
  * @param {TaskGraphView} view - the graph to write.
  * @return {string} the Mermaid text, starting with `flowchart TD`.
  * @function graphToMermaid
