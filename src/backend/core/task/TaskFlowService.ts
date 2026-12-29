@@ -862,7 +862,6 @@ export class TaskFlowService extends Service {
       sessionIdValue,
       ...args
     );
-    const settings = this.settings();
     let task: TaskView | undefined;
     let callerAgentId: string;
     let rules: TeamRules | undefined;
@@ -898,6 +897,31 @@ export class TaskFlowService extends Service {
     } else {
       throw new TaskError("There is no open task to ask about");
     }
+    const taskId = task.id;
+    return this.enqueueTask(taskId, () =>
+      this.askNow(
+        taskId,
+        request,
+        callerAgentId,
+        rules,
+        ...args
+      )
+    );
+  }
+
+  /** The body of {@link TaskFlowService.ask}, already in the queue of the task. */
+  private async askNow(
+    taskId: string,
+    request: TaskAskRequest,
+    callerAgentId: string,
+    rules: TeamRules | undefined,
+    ...args: MaybeContextualArg<any>
+  ): Promise<{ asked: string; to: string }> {
+    const task = await this.deps.tasks.get(taskId, ...args);
+    if (task.status === "done" || task.status === "cancelled") {
+      throw new TaskTransitionError("This task is closed");
+    }
+    const settings = this.settings();
     if (!request || typeof request !== "object") {
       throw new TaskError("A question is required");
     }
@@ -938,10 +962,16 @@ export class TaskFlowService extends Service {
         typeof raw.consequence === "string" && raw.consequence.trim().length
           ? raw.consequence.trim()
           : undefined;
+      if (consequence && consequence.length > 500) {
+        throw new TaskError("consequence must be at most 500 characters");
+      }
       const estimate =
         typeof raw.estimate === "string" && raw.estimate.trim().length
           ? raw.estimate.trim()
           : undefined;
+      if (estimate && estimate.length > 500) {
+        throw new TaskError("estimate must be at most 500 characters");
+      }
       options.push({
         label,
         ...(consequence ? { consequence } : {}),
@@ -1166,11 +1196,7 @@ export class TaskFlowService extends Service {
         const waiting = await this.waitingMessages(fresh, ...args);
         const others = waiting.filter((row) => row.id !== answerRow.id);
         const first = `Answer to your question "${questionRow.text}": ${value}`;
-        const answerText = await this.releaseFirstText(
-          first,
-          others,
-          ...args
-        );
+        const answerText = await this.releaseText(first, others, ...args);
         await this.tellNow(
           taskId,
           answerText,
@@ -1657,38 +1683,6 @@ export class TaskFlowService extends Service {
       }
     }
     await this.armFollow(...args);
-  }
-
-  /** The text that releases a stopped agent: one first line, then what waited. */
-  private async releaseFirstText(
-    first: string,
-    waiting: readonly TaskMessageView[],
-    ...args: MaybeContextualArg<any>
-  ): Promise<string> {
-    if (!waiting.length) return first;
-    const names = await this.profileNameMap(...args);
-    const line = (row: TaskMessageView, text: string): string => {
-      const label =
-        WAITED_LABELS[row.kind] ??
-        (row.author === "person"
-          ? "From the person"
-          : `From ${names.get(row.author) ?? row.author}`);
-      return `- ${label}: ${text}`;
-    };
-    const compose = (texts: readonly string[]): string =>
-      [
-        first,
-        "",
-        "This waited for you while you were stopped, in the order it was said:",
-        ...waiting.map((row, index) => line(row, texts[index])),
-      ].join("\n");
-    let texts = waiting.map((row) => row.text);
-    let whole = compose(texts);
-    if (whole.length > 200_000) {
-      texts = texts.map((text) => `(cut)\n${text.slice(-10_000)}`);
-      whole = compose(texts);
-    }
-    return whole;
   }
 
   /**
@@ -3300,6 +3294,7 @@ export class TaskFlowService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<TaskView> {
     const task = await this.deps.tasks.get(taskId, ...args);
+    await this.assertNoOpenQuestion(taskId, ...args);
     if (await this.isLeadMain(task, ...args)) {
       await this.tellNow(
         taskId,
@@ -3388,16 +3383,10 @@ export class TaskFlowService extends Service {
    * passes 200,000.
    */
   private async releaseText(
-    personText: string | undefined,
-    waiting: readonly TaskMessageView[],
-    personRow: TaskMessageView | undefined,
+    first: string,
+    waited: readonly TaskMessageView[],
     ...args: MaybeContextualArg<any>
   ): Promise<string> {
-    const first =
-      personText !== undefined
-        ? `From the person: ${personText}`
-        : "The person asks you to go on.";
-    const waited = waiting.filter((row) => row.id !== personRow?.id);
     if (!waited.length) return first;
     const names = await this.profileNameMap(...args);
     const line = (row: TaskMessageView, text: string): string => {
@@ -3453,10 +3442,13 @@ export class TaskFlowService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<boolean> {
     const waiting = await this.waitingMessages(task, ...args);
+    const first =
+      personText !== undefined
+        ? `From the person: ${personText}`
+        : "The person asks you to go on.";
     const text = await this.releaseText(
-      personText,
-      waiting,
-      personRow,
+      first,
+      waiting.filter((row) => row.id !== personRow?.id),
       ...args
     );
     const last = waiting[waiting.length - 1] ?? personRow;
@@ -3883,7 +3875,11 @@ export class TaskFlowService extends Service {
       if (task.stoppedBy === "person") {
         lines.push(
           "",
-          await this.releaseText(undefined, waiting, undefined, ...args)
+          await this.releaseText(
+            "The person asks you to go on.",
+            waiting,
+            ...args
+          )
         );
       } else {
         lines.push("", "Messages:");
@@ -4064,6 +4060,16 @@ export class TaskFlowService extends Service {
       return;
     }
     await this.failed(task, view.error ?? "The run stopped", rules, {}, ...args);
+  }
+
+  /** Refuses what starts or tells a task while one of its questions waits. */
+  private async assertNoOpenQuestion(
+    taskId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    if (await this.hasOpenQuestion(taskId, ...args)) {
+      throw new TaskTransitionError("It waits for an answer");
+    }
   }
 
   /** Whether the task has a question without an answer. */
@@ -6788,6 +6794,7 @@ export class TaskFlowService extends Service {
   ): Promise<TaskView> {
     const task = await this.deps.tasks.get(taskId, ...args);
     if (status === "in_progress") {
+      await this.assertNoOpenQuestion(taskId, ...args);
       if (task.status === "in_review" && task.holder) {
         if (await this.stopReviewHolder(task, undefined, ...args)) {
           await this.deps.tasks.release(taskId, task.holder, ...args);
@@ -6961,6 +6968,7 @@ export class TaskFlowService extends Service {
         `Task "${taskId}" cannot be retried from ${task.status}${task.holder ? " while it is held" : ""}`
       );
     }
+    await this.assertNoOpenQuestion(taskId, ...args);
     if (
       task.kind === "code" &&
       this.deps.checks &&
@@ -7060,6 +7068,7 @@ export class TaskFlowService extends Service {
         `Task "${taskId}" cannot take changes from ${task.status}${task.holder ? " while it is held" : ""}`
       );
     }
+    await this.assertNoOpenQuestion(taskId, ...args);
     const row = await this.deps.tasks.say(
       { taskId, kind: "message", author: "person", text: order.text },
       ...args

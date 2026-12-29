@@ -675,6 +675,30 @@ describe("the lead of a team on the real server", () => {
     ).toEqual([]);
   });
 
+  it("a turn of a limited device cannot ask a question", async () => {
+    const teamId = await newTeam("Limited Ask Team");
+    const session = await openLead(teamId);
+    const limited: RemoteVisitor = {
+      id: "device-1",
+      label: "Phone",
+      terminal: false,
+      access: "limited",
+    };
+    const results = await runWithRemoteVisitor(limited, () =>
+      tools.execute(session.sessionId, [
+        {
+          id: "call-1",
+          name: "task_ask",
+          args: { question: "Which mode?", options: [{ label: "A" }] },
+        },
+      ])
+    );
+    expect(results[0].isError).toBe(true);
+    expect(results[0].content).toBe(
+      "A device with limited access cannot divide or change the work of a team."
+    );
+  });
+
   it("the statuses of evidence, request-changes, review and the paged thread", async () => {
     const created = await call("POST", "/tasks", {
       title: "Status task",

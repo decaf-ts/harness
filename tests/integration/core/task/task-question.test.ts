@@ -890,6 +890,75 @@ describe("TaskFlowService questions over RAM", () => {
     expect(stored.waiting?.messageId).toBe(asked.asked);
   });
 
+  it("a retry or a start waits for an answer while a question is open", async () => {
+    const task = await createWorkerTask({ title: "Retry with a question", team: true });
+    const asked = await flow.ask(task.sessionId!, {
+      question: "Which mode?",
+      options: OPTIONS,
+      to: "person",
+    });
+    const stopped = await flow.stop(task.id, { by: "person", reason: "wait" });
+    expect(stopped.status).toBe("blocked");
+    const continuesBefore = runs.continues(task.runId!).length;
+    for (const action of [
+      () => flow.retry(task.id, { by: "person" }),
+      () => flow.start(task.id, { by: "person" }),
+    ]) {
+      const error = await rejection(action());
+      expect(String(error?.message ?? error)).toContain("It waits for an answer");
+    }
+    const stored = await unit.tasks.get(task.id);
+    expect(stored.status).toBe("blocked");
+    expect(stored.stoppedBy).toBe("person");
+    expect(stored.waiting?.messageId).toBe(asked.asked);
+    expect(runs.continues(task.runId!).length).toBe(continuesBefore);
+  });
+
+  it("a request for changes waits for an answer while a question is open", async () => {
+    const task = await createWorkerTask({ title: "Changes with a question", team: true });
+    const rested = await restTask(task);
+    const asked = await flow.ask(rested.sessionId!, {
+      question: "Which mode?",
+      options: OPTIONS,
+      to: "person",
+    });
+    const continuesBefore = runs.continues(task.runId!).length;
+    const error = await rejection(
+      flow.requestChanges(task.id, { by: "person", text: "Change it" })
+    );
+    expect(String(error?.message ?? error)).toContain("It waits for an answer");
+    const stored = await unit.tasks.get(task.id);
+    expect(stored.status).toBe("in_review");
+    expect(stored.waiting?.messageId).toBe(asked.asked);
+    expect(runs.continues(task.runId!).length).toBe(continuesBefore);
+    const thread = await unit.tasks.wholeThread(task.id);
+    expect(thread.some((row) => row.text === "Change it")).toBe(false);
+  });
+
+  it("an option consequence or estimate longer than 500 characters is refused", async () => {
+    const task = await createWorkerTask({ title: "Long option text", team: true });
+    const longConsequence = await rejection(
+      flow.ask(task.sessionId!, {
+        question: "Which mode?",
+        options: [{ label: "A", consequence: "x".repeat(501) }],
+        to: "person",
+      })
+    );
+    expect(String(longConsequence?.message ?? longConsequence)).toContain(
+      "consequence must be at most 500 characters"
+    );
+    const longEstimate = await rejection(
+      flow.ask(task.sessionId!, {
+        question: "Which mode?",
+        options: [{ label: "A", estimate: "y".repeat(501) }],
+        to: "person",
+      })
+    );
+    expect(String(longEstimate?.message ?? longEstimate)).toContain(
+      "estimate must be at most 500 characters"
+    );
+  });
+
   it("an agent stopped with an open question: the question is still counted, the answer of the person releases it and is read first, and the one of an agent is held", async () => {
     const released = await createWorkerTask({
       title: "Stopped then released",

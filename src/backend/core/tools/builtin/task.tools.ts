@@ -597,6 +597,9 @@ export class TaskAskTool extends Tool {
     ...ctxArgs: MaybeContextualArg<any>[]
   ): Promise<ToolOutput> {
     try {
+      if (currentRequestIsLimitedDevice()) {
+        return refuse(LIMITED_DEVICE_REFUSAL);
+      }
       const request: TaskAskRequest = {
         question: args?.question,
         ...(args?.options !== undefined ? { options: args.options } : {}),
