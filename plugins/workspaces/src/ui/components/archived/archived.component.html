@@ -1,5 +1,5 @@
 <div
-  [class]="theme.root + ' ' + className()"
+  [class]="cardsClass + ' ' + className()"
   [attr.data-delete-off]="store.canDeleteConversations() ? null : ''"
   data-testid="archived-list"
 >
@@ -37,7 +37,7 @@
             data-testid="archived-toggle"
             (clickEvent)="store.toggle(group.workspace)"
           >
-            <ngx-decaf-icon [name]="open ? 'chevron-down' : 'chevron-right'" [size]="16" aria-hidden="true" />
+            <ngx-decaf-icon [name]="open ? 'chevron-down' : 'chevron-right'" size="small" aria-hidden="true" />
             <span [class]="theme.name">{{ nameOf(group) }}</span>
             <span [class]="theme.count">{{ "harness.workspaces.archived.count" | translate: { count: group.total } }}</span>
           </ngx-decaf-button>
@@ -64,7 +64,7 @@
                         data-testid="archived-menu-button"
                         (clickEvent)="toggleMenu(row)"
                       >
-                        <ngx-decaf-icon name="dots-vertical" [size]="16" aria-hidden="true" />
+                        <ngx-decaf-icon name="dots-vertical" size="small" aria-hidden="true" />
                       </ngx-decaf-button>
                       <ngx-decaf-harness-menu
                         [open]="menuFor() === row.sessionId"

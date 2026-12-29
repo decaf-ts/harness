@@ -5,8 +5,6 @@
 
 /** Class slots of the archived conversations section. */
 export interface IHarnessWorkspacesArchivedTheme {
-  /** Column of the groups, one card each. */
-  readonly root: string;
   /** Heading around the first row of a card. */
   readonly heading: string;
   /** The first row of a card, a button as wide as the card with the inset of a settings row. */
@@ -25,7 +23,6 @@ export interface IHarnessWorkspacesArchivedTheme {
 
 /** Theme of the archived conversations section. */
 export const workspacesArchivedTheme = {
-  root: "flex w-full flex-col gap-3",
   heading: "m-0",
   toggle: "h-auto! px-6! py-4!",
   name: "min-w-0 truncate text-left",

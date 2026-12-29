@@ -45,6 +45,7 @@ import {
   DcfHarnessSettingsCardComponent,
   DcfHarnessSettingsEmptyComponent,
   DcfHarnessSettingsItemComponent,
+  harnessSettingsCardsClass,
   harnessSettingsRowButtonClass,
   harnessSettingsRowTheme,
   harnessSettingsRowsClass,
@@ -94,6 +95,8 @@ import type { IHarnessWorkspacesArchivedTheme } from "./theme";
 export class DcfHarnessWorkspacesArchivedComponent implements IDecafComponent {
   /** Theme slots of the section. */
   readonly theme: IHarnessWorkspacesArchivedTheme = workspacesArchivedTheme;
+  /** Class of the column of cards: one card for each workspace. */
+  protected readonly cardsClass = harnessSettingsCardsClass;
   /** Class of the list around the rows: no line after the last. */
   protected readonly rowsClass = harnessSettingsRowsClass;
   /** Theme of a row of the list: text on the left, controls on the right. */
