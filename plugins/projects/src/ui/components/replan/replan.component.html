@@ -68,7 +68,7 @@
                 [name]="'replan-needs-' + row.key"
                 [className]="resolvedTheme().control"
                 [options]="needsOptions(row)"
-                [selected]="row.needs"
+                [selected]="selectedNeeds(row)"
                 [translatable]="false"
                 (selectionChangeEvent)="setNeeds(row, $event)"
               ></ngx-decaf-multi-select>

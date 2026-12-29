@@ -57,7 +57,8 @@ interface ReplanRow {
   readonly title: string;
   readonly agentProfileId: string;
   readonly description: string;
-  readonly needs: (string | number)[];
+  /** Needs of the row; absent when the plan gave none, so the task keeps its own. */
+  readonly needs?: (string | number)[];
   /** Fields the window does not edit, kept as the plan or the present task gave them. */
   readonly extras: Omit<PlanTask, "id" | "title" | "agentProfileId" | "description" | "needs">;
 }
@@ -211,6 +212,11 @@ export class DcfHarnessProjectsReplanComponent implements IDecafComponent {
   protected setNeeds(row: ReplanRow, values: unknown): void {
     const needs = Array.isArray(values) ? values.map((value) => String(value)) : [];
     this.patchRow(row.key, { needs });
+  }
+
+  /** Needs shown as chosen in the row: none when the plan gave none. */
+  protected selectedNeeds(row: ReplanRow): (string | number)[] {
+    return row.needs ?? [];
   }
 
   protected handleAdd(): void {
@@ -383,7 +389,7 @@ function rowOfTask(task: PlanTask, key: number): ReplanRow {
     title: title ?? "",
     agentProfileId: agentProfileId ?? "",
     description: description ?? "",
-    needs: [...(needs ?? [])],
+    ...(needs === undefined ? {} : { needs: [...needs] }),
     extras,
   };
 }
@@ -396,7 +402,9 @@ function planTaskOfRow(row: ReplanRow): PlanTask {
     title: row.title.trim(),
     ...(row.agentProfileId ? { agentProfileId: row.agentProfileId } : {}),
     ...(description ? { description } : {}),
-    needs: row.needs.map((need) => String(need).trim()).filter(Boolean),
+    ...(row.needs === undefined
+      ? {}
+      : { needs: row.needs.map((need) => String(need).trim()).filter(Boolean) }),
   };
 }
 

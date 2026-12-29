@@ -217,7 +217,37 @@ describe('DcfHarnessProjectsReplanComponent', () => {
     expect(api.applyTaskPlan).toHaveBeenCalledWith('main', [plan[0]], 'tok-3');
   });
 
-  it('the two pages have their parts in order', async () => {    api.previewTaskPlan.mockReturnValue(of(DIFF));
+  it('keeps the needs of a task when the proposal omits them', async () => {
+    const plan: PlanTask[] = [
+      { id: 't1', title: 'Lead task', agentProfileId: 'a1', description: 'From the lead' },
+    ];
+    api.taskThread.mockReturnValue(
+      of({
+        rows: [
+          {
+            id: 'row-1',
+            taskId: 'main',
+            kind: 'status',
+            author: 'lead',
+            text: '- Lead task (a1)',
+            facts: { plan: JSON.stringify(plan) },
+            createdAt: 1,
+          },
+        ],
+        more: false,
+      })
+    );
+    api.previewTaskPlan.mockReturnValue(of(EMPTY_DIFF));
+    const root = mount();
+    await settle();
+    buttonOf(root, 'replan-difference').click();
+    await settle();
+    expect(api.previewTaskPlan).toHaveBeenCalledWith('main', [plan[0]]);
+    expect(api.previewTaskPlan.mock.calls[0][1][0]).not.toHaveProperty('needs');
+  });
+
+  it('the two pages have their parts in order', async () => {
+    api.previewTaskPlan.mockReturnValue(of(DIFF));
     const root = mount();
     await settle();
     expect(ordered(root, ['replan-task-0', 'replan-kept', 'replan-add', 'replan-cancel', 'replan-difference'])).toEqual([
