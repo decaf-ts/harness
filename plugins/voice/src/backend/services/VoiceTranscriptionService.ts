@@ -158,7 +158,7 @@ export class VoiceTranscriptionService extends Service {
       // After the running piece, so a save never cuts a dictation. Only a change of the engine,
       // of its model or of the acceleration restarts the warm child: a volume or position save keeps it.
       void this.enqueue(async () => {
-        const row = await service.get().catch(() => undefined);
+        const row = await settings.get().catch(() => undefined);
         const choice = row ? `${row.backend}|${row.whisperModel}|${row.gpuEnabled}|${row.gpuVariant}` : "";
         if (choice !== this.workerChoice) {
           this.workerChoice = choice;

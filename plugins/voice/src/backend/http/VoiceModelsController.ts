@@ -109,7 +109,7 @@ export class VoiceModelsController {
   /** Removes the downloaded driver packs from the disk; 403 from another machine. */
   @Post("gpu/remove")
   @HttpCode(200)
-  remove(@Req() request: VoiceHttpRequest): Promise<VoiceGpuView> {
+  removePacks(@Req() request: VoiceHttpRequest): Promise<VoiceGpuView> {
     assertLocal(request);
     return gpu().remove(this.context);
   }
