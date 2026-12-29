@@ -444,16 +444,23 @@ describe("TaskFlowService over a RAM adapter (integration)", () => {
     });
     const get = vi.spyOn(unit.tasks, "get");
     const settle = vi.spyOn(unit.tasks, "settle");
+    let calls: unknown[][] = [];
+    let waitingGets: unknown[][] = [];
     try {
       await flow.approve(approver.id, { by: "person" });
       await drain();
       await waitUntil(async () => runs.starts().length === 1);
+      // Snapshot before the spies are restored, which clears their recorded calls.
+      calls = [...get.mock.calls, ...settle.mock.calls];
+      waitingGets = get.mock.calls.filter(([id]) => id === waiting.id);
     } finally {
       get.mockRestore();
       settle.mockRestore();
     }
     expect(runs.starts()[0].request?.taskId).toBe(waiting.id);
-    const calls = [...get.mock.calls, ...settle.mock.calls];
+    expect(calls.length).toBeGreaterThan(0);
+    expect(waitingGets.length).toBeGreaterThan(0);
+    expect(waitingGets.flat().includes(false)).toBe(false);
     expect(calls.some((args) => args.includes(false))).toBe(false);
   });
 
