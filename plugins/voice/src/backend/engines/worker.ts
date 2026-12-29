@@ -5,11 +5,15 @@
  * one line of JSON in (the id, the WAV file and the language), one line out. The child ends
  * after a while with nothing to do, on a cancel, on a timeout and with its parent. The loading
  * of the packs and both recognizers follow the DSH (`tools/voice/host/native-child.ts`).
+ *
+ * The child is capped to four worker threads (``OMP_NUM_THREADS`` and ``maxThreads``) and runs
+ * at a lower CPU priority, so inference never starves the server or the screen. The child reports
+ * how long its model took to load and how long each piece took, for the timing log of the caller.
  */
 import { spawn, type ChildProcess } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { writeFile, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { availableParallelism, setPriority, tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import type { VoiceGpuVariant, VoiceLocalEngine } from "../../shared/catalog.js";
@@ -18,7 +22,13 @@ import { toWav } from "./wav.js";
 
 const TAG = "DCFVOICE ";
 
+/** Most worker threads a local engine may use: the rest of the machine stays for the app. */
+const MAX_THREADS = 4;
+
 const SCRIPT = String.raw`
+const started = Date.now();
+const os = require('node:os');
+const threads = Number(process.env.HARNESS_VOICE_THREADS) || Math.min(4, os.availableParallelism());
 const [engine, wrapper, variant, packRoot, ...files] = process.argv.slice(1);
 const { registerHooks } = require('node:module');
 const { existsSync, readFileSync } = require('node:fs');
@@ -39,13 +49,13 @@ async function load() {
     const whisper = require(wrapper);
     const context = await whisper.initWhisper({ filePath: files[0], useGpu: Boolean(variant) }, variant || undefined);
     return async (file, language) =>
-      String((await context.transcribeFile(file, { language: language || 'auto', temperature: 0 }).promise).result || '').trim();
+      String((await context.transcribeFile(file, { language: language || 'auto', temperature: 0, maxThreads: threads }).promise).result || '').trim();
   }
   const sherpa = require(wrapper);
   const [encoder, decoder, joiner, tokens] = files;
   const recognizer = new sherpa.OfflineRecognizer({ modelConfig: {
     transducer: { encoder, decoder, joiner }, tokens, modelType: 'nemo_transducer', provider: 'cpu',
-    numThreads: Math.min(4, require('node:os').availableParallelism()), decodingMethod: 'greedy_search',
+    numThreads: threads, decodingMethod: 'greedy_search',
   } });
   return async (file) => {
     const wav = readFileSync(file);
@@ -58,13 +68,17 @@ async function load() {
   };
 }
 const loading = load();
-loading.catch((error) => process.stdout.write('DCFVOICE ' + JSON.stringify({ fatal: why(error) }) + '\n', () => process.exit(1)));
+loading.then(
+  () => say({ ready: true, ms: Date.now() - started }),
+  (error) => process.stdout.write('DCFVOICE ' + JSON.stringify({ fatal: why(error) }) + '\n', () => process.exit(1))
+);
 async function main() {
   for await (const line of require('node:readline').createInterface({ input: process.stdin })) {
     const { id, file, language } = JSON.parse(line);
+    const at = Date.now();
     const run = await loading;
-    try { say({ id, text: await run(file, language) }); }
-    catch (error) { say({ id, error: why(error) }); }
+    try { say({ id, text: await run(file, language), ms: Date.now() - at }); }
+    catch (error) { say({ id, error: why(error), ms: Date.now() - at }); }
   }
   process.exit(0);
 }
@@ -85,7 +99,12 @@ export interface SpeechWorkerInput {
   readonly env: NodeJS.ProcessEnv;
   /** Time with no piece after which the child ends. */
   readonly idleMs?: number;
+  /** Threads the engine may use; at most four, the processor count by default. */
+  readonly threads?: number;
 }
+
+/** Time with no piece after which a warm child ends. The model stays loaded between dictations. */
+const IDLE_MS = 300_000;
 
 /** The first line of what the child said, short enough for an answer. */
 function short(reason: string): string {
@@ -95,7 +114,8 @@ function short(reason: string): string {
 /**
  * @description One warm child process of a local engine
  * @summary The caller sends one piece at a time. A worker that ended is `ended` and is not
- * used again.
+ * used again. Its model loads once, in the child; `loadMs` and `lastMs` are what the timing log
+ * of the caller shows.
  * @class SpeechWorker
  * @category Plugins
  */
@@ -107,11 +127,18 @@ export class SpeechWorker {
   private idle?: ReturnType<typeof setTimeout>;
   private pieces = 0;
   private reason = "";
+  /** How long the model took to load in this child, once it said so. */
+  loadMs?: number;
+  /** How long the last piece took in the child. */
+  lastMs = 0;
   /** Whether the child is gone or going. */
   ended = false;
 
   constructor(private readonly input: SpeechWorkerInput) {
     const env = { ...input.env };
+    const threads = Math.max(1, Math.min(MAX_THREADS, input.threads ?? availableParallelism()));
+    env["OMP_NUM_THREADS"] = String(threads);
+    env["HARNESS_VOICE_THREADS"] = String(threads);
     // sherpa-onnx finds its libraries beside the addon of the platform package.
     if (input.engine === "parakeet" && process.platform === "linux") {
       env["LD_LIBRARY_PATH"] = join(input.wrapper, "..", `sherpa-onnx-linux-${process.arch}`);
@@ -121,6 +148,14 @@ export class SpeechWorker {
       ["-e", SCRIPT, input.engine, input.wrapper, input.variant ?? "", input.packRoot ?? "", ...input.files],
       { stdio: ["pipe", "pipe", "pipe"], env }
     );
+    if (process.platform !== "win32" && this.child.pid) {
+      try {
+        // Lower priority than the server and the screen: inference never starves the app.
+        setPriority(this.child.pid, 10);
+      } catch {
+        // Not allowed in every system; the thread cap still holds.
+      }
+    }
     this.child.stdin?.on("error", () => undefined);
     this.child.stderr?.setEncoding("utf8");
     this.child.stderr?.on("data", (chunk: string) => (this.reason = (this.reason + chunk).slice(-4000)));
@@ -139,6 +174,11 @@ export class SpeechWorker {
       this.child.once("error", end);
       this.child.once("close", end);
     });
+  }
+
+  /** Pieces this child already answered: above zero, the next one reuses the loaded model. */
+  get calls(): number {
+    return this.pieces;
   }
 
   /**
@@ -173,7 +213,7 @@ export class SpeechWorker {
       clearTimeout(limit);
       signal.removeEventListener("abort", abort);
       await rm(file, { force: true });
-      if (!this.ended) this.idle = setTimeout(() => void this.kill(), this.input.idleMs ?? 60_000);
+      if (!this.ended) this.idle = setTimeout(() => void this.kill(), this.input.idleMs ?? IDLE_MS);
     }
   }
 
@@ -191,15 +231,27 @@ export class SpeechWorker {
 
   private read(line: string): void {
     if (!line.startsWith(TAG)) return;
-    const message = JSON.parse(line.slice(TAG.length)) as { id?: number; text?: string; error?: string; fatal?: string };
+    const message = JSON.parse(line.slice(TAG.length)) as {
+      id?: number;
+      text?: string;
+      error?: string;
+      fatal?: string;
+      ready?: boolean;
+      ms?: number;
+    };
     if (message.fatal !== undefined) {
       this.reason = message.fatal;
       void this.kill(new VoiceTranscriptionError(`The engine does not load: ${short(message.fatal)}`, 503));
       return;
     }
+    if (message.ready) {
+      this.loadMs = message.ms ?? 0;
+      return;
+    }
     const waiting = this.waiting;
     if (!waiting || waiting.id !== message.id) return;
     this.waiting = undefined;
+    this.lastMs = message.ms ?? 0;
     if (message.error === undefined) waiting.resolve(message.text ?? "");
     else waiting.reject(new VoiceTranscriptionError(`The engine failed: ${short(message.error)}`, 503));
   }

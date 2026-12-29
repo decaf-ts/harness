@@ -1,21 +1,31 @@
 @if (store.values() && gpu.value()?.card) {
   <ngx-decaf-harness-settings-card title="voice.cards.gpu" data-testid="voice-gpu">
-    <ngx-decaf-harness-settings-item [literal]="true" [label]="title()" [helperText]="'voice.gpu.help' | translate">
+    <ngx-decaf-harness-settings-item [theme]="rowTheme" [literal]="true" [label]="title()" [helperText]="'voice.gpu.help' | translate">
       @if (busy()) {
         <ngx-decaf-spinner name="crescent" size="small" aria-hidden="true" />
       }
-      <button
-        type="button"
-        role="switch"
+      <ngx-decaf-checkbox
+        name="voice-gpu-enabled"
         data-testid="voice-gpu-switch"
-        [attr.aria-label]="'voice.cards.gpu' | translate"
-        [class]="theme.switch"
-        [attr.aria-checked]="on()"
+        [switcher]="true"
+        [(checked)]="shown"
         [disabled]="installing() || busy()"
-        (click)="toggle()"
-      >
-        <span [class]="theme.knob" aria-hidden="true"></span>
-      </button>
+        (changeEvent)="toggle()"
+      />
+      @if (installed() && !installing()) {
+        <ngx-decaf-button
+          type="button"
+          fill="outline"
+          color="error"
+          size="small"
+          data-testid="voice-gpu-remove"
+          [disabled]="busy()"
+          [ariaLabel]="'voice.gpu.remove' | translate"
+          (clickEvent)="removePacks()"
+        >
+          {{ "voice.gpu.remove" | translate }}
+        </ngx-decaf-button>
+      }
       @if (installing()) {
         <div itemText role="status">
           <p [class]="theme.note">{{ "voice.install.progress" | translate: { percent: percent() } }}</p>

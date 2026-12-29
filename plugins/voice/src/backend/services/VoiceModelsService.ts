@@ -20,6 +20,7 @@ import {
 import { VoiceError } from "../../shared/errors.js";
 import type { VoiceInstallState } from "../../shared/health.js";
 import { captureEnvironment } from "../engines/for-os.js";
+import { findOpenWhisprModel, openWhisprCacheFolder, importOpenWhisprModel } from "../import/openwhispr.js";
 import type { VoiceInstaller } from "../install/installer.js";
 import {
   engineFolder,
@@ -53,6 +54,8 @@ export interface VoiceModelsOptions {
   readonly pollMs?: number;
   /** The card of the machine. */
   readonly card?: () => Promise<VoiceGpuCard | null>;
+  /** Folder of the OpenWhispr cache; the one of this computer by default. */
+  readonly openWhisprCache?: string;
 }
 
 /**
@@ -175,17 +178,23 @@ export class VoiceModelsService extends Service {
     // Read before and after the states, so a removal that begins or ends meanwhile is read again.
     const before = waitedFor();
     const items = await Promise.all(
-      VOICE_MODELS.map(async (model): Promise<VoiceModelView> => ({
-        id: model.id,
-        engine: model.engine,
-        bytes: model.bytes,
-        params: model.params,
-        ...(model.languages && { languages: model.languages }),
-        license: model.license,
-        state: await this.state(model.id),
-        recommended: model.id === recommended,
-        active: model.engine === "whisper" && settings?.whisperModel === model.id,
-      }))
+      VOICE_MODELS.map(async (model): Promise<VoiceModelView> => {
+        const state = await this.state(model.id);
+        const importable =
+          state.state === "absent" && Boolean(await findOpenWhisprModel(model, this.openWhispr()));
+        return {
+          id: model.id,
+          engine: model.engine,
+          bytes: model.bytes,
+          params: model.params,
+          ...(model.languages && { languages: model.languages }),
+          license: model.license,
+          state,
+          recommended: model.id === recommended,
+          active: model.engine === "whisper" && settings?.whisperModel === model.id,
+          ...(importable && { importable }),
+        };
+      })
     );
     log.debug("Listed the voice models", { recommended });
     const removing = new Set([...before, ...waitedFor()]);
@@ -213,7 +222,7 @@ export class VoiceModelsService extends Service {
   }
 
   /**
-   * @description Installs a model, its engine first
+   * @description Installs a model, its engine first, and selects it as the active model at the click
    * @param {string} id - model id.
    * @param {unknown} [replace] - ids of Whisper models to remove once this one is ready. Each call
    * takes the place of what an earlier call of the same model asked. The model asked for also leaves
@@ -224,10 +233,15 @@ export class VoiceModelsService extends Service {
    * @example await models.install("turbo", ["small"]);
    */
   async install(id: string, replace?: unknown, ...args: MaybeContextualArg<any>): Promise<VoiceInstallState> {
-    const { log } = (await this.logCtx(args, "install", true)).for(this.install);
+    const { log, ctxArgs } = (await this.logCtx(args, "install", true)).for(this.install);
     const model = this.model(id);
     const old = this.replaced(model, replace);
     this.required();
+    // Clicking download makes the model the active one at once; it is used as soon as it is ready.
+    if (this.settings) {
+      if (model.engine === "whisper") await this.settings.update({ whisperModel: id as never, backend: "whisper" }, ...ctxArgs);
+      else await this.settings.update({ backend: model.engine }, ...ctxArgs);
+    }
     this.drop(id);
     for (const [other, pending] of this.intents) {
       pending.old = pending.old.filter((previous) => previous !== id);
@@ -279,6 +293,32 @@ export class VoiceModelsService extends Service {
         if (this.chains.get(id) === chain) this.chains.delete(id);
       });
     return { ...started, id };
+  }
+
+  /**
+   * @description Links the copy OpenWhispr already downloaded, checking size and SHA-256, and selects it
+   * as the active model
+   * @param {string} id - model id.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<VoiceInstallState>} `ready` once linked.
+   * @throws {VoiceError} (404) unknown model; (409) installed or installing; (422) no matching file or wrong hash.
+   */
+  async import(id: string, ...args: MaybeContextualArg<any>): Promise<VoiceInstallState> {
+    const { log, ctxArgs } = (await this.logCtx(args, "import", true)).for(this.import);
+    const model = this.model(id);
+    const installer = this.required();
+    const current = await this.state(id);
+    if (RUNNING.includes(current.state) || current.state === "ready") {
+      throw new VoiceError("The model is already installed or installing", "VoiceModelBusyError", 409);
+    }
+    const destination = installer.path(model.folder);
+    await importOpenWhisprModel(model, destination, this.openWhispr());
+    if (this.settings) {
+      if (model.engine === "whisper") await this.settings.update({ whisperModel: id as never, backend: "whisper" }, ...ctxArgs);
+      else await this.settings.update({ backend: model.engine }, ...ctxArgs);
+    }
+    log.info("Imported a voice model from OpenWhispr", { model: id });
+    return this.state(id);
   }
 
   /**
@@ -393,6 +433,10 @@ export class VoiceModelsService extends Service {
       }
       intent.old = intent.old.filter((other) => other !== previous);
     }
+  }
+
+  private openWhispr(): string {
+    return this.options.openWhisprCache ?? openWhisprCacheFolder();
   }
 
   private machine(): string {

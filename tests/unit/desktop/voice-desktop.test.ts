@@ -13,7 +13,7 @@ import { dirname, join, resolve } from "node:path";
 import { Adapter } from "@decaf-ts/core";
 import { FilesystemAdapter } from "@decaf-ts/core/fs";
 import { RamAdapter } from "@decaf-ts/core/ram";
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { VoiceSettings } from "../../../plugins/voice/src/shared/models/VoiceSettings";
 import { VoiceSettingsService } from "../../../plugins/voice/src/backend/services/VoiceSettingsService";
 import { FakeSecrets, resetVoiceServices } from "../../../plugins/voice/tests/unit/support";
@@ -33,12 +33,6 @@ describe("voice desktop settings", () => {
   beforeEach(() => {
     Adapter.setCurrent("voice-desktop-settings");
     resetVoiceServices();
-  });
-
-  it("the built orb page copy matches the plugin page", () => {
-    const source = readFileSync(join(ROOT, "plugins/voice/src/desktop/orb.html"), "utf8");
-    const copy = readFileSync(join(ROOT, "src/frontend/src/assets/desktop/orb.html"), "utf8");
-    expect(copy).toBe(source);
   });
 
   it("the desktop fields have defaults and limits", async () => {

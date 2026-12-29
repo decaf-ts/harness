@@ -40,9 +40,13 @@ export interface VoiceSettingsTransport {
   save(patch: Partial<VoiceSettings>): Promise<VoiceSettings>;
   gpu(): Promise<VoiceGpuView>;
   setGpu(on: boolean): Promise<VoiceGpuView>;
+  /** Removes the downloaded driver packs from the disk. */
+  removeGpu(): Promise<VoiceGpuView>;
   models(): Promise<VoiceModelView[]>;
   /** `replace`: Whisper models the server removes once this one is ready. */
   installModel(id: string, replace?: string[]): Promise<VoiceInstallState>;
+  /** Links the file OpenWhispr already downloaded instead of downloading it. */
+  importModel(id: string): Promise<VoiceInstallState>;
   cancelModel(id: string): Promise<VoiceInstallState>;
   removeModel(id: string): Promise<VoiceInstallState>;
   health(): Promise<VoiceHealthView>;
@@ -123,12 +127,20 @@ export class VoiceClient implements VoiceTransport, VoiceSettingsTransport {
     return this.call("POST", `gpu/${on ? "enable" : "disable"}`);
   }
 
+  removeGpu(): Promise<VoiceGpuView> {
+    return this.call("POST", "gpu/remove");
+  }
+
   async models(): Promise<VoiceModelView[]> {
     return (await this.call<{ items: VoiceModelView[] }>("GET", "models")).items;
   }
 
   installModel(id: string, replace?: string[]): Promise<VoiceInstallState> {
     return this.call("POST", `models/${encodeURIComponent(id)}/install`, replace && { replace });
+  }
+
+  importModel(id: string): Promise<VoiceInstallState> {
+    return this.call("POST", `models/${encodeURIComponent(id)}/import`);
   }
 
   cancelModel(id: string): Promise<VoiceInstallState> {
@@ -151,10 +163,27 @@ export class VoiceClient implements VoiceTransport, VoiceSettingsTransport {
     return this.call("POST", `health/${encodeURIComponent(id)}/cancel`);
   }
 
-  transcribe(samples: Int16Array, signal?: AbortSignal): Promise<{ text: string; engine: string }> {
+  async transcribe(samples: Int16Array, signal?: AbortSignal): Promise<{ text: string; engine: string }> {
     // The samples as they are in memory: little endian on every machine that runs this.
     const bytes = new Uint8Array(samples.buffer as ArrayBuffer, samples.byteOffset, samples.byteLength);
-    return this.call("POST", this.localized("transcriptions"), bytes, signal);
+    // The server answers within two times the audio (at least two minutes); this gives it 30 s more,
+    // so a server that never answers still ends the wait of the screen.
+    const limitMs = Math.max(120_000, Math.ceil((samples.length / 16) * 2)) + 30_000;
+    const timer = new AbortController();
+    let timedOut = false;
+    const limit = setTimeout(() => {
+      timedOut = true;
+      timer.abort();
+    }, limitMs);
+    const bound = signal ? AbortSignal.any([signal, timer.signal]) : timer.signal;
+    try {
+      return await this.call("POST", this.localized("transcriptions"), bytes, bound);
+    } catch (error: unknown) {
+      if (timedOut) throw new HarnessError("The voice server gave no answer in time", "VoiceClientError", 504);
+      throw error;
+    } finally {
+      clearTimeout(limit);
+    }
   }
 
   /** The route with `?locale=` of the application, when it has one. */

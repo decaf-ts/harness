@@ -32,6 +32,7 @@ describe("voice local engines", () => {
 
   const pieces = () => stack.engines.calls().flatMap((call) => (call.piece ? [call.piece] : []));
   const loads = () => stack.engines.calls().flatMap((call) => (call.load ? [call.load] : []));
+  const callsPid = () => stack.engines.calls().at(-1)!.pid;
 
   it("C8 whisper gets the model and the language", async () => {
     await start({ language: "pt" });
@@ -74,11 +75,26 @@ describe("voice local engines", () => {
     const pids = new Set(stack.engines.calls().map((call) => call.pid));
     expect([pids.size, loads().length]).toEqual([1, 1]);
     const [pid] = pids;
-    await vi.advanceTimersByTimeAsync(59_000);
-    expect(() => process.kill(pid!, 0)).not.toThrow();
+    // The timing log has what it needs: load time, inference time and whether the warm child was reused.
+    const worker = (stack.transcription as unknown as { worker: { process: { loadMs?: number; lastMs: number; calls: number } } }).worker.process;
+    expect(worker.calls).toBe(3);
+    expect(worker.loadMs).toBeGreaterThanOrEqual(0);
+    expect(worker.lastMs).toBeGreaterThanOrEqual(0);
+    // A save that changes no engine choice keeps the warm child.
+    await stack.settings.update({ keywords: "keep" });
+    await stack.transcription.transcribe(piece(), signal());
+    expect(callsPid()).toBe(pid);
+    // Another model restarts it.
+    stack.installer.ready("voice.model.turbo");
+    await stack.settings.update({ whisperModel: "turbo" });
+    await stack.transcription.transcribe(piece(), signal());
+    const restarted = callsPid();
+    expect(restarted).not.toBe(pid);
+    await vi.advanceTimersByTimeAsync(299_000);
+    expect(() => process.kill(restarted, 0)).not.toThrow();
     await vi.advanceTimersByTimeAsync(1_000);
     vi.useRealTimers();
-    expect(await gone(pid!)).toBe(true);
+    expect(await gone(restarted)).toBe(true);
   });
 
   it("C11 leaves nothing behind", async () => {

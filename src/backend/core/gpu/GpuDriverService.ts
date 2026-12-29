@@ -119,11 +119,15 @@ export class GpuDriverService extends Service implements GpuDrivers {
       for (const variant of variants) {
         if (signal.aborted) return;
         const { id } = consumer.plans[variant]!;
-        installer!.start(id);
+        // An installed pack is reused as it is: turning the acceleration on again downloads nothing.
         let state = await installer!.state(id);
-        while (RUNNING.includes(state.state)) {
-          await new Promise((resolve) => setTimeout(resolve, pollMs));
+        if (state.state !== "ready") {
+          installer!.start(id);
           state = await installer!.state(id);
+          while (RUNNING.includes(state.state)) {
+            await new Promise((resolve) => setTimeout(resolve, pollMs));
+            state = await installer!.state(id);
+          }
         }
         if (signal.aborted) return;
         if (state.state === "ready") {
@@ -201,13 +205,24 @@ export class GpuDriverService extends Service implements GpuDrivers {
         for (const [, plan] of packs) await installer?.cancel(plan.id).catch(() => undefined);
         await job?.done;
         await consumer.write({ enabled: false, variant: "" }, ...ctxArgs);
+        failures.clear();
+        log.info("Turned the acceleration off", { consumer: consumer.id });
+        return view(...ctxArgs);
+      },
+      remove: async (...args) => {
+        const { log, ctxArgs } = (await this.logCtx(args, "remove", true)).for(this.attach);
+        const job = turningOn;
+        job?.abort.abort();
+        for (const [, plan] of packs) await installer?.cancel(plan.id).catch(() => undefined);
+        await job?.done;
+        await consumer.write({ enabled: false, variant: "" }, ...ctxArgs);
         if (installer) {
           for (const [, plan] of packs) {
             await rm(installer.path(plan.destination), { recursive: true, force: true });
           }
         }
         failures.clear();
-        log.info("Turned the acceleration off", { consumer: consumer.id });
+        log.info("Removed the graphics driver packs", { consumer: consumer.id });
         return view(...ctxArgs);
       },
       missingLibrary: () => {

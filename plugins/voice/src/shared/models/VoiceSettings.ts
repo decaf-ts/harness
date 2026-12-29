@@ -252,11 +252,16 @@ export class VoiceSettings extends Model {
   desktopY!: number | null;
 }
 
-/** Static options of the backend select; the values are stable identifiers, not translations. */
-export function voiceBackendOptions(): { value: VoiceBackend; text: string }[] {
+/**
+ * Static options of the backend select; the values are stable identifiers, not translations.
+ * In the desktop app the browser engine is hidden: WebKitGTK has no speech recognition.
+ * @param {{ desktop?: boolean }} [options] - `desktop` leaves the browser engine out.
+ * @return {{ value: VoiceBackend; text: string }[]} the engines to offer.
+ */
+export function voiceBackendOptions(options: { desktop?: boolean } = {}): { value: VoiceBackend; text: string }[] {
   return [
     { value: "native", text: "voice.settings.backendNative" },
-    { value: "browser", text: "voice.settings.backendBrowser" },
+    ...(options.desktop ? [] : [{ value: "browser" as const, text: "voice.settings.backendBrowser" }]),
     { value: "whisper", text: "voice.settings.backendWhisper" },
     { value: "parakeet", text: "voice.settings.backendParakeet" },
     { value: "remote", text: "voice.settings.backendRemote" },

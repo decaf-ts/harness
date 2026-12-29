@@ -85,8 +85,11 @@ describe("core graphics drivers", () => {
       command: "sudo apt-get install -y nvidia-cuda-toolkit",
     });
 
+    // Turning it off disables only: the driver pack stays on the disk until it is removed.
     await acceleration.disable();
     expect(one.choice()).toEqual({ enabled: false, variant: "" });
+    expect(existsSync(installer.path("one/gpu/vulkan"))).toBe(true);
+    await acceleration.remove();
     expect(existsSync(installer.path("one/gpu/vulkan"))).toBe(false);
     acceleration.dispose();
   });

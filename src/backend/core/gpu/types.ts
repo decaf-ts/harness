@@ -59,8 +59,10 @@ export interface GpuAcceleration {
   view(...args: MaybeContextualArg<any>): Promise<GpuView>;
   /** Installs the first driver that installs and loads; `undefined` when there is none to try. */
   enable(...args: MaybeContextualArg<any>): Promise<GpuView | undefined>;
-  /** Turns it off and removes the packs. */
+  /** Turns it off; the installed packs stay on the disk until {@link remove} deletes them. */
   disable(...args: MaybeContextualArg<any>): Promise<GpuView>;
+  /** Turns the acceleration off and removes the installed packs from the disk. */
+  remove(...args: MaybeContextualArg<any>): Promise<GpuView>;
   /** The library the last failures name. */
   missingLibrary(): GpuMissingLibrary | undefined;
   /** Stops the install and removes the plans. */

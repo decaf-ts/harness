@@ -533,7 +533,7 @@ test.describe("microphone orb page", () => {
           api.transcription = { status: 200, body: { text: "hello", engine: "native", device: null } };
           api.deliverResult = { clipboard: true, pasted: true, reason: null };
         },
-        text: "Pasted",
+        text: "",
         delivered: true,
       },
       {
@@ -586,6 +586,19 @@ test.describe("microphone orb page", () => {
       await expect.poll(() => phase(page), { timeout: 3000, message: entry.title }).toBe("notice");
       const notice = await statusText(page);
       expect(notice, entry.title).toBe(entry.text);
+      if (entry.title === "pasted") {
+        const shown = await page.evaluate(() => {
+          const root = document.getElementById("orb-root")!;
+          const check = root.querySelector(".icon-check") as HTMLElement;
+          const resizes = (window as unknown as { __invokes: { command: string; args?: { width?: number } }[] }).__invokes.filter(
+            (call) => call.command === "orb_resize"
+          );
+          return { className: root.className, check: getComputedStyle(check).opacity, width: resizes.at(-1)?.args?.width };
+        });
+        expect(shown.className).toBe("done");
+        expect(Number(shown.check)).toBeGreaterThan(0);
+        expect(shown.width).toBe(44);
+      }
       const deliveries = await page.evaluate(() => (window as unknown as { __deliveredTexts: string[] }).__deliveredTexts.length);
       if (entry.delivered) expect(deliveries, entry.title).toBeGreaterThan(deliveredBefore);
       else expect(deliveries, entry.title).toBe(deliveredBefore);

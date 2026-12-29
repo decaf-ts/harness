@@ -120,6 +120,32 @@ describe("voice choice of the engine", () => {
     });
   });
 
+  it("D1 hides and refuses the browser engine in the desktop app", async () => {
+    await rebuild({ desktop: true });
+    await stack.settings.update({ backend: "browser" });
+    expect(await used()).toEqual(["browser", "voice.engine.noBrowser"]);
+    await stack.settings.update({ backend: "remote", endpoint: base });
+    expect(await used()).toEqual(["remote"]);
+  });
+
+  it("T1 the server stays responsive while a local engine transcribes", async () => {
+    stack.installer.ready(...WHISPER);
+    await stack.settings.update({ backend: "whisper", whisperModel: "turbo" });
+    stack.engines.control({ silent: true });
+    const caller = new AbortController();
+    const running = stack.transcription.transcribe(piece(), caller.signal).catch((error) => error);
+    // The event loop answers other work while the engine child holds the piece.
+    const ticked = await Promise.race([
+      new Promise((resolve) => setTimeout(() => resolve("tick"), 50)),
+      new Promise((resolve) => setTimeout(() => resolve("slow"), 2_000)),
+    ]);
+    expect(ticked).toBe("tick");
+    const answer = await described();
+    expect(answer.resolved).toBe("whisper");
+    caller.abort();
+    await running;
+  });
+
   it("S7 gives one reason for any unknown language", async () => {
     await rebuild({ load: async () => ({}) as never });
     for (const locale of ["pt", "zh-CN", "ja", "ru"]) expect(await used(locale)).toEqual(["browser", "voice.engine.noLanguage"]);

@@ -233,7 +233,7 @@ describe("DcfHarnessVoicePanelComponent", () => {
     byId("panel-display-docked")!.click();
     await vi.waitFor(() => expect(api.puts.at(-1)).toEqual({ desktopDisplay: "docked" }));
     await settle();
-    expect(byId("panel-display-docked")!.getAttribute("aria-pressed")).toBe("true");
+    expect(byId("panel-display-docked")!.querySelector("button")!.getAttribute("aria-pressed")).toBe("true");
 
     await input(byId("panel-opacity")!, "0.5");
     await vi.waitFor(() => expect(api.puts.at(-1)).toEqual({ desktopOpacity: 0.5 }));
