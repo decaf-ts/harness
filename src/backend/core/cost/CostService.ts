@@ -1,6 +1,8 @@
 import "reflect-metadata";
 import {
   Condition,
+  OrderDirection,
+  PagingError,
   Repository,
   Service,
   service,
@@ -23,7 +25,21 @@ import type {
   LlmTokenPrice,
 } from "../ai/models";
 import { CostRow } from "./CostRow";
-import { dayRange, foldDays, type CostDay } from "./days";
+import { dayRange, foldDays, foldGroups, type CostDay, type CostGroup } from "./days";
+
+/** Most calls one page of `page` may hold. */
+const COST_PAGE_MAX = 600;
+
+/** Calls one page holds when `limit` is absent. */
+const COST_PAGE_SIZE = 50;
+
+/** A whole number from a query value, between 1 and `max`. */
+function pageNumber(value: unknown, name: string, max: number, absent: number): number {
+  if (value === undefined || value === "") return absent;
+  const number = Number(value);
+  if (Number.isInteger(number) && number >= 1 && number <= max) return number;
+  throw new HarnessError(`"${name}" must be a whole number from 1 to ${max}`, "ValidationError", 400);
+}
 
 /**
  * @description Event-bus channel and session event type for a recorded cost row
@@ -91,8 +107,9 @@ export interface CostTotals {
  * records. It observes `assistant/message` session events and records a row for
  * every message that carries usage; observation failures are captured rather
  * than propagated so cost tracking never breaks a run. Each row is also saved,
- * for {@link CostService.saved} and {@link CostService.days}; `rows` and
- * `totals`, which the budget reads, answer only what is in memory.
+ * for {@link CostService.saved}, {@link CostService.groups}, {@link CostService.page}
+ * and {@link CostService.days}; `rows` and `totals`, which the budget reads,
+ * answer only what is in memory.
  * @class CostService
  * @extends Service
  * @category Cost
@@ -356,6 +373,77 @@ export class CostService extends Service {
     return rows
       .filter((row) => !sessionId || row.sessionId === sessionId)
       .sort((left, right) => left.createdAt - right.createdAt || (left.id < right.id ? -1 : 1));
+  }
+
+  /**
+   * @description Add the saved calls of a range of local days that are equal where the screens group them
+   * @summary Calls equal in day, project, task, agent, provider, model, currency and known price are
+   * added up into one {@link CostGroup}. Answers nothing while cost tracking is off or has no persistence.
+   * @param {unknown} from - first day, `YYYY-MM-DD`.
+   * @param {unknown} to - last day, included, `YYYY-MM-DD`.
+   * @param {...MaybeContextualArg} [args] - trailing contextual arguments for `logCtx`.
+   * @return {Promise<CostGroup[]>} the groups, each in the shape of one call with `calls`.
+   * @throws {HarnessError} (400) when a day is not real or `from` is after `to`.
+   */
+  async groups(
+    from: unknown,
+    to: unknown,
+    ...args: MaybeContextualArg<any>
+  ): Promise<CostGroup[]> {
+    return foldGroups(await this.saved(from, to, undefined, ...args));
+  }
+
+  /**
+   * @description Read one page of the saved calls of a range of local days, the most recent first
+   * @summary The order is `createdAt` descending, then `id` ascending, so a page never repeats or
+   * skips a call, also two calls of the same moment. Answers no rows and a total of zero while cost
+   * tracking is off or has no persistence.
+   * @param {unknown} from - first day, `YYYY-MM-DD`.
+   * @param {unknown} to - last day, included, `YYYY-MM-DD`.
+   * @param {unknown} [page] - page number from 1; 1 when absent.
+   * @param {unknown} [limit] - calls per page from 1 to 600; 50 when absent.
+   * @param {...MaybeContextualArg} [args] - trailing contextual arguments for `logCtx`.
+   * @return {Promise<{ rows: CostRow[], total: number }>} this page's calls and how many the range has.
+   * A page after the last one has no rows and the same total.
+   * @throws {HarnessError} (400) when a day is not real, `from` is after `to`, or `page` or `limit` is not a whole number in range.
+   */
+  async page(
+    from: unknown,
+    to: unknown,
+    page?: unknown,
+    limit?: unknown,
+    ...args: MaybeContextualArg<any>
+  ): Promise<{ rows: CostRow[]; total: number }> {
+    const range = dayRange(from, to);
+    if (!range) {
+      throw new HarnessError(
+        "`from` and `to` must be real days as YYYY-MM-DD, and `from` cannot be after `to`",
+        "ValidationError",
+        400
+      );
+    }
+    const number = pageNumber(page, "page", Number.MAX_SAFE_INTEGER, 1);
+    const size = pageNumber(limit, "limit", COST_PAGE_MAX, COST_PAGE_SIZE);
+    const repository = this.repository;
+    if (!repository) return { rows: [], total: 0 };
+    const { log, ctxArgs } = await this.logCtx(args, "page", true);
+    await this.flush();
+    const createdAt = () => Condition.attr<CostRow>("createdAt");
+    const pager = await repository
+      .select()
+      .where(createdAt().gte(range.start).and(createdAt().lt(range.end)))
+      .orderBy("createdAt", OrderDirection.DSC)
+      // Two calls of the same moment keep one order, or a page could repeat a row.
+      .thenBy("id", OrderDirection.ASC)
+      .paginate(size, ...ctxArgs);
+    let rows: CostRow[] = [];
+    try {
+      rows = (await pager.page(number, ...ctxArgs)) as CostRow[];
+    } catch (error: unknown) {
+      if (!(error instanceof PagingError)) throw error;
+    }
+    log.debug(`Read ${rows.length} of ${pager.count} cost row(s)`);
+    return { rows, total: pager.count ?? 0 };
   }
 
   /**

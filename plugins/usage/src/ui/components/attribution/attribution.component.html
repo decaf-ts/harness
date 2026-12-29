@@ -19,7 +19,7 @@
       <div [ngClass]="slots.cardBody">
         <div [ngClass]="slots.cardHead">
           <ngx-decaf-badge color="light" data-testid="usage-cost-calls">
-            {{ count(rows().length) }} {{ "harness.ai.usage.calls" | translate }}
+            {{ count(totalCalls()) }} {{ "harness.ai.usage.calls" | translate }}
           </ngx-decaf-badge>
         </div>
         <div [ngClass]="slots.tiles" data-testid="usage-cost-tiles">

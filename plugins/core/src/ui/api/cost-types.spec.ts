@@ -51,6 +51,14 @@ describe('normalizeCostRow', () => {
     ).not.toHaveProperty('priceKnown');
   });
 
+  it('keeps a finite calls count of a group and omits it otherwise', () => {
+    const base = { provider: 'openai', model: 'gpt-4o', createdAt: '2026-01-02T03:04:05.000Z' };
+    expect(normalizeCostRow({ ...base, calls: 7 })).toMatchObject({ calls: 7 });
+    expect(normalizeCostRow(base)).not.toHaveProperty('calls');
+    expect(normalizeCostRow({ ...base, calls: 'seven' })).not.toHaveProperty('calls');
+    expect(normalizeCostRow({ ...base, calls: Number.POSITIVE_INFINITY })).not.toHaveProperty('calls');
+  });
+
   it('coerces a non-string currency and non-finite numbers', () => {
     const normalized = normalizeCostRow({
       provider: 'openai',
@@ -203,6 +211,17 @@ describe('summarizeCostRows', () => {
         calls: 2,
         hasUnknownPrice: false,
       },
+    ]);
+  });
+
+  it('adds the calls count of a row, absent being one call', () => {
+    const rows = [
+      row({ provider: 'openai', model: 'gpt-4o', calls: 5 }),
+      row({ provider: 'openai', model: 'gpt-4o' }),
+      row({ provider: 'openai', model: 'gpt-4o', calls: Number.NaN }),
+    ];
+    expect(summarizeCostRows(rows)).toEqual([
+      { currency: 'USD', totalCost: 0, inputTokens: 0, outputTokens: 0, calls: 7, hasUnknownPrice: false },
     ]);
   });
 

@@ -137,6 +137,8 @@ export class DcfHarnessUsageAttributionComponent implements IDecafComponent {
   protected readonly money = formatMoney;
 
   protected readonly totals = computed(() => summarizeCostRows(this.rows()));
+  /** Calls of all currencies: a group of the server adds its `calls` count. */
+  protected readonly totalCalls = computed(() => this.totals().reduce((total, entry) => total + entry.calls, 0));
   protected readonly currency = computed(() => this.totals()[0]?.currency ?? "USD");
   protected readonly tokens = computed(() => tokenTotals(this.rows()));
   protected readonly today = computed(() => spendWithin(this.rows(), "day"));

@@ -300,6 +300,11 @@ describe('DcfHarnessUsageAttributionComponent', () => {
     ]);
   });
 
+  it('counts the calls of the groups, not the groups', () => {
+    const fixture = mount({ rows: [{ ...DAYS[0], calls: 4 }, DAYS[1]] });
+    expect(flat(byTestId(fixture, 'usage-cost-calls'))).toContain(count(5));
+  });
+
   it('renders spend, token, call and average-cost KPIs per currency', () => {
     const fixture = mount({ rows: ROWS });
 
