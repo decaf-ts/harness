@@ -28,10 +28,32 @@ of a provider.
 
 Spec: `rows.component.spec.ts`.
 
+## A list read by page
+
+A list that grows (the conversations of Archived, and anything use makes) is asked page by page: the server searches,
+filters, orders and counts. Give `total`, `moreError` and `(moreEvent)`; without `total` every caller stays as it is.
+
+```html
+<ngx-decaf-harness-settings-rows #list [rows]="rows()" [total]="total()" [moreError]="moreError()" (moreEvent)="more()">
+  @for (row of rows() | slice: 0 : list.count(); track row.id) {
+    <div role="listitem"><ngx-decaf-harness-settings-item [label]="row.label" /></div>
+  }
+</ngx-decaf-harness-settings-rows>
+```
+
+- The library list counts its pages on `rows` plus an empty place for each row not read. So the same scroll of the page
+  that drew more rows now also asks for them: `moreEvent` fires when `count()` passes the rows there are, and again after
+  each answer while rows are still missing. The caller ignores it while it reads.
+- With `moreError` set, `moreEvent` fires only on Retry: a server that is down is not asked in a loop. The wait and the
+  failure of the next page are drawn after the rows, in `theme.state`; the first page is the business of the card.
+- `restart()` holds `moreEvent` until the list is back on its first page.
+- `HARNESS_SETTINGS_ROWS_PAGE` (60) is the page of the screen and of the request: they must be one number.
+
 ## When to use it
 
 The infinite list of a settings list (Commands, Skills, Hooks, provider models): the library
-`ngx-decaf-list` around the rows of the caller, so the page scrolls and loads the next rows.
+`ngx-decaf-list` around the rows of the caller, so the page scrolls and loads the next rows. For a list that grows give
+`total`, `moreError` and `(moreEvent)`.
 
 ## Words
 
@@ -81,9 +103,11 @@ the rows.
 | `className` | `string` | `""` | no |
 | `enableDarkMode` | `boolean` | `true` | no |
 | `locale` | `string` | `""` | no |
+| `moreError` | `string \| null` | — | no |
 | `refreshing` | `boolean` | `false` | no |
 | `rows` | `readonly object[]` | — | yes |
 | `theme` | `Partial<IHarnessSettingsRowsTheme>` | — | no |
+| `total` | `number \| undefined` | — | no |
 | `uid` | `string` | `'dcf-harness-settings-rows-${generateRandomValue()}'` | no |
 
 **Outputs**
@@ -91,6 +115,7 @@ the rows.
 | Output | Type |
 | --- | --- |
 | `localeChange` | `string` |
+| `moreEvent` | `void` |
 | `refreshingChange` | `boolean` |
 
 <!-- api:end -->

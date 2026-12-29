@@ -13,4 +13,25 @@
   >
     <ng-content />
   </ngx-decaf-list>
+  @if (moreError(); as message) {
+    <div [class]="resolvedTheme().state">
+      <ngx-decaf-alert
+        data-testid="settings-rows-error"
+        color="danger"
+        [header]="'settings.rows.moreError' | translate"
+        [message]="message | translate"
+        [translatable]="false"
+        [closable]="false"
+        [animated]="false"
+      >
+        <ngx-decaf-button type="button" fill="outline" size="small" data-testid="settings-rows-retry" (clickEvent)="moreEvent.emit()">
+          {{ "settings.retry" | translate }}
+        </ngx-decaf-button>
+      </ngx-decaf-alert>
+    </div>
+  } @else if (waiting()) {
+    <div [class]="resolvedTheme().state" data-testid="settings-rows-loading">
+      <ngx-decaf-spinner name="crescent" color="primary" [label]="'main.loading' | translate" />
+    </div>
+  }
 </div>

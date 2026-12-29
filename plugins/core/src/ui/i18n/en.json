@@ -162,6 +162,9 @@
   "settings": {
     "menu": {
       "shortcuts": "Keyboard shortcuts"
+    },
+    "rows": {
+      "moreError": "Could not read the next rows."
     }
   }
 }

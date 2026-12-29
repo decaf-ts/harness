@@ -143,7 +143,7 @@ export { DcfHarnessSettingsItemComponent } from "./components/settings/item/item
 export type { IHarnessSettingsItemTheme } from "./components/settings/item/theme";
 export { harnessSettingsFieldActionTheme, harnessSettingsRowButtonClass, harnessSettingsRowTheme, harnessSettingsRowsClass } from "./components/settings/item/theme";
 export { harnessSettingsCardsClass } from "./components/settings/page/theme";
-export { DcfHarnessSettingsRowsComponent } from "./components/settings/rows/rows.component";
+export { DcfHarnessSettingsRowsComponent, HARNESS_SETTINGS_ROWS_PAGE } from "./components/settings/rows/rows.component";
 export type { IHarnessSettingsRowsTheme } from "./components/settings/rows/theme";
 export { DcfHarnessSettingsPreviewComponent } from "./components/settings/preview/preview.component";
 export { DcfHarnessSettingsPageComponent } from "./components/settings/page/page.component";

@@ -8708,6 +8708,11 @@
         "default": "\"\"",
         "required": false
       },
+      "moreError": {
+        "type": "string | null",
+        "default": "null",
+        "required": false
+      },
       "refreshing": {
         "type": "boolean",
         "default": "false",
@@ -8723,6 +8728,11 @@
         "default": null,
         "required": false
       },
+      "total": {
+        "type": "number | undefined",
+        "default": null,
+        "required": false
+      },
       "uid": {
         "type": "string",
         "default": "`dcf-harness-settings-rows-${generateRandomValue()}`",
@@ -8732,6 +8742,9 @@
     "outputs": {
       "localeChange": {
         "type": "string"
+      },
+      "moreEvent": {
+        "type": "void"
       },
       "refreshingChange": {
         "type": "boolean"

@@ -141,6 +141,8 @@ export type HarnessApiMethod =
   | 'agenticRun'
   | 'cancelAgenticRun'
   | 'sessions'
+  | 'archivedSessions'
+  | 'archivedSessionIds'
   | 'session'
   | 'sessionEvents'
   | 'aiCostRows'
@@ -1078,6 +1080,8 @@ export function createHarnessApi<S = HarnessApiStub>(
     agenticRun: spy(() => of(agenticRunView())),
     cancelAgenticRun: spy(() => of({ runId: 'run-1', cancelled: true })),
     sessions: spy(() => of([])),
+    archivedSessions: spy(() => of({ rows: [], total: 0, workspaces: [] })),
+    archivedSessionIds: spy(() => of({ ids: [] })),
     session: spy(() => of(sessionSummary({ sessionId: 'session' }))),
     sessionEvents: spy(() => of([])),
     aiCostRows: spy(() => of([])),

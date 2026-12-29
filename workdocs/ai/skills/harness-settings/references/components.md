@@ -11,7 +11,7 @@ In `plugins/core/src/ui/components/settings/`, imported from `@decaf-ts/harness-
 | `DcfHarnessSettingsPageComponent` (`ngx-decaf-harness-settings-page`) | container, heading, tabs | never: the application renders it |
 | `DcfHarnessSettingsTabsComponent` (`ngx-decaf-harness-settings-tabs`) | tabs over the cards | when a layout needs tabs: `@uislot(DcfHarnessSettingsTabsComponent, { tabs: [{ title, layout: Model }] })` |
 | `DcfHarnessSettingsEmptyComponent` (`ngx-decaf-harness-settings-empty`) | the empty state without a surface of its own | every empty state of a plugin screen, inside a card or frame; never `ngx-decaf-empty-state` |
-| `DcfHarnessSettingsRowsComponent` (`ngx-decaf-harness-settings-rows`) | the infinite list of the library around the rows of a list | every list of records of a layout; the page scrolls and loads the next rows; one for each page |
+| `DcfHarnessSettingsRowsComponent` (`ngx-decaf-harness-settings-rows`) | the infinite list of the library around the rows of a list | every list of records of a layout; the page scrolls and loads the next rows; one for each page; for a list that grows give `total`, `moreError` and `(moreEvent)`: the scroll asks the server for the next page |
 | `harnessSettingsHeading`, `bindSettingsFilter`, `nameRefreshButton`, `nameSettingsSearch`, `harnessSettingsRowButtonClass` | title line with its buttons; filter, count and search line; the accessible name of the search; the square icon button of a row | over a list: Commands, Skills, Hooks |
 | `HarnessThemeSettingsComponent` | the Theme row | only in the Theme tab |
 | `HarnessBrandingAssetRowComponent` | a logo or favicon upload row | only for branding |

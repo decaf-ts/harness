@@ -162,6 +162,9 @@
   "settings": {
     "menu": {
       "shortcuts": "Atalhos do teclado"
+    },
+    "rows": {
+      "moreError": "Não foi possível ler as próximas linhas."
     }
   }
 }

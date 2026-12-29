@@ -35,7 +35,23 @@ class BoxHostComponent {
   readonly list = viewChild.required(DcfHarnessSettingsRowsComponent);
 }
 
-type Host = HostComponent | BoxHostComponent;
+@Component({
+  imports: [DcfHarnessSettingsRowsComponent, SlicePipe],
+  template: `<ngx-decaf-harness-settings-rows #list [rows]="rows()" [total]="total()" [moreError]="error()" (moreEvent)="asked.push(rows().length)">
+    @for (row of rows() | slice: 0 : list.count(); track row.id) {
+      <div role="listitem">{{ row.id }}</div>
+    }
+  </ngx-decaf-harness-settings-rows>`,
+})
+class PagedHostComponent {
+  readonly rows = signal(rowsOf(60));
+  readonly total = signal(150);
+  readonly error = signal<string | null>(null);
+  readonly asked: number[] = [];
+  readonly list = viewChild.required(DcfHarnessSettingsRowsComponent);
+}
+
+type Host = HostComponent | BoxHostComponent | PagedHostComponent;
 
 describe("DcfHarnessSettingsRowsComponent", () => {
   let fixture: ComponentFixture<Host>;
@@ -69,7 +85,7 @@ describe("DcfHarnessSettingsRowsComponent", () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     target.dispatchEvent(new Event("scroll"));
   };
-  const mount = (host: typeof HostComponent | typeof BoxHostComponent): void => {
+  const mount = (host: typeof HostComponent | typeof BoxHostComponent | typeof PagedHostComponent): void => {
     TestBed.configureTestingModule({
       imports: [host],
       providers: [provideTranslateService(), provideRouter([])],
@@ -140,6 +156,65 @@ describe("DcfHarnessSettingsRowsComponent", () => {
     expect(setTop).not.toHaveBeenCalled();
     fixture.componentInstance.list().showAll();
     await until(200);
+  });
+
+  describe("read by page", () => {
+    const host = (): PagedHostComponent => fixture.componentInstance as PagedHostComponent;
+    const part = (id: string): HTMLElement | null => root.querySelector(`[data-testid="settings-rows-${id}"]`);
+
+    it("asks for the next page only when the scroll passes the rows, and draws nothing it was not given", async () => {
+      mount(PagedHostComponent);
+      await until(60);
+      expect(host().asked).toEqual([]);
+      expect(part("loading")).toBeNull();
+      await scroll();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(host().asked).toEqual([60]);
+      });
+      expect(part("loading")).not.toBeNull();
+      expect(drawn()).toHaveLength(60);
+      host().rows.set(rowsOf(120));
+      await until(120);
+      expect(part("loading")).toBeNull();
+      expect(host().asked).toEqual([60]);
+      await scroll();
+      await vi.waitFor(() => expect(host().asked).toEqual([60, 120]));
+      host().rows.set(rowsOf(150));
+      await until(150);
+      expect(host().asked).toEqual([60, 120]);
+    });
+
+    it("says that a page failed after the rows, asks nothing by itself, and asks on Retry", async () => {
+      mount(PagedHostComponent);
+      await until(60);
+      await scroll();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(host().asked).toEqual([60]);
+      });
+      host().error.set("offline");
+      fixture.detectChanges();
+      expect(part("error")!.textContent).toContain("offline");
+      expect(part("loading")).toBeNull();
+      expect(host().asked).toEqual([60]);
+      part("retry")!.querySelector("button")!.click();
+      expect(host().asked).toEqual([60, 60]);
+    });
+
+    it("asks nothing when other rows come with restart(), also after a list that was drawn whole", async () => {
+      mount(PagedHostComponent);
+      host().rows.set(rowsOf(3));
+      host().total.set(3);
+      await until(3);
+      host().rows.set(rowsOf(60));
+      host().total.set(5000);
+      host().list().restart();
+      await until(60);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      fixture.detectChanges();
+      expect(host().asked).toEqual([]);
+    });
   });
 
   describe("inside a box", () => {

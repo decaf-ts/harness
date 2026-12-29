@@ -1,7 +1,7 @@
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable, InjectionToken, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import type { AgentProfileView } from '@decaf-ts/harness/shared';
+import type { AgentProfileView, SessionPage, SessionPageFilter } from '@decaf-ts/harness/shared';
 import type { HarnessApprovalAccess, HarnessApprovalHeaders } from '../approval/approval.types';
 import type {
   AddAgentHierarchyNodeRequest,
@@ -641,15 +641,17 @@ export class HarnessUiApi {
    * @param {string} sessionId - the conversation to delete.
    * @param {object} [options] - delete options.
    * @param {boolean} [options.stopActivity] - stop running work first.
+   * @param {boolean} [options.archivedOnly] - refuse `409` when it is no longer archived.
    * @return {Observable<SessionDeleteValue>} the requested id and every removed conversation.
    * @method
    * @memberOf HarnessUiApi
    */
   deleteSession(
     sessionId: string,
-    options: { stopActivity?: boolean } = {}
+    options: { stopActivity?: boolean; archivedOnly?: boolean } = {}
   ): Observable<SessionDeleteValue> {
-    const params = options.stopActivity === true ? new HttpParams().set('stopActivity', 'true') : new HttpParams();
+    let params = withParam(new HttpParams(), 'stopActivity', options.stopActivity ? 'true' : null);
+    params = withParam(params, 'archivedOnly', options.archivedOnly ? 'true' : null);
     return this.http.delete<SessionDeleteValue>(
       this.url(`/sessions/${encodeURIComponent(sessionId)}`),
       { params }
@@ -968,6 +970,36 @@ export class HarnessUiApi {
    */
   sessions(): Observable<SessionSummary[]> {
     return this.http.get<SessionSummary[]>(this.url('/sessions'));
+  }
+
+  /**
+   * @description Read one page of the archived conversations, the most recent first
+   * @summary Calls `GET /sessions/archived`; the server searches, filters, orders and counts.
+   * @param {SessionPageFilter & { page: number, limit: number }} query - filter, page from 1 and rows of a page.
+   * @return {Observable<SessionPage<SessionSummary>>} the rows, the total of the filter and the workspaces to filter by.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  archivedSessions(
+    query: SessionPageFilter & { page: number; limit: number }
+  ): Observable<SessionPage<SessionSummary>> {
+    let params = new HttpParams().set('page', query.page).set('limit', query.limit);
+    params = withParam(params, 'workspace', query.workspace);
+    params = withParam(params, 'search', query.search);
+    return this.http.get<SessionPage<SessionSummary>>(this.url('/sessions/archived'), { params });
+  }
+
+  /**
+   * @description Read the ids of every archived conversation of a workspace, or of all of them
+   * @param {string} [workspace] - only this workspace; `none` for the ones without a workspace.
+   * @return {Observable<{ ids: string[] }>}
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  archivedSessionIds(workspace?: string): Observable<{ ids: string[] }> {
+    return this.http.get<{ ids: string[] }>(this.url('/sessions/archived/ids'), {
+      params: withParam(new HttpParams(), 'workspace', workspace),
+    });
   }
 
   /**
