@@ -2753,18 +2753,14 @@ export class TaskFlowService extends Service {
     const worktree = fresh.worktree;
     if (!worktree) return {};
     const own = this.hasOwnFolder(fresh);
-    if (own) {
-      if (!(await delivery.present(worktree))) {
-        await this.blockOnFolder(
-          fresh.id,
-          "person",
-          `The folder of this task is gone: ${worktree.path}`,
-          ...args
-        );
-        return undefined;
-      }
-    } else if (worktree.workspaceId !== fresh.workspaceId) {
-      return {};
+    if (own && !(await delivery.present(worktree))) {
+      await this.blockOnFolder(
+        fresh.id,
+        "person",
+        `The folder of this task is gone: ${worktree.path}`,
+        ...args
+      );
+      return undefined;
     }
     try {
       if (own) {
