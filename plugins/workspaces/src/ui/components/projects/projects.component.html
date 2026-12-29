@@ -46,7 +46,7 @@
                   [attr.data-testid]="'projects-menu-button-' + ws.workspaceId"
                   (clickEvent)="toggleMenu(ws.workspaceId)"
                 >
-                  <ngx-decaf-icon name="dots-vertical" [size]="16" aria-hidden="true" />
+                  <ngx-decaf-icon name="dots-vertical" size="small" aria-hidden="true" />
                 </ngx-decaf-button>
                 <ngx-decaf-harness-menu
                   [open]="menuFor() === ws.workspaceId"

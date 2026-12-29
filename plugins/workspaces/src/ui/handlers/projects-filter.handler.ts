@@ -1,6 +1,6 @@
 /**
  * @module harness-workspaces/ui/handlers/projects-filter.handler
- * @description Count, order and search over the list of workspaces.
+ * @description Order, count and search over the list of workspaces.
  */
 import { computed, signal } from "@angular/core";
 import { NgxEventHandler } from "@decaf-ts/for-angular";
