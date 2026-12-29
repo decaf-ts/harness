@@ -104,6 +104,8 @@ export interface AgenticRunRequest {
   approve?: () => Promise<unknown>;
   /** Task the run works on. Such a run takes no limit of steps, tokens or children of the team run, and offers no child agent. */
   taskId?: string;
+  /** Id of the durable user message of the first turn, when the flow assigns one (a task that starts with messages waiting). */
+  messageId?: string;
   /** Conversation that asked: the new one is its child, never wider than it, and never listed. */
   parentSessionId?: string;
   /** Text of the place of the agent in its team. */

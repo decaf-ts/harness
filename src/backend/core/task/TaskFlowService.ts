@@ -343,10 +343,11 @@ export class TaskFlowService extends Service {
   /**
    * @description Put a message of the person or of the lead in the thread of a task
    * @summary Stores the row, then tells the agent at once when the task ran
-   * before, is open and its agent does not work; otherwise the row waits and
-   * `ended` or `promptOf` deliver it later. A task that never ran answers
-   * `when it starts`; a busy run or a closed task leaves the row waiting. A
-   * cancelled task delivers nothing.
+   * before, is open and its agent does not work, and the lead at once for the
+   * open main task when no lead turn runs; otherwise the row waits and `ended`
+   * or `promptOf` deliver it later. A task that never ran answers
+   * `when it starts`; a busy run, a busy lead turn or a closed task leaves the
+   * row waiting. A cancelled task delivers nothing.
    * @param {string} taskId - the task.
    * @param {{ author: string; text: string }} input - who says it and what.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
@@ -368,11 +369,18 @@ export class TaskFlowService extends Service {
       ...args
     );
     const task = await this.deps.tasks.get(id, ...args);
-    if (!task.runId) return { row, delivered: "when it starts" };
+    const leadMain =
+      !task.runId && task.sessionId
+        ? await this.isLeadMain(task, ...args)
+        : false;
+    if (!task.runId && !leadMain) return { row, delivered: "when it starts" };
     if (
       task.status === "done" ||
       task.status === "cancelled" ||
-      (await this.runActive(task, ...args))
+      (task.runId && (await this.runActive(task, ...args))) ||
+      (leadMain &&
+        task.sessionId &&
+        Boolean(this.deps.sessions.isTurnRunning?.(task.sessionId)))
     ) {
       return { row, delivered: "when its turn ends" };
     }
@@ -1506,6 +1514,9 @@ export class TaskFlowService extends Service {
       }
       this.assertAgent(fresh);
       const prompt = await this.promptOf(fresh, ...args);
+      const messageId = force || !fresh.runId
+        ? await this.firstWaitingMessageId(fresh, ...args)
+        : undefined;
       let started: { runId: string; rootSessionId: string };
       if (force || !fresh.runId) {
         const approve = this.approveFor(fresh, order, approveOnce);
@@ -1514,6 +1525,7 @@ export class TaskFlowService extends Service {
             taskId,
             rootAgentId: fresh.agentProfileId!,
             prompt,
+            ...(messageId ? { messageId } : {}),
             label: fresh.title,
             ...(fresh.workspaceId ? { workspaceId: fresh.workspaceId } : {}),
             ...(fresh.requesterSessionId
@@ -1790,6 +1802,20 @@ export class TaskFlowService extends Service {
     return waitingRows(thread, storedMessageIds(history));
   }
 
+  /** The message id that marks the waiting rows as told by the first prompt of a task. */
+  private async firstWaitingMessageId(
+    task: TaskView,
+    ...args: MaybeContextualArg<any>
+  ): Promise<string | undefined> {
+    if (task.runId) return undefined;
+    const thread = await this.deps.tasks
+      .thread(task.id, ...args)
+      .catch(() => []);
+    const waiting = waitingRows(thread, new Set());
+    if (!waiting.length) return undefined;
+    return `task-message-${waiting[waiting.length - 1].id}`;
+  }
+
   /** Every task strictly below one task. */
   private async subtasksOf(
     task: TaskView,
@@ -1909,6 +1935,7 @@ export class TaskFlowService extends Service {
     if (rules?.approveSubtasks === "reviewer") {
       try {
         await this.approveNow(task.id, { by: "program" }, ...args);
+        void this.follow(this.next(...args));
       } catch (error: unknown) {
         if (!(error instanceof TaskTransitionError)) throw error;
       }
@@ -2157,6 +2184,7 @@ export class TaskFlowService extends Service {
         ...args
       );
       if (outcome.status === "refused") {
+        if (this.deps.sessions.isClosing?.()) return;
         this.follow(this.wake(requester, ...args));
         return;
       }
@@ -2375,13 +2403,18 @@ export class TaskFlowService extends Service {
                 fresh!.status !== "cancelled"
               );
             },
-            onCommitted: async () => {
-              await this.settleStarted(taskId, status, ...args);
+            onCommitted: async ({ fallback }) => {
+              if (!fallback) {
+                await this.settleStarted(taskId, status, ...args);
+              }
             },
           },
           ...args
         );
-        if (outcome.status === "failed") {
+        if (
+          outcome.status === "failed" ||
+          (outcome.status === "stored" && outcome.fallback)
+        ) {
           const reason =
             outcome.error instanceof Error
               ? outcome.error.message
@@ -2391,6 +2424,7 @@ export class TaskFlowService extends Service {
             `The lead could not start: ${reason}`,
             ...args
           );
+          return outcome.status === "stored";
         }
         return outcome.status === "stored";
       }

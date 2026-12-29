@@ -361,7 +361,7 @@ export class TaskReadTool extends Tool {
 export class TaskMessageTool extends Tool {
   readonly name = TASK_MESSAGE_TOOL_NAME;
   readonly description =
-    "Tell something to the agent of a task. It reads it when its present turn ends.";
+    "Tell something to the agent of a task. It reads it at once when it rests, or when its present turn ends.";
   readonly parameters = MESSAGE_PARAMETERS;
 
   constructor(private readonly deps: TaskToolDependencies) {

@@ -215,7 +215,7 @@ export function messageText(message: unknown): string {
  * @param {{ kind: "task"; taskId: string }} source - the source mark of the notice.
  * @param {object} [options] - hooks of the turn.
  * @param {function(): Promise<boolean>} [options.inputGuard] - asks again if the input may enter the log.
- * @param {function(): Promise<void>} [options.onCommitted] - runs after the message is in the log.
+ * @param {function({ fallback: boolean }): Promise<void>} [options.onCommitted] - runs after the message is in the log; `fallback` is true when the turn could not start and the flow stored the message.
  * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
  * @returns {Promise<LeadTurnOutcome>} whether the message is stored, refused or failed.
  * @function startLeadTurn
@@ -224,7 +224,7 @@ export function messageText(message: unknown): string {
 export async function startLeadTurn(
   deps: {
     agents?: Pick<AgentLoopService, "runTurn">;
-    sessions: Pick<SessionLogService, "append">;
+    sessions: Pick<SessionLogService, "append" | "history">;
   },
   sessionId: string,
   content: string,
@@ -232,7 +232,7 @@ export async function startLeadTurn(
   source: { kind: "task"; taskId: string },
   options: {
     inputGuard?: () => Promise<boolean>;
-    onCommitted?: () => Promise<void> | void;
+    onCommitted?: (info: { fallback: boolean }) => Promise<void> | void;
   } = {},
   ...args: MaybeContextualArg<any>[]
 ): Promise<LeadTurnOutcome> {
@@ -295,7 +295,7 @@ export async function startLeadTurn(
   );
   try {
     await committed;
-    await options.onCommitted?.();
+    await options.onCommitted?.({ fallback: false });
     return { status: "stored" };
   } catch {
     if (guardState.rejected) {
@@ -304,23 +304,54 @@ export async function startLeadTurn(
       }
       return { status: "refused" };
     }
-    if (options.inputGuard) {
-      let allowed: boolean;
-      try {
-        allowed = await options.inputGuard();
-      } catch (error: unknown) {
-        return { status: "failed", error };
+    const already = await hasStoredMessage(
+      deps.sessions,
+      sessionId,
+      id,
+      ...args
+    );
+    if (turnError === undefined && !already) {
+      return { status: "refused" };
+    }
+    if (!already) {
+      if (options.inputGuard) {
+        let allowed: boolean;
+        try {
+          allowed = await options.inputGuard();
+        } catch (error: unknown) {
+          return { status: "failed", error };
+        }
+        if (!allowed) return { status: "refused" };
       }
-      if (!allowed) return { status: "refused" };
+      const error =
+        turnError ??
+        new TaskError("The lead turn ended before storing its message");
+      try {
+        await deps.sessions.append(sessionId, "user/message", message, ...args);
+      } catch (appendError: unknown) {
+        return { status: "failed", error: appendError };
+      }
+      await options.onCommitted?.({ fallback: true });
+      return { status: "stored", fallback: true, error };
     }
-    const error =
-      turnError ?? new TaskError("The lead turn ended before storing its message");
-    try {
-      await deps.sessions.append(sessionId, "user/message", message, ...args);
-    } catch (appendError: unknown) {
-      return { status: "failed", error: appendError };
-    }
-    await options.onCommitted?.();
-    return { status: "stored", fallback: true, error };
+    await options.onCommitted?.({ fallback: false });
+    return { status: "stored" };
+  }
+}
+
+async function hasStoredMessage(
+  sessions: Pick<SessionLogService, "history">,
+  sessionId: string,
+  id: string,
+  ...args: MaybeContextualArg<any>[]
+): Promise<boolean> {
+  if (typeof sessions.history !== "function") return false;
+  try {
+    const events = await sessions.history(sessionId, ...args);
+    return events.some(
+      (event) => event.type === "user/message" && event.payload?.id === id
+    );
+  } catch {
+    return false;
   }
 }

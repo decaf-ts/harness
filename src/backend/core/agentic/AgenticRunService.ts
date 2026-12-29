@@ -584,6 +584,7 @@ export class AgenticRunService extends Service {
     const { log } = (await this.logCtx(args, "start", true)).for(this.start);
     const rootAgentId = requiredText(request?.rootAgentId, "rootAgentId", 200);
     const taskId = optionalText(request?.taskId);
+    const startMessageId = optionalText(request?.messageId);
     const prompt = requiredText(
       request?.prompt,
       "prompt",
@@ -684,6 +685,19 @@ export class AgenticRunService extends Service {
       runtimes: new Map([[rootAgentId, rootRuntime]]),
       requestedOutputCap,
       prompt,
+      ...(taskId && startMessageId
+        ? {
+            turnInput: {
+              content: prompt,
+              id: startMessageId,
+              message: {
+                id: startMessageId,
+                role: "user",
+                content: prompt,
+              },
+            },
+          }
+        : {}),
       ...(taskId ? { taskId } : {}),
       turn: 1,
       credentialScope,
