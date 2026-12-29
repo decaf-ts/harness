@@ -510,6 +510,28 @@ The package root (`src/index.ts`) exports `./shared` (including `llmProvider`)
 plus the plugin context types; the public shared subpath is
 `@decaf-ts/harness/shared`.
 
+## Decaf packages with a pending release
+
+npm does not have everything this repository needs yet. Three `@decaf-ts` packages come from a local build of their own
+checkout; every other one is used exactly as published (compared with npm on 2026-12-29). Each of the three has the same
+version number on npm and locally, so the version does not tell them apart.
+
+| Package | npm | Build from | What npm lacks | Bring it here |
+|:--|:--|:--|:--|:--|
+| `@decaf-ts/for-angular` | 1.7.2 | branch `DECAF-26_newForAngular` | the whole new library: Ionic 9, the shell, the entries `terminal`, `barcode`, `charts`, `kanban` | `npm run lib:sync` (into `angular-lib/`, linked from `node_modules`) |
+| `@decaf-ts/for-nest` | 1.2.0 | `master` (from `27c48c5`) | `invokeRuntimeController`, `buildModelController`, `controllerFilter`; without them the server neither compiles nor starts | by hand, below: it has no sync script |
+| `@decaf-ts/integrations` | 1.8.1 | branch `fix/egress-embedded-ipv4` | the egress fix for private IPv4 inside IPv6 and for `fec0::/10`; without it the harness runs, less protected | `npm run integrations:sync` |
+
+- `npm install` and `npm ci` put the npm copies back: bring the three again after each of them. The two scripts ask for the
+  path of the checkout once and keep it in `.env.local`.
+- `lib:sync` stops the server on port 4210; restart the server after `for-nest` or `integrations`.
+- `for-nest`, in its checkout: `npm ci`, `npm run build:prod`, `npm pack`. Then here:
+  `tar -xzf <the .tgz> -C node_modules/@decaf-ts/for-nest --strip-components=1`.
+- Keep `legacy-peer-deps=true` in `.npmrc`: the published `for-angular` accepts only Ionic 8.
+- Not needed yet: the WebSocket branches of `for-nest` (`DECAF-895-websocket-events`) and `for-http`
+  (`DECAF-895-http-request-config`). The harness uses its own WebSocket side and the published `for-http`.
+- When a package is released, raise its version in `package.json` and take its row out of this table.
+
 ## Commands
 
 - Repository scripts that boot the harness (`npm start`, `start:creator`,
