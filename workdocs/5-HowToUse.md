@@ -34,6 +34,8 @@ npm run do-install
 
 This installs dependencies using the scaffold-managed `.npmtoken`. Plain `npm install` works when every registry in `.npmrc` is already reachable.
 
+When a sibling `for-angular` checkout has matching installed `@angular/*` packages (for example in the decaf-ts workspace's local symlink farm), the `postinstall` hook (`npm run link:angular`) links `node_modules/@angular/<package>` to the sibling's packages so both trees resolve one physical `@angular/core`. Run `npm run link:angular` manually after an `--ignore-scripts` install or after the umbrella `npm run npm-link`. Installs without a sibling `for-angular` checkout are left unchanged.
+
 ## Building
 
 ```bash
@@ -60,7 +62,7 @@ cd src/frontend && npx ng build  # static bundle -> ../../dist/client2
 | `build:plugins` | Build every first-party plugin npm-workspace package under `harness-plugin-sdk` and `plugins/*` (`audit`, `board`, `board-github`, `board-jira`, `browser`, `cost`, `creator`, `dummy`, `evals`, `extensions-marketplace`, `files`, `gen-ui`, `hooks`, `inbox`, `memory`, `modlens`, `office`, `open-with`, `projects`, `providers`, `rewind`, `runners`, `sandbox-bwrap`, `session-auto-resume`, `studio-agents`, `studio-workflows`, `terminal`, `webhook`, `workflow`, `workspaces`); required before booting with a plugin allowlisted |
 | `mmpm` | Clean-boot helper (`bin/mmpm.cjs`): enable every built first-party plugin from compiled source, use a dedicated data directory (`<harness>/.harness/mmpm`, wiped each boot unless `MMPM_KEEP_DATA=1`), and default to the mock provider. Requires `npm run build` and `npm run build:plugins`; `MMPM_DATA_DIR`, `MMPM_PLUGIN_MODE=source\|npm`, and `MMPM_PROFILE` override its defaults (see [First run, persistence, and reset](#first-run-persistence-and-reset)) |
 | `test:unit` | Jest over `tests/unit` and the Angular `*.spec.ts` files beside their sources under `src/frontend/src/` |
-| `test:integration` | Jest over `tests/integration` (real adapters, real HTTP loopback) |
+| `test:integration` | Builds every plugin workspace first through `pretest:integration` (`npm run build:plugins`), then runs Jest over `tests/integration` (real adapters, real HTTP loopback). Direct `npx jest` runs over `tests/integration` skip that hook and still need `npm run build:plugins` first |
 | `test` / `test:all` | All tests (`tests/unit` + `tests/integration` + `src/frontend/src/` specs) |
 | `test:cli` | Jest over `tests/unit/cli` and `tests/integration/cli` |
 | `test:frontend` | Frontend unit runner (`node bin/vite-runner.mjs`) |
@@ -77,6 +79,8 @@ cd src/frontend && npx ng build  # static bundle -> ../../dist/client2
 | `publish-docs` | Publish `workdocs/confluence` content to Confluence |
 | `docker:build` / `docker:publish` | Build/push the `ghcr.io/decaf-ts/harness` base image |
 | `do-install`, `update-dependencies`, `update-scripts`, `flash-forward`, `reset`, `set-git-auth`, `release` | Scaffold maintenance helpers |
+
+`npm run test:integration` runs `npm run build:plugins` automatically through its `pretest:integration` hook, so every plugin workspace has its `lib/` build before Jest starts. Only that npm script runs the hook: a direct `npx jest` invocation over `tests/integration` still needs `npm run build:plugins` run first.
 
 ## Configuration
 
