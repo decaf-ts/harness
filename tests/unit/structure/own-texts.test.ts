@@ -127,7 +127,6 @@ const FAMILIES: Readonly<Record<string, readonly string[]>> = {
   "settings.commands.harness": commandHarnesses,
   "settings.skills.harness": commandHarnesses,
   "settings.commands.scope": declared("plugins/commands/src/shared/types.ts", /type CustomCommandScope/),
-  "settings.skills.mode": declared("src/shared/skills/library.ts", /type SkillImportMode/),
   "settings.hooks.status": declared("plugins/hooks/src/shared/contracts.ts", /type HookSourceStatus/),
   "settings.hooks.errors": declared("plugins/hooks/src/shared/settings.ts", /\| "invalid-boolean"/),
   "harness.git.selector.error": declared("plugins/git/src/ui/helpers/error-copy.ts", /const CODE_KEYS/, /: "(\w+)"/g),
@@ -191,6 +190,11 @@ describe.each(["en", "pt"])("our texts: %s", (language) => {
   it.each(Object.entries(FAMILIES))("has a text for every member of %s", (family, members) => {
     expect(prefixes).toContain(family);
     expect(members.filter((member) => !isText(texts.get(`${family}.${member}`)))).toEqual([]);
+  });
+
+  it("has a text for every member of settings.skills.mode", () => {
+    const members = declared("src/shared/skills/library.ts", /type SkillImportMode/);
+    expect(members.filter((member) => !isText(texts.get(`settings.skills.mode.${member}`)))).toEqual([]);
   });
 
   it("has under a key built from parts every text that the other language has", () => {
