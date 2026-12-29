@@ -2136,6 +2136,14 @@ Built-in profiles:
 
 Select with `HARNESS__PROFILE=base|web` or `startHarnessServer({ profile: "base" })`.
 
+### Task folders and `.worktreeinclude`
+
+A code task of a team works in its own worktree under the configured `worktreesPath`. Files that git ignores but the
+work needs (a `.env` of the build, a local config) are copied into a new folder when the repository lists them in a
+real `.worktreeinclude` file at its root, matching `.gitignore` syntax; only ignored regular files without a link in
+their path are copied, up to 10 MiB each and 500 files, and a tracked file, a link or a path outside the folder is
+never copied.
+
 ## Extending the harness
 
 All extension points funnel through the bundle API described in [Plugins](#plugins):

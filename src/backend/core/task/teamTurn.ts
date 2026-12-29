@@ -197,6 +197,7 @@ export function registerTeamTurn(
           values: {
             ...(task?.title ? { title: task.title } : {}),
             ...(workspaceTitle ? { workspace: workspaceTitle } : {}),
+            ...(task?.worktree?.base ? { baseBranch: task.worktree.base } : {}),
           },
         });
         const sections = [
@@ -348,6 +349,9 @@ export function registerTeamTurn(
           team: teamName,
           ...(title ? { title } : {}),
           ...(workspaceTitle ? { workspace: workspaceTitle } : {}),
+          ...((task?.worktree?.base ?? mainTask?.worktree?.base)
+            ? { baseBranch: (task?.worktree?.base ?? mainTask?.worktree?.base) as string }
+            : {}),
         },
       });
 

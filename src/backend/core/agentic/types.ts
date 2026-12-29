@@ -87,6 +87,13 @@ export interface AgenticRunRequest {
    * workspace applies.
    */
   workspaceId?: string;
+  /**
+   * Workspace that selects the LLM credential, when it differs from the
+   * workspace the conversation works in (a task run in the folder of its task
+   * keeps the scope of the workspace of the task). Used for the credential
+   * scope in place of `workspaceId`.
+   */
+  scopeWorkspaceId?: string;
   /** Tenant id for LLM credential resolution; defaults to the single org. */
   organizationId?: string;
   /**

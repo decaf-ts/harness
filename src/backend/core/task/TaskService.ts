@@ -26,6 +26,7 @@ import type {
   DecomposeRequest,
   SetTaskRouteRequest,
   TaskEdgeKind,
+  TaskFinished,
   TaskGraphEdge,
   TaskGraphView,
   TaskKind,
@@ -116,6 +117,8 @@ export interface TaskSettlePatch {
   stoppedBy?: "person" | "agent" | null;
   worktrees?: boolean | null;
   worktree?: TaskWorktree | null;
+  /** What a finished task changed; `null` clears it. */
+  finished?: TaskFinished | null;
   branch?: string | null;
   attempts?: number | null;
   rounds?: number | null;
@@ -597,7 +600,9 @@ export class TaskService extends Service {
         if (left.order !== right.order) return left.order - right.order;
         return left.createdAt - right.createdAt;
       })
-      .map((row) => this.view(row, openNeeds.get(row.id) ?? 0));
+      .map((row) =>
+        this.view(row, openNeeds.get(row.id) ?? 0, { finished: false })
+      );
   }
 
   /**
@@ -960,12 +965,41 @@ export class TaskService extends Service {
       }
     }
     const written: Array<{ kind: "task" | "dependency"; id: string }> = [];
+    const upgraded: Array<{ row: Task; previous: TaskKind | undefined }> = [];
     const storedByKey = new Map<string, Task>();
+    const hasCodeItem = parsed.some((item) => item.kind === "code");
     try {
       if (mainDraft) {
         const stored = await this.tasks().create(mainDraft, ...args);
         written.push({ kind: "task", id: stored.id });
         parent = stored;
+      }
+      if (hasCodeItem) {
+        // A code subtask turns every task above that was `work` into `code`,
+        // up to the main one, so each one gets its own folder on the way up.
+        const seen = new Set<string>();
+        let cursor: Task | undefined = parent;
+        while (
+          cursor &&
+          !seen.has(cursor.id) &&
+          (cursor.kind ?? "work") === "work"
+        ) {
+          seen.add(cursor.id);
+          upgraded.push({ row: cursor, previous: cursor.kind });
+          await this.tasks().update(
+            new Task({
+              ...cursor,
+              kind: "code",
+              revision: this.nextRevision(cursor),
+              updatedAt: now,
+            }),
+            ...args
+          );
+          const parentIdOfCursor: string | undefined = cursor.parentId;
+          cursor = parentIdOfCursor
+            ? rows.find((row) => row.id === parentIdOfCursor)
+            : undefined;
+        }
       }
       const parentRow = parent as Task;
       for (const item of parsed) {
@@ -1037,6 +1071,19 @@ export class TaskService extends Service {
           }
         } catch {
           // One failed delete never stops the others or hides the first failure.
+        }
+      }
+      for (const entry of [...upgraded].reverse()) {
+        try {
+          await this.tasks().update(
+            new Task({
+              ...entry.row,
+              kind: entry.previous,
+            }),
+            ...args
+          );
+        } catch {
+          // A failed restore never hides the first failure.
         }
       }
       this.notify();
@@ -1342,7 +1389,8 @@ export class TaskService extends Service {
    * @description Changes fields the program owns, in the same step as an optional status.
    * @summary Obeys {@link PROGRAM_TRANSITIONS}; `expectedRevision` and
    * `expectedHolder` refuse the write when the stored task differs. `null`
-   * clears a field and `undefined` leaves it unchanged.
+   * clears a field and `undefined` leaves it unchanged; `finished` carries or
+   * clears the summary of what a finished task changed.
    * @param {string} id - task id.
    * @param {TaskSettlePatch} patch - fields the program owns.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
@@ -1462,6 +1510,12 @@ export class TaskService extends Service {
           : patch.worktree === null
             ? undefined
             : patch.worktree;
+      const finished =
+        patch.finished === undefined
+          ? current.finished
+          : patch.finished === null
+            ? undefined
+            : patch.finished;
       const branch =
         patch.branch === undefined
           ? current.branch
@@ -1519,6 +1573,7 @@ export class TaskService extends Service {
         stoppedBy: clearedValue(current.stoppedBy, stoppedBy),
         worktrees: clearedValue(current.worktrees, worktrees),
         worktree: clearedValue(current.worktree, worktree),
+        finished: clearedValue(current.finished, finished),
         branch: clearedValue(current.branch, branch),
         attempts: clearedValue(current.attempts, attempts),
         rounds: clearedValue(current.rounds, rounds),
@@ -1932,7 +1987,12 @@ export class TaskService extends Service {
     }
   }
 
-  private view(row: Task, openNeeds?: number): TaskView {
+  private view(
+    row: Task,
+    openNeeds?: number,
+    options: { finished?: boolean } = {}
+  ): TaskView {
+    const hasSummary = row.finished !== undefined && row.finished !== null;
     return {
       id: row.id,
       title: row.title,
@@ -1985,6 +2045,10 @@ export class TaskService extends Service {
         : {}),
       ...(row.worktree !== undefined && row.worktree !== null
         ? { worktree: row.worktree }
+        : {}),
+      ...(hasSummary ? { hasSummary: true } : {}),
+      ...(hasSummary && options.finished !== false
+        ? { finished: row.finished }
         : {}),
       ...(row.attempts !== undefined && row.attempts !== null
         ? { attempts: row.attempts }

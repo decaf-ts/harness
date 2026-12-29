@@ -300,8 +300,11 @@ export class WorkspaceRegistry extends Service {
    * {@link WorkspaceRegistryConfig.allowedRoots}; when that is unset they
    * default to the current working directory, the user home directory, and the
    * OS temporary directory. An already-registered canonical path returns the
-   * existing workspace with `created: false`.
-   * @param {WorkspaceCreateRequest} request - the path and optional title.
+   * existing workspace with `created: false`. A request with `taskId` makes the
+   * record the folder of a code task: stored with its `taskId`, it never enters
+   * the list, order, default or baseline of the person and is never published,
+   * and `get`, `requireRoot` and `resolveByPath` still find it.
+   * @param {WorkspaceCreateRequest} request - the path and optional title and task.
    * @param {...MaybeContextualArg} args - contextual arguments for logging.
    * @return {Promise<WorkspaceCreateValue>} the workspace view and whether it was created.
    * @method create
@@ -343,6 +346,20 @@ export class WorkspaceRegistry extends Service {
         log.debug(`Resolved existing workspace "${existing.id}"`);
         return { workspace: this.view(existing), created: false };
       }
+      let taskId: string | undefined;
+      if (request.taskId !== undefined) {
+        if (
+          typeof request.taskId !== "string" ||
+          request.taskId.trim().length === 0 ||
+          request.taskId.trim().length > 120
+        ) {
+          throw new WorkspaceError(
+            "WORKSPACE_INVALID_PATH",
+            "A workspace taskId must be a non-empty string of at most 120 characters"
+          );
+        }
+        taskId = request.taskId.trim();
+      }
       const now = Date.now();
       const record = new WorkspaceRecord({
         id: `workspace-${randomUUID()}`,
@@ -352,6 +369,7 @@ export class WorkspaceRegistry extends Service {
           defaultWorkspaceTitle(canonical)
         ),
         sessionIds: [],
+        ...(taskId !== undefined ? { taskId } : {}),
         createdAt: now,
         updatedAt: now,
       });
@@ -359,6 +377,12 @@ export class WorkspaceRegistry extends Service {
         await this.records!.create(record, ...args)
       );
       this.entities.set(saved.id, saved);
+      if (saved.taskId !== undefined) {
+        // The folder of a task belongs to the task: no list, order, default or
+        // baseline of the person sees it, so nothing is stored or published.
+        log.info(`Registered the folder of task "${saved.taskId}"`);
+        return { workspace: this.view(saved), created: true };
+      }
       const snapshot = this.requireSnapshot();
       const next: RegistrySnapshot = {
         ...snapshot,
@@ -456,6 +480,17 @@ export class WorkspaceRegistry extends Service {
     });
   }
 
+  /**
+   * @description Remove one workspace registration
+   * @summary The folder record of a code task (one with `taskId`) is removed
+   * from its table and nothing is stored or published, since it is in no list;
+   * any other record leaves the order and the active or default choice.
+   * @param {string} workspaceId - the registered workspace id.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<boolean>} whether a record was removed.
+   * @method
+   * @category Workspace
+   */
   async delete(
     workspaceId: string,
     ...args: MaybeContextualArg<any>
@@ -467,6 +502,11 @@ export class WorkspaceRegistry extends Service {
       if (!record) return false;
       await this.records!.delete(workspaceId, ...args);
       this.entities.delete(workspaceId);
+      if (record.taskId !== undefined) {
+        // A task folder is in no list and in no baseline: nothing to store or publish.
+        log.info(`Deleted the folder record of task "${record.taskId}"`);
+        return true;
+      }
       const snapshot = this.requireSnapshot();
       const workspaceIds = snapshot.workspaceIds.filter(
         (id) => id !== workspaceId
@@ -1762,6 +1802,7 @@ export class WorkspaceRegistry extends Service {
       sessionIds: patch.sessionIds
         ? [...patch.sessionIds]
         : [...record.sessionIds],
+      ...(record.taskId !== undefined ? { taskId: record.taskId } : {}),
       createdAt: record.createdAt,
       updatedAt: patch.updatedAt ?? record.updatedAt,
     });
@@ -1855,6 +1896,7 @@ export class WorkspaceRegistry extends Service {
       path: record.path,
       title: record.title,
       sessionIds: [...record.sessionIds],
+      ...(record.taskId !== undefined ? { taskId: record.taskId } : {}),
       createdAt: new Date(record.createdAt).toISOString(),
       updatedAt: new Date(record.updatedAt).toISOString(),
     };
@@ -2389,6 +2431,10 @@ export class WorkspaceRegistry extends Service {
   private publish(frame: WorkspaceFollowFrame): void {
     const bus = this.deps.bus;
     if (!bus) return;
+    // The folder of a task is in no list of the person, so no page follows it.
+    if (frame.type === "upsert" && frame.workspace.taskId !== undefined) {
+      return;
+    }
     void Promise.resolve(
       bus.dispatch(WORKSPACE_REGISTRY_CHANNEL, frame)
     ).catch(() => undefined);

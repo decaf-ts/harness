@@ -19,3 +19,4 @@ export * from "./tools/git-worktree.tool.js";
 export * from "./services/GitSettingsService.js";
 export * from "./services/GitCommitMessageService.js";
 export * from "./services/GitPullRequestService.js";
+export * from "./services/GitTaskDeliveryService.js";

@@ -31,6 +31,13 @@ export class WorkspaceRecord extends Model {
   @list(() => String)
   sessionIds!: string[];
 
+  /**
+   * Task that owns this folder, when the record is the worktree of a code
+   * task. Such a record is left out of every list of workspaces.
+   */
+  @prop()
+  taskId?: string;
+
   @prop()
   createdAt!: number;
 

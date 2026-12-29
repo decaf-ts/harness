@@ -25,6 +25,7 @@ import { GitBranchService } from "./services/GitBranchService.js";
 import { GitPullRequestService } from "./services/GitPullRequestService.js";
 import { GitRepositoryService } from "./services/GitRepositoryService.js";
 import { GitSettingsService } from "./services/GitSettingsService.js";
+import { GitTaskDeliveryService } from "./services/GitTaskDeliveryService.js";
 import { GitWorktreeTool } from "./tools/git-worktree.tool.js";
 import { configureGitEnvironment, type GitEnvironmentBuilders } from "./git-runner.js";
 
@@ -78,6 +79,19 @@ const activation = defineBundle({
     pullRequestService.configureEnvironment(ctx.commandEnvironment);
     pullRequestService.resetRunner();
     ctx.effect(() => pullRequestService.dispose());
+    const taskDelivery = Service.get<GitTaskDeliveryService>(
+      "harness-git-task-delivery"
+    );
+    taskDelivery.configureEnvironment(ctx.commandEnvironment);
+    taskDelivery.renewRunner();
+    ctx.effect(() => taskDelivery.dispose());
+    try {
+      ctx.effect(
+        Service.get<any>("harness-task-flow").useDelivery(taskDelivery)
+      );
+    } catch {
+      // Without the task flow the plugin works as before.
+    }
 
     if (typeof ctx.registerModel === "function") {
       ctx.effect(ctx.registerModel(GitSettings));

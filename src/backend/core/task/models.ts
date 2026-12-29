@@ -9,7 +9,9 @@ import {
 } from "@decaf-ts/decorator-validation";
 import { prop } from "@decaf-ts/decoration";
 import type {
+  TaskFinished,
   TaskKind,
+  TaskMessageFacts,
   TaskMessageKind,
   TaskPriority,
   TaskQuestion,
@@ -160,6 +162,10 @@ export class Task extends Model {
   @prop()
   worktree?: TaskWorktree;
 
+  /** What a finished task changed, stored before its merge or deliver. */
+  @prop()
+  finished?: TaskFinished;
+
   /** Attempts spent on the task. */
   @prop()
   attempts?: number;
@@ -241,7 +247,7 @@ export class TaskMessage extends Model {
 
   @prop() question?: TaskQuestion;
 
-  @prop() facts?: Record<string, string | number | boolean>;
+  @prop() facts?: TaskMessageFacts;
 
   @required() @prop() createdAt!: number;
 }

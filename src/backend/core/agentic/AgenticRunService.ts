@@ -556,9 +556,11 @@ export class AgenticRunService extends Service {
    * `WorkspaceRegistry.requireRoot` before any conversation is created, and the
    * conversation of the run stores it; when only `projectId` is given, the
    * project's workspace applies if the project has one. A
-   * `projectId`/`workspaceId`/`organizationId` on the request is captured once
-   * as the run's credential scope and handed to the root turn and every
-   * delegated turn, so all requests in the run resolve the provider credential
+   * `projectId`/`scopeWorkspaceId`/`organizationId` on the request is captured
+   * once as the run's credential scope (`scopeWorkspaceId` in place of
+   * `workspaceId`) and handed to the root turn and every delegated turn, and
+   * kept in the `agentic/run-start` event so a continuation reads it from
+   * there, so all requests in the run resolve the provider credential
    * against the same project → workspace → organization chain; omitting the
    * scope leaves the process-wide default-org credential in effect. The root
    * session and start event are written before execution; with `wait` the call
@@ -630,16 +632,15 @@ export class AgenticRunService extends Service {
     const label =
       optionalText(request?.label) ?? rootRuntime.name ?? rootAgentId;
     const now = Date.now();
+    const scopeWorkspaceId = request?.scopeWorkspaceId ?? request?.workspaceId;
     const credentialScope =
-      request?.organizationId || request?.projectId || request?.workspaceId
+      request?.organizationId || request?.projectId || scopeWorkspaceId
         ? {
             ...(request.organizationId
               ? { organizationId: request.organizationId }
               : {}),
             ...(request.projectId ? { projectId: request.projectId } : {}),
-            ...(request.workspaceId
-              ? { workspaceId: request.workspaceId }
-              : {}),
+            ...(scopeWorkspaceId ? { workspaceId: scopeWorkspaceId } : {}),
           }
         : undefined;
     const rootMeta: AgenticSessionMeta = {
@@ -732,6 +733,7 @@ export class AgenticRunService extends Service {
             ? { hierarchyId: hierarchy.hierarchyId, hierarchyName: hierarchy.resolved.name }
             : {}),
           ...(taskId ? { taskId } : {}),
+          ...(credentialScope ? { credentialScope } : {}),
           session: rootMeta,
           startedAt: now,
         },
@@ -765,7 +767,9 @@ export class AgenticRunService extends Service {
    * `INVALID_REQUEST`. The state is rebuilt from the conversation and its agent with
    * `runtimeOfSession`, the durable `agentic/run-continue` event is appended, and the turn
    * runs as `start` without `wait`. A message id already in the log runs nothing and answers
-   * the present view.
+   * the present view. The credential scope is read from the `agentic/run-start`
+   * event (the one `start` kept), so a continuation keeps the scope the run began
+   * with.
    * @param {string} runId - the run id.
    * @param {AgenticRunContinueInput} input - prompt, message id and source of the turn.
    * @param {...MaybeContextualArg<any>} args - contextual arguments.
@@ -863,13 +867,21 @@ export class AgenticRunService extends Service {
       const budget = lastEnd?.payload?.budget
         ? { ...DEFAULT_BUDGET, ...lastEnd.payload.budget }
         : { ...DEFAULT_BUDGET };
+      const storedScope = start.payload?.credentialScope as
+        | {
+            organizationId?: string;
+            projectId?: string;
+            workspaceId?: string;
+          }
+        | undefined;
       const credentialScope =
-        session.projectId || session.workspaceId
+        storedScope ??
+        (session.projectId || session.workspaceId
           ? {
               ...(session.projectId ? { projectId: session.projectId } : {}),
               ...(session.workspaceId ? { workspaceId: session.workspaceId } : {}),
             }
-          : undefined;
+          : undefined);
       const previousContent = optionalText(lastEnd?.payload?.content);
       let resolveCompletion!: () => void;
       const completion = new Promise<void>((resolve) => {

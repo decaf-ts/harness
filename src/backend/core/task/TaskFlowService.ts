@@ -27,16 +27,20 @@ import type { SessionLogService } from "../session/SessionLogService";
 import { SESSION_LIVE_CHANNEL } from "../session/liveState";
 import type { AgentProfileService } from "../studio/AgentProfileService";
 import { WORKSPACE_SESSION_DELETED_CHANNEL } from "../workspace/WorkspaceRegistry";
+import type { WorkspaceRegistry } from "../workspace/WorkspaceRegistry";
+import type { TaskChange, TaskDelivery } from "./delivery";
 import { TaskCycleError, TaskError, TaskTransitionError } from "./errors";
 import { descendantsOf, findCycle } from "./graph";
 import type { TaskPlanInput, TaskService } from "./TaskService";
 import { readStatusLine } from "./statusLine";
 import type {
+  TaskFinished,
   TaskMessageView,
   TaskPriority,
   TaskStatus,
   TaskView,
   TaskWaiting,
+  TaskWorktree,
 } from "./types";
 import { TASK_PRIORITIES } from "./types";
 import {
@@ -267,6 +271,9 @@ export class TaskFlowService extends Service {
   private deps!: TaskFlowDependencies;
   private readonly taskQueues = new Map<string, Promise<void>>();
   private readonly wakeQueues = new Map<string, Promise<void>>();
+  /** Serial queue of the folder of each workspace, for tasks that run in it. */
+  private readonly folderQueues = new Map<string, Promise<void>>();
+  private delivery?: TaskDelivery;
   private choosing: Promise<void> = Promise.resolve();
   private readonly missingAsked = new Set<string>();
   private readonly cancelledByFlow = new Set<string>();
@@ -295,6 +302,22 @@ export class TaskFlowService extends Service {
    */
   settings(): TaskFlowSettings {
     return { ...this.flowSettings };
+  }
+
+  /**
+   * @description Give the flow the folder, branch and merge seam of code tasks
+   * @summary One delivery at a time: a new one replaces the previous. The
+   * disposer puts back `undefined` when it is still the current one; without a
+   * delivery a code task that has a folder of its own waits for the person.
+   * @param {TaskDelivery} delivery - the seam given by a plugin (the git plugin).
+   * @returns {function(): void} stops using this delivery.
+   * @category Tasks
+   */
+  useDelivery(delivery: TaskDelivery): () => void {
+    this.delivery = delivery;
+    return () => {
+      if (this.delivery === delivery) this.delivery = undefined;
+    };
   }
 
   /**
@@ -403,7 +426,12 @@ export class TaskFlowService extends Service {
   ): Promise<TaskView> {
     await this.logCtx(args, "stop", true);
     const id = String(taskId ?? "");
-    return this.enqueueTask(id, () => this.stopNow(id, order, ...args));
+    const stopped = await this.enqueueTask(id, () =>
+      this.stopNow(id, order, ...args)
+    );
+    await this.resumeFolderWaiters(id, ...args);
+    void this.follow(this.next(...args));
+    return stopped;
   }
 
   /**
@@ -1096,6 +1124,8 @@ export class TaskFlowService extends Service {
           this.enqueueTask(taskId, () =>
             runWithDeviceOrigin(false, async () => {
               await this.ended(view, ...args);
+              await this.resumeFolderApprovals(taskId, ...args);
+              await this.resumeFolderWaiters(taskId, ...args);
               const task = await this.deps.tasks
                 .get(taskId, ...args)
                 .catch(() => undefined);
@@ -1104,6 +1134,7 @@ export class TaskFlowService extends Service {
               }
               const own = task?.sessionId ?? view.rootSessionId;
               if (own) this.follow(this.wake(own, ...args));
+              this.follow(this.next(...args));
             })
           )
         );
@@ -1247,6 +1278,7 @@ export class TaskFlowService extends Service {
       this.cancelNow(id, order, {}, ...args)
     );
     await this.cancelBelow(id, order, ...args);
+    await this.resumeFolderWaiters(id, ...args);
     void this.follow(this.next(...args));
     return cancelled;
   }
@@ -1370,6 +1402,477 @@ export class TaskFlowService extends Service {
       const { log } = this.logCtx(withHarnessContext([]), this.follow);
       log.error("Task flow step failed", error);
     });
+  }
+
+  /** Whether a task has a folder of its own: one that is not the folder of the workspace. */
+  private hasOwnFolder(
+    task: Pick<TaskView, "worktree" | "workspaceId">
+  ): boolean {
+    return (
+      Boolean(task.worktree) &&
+      task.worktree!.workspaceId !== task.workspaceId
+    );
+  }
+
+  /** Key of the folder queue of a workspace. */
+  private folderKey(task: Pick<TaskView, "workspaceId">): string {
+    return task.workspaceId ?? "";
+  }
+
+  /** Root folder of the workspace of a task. */
+  private async workspaceRoot(workspaceId: string | undefined): Promise<string> {
+    if (!workspaceId) throw new TaskError("The task has no workspace");
+    const registry = Service.get<WorkspaceRegistry>(
+      "harness-workspace-registry"
+    );
+    return registry.requireRoot(workspaceId);
+  }
+
+  /** Whether a code task runs in the folder of its workspace (no folder of its own). */
+  private async usesWorkspaceFolder(
+    task: TaskView,
+    ..._args: MaybeContextualArg<any>
+  ): Promise<boolean> {
+    if (task.kind !== "code") return false;
+    if (this.hasOwnFolder(task)) return false;
+    if (task.worktree && task.worktree.workspaceId === task.workspaceId) {
+      return true;
+    }
+    const wants = task.worktrees ?? this.settings().worktrees;
+    if (!this.delivery || !wants) return true;
+    const available = await this.delivery.available(task.workspaceId ?? "");
+    return !available.ok;
+  }
+
+  /** Another code task of the same workspace that holds the folder of the workspace. */
+  private async folderHolderFor(
+    task: TaskView,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView | undefined> {
+    if (this.hasOwnFolder(task)) return undefined;
+    const key = this.folderKey(task);
+    const tasks = await this.deps.tasks.list({}, ...args);
+    for (const other of tasks) {
+      if (other.id === task.id) continue;
+      if (!other.holder) continue;
+      if (other.status === "done" || other.status === "cancelled") continue;
+      if (this.folderKey(other) !== key) continue;
+      if (await this.usesWorkspaceFolder(other, ...args)) return other;
+    }
+    return undefined;
+  }
+
+  /** Settles a task blocked waiting on its folder, for the person. */
+  private async blockOnFolder(
+    taskId: string,
+    who: string,
+    why: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView> {
+    const task = await this.deps.tasks.get(taskId, ...args);
+    const waiting: TaskWaiting = { on: "folder", who, why };
+    try {
+      return await this.deps.tasks.settle(
+        taskId,
+        { status: "blocked", holder: null, waiting },
+        ...args
+      );
+    } catch (error: unknown) {
+      if (error instanceof TaskTransitionError && task.status === "backlog") {
+        await this.deps.tasks.settle(taskId, { status: "todo" }, ...args);
+        return await this.deps.tasks.settle(
+          taskId,
+          { status: "blocked", holder: null, waiting },
+          ...args
+        );
+      }
+      if (error instanceof TaskTransitionError) {
+        return this.deps.tasks.get(taskId, ...args);
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Makes sure the task has its own folder, going up the tasks above it.
+   * @summary A parent without a folder gets one first (from the branch of the
+   * task above it, or the branch checked out for the main task); when the agent
+   * of the task above worked before it divided its work is committed there
+   * first; the folder of the task opens from the branch of the task above and
+   * is stored on it.
+   * @private
+   */
+  private async ensureFolder(
+    task: TaskView,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView> {
+    const delivery = this.delivery;
+    if (!delivery) {
+      throw new TaskError("Git is off, and this task has a folder of its own");
+    }
+    if (this.hasOwnFolder(task)) {
+      const present = await delivery.present(task.worktree!);
+      if (!present) {
+        throw new TaskError(
+          `The folder of this task is gone: ${task.worktree!.path}`
+        );
+      }
+      return task;
+    }
+    let parent: TaskView | undefined;
+    if (task.parentId) {
+      parent = await this.deps.tasks.get(task.parentId, ...args);
+      if (parent.kind !== "code") {
+        throw new TaskError(
+          "The task above this one is not a code task, so it has no folder"
+        );
+      }
+      parent = await this.ensureFolder(parent, ...args);
+      if (parent.runId) {
+        const committed = await delivery.commitAll(
+          parent.worktree!,
+          parent.title
+        );
+        if (committed.movedFrom) {
+          await this.warningRow(
+            parent.id,
+            `The work was on the branch ${committed.movedFrom} and was brought to ${parent.worktree!.branch}.`,
+            ...args
+          );
+        }
+        if (committed.problem) {
+          throw new TaskError(committed.problem);
+        }
+      }
+    }
+    const from = parent?.worktree?.branch;
+    const opened = await delivery.open({
+      taskId: task.id,
+      workspaceId: task.workspaceId ?? parent?.workspaceId ?? "",
+      ...(from ? { from } : {}),
+    });
+    const updated = await this.deps.tasks.settle(
+      task.id,
+      { worktree: opened, branch: opened.branch },
+      ...args
+    );
+    await this.applyBringIn(updated, opened, ...args);
+    return this.deps.tasks.get(task.id, ...args);
+  }
+
+  /** Leaves a `warning` row in the thread of a task, never failing the caller. */
+  private async warningRow(
+    taskId: string,
+    text: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    try {
+      await this.deps.tasks.say(
+        { taskId, kind: "warning", author: "program", text },
+        ...args
+      );
+    } catch (error: unknown) {
+      const { log } = (await this.logCtx(args, "warningRow", true)).for(
+        this.warningRow
+      );
+      log.warn("Could not store a warning row of a task", {
+        taskId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  /**
+   * The first code subtask created after a conflict of a main task takes the
+   * base branch the program kept in the `merge` row of that main task.
+   * @private
+   */
+  private async applyBringIn(
+    task: TaskView,
+    worktree: TaskWorktree,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const delivery = this.delivery;
+    if (!delivery) return;
+    let main: TaskView = task;
+    const seen = new Set<string>([task.id]);
+    while (main.parentId) {
+      const above = await this.deps.tasks
+        .get(main.parentId, ...args)
+        .catch(() => undefined);
+      if (!above || seen.has(above.id)) break;
+      seen.add(above.id);
+      main = above;
+    }
+    if (main.id === task.id) return;
+    const thread = await this.deps.tasks
+      .thread(main.id, ...args)
+      .catch(() => []);
+    const pending = [...thread]
+      .reverse()
+      .find(
+        (row) =>
+          row.kind === "merge" && typeof row.facts?.bringIn === "string"
+      );
+    if (!pending) return;
+    const into = pending.facts!.bringIn as string;
+    const tasks = await this.deps.tasks.list({}, ...args);
+    const under = tasks.filter((candidate) => {
+      if (candidate.kind !== "code" || candidate.id === main.id) return false;
+      if (candidate.createdAt < pending.createdAt) return false;
+      let cursor = candidate;
+      const walked = new Set<string>();
+      while (cursor.parentId && !walked.has(cursor.id)) {
+        walked.add(cursor.id);
+        if (cursor.parentId === main.id) return true;
+        const next = tasks.find((entry) => entry.id === cursor.parentId);
+        if (!next) return false;
+        cursor = next;
+      }
+      return false;
+    });
+    under.sort(
+      (left, right) =>
+        left.createdAt - right.createdAt ||
+        (left.id < right.id ? -1 : left.id > right.id ? 1 : 0)
+    );
+    if (under[0]?.id !== task.id) return;
+    try {
+      await delivery.merge({
+        path: worktree.path,
+        into: worktree.branch,
+        branch: into,
+        message: `Merge task: ${main.title}`,
+        leaveConflict: true,
+      });
+    } catch (error: unknown) {
+      await this.warningRow(
+        task.id,
+        `The branch ${into} could not be brought in: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+        ...args
+      );
+    }
+  }
+
+  /** Prepares the folder a code task runs in; false when it waits instead. */
+  private async prepareCodeFolder(
+    task: TaskView,
+    ...args: MaybeContextualArg<any>
+  ): Promise<boolean> {
+    const delivery = this.delivery;
+    const own = this.hasOwnFolder(task);
+    if (own && !delivery) {
+      await this.blockOnFolder(
+        task.id,
+        "person",
+        "Git is off, and this task has a folder of its own",
+        ...args
+      );
+      return false;
+    }
+    if (own && delivery) {
+      if (!(await delivery.present(task.worktree!))) {
+        await this.blockOnFolder(
+          task.id,
+          "person",
+          `The folder of this task is gone: ${task.worktree!.path}`,
+          ...args
+        );
+        return false;
+      }
+      return true;
+    }
+    const wants = task.worktrees ?? this.settings().worktrees;
+    let available: { ok: boolean; branch?: string } = { ok: false };
+    if (delivery && wants) {
+      available = await delivery.available(task.workspaceId ?? "");
+    }
+    if (delivery && wants && available.ok) {
+      await this.ensureFolder(task, ...args);
+      return true;
+    }
+    const key = this.folderKey(task);
+    const outcome = await this.serial(this.folderQueues, key, async () => {
+      const taken = await this.folderHolderFor(task, ...args);
+      if (taken) return taken;
+      if (delivery) {
+        try {
+          const root = await this.workspaceRoot(task.workspaceId);
+          const baseCommit = await delivery.snapshot(root);
+          const branch =
+            available.branch ??
+            task.worktree?.branch ??
+            task.branch ??
+            "HEAD";
+          await this.deps.tasks.settle(
+            task.id,
+            {
+              worktree: {
+                path: root,
+                branch,
+                base: branch,
+                baseCommit,
+                workspaceId: task.workspaceId ?? "",
+              },
+            },
+            ...args
+          );
+        } catch (error: unknown) {
+          const { log } = (
+            await this.logCtx(args, "prepareCodeFolder", true)
+          ).for(this.prepareCodeFolder);
+          log.warn("Could not snapshot the folder of the workspace", {
+            taskId: task.id,
+            error: error instanceof Error ? error.message : String(error),
+          });
+        }
+      }
+      return undefined;
+    });
+    if (outcome) {
+      await this.deps.tasks.settle(
+        task.id,
+        {
+          holder: null,
+          waiting: {
+            on: "folder",
+            who: outcome.id,
+            why: `${outcome.title} is using the folder`,
+          },
+        },
+        ...args
+      );
+      return false;
+    }
+    return true;
+  }
+
+  /**
+   * Settles a task that waits for the folder another code task uses, without
+   * a holder, keeping its status.
+   */
+  private async waitForFolderHolder(
+    taskId: string,
+    holder: TaskView,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    await this.deps.tasks.settle(
+      taskId,
+      {
+        holder: null,
+        waiting: {
+          on: "folder",
+          who: holder.id,
+          why: `${holder.title} is using the folder`,
+        },
+      },
+      ...args
+    );
+  }
+
+  /** The text of a merge that was refused for the branch or the files of the person. */
+  private mergeRefusalText(
+    task: TaskView,
+    targetPath: string,
+    into: string,
+    reason: "wrong-branch" | "dirty" | "busy",
+    detail: string,
+    files: string[]
+  ): string {
+    if (reason === "wrong-branch") {
+      const who = task.parentId
+        ? `The folder of the task above (${targetPath})`
+        : "Your copy of the project";
+      return `${who} is on the branch ${detail}, and the task goes to ${into}. Change to it and approve again.`;
+    }
+    if (reason === "dirty") {
+      return `You have changes in files that this task also changed: ${files.join(", ")}. Commit or put them away, and approve again.`;
+    }
+    return `A git operation is open in ${targetPath}. Finish it and approve again.`;
+  }
+
+  /** Messages of the checks, verdict and report of a task, for its finished summary. */
+  private async summaryParts(
+    task: TaskView,
+    thread: readonly TaskMessageView[]
+  ): Promise<Pick<TaskFinished, "checks" | "rounds" | "verdict" | "report">> {
+    const checks = new Map<string, string>();
+    for (const row of thread) {
+      if (row.kind !== "check") continue;
+      const name = row.facts?.name;
+      const result = row.facts?.result;
+      if (typeof name === "string" && typeof result === "string") {
+        checks.set(name, result);
+      }
+    }
+    const verdict = [...thread]
+      .reverse()
+      .find(
+        (row) => row.kind === "verdict" && row.facts?.verdict === "approve"
+      );
+    const report = [...thread].reverse().find((row) => row.kind === "report");
+    return {
+      checks: [...checks.entries()].map(([name, result]) => ({
+        name,
+        result,
+      })),
+      rounds: task.rounds ?? 0,
+      ...(verdict
+        ? { verdict: { by: verdict.author, text: verdict.text.slice(-4000) } }
+        : {}),
+      ...(report ? { report: report.text.slice(-20000) } : {}),
+    };
+  }
+
+  /** The finished summary of a code task with its own folder, made before its merge. */
+  private async summarize(
+    task: TaskView,
+    worktree: TaskWorktree,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskFinished> {
+    const delivery = this.delivery;
+    if (!delivery) throw new TaskError("Git is off, so no summary can be made");
+    const summary = await delivery.summary(worktree, worktree.baseCommit);
+    const thread = await this.deps.tasks
+      .thread(task.id, ...args)
+      .catch(() => []);
+    const parts = await this.summaryParts(task, thread);
+    return {
+      at: Date.now(),
+      into: worktree.base,
+      base: worktree.baseCommit,
+      commits: summary.commits,
+      files: summary.files,
+      ...(summary.filesTruncated ? { filesTruncated: true as const } : {}),
+      ...parts,
+    };
+  }
+
+  /** The finished summary of a task that runs in the folder of the workspace. */
+  private async summaryFromChange(
+    task: TaskView,
+    worktree: TaskWorktree,
+    change: TaskChange,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskFinished> {
+    const thread = await this.deps.tasks
+      .thread(task.id, ...args)
+      .catch(() => []);
+    const parts = await this.summaryParts(task, thread);
+    const files = change.files
+      .slice(0, 100)
+      .map((path) => ({ path }));
+    return {
+      at: Date.now(),
+      into: worktree.base,
+      base: worktree.baseCommit,
+      commits: 0,
+      files,
+      ...(change.files.length > 100 ? { filesTruncated: true as const } : {}),
+      ...parts,
+    };
   }
 
   /** Cancels a run and remembers it as the flow's own only when the run was active. */
@@ -1718,8 +2221,11 @@ export class TaskFlowService extends Service {
     let holder = preclaimed;
 
     if (preclaimed) {
+      const folderWait = task.waiting?.on === "folder";
       if (
-        (task.status !== "todo" && task.status !== "backlog") ||
+        (!folderWait &&
+          task.status !== "todo" &&
+          task.status !== "backlog") ||
         task.holder !== preclaimed
       ) {
         return task;
@@ -1776,7 +2282,7 @@ export class TaskFlowService extends Service {
         );
         await this.assertNoOpenNeeds(taskId, ...args);
       }
-      const fresh = await this.deps.tasks.get(taskId, ...args);
+      let fresh = await this.deps.tasks.get(taskId, ...args);
       if (
         fresh.holder !== holder ||
         fresh.status === "done" ||
@@ -1784,17 +2290,41 @@ export class TaskFlowService extends Service {
       ) {
         return fresh;
       }
-      if (preclaimed && fresh.status !== "todo" && fresh.status !== "backlog") {
+      if (
+        preclaimed &&
+        fresh.status !== "todo" &&
+        fresh.status !== "backlog" &&
+        fresh.waiting?.on !== "folder"
+      ) {
         return fresh;
       }
       this.assertAgent(fresh);
+      if (fresh.kind === "code") {
+        const ready = await this.prepareCodeFolder(fresh, ...args);
+        if (!ready) {
+          return this.deps.tasks.get(taskId, ...args);
+        }
+        fresh = await this.deps.tasks.get(taskId, ...args);
+        if (
+          fresh.holder !== holder ||
+          fresh.status === "done" ||
+          fresh.status === "cancelled"
+        ) {
+          return fresh;
+        }
+      }
       const prompt = await this.promptOf(fresh, ...args);
-      const messageId = force || !fresh.runId
-        ? await this.firstWaitingMessageId(fresh, ...args)
-        : undefined;
+      const waitingNow = await this.waitingMessages(fresh, ...args);
+      const messageId =
+        force || !fresh.runId
+          ? await this.firstWaitingMessageId(fresh, ...args)
+          : waitingNow.length > 0
+            ? `task-message-${waitingNow[waitingNow.length - 1].id}`
+            : undefined;
       let started: { runId: string; rootSessionId: string };
       if (force || !fresh.runId) {
         const approve = this.approveFor(fresh, order, approveOnce);
+        const runWorkspaceId = fresh.worktree?.workspaceId ?? fresh.workspaceId;
         started = await this.deps.runs.start(
           {
             taskId,
@@ -1802,7 +2332,10 @@ export class TaskFlowService extends Service {
             prompt,
             ...(messageId ? { messageId } : {}),
             label: fresh.title,
-            ...(fresh.workspaceId ? { workspaceId: fresh.workspaceId } : {}),
+            ...(runWorkspaceId ? { workspaceId: runWorkspaceId } : {}),
+            ...(fresh.workspaceId
+              ? { scopeWorkspaceId: fresh.workspaceId }
+              : {}),
             ...(fresh.requesterSessionId
               ? { parentSessionId: fresh.requesterSessionId }
               : {}),
@@ -1816,7 +2349,7 @@ export class TaskFlowService extends Service {
           fresh.runId,
           {
             prompt,
-            messageId: `task-${randomUUID()}`,
+            messageId: messageId ?? `task-${randomUUID()}`,
             source: { kind: "task", taskId },
           },
           ...args
@@ -1924,19 +2457,55 @@ export class TaskFlowService extends Service {
         lines.push(`- ${need.title}${line ? `: ${line}` : ""}`);
       }
     }
-    if (!task.runId) {
-      const thread = await this.deps.tasks
-        .thread(task.id, ...args)
-        .catch(() => []);
-      const waiting = waitingRows(thread, new Set());
+    if (task.kind === "code") {
+      const branch = task.worktree?.branch ?? task.branch;
+      if (this.hasOwnFolder(task) && branch) {
+        lines.push(
+          "",
+          `You work in the folder of this conversation, which is already on the branch ${branch} of this task. Stay on it: do not create, change or name a branch. Do not commit: the program commits what you leave there.`
+        );
+      } else {
+        lines.push(
+          "",
+          "You work in the folder of this conversation. Stay on it: do not create, change or name a branch. Do not commit: the program commits what you leave there."
+        );
+      }
+    }
+    const thread = await this.deps.tasks
+      .thread(task.id, ...args)
+      .catch(() => []);
+    const history = task.sessionId
+      ? await this.historyOf(task.sessionId, ...args)
+      : [];
+    const waiting = waitingRows(thread, storedMessageIds(history));
+    if (waiting.length || (!task.runId && task.stoppedBy === "person")) {
       if (task.stoppedBy === "person") {
         lines.push(
           "",
           await this.releaseText(undefined, waiting, undefined, ...args)
         );
-      } else if (waiting.length) {
+      } else {
         lines.push("", "Messages:");
         for (const row of waiting) lines.push(`- ${row.text}`);
+      }
+    }
+    if (task.kind === "code") {
+      const gone = thread.some(
+        (row) =>
+          row.kind === "warning" &&
+          row.text.startsWith("The work done before is on the branch ")
+      );
+      if (gone) {
+        const report = [...thread]
+          .reverse()
+          .find((row) => row.kind === "report");
+        if (report) {
+          lines.push(
+            "",
+            "What was done before, in a folder that is gone:",
+            report.text.slice(-20000)
+          );
+        }
       }
     }
     lines.push("", PROMPT_END);
@@ -2164,6 +2733,76 @@ export class TaskFlowService extends Service {
   }
 
   /**
+   * The first step of {@link finished} for a code task: commits and records
+   * what the folder changed. Returns `undefined` when the task failed instead.
+   * @private
+   */
+  private async finishCodeFolder(
+    fresh: TaskView,
+    ...args: MaybeContextualArg<any>
+  ): Promise<{ finished?: TaskFinished } | undefined> {
+    if (fresh.kind !== "code") return {};
+    const delivery = this.delivery;
+    if (!delivery) return {};
+    const worktree = fresh.worktree;
+    if (!worktree) return {};
+    if (this.hasOwnFolder(fresh)) {
+      const commit = await delivery.commitAll(worktree, fresh.title);
+      if (commit.movedFrom) {
+        await this.warningRow(
+          fresh.id,
+          `The work was on the branch ${commit.movedFrom} and was brought to ${worktree.branch}.`,
+          ...args
+        );
+      }
+      if (commit.problem) {
+        const rules = await this.rulesFor(fresh, ...args);
+        await this.failed(fresh, commit.problem, rules, ...args);
+        return undefined;
+      }
+      const baseCommit = await delivery.start(worktree);
+      const updated = { ...worktree, baseCommit };
+      await this.deps.tasks.settle(fresh.id, { worktree: updated }, ...args);
+      const change = await delivery.changes(updated.path, baseCommit);
+      await this.deps.tasks.say(
+        {
+          taskId: fresh.id,
+          kind: "merge",
+          author: "program",
+          text: change.files.join("\n"),
+          facts: { files: change.files, bytes: change.bytes },
+        },
+        ...args
+      );
+      return {};
+    }
+    if (worktree.workspaceId === fresh.workspaceId) {
+      const change = await delivery.changes(
+        worktree.path,
+        worktree.baseCommit
+      );
+      await this.deps.tasks.say(
+        {
+          taskId: fresh.id,
+          kind: "merge",
+          author: "program",
+          text: change.files.join("\n"),
+          facts: { files: change.files, bytes: change.bytes },
+        },
+        ...args
+      );
+      const finished = await this.summaryFromChange(
+        fresh,
+        worktree,
+        change,
+        ...args
+      );
+      return { finished };
+    }
+    return {};
+  }
+
+  /**
    * The one way on after a `done`, of an agent or of the lead
    * @summary Stores the report row when `rowId` is given (so it counts once),
    * settles the task `in_review` waiting for the person, and for a subtask
@@ -2198,6 +2837,8 @@ export class TaskFlowService extends Service {
       .get(task.id, ...args)
       .catch(() => undefined);
     if (!fresh || fresh.status !== "in_progress") return;
+    const summaryPatch = await this.finishCodeFolder(fresh, ...args);
+    if (summaryPatch === undefined) return;
     try {
       await this.deps.tasks.settle(
         task.id,
@@ -2210,6 +2851,9 @@ export class TaskFlowService extends Service {
             why: "Ready for approval",
           },
           attempts: 0,
+          ...(summaryPatch.finished !== undefined
+            ? { finished: summaryPatch.finished }
+            : {}),
         },
         ...args
       );
@@ -2500,6 +3144,44 @@ export class TaskFlowService extends Service {
     }
     if (!above.runId) return;
     if (above.stoppedBy === "person") return;
+    if (above.kind === "code") {
+      if (this.hasOwnFolder(above)) {
+        if (this.delivery && !(await this.delivery.present(above.worktree!))) {
+          await this.blockOnFolder(
+            above.id,
+            "person",
+            `The folder of this task is gone: ${above.worktree!.path}`,
+            ...args
+          );
+          return;
+        }
+        await this.deliverWake(above, requester, id, ordered, text, stopped, ...args);
+        return;
+      }
+      const key = this.folderKey(above);
+      await this.serial(this.folderQueues, key, async () => {
+        const holder = await this.folderHolderFor(above, ...args);
+        if (holder) {
+          await this.waitForFolderHolder(above.id, holder, ...args);
+          return;
+        }
+        await this.deliverWake(above, requester, id, ordered, text, stopped, ...args);
+      });
+      return;
+    }
+    await this.deliverWake(above, requester, id, ordered, text, stopped, ...args);
+  }
+
+  /** Continues the run of a task with the wake message; the folder is already held. */
+  private async deliverWake(
+    above: TaskView,
+    requester: string,
+    id: string,
+    ordered: readonly TaskView[],
+    text: string,
+    stopped: readonly TaskView[],
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
     this.pendingWakes.set(id, {
       requester,
       tasks: ordered.map((task) => ({
@@ -2509,7 +3191,7 @@ export class TaskFlowService extends Service {
     });
     try {
       await this.deps.runs.continueRun(
-        above.runId,
+        above.runId!,
         {
           prompt: text,
           messageId: id,
@@ -2715,38 +3397,33 @@ export class TaskFlowService extends Service {
       }
       const status = order.status ?? "in_progress";
       if (task.runId) {
-        if (
-          task.sessionId &&
-          typeof this.deps.sessions.getSession === "function" &&
-          !(await this.sessionOf(task.sessionId, ...args))
-        ) {
-          return "none";
+        if (task.kind === "code") {
+          if (this.hasOwnFolder(task)) {
+            if (
+              this.delivery &&
+              !(await this.delivery.present(task.worktree!))
+            ) {
+              await this.blockOnFolder(
+                task.id,
+                "person",
+                `The folder of this task is gone: ${task.worktree!.path}`,
+                ...args
+              );
+              return "none";
+            }
+          } else {
+            const key = this.folderKey(task);
+            return this.serial(this.folderQueues, key, async () => {
+              const holder = await this.folderHolderFor(task, ...args);
+              if (holder) {
+                await this.waitForFolderHolder(task.id, holder, ...args);
+                return "none" as const;
+              }
+              return this.deliverToRun(task, text, messageId, status, ...args);
+            });
+          }
         }
-        let continued: AgenticRunView | undefined;
-        try {
-          continued = await this.deps.runs.continueRun(
-            task.runId,
-            {
-              prompt: text,
-              messageId,
-              source: { kind: "task", taskId },
-            },
-            ...args
-          );
-        } catch (error: unknown) {
-          if (isBusyError(error)) return "none";
-          const { log } = (await this.logCtx(args, "tellNow", true)).for(
-            this.tellNow
-          );
-          log.warn("Could not tell the agent of a task", {
-            taskId,
-            error: error instanceof Error ? error.message : String(error),
-          });
-          return "none";
-        }
-        if (continued && continued.status !== "running") return "none";
-        await this.settleStarted(task.id, status, ...args);
-        return "delivered";
+        return this.deliverToRun(task, text, messageId, status, ...args);
       }
       if (task.sessionId && (await this.isLeadMain(task, ...args))) {
         if (
@@ -2800,6 +3477,107 @@ export class TaskFlowService extends Service {
       }
       return "none";
     });
+  }
+
+  /** Hands one text to the run of a task, in progress with a new holder. */
+  private async deliverToRun(
+    task: TaskView,
+    text: string,
+    messageId: string,
+    status: TaskStatus,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TellOutcome> {
+    if (
+      task.sessionId &&
+      typeof this.deps.sessions.getSession === "function" &&
+      !(await this.sessionOf(task.sessionId, ...args))
+    ) {
+      return "none";
+    }
+    let continued: AgenticRunView | undefined;
+    try {
+      continued = await this.deps.runs.continueRun(
+        task.runId!,
+        {
+          prompt: text,
+          messageId,
+          source: { kind: "task", taskId: task.id },
+        },
+        ...args
+      );
+    } catch (error: unknown) {
+      if (isBusyError(error)) return "none";
+      const { log } = (await this.logCtx(args, "tellNow", true)).for(
+        this.tellNow
+      );
+      log.warn("Could not tell the agent of a task", {
+        taskId: task.id,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return "none";
+    }
+    if (continued && continued.status !== "running") return "none";
+    await this.settleStarted(task.id, status, ...args);
+    return "delivered";
+  }
+
+  /**
+   * Redoes the approval of every subtask that waited for the folder the task
+   * above used, once that run ended.
+   * @private
+   */
+  private async resumeFolderApprovals(
+    taskId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const tasks = await this.deps.tasks.list({}, ...args);
+    const waiting = tasks.filter(
+      (task) =>
+        task.parentId === taskId &&
+        task.status === "in_review" &&
+        task.waiting?.on === "folder" &&
+        task.waiting.who === taskId
+    );
+    for (const child of waiting) {
+      await this.enqueueTask(child.id, async () => {
+        try {
+          const current = await this.deps.tasks.get(child.id, ...args);
+          if (
+            current.status !== "in_review" ||
+            current.waiting?.on !== "folder" ||
+            current.waiting.who !== taskId
+          ) {
+            return;
+          }
+          await this.approveNow(child.id, { by: "person" }, ...args);
+          if (child.requesterSessionId) {
+            this.follow(this.wake(child.requesterSessionId, ...args));
+          }
+        } catch (error: unknown) {
+          if (!(error instanceof TaskTransitionError)) throw error;
+        }
+      });
+    }
+  }
+
+  /**
+   * Delivers again a wake that waited for the folder of a task, once that task
+   * ended: its conversation wakes again now that the folder is free.
+   * @private
+   */
+  private async resumeFolderWaiters(
+    taskId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const tasks = await this.deps.tasks.list({}, ...args);
+    const waiting = tasks.filter(
+      (task) =>
+        task.waiting?.on === "folder" && task.waiting.who === taskId
+    );
+    for (const task of waiting) {
+      if (!task.sessionId) continue;
+      await this.wake(task.sessionId, ...args);
+    }
   }
 
   /** Leaves a `held` status row for the thread row a tell did not deliver. */
@@ -3057,6 +3835,22 @@ export class TaskFlowService extends Service {
       { status: "cancelled", ...(due ? { notice: "due" as const } : {}) },
       ...args
     );
+    if (task.kind === "code" && this.hasOwnFolder(task) && this.delivery) {
+      const worktree = task.worktree!;
+      const closed = await this.delivery.close(
+        worktree,
+        task.workspaceId ?? worktree.workspaceId
+      );
+      if (!closed.removed) {
+        await this.warningRow(
+          taskId,
+          `The folder of this task is kept at ${worktree.path}: ${
+            closed.warning ?? "it holds work that is not committed"
+          }`,
+          ...args
+        );
+      }
+    }
     if (due && task.requesterSessionId) {
       this.follow(this.wake(task.requesterSessionId, ...args));
     }
@@ -3139,6 +3933,48 @@ export class TaskFlowService extends Service {
       await this.releaseStopped(fresh, undefined, undefined, ...args);
       return this.deps.tasks.get(taskId, ...args);
     }
+    if (
+      task.kind === "code" &&
+      task.waiting?.on === "folder" &&
+      task.waiting.who === "person" &&
+      task.waiting.why.startsWith("The folder of this task is gone:")
+    ) {
+      const old = task.worktree;
+      if (old) {
+        await this.warningRow(
+          taskId,
+          `The work done before is on the branch ${old.branch}.`,
+          ...args
+        );
+        try {
+          await Service.get<WorkspaceRegistry>(
+            "harness-workspace-registry"
+          ).delete(old.workspaceId);
+        } catch (error: unknown) {
+          const { log } = (await this.logCtx(args, "retryNow", true)).for(
+            this.retryNow
+          );
+          log.warn("Could not remove the record of a gone task folder", {
+            taskId,
+            error: error instanceof Error ? error.message : String(error),
+          });
+        }
+      }
+      await this.deps.tasks.settle(
+        taskId,
+        {
+          status: "todo",
+          waiting: null,
+          attempts: 0,
+          worktree: null,
+          branch: null,
+          runId: null,
+          sessionId: null,
+        },
+        ...args
+      );
+      return this.startNow(taskId, order, ...args);
+    }
     await this.deps.tasks.settle(taskId, { attempts: 0 }, ...args);
     return this.startNow(taskId, order, ...args);
   }
@@ -3158,8 +3994,20 @@ export class TaskFlowService extends Service {
     if (task.runId) {
       await this.cancelRun(task.runId, undefined, ...args);
     }
+    if (task.kind === "code" && this.hasOwnFolder(task)) {
+      return this.approveFolder(task, order, ...args);
+    }
+    return this.finishApproval(task, order, ...args);
+  }
+
+  /** Stores the approval of a task: `done`, the notice and the `status` row. */
+  private async finishApproval(
+    task: TaskView,
+    order: TaskOrder & { note?: string },
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView> {
     const approved = await this.deps.tasks.settle(
-      taskId,
+      task.id,
       {
         status: "done",
         ...(task.requesterSessionId ? { notice: "due" as const } : {}),
@@ -3168,7 +4016,7 @@ export class TaskFlowService extends Service {
     );
     await this.deps.tasks.say(
       {
-        taskId,
+        taskId: task.id,
         kind: "status",
         author: order.by,
         text: order.note
@@ -3178,6 +4026,238 @@ export class TaskFlowService extends Service {
       ...args
     );
     return approved;
+  }
+
+  /**
+   * Approves a code task that has a folder of its own: commits the folder of
+   * the task above, stores the summary, merges and closes the folder. A
+   * conflict goes back to the agent (or to the lead, for a main task), a dirty
+   * folder, another branch or a busy repository keeps the task in review and
+   * answers `409`.
+   * @private
+   */
+  private async approveFolder(
+    task: TaskView,
+    order: TaskOrder & { note?: string },
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView> {
+    const delivery = this.delivery;
+    const worktree = task.worktree!;
+    if (!delivery) {
+      const text = "Git is off, and this task has a folder of its own";
+      await this.deps.tasks.settle(
+        task.id,
+        {
+          waiting: { on: "person", who: "person", why: text },
+          finished: null,
+        },
+        ...args
+      );
+      throw new TaskTransitionError(text);
+    }
+    const parent = task.parentId
+      ? await this.deps.tasks
+          .get(task.parentId, ...args)
+          .catch(() => undefined)
+      : undefined;
+    if (
+      parent &&
+      (parent.holder || (parent.runId && (await this.runActive(parent, ...args))))
+    ) {
+      await this.deps.tasks.settle(
+        task.id,
+        {
+          waiting: {
+            on: "folder",
+            who: parent.id,
+            why: `${parent.title} is using the folder`,
+          },
+          finished: null,
+        },
+        ...args
+      );
+      return this.deps.tasks.get(task.id, ...args);
+    }
+    let receivingPath: string;
+    if (parent && this.hasOwnFolder(parent)) {
+      receivingPath = parent.worktree!.path;
+      const committed = await delivery.commitAll(
+        parent.worktree!,
+        parent.title
+      );
+      if (committed.movedFrom) {
+        await this.warningRow(
+          parent.id,
+          `The work was on the branch ${committed.movedFrom} and was brought to ${parent.worktree!.branch}.`,
+          ...args
+        );
+      }
+      if (committed.problem) {
+        await this.deps.tasks.settle(
+          task.id,
+          {
+            waiting: { on: "person", who: "person", why: committed.problem },
+            finished: null,
+          },
+          ...args
+        );
+        throw new TaskTransitionError(committed.problem);
+      }
+    } else {
+      receivingPath = await this.workspaceRoot(task.workspaceId);
+    }
+    const into = worktree.base;
+    try {
+      const summary = await this.summarize(task, worktree, ...args);
+      await this.deps.tasks.settle(task.id, { finished: summary }, ...args);
+    } catch (error: unknown) {
+      await this.warningRow(
+        task.id,
+        `The summary of what changed was not made: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+        ...args
+      );
+    }
+    const message = `Merge task: ${task.title}`;
+    let result = await delivery.merge({
+      path: receivingPath,
+      into,
+      branch: worktree.branch,
+      message,
+    });
+    if (!result.ok && result.reason === "conflict" && task.parentId) {
+      const brought = await delivery.merge({
+        path: worktree.path,
+        into: worktree.branch,
+        branch: into,
+        message,
+        leaveConflict: true,
+      });
+      if (brought.ok) {
+        result = await delivery.merge({
+          path: receivingPath,
+          into,
+          branch: worktree.branch,
+          message,
+        });
+      } else if (brought.reason === "conflict") {
+        await this.tellConflict(task, into, brought.files, ...args);
+        return this.deps.tasks.get(task.id, ...args);
+      } else {
+        result = brought;
+      }
+    }
+    if (!result.ok) {
+      if (result.reason === "conflict") {
+        await this.deps.tasks.settle(task.id, { finished: null }, ...args);
+        if (task.parentId) {
+          await this.tellConflict(task, into, result.files, ...args);
+        } else {
+          await this.tellMainConflict(task, into, result.files, ...args);
+        }
+        return this.deps.tasks.get(task.id, ...args);
+      }
+      await this.deps.tasks.settle(task.id, { finished: null }, ...args);
+      const text = this.mergeRefusalText(
+        task,
+        receivingPath,
+        into,
+        result.reason,
+        result.detail,
+        result.files
+      );
+      await this.deps.tasks.settle(
+        task.id,
+        { waiting: { on: "person", who: "person", why: text } },
+        ...args
+      );
+      throw new TaskTransitionError(text);
+    }
+    const before = await this.deps.tasks.get(task.id, ...args);
+    if (before.finished) {
+      await this.deps.tasks.settle(
+        task.id,
+        { finished: { ...before.finished, commit: result.commit } },
+        ...args
+      );
+    }
+    await this.deps.tasks.say(
+      {
+        taskId: task.id,
+        kind: "merge",
+        author: "program",
+        text: `Merged into ${into}: ${result.commit}`,
+        facts: { commit: result.commit },
+      },
+      ...args
+    );
+    const closed = await delivery.close(
+      worktree,
+      task.workspaceId ?? worktree.workspaceId
+    );
+    if (!closed.removed) {
+      await this.warningRow(
+        task.id,
+        `The folder of this task is kept at ${worktree.path}: ${
+          closed.warning ?? "it holds work that is not committed"
+        }`,
+        ...args
+      );
+    }
+    return this.finishApproval(task, order, ...args);
+  }
+
+  /** Tells the agent of a subtask that the branch of the task above has conflicts in its folder. */
+  private async tellConflict(
+    task: TaskView,
+    into: string,
+    files: string[],
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const text = `The branch ${into} was brought into your folder and has conflicts in: ${files.join(", ")}. Solve the marks keeping both intentions, run what proves it, and report again. Do not commit.`;
+    await this.deps.tasks.settle(task.id, { finished: null }, ...args);
+    await this.tellWithRow(task.id, text, ...args);
+  }
+
+  /** Tells the lead of a main task that the merge into the base has conflicts. */
+  private async tellMainConflict(
+    task: TaskView,
+    into: string,
+    files: string[],
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const text = `The merge into ${into} has conflicts in: ${files.join(", ")}. Bring ${into} into the work and solve them keeping both intentions.`;
+    await this.deps.tasks.say(
+      {
+        taskId: task.id,
+        kind: "merge",
+        author: "program",
+        text: files.join("\n"),
+        facts: { bringIn: into },
+      },
+      ...args
+    );
+    await this.tellWithRow(task.id, text, ...args);
+  }
+
+  /** Stores a `message` row and tells it to who works on the task, in the queue of the task. */
+  private async tellWithRow(
+    taskId: string,
+    text: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const row = await this.deps.tasks.say(
+      { taskId, kind: "message", author: "program", text },
+      ...args
+    );
+    await this.tellNow(
+      taskId,
+      text,
+      `task-message-${row.id}`,
+      { by: "program" },
+      ...args
+    );
   }
 
   private async next(...args: MaybeContextualArg<any>): Promise<void> {
@@ -3280,17 +4360,42 @@ export class TaskFlowService extends Service {
         const key = countKey(task);
         running.set(key, (running.get(key) ?? 0) + 1);
       }
+      const busyFolders = new Set<string>();
+      for (const task of tasks) {
+        if (lostTaskIds.has(task.id)) continue;
+        if (!task.holder) continue;
+        if (task.status === "done" || task.status === "cancelled") continue;
+        if (await this.usesWorkspaceFolder(task, ...args)) {
+          busyFolders.add(this.folderKey(task));
+        }
+      }
+      const waitsForFolderTask = (task: TaskView): boolean =>
+        task.waiting?.on === "folder" &&
+        typeof task.waiting.who === "string" &&
+        nodes.has(task.waiting.who) &&
+        !this.hasOwnFolder(task);
       const candidates = tasks
         .filter((task) => {
           if (lostTaskIds.has(task.id)) return false;
           if (task.stoppedBy) return false;
-          if (task.status !== "todo" || !task.agentProfileId) return false;
+          if (!task.agentProfileId) return false;
+          const waitingFolder = waitsForFolderTask(task);
+          if (task.status !== "todo" && !waitingFolder) return false;
+          if (task.status === "done" || task.status === "cancelled") {
+            return false;
+          }
           const ids = needs.get(task.id) ?? [];
-          if (!ids.length) return Boolean(task.requesterSessionId);
-          return ids.every((id) => {
-            const node = nodes.get(id);
-            return node?.status === "done";
-          });
+          const needsDone =
+            ids.length === 0 ||
+            ids.every((id) => {
+              const node = nodes.get(id);
+              return node?.status === "done";
+            });
+          if (!needsDone) return false;
+          if (ids.length === 0 && !task.requesterSessionId && !waitingFolder) {
+            return false;
+          }
+          return true;
         })
         .sort((left, right) => {
           const priority =
@@ -3308,14 +4413,19 @@ export class TaskFlowService extends Service {
           limit = rules.tasksAtOnce;
         }
         if ((running.get(key) ?? 0) >= limit) continue;
+        const usesFolder = await this.usesWorkspaceFolder(task, ...args);
+        if (usesFolder && busyFolders.has(this.folderKey(task))) continue;
+        const folderWait = waitsForFolderTask(task);
+        const from: TaskStatus[] = folderWait ? [task.status] : ["todo"];
         const holder = `flow-${randomUUID()}`;
         try {
-          await this.deps.tasks.claim(task.id, { holder, from: ["todo"] }, ...args);
+          await this.deps.tasks.claim(task.id, { holder, from }, ...args);
         } catch (error: unknown) {
           if (error instanceof TaskTransitionError) continue;
           throw error;
         }
         running.set(key, (running.get(key) ?? 0) + 1);
+        if (usesFolder) busyFolders.add(this.folderKey(task));
         picked.push({ taskId: task.id, holder });
       }
       return picked;

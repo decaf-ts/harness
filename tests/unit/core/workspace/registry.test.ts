@@ -350,4 +350,140 @@ describe("WorkspaceRegistry (RAM adapter)", () => {
       });
     }
   );
+
+  void itReportsOnFailure(
+    "the folder of a task is in no list and is found by its id",
+    async () => {
+      const report = newReport();
+      const frames: WorkspaceFollowFrame[] = [];
+      bus.register(
+        WORKSPACE_REGISTRY_CHANNEL,
+        "emit",
+        (frame: WorkspaceFollowFrame) => {
+          frames.push(frame);
+        }
+      );
+      const plain = await newDir("harness-ws-plain-");
+      const folder = await newDir("harness-ws-task-folder-");
+      const normal = await registry.create({ path: plain, title: "Normal" });
+      const task = await registry.create({
+        path: folder,
+        title: "wt: task-12345678",
+        taskId: "task-12345678-aaaa-bbbb-cccc-000000000001",
+      });
+      await nextTick(20);
+      const taskFrames = frames.filter(
+        (frame) =>
+          (frame.type === "upsert" || frame.type === "remove") &&
+          frame.workspace.workspaceId === task.workspace.workspaceId
+      );
+      // Only the plain workspace was published; the folder of a task is silent.
+      const plainUpserts = frames.filter(
+        (frame) => frame.type === "upsert"
+      );
+      report.assertToBe(1, plainUpserts.length, "one upsert frame");
+      report.assertToBe(
+        normal.workspace.workspaceId,
+        plainUpserts[0]!.type === "upsert"
+          ? plainUpserts[0]!.workspace.workspaceId
+          : "",
+        "the frame is the plain workspace"
+      );
+
+      const listed = await registry.list();
+      report.assertToEqual(
+        [normal.workspace.workspaceId],
+        listed.map((workspace) => workspace.workspaceId),
+        "the list has no task folder"
+      );
+      const baseline = await registry.baseline();
+      report.assertToEqual(
+        [normal.workspace.workspaceId],
+        baseline.workspaceIds,
+        "the baseline has no task folder"
+      );
+      const fetched = await registry.get(task.workspace.workspaceId);
+      report.assertToBe(
+        "task-12345678-aaaa-bbbb-cccc-000000000001",
+        fetched?.taskId,
+        "get finds the task folder and its taskId"
+      );
+      report.assertToBe(
+        folder,
+        await registry.resolveByPath(folder).then((view) => view?.path),
+        "resolveByPath finds the task folder"
+      );
+      report.assertToBe(
+        folder,
+        await registry.requireRoot(task.workspace.workspaceId),
+        "requireRoot gives its path"
+      );
+
+      await registry.attachSession(task.workspace.workspaceId, "session-1");
+      await nextTick(20);
+      const framesAfterAttach = frames.filter(
+        (frame) =>
+          (frame.type === "upsert" || frame.type === "remove") &&
+          frame.workspace.workspaceId === task.workspace.workspaceId
+      );
+      report.assertToBe(
+        0,
+        framesAfterAttach.length,
+        "attaching a conversation publishes nothing for the folder"
+      );
+
+      // Read again from the stored rows with a fresh registry.
+      const reloaded = new WorkspaceRegistry();
+      await reloaded.initialize({ bus }, { adapter: "ram", alias });
+      const againList = await reloaded.list();
+      report.assertToEqual(
+        [normal.workspace.workspaceId],
+        againList.map((workspace) => workspace.workspaceId),
+        "the list after a reload has no task folder"
+      );
+      const againTask = await reloaded.get(task.workspace.workspaceId);
+      report.assertToBe(
+        "task-12345678-aaaa-bbbb-cccc-000000000001",
+        againTask?.taskId,
+        "the taskId survives the reload and the attached conversation"
+      );
+      report.assertToBe(
+        folder,
+        await reloaded.requireRoot(task.workspace.workspaceId),
+        "requireRoot still gives its path after a reload"
+      );
+      report.assertToBe(
+        0,
+        taskFrames.length,
+        "the folder of a task was never published"
+      );
+
+      await reloaded.delete(task.workspace.workspaceId);
+      await nextTick(20);
+      report.assertToBe(
+        undefined,
+        await reloaded.get(task.workspace.workspaceId),
+        "delete removes the row of a task folder"
+      );
+      report.assertToBe(
+        0,
+        frames.filter(
+          (frame) =>
+            (frame.type === "upsert" || frame.type === "remove") &&
+            frame.workspace.workspaceId === task.workspace.workspaceId
+        ).length,
+        "deleting the folder publishes nothing"
+      );
+      report.assertToEqual(
+        [normal.workspace.workspaceId],
+        (await reloaded.list()).map((workspace) => workspace.workspaceId),
+        "the list is unchanged after deleting the folder"
+      );
+
+      await submitReport(reporter, report, {
+        status: 200,
+        data: { listed: againList.length },
+      });
+    }
+  );
 });

@@ -50,6 +50,8 @@ export interface WorkspaceView {
   sessionIds: string[];
   createdAt: string;
   updatedAt: string;
+  /** Task that owns this folder, when the record is the worktree of a code task. */
+  taskId?: string;
   /**
    * Additive activity descriptor consumed by the workspace page. Omitted
    * entirely when neither a session store nor an event bus is configured, so a
@@ -254,6 +256,8 @@ export type WorkspaceFollowFrame =
 export interface WorkspaceCreateRequest {
   path: string;
   title?: string;
+  /** Task that owns the folder, when the record is the worktree of a code task. */
+  taskId?: string;
 }
 
 /**

@@ -31,6 +31,17 @@ commit-message suggestions and the sandboxed preview address, plus the opt-in
   A late answer of a workspace or checkout left behind is dropped, and a
   destructive action checks the branch again after its question. It imports only
   `../shared`, the harness UI entries, the `ui/shell` of the core, files and providers plugins and `@decaf-ts/harness-plugin-sdk/utils`, never `../backend`.
+- `src/backend/services/GitTaskDeliveryService.ts` (`harness-git-task-delivery`) gives the core task flow its
+  `TaskDelivery` seam through `useDelivery` (guarded by `try` in `bundle.ts`): `open` (via `GitBranchService.addWorktree`,
+  registering the folder with the whole `taskId`, copying the ignored files `.worktreeinclude` names, without ever
+  following a link or naming them in a log), `present`, `head`, `summary` (at most 100 files), `available`, `start`,
+  `commitAll` (conflict marks refused; work committed on another branch or with no branch brought to the task branch
+  when it comes after it, diverged work refused with both names; reflog work left behind found), `snapshot` (a
+  temporary `GIT_INDEX_FILE`; `/.harness/sessions/` is added to `info/exclude` before it and `open`), `changes` (the
+  patch capped at 64 KiB plus one byte), `merge` (`wrong-branch`, `busy`, `dirty`, then `--no-ff`; conflict aborted
+  unless `leaveConflict`) and `close` (no losses accepted; refused keeps the folder with the message). `open`,
+  `commitAll`, `merge` and `close` run one at a time for each repository. The seam is declared again in
+  `src/shared/contracts.ts`; the plugin backend never imports the core.
 - The session info box gets from this plugin the branch line in Environment (`workspace.info.environment`) and the
   Changes group (`workspace.info.group`), both declared in `src/ui/panels.ts`. `helpers/info.service.ts`
   (`DcfHarnessGitInfoService`) reads the workspace status once for both and reads it again on `GIT_WORKSPACE_UPDATES`.

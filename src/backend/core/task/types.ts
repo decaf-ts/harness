@@ -148,6 +148,33 @@ export interface TaskQuestion {
 }
 
 /**
+ * @description Facts carried by a row of a thread
+ * @summary Scalars, or a list of names (the files of a merge row, for example).
+ * @typedef {object} TaskMessageFacts
+ */
+export type TaskMessageFacts = Record<string, string | number | boolean | string[]>;
+
+/**
+ * @description What a finished task changed, stored before its merge or deliver
+ * @interface TaskFinished
+ * @category Tasks
+ */
+export interface TaskFinished {
+  at: number;
+  /** Branch that received it, and the commit the count starts from. */
+  into: string;
+  base: string;
+  commit?: string;
+  commits: number;
+  files: { path: string; added?: number; removed?: number }[];
+  filesTruncated?: true;
+  checks: { name: string; result: string }[];
+  rounds: number;
+  verdict?: { by: string; text: string };
+  report?: string;
+}
+
+/**
  * @description One row of the thread of a task.
  * @interface TaskMessageView
  */
@@ -160,7 +187,7 @@ export interface TaskMessageView {
   text: string;
   question?: TaskQuestion;
   /** Facts of a check, a merge or a verdict. */
-  facts?: Record<string, string | number | boolean>;
+  facts?: TaskMessageFacts;
   createdAt: number;
 }
 
@@ -304,6 +331,10 @@ export interface TaskView {
   stoppedBy?: "person" | "agent";
   /** How many messages wait for the agent of a task with `stoppedBy: "person"` (not stored). */
   held?: number;
+  /** What a finished task changed, stored before its merge or deliver (one task view only). */
+  finished?: TaskFinished;
+  /** Whether the task has a stored `finished` summary (board rows carry only this). */
+  hasSummary?: boolean;
 }
 
 /**

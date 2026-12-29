@@ -959,3 +959,159 @@ export function classifySwitchFailure(stderr: string): GitOperationError {
 
 /** Re-export the worktree branch prefix used by callers. */
 export { GIT_WORKTREE_BRANCH_PREFIX };
+
+/** `git rev-parse <rev>` — resolves a revision to its object id. */
+export const revParseArgv = (rev: string): string[] => ["rev-parse", rev];
+
+/** `git rev-parse --git-common-dir` — shared git directory of every worktree. */
+export const gitCommonDirArgv = (): string[] => [
+  "rev-parse",
+  "--git-common-dir",
+];
+
+/** `git rev-parse HEAD` of a folder. */
+export const revParseHeadArgv = (): string[] => ["rev-parse", "HEAD"];
+
+/** `git merge-base <base> HEAD` — the commit the branch shares with its base. */
+export const mergeBaseArgv = (base: string): string[] => [
+  "merge-base",
+  base,
+  "HEAD",
+];
+
+/** `git rev-list --count <since>..<branch>` — commits of the branch after `since`. */
+export const rangeCountOfArgv = (since: string, branch: string): string[] => [
+  "rev-list",
+  "--count",
+  `${since}..${branch}`,
+];
+
+/** `git diff --numstat -z --no-renames <since>..<branch>`. */
+export const numstatRangeArgv = (since: string, branch: string): string[] => [
+  "diff",
+  "--numstat",
+  "-z",
+  "--no-renames",
+  `${since}..${branch}`,
+];
+
+/** `git diff --no-color --no-ext-diff --find-renames <from> <to>`. */
+export const treeDiffArgv = (from: string, to: string): string[] => [
+  "diff",
+  "--no-color",
+  "--no-ext-diff",
+  "--find-renames",
+  from,
+  to,
+];
+
+/** `git diff --no-color --no-ext-diff --find-renames --stat <from> <to>`. */
+export const treeDiffStatArgv = (from: string, to: string): string[] => [
+  "diff",
+  "--no-color",
+  "--no-ext-diff",
+  "--find-renames",
+  "--stat",
+  from,
+  to,
+];
+
+/** `git diff --no-color --no-ext-diff --find-renames --name-only -z <from> <to>`. */
+export const treeDiffNamesZArgv = (from: string, to: string): string[] => [
+  "diff",
+  "--no-color",
+  "--no-ext-diff",
+  "--find-renames",
+  "--name-only",
+  "-z",
+  from,
+  to,
+];
+
+/** `git diff --name-only -z HEAD...<branch>` — paths a merge of `branch` would change. */
+export const rangeDiffNamesZArgv = (branch: string): string[] => [
+  "diff",
+  "--name-only",
+  "-z",
+  `HEAD...${branch}`,
+];
+
+/** `git diff --name-only --diff-filter=U -z` — unmerged paths. */
+export const unmergedFilesZArgv = (): string[] => [
+  "diff",
+  "--name-only",
+  "--diff-filter=U",
+  "-z",
+];
+
+/** `git merge --no-ff --no-edit -m <message> -- <branch>`. */
+export const mergeNoFfArgv = (message: string, branch: string): string[] => [
+  "merge",
+  "--no-ff",
+  "--no-edit",
+  "-m",
+  message,
+  "--",
+  branch,
+];
+
+/** `git merge --abort`. */
+export const mergeAbortArgv = (): string[] => ["merge", "--abort"];
+
+/** `git merge --ff-only <ref>`. */
+export const mergeFfOnlyArgv = (ref: string): string[] => [
+  "merge",
+  "--ff-only",
+  ref,
+];
+
+/** `git diff --cached --quiet` — 0 when nothing is staged. */
+export const stagedQuietArgv = (): string[] => [
+  "diff",
+  "--cached",
+  "--quiet",
+];
+
+/** `git read-tree HEAD` — fills a fresh index with the commit tree. */
+export const readTreeArgv = (): string[] => ["read-tree", "HEAD"];
+
+/** `git write-tree` — writes the index as a tree and prints its id. */
+export const writeTreeArgv = (): string[] => ["write-tree"];
+
+/**
+ * `git reflog show --format=%H HEAD` — every commit the folder's HEAD held,
+ * newest first.
+ */
+export const reflogArgv = (): string[] => [
+  "reflog",
+  "show",
+  "--format=%H",
+  "HEAD",
+];
+
+/** `git for-each-ref --contains <commit> --format=%(refname:short) refs/heads`. */
+export const branchesContainingArgv = (commit: string): string[] => [
+  "for-each-ref",
+  "--contains",
+  commit,
+  "--format=%(refname:short)",
+  "refs/heads",
+];
+
+/** `git ls-files --others --ignored --exclude-from=<file> -z`. */
+export const ignoredFromFileArgv = (file: string): string[] => [
+  "ls-files",
+  "--others",
+  "--ignored",
+  `--exclude-from=${file}`,
+  "-z",
+];
+
+/** `git ls-files --others --ignored --exclude-standard -z`. */
+export const ignoredStandardArgv = (): string[] => [
+  "ls-files",
+  "--others",
+  "--ignored",
+  "--exclude-standard",
+  "-z",
+];

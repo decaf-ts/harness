@@ -71,6 +71,35 @@ environment of the harness plus `GH_PROMPT_DISABLED=1`,
 `GH_DEBUG` and `DEBUG` removed. No token is added, asked or removed by name;
 `gh` keeps its own sign-in.
 
+## Task folders
+
+`GitTaskDeliveryService` (`harness-git-task-delivery`) is the git side of the
+core `TaskDelivery` seam the task flow takes through `useDelivery`: it never
+touches another plugin's code. `open` makes (or finds again) the folder of a
+code task through `GitBranchService.addWorktree` with `task-<8 characters>`,
+then the whole id and `-2` to `-9` when a name belongs to another task, and
+registers the folder as a workspace record carrying the whole `taskId` (such a
+record is in no list of the person). After a new folder is made it copies the
+ignored files `.worktreeinclude` names at the root of the repository (a real
+file up to 64 KiB; only regular files, no link in either path, inside the
+folder, not there yet, up to 10 MiB, at most 500; what is passed over is one
+warning with the count only). Before `open` and `snapshot` it adds
+`/.harness/sessions/` to the exclude file of the repository, so the
+conversation files are never committed and never keep a folder alive.
+`snapshot` uses a temporary `GIT_INDEX_FILE` and never touches the index of
+the person; `changes` caps the patch at 64 KiB (65,537 bytes when cut) and
+lists up to 100 files in `summary`. `commitAll` brings commits made on another
+branch or with no branch to the branch of the task when they come after it,
+refuses diverged work naming both branches, refuses a file with conflict marks
+left in it, and finds work left behind in the reflog. `merge` refuses the
+wrong branch, an operation in progress and the changes of the person (a staged
+change, or a path the merge would touch) in that order, aborts a conflict
+unless `leaveConflict` is set, and merges with `--no-ff`. `close` removes the
+folder and the branch only when nothing would be lost. `open`, `commitAll`,
+`merge` and `close` run one at a time for each repository. The bundle hands the
+service to `harness-task-flow` through `useDelivery` inside a `try`; without
+the flow the plugin works as before.
+
 ## Programs a read can run
 
 Reads disable hooks, the file-system monitor, signature programs, merge

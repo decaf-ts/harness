@@ -396,6 +396,78 @@ export type GitWorktreeRemoveResult =
   | { ok: true; warning?: string; keptBranch?: string }
   | { ok: false; error: GitOperationError };
 
+/**
+ * @description Folder and branch of a code task, as the core task flow names it
+ * @summary Declared again here because a plugin backend does not import the core.
+ * @interface TaskWorktree
+ */
+export interface TaskWorktree {
+  path: string;
+  branch: string;
+  /** Branch it goes back to. */
+  base: string;
+  /** Commit or tree it started from. */
+  baseCommit: string;
+  /** Registered workspace of the folder. */
+  workspaceId: string;
+}
+
+/** What a folder changed since a commit or a snapshot; the patch is empty past 64 KiB. */
+export interface TaskChange {
+  patch: string;
+  stat: string;
+  files: string[];
+  empty: boolean;
+  bytes: number;
+}
+
+/** Outcome of a merge into a branch. */
+export type TaskMergeResult =
+  | { ok: true; commit: string }
+  | {
+      ok: false;
+      reason: "conflict" | "dirty" | "wrong-branch" | "busy";
+      files: string[];
+      detail: string;
+    };
+
+/** What a branch changed, in numbers; `added` and `removed` are absent for a file that is not text. */
+export interface TaskSummary {
+  commits: number;
+  files: { path: string; added?: number; removed?: number }[];
+  filesTruncated?: true;
+}
+
+/**
+ * @description The folder, branch and merge seam the git plugin gives the task flow
+ * @interface TaskDelivery
+ */
+export interface TaskDelivery {
+  present(worktree: TaskWorktree): Promise<boolean>;
+  head(worktree: TaskWorktree): Promise<string>;
+  summary(worktree: TaskWorktree, since: string): Promise<TaskSummary>;
+  available(workspaceId: string): Promise<{ ok: boolean; branch?: string }>;
+  open(request: { taskId: string; workspaceId: string; from?: string }): Promise<TaskWorktree>;
+  start(worktree: TaskWorktree): Promise<string>;
+  commitAll(
+    worktree: TaskWorktree,
+    message: string
+  ): Promise<{ committed: boolean; movedFrom?: string; problem?: string }>;
+  snapshot(path: string): Promise<string>;
+  changes(path: string, since: string): Promise<TaskChange>;
+  merge(request: {
+    path: string;
+    into: string;
+    branch: string;
+    message: string;
+    leaveConflict?: true;
+  }): Promise<TaskMergeResult>;
+  close(
+    worktree: TaskWorktree,
+    workspaceId: string
+  ): Promise<{ removed: boolean; warning?: string }>;
+}
+
 /** Wire shape of `GET .../git/suggest`. */
 export interface GitSuggestInfo {
   enabled: boolean;
