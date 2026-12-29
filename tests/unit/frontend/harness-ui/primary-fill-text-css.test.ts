@@ -48,22 +48,13 @@ describe("text on the solid primary fill", () => {
 
     const primary = "border border-gray-500 checked:bg-primary-500 focus:ring-primary-500/20";
 
-    let results: boolean[];
-    try {
-      results = [
-        tickMatches(primary, true),
-        tickMatches(`${primary} disabled:checked:bg-gray-500!`, true, true),
-        tickMatches(primary, true, true),
-        tickMatches("border border-gray-500 checked:bg-gray-800", true),
-        tickMatches(primary, false),
-      ];
-    } catch {
-      // jsdom refused the nested `:not`: assert the compiled selector text and its colour instead.
-      expect(selector).toMatch(
-        /ngx-decaf-checkbox\s+input\[type=checkbox\]\[class~="checked:bg-primary-500"\]:checked:not\(:disabled\[class~="disabled:checked:bg-gray-500!"\]\)\s*~\s*svg/
-      );
-      return;
-    }
+    const results = [
+      tickMatches(primary, true),
+      tickMatches(`${primary} disabled:checked:bg-gray-500!`, true, true),
+      tickMatches(primary, true, true),
+      tickMatches("border border-gray-500 checked:bg-gray-800", true),
+      tickMatches(primary, false),
+    ];
 
     expect(results, "ticked; disabled gray; disabled primary; gray box; unticked").toEqual([
       true,

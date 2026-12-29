@@ -32,7 +32,7 @@ describe("state border of library fields", () => {
       .filter(
         ([, selector, body]) =>
           selector.includes("[role=combobox]") &&
-          /(?:border|background)-color:\s*transparent/.test(body)
+          /(?:border|background)(?:-color)?:\s*transparent/.test(body)
       )
       .map(([, selector]) => selector.trim());
     expect(transparent).toEqual([]);
