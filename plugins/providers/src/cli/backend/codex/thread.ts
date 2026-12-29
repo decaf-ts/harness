@@ -546,15 +546,13 @@ export class CodexThread {
       const system =
         (instructions?.trim() ? instructions : undefined) ??
         (agentInstructions?.trim() ? agentInstructions : undefined);
-      return {
-        ...params,
-        ephemeral: true,
-        environments: [],
-        ...(system ? { developerInstructions: system } : {}),
-      };
+      params["ephemeral"] = true;
+      params["environments"] = [];
+      if (system) params["developerInstructions"] = system;
+    } else {
+      const developer = agentInstructions?.trim() ? agentInstructions : undefined;
+      if (developer) params["developerInstructions"] = developer;
     }
-    const developer = agentInstructions?.trim() ? agentInstructions : undefined;
-    if (developer) params["developerInstructions"] = developer;
     const overrides: Record<string, unknown> = {};
     if (request.projectInstructions === false) overrides["project_doc_max_bytes"] = 0;
     const homeConfig = await readCodexConfig(activeCodexHome(config));

@@ -392,6 +392,9 @@ describe("a message to Codex", () => {
 
   it("[C22] has no tools without a conversation", async () => {
     await open();
+    const owner = join(bench!.root, "home", ".codex");
+    mkdirSync(owner, { recursive: true });
+    writeFileSync(join(owner, "config.toml"), '[mcp_servers.home]\ncommand = "x"\n');
     await bench!.service.update("codex", {
       mcpServers: [{ name: "ours", command: ["node", "server.js"] }],
     });
@@ -413,7 +416,31 @@ describe("a message to Codex", () => {
       approvalPolicy: "never",
       developerInstructions: "NO-TOOLS-PROMPT",
     });
-    expect(JSON.stringify(start)).not.toContain("mcp_servers");
+    expect(start.config).toEqual({
+      projects: { [cwd]: { trust_level: "untrusted" } },
+      model_provider: "openai",
+      notify: [],
+      features: { hooks: false, plugins: false, apps: false },
+      mcp_servers: {
+        home: { enabled: false },
+        ours: { command: "node", args: ["server.js"], enabled: true },
+      },
+    });
+
+    // Not isolated: the computer configuration stays, only the trust override is sent.
+    fake.forget();
+    await bench!.service.update("codex", { isolated: false });
+    await collect(
+      new CodexDriver().turn({
+        config: await config(),
+        cwd,
+        prompt: "hello",
+        instructions: "NO-TOOLS-PROMPT",
+      })
+    );
+    expect(received("thread/start").at(-1)!.params.config).toEqual({
+      projects: { [cwd]: { trust_level: "untrusted" } },
+    });
   });
 
   it("[C23] gives the text of the agent", async () => {

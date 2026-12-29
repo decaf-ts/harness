@@ -68,8 +68,8 @@ async function present(path: string): Promise<Stats | undefined> {
 /**
  * @description Prepare the folder of a profile for the links of the configuration
  * @summary Not isolated, the folder links each entry of {@link CODEX_SHARED_ENTRIES} that exists
- * in the home of this computer; isolated, it drops the links it made. A real entry the folder owns
- * is never replaced or removed, and a target is never changed.
+ * in the home of this computer; isolated, it removes the symlinks with those names. A real entry
+ * the folder owns is never replaced or removed, and a target is never changed.
  * @param {Configured} config - how to run the program.
  * @return {Promise<void>} resolves when the folder is ready.
  * @function prepareCodexHome
