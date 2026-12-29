@@ -65,3 +65,5 @@ export type {
   OnboardingStepProps,
   OnboardingStepStatus,
 } from "./onboarding";
+export { generalSettingsValues } from "../shared/settings";
+export type { GeneralSettingsField, GeneralSettingsValues } from "../shared/settings";

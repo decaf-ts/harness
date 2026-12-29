@@ -36,3 +36,5 @@ export { DcfHarnessDraftsService } from "./services/drafts.service";
 export { DcfHarnessPanesService } from "./services/panes.service";
 export type { WorkspaceAutoCompact } from "./services/conversation.service";
 export type { WorkspaceTab } from "./services/workspace.service";
+export { workspaceSettingsValues } from "../shared/settings";
+export type { WorkspaceSettingsField, WorkspaceSettingsValues } from "../shared/settings";

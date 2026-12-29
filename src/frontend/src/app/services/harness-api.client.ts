@@ -47,11 +47,11 @@ import type {
   SkillSourceView,
 } from "@decaf-ts/harness/shared";
 import type { AtFileSettings, AtFileSettingsUpdate } from "@decaf-ts/harness-files/ui";
-import { generalSettingsValues } from "@decaf-ts/harness-core/ui";
+import { generalSettingsValues } from "@decaf-ts/harness-core/ui/shell";
 import { DcfHarnessNoticesService } from "@decaf-ts/harness-core/ui/shell";
-import type { GeneralSettingsValues } from "@decaf-ts/harness-core/ui";
-import { workspaceSettingsValues } from "@decaf-ts/harness-workspaces/ui";
-import type { WorkspaceSettingsValues } from "@decaf-ts/harness-workspaces/ui";
+import type { GeneralSettingsValues } from "@decaf-ts/harness-core/ui/shell";
+import { workspaceSettingsValues } from "@decaf-ts/harness-workspaces/ui/shell";
+import type { WorkspaceSettingsValues } from "@decaf-ts/harness-workspaces/ui/shell";
 import { asError } from "../utils/errors";
 import { chatMessageBody } from "../transport/chat-message-body";
 import type { ChatMessageAttachment, ChatMessageModelSelection } from "../transport/chat-message-body";

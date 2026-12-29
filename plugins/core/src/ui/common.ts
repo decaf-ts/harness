@@ -238,6 +238,12 @@ export { HARNESS_WORKSPACE_API } from "./workspace/workspace-api";
 export { DcfHarnessApprovalService } from "./services/approval.service";
 export type { HarnessApprovalOwner } from "./services/approval.service";
 export { DcfHarnessConfirmService } from "./services/confirm.service";
+export {
+  DcfHarnessSettingsSaveQueueService,
+  SETTINGS_REQUEST_LIMIT_MS,
+  withinLimit,
+} from "./services/save-queue.service";
+export type { IHarnessSaveOptions } from "./services/save-queue.service";
 export type {
   HarnessApprovalAccess,
   HarnessApprovalHeaders,
