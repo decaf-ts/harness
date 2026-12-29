@@ -222,6 +222,33 @@ describe("DcfHarnessBoardOrchestrationService", () => {
     expect(api.createOrchestration.mock.calls[1][1]).toEqual({ pin: "1234" });
   });
 
+  it("asks for the PIN again after leaving and coming back", async () => {
+    await ready();
+    service.pickTeam("team-1");
+    api.approvalAccess.mockReturnValue(of({ secret: "pin", pinLength: 4 }));
+    api.createOrchestration
+      .mockReturnValueOnce(throwError(() => ({ status: 401, error: "Approval required" })))
+      .mockReturnValueOnce(of(leadSession()));
+    const first = currentNewSessionCreator()!({ sessionId: "s-1", workspaceId: "ws-1" });
+    await vi.waitFor(() => expect(service.approval.prompt()).toEqual({ secret: "pin", pinLength: 4 }));
+    service.approval.submit("1234");
+    await first;
+    service.leave();
+
+    await ready();
+    service.pickTeam("team-1");
+    api.createOrchestration
+      .mockReturnValueOnce(throwError(() => ({ status: 401, error: "Approval required" })))
+      .mockReturnValueOnce(of(leadSession({ sessionId: "s-2" })));
+    const second = currentNewSessionCreator()!({ sessionId: "s-2", workspaceId: "ws-1" });
+    const secondFailed = second.catch((error: unknown) => error);
+
+    await vi.waitFor(() => expect(service.approval.prompt()).toEqual({ secret: "pin", pinLength: 4 }));
+    service.approval.submit("5678");
+    const created = await secondFailed;
+    expect(created).toMatchObject({ sessionId: "s-2" });
+  });
+
   it("giving up the question refuses the message", async () => {
     await ready();
     service.pickTeam("team-1");

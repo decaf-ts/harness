@@ -54,10 +54,11 @@ export class DcfHarnessBoardOrchestrationService {
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
   private readonly page = inject(HARNESS_WORKSPACE_PAGE, { optional: true });
+  private readonly approvals = inject(DcfHarnessApprovalService);
   /** Injector used by the handlers to bind their effects to the state. */
   readonly injector = inject(Injector);
-  /** The approval question of a wide lead of this page. */
-  readonly approval: HarnessApprovalOwner = inject(DcfHarnessApprovalService).owner();
+  /** The approval question of a wide lead for the present visit of the page. */
+  approval: HarnessApprovalOwner = this.approvals.owner();
 
   /** Team options read from the hierarchies of the agents. */
   readonly teams = signal<OrchestrationTeamOption[]>([]);
@@ -138,6 +139,8 @@ export class DcfHarnessBoardOrchestrationService {
    */
   enter(): void {
     if (this.disposeCreator) return;
+    this.approval = this.approvals.owner();
+    this.isolated = false;
     void this.loadTeams();
     OrchestrationHeadingHandler.state = this;
     OrchestrationTeamHandler.state = this;
