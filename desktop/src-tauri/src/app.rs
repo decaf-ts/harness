@@ -5,11 +5,15 @@
 //! `window` and `instance`; this module only connects them to Tauri and keeps
 //! the state of the running app.
 
+use crate::deliver::{Delivery, DeliveryResult};
+use crate::hotkey::{HotkeyManager, KeyAction};
 use crate::instance::InstanceGuard;
 use crate::linux::folders::Folders;
+use crate::linux::session::SessionKind;
 use crate::linux::{autostart, bus, clipboard, environment, space};
 use crate::log::{self, LogLine, Logger};
 use crate::messages::localize_reason;
+use crate::orb::{self, DisplayMode, Monitor as OrbMonitor, OrbPhase, VoiceConfig, ORB_SIZE, PANEL_HEIGHT, PANEL_WIDTH};
 use crate::provision::{self, ProvisionEvent, ProvisionLayout, RuntimeConfig};
 use crate::server::{self, ServerEvent, ServerHandle, ServerSpec};
 use crate::tray::{self, CloseAction};
@@ -21,13 +25,13 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 use tauri::image::Image;
-use tauri::menu::{Menu, MenuItem};
+use tauri::menu::{CheckMenuItem, Menu, MenuItem};
 use tauri::tray::TrayIconBuilder;
 use tauri::webview::{DownloadEvent, PermissionKind, PermissionResponse};
 use tauri::window::Color;
 use tauri::{
-    AppHandle, Emitter, LogicalSize, Manager, Url, WebviewUrl, WebviewWindowBuilder, Window,
-    WindowEvent,
+    AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, PhysicalPosition, Url, WebviewUrl,
+    WebviewWindow, WebviewWindowBuilder, Window, WindowEvent,
 };
 use webkit2gtk::glib::prelude::Cast;
 use webkit2gtk::{NavigationPolicyDecisionExt, PolicyDecisionExt, URIRequestExt, WebContextExt, WebViewExt};
@@ -132,6 +136,18 @@ pub enum Phase {
     Failed,
 }
 
+/// The two check marks of the close items of the tray.
+#[derive(Clone)]
+struct TrayChecks {
+    minimize: CheckMenuItem<tauri::Wry>,
+    quit: CheckMenuItem<tauri::Wry>,
+}
+
+/// One drag of the orb in flight; the polling thread stops when the flag is set.
+struct DragState {
+    stop: Arc<AtomicBool>,
+}
+
 struct Inner {
     phase: Phase,
     step: &'static str,
@@ -152,6 +168,28 @@ struct Inner {
     generation: u64,
     pending_origin: Option<Url>,
     quitting: bool,
+    /// Origin of the server whose port `ready` announced.
+    origin: Option<Url>,
+    /// Whether the server is up and its page reachable.
+    server_ready: bool,
+    /// The voice settings last sent by the server (door 2).
+    voice: VoiceConfig,
+    /// Phase of the dictation reported by the orb page.
+    voice_phase: OrbPhase,
+    /// Hidden by the Show/Hide choice of the panel until the next app start.
+    orb_hidden: bool,
+    /// Current logical size of the orb window.
+    orb_size: (f64, f64),
+    /// The global key of the voice plugin.
+    hotkey: HotkeyManager,
+    /// One drag of the orb in flight.
+    drag: Option<DragState>,
+    /// Whether the panel window is on screen.
+    panel_visible: bool,
+    /// Bumped on every focus and hide, so a late blur timer does nothing.
+    panel_blur_seq: u64,
+    /// Row the panel must open when its page is ready.
+    panel_row: Option<String>,
 }
 
 /// State of the running shell.
@@ -166,6 +204,8 @@ pub struct AppState {
     tray_bus: Option<bus::TrayBus>,
     exe: Option<PathBuf>,
     guard: Option<InstanceGuard>,
+    delivery: Mutex<Delivery>,
+    tray_checks: Mutex<Option<TrayChecks>>,
 }
 
 impl AppState {
@@ -218,6 +258,436 @@ fn splash_progress(app: &AppHandle, value: f32) {
         next
     };
     emit_splash(app, json!({"type": "progress", "value": clamped}));
+}
+
+/// Monitors in logical pixels, with the index of the primary one when found.
+fn orb_monitors(app: &AppHandle) -> (Vec<OrbMonitor>, Option<usize>) {
+    let primary = app.primary_monitor().ok().flatten();
+    let available = app.available_monitors().ok().unwrap_or_default();
+    let monitors: Vec<OrbMonitor> = available
+        .iter()
+        .map(|monitor| OrbMonitor {
+            x: monitor.position().x as f64,
+            y: monitor.position().y as f64,
+            width: monitor.size().width as f64,
+            height: monitor.size().height as f64,
+            scale: monitor.scale_factor(),
+        })
+        .collect();
+    let primary_index = primary
+        .as_ref()
+        .and_then(|wanted| {
+            available.iter().position(|monitor| {
+                monitor.position().x == wanted.position().x
+                    && monitor.position().y == wanted.position().y
+                    && monitor.size().width == wanted.size().width
+                    && monitor.size().height == wanted.size().height
+                    && (monitor.scale_factor() - wanted.scale_factor()).abs() < 1e-9
+            })
+        })
+        .or_else(|| if monitors.is_empty() { None } else { Some(0) });
+    (monitors, primary_index)
+}
+
+/// Script that sends the orb page its opacity, display and key.
+fn orb_payload_script(config: &VoiceConfig) -> String {
+    let display = match config.display {
+        DisplayMode::Floating => "floating",
+        DisplayMode::Docked => "docked",
+    };
+    let payload = json!({
+        "opacity": config.opacity,
+        "display": display,
+        "shortcut": config.shortcut,
+        "shortcutMode": config.shortcut_mode,
+        "alwaysOnTop": config.always_on_top,
+    });
+    format!(
+        "if (window.__harnessOrb && window.__harnessOrb.setConfig) window.__harnessOrb.setConfig({payload});"
+    )
+}
+
+/// Places and shows/hides the orb from the voice settings and phase.
+fn orb_refresh(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    let (config, phase, hidden, server_ready, size) = {
+        let inner = state.lock_inner();
+        (
+            inner.voice.clone(),
+            inner.voice_phase,
+            inner.orb_hidden,
+            inner.server_ready,
+            inner.orb_size,
+        )
+    };
+    let Some(window) = app.get_webview_window("orb") else {
+        return;
+    };
+    let _ = window.set_always_on_top(config.always_on_top);
+    let _ = window.eval(orb_payload_script(&config));
+    let (monitors, primary) = orb_monitors(app);
+    match config.display {
+        DisplayMode::Floating => {
+            if !monitors.is_empty() {
+                let (x, y) = orb::floating_position(&config, &monitors, primary);
+                let _ = window.set_position(LogicalPosition::new(x, y));
+            } else if let (Some(x), Some(y)) = (config.x, config.y) {
+                let _ = window.set_position(LogicalPosition::new(x, y));
+            }
+        }
+        DisplayMode::Docked => {
+            let index = primary.unwrap_or(0).min(monitors.len().saturating_sub(1));
+            if let Some(monitor) = monitors.get(index) {
+                let (x, y) = orb::docked_position(size.0, size.1, monitor);
+                let _ = window.set_position(LogicalPosition::new(x, y));
+            }
+        }
+    }
+    let visible = config.enabled
+        && server_ready
+        && orb::visible_by_display_and_phase(config.display, phase, hidden);
+    if visible {
+        let _ = window.show();
+    } else {
+        let _ = window.hide();
+    }
+}
+
+/// Opens the orb window on `/desktop/orb.html` of the local page. The window
+/// never takes the focus.
+fn open_orb_window(app: &AppHandle, origin: Url) -> tauri::Result<()> {
+    if app.get_webview_window("orb").is_some() {
+        orb_refresh(app);
+        return Ok(());
+    }
+    let state = app.state::<AppState>();
+    let folders = state.folders.clone();
+    let config = state.lock_inner().voice.clone();
+    let locale = crate::locale::interface_language();
+    let mut url = origin.clone();
+    url.set_path("/desktop/orb.html");
+    url.query_pairs_mut().append_pair("locale", &locale);
+    let origin_perm = origin.clone();
+    let window = WebviewWindowBuilder::new(app, "orb", WebviewUrl::External(url))
+        .title("Decaf Harness Microphone")
+        .inner_size(ORB_SIZE, ORB_SIZE)
+        .resizable(false)
+        .maximizable(false)
+        .minimizable(false)
+        .decorations(false)
+        .transparent(true)
+        .shadow(false)
+        .always_on_top(config.always_on_top)
+        .skip_taskbar(true)
+        .focusable(false)
+        .focused(false)
+        .visible(false)
+        .background_color(Color(0, 0, 0, 0))
+        .data_directory(folders.webview.clone())
+        .on_permission_request(move |webview, kind| {
+            let page_is_app = webview
+                .url()
+                .map(|url| window::is_app_origin(&url, &origin_perm))
+                .unwrap_or(false);
+            let kind = match kind {
+                PermissionKind::Microphone => Permission::Microphone,
+                PermissionKind::Camera => Permission::Camera,
+                _ => Permission::Other,
+            };
+            match window::permission_answer(kind, page_is_app) {
+                PermissionAnswer::Allow => PermissionResponse::Allow,
+                PermissionAnswer::Deny => PermissionResponse::Deny,
+                PermissionAnswer::Default => PermissionResponse::Default,
+            }
+        })
+        .build()?;
+    let _ = window;
+    orb_refresh(app);
+    Ok(())
+}
+
+/// Closes the orb window and stops a drag in flight.
+fn close_orb_window(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    {
+        let mut inner = state.lock_inner();
+        if let Some(drag) = inner.drag.take() {
+            drag.stop.store(true, Ordering::SeqCst);
+        }
+        inner.voice_phase = OrbPhase::Idle;
+        inner.orb_size = (ORB_SIZE, ORB_SIZE);
+    }
+    if let Some(window) = app.get_webview_window("orb") {
+        let _ = window.destroy();
+    }
+}
+
+/// Stops everything the voice plugin keeps alive: the key, the orb and the panel.
+fn stop_voice_runtime(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    {
+        let mut inner = state.lock_inner();
+        inner.hotkey.release();
+        if let Some(drag) = inner.drag.take() {
+            drag.stop.store(true, Ordering::SeqCst);
+        }
+        inner.voice_phase = OrbPhase::Idle;
+        inner.orb_size = (ORB_SIZE, ORB_SIZE);
+        inner.server_ready = false;
+        inner.origin = None;
+        inner.panel_visible = false;
+        inner.panel_row = None;
+        inner.panel_blur_seq = inner.panel_blur_seq.wrapping_add(1);
+    }
+    for label in ["orb", "panel"] {
+        if let Some(window) = app.get_webview_window(label) {
+            let _ = window.destroy();
+        }
+    }
+}
+
+/// Places the panel near the top right of the main monitor.
+fn place_panel_window(app: &AppHandle, window: &WebviewWindow) {
+    let (monitors, primary) = orb_monitors(app);
+    let index = primary.unwrap_or(0).min(monitors.len().saturating_sub(1));
+    if let Some(monitor) = monitors.get(index) {
+        let (x, y) = orb::panel_position(monitor);
+        let _ = window.set_position(LogicalPosition::new(x, y));
+    }
+}
+
+/// Opens the panel window at `row` (`voice` or `settings`) from the tray.
+fn open_panel(app: &AppHandle, row: &str) {
+    let state = app.state::<AppState>();
+    let origin = match state.lock_inner().origin.clone() {
+        Some(origin) => origin,
+        None => return,
+    };
+    if let Some(window) = app.get_webview_window("panel") {
+        place_panel_window(app, &window);
+        {
+            let mut inner = state.lock_inner();
+            inner.panel_visible = true;
+            inner.panel_blur_seq = inner.panel_blur_seq.wrapping_add(1);
+        }
+        let _ = window.show();
+        let _ = window.set_focus();
+        let _ = app.emit_to("panel", "panel-open", json!({"row": row}));
+        return;
+    }
+    let folders = state.folders.clone();
+    let mut url = origin.clone();
+    url.set_path("/desktop/panel");
+    url.query_pairs_mut().append_pair("open", row);
+    let origin_perm = origin.clone();
+    let built = WebviewWindowBuilder::new(app, "panel", WebviewUrl::External(url))
+        .title("Decaf Harness")
+        .inner_size(PANEL_WIDTH, PANEL_HEIGHT)
+        .resizable(false)
+        .maximizable(false)
+        .minimizable(false)
+        .decorations(false)
+        .transparent(true)
+        .shadow(false)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .visible(false)
+        .background_color(Color(0, 0, 0, 0))
+        .data_directory(folders.webview.clone())
+        .on_permission_request(move |webview, kind| {
+            let page_is_app = webview
+                .url()
+                .map(|url| window::is_app_origin(&url, &origin_perm))
+                .unwrap_or(false);
+            let kind = match kind {
+                PermissionKind::Microphone => Permission::Microphone,
+                PermissionKind::Camera => Permission::Camera,
+                _ => Permission::Other,
+            };
+            match window::permission_answer(kind, page_is_app) {
+                PermissionAnswer::Allow => PermissionResponse::Allow,
+                PermissionAnswer::Deny => PermissionResponse::Deny,
+                PermissionAnswer::Default => PermissionResponse::Default,
+            }
+        })
+        .build();
+    match built {
+        Ok(window) => {
+            place_panel_window(app, &window);
+            {
+                let mut inner = state.lock_inner();
+                inner.panel_visible = true;
+                inner.panel_row = Some(row.to_string());
+                inner.panel_blur_seq = inner.panel_blur_seq.wrapping_add(1);
+            }
+            let _ = window.show();
+            let _ = window.set_focus();
+        }
+        Err(error) => {
+            push_log(app, "error", &format!("Could not open the voice panel: {error}"));
+        }
+    }
+}
+
+/// Hides the panel at once and cancels any pending blur timer.
+fn hide_panel_now(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    {
+        let mut inner = state.lock_inner();
+        inner.panel_visible = false;
+        inner.panel_blur_seq = inner.panel_blur_seq.wrapping_add(1);
+    }
+    if let Some(window) = app.get_webview_window("panel") {
+        let _ = window.hide();
+    }
+}
+
+/// Hides the panel 300 ms after it lost the focus, unless it regained it.
+fn schedule_panel_hide(app: &AppHandle, generation: u64) {
+    let handle = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(300));
+        let state = handle.state::<AppState>();
+        let should = {
+            let inner = state.lock_inner();
+            inner.panel_blur_seq == generation && inner.panel_visible && !inner.quitting
+        };
+        if !should {
+            return;
+        }
+        let hide_app = handle.clone();
+        let _ = handle.run_on_main_thread(move || {
+            let state = hide_app.state::<AppState>();
+            let still = {
+                let inner = state.lock_inner();
+                inner.panel_blur_seq == generation && inner.panel_visible && !inner.quitting
+            };
+            if !still {
+                return;
+            }
+            if let Some(window) = hide_app.get_webview_window("panel") {
+                let _ = window.hide();
+            }
+            let mut inner = state.lock_inner();
+            inner.panel_visible = false;
+            inner.panel_blur_seq = inner.panel_blur_seq.wrapping_add(1);
+        });
+    });
+}
+
+/// Marks the two close items of the tray for the stored choice.
+fn update_tray_checks(app: &AppHandle, close_to_tray: bool) {
+    let state = app.state::<AppState>();
+    let checks = state
+        .tray_checks
+        .lock()
+        .ok()
+        .and_then(|guard| guard.clone());
+    if let Some(checks) = checks {
+        let _ = checks.minimize.set_checked(close_to_tray);
+        let _ = checks.quit.set_checked(!close_to_tray);
+    }
+}
+
+/// Opens `desktop.log` once with the default program.
+fn open_log_file(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    let path = state.folders.log.clone();
+    if let Err(error) = std::process::Command::new("xdg-open").arg(&path).spawn() {
+        push_log(app, "error", &format!("Could not open the log file: {error}"));
+    }
+}
+
+/// Saves `closeToTray` for one of the two close items; a failed save keeps
+/// the previous mark.
+fn save_close_to_tray(app: &AppHandle, value: bool) {
+    let state = app.state::<AppState>();
+    let origin = state.lock_inner().origin.clone();
+    let previous = state.lock_inner().close_to_tray;
+    let Some(origin) = origin else {
+        update_tray_checks(app, previous);
+        return;
+    };
+    let handle = app.clone();
+    std::thread::spawn(move || {
+        let url = format!("{}/api/general-settings", origin.as_str().trim_end_matches('/'));
+        let body = json!({"closeToTray": value}).to_string();
+        let sent = reqwest::blocking::Client::builder()
+            .timeout(Duration::from_secs(5))
+            .build()
+            .and_then(|client| {
+                client
+                    .put(url)
+                    .header("content-type", "application/json")
+                    .body(body)
+                    .send()
+            });
+        let state = handle.state::<AppState>();
+        let ok = matches!(&sent, Ok(answer) if answer.status().is_success());
+        if ok {
+            {
+                let mut inner = state.lock_inner();
+                inner.close_to_tray = value;
+            }
+            let mark_app = handle.clone();
+            let _ = handle.run_on_main_thread(move || update_tray_checks(&mark_app, value));
+        } else {
+            let error = match sent {
+                Ok(answer) => format!("the server answered {}", answer.status()),
+                Err(error) => error.to_string(),
+            };
+            push_log(&handle, "error", &format!("Could not save the close choice: {error}"));
+            let mark_app = handle.clone();
+            let _ = handle.run_on_main_thread(move || update_tray_checks(&mark_app, previous));
+        }
+    });
+}
+
+/// Menu "Restart server": stops the server in order and starts it again,
+/// showing the main window when it is ready.
+fn restart_server(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    {
+        let mut inner = state.lock_inner();
+        if inner.quitting {
+            return;
+        }
+        inner.hidden = false;
+    }
+    begin_pipeline(app.clone(), true);
+}
+
+/// Menu "Restart": ends this process after its server stopped in order and
+/// launches it again; the instance lock makes the new launch wait and start
+/// as the single instance.
+fn restart_instance(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    let handle = {
+        let mut inner = state.lock_inner();
+        if inner.quitting {
+            return;
+        }
+        inner.quitting = true;
+        inner.cancel.store(true, Ordering::SeqCst);
+        inner.hotkey.release();
+        if let Some(drag) = inner.drag.take() {
+            drag.stop.store(true, Ordering::SeqCst);
+        }
+        inner.server.take()
+    };
+    crate::instance::mark_quitting(&state.folders);
+    for label in ["main", "splash", "orb", "panel"] {
+        if let Some(window) = app.get_webview_window(label) {
+            let _ = window.hide();
+        }
+    }
+    let app_exit = app.clone();
+    std::thread::spawn(move || {
+        if let Some(mut server) = handle {
+            server.shutdown(QUIT_GRACE);
+        }
+        app_exit.restart();
+    });
 }
 
 /// Sends one line through the log (masked once) to every reader and returns the
@@ -335,6 +805,7 @@ fn start_pipeline(app: AppHandle) {
 }
 
 fn begin_pipeline(app: AppHandle, reload_main: bool) {
+    stop_voice_runtime(&app);
     let state = app.state::<AppState>();
     let old = {
         let mut inner = state.lock_inner();
@@ -574,6 +1045,7 @@ fn handle_server_event(app: &AppHandle, generation: u64, prepared_id: &str, even
                 }
             }
             let _ = locale_pt;
+            update_tray_checks(app, close_to_tray);
             // A hidden start shows the main window only after this first
             // settings line (the real server prints ready before settings).
             let pending = state.lock_inner().pending_origin.take();
@@ -585,6 +1057,42 @@ fn handle_server_event(app: &AppHandle, generation: u64, prepared_id: &str, even
                 if let Some(splash) = app.get_webview_window("splash") {
                     let _ = splash.destroy();
                 }
+            }
+        }
+        ServerEvent::Voice(config) => {
+            let enabled = config.enabled;
+            let shortcut = config.shortcut.clone();
+            let origin = state.lock_inner().origin.clone();
+            let (server_ready, session) = {
+                let inner = state.lock_inner();
+                (inner.server_ready, SessionKind::current())
+            };
+            {
+                let mut inner = state.lock_inner();
+                inner.voice = config;
+            }
+            if enabled && server_ready && session.supports_hotkeys() {
+                let key = shortcut.clone();
+                let result = state.lock_inner().hotkey.set_key(Some(&key));
+                if let Err(reason) = result {
+                    push_log(app, "error", &reason);
+                }
+            } else {
+                state.lock_inner().hotkey.release();
+            }
+            if enabled && server_ready {
+                match origin {
+                    Some(origin) => {
+                        if let Err(error) = open_orb_window(app, origin) {
+                            push_log(app, "error", &format!("Could not open the orb window: {error}"));
+                        } else {
+                            orb_refresh(app);
+                        }
+                    }
+                    None => close_orb_window(app),
+                }
+            } else {
+                close_orb_window(app);
             }
         }
         ServerEvent::Stderr(line) => {
@@ -609,6 +1117,8 @@ fn handle_server_event(app: &AppHandle, generation: u64, prepared_id: &str, even
                 let mut inner = state.lock_inner();
                 inner.phase = Phase::Open;
                 inner.step = "opening";
+                inner.origin = Some(origin.clone());
+                inner.server_ready = true;
             }
             splash_step(app, "opening");
             splash_progress(app, 1.0);
@@ -681,6 +1191,7 @@ fn handle_server_event(app: &AppHandle, generation: u64, prepared_id: &str, even
                     None => "The server ended.".to_string(),
                 }
             };
+            stop_voice_runtime(app);
             // The opening window exists before the main one goes away: Tauri
             // ends the app when its last window is destroyed.
             fail(app, generation, reason);
@@ -908,14 +1419,68 @@ fn open_main_window(app: &AppHandle, origin: Url) -> tauri::Result<()> {
 }
 
 fn build_tray(app: &AppHandle, locale_pt: bool) -> tauri::Result<()> {
-    let (open_label, quit_label) = if locale_pt {
-        ("Abrir", "Sair")
-    } else {
-        ("Open", "Quit")
+    let labels = tray::tray_labels(locale_pt);
+    let label = |id: &str| -> &'static str {
+        labels
+            .iter()
+            .find(|(item, _)| *item == id)
+            .map(|(_, text)| *text)
+            .unwrap_or("")
     };
-    let open_item = MenuItem::with_id(app, "open", open_label, true, None::<&str>)?;
-    let quit_item = MenuItem::with_id(app, "quit", quit_label, true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&open_item, &quit_item])?;
+    let close_to_tray = app.state::<AppState>().lock_inner().close_to_tray;
+    let show_item = MenuItem::with_id(app, "show-window", label("show-window"), true, None::<&str>)?;
+    let voice_item = MenuItem::with_id(app, "voice-capture", label("voice-capture"), true, None::<&str>)?;
+    let settings_item = MenuItem::with_id(app, "settings", label("settings"), true, None::<&str>)?;
+    let close_min_item = CheckMenuItem::with_id(
+        app,
+        "close-minimize",
+        label("close-minimize"),
+        true,
+        close_to_tray,
+        None::<&str>,
+    )?;
+    let close_exit_item = CheckMenuItem::with_id(
+        app,
+        "close-exit",
+        label("close-exit"),
+        true,
+        !close_to_tray,
+        None::<&str>,
+    )?;
+    let logs_item = MenuItem::with_id(app, "show-logs", label("show-logs"), true, None::<&str>)?;
+    let restart_server_item = MenuItem::with_id(
+        app,
+        "restart-server",
+        label("restart-server"),
+        true,
+        None::<&str>,
+    )?;
+    let restart_item = MenuItem::with_id(app, "restart", label("restart"), true, None::<&str>)?;
+    let quit_item = MenuItem::with_id(app, "quit", label("quit"), true, None::<&str>)?;
+    let menu = Menu::with_items(
+        app,
+        &[
+            &show_item,
+            &voice_item,
+            &settings_item,
+            &close_min_item,
+            &close_exit_item,
+            &logs_item,
+            &restart_server_item,
+            &restart_item,
+            &quit_item,
+        ],
+    )?;
+    {
+        let state = app.state::<AppState>();
+        let mut checks = state.tray_checks.lock().ok();
+        if let Some(slot) = checks.as_mut() {
+            **slot = Some(TrayChecks {
+                minimize: close_min_item.clone(),
+                quit: close_exit_item.clone(),
+            });
+        }
+    }
     let icon = Image::from_bytes(include_bytes!("../icons/32x32.png"))?;
     TrayIconBuilder::with_id(TRAY_ID)
         .icon(icon)
@@ -923,7 +1488,14 @@ fn build_tray(app: &AppHandle, locale_pt: bool) -> tauri::Result<()> {
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id().as_ref() {
-            "open" => show_any_window(app),
+            "show-window" => show_any_window(app),
+            "voice-capture" => open_panel(app, "voice"),
+            "settings" => open_panel(app, "settings"),
+            "close-minimize" => save_close_to_tray(app, true),
+            "close-exit" => save_close_to_tray(app, false),
+            "show-logs" => open_log_file(app),
+            "restart-server" => restart_server(app),
+            "restart" => restart_instance(app),
             "quit" => quit_app(app),
             _ => {}
         })
@@ -1010,10 +1582,16 @@ pub fn quit_app(app: &AppHandle) {
         }
         inner.quitting = true;
         inner.cancel.store(true, Ordering::SeqCst);
+        inner.hotkey.release();
+        if let Some(drag) = inner.drag.take() {
+            drag.stop.store(true, Ordering::SeqCst);
+        }
+        inner.panel_visible = false;
+        inner.panel_blur_seq = inner.panel_blur_seq.wrapping_add(1);
         inner.server.take()
     };
     crate::instance::mark_quitting(&state.folders);
-    for label in ["main", "splash"] {
+    for label in ["main", "splash", "orb", "panel"] {
         if let Some(window) = app.get_webview_window(label) {
             let _ = window.hide();
         }
@@ -1103,6 +1681,214 @@ pub fn restart_app(app: AppHandle) {
     begin_pipeline(app, true);
 }
 
+/// Starts dragging the orb: the thread follows the root pointer until
+/// `orb_drag_end`. Only the orb window may call it.
+#[tauri::command]
+pub fn orb_drag_start(
+    window: WebviewWindow,
+    app: AppHandle,
+    x: f64,
+    y: f64,
+) -> Result<(), String> {
+    if window.label() != "orb" {
+        return Err("Only the orb window may be dragged".into());
+    }
+    let scale = window.scale_factor().map_err(|error| error.to_string())?;
+    // `(x, y)` is where the press happened inside the window: the pointer at
+    // the cross window keeps the window where it was grabbed, so the orb moves
+    // exactly by the pointer distance from the press.
+    let offset = (
+        -(x * scale).round() as i32,
+        -(y * scale).round() as i32,
+    );
+    let stop = Arc::new(AtomicBool::new(false));
+    {
+        let state = app.state::<AppState>();
+        let mut inner = state.lock_inner();
+        if let Some(old) = inner.drag.take() {
+            old.stop.store(true, Ordering::SeqCst);
+        }
+        inner.drag = Some(DragState { stop: stop.clone() });
+    }
+    let drag_app = app.clone();
+    std::thread::spawn(move || {
+        use x11rb::connection::Connection;
+        use x11rb::protocol::xproto::ConnectionExt;
+        let Ok((conn, screen_num)) = x11rb::connect(None) else {
+            return;
+        };
+        let Some(root) = conn.setup().roots.get(screen_num).map(|screen| screen.root) else {
+            return;
+        };
+        while !stop.load(Ordering::SeqCst) {
+            if let Ok(cookie) = conn.query_pointer(root) {
+                if let Ok(reply) = cookie.reply() {
+                    if let Some(win) = drag_app.get_webview_window("orb") {
+                        let px = reply.root_x as i32 + offset.0;
+                        let py = reply.root_y as i32 + offset.1;
+                        let _ = win.set_position(PhysicalPosition::new(px, py));
+                    }
+                }
+            }
+            std::thread::sleep(Duration::from_millis(16));
+        }
+    });
+    Ok(())
+}
+
+/// Ends a drag of the orb and answers its final logical position.
+#[tauri::command]
+pub fn orb_drag_end(window: WebviewWindow, app: AppHandle) -> Result<serde_json::Value, String> {
+    if window.label() != "orb" {
+        return Err("Only the orb window may be dragged".into());
+    }
+    let state = app.state::<AppState>();
+    if let Some(drag) = state.lock_inner().drag.take() {
+        drag.stop.store(true, Ordering::SeqCst);
+    }
+    let position = window.outer_position().map_err(|error| error.to_string())?;
+    let scale = window.scale_factor().map_err(|error| error.to_string())?;
+    Ok(json!({
+        "x": position.x as f64 / scale,
+        "y": position.y as f64 / scale,
+    }))
+}
+
+/// Resizes the orb window while keeping its top-left corner (floating) or
+/// its bottom-center place (docked).
+#[tauri::command]
+pub fn orb_resize(window: WebviewWindow, app: AppHandle, width: f64, height: f64) -> Result<(), String> {
+    if window.label() != "orb" {
+        return Err("Only the orb window may be resized".into());
+    }
+    if !width.is_finite() || !height.is_finite() {
+        return Err("The orb size must be finite".into());
+    }
+    let width = width.clamp(ORB_SIZE, 320.0);
+    let height = height.clamp(ORB_SIZE, 80.0);
+    let previous = window.outer_position().ok();
+    window
+        .set_size(LogicalSize::new(width, height))
+        .map_err(|error| error.to_string())?;
+    let display = {
+        let state = app.state::<AppState>();
+        let mut inner = state.lock_inner();
+        inner.orb_size = (width, height);
+        inner.voice.display
+    };
+    if display == DisplayMode::Docked {
+        let (monitors, primary) = orb_monitors(&app);
+        let index = primary.unwrap_or(0).min(monitors.len().saturating_sub(1));
+        if let Some(monitor) = monitors.get(index) {
+            let (x, y) = orb::docked_position(width, height, monitor);
+            let _ = window.set_position(LogicalPosition::new(x, y));
+        }
+    } else if let Some(previous) = previous {
+        let _ = window.set_position(PhysicalPosition::new(previous.x, previous.y));
+    }
+    Ok(())
+}
+
+/// Reports the phase of the dictation to the shell; in `docked` display the
+/// window is shown only while it is active.
+#[tauri::command]
+pub fn orb_phase(window: WebviewWindow, app: AppHandle, phase: String) -> Result<(), String> {
+    if window.label() != "orb" {
+        return Err("Only the orb window may report its phase".into());
+    }
+    let parsed = OrbPhase::parse(&phase);
+    {
+        let state = app.state::<AppState>();
+        state.lock_inner().voice_phase = parsed;
+    }
+    orb_refresh(&app);
+    Ok(())
+}
+
+/// Delivers a transcript to the program in front. Only the orb window may
+/// call this; any other window is refused and nothing is pasted.
+#[tauri::command]
+pub fn dictation_deliver(
+    window: WebviewWindow,
+    app: AppHandle,
+    text: String,
+) -> Result<DeliveryResult, String> {
+    if window.label() != "orb" {
+        return Err("Only the orb window may deliver a dictation".into());
+    }
+    let state = app.state::<AppState>();
+    let mut delivery = state
+        .delivery
+        .lock()
+        .map_err(|_| "The delivery service is unavailable".to_string())?;
+    Ok(delivery.deliver(&text))
+}
+
+/// Tells the panel whether the microphone is on, where the orb is and
+/// whether the global key is taken. Only the panel window may call it.
+#[tauri::command]
+pub fn voice_state(window: WebviewWindow, app: AppHandle) -> Result<serde_json::Value, String> {
+    if window.label() != "panel" {
+        return Err("Only the panel window may ask the voice state".into());
+    }
+    let state = app.state::<AppState>();
+    let inner = state.lock_inner();
+    let display = match inner.voice.display {
+        DisplayMode::Floating => "floating",
+        DisplayMode::Docked => "docked",
+    };
+    let key_error = inner.hotkey.error();
+    Ok(json!({
+        "enabled": inner.voice.enabled,
+        "shortcut": inner.voice.shortcut,
+        "shortcutMode": inner.voice.shortcut_mode,
+        "display": display,
+        "opacity": inner.voice.opacity,
+        "alwaysOnTop": inner.voice.always_on_top,
+        "x": inner.voice.x,
+        "y": inner.voice.y,
+        "orbHidden": inner.orb_hidden,
+        "keyTaken": key_error.is_some(),
+        "keyError": key_error,
+    }))
+}
+
+/// Shows or hides the orb for the rest of this app start; the key goes on
+/// working. Only the panel window may call it.
+#[tauri::command]
+pub fn orb_show(window: WebviewWindow, app: AppHandle, visible: bool) -> Result<(), String> {
+    if window.label() != "panel" {
+        return Err("Only the panel window may show or hide the orb".into());
+    }
+    {
+        let state = app.state::<AppState>();
+        state.lock_inner().orb_hidden = !visible;
+    }
+    orb_refresh(&app);
+    Ok(())
+}
+
+/// Returns the tray row the panel must open, once its page is ready.
+#[tauri::command]
+pub fn panel_ready(window: WebviewWindow, app: AppHandle) -> Result<Option<String>, String> {
+    if window.label() != "panel" {
+        return Err("Only the panel window may report ready".into());
+    }
+    let state = app.state::<AppState>();
+    let row = state.lock_inner().panel_row.take();
+    Ok(row)
+}
+
+/// Hides the panel (Escape or the footer button).
+#[tauri::command]
+pub fn panel_close(window: WebviewWindow, app: AppHandle) -> Result<(), String> {
+    if window.label() != "panel" {
+        return Err("Only the panel window may close the panel".into());
+    }
+    hide_panel_now(&app);
+    Ok(())
+}
+
 /// Builds the state, the tray and the opening window, and starts the pipeline.
 pub fn setup(
     app: &mut tauri::App,
@@ -1160,14 +1946,37 @@ pub fn setup(
             generation: 0,
             pending_origin: None,
             quitting: false,
+            origin: None,
+            server_ready: false,
+            voice: VoiceConfig::default(),
+            voice_phase: OrbPhase::Idle,
+            orb_hidden: false,
+            orb_size: (ORB_SIZE, ORB_SIZE),
+            hotkey: HotkeyManager::new(),
+            drag: None,
+            panel_visible: false,
+            panel_blur_seq: 0,
+            panel_row: None,
         }),
         session_bus,
         tray_bus,
         exe,
         guard,
+        delivery: Mutex::new(Delivery::new()),
+        tray_checks: Mutex::new(None),
     };
     app.manage(state);
     let handle = app.handle().clone();
+    {
+        let key_app = handle.clone();
+        handle
+            .state::<AppState>()
+            .lock_inner()
+            .hotkey
+            .start_listener(move |action: KeyAction| {
+                let _ = key_app.emit_to("orb", "voice-key", json!({"action": action.as_str()}));
+            });
+    }
     if session_bus {
         if handle.state::<AppState>().tray_present()
             && build_tray(&handle, locale_pt).is_ok()
@@ -1186,7 +1995,46 @@ pub fn setup(
 /// Close of the main window: hide when close to tray is on and a tray host is
 /// present now, else quit. The opening window's close ends the app.
 pub fn on_window_event(window: &Window, event: &WindowEvent) {
+    if let WindowEvent::Focused(focused) = event {
+        if window.label() == "panel" {
+            let app = window.app_handle();
+            let state = app.state::<AppState>();
+            if *focused {
+                let mut inner = state.lock_inner();
+                inner.panel_blur_seq = inner.panel_blur_seq.wrapping_add(1);
+            } else {
+                let generation = {
+                    let mut inner = state.lock_inner();
+                    let visible = inner.panel_visible && !inner.quitting;
+                    inner.panel_blur_seq = inner.panel_blur_seq.wrapping_add(1);
+                    if visible {
+                        Some(inner.panel_blur_seq)
+                    } else {
+                        None
+                    }
+                };
+                if let Some(generation) = generation {
+                    schedule_panel_hide(app, generation);
+                }
+            }
+        }
+        return;
+    }
     if let WindowEvent::CloseRequested { api, .. } = event {
+        if window.label() == "orb" || window.label() == "panel" {
+            let app = window.app_handle();
+            let state = app.state::<AppState>();
+            api.prevent_close();
+            if state.lock_inner().quitting {
+                return;
+            }
+            if window.label() == "panel" {
+                hide_panel_now(app);
+            } else {
+                let _ = window.hide();
+            }
+            return;
+        }
         if window.label() == "main" {
             let app = window.app_handle();
             let state = app.state::<AppState>();

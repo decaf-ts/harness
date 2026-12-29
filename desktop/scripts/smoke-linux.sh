@@ -234,7 +234,7 @@ layout = dm.GetLayout(0, -1, [])
 def find(node):
     id_, data, children = node
     label = str(data.get("label", ""))
-    if "Open" in label or "Abrir" in label:
+    if label in ("Show window", "Mostrar janela", "Open", "Abrir") or "Show window" in label or "Mostrar janela" in label:
         return id_
     for child in children:
         found = find(child)
