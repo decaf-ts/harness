@@ -1,8 +1,8 @@
 # Microphone in the desktop app verification
 
-**Verdict**: FAIL
-**Proofs**: `proofs.md` at `f32ea8677` (56 pass, 0 fail, clean tree; its C32/C42 rows read the `screens.md` that stood before this review)
-**Verifier**: independent reviewer session (author != verifier)
+**Verdict**: PASS
+**Proofs**: `proofs.md` at `f32ea8677` (56 pass, 0 fail, clean tree; its C32/C42 rows read the `screens.md` that stood before this review). Fix round 1 ran the incremental proofs at `6c68631e3`: `orb.spec.ts` 8 passed, the 4 settings/desktop unit files 53 passed, `deliver::tests::cleans_by_target` ok.
+**Verifier**: independent reviewer session (author != verifier); fix round 1 re-reviewed at `6c68631e3`
 
 The review base was `836d7117f`; the builder committed `75d4d87b1`, `1d9e88416` while this review
 ran and the reviewer committed the documentation fixes of `f32ea8677`. The code under judgement is
@@ -19,10 +19,10 @@ stated.
 | C4 | `desktop/scripts/smoke-microphone.sh` `check_delivery` ("the clipboard outlives the delivery") | yes - GTK clipboard reader five seconds later |
 | C5 | `desktop/src-tauri/src/deliver.rs` `deliver::tests::wayland_only_copies` | yes |
 | C6 | `desktop/src-tauri/src/deliver.rs` `deliver::tests::no_key_without_clipboard` | yes - no `paste:` event when the clipboard refuses |
-| C7 | `desktop/src-tauri/src/deliver.rs` `deliver::tests::cleans_by_target` | yes - `ls\n`, `a\nb` terminal and editor, `\x1b`, `\x03`, `\x00`; note CRLF in an editor, see finding 6 |
+| C7 | `desktop/src-tauri/src/deliver.rs` `deliver::tests::cleans_by_target` | yes - `ls\n`, `a\nb` terminal and editor, `\x1b`, `\x03`, `\x00`, and since `c190c75ee` `a\r\nb` -> `a\nb` (editor) / `a b` (terminal) and lone CR |
 | C8 | `desktop/scripts/smoke-microphone.sh` `check_delivery` ("only the orb may deliver") | yes - `main` and `panel` refused, target empty |
 | C9 | `desktop/scripts/smoke-microphone.sh` `check_keys` ("the key works with the window hidden") | yes - `--hidden`, F8 records, F8 never reaches the target |
-| C10 | `desktop/tests/orb.spec.ts` "one tap is one recording" | no - passes with the key listener disabled, see finding 2 |
+| C10 | `desktop/tests/orb.spec.ts` "one tap is one recording" | yes after `1df322bc6` - requires one `getUserMedia` call and one open track after the first tap, one transcription and zero tracks after the second press, and after ten quick taps one new recording and one open track; re-run at `6c68631e3`: 8 passed, and the same spec fails (`1 failed`) against the no-op-key probe that passed in round 1 |
 | C11 | `desktop/tests/orb.spec.ts` "hold records while the key is down" | yes - release before the microphone opens closes the track and sends nothing; held open records and releases once |
 | C12 | `desktop/src-tauri/src/hotkey.rs` `hotkey::tests::press_and_release_are_apart` | yes - repeats dropped, press and release apart |
 | C13 | `desktop/scripts/smoke-microphone.sh` `check_keys` ("a new key without a restart") | yes - F9 records and F8 reaches the target on the running app |
@@ -44,7 +44,7 @@ stated.
 | C29 | `desktop/tests/orb.spec.ts` "no usable engine opens no microphone" | yes |
 | C30 | `desktop/src-tauri/src/orb.rs` `orb::tests::visible_by_display_and_phase` | yes - all four phases, floating and docked |
 | C31 | `desktop/scripts/smoke-microphone.sh` `check_tray` ("the orb follows the life of the server") | yes |
-| C32 | `captures/panel.running.png` against `captures/panel.png` | no - the picture cuts off both rows at the right edge and draws no chevrons; reproduced on the built client, see finding 1 |
+| C32 | `captures/panel.running.png` against `captures/panel.png` | yes after `534fb7029` - the retaken picture (324x454) draws both rows complete with their chevrons; re-probed on the rebuilt client at `6c68631e3`: root equals the viewport (320x420 / 324x454), row heads `x=9 w=302/306`, chevrons `x=287..301 / 291..305` inside the window; see `screens.md` round 2 |
 | C33 | `desktop/scripts/smoke-microphone.sh` `check_panel` ("the panel opens at the row of the item") | yes for the shell (320x420 at 944,56; `panel_ready` voice, `panel-open` settings) with a fixture page; the real component's row opening is untested, see finding 3 |
 | C34 | `plugins/voice/src/ui/components/panel/panel.component.spec.ts` "saves each control of the voice row" | yes |
 | C35 | `desktop/scripts/smoke-microphone.sh` `check_panel` ("hide lasts until the next start") | yes |
@@ -66,16 +66,16 @@ stated.
 
 | Finding | Evidence | Fix | Closed |
 | --- | --- | --- | --- |
-| 1. The panel is wider than its window: both rows are cut at the right edge and their chevrons are outside the window (C32, AC 25) | `captures/panel.running.png`; repro at `f32ea8677` on `build/client/browser` `/desktop/panel` at 320x420 and 324x454: root rect 360 px wide, row heads at x=9 width 342 (right edge x=351), both chevrons at x=327..341; the panel root uses `fixed inset-0` inside `ngx-decaf-page` (`contain: layout`, 360 px wide), so `fixed` resolves to the page, not the window | constrain the panel overlay to the viewport (for example `position: fixed; inset: 0; width: 100vw; height: 100vh` on the host/root, or render the panel outside the page card container), then retake `captures/panel.running.png` | |
-| 2. C10's test passes when AC 9 is false: `desktop/tests/orb.spec.ts` "one tap is one recording" asserts `micCalls <= 1` and a phase from a set that includes `idle`, so zero starts passes | probe at `f32ea8677`: copy of `orb.html` with the `voice-key` listener replaced by a no-op, same spec: `node node_modules/@playwright/test/cli.js test -c playwright.config.ts -g "one tap is one recording"` -> `✓ 1 orb.spec.ts:344:3 › microphone orb page › one tap is one recording` (1 passed) | assert `micCalls === 1` after the first tap, that a second press produces exactly one transcription, and that ten quick taps leave exactly one open track and one recording | |
-| 3. The real panel component's bridge to the shell is untested (C33, C39, AC 26, AC 32) | `plugins/voice/src/ui/components/panel/panel.component.spec.ts` never passes `?open=`, never answers `panel_ready` with a row, never emits `panel-open`, never presses Escape or the close button (`grep -n "open=\|panel-open\|panel_close\|panel_ready\|Escape" ...` -> only line 100 `if (command === "panel_ready") return null;`); the smoke uses `panelHtml` of `smoke-microphone.sh` instead of the component | add component tests: `?open=voice` / `panel_ready` returning a row opens that row, `panel-open` event opens the row, Escape and the footer button invoke `panel_close` | |
-| 4. C36 does not observe the orb's opacity or always-on-top changing on the window | smoke waits for `orb-config` JSON reaching the page and the docked/floating visibility and position; `window.set_always_on_top` and the CSS opacity effect are never read back (for example `_NET_WM_STATE_ABOVE` or a pixel probe) | observe the window property or pixel on Xvfb, or state the limit in the check | |
-| 5. C28/C21 do not pin the 2.2 s notice | orb spec fast-forwards 2300 ms and expects `idle`; a 500 ms timer would pass | assert still `notice` at about 2100 ms and `idle` after 2300 ms | |
-| 6. `clean_text` doubles line breaks for CRLF in a non-terminal target | `desktop/src-tauri/src/deliver.rs:54-59`: `\r` pushes `\n` and then the `\n` pushes another `\n`, so `"a\r\nb"` in an editor becomes `"a\n\nb"` | treat `\r\n` as one break before mapping `\r` alone | |
-| 7. C42's pictures are browser renders of the labels, not the tray menu of the installed app; the native menu spacing and theme were never seen | `screens.md`, `REPORT.md` "C42 tray captures"; headless Xvfb has no tray renderer | owner walks the native tray menu once on a real desktop | |
-| 8. `src/frontend/src/assets/desktop/orb.html` duplicates `plugins/voice/src/desktop/orb.html` | both files are identical (559 lines, 23 KB); a future edit to one can drift from the other (flagged decision 1 of `REPORT.md`) | a build step copies the plugin page into the asset path, or a test compares the two files byte for byte | |
+| 1. The panel was wider than its window: both rows cut at the right edge and their chevrons outside the window (C32, AC 25) | `captures/panel.running.png`; repro at `f32ea8677`: root rect 360 px wide, row heads x=9 w=342 (right edge x=351), chevrons x=327..341; `fixed inset-0` resolved against `ngx-decaf-page` (`contain: layout`) | constrain the panel overlay to the viewport, then retake `captures/panel.running.png` | `534fb7029` (C32, screens.md round 2) |
+| 2. C10's test passed when AC 9 was false: `micCalls <= 1` and a phase set including `idle` accepted zero starts | probe at `f32ea8677`: no-op `voice-key` listener + same spec -> 1 passed | require one recording, one transcription and one open track | `1df322bc6` (C10) |
+| 3. `clean_text` doubled line breaks for CRLF in a non-terminal target | `desktop/src-tauri/src/deliver.rs:54-59` | treat `\r\n` as one break | `c190c75ee` (C7) |
+| 4. `src/frontend/src/assets/desktop/orb.html` duplicated `plugins/voice/src/desktop/orb.html` with nothing keeping them in step | both identical (559 lines, 23 KB) | a test or build copy that keeps them equal | `1e3602160` (`tests/unit/desktop/voice-desktop.test.ts`) |
 
 ## Notes
+- Open, not refusing (reported in `REVIEW.md`): the real panel component's bridge to the shell
+  (`?open=`, `panel_ready` result, `panel-open`, Escape and `panel_close`) has no test (C33, C39);
+  C36 does not observe the orb's opacity or always-on-top on the window; C28/C21 do not pin the
+  2.2 s notice; C42's pictures are browser renders of the labels, not the native tray menu.
 
 - The new C47 test reads the untracked `build/client/browser` directory; the same file's pre-existing
   C09 test already needs that build, so a clean checkout without `npm run build:client` fails this

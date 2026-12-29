@@ -116,3 +116,38 @@ captures (test fixtures use placeholder values such as `https://secret-endpoint.
 - reviewer: not available (the harness exposes no token counts for this run)
 
 STATUS: DONE
+
+## Re-review (round 1 fix round)
+
+Incremental diff reviewed: `f11955b8d..6c68631e3` (`534fb7029` panel fix, `1df322bc6` C10 test,
+`c190c75ee` CRLF, `1e3602160` orb copies test, `6c68631e3` report).
+
+- **Finding 1 (Blocker, panel cut off) - fixed and verified at `6c68631e3`.** `theme.ts` root is
+  now `fixed left-0 top-0 h-screen w-screen`. Re-probed on the rebuilt client
+  (`build/client/browser`, `/desktop/panel`): 320x420 -> root `{"x":0,"y":0,"w":320,"h":420}`, row
+  heads `x=9 w=302`, chevrons `x=287..301`; 324x454 -> root `{"x":0,"y":0,"w":324,"h":454}`, row
+  heads `x=9 w=306`, chevrons `x=291..305`. Rows and chevrons inside the window.
+  `captures/panel.running.png` retaken at 324x454: both rows complete with right rounding and
+  chevrons drawn (pixel check: bright chevron pixels at x=296..299). `screens.md` round 2 at
+  `6c68631e3`: `matches` (note: 9 px row margin against the capture's 16 px, card fills the
+  window, copy in English).
+- **Finding 2 (C10 test passed with AC 9 false) - fixed and verified at `6c68631e3`.** New
+  assertion set: one `getUserMedia` call and one open track after the first tap, one
+  transcription and zero open tracks after the second press, ten quick taps leaving one new
+  recording and one open track. Probe re-run: the same spec against the no-op-key `orb.html`
+  copy now fails (`1 failed`, at the `__micCalls === 1` assertion); at HEAD the full
+  `desktop/tests/orb.spec.ts` passes (8 passed).
+- **Notes closed:** CRLF in `clean_text` (`c190c75ee`, `deliver::tests::cleans_by_target` ok,
+  covers `a\r\nb` editor and lone CR) and the duplicated orb page (`1e3602160`, byte comparison
+  test; unit run 4 files 53 passed).
+- **Still open as notes (non-refusing):** real panel component bridge tests for `?open=` /
+  `panel_ready` / `panel-open` / Escape (`panel.component.spec.ts` unchanged); C36 opacity and
+  always-on-top not observed on the window; 2.2 s notice not pinned; C42 pictures are label
+  renders; owner walk of real microphone, native tray and two monitors.
+- **Gate:** `validate_verification.py` reports one error - `proofs.md` was written at
+  `f32ea8677` and HEAD is `6c68631e3`; the builder's closing pass must rerun
+  `check_proofs.py desktop-microphone` after this docs commit. Incremental proofs of the fix
+  commits were re-run here: orb spec 8 passed, settings/desktop unit 53 passed, Rust
+  `cleans_by_target` ok, `tsc` and `cargo check` clean for the doc commit `f32ea8677`.
+
+REREVIEW-1: APPROVED
