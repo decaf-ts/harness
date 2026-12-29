@@ -25,6 +25,14 @@ import {
   type RemoteTransport,
 } from "../../transport/remote.transport";
 
+/** Options of the QR drawing: dark modules on their white ground, a scale of 4 and the quiet zone of 4 modules, no text line. */
+export const REMOTE_QR_OPTIONS = {
+  scale: 4,
+  barcolor: "000000",
+  backgroundcolor: "ffffff",
+  includeBarcodeText: false,
+} as const;
+
 @Dynamic()
 @Component({
   selector: "ngx-decaf-harness-remote-qr",
@@ -56,12 +64,16 @@ export class DcfHarnessRemoteQrComponent {
   protected readonly theme = remoteQrTheme;
   protected readonly copiedAddress = signal<string | undefined>(undefined);
   protected readonly qrType = BarcodeTypes.qrcode;
-  protected readonly qrOptions = { scale: 4, barcolor: "000000", backgroundcolor: "ffffff" };
+  protected readonly qrOptions = REMOTE_QR_OPTIONS;
   protected readonly shown = signal<RemoteQrView | undefined>(undefined);
   protected readonly copied = signal(false);
+  /** True while a request for a code is in flight, so only one runs at a time. */
+  protected readonly showing = signal(false);
   private readonly now = signal(Date.now());
   private timer?: ReturnType<typeof setInterval>;
   private lastExpires: number | null | undefined;
+  /** Bumped when a code is ended or the card leaves, so a late answer is dropped. */
+  private epoch = 0;
 
   protected readonly remaining = computed(() => {
     const view = this.shown();
@@ -71,27 +83,44 @@ export class DcfHarnessRemoteQrComponent {
 
   constructor() {
     effect(() => {
+      const status = this.state()?.status;
       const expires = this.state()?.qrExpiresAt ?? null;
-      if (this.lastExpires !== undefined && this.lastExpires !== null && expires === null) {
+      if (status !== "on") {
+        untracked(() => this.drop());
+      } else if (this.lastExpires !== undefined && this.lastExpires !== null && expires === null) {
         untracked(() => this.drop());
       }
       this.lastExpires = expires;
     });
-    this.destroyRef.onDestroy(() => this.stopTimer());
-  }
-
-  protected show(): void {
-    void this.run()(async (pin) => {
-      const view = pin ? await this.transport.showQr(pin) : await this.transport.showQr();
-      this.now.set(Date.now());
-      this.copied.set(false);
-      this.shown.set(view);
-      this.startTimer();
-      this.changed.emit();
+    this.destroyRef.onDestroy(() => {
+      this.epoch += 1;
+      this.stopTimer();
+      if (this.shown()) void this.transport.cancelQr().catch(() => undefined);
     });
   }
 
-  protected cancel(): void {
+  protected show(): void {
+    if (this.showing()) return;
+    this.showing.set(true);
+    const epoch = ++this.epoch;
+    void this.run()(async (pin) => {
+      try {
+        const view = pin ? await this.transport.showQr(pin) : await this.transport.showQr();
+        if (epoch !== this.epoch || this.state()?.status !== "on") return;
+        this.now.set(Date.now());
+        this.copied.set(false);
+        this.shown.set(view);
+        this.startTimer();
+        this.changed.emit();
+      } finally {
+        if (epoch === this.epoch) this.showing.set(false);
+      }
+    });
+  }
+
+  protected hide(): void {
+    this.epoch += 1;
+    this.showing.set(false);
     void this.run()(async () => {
       await this.transport.cancelQr();
       this.drop();

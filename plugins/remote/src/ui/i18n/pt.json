@@ -140,7 +140,7 @@
       "timeLeft": "{seconds} s restantes",
       "copy": "Copiar ligação",
       "copied": "Ligação copiada",
-      "cancel": "Cancelar"
+      "hide": "Esconder"
     },
     "entryPin": {
       "title": "PIN de entrada",

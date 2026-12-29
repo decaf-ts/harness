@@ -17,22 +17,22 @@
         <div data-testid="remote-qr-drawing" [class]="theme.drawing">
           <ngx-decaf-barcode [value]="view.link" [type]="qrType" [options]="qrOptions" label="remote.qr.label" [enableDarkMode]="false" />
         </div>
-        <p data-testid="remote-qr-time" [class]="theme.note">{{ "remote.qr.timeLeft" | translate: { seconds: remaining() } }}</p>
+        <p data-testid="remote-qr-time" [class]="theme.time">{{ "remote.qr.timeLeft" | translate: { seconds: remaining() } }}</p>
         @if (copied()) {
-          <p data-testid="remote-qr-copied" role="status" [class]="theme.note">{{ "remote.qr.copied" | translate }}</p>
+          <p data-testid="remote-qr-copied" role="status" [class]="theme.time">{{ "remote.qr.copied" | translate }}</p>
         }
-        <div [class]="theme.actions">
-          <ngx-decaf-button type="button" size="small" fill="outline" data-testid="remote-qr-cancel" (clickEvent)="cancel()">
-            {{ "remote.qr.cancel" | translate }}
-          </ngx-decaf-button>
+        <div [class]="theme.qrActions">
           <ngx-decaf-button type="button" size="small" data-testid="remote-qr-copy" (clickEvent)="copy()">
             {{ "remote.qr.copy" | translate }}
+          </ngx-decaf-button>
+          <ngx-decaf-button type="button" size="small" fill="outline" data-testid="remote-qr-hide" (clickEvent)="hide()">
+            {{ "remote.qr.hide" | translate }}
           </ngx-decaf-button>
         </div>
       </div>
     } @else {
       <div [class]="theme.row">
-        <ngx-decaf-button type="button" size="small" data-testid="remote-show-qr" (clickEvent)="show()">
+        <ngx-decaf-button type="button" size="small" data-testid="remote-show-qr" [disabled]="showing()" (clickEvent)="show()">
           {{ "remote.qr.show" | translate }}
         </ngx-decaf-button>
       </div>

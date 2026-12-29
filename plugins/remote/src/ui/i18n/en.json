@@ -140,7 +140,7 @@
       "timeLeft": "{seconds} s left",
       "copy": "Copy link",
       "copied": "Link copied",
-      "cancel": "Cancel"
+      "hide": "Hide"
     },
     "entryPin": {
       "title": "Entry PIN",
