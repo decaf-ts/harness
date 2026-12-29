@@ -1193,6 +1193,37 @@ export class WorkspaceRegistry extends Service {
   }
 
   /**
+   * @description Ids of the pinned sessions, the last pinned first
+   * @param {...MaybeContextualArg<any>} args - contextual arguments for logging.
+   * @return {Promise<string[]>} the ids.
+   * @method
+   * @category Workspace
+   */
+  async pinnedSessions(...args: MaybeContextualArg<any>): Promise<string[]> {
+    const { log } = this.logCtx(withHarnessContext(args), this.pinnedSessions);
+    await this.ensureReady();
+    const ids = [...this.requireSnapshot().pinnedSessionIds];
+    log.debug(`${ids.length} pinned session(s)`);
+    return ids;
+  }
+
+  /**
+   * @description Ids of the sessions the registry accounts to one workspace
+   * @param {string} workspaceId - the workspace.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments for logging.
+   * @return {Promise<string[]>} the ids; none for an unknown workspace.
+   * @method
+   * @category Workspace
+   */
+  async sessionsOf(workspaceId: string, ...args: MaybeContextualArg<any>): Promise<string[]> {
+    const { log } = this.logCtx(withHarnessContext(args), this.sessionsOf);
+    await this.ensureReady();
+    const ids = [...(this.entities.get(workspaceId)?.sessionIds ?? [])];
+    log.debug(`${ids.length} session(s) of workspace "${workspaceId}"`);
+    return ids;
+  }
+
+  /**
    * @description Title of every registered workspace, by its id
    * @summary Reads no activity and no session, unlike {@link list}.
    * @param {...MaybeContextualArg<any>} args - contextual arguments for logging.

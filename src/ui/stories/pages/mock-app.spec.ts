@@ -91,8 +91,8 @@ async function openSession(appRef: ApplicationRef, sessionId: string, title: str
       expect(workspaces.activeWorkspaceId()).toBe('ws-ops');
       row = document.querySelector(`[data-testid="sessions-list-session-${sessionId}"]`);
       if (!row && !expanded) {
-        // The list folds past five sessions; the overflow button shows the rest.
-        const overflow = document.querySelector<HTMLButtonElement>('[data-testid="sessions-list-overflow"] button');
+        // The list shows the first ten; Show more reads the others.
+        const overflow = document.querySelector<HTMLButtonElement>('[data-testid="sessions-list-more"] button');
         if (overflow) {
           expanded = true;
           overflow.click();

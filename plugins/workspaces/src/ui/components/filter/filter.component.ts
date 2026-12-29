@@ -1,8 +1,7 @@
 /**
  * @module harness-workspaces/ui/components/filter
  * @description Filtering controls of the side menu of the Workspace.
- * @summary Two parts of the same controls, by `part`: `actions` draws the view options button and
- * menu (which archived rows the list shows) and the search toggle when `showSearch` is set; `box`
+ * @summary Two parts of the same controls, by `part`: `actions` draws the search toggle when `showSearch` is set; `box`
  * draws the search box (label, input and clear button) and refocuses its input when the clear
  * button is used. The search toggle asks the host (`toggleSearch`) to expand the box and focus it:
  * the focus follows the gesture, never the creation of the box. State and actions belong to
@@ -25,7 +24,6 @@ import {
   DcfTranslatePipe,
   Dynamic,
 } from "@decaf-ts/for-angular";
-import { DcfHarnessMenuComponent } from "@decaf-ts/harness-core/ui/menu";
 import { HarnessInnerAriaDirective } from "@decaf-ts/harness-core/ui/common";
 import { DcfHarnessWorkspacesListStore } from "../../services/session-list.store";
 import { harnessWorkspacesFilterTheme } from "./theme";
@@ -45,7 +43,6 @@ export type WorkspacesFilterPart = "actions" | "box";
   standalone: true,
   imports: [
     DcfButtonComponent,
-    DcfHarnessMenuComponent,
     DcfIconComponent,
     DcfInputFieldComponent,
     DcfLabelComponent,

@@ -459,12 +459,42 @@ export class WorkspaceMockServer extends MockServer {
     return { running: !!latest && openTurnStart(log) === latest, pendingMessages: [] };
   }
 
+  /** The pages of the conversations of a workspace, as the server cuts them. */
+  private sessionPage(query: URLSearchParams): unknown {
+    const items = harnessStoryValue(this.storyApi.workspaces()) as Array<{
+      workspaceId: string;
+      sessionIds?: string[];
+      activity?: { archivedSessionIds?: string[] };
+    }>;
+    const workspace = query.get('workspace');
+    const search = (query.get('search') ?? '').toLowerCase();
+    const archived = new Set([...this.archivedSessions, ...items.flatMap((item) => item.activity?.archivedSessionIds ?? [])]);
+    const owned = items.find((item) => item.workspaceId === workspace)?.sessionIds ?? [];
+    const listed = this.sessionRows().filter(
+      (row) =>
+        !archived.has(row.sessionId) &&
+        row.status !== 'archived' &&
+        (!workspace || (row.workspaceId ?? 'none') === workspace || owned.includes(row.sessionId)) &&
+        (row.title ?? '').toLowerCase().includes(search)
+    );
+    const isPinned = (row: HarnessSession): boolean => !search && this.pinnedSessions.has(row.sessionId);
+    const rows = listed.filter((row) => !isPinned(row));
+    const page = Number(query.get('page') ?? 1);
+    const limit = Number(query.get('limit') ?? 60);
+    return { rows: rows.slice((page - 1) * limit, page * limit), total: rows.length, pinned: page === 1 ? listed.filter(isPinned) : [] };
+  }
+
   private sessionRoutes(): MockRoute[] {
     return [
       {
         method: 'GET',
+        pattern: /^\/sessions\/page$/,
+        handler: (_match, context) => this.sessionPage(context.url.searchParams),
+      },
+      {
+        method: 'GET',
         // The routes of a page are matched first, so a fixed path of the base server must not be taken for an id.
-        pattern: /^\/sessions\/(?!last-used-models$)([^/]+)$/,
+        pattern: /^\/sessions\/(?!(?:last-used-models|page)$)([^/]+)$/,
         handler: (match) => {
           const id = decodeURIComponent(match[1] ?? '');
           const row = this.sessionRow(id);

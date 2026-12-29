@@ -8,8 +8,8 @@
  * three sessions-list actions (search, refresh, new session) in the actions row through
  * `registerMenuAction`: their handlers call the list's `handleToggleSearch()` and `refresh()`
  * and `newSession()` of the page service. On destroy it runs its disposers so the row returns to
- * the seeded Home action only; `ngOnInit` also calls `WorkspaceService.init()` once and a change
- * of `sessions()` reads the list again. The shell does not mount the page left part in the
+ * the seeded Home action only; `ngOnInit` also calls `WorkspaceService.init()` once and
+ * `sessionsRead()` reads the list again, as after an answer. The shell does not mount the page left part in the
  * collapsed rail, so the rail shows Home only. The host element is `contents`.
  */
 import {
@@ -26,7 +26,7 @@ import {
 import { Dynamic } from "@decaf-ts/for-angular";
 import { WorkspaceService } from "../../services/workspace.service";
 import { HARNESS_SHORTCUTS } from "@decaf-ts/harness-core/ui/common";
-import type { WorkspaceSummary } from "@decaf-ts/harness-core/ui/common";
+import type { HarnessSession, WorkspaceSummary } from "@decaf-ts/harness-core/ui/common";
 import { registerMenuAction } from "../actions/actions.registry";
 import { DcfHarnessWorkspacesListComponent } from "../list/list.component";
 import { harnessWorkspacesSidebarTheme } from "./theme";
@@ -59,6 +59,11 @@ export class DcfHarnessWorkspacesSidebarComponent implements OnInit, OnDestroy {
   private readonly sessions = viewChild(DcfHarnessWorkspacesListComponent);
   private disposers: (() => void)[] = [];
 
+  /** The workspace of the list. The address says it before the page opens it: the list never reads all of them meanwhile. */
+  protected workspaceId(): string {
+    return this.page.activeWorkspaceId() ?? this.page.routeWorkspaceOrEmpty();
+  }
+
   /** Workspace choices offered by the sessions list header selector. */
   protected readonly workspaceOptions = computed(() =>
     this.page.workspaces().map((workspace) => ({
@@ -70,7 +75,7 @@ export class DcfHarnessWorkspacesSidebarComponent implements OnInit, OnDestroy {
 
   constructor() {
     effect(() => {
-      this.page.sessions();
+      if (!this.page.sessionsRead()) return;
       untracked(() => {
         this.sessions()?.refresh();
       });
@@ -159,11 +164,18 @@ export class DcfHarnessWorkspacesSidebarComponent implements OnInit, OnDestroy {
     void this.page.newSession();
   }
 
+  /** The page takes the conversation as the list read it: its title and model show at once. */
+  private keepRow(sessionId: string): void {
+    const row = this.sessions()?.store.sessionOf(sessionId);
+    if (row) this.page.keepSession(row as HarnessSession);
+  }
+
   /** Opens the selected session into the chat and mirrors it in the route. */
   protected handleSessionSelected(event: {
     sessionId: string;
     workspaceId?: string;
   }): void {
+    this.keepRow(event.sessionId);
     void this.page.openSession(
       event.sessionId,
       undefined,
@@ -173,6 +185,7 @@ export class DcfHarnessWorkspacesSidebarComponent implements OnInit, OnDestroy {
 
   /** Opens a conversation in the second pane, with the focus. */
   protected handleSessionSplit(event: { sessionId: string; workspaceId?: string }): void {
+    this.keepRow(event.sessionId);
     void this.page.openSplit(
       event.sessionId,
       undefined,

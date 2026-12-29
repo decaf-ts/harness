@@ -48,3 +48,29 @@ export interface ArchivedGroup {
   /** How many match the search; 0 for a workspace whose conversations the search leaves out. */
   readonly total: number;
 }
+
+/**
+ * @description What a list needs to draw a fork under its source, without the conversations between them
+ * @summary A rewind goes on from its source under a new id, so a conversation may be several sessions; the ones left behind
+ * are archived and are never sent.
+ * @interface SessionLineage
+ * @category Session
+ */
+export interface SessionLineage {
+  /** First session of the conversation. */
+  readonly conversationId: string;
+  /** Session it was forked from, when the conversation is a fork. */
+  readonly forkedFrom?: string;
+  /** First session of the conversation it was forked from. */
+  readonly parentConversationId?: string;
+}
+
+/**
+ * @description One page of the conversations of a menu, which never has an archived one
+ * @interface SessionListPage
+ * @category Session
+ */
+export interface SessionListPage<Row> extends SessionPage<Row & { readonly lineage: SessionLineage }> {
+  /** Pinned conversations, with page 1 only and never in `rows` nor in `total`. A search gives them in `rows`. */
+  readonly pinned: (Row & { readonly lineage: SessionLineage })[];
+}

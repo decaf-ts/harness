@@ -2,7 +2,7 @@
  * @module harness-workspaces/ui/components/list
  * @description Harness workspace sessions list (`ngx-decaf-harness-workspaces-sessions-list`).
  * @summary Reusable sessions list with two modes: scoped when `workspaceId` is set (one
- * workspace header, Fixadas/Sessões sections, local title filter) and all-workspaces when it is
+ * workspace header, Fixadas/Sessões sections, search by title) and all-workspaces when it is
  * null (one foldable group per workspace in host order plus an ungrouped bucket). In scoped mode a header button
  * changes the Sessions section for the view a plugin registered (`workspace.sidebar.view`, the file tree) and back;
  * in tree mode the scoped branch draws only that view, and its close goes back to Sessions focusing the toggle.
@@ -67,7 +67,7 @@ import type { IHarnessWorkspacesListTheme } from "./theme";
  * @summary Reusable sessions list supporting a scoped single-workspace mode and an
  * all-workspaces grouped mode. The store ({@link DcfHarnessWorkspacesListStore}) self-loads
  * workspaces and sessions through {@link HarnessUiApi}, exposes search, refresh, section/group
- * fold and 5-row collapse, and emits the host actions through the outputs of this component. No
+ * fold and "Show more", and emits the host actions through the outputs of this component. No
  * router usage inside the component.
  * @class DcfHarnessWorkspacesListComponent
  * @category Harness UI
@@ -134,7 +134,7 @@ export class DcfHarnessWorkspacesListComponent implements IDecafComponent {
   readonly showOrchestration = input(false);
   /** Whether the scoped header renders its search, refresh and new-session actions. */
   readonly headerActions = input(true);
-  /** Cap of local search results. */
+  /** Most results a search shows. */
   readonly searchResultLimit = input(50);
 
   /** Emitted when a session row or search result is selected. */
@@ -164,7 +164,7 @@ export class DcfHarnessWorkspacesListComponent implements IDecafComponent {
 
   /** Registered workspaces loaded from the API. */
   readonly workspaces = this.store.workspaces;
-  /** Session summaries loaded from the API. */
+  /** The conversations read, never all there are. */
   readonly sessions = this.store.sessions;
   /** Whether the initial or refresh load is in flight. */
   readonly loading = this.store.loading;
@@ -172,7 +172,7 @@ export class DcfHarnessWorkspacesListComponent implements IDecafComponent {
   readonly error = this.store.error;
   /** Derived workspace groups/sections. */
   readonly groups = this.store.groups;
-  /** Every visible row across all groups (search source). */
+  /** Every visible row across all groups. */
   readonly allRows = this.store.allRows;
   /** Archived session ids known to this tab, seeded from the descriptors and updated by archives. */
   readonly archivedSessionIds = this.store.archivedSessionIds;
@@ -356,16 +356,6 @@ export class DcfHarnessWorkspacesListComponent implements IDecafComponent {
    */
   handleArchiveSession(row: IHarnessSessionRow): void {
     this.store.handleArchiveSession(row);
-  }
-
-  /**
-   * @description Restore an archived session from its row menu or search result.
-   * @param {IHarnessSessionRow} row - the archived row to restore.
-   * @return {void}
-   * @method
-   */
-  handleUnarchiveSession(row: IHarnessSessionRow): void {
-    this.store.handleUnarchiveSession(row);
   }
 
   /**

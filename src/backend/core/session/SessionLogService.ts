@@ -915,6 +915,8 @@ export class SessionLogService extends Service {
         this.lastSeq.set(sessionId, seq);
         if (type === SESSION_TITLE_EVENT) {
           await this.copyTitle(sessionId, payload.title, log, ...args);
+        } else if (type === "user/message") {
+          await this.markUsed(sessionId, log, ...args);
         }
         return created;
       } catch (error) {
@@ -961,6 +963,19 @@ export class SessionLogService extends Service {
     }
     await this.bus.dispatch(SESSION_EVENT_CHANNEL, published, ...args);
     return published;
+  }
+
+  /** A message of the person is the last use of the conversation: the lists put it first. A failure never holds the message. */
+  private async markUsed(
+    sessionId: string,
+    log: { warn: (message: string) => void },
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    try {
+      await this.writeSession(sessionId, {}, ...args);
+    } catch (error: unknown) {
+      log.warn(`Could not move the date of session "${sessionId}": ${error instanceof Error ? error.message : String(error)}`);
+    }
   }
 
   /**

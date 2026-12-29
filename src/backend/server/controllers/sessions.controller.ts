@@ -21,7 +21,7 @@ import { Service as CoreService } from "@decaf-ts/core";
 import { Observable } from "rxjs";
 import type { Session, SessionEvent } from "../../../shared/session/models";
 import type { ILastUsedModels } from "../../../shared/session/lastUsed";
-import type { ArchivedGroup, SessionPage } from "../../../shared/session/page";
+import type { ArchivedGroup, SessionListPage, SessionPage } from "../../../shared/session/page";
 import { HarnessError } from "../../../shared/errors";
 import { SseBridgeService } from "../events/sse";
 import {
@@ -140,6 +140,27 @@ export class SessionsController {
   @Get("last-used-models")
   lastUsedModels(): Promise<ILastUsedModels> {
     return this.sessions.lastUsedModels(this.context);
+  }
+
+  /**
+   * @description One page of the conversations of a workspace, for a menu: no archived and no delegated one
+   * @param {string} [workspace] - only this workspace; `none` for the ones without a workspace.
+   * @param {string} [search] - text the title contains, in any case.
+   * @param {string} [page] - page, from 1.
+   * @param {string} [limit] - rows of a page, 60 by default and at most 600.
+   * @return {Promise<SessionListPage<Session>>} the rows, their total and, with page 1, the pinned ones apart.
+   * @throws {HarnessError} `400` when `page` or `limit` is not a whole number in its range.
+   * @method
+   * @memberOf SessionsController
+   */
+  @Get("page")
+  listPage(
+    @Query("workspace") workspace?: string,
+    @Query("search") search?: string,
+    @Query("page") page?: string,
+    @Query("limit") limit?: string
+  ): Promise<SessionListPage<Session>> {
+    return this.sessions.listPage({ workspace, search, page, limit }, this.context);
   }
 
   /**

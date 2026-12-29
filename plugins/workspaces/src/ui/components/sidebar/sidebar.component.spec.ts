@@ -3,7 +3,7 @@
  * @description Coverage for the Workspace sidebar: the three actions it registers while mounted,
  * the sidebar method each one calls and their removal on destroy; the page service receiving the
  * chosen conversation, workspace, new session and archived conversation; `init` running once; and
- * a change of `sessions()` reading the list again.
+ * `sessionsRead()` reading the list again.
  */
 import { ElementRef, signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
@@ -22,7 +22,9 @@ import { DcfHarnessWorkspacesSidebarComponent } from "./sidebar.component";
 
 interface PageStub {
   workspaces: ReturnType<typeof signal<WorkspaceSummary[]>>;
-  sessions: ReturnType<typeof signal<HarnessSession[]>>;
+  sessionsRead: ReturnType<typeof signal<number>>;
+  keepSession: ReturnType<typeof vi.fn<(session: HarnessSession) => void>>;
+  routeWorkspaceOrEmpty: () => string;
   activeWorkspaceId: ReturnType<typeof signal<string | null>>;
   activeSessionId: ReturnType<typeof signal<string | null>>;
   init: ReturnType<typeof vi.fn>;
@@ -36,7 +38,9 @@ interface PageStub {
 function pageStub(): PageStub {
   return {
     workspaces: signal<WorkspaceSummary[]>([]),
-    sessions: signal<HarnessSession[]>([]),
+    sessionsRead: signal(0),
+    keepSession: vi.fn(),
+    routeWorkspaceOrEmpty: () => "ws-route",
     activeWorkspaceId: signal<string | null>("ws-1"),
     activeSessionId: signal<string | null>(null),
     init: vi.fn(() => Promise.resolve()),
@@ -48,6 +52,10 @@ function pageStub(): PageStub {
   };
 }
 
+const sessionsPage = vi.fn(({ workspace }: { workspace: string }) =>
+  of({ rows: [{ sessionId: "s1", title: "One", model: "m", workspaceId: workspace, createdAt: 1, updatedAt: 1 }], total: 1, pinned: [] })
+);
+
 function configure(page: PageStub, shortcuts?: Partial<HarnessShortcuts>): void {
   const mediaDark = signal(false);
   TestBed.configureTestingModule({
@@ -55,7 +63,7 @@ function configure(page: PageStub, shortcuts?: Partial<HarnessShortcuts>): void 
     providers: [
       provideRouter([]),
       { provide: WorkspaceService, useValue: page },
-      { provide: HarnessUiApi, useValue: { workspaces: () => of([]), sessions: () => of([]) } },
+      { provide: HarnessUiApi, useValue: { workspaces: () => of([]), sessionsPage } },
       ...(shortcuts ? [{ provide: HARNESS_SHORTCUTS, useValue: shortcuts }] : []),
       {
         provide: NgxMediaService,
@@ -133,6 +141,8 @@ describe("HarnessWorkspaceSidebarComponent", () => {
     const list = listOf(fixture);
     list.sessionSelected.emit({ sessionId: "s1", workspaceId: "ws-2" });
     expect(page.openSession).toHaveBeenLastCalledWith("s1", undefined, "ws-2");
+    // The page has its title and model at once, with no request.
+    expect(page.keepSession).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ sessionId: "s1", title: "One", model: "m" }));
     list.sessionSelected.emit({ sessionId: "s2" });
     expect(page.openSession).toHaveBeenLastCalledWith("s2", undefined, "ws-1");
 
@@ -171,12 +181,21 @@ describe("HarnessWorkspaceSidebarComponent", () => {
     expect(page.newSession).toHaveBeenCalledOnce();
   });
 
-  it("reads the list again when sessions() changes", async () => {
+  it("reads the workspace of the address while the page has none open, never all of them", () => {
+    page.activeWorkspaceId.set(null);
+    sessionsPage.mockClear();
+    mount();
+    expect(sessionsPage.mock.calls.map(([query]) => query.workspace)).toEqual(["ws-route"]);
+  });
+
+  it("reads the list again when the open conversations were read again, and not when it is made", async () => {
     const fixture = mount();
     const list = listOf(fixture);
     const refresh = vi.spyOn(list, "refresh");
+    fixture.detectChanges();
+    expect(refresh).not.toHaveBeenCalled();
 
-    page.sessions.set([]);
+    page.sessionsRead.set(1);
     fixture.detectChanges();
     await vi.waitFor(() => expect(refresh).toHaveBeenCalled());
   });

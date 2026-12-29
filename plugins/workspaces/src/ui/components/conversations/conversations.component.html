@@ -16,79 +16,68 @@
       <span [class]="theme.sectionTitle">{{ 'harness.sessionsList.section.sessions' | translate }}</span>
     </ngx-decaf-button>
   </div>
-  @if (!store.foldedSessions()) {
-    @if (!store.sessionRowsFor(group).length) {
-      <p [class]="theme.emptySection" role="status" aria-live="polite" data-testid="sessions-list-sessions-empty">
-        {{ 'harness.sessionsList.sessions.empty' | translate }}
-      </p>
-    } @else {
-      @let state = store.collapseState(group);
-      <div
-        role="list"
-        [attr.aria-label]="'harness.sessionsList.section.sessions' | translate"
-        data-testid="sessions-list-sessions"
-      >
-        @for (row of state.visible; track row.sessionId) {
-          <ngx-decaf-harness-workspaces-row [sessionRow]="row" />
-        }
-      </div>
-      @if (state.canToggle) {
-        <ngx-decaf-button
-          type="button"
-          [unstyled]="true"
-          [class]="theme.hostFull"
-          [className]="theme.overflowButton"
-          [ariaExpanded]="store.isGroupExpanded(group)"
-          data-testid="sessions-list-overflow"
-          (clickEvent)="store.handleToggleOverflow(group)"
-        >
-          {{
-            (store.isGroupExpanded(group)
-              ? 'harness.sessionsList.sessions.collapse'
-              : 'harness.sessionsList.sessions.expand'
-            ) | translate: { n: state.hiddenCount }
-          }}
-        </ngx-decaf-button>
-      }
-    }
-  }
-} @else {
-  @if (!store.sessionRowsFor(group).length) {
-    <p
-      [class]="theme.emptySection"
-      role="status" aria-live="polite"
-      [attr.data-testid]="'sessions-list-group-empty-' + store.groupKey(group)"
-    >
-      {{ 'harness.sessionsList.sessions.empty' | translate }}
-    </p>
-  } @else {
-    @let groupState = store.collapseState(group);
+}
+@if (!store.scoped() || !store.foldedSessions()) {
+  @let pages = store.pagesFor(group);
+  @let rows = store.sessionRowsFor(group);
+  @let suffix = store.scoped() ? '' : '-' + store.groupKey(group);
+  @if (rows.length) {
     <div
       role="list"
-      [attr.aria-label]="group.ungrouped ? ('harness.sessionsList.group.ungrouped' | translate) : group.title"
-      [attr.data-testid]="'sessions-list-group-rows-' + store.groupKey(group)"
+      [attr.aria-label]="
+        store.scoped()
+          ? ('harness.sessionsList.section.sessions' | translate)
+          : group.ungrouped
+            ? ('harness.sessionsList.group.ungrouped' | translate)
+            : group.title
+      "
+      [attr.data-testid]="store.scoped() ? 'sessions-list-sessions' : 'sessions-list-group-rows' + suffix"
     >
-      @for (row of groupState.visible; track row.sessionId) {
+      @for (row of rows; track row.sessionId) {
         <ngx-decaf-harness-workspaces-row [sessionRow]="row" />
       }
     </div>
-    @if (groupState.canToggle) {
-      <ngx-decaf-button
-        type="button"
-        [unstyled]="true"
-        [class]="theme.hostFull"
-        [className]="theme.overflowButton"
-        [ariaExpanded]="store.isGroupExpanded(group)"
-        [attr.data-testid]="'sessions-list-group-overflow-' + store.groupKey(group)"
-        (clickEvent)="store.handleToggleOverflow(group)"
-      >
-        {{
-          (store.isGroupExpanded(group)
-            ? 'harness.sessionsList.sessions.collapse'
-            : 'harness.sessionsList.sessions.expand'
-          ) | translate: { n: groupState.hiddenCount }
-        }}
-      </ngx-decaf-button>
-    }
+  } @else if (pages?.loaded()) {
+    <p
+      [class]="theme.emptySection"
+      role="status"
+      aria-live="polite"
+      [attr.data-testid]="store.scoped() ? 'sessions-list-sessions-empty' : 'sessions-list-group-empty' + suffix"
+    >
+      {{ 'harness.sessionsList.sessions.empty' | translate }}
+    </p>
+  }
+  @if (pages?.error()) {
+    <p [class]="theme.emptySection" role="alert">{{ 'harness.sessionsList.loadError' | translate }}</p>
+    <ngx-decaf-button
+      type="button"
+      [unstyled]="true"
+      [class]="theme.hostFull"
+      [className]="theme.overflowButton"
+      [attr.data-testid]="'sessions-list-more-retry' + suffix"
+      (clickEvent)="pages?.retry()"
+    >
+      {{ 'harness.workspace.common.retry' | translate }}
+    </ngx-decaf-button>
+  } @else if (pages?.left() && pages?.endless()) {
+    <div
+      [class]="theme.more"
+      [attr.data-testid]="'sessions-list-more-loading' + suffix"
+      [harnessInView]="!pages?.loading()"
+      (inViewEvent)="pages?.more()"
+    >
+      <ngx-decaf-spinner name="crescent" color="primary" [label]="'harness.sessionsList.loading' | translate" />
+    </div>
+  } @else if (pages?.left()) {
+    <ngx-decaf-button
+      type="button"
+      [unstyled]="true"
+      [class]="theme.hostFull"
+      [className]="theme.overflowButton"
+      [attr.data-testid]="'sessions-list-more' + suffix"
+      (clickEvent)="store.handleShowMore(group)"
+    >
+      {{ 'harness.sessionsList.sessions.more' | translate }}
+    </ngx-decaf-button>
   }
 }

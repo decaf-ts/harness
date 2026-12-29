@@ -6,22 +6,32 @@ in all of them.
 
 ## API
 
-- `workspaceId` (`input<string | null>`) — scoped when set, all workspaces grouped when `null`.
+- `workspaceId` (`input<string | null>`) — scoped when set, all workspaces grouped when `null`, and nothing read while it is
+  empty (the page does not know its workspace yet).
 - `workspaceOptions` (`input<IHarnessWorkspaceOption[]>`) — choices of the scoped folder selector.
-- `activeSessionId` (`input<string | null>`) — highlighted conversation.
+- `activeSessionId` (`input<string | null>`) — highlighted conversation. One that the rows read leave out is read by its id and
+  drawn after them, unless it is archived.
 - `showOrchestration` (`input<boolean>`, default `false`) — draws the "Orquestração" pill.
 - `headerActions` (`input<boolean>`, default `true`) — draws the search, refresh and new-session actions of the
   scoped header.
-- `searchResultLimit` (`input<number>`, default `50`) — cap of the local search results.
+- `searchResultLimit` (`input<number>`, default `50`) — rows asked to the search of the server, which looks in the titles
+  of the whole workspace and never in the archived ones.
 - `className`, `uid`, `locale`, `refreshing`, `enableDarkMode` — the `IDecafComponent` surface.
 - Outputs: `sessionSelected`, `newSession`, `workspaceSelected`, `orchestrationClick`, `refreshDone`,
-  `sessionArchived`, `sessionUnarchived`, `sessionDeleted` (one for each conversation removed for good, by the
+  `sessionArchived`, `sessionUnarchived` (never from the menu: only the archived settings restore), `sessionDeleted` (one for each conversation removed for good, by the
   delete or by a 404 on delete).
 - Methods used by its host: `refresh()`, `focusSearch()`, `handleToggleSearch()`, `handleArchiveSession(row)`,
-  `handleUnarchiveSession(row)`, `dismissArchiveDialog()`.
+  `dismissArchiveDialog()`; of its store, `sessionOf(id)`: a row as the list or the search read it.
 - Signals exposed: `workspaces`, `sessions`, `loading`, `error`, `groups`, `allRows`, `archivedSessionIds`,
   `archiveDialog`, `archiveBusy`, `archiveError`, `renameDialog`, `renameBusy`, `renameError`, `deleteDialog`,
   `deleteBusy`, `deleteError`, `canDeleteConversations`.
+
+## How it reads
+
+The first 10 conversations of the workspace, the pinned ones apart, and never an archived one: `GET /sessions/page`. With more than
+10, "Show more" reads the next ones and from there the scroll asks, 60 at a time. That lasts while the page is open and is not
+stored. A conversation created, renamed, archived or deleted, here or in another tab, changes the rows at once, and 300 ms later
+what is on screen is read again in one request: without it the next page skips or repeats a row.
 
 ## Composition
 
@@ -30,13 +40,12 @@ in all of them.
   component gives it the signals of its inputs and its outputs through `connect` and keeps what needs the host
   element: the palette class, the search focus, the click blocked while the stop-and-archive dialog is busy,
   the reader of the row after a row (`setRowNeighbor`) and one focus helper (`restoreRowFocus`) that gives the
-  focus after a row moves or leaves (pin, unpin, archive, unarchive and delete): its row when still shown, else
+  focus after a row moves or leaves (pin, unpin, archive and delete): its row when still shown, else
   the row after it, else the section toggle, and only when the focus was lost (on `body` or on an element that
   left the page), never out of an open window or a field.
 - `ngx-decaf-harness-workspaces-folder`: the folder selector, or the folder name with one choice, and the group
   fold button of all-workspaces mode.
-- `ngx-decaf-harness-workspaces-filter`: the view options button and menu of archived rows, the search toggle and
-  the search box (`part="box"`). The search toggle emits `toggleSearch`; this component answers with
+- `ngx-decaf-harness-workspaces-filter`: the search toggle and the search box (`part="box"`). The search toggle emits `toggleSearch`; this component answers with
   `handleToggleSearch()`, which leaves the tree first, opens the box and asks for the focus on that gesture (the box
   never takes the focus when it is created again after an error).
 - `ngx-decaf-harness-workspaces-pinned`: the Fixadas section of one workspace.
@@ -57,15 +66,15 @@ in all of them.
   setting `deleteConversations` is on, with what stops in the archive's lines and a `409` flow that sends
   `stopActivity` on the next press.
 - The list draws the loading, error and empty states, the orchestration pill, the refresh, new-session and
-  switch buttons, the search results panel and the archived-only empty view.
+  switch buttons, and the search results panel.
 - In the scoped mode the header button `sessions-list-view-toggle` changes the Sessions section for the view a
   plugin registered (`workspace.sidebar.view`, the file tree). In that tree mode the scoped branch draws only
   `ngx-decaf-harness-workspaces-view`: no workspace header, no filter, no Pinned and no Sessions while the tree
   is really drawn; its `closeEvent` switches back to Sessions, focusing the toggle button. With the
   files plugin off the Sessions mode shows. The choice stays in `dcf-harness-sidebar-view.v1`.
 
-The pure helpers of the list stay in `harness-session-list.model.ts` (groups, ordering, fork nesting, 5-row
-collapse, search); the live marks of the tab's notices in `helpers/workspace-session-notices.ts`; the rows of the
+The pure helpers of the list stay in `harness-session-list.model.ts` (groups, ordering, fork nesting);
+the reading by page in `services/session-pages.ts`; the live marks of the tab's notices in `helpers/workspace-session-notices.ts`; the rows of the
 row menu in `helpers/conversation-menu.ts`.
 
 Spec: `list.component.spec.ts` and `harness-session-list.model.spec.ts` (`npm run test:frontend`).

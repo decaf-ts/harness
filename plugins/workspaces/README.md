@@ -30,14 +30,15 @@ and branch coordination live outside it.
   message is open, opens a floating box: environment, conversation, cost and what other plugins give.
 - **Side menu of the Workspace** — the left part of the Workspace page (`ngx-decaf-harness-workspaces-sidebar`): the
   actions of the side menu (Home, Search, Refresh, New session and the overflow; `@decaf-ts/harness-workspaces/ui/menu`),
-  the folder selector or its name, the filter of archived rows, the search box, the Fixadas and Sessões sections, one
+  the folder selector or its name, the search box, the Fixadas and Sessões sections, one
   conversation row with its unread mark and its menu (Open in: New window and the installed applications; Pin/Unpin;
-  Mark as unread/read; Rename; Fork; Export; Archive/Unarchive; Delete while `deleteConversations` is on), the
+  Mark as unread/read; Rename; Fork; Export; Archive; Delete while `deleteConversations` is on), the
   stop-and-archive question, the rename question and the delete-for-good question, put together by
   `ngx-decaf-harness-workspaces-sessions-list` in one workspace or in all of them. The menu rows live in
   `helpers/conversation-menu.ts`, carry their keys (O, N, P, U, R, F, E, A, D) and a deleted conversation leaves the
   list at once; the state is one store for each list (`src/ui/services/session-list.store.ts`), loaded from
-  `GET /workspaces/baseline` (workspaces with activity, pins and unread marks) and `GET /sessions`. `session-marks`
+  `GET /workspaces/baseline` (workspaces with activity, pins and unread marks) and `GET /sessions/page` (the first 10,
+  "Show more" and then the scroll; archived conversations are only in the settings). `session-marks`
   re-reads the marks once for a burst of notices, `session-deleted` removes the row for good and `session-removed`
   stays an archive. A conversation that is gone goes through one path in `WorkspaceService`
   (`forgetDeletedSession`): the notice, the list's `sessionDeleted` answer and a `404` of the open conversation

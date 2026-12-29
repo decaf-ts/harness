@@ -95,8 +95,6 @@
             [focusRequest]="viewFocus()"
             (closeEvent)="handleCloseView()"
           />
-        } @else if (store.archivedFilter() === 'only' && !group.rows.length) {
-          <ng-container [ngTemplateOutlet]="archivedEmpty" />
         } @else {
           <ngx-decaf-harness-workspaces-pinned [sessionGroup]="group" />
 
@@ -104,13 +102,9 @@
         }
       </div>
     } @else if (!store.groups().length) {
-      @if (store.archivedFilter() === 'only') {
-        <ng-container [ngTemplateOutlet]="archivedEmpty" />
-      } @else {
-        <p [class]="theme.empty" role="status" aria-live="polite" data-testid="sessions-list-empty">
-          {{ 'harness.sessionsList.empty.none' | translate }}
-        </p>
-      }
+      <p [class]="theme.empty" role="status" aria-live="polite" data-testid="sessions-list-empty">
+        {{ 'harness.sessionsList.empty.none' | translate }}
+      </p>
     } @else {
       <div [class]="theme.list">
         @for (group of store.groups(); track store.groupKey(group); let first = $first) {
@@ -188,48 +182,29 @@
 </div>
 
 <ng-template #searchResultsPanel>
-  @let results = store.searchResults();
   <div data-testid="sessions-list-search-panel">
-    @if (!results.results.length) {
-      <p [class]="theme.searchEmpty" role="status" aria-live="polite" data-testid="sessions-list-search-empty">
-        {{ 'harness.sessionsList.search.noMatches' | translate }}
-      </p>
-    } @else {
-      <div
-        role="list"
-        [attr.aria-label]="'harness.sessionsList.search.results.aria' | translate"
-        data-testid="sessions-list-search-results"
-      >
-        @for (row of results.results; track row.sessionId) {
-          <ngx-decaf-harness-workspaces-row [sessionRow]="row" [searchResult]="true" />
+    @if (store.searchResults(); as found) {
+      @if (found.results.length) {
+        <div
+          role="list"
+          [attr.aria-label]="'harness.sessionsList.search.results.aria' | translate"
+          data-testid="sessions-list-search-results"
+        >
+          @for (row of found.results; track row.sessionId) {
+            <ngx-decaf-harness-workspaces-row [sessionRow]="row" [searchResult]="true" />
+          }
+        </div>
+        @if (found.hasMore) {
+          <p [class]="theme.searchStatus" role="status" aria-live="polite" data-testid="sessions-list-search-more">
+            {{ 'harness.sessionsList.search.hasMore' | translate: { n: searchResultLimit() } }}
+          </p>
         }
-      </div>
-      @if (results.hasMore) {
-        <p [class]="theme.searchStatus" role="status" aria-live="polite" data-testid="sessions-list-search-more">
-          {{ 'harness.sessionsList.search.hasMore' | translate: { n: searchResultLimit() } }}
+      } @else {
+        <p [class]="theme.searchEmpty" role="status" aria-live="polite" data-testid="sessions-list-search-empty">
+          {{ (store.searchError() ? 'harness.sessionsList.loadError' : 'harness.sessionsList.search.noMatches') | translate }}
         </p>
       }
     }
-  </div>
-</ng-template>
-
-<ng-template #archivedEmpty>
-  <div [class]="theme.archivedEmpty" data-testid="sessions-list-archived-empty">
-    <span [class]="theme.archivedEmptyIcon" aria-hidden="true">
-      <ngx-decaf-icon name="archive" [size]="24" aria-hidden="true" />
-    </span>
-    <p [class]="theme.archivedEmptyText" role="status" aria-live="polite">
-      {{ 'harness.sessionsList.archived.empty' | translate }}
-    </p>
-    <ngx-decaf-button
-      type="button"
-      [unstyled]="true"
-      [className]="theme.archivedEmptyAction"
-      data-testid="sessions-list-archived-view-others"
-      (clickEvent)="store.handleSelectArchivedFilter('default')"
-    >
-      {{ 'harness.sessionsList.archived.viewOthers' | translate }}
-    </ngx-decaf-button>
   </div>
 </ng-template>
 

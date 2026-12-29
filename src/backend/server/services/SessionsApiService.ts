@@ -29,6 +29,7 @@ import type { GoalService } from "../../core/goal/GoalService";
 import type { ProjectService } from "../../core/project/ProjectService";
 import type { WorkspaceRegistry } from "../../core/workspace/WorkspaceRegistry";
 import {
+  DELEGATED_SESSION_ORIGINS,
   Session,
   SessionEvent,
   type LlmMessage,
@@ -43,6 +44,8 @@ import {
   SESSION_NO_WORKSPACE,
   SESSION_PAGE_MAX,
   type ArchivedGroup,
+  type SessionLineage,
+  type SessionListPage,
   type SessionPage,
   type SessionPageFilter,
 } from "../../../shared/session/page";
@@ -691,23 +694,52 @@ export class SessionsApiService extends Service {
     const { log, ctxArgs } = (await this.logCtx(args, "archivedPage", true)).for(this.archivedPage);
     const page = pageNumber(query.page, "page", Number.MAX_SAFE_INTEGER, 1);
     const limit = pageNumber(query.limit, "limit", SESSION_PAGE_MAX, 60);
-    const pager = await this.rows()
-      .select()
-      .where(this.filtered(await this.archivedCondition(...ctxArgs), query))
-      .orderBy("updatedAt", OrderDirection.DSC)
-      // Two conversations of the same moment keep one order, or a page could repeat a row.
-      .thenBy("sessionId", OrderDirection.ASC)
-      .paginate(limit, ...ctxArgs);
-    let rows: Session[] = [];
-    try {
-      rows = (await pager.page(page, ...ctxArgs)) as Session[];
-    } catch (error: unknown) {
-      if (!(error instanceof PagingError)) throw error;
-    }
-    log.debug(`Read ${rows.length} of ${pager.count} archived session(s)`);
+    const { rows, total } = await this.readPage(
+      this.filtered(await this.archivedCondition(...ctxArgs), query),
+      page,
+      limit,
+      ...ctxArgs
+    );
+    log.debug(`Read ${rows.length} of ${total} archived session(s)`);
+    return { rows: rows.map((session) => this.shown(session)), total };
+  }
+
+  /**
+   * @description One page of the conversations of a workspace, the most recent first
+   * @summary No archived one, and no delegated one, which no list shows. The pinned ones come apart, with page 1.
+   * @param {SessionPageFilter & { page?: unknown, limit?: unknown }} query - filter, page from 1 and rows of a page.
+   * @param {...MaybeContextualArg} args - request-scoped decaf context.
+   * @return {Promise<SessionListPage<Session>>} the rows, the total without the pinned ones, and the pinned ones.
+   * @throws {HarnessError} `400` when `page` or `limit` is not a whole number in its range.
+   * @method
+   * @memberOf SessionsApiService
+   */
+  async listPage(
+    query: SessionPageFilter & { page?: unknown; limit?: unknown } = {},
+    ...args: MaybeContextualArg<any>
+  ): Promise<SessionListPage<Session>> {
+    const { log, ctxArgs } = (await this.logCtx(args, "listPage", true)).for(this.listPage);
+    const page = pageNumber(query.page, "page", Number.MAX_SAFE_INTEGER, 1);
+    const limit = pageNumber(query.limit, "limit", SESSION_PAGE_MAX, 60);
+    const rows = this.rows();
+    const pinned = query.search?.trim() ? [] : await this.workspaces().pinnedSessions(...ctxArgs);
+    const listed = await this.listedCondition(query, ...ctxArgs);
+    const found = await this.readPage(this.without(listed, "sessionId", pinned), page, limit, ...ctxArgs);
+    const apart =
+      page === 1 && pinned.length
+        ? ((await rows
+            .select()
+            .where(listed.and(rows.attr("sessionId").in(pinned)))
+            .orderBy("updatedAt", OrderDirection.DSC)
+            .execute(...ctxArgs)) as Session[])
+        : [];
+    log.debug(`Read ${found.rows.length} of ${found.total} session(s) and ${apart.length} pinned`);
+    const withLineage = async (session: Session) =>
+      Object.assign(this.shown(session), { lineage: await this.lineageOf(session, ...ctxArgs) });
     return {
-      rows: rows.map((session) => this.shown(session)),
-      total: pager.count ?? 0,
+      rows: await Promise.all(found.rows.map(withLineage)),
+      total: found.total,
+      pinned: await Promise.all(apart.map(withLineage)),
     };
   }
 
@@ -767,6 +799,91 @@ export class SessionsApiService extends Service {
       .execute(...ctxArgs)) as Pick<Session, "sessionId">[];
     log.debug(`Read the ids of ${rows.length} archived session(s)`);
     return rows.map(({ sessionId }) => sessionId);
+  }
+
+  /** One page of a condition by the paginator of the persistence, the most recent first. A page after the last one has no rows. */
+  private async readPage(
+    condition: Condition<Session>,
+    page: number,
+    limit: number,
+    ...args: MaybeContextualArg<any>
+  ): Promise<{ rows: Session[]; total: number }> {
+    const pager = await this.rows()
+      .select()
+      .where(condition)
+      .orderBy("updatedAt", OrderDirection.DSC)
+      // Two conversations of the same moment keep one order, or a page could repeat a row.
+      .thenBy("sessionId", OrderDirection.ASC)
+      .paginate(limit, ...args);
+    try {
+      return { rows: (await pager.page(page, ...args)) as Session[], total: pager.count ?? 0 };
+    } catch (error: unknown) {
+      if (!(error instanceof PagingError)) throw error;
+      return { rows: [], total: pager.count ?? 0 };
+    }
+  }
+
+  /** What a menu lists: of the workspace by the row or by the registry, not archived and not delegated. */
+  private async listedCondition(
+    { workspace, search }: SessionPageFilter,
+    ...args: MaybeContextualArg<any>
+  ): Promise<Condition<Session>> {
+    const rows = this.rows();
+    const [first, ...others] = DELEGATED_SESSION_ORIGINS;
+    const origin = rows.attr("origin");
+    // Most conversations have no origin, and in CouchDB "different" finds only rows that have the field.
+    const ordinary = origin.exists(false).or(this.without(origin.dif(first), "origin", others));
+    const listed = this.without(
+      rows.attr("status").dif("archived").and(ordinary),
+      "sessionId",
+      await this.workspaces().archivedSessions(...args)
+    );
+    if (workspace && workspace !== SESSION_NO_WORKSPACE) {
+      const accounted = await this.workspaces().sessionsOf(workspace, ...args);
+      const own = rows.attr("workspaceId").eq(workspace).or(rows.attr("sessionId").in(accounted));
+      return this.filtered(listed.and(own), { search });
+    }
+    return this.filtered(listed, { workspace, search });
+  }
+
+  /**
+   * The condition without some values of a field. The query has no "not in", and the negation of a group is not the same in
+   * every adapter: one "different" for each value, joined two by two so that thousands do not make a chain as deep.
+   */
+  private without(
+    condition: Condition<Session>,
+    field: "sessionId" | "origin",
+    values: readonly string[]
+  ): Condition<Session> {
+    let parts = values.map((value) => this.rows().attr(field).dif(value));
+    while (parts.length > 1) {
+      parts = parts.flatMap((part, index) => (index % 2 ? [] : [parts[index + 1] ? part.and(parts[index + 1]) : part]));
+    }
+    return parts.length ? condition.and(parts[0]) : condition;
+  }
+
+  /** The conversation of a session and the one it was forked from, going up its rewinds. */
+  private async lineageOf(session: Session, ...args: MaybeContextualArg<any>): Promise<SessionLineage> {
+    const startOf = async (from: Session): Promise<Session> => {
+      const climbed = new Set<string>(); // guards against a circular lineage
+      let start = from;
+      while (start.origin === "rewind" && start.parentSessionId && !climbed.has(start.sessionId)) {
+        climbed.add(start.sessionId);
+        const source = await this.sessions.getSession(start.parentSessionId, ...args).catch(() => undefined);
+        if (!source) break;
+        start = source;
+      }
+      return start;
+    };
+    const start = await startOf(session);
+    const forkedFrom = start.origin === "fork" ? start.parentSessionId : undefined;
+    if (!forkedFrom) return { conversationId: start.sessionId };
+    const parent = await this.sessions.getSession(forkedFrom, ...args).catch(() => undefined);
+    return {
+      conversationId: start.sessionId,
+      forkedFrom,
+      parentConversationId: parent ? (await startOf(parent)).sessionId : forkedFrom,
+    };
   }
 
   /** The stored sessions, asked with the conditions as they are and never as a prepared statement. */

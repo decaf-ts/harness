@@ -47,7 +47,7 @@
   `components/rename-dialog/`, `components/delete-dialog/` and `components/list/` (puts the sections together in one
   workspace or in all). One store for each list, `services/session-list.store.ts`
   (`DcfHarnessWorkspacesListStore`), holds the baseline load (`GET /workspaces/baseline` with pins and unread marks,
-  `GET /sessions`), notices (reads joined by conversation, one marks read for a burst of `session-marks`,
+  `GET /sessions/page`: 10 of the workspace, then "Show more" and the scroll, never an archived one), notices (reads joined by conversation, one marks read for a burst of `session-marks`,
   `session-deleted` removes the row for good, `session-removed` stays an archive), archive and restore, pin/unpin and
   unread/read with an optimistic change (a refusal undoes only the conversation of that request, with a toast),
   rename and delete questions (`deleteConversations` only, the archive activity lines shared through
@@ -56,10 +56,11 @@
   an answer after the person moved on is dropped) and export through `HARNESS_WORKSPACE_API.exportSession`, the
   Open in applications (`OpenInAppClient`, asked on menu opening while the plugin is active and again after a
   failed call; no workspace says why) and one focus helper of the list used after pin, unpin, archive, unarchive
-  and delete (`rowFocus`), query, folds and groups; the list provides it. The rows of the conversation
+  and delete (`rowFocus`), the search of the server, folds and groups; the list provides it. The rows of the conversation
   menu live only in `helpers/conversation-menu.ts`; the shared section classes in `helpers/session-list-theme.ts`; the
-  notices of the list in `helpers/workspace-session-notices.ts`; the pure derivation of groups, ordering, fork nesting
-  and search in `components/list/harness-session-list.model.ts`. `WorkspaceService` has one way for a conversation
+  notices of the list in `helpers/workspace-session-notices.ts`; the pure derivation of groups, ordering and fork nesting
+  in `components/list/harness-session-list.model.ts`. `WorkspaceService.sessions` has only the conversations the page opened, never all of them: to know
+  whether the server has another one ask `shownByServer`. It has one way for a conversation
   that is gone, `forgetDeletedSession` (removed from `sessions`; queue, fast mode, right panel tabs and topbar tab
   forgotten; open screen returns to a new conversation). Only the word of the server calls it: the `session-deleted`
   notice and the list's `sessionDeleted` answer, always obeyed, and a `404` when the connection comes back for the open

@@ -9,9 +9,10 @@
  * test-only module, so browser bundles can consume it. The guard spec
  * `harness-fixtures.spec.ts` asserts that.
  */
-import { map, of } from 'rxjs';
+import { combineLatest, map, of, take } from 'rxjs';
 import type { Observable } from 'rxjs';
 
+import { DELEGATED_SESSION_ORIGINS } from '@decaf-ts/harness/shared';
 import type { AgentProfileVersionView, AgentProfileView, AgentTestBenchResult } from '@decaf-ts/harness/shared';
 import type {
   AgentHierarchyNodeView,
@@ -141,6 +142,7 @@ export type HarnessApiMethod =
   | 'agenticRun'
   | 'cancelAgenticRun'
   | 'sessions'
+  | 'sessionsPage'
   | 'archivedSessions'
   | 'archivedGroups'
   | 'archivedSessionIds'
@@ -917,6 +919,51 @@ export function workflowValidation(
   return { valid: overrides.valid ?? true, issues: overrides.issues ?? [] };
 }
 
+/** What a list asks of `sessionsPage`. */
+interface SessionsPageQuery {
+  page: number;
+  limit: number;
+  workspace?: string;
+  search?: string;
+}
+
+/**
+ * One page as the server gives it, from what the fake answers to `sessions` and to its baseline, so a spec states only its
+ * conversations: no archived and no delegated one, the pinned ones apart, the search over every title.
+ */
+function pageOfSessions(api: Record<HarnessApiMethod, unknown>, query: SessionsPageQuery): Observable<unknown> {
+  const call = (method: HarnessApiMethod): Observable<any> => {
+    const stub = api[method] as { getMockImplementation?: () => (() => Observable<any>) | undefined } & (() => Observable<any>);
+    return (method === 'sessions' ? stub : (stub.getMockImplementation?.() ?? stub))();
+  };
+  return combineLatest([call('sessions'), call('workspaceBaseline')]).pipe(
+    take(1),
+    map(([sessions, baseline]) => {
+      const { items, archivedSessionIds, pinnedSessionIds } = baseline as WorkspaceBaselineView;
+      const owned = new Set(items.find(({ workspaceId }) => workspaceId === query.workspace)?.sessionIds ?? []);
+      const archived = new Set([...(archivedSessionIds ?? []), ...items.flatMap((item) => item.activity?.archivedSessionIds ?? [])]);
+      const search = query.search?.toLowerCase() ?? '';
+      const listed = (sessions as SessionSummary[])
+        .filter(
+          (session) =>
+            !archived.has(session.sessionId) &&
+            session.status !== 'archived' &&
+            !DELEGATED_SESSION_ORIGINS.has(session.origin ?? '') &&
+            (!query.workspace || (session.workspaceId ?? 'none') === query.workspace || owned.has(session.sessionId)) &&
+            session.title.toLowerCase().includes(search)
+        )
+        .sort((left, right) => +new Date(right.updatedAt) - +new Date(left.updatedAt) || left.sessionId.localeCompare(right.sessionId));
+      const pinned = search ? [] : (pinnedSessionIds ?? []);
+      const rows = listed.filter(({ sessionId }) => !pinned.includes(sessionId));
+      return {
+        rows: rows.slice((query.page - 1) * query.limit, query.page * query.limit),
+        total: rows.length,
+        pinned: query.page === 1 ? listed.filter(({ sessionId }) => pinned.includes(sessionId)) : [],
+      };
+    })
+  );
+}
+
 /**
  * Builds a fully stubbed `HarnessUiApi` without any test-framework dependency.
  * @description Create a synchronous fake of the whole harness API.
@@ -1081,6 +1128,7 @@ export function createHarnessApi<S = HarnessApiStub>(
     agenticRun: spy(() => of(agenticRunView())),
     cancelAgenticRun: spy(() => of({ runId: 'run-1', cancelled: true })),
     sessions: spy(() => of([])),
+    sessionsPage: spy((query) => pageOfSessions(apiRef.base!, query as SessionsPageQuery)),
     archivedSessions: spy(() => of({ rows: [], total: 0 })),
     archivedGroups: spy(() => of([])),
     archivedSessionIds: spy(() => of({ ids: [] })),

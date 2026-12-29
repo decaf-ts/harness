@@ -47,7 +47,7 @@ describe('DcfHarnessConversationService fork and rewind', () => {
   let notify: (notice: { type: string; sessionId: string }) => void;
   const api = {
     listWorkspaces: vi.fn(),
-    listSessions: vi.fn(),
+    getSession: vi.fn(),
     history: vi.fn(),
     branch: vi.fn(),
     pendingInteractions: vi.fn(),
@@ -66,10 +66,7 @@ describe('DcfHarnessConversationService fork and rewind', () => {
   };
 
   beforeEach(() => {
-    api.listSessions.mockReset().mockResolvedValue([
-      row('source', 'Conversation'),
-      row('child', 'Conversation'),
-    ]);
+    api.getSession.mockReset().mockImplementation(async (id: string) => row(id, 'Conversation'));
     api.history.mockReset().mockResolvedValue([
       { id: 'source:3', sessionId: 'source', seq: 3, type: 'assistant/message', payload: {}, ts: 3 },
       { id: 'source:5', sessionId: 'source', seq: 5, type: 'user/message', payload: { id: 'user-2' }, ts: 5 },
@@ -1095,6 +1092,7 @@ describe('DcfHarnessConversationService fork and rewind', () => {
       const { sent, dispose } = setup(provider);
       try {
         api.history.mockResolvedValue([]);
+        api.getSession.mockRejectedValue({ status: 404 });
         await service.selectWorkspace('ws-3');
         await service.newSession();
         TestBed.tick();
@@ -1113,7 +1111,7 @@ describe('DcfHarnessConversationService fork and rewind', () => {
         await vi.waitFor(() => expect(service.transcriptLoading()).toBe(false));
         await service.sendMessage('fix the bug in three');
         expect(provider.isolate).toHaveBeenCalledWith('ws-3');
-        // The list of sessions does not have it yet: its tab still goes to its worktree.
+        // The server does not have it yet: its tab still goes to its worktree.
         await service.selectWorkspace('ws-1');
         await service.openSession(id, undefined);
         expect(service.activeWorkspaceId()).toBe('ws-2');
@@ -1758,8 +1756,10 @@ describe('DcfHarnessConversationService transcript opening while a turn ends', (
     await vi.waitFor(() => expect(api.history).toHaveBeenCalledWith('b'));
     engine.running.set(false);
     TestBed.tick();
-    await vi.waitFor(() => expect(api.listSessions).toHaveBeenCalled());
     await new Promise((resolve) => setTimeout(resolve, 20));
+    // The end of an answer reads the open conversation again, and never the whole list.
+    expect(api.getSession).toHaveBeenCalledWith('b');
+    expect(api.listSessions).not.toHaveBeenCalled();
 
     release();
     await opening;

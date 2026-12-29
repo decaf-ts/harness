@@ -1,7 +1,7 @@
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable, InjectionToken, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import type { AgentProfileView, ArchivedGroup, SessionPage, SessionPageFilter } from '@decaf-ts/harness/shared';
+import type { AgentProfileView, ArchivedGroup, SessionListPage, SessionPage, SessionPageFilter } from '@decaf-ts/harness/shared';
 import type { HarnessApprovalAccess, HarnessApprovalHeaders } from '../approval/approval.types';
 import type {
   AddAgentHierarchyNodeRequest,
@@ -970,6 +970,23 @@ export class HarnessUiApi {
    */
   sessions(): Observable<SessionSummary[]> {
     return this.http.get<SessionSummary[]>(this.url('/sessions'));
+  }
+
+  /**
+   * @description Read one page of the conversations of a workspace, the most recent first
+   * @summary Calls `GET /sessions/page`; no archived one is ever in it.
+   * @param {SessionPageFilter & { page: number, limit: number }} query - filter, page from 1 and rows of a page.
+   * @return {Observable<SessionListPage<SessionSummary>>} the rows, their total and, with page 1, the pinned ones apart.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  sessionsPage(
+    query: SessionPageFilter & { page: number; limit: number }
+  ): Observable<SessionListPage<SessionSummary>> {
+    let params = new HttpParams().set('page', query.page).set('limit', query.limit);
+    params = withParam(params, 'workspace', query.workspace);
+    params = withParam(params, 'search', query.search);
+    return this.http.get<SessionListPage<SessionSummary>>(this.url('/sessions/page'), { params });
   }
 
   /**

@@ -1,6 +1,6 @@
 /**
  * @module harness-workspaces/ui/helpers/split-menu.spec
- * @summary C30: Open in has Split view for an active conversation, and not for an archived one.
+ * @summary C30: Open in has Split view for a conversation.
  */
 import { describe, expect, it, vi } from 'vitest';
 import { conversationMenu } from './conversation-menu';
@@ -11,7 +11,7 @@ const row = (over: Partial<IHarnessSessionRow> = {}): IHarnessSessionRow =>
   ({ sessionId: 's', title: 'S', workspaceId: 'ws', archived: false, pinned: false, unread: false, ...over }) as IHarnessSessionRow;
 
 const actions = () => ({
-  archive: vi.fn(), unarchive: vi.fn(), pin: vi.fn(), unpin: vi.fn(), markUnread: vi.fn(), markRead: vi.fn(),
+  archive: vi.fn(), pin: vi.fn(), unpin: vi.fn(), markUnread: vi.fn(), markRead: vi.fn(),
   rename: vi.fn(), fork: vi.fn(), export: vi.fn(), delete: vi.fn(), newWindow: vi.fn(), openInApp: vi.fn(), split: vi.fn(),
 });
 
@@ -26,7 +26,6 @@ describe('conversation split menu', () => {
     expect(split.label).toBe('harness.sessionsList.session.splitView');
     split.run?.();
     expect(calls.split).toHaveBeenCalledWith(target);
-    expect(conversationMenu(row({ archived: true }), calls, { canDelete: false, openInApps: [] }).some((entry) => entry.id === 'open-in')).toBe(false);
   });
 
   it('Split view is in the menu and in Open in, and the key S opens it once', () => {

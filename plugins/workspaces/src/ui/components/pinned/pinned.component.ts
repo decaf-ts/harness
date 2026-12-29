@@ -3,8 +3,7 @@
  * @description Fixadas section of the side menu of the Workspace.
  * @summary The pinned conversations of the scoped workspace, folded or not: the section header with
  * its chevron and its count-free title, the "no pinned conversation" text when there are none, and
- * the list of pinned rows, each drawn by `ngx-decaf-harness-workspaces-row`. Hidden while the
- * archived-only filter is set. State and actions belong to {@link DcfHarnessWorkspacesListStore};
+ * the list of pinned rows, each drawn by `ngx-decaf-harness-workspaces-row`. State and actions belong to {@link DcfHarnessWorkspacesListStore};
  * the host element is `contents`.
  */
 import { ChangeDetectionStrategy, Component, inject, input } from "@angular/core";

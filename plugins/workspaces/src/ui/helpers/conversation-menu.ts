@@ -5,7 +5,7 @@
  * the store builds them through {@link conversationMenu} and `row` draws them. An active
  * conversation has Open in (New window, Split view and the installed applications), Split view
  * at the first level, Pin, unread, Rename, Fork, Export, Archive and, while the setting is on,
- * Delete after a line; an archived one has only Rename, Export, Unarchive and Delete. Every row
+ * Delete after a line. Every row
  * carries its key.
  */
 import type { IHarnessMenuItem } from "@decaf-ts/harness-core/ui/menu";
@@ -28,8 +28,6 @@ export interface IConversationOpenInApp {
 export interface IConversationMenuActions {
   /** Archives the conversation of the row. */
   readonly archive: (row: IHarnessSessionRow) => void;
-  /** Restores the archived conversation of the row. */
-  readonly unarchive: (row: IHarnessSessionRow) => void;
   /** Pins the conversation to the top of its list. */
   readonly pin: (row: IHarnessSessionRow) => void;
   /** Unpins the conversation. */
@@ -87,8 +85,7 @@ function deleteRow(row: IHarnessSessionRow, actions: IConversationMenuActions): 
  * {@link IConversationMenuActions.split} exists, Pin or Unpin, Mark as unread or Mark as read,
  * Rename, Fork, Export, Archive and, only while
  * {@link IConversationMenuOptions.canDelete} is true, Delete after a separator in the danger
- * colour. The Split view row inside Open in carries no key, so S opens it once. Archived
- * conversations: Rename, Export, Unarchive and Delete only. Every row has its key: O, S, P, U,
+ * colour. The Split view row inside Open in carries no key, so S opens it once. Every row has its key: O, S, P, U,
  * R, F, E, A, D (N for New window inside Open in).
  * @param {IHarnessSessionRow} row - the row the menu belongs to.
  * @param {IConversationMenuActions} actions - what each row calls.
@@ -101,32 +98,6 @@ export function conversationMenu(
   actions: IConversationMenuActions,
   options: IConversationMenuOptions
 ): readonly IHarnessListMenuItem[] {
-  if (row.archived) {
-    return [
-      {
-        id: "rename",
-        icon: "pencil",
-        label: "harness.sessionsList.session.rename",
-        key: "R",
-        run: () => actions.rename(row),
-      },
-      {
-        id: "export",
-        icon: "download",
-        label: "harness.sessionsList.session.export",
-        key: "E",
-        run: () => actions.export(row),
-      },
-      {
-        id: "unarchive",
-        icon: "archive-restore",
-        label: "harness.sessionsList.session.unarchive",
-        key: "A",
-        run: () => actions.unarchive(row),
-      },
-      ...(options.canDelete ? [deleteRow(row, actions)] : []),
-    ];
-  }
   const openInChildren: IHarnessListMenuItem[] = [
     ...(options.desktop
       ? []

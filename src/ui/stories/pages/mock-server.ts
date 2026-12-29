@@ -202,6 +202,13 @@ export class MockServer implements MockServerContract {
     return this.state.get(sessionId)?.row;
   }
 
+  /** Rows of every session, newest first. */
+  protected sessionRows(): HarnessSession[] {
+    return [...this.state.values()]
+      .map((entry) => entry.row)
+      .sort((left, right) => +new Date(right.updatedAt ?? 0) - +new Date(left.updatedAt ?? 0));
+  }
+
   /** Durable events of one session. */
   protected sessionEventsOf(sessionId: string): HarnessSessionEvent[] {
     return this.state.get(sessionId)?.events ?? [];

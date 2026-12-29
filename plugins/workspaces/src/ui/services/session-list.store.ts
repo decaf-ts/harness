@@ -4,13 +4,13 @@
  * @summary One instance for each list: the list gives it in its `providers` and wires the signals
  * of its inputs and outputs once through {@link DcfHarnessWorkspacesListStore.connect}. It loads
  * the workspace baseline (workspaces with activity, pins and unread marks) and the sessions
- * through {@link HarnessUiApi}, applies the short notices of the tab (reads joined by
+ * through {@link HarnessUiApi}: the first 10 of the workspace, the next ones when "Show more" and then the scroll ask for them
+ * ({@link SessionPages}), never an archived one, and what a search finds. It applies the short notices of the tab (reads joined by
  * conversation; an answer older than a notice is still ignored; one marks read for a burst of
  * `session-marks`; `session-deleted` removes the row for good; `session-removed` stays an
  * archive), and keeps the pins, the unread marks, the conversation menu of every row (Open in,
  * pin/unpin, unread/read, rename, fork, export, archive/restore and, only while the workspace
- * setting allows it, delete), the stop-and-archive, rename and delete questions, the archived-row
- * filter, the local search query, the folds and the derived groups. No DOM access: focus, the host
+ * setting allows it, delete), the stop-and-archive, rename and delete questions, the search, the folds and the derived groups. No DOM access: focus, the host
  * palette class and the click blocked while a confirmation is busy stay with the components.
  */
 import {
@@ -24,10 +24,10 @@ import {
   untracked,
 } from "@angular/core";
 import type { OutputEmitterRef } from "@angular/core";
-import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import { takeUntilDestroyed, toObservable } from "@angular/core/rxjs-interop";
 import { Router } from "@angular/router";
 import { TranslateService } from "@ngx-translate/core";
-import { finalize, forkJoin, map, of } from "rxjs";
+import { Subject, auditTime, catchError, debounceTime, finalize, forkJoin, map, of, shareReplay, switchMap } from "rxjs";
 import type { Observable } from "rxjs";
 import { getNgxToast } from "@decaf-ts/for-angular";
 import type { IHarnessMenuItem } from "@decaf-ts/harness-core/ui/menu";
@@ -35,7 +35,7 @@ import { OpenInAppClient } from "@decaf-ts/harness-open-in-app/ui/shell";
 import { formatLaunchFailure, kindFallbackIcon, orderMenuApps } from "@decaf-ts/harness-open-in-app/ui/shell";
 import type { OpenInApp } from "@decaf-ts/harness-open-in-app/shared";
 import { forgetRightPanelSession } from "@decaf-ts/harness-side-panel/ui/registry";
-import type { HarnessNotice } from "@decaf-ts/harness/shared";
+import { DELEGATED_SESSION_ORIGINS, SESSION_NO_WORKSPACE, type HarnessNotice } from "@decaf-ts/harness/shared";
 import {
   HARNESS_UI_API_BASE,
   HARNESS_UI_API_TOKEN,
@@ -55,7 +55,7 @@ import {
   sessionActivityLines,
   withoutArchivedSessionId,
 } from "../helpers/workspace-activity-model";
-import type { WorkspaceBaselineView, WorkspaceSessionActivity, WorkspaceView } from "@decaf-ts/harness-core/ui/common";
+import type { SessionSummary, WorkspaceBaselineView, WorkspaceSessionActivity, WorkspaceView } from "@decaf-ts/harness-core/ui/common";
 import {
   conversationMenu,
   type IConversationOpenInApp,
@@ -69,19 +69,17 @@ import {
   type SessionLiveStates,
 } from "../helpers/workspace-session-notices";
 import {
-  collapseSessionRows,
+  compareRowsByRecency,
   deriveGroups,
-  deriveSearchResults,
   relativeTime,
   sanitizeSearchQuery,
 } from "../components/list/harness-session-list.model";
 import type {
-  ArchivedFilter,
-  ICollapsedRowsResult,
   IHarnessSessionGroup,
   IHarnessSessionListSession,
   IHarnessSessionRow,
 } from "../components/list/harness-session-list.model";
+import { SessionPages, type ISessionPageQuery, type SessionPageAnswer } from "./session-pages";
 
 const UNGROUPED_KEY = "ungrouped";
 
@@ -197,7 +195,7 @@ export class DcfHarnessWorkspacesListStore {
   private readonly apiBase = inject(HARNESS_UI_API_BASE, { optional: true }) ?? "";
   private readonly apiToken = inject(HARNESS_UI_API_TOKEN, { optional: true });
 
-  /** Workspace scope; `null` renders every workspace grouped. Signal of the list input. */
+  /** Workspace scope; `null` renders every workspace grouped, and an empty text waits for one. Signal of the list input. */
   workspaceId: Signal<string | null> = signal<string | null>(null);
   /** Workspace choices for the scoped header selector. Signal of the list input. */
   workspaceOptions: Signal<IHarnessWorkspaceOption[]> = signal<IHarnessWorkspaceOption[]>([]);
@@ -215,8 +213,23 @@ export class DcfHarnessWorkspacesListStore {
 
   /** Registered workspaces loaded from the API. */
   readonly workspaces = signal<WorkspaceView[]>([]);
-  /** Session summaries loaded from the API. */
-  readonly sessions = signal<IHarnessSessionListSession[]>([]);
+  /** The conversations read of each workspace, by its id or `SESSION_NO_WORKSPACE`; they stay while the page is open. */
+  protected readonly pages = signal<ReadonlyMap<string, SessionPages>>(new Map());
+  /** The open conversation, read alone while no page has it, so that the menu always shows where one is. */
+  private readonly openRow = signal<IHarnessSessionListSession | null>(null);
+  /** The conversations this list knows: the pages read, the pinned ones and the open one. Never all there are. */
+  readonly sessions = computed<IHarnessSessionListSession[]>(() => {
+    const open = this.openRow();
+    const known = new Map<string, IHarnessSessionListSession>(open ? [[open.sessionId, open]] : []);
+    for (const pages of this.pages().values()) {
+      for (const row of [...pages.rows(), ...pages.pinned()]) known.set(row.sessionId, row);
+    }
+    return [...known.values()];
+  });
+  /** What the search found in the server, or `null` until its answer. */
+  private readonly found = signal<{ rows: readonly SessionSummary[]; total: number } | null>(null);
+  /** Why the last search failed. */
+  readonly searchError = signal<string | null>(null);
   /** Newest live state per session from the tab's notices, joined with the loaded workspace activity. */
   private readonly liveStatuses = signal<SessionLiveStates>({});
   /** Pinned session ids from the workspace baseline. */
@@ -239,44 +252,14 @@ export class DcfHarnessWorkspacesListStore {
   readonly foldedPinned = signal(false);
   /** Whether the Sessões section is folded. */
   readonly foldedSessions = signal(false);
-  /** Workspace group keys whose session rows are expanded beyond 5. */
-  readonly expandedSessionGroups = signal<Set<string>>(new Set());
   /** Folded workspace group keys in all-workspaces mode. */
   readonly foldedGroups = signal<Set<string>>(new Set());
   /** Whether the scoped header workspace selector menu is open. */
   readonly workspaceMenuOpen = signal(false);
   /** Search text of the workspace selector menu. */
   readonly workspaceSearch = signal("");
-  /** Archived-row visibility choice of the list and its search. */
-  readonly archivedFilter = signal<ArchivedFilter>("default");
   /** Archived session ids known to this tab, seeded from the descriptors and updated by archives. */
   readonly archivedSessionIds = signal<Set<string>>(new Set());
-  /** Whether the view options menu is open. */
-  readonly viewMenuOpen = signal(false);
-  /** Rows of the view options menu: the archived-row visibility, the chosen one checked. */
-  readonly viewMenuItems = computed<readonly IHarnessListMenuItem[]>(() => [
-    {
-      id: "default",
-      icon: "archive-off",
-      label: "harness.sessionsList.viewOptions.hideArchived",
-      checked: this.archivedFilter() === "default",
-      run: () => this.handleSelectArchivedFilter("default"),
-    },
-    {
-      id: "show",
-      icon: "archive-restore",
-      label: "harness.sessionsList.viewOptions.showArchived",
-      checked: this.archivedFilter() === "show",
-      run: () => this.handleSelectArchivedFilter("show"),
-    },
-    {
-      id: "only",
-      icon: "archive",
-      label: "harness.sessionsList.viewOptions.onlyArchived",
-      checked: this.archivedFilter() === "only",
-      run: () => this.handleSelectArchivedFilter("only"),
-    },
-  ]);
   /** Session whose row menu is open, or `null`. */
   readonly rowMenuSessionId = signal<string | null>(null);
   /** Pending stop-and-archive confirmation, or `null` when none is open. */
@@ -309,6 +292,10 @@ export class DcfHarnessWorkspacesListStore {
   private loadSeq = 0;
   /** Mutations received since the latest load started, replayed onto its answer. */
   private loadMutations: SessionListMutation[] | null = null;
+  /** Workspace of the last load; another one is read when it is chosen. */
+  private loadedScope?: string | null;
+  /** The list changed: what is on screen is read again, once for all the changes that came together. */
+  protected readonly changed = new Subject<void>();
   /** Per-session sequence: a read answer older than a newer notice is discarded. */
   private readonly sessionEpoch = new Map<string, number>();
   private readonly pendingReads = new Set<string>();
@@ -329,8 +316,6 @@ export class DcfHarnessWorkspacesListStore {
   );
   /** DOM id of the scoped workspace selector menu. */
   readonly workspaceMenuId = computed(() => `${this.uid()}-workspace-menu`);
-  /** DOM id of the view options menu. */
-  readonly viewMenuId = computed(() => `${this.uid()}-view-menu`);
   /** Description shown inside the stop-and-archive confirmation. */
   readonly archiveDescription = computed(() => {
     const request = this.archiveDialog();
@@ -372,37 +357,26 @@ export class DcfHarnessWorkspacesListStore {
     }
   );
   /** Derived workspace groups/sections. */
-  readonly groups = computed<IHarnessSessionGroup[]>(() =>
-    deriveGroups({
-      workspaces: this.workspaces(),
-      sessions: this.sessions(),
-      workspaceId: this.workspaceId(),
-      pinnedSessionIds: this.pinnedSessionIds(),
-      unreadSessionIds: this.unreadSessionIds(),
-      archivedSessionIds: [...this.archivedSessionIds()],
-      archivedFilter: this.archivedFilter(),
-      liveStatuses: this.liveStatuses(),
-      orderBy: "updated",
-    })
-  );
+  readonly groups = computed<IHarnessSessionGroup[]>(() => this.groupsOf(this.sessions()));
   /** The scoped group, or `null` in all-workspaces mode. */
   readonly scopedGroup = computed<IHarnessSessionGroup | null>(() =>
     this.scoped() ? (this.groups()[0] ?? null) : null
   );
   /** Display title of the scoped workspace. */
   readonly scopedTitle = computed(() => this.scopedGroup()?.title ?? "");
-  /** Every visible row across all groups (search source). */
+  /** Every visible row across all groups. */
   readonly allRows = computed<IHarnessSessionRow[]>(() =>
     this.groups().flatMap((group) => group.rows)
   );
-  /** Local search results. */
-  readonly searchResults = computed(() =>
-    deriveSearchResults({
-      rows: this.allRows(),
-      query: this.query(),
-      limit: this.searchResultLimit(),
-    })
-  );
+  /** What the search found, the most recent first; `null` until the server answers. */
+  readonly searchResults = computed<{ results: IHarnessSessionRow[]; hasMore: boolean } | null>(() => {
+    const found = this.found();
+    if (!found) return null;
+    const results = this.groupsOf([...found.rows])
+      .flatMap((group) => group.rows)
+      .sort(compareRowsByRecency);
+    return { results, hasMore: found.total > found.rows.length };
+  });
   /** Changes what the menu shows below Pinned and keeps the choice. */
   toggleSidebarView(): void {
     const view: HarnessSidebarView = this.sidebarView() === "files" ? "sessions" : "files";
@@ -430,14 +404,32 @@ export class DcfHarnessWorkspacesListStore {
       this.preferences = null;
     }
     effect(() => {
-      this.workspaceId();
+      const scope = this.workspaceId();
       untracked(() => {
         this.closeSearch();
         this.workspaceMenuOpen.set(false);
-        this.viewMenuOpen.set(false);
         this.rowMenuSessionId.set(null);
+        // The first read waits for the inputs of the list; what was read of a workspace shows while it is read again.
+        if (this.loadedScope !== scope) this.load(false);
       });
     });
+    effect(() => {
+      const active = this.activeSessionId();
+      const known = this.loading() || !active || [...this.pages().values()].some((pages) => pages.has(active));
+      untracked(() => {
+        if (known) this.openRow.update((row) => (active && row?.sessionId === active ? row : null));
+        else if (this.openRow()?.sessionId !== active) this.readOpen(active);
+      });
+    });
+    toObservable(this.query)
+      .pipe(
+        debounceTime(250),
+        switchMap((search) => (search ? this.find(search) : of(null))),
+        takeUntilDestroyed()
+      )
+      .subscribe((found) => this.found.set(found));
+    // Not at each notice: a delete of many tells each one.
+    this.changed.pipe(auditTime(300), takeUntilDestroyed()).subscribe(() => this.readAgain());
     const offNotice = this.notices?.onNotice((notice) => this.applyNotice(notice));
     const offConnected = this.notices?.onConnected(() => this.load(false));
     this.destroyRef.onDestroy(() => {
@@ -458,7 +450,7 @@ export class DcfHarnessWorkspacesListStore {
   /**
    * @description Gives the store the signals of the inputs and the outputs of its list.
    * @summary Called once by the list when it is created; the store reads the very signals of the
-   * inputs (no copy) and emits the outputs of the list through the emitters. The first read starts here.
+   * inputs (no copy) and emits the outputs of the list through the emitters.
    * @param {IHarnessWorkspacesListScope} scope - the signals of the list inputs.
    * @param {IHarnessWorkspacesListOutputs} outputs - the outputs of the list.
    * @return {void}
@@ -472,7 +464,80 @@ export class DcfHarnessWorkspacesListStore {
     this.headerActions = scope.headerActions;
     this.uid = scope.uid;
     this.outputs = outputs;
-    this.load(false);
+  }
+
+  /** The groups of some conversations, with the workspaces, marks and states of the moment. */
+  private groupsOf(sessions: IHarnessSessionListSession[]): IHarnessSessionGroup[] {
+    return deriveGroups({
+      workspaces: this.workspaces(),
+      sessions,
+      workspaceId: this.workspaceId(),
+      pinnedSessionIds: this.pinnedSessionIds(),
+      unreadSessionIds: this.unreadSessionIds(),
+      archivedSessionIds: [...this.archivedSessionIds()],
+      liveStatuses: this.liveStatuses(),
+      orderBy: "updated",
+    });
+  }
+
+  /** Asks the server for one page of a workspace. */
+  protected readPage(workspace: string, query: ISessionPageQuery): Observable<SessionPageAnswer> {
+    return this.api.sessionsPage({ ...query, workspace });
+  }
+
+  /** The conversations read of a workspace; made the first time it is asked. */
+  protected pagesOf(workspace: string): SessionPages {
+    const known = this.pages().get(workspace);
+    if (known) return known;
+    const pages = new SessionPages((query) => this.readPage(workspace, query), this.destroyRef);
+    this.pages.update((all) => new Map(all).set(workspace, pages));
+    return pages;
+  }
+
+  /** The conversations read of a group, or nothing before its first read. */
+  pagesFor(group: IHarnessSessionGroup): SessionPages | undefined {
+    return this.pages().get(group.workspaceId ?? SESSION_NO_WORKSPACE);
+  }
+
+  /** A conversation as it was read, by the list or by the search. */
+  sessionOf(sessionId: string): IHarnessSessionListSession | undefined {
+    return [...this.sessions(), ...(this.found()?.rows ?? [])].find((row) => row.sessionId === sessionId);
+  }
+
+  /** Reads again what is on screen; the other workspaces are read when they are chosen. */
+  protected readAgain(): void {
+    const scope = this.workspaceId();
+    for (const [workspace, pages] of this.pages()) {
+      if (pages.loaded() && (scope === null || workspace === scope)) pages.reload();
+    }
+  }
+
+  /** Reads the open conversation when no page has it; one that is archived, of another workspace or new is not shown. */
+  private readOpen(sessionId: string): void {
+    const scope = this.workspaceId();
+    this.api
+      .session(sessionId)
+      .pipe(catchError(() => of(null)), takeUntilDestroyed(this.destroyRef))
+      .subscribe((session) => {
+        if (!session || this.activeSessionId() !== sessionId || this.workspaceId() !== scope) return;
+        const accounted = this.workspaces().some(
+          (workspace) => workspace.workspaceId === scope && workspace.sessionIds?.includes(sessionId)
+        );
+        if (scope === null || session.workspaceId === scope || accounted) this.openRow.set(session);
+      });
+  }
+
+  /** Asks the server for the conversations whose title has a text, in the workspace of the list. */
+  private find(search: string): Observable<{ rows: readonly SessionSummary[]; total: number } | null> {
+    this.searchError.set(null);
+    return this.api
+      .sessionsPage({ page: 1, limit: this.searchResultLimit(), search, workspace: this.workspaceId() ?? undefined })
+      .pipe(
+        catchError((error: unknown) => {
+          this.searchError.set(harnessErrorMessage(error));
+          return of({ rows: [], total: 0 });
+        })
+      );
   }
 
   /**
@@ -539,6 +604,7 @@ export class DcfHarnessWorkspacesListStore {
   protected commit(mutation: SessionListMutation): void {
     this.applyMutation(mutation);
     if (this.loadMutations) this.loadMutations.push(mutation);
+    else if (mutation.kind !== "restore") this.changed.next();
   }
 
   /** Apply one mutation to the current list signals. */
@@ -548,9 +614,10 @@ export class DcfHarnessWorkspacesListStore {
         this.archivedSessionIds.update((current) =>
           mergeArchivedSessionIds(current, [mutation.sessionId])
         );
+        this.dropRow(mutation.sessionId);
         return;
       case "delete":
-        this.sessions.update((list) => list.filter((entry) => entry.sessionId !== mutation.sessionId));
+        this.dropRow(mutation.sessionId);
         this.archivedSessionIds.update((current) => {
           if (!current.has(mutation.sessionId)) return current;
           const next = new Set(current);
@@ -579,27 +646,11 @@ export class DcfHarnessWorkspacesListStore {
         this.unreadSessionIds.set([...mutation.unreadSessionIds]);
         return;
       case "upsert":
-        this.sessions.update((list) => {
-          const row = mutation.row;
-          const found = list.some((entry) => entry.sessionId === row.sessionId);
-          return found
-            ? list.map((entry) =>
-                entry.sessionId === row.sessionId ? { ...entry, ...row } : entry
-              )
-            : [row, ...list];
-        });
+        this.putRow(mutation.row);
         return;
       case "restore":
         this.archivedSessionIds.update((current) =>
           withoutArchivedSessionId(current, mutation.sessionId)
-        );
-        this.sessions.update((list) =>
-          list.map((session) =>
-            session.sessionId === mutation.sessionId &&
-            session.status === "archived"
-              ? { ...session, status: "active" }
-              : session
-          )
         );
         this.workspaces.update((list) =>
           list.map((workspace) => {
@@ -620,6 +671,20 @@ export class DcfHarnessWorkspacesListStore {
         );
         return;
     }
+  }
+
+  /** Takes a conversation out of the rows read. */
+  private dropRow(sessionId: string): void {
+    for (const pages of this.pages().values()) pages.remove(sessionId);
+    if (this.openRow()?.sessionId === sessionId) this.openRow.set(null);
+  }
+
+  /** Changes a row that was read, or puts a new one in the list of its workspace. */
+  protected putRow(row: IHarnessSessionListSession): void {
+    if (this.openRow()?.sessionId === row.sessionId) this.openRow.update((open) => ({ ...open, ...row }));
+    const holder = [...this.pages().values()].find((pages) => pages.has(row.sessionId));
+    const own = holder ?? this.pages().get(row.workspaceId || SESSION_NO_WORKSPACE);
+    if (holder || !DELEGATED_SESSION_ORIGINS.has(row.origin ?? "")) own?.put(row);
   }
 
   /** Coalesce the reads of one batch of notices into one read per session. */
@@ -754,37 +819,26 @@ export class DcfHarnessWorkspacesListStore {
   }
 
   /**
-   * @description Toggle the 5-row overflow of one group.
-   * @param {IHarnessSessionGroup} group - the group whose rows expand or collapse.
+   * @description "Show more" of one group: the next conversations now, and from there the scroll asks for the others.
+   * @summary It stays so while the page is open. The button leaves, so the focus goes to the last row there was.
+   * @param {IHarnessSessionGroup} group - the group.
    * @return {void}
    * @method
    */
-  handleToggleOverflow(group: IHarnessSessionGroup): void {
-    const key = this.groupKey(group);
-    this.expandedSessionGroups.update((current) => {
-      const next = new Set(current);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
+  handleShowMore(group: IHarnessSessionGroup): void {
+    const last = this.sessionRowsFor(group).at(-1)?.sessionId;
+    this.pagesFor(group)?.showMore();
+    if (last) this.requestRowFocus(last, null);
   }
 
   /**
    * @description Emit selection for a session row or search result.
-   * @summary An archived row cannot be opened; it says so and offers its
-   * unarchive action instead.
    * @param {IHarnessSessionRow} row - the selected row.
    * @return {void}
    * @method
    */
   handleSelectSession(row: IHarnessSessionRow, event?: Event & { altKey?: boolean }): void {
     this.rowMenuSessionId.set(null);
-    if (row.archived) {
-      void getNgxToast().error(
-        this.translate.instant("harness.sessionsList.session.archivedNotOpenable")
-      );
-      return;
-    }
     if (event?.altKey) {
       this.outputs?.sessionSplit?.emit({
         sessionId: row.sessionId,
@@ -806,7 +860,6 @@ export class DcfHarnessWorkspacesListStore {
    */
   handleToggleRowMenu(row: IHarnessSessionRow): void {
     if (row.blank) return;
-    this.viewMenuOpen.set(false);
     const opening = this.rowMenuSessionId() !== row.sessionId;
     this.rowMenuSessionId.set(opening ? row.sessionId : null);
     if (opening) void this.loadOpenInApps();
@@ -830,7 +883,6 @@ export class DcfHarnessWorkspacesListStore {
       row,
       {
         archive: (target) => this.handleArchiveSession(target),
-        unarchive: (target) => this.handleUnarchiveSession(target),
         pin: (target) => this.handlePinSession(target),
         unpin: (target) => this.handleUnpinSession(target),
         markUnread: (target) => this.handleMarkUnread(target),
@@ -860,27 +912,6 @@ export class DcfHarnessWorkspacesListStore {
   /** Runs the chosen row; the menu already asked to close. */
   handleMenuItem(item: IHarnessMenuItem): void {
     void (item as IHarnessListMenuItem).run?.();
-  }
-
-  /**
-   * @description Toggle the archived-filter view options menu.
-   * @return {void}
-   * @method
-   */
-  handleToggleViewMenu(): void {
-    this.rowMenuSessionId.set(null);
-    this.viewMenuOpen.update((open) => !open);
-  }
-
-  /**
-   * @description Pick the archived-row visibility of the list.
-   * @param {ArchivedFilter} filter - chosen archived filter.
-   * @return {void}
-   * @method
-   */
-  handleSelectArchivedFilter(filter: ArchivedFilter): void {
-    this.archivedFilter.set(filter);
-    this.viewMenuOpen.set(false);
   }
 
   /**
@@ -963,7 +994,7 @@ export class DcfHarnessWorkspacesListStore {
   }
 
   /**
-   * @description Restore an archived session from its row menu or search result.
+   * @description Restore an archived session, from Settings > Archived conversations.
    * @param {IHarnessSessionRow} row - the archived row to restore.
    * @return {void}
    * @method
@@ -1573,16 +1604,6 @@ export class DcfHarnessWorkspacesListStore {
   }
 
   /**
-   * @description Whether a group shows its rows expanded beyond the 5-row limit.
-   * @param {IHarnessSessionGroup} group - derived group.
-   * @return {boolean} `true` when expanded.
-   * @method
-   */
-  isGroupExpanded(group: IHarnessSessionGroup): boolean {
-    return this.expandedSessionGroups().has(this.groupKey(group));
-  }
-
-  /**
    * @description Rows rendered by a group's sessions list.
    * @summary Scoped mode splits pinned rows into the Fixadas section; all-workspaces mode lists
    * every row of the group.
@@ -1592,19 +1613,6 @@ export class DcfHarnessWorkspacesListStore {
    */
   sessionRowsFor(group: IHarnessSessionGroup): IHarnessSessionRow[] {
     return this.scoped() ? group.unpinnedRows : group.rows;
-  }
-
-  /**
-   * @description Visible rows and overflow data of a group's 5-row collapse.
-   * @param {IHarnessSessionGroup} group - derived group.
-   * @return {ICollapsedRowsResult} collapse state.
-   * @method
-   */
-  collapseState(group: IHarnessSessionGroup): ICollapsedRowsResult {
-    return collapseSessionRows(
-      this.sessionRowsFor(group),
-      !this.isGroupExpanded(group)
-    );
   }
 
   /**
@@ -1625,6 +1633,9 @@ export class DcfHarnessWorkspacesListStore {
 
   /** Reads the workspaces and the sessions; the archived section reads a page instead. */
   protected load(emitDone: boolean): void {
+    const scope = this.workspaceId();
+    this.loadedScope = scope;
+    if (scope === "") return;
     const seq = ++this.loadSeq;
     const mutations: SessionListMutation[] = [];
     this.loadMutations = mutations;
@@ -1638,21 +1649,33 @@ export class DcfHarnessWorkspacesListStore {
       pinnedSessionIds: [],
       unreadSessionIds: [],
     };
+    const baseline$ = (this.baselineObservable() ?? of(emptyBaseline)).pipe(shareReplay(1));
+    const workspaces$ =
+      scope !== null
+        ? of([scope])
+        : baseline$.pipe(map(({ items }) => [...items.map(({ workspaceId }) => workspaceId), SESSION_NO_WORKSPACE]));
     forkJoin({
-      baseline: this.baselineObservable() ?? of(emptyBaseline),
-      sessions: this.api.sessions(),
+      baseline: baseline$,
+      answers: workspaces$.pipe(
+        switchMap((workspaces) =>
+          forkJoin(
+            workspaces.map((workspace) => {
+              const pages = this.pagesOf(workspace);
+              const query = pages.current;
+              return this.readPage(workspace, query).pipe(map((answer) => ({ pages, query, answer })));
+            })
+          )
+        )
+      ),
     })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: ({ baseline, sessions }) => {
+        next: ({ baseline, answers }) => {
           if (seq !== this.loadSeq) return;
           if (this.loadMutations === mutations) this.loadMutations = null;
           const workspaces = Array.isArray(baseline?.items) ? baseline.items : [];
           this.workspaces.set(workspaces);
-          const sessionRows = Array.isArray(sessions)
-            ? (sessions as IHarnessSessionListSession[])
-            : [];
-          this.sessions.set(sessionRows);
+          for (const { pages, query, answer } of answers) pages.take(query, answer);
           this.pinnedSessionIds.set(stringIds(baseline?.pinnedSessionIds, []));
           this.unreadSessionIds.set(stringIds(baseline?.unreadSessionIds, []));
           const seededArchived = new Set<string>(stringIds(baseline?.archivedSessionIds, []));
@@ -1661,14 +1684,12 @@ export class DcfHarnessWorkspacesListStore {
               if (typeof id === "string" && id.length) seededArchived.add(id);
             }
           }
-          for (const session of sessionRows) {
-            if (session.status === "archived") seededArchived.add(session.sessionId);
-          }
           this.archivedSessionIds.set(seededArchived);
           this.liveStatuses.update((current) =>
             dropLoadedLiveStates(current, this.workspaces(), newestBefore)
           );
           for (const mutation of mutations) this.applyMutation(mutation);
+          if (mutations.length) this.changed.next();
           this.loading.set(false);
           if (emitDone) this.outputs?.refreshDone.emit();
         },
@@ -1682,10 +1703,11 @@ export class DcfHarnessWorkspacesListStore {
       });
   }
 
-  /** Clears the query and collapses the search box. */
+  /** Clears the query and collapses the search box; what it found goes at once. */
   closeSearch(): void {
     this.query.set("");
     this.queryInput.set("");
+    this.found.set(null);
     this.searchExpanded.set(false);
   }
 
@@ -1693,5 +1715,6 @@ export class DcfHarnessWorkspacesListStore {
   clearSearch(): void {
     this.query.set("");
     this.queryInput.set("");
+    this.found.set(null);
   }
 }

@@ -2238,12 +2238,6 @@
           "aria": "Switch workspace"
         }
       },
-      "viewOptions": {
-        "label": "View options",
-        "hideArchived": "Hide archived",
-        "showArchived": "All conversations (show archived)",
-        "onlyArchived": "Archived only"
-      },
       "section": {
         "pinned": "Pinned",
         "sessions": "Sessions"
@@ -2253,8 +2247,7 @@
       },
       "sessions": {
         "empty": "No Historic Yet",
-        "expand": "Show {n} more sessions",
-        "collapse": "Show less"
+        "more": "Show more"
       },
       "empty": {
         "none": "No sessions yet"
@@ -2268,18 +2261,12 @@
         "actions": {
           "aria": "Session “{name}” actions"
         },
-        "archive": "Archive session",
-        "unarchive": "Unarchive session",
-        "archivedNotOpenable": "Archived sessions cannot be opened. Unarchive it to view."
-      },
-      "archived": {
-        "empty": "No archived sessions yet",
-        "viewOthers": "View other sessions"
+        "archive": "Archive session"
       },
       "archive": {
         "confirm": {
           "title": "Stop and archive this session?",
-          "description": "“{title}” still has work in progress. Archiving stops it first; you can restore the session later from the “All conversations (show archived)” filter in the sidebar, and the stopped work will not resume on its own.",
+          "description": "“{title}” still has work in progress. Archiving stops it first; you can restore the session later in Settings > Archived conversations, and the stopped work will not resume on its own.",
           "activity": "Work that will be stopped",
           "turn": "The turn in progress",
           "subagents": {

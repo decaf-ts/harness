@@ -1,20 +1,16 @@
 /**
  * @module harness-workspaces/ui/components/list/harness-session-list.model.spec
  * @summary Unit coverage for the pure sessions list model: relative-time
- * thresholds and invalid timestamps, query sanitization, 5-row collapse with
- * blank rows, pinned partition, grouping/order modes, workspace membership,
+ * thresholds and invalid timestamps, query sanitization, pinned partition, grouping/order modes, workspace membership,
  * archived hiding, fork nesting and rewind continuation, activity status
- * mapping and local search.
+ * mapping.
  */
 import { describe, expect, it } from 'vitest';
 import type { SessionSummary, WorkspaceView } from '@decaf-ts/harness-core/ui/common';
 import {
-  COLLAPSED_SESSION_LIMIT,
   SEARCH_QUERY_MAX_LENGTH,
   buildSessionRow,
-  collapseSessionRows,
   deriveGroups,
-  deriveSearchResults,
   orderSessionRows,
   partitionPinned,
   relativeTime,
@@ -124,6 +120,34 @@ describe('harness-session-list.model', () => {
       const fallback = buildSessionRow(session('s3', { updatedAt: 'bad', createdAt: NOW }));
       expect(fallback.updatedAt).toBe(NOW);
     });
+
+    it('takes the lineage the server sent with a page, without the other sessions', () => {
+      const row = buildSessionRow(
+        session('fork', {
+          lineage: { conversationId: 'fork', forkedFrom: 'gone', parentConversationId: 'first' },
+        })
+      );
+      expect(row.forked).toBe(true);
+      expect(row.conversationId).toBe('fork');
+      expect(row.parentSessionId).toBe('gone');
+      expect(row.parentConversationId).toBe('first');
+    });
+
+    it('keeps the fork mark of a rewound fork through its known sessions', () => {
+      const known = new Map<string, IHarnessSessionListSession>([
+        ['source', session('source')],
+        ['fork', session('fork', { origin: 'fork', parentSessionId: 'source' })],
+        ['rewind', session('rewind', { origin: 'rewind', parentSessionId: 'fork', status: 'archived' })],
+      ]);
+      const row = buildSessionRow(
+        session('fork-2', { origin: 'rewind', parentSessionId: 'rewind' }),
+        { sessions: known }
+      );
+      expect(row.forked).toBe(true);
+      expect(row.conversationId).toBe('fork');
+      expect(row.parentSessionId).toBe('source');
+      expect(row.parentConversationId).toBe('source');
+    });
   });
 
   describe('orderSessionRows and partitionPinned', () => {
@@ -145,39 +169,6 @@ describe('harness-session-list.model', () => {
       const partitioned = partitionPinned(rows);
       expect(partitioned.pinned.map((row) => row.sessionId)).toEqual(['c']);
       expect(partitioned.rest.map((row) => row.sessionId)).toEqual(['a', 'b']);
-    });
-  });
-
-  describe('collapseSessionRows', () => {
-    it('shows 5 ordinary rows and counts the overflow while collapsed', () => {
-      const rows = Array.from({ length: 7 }, (_, index) =>
-        buildSessionRow(session(`s${index}`, { updatedAt: NOW - index }))
-      );
-      const result = collapseSessionRows(rows, true);
-      expect(result.visible).toHaveLength(COLLAPSED_SESSION_LIMIT);
-      expect(result.hiddenCount).toBe(2);
-      expect(result.canToggle).toBe(true);
-    });
-
-    it('expands to all rows while keeping the toggle available', () => {
-      const rows = Array.from({ length: 7 }, (_, index) => buildSessionRow(session(`s${index}`)));
-      const result = collapseSessionRows(rows, false);
-      expect(result.visible).toHaveLength(7);
-      expect(result.hiddenCount).toBe(0);
-      expect(result.canToggle).toBe(true);
-    });
-
-    it('always shows blank rows without counting them toward the limit', () => {
-      const rows = [
-        ...Array.from({ length: 5 }, (_, index) => buildSessionRow(session(`s${index}`))),
-        buildSessionRow(session('blank', { title: '' })),
-        buildSessionRow(session('s6')),
-      ];
-      const result = collapseSessionRows(rows, true);
-      expect(result.visible.map((row) => row.sessionId)).toContain('blank');
-      expect(result.visible).toHaveLength(6);
-      expect(result.hiddenCount).toBe(1);
-      expect(result.canToggle).toBe(true);
     });
   });
 
@@ -304,64 +295,7 @@ describe('harness-session-list.model', () => {
       ]);
     });
 
-    it('shows archived rows in place when the show filter is chosen and only archived rows for the archived-only filter', () => {
-      const withArchived = workspace('ws-f', {
-        title: 'Filter',
-        sessionIds: ['live', 'old'],
-        activity: { archivedSessionIds: ['old'], activeSessions: [] },
-      });
-      const pair = [
-        session('live', { updatedAt: NOW - 1000 }),
-        session('old', { title: 'Old', updatedAt: NOW }),
-      ];
-      const hidden = deriveGroups({ workspaces: [withArchived], sessions: pair, workspaceId: 'ws-f' });
-      expect(hidden[0].rows.map((row) => row.sessionId)).toEqual(['live']);
-
-      const shown = deriveGroups({
-        workspaces: [withArchived],
-        sessions: pair,
-        workspaceId: 'ws-f',
-        archivedFilter: 'show',
-      });
-      expect(shown[0].rows.map((row) => row.sessionId)).toEqual(['old', 'live']);
-      expect(shown[0].rows.find((row) => row.sessionId === 'old')?.archived).toBe(true);
-      expect(shown[0].rows.find((row) => row.sessionId === 'live')?.archived).toBe(false);
-
-      const only = deriveGroups({
-        workspaces: [withArchived],
-        sessions: pair,
-        workspaceId: 'ws-f',
-        archivedFilter: 'only',
-      });
-      expect(only[0].rows.map((row) => row.sessionId)).toEqual(['old']);
-      expect(only[0].rows[0].archived).toBe(true);
-    });
-
-    it('omits workspaces with no archived sessions from the archived-only groups', () => {
-      const withArchive = workspace('ws-a', {
-        title: 'Has archive',
-        sessionIds: ['live-a', 'old-a'],
-        activity: { archivedSessionIds: ['old-a'], activeSessions: [] },
-      });
-      const withoutArchive = workspace('ws-b', {
-        title: 'No archive',
-        sessionIds: ['live-b'],
-        activity: { archivedSessionIds: [], activeSessions: [] },
-      });
-      const groups = deriveGroups({
-        workspaces: [withArchive, withoutArchive],
-        sessions: [
-          session('live-a', { workspaceId: 'ws-a' }),
-          session('old-a', { workspaceId: 'ws-a' }),
-          session('live-b', { workspaceId: 'ws-b' }),
-        ],
-        archivedFilter: 'only',
-      });
-      expect(groups.map((group) => group.workspaceId)).toEqual(['ws-a']);
-      expect(groups[0].rows.map((row) => row.sessionId)).toEqual(['old-a']);
-    });
-
-    it('never puts an archived row in the pinned section', () => {
+    it('never shows an archived row, nor a pinned one that is archived', () => {
       const withArchived = workspace('ws-f', {
         title: 'Filter',
         sessionIds: ['live', 'old'],
@@ -371,11 +305,70 @@ describe('harness-session-list.model', () => {
         workspaces: [withArchived],
         sessions: [session('live', { updatedAt: NOW - 1000 }), session('old', { updatedAt: NOW })],
         workspaceId: 'ws-f',
-        archivedFilter: 'show',
         pinnedSessionIds: ['live', 'old'],
       });
+      expect(group.rows.map((row) => row.sessionId)).toEqual(['live']);
       expect(group.pinnedRows.map((row) => row.sessionId)).toEqual(['live']);
-      expect(group.unpinnedRows.map((row) => row.sessionId)).toEqual(['old']);
+    });
+
+    it('nests a fork by the lineage of the server, without the archived sessions between them', () => {
+      const [group] = deriveGroups({
+        workspaces: [workspace('ws-l')],
+        workspaceId: 'ws-l',
+        sessions: [
+          session('fork', { workspaceId: 'ws-l', updatedAt: NOW, lineage: { conversationId: 'fork', forkedFrom: 'gone', parentConversationId: 'first' } }),
+          session('goes-on', { workspaceId: 'ws-l', updatedAt: NOW - 1000, origin: 'rewind', parentSessionId: 'gone', lineage: { conversationId: 'first' } }),
+        ],
+      });
+      expect(group.rows.map((row) => [row.sessionId, row.depth, row.forked])).toEqual([['goes-on', 0, false], ['fork', 1, true]]);
+    });
+
+    it('hides a session whose own status is archived, even when the activity omits it', () => {
+      const [group] = deriveGroups({
+        workspaces: [workspace('ws-s', { sessionIds: ['live', 'gone'] })],
+        workspaceId: 'ws-s',
+        sessions: [
+          session('live', { workspaceId: 'ws-s', updatedAt: NOW - 1000 }),
+          session('gone', { workspaceId: 'ws-s', updatedAt: NOW, status: 'archived' }),
+        ],
+        unreadSessionIds: ['gone'],
+      });
+      expect(group.rows.map((row) => row.sessionId)).toEqual(['live']);
+      expect(group.unpinnedRows.map((row) => row.sessionId)).toEqual(['live']);
+    });
+
+    it('keeps the fork mark of a fork whose source is archived, at the top level', () => {
+      const [group] = deriveGroups({
+        workspaces: [workspace('ws-a', { sessionIds: ['child'] })],
+        workspaceId: 'ws-a',
+        sessions: [
+          session('child', { workspaceId: 'ws-a', origin: 'fork', parentSessionId: 'source' }),
+          session('source', { workspaceId: 'ws-a', origin: 'fork', status: 'archived' }),
+        ],
+      });
+      expect(group.rows.map((row) => [row.sessionId, row.depth, row.forked, row.parentSessionId])).toEqual([
+        ['child', 0, true, 'source'],
+      ]);
+    });
+
+    it('nests the fork of a fork by lineage when the source between them is archived', () => {
+      const [group] = deriveGroups({
+        workspaces: [workspace('ws-d')],
+        workspaceId: 'ws-d',
+        sessions: [
+          session('grandchild', {
+            workspaceId: 'ws-d',
+            updatedAt: NOW,
+            lineage: { conversationId: 'grandchild', forkedFrom: 'fork', parentConversationId: 'root' },
+          }),
+          session('fork', { workspaceId: 'ws-d', updatedAt: NOW - 1000, status: 'archived' }),
+          session('root-2', { workspaceId: 'ws-d', updatedAt: NOW - 2000, lineage: { conversationId: 'root' } }),
+        ],
+      });
+      expect(group.rows.map((row) => [row.sessionId, row.depth, row.forked])).toEqual([
+        ['root-2', 0, false],
+        ['grandchild', 1, true],
+      ]);
     });
   });
 
@@ -497,61 +490,6 @@ describe('harness-session-list.model', () => {
           ['fork', 1, true],
         ]);
       });
-    });
-
-    it('keeps a fork next to its source when the group collapses', () => {
-      const roots = Array.from({ length: 7 }, (_, index) => root(`s${index}`, NOW - index * 1000));
-      const rows = derive([
-        ...roots,
-        fork('child-shown', 's4', NOW - 4500),
-        fork('child-hidden', 's5', NOW - 5500),
-      ]).unpinnedRows;
-      const result = collapseSessionRows(rows, true);
-      expect(result.visible.map((row) => row.sessionId)).toEqual(['s0', 's1', 's2', 's3', 's4', 'child-shown']);
-      expect(result.hiddenCount).toBe(3);
-      expect(result.canToggle).toBe(true);
-    });
-
-    it('shows a new fork of an old session while the group is collapsed', () => {
-      const roots = Array.from({ length: 7 }, (_, index) => root(`s${index}`, NOW - (index + 1) * 1000));
-      const { visible } = collapseSessionRows(derive([...roots, fork('new-fork', 's6')]).unpinnedRows, true);
-      expect(visible.map((row) => row.sessionId)).toEqual(['s6', 'new-fork', 's0', 's1', 's2', 's3']);
-    });
-  });
-
-  describe('deriveSearchResults', () => {
-    const rows = [
-      buildSessionRow(session('a', { title: 'Deploy pipeline', updatedAt: NOW - 2000 }), {
-        workspaceTitle: 'Alpha',
-      }),
-      buildSessionRow(session('b', { title: 'Fix tests', updatedAt: NOW }), { workspaceTitle: 'Beta' }),
-      buildSessionRow(session('c', { title: 'Deploy notes', updatedAt: NOW - 1000 }), {
-        workspaceTitle: 'Beta',
-      }),
-      buildSessionRow(session('blank', { title: '' }), { workspaceTitle: 'Alpha' }),
-      buildSessionRow(session('archived', { title: 'Deploy archived' }), { archived: true }),
-    ];
-
-    it('matches title or workspace label, excludes blank rows and searches archived rows the view passes in', () => {
-      const result = deriveSearchResults({ rows, query: 'deploy', limit: 10 });
-      expect(result.results.map((row) => row.sessionId)).toEqual(['archived', 'c', 'a']);
-      expect(result.total).toBe(3);
-      expect(result.hasMore).toBe(false);
-
-      const byWorkspace = deriveSearchResults({ rows, query: 'beta' });
-      expect(byWorkspace.results.map((row) => row.sessionId)).toEqual(['b', 'c']);
-    });
-
-    it('caps results and reports hasMore', () => {
-      const result = deriveSearchResults({ rows, query: 'deploy', limit: 1 });
-      expect(result.results).toHaveLength(1);
-      expect(result.total).toBe(3);
-      expect(result.hasMore).toBe(true);
-    });
-
-    it('returns nothing for an empty or sanitized-away query', () => {
-      expect(deriveSearchResults({ rows, query: '   ' })).toEqual({ results: [], total: 0, hasMore: false });
-      expect(deriveSearchResults({ rows, query: '\0' })).toEqual({ results: [], total: 0, hasMore: false });
     });
   });
 });

@@ -335,8 +335,12 @@ export class DcfHarnessConversationService {
       this.activeWorkspaceId();
       this.workspaces.lastUsed();
       this.workspaces.savedDefault();
-      this.workspaces.sessionsSettled();
+      this.workspaces.sessionSettled(this.activeSessionId());
       untracked(() => this.resolveModel());
+    });
+    effect(() => {
+      const sessionId = this.activeSessionId();
+      untracked(() => void this.workspaces.knowSession(sessionId));
     });
     effect(() => {
       const workspaceId = this.activeWorkspaceId();
@@ -1078,7 +1082,7 @@ export class DcfHarnessConversationService {
       }
     } catch (error) {
       if (seq !== this.transcriptSeq || this.activeSessionId() !== sessionId) return;
-      if (this.workspaces.sessions().some((session) => session.sessionId === sessionId)) {
+      if (this.workspaces.shownByServer(sessionId)) {
         this.chat.error.set(errorMessageOf(error));
       }
     }
@@ -1133,7 +1137,7 @@ export class DcfHarnessConversationService {
         ? { provider: session.provider, model: session.model, effort: session.reasoningEffort }
         : null;
     const used = (conversation ? this.drafts.pickOf(conversation) : undefined) ?? stored;
-    if (!used && !this.workspaces.sessionsSettled()) return;
+    if (!used && !this.workspaces.sessionSettled(this.activeSessionId())) return;
     const workspaceId = this.activeWorkspaceId();
     const model = startingModel(models, {
       used,
@@ -2121,7 +2125,7 @@ export class DcfHarnessConversationService {
    * Roll back the session to one of its messages through the rewind plugin.
    * @summary Reads the session log and retracts the first user message stored after `messageId`: the
    * log may hold turns that this screen does not show (a failed turn that was retried, a turn sent
-   * from another tab). Then calls `POST /sessions/:id/rewind`, refreshes the sessions list, puts the
+   * from another tab). Then calls `POST /sessions/:id/rewind`, reads the child, puts the
    * returned child in the tab of the archived source and opens it as active (mirroring `?sessionId=`
    * in the route), so the conversation continues in the same tab.
    * @param {string} sessionId - source session id.
@@ -2144,7 +2148,7 @@ export class DcfHarnessConversationService {
       if (!childId) return null;
       // The source is archived by the rewind: its panel tabs close and end what they run.
       forgetRightPanelSession(sessionId);
-      await this.workspaces.loadSessions();
+      await this.workspaces.knowSession(childId);
       this.workspaces.replaceTab(sessionId, childId);
       await this.openSession(
         childId,
@@ -2170,7 +2174,7 @@ export class DcfHarnessConversationService {
 
   /**
    * Fork the session at a durable message through `POST /sessions/:id/fork`.
-   * @summary Refreshes the sessions list, so the child has its title and scope, and opens the
+   * @summary Reads the child, so it has its title and scope, and opens the
    * returned child as active in its own tab (mirroring `?sessionId=` in the route); the source
    * keeps its tab and stays listed.
    * @param {string} sessionId - source session id.
@@ -2186,7 +2190,7 @@ export class DcfHarnessConversationService {
       const result = await this.api.forkSession(sessionId, { messageId });
       const childId = result?.sessionId;
       if (!childId) return null;
-      await this.workspaces.loadSessions();
+      await this.workspaces.knowSession(childId);
       await this.openSession(childId, undefined, this.activeWorkspaceId());
       return childId;
     } catch (error) {
@@ -2299,6 +2303,8 @@ export class DcfHarnessConversationService {
     workspaceId: string | null | undefined,
     navigate: boolean
   ): Promise<void> {
+    // Without a workspace, the one of the conversation decides where it opens.
+    if (!workspaceId) await this.workspaces.knowSession(sessionId);
     const known = this.workspaces.sessions().find((session) => session.sessionId === sessionId);
     const resolvedTitle = title ?? known?.title ?? '';
     const resolvedWorkspace = workspaceId ?? this.workspaceOf(sessionId) ?? this.activeWorkspaceId();
@@ -2761,7 +2767,7 @@ export class DcfHarnessConversationService {
       return;
     }
     this.conversation.set(IDLE);
-    if (this.workspaces.sessions().some((session) => session.sessionId === sessionId)) {
+    if (this.workspaces.shownByServer(sessionId)) {
       this.chat.error.set(errorMessageOf(failure));
     }
     this.flushAfterLoad(sessionId);

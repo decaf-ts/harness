@@ -13,7 +13,6 @@ menu of the Workspace, in one-workspace mode.
   (`foldedPinned` / `handleTogglePinned` of the store) and, when open, either the "no pinned" text
   (`sessions-list-pinned-empty`) or the list (`sessions-list-pinned-list`) of pinned rows, each drawn by
   `ngx-decaf-harness-workspaces-row`.
-- Hidden while the archived-only filter (`archivedFilter`) is set.
 - The host element is `display: contents`.
 
 Spec: `pinned.component.spec.ts`.

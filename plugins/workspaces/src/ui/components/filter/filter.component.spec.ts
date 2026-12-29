@@ -132,20 +132,7 @@ describe("DcfHarnessWorkspacesFilterComponent", () => {
     TestBed.resetTestingModule();
   });
 
-  it("picks the archived-row visibility from the view options menu and closes it", () => {
-    const fixture = mount();
-    const trigger = clickable(fixture, "sessions-list-view-options");
-    expect(trigger.getAttribute("aria-haspopup")).toBe("menu");
-    expect(trigger.getAttribute("aria-expanded")).toBe("false");
-
-    click(fixture, "sessions-list-view-options");
-    expect(find(fixture, "sessions-list-view-menu")).not.toBeNull();
-    click(fixture, "sessions-list-archived-filter-only");
-    expect(fixture.componentInstance.store.archivedFilter()).toBe("only");
-    expect(find(fixture, "sessions-list-view-menu")).toBeNull();
-  });
-
-  it("toggles the search box, filters rows, clears it and collapses it on Escape", () => {
+  it("toggles the search box, has the server search, clears it and collapses it on Escape", async () => {
     const fixture = mount();
     expect(find(fixture, "sessions-list-search-input")).toBeNull();
     click(fixture, "sessions-list-search");
@@ -157,10 +144,9 @@ describe("DcfHarnessWorkspacesFilterComponent", () => {
     input.dispatchEvent(new Event("input", { bubbles: true }));
     fixture.detectChanges();
     expect(fixture.componentInstance.store.query()).toBe("deploy");
-    expect(fixture.componentInstance.store.searchResults().results.map((row) => row.sessionId)).toEqual([
-      "s1",
-      "s2",
-    ]);
+    await vi.waitFor(() =>
+      expect(fixture.componentInstance.store.searchResults()?.results.map((row) => row.sessionId)).toEqual(["s1", "s2"])
+    );
 
     click(fixture, "sessions-list-search-clear");
     expect(fixture.componentInstance.store.queryInput()).toBe("");
@@ -176,12 +162,12 @@ describe("DcfHarnessWorkspacesFilterComponent", () => {
     expect(fixture.componentInstance.store.query()).toBe("");
   });
 
-  it("hides the search toggle when showSearch is false, keeping the view options", () => {
+  it("draws nothing when showSearch is false: no option shows archived conversations", () => {
     const fixture = mount();
     fixture.componentInstance.showSearch.set(false);
     fixture.detectChanges();
     expect(find(fixture, "sessions-list-search")).toBeNull();
-    expect(find(fixture, "sessions-list-view-options")).not.toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelector("button")).toBeNull();
   });
 
   function clickable(fixture: ReturnType<typeof mount>, testId: string): HTMLButtonElement {

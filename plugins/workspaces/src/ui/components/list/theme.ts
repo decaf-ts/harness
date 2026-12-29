@@ -2,7 +2,7 @@
  * @module harness-workspaces/ui/components/list/theme
  * @description Tailwind class slots of the harness workspace sessions list.
  * @summary Holds the class strings rendered by {@link DcfHarnessWorkspacesListComponent} itself: the root,
- * the header, the group wrappers, the archived-only empty view, the search status lines and the
+ * the header, the group wrappers, the search status lines and the
  * loading/error states. The sections it places own their class maps (`row`, `filter`, `folder`,
  * `pinned`, `conversations`, `archive-dialog`), which take `iconButton`, `iconButtonCompact` and
  * `searchEmpty` from here. Every slot is a plain Tailwind utility string; colour utilities carry
@@ -25,10 +25,6 @@
  * @property {string} group - Multi-workspace group wrapper.
  * @property {string} groupHeader - Foldable group header row.
  * @property {string} groupActions - Group trailing action group.
- * @property {string} archivedEmpty - Archived-only empty view block.
- * @property {string} archivedEmptyIcon - Archived-only empty view icon circle.
- * @property {string} archivedEmptyText - Archived-only empty view text.
- * @property {string} archivedEmptyAction - Archived-only empty view "view others" button.
  * @property {string} searchEmpty - No-match message.
  * @property {string} searchStatus - Search status line (overflow notice).
  * @property {string} state - Loading/status block.
@@ -49,10 +45,6 @@ export interface IHarnessWorkspacesListTheme {
   readonly group: string;
   readonly groupHeader: string;
   readonly groupActions: string;
-  readonly archivedEmpty: string;
-  readonly archivedEmptyIcon: string;
-  readonly archivedEmptyText: string;
-  readonly archivedEmptyAction: string;
   readonly searchEmpty: string;
   readonly searchStatus: string;
   readonly state: string;
@@ -84,11 +76,6 @@ export const harnessWorkspacesListTheme = {
   groupHeader:
     'group flex h-[34px] w-full items-center gap-[6px] rounded-lg px-2 text-[var(--dcf-harness-fg)] outline-hidden',
   groupActions: 'relative flex shrink-0 items-center gap-1',
-  archivedEmpty: 'flex flex-col items-center gap-2 px-4 py-8 text-center',
-  archivedEmptyIcon: 'flex size-10 items-center justify-center rounded-full text-[var(--dcf-harness-fg-muted)]',
-  archivedEmptyText: 'm-0 text-[length:calc(var(--dcf-font-size)*13/14)] text-[var(--dcf-menu-muted)]',
-  archivedEmptyAction:
-    'cursor-pointer bg-transparent px-2 py-1 text-[length:calc(var(--dcf-font-size)*13/14)] font-medium text-[var(--dcf-harness-color-brand-primary)] outline-hidden hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   searchEmpty: 'm-0 px-3 py-4 text-[length:calc(var(--dcf-font-size)*13/14)] text-[var(--dcf-menu-muted)]',
   searchStatus: 'm-0 px-3 py-2.5 text-xs text-[var(--dcf-menu-muted)]',
   state: 'flex flex-1 items-center justify-center gap-2 p-4 text-sm text-[var(--dcf-menu-muted)]',
