@@ -47,6 +47,8 @@ const delta = (value: object, parent: string | null = null) => ({
   event: { type: "content_block_delta", delta: value },
 });
 const text = (value: string, parent: string | null = null) => delta({ type: "text_delta", text: value }, parent);
+const thinking = (value: string, parent: string | null = null) =>
+  delta({ type: "thinking_delta", thinking: value }, parent);
 const USAGE = { input_tokens: 1, output_tokens: 2 };
 const done = { type: "result", subtype: "success", is_error: false, result: "", usage: USAGE };
 const answers = (value = "one", session = "n-1"): Script => () => [init(session), text(value), done];
@@ -459,5 +461,53 @@ describe("Claude Code questions, images and task progress", () => {
     expect(content as string).toContain("again");
     expect(JSON.stringify(started[0].contents)).not.toContain("U0VDUkVU");
     expect(JSON.stringify(started[0].contents)).not.toContain("data:image");
+  });
+
+  it("[C12] turns task messages into reasoning lines", async () => {
+    await open();
+    const task = (subtype: string, rest: Record<string, unknown>) => ({
+      type: "system",
+      subtype,
+      task_id: "task-1",
+      uuid: "u-task",
+      session_id: "n-1",
+      ...rest,
+    });
+    scripts = [
+      () => [
+        init("n-1"),
+        task("task_started", { description: "Search the repository" }),
+        task("task_progress", { description: "Search the repository", summary: "found 3 files" }),
+        task("task_progress", { description: "Search the repository", last_tool_name: "Grep" }),
+        task("task_notification", { status: "completed", output_file: "out", summary: "All done" }),
+        task("task_started", { description: "Hidden work", skip_transcript: true }),
+        task("task_progress", { description: "Hidden progress", ambient: true }),
+        done,
+      ],
+    ];
+    const parts = await send(first("s-tasks"));
+    expect(parts.flatMap((part) => (part.type === "reasoning" ? [part.text] : []))).toEqual([
+      "[task] Search the repository",
+      "[task] Search the repository: found 3 files",
+      "[task] Search the repository: Grep",
+      "[task] completed: All done",
+    ]);
+  });
+
+  it("[C13] ignores stream events of a subagent", async () => {
+    await open();
+    scripts = [
+      () => [
+        init("n-1"),
+        text("subagent text", "task-1"),
+        thinking("subagent thinking", "task-1"),
+        text("main text"),
+        done,
+      ],
+    ];
+    const parts = await send(first("s-child"));
+    expect(parts.filter((part) => part.type === "text" || part.type === "reasoning")).toEqual([
+      { type: "text", text: "main text" },
+    ]);
   });
 });

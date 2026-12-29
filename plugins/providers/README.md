@@ -234,6 +234,21 @@ program runs in the approval mode of the conversation, and a write to the data o
 A preset of a deployment is judged by its rule, not by its name, and a default that nobody chose skips no question. The
 program loads its `defaultMode` in none. A mode that gets narrower while a message is answered holds for the next tool.
 
+`AskUserQuestion` reaches the person through the harness question card in every approval mode, with no separate approval
+for the tool itself. While a question is open it does not count against `timeLimit`; the answers go back to the program as
+`updatedInput` keyed by question text (labels, then custom text, joined by `", "`), and stopping the answer cancels the
+question. A delegated session, a request with no conversation or one where no surface can answer is refused with the
+message that says to proceed with best judgment, and a question that ends without an answer while the turn is alive is
+refused with the same advice.
+
+The newest message of the person reaches the program with its images as base64 `image` blocks after the text; one that is
+not a base64 data URL fails the answer with `502` naming it before anything is sent. Earlier images are never resent:
+history goes as text only. The models of Claude Code are declared `vision: true`; the models of the other CLIs stay
+`vision: false`.
+
+Subagent progress (`task_started`, `task_progress`, `task_notification`) appears as reasoning lines (`[task] ...`);
+hidden tasks (`skip_transcript`, `ambient`) stay out, and the stream events of a subagent add no text or reasoning.
+
 The setting `way` says how it is answered:
 
 - `auto` (default): one process stays open for each conversation. When it fails before anything was shown, the message is

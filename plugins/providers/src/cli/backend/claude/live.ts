@@ -43,6 +43,22 @@ const NO_USER_TO_ASK =
 /** What Claude is told when a question ended without an answer while the turn is alive. */
 const QUESTION_NOT_ANSWERED = "The question was not answered. Proceed with your best judgment.";
 
+/** The reasoning line of a task message of the program; `undefined` for other messages and hidden tasks. */
+function taskLine(message: SDKMessage): string | undefined {
+  if (message.type !== "system") return undefined;
+  const raw = message as unknown as Record<string, unknown>;
+  if (raw.skip_transcript === true || raw.ambient === true) return undefined;
+  const text = (key: string): string => (typeof raw[key] === "string" ? (raw[key] as string) : "");
+  if (raw.subtype === "task_started") return `[task] ${text("description")}`;
+  if (raw.subtype === "task_progress") {
+    return `[task] ${text("description")}: ${text("summary") || text("last_tool_name")}`;
+  }
+  if (raw.subtype === "task_notification") {
+    return `[task] ${text("status")}: ${text("summary")}`;
+  }
+  return undefined;
+}
+
 /** The Agent SDK as a conversation uses it; a test gives its own. */
 export type ClaudeSdkLoader = () => Promise<Pick<Awaited<ReturnType<typeof claudeSdk>>, "query">>;
 
@@ -265,7 +281,8 @@ async function leave(config: CliConfig, child: ChildProcess, reason: string): Pr
  * `forbids`, the `askUser` and the signal are the ones of the message being answered; a tool asked
  * after it ended is decided as for it. `AskUserQuestion` reaches the person through `askUser` in
  * every approval mode and its wait does not count against the time limit. The newest message's
- * images travel as base64 image blocks after its text. When the mode of the chat
+ * images travel as base64 image blocks after its text. The task messages of its subagents become
+ * reasoning lines, and the ones marked hidden stay out. When the mode of the chat
  * gets narrower while a message is answered, the program is put in the narrower one and the process
  * ends after the answer. A stop or the time limit of a message ends the process.
  * @class ClaudeProcess
@@ -399,6 +416,12 @@ export class ClaudeProcess implements CliConversation {
           }
           if (message.type === "system" && message.subtype === "init") {
             if (conversation) yield { type: "session", id: message.session_id };
+          } else if (message.type === "system") {
+            const line = taskLine(message);
+            if (line) {
+              answering.shown = true;
+              yield { type: "reasoning", text: line };
+            }
           } else if (message.type === "stream_event" && !message.parent_tool_use_id) {
             if (message.event.type !== "content_block_delta") continue;
             const delta = message.event.delta;
