@@ -202,6 +202,8 @@ interface Turn {
   askedItems: Set<string>;
   /** Texts to steer the running turn with once its turn id is known. */
   pendingSteers: string[];
+  /** Turn ids replaced after a mode change or a refused steer; their late events are ignored. */
+  retiredTurns: Set<string>;
   pauseLimit(): void;
   resumeLimit(): void;
   stop(reason: string): void;
@@ -286,6 +288,7 @@ export class CodexThread {
       turnFinished: false,
       askedItems: new Set(),
       pendingSteers: [],
+      retiredTurns: new Set(),
       pauseLimit: () => undefined,
       resumeLimit: () => undefined,
       stop: (reason) => {
@@ -479,11 +482,19 @@ export class CodexThread {
       }
       case "turn/started": {
         const id = text(record(params["turn"])["id"]) ?? text(params["turnId"]);
-        if (id) this.setTurnId(active, id);
+        if (id && !active.retiredTurns.has(id) && (!active.turnId || active.turnId === id)) {
+          this.setTurnId(active, id);
+        }
         return;
       }
       case "turn/completed": {
         const turn = record(params["turn"]);
+        const id = text(turn["id"]) ?? text(params["turnId"]);
+        if (id) {
+          if (active.retiredTurns.has(id)) return;
+          if (active.turnId && active.turnId !== id) return;
+          if (!active.turnId) active.turnId = id;
+        }
         const status = typeof turn["status"] === "string" ? turn["status"] : "completed";
         const message = text(record(turn["error"])["message"]) ?? active.lastError;
         if (active.grace !== undefined) {
@@ -684,7 +695,8 @@ export class CodexThread {
   /**
    * Sends the answer of an asynchronous question to the turn, or starts one in the same thread.
    * A refused `turn/steer` means the turn is over: the answer goes to the turn that replaced it,
-   * waits for the continuation after a mode change, or starts a new turn itself.
+   * waits for the continuation after a mode change, or starts a new turn itself. Late events of a
+   * retired turn are ignored, so its completion cannot close or fail the turn that replaced it.
    */
   private async deliverAnswer(active: Turn, text: string, retried = false): Promise<void> {
     if (!this.threadId || active.done || active.stopped !== undefined) return;
@@ -699,6 +711,7 @@ export class CodexThread {
         return;
       } catch {
         if (active.done || active.stopped !== undefined) return;
+        active.retiredTurns.add(steering);
         if (active.restartForMode) {
           active.pendingSteers.push(text);
           return;
@@ -712,6 +725,7 @@ export class CodexThread {
       active.pendingSteers.push(text);
       return;
     }
+    if (active.turnId) active.retiredTurns.add(active.turnId);
     active.turnFinished = false;
     active.completion = undefined;
     active.turnId = undefined;
@@ -757,6 +771,7 @@ export class CodexThread {
   private restartTurn(answering: Turn): void {
     const next = answering.nextMode;
     if (!next) return;
+    if (answering.turnId) answering.retiredTurns.add(answering.turnId);
     answering.restartForMode = false;
     answering.nextMode = undefined;
     answering.completion = undefined;
@@ -902,6 +917,7 @@ export class CodexThread {
       ...(request.conversation ? { summary: "auto" } : {}),
       ...extras,
     };
+    if (answering.turnId) answering.retiredTurns.add(answering.turnId);
     answering.completion = undefined;
     answering.turnFinished = false;
     answering.turnId = undefined;
