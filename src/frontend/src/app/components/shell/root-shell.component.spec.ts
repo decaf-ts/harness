@@ -7,7 +7,7 @@ import { provideTranslateService } from '@ngx-translate/core';
 import { DcfIMenuComponent, NgxMenuService } from '@decaf-ts/for-angular';
 import { generalSettingsValues } from '@decaf-ts/harness-core/ui';
 import { workspaceSettingsValues } from '@decaf-ts/harness-workspaces/ui';
-import { HARNESS_PREFERENCES_API, HARNESS_PROVIDERS_API, HARNESS_SHORTCUTS, HARNESS_UI_API_BASE, HarnessPreferencesService } from '@decaf-ts/harness-core/ui/common';
+import { HARNESS_PREFERENCES_API, HARNESS_PROVIDERS_API, HARNESS_SHORTCUTS, HARNESS_UI_API_BASE, HarnessPreferencesService, shellResizeBorder } from '@decaf-ts/harness-core/ui/common';
 import { WorkspaceService } from '@decaf-ts/harness-workspaces/ui/shell';
 import { DcfHarnessSidePanelTabsComponent } from '@decaf-ts/harness-side-panel/ui';
 import {
@@ -433,7 +433,7 @@ describe('RootShellComponent', () => {
       fixture.destroy();
     });
 
-    it('the handle takes the pointer on both sides of the menu edge', () => {
+    it('the handle ends on the menu edge', () => {
       const { fixture, handle } = openMenu();
       const sep = handle()!;
       pointer(sep, 'pointerdown', 240);
@@ -442,9 +442,23 @@ describe('RootShellComponent', () => {
       fixture.detectChanges();
       const wrapper = sep.closest<HTMLElement>('[data-testid="root-shell-sidebar-handle"]');
       expect(wrapper).not.toBeNull();
-      expect(wrapper!.style.left).toBe('296px');
+      expect(wrapper!.style.left).toBe('292px');
       expect(classSet(wrapper!.className)).toContain('w-2');
       expect(classSet(wrapper!.className)).toContain('fixed');
+      fixture.destroy();
+    });
+
+    it('marks the edge of the menu as the right panel marks its own', () => {
+      const { fixture, el, handle } = openMenu();
+      const sep = handle()!;
+      const wrapper = sep.closest<HTMLElement>('[data-testid="root-shell-sidebar-handle"]')!;
+      const classes = classSet(wrapper.className);
+      for (const token of shellResizeBorder.split(' ')) expect(classes, token).toContain(token);
+      expect(classes).toContain('border-r');
+      expect(classes).toContain('border-transparent');
+      const resizeHandle = el.querySelector('ngx-decaf-harness-resize-handle');
+      expect(resizeHandle).not.toBeNull();
+      expect(resizeHandle!.parentElement).toBe(wrapper);
       fixture.destroy();
     });
   });
