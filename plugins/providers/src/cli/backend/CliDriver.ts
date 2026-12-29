@@ -38,6 +38,29 @@ export interface CliConfig {
 /** What the person answered, or a rule decided, about one tool of the CLI. */
 export type CliVerdict = { allowed: true } | { allowed: false; message: string };
 
+/** One selectable option of a question the CLI asks the person. */
+export interface CliQuestionOption {
+  label: string;
+  description?: string;
+}
+
+/** One question the CLI asks the person before it goes on. */
+export interface CliQuestion {
+  question: string;
+  header?: string;
+  options?: CliQuestionOption[];
+  multiSelect?: boolean;
+}
+
+/** The answers to the questions of the CLI, keyed by the text of each question. */
+export type CliAnswers = Record<string, string>;
+
+/** Asks the person the questions of the CLI; `undefined` when nobody can answer. */
+export type CliAskUser = (
+  questions: CliQuestion[],
+  signal?: AbortSignal
+) => Promise<CliAnswers | undefined>;
+
 /** One tool the CLI wants to run. */
 export interface CliToolCall {
   id: string;
@@ -89,6 +112,8 @@ export interface CliRequest {
   currentPermission?: () => Promise<CliPermission>;
   /** Decides each tool; a driver without it allows none. */
   gate?: (call: CliToolCall) => Promise<CliVerdict>;
+  /** Asks the person the questions of the CLI; absent when nobody can answer. */
+  askUser?: CliAskUser;
   /**
    * Why a tool may not run whatever the rules of the CLI say. A driver asks it before its CLI
    * applies its own rules, which may allow a tool without the `gate`.

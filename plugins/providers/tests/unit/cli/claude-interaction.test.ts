@@ -1,0 +1,399 @@
+import { afterEach, beforeEach, describe, expect, vi } from "vitest";
+import "reflect-metadata";
+import type { ChildProcess } from "node:child_process";
+import { mkdirSync, realpathSync } from "node:fs";
+import { join } from "node:path";
+import type { LlmRequest } from "@decaf-ts/harness/llm";
+import { DEFAULT_PERMISSION_PRESETS } from "../../../../../src/backend/core/interaction/PermissionPresetService";
+import {
+  InteractionCancelledError,
+  InteractionDelegatedError,
+  QuestionUnavailableError,
+} from "../../../../../src/backend/core/interaction/errors";
+import { ClaudeDriver } from "../../../src/cli/backend/claude/ClaudeDriver";
+import type { ClaudeSdkLoader } from "../../../src/cli/backend/claude/live";
+import type { CliChunk } from "../../../src/cli/backend/CliDriver";
+import { FAKE_USAGE } from "../../../../../tests/integration/server/fixtures/fake-claude";
+import { fakePermissions, openBench, type CliBench } from "./support";
+
+/** One `query` the driver made, with the messages its process received. */
+interface Started {
+  options: Record<string, any>;
+  contents: unknown[];
+  child: ChildProcess;
+}
+/** The messages one message of the user is answered with. */
+type Script = (started: Started) => unknown[] | AsyncIterable<unknown>;
+
+/** A question as Claude sends it to `AskUserQuestion`. */
+const askQuestions = [
+  {
+    question: "Proceed with the change?",
+    header: "Confirm",
+    options: [
+      { label: "Yes", description: "Apply the change" },
+      { label: "No", description: "Leave it as it is" },
+    ],
+    multiSelect: false,
+  },
+];
+const NO_USER = "No user is available to answer questions in this session. Proceed with your best judgment.";
+const NOT_ANSWERED = "The question was not answered. Proceed with your best judgment.";
+
+const init = (id: string) => ({ type: "system", subtype: "init", session_id: id });
+const delta = (value: object, parent: string | null = null) => ({
+  type: "stream_event",
+  parent_tool_use_id: parent,
+  event: { type: "content_block_delta", delta: value },
+});
+const text = (value: string, parent: string | null = null) => delta({ type: "text_delta", text: value }, parent);
+const USAGE = { input_tokens: 1, output_tokens: 2 };
+const done = { type: "result", subtype: "success", is_error: false, result: "", usage: USAGE };
+const answers = (value = "one", session = "n-1"): Script => () => [init(session), text(value), done];
+
+const user = (content: unknown) => ({ id: "u-1", role: "user" as const, content: content as never });
+const first = (sessionId = "s-1", model = "opus"): LlmRequest => ({
+  sessionId,
+  model,
+  messages: [user("hello")],
+});
+
+describe("Claude Code questions, images and task progress", () => {
+  let bench: CliBench | undefined;
+  let cwd: string;
+  let started: Started[];
+  let scripts: Script[];
+  let preset: string;
+  let verdicts: unknown[];
+  let hookDecisions: unknown[];
+  let approvals: string[];
+  let interactionCalls: Array<{ sessionId: string; questions: unknown[]; options: any }>;
+  let interactionAnswer: (questions: unknown[], options: any) => Promise<unknown>;
+  let startWaiters: Array<() => void>;
+
+  /** A fake `query` that reads its input one message at a time, over a process that ends with it. */
+  const sdk: ClaudeSdkLoader = async () => ({
+    query: (({ prompt, options }: any) => {
+      // `cat` leaves when its input ends, as the program does.
+      const child = options.spawnClaudeCodeProcess({ command: "/bin/cat", args: [], env: options.env });
+      const call: Started = { options, contents: [], child };
+      started.push(call);
+      for (const wake of startWaiters.splice(0)) wake();
+      return Object.assign(
+        (async function* () {
+          for await (const message of prompt) {
+            call.contents.push(message.message.content);
+            yield* (scripts.shift() ?? answers())(call) as AsyncIterable<never>;
+            if (options.abortController?.signal.aborted) return;
+          }
+        })(),
+        {
+          close: () => child.stdin.end(),
+          setPermissionMode: async () => undefined,
+          usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET: async () => ({
+            ...FAKE_USAGE,
+            subscription_type: "from-the-conversation",
+          }),
+        }
+      );
+    }) as never,
+  });
+
+  const open = async (settings: Record<string, unknown> = {}) => {
+    bench = await openBench([{ label: "Claude Code", driver: new ClaudeDriver(sdk) }]);
+    bench.install();
+    cwd = join(realpathSync(bench.root), "workspace");
+    mkdirSync(cwd, { recursive: true });
+    await bench.service.save("claude", () => ({ on: true, ...settings }));
+    bench.service.conversations.lookup = (name) =>
+      ({
+        "harness-sessions": { getSession: async () => ({ workspaceId: "w-1" }) },
+        "harness-workspace-registry": { requireRoot: async () => cwd },
+        "harness-permissions": fakePermissions(() => preset),
+        "harness-sandbox-policy": {
+          resolve: () => ({ mode: DEFAULT_PERMISSION_PRESETS[preset].sandbox, workspaceRoot: cwd }),
+        },
+        "harness-approval-broker": {
+          request: async ({ call }: { call: { name: string } }) => {
+            approvals.push(call.name);
+            return false;
+          },
+        },
+        "harness-interactions": {
+          askQuestions: (sessionId: string, questions: unknown[], options: any = {}) => {
+            interactionCalls.push({ sessionId, questions, options });
+            return interactionAnswer(questions, options);
+          },
+        },
+      })[name];
+    return bench.service;
+  };
+
+  const send = async (request: LlmRequest): Promise<CliChunk[]> => {
+    const parts: CliChunk[] = [];
+    for await (const part of bench!.service.conversations.turn("claude", request)) parts.push(part);
+    return parts;
+  };
+  const said = (parts: CliChunk[]) => parts.flatMap((part) => (part.type === "text" ? [part.text] : []));
+  /** Resolves when the next process starts. */
+  const nextStart = (): Promise<void> =>
+    new Promise((resolve) => startWaiters.push(resolve));
+  const asks = (questions: unknown[] = askQuestions, extra: Record<string, unknown> = {}): Script =>
+    async function* (call: Started) {
+      verdicts.push(
+        await call.options.canUseTool(
+          "AskUserQuestion",
+          { questions, ...extra },
+          { signal: new AbortController().signal, toolUseID: "t-1" }
+        )
+      );
+      yield* [init("n-1"), text("one"), done];
+    };
+  /** Resolves once the next question reaches `harness-interactions`. */
+  const questionAsked = (): Promise<void> =>
+    new Promise((resolve) => {
+      const answer = interactionAnswer;
+      interactionAnswer = (...args) => {
+        resolve();
+        return answer(...args);
+      };
+    });
+
+  beforeEach(() => {
+    started = [];
+    scripts = [];
+    preset = "workspace-write";
+    verdicts = [];
+    hookDecisions = [];
+    approvals = [];
+    interactionCalls = [];
+    interactionAnswer = async () => ({ answers: [{ selected: ["Yes"] }] });
+    startWaiters = [];
+  });
+  afterEach(async () => {
+    vi.useRealTimers();
+    await bench?.close();
+    bench = undefined;
+  });
+
+  it("[C1] AskUserQuestion creates one question interaction with its fields", async () => {
+    await open();
+    scripts = [asks(askQuestions)];
+    await send(first());
+    expect(interactionCalls).toHaveLength(1);
+    expect(interactionCalls[0].sessionId).toBe("s-1");
+    expect(interactionCalls[0].questions).toEqual([
+      {
+        question: "Proceed with the change?",
+        header: "Confirm",
+        options: [
+          { label: "Yes", description: "Apply the change" },
+          { label: "No", description: "Leave it as it is" },
+        ],
+        multiSelect: false,
+      },
+    ]);
+  });
+
+  it("[C2] allows the tool with answers keyed by question text", async () => {
+    await open();
+    const questions = [
+      {
+        question: "Pick two",
+        header: "Two",
+        options: [
+          { label: "A", description: "first" },
+          { label: "B", description: "second" },
+        ],
+        multiSelect: true,
+      },
+      {
+        question: "Custom only",
+        header: "One",
+        options: [{ label: "A", description: "an option" }],
+        multiSelect: false,
+      },
+      {
+        question: "Mixed",
+        header: "Mix",
+        options: [
+          { label: "A", description: "an option" },
+          { label: "B", description: "another" },
+        ],
+        multiSelect: true,
+      },
+    ];
+    interactionAnswer = async () => ({
+      answers: [
+        { selected: ["A", "B"] },
+        { selected: [], custom: "x" },
+        { selected: ["A"], custom: "typed" },
+      ],
+    });
+    scripts = [asks(questions)];
+    await send(first());
+    expect(verdicts).toEqual([
+      {
+        behavior: "allow",
+        updatedInput: {
+          questions,
+          answers: { "Pick two": "A, B", "Custom only": "x", Mixed: "A, typed" },
+        },
+      },
+    ]);
+  });
+
+  it("[C3] denies when nobody can answer", async () => {
+    await open();
+    for (const failure of [
+      new InteractionDelegatedError("delegated"),
+      new QuestionUnavailableError("nobody"),
+    ]) {
+      interactionCalls.length = 0;
+      verdicts.length = 0;
+      interactionAnswer = () => Promise.reject(failure);
+      scripts = [asks()];
+      await send(first(`s-${failure.name}`));
+      expect(interactionCalls).toHaveLength(1);
+      expect(verdicts[0]).toEqual({ behavior: "deny", message: NO_USER });
+    }
+    // A request without a conversation has no one to ask either.
+    interactionCalls.length = 0;
+    verdicts.length = 0;
+    scripts = [asks()];
+    await send({ messages: [user("hello")] });
+    expect(interactionCalls).toEqual([]);
+    expect(verdicts[0]).toEqual({ behavior: "deny", message: NO_USER });
+  });
+
+  it("[C4] stopping the answer with a question open cancels the interaction", async () => {
+    await open();
+    let cancelled = false;
+    let seen: AbortSignal | undefined;
+    interactionAnswer = (_questions, options) =>
+      new Promise((_resolve, reject) => {
+        seen = options.signal;
+        options.signal?.addEventListener(
+          "abort",
+          () => {
+            cancelled = true;
+            reject(new InteractionCancelledError("the request was stopped", "aborted"));
+          },
+          { once: true }
+        );
+      });
+    scripts = [asks()];
+    const asked = questionAsked();
+    const abort = new AbortController();
+    const settled = send({ ...first("s-stop"), signal: abort.signal }).then(
+      (parts) => ({ parts }),
+      (error: unknown) => ({ error })
+    );
+    await asked;
+    expect(interactionCalls).toHaveLength(1);
+    abort.abort();
+    const outcome = await settled;
+    expect(cancelled).toBe(true);
+    expect(seen?.aborted).toBe(true);
+    expect(outcome).toMatchObject({
+      error: { stopped: true, message: expect.stringContaining("it was stopped") },
+    });
+  });
+
+  it("[C5] pauses the time limit while a question is open", async () => {
+    await open({ timeLimit: 1 });
+    vi.useFakeTimers({
+      toFake: [
+        "setTimeout",
+        "clearTimeout",
+        "setInterval",
+        "clearInterval",
+        "process.hrtime",
+        "captureStackTrace",
+        "requestAnimationFrame",
+        "cancelAnimationFrame",
+        "requestIdleCallback",
+        "cancelIdleCallback",
+        "performance",
+        "Date",
+      ],
+    });
+    let release!: (value: unknown) => void;
+    interactionAnswer = () => new Promise((resolve) => (release = resolve));
+    const asked = questionAsked();
+    scripts = [asks()];
+    const pending = send(first("s-paused")).then(
+      (parts) => ({ parts }),
+      (error: unknown) => ({ error })
+    );
+    await asked;
+    expect(interactionCalls).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    release({ answers: [{ selected: ["Yes"] }] });
+    const outcome = await pending;
+    expect(outcome).toHaveProperty("parts");
+    expect(said((outcome as { parts: CliChunk[] }).parts)).toEqual(["one"]);
+
+    // Without a question the time limit stops the answer.
+    scripts = [
+      async function* (call: Started) {
+        yield init("n-1");
+        await new Promise<void>((resolve) => {
+          const { signal } = call.options.abortController;
+          if (signal.aborted) resolve();
+          else signal.addEventListener("abort", () => resolve(), { once: true });
+        });
+      } as Script,
+    ];
+    const begun = nextStart();
+    const slow = send(first("s-slow")).then(
+      (parts) => ({ parts }),
+      (error: unknown) => ({ error })
+    );
+    await begun;
+    await vi.advanceTimersByTimeAsync(61_000);
+    const stopped = await slow;
+    expect(stopped).toMatchObject({
+      error: { stopped: true, message: expect.stringContaining("time limit of 1 minutes") },
+    });
+  });
+
+  it("[C6] reaches the person in every approval mode without an approval", async () => {
+    await open();
+    for (const mode of ["ask", "workspace-write", "auto", "danger-full-access"]) {
+      preset = mode;
+      interactionCalls.length = 0;
+      verdicts.length = 0;
+      hookDecisions.length = 0;
+      scripts = [
+        (async function* (call: Started) {
+          const hook = call.options.hooks.PreToolUse[0].hooks[0];
+          hookDecisions.push(
+            await hook({
+              hook_event_name: "PreToolUse",
+              tool_name: "AskUserQuestion",
+              tool_input: { questions: askQuestions },
+              tool_use_id: "t-1",
+            })
+          );
+          yield* (await asks()(call)) as never;
+        }) as Script,
+      ];
+      await send(first(`s-${mode}`));
+      expect([mode, interactionCalls.length]).toEqual([mode, 1]);
+      expect([mode, verdicts[0]]).toEqual([mode, expect.objectContaining({ behavior: "allow" })]);
+      expect([mode, (hookDecisions[0] as any)?.hookSpecificOutput?.permissionDecision]).toEqual([mode, "ask"]);
+    }
+    expect(approvals).toEqual([]);
+  });
+
+  it("[C7] denies a question that ended without an answer while the answer is alive", async () => {
+    await open();
+    interactionAnswer = () =>
+      Promise.reject(new InteractionCancelledError("the question was cancelled", "cancelled"));
+    scripts = [asks()];
+    const parts = await send(first());
+    expect(verdicts[0]).toEqual({ behavior: "deny", message: NOT_ANSWERED });
+    expect(said(parts)).toEqual(["one"]);
+  });
+});

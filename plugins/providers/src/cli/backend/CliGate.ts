@@ -1,6 +1,12 @@
 import { isAbsolute } from "node:path";
 import type { LlmCore } from "@decaf-ts/harness/llm";
-import type { CliToolCall, CliVerdict } from "./CliDriver";
+import type {
+  CliAnswers,
+  CliAskUser,
+  CliQuestion,
+  CliToolCall,
+  CliVerdict,
+} from "./CliDriver";
 import { cliPermission, type CliPermission, type CliPresetRule } from "./permission";
 
 /** Longest command shown in the reason of an approval. */
@@ -22,6 +28,13 @@ interface GateServices {
   };
   "harness-approval-broker": {
     request(request: object): Promise<boolean | { approved: boolean }>;
+  };
+  "harness-interactions": {
+    askQuestions(
+      sessionId: string,
+      questions: unknown[],
+      options?: { signal?: AbortSignal }
+    ): Promise<{ answers: Array<{ selected?: string[]; custom?: string }> }>;
   };
 }
 
@@ -53,6 +66,34 @@ export interface CliGate {
   gate(call: CliToolCall): Promise<CliVerdict>;
   /** Why a tool may not run whatever the rules of the CLI say; `undefined` when they may decide. */
   forbids(call: CliToolCall): Promise<string | undefined>;
+  /** Asks the person a question of the CLI; `undefined` when nobody can answer. */
+  askUser: CliAskUser;
+}
+
+/** The answer of one question as the program reads it: the labels, then the custom text, joined by ", ". */
+function answerText(answer: { selected?: string[]; custom?: string } | undefined): string {
+  const parts = Array.isArray(answer?.selected) ? [...answer.selected] : [];
+  const custom = answer?.custom;
+  if (typeof custom === "string" && custom.length > 0) parts.push(custom);
+  return parts.join(", ");
+}
+
+/** The names of a failure raised across the plugin boundary, where its class is not imported. */
+function failureNames(error: unknown): string[] {
+  const known = error as { constructor?: { name?: unknown }; name?: unknown } | null;
+  return [known?.constructor?.name, known?.name].filter(
+    (name): name is string => typeof name === "string" && name.length > 0 && name !== "Error"
+  );
+}
+
+/** Whether the failure says no person can be asked from this session. */
+export function questionUnavailable(error: unknown): boolean {
+  return failureNames(error).some(
+    (name) =>
+      name === "InteractionDelegatedError" ||
+      name === "UserQuestionError" ||
+      name === "QuestionUnavailableError"
+  );
 }
 
 /** Waits for an answer until the CLI stops waiting for it. */
@@ -72,7 +113,10 @@ function untilStopped<T>(answer: Promise<T>, signal?: AbortSignal): Promise<T> {
  * in every mode, without asking. Full access allows the rest; the other modes deny all the data of
  * the server, its home included. In the other modes a tool that only reads passes
  * and every other one that reaches the gate is asked to the person: which ones reach it is the mode of
- * the program. A doubt denies or asks, never allows: a service that does not answer denies.
+ * the program. A doubt denies or asks, never allows: a service that does not answer denies. The
+ * questions of the CLI are asked through `harness-interactions` here too: `askUser` encodes each
+ * answer as the program reads it (labels, then custom text, joined by ", ") and answers `undefined`
+ * when the session is delegated or no surface can answer.
  * @param {CliGateOptions} options - the conversation.
  * @return {CliGate} the gate.
  * @function createCliGate
@@ -140,8 +184,36 @@ export function createCliGate(options: CliGateOptions): CliGate {
     return deny(`${call.name} was refused: the path no longer leads to the place that was approved`);
   };
 
+  /** Asks the harness the questions of the CLI; a delegated session or one with no surface is nobody. */
+  const askUser: CliAskUser = async (questions: CliQuestion[], signal?: AbortSignal) => {
+    let interactions: GateServices["harness-interactions"] | undefined;
+    try {
+      interactions = service("harness-interactions");
+    } catch {
+      interactions = undefined;
+    }
+    if (!interactions?.askQuestions) return undefined;
+    try {
+      const result = await interactions.askQuestions(
+        sessionId,
+        questions,
+        signal ? { signal } : {}
+      );
+      const answers = Array.isArray(result?.answers) ? result.answers : [];
+      const keyed: CliAnswers = {};
+      questions.forEach((question, index) => {
+        keyed[question.question] = answerText(answers[index]);
+      });
+      return keyed;
+    } catch (error: unknown) {
+      if (questionUnavailable(error)) return undefined;
+      throw error;
+    }
+  };
+
   return {
     permission,
+    askUser,
 
     async gate(call) {
       try {

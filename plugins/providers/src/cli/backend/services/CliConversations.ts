@@ -182,7 +182,7 @@ export class CliConversations {
       // Resumed only when the CLI gave the last answer the conversation has.
       const resume =
         use.session && (use.session.answerHash ?? "") === mark ? use.session.nativeId : undefined;
-      const { gate, forbids, permission } = createCliGate({
+      const { gate, forbids, permission, askUser } = createCliGate({
         sessionId,
         cwd,
         core: this.host.deps.llmCore,
@@ -212,6 +212,7 @@ export class CliConversations {
           shown = true;
           return gate(call);
         },
+        askUser,
         forbids: (call) => {
           shown = true;
           return forbids(call);
