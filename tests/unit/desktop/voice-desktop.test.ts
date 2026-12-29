@@ -35,6 +35,12 @@ describe("voice desktop settings", () => {
     resetVoiceServices();
   });
 
+  it("the built orb page copy matches the plugin page", () => {
+    const source = readFileSync(join(ROOT, "plugins/voice/src/desktop/orb.html"), "utf8");
+    const copy = readFileSync(join(ROOT, "src/frontend/src/assets/desktop/orb.html"), "utf8");
+    expect(copy).toBe(source);
+  });
+
   it("the desktop fields have defaults and limits", async () => {
     const service = new VoiceSettingsService();
     service.attachSecrets(new FakeSecrets() as never);
