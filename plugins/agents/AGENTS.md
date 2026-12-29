@@ -37,7 +37,7 @@ settings row of agent limits. Layout and rules: skills `harness-plugin` and `har
   trailing contextual arguments and `logCtx`.
 - `src/ui/`: the agent screens, compiled from source and left out of the `tsc` build. `plugin.ts`
   (`AgentsPlugin`) declares the settings section `agents.settings` with the layout
-  `layout/AgentsTabsLayoutModel.ts` (three tabs: Agents, Team, Limits), its texts
+  `layout/AgentsTabsLayoutModel.ts` (four tabs: Agents, Team, Instructions, Limits), its texts
   (`i18n/{en,pt}.json`, under `agents.*`) and the settings model `AgentsSettings` for the Limits
   tab; `shell.ts` is the light entry (`@decaf-ts/harness-agents/ui/shell`), `public-api.ts` the
   full one (`@decaf-ts/harness-agents/ui`). The team-run screen is also mounted by the
@@ -55,7 +55,9 @@ settings row of agent limits. Layout and rules: skills `harness-plugin` and `har
   failed state), `AgentsTeamLayoutModel` (tab Teams, same skeleton: heading with "Run without a
   team" and "New team", the list on the left, the team on the right, the New team window),
   `AgentsLimitsModel` (tab Limits: the cards "Team run", "Test" and "Tasks of a team" through
-  `DcfHarnessSettingsGroupComponent` with `AgentsSettingsHandler`; no required mark on the fields)
+  `DcfHarnessSettingsGroupComponent` with `AgentsSettingsHandler`; no required mark on the fields),
+  `AgentsInstructionsModel` (tab Instructions: one card "How each one behaves" with the three
+  instructions of `AgentsSettings`, each with its default text restored by `restoreValue`)
   and `AgentsTabsLayoutModel`.
 - `src/ui/components/`: `list` (agents grouped by department, initials, name and state with its dot,
   search, keyboard tabs, states), `pane` (header with its notices: save error, action error and the
@@ -77,7 +79,9 @@ settings row of agent limits. Layout and rules: skills `harness-plugin` and `har
   one, from `helpers/tree.ts`: nodes with the model, `Main, {model}` or `With team instructions`,
   arrow keys in tree order), the add row, the chosen place with its facts from `resolveHierarchy`
   matched by node id, its name and instructions always open, and the team details saved by its
-  button; `new-team.component` is the window, default size, with "Create an agent first." when there
+  button, with the rules of the team, the review criteria, no limit of rounds, the lead check and
+  the seven phases with their instructions and skills, the chosen phase never sent on its own);
+  `new-team.component` is the window, default size, with "Create an agent first." when there
   is none; deletion uses `ngx-decaf-harness-settings-delete-dialog`, discarding uses
   `DcfHarnessConfirmService`; `DcfHarnessAgentsTeamsService` (root) holds the one state of list and
   pane), and `run` (team-run screen: `run.component` draws the title line with the team name or the
@@ -94,10 +98,13 @@ settings row of agent limits. Layout and rules: skills `harness-plugin` and `har
   (`DcfHarnessConfirmService`, from `@decaf-ts/harness-core/ui/common`) on Escape, the mask or the
   close button when something changed; focus starts in the first field and returns to the opener.
 - `src/ui/services/teams.service.ts` (`DcfHarnessAgentsTeamsService`, root injector): the teams,
-  the selected one with its resolved tree, the metadata and rules drafts, the chosen place and its
-  drafts; it creates, saves, deletes and reorders through `AGENTS_TRANSPORT`, keeps the 422 issues
-  and resolves the tree again after every change. A cleared rule, number or place rule is sent as
-  `null`, and a field not changed is not sent; the dirty guards cover the rules. `src/ui/services/agents.service.ts` (`DcfHarnessAgentsService`, root injector): the list, the
+  the selected one with its resolved tree, the metadata, rules, criteria, unlimited review, lead
+  check and phases drafts, the chosen place and its drafts; it creates, saves, deletes and
+  reorders through `AGENTS_TRANSPORT`, keeps the 422 issues
+  and resolves the tree again after every change. A cleared rule, number, text, `false` or empty
+  set of phases is sent as `null`, and a field not changed is not sent; the dirty guards cover the
+  rules and the phases; `ensureLoaded` also reads the skill catalogue for the skills of a phase.
+  `src/ui/services/agents.service.ts` (`DcfHarnessAgentsService`, root injector): the list, the
   selection, the provider catalogue of the application (`HARNESS_PROVIDERS_API`), the tool roster
   and skill catalogue of the windows and the saves through `DcfHarnessSettingsSaveQueueService`,
   one key for each agent (`agent:<id>`), so a save made for one agent lands in it. A refused
@@ -117,8 +124,8 @@ settings row of agent limits. Layout and rules: skills `harness-plugin` and `har
 - Texts in `i18n/{en,pt}.json` use single braces `{name}` for interpolation.
 - `src/ui/handlers/`: `AgentsHeadingHandler` (the New agent button), `AgentsTeamHeadingHandler`
   ("Run without a team" and "New team") and `AgentsSettingsHandler` (`HarnessSettingsHandler` for the
-  Limits cards: numbers converted by the numeric table with blank ones left out, a switch to `true`
-  or `false`, and the other choices sent as text).
+  Limits and Instructions cards: numbers converted by the numeric table with blank ones left out, a
+  switch to `true` or `false`, and the other choices, templates included, sent as text).
 - `src/ui` never imports `src/backend`, and `src/shared` imports neither. The UI uses
   `@decaf-ts/harness-core/ui/shell`, `@decaf-ts/harness-core/ui/common`,
   `@decaf-ts/harness-core/ui`, `@decaf-ts/harness/shared` and `@decaf-ts/for-angular`.

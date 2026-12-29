@@ -14,7 +14,11 @@
     "tabs": {
       "agents": "Agents",
       "team": "Teams",
+      "instructions": "Instructions",
       "limits": "Limits"
+    },
+    "instructions": {
+      "card": "How each one behaves"
     },
     "new": "New agent",
     "empty": "No agents yet",
@@ -178,13 +182,29 @@
           "team": "Anyone of its team"
         }
       },
+      "checkMinutes": {
+        "label": "Minutes between two checks",
+        "help": "How often the program looks at the running tasks and says on the card which one is silent. It stops nothing and costs no tokens."
+      },
       "stallMinutes": {
         "label": "Minutes without activity",
         "help": "After this time a task that shows no activity is stopped and tried again."
       },
       "protectedBranches": {
         "label": "Protected branches",
-        "help": "Only you approve a merge into them. Separate the names with commas."
+        "help": "Only you approve a merge into them. Separate the names with commas; * stands for any text."
+      },
+      "leadInstructions": {
+        "label": "The lead",
+        "help": "Who divides the work. The program always adds after it: what the lead may not do, when it rests and when it is woken, its agents, the phases, the rules of the team and the protected branches."
+      },
+      "workerInstructions": {
+        "label": "Who works",
+        "help": "An agent on a task. The program always adds after it: to do only its task, not to touch branches, how to end the report, the phases, the rules of the team and the protected branches."
+      },
+      "reviewerInstructions": {
+        "label": "Who reviews",
+        "help": "The program always adds after it: that it only reads, the criteria, the change and how to write the verdict."
       }
     },
     "use": {
@@ -362,7 +382,38 @@
         "rounds": "Review rounds",
         "atOnce": "Tasks at once",
         "default": "Default: {n}",
-        "text": "Rules for every agent of the team"
+        "text": "Rules for every agent of the team",
+        "unlimited": "No limit of rounds",
+        "leadCheck": "The lead looks at the progress",
+        "leadCheckHelp": "It is woken only when an agent left a new note. Each time costs a turn of the lead.",
+        "leadCheckOff": "Only when the work ends or needs it",
+        "leadCheckEvery": "Every {n} minutes",
+        "criteria": "Criteria of the review",
+        "criteriaHelp": "The reviewer reads them after the criteria of each task."
+      },
+      "phases": {
+        "title": "Phases",
+        "about": "What you add here is told to who does that part. They are instructions, not steps that the program runs.",
+        "choose": "Phase",
+        "filled": "{name} (has instructions)",
+        "name": {
+          "interview": "Interview",
+          "plan": "Plan",
+          "research": "Research",
+          "execute": "Execute",
+          "verify": "Verify",
+          "repair": "Repair",
+          "review": "Review"
+        },
+        "who": {
+          "lead": "Heard by the lead.",
+          "divides": "Heard by the lead and by each agent with others under it.",
+          "works": "Heard by every agent on a task.",
+          "reviews": "Heard by the reviewer."
+        },
+        "instructions": "Instructions of this phase",
+        "skills": "Skills of this phase",
+        "skillsHelp": "These agents may load them in the work of the team, also when their own list does not have them."
       },
       "place": {
         "reviewer": "Reviewer of this agent",

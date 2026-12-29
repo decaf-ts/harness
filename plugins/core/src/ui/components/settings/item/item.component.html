@@ -30,5 +30,19 @@
       <ngx-decaf-renderer [definition]="definition" [session]="session()" />
     }
     <ng-content />
+    @if (restoreValue()) {
+      <div class="flex justify-end">
+        <ngx-decaf-button
+          type="button"
+          fill="outline"
+          size="small"
+          data-testid="settings-item-restore"
+          [disabled]="atDefault() || faded()"
+          (clickEvent)="restore()"
+        >
+          {{ "settings.item.restore" | translate }}
+        </ngx-decaf-button>
+      </div>
+    }
   </div>
 </div>

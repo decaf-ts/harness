@@ -24,6 +24,7 @@ export { buildDelegationTree, contentText, entryForEvent, entryFromFrame, entryF
 export type { AgenticDelegationNode, AgenticFlatDelegation, AgenticTranscriptEntry, AgenticTranscriptKind } from "./helpers/run";
 export { layoutAgentHierarchy, layoutAgentHierarchyNodes } from "./helpers/tree";
 export type { AgentHierarchyEditGraphLayout, AgentHierarchyEditGraphNode, AgentHierarchyGraphLayout, AgentHierarchyGraphNode } from "./helpers/tree";
+export { AgentsInstructionsModel } from "./layout/AgentsInstructionsModel";
 export { AgentsLayoutModel } from "./layout/AgentsLayoutModel";
 export { AgentsLimitsModel } from "./layout/AgentsLimitsModel";
 export { AgentsTeamLayoutModel } from "./layout/AgentsTeamLayoutModel";

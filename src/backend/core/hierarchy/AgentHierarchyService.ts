@@ -9,7 +9,15 @@ import {
 import { NotFoundError } from "@decaf-ts/db-decorators";
 import { HarnessError } from "../../../shared/errors";
 import { AgentProfileService } from "../studio/AgentProfileService";
-import type { AgentRuntime } from "../../../shared/agents";
+import {
+  TEAM_PHASES,
+  TEAM_ROLE_PHASES,
+  type AgentRuntime,
+  type TeamPhase,
+  type TeamPhaseName,
+  type TeamPhases,
+  type TeamPosition,
+} from "../../../shared/agents";
 import { AgentHierarchy, AgentHierarchyNode } from "./models";
 import {
   HierarchyError,
@@ -47,10 +55,17 @@ const MAX_OWNER = 120;
 const MAX_LABEL = 160;
 const MAX_INSTRUCTIONS = 20000;
 const MAX_RULES = 20000;
+const MAX_REVIEW_CRITERIA = 20000;
 const MIN_REVIEW_ROUNDS = 0;
 const MAX_REVIEW_ROUNDS = 5;
 const MIN_TASKS_AT_ONCE = 1;
 const MAX_TASKS_AT_ONCE = 12;
+const MIN_LEAD_CHECK_MINUTES = 5;
+const MAX_LEAD_CHECK_MINUTES = 240;
+const MAX_PHASE_INSTRUCTIONS = 20000;
+const MAX_PHASE_SKILLS = 20;
+const PHASE_SKILL = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const PHASE_KEYS = ["instructions", "skills"] as const;
 
 const APPROVE_SUBTASKS = ["reviewer", "person"] as const;
 const APPROVE_MAIN = ["person", "reviewer"] as const;
@@ -139,6 +154,90 @@ function optionalRangedNumber(
     );
   }
   return value;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * @description Validate the phases a team adds to its work
+ * @summary The whole object of the phases, never one phase: a plain object whose names are
+ * the phases of {@link TEAM_PHASES}, each holding only `instructions` (at most 20,000
+ * characters, trimmed) and `skills` (at most 20 kebab-case names, repeated ones once). A
+ * phase with neither goes away; no phase left answers `undefined`.
+ * @param {unknown} value - the value offered for `phases`.
+ * @param {string} [field] - the field name a refusal gives; `phases` by default.
+ * @return {TeamPhases|undefined} the phases to store, or `undefined` when none says anything.
+ * @throws {HierarchyError} `400` naming the refused field.
+ * @function parsePhases
+ * @category Hierarchy
+ * @memberOf module:harness/core/hierarchy
+ */
+export function parsePhases(
+  value: unknown,
+  field = "phases"
+): TeamPhases | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (!isRecord(value)) {
+    throw new HierarchyError(`${field} must be an object`);
+  }
+  const phases: TeamPhases = {};
+  for (const [name, raw] of Object.entries(value)) {
+    if (!(TEAM_PHASES as readonly string[]).includes(name)) {
+      throw new HierarchyError(
+        `${field}.${name} must be one of ${TEAM_PHASES.join(", ")}`
+      );
+    }
+    if (!isRecord(raw)) {
+      throw new HierarchyError(`${field}.${name} must be an object`);
+    }
+    for (const key of Object.keys(raw)) {
+      if (!(PHASE_KEYS as readonly string[]).includes(key)) {
+        throw new HierarchyError(`${field}.${name}.${key} is not a known key`);
+      }
+    }
+    let instructions: string | undefined;
+    if (raw.instructions !== undefined && raw.instructions !== null) {
+      if (typeof raw.instructions !== "string") {
+        throw new HierarchyError(
+          `${field}.${name}.instructions must be a string`
+        );
+      }
+      const trimmed = raw.instructions.trim();
+      if (trimmed.length > MAX_PHASE_INSTRUCTIONS) {
+        throw new HierarchyError(
+          `${field}.${name}.instructions must be at most ${MAX_PHASE_INSTRUCTIONS} characters`
+        );
+      }
+      if (trimmed.length) instructions = trimmed;
+    }
+    const skills: string[] = [];
+    if (raw.skills !== undefined && raw.skills !== null) {
+      if (!Array.isArray(raw.skills)) {
+        throw new HierarchyError(`${field}.${name}.skills must be a list`);
+      }
+      if (raw.skills.length > MAX_PHASE_SKILLS) {
+        throw new HierarchyError(
+          `${field}.${name}.skills must contain at most ${MAX_PHASE_SKILLS} names`
+        );
+      }
+      for (const skill of raw.skills) {
+        if (typeof skill !== "string" || !PHASE_SKILL.test(skill)) {
+          throw new HierarchyError(
+            `${field}.${name}.skills must be kebab-case names`
+          );
+        }
+        if (!skills.includes(skill)) skills.push(skill);
+      }
+    }
+    if (!instructions && !skills.length) continue;
+    const phase: TeamPhase = {};
+    if (instructions) phase.instructions = instructions;
+    if (skills.length) phase.skills = skills;
+    phases[name as TeamPhaseName] = phase;
+  }
+  return Object.keys(phases).length ? phases : undefined;
 }
 
 function compareSiblings(
@@ -1044,7 +1143,11 @@ export class AgentHierarchyService extends Service {
         nodes.get(agentId)?.onFailure ?? "requester",
       approveSubtasks: resolved.approveSubtasks ?? "reviewer",
       approveMain: resolved.approveMain ?? "person",
-      reviewRounds: resolved.reviewRounds ?? defaults.reviewRounds,
+      reviewRounds: resolved.unlimitedReview
+        ? Number.POSITIVE_INFINITY
+        : resolved.reviewRounds ?? defaults.reviewRounds,
+      reviewCriteria: resolved.reviewCriteria ?? "",
+      leadCheckMinutes: resolved.leadCheckMinutes,
       tasksAtOnce: resolved.tasksAtOnce ?? defaults.tasksAtOnce,
       delivery: resolved.delivery ?? "merge",
       rules: resolved.rules ?? "",
@@ -1062,6 +1165,34 @@ export class AgentHierarchyService extends Service {
       above: (agentId) => parentOf.get(agentId),
       members: () => [...nodes.keys()],
       instructionsOf: (agentId) => nodes.get(agentId)?.instructions,
+      positionOf: (agentId) => {
+        if (agentId === resolved.root.agentProfileId) return "lead";
+        if (nodes.has(agentId) && (childrenOf.get(agentId)?.length ?? 0) > 0) {
+          return "middle";
+        }
+        return "worker";
+      },
+      phasesOf: (position: TeamPosition) => {
+        const phases = resolved.phases ?? {};
+        const out: Array<{
+          name: TeamPhaseName;
+          instructions?: string;
+          skills: string[];
+        }> = [];
+        for (const name of TEAM_ROLE_PHASES[position] ?? []) {
+          const phase = phases[name];
+          if (!phase) continue;
+          const instructions = phase.instructions?.trim();
+          const skills = phase.skills ?? [];
+          if (!instructions && !skills.length) continue;
+          out.push({
+            name,
+            ...(instructions ? { instructions } : {}),
+            skills: [...skills],
+          });
+        }
+        return out;
+      },
     };
   }
 
@@ -1076,6 +1207,10 @@ export class AgentHierarchyService extends Service {
     tasksAtOnce?: number;
     delivery?: "merge" | "pull-request";
     rules?: string;
+    reviewCriteria?: string;
+    unlimitedReview?: boolean;
+    phases?: TeamPhases;
+    leadCheckMinutes?: number;
   }> {
     const reviewerAgentId = optionalText(
       source.reviewerAgentId,
@@ -1089,6 +1224,13 @@ export class AgentHierarchyService extends Service {
         undefined,
         ...args
       );
+    }
+    let unlimitedReview: boolean | undefined;
+    if (source.unlimitedReview !== undefined && source.unlimitedReview !== null) {
+      if (typeof source.unlimitedReview !== "boolean") {
+        throw new HierarchyError("unlimitedReview must be true or false");
+      }
+      unlimitedReview = source.unlimitedReview ? true : undefined;
     }
     return {
       reviewerAgentId,
@@ -1112,6 +1254,19 @@ export class AgentHierarchyService extends Service {
       ),
       delivery: optionalChoice(source.delivery, "delivery", DELIVERY),
       rules: optionalText(source.rules, "rules", MAX_RULES),
+      reviewCriteria: optionalText(
+        source.reviewCriteria,
+        "reviewCriteria",
+        MAX_REVIEW_CRITERIA
+      ),
+      unlimitedReview,
+      phases: parsePhases(source.phases, "phases"),
+      leadCheckMinutes: optionalRangedNumber(
+        source.leadCheckMinutes,
+        "leadCheckMinutes",
+        MIN_LEAD_CHECK_MINUTES,
+        MAX_LEAD_CHECK_MINUTES
+      ),
     };
   }
 
@@ -1127,6 +1282,10 @@ export class AgentHierarchyService extends Service {
     tasksAtOnce?: number;
     delivery?: "merge" | "pull-request";
     rules?: string;
+    reviewCriteria?: string;
+    unlimitedReview?: boolean;
+    phases?: TeamPhases;
+    leadCheckMinutes?: number;
   }> {
     let reviewerAgentId = hierarchy.reviewerAgentId;
     if (patch.reviewerAgentId === null) {
@@ -1158,7 +1317,7 @@ export class AgentHierarchyService extends Service {
       return optionalChoice(value, field, values);
     };
     const number = (
-      field: "reviewRounds" | "tasksAtOnce",
+      field: "reviewRounds" | "tasksAtOnce" | "leadCheckMinutes",
       min: number,
       max: number
     ): number | undefined => {
@@ -1167,6 +1326,22 @@ export class AgentHierarchyService extends Service {
       if (value === null) return undefined;
       return optionalRangedNumber(value, field, min, max);
     };
+    let unlimitedReview: boolean | undefined = hierarchy.unlimitedReview;
+    if (patch.unlimitedReview !== undefined) {
+      if (patch.unlimitedReview === null) {
+        unlimitedReview = undefined;
+      } else if (typeof patch.unlimitedReview !== "boolean") {
+        throw new HierarchyError("unlimitedReview must be true or false");
+      } else {
+        unlimitedReview = patch.unlimitedReview ? true : undefined;
+      }
+    }
+    const phases =
+      patch.phases === undefined
+        ? hierarchy.phases
+        : patch.phases === null
+          ? undefined
+          : parsePhases(patch.phases, "phases");
     return {
       reviewerAgentId,
       approveSubtasks: choice("approveSubtasks", APPROVE_SUBTASKS),
@@ -1180,6 +1355,23 @@ export class AgentHierarchyService extends Service {
           : patch.rules === null
             ? undefined
             : optionalText(patch.rules, "rules", MAX_RULES),
+      reviewCriteria:
+        patch.reviewCriteria === undefined
+          ? hierarchy.reviewCriteria
+          : patch.reviewCriteria === null
+            ? undefined
+            : optionalText(
+                patch.reviewCriteria,
+                "reviewCriteria",
+                MAX_REVIEW_CRITERIA
+              ),
+      unlimitedReview,
+      phases,
+      leadCheckMinutes: number(
+        "leadCheckMinutes",
+        MIN_LEAD_CHECK_MINUTES,
+        MAX_LEAD_CHECK_MINUTES
+      ),
     };
   }
 
@@ -1538,6 +1730,10 @@ export class AgentHierarchyService extends Service {
       tasksAtOnce: hierarchy.tasksAtOnce ?? undefined,
       delivery: hierarchy.delivery ?? undefined,
       rules: hierarchy.rules ?? undefined,
+      reviewCriteria: hierarchy.reviewCriteria ?? undefined,
+      unlimitedReview: hierarchy.unlimitedReview ?? undefined,
+      phases: hierarchy.phases ?? undefined,
+      leadCheckMinutes: hierarchy.leadCheckMinutes ?? undefined,
       root: await build(tree.root),
     };
   }
@@ -1564,6 +1760,10 @@ export class AgentHierarchyService extends Service {
       tasksAtOnce: hierarchy.tasksAtOnce ?? undefined,
       delivery: hierarchy.delivery ?? undefined,
       rules: hierarchy.rules ?? undefined,
+      reviewCriteria: hierarchy.reviewCriteria ?? undefined,
+      unlimitedReview: hierarchy.unlimitedReview ?? undefined,
+      phases: hierarchy.phases ?? undefined,
+      leadCheckMinutes: hierarchy.leadCheckMinutes ?? undefined,
       revision: hierarchy.revision,
       nodeCount: nodes.length,
       createdAt: hierarchy.createdAt,

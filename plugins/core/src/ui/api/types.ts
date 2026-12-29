@@ -6,6 +6,7 @@
  * Task/board/project/workspace contracts come first; workflow and agent
  * profile contracts follow with their palette and validation metadata.
  */
+import type { TeamPhases } from "@decaf-ts/harness/shared";
 
 /**
  * @description Ordered list of every task status used by the harness board.
@@ -1702,7 +1703,8 @@ export interface AgentHierarchyNodeView {
 /**
  * @description Serialised agent hierarchy returned by the API.
  * @summary `nodes` is the stable pre-order list the studio tree editor renders;
- * `nodeCount` is the persisted node count.
+ * `nodeCount` is the persisted node count. `reviewCriteria`, `unlimitedReview`,
+ * `phases` and `leadCheckMinutes` are answered only when stored.
  * @interface AgentHierarchyView
  * @category Harness UI
  * @memberOf module:harness-core/ui/api
@@ -1723,6 +1725,10 @@ export interface AgentHierarchyView {
   tasksAtOnce?: number;
   delivery?: "merge" | "pull-request";
   rules?: string;
+  reviewCriteria?: string;
+  unlimitedReview?: boolean;
+  phases?: TeamPhases;
+  leadCheckMinutes?: number;
   revision: number;
   nodeCount: number;
   createdAt: number;
@@ -1769,6 +1775,10 @@ export interface CreateAgentHierarchyRequest {
   tasksAtOnce?: number;
   delivery?: "merge" | "pull-request";
   rules?: string;
+  reviewCriteria?: string;
+  unlimitedReview?: boolean;
+  phases?: TeamPhases;
+  leadCheckMinutes?: number;
   nodes?: AgentHierarchyNodeInput[];
 }
 
@@ -1793,6 +1803,10 @@ export interface UpdateAgentHierarchyRequest {
   tasksAtOnce?: number | null;
   delivery?: "merge" | "pull-request" | null;
   rules?: string | null;
+  reviewCriteria?: string | null;
+  unlimitedReview?: boolean | null;
+  phases?: TeamPhases | null;
+  leadCheckMinutes?: number | null;
 }
 
 /**
@@ -1899,5 +1913,9 @@ export interface ResolvedAgentHierarchy {
   tasksAtOnce?: number;
   delivery?: "merge" | "pull-request";
   rules?: string;
+  reviewCriteria?: string;
+  unlimitedReview?: boolean;
+  phases?: TeamPhases;
+  leadCheckMinutes?: number;
   root: ResolvedAgentHierarchyNode;
 }

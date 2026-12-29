@@ -1,3 +1,9 @@
+import type {
+  TeamPhaseName,
+  TeamPhases,
+  TeamPosition,
+} from "../../../shared/agents";
+
 /**
  * @description One agent reference supplied while creating a hierarchy.
  * @summary `parentAgentProfileId` is omitted for the root node (the root is
@@ -24,7 +30,8 @@ export interface AgentHierarchyNodeInput {
  * @summary The root node is implicit: it is created from `rootAgentId` at depth
  * 0. `nodes` optionally adds descendants in parent-before-child order. Depth and
  * node ceilings default to the service defaults and are clamped to the hard
- * limits; `namespace`/`ownerId` scope the tree.
+ * limits; `namespace`/`ownerId` scope the tree. `phases` is the whole object of
+ * the phases the team adds to its work.
  * @interface CreateAgentHierarchyRequest
  * @category Hierarchy
  * @memberOf module:harness/core/hierarchy
@@ -44,6 +51,10 @@ export interface CreateAgentHierarchyRequest {
   tasksAtOnce?: number;
   delivery?: "merge" | "pull-request";
   rules?: string;
+  reviewCriteria?: string;
+  unlimitedReview?: boolean;
+  phases?: TeamPhases;
+  leadCheckMinutes?: number;
   nodes?: AgentHierarchyNodeInput[];
 }
 
@@ -52,7 +63,8 @@ export interface CreateAgentHierarchyRequest {
  * optional.
  * @summary Changing `rootAgentId` re-points the existing root node to the new
  * agent profile and is rejected if the tree would then be invalid. Lowering
- * `maxDepth`/`maxNodes` below the current tree is rejected.
+ * `maxDepth`/`maxNodes` below the current tree is rejected. `phases` is the
+ * whole object, never one phase; `null` clears any of the new fields.
  * @interface UpdateAgentHierarchyRequest
  * @category Hierarchy
  * @memberOf module:harness/core/hierarchy
@@ -72,6 +84,10 @@ export interface UpdateAgentHierarchyRequest {
   tasksAtOnce?: number | null;
   delivery?: "merge" | "pull-request" | null;
   rules?: string | null;
+  reviewCriteria?: string | null;
+  unlimitedReview?: boolean | null;
+  phases?: TeamPhases | null;
+  leadCheckMinutes?: number | null;
 }
 
 /**
@@ -120,6 +136,10 @@ export interface AgentHierarchyView {
   tasksAtOnce?: number;
   delivery?: "merge" | "pull-request";
   rules?: string;
+  reviewCriteria?: string;
+  unlimitedReview?: boolean;
+  phases?: TeamPhases;
+  leadCheckMinutes?: number;
   revision: number;
   nodeCount: number;
   createdAt: number;
@@ -232,6 +252,10 @@ export interface ResolvedAgentHierarchy {
   tasksAtOnce?: number;
   delivery?: "merge" | "pull-request";
   rules?: string;
+  reviewCriteria?: string;
+  unlimitedReview?: boolean;
+  phases?: TeamPhases;
+  leadCheckMinutes?: number;
   root: ResolvedAgentHierarchyNode;
 }
 
@@ -239,10 +263,11 @@ export interface ResolvedAgentHierarchy {
  * @description The rules of a team, as they apply to each agent of its tree.
  * @summary What the flow of a task reads: who reviews a place, who is told when
  * it fails, how approvals and delivery work, how many review rounds and tasks at
- * once it allows, and the rules every agent of the team receives. An absent
- * stored field is answered with its default, so a team stored before the rules
- * existed behaves as one with the defaults. The one place that says what holds:
- * the rules of a place win over the rules of the team.
+ * once it allows, the criteria of the review, how often the lead looks at the
+ * progress, the phases of each position and the rules every agent of the team
+ * receives. An absent stored field is answered with its default, so a team stored
+ * before the rules existed behaves as one with the defaults. The one place that
+ * says what holds: the rules of a place win over the rules of the team.
  * @interface TeamRules
  * @category Hierarchy
  * @memberOf module:harness/core/hierarchy
@@ -255,7 +280,10 @@ export interface TeamRules {
   onFailureOf(agentId: string): "requester" | "person";
   approveSubtasks: "reviewer" | "person";
   approveMain: "person" | "reviewer";
+  /** `Infinity` when the review has no limit. */
   reviewRounds: number;
+  reviewCriteria: string;
+  leadCheckMinutes?: number;
   tasksAtOnce: number;
   delivery: "merge" | "pull-request";
   rules: string;
@@ -266,4 +294,10 @@ export interface TeamRules {
   /** Every agent of the team. */
   members(): string[];
   instructionsOf(agentId: string): string | undefined;
+  /** `lead` for the main agent; `middle` with agents under it; else `worker`. */
+  positionOf(agentId: string): "lead" | "middle" | "worker";
+  /** The phases of a position that say something, in the order of `TEAM_ROLE_PHASES`. */
+  phasesOf(
+    position: TeamPosition
+  ): { name: TeamPhaseName; instructions?: string; skills: string[] }[];
 }

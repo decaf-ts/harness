@@ -98,6 +98,11 @@ Without this block the section does not show. The server reads it when it starts
 | Every settings item | looks disabled (muted label, the library's fade on a disabled control; no opacity on text), done by the item; only the switch row does not (`usableWhileOff`) |
 | The injector of the plugin | is destroyed; the texts stay |
 
+- A text field with a default gives `restoreValue: <default text>` in its `@uielement` props:
+  `ngx-decaf-harness-settings-item` draws a Restore default button (`settings.item.restore`) under the
+  control, off at the default and while the plugin is off; the server stores the empty text for a
+  blank or default value and both sides read the default from the same constant.
+
 The injector: a service of a panel is a plain `@Injectable()` in `providers`, so it dies with the plugin. The settings section is drawn **outside** that injector, so a service the section injects is `@Injectable({ providedIn: "root" })` (`DcfHarnessProvidersService`): it cannot use `providers` of the plugin and must hold nothing that has to die with it. What the rest of the application asks a plugin (the chat asks providers) is a token provided in `app.config.ts` (`provideHarnessProviders()`).
 
 No plugin section is written by hand in the registry. `above`, `below`, tabs and groups exist only there: a plugin that needs them uses a layout. The General section is declared by its plugins (`GENERAL_SECTION` of `core`, `WORKSPACE_SECTION` of `workspaces`, `FILES_SECTION` of `files`), and so is the tab a plugin adds to the page of another (`WEBHOOK_SECTION` of `webhook` on the Git page), because the contract has no tabs, no groups and no group in the section of another plugin; the registry only puts them together. The providers page is a layout with tabs of its own: another plugin adds one with a `@panel` in the slot `settings.providers.tab` (skill `harness-plugin`, "The slots that exist today").

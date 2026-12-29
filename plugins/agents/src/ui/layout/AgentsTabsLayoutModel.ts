@@ -6,12 +6,13 @@ import { model, type ModelArg } from "@decaf-ts/decorator-validation";
 import { uilayout } from "@decaf-ts/ui-decorators";
 import { DcfHarnessSettingsTabsComponent } from "@decaf-ts/harness-core/ui";
 import { HarnessLayoutModel, uislot } from "@decaf-ts/harness-core/ui/slots";
+import { AgentsInstructionsModel } from "./AgentsInstructionsModel";
 import { AgentsLayoutModel } from "./AgentsLayoutModel";
 import { AgentsLimitsModel } from "./AgentsLimitsModel";
 import { AgentsTeamLayoutModel } from "./AgentsTeamLayoutModel";
 
 /**
- * @description Agents section: `main` the tabs: agents, team and limits
+ * @description Agents section: `main` the tabs: agents, team, instructions and limits
  * @class AgentsTabsLayoutModel
  * @extends HarnessLayoutModel
  */
@@ -31,6 +32,7 @@ export class AgentsTabsLayoutModel extends HarnessLayoutModel {
     tabs: [
       { title: "agents.tabs.agents", layout: AgentsLayoutModel },
       { title: "agents.tabs.team", layout: AgentsTeamLayoutModel },
+      { title: "agents.tabs.instructions", layout: AgentsInstructionsModel },
       { title: "agents.tabs.limits", layout: AgentsLimitsModel },
     ],
   })

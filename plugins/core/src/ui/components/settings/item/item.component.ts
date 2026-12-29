@@ -27,6 +27,7 @@ import { EMPTY } from "rxjs";
 import type { FormControl } from "@angular/forms";
 import {
   AngularEngineKeys,
+  DcfButtonComponent,
   DcfRendererComponent,
   DcfTranslatePipe,
   Dynamic,
@@ -58,7 +59,7 @@ const CONTROL = '[role="combobox"], input:not([type="hidden"]), select, textarea
 @Component({
   selector: "ngx-decaf-harness-settings-item",
   standalone: true,
-  imports: [DcfRendererComponent, DcfTranslatePipe],
+  imports: [DcfButtonComponent, DcfRendererComponent, DcfTranslatePipe],
   templateUrl: "./item.component.html",
   styleUrl: "./item.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -135,6 +136,8 @@ export class DcfHarnessSettingsItemComponent implements IDecafComponent {
   readonly maxlength = input<number>();
   readonly pattern = input<string>();
   readonly rows = input<number>();
+  /** Default text of the field: a button under the control restores it; absent, no button is drawn. */
+  readonly restoreValue = input<string | undefined>();
 
   /**
    * Options of the input, through `parseSelectOptions`, with their texts in the current language. A
@@ -218,6 +221,14 @@ export class DcfHarnessSettingsItemComponent implements IDecafComponent {
   protected readonly faded = computed(() => this.off() && !this.usableWhileOff());
   /** What the control was last told. */
   private offNow = false;
+  /** Present value of the form control, as text, following its changes. */
+  private readonly controlValue = signal("");
+  /** Whether the control already holds the default text, after trimming both. */
+  protected readonly atDefault = computed(() => {
+    const restore = this.restoreValue();
+    if (restore === undefined) return true;
+    return this.controlValue().trim() === restore.trim();
+  });
 
   protected readonly labelId = computed(() => `${this.uid()}-label`);
   protected readonly helperId = computed(() => `${this.uid()}-helper`);
@@ -233,6 +244,16 @@ export class DcfHarnessSettingsItemComponent implements IDecafComponent {
           isDark
         )
       );
+    });
+    // Follows the value of the form control so the restore button knows when it is at the default.
+    effect((onCleanup) => {
+      const control = this.formControl();
+      if (!control) return;
+      this.controlValue.set(this.asText(control.value));
+      const subscription = control.valueChanges.subscribe((value) =>
+        this.controlValue.set(this.asText(value))
+      );
+      onCleanup(() => subscription.unsubscribe());
     });
     // After every render: the control is mounted later than the row, and the library writes its own
     // `aria-describedby` again when the error state changes.
@@ -271,6 +292,25 @@ export class DcfHarnessSettingsItemComponent implements IDecafComponent {
     const control = this.formControl();
     if (off) control?.disable({ emitEvent: false });
     else control?.enable({ emitEvent: false });
+  }
+
+  /** Value of a form control as text; absent and null read as the empty text. */
+  private asText(value: unknown): string {
+    return value === undefined || value === null ? "" : String(value);
+  }
+
+  /**
+   * Puts the default text back in the control and tells the form a value is ready: it sets the
+   * control and dispatches `change` on the native field, which is how the settings form commits.
+   */
+  protected restore(): void {
+    const value = this.restoreValue();
+    const control = this.formControl();
+    if (value === undefined || !control || this.faded()) return;
+    control.setValue(value);
+    const field =
+      this.controlElement().nativeElement.querySelector<HTMLElement>(CONTROL);
+    field?.dispatchEvent(new Event("change", { bubbles: true }));
   }
 
   /** Ties the visible label and helper to the control. */

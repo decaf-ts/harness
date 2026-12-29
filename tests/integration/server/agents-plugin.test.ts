@@ -4,9 +4,14 @@
  * call each route, and the settings that reach the next team run and the next test.
  */
 import "reflect-metadata";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import {
+  DEFAULT_LEAD_INSTRUCTIONS,
+  DEFAULT_REVIEWER_INSTRUCTIONS,
+  DEFAULT_WORKER_INSTRUCTIONS,
+} from "../../../src/shared/agents";
 import { removeDir } from "../../unit/core/tools/support";
 import {
   postJson,
@@ -33,12 +38,16 @@ const DEFAULTS = {
   maxOutputTokens: 1_024,
   tasksAtOnce: 3,
   reviewRounds: 2,
+  checkMinutes: 5,
   stallMinutes: 20,
   testCalls: 30,
   testSpend: 5,
   worktrees: true,
   talk: "under",
   protectedBranches: "main, master",
+  leadInstructions: DEFAULT_LEAD_INSTRUCTIONS,
+  workerInstructions: DEFAULT_WORKER_INSTRUCTIONS,
+  reviewerInstructions: DEFAULT_REVIEWER_INSTRUCTIONS,
 };
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-agents-ws-"));
@@ -64,14 +73,14 @@ interface Json {
 
 let boots = 0;
 
-async function boot(options: { enabledPlugins?: string[]; data?: boolean } = {}): Promise<{
+async function boot(options: { enabledPlugins?: string[]; data?: boolean; root?: string } = {}): Promise<{
   server: Awaited<ReturnType<typeof bootHarnessFromLib>>;
   base: string;
 }> {
   boots += 1;
   const server = await bootHarnessFromLib({
     persistence: options.data
-      ? ({ adapter: "fs", alias: "harness-agents-plugin", root: dataRoot } as never)
+      ? ({ adapter: "fs", alias: "harness-agents-plugin", root: options.root ?? dataRoot } as never)
       : { adapter: "ram", alias: `agents-plugin-${boots}-${Date.now()}` },
     port: 0,
     host: "127.0.0.1",
@@ -109,6 +118,15 @@ async function createAgent(base: string, body: Record<string, unknown>): Promise
   return created.body;
 }
 
+/** The row as the filesystem store keeps it, not what the service answers. */
+function storedRow(root: string, table: string): Record<string, any> | undefined {
+  const files = (readdirSync(root, { recursive: true }) as string[]).filter(
+    (path) => path.includes(table) && path.endsWith(".json") && !path.includes("indexes")
+  );
+  if (!files.length) return undefined;
+  return JSON.parse(readFileSync(join(root, files[0]), "utf8")).record;
+}
+
 afterAll(async () => {
   await removeDir(workspaceRoot);
   await removeDir(harnessHome);
@@ -118,6 +136,43 @@ afterAll(async () => {
 });
 
 describe("harness server integration: the agents plugin", () => {
+  it("the instructions answer their default, and restoring it stores nothing", async () => {
+    const root = mkdtempSync(join(tmpdir(), "harness-agents-instructions-"));
+    const { server, base } = await boot({ data: true, root });
+    try {
+      const read = await call(base, "GET", "/agents/settings");
+      expect(read.status, read.text).toBe(200);
+      expect(read.body.leadInstructions).toBe(DEFAULT_LEAD_INSTRUCTIONS);
+      expect(read.body.workerInstructions).toBe(DEFAULT_WORKER_INSTRUCTIONS);
+      expect(read.body.reviewerInstructions).toBe(DEFAULT_REVIEWER_INSTRUCTIONS);
+
+      const saved = await call(base, "PUT", "/agents/settings", {
+        leadInstructions: DEFAULT_LEAD_INSTRUCTIONS,
+        workerInstructions: "Custom worker text.",
+        reviewerInstructions: `  ${DEFAULT_REVIEWER_INSTRUCTIONS}  `,
+      });
+      expect(saved.status, saved.text).toBe(200);
+      expect(saved.body.leadInstructions).toBe(DEFAULT_LEAD_INSTRUCTIONS);
+      expect(saved.body.workerInstructions).toBe("Custom worker text.");
+      expect(saved.body.reviewerInstructions).toBe(DEFAULT_REVIEWER_INSTRUCTIONS);
+      const stored = storedRow(root, "harness_agents_settings");
+      expect(stored).toBeDefined();
+      expect(stored?.leadInstructions ?? "").toBe("");
+      expect(stored?.reviewerInstructions ?? "").toBe("");
+      expect(stored?.workerInstructions).toBe("Custom worker text.");
+
+      const blank = await call(base, "PUT", "/agents/settings", {
+        workerInstructions: "   ",
+      });
+      expect(blank.status, blank.text).toBe(200);
+      expect(blank.body.workerInstructions).toBe(DEFAULT_WORKER_INSTRUCTIONS);
+      expect(storedRow(root, "harness_agents_settings")?.workerInstructions ?? "").toBe("");
+    } finally {
+      await close(server);
+      await removeDir(root);
+    }
+  });
+
   it("C32 the plugin is never off", async () => {
     const cases: Array<{ name: string; env?: string; enabledPlugins?: string[] }> = [
       { name: "new name in disabled", env: AGENTS },
@@ -554,6 +609,58 @@ describe("harness server integration: the agents plugin", () => {
         reviewRounds: 4,
         tasksAtOnce: 7,
       });
+    } finally {
+      await close(server);
+    }
+  });
+
+  it("the two times are two settings", async () => {
+    const { server, base } = await boot();
+    try {
+      const saved = await call(base, "PUT", "/agents/settings", {
+        checkMinutes: 12,
+        stallMinutes: 40,
+      });
+      expect(saved.status, saved.text).toBe(200);
+      expect(saved.body).toMatchObject({ checkMinutes: 12, stallMinutes: 40 });
+
+      const checkOnly = await call(base, "PUT", "/agents/settings", { checkMinutes: 7 });
+      expect(checkOnly.status, checkOnly.text).toBe(200);
+      expect(checkOnly.body).toMatchObject({ checkMinutes: 7, stallMinutes: 40 });
+
+      const stallOnly = await call(base, "PUT", "/agents/settings", { stallMinutes: 90 });
+      expect(stallOnly.status, stallOnly.text).toBe(200);
+      expect(stallOnly.body).toMatchObject({ checkMinutes: 7, stallMinutes: 90 });
+
+      for (const value of [0, 61]) {
+        const refused = await call(base, "PUT", "/agents/settings", { checkMinutes: value });
+        expect(refused.status, `${value}: ${refused.text}`).toBe(400);
+        expect(refused.text).toContain("checkMinutes");
+      }
+    } finally {
+      await close(server);
+    }
+  });
+
+  it("a text above the limit is refused with its name", async () => {
+    const { server, base } = await boot();
+    try {
+      for (const field of [
+        "leadInstructions",
+        "workerInstructions",
+        "reviewerInstructions",
+      ]) {
+        const refused = await call(base, "PUT", "/agents/settings", {
+          [field]: "x".repeat(20_001),
+        });
+        expect(refused.status, `${field}: ${refused.text}`).toBe(400);
+        expect(refused.text).toContain(field);
+      }
+      const saved = await call(base, "PUT", "/agents/settings", {
+        leadInstructions: "x".repeat(20_000),
+      });
+      expect(saved.status, saved.text).toBe(200);
+      expect(saved.body.leadInstructions).toBe("x".repeat(20_000));
     } finally {
       await close(server);
     }

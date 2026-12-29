@@ -14,7 +14,11 @@
     "tabs": {
       "agents": "Agentes",
       "team": "Times",
+      "instructions": "Instruções",
       "limits": "Limites"
+    },
+    "instructions": {
+      "card": "Como cada um se comporta"
     },
     "new": "Novo agente",
     "empty": "Nenhum agente ainda",
@@ -178,13 +182,29 @@
           "team": "Qualquer um da equipe"
         }
       },
+      "checkMinutes": {
+        "label": "Minutos entre duas verificações",
+        "help": "De quanto em quanto tempo o programa olha as tarefas em curso e diz no cartão qual está parada. Não para nada e não gasta tokens."
+      },
       "stallMinutes": {
         "label": "Minutos sem atividade",
         "help": "Depois deste tempo, uma tarefa sem atividade é parada e tentada de novo."
       },
       "protectedBranches": {
         "label": "Branches protegidas",
-        "help": "Só você aprova um merge nelas. Separe os nomes com vírgulas."
+        "help": "Só você aprova um merge nelas. Separe os nomes com vírgulas; * vale por qualquer texto."
+      },
+      "leadInstructions": {
+        "label": "O líder",
+        "help": "Quem divide o trabalho. O programa sempre acrescenta depois: o que o líder não pode fazer, quando descansa e quando é acordado, os seus agentes, as fases, as regras da equipe e as branches protegidas."
+      },
+      "workerInstructions": {
+        "label": "Quem trabalha",
+        "help": "Um agente numa tarefa. O programa sempre acrescenta depois: fazer só a sua tarefa, não mexer em branches, como terminar o relatório, as fases, as regras da equipe e as branches protegidas."
+      },
+      "reviewerInstructions": {
+        "label": "Quem revisa",
+        "help": "O programa sempre acrescenta depois: que só lê, os critérios, a mudança e como escrever o veredito."
       }
     },
     "use": {
@@ -362,7 +382,38 @@
         "rounds": "Rodadas de revisão",
         "atOnce": "Tarefas ao mesmo tempo",
         "default": "Padrão: {n}",
-        "text": "Regras para todos os agentes da equipe"
+        "text": "Regras para todos os agentes da equipe",
+        "unlimited": "Sem limite de rodadas",
+        "leadCheck": "O líder olha o andamento",
+        "leadCheckHelp": "Só é acordado quando um agente deixou uma nota nova. Cada vez gasta um turno do líder.",
+        "leadCheckOff": "Só quando o trabalho termina ou precisa dele",
+        "leadCheckEvery": "A cada {n} minutos",
+        "criteria": "Critérios da revisão",
+        "criteriaHelp": "O revisor lê depois dos critérios de cada tarefa."
+      },
+      "phases": {
+        "title": "Fases",
+        "about": "O que você acrescenta aqui é dito a quem faz aquela parte. São instruções, não passos que o programa executa.",
+        "choose": "Fase",
+        "filled": "{name} (tem instruções)",
+        "name": {
+          "interview": "Entrevista",
+          "plan": "Planejamento",
+          "research": "Pesquisa",
+          "execute": "Execução",
+          "verify": "Verificação",
+          "repair": "Correção",
+          "review": "Revisão"
+        },
+        "who": {
+          "lead": "Quem ouve: o líder.",
+          "divides": "Quem ouve: o líder e cada agente com outros abaixo dele.",
+          "works": "Quem ouve: todo agente numa tarefa.",
+          "reviews": "Quem ouve: o revisor."
+        },
+        "instructions": "Instruções desta fase",
+        "skills": "Skills desta fase",
+        "skillsHelp": "Estes agentes podem carregá-las no trabalho da equipe, mesmo que a lista deles não as tenha."
       },
       "place": {
         "reviewer": "Revisor deste agente",

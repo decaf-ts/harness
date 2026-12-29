@@ -1,9 +1,11 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Service } from "@decaf-ts/core";
+import { Adapter, Repository, Service } from "@decaf-ts/core";
+import { Injectables } from "@decaf-ts/injectable-decorators";
+import { HarnessFilesystemAdapter } from "../../../../src/backend/core/persistence/HarnessFilesystemAdapter";
 import type { EventBus } from "../../../../src/backend/core/events/EventBus";
 import type { LlmSelector } from "../../../../src/backend/core/llm/LlmSelector";
 import type { MockLlmService } from "../../../../src/backend/core/llm/MockLlmService";
@@ -13,6 +15,7 @@ import type {
 } from "../../../../src/backend/core/llm/LlmService";
 import type { AgenticRunView } from "../../../../src/backend/core/agentic/types";
 import type { AgentProfileView } from "../../../../src/backend/core/studio/types";
+import type { AgentProfileService } from "../../../../src/backend/core/studio/AgentProfileService";
 import type {
   AgentHierarchyView,
   ResolvedAgentHierarchy,
@@ -1240,5 +1243,354 @@ describe("persisted agent hierarchies drive studio runs (mock LLM, RAM persisten
     expect(rules.reviewerOf(beta.id)).toBeUndefined();
     expect(rules.reviewerOf(alpha.id)).toBe(beta.id);
     expect(rules.reviewerOf(root.id)).toBe(beta.id);
+  });
+
+  it("keeps the phases of a team, and refuses a wrong one by its name", async () => {
+    const view = await createHierarchy({
+      name: "Phases team",
+      rootAgentId: root.id,
+      namespace: `phases-${randomUUID()}`,
+      reviewCriteria: "Check the tests.",
+      unlimitedReview: true,
+      leadCheckMinutes: 15,
+      phases: {
+        plan: {
+          instructions: "  Split by file.  ",
+          skills: ["code-review", "code-review", "git"],
+        },
+        execute: { instructions: "   " },
+        review: { skills: ["review-tools"] },
+      },
+    });
+    expect(view.reviewCriteria).toBe("Check the tests.");
+    expect(view.unlimitedReview).toBe(true);
+    expect(view.leadCheckMinutes).toBe(15);
+    expect(view.phases).toEqual({
+      plan: { instructions: "Split by file.", skills: ["code-review", "git"] },
+      review: { skills: ["review-tools"] },
+    });
+    const fetched = await request<AgentHierarchyView>(
+      `${baseUrl}/hierarchies/${encodeURIComponent(view.id)}`
+    );
+    expect(fetched.status).toBe(200);
+    expect(fetched.body.phases).toEqual(view.phases);
+    expect(fetched.body.reviewCriteria).toBe("Check the tests.");
+    expect(fetched.body.unlimitedReview).toBe(true);
+    expect(fetched.body.leadCheckMinutes).toBe(15);
+
+    const wrongName = await postJson(`${baseUrl}/hierarchies`, {
+      name: "Wrong phase",
+      rootAgentId: root.id,
+      namespace: `wrong-phase-${randomUUID()}`,
+      phases: { deploy: { instructions: "x" } },
+    });
+    expect(wrongName.status).toBe(400);
+    expect(wrongName.text).toContain("phases.deploy");
+
+    const wrongKey = await patchJson(
+      `${baseUrl}/hierarchies/${encodeURIComponent(view.id)}`,
+      { phases: { plan: { prompt: "not allowed" } } }
+    );
+    expect(wrongKey.status).toBe(400);
+    expect(wrongKey.text).toContain("phases.plan.prompt");
+
+    const tooManySkills = await patchJson(
+      `${baseUrl}/hierarchies/${encodeURIComponent(view.id)}`,
+      {
+        phases: {
+          plan: {
+            skills: Array.from({ length: 21 }, (_, index) => `skill-${index}`),
+          },
+        },
+      }
+    );
+    expect(tooManySkills.status).toBe(400);
+    expect(tooManySkills.text).toContain("phases.plan.skills");
+
+    const wrongSkill = await patchJson(
+      `${baseUrl}/hierarchies/${encodeURIComponent(view.id)}`,
+      { phases: { plan: { skills: ["Not Kebab"] } } }
+    );
+    expect(wrongSkill.status).toBe(400);
+    expect(wrongSkill.text).toContain("phases.plan.skills");
+
+    const empty = await patchJson<AgentHierarchyView>(
+      `${baseUrl}/hierarchies/${encodeURIComponent(view.id)}`,
+      { phases: { plan: { instructions: "   " } } }
+    );
+    expect(empty.status).toBe(200);
+    expect(empty.body.phases).toBeUndefined();
+
+    const badMinutes = await patchJson(
+      `${baseUrl}/hierarchies/${encodeURIComponent(view.id)}`,
+      { leadCheckMinutes: 4 }
+    );
+    expect(badMinutes.status).toBe(400);
+    expect(badMinutes.text).toContain("leadCheckMinutes");
+  });
+
+  it("no limit of rounds is a choice, and absent is the default", async () => {
+    const unlimited = await createHierarchy({
+      name: "No limit",
+      rootAgentId: root.id,
+      namespace: `unlimited-${randomUUID()}`,
+      reviewRounds: 2,
+      unlimitedReview: true,
+    });
+    expect(unlimited.unlimitedReview).toBe(true);
+    expect((await hierarchyService().rulesOf(unlimited.id)).reviewRounds).toBe(
+      Number.POSITIVE_INFINITY
+    );
+
+    const absent = await createHierarchy({
+      name: "Absent limit",
+      rootAgentId: root.id,
+      namespace: `absent-limit-${randomUUID()}`,
+    });
+    expect(absent.unlimitedReview).toBeUndefined();
+    expect(absent.reviewRounds).toBeUndefined();
+    expect(absent.reviewCriteria).toBeUndefined();
+    expect(absent.phases).toBeUndefined();
+    expect(absent.leadCheckMinutes).toBeUndefined();
+    const defaults = await hierarchyService().rulesOf(absent.id);
+    expect(defaults.reviewRounds).toBe(2);
+    expect(defaults.reviewCriteria).toBe("");
+    expect(defaults.leadCheckMinutes).toBeUndefined();
+
+    const limited = await patchJson<AgentHierarchyView>(
+      `${baseUrl}/hierarchies/${encodeURIComponent(absent.id)}`,
+      { reviewRounds: 0, reviewCriteria: "Cite the line." }
+    );
+    expect(limited.status).toBe(200);
+    expect(limited.body.reviewRounds).toBe(0);
+    const rules = await hierarchyService().rulesOf(absent.id);
+    expect(rules.reviewRounds).toBe(0);
+    expect(rules.reviewCriteria).toBe("Cite the line.");
+
+    const off = await patchJson<AgentHierarchyView>(
+      `${baseUrl}/hierarchies/${encodeURIComponent(absent.id)}`,
+      { unlimitedReview: false }
+    );
+    expect(off.status).toBe(200);
+    expect(off.body.unlimitedReview).toBeUndefined();
+    expect((await hierarchyService().rulesOf(absent.id)).reviewRounds).toBe(0);
+
+    const on = await patchJson<AgentHierarchyView>(
+      `${baseUrl}/hierarchies/${encodeURIComponent(absent.id)}`,
+      { unlimitedReview: true }
+    );
+    expect(on.status).toBe(200);
+    expect(on.body.unlimitedReview).toBe(true);
+    expect((await hierarchyService().rulesOf(absent.id)).reviewRounds).toBe(
+      Number.POSITIVE_INFINITY
+    );
+    const cleared = await patchJson<AgentHierarchyView>(
+      `${baseUrl}/hierarchies/${encodeURIComponent(absent.id)}`,
+      { unlimitedReview: null }
+    );
+    expect(cleared.status).toBe(200);
+    expect(cleared.body.unlimitedReview).toBeUndefined();
+    expect((await hierarchyService().rulesOf(absent.id)).reviewRounds).toBe(0);
+  });
+
+  it("each position has its phases", async () => {
+    const view = await createHierarchy({
+      name: "Phases by position",
+      rootAgentId: root.id,
+      namespace: `positions-${randomUUID()}`,
+      phases: {
+        interview: { instructions: "Ask the person." },
+        plan: { instructions: "Plan it." },
+        research: { instructions: "Read the code.", skills: ["code-review"] },
+        execute: { instructions: "Do the work." },
+        verify: { instructions: "Run the tests." },
+        repair: { instructions: "Fix it." },
+        review: { instructions: "Judge it." },
+      },
+      nodes: [
+        { agentProfileId: alpha.id, parentAgentProfileId: root.id },
+        { agentProfileId: beta.id, parentAgentProfileId: alpha.id },
+        { agentProfileId: gamma.id, parentAgentProfileId: root.id },
+      ],
+    });
+    const rules = await hierarchyService().rulesOf(view.id);
+    expect(rules.positionOf(root.id)).toBe("lead");
+    expect(rules.positionOf(alpha.id)).toBe("middle");
+    expect(rules.positionOf(beta.id)).toBe("worker");
+    expect(rules.positionOf(gamma.id)).toBe("worker");
+    expect(rules.positionOf(randomUUID())).toBe("worker");
+
+    expect(rules.phasesOf("lead").map((phase) => phase.name)).toEqual([
+      "interview",
+      "plan",
+      "research",
+    ]);
+    expect(rules.phasesOf("middle").map((phase) => phase.name)).toEqual([
+      "plan",
+      "research",
+      "execute",
+      "verify",
+      "repair",
+    ]);
+    expect(rules.phasesOf("worker").map((phase) => phase.name)).toEqual([
+      "execute",
+      "verify",
+      "repair",
+    ]);
+    expect(rules.phasesOf("reviewer").map((phase) => phase.name)).toEqual([
+      "review",
+    ]);
+    expect(rules.phasesOf("worker")[0]).toEqual({
+      name: "execute",
+      instructions: "Do the work.",
+      skills: [],
+    });
+    expect(rules.phasesOf("middle")[1]).toEqual({
+      name: "research",
+      instructions: "Read the code.",
+      skills: ["code-review"],
+    });
+  });
+
+  it("an agent that reviews a team is not deleted", async () => {
+    const reviewer = await createProfile(
+      createProfileBody("Team reviewer", "REVIEWER_PERSONA: reviews the team.")
+    );
+    const placeReviewer = await createProfile(
+      createProfileBody("Place reviewer", "PLACE_PERSONA: reviews one place.")
+    );
+    const free = await createProfile(
+      createProfileBody("Free agent", "FREE_PERSONA: no team uses it.")
+    );
+    const teamReviewer = await createHierarchy({
+      name: "Reviewed team",
+      rootAgentId: root.id,
+      namespace: `reviewer-team-${randomUUID()}`,
+      reviewerAgentId: reviewer.id,
+      nodes: [{ agentProfileId: alpha.id, parentAgentProfileId: root.id }],
+    });
+    const refusedTeam = await request(`${baseUrl}/agents/${encodeURIComponent(reviewer.id)}`, {
+      method: "DELETE",
+    });
+    expect(refusedTeam.status).toBe(409);
+    expect(refusedTeam.text).toContain(teamReviewer.name);
+
+    const placeTeam = await createHierarchy({
+      name: "Reviewed place",
+      rootAgentId: root.id,
+      namespace: `reviewer-place-${randomUUID()}`,
+      nodes: [
+        {
+          agentProfileId: beta.id,
+          parentAgentProfileId: root.id,
+          reviewerAgentId: placeReviewer.id,
+        },
+      ],
+    });
+    const refusedPlace = await request(
+      `${baseUrl}/agents/${encodeURIComponent(placeReviewer.id)}`,
+      { method: "DELETE" }
+    );
+    expect(refusedPlace.status).toBe(409);
+    expect(refusedPlace.text).toContain(placeTeam.name);
+
+    const removed = await request(`${baseUrl}/agents/${encodeURIComponent(free.id)}`, {
+      method: "DELETE",
+    });
+    expect(removed.status).toBe(200);
+  });
+
+  it("the new fields are the same after the store is opened again", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "harness-hierarchy-files-"));
+    const alias = `hierarchy-files-${randomUUID()}`;
+    const previous = Adapter.current?.alias;
+    const reset = (): void => {
+      const registry = Injectables.getRegistry() as unknown as {
+        cache: Record<symbol, { instance?: unknown }>;
+      };
+      for (const key of ["harness-agent-hierarchies", "harness-agent-profiles"]) {
+        const entry = registry.cache[Symbol.for(key)];
+        if (entry) entry.instance = undefined;
+      }
+      const repositories = (Repository as unknown as { _cache: Record<string, unknown> })
+        ._cache;
+      for (const key of Object.keys(repositories ?? {})) {
+        if (
+          [
+            "harness_agent_hierarchies",
+            "harness_agent_hierarchy_nodes",
+            "harness_agent_profiles",
+            "harness_agent_profile_versions",
+          ].some((prefix) => key.startsWith(prefix))
+        ) {
+          delete repositories[key];
+        }
+      }
+    };
+    const open = async (): Promise<HarnessFilesystemAdapter> => {
+      const adapter = new HarnessFilesystemAdapter(
+        { user: "harness", rootDir: dir, watch: false },
+        alias
+      );
+      await adapter.initialize();
+      Adapter.setCurrent(alias);
+      reset();
+      return adapter;
+    };
+    const close = async (adapter: HarnessFilesystemAdapter): Promise<void> => {
+      await adapter.shutdown();
+      Adapter.unregister(alias);
+      reset();
+    };
+    try {
+      const first = await open();
+      const profiles = Service.get<AgentProfileService>("harness-agent-profiles");
+      const lead = await profiles.create({
+        name: "Durable lead",
+        persona: "Leads the durable team.",
+        provider: "mock",
+        model: "mock-model",
+        tools: [],
+      });
+      const hierarchies = Service.get<AgentHierarchyService>("harness-agent-hierarchies");
+      const created = await hierarchies.create({
+        name: "Durable team",
+        rootAgentId: lead.id,
+        reviewCriteria: "Durable criteria.",
+        unlimitedReview: true,
+        leadCheckMinutes: 30,
+        phases: {
+          plan: { instructions: "Plan it.", skills: ["code-review"] },
+          review: { skills: ["review-tools"] },
+        },
+      });
+      await close(first);
+
+      const second = await open();
+      try {
+        const reopened = Service.get<AgentHierarchyService>("harness-agent-hierarchies");
+        const view = await reopened.get(created.id);
+        expect(view.reviewCriteria).toBe("Durable criteria.");
+        expect(view.unlimitedReview).toBe(true);
+        expect(view.leadCheckMinutes).toBe(30);
+        expect(view.phases).toEqual({
+          plan: { instructions: "Plan it.", skills: ["code-review"] },
+          review: { skills: ["review-tools"] },
+        });
+        const rules = await reopened.rulesOf(created.id);
+        expect(rules.reviewCriteria).toBe("Durable criteria.");
+        expect(rules.reviewRounds).toBe(Number.POSITIVE_INFINITY);
+        expect(rules.leadCheckMinutes).toBe(30);
+        expect(rules.phasesOf("middle").map((phase) => phase.name)).toEqual([
+          "plan",
+        ]);
+      } finally {
+        await close(second);
+      }
+    } finally {
+      if (previous) Adapter.setCurrent(previous);
+      reset();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/angular-vite';
 import { expect, userEvent, waitFor } from 'storybook/test';
 import { provideRouter } from '@angular/router';
 import { HARNESS_PROVIDERS_API } from '@decaf-ts/harness-core/ui/common';
-import type { AgentProfileView } from '@decaf-ts/harness/shared';
+import { DEFAULT_AGENTS_SETTINGS, type AgentProfileView } from '@decaf-ts/harness/shared';
 import { DcfThemeToggleButtonComponent } from '@decaf-ts/for-angular';
 import { darkModeTemplate } from '@harness/stories/dark-mode';
 import { getStoryMeta } from '@harness/stories/story-meta';
@@ -52,8 +52,8 @@ function transport(): AgentsTransport {
     tools: async () => [],
   skills: async () => [],
     teams: async () => [],
-    settings: async () => ({ id: 'agents', maxDepth: 1, maxChildren: 6, maxSteps: 4, maxTokens: 24000, maxOutputTokens: 1024, tasksAtOnce: 3, reviewRounds: 2, stallMinutes: 20, testCalls: 30, testSpend: 5, worktrees: true, talk: 'under', protectedBranches: 'main, master' }),
-    saveSettings: async () => ({ id: 'agents', maxDepth: 1, maxChildren: 6, maxSteps: 4, maxTokens: 24000, maxOutputTokens: 1024, tasksAtOnce: 3, reviewRounds: 2, stallMinutes: 20, testCalls: 30, testSpend: 5, worktrees: true, talk: 'under', protectedBranches: 'main, master' }),
+    settings: async () => ({ ...DEFAULT_AGENTS_SETTINGS }),
+    saveSettings: async () => ({ ...DEFAULT_AGENTS_SETTINGS }),
     approvalAccess: async () => ({ secret: null }),
   };
 }

@@ -4,14 +4,20 @@ import { prop } from "@decaf-ts/decoration";
 import { Model, type ModelArg, model, required } from "@decaf-ts/decorator-validation";
 import { uielement, uimodel } from "@decaf-ts/ui-decorators";
 import { AGENTS_SETTINGS_TABLE } from "../constants/tables.js";
-import { DEFAULT_AGENTS_SETTINGS } from "@decaf-ts/harness-plugin-sdk/shared/agents";
+import {
+  DEFAULT_AGENTS_SETTINGS,
+  DEFAULT_LEAD_INSTRUCTIONS,
+  DEFAULT_REVIEWER_INSTRUCTIONS,
+  DEFAULT_WORKER_INSTRUCTIONS,
+} from "@decaf-ts/harness-plugin-sdk/shared/agents";
 
 /**
  * @description The stored row of the agents plugin settings
  * @summary One row with the limits of a team run (`maxDepth`, `maxChildren`, `maxSteps`,
  * `maxTokens`, `maxOutputTokens`), the defaults of every team (`worktrees`, `tasksAtOnce`,
- * `reviewRounds`, `talk`, `stallMinutes`, `protectedBranches`) and the limits of the test
- * bench (`testCalls`, `testSpend`). The service checks every bound on its own; no
+ * `reviewRounds`, `talk`, `checkMinutes`, `stallMinutes`, `protectedBranches`), the
+ * instructions of the lead, of an agent on a task and of the reviewer, and the limits of
+ * the test bench (`testCalls`, `testSpend`). The service checks every bound on its own; no
  * generated route may write the row.
  * @class AgentsSettings
  * @extends Model
@@ -163,6 +169,17 @@ export class AgentsSettings extends Model {
   })
   talk!: "under" | "team";
 
+  /** Minutes between two checks of the lead at the progress of its agents. */
+  @required()
+  @prop()
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "agents.settings.checkMinutes.label",
+    helperText: "agents.settings.checkMinutes.help",
+    type: "number",
+    theme: { required: "hidden" },
+  })
+  checkMinutes!: number;
+
   /** Minutes without activity after which a task is stopped and tried again. */
   @required()
   @prop()
@@ -183,4 +200,40 @@ export class AgentsSettings extends Model {
     type: "text",
   })
   protectedBranches!: string;
+
+  /** The instructions of the lead of a team; blank reads as the default text. */
+  @prop()
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "agents.settings.leadInstructions.label",
+    helperText: "agents.settings.leadInstructions.help",
+    type: "textarea",
+    rows: 8,
+    maxlength: 20000,
+    restoreValue: DEFAULT_LEAD_INSTRUCTIONS,
+  })
+  leadInstructions!: string;
+
+  /** The instructions of an agent on a task; blank reads as the default text. */
+  @prop()
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "agents.settings.workerInstructions.label",
+    helperText: "agents.settings.workerInstructions.help",
+    type: "textarea",
+    rows: 8,
+    maxlength: 20000,
+    restoreValue: DEFAULT_WORKER_INSTRUCTIONS,
+  })
+  workerInstructions!: string;
+
+  /** The instructions of the reviewer of a team; blank reads as the default text. */
+  @prop()
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "agents.settings.reviewerInstructions.label",
+    helperText: "agents.settings.reviewerInstructions.help",
+    type: "textarea",
+    rows: 8,
+    maxlength: 20000,
+    restoreValue: DEFAULT_REVIEWER_INSTRUCTIONS,
+  })
+  reviewerInstructions!: string;
 }

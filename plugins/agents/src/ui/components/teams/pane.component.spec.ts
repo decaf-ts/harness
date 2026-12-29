@@ -8,8 +8,10 @@ import { I18nParser } from "@decaf-ts/for-angular";
 import { TranslateService, provideTranslateParser, provideTranslateService } from "@ngx-translate/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import pluginEn from "../../i18n/en.json";
+import type { SkillCatalogEntry } from "@decaf-ts/harness/shared";
 import { AGENTS_TRANSPORT } from "../../transport/agents.transport";
 import { DcfHarnessConfirmService } from "@decaf-ts/harness-core/ui/common";
+import { DcfHarnessAgentsService } from "../../services/agents.service";
 import { DcfHarnessAgentsTeamsService } from "../../services/teams.service";
 import { fakeTeamsTransport, sampleTeam, teamAgent } from "../../testing/teams-transport";
 import { editorOf, editorText, patchRanges, typeInto } from "../../testing/editor";
@@ -22,7 +24,7 @@ let transport: ReturnType<typeof fakeTeamsTransport>["transport"];
 let discard: ReturnType<typeof vi.fn>;
 const byId = (id: string): HTMLElement | null => document.querySelector(`[data-testid="${id}"]`);
 
-async function mount(teams = [sampleTeam()]): Promise<void> {
+async function mount(teams = [sampleTeam()], skills?: SkillCatalogEntry[]): Promise<void> {
   const fake = fakeTeamsTransport(teams, [
     teamAgent("a1", "Arquiteto", { provider: "openrouter", model: "openai/gpt-5", tools: ["fs_read"] }),
     teamAgent("a2", "Redator", { provider: "openrouter", model: "claude-sonnet", tools: ["fs_write"] }),
@@ -43,6 +45,7 @@ async function mount(teams = [sampleTeam()]): Promise<void> {
   const translate = TestBed.inject(TranslateService);
   translate.setTranslation("en", { agents: pluginEn.agents });
   translate.use("en");
+  if (skills) TestBed.inject(DcfHarnessAgentsService).skills.set(skills);
   const state = TestBed.inject(DcfHarnessAgentsTeamsService);
   await state.ensureLoaded();
   fixture = TestBed.createComponent(DcfHarnessAgentsTeamPaneComponent);
@@ -372,5 +375,131 @@ describe("DcfHarnessAgentsTeamPaneComponent", () => {
     const body = (transport.updateHierarchy as unknown as { mock: { calls: Array<[string, Record<string, unknown>]> } })
       .mock.calls[0][1];
     expect(body).not.toHaveProperty("tasksAtOnce");
+  });
+
+  it("draws the parts of its map in order", async () => {
+    await mount();
+    const section = byId("hierarchy-team-details")!;
+    const order = [
+      "hierarchy-review-rounds",
+      "hierarchy-unlimited-review",
+      "hierarchy-tasks-at-once",
+      "hierarchy-lead-check",
+      "hierarchy-team-rules-input",
+      "hierarchy-review-criteria",
+      "hierarchy-phases-title",
+      "hierarchy-phase",
+      "hierarchy-phase-instructions",
+      "hierarchy-phase-skills",
+      "hierarchy-save",
+    ];
+    const all = [...section.querySelectorAll("*")];
+    const positions = order.map((id) => {
+      const element = byId(id);
+      expect(element, id).not.toBeNull();
+      return all.indexOf(element!);
+    });
+    expect(positions.every((position) => position >= 0)).toBe(true);
+    expect([...positions].sort((left, right) => left - right)).toEqual(positions);
+    // The controls of the map are the kit's.
+    expect(byId("hierarchy-unlimited-review")!.querySelector('input[role="switch"]')).not.toBeNull();
+    expect(byId("hierarchy-lead-check")!.querySelector('[role="combobox"]')).not.toBeNull();
+    expect(byId("hierarchy-phase")!.querySelector('[role="combobox"]')).not.toBeNull();
+    expect(byId("hierarchy-phase-skills")!.querySelector('[role="combobox"]')).not.toBeNull();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(byId("hierarchy-review-criteria")!.querySelector(".cm-editor")).not.toBeNull();
+    });
+  });
+
+  it("changing the phase loses nothing, and one save sends the seven", async () => {
+    const phases = {
+      interview: { instructions: "Ask first." },
+      plan: { instructions: "Split." },
+      research: { instructions: "Read." },
+      execute: { instructions: "Do." },
+      verify: { instructions: "Test." },
+      repair: { instructions: "Fix." },
+      review: { instructions: "Judge." },
+    };
+    await mount([{ ...sampleTeam(), phases }]);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(byId("hierarchy-phase-instructions")?.querySelector(".cm-editor")).not.toBeNull();
+    });
+    const save = (): HTMLButtonElement => byId("hierarchy-save")!.querySelector<HTMLButtonElement>("button")!;
+    expect(save().disabled).toBe(true);
+    expect(editorText("hierarchy-phase-instructions")).toBe("Ask first.");
+
+    await chooseIn("hierarchy-phase", "Plan (has instructions)");
+    await vi.waitFor(() => expect(editorText("hierarchy-phase-instructions")).toBe("Split."));
+    await chooseIn("hierarchy-phase", "Interview (has instructions)");
+    await vi.waitFor(() => expect(editorText("hierarchy-phase-instructions")).toBe("Ask first."));
+    // Moving across the phases says nothing changed.
+    expect(save().disabled).toBe(true);
+
+    typeInto("hierarchy-phase-instructions", "Ask more.");
+    await settle();
+    expect(save().disabled).toBe(false);
+    save().click();
+    await vi.waitFor(() => expect(transport.updateHierarchy).toHaveBeenCalledTimes(1));
+    const body = (transport.updateHierarchy as unknown as { mock: { calls: Array<[string, Record<string, unknown>]> } })
+      .mock.calls[0][1];
+    expect(body["phases"]).toEqual({
+      interview: { instructions: "Ask more." },
+      plan: { instructions: "Split." },
+      research: { instructions: "Read." },
+      execute: { instructions: "Do." },
+      verify: { instructions: "Test." },
+      repair: { instructions: "Fix." },
+      review: { instructions: "Judge." },
+    });
+    await settle();
+    expect(save().disabled).toBe(true);
+  });
+
+  it("a skill that is gone stays chosen and can be taken out", async () => {
+    await mount(
+      [{ ...sampleTeam(), phases: { execute: { skills: ["gone-skill", "code-review"] } } }],
+      [{ name: "code-review", description: "Reviews code", source: "custom", invocation: { modelInvocable: true, userInvocable: true } }]
+    );
+    await chooseIn("hierarchy-phase", "Execute (has instructions)");
+    const skills = byId("hierarchy-phase-skills")!;
+    skills.querySelector<HTMLElement>('[role="combobox"]')!.click();
+    await settle();
+    const options = [...document.querySelectorAll<HTMLElement>('[role="option"]')];
+    const texts = options.map((option) => option.textContent!.trim());
+    expect(texts).toContain("code-review");
+    expect(texts).toContain("gone-skill");
+    options.find((option) => option.textContent!.trim() === "gone-skill")!.click();
+    await settle();
+    byId("hierarchy-save")!.querySelector<HTMLButtonElement>("button")!.click();
+    await vi.waitFor(() =>
+      expect(transport.updateHierarchy).toHaveBeenCalledWith("t1", expect.objectContaining({ phases: { execute: { skills: ["code-review"] } } }))
+    );
+  });
+
+  it("no limit turns the number off", async () => {
+    await mount([{ ...sampleTeam(), reviewRounds: 4 }]);
+    const rounds = byId("hierarchy-review-rounds")!.querySelector<HTMLInputElement>("input")!;
+    expect(rounds.disabled).toBe(false);
+    expect(rounds.value).toBe("4");
+    const toggle = byId("hierarchy-unlimited-review")!.querySelector<HTMLInputElement>('input[role="switch"]')!;
+    toggle.click();
+    await settle();
+    expect(rounds.disabled).toBe(true);
+    expect(rounds.value).toBe("4");
+    byId("hierarchy-save")!.querySelector<HTMLButtonElement>("button")!.click();
+    await vi.waitFor(() =>
+      expect(transport.updateHierarchy).toHaveBeenCalledWith("t1", expect.objectContaining({ unlimitedReview: true }))
+    );
+    const body = (transport.updateHierarchy as unknown as { mock: { calls: Array<[string, Record<string, unknown>]> } })
+      .mock.calls[0][1];
+    expect(body).not.toHaveProperty("reviewRounds");
+    await settle();
+    expect(rounds.disabled).toBe(true);
+    toggle.click();
+    await settle();
+    expect(rounds.disabled).toBe(false);
   });
 });

@@ -20,8 +20,11 @@ The plugin owns the `/agents` routes and the one settings row of agent limits:
   (table `harness_agents_settings`), the limits of a team run (`maxDepth`,
   `maxChildren`, `maxSteps`, `maxTokens`, `maxOutputTokens`), the defaults of
   every team (`worktrees` on, `tasksAtOnce` 3, `reviewRounds` 2, `talk` `under`,
-  `stallMinutes` 20, `protectedBranches` `main, master`) and the limits of the
-  test bench (`testCalls`, `testSpend`). A switch, an option and a text are
+  `checkMinutes` 5, `stallMinutes` 20, `protectedBranches` `main, master`), the
+  instructions of the lead, of an agent on a task and of the reviewer (a
+  template: blank reads as its default text and storing the default stores the
+  empty text) and the limits of the test bench (`testCalls`, `testSpend`). A
+  switch, an option, a text and a template are
   checked by their own table (`AGENTS_SETTINGS_CHOICES`); a wrong value is
   refused `400` naming the field. The team defaults reach
   `AgentHierarchyService.configureTeamDefaults` at the start and after every
@@ -99,18 +102,24 @@ Settings > Agents (`/settings/agents`) is a section with tabs:
   the shared `ngx-decaf-harness-approval-question` (PIN once, credential for the page).
 - **Team**: the persisted teams (hierarchies) on the left; the selected team on the right: its
   metadata (name, description, root agent, maximum depth and places), the block "How the team works"
-  (reviewer, who approves a subtask and the main task, how the work is delivered, review rounds,
-  tasks at once and the rules for every agent) and, on the chosen place, its reviewer and what
-  happens after repeated failures, saved in that team alone. An empty number means the default and
-  shows `Default: {n}`; a cleared field and a cleared place rule are sent as `null`, and a field
-  not changed is not sent. Delete after a question, the add-child form, the editable graph of places
-  (select, move among siblings, label and instructions, remove a subtree after a question) and the
-  resolved preview with "Run this team", which opens `/studio/team-run?team=<id>`. Refusals of the
-  server (a circle, the depth, the number of places, a reviewer that does not exist or reviews its
-  own work) show their issues and store nothing; a refused place save keeps the editor and what was
-  typed, and closes it when the save is stored; the graph arrow keys follow tree order and move the
-  focus; switching or closing a dirty team asks first (the core discard question), and deleting a
-  team or a place uses the core delete dialog.
+  (reviewer, who approves a subtask and the main task, how the work is delivered, review rounds or
+  no limit of them, how often the lead looks at the progress, the criteria of the review, tasks at
+  once and the rules for every agent), the phases (`interview`, `plan`, `research`, `execute`,
+  `verify`, `repair`, `review`) with the instructions and skills of each, and, on the chosen place,
+  its reviewer and what happens after repeated failures, saved in that team alone. An empty number
+  means the default and shows `Default: {n}`; a cleared field, `""`, `false` and an empty set of
+  phases are sent as `null`, and a field not changed is not sent. Delete after a question, the
+  add-child form, the editable graph of places (select, move among siblings, label and
+  instructions, remove a subtree after a question) and the resolved preview with "Run this team",
+  which opens `/studio/team-run?team=<id>`. Refusals of the server (a circle, the depth, the number
+  of places, a reviewer that does not exist or reviews its own work) show their issues and store
+  nothing; a refused place save keeps the editor and what was typed, and closes it when the save is
+  stored; the graph arrow keys follow tree order and move the focus; switching or closing a dirty
+  team asks first (the core discard question), and deleting a team or a place uses the core delete
+  dialog.
+- **Instructions**: `AgentsSettings` in one card, "How each one behaves", with the three texts of
+  the lead, of an agent on a task and of the reviewer, each with its default text and a Restore
+  default button, saved on each change through the settings handler.
 - **Limits**: `AgentsSettings` in three cards, "Team run", "Test" and "Tasks of a team", each read
   and saved through a settings handler; a value over the bounds, over the operator ceiling or a
   wrong choice shows the refusal in its field.

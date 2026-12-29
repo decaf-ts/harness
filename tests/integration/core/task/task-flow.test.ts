@@ -6,7 +6,7 @@ import { TaskFlowService } from "../../../../src/backend/core/task/TaskFlowServi
 import { TaskRoutingService } from "../../../../src/backend/core/task/TaskRoutingService";
 import { TaskTransitionError } from "../../../../src/backend/core/task/errors";
 import { bootScopingUnit, type ScopingUnit } from "../scoping/support";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 interface RecordedCall {
   kind: "start" | "continue" | "cancel";
@@ -429,6 +429,32 @@ describe("TaskFlowService over a RAM adapter (integration)", () => {
       "todo",
       "todo",
     ]);
+  });
+
+  it("a task the program starts gets the contextual arguments as they came", async () => {
+    const done = await unit.tasks.create({ title: "Done need", status: "done" });
+    const waiting = await asChild(
+      await taskWithAgent({ title: "Waits for the need" })
+    );
+    await unit.tasks.setDependencies(waiting.id, [done.id]);
+    const approver = await unit.tasks.create({
+      title: "Approver",
+      status: "in_review",
+      agentProfileId: agentId,
+    });
+    const get = vi.spyOn(unit.tasks, "get");
+    const settle = vi.spyOn(unit.tasks, "settle");
+    try {
+      await flow.approve(approver.id, { by: "person" });
+      await drain();
+      await waitUntil(async () => runs.starts().length === 1);
+    } finally {
+      get.mockRestore();
+      settle.mockRestore();
+    }
+    expect(runs.starts()[0].request?.taskId).toBe(waiting.id);
+    const calls = [...get.mock.calls, ...settle.mock.calls];
+    expect(calls.some((args) => args.includes(false))).toBe(false);
   });
 
   it("a cancelled need blocks and names it", async () => {

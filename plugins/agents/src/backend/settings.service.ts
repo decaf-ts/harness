@@ -16,6 +16,7 @@ import {
   acceptsAgentSetting,
   agentsSettingRule,
   effectiveAgentsSettings,
+  storedAgentsChoice,
   type AgentsSettingChoice,
   type AgentsSettingField,
 } from "../shared/index.js";
@@ -128,11 +129,13 @@ export class AgentsSettingsService extends Service {
     if (!isPlainObject(patch)) {
       throw new BadRequestError("The settings must be an object");
     }
+    const stored: Record<string, unknown> = {};
     for (const [field, value] of Object.entries(patch)) {
       if (field === "id") {
         if (value !== DEFAULT_AGENTS_SETTINGS.id) {
           throw new BadRequestError(`Unknown field "${field}"`);
         }
+        stored[field] = value;
         continue;
       }
       if ((AGENTS_SETTINGS_FIELDS as string[]).includes(field)) {
@@ -141,6 +144,7 @@ export class AgentsSettingsService extends Service {
             `${field} ${agentsSettingRule(field as AgentsSettingField)}`
           );
         }
+        stored[field] = value;
         continue;
       }
       if (Object.prototype.hasOwnProperty.call(AGENTS_SETTINGS_CHOICES, field)) {
@@ -148,6 +152,7 @@ export class AgentsSettingsService extends Service {
         if (!acceptsAgentChoice(choice, value)) {
           throw new BadRequestError(`${field} ${choiceRule(choice)}`);
         }
+        stored[field] = storedAgentsChoice(choice, value);
         continue;
       }
       throw new BadRequestError(`Unknown field "${field}"`);
@@ -155,10 +160,10 @@ export class AgentsSettingsService extends Service {
     const saved = await this.change(async () => {
       // What was there plus what changed is stored as it is: a choice over a ceiling the operator set
       // later is kept and comes back when the ceiling is taken away. Only the answers and what is
-      // handed to the core are cut.
+      // handed to the core are cut. A template that is blank or its default is stored as the empty text.
       const next = new AgentsSettings({
         ...(await this.readOrCreate(...ctxArgs)),
-        ...patch,
+        ...stored,
       });
       return this.repo().update(next, ...ctxArgs);
     });

@@ -1,11 +1,13 @@
 import "reflect-metadata";
 import { column, pk, table } from "@decaf-ts/core";
+import { prop } from "@decaf-ts/decoration";
 import {
   Model,
   type ModelArg,
   model,
   required,
 } from "@decaf-ts/decorator-validation";
+import type { TeamPhases } from "../../../shared/agents";
 
 /**
  * @description Persisted agent hierarchy (team tree).
@@ -13,10 +15,12 @@ import {
  * {@link AgentProfile} references, pins the orchestrator as `rootAgentId`, and
  * carries the depth/node ceilings that are enforced on every mutation and read.
  * It also holds the rules of the team: its reviewer, who approves subtasks and
- * the main task, review rounds, tasks at once, delivery and the rules text.
- * `namespace`/`ownerId` partition hierarchies so a run or a studio can resolve
- * only the trees it owns. `maxDepth`/`maxNodes` are lower bounds on the runtime
- * budget: the agentic run further caps them with its own hard limits.
+ * the main task, review rounds, whether the review has no limit, the criteria of
+ * the review, how often the lead looks at the progress, tasks at once, delivery,
+ * the rules text and what the team adds to each phase. `namespace`/`ownerId`
+ * partition hierarchies so a run or a studio can resolve only the trees it owns.
+ * `maxDepth`/`maxNodes` are lower bounds on the runtime budget: the agentic run
+ * further caps them with its own hard limits.
  * @class AgentHierarchy
  * @extends Model
  * @category Hierarchy
@@ -95,6 +99,22 @@ export class AgentHierarchy extends Model {
 
   @column("rules")
   rules?: string;
+
+  /** What the reviewer checks after the criteria of each task. */
+  @column("review_criteria")
+  reviewCriteria?: string;
+
+  /** The review has no limit of rounds; it wins over `reviewRounds`. */
+  @column("unlimited_review")
+  unlimitedReview?: boolean;
+
+  /** What the team adds to each phase: instructions and skills. */
+  @prop()
+  phases?: TeamPhases;
+
+  /** Minutes between two checks of the lead; absent is off. */
+  @column("lead_check_minutes")
+  leadCheckMinutes?: number;
 }
 
 /**

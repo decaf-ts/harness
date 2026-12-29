@@ -396,9 +396,21 @@
             [className]="theme.control"
             data-testid="hierarchy-review-rounds"
             [value]="state.reviewRounds()"
+            [disabled]="state.unlimitedReview()"
             [placeholder]="reviewRoundsPlaceholder()"
             (inputEvent)="state.reviewRounds.set(numberOrBlank($event))"
           ></ngx-decaf-input>
+        </div>
+        <div [class]="theme.field">
+          <ngx-decaf-label [for]="uid + '-unlimited-review'" label="agents.team.rules.unlimited"></ngx-decaf-label>
+          <ngx-decaf-checkbox
+            [for]="uid + '-unlimited-review'"
+            [name]="'unlimitedReview'"
+            [switcher]="true"
+            data-testid="hierarchy-unlimited-review"
+            [checked]="state.unlimitedReview()"
+            (changeEvent)="setUnlimitedReview($event)"
+          ></ngx-decaf-checkbox>
         </div>
         <div [class]="theme.field">
           <ngx-decaf-label [for]="uid + '-tasks-at-once'" label="agents.team.rules.atOnce"></ngx-decaf-label>
@@ -415,6 +427,21 @@
             (inputEvent)="state.tasksAtOnce.set(numberOrBlank($event))"
           ></ngx-decaf-input>
         </div>
+        <div [class]="theme.field">
+          <ngx-decaf-label [for]="uid + '-lead-check'" label="agents.team.rules.leadCheck"></ngx-decaf-label>
+          <ngx-decaf-select
+            [for]="uid + '-lead-check'"
+            [name]="'leadCheckMinutes'"
+            [className]="theme.control"
+            data-testid="hierarchy-lead-check"
+            [options]="leadCheckOptions()"
+            [value]="leadCheckValue()"
+            [translatable]="false"
+            [disableClear]="true"
+            (changeEvent)="setLeadCheck($event)"
+          ></ngx-decaf-select>
+          <p [class]="theme.help">{{ "agents.team.rules.leadCheckHelp" | translate }}</p>
+        </div>
       </div>
       <div [class]="theme.field + ' mt-4'">
         <ngx-decaf-harness-text-editor
@@ -426,6 +453,61 @@
           [value]="state.rules()"
           (valueChange)="state.rules.set($event)"
         ></ngx-decaf-harness-text-editor>
+      </div>
+      <div [class]="theme.field + ' mt-4'">
+        <ngx-decaf-harness-text-editor
+          testId="hierarchy-review-criteria"
+          label="agents.team.rules.criteria"
+          language="markdown"
+          height="xs"
+          [documentId]="(state.selected()?.id ?? '') + ':criteria'"
+          [value]="state.reviewCriteria()"
+          [help]="'agents.team.rules.criteriaHelp' | translate"
+          (valueChange)="state.reviewCriteria.set($event)"
+        ></ngx-decaf-harness-text-editor>
+      </div>
+      <h3 [class]="theme.sectionHeading + ' mt-4'" data-testid="hierarchy-phases-title">{{ "agents.team.phases.title" | translate }}</h3>
+      <p [class]="theme.help">{{ "agents.team.phases.about" | translate }}</p>
+      <div [class]="theme.field + ' mt-4'">
+        <ngx-decaf-label [for]="uid + '-phase'" label="agents.team.phases.choose"></ngx-decaf-label>
+        <ngx-decaf-select
+          [for]="uid + '-phase'"
+          [name]="'phase'"
+          [className]="theme.control"
+          data-testid="hierarchy-phase"
+          [options]="phaseOptions()"
+          [value]="state.phase()"
+          [translatable]="false"
+          [disableClear]="true"
+          (changeEvent)="setPhase($event)"
+        ></ngx-decaf-select>
+        <p [class]="theme.help">{{ phaseWho() }}</p>
+      </div>
+      <div [class]="theme.field + ' mt-4'">
+        <ngx-decaf-harness-text-editor
+          testId="hierarchy-phase-instructions"
+          label="agents.team.phases.instructions"
+          height="xs"
+          [documentId]="(state.selected()?.id ?? '') + ':phase:' + state.phase()"
+          [value]="phaseInstructions()"
+          (valueChange)="state.setPhaseInstructions($event)"
+        ></ngx-decaf-harness-text-editor>
+      </div>
+      <div [class]="theme.field + ' mt-4'">
+        <ngx-decaf-label [for]="uid + '-phase-skills'" label="agents.team.phases.skills"></ngx-decaf-label>
+        @for (phaseName of [state.phase()]; track phaseName) {
+          <ngx-decaf-multi-select
+            [for]="uid + '-phase-skills'"
+            [name]="'phaseSkills'"
+            [className]="theme.control"
+            data-testid="hierarchy-phase-skills"
+            [options]="phaseSkillOptions()"
+            [selected]="phaseSkills()"
+            [translatable]="false"
+            (selectionChangeEvent)="state.setPhaseSkills($event)"
+          ></ngx-decaf-multi-select>
+        }
+        <p [class]="theme.help">{{ "agents.team.phases.skillsHelp" | translate }}</p>
       </div>
       <div [class]="theme.fields + ' mt-4'">
         <div [class]="theme.field">

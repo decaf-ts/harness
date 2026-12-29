@@ -85,11 +85,112 @@ export interface AgentSettingLimit {
 export const AGENTS_SETTINGS_ID = "agents";
 
 /**
+ * @description Phases of the work of a team, in the order they are told
+ * @summary The names the phases of a team accept; the program runs none of them as a step.
+ * @const TEAM_PHASES
+ * @category Agents
+ */
+export const TEAM_PHASES = [
+  "interview",
+  "plan",
+  "research",
+  "execute",
+  "verify",
+  "repair",
+  "review",
+] as const;
+
+/**
+ * @description One phase of the work of a team
+ * @typedef {("interview"|"plan"|"research"|"execute"|"verify"|"repair"|"review")} TeamPhaseName
+ * @category Agents
+ */
+export type TeamPhaseName = (typeof TEAM_PHASES)[number];
+
+/**
+ * @description What a team adds to one phase
+ * @summary The instructions and the skills of who hears that phase; both are optional.
+ * @interface TeamPhase
+ * @category Agents
+ */
+export interface TeamPhase {
+  instructions?: string;
+  skills?: string[];
+}
+
+/**
+ * @description What a team adds to each of its phases
+ * @summary A phase without instructions and skills is absent.
+ * @typedef {Partial<Record<TeamPhaseName, TeamPhase>>} TeamPhases
+ * @category Agents
+ */
+export type TeamPhases = Partial<Record<TeamPhaseName, TeamPhase>>;
+
+/**
+ * @description Position of an agent in the work
+ * @summary `middle` is on a task and over others.
+ * @typedef {("lead"|"middle"|"worker"|"reviewer")} TeamPosition
+ * @category Agents
+ */
+export type TeamPosition = "lead" | "middle" | "worker" | "reviewer";
+
+/**
+ * @description The phases each position hears
+ * @summary The program runs none of them as a step.
+ * @const TEAM_ROLE_PHASES
+ * @category Agents
+ */
+export const TEAM_ROLE_PHASES: Record<TeamPosition, readonly TeamPhaseName[]> = {
+  lead: ["interview", "plan", "research"],
+  middle: ["plan", "research", "execute", "verify", "repair"],
+  worker: ["execute", "verify", "repair"],
+  reviewer: ["review"],
+};
+
+/**
+ * @description Default instructions of the lead of a team
+ * @const DEFAULT_LEAD_INSTRUCTIONS
+ * @category Agents
+ */
+export const DEFAULT_LEAD_INSTRUCTIONS = [
+  'You lead the team "{team}". The person talks to you.',
+  "- Understand the request before you divide it. When the goal, or how to know that it is done, is not clear, ask the person.",
+  "- Look at the repository only as much as you need to divide the work.",
+  "- Give each task its goal, its limits, how it will be verified, and what it must not touch. Two tasks at the same time never change the same files.",
+  "- When you tell the person what was done, say how it was verified and what is left.",
+].join("\n");
+
+/**
+ * @description Default instructions of an agent on a task
+ * @const DEFAULT_WORKER_INSTRUCTIONS
+ * @category Agents
+ */
+export const DEFAULT_WORKER_INSTRUCTIONS = [
+  'You work on the task "{title}".',
+  "- Read the code and its tests before you change anything. Keep the change to what the task asks.",
+  "- Verify the work yourself, and say how in your report.",
+  "- When a decision is missing, ask it. Do not guess.",
+].join("\n");
+
+/**
+ * @description Default instructions of the reviewer of a team
+ * @const DEFAULT_REVIEWER_INSTRUCTIONS
+ * @category Agents
+ */
+export const DEFAULT_REVIEWER_INSTRUCTIONS = [
+  "You review the work of another agent.",
+  "- Judge the change against each criterion, and look for what breaks what already worked.",
+  "- Write each finding with the file and the line, what goes wrong and how to see it.",
+  "- Do not ask for taste.",
+].join("\n");
+
+/**
  * @description Every number the agents plugin settings hold
  * @summary `maxDepth`, `maxChildren`, `maxSteps`, `maxTokens` and `maxOutputTokens` feed
  * the team run; `tasksAtOnce` and `reviewRounds` are the defaults of every team that
- * sets none; `stallMinutes` stops a task that shows no activity. `testCalls` and
- * `testSpend` feed the test bench, each minute for an agent.
+ * sets none; `stallMinutes` stops a task that shows no activity and `checkMinutes` is how
+ * often the lead looks at the progress. `testCalls` and `testSpend` feed the test bench,
+ * each minute for an agent.
  * @const AGENTS_SETTINGS_LIMITS
  * @category Agents
  */
@@ -106,6 +207,7 @@ export const AGENTS_SETTINGS_LIMITS = {
   },
   tasksAtOnce: { min: 1, max: 12, fallback: 3 },
   reviewRounds: { min: 0, max: 5, fallback: 2 },
+  checkMinutes: { min: 1, max: 60, fallback: 5 },
   stallMinutes: { min: 1, max: 240, fallback: 20 },
   testCalls: { min: 1, max: 300, fallback: 30, ceilingEnv: "HARNESS__STUDIO__TESTBENCH__MAX_CALLS" },
   testSpend: {
@@ -127,9 +229,11 @@ export const AGENTS_SETTINGS_FIELDS = Object.keys(
 
 /**
  * @description Every choice the agents plugin settings hold that is not a number
- * @summary A switch (`worktrees`), an option (`talk`, one of its values) or a text
- * (`protectedBranches`, at most its maximum characters). Each entry names what it
- * accepts and its default when the row does not hold an accepted value.
+ * @summary A switch (`worktrees`), an option (`talk`, one of its values), a text
+ * (`protectedBranches`, at most its maximum characters) or a template (the instructions of
+ * the lead, of an agent on a task and of the reviewer: at most its maximum characters, and
+ * blank reads as its default). Each entry names what it accepts and its default when the
+ * row does not hold an accepted value.
  * @const AGENTS_SETTINGS_CHOICES
  * @category Agents
  */
@@ -137,6 +241,9 @@ export const AGENTS_SETTINGS_CHOICES = {
   worktrees: { kind: "switch", fallback: true },
   talk: { kind: "option", values: ["under", "team"], fallback: "under" },
   protectedBranches: { kind: "text", max: 500, fallback: "main, master" },
+  leadInstructions: { kind: "template", max: 20_000, fallback: DEFAULT_LEAD_INSTRUCTIONS },
+  workerInstructions: { kind: "template", max: 20_000, fallback: DEFAULT_WORKER_INSTRUCTIONS },
+  reviewerInstructions: { kind: "template", max: 20_000, fallback: DEFAULT_REVIEWER_INSTRUCTIONS },
 } as const;
 
 /** One field of {@link AGENTS_SETTINGS_CHOICES}. */
@@ -144,8 +251,9 @@ export type AgentsSettingChoice = keyof typeof AGENTS_SETTINGS_CHOICES;
 
 /**
  * @description Values of the choices of the agents settings, as they are stored
- * @summary `worktrees` is a switch, `talk` one of its listed options and
- * `protectedBranches` a text of at most 500 characters.
+ * @summary `worktrees` is a switch, `talk` one of its listed options,
+ * `protectedBranches` a text of at most 500 characters and the three instructions are
+ * templates of at most 20,000 characters.
  * @interface AgentsSettingsChoices
  * @category Agents
  */
@@ -153,13 +261,16 @@ export interface AgentsSettingsChoices {
   worktrees: boolean;
   talk: "under" | "team";
   protectedBranches: string;
+  leadInstructions: string;
+  workerInstructions: string;
+  reviewerInstructions: string;
 }
 
 /**
  * @description Whether a value is accepted for a choice of the settings
  * @summary Checks the kind of the field: a boolean for a switch, one of the
  * listed values for an option, a string of at most the maximum characters for a
- * text. A refusal names the field in the caller.
+ * text or a template. A refusal names the field in the caller.
  * @param {AgentsSettingChoice} field - the choice.
  * @param {unknown} value - the value offered for it.
  * @return {boolean} true when the value may be stored.
@@ -179,9 +290,33 @@ export function acceptsAgentChoice(
 }
 
 /**
+ * @description The value stored for a choice of the settings
+ * @summary A template that is blank, or equal to its default after `trim()` of both, is
+ * stored as the empty text, so the default is never kept as a choice of the row. Every
+ * other value is given back as it is.
+ * @param {AgentsSettingChoice} field - the choice.
+ * @param {unknown} value - the value that was accepted for it.
+ * @return {unknown} the value to store.
+ * @function storedAgentsChoice
+ * @category Agents
+ */
+export function storedAgentsChoice(
+  field: AgentsSettingChoice,
+  value: unknown
+): unknown {
+  const def = AGENTS_SETTINGS_CHOICES[field];
+  if (def.kind === "template" && typeof value === "string") {
+    const trimmed = value.trim();
+    if (!trimmed.length || trimmed === def.fallback.trim()) return "";
+  }
+  return value;
+}
+
+/**
  * @description Every choice at the value that really holds
  * @summary The stored value when the field accepts it, else its default:
- * `worktrees` on, `talk` only under it and protected branches `main, master`.
+ * `worktrees` on, `talk` only under it, protected branches `main, master`, and a template
+ * that is absent or blank reads as its default text.
  * @param {Partial<AgentsSettingsChoices>} [stored] - the stored values.
  * @return {AgentsSettingsChoices} the effective choices.
  * @function effectiveAgentsChoices
@@ -202,7 +337,24 @@ export function effectiveAgentsChoices(
   )
     ? (stored.protectedBranches as string)
     : AGENTS_SETTINGS_CHOICES.protectedBranches.fallback;
-  return { worktrees, talk, protectedBranches };
+  const templateOf = (
+    field: "leadInstructions" | "workerInstructions" | "reviewerInstructions"
+  ): string => {
+    const value = stored[field];
+    return acceptsAgentChoice(field, value) &&
+      typeof value === "string" &&
+      value.trim().length
+      ? value
+      : AGENTS_SETTINGS_CHOICES[field].fallback;
+  };
+  return {
+    worktrees,
+    talk,
+    protectedBranches,
+    leadInstructions: templateOf("leadInstructions"),
+    workerInstructions: templateOf("workerInstructions"),
+    reviewerInstructions: templateOf("reviewerInstructions"),
+  };
 }
 
 /**
@@ -232,12 +384,16 @@ export const DEFAULT_AGENTS_SETTINGS: AgentsSettingsValues = {
   maxOutputTokens: AGENTS_SETTINGS_LIMITS.maxOutputTokens.fallback,
   tasksAtOnce: AGENTS_SETTINGS_LIMITS.tasksAtOnce.fallback,
   reviewRounds: AGENTS_SETTINGS_LIMITS.reviewRounds.fallback,
+  checkMinutes: AGENTS_SETTINGS_LIMITS.checkMinutes.fallback,
   stallMinutes: AGENTS_SETTINGS_LIMITS.stallMinutes.fallback,
   testCalls: AGENTS_SETTINGS_LIMITS.testCalls.fallback,
   testSpend: AGENTS_SETTINGS_LIMITS.testSpend.fallback,
   worktrees: AGENTS_SETTINGS_CHOICES.worktrees.fallback,
   talk: AGENTS_SETTINGS_CHOICES.talk.fallback,
   protectedBranches: AGENTS_SETTINGS_CHOICES.protectedBranches.fallback,
+  leadInstructions: AGENTS_SETTINGS_CHOICES.leadInstructions.fallback,
+  workerInstructions: AGENTS_SETTINGS_CHOICES.workerInstructions.fallback,
+  reviewerInstructions: AGENTS_SETTINGS_CHOICES.reviewerInstructions.fallback,
 };
 
 /**

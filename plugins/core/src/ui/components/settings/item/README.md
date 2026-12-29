@@ -15,8 +15,12 @@
   (`translatable: false` keeps the texts as given). The library would translate the list once when it
   loads, so the row translates it and passes `translatable: false` to the control.
 - In a template, it draws the control projected in it.
+- `restoreValue` (a string in the `@uielement` props) puts a **Restore default** button under the
+  control, inside the control column: it is off while the control already holds that text (after
+  `trim()`) or while the plugin of the page is off, and clicking it sets the control and dispatches
+  `change` on the native field so the settings form saves once. No default, no button.
 - Inputs: `label`, `helperText` (text or translation key), `literal` (show both as given: a user's own names),
-  `required` (mark only), `usableWhileOff`, `theme`, `className`. `[itemText]` projects more lines under the helper.
+  `required` (mark only), `usableWhileOff`, `restoreValue`, `theme`, `className`. `[itemText]` projects more lines under the helper.
 - A row of a list (Hooks, Skills, Commands): `[theme]="harnessSettingsRowTheme"`, inside a list with
   `harnessSettingsRowsClass`. An icon-only button of the row is `fill="outline" color="default" size="small"` with
   `[className]="harnessSettingsRowButtonClass"` (a square).
@@ -111,6 +115,7 @@ for the user's own names) and an accessible name for a control with several focu
 | `readonly` | `boolean` | — | no |
 | `refreshing` | `boolean` | `false` | no |
 | `required` | `boolean` | `false` | no |
+| `restoreValue` | `string \| undefined` | — | no |
 | `rows` | `number` | — | no |
 | `session` | `ReturnType<DcfRendererComponent["session"]>` | — | no |
 | `startEmpty` | `boolean` | — | no |

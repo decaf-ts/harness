@@ -14,6 +14,11 @@ export {
   AGENTS_SETTINGS_ID,
   AGENTS_SETTINGS_LIMITS,
   DEFAULT_AGENTS_SETTINGS,
+  DEFAULT_LEAD_INSTRUCTIONS,
+  DEFAULT_REVIEWER_INSTRUCTIONS,
+  DEFAULT_WORKER_INSTRUCTIONS,
+  TEAM_PHASES,
+  TEAM_ROLE_PHASES,
   acceptsAgentChoice,
   acceptsAgentSetting,
   agentsSettingCeiling,
@@ -22,6 +27,7 @@ export {
   effectiveAgentSetting,
   effectiveAgentsSettings,
   isAgentDelegationToolName,
+  storedAgentsChoice,
 } from "@decaf-ts/harness-plugin-sdk/shared";
 export type {
   AgentApprovalModeName,
@@ -30,4 +36,8 @@ export type {
   AgentsSettingField,
   AgentsSettingsChoices,
   AgentsSettingsValues,
+  TeamPhase,
+  TeamPhaseName,
+  TeamPhases,
+  TeamPosition,
 } from "@decaf-ts/harness-plugin-sdk/shared";

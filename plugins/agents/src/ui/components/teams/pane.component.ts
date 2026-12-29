@@ -20,9 +20,11 @@ import { RouterLink } from "@angular/router";
 import {
   DcfAlertComponent,
   DcfButtonComponent,
+  DcfCheckboxComponent,
   DcfIconComponent,
   DcfInputFieldComponent,
   DcfLabelComponent,
+  DcfMultiSelectComponent,
   DcfSelectComponent,
   DcfTextAreaComponent,
   DcfTranslatePipe,
@@ -36,7 +38,7 @@ import {
 } from "@decaf-ts/harness-core/ui";
 import type { IHarnessMenuItem } from "@decaf-ts/harness-core/ui";
 import type { AgentHierarchyNodeView } from "@decaf-ts/harness-core/ui/common";
-import { DEFAULT_AGENTS_SETTINGS } from "@decaf-ts/harness/shared";
+import { DEFAULT_AGENTS_SETTINGS, TEAM_PHASES, type TeamPhaseName } from "@decaf-ts/harness/shared";
 import { TranslateService } from "@ngx-translate/core";
 import { retryAlertButtons } from "../../helpers/actions";
 import { numberOf, textOf } from "../../helpers/values";
@@ -50,6 +52,20 @@ interface AgentFact {
   readonly value: string;
 }
 
+/** Who hears each phase: the key under `agents.team.phases.who`. */
+const PHASE_WHO: Record<TeamPhaseName, "lead" | "divides" | "works" | "reviews"> = {
+  interview: "lead",
+  plan: "divides",
+  research: "divides",
+  execute: "works",
+  verify: "works",
+  repair: "works",
+  review: "reviews",
+};
+
+/** Minutes the lead check select offers besides the stored one. */
+const LEAD_CHECK_CHOICES = ["", 5, 10, 15, 30, 60] as const;
+
 /**
  * @description Team pane (`ngx-decaf-harness-agents-team-pane`)
  * @class DcfHarnessAgentsTeamPaneComponent
@@ -62,6 +78,7 @@ interface AgentFact {
   imports: [
     DcfAlertComponent,
     DcfButtonComponent,
+    DcfCheckboxComponent,
     DcfHarnessAgentsTeamGraphComponent,
     DcfHarnessMenuComponent,
     DcfHarnessSettingsDeleteDialogComponent,
@@ -69,6 +86,7 @@ interface AgentFact {
     DcfIconComponent,
     DcfInputFieldComponent,
     DcfLabelComponent,
+    DcfMultiSelectComponent,
     DcfSelectComponent,
     DcfTextAreaComponent,
     DcfTranslatePipe,
@@ -161,9 +179,58 @@ export class DcfHarnessAgentsTeamPaneComponent {
   );
 
   /** Placeholder of the tasks-at-once field: the default of the settings. */
-  protected readonly tasksAtOncePlaceholder = computed(() =>
-    this.translate.instant("agents.team.rules.default", { n: DEFAULT_AGENTS_SETTINGS.tasksAtOnce })
+  protected readonly tasksAtOncePlaceholder = computed(() => this.translate.instant("agents.team.rules.default", { n: DEFAULT_AGENTS_SETTINGS.tasksAtOnce }));
+
+  /** Options of the lead check of the progress: off and the usual minutes, plus the stored number when another. */
+  protected readonly leadCheckOptions = computed(() => {
+    const stored = this.state.leadCheckMinutes();
+    const values: Array<number | ""> = [...LEAD_CHECK_CHOICES];
+    if (typeof stored === "number" && !values.includes(stored)) values.push(stored);
+    return values.map((value) => ({
+      value: String(value),
+      text:
+        value === ""
+          ? this.translate.instant("agents.team.rules.leadCheckOff")
+          : this.translate.instant("agents.team.rules.leadCheckEvery", { n: value }),
+    }));
+  });
+
+  /** Value of the lead check select: the draft number or the empty text. */
+  protected readonly leadCheckValue = computed(() => String(this.state.leadCheckMinutes()));
+
+  /** Options of the phases, in the order of `TEAM_PHASES`; one that says something names it. */
+  protected readonly phaseOptions = computed(() =>
+    TEAM_PHASES.map((name) => {
+      const label = this.translate.instant(`agents.team.phases.name.${name}`);
+      return {
+        value: name,
+        text: this.state.hasPhaseContent(name)
+          ? this.translate.instant("agents.team.phases.filled", { name: label })
+          : label,
+      };
+    })
   );
+
+  /** Who hears the phase on screen. */
+  protected readonly phaseWho = computed(() =>
+    this.translate.instant(`agents.team.phases.who.${PHASE_WHO[this.state.phase()]}`)
+  );
+
+  /** Instructions of the phase on screen. */
+  protected readonly phaseInstructions = computed(() => this.state.currentPhase().instructions ?? "");
+
+  /** Skills of the phase on screen. */
+  protected readonly phaseSkills = computed<(string | number)[]>(() => [...this.state.phaseSkills()]);
+
+  /** Options of the skills of a phase: the catalogue, then each chosen name that is not there. */
+  protected readonly phaseSkillOptions = computed(() => {
+    const catalogue = this.state.skillCatalogue().map((entry) => entry.name);
+    const options = catalogue.map((name) => ({ value: name, text: name }));
+    for (const chosen of this.state.phaseSkills()) {
+      if (!catalogue.includes(chosen)) options.push({ value: chosen, text: chosen });
+    }
+    return options;
+  });
 
   /** Place the new agent is added under: the chosen place, or the main one. */
   protected readonly addParentId = computed(
@@ -234,6 +301,30 @@ export class DcfHarnessAgentsTeamPaneComponent {
   protected setNodeOnFailure(event: unknown): void {
     const value = textOf(event);
     this.state.nodeOnFailure.set(value === "person" || value === "requester" ? value : "");
+  }
+
+  /** Reads the switch of "no limit of rounds". */
+  protected setUnlimitedReview(event: unknown): void {
+    this.state.unlimitedReview.set(textOf(event) === "true");
+  }
+
+  /** Reads the minutes between two checks of the lead; empty means off. */
+  protected setLeadCheck(event: unknown): void {
+    const typed = textOf(event).trim();
+    if (!typed) {
+      this.state.leadCheckMinutes.set("");
+      return;
+    }
+    const parsed = Number(typed);
+    this.state.leadCheckMinutes.set(Number.isFinite(parsed) ? Math.trunc(parsed) : "");
+  }
+
+  /** Chooses the phase on screen. */
+  protected setPhase(event: unknown): void {
+    const value = textOf(event);
+    if ((TEAM_PHASES as readonly string[]).includes(value)) {
+      this.state.phase.set(value as TeamPhaseName);
+    }
   }
 
   /** Retry of a tree that failed to resolve, at the end of its alert line. */

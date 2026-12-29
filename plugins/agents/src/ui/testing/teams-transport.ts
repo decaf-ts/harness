@@ -35,6 +35,10 @@ const TEAM_RULES_FIELDS = [
   "tasksAtOnce",
   "delivery",
   "rules",
+  "reviewCriteria",
+  "unlimitedReview",
+  "phases",
+  "leadCheckMinutes",
 ] as const;
 const PLACE_RULES_FIELDS = ["label", "instructions", "reviewerAgentId", "onFailure"] as const;
 
@@ -95,6 +99,10 @@ export function fakeTeamsTransport(
       tasksAtOnce: team.tasksAtOnce ?? undefined,
       delivery: team.delivery ?? undefined,
       rules: team.rules ?? undefined,
+      reviewCriteria: team.reviewCriteria ?? undefined,
+      unlimitedReview: team.unlimitedReview ?? undefined,
+      phases: team.phases ?? undefined,
+      leadCheckMinutes: team.leadCheckMinutes ?? undefined,
       root: root ?? {
         nodeId: "root",
         agentProfileId: team.rootAgentId,

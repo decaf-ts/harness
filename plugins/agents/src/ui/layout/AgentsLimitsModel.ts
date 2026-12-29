@@ -23,6 +23,7 @@ const TASKS_FIELDS = [
   "tasksAtOnce",
   "reviewRounds",
   "talk",
+  "checkMinutes",
   "stallMinutes",
   "protectedBranches",
 ] as const;

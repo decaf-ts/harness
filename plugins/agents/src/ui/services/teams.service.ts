@@ -20,7 +20,8 @@ import type {
   UpdateAgentHierarchyNodeRequest,
   UpdateAgentHierarchyRequest,
 } from "@decaf-ts/harness-core/ui/common";
-import type { AgentProfileView } from "@decaf-ts/harness/shared";
+import type { AgentProfileView, TeamPhase, TeamPhaseName, TeamPhases } from "@decaf-ts/harness/shared";
+import { TEAM_PHASES } from "@decaf-ts/harness/shared";
 import { AGENTS_TRANSPORT, type AgentsTransport } from "../transport/agents.transport";
 import { reasonOf, sentence } from "../helpers/values";
 import { DcfHarnessAgentsService } from "./agents.service";
@@ -29,6 +30,44 @@ import { DcfHarnessAgentsService } from "./agents.service";
 export interface AgentTreeReorder {
   readonly parentNodeId: string;
   readonly nodeIds: readonly string[];
+}
+
+/** A phase as it is compared and saved: trimmed instructions and distinct skills, empty when it says nothing. */
+function normalizePhase(phase: TeamPhase): TeamPhase {
+  const instructions = (phase.instructions ?? "").trim();
+  const skills = [...new Set(phase.skills ?? [])];
+  const out: TeamPhase = {};
+  if (instructions) out.instructions = instructions;
+  if (skills.length) out.skills = skills;
+  return out;
+}
+
+/** Identity of a phase for equality: instructions after trim and skills in any order. */
+function phaseKey(phase: TeamPhase): string {
+  const normalized = normalizePhase(phase);
+  return JSON.stringify([normalized.instructions ?? "", [...(normalized.skills ?? [])].sort()]);
+}
+
+/** Whether two sets of phases say the same thing. */
+function phasesEqual(left: TeamPhases = {}, right: TeamPhases = {}): boolean {
+  for (const name of TEAM_PHASES) {
+    if (phaseKey(left[name] ?? {}) !== phaseKey(right[name] ?? {})) return false;
+  }
+  return true;
+}
+
+/** Deep copy of the phases of a team, so a draft never changes what was read. */
+function clonePhases(phases: TeamPhases = {}): TeamPhases {
+  const copy: TeamPhases = {};
+  for (const name of TEAM_PHASES) {
+    const phase = phases[name];
+    if (!phase) continue;
+    const cloned: TeamPhase = {};
+    if (phase.instructions !== undefined) cloned.instructions = phase.instructions;
+    if (phase.skills) cloned.skills = [...phase.skills];
+    copy[name] = cloned;
+  }
+  return copy;
 }
 
 /** Extract the 422 validation issues from an error, when it carries them. */
@@ -107,6 +146,16 @@ export class DcfHarnessAgentsTeamsService {
   readonly delivery = signal<"merge" | "pull-request">("merge");
   /** Metadata draft: rules for every agent of the team. */
   readonly rules = signal("");
+  /** Metadata draft: criteria of the review. */
+  readonly reviewCriteria = signal("");
+  /** Metadata draft: whether the review has no limit of rounds. */
+  readonly unlimitedReview = signal(false);
+  /** Metadata draft: minutes between two checks of the lead; empty means off. */
+  readonly leadCheckMinutes = signal<number | "">("");
+  /** Metadata draft: what the team adds to each of its phases. */
+  readonly phases = signal<TeamPhases>({});
+  /** Which phase is on screen; never sent, and no change to save. */
+  readonly phase = signal<TeamPhaseName>("interview");
 
   /** Whether teams are being listed or read. */
   readonly loading = signal(false);
@@ -217,11 +266,21 @@ export class DcfHarnessAgentsTeamsService {
       this.reviewRounds() !== (current.reviewRounds ?? "") ||
       this.tasksAtOnce() !== (current.tasksAtOnce ?? "") ||
       this.delivery() !== (current.delivery ?? "merge") ||
-      this.rules().trim() !== (current.rules ?? "").trim()
+      this.rules().trim() !== (current.rules ?? "").trim() ||
+      this.reviewCriteria().trim() !== (current.reviewCriteria ?? "").trim() ||
+      this.unlimitedReview() !== (current.unlimitedReview === true) ||
+      this.leadCheckMinutes() !== (current.leadCheckMinutes ?? "") ||
+      !phasesEqual(this.phases(), current.phases ?? {})
     );
   });
   /** Whether anything of the team or the chosen place is unsaved: the questions use both. */
   readonly dirty = computed(() => this.teamDirty() || this.nodeDirty());
+  /** Draft of the phase on screen. */
+  readonly currentPhase = computed<TeamPhase>(() => this.phases()[this.phase()] ?? {});
+  /** Skills chosen for the phase on screen. */
+  readonly phaseSkills = computed<readonly string[]>(() => this.currentPhase().skills ?? []);
+  /** Skill catalogue of the agents plugin, empty while it could not be read. */
+  readonly skillCatalogue = computed(() => this.agentsOwner.skills() ?? []);
 
   /** Reads the agents and the teams once. */
   ensureLoaded(): Promise<void> {
@@ -257,6 +316,7 @@ export class DcfHarnessAgentsTeamsService {
     this.readTarget.set(null);
     try {
       await this.agentsOwner.ensureLoaded();
+      await this.agentsOwner.loadSkills();
       const agentsError = this.agentsOwner.loadError();
       const teams = await this.transport.hierarchies();
       this.hierarchies.set(teams);
@@ -306,6 +366,7 @@ export class DcfHarnessAgentsTeamsService {
     this.selected.set(undefined);
     this.resolved.set(undefined);
     this.selectedNodeId.set(undefined);
+    this.phase.set("interview");
     this.fillNodeDraft(undefined);
     this.loading.set(true);
     try {
@@ -422,6 +483,24 @@ export class DcfHarnessAgentsTeamsService {
     }
     if (this.rules().trim() !== (current.rules ?? "").trim()) {
       body.rules = this.rules().trim() || null;
+    }
+    if (this.reviewCriteria().trim() !== (current.reviewCriteria ?? "").trim()) {
+      body.reviewCriteria = this.reviewCriteria().trim() || null;
+    }
+    if (this.unlimitedReview() !== (current.unlimitedReview === true)) {
+      body.unlimitedReview = this.unlimitedReview() ? true : null;
+    }
+    const leadCheckMinutes = this.leadCheckMinutes();
+    if (leadCheckMinutes !== (current.leadCheckMinutes ?? "")) {
+      body.leadCheckMinutes = leadCheckMinutes === "" ? null : leadCheckMinutes;
+    }
+    if (!phasesEqual(this.phases(), current.phases ?? {})) {
+      const normalized: TeamPhases = {};
+      for (const name of TEAM_PHASES) {
+        const phase = normalizePhase(this.phases()[name] ?? {});
+        if (phase.instructions || phase.skills?.length) normalized[name] = phase;
+      }
+      body.phases = Object.keys(normalized).length ? normalized : null;
     }
     try {
       const hierarchy = await this.transport.updateHierarchy(current.id, body);
@@ -650,6 +729,43 @@ export class DcfHarnessAgentsTeamsService {
     this.tasksAtOnce.set(hierarchy.tasksAtOnce ?? "");
     this.delivery.set(hierarchy.delivery ?? "merge");
     this.rules.set(hierarchy.rules ?? "");
+    this.reviewCriteria.set(hierarchy.reviewCriteria ?? "");
+    this.unlimitedReview.set(hierarchy.unlimitedReview === true);
+    this.leadCheckMinutes.set(hierarchy.leadCheckMinutes ?? "");
+    this.phases.set(clonePhases(hierarchy.phases ?? {}));
+  }
+
+  /** Whether a phase of the team says something: instructions or skills. */
+  hasPhaseContent(name: TeamPhaseName): boolean {
+    const phase = this.phases()[name];
+    return Boolean((phase?.instructions ?? "").trim().length || (phase?.skills ?? []).length);
+  }
+
+  /** Changes the instructions of the phase on screen. */
+  setPhaseInstructions(value: string): void {
+    const name = this.phase();
+    const next: TeamPhase = { ...(this.phases()[name] ?? {}) };
+    if (value.length) next.instructions = value;
+    else delete next.instructions;
+    this.setPhase(name, next);
+  }
+
+  /** Changes the skills of the phase on screen. */
+  setPhaseSkills(values: readonly (string | number)[]): void {
+    const name = this.phase();
+    const next: TeamPhase = { ...(this.phases()[name] ?? {}) };
+    const skills = values.map((value) => String(value));
+    if (skills.length) next.skills = skills;
+    else delete next.skills;
+    this.setPhase(name, next);
+  }
+
+  /** Stores the draft of one phase, dropping it when it says nothing. */
+  private setPhase(name: TeamPhaseName, phase: TeamPhase): void {
+    const next: TeamPhases = { ...this.phases() };
+    if ((phase.instructions ?? "").length || (phase.skills ?? []).length) next[name] = phase;
+    else delete next[name];
+    this.phases.set(next);
   }
 
   private normalizeInt(value: number, fallback: number): number {

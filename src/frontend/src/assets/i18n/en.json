@@ -2529,6 +2529,9 @@
     "loading": "Loading plugins…",
     "loadError": "Could not load the installed plugins.",
     "retry": "Retry",
+    "item": {
+      "restore": "Restore default"
+    },
     "empty": "No plugins installed",
     "selectPlugin": "Select a plugin",
     "selectPluginHint": "Choose a plugin from the list to view its settings.",

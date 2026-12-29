@@ -258,4 +258,77 @@ describe("DcfHarnessSettingsItemComponent", () => {
     expect(text("settings-item-label")).toBe("settings.menu");
     expect(text("settings-item-helper")).toBe("x {{x}}");
   });
+
+  async function mountDeclared(
+    control: FormControl<unknown>,
+    restoreValue?: string
+  ): Promise<{ renderer: ComponentFixture<DcfRendererComponent>; root: HTMLElement; button: () => HTMLButtonElement | null }> {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [DcfRendererComponent, DcfHarnessSettingsItemComponent],
+      providers: [provideTranslateService()],
+    });
+    const renderer = TestBed.createComponent(DcfRendererComponent);
+    renderer.componentRef.setInput("definition", {
+      tag: "ngx-decaf-harness-settings-item",
+      props: {
+        name: "field",
+        label: "Name",
+        helperText: "Help",
+        type: "textarea",
+        rows: 4,
+        value: control.value,
+        formControl: control,
+        ...(restoreValue !== undefined ? { restoreValue } : {}),
+      },
+    });
+    const root = renderer.nativeElement as HTMLElement;
+    await vi.waitFor(() => {
+      renderer.detectChanges();
+      expect(root.querySelector("textarea")).not.toBeNull();
+    });
+    return {
+      renderer,
+      root,
+      button: () => root.querySelector<HTMLButtonElement>('[data-testid="settings-item-restore"] button'),
+    };
+  }
+
+  it("restores the default and saves it once", async () => {
+    const control = new FormControl<unknown>("Changed text");
+    const { renderer, root, button } = await mountDeclared(control, "Default text");
+    expect(button()).not.toBeNull();
+    const field = root.querySelector<HTMLTextAreaElement>("textarea")!;
+    const saved = vi.fn();
+    field.addEventListener("change", saved);
+    button()!.click();
+    expect(control.value).toBe("Default text");
+    expect(saved).toHaveBeenCalledTimes(1);
+    renderer.destroy();
+  });
+
+  it("the button is off at the default", async () => {
+    const control = new FormControl<unknown>("Default text");
+    const { renderer, button } = await mountDeclared(control, "Default text");
+    expect(button()!.disabled).toBe(true);
+    control.setValue("Other text");
+    await vi.waitFor(() => {
+      renderer.detectChanges();
+      expect(button()!.disabled).toBe(false);
+    });
+    control.setValue("  Default text  ");
+    await vi.waitFor(() => {
+      renderer.detectChanges();
+      expect(button()!.disabled).toBe(true);
+    });
+    renderer.destroy();
+  });
+
+  it("with no default there is no button", async () => {
+    const control = new FormControl<unknown>("Any text");
+    const { renderer, root, button } = await mountDeclared(control, undefined);
+    expect(button()).toBeNull();
+    expect(root.querySelector('[data-testid="settings-item-restore"]')).toBeNull();
+    renderer.destroy();
+  });
 });

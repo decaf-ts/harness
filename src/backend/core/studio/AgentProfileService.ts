@@ -1103,14 +1103,23 @@ export class AgentProfileService extends Service {
         filter?: { namespace?: string; ownerId?: string; rootAgentId?: string },
         ...args: MaybeContextualArg<any>[]
       ): Promise<
-        Array<{ name?: string; nodes?: Array<{ agentProfileId?: string }> }>
+        Array<{
+          name?: string;
+          reviewerAgentId?: string;
+          nodes?: Array<{ agentProfileId?: string; reviewerAgentId?: string }>;
+        }>
       >;
     }>("harness-agent-hierarchies");
     if (!hierarchies || typeof hierarchies.list !== "function") return [];
     const views = await hierarchies.list({}, ...args);
     return views
-      .filter((view) =>
-        (view.nodes ?? []).some((node) => node.agentProfileId === id)
+      .filter(
+        (view) =>
+          view.reviewerAgentId === id ||
+          (view.nodes ?? []).some(
+            (node) =>
+              node.agentProfileId === id || node.reviewerAgentId === id
+          )
       )
       .map((view) => view.name ?? "")
       .filter(Boolean);

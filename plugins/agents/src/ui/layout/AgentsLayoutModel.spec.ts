@@ -7,7 +7,13 @@ import { TestBed, type ComponentFixture } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
 import { DcfRendererComponent, I18nParser, NgxRenderingEngine } from "@decaf-ts/for-angular";
 import { HARNESS_PROVIDERS_API } from "@decaf-ts/harness-core/ui/common";
-import { HarnessError } from "@decaf-ts/harness/shared";
+import {
+  DEFAULT_AGENTS_SETTINGS,
+  DEFAULT_LEAD_INSTRUCTIONS,
+  DEFAULT_REVIEWER_INSTRUCTIONS,
+  DEFAULT_WORKER_INSTRUCTIONS,
+  HarnessError,
+} from "@decaf-ts/harness/shared";
 import type { AgentProfileView, AgentsSettingsValues, LlmProviderDescriptor } from "@decaf-ts/harness/shared";
 import { TranslateService, provideTranslateParser, provideTranslateService } from "@ngx-translate/core";
 import { en as appEn } from "@harness/testing/catalogs";
@@ -36,20 +42,7 @@ const AGENT: AgentProfileView = {
 };
 
 const SETTINGS: AgentsSettingsValues = {
-  id: "agents",
-  maxDepth: 1,
-  maxChildren: 6,
-  maxSteps: 4,
-  maxTokens: 24_000,
-  maxOutputTokens: 1024,
-  tasksAtOnce: 3,
-  reviewRounds: 2,
-  stallMinutes: 20,
-  testCalls: 30,
-  testSpend: 5,
-  worktrees: true,
-  talk: "under",
-  protectedBranches: "main, master",
+  ...DEFAULT_AGENTS_SETTINGS,
 };
 
 let fixture: ComponentFixture<DcfRendererComponent>;
@@ -112,7 +105,7 @@ describe("the agents section", () => {
       all('ngx-decaf-harness-settings-tabs [role="tab"]').filter(
         (tab) => !tab.closest("ngx-decaf-harness-agents-list")
       );
-    expect(tabs().map((tab) => tab.textContent!.trim())).toEqual(["Agents", "Teams", "Limits"]);
+    expect(tabs().map((tab) => tab.textContent!.trim())).toEqual(["Agents", "Teams", "Instructions", "Limits"]);
     tabs().find((tab) => tab.textContent!.trim() === "Limits")!.click();
     await until(() => expect(find('input[name="maxChildren"]')).not.toBeNull());
     await until(() => expect(find('input[name="testCalls"]')).not.toBeNull());
@@ -159,7 +152,7 @@ describe("the agents section", () => {
     expect(grid?.className).toContain("max-[640px]:gap-y-6");
   });
 
-  it("draws the card of the tasks with its six fields", async () => {
+  it("draws the card of the tasks with its seven fields", async () => {
     await open();
     const tabs = (): HTMLElement[] =>
       all('ngx-decaf-harness-settings-tabs [role="tab"]').filter(
@@ -171,21 +164,58 @@ describe("the agents section", () => {
     const titles = all('[data-testid="settings-card-title"]');
     const tasksTitle = titles.find((title) => title.textContent!.trim() === "Tasks of a team")!;
     const card = tasksTitle.closest("section")!;
-    expect(card.querySelectorAll('[data-testid="settings-item"]')).toHaveLength(6);
+    expect(card.querySelectorAll('[data-testid="settings-item"]')).toHaveLength(7);
     for (const label of [
       "A folder for each task",
       "Tasks at once",
       "Review rounds",
       "Who an agent may talk to",
+      "Minutes between two checks",
       "Minutes without activity",
       "Protected branches",
     ]) {
       expect(card.textContent).toContain(label);
     }
-    for (const name of ["tasksAtOnce", "reviewRounds", "stallMinutes", "protectedBranches"]) {
+    for (const name of ["tasksAtOnce", "reviewRounds", "checkMinutes", "stallMinutes", "protectedBranches"]) {
       expect(card.querySelector(`input[name="${name}"]`)).not.toBeNull();
     }
     expect(card.querySelector('[role="switch"]')).not.toBeNull();
     expect(card.querySelector('[role="combobox"]')).not.toBeNull();
+  });
+
+  it("the tab of the instructions draws one card with three texts, each with its default", async () => {
+    await open();
+    const tabs = (): HTMLElement[] =>
+      all('ngx-decaf-harness-settings-tabs [role="tab"]').filter(
+        (tab) => !tab.closest("ngx-decaf-harness-agents-list")
+      );
+    tabs().find((tab) => tab.textContent!.trim() === "Instructions")!.click();
+    await until(() => expect(document.body.textContent).toContain("How each one behaves"));
+    await until(() =>
+      expect(all('[data-testid="settings-card-title"]').filter((title) => title.textContent!.trim() === "How each one behaves")).toHaveLength(1)
+    );
+    const title = all('[data-testid="settings-card-title"]').find(
+      (entry) => entry.textContent!.trim() === "How each one behaves"
+    )!;
+    const card = title.closest("section")!;
+    const items = [...card.querySelectorAll<HTMLElement>('[data-testid="settings-item"]')];
+    expect(items).toHaveLength(3);
+    const labels = ["The lead", "Who works", "Who reviews"];
+    const defaults = [
+      DEFAULT_LEAD_INSTRUCTIONS,
+      DEFAULT_WORKER_INSTRUCTIONS,
+      DEFAULT_REVIEWER_INSTRUCTIONS,
+    ];
+    for (let index = 0; index < labels.length; index += 1) {
+      expect(items[index].textContent).toContain(labels[index]);
+      const textarea = items[index].querySelector<HTMLTextAreaElement>("textarea")!;
+      expect(textarea).not.toBeNull();
+      expect(textarea.value).toBe(defaults[index]);
+      const restore = items[index].querySelector<HTMLButtonElement>('[data-testid="settings-item-restore"] button')!;
+      expect(restore.disabled).toBe(true);
+    }
+    for (const name of ["leadInstructions", "workerInstructions", "reviewerInstructions"]) {
+      expect(card.querySelector(`textarea[name="${name}"]`)).not.toBeNull();
+    }
   });
 });

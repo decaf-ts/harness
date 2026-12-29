@@ -2529,6 +2529,9 @@
     "loading": "A carregar plugins…",
     "loadError": "Não foi possível carregar os plugins instalados.",
     "retry": "Tentar novamente",
+    "item": {
+      "restore": "Restaurar padrão"
+    },
     "empty": "Nenhum plugin instalado",
     "selectPlugin": "Selecionar um plugin",
     "selectPluginHint": "Escolha um plugin na lista para ver as definições.",
