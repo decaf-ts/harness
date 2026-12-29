@@ -19,7 +19,6 @@
       "new": "Novo",
       "loading": "Carregando comandos…",
       "error": "Não foi possível carregar os comandos.",
-      "retry": "Tentar novamente",
       "empty": "Nenhum comando ainda.",
       "emptyHint": "Crie o seu comando ou importe os que você já mantém para outros agentes.",
       "overriddenBy": "Substituído por",

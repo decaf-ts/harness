@@ -3,20 +3,21 @@
   (openChange)="$event || state.importing.set(null)"
   [title]="'settings.commands.importTitle' | translate"
 >
+  <ngx-decaf-button
+    dcfModalActions
+    type="button"
+    color="default"
+    fill="clear"
+    size="small"
+    [className]="rowButtonClass"
+    data-testid="commands-rescan"
+    [ariaLabel]="'settings.commands.rescan' | translate"
+    (clickEvent)="state.rescan()"
+  >
+    <ngx-decaf-icon name="refresh" size="small" aria-hidden="true" />
+  </ngx-decaf-button>
   @if (state.importing(); as open) {
     <div [class]="theme.dialog" data-testid="commands-import-dialog">
-      <div [class]="theme.target">
-        <ngx-decaf-button
-          type="button"
-          [unstyled]="true"
-          [className]="theme.iconButton"
-          data-testid="commands-rescan"
-          [ariaLabel]="'settings.commands.rescan' | translate"
-          (clickEvent)="state.rescan()"
-        >
-          <ngx-decaf-icon name="refresh" size="small" aria-hidden="true" />
-        </ngx-decaf-button>
-      </div>
       <div [class]="theme.selectAll">
         <ngx-decaf-checkbox
           [for]="uid() + '-all'"
@@ -123,18 +124,14 @@
       @if (open.error) {
         <p [class]="theme.error" role="alert">{{ open.error }}</p>
       }
-    </div>
-  }
-  <div dcfModalFooter [class]="theme.footer">
-    @if (state.importing(); as open) {
-      <div [class]="theme.scope">
+      <div [class]="theme.mode">
         <ngx-decaf-select
+          [class]="theme.modeField"
           [required]="true"
           [for]="uid() + '-mode'"
           name="importMode"
-          [className]="theme.input"
           data-testid="commands-import-mode"
-          [placeholder]="'settings.commands.importMode'"
+          placeholder="settings.commands.importMode"
           [options]="modeOptions"
           [translatable]="true"
           [value]="open.mode"
@@ -144,29 +141,12 @@
             })
           "
         ></ngx-decaf-select>
+        <span [class]="theme.muted + ' min-w-0 flex-1 basis-48'">{{
+          "settings.commands.importModeInfo" | translate
+        }}</span>
       </div>
-      <ngx-decaf-button
-        type="button"
-        [unstyled]="true"
-        [className]="theme.buttonPrimary"
-        data-testid="commands-import-run"
-        [disabled]="open.busy || !open.selected.size"
-        (clickEvent)="state.runImport()"
-      >
-        {{
-          "settings.commands.importTo"
-            | translate: { scope: state.scopeName(userScope) }
-        }}
-      </ngx-decaf-button>
-      <span [class]="theme.muted">{{
-        "settings.commands.importModeInfo" | translate
-      }}</span>
       @if (open.results) {
-        <span
-          [class]="theme.muted"
-          role="status"
-          data-testid="commands-import-results"
-        >
+        <p [class]="theme.muted" role="status" data-testid="commands-import-results">
           {{
             "settings.commands.importResults"
               | translate
@@ -176,8 +156,25 @@
                     failed: countResults("failed"),
                   }
           }}
-        </span>
+        </p>
       }
+    </div>
+  }
+  <div dcfModalFooter>
+    @if (state.importing(); as open) {
+      <ngx-decaf-button
+        type="button"
+        color="primary"
+        size="small"
+        data-testid="commands-import-run"
+        [disabled]="open.busy || !open.selected.size"
+        (clickEvent)="state.runImport()"
+      >
+        {{
+          "settings.commands.importTo"
+            | translate: { scope: state.scopeName(userScope) }
+        }}
+      </ngx-decaf-button>
     }
   </div>
 </ngx-decaf-harness-modal>

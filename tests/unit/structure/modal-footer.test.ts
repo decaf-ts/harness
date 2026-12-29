@@ -15,7 +15,6 @@ const ROOT = resolve(__dirname, "../../..");
 const SELF_ARRANGED: Readonly<Record<string, string>> = {
   "plugins/agents/src/ui/components/picker/picker.component.html": "count on the left, buttons on the right",
   "plugins/git/src/ui/components/branch/branch.component.html": "the graph dialog's one centred button",
-  "plugins/commands/src/ui/components/import/import.component.html": "delivery 4 rebuilds the window",
   "plugins/skills/src/ui/components/list/list.component.html": "delivery 4 rebuilds the window",
 };
 

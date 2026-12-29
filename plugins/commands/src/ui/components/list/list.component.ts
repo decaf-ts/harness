@@ -2,9 +2,9 @@
  * @module harness-commands/ui/components/list
  * @description Rows of the custom commands, in Settings > Commands.
  * @summary Each row is a settings item with a switch, a preview and a delete button, and the commands created
- * here an edit button. It draws also the loading, failure and empty states, and holds the two windows. The title, the
- * buttons, the scope and the search are in the layout model. It also names the refresh button of the heading, a
- * library icon button that translates no label.
+ * here an edit button. The settings card draws the wait and the failure; the list draws the empty state and holds
+ * the two windows. The title, the buttons, the scope and the search are in the layout model. It also names the
+ * refresh button of the heading, a library icon button that translates no label, and the search field.
  */
 import { SlicePipe } from "@angular/common";
 import {
@@ -34,6 +34,7 @@ import {
   DcfHarnessSettingsPreviewComponent,
   DcfHarnessSettingsRowsComponent,
   focusAfterDelete,
+  harnessSettingsRowButtonClass,
   harnessSettingsRowTheme,
   nameRefreshButton,
   nameSettingsSearch,
@@ -83,6 +84,7 @@ export class DcfHarnessCommandsListComponent implements OnInit {
   private readonly translate = inject(TranslateService);
   private readonly injector = inject(EnvironmentInjector);
   protected readonly rowTheme = harnessSettingsRowTheme;
+  protected readonly rowButtonClass = harnessSettingsRowButtonClass;
   protected readonly confirmDelete = (linked?: boolean): Promise<boolean> =>
     confirmCommandDelete(this.translate, this.injector, linked);
 

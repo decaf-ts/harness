@@ -160,6 +160,7 @@ describe("commands section of the settings", () => {
     expect(over[0]!.textContent).toContain("Commands");
     expect(texts()).toEqual(["Commands 2", "Installed 2"]);
     expect(search().getAttribute("placeholder")).toBe("Search commands");
+    expect(search().getAttribute("aria-label")).toBe("Search commands");
     // One row: the title takes what the three buttons leave.
     const widths = [...over[0]!.closest("ngx-decaf-grid")!.children].map((column) => /dcf-width-(\S+)@m/.exec(column.className)?.[1]);
     expect(widths).toEqual(["expand", "auto", "auto", "auto"]);
@@ -218,7 +219,7 @@ describe("commands section of the settings", () => {
     const pending = makeTransport();
     pending.list.mockReturnValue(new Promise(() => undefined));
     await open(pending);
-    expect(byId("commands-loading")).not.toBeNull();
+    expect(byId("settings-card-loading")).not.toBeNull();
     fixture.destroy();
     document.body.replaceChildren();
 
@@ -230,8 +231,8 @@ describe("commands section of the settings", () => {
     const failing = makeTransport();
     failing.list.mockRejectedValueOnce(new Error("boom"));
     await open(failing);
-    expect(byId("commands-error")).not.toBeNull();
-    await click(byId("commands-retry"));
+    expect(byId("settings-card-error")).not.toBeNull();
+    await click(byId("settings-card-retry"));
     expect(all('[data-testid="commands-row"]')).toHaveLength(2);
     await press("Refresh commands");
     expect(failing.list).toHaveBeenCalledTimes(3);
