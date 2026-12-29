@@ -1,8 +1,8 @@
 # rows
 
 `<ngx-decaf-harness-settings-rows [rows]="...">` (`DcfHarnessSettingsRowsComponent`): the infinite list of the library
-(`ngx-decaf-list`, type `infinite`) around the rows of a settings list. Used by Commands, Skills, Hooks and the models
-of a provider.
+(`ngx-decaf-list`, type `infinite`) around the rows of a settings list. Used by Commands, Skills, Hooks, Projects and
+the models of a provider; the agents picker draws it in a window, with a box.
 
 ```html
 <ngx-decaf-harness-settings-rows #list [rows]="rows()">
@@ -19,6 +19,7 @@ of a provider.
 - The page scrolls; the list has no scroll box of its own. The class `ion-content-scroll-host` is added only when the
   caller gives a box in `theme.scroller` (a list inside a window); with it the infinite scroll of the library listens
   to that box and not to the page.
+- A box still clips: a menu, select panel or tooltip opened from a row needs the top layer or an overlay.
 - **Do not regress:** the first page is 60 rows, taller than the window. The library loads more only on a scroll, so a
   first page that fits would leave the other rows out of reach.
 - **One list for each page:** two lists both load at the end of the page, so the first would hide its last rows. With
@@ -83,7 +84,7 @@ lista de configurações, lista infinita, lista paginada, linhas de configuraç�
 - Call `restart()` when another set of rows is given.
 - One list for each page: two lists both load at the end of the page, so the first would hide its last rows; with
   several cards use `harnessSettingsRowsClass`.
-- A list inside a window gives a box in `theme.scroller`; on a page the page itself scrolls.
+- A list inside a window gives a box in `theme.scroller`; on a page the page itself scrolls. A box still clips: a menu, select panel or tooltip opened from a row needs the top layer or an overlay.
 
 ## Accessibility
 
