@@ -1,11 +1,11 @@
 /**
  * @module harness-workspaces/ui/helpers/session-list-theme
- * @description Class slots shared by the sections of the side menu of the Workspace (Fixadas and Sessões).
- * @summary Kept once so the two sections draw their section header, their empty text and their
+ * @description Class slots shared by the sections of the side menu of the Workspace (Fixadas, Orchestrations and Sessões).
+ * @summary Kept once so the sections draw their section header, their empty text and their
  * full-width buttons with the very same classes the list had.
  */
 
-/** Class slots shared by the two sections of the list. */
+/** Class slots shared by the sections of the list. */
 export interface ISessionListSectionTheme {
   readonly hostFull: string;
   readonly sectionHeader: string;

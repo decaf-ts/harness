@@ -1636,8 +1636,8 @@ export class DcfHarnessWorkspacesListStore {
 
   /**
    * @description Rows rendered by a group's sessions list.
-   * @summary Scoped mode splits pinned rows into the Fixadas section; all-workspaces mode lists
-   * every row of the group.
+   * @summary Scoped mode leaves out the pinned rows (Fixadas) and the orchestration rows
+   * (Orchestrations); all-workspaces mode lists every row of the group.
    * @param {IHarnessSessionGroup} group - derived group.
    * @return {IHarnessSessionRow[]} rows for the group list.
    * @method
