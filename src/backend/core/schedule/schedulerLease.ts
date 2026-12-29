@@ -10,11 +10,9 @@ import {
 } from "node:fs/promises";
 import { join } from "node:path";
 
-const PREFIX = "scheduler-lease-";
-
 /**
- * @description Ownership of the scheduler of one data root
- * @summary The owner is the highest `scheduler-lease-<n>` file. It is dead when
+ * @description Ownership of one kind of periodic work of a data root, the scheduler by default
+ * @summary The owner is the highest `<prefix><n>` file, `scheduler-lease-<n>` by default. It is dead when
  * its process is gone or it has not renewed the file for `staleMs`; a successor
  * takes number `n + 1`, which `link` gives to one contender only. Process ids
  * are local: a data root shared between hosts is not covered.
@@ -26,7 +24,8 @@ export class SchedulerLease {
 
   constructor(
     private readonly directory: string,
-    private readonly staleMs: number
+    private readonly staleMs: number,
+    private readonly prefix = "scheduler-lease-"
   ) {}
 
   /**
@@ -45,7 +44,7 @@ export class SchedulerLease {
       }
       if (owner && this.alive(owner)) return false;
     }
-    const draft = join(this.directory, `.${PREFIX}${this.token}`);
+    const draft = join(this.directory, `.${this.prefix}${this.token}`);
     await writeFile(
       draft,
       JSON.stringify({ pid: process.pid, token: this.token })
@@ -72,14 +71,14 @@ export class SchedulerLease {
   }
 
   private file(number: number): string {
-    return join(this.directory, `${PREFIX}${number}`);
+    return join(this.directory, `${this.prefix}${number}`);
   }
 
   private async numbers(): Promise<number[]> {
     const names = await readdir(this.directory).catch(() => [] as string[]);
     return names
-      .filter((name) => name.startsWith(PREFIX))
-      .map((name) => Number(name.slice(PREFIX.length)))
+      .filter((name) => name.startsWith(this.prefix))
+      .map((name) => Number(name.slice(this.prefix.length)))
       .filter(Number.isSafeInteger);
   }
 

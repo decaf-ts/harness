@@ -10,6 +10,8 @@
   `WorkspaceSettingsService.conversationsDeletable()` answers it for the core, and an older row without the field reads as off.
   The list reads it from `HarnessPreferencesService.workspace().deleteConversations`, so the Delete row follows a save
   with no reload.
+- `autoArchive` (off) and `archiveRetention` (14 days) are the rule of the auto-archive: `autoArchivePolicy()` gives it to
+  `SessionAutoArchiveService` of the core, which reads it at each check. The plugin only keeps and draws the choice.
 - `src/backend/`: `WorkspaceSettingsService` (`harness-workspace-settings`) validates, merges and stores the row and
   copies the old `workspace` group of `harness-settings` once; a failed read of it throws and stores nothing.
   `WorkspaceSettingsController` serves `/workspace-settings`. The bundle closes the generated routes.

@@ -18,9 +18,10 @@ import { en as application } from "@harness/testing/catalogs";
 import en from "../i18n/en.json";
 import { ArchivedSectionHandler } from "../handlers/archived-section.handler";
 import { WorkspacesPlugin } from "../plugin";
+import { workspaceSettingsValues } from "../../shared/settings";
 
 let fixture: ComponentFixture<DcfRendererComponent>;
-const allowed = signal({ deleteConversations: true });
+const allowed = signal<Record<string, unknown>>({ deleteConversations: true });
 let saveWorkspace: Mock;
 let see: (element: Element | null) => void;
 
@@ -32,6 +33,8 @@ const until = (check: () => void): Promise<void> =>
     check();
   }, 4000);
 const rows = (): string[] => all('[data-testid="archived-row"]').map((row) => row.dataset["sessionId"]!);
+/** The workspace select of the filter line; the first one of the page is of the settings. */
+const scope = (): HTMLElement => all("ngx-decaf-select").find((select) => !select.closest("ngx-decaf-harness-settings-card"))!;
 const count = (): string => find("ngx-decaf-card-description")!.textContent!.trim();
 const button = (name: string): HTMLButtonElement =>
   all("button").find((entry) => (entry.textContent!.trim() || entry.getAttribute("aria-label")) === name) as HTMLButtonElement;
@@ -56,9 +59,9 @@ async function open(): Promise<Record<HarnessApiMethod, Mock>> {
     return of({ rows, total: rows.length });
   });
   api.archivedSessionIds.mockReturnValue(of({ ids: ["s1", "s2"] }));
-  saveWorkspace = vi.fn(async (values: { deleteConversations: boolean }) => {
-    allowed.set(values);
-    return values;
+  saveWorkspace = vi.fn(async (values: Record<string, unknown>) => {
+    allowed.update((stored) => ({ ...stored, ...values }));
+    return allowed();
   });
   see = stubInView();
   vi.spyOn(getNgxToast(), "success").mockResolvedValue(undefined as never);
@@ -69,7 +72,7 @@ async function open(): Promise<Record<HarnessApiMethod, Mock>> {
       provideRouter([]),
       { provide: HarnessUiApi, useValue: api },
       { provide: HarnessPreferencesService, useValue: { workspace: allowed, saveWorkspace } },
-      { provide: HARNESS_PREFERENCES_API, useValue: { workspaceSettings: async () => ({ ...allowed() }) } },
+      { provide: HARNESS_PREFERENCES_API, useValue: { workspaceSettings: async () => ({ ...workspaceSettingsValues(), ...allowed() }) } },
       { provide: HARNESS_UI_API_BASE, useValue: "http://x" },
     ],
   });
@@ -103,7 +106,7 @@ describe("archived section of the settings", () => {
     const parts = [
       find('[role="heading"][aria-level="1"]')!,
       find('[role="switch"]')!,
-      find("ngx-decaf-select")!,
+      scope(),
       find("ngx-decaf-card-description")!,
       find('input[type="search"]')!,
       find('[data-testid="archived-group-a"]')!,
@@ -122,7 +125,7 @@ describe("archived section of the settings", () => {
 
   it("asks the server for the chosen workspace and for the search, and the count is its total", async () => {
     const api = await open();
-    find('ngx-decaf-select [role="combobox"]')!.click();
+    scope().querySelector<HTMLElement>('[role="combobox"]')!.click();
     await until(() => expect(all('[role="option"]').map((option) => option.textContent!.trim())).toContain("Beta"));
     all('[role="option"]').find((option) => option.textContent!.trim() === "Beta")!.click();
     await until(() => expect(count()).toMatch(/ 1$/));
@@ -167,5 +170,25 @@ describe("archived section of the settings", () => {
     find('[role="switch"]')!.click();
     await until(() => expect(saveWorkspace).toHaveBeenCalledExactlyOnceWith({ deleteConversations: true }));
     await until(() => expect(button("Delete all").disabled).toBe(false));
+  });
+  it("keeps the retention disabled, with its value, until the auto-archive is on, and saves the days", async () => {
+    await open();
+    const labels = all('[data-testid="settings-item-label"]').slice(0, 3).map((label) => label.textContent!.trim().replace(/\s*\*$/, ""));
+    expect(labels).toEqual(["Delete conversations for good", "Auto-archive old sessions", "Archive retention"]);
+    const retention = (): HTMLElement =>
+      all('[data-testid="settings-item"]').find((item) => item.textContent!.includes("Archive retention"))!.querySelector<HTMLElement>('[role="combobox"]')!;
+    await until(() => expect(retention().getAttribute("aria-disabled")).toBe("true"));
+    expect(retention().textContent).toContain("Archive after 14 days");
+    all('[role="switch"]')[1].click();
+    await until(() => expect(saveWorkspace).toHaveBeenLastCalledWith({ autoArchive: true }));
+    await until(() => expect(retention().getAttribute("aria-disabled")).not.toBe("true"));
+    retention().click();
+    await until(() => expect(all('[role="option"]').map((option) => option.textContent!.trim())).toContain("Archive after 30 days"));
+    all('[role="option"]').find((option) => option.textContent!.trim() === "Archive after 30 days")!.click();
+    await until(() => expect(saveWorkspace).toHaveBeenLastCalledWith({ archiveRetention: "30" }));
+    all('[role="switch"]')[1].click();
+    await until(() => expect(retention().getAttribute("aria-disabled")).toBe("true"));
+    expect(retention().textContent).toContain("Archive after 30 days");
+    expect(saveWorkspace).toHaveBeenCalledTimes(3);
   });
 });

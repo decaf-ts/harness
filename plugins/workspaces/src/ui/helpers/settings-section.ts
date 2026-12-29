@@ -24,7 +24,7 @@ export const WORKSPACE_GROUP_FIELDS = [
 ] as const satisfies readonly (keyof WorkspaceSettingsValues | "defaultModel")[];
 
 /** Fields drawn in Settings > Archived conversations. */
-export const ARCHIVED_SETTINGS_FIELDS = ["deleteConversations"] as const satisfies readonly (keyof WorkspaceSettingsValues)[];
+export const ARCHIVED_SETTINGS_FIELDS = ["deleteConversations", "autoArchive", "archiveRetention"] as const satisfies readonly (keyof WorkspaceSettingsValues)[];
 
 /** What the group reads from the server. */
 export interface WorkspaceSettingsApi {

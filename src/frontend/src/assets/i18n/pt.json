@@ -2596,6 +2596,21 @@
         "label": "Marcas de turnos após",
         "description": "As marcas de turnos ao lado da conversa aparecem quando a sessão tem mais turnos do que este número. 0 mostra sempre."
       },
+      "autoArchive": {
+        "label": "Arquivar sessões antigas automaticamente",
+        "description": "Arquiva de tempos em tempos as sessões cuja última atividade é mais antiga que o prazo. As fixadas e as que estão em execução nunca são arquivadas."
+      },
+      "archiveRetention": {
+        "label": "Prazo para arquivar",
+        "description": "Uma sessão só pode ser arquivada automaticamente depois que a última atualização dela passar deste prazo.",
+        "options": {
+          "7": "Arquivar após 7 dias",
+          "14": "Arquivar após 14 dias",
+          "30": "Arquivar após 30 dias",
+          "60": "Arquivar após 60 dias",
+          "90": "Arquivar após 90 dias"
+        }
+      },
       "deleteConversations": {
         "label": "Excluir conversas definitivamente",
         "description": "Quando ligado, uma conversa pode ser excluída definitivamente pelo menu dela. Não dá para desfazer. Desligado por padrão."

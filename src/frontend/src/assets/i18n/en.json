@@ -2596,6 +2596,21 @@
         "label": "Turn rail after",
         "description": "The turn marks beside the chat show once a session has more turns than this. 0 always shows them."
       },
+      "autoArchive": {
+        "label": "Auto-archive old sessions",
+        "description": "Periodically archive sessions whose last activity is older than the retention window; pinned and running sessions are never affected."
+      },
+      "archiveRetention": {
+        "label": "Archive retention",
+        "description": "A session becomes eligible for auto-archive only after its last update is older than this window.",
+        "options": {
+          "7": "Archive after 7 days",
+          "14": "Archive after 14 days",
+          "30": "Archive after 30 days",
+          "60": "Archive after 60 days",
+          "90": "Archive after 90 days"
+        }
+      },
       "deleteConversations": {
         "label": "Delete conversations for good",
         "description": "When on, a conversation can be deleted for good from its menu. This cannot be undone. Off by default."

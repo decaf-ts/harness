@@ -126,6 +126,16 @@ export class WorkspaceSettingsService extends Service {
   }
 
   /**
+   * @description The rule of the auto-archive, read by the server at each check
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<{ enabled: boolean; days: number }>} off, with the default days, while no row or no such field is stored.
+   */
+  async autoArchivePolicy(...args: MaybeContextualArg<any>): Promise<{ enabled: boolean; days: number }> {
+    const { autoArchive, archiveRetention } = workspaceSettingsValues(await this.row(...args));
+    return { enabled: autoArchive, days: Number(archiveRetention) };
+  }
+
+  /**
    * @description Whether approving asks for a PIN
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @return {Promise<boolean>} `true` while the PIN is on and saved.

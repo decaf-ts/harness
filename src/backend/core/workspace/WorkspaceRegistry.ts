@@ -706,6 +706,9 @@ export class WorkspaceRegistry extends Service {
       await this.ensureReady();
       const session = this.sessionIdOrThrow(sessionId);
       const snapshot = this.requireSnapshot();
+      if (options.unlessPinned && snapshot.pinnedSessionIds.includes(session)) {
+        return { archivedSessionIds: [...snapshot.archivedSessionIds] };
+      }
       if (snapshot.archivedSessionIds.includes(session)) {
         if (options.stopActivity === true) {
           await this.stopSessionActivity(session, ...args);
@@ -766,6 +769,36 @@ export class WorkspaceRegistry extends Service {
       log.debug(`Archived session "${session}"`);
       return { archivedSessionIds: [...archivedSessionIds] };
     });
+  }
+
+  /**
+   * @description Archive a session only when nobody uses it, for a rule that runs by itself
+   * @summary A pinned one stays, and one with a turn, a question, an approval, a job, a subagent or a schedule.
+   * Nothing is stopped for it.
+   * @param {string} sessionId - the session.
+   * @param {...MaybeContextualArg} args - trailing contextual arguments.
+   * @return {Promise<boolean>} whether it was archived now.
+   * @method
+   * @category Workspace
+   */
+  async archiveUnusedSession(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<boolean> {
+    if (await this.isSessionArchived(sessionId, ...args)) return false;
+    const { running, waiting } = await this.liveState(sessionId, ...args);
+    if (running || waiting) return false;
+    try {
+      const { archivedSessionIds } = await this.archiveSession(
+        sessionId,
+        { stopActivity: false, unlessPinned: true },
+        ...args
+      );
+      return archivedSessionIds.includes(sessionId);
+    } catch (error: unknown) {
+      if (error instanceof WorkspaceError && error.reason === "WORKSPACE_SESSION_ACTIVE") return false;
+      throw error;
+    }
   }
 
   /**
@@ -902,6 +935,9 @@ export class WorkspaceRegistry extends Service {
               ...args
             );
             restoredInRow = true;
+          } else {
+            // Restored is used: an old one would be archived again by the next check.
+            await this.deps.sessions.touchSession?.(session, ...args);
           }
         }
       } catch (error: unknown) {

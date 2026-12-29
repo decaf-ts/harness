@@ -26,6 +26,8 @@
 - While it is off the row also looks disabled: the label takes the muted colour (slot `offLabel`), and a disabled control keeps
   the fade of the library. No opacity of ours: every text of the row stays at 4.5:1 or more, and a control that still answers a
   click is not faded. `usableWhileOff` keeps a row as it is: today only the switch of the plugin (`../switch`).
+- `enabledBy` names a switch of the same model (`enabledBy: "autoArchive"` in the `@uielement`): while it is off the field is disabled
+  in place, looks as above and keeps its value. Declare it in the model; no handler or component writes it.
 - Accessible name: after each render the row sets `aria-labelledby` and adds its helper to
   `aria-describedby` on the first control inside it, and points the label `for` at that control.
   A control with several focusable parts (the theme menus) names its own parts.
@@ -89,6 +91,7 @@ for the user's own names) and an accessible name for a control with several focu
 | `className` | `string` | `""` | no |
 | `disabled` | `boolean` | — | no |
 | `enableDarkMode` | `boolean` | `true` | no |
+| `enabledBy` | `string` | — | no |
 | `formControl` | `FormControl \| undefined` | — | no |
 | `helperText` | `string \| undefined` | — | no |
 | `label` | `string` | `""` | no |

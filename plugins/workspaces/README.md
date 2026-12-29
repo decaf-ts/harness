@@ -15,13 +15,14 @@ and branch coordination live outside it.
 
 - **Workspaces page** at `/workspaces` — browse, select, and switch the
   workspaces registered to a project.
-- **Workspace settings** — the Workspace group of Settings > General and, for `deleteConversations`, the card of Settings > Archived conversations; each screen saves only the fields it draws. `GET /workspace-settings` answers every
+- **Workspace settings** — the Workspace group of Settings > General and, for `deleteConversations`, `autoArchive` and `archiveRetention`, the card of Settings > Archived conversations; each screen saves only the fields it draws. `GET /workspace-settings` answers every
   field; `PUT /workspace-settings` saves the fields of the body and keeps the others. An invalid field answers 400 with
   a message that starts with it. The values are one row, `harness_workspace_settings`, with no generated route; until it
   exists, the `workspace` group an earlier version kept in the harness settings is copied to it once. The one model is
   `src/shared/models/WorkspaceSettings.ts`; a new option is a field of it, and a default (`DEFAULT_WORKSPACE_SETTINGS`) and a reader in `src/shared/settings.ts`.
   `deleteConversations` (boolean, off by default) allows deleting a conversation for good; the core reads it through
   `harness-workspace-settings.conversationsDeletable()`, and an older row without it reads as off.
+  `autoArchive` (off by default) and `archiveRetention` (days as text, `"14"` by default) are the rule of the auto-archive: the core reads them through `harness-workspace-settings.autoArchivePolicy()` at each check, and nothing is deleted.
   The **Default editor** list comes from the open-in-app plugin's `/open-in-app/apps` through its client
   (`@decaf-ts/harness-open-in-app/ui/shell`); it is empty, with no error, while that plugin is off.
 

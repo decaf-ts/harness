@@ -168,6 +168,17 @@ export class UpdateSourceService extends Service implements UpdateSourceRegistry
   }
 
   /**
+   * @description The items of a source that a connected page follows now
+   * @param {string} name - name of the source.
+   * @return {string[]} the items.
+   */
+  followed(name: string): string[] {
+    return [...this.items.values()]
+      .filter(({ source, pages }) => source.name === name && pages.size > 0)
+      .map(({ id }) => decodeUpdateId(id));
+  }
+
+  /**
    * @description Ends what a page that is gone followed
    * @param {string} page - the page.
    * @return {void}

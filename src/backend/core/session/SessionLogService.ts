@@ -623,6 +623,65 @@ export class SessionLogService extends Service {
     return updated;
   }
 
+  /**
+   * @description Says that a session was used now, with no other change
+   * @summary Moves `updatedAt`, which orders the lists and is what makes a session old.
+   * @param {string} sessionId - the session.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {Promise<Session>} the updated session.
+   * @throws {SessionNotFoundError} when the session does not exist.
+   * @method
+   * @memberOf SessionLogService
+   */
+  async touchSession(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<Session> {
+    const { log } = (await this.logCtx(args, "touchSession", true)).for(this.touchSession);
+    await this.ensureReady();
+    this.assertSessionId(sessionId);
+    const updated = await this.enqueue(sessionId, () => this.writeSession(sessionId, {}, ...args));
+    log.debug(`Session "${sessionId}" used now`);
+    return updated;
+  }
+
+  /**
+   * @description Conversations with nothing newer than a moment, the oldest first
+   * @summary Neither the row nor an event is newer: a message does not always move the row. A conversation with no
+   * message counts by its row. Archived rows and delegated sessions, which no list shows, are left out.
+   * @param {number} before - the moment, in milliseconds.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {Promise<string[]>} their ids.
+   * @method
+   * @memberOf SessionLogService
+   */
+  async idleSessions(
+    before: number,
+    ...args: MaybeContextualArg<any>
+  ): Promise<string[]> {
+    const { log } = (await this.logCtx(args, "idleSessions", true)).for(this.idleSessions);
+    await this.ensureReady();
+    const rows = (await this.sessions!.select()
+      .where(
+        Condition.attr<Session>("updatedAt")
+          .lt(new Date(before))
+          .and(Condition.attr<Session>("status").eq("active"))
+      )
+      .orderBy("updatedAt", OrderDirection.ASC)
+      .execute(...args)) as Session[];
+    if (!rows.length) return [];
+    // One read of the events for all of them, and not one for each.
+    const recent = (await this.events!.select(["sessionId"])
+      .where(Condition.attr<SessionEvent>("ts").gte(before))
+      .execute(...args)) as Pick<SessionEvent, "sessionId">[];
+    const used = new Set(recent.map(({ sessionId }) => sessionId));
+    const idle = rows.filter(
+      ({ sessionId, origin }) => !used.has(sessionId) && !DELEGATED_SESSION_ORIGINS.has(origin ?? "")
+    );
+    log.debug(`${idle.length} idle session(s)`);
+    return idle.map(({ sessionId }) => sessionId);
+  }
+
   /** Reads the row, joins the patch and stores it; only for a task of the session queue. */
   private async writeSession(
     sessionId: string,

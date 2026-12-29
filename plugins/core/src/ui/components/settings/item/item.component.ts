@@ -17,6 +17,7 @@ import {
   inject,
   input,
   model,
+  signal,
   untracked,
   viewChild,
 } from "@angular/core";
@@ -125,6 +126,8 @@ export class DcfHarnessSettingsItemComponent implements IDecafComponent {
   readonly autocomplete = input<string>();
   readonly readonly = input<boolean>();
   readonly disabled = input<boolean>();
+  /** Name of a switch of the same model: while it is off this field is shown disabled, with its value. */
+  readonly enabledBy = input<string>();
   readonly min = input<unknown>();
   readonly max = input<unknown>();
   readonly step = input<number>();
@@ -207,8 +210,10 @@ export class DcfHarnessSettingsItemComponent implements IDecafComponent {
     } as unknown as FieldDefinition;
   });
 
-  /** Whether the plugin of the page is off: its fields are shown and cannot be changed. */
-  private readonly off = computed(() => this.page?.on() === false);
+  /** Whether the field is shown and cannot be changed: the plugin of the page is off, or the switch it depends on. */
+  private readonly off = computed(() => this.page?.on() === false || this.held());
+  /** Whether the switch named in `enabledBy` is off. */
+  private readonly held = signal(false);
   /** Whether the row looks disabled. */
   protected readonly faded = computed(() => this.off() && !this.usableWhileOff());
   /** What the control was last told. */
@@ -233,6 +238,9 @@ export class DcfHarnessSettingsItemComponent implements IDecafComponent {
     // `aria-describedby` again when the error state changes.
     afterEveryRender({
       write: () => {
+        const gate = this.enabledBy();
+        // Read after each render: a change of the switch renders the page, and its control may be mounted after this one.
+        if (gate) this.held.set(this.formControl()?.parent?.get(gate)?.value !== true);
         this.nameControl();
         this.disableControl();
       },
@@ -245,7 +253,7 @@ export class DcfHarnessSettingsItemComponent implements IDecafComponent {
   }
 
   /**
-   * Turns the control of a declared field off and on with the plugin of the page. In place, by the input of the library control: a
+   * Turns the control of a declared field off and on with the plugin of the page, or with `enabledBy`. In place, by the input of the library control: a
    * new definition would draw it again and lose what was typed. The form control turns the native element off, which the input alone
    * does not in a form. A control with neither is left as it is.
    */

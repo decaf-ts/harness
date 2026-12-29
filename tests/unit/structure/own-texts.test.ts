@@ -64,7 +64,7 @@ const GROUPS: readonly string[] = [
   "goal.phase", "harness.ai.cli", "harness.ai.providers", "harness.workspaces.list.table", "settings.commands", "settings.fields",
   "settings.genui.fenceSections", "settings.preferences.busySend.options", "settings.preferences.connection.options",
   "settings.preferences.language.options", "settings.preferences.sideMenu.options", "settings.preferences.workDetail.options",
-  "settings.workspace.sidebarActions.options", "settings.workspace.sidebarCollapse.options",
+  "settings.workspace.archiveRetention.options", "settings.workspace.sidebarActions.options", "settings.workspace.sidebarCollapse.options",
 ];
 
 const isText = (value: unknown): boolean => typeof value === "string" && value.trim() !== "";
