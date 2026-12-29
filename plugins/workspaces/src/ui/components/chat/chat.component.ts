@@ -188,6 +188,8 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
       run: () => this.handleSelectWorkspace(option.workspaceId),
     }));
   });
+  /** Whether the workspace selector shows its filter field: only above six workspaces. */
+  protected readonly workspaceSearchable = computed(() => this.page.workspaces().length > 6);
 
   /** What the chat reads and calls; every member goes to the workspace of this page. */
   readonly chatHost: HarnessChatHost = {

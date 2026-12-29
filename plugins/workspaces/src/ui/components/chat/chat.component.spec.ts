@@ -1963,6 +1963,142 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
     }
   });
 
+  describe('workspace selector above the composer', () => {
+    const workspaces = (count: number) =>
+      Array.from({ length: count }, (_, index) => ({
+        workspaceId: `ws-${index + 1}`,
+        title: `Workspace ${index + 1}`,
+        path: `/w/${index + 1}`,
+      }));
+    const trigger = (): HTMLButtonElement =>
+      root().querySelector('[data-testid="workspace-composer-workspace-trigger"] button') as HTMLButtonElement;
+    const field = (): HTMLInputElement | null =>
+      root().querySelector('[data-testid="workspace-composer-workspace-search"]');
+    const option = (id: string): HTMLButtonElement | null =>
+      root().querySelector(`[data-testid="workspace-composer-workspace-option-${id}"]`);
+    const settle = async (): Promise<void> => {
+      fixture.detectChanges();
+      await new Promise((resolve) => setTimeout(resolve));
+      fixture.detectChanges();
+      await flushAll();
+      await new Promise((resolve) => setTimeout(resolve));
+      fixture.detectChanges();
+    };
+    const openMenu = async (): Promise<void> => {
+      trigger().click();
+      await settle();
+    };
+    const type = async (text: string): Promise<void> => {
+      const input = field()!;
+      input.value = text;
+      input.dispatchEvent(new Event('input'));
+      await settle();
+    };
+    const key = async (name: string): Promise<void> => {
+      field()!.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }));
+      await settle();
+    };
+
+    afterEach(() => {
+      page.workspaces.set([]);
+      conversation.activeWorkspaceId.set('ws-1');
+    });
+
+    it('shows no field for six workspaces or fewer and filters above six', async () => {
+      page.workspaces.set(workspaces(6));
+      fixture.detectChanges();
+      await openMenu();
+      expect(field()).toBeNull();
+      expect(root().querySelectorAll('[data-testid^="workspace-composer-workspace-option-"]')).toHaveLength(6);
+      trigger().click();
+      await settle();
+
+      page.workspaces.set(workspaces(7));
+      fixture.detectChanges();
+      await openMenu();
+      const input = field();
+      expect(input).not.toBeNull();
+      expect(document.activeElement).toBe(input);
+      expect(input!.getAttribute('placeholder')).toBe(lookup('harness.workspaces.list.searchPlaceholder'));
+      const panelId = trigger().getAttribute('aria-controls')!;
+      expect(root().querySelector(`[id="${panelId}"]`)?.getAttribute('role')).toBe('dialog');
+      expect(root().querySelectorAll('[data-testid^="workspace-composer-workspace-option-"]')).toHaveLength(7);
+    });
+
+    it('ignores case, chooses by mouse and gives the focus back to the trigger', async () => {
+      page.workspaces.set(workspaces(7));
+      fixture.detectChanges();
+      await openMenu();
+      await type('WORKSPACE 3');
+      expect(root().querySelectorAll('[data-testid^="workspace-composer-workspace-option-"]')).toHaveLength(1);
+      const chosen = option('ws-3');
+      expect(chosen?.getAttribute('role')).toBe('option');
+      expect(chosen?.getAttribute('aria-selected')).toBe('false');
+      chosen!.click();
+      await vi.waitFor(() => expect(page.activeWorkspaceId()).toBe('ws-3'));
+      await settle();
+      expect(document.activeElement).toBe(trigger());
+      expect(root().querySelector('[data-testid="workspace-composer-workspace-menu"]')).toBeNull();
+    });
+
+    it('moves with the arrows, chooses with Enter, closes with Escape and says when nothing matches', async () => {
+      page.workspaces.set(workspaces(7));
+      conversation.activeWorkspaceId.set('ws-2');
+      fixture.detectChanges();
+      await openMenu();
+      const input = field()!;
+      expect(document.activeElement).toBe(input);
+      const current = option('ws-2')!;
+      expect(current.getAttribute('aria-selected')).toBe('true');
+      expect(input.getAttribute('aria-activedescendant')).toBe(current.id);
+
+      await type('nothing here');
+      expect(option('ws-1')).toBeNull();
+      expect(
+        root().querySelector('[data-testid="workspace-composer-workspace-menu"] [role="status"]')?.textContent
+      ).toContain(lookup('harness.menu.empty'));
+
+      await type('workspace');
+      expect(field()!.getAttribute('aria-activedescendant')).toBe(option('ws-1')!.id);
+      await key('ArrowDown');
+      expect(field()!.getAttribute('aria-activedescendant')).toBe(option('ws-2')!.id);
+      await key('ArrowDown');
+      expect(field()!.getAttribute('aria-activedescendant')).toBe(option('ws-3')!.id);
+      await key('Enter');
+      await vi.waitFor(() => expect(page.activeWorkspaceId()).toBe('ws-3'));
+      await settle();
+      expect(document.activeElement).toBe(trigger());
+
+      await openMenu();
+      await key('Escape');
+      expect(root().querySelector('[data-testid="workspace-composer-workspace-menu"]')).toBeNull();
+      expect(document.activeElement).toBe(trigger());
+      expect(page.activeWorkspaceId()).toBe('ws-3');
+    });
+
+    it('opens with the current workspace marked and in view', async () => {
+      const scrolled: { id: string; options?: ScrollIntoViewOptions }[] = [];
+      const proto = Element.prototype as Element & { scrollIntoView?: (options?: ScrollIntoViewOptions) => void };
+      const original = proto.scrollIntoView;
+      proto.scrollIntoView = function (this: Element, options?: ScrollIntoViewOptions) {
+        scrolled.push({ id: this.id, options });
+      };
+      try {
+        page.workspaces.set(workspaces(7));
+        conversation.activeWorkspaceId.set('ws-6');
+        fixture.detectChanges();
+        await openMenu();
+        const marked = option('ws-6')!;
+        expect(marked.getAttribute('aria-selected')).toBe('true');
+        expect(field()!.getAttribute('aria-activedescendant')).toBe(marked.id);
+        expect(scrolled).toContainEqual({ id: marked.id, options: { block: 'nearest' } });
+      } finally {
+        if (original) proto.scrollIntoView = original;
+        else Reflect.deleteProperty(proto, 'scrollIntoView');
+      }
+    });
+  });
+
   it('keeps only the workspace in the new-conversation row while the git plugin is off', () => {
     const disposeBranch = registerWorkspaceBranchEntry({
       id: 'test.branch',

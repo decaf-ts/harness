@@ -38,7 +38,11 @@ Before the first message, the chat is empty and the page projects one row into
   sent waits in its conversation (`takeComposerDraft`) until that conversation is archived, deleted, sent or
   emptied, and also survives a browser reload in `localStorage` (see "Unsent drafts after a reload"). The
   worktree move of the first send keeps the conversation itself, with
-  its id, chips and model.
+  its id, chips and model. Above six workspaces the menu is searchable (`workspace-composer-workspace-search`,
+  the `harness.workspaces.list.searchPlaceholder` text as its label and placeholder): the field is focused on
+  opening, filters without regard to case, says when nothing matches, takes arrows, Enter and Escape (focus
+  returns to the trigger), and the current workspace is marked and pointed from the start. Six or fewer show
+  no field. The menu caps at 320 px with only the rows scrolling under the fixed field.
 - **Branch seat** (`chat-region.footer.branch`): the git plugin's existing branch selector, moved
   from the old footer into the row; the slot keeps its original name, never copied.
 - **Worktree seat** (`chat-region.composer.worktree`): the git plugin's checkbox
