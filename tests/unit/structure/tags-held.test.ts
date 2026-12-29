@@ -134,6 +134,16 @@ function parse(file: string, overrides: Sources): Module {
       const html = join(dirname(file), node.initializer.text);
       tags((overrides.get(html) ?? readFileSync(join(ROOT, html), "utf8")).replace(/<!--[\s\S]*?-->/g, ""));
     }
+    // `components` of a plugin names the selectors of the screens a page places by hand: the host takes the class the
+    // page imported, so this list draws no tag.
+    if (
+      ts.isPropertyDeclaration(node) &&
+      node.name.getText() === "components" &&
+      node.initializer &&
+      ts.isArrayLiteralExpression(node.initializer) &&
+      node.initializer.elements.every((element) => ts.isStringLiteralLike(element))
+    )
+      return;
     if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
       const [spec] = node.arguments;
       if (spec && ts.isStringLiteralLike(spec)) add(spec.text, module.lazy);

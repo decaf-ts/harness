@@ -36,7 +36,7 @@ export class CorePlugin extends HarnessPlugin {
   override readonly providers = [OnboardingStepScope];
   override readonly texts = { en, pt };
 
-  override start(): void {
+  override page(): void {
     const destroyRef = inject(DestroyRef);
     destroyRef.onDestroy(
       registerPanelSlots({

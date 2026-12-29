@@ -17,6 +17,7 @@ import { reflectComponentType, type Type } from '@angular/core';
 import { Model, model } from '@decaf-ts/decorator-validation';
 import { Metadata, type Constructor } from '@decaf-ts/decoration';
 import { UIKeys, uichild, uielement, uilayout, type uilayoutprop } from '@decaf-ts/ui-decorators';
+import { DcfHarnessPluginHostComponent } from '../components/plugin-host/plugin-host.component';
 
 /** Registry entry fields that a list slot may need. */
 export interface UiSlotOptions {
@@ -127,7 +128,15 @@ export function uislot(component: unknown, ...args: unknown[]): PropertyDecorato
     }
     const tag = selectorOf(component);
     if (!tag) throw new Error(`@uislot: no selector found for the component of "${property}"`);
-    uielement(tag, { ...DEFAULT_SLOT_PROPS, row: 1, col: 'full', ...width, ...(props ?? {}) })(target, propertyKey);
+    const layout = { ...DEFAULT_SLOT_PROPS, row: 1, col: 'full', ...width };
+    if (target instanceof HarnessPageModel) {
+      // The body of a page: the plugin host creates the component with the injector of its plugin while that plugin
+      // is on (and draws nothing while it is off), so it finds the plugin's providers without the page knowing it.
+      const host = selectorOf(DcfHarnessPluginHostComponent)!;
+      uielement(host, { ...layout, component, inputs: props ?? {} })(target, propertyKey);
+      return;
+    }
+    uielement(tag, { ...layout, ...(props ?? {}) })(target, propertyKey);
   };
 }
 

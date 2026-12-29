@@ -66,7 +66,10 @@ export interface SettingsSection {
 /**
  * @description Base of every plugin: a plugin states what it has and overrides only the exception
  * @summary `provideHarnessPlugins` turns it on and off with the plugin of the same id on the server, and the
- * settings page draws its section, on or off: the form of `settings` or the `layout`.
+ * settings page draws its section, on or off: the form of `settings` or the `layout`. What the plugin needs to work
+ * goes in `start()`; what puts something in the page goes in `page()`, run only when the application passes `true` to
+ * `provideHarnessPlugins`. A screen of the plugin that a page places by hand (`@uislot(Component)`) is declared by its
+ * selector in `components`.
  * @class HarnessPlugin
  */
 export abstract class HarnessPlugin {
@@ -93,6 +96,12 @@ export abstract class HarnessPlugin {
   readonly connection: HarnessPluginConnection;
   /** Classes with `@panel`; a slot the application does not have is ignored. */
   readonly panels: readonly PluginPanelClass[] = [];
+  /**
+   * Selectors of the components of this plugin that a page may place by hand with `@uislot(Component)`: while the plugin
+   * is on they are created with the injector of the plugin (so they find its `providers`), and while it is off they are
+   * not drawn.
+   */
+  readonly components: readonly string[] = [];
   /** Texts by language, under those of the application. They stay while the plugin is off. */
   readonly texts: Readonly<Record<string, TranslationObject>> = {};
   /** Providers of the injector of the plugin, which lives while the plugin is on. */
@@ -106,8 +115,19 @@ export abstract class HarnessPlugin {
     this.connection = { own: false, ...connection };
   }
 
-  /** Runs each time the plugin is turned on, inside its injector. */
+  /**
+   * Runs each time the plugin is turned on, inside its injector: what the plugin needs to work (build its services, load
+   * what it follows), whether or not the application lets the plugins register themselves in the page.
+   */
   start(): void {}
+
+  /**
+   * Runs each time the plugin is turned on, inside its injector, after `start()`, and only when the application passes
+   * `true` to `provideHarnessPlugins`: what puts something in the page (the slots it declares with `registerPanelSlots`,
+   * the page the right panel follows with `registerRightPanelPage`, a menu footer action, a shortcut registered from a
+   * setting). Its panels and its declared `shortcuts` are registered by `provideHarnessPlugins` under the same rule.
+   */
+  page(): void {}
 
   /**
    * @description Reads the values of the settings form (`GET /<id>/settings`)

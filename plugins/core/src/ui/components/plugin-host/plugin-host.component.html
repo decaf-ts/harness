@@ -1,0 +1,7 @@
+@if (hosted(); as shown) {
+  <ng-container
+    [ngComponentOutlet]="shown.component"
+    [ngComponentOutletInputs]="shown.inputs"
+    [ngComponentOutletEnvironmentInjector]="shown.injector"
+  />
+}

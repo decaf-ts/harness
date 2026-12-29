@@ -58,6 +58,7 @@ export type { GeneralSettingsField, GeneralSettingsValues } from "../shared/sett
 export * from "./shell";
 export { DcfHarnessOnboardingComponent } from "./components/onboarding/onboarding.component";
 export { DcfHarnessOnboardingStepHostComponent } from "./components/onboarding/step-host.component";
+export { DcfHarnessPluginHostComponent } from "./components/plugin-host/plugin-host.component";
 export {
   harnessOnboardingStepTheme,
   harnessOnboardingTheme,

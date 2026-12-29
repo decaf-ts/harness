@@ -66,7 +66,7 @@ describe('the places of the usage', () => {
         { path: 'usage', canActivate: [usageGuard], component: PageHost },
         { path: '**', component: HomeHost },
       ]),
-      provideHarnessPlugins([new UsagePlugin()]),
+      provideHarnessPlugins([new UsagePlugin()], true),
       { provide: HARNESS_UI_API_BASE, useValue: 'http://harness.test' },
       {
         provide: HarnessApiClient,

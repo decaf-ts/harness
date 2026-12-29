@@ -21,8 +21,13 @@ export class VoicePlugin extends HarnessPlugin {
   override readonly texts = { en, pt };
   override readonly layout = () => import("./layout/VoiceLayoutModel").then((m) => m.VoiceLayoutModel);
 
-  /** The dictation row follows the key of the voice setting: the setting is the only owner. */
+  /** Reads the settings: the shortcut of the page follows the key of the voice setting. */
   override start(): void {
+    void inject(DcfHarnessVoiceSettingsService).load();
+  }
+
+  /** The dictation row follows the key of the voice setting: the setting is the only owner. */
+  override page(): void {
     const shortcuts = inject(HARNESS_SHORTCUTS, { optional: true });
     if (!shortcuts) return;
     const settings = inject(DcfHarnessVoiceSettingsService);
@@ -47,6 +52,5 @@ export class VoicePlugin extends HarnessPlugin {
       untracked(() => register(key));
     });
     destroyRef.onDestroy(() => dispose?.());
-    void settings.load();
   }
 }

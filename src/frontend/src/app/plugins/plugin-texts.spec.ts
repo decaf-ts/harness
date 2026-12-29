@@ -59,7 +59,7 @@ describe("texts of the plugins", () => {
           provide: WorkspaceService,
           useValue: { workspaces: signal([]), activeSessionId: signal(null), activeWorkspaceId: signal(null) },
         },
-        provideHarnessPlugins([new GitPlugin(), new TerminalPlugin(), new ProvidersPlugin()]),
+        provideHarnessPlugins([new GitPlugin(), new TerminalPlugin(), new ProvidersPlugin()], true),
       ],
     });
     const translate = TestBed.inject(TranslateService);

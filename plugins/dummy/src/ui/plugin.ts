@@ -35,7 +35,7 @@ import { DUMMY_SLOTS } from "./slots";
  * **To keep form A**, without the list of notes. Each step is all there is to change:
  * 1. Delete `layout/`, `handlers/`, `components/{notes,guest,ping-card}/`, `slots.ts` and `transport/notes.*` of `src/ui/`;
  *    `models/DummyNote.ts` and `notes.ts` of `src/shared/`; `notes.*` of `src/backend/`; `tests/unit/notes.test.ts`.
- * 2. In this file delete `@panel(...)`, `layout`, `start()`, `DummyPingCard` in `panels`, and the imports of `@angular/core`,
+ * 2. In this file delete `@panel(...)`, `layout`, `page()`, `DummyPingCard` in `panels`, and the imports of `@angular/core`,
  *    `registerPanelSlots`, `panel`, `DummyPingCard` and `DUMMY_SLOTS`. The title and the order are then those of the `@panel` of
  *    `DummySettings`, repeated in `decaf.plugin.settings` of `package.json`.
  * 3. Delete the class `DummyPingCard` in `panels.ts`, and every line with a name you deleted in `public-api.ts`, `models/index.ts`,
@@ -54,7 +54,7 @@ import { DUMMY_SLOTS } from "./slots";
  *
  * Without cards of other plugins:
  * 1. Delete `components/{guest,ping-card}/` and `slots.ts` of `src/ui/`.
- * 2. In this file delete `start()`, `DummyPingCard` in `panels`, and the imports of `@angular/core`, `registerPanelSlots`,
+ * 2. In this file delete `page()`, `DummyPingCard` in `panels`, and the imports of `@angular/core`, `registerPanelSlots`,
  *    `DummyPingCard` and `DUMMY_SLOTS`; the class `DummyPingCard` in `panels.ts`; the lines of `guest` and `ping-card` in
  *    `public-api.ts`; in `DummyLayoutModel.ts` the property `main` of `DummyGeneralModel` with its comment, the import and the provider
  *    of `DcfHarnessDummyGuestComponent`; in `DummyLayoutModel.spec.ts` every line marked `// cards`.
@@ -71,7 +71,7 @@ export class DummyPlugin extends HarnessPlugin {
   override readonly texts = { en, pt };
 
   /** Only for a page with a place for cards of other plugins. */
-  override start(): void {
+  override page(): void {
     inject(DestroyRef).onDestroy(registerPanelSlots(DUMMY_SLOTS));
   }
 

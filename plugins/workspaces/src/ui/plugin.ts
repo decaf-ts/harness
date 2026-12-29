@@ -92,7 +92,7 @@ export class WorkspacesPlugin extends HarnessPlugin {
     },
   ];
 
-  override start(): void {
+  override page(): void {
     const destroyRef = inject(DestroyRef);
     const injector = inject(Injector);
     destroyRef.onDestroy(registerPanelSlots(WORKSPACE_SLOTS));

@@ -17,6 +17,12 @@ import { TranslateService, provideTranslateService } from "@ngx-translate/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HarnessPlugin } from "./plugin";
 import { provideHarnessPlugins } from "./provide";
+import { menuFooterActions, registerMenuFooterAction } from "./menu-footer.registry";
+import { HARNESS_SHORTCUTS } from "../shortcuts";
+import { ONBOARDING_STEP_SLOT, onboardingSteps } from "../onboarding";
+import { CorePlugin } from "../plugin";
+import { DcfHarnessSlotOutletComponent, SLOT_REGISTRY } from "../slots/public-api";
+import { Dynamic, NgxMediaService } from "@decaf-ts/for-angular";
 
 const NOTE = new InjectionToken<string>("NOTE");
 const log: string[] = [];
@@ -94,7 +100,7 @@ describe("provideHarnessPlugins", () => {
         },
         { provide: HarnessPreferencesService, useValue: { workspace: signal({ defaultEditor: "" }) } },
         // Notes comes first: its panels wait for the owner of their slots.
-        provideHarnessPlugins([new NotesPlugin(), new WorkspacesPlugin()]),
+        provideHarnessPlugins([new NotesPlugin(), new WorkspacesPlugin()], true),
       ],
     });
   });
@@ -211,5 +217,203 @@ describe("provideHarnessPlugins", () => {
     });
     expect(log.at(-1)).toBe("closed");
     fixture.destroy();
+  });
+});
+
+const PROBE_FOOTER = "probe-footer";
+
+@panel({
+  id: "probe.step",
+  pluginId: "probe",
+  slot: ONBOARDING_STEP_SLOT,
+  title: "probe.title",
+  description: "probe.description",
+  order: 1,
+  component: "ProbeStep",
+})
+class ProbeStepPanel {
+  static readonly components = { ProbeStep: async () => class {} };
+}
+
+class ProbePlugin extends HarnessPlugin {
+  readonly id = "probe";
+  override readonly panels = [NotePanel, ProbeStepPanel];
+  override readonly texts = { en: { probe: { title: "Probe" } } };
+  override readonly providers = [{ provide: NOTE, useValue: "from the probe" }];
+  override readonly shortcuts = [{ id: "probe.run", title: "probe.run", group: "probe" }];
+  override readonly components = ["ngx-decaf-test-note"];
+  override start(): void {
+    log.push(`start ${inject(NOTE)}`);
+    inject(DestroyRef).onDestroy(() => log.push("destroyed"));
+  }
+  override page(): void {
+    log.push("page");
+    inject(DestroyRef).onDestroy(
+      registerMenuFooterAction({ id: PROBE_FOOTER, labelKey: "probe.title", icon: "ti-x", order: 1, route: "/probe" })
+    );
+  }
+}
+
+describe("provideHarnessPlugins in the page", () => {
+  const shortcuts: string[] = [];
+
+  const app = (inPage?: boolean) => {
+    log.length = 0;
+    shortcuts.length = 0;
+    TestBed.configureTestingModule({
+      providers: [
+        provideTranslateService({ lang: "en" }),
+        provideRouter([]),
+        {
+          provide: HARNESS_WORKSPACE_PAGE,
+          useValue: {
+            activeSessionId: signal(null),
+            draftSessionId: signal(null),
+            activeWorkspaceId: signal(null),
+            activeWorkspace: signal(null),
+            sessions: signal([]),
+          },
+        },
+        { provide: HarnessPreferencesService, useValue: { workspace: signal({ defaultEditor: "" }) } },
+        {
+          provide: HARNESS_SHORTCUTS,
+          useValue: {
+            register: vi.fn((entry: { id: string }) => {
+              shortcuts.push(entry.id);
+              return () => shortcuts.splice(shortcuts.indexOf(entry.id), 1);
+            }),
+          },
+        },
+        provideHarnessPlugins([new CorePlugin(), new WorkspacesPlugin(), new ProbePlugin()], inPage),
+      ],
+    });
+    TestBed.inject(TranslateService).setTranslation("en", {});
+    return (...ids: string[]): void => {
+      setActivePlugins(ids);
+      TestBed.tick();
+    };
+  };
+  const panel = () => rightPanelEntries().filter(({ pluginId }) => pluginId === "notes");
+  const footers = () => menuFooterActions().map(({ id }) => id);
+  const steps = () => onboardingSteps().map(({ id }) => id);
+
+  afterEach(() => {
+    setActivePlugins(null);
+    TestBed.resetTestingModule();
+  });
+
+  it("without true: turns on, runs start, keeps texts, and registers nothing in the page", () => {
+    const turn = app();
+    turn("core", "workspaces", "probe");
+    expect(log).toEqual(["start from the probe"]);
+    expect(panel()).toEqual([]);
+    expect(shortcuts).toEqual([]);
+    expect(footers()).toEqual([]);
+    expect(steps()).toEqual([]);
+    expect(TestBed.inject(TranslateService).instant("probe.title")).toBe("Probe");
+
+    turn("core", "workspaces");
+    expect(log).toEqual(["start from the probe", "destroyed"]);
+    expect(panel()).toEqual([]);
+    expect(shortcuts).toEqual([]);
+    expect(footers()).toEqual([]);
+    expect(steps()).toEqual([]);
+
+    turn("core", "workspaces", "probe");
+    expect(log).toEqual(["start from the probe", "destroyed", "start from the probe"]);
+    expect(panel()).toEqual([]);
+    expect(shortcuts).toEqual([]);
+    expect(footers()).toEqual([]);
+    expect(steps()).toEqual([]);
+  });
+
+  it("with true: registers panels, slots, shortcuts, onboarding steps and page(), off and on again", () => {
+    const turn = app(true);
+    turn("core", "workspaces", "probe");
+    expect(log).toEqual(["start from the probe", "page"]);
+    expect(panel().map(({ id }) => id)).toEqual(["notes.tab"]);
+    expect(panel()[0].injector?.get(NOTE)).toBe("from the probe");
+    expect(shortcuts).toContain("probe.run");
+    expect(shortcuts).toContain("workspace.search");
+    expect(footers()).toContain(PROBE_FOOTER);
+    expect(steps()).toContain("probe.step");
+
+    turn("core", "workspaces");
+    expect(log).toEqual(["start from the probe", "page", "destroyed"]);
+    expect(panel()[0].injector).toBeUndefined();
+    expect(panel()[0].loadComponent).toBeUndefined();
+    expect(shortcuts).not.toContain("probe.run");
+    expect(shortcuts).toContain("workspace.search");
+    expect(footers()).not.toContain(PROBE_FOOTER);
+    expect(steps()).not.toContain("probe.step");
+
+    turn("core", "workspaces", "probe");
+    expect(log).toEqual(["start from the probe", "page", "destroyed", "start from the probe", "page"]);
+    expect(panel().map(({ id }) => id)).toEqual(["notes.tab"]);
+    expect(panel()[0].injector?.get(NOTE)).toBe("from the probe");
+    expect(shortcuts.filter((id) => id === "probe.run")).toHaveLength(1);
+    expect(footers()).toContain(PROBE_FOOTER);
+    expect(steps()).toContain("probe.step");
+  });
+});
+
+/** A screen of a plugin put by hand in a region of the page (the outlet of the shell). */
+@Dynamic()
+@Component({ selector: "ngx-decaf-region-note", standalone: true, template: "{{ note }}" })
+class RegionNoteScreen {
+  readonly note = inject(NOTE);
+}
+
+class RegionPlugin extends HarnessPlugin {
+  readonly id = "region";
+  override readonly components = ["ngx-decaf-region-note"];
+  override readonly providers = [{ provide: NOTE, useFactory: () => `region-${++regionMade}` }];
+}
+let regionMade = 0;
+
+describe("a component of a plugin in a region of the page", () => {
+  afterEach(() => {
+    setActivePlugins(null);
+    TestBed.resetTestingModule();
+  });
+
+  it("draws with the injector of its plugin while it is on, nothing while it is off, and again with the new injector", () => {
+    regionMade = 0;
+    TestBed.configureTestingModule({
+      providers: [
+        provideTranslateService(),
+        provideHarnessPlugins([new RegionPlugin()], true),
+        {
+          provide: NgxMediaService,
+          useValue: {
+            isDarkModeSignal: signal(false),
+            toggleClass: () => undefined,
+          },
+        },
+      ],
+    });
+    const registry = TestBed.inject(SLOT_REGISTRY);
+    registry.declare("shell.top", { kind: "single" }, "spec");
+    registry.register({ name: "shell.top", component: RegionNoteScreen, registrant: "spec" });
+    setActivePlugins(["region"]);
+    TestBed.tick();
+    const fixture = TestBed.createComponent(DcfHarnessSlotOutletComponent);
+    fixture.componentRef.setInput("name", "shell.top");
+    fixture.detectChanges();
+    const shown = (): string | null =>
+      document.querySelector<HTMLElement>("ngx-decaf-region-note")?.textContent?.trim() ?? null;
+    expect(shown()).toBe("region-1");
+
+    setActivePlugins([]);
+    TestBed.tick();
+    fixture.detectChanges();
+    expect(shown()).toBeNull();
+
+    setActivePlugins(["region"]);
+    TestBed.tick();
+    fixture.detectChanges();
+    expect(shown()).toBe("region-2");
+    fixture.destroy();
+    document.body.replaceChildren();
   });
 });

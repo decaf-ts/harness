@@ -22,7 +22,7 @@ afterEach(() => {
 
 it("takes the microphone seat of the composer while the plugin is on", async () => {
   TestBed.configureTestingModule({
-    providers: [provideTranslateService(), provideHarnessPlugins([new VoicePlugin(), new WorkspacesPlugin()])],
+    providers: [provideTranslateService(), provideHarnessPlugins([new VoicePlugin(), new WorkspacesPlugin()], true)],
   });
   setActivePlugins(["workspaces"]);
   TestBed.tick();
@@ -71,7 +71,7 @@ describe("VoicePlugin shortcuts", () => {
     TestBed.configureTestingModule({
       providers: [
         provideTranslateService(),
-        provideHarnessPlugins([new VoicePlugin()]),
+        provideHarnessPlugins([new VoicePlugin()], true),
         { provide: HARNESS_SHORTCUTS, useValue: shortcuts },
         { provide: VOICE_SETTINGS_TRANSPORT, useValue: transport },
       ],

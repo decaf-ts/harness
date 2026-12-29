@@ -16,7 +16,7 @@ afterEach(() => {
 it("has a card in the right panel, which opens only while the plugin is on", async () => {
   setActivePlugins(["workspaces"]);
   TestBed.configureTestingModule({
-    providers: [provideTranslateService(), provideHarnessPlugins([new DummyPlugin(), new WorkspacesPlugin()])],
+    providers: [provideTranslateService(), provideHarnessPlugins([new DummyPlugin(), new WorkspacesPlugin()], true)],
   });
   const card = (...ids: string[]) => {
     setActivePlugins(["workspaces", ...ids]);

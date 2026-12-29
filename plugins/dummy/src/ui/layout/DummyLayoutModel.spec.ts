@@ -62,7 +62,7 @@ it.each([
     providers: [
       provideTranslateService({ parser: provideTranslateParser(I18nParser) }),
       provideRouter([]),
-      provideHarnessPlugins([plugin]),
+      provideHarnessPlugins([plugin], true),
       { provide: HARNESS_UI_API_BASE, useValue: "http://x" },
     ],
   });

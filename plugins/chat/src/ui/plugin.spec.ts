@@ -73,7 +73,7 @@ describe('the texts of the chat', () => {
     ['en', en],
     ['pt', pt],
   ])('are there on the first screen with no other catalogue: %s', async (language, texts) => {
-    TestBed.configureTestingModule({ providers: [provideTranslateService(), provideHarnessPlugins([new ChatPlugin()])] });
+    TestBed.configureTestingModule({ providers: [provideTranslateService(), provideHarnessPlugins([new ChatPlugin()], true)] });
     const translate = TestBed.inject(TranslateService);
     await firstValueFrom(translate.use(language));
 

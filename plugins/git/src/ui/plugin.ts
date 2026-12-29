@@ -31,6 +31,13 @@ export class GitPlugin extends HarnessPlugin {
   override readonly settingsGroup = "tools";
   override readonly settings = GitSettings;
   override readonly panels = GIT_PANELS;
+  /** Screens a page may place by hand: they inject the services of the plugin (`GIT_HOST`, the info and pull-request ones). */
+  override readonly components = [
+    "ngx-decaf-harness-git-pull-request",
+    "ngx-decaf-harness-git-pull-request-button",
+    "ngx-decaf-harness-git-branch-line",
+    "ngx-decaf-harness-git-changes-summary",
+  ];
   override readonly texts = { en, pt };
   override readonly providers = [
     DcfHarnessGitHostService,

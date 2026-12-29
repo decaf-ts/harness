@@ -15,7 +15,7 @@ afterEach(() => {
 
 it("takes its place in the top bar while it is on", async () => {
   TestBed.configureTestingModule({
-    providers: [provideTranslateService(), provideHarnessPlugins([new OpenInAppPlugin(), new WorkspacesPlugin()])],
+    providers: [provideTranslateService(), provideHarnessPlugins([new OpenInAppPlugin(), new WorkspacesPlugin()], true)],
   });
   setActivePlugins(["workspaces"]);
   TestBed.tick();

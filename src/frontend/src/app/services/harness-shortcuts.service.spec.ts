@@ -191,6 +191,7 @@ describe("HarnessShortcutsService", () => {
     const plugin = {
       id: "fake",
       panels: [],
+      components: [],
       providers: [],
       texts: {},
       connection: { own: false },
@@ -204,12 +205,13 @@ describe("HarnessShortcutsService", () => {
         },
       ],
       start() {},
+      page() {},
     } as unknown as HarnessPlugin;
     TestBed.configureTestingModule({
       imports: [ShortcutsHost],
       providers: [
         provideTranslateService(),
-        provideHarnessPlugins([plugin]),
+        provideHarnessPlugins([plugin], true),
         { provide: HARNESS_SHORTCUTS, useExisting: HarnessShortcutsService },
       ],
     });

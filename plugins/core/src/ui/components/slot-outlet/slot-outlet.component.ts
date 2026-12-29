@@ -31,6 +31,7 @@ import type { OnDestroy, Type } from '@angular/core';
 import { AngularEngineKeys, Dynamic, NgxMediaService, generateRandomValue } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import type { SlotEntrySnapshot } from '../../slots/contract';
+import { activePluginInjectors, pluginInjectorOfComponent } from '../../plugin/plugin-injectors';
 import { SlotRegistry } from '../../slots/registry';
 import { slotThemeAttributes } from '../../slots/theme';
 import { SLOT_REGISTRY } from '../../slots/tokens';
@@ -120,6 +121,8 @@ export class DcfHarnessSlotOutletComponent implements IDecafComponent, OnDestroy
       const name = this.name();
       this.theme();
       this.scope();
+      // An entry of a plugin leaves and comes back when its plugin turns off and on.
+      activePluginInjectors();
       if (name !== this.subscribedName) {
         this.unsubscribe?.();
         this.unsubscribe = this.registry.subscribe(name, () => this.render());
@@ -154,7 +157,13 @@ export class DcfHarnessSlotOutletComponent implements IDecafComponent, OnDestroy
   private mount(entry: SlotEntrySnapshot): void {
     const component = entry.component as Type<unknown> | undefined;
     if (typeof component !== 'function') return;
-    const ref = this.viewContainerRef.createComponent(component);
+    const plugin = pluginInjectorOfComponent(component);
+    // A component of a plugin is created with the injector of that plugin while it is on, and not drawn while it is off.
+    if (plugin === null) return;
+    const ref = this.viewContainerRef.createComponent(
+      component,
+      plugin ? { environmentInjector: plugin } : undefined
+    );
     const element = ref.location.nativeElement as HTMLElement | undefined;
     const scope = this.scope() ?? entry.scope;
     const theme = this.theme() ?? entry.theme;

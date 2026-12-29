@@ -48,7 +48,7 @@ describe("TerminalPlugin", () => {
         { provide: HARNESS_WORKSPACE_PAGE, useValue: { activeSessionId: signal("s1"), draftSessionId: signal(null), activeWorkspaceId: signal("w1"), activeWorkspace: signal(null), sessions: signal([]) } },
         { provide: TERMINAL_PTY_TRANSPORT, useValue: server },
         { provide: DcfHarnessConnectionService, useValue: { for: connection } },
-        provideHarnessPlugins([new TerminalPlugin(), new WorkspacesPlugin()]),
+        provideHarnessPlugins([new TerminalPlugin(), new WorkspacesPlugin()], true),
       ],
     });
     const turn = async (...ids: string[]) => {

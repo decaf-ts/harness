@@ -25,7 +25,7 @@ export class ProvidersPlugin extends HarnessPlugin {
   override readonly texts = { en, pt };
   override readonly layout = () => import("./layout/ProvidersTabsLayoutModel").then((m) => m.ProvidersTabsLayoutModel);
 
-  override start(): void {
+  override page(): void {
     inject(DestroyRef).onDestroy(registerPanelSlots(PROVIDERS_SLOTS));
   }
 }

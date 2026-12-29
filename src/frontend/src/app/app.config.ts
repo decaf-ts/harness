@@ -134,6 +134,6 @@ export const appConfig: ApplicationConfig = {
         .pipe(filter((event) => event instanceof NavigationEnd))
         .subscribe(() => void notices.pageEntered());
     }),
-    provideHarnessPlugins(HARNESS_PLUGINS),
+    provideHarnessPlugins(HARNESS_PLUGINS, true),
   ],
 };
