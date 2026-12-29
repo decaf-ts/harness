@@ -82,7 +82,10 @@ describe("DcfHarnessWorkspacesProjectsComponent", () => {
     await vi.waitFor(() => expect(rows()).toEqual(["b", "a"]));
     const row = byTestId("projects-row-b")!;
     expect(row.closest("ngx-decaf-harness-settings-card")).not.toBeNull();
-    expect(row.textContent).toContain("…");
+    const path = "/work/beta-very-long-folder-name-that-is-cut-in-the-middle";
+    expect(row.textContent).toContain(path);
+    expect(row.textContent).not.toContain("…");
+    expect(row.getAttribute("title")).toBe(path);
     await vi.waitFor(() => expect(byTestId("projects-branch-a")?.textContent).toContain("branch-a"));
     const instance = fixture.componentInstance as unknown as {
       counts(ws: unknown): { active: number; archived: number };
@@ -110,7 +113,7 @@ describe("DcfHarnessWorkspacesProjectsComponent", () => {
     await vi.waitFor(() => expect(byTestId("projects-no-results")).not.toBeNull());
     expect(rows()).toEqual([]);
     expect(byTestId("projects-no-results")!.closest("ngx-decaf-harness-settings-card")).not.toBeNull();
-    expect(byTestId("projects-no-results")!.querySelector("ngx-decaf-harness-settings-empty")).not.toBeNull();
+    expect(byTestId("projects-no-results")!.matches("ngx-decaf-harness-settings-empty")).toBe(true);
     instance.search.set("");
     instance.setSort("name");
     fixture.detectChanges();
@@ -121,15 +124,15 @@ describe("DcfHarnessWorkspacesProjectsComponent", () => {
     api.workspaceBaseline.mockReturnValueOnce(NEVER);
     fixture.componentInstance.ngOnInit();
     fixture.detectChanges();
-    await vi.waitFor(() => expect(byTestId("projects-loading")).not.toBeNull());
-    expect(byTestId("projects-loading")!.closest("ngx-decaf-harness-settings-card")).not.toBeNull();
+    await vi.waitFor(() => expect(byTestId("settings-card-loading")).not.toBeNull());
+    expect(byTestId("settings-card-loading")!.closest("ngx-decaf-harness-settings-card")).not.toBeNull();
 
     api.workspaceBaseline.mockReturnValueOnce(throwError(() => new Error("offline")));
     fixture.componentInstance.ngOnInit();
     fixture.detectChanges();
-    await vi.waitFor(() => expect(byTestId("projects-error")).not.toBeNull());
-    expect(byTestId("projects-error")!.closest("ngx-decaf-harness-settings-card")).not.toBeNull();
-    expect(byTestId("projects-error")!.textContent).toContain("offline");
+    await vi.waitFor(() => expect(byTestId("settings-card-error")).not.toBeNull());
+    expect(byTestId("settings-card-error")!.closest("ngx-decaf-harness-settings-card")).not.toBeNull();
+    expect(byTestId("settings-card-error")!.textContent).toContain("offline");
 
     api.workspaceBaseline.mockReturnValueOnce(
       of({ items: [], workspaceIds: [], archivedSessionIds: [], pinnedSessionIds: [], unreadSessionIds: [] })
@@ -138,7 +141,7 @@ describe("DcfHarnessWorkspacesProjectsComponent", () => {
     fixture.detectChanges();
     await vi.waitFor(() => expect(byTestId("projects-empty")).not.toBeNull());
     expect(byTestId("projects-empty")!.closest("ngx-decaf-harness-settings-card")).not.toBeNull();
-    expect(byTestId("projects-empty")!.querySelector("ngx-decaf-harness-settings-empty")).not.toBeNull();
+    expect(byTestId("projects-empty")!.matches("ngx-decaf-harness-settings-empty")).toBe(true);
   });
 
   it("opens the row menu and opens the workspace or a new conversation", async () => {
@@ -161,6 +164,14 @@ describe("DcfHarnessWorkspacesProjectsComponent", () => {
     (fixture.componentInstance as unknown as { openRename(ws: unknown): void }).openRename(ws);
     fixture.detectChanges();
     expect(byTestId("projects-rename-modal")).not.toBeNull();
+    const footer = byTestId("modal-footer")!;
+    expect(footer).not.toBeNull();
+    expect([...footer.querySelectorAll("button")].map((button) => button.textContent!.trim())).toEqual([
+      "settings.cancel",
+      "harness.workspaces.projects.renameAction",
+    ]);
+    expect(byTestId("projects-rename-cancel")!.closest('[data-testid="modal-footer"]')).not.toBeNull();
+    expect(byTestId("projects-rename-save")!.closest('[data-testid="modal-footer"]')).not.toBeNull();
     (fixture.componentInstance as unknown as { renameValue: { set(value: string): void } }).renameValue.set("Taken");
     (fixture.componentInstance as unknown as { submitRename(): void }).submitRename();
     await vi.waitFor(() => expect(byTestId("projects-rename-error")?.textContent).toContain("name taken"));
@@ -198,10 +209,10 @@ describe("DcfHarnessWorkspacesProjectsComponent", () => {
     api.workspaceBaseline.mockReturnValueOnce(throwError(() => new Error("offline")));
     fixture.componentInstance.ngOnInit();
     fixture.detectChanges();
-    await vi.waitFor(() => expect(byTestId("projects-error")).not.toBeNull());
-    byTestId("projects-retry")!.querySelector("button")!.click();
+    await vi.waitFor(() => expect(byTestId("settings-card-error")).not.toBeNull());
+    byTestId("settings-card-retry")!.querySelector("button")!.click();
     fixture.detectChanges();
-    await vi.waitFor(() => expect(byTestId("projects-error")).toBeNull());
+    await vi.waitFor(() => expect(byTestId("settings-card-error")).toBeNull());
     await vi.waitFor(() => expect(rows()).toEqual(["b", "a"]));
   });
 });

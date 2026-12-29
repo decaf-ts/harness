@@ -2,11 +2,11 @@
  * @module harness-workspaces/ui/components/projects
  * @description The Projects section of the settings: the registered workspaces.
  * @summary Lists the registered workspaces in a settings card, each row a settings item named by the title with the
- * folder as help text and the branch, conversation numbers and last activity under it, and a menu with Open,
- * New conversation, Rename, Open in, Copy path and Remove from the list. The title, the New workspace button and the
- * filter line (count, order and search) live in the `ProjectsLayoutModel`; the heading opens the dialog that already
- * exists. The numbers come from the baseline of the workspace registry (`sessionIds` and
- * `archivedSessionIds`); no route asks them row by row.
+ * whole folder as help text and as its title, and the branch, conversation numbers and last activity under it, and a
+ * menu with Open, New conversation, Rename, Open in, Copy path and Remove from the list. The title, the Refresh and
+ * New workspace buttons and the filter line (order select, count and search) live in the `ProjectsLayoutModel`; the
+ * heading opens the dialog that already exists. The numbers come from the baseline of the workspace registry
+ * (`sessionIds` and `archivedSessionIds`); no route asks them row by row.
  */
 import { SlicePipe } from "@angular/common";
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, EnvironmentInjector, OnInit, afterEveryRender, computed, inject, input, model, signal } from "@angular/core";
@@ -38,7 +38,10 @@ import {
   DcfHarnessSettingsEmptyComponent,
   DcfHarnessSettingsItemComponent,
   DcfHarnessSettingsRowsComponent,
+  harnessSettingsRowButtonClass,
   harnessSettingsRowTheme,
+  nameRefreshButton,
+  nameSettingsSearch,
 } from "@decaf-ts/harness-core/ui";
 import { DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
 import { DcfHarnessMenuComponent, type IHarnessMenuItem } from "@decaf-ts/harness-core/ui/menu";
@@ -60,12 +63,6 @@ type ProjectsSort = "activity" | "name";
 interface IOpenInEntry {
   readonly app: OpenInApp;
   readonly icon: string;
-}
-
-/** Middle cut of a long folder path; the whole path stays in `title`. */
-function cutPath(path: string): string {
-  if (path.length <= 48) return path;
-  return `${path.slice(0, 20)}…${path.slice(-25)}`;
 }
 
 /**
@@ -128,6 +125,7 @@ export class DcfHarnessWorkspacesProjectsComponent implements IDecafComponent, O
   protected readonly renameBusy = signal(false);
   /** Theme of a row of the list: text on the left, controls on the right. */
   protected readonly rowTheme = harnessSettingsRowTheme;
+  protected readonly rowButtonClass = harnessSettingsRowButtonClass;
 
   /** Options of the order select, with their translation keys. */
   readonly sortOptions = [
@@ -164,13 +162,14 @@ export class DcfHarnessWorkspacesProjectsComponent implements IDecafComponent, O
   constructor() {
     ProjectsHeadingHandler.state = this;
     ProjectsFilterHandler.list.set(this);
-    // The search field is drawn by the layout, outside this card: the library input does not take an
-    // accessible name from the model, so it is named here, in the language of the moment.
+    // The refresh button and the search field are drawn by the layout, outside this card: the library
+    // icon translates no label and the input takes no accessible name from the model, so both are
+    // named here, in the language of the moment.
+    const refreshLabel = toSignal(this.translate.stream("harness.workspaces.projects.refresh"), { initialValue: "" });
     const searchLabel = toSignal(this.translate.stream("harness.workspaces.projects.search"), { initialValue: "" });
     afterEveryRender(() => {
-      const host = this.host.nativeElement;
-      const section: ParentNode = host.closest("ngx-decaf-section") ?? host.ownerDocument;
-      section.querySelector<HTMLInputElement>('input[type="search"]')?.setAttribute("aria-label", searchLabel());
+      nameRefreshButton(this.host.nativeElement, refreshLabel());
+      nameSettingsSearch(this.host.nativeElement, searchLabel());
     });
     this.destroyRef.onDestroy(() => {
       if (ProjectsHeadingHandler.state === this) ProjectsHeadingHandler.state = undefined;
@@ -195,7 +194,7 @@ export class DcfHarnessWorkspacesProjectsComponent implements IDecafComponent, O
   }
 
   /** Reads the registered workspaces and their marks in one call. */
-  protected load(): void {
+  load(): void {
     this.loadingSubscription?.unsubscribe();
     this.loading.set(true);
     this.error.set(null);
@@ -455,11 +454,6 @@ export class DcfHarnessWorkspacesProjectsComponent implements IDecafComponent, O
   /** Branch of a workspace, when it has one. */
   protected branchOf(ws: WorkspaceView): string | null {
     return this.branches()[ws.workspaceId] ?? null;
-  }
-
-  /** Middle-cut folder path. */
-  protected cutPath(path: string): string {
-    return cutPath(path);
   }
 
   /** Formatted date of a workspace timestamp. */

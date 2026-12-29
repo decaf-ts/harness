@@ -119,6 +119,7 @@
     "workspaces": {
       "projects": {
         "new": "New workspace",
+        "refresh": "Refresh workspaces",
         "search": "Search by name or folder",
         "sort": "Order",
         "sortActivity": "Last activity",

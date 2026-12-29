@@ -1,13 +1,18 @@
 /**
  * @module harness-workspaces/ui/layout/ProjectsLayoutModel
  * @description Layout of the Projects section of the settings.
- * @summary `top` the title with the New workspace button and the filter line (count, order and search);
- * `main` the list of the registered workspaces, which draws the settings card. The section brings its own
+ * @summary `top` the title with the Refresh and New workspace buttons and the filter line (order select, count and
+ * search); `main` the list of the registered workspaces, which draws the settings card. The section brings its own
  * title and frame, so the settings page draws none.
  */
 import { Model, model, type ModelArg } from "@decaf-ts/decorator-validation";
 import { uielement, uilayout, uionclick, uionrender } from "@decaf-ts/ui-decorators";
-import { DcfInputFieldComponent, DcfSectionComponent, DcfSelectComponent } from "@decaf-ts/for-angular";
+import {
+  DcfIconComponent,
+  DcfInputFieldComponent,
+  DcfSectionComponent,
+  DcfSelectComponent,
+} from "@decaf-ts/for-angular";
 import { harnessSettingsHeading } from "@decaf-ts/harness-core/ui";
 import { HarnessLayoutModel, uislot } from "@decaf-ts/harness-core/ui/slots";
 import { DcfHarnessWorkspacesProjectsComponent } from "../components/projects/projects.component";
@@ -15,7 +20,7 @@ import { ProjectsFilterHandler } from "../handlers/projects-filter.handler";
 import { ProjectsHeadingHandler } from "../handlers/projects-heading.handler";
 
 /**
- * @description Title and New workspace button over the list
+ * @description Title, Refresh and New workspace button over the list
  * @class ProjectsHeadingModel
  * @extends Model
  */
@@ -29,13 +34,17 @@ export class ProjectsHeadingModel extends Model {
   @uielement("ngx-decaf-card-title", { ...harnessSettingsHeading.title, content: "settings.menu.projects" })
   top!: string;
 
+  @uielement("ngx-decaf-icon", harnessSettingsHeading.refresh)
+  @uionclick(() => ProjectsHeadingHandler)
+  main!: string;
+
   @uielement("ngx-decaf-button", { ...harnessSettingsHeading.primary, label: "harness.workspaces.projects.new" })
   @uionclick(() => ProjectsHeadingHandler)
   right!: string;
 }
 
 /**
- * @description What is listed: `left` how many, `main` the order, `right` the search
+ * @description What is listed: `left` the order, `main` how many, `right` the search
  * @class ProjectsFilterModel
  * @extends Model
  */
@@ -46,16 +55,16 @@ export class ProjectsFilterModel extends Model {
     super(args);
   }
 
-  @uielement("ngx-decaf-card-description", { content: "", col: 1 })
-  @uionrender(() => ProjectsFilterHandler)
-  left!: string;
-
   @uielement("ngx-decaf-select", {
     placeholder: "harness.workspaces.projects.sort",
     required: true,
     disableClear: true,
     col: 1,
   })
+  @uionrender(() => ProjectsFilterHandler)
+  left!: string;
+
+  @uielement("ngx-decaf-card-description", { content: "", col: 1 })
   @uionrender(() => ProjectsFilterHandler)
   main!: string;
 
@@ -101,6 +110,7 @@ export class ProjectsLayoutModel extends HarnessLayoutModel {
   static ngxProviders = [
     DcfSectionComponent,
     DcfSelectComponent,
+    DcfIconComponent,
     DcfInputFieldComponent,
     DcfHarnessWorkspacesProjectsComponent,
   ];

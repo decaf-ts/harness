@@ -1,92 +1,74 @@
-<ngx-decaf-harness-settings-card [className]="className()" data-testid="projects-list">
-  @if (error() || loading() || !visible().length) {
-    <div [class]="theme.section">
-      @if (loading()) {
-        <p [class]="theme.state" role="status" data-testid="projects-loading">
-          {{ "harness.workspaces.projects.loading" | translate }}
-        </p>
-      } @else if (error(); as message) {
-        <div [class]="theme.error" role="alert" data-testid="projects-error">
-          <span>{{ "harness.workspaces.projects.loadError" | translate }} {{ message }}</span>
-          <ngx-decaf-button
-            type="button"
-            [unstyled]="true"
-            [className]="theme.button"
-            data-testid="projects-retry"
-            (clickEvent)="load()"
-          >
-            {{ "settings.retry" | translate }}
-          </ngx-decaf-button>
-        </div>
-      } @else if (workspaces().length === 0) {
-        <div data-testid="projects-empty">
-          <ngx-decaf-harness-settings-empty
-            [title]="'harness.workspaces.projects.empty'"
-            icon="folder"
-          />
-        </div>
-      } @else {
-        <div data-testid="projects-no-results">
-          <ngx-decaf-harness-settings-empty
-            [title]="'harness.workspaces.projects.noResults'"
-            icon="folder"
-          />
-        </div>
-      }
-    </div>
-  } @else {
-    <ngx-decaf-harness-settings-rows #list [rows]="visible()">
-      @for (ws of visible() | slice: 0 : list.count(); track ws.workspaceId) {
-        <div role="listitem" [attr.data-testid]="'projects-row-' + ws.workspaceId">
-          <ngx-decaf-harness-settings-item
-            [theme]="rowTheme"
-            [literal]="true"
-            [label]="ws.title"
-            [helperText]="cutPath(ws.path)"
-          >
-            <div itemText [class]="theme.rowMain">
-              <p [class]="theme.meta">
-                @if (branchOf(ws); as branch) {
-                  <span [attr.data-testid]="'projects-branch-' + ws.workspaceId">{{ branch }}</span>
-                }
-                <span [attr.data-testid]="'projects-active-' + ws.workspaceId">
-                  {{ "harness.workspaces.projects.active" | translate: { count: counts(ws).active } }}
-                </span>
-                <span [attr.data-testid]="'projects-archived-' + ws.workspaceId">
-                  {{ "harness.workspaces.projects.archived" | translate: { count: counts(ws).archived } }}
-                </span>
-                <span [attr.data-testid]="'projects-updated-' + ws.workspaceId">
-                  {{ "harness.workspaces.projects.lastActivity" | translate: { date: dateOf(ws.updatedAt) } }}
-                </span>
-              </p>
-            </div>
-            <span #rowAnchor class="inline-flex">
-              <ngx-decaf-button
-                type="button"
-                [unstyled]="true"
-                [className]="theme.iconButton"
-                [ariaLabel]="'harness.workspaces.projects.menu' | translate: { name: ws.title }"
-                [ariaExpanded]="menuFor() === ws.workspaceId"
-                [ariaHasPopup]="'menu'"
-                [attr.data-testid]="'projects-menu-button-' + ws.workspaceId"
-                (clickEvent)="toggleMenu(ws.workspaceId)"
-              >
-                <ngx-decaf-icon name="dots-vertical" [size]="16" aria-hidden="true" />
-              </ngx-decaf-button>
-              <ngx-decaf-harness-menu
-                [open]="menuFor() === ws.workspaceId"
-                [anchor]="rowAnchor"
-                [label]="'harness.workspaces.projects.menuLabel' | translate"
-                [items]="menuItems()"
-                [testId]="'projects-menu-' + ws.workspaceId"
-                (selectEvent)="runMenu(ws, $event)"
-                (closeEvent)="menuFor.set(null)"
-              ></ngx-decaf-harness-menu>
-            </span>
-          </ngx-decaf-harness-settings-item>
-        </div>
-      }
-    </ngx-decaf-harness-settings-rows>
+<ngx-decaf-harness-settings-card
+  [className]="className()"
+  data-testid="projects-list"
+  [loading]="loading()"
+  [error]="error() ?? ''"
+  errorTitle="harness.workspaces.projects.loadError"
+  (retryEvent)="load()"
+>
+  @if (!error()) {
+    @if (visible().length) {
+      <ngx-decaf-harness-settings-rows #list [rows]="visible()">
+        @for (ws of visible() | slice: 0 : list.count(); track ws.workspaceId) {
+          <div role="listitem" [attr.data-testid]="'projects-row-' + ws.workspaceId" [attr.title]="ws.path">
+            <ngx-decaf-harness-settings-item
+              [theme]="rowTheme"
+              [literal]="true"
+              [label]="ws.title"
+              [helperText]="ws.path"
+            >
+              <div itemText [class]="theme.rowMain">
+                <p [class]="theme.meta">
+                  @if (branchOf(ws); as branch) {
+                    <span [attr.data-testid]="'projects-branch-' + ws.workspaceId">{{ branch }}</span>
+                  }
+                  <span [attr.data-testid]="'projects-active-' + ws.workspaceId">
+                    {{ "harness.workspaces.projects.active" | translate: { count: counts(ws).active } }}
+                  </span>
+                  <span [attr.data-testid]="'projects-archived-' + ws.workspaceId">
+                    {{ "harness.workspaces.projects.archived" | translate: { count: counts(ws).archived } }}
+                  </span>
+                  <span [attr.data-testid]="'projects-updated-' + ws.workspaceId">
+                    {{ "harness.workspaces.projects.lastActivity" | translate: { date: dateOf(ws.updatedAt) } }}
+                  </span>
+                </p>
+              </div>
+              <span #rowAnchor class="inline-flex">
+                <ngx-decaf-button
+                  type="button"
+                  fill="outline"
+                  color="default"
+                  size="small"
+                  [className]="rowButtonClass"
+                  [ariaLabel]="'harness.workspaces.projects.menu' | translate: { name: ws.title }"
+                  [ariaExpanded]="menuFor() === ws.workspaceId"
+                  [ariaHasPopup]="'menu'"
+                  [attr.data-testid]="'projects-menu-button-' + ws.workspaceId"
+                  (clickEvent)="toggleMenu(ws.workspaceId)"
+                >
+                  <ngx-decaf-icon name="dots-vertical" [size]="16" aria-hidden="true" />
+                </ngx-decaf-button>
+                <ngx-decaf-harness-menu
+                  [open]="menuFor() === ws.workspaceId"
+                  [anchor]="rowAnchor"
+                  [label]="'harness.workspaces.projects.menuLabel' | translate"
+                  [items]="menuItems()"
+                  [testId]="'projects-menu-' + ws.workspaceId"
+                  (selectEvent)="runMenu(ws, $event)"
+                  (closeEvent)="menuFor.set(null)"
+                ></ngx-decaf-harness-menu>
+              </span>
+            </ngx-decaf-harness-settings-item>
+          </div>
+        }
+      </ngx-decaf-harness-settings-rows>
+    } @else {
+      <ngx-decaf-harness-settings-empty
+        [attr.data-testid]="workspaces().length ? 'projects-no-results' : 'projects-empty'"
+        icon="folder"
+        [title]="workspaces().length ? 'harness.workspaces.projects.noResults' : 'harness.workspaces.projects.empty'"
+      />
+    }
   }
 </ngx-decaf-harness-settings-card>
 
@@ -116,19 +98,27 @@
       (inputEvent)="renameValue.set(($event.value ?? '').toString())"
       (keydown.enter)="submitRename()"
     ></ngx-decaf-input>
-    <div [class]="theme.actions">
-      <ngx-decaf-button
-        type="button"
-        color="primary"
-        fill="solid"
-        data-testid="projects-rename-save"
-        (clickEvent)="submitRename()"
-      >
-        {{ "harness.workspaces.projects.renameAction" | translate }}
-      </ngx-decaf-button>
-      <ngx-decaf-button type="button" fill="outline" data-testid="projects-rename-cancel" (clickEvent)="closeRename()">
-        {{ "settings.cancel" | translate }}
-      </ngx-decaf-button>
-    </div>
+  </div>
+  <div dcfModalFooter>
+    <ngx-decaf-button
+      type="button"
+      fill="outline"
+      size="small"
+      data-testid="projects-rename-cancel"
+      [disabled]="renameBusy()"
+      (clickEvent)="closeRename()"
+    >
+      {{ "settings.cancel" | translate }}
+    </ngx-decaf-button>
+    <ngx-decaf-button
+      type="button"
+      color="primary"
+      size="small"
+      data-testid="projects-rename-save"
+      [disabled]="renameBusy()"
+      (clickEvent)="submitRename()"
+    >
+      {{ "harness.workspaces.projects.renameAction" | translate }}
+    </ngx-decaf-button>
   </div>
 </ngx-decaf-harness-modal>

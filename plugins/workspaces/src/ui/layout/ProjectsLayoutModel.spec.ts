@@ -91,7 +91,7 @@ afterEach(() => {
 });
 
 describe("projects section of the settings", () => {
-  it("draws the title, one filter line over one card, count on the left, and the rows inside the card", async () => {
+  it("draws the title, one filter line over one card (order select, count and search) and the rows inside the card", async () => {
     await open();
     const title = find('[role="heading"][aria-level="1"]')!;
     expect(title.textContent).toContain("Projects");
@@ -103,7 +103,12 @@ describe("projects section of the settings", () => {
     expect(select.querySelector('[role="combobox"]')!.getAttribute("aria-label")).toBe("Order");
     expect(select.querySelector("ngx-decaf-label")).toBeNull();
     expect(select.querySelector("button")).toBeNull();
+    const description = find("ngx-decaf-card-description")!;
     const search = find<HTMLInputElement>('input[type="search"]')!;
+    const follows = (before: Node, after: Node): boolean =>
+      !!(before.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(follows(select, description)).toBe(true);
+    expect(follows(description, search)).toBe(true);
     expect(search.getAttribute("placeholder")).toBe("Search by name or folder");
     expect(search.getAttribute("aria-label")).toBe("Search by name or folder");
     const frames = all(".dcf-card:not(.bg-transparent)").filter((card) => !card.closest("ngx-decaf-harness-modal"));
@@ -139,5 +144,16 @@ describe("projects section of the settings", () => {
     await pick(select, "Name");
     await until(() => expect(rows()).toEqual(["a", "b"]));
     expect(count()).toBe("Projects 2");
+  });
+
+  it("names the refresh button and reads the workspaces again when pressed", async () => {
+    const api = await open();
+    await settle();
+    const refresh = find<HTMLButtonElement>("ngx-decaf-icon button:has(use[href$='#tabler-refresh'])")!;
+    expect(refresh).not.toBeNull();
+    expect(refresh.getAttribute("aria-label")).toBe("Refresh workspaces");
+    expect(api.workspaceBaseline).toHaveBeenCalledTimes(1);
+    refresh.click();
+    await until(() => expect(api.workspaceBaseline).toHaveBeenCalledTimes(2));
   });
 });
