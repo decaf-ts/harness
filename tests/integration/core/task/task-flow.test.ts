@@ -444,8 +444,8 @@ describe("TaskFlowService over a RAM adapter (integration)", () => {
     });
     const get = vi.spyOn(unit.tasks, "get");
     const settle = vi.spyOn(unit.tasks, "settle");
-    let calls: unknown[][] = [];
-    let waitingGets: unknown[][] = [];
+    let calls: unknown[][];
+    let waitingGets: unknown[][];
     try {
       await flow.approve(approver.id, { by: "person" });
       await drain();
