@@ -72,7 +72,7 @@ Foram apagadas as peças com substituto em uso hoje: `harness-rewind-confirm` (`
 ## `harness-decisions`
 
 - **O que faz**: cartões de decisão para o chat, com pergunta, opções (consequência e estimativa), recomendação, escolha registrada e ações de escolher/discutir enquanto pendente. Depois de resolvido fica somente leitura.
-- **Arquivos**: [pasta](../../../../plugins/core/src/ui/undrawn/harness-decisions/), [componente](../../../../plugins/core/src/ui/undrawn/harness-decisions/harness-decisions.component.ts), [template](../../../../plugins/core/src/ui/undrawn/harness-decisions/harness-decisions.component.html), [theme.ts](../../../../plugins/core/src/ui/undrawn/harness-decisions/theme.ts), [spec](../../../../plugins/core/src/ui/undrawn/harness-decisions/harness-decisions.component.spec.ts), [stories](../../../../plugins/core/src/ui/undrawn/harness-decisions/harness-decisions.stories.ts), [README](../../../../plugins/core/src/ui/undrawn/harness-decisions/README.md).
+- **Arquivos**: [pasta](../../../../plugins/core/src/ui/components/decisions/), [componente](../../../../plugins/core/src/ui/components/decisions/harness-decisions.component.ts), [template](../../../../plugins/core/src/ui/components/decisions/harness-decisions.component.html), [theme.ts](../../../../plugins/core/src/ui/components/decisions/theme.ts), [spec](../../../../plugins/core/src/ui/components/decisions/harness-decisions.component.spec.ts), [stories](../../../../plugins/core/src/ui/components/decisions/harness-decisions.stories.ts), [README](../../../../plugins/core/src/ui/components/decisions/README.md).
 - **Como se parece hoje**:
 
   ![harness-decisions](prints/harness-decisions.png)

@@ -128,7 +128,6 @@
         "failed": "Falhou"
       },
       "question": {
-        "title": "Pergunta",
         "answer": "Sua resposta",
         "follow": "Sem resposta, a recomendação é seguida às {time}."
       }

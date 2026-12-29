@@ -246,6 +246,19 @@ describe('HarnessDecisionsComponent', () => {
     expect(noneChosen).toEqual([{ id: 'decision-none', option: 'Production' }]);
   });
 
+  it('turns the main action off and busy while loading', () => {
+    const busy = mount({ decisions: [PENDING], loading: true });
+    const approve = innerButton(busy, 'chat-decision-approve-decision-1')!;
+    expect(approve.disabled).toBe(true);
+    expect(approve.getAttribute('aria-busy')).toBe('true');
+    busy.destroy();
+
+    const ready = mount({ decisions: [PENDING], loading: false });
+    const openButton = innerButton(ready, 'chat-decision-approve-decision-1')!;
+    expect(openButton.disabled).toBe(false);
+    expect(openButton.getAttribute('aria-busy')).toBeNull();
+  });
+
   it('emits discuss with the decision id', () => {
     const fixture = mount({ decisions: [PENDING] });
     const discussed: string[] = [];
