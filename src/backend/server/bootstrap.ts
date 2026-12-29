@@ -15,6 +15,9 @@ import { SessionTaskSource } from "../core/info/SessionTaskSource";
 import type { HarnessJobService } from "../core/tools/builtin/job.service";
 import type { SubagentService } from "../core/subagent/SubagentService";
 import "../core/session/SessionLogService";
+import "../core/session/SessionAutoArchiveService";
+import type { SessionAutoArchiveService } from "../core/session/SessionAutoArchiveService";
+import { asFsStore } from "../core/persistence/fsStore";
 import "../core/session/graphInvolvement";
 import "../core/interaction/InteractionService";
 import type { InteractionService } from "../core/interaction/InteractionService";
@@ -2571,6 +2574,11 @@ export async function bootstrapHarnessServer(
     sessions: Service.get<SessionLogService>("harness-sessions"),
     permissions: Service.get<PermissionPresetService>("harness-permissions"),
   });
+  // The settings it reads are of a plugin, and what a page shows is known by the updates: it starts after both.
+  const stopAutoArchive = Service.get<SessionAutoArchiveService>("harness-session-auto-archive").start(
+    { directory: asFsStore(adapter)?.getStoragePath() },
+    context
+  );
   const subscriptions = new UpdateSubscriptions(updateSources);
 
   const module = createHarnessServerModule({
@@ -2789,6 +2797,7 @@ export async function bootstrapHarnessServer(
     async close(): Promise<void> {
       await homeLease?.release().catch(() => undefined);
       homeLease = undefined;
+      await stopAutoArchive();
       streams.drain();
       try {
         await Service.get<LocalPage>("harness-local-page").closeAll();

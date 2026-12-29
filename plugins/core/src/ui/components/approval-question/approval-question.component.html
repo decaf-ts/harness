@@ -9,7 +9,7 @@
       #pinInput
       [name]="uid() + '-approval-pin'"
       [length]="prompt().pinLength"
-      label="harness.approval.pin"
+      [label]="pinLabel()"
       [attr.data-testid]="testId() + '-pin'"
     ></ngx-decaf-harness-pin>
   } @else {

@@ -1,7 +1,9 @@
 /**
  * @module harness-files/ui/services/tabs
  * @description One right panel tab per workspace file.
- * @summary Answers `WORKSPACE_FILES_TABS` with the `files.panel` entry, keyed by path.
+ * @summary Answers `WORKSPACE_FILES_TABS` with the `files.panel` entry, keyed by path. Opening a
+ * file beside the tree asks the shell for at least 640 px of docked panel (`minWidth`) so the
+ * side panel can open beside it; under 560 px the panel keeps the file as a tab.
  */
 import {
   mayLeaveRightPanelWorkspace,
@@ -15,6 +17,9 @@ import { FILES_PANEL_ID } from "../panels";
 import type { WorkspaceFilesTabs, WorkspaceFilesTarget } from "../transport/tabs";
 
 let sequence = Date.now();
+
+/** Least width in pixels the right panel needs so a file opens beside the tree. */
+const SIDE_MIN_PANEL_WIDTH = 640;
 
 /**
  * Tab of one file: titled with its name, its path on hover, and drawn with the icon of its type.
@@ -59,7 +64,11 @@ export const FILES_TABS: WorkspaceFilesTabs = {
     requestRightPanelEntry(
       FILES_PANEL_ID,
       { openRequest: { path, token: sequence } },
-      { ...fileTab(path), side: side ? "right" : undefined }
+      {
+        ...fileTab(path),
+        side: side ? "right" : undefined,
+        ...(side ? { minWidth: SIDE_MIN_PANEL_WIDTH } : {}),
+      }
     );
   },
 };

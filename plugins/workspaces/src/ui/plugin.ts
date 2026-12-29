@@ -3,7 +3,7 @@
  * @description The workspaces plugin in the browser.
  */
 import { DestroyRef, Injector, inject, untracked } from "@angular/core";
-import { HarnessPlugin, OnboardingStepScope, registerPanelSlots } from "@decaf-ts/harness-core/ui/shell";
+import { HarnessPlugin, OnboardingStepScope, registerPanelSlots, shortcutDefaults } from "@decaf-ts/harness-core/ui/shell";
 import { registerRightPanelPage } from "@decaf-ts/harness-side-panel/ui/shell";
 import { WorkspaceService } from "./services/workspace.service";
 import en from "./i18n/en.json";
@@ -19,6 +19,7 @@ import { WORKSPACE_SLOTS } from "./slots";
  */
 export class WorkspacesPlugin extends HarnessPlugin {
   readonly id = "workspaces";
+  override readonly settingsGroup = "data";
   override readonly panels = [
     EnvironmentPanel,
     ConnectorsPanel,
@@ -28,6 +29,68 @@ export class WorkspacesPlugin extends HarnessPlugin {
   ];
   override readonly providers = [OnboardingStepScope];
   override readonly texts = { en, pt };
+  override readonly shortcuts = [
+    {
+      id: "workspace.search",
+      title: "shortcuts.actions.workspaceSearch",
+      group: "shortcuts.groups.workspace",
+      defaults: shortcutDefaults("KeyK", ["primary"]),
+    },
+    {
+      id: "workspace.newConversation",
+      title: "shortcuts.actions.workspaceNewConversation",
+      group: "shortcuts.groups.workspace",
+      defaults: shortcutDefaults("KeyN", ["primary", "alt"]),
+    },
+    {
+      id: "workspace.closePane",
+      title: "shortcuts.actions.workspaceClosePane",
+      group: "shortcuts.groups.workspace",
+      defaults: {
+        "web:macos": { code: "KeyW", modifiers: ["primary", "control"] as const },
+        "desktop:macos": { code: "KeyW", modifiers: ["primary", "control"] as const },
+        "web:windows": { code: "KeyW", modifiers: ["primary", "alt"] as const },
+        "desktop:windows": { code: "KeyW", modifiers: ["primary", "alt"] as const },
+        "web:linux": { code: "KeyW", modifiers: ["primary", "alt"] as const },
+        "desktop:linux": { code: "KeyW", modifiers: ["primary", "alt"] as const },
+      },
+    },
+    ...([
+      ["conversation.menu.open", "shortcuts.actions.menuOpen", "O"],
+      ["conversation.menu.newWindow", "shortcuts.actions.menuNewWindow", "N"],
+      ["conversation.menu.pin", "shortcuts.actions.menuPin", "P"],
+      ["conversation.menu.unread", "shortcuts.actions.menuUnread", "U"],
+      ["conversation.menu.rename", "shortcuts.actions.menuRename", "R"],
+      ["conversation.menu.fork", "shortcuts.actions.menuFork", "F"],
+      ["conversation.menu.export", "shortcuts.actions.menuExport", "E"],
+      ["conversation.menu.archive", "shortcuts.actions.menuArchive", "A"],
+      ["conversation.menu.delete", "shortcuts.actions.menuDelete", "D"],
+    ] as const).map(([id, title, key]) => ({
+      id,
+      title,
+      group: "shortcuts.groups.workspace",
+      fixed: [{ code: `Key${key}`, modifiers: [] }],
+      keys: [key],
+    })),
+  ];
+  override readonly sections = [
+    {
+      key: "projects",
+      title: "settings.menu.projects",
+      icon: "ti-folders",
+      order: 20,
+      group: "data" as const,
+      layout: () => import("./layout/ProjectsLayoutModel").then((m) => m.ProjectsLayoutModel),
+    },
+    {
+      key: "archived",
+      title: "settings.menu.archived",
+      icon: "ti-archive",
+      order: 40,
+      group: "data" as const,
+      layout: () => import("./layout/ArchivedLayoutModel").then((m) => m.ArchivedLayoutModel),
+    },
+  ];
 
   override start(): void {
     const destroyRef = inject(DestroyRef);

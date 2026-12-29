@@ -34,6 +34,7 @@ export const DEFAULT_REMOTE_SETTINGS = {
   terminal: false,
   access: "full" as RemoteAccess,
   pinOff: false,
+  pinWrongs: 0,
   acceptedWay: "tailscale" as RemoteWay,
   acceptedTunnel: "quick" as RemoteTunnel,
   acceptedHostname: "",
@@ -120,6 +121,12 @@ export class RemoteSettings extends Model {
   @prop()
   @hidden()
   pinOff!: boolean;
+
+  /** Internal: wrong entry PIN tries in a row, kept across a restart; 10 turns the PIN off. */
+  @required()
+  @prop()
+  @hidden()
+  pinWrongs!: number;
 
   /** Internal: the way that was accepted for the stored open state. */
   @prop()

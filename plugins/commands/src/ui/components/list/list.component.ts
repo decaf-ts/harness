@@ -2,9 +2,9 @@
  * @module harness-commands/ui/components/list
  * @description Rows of the custom commands, in Settings > Commands.
  * @summary Each row is a settings item with a switch, a preview and a delete button, and the commands created
- * here an edit button. It draws also the loading, failure and empty states, and holds the two windows. The title, the
- * buttons, the scope and the search are in the layout model. It also names the refresh button of the heading, a
- * library icon button that translates no label.
+ * here an edit button. The settings card draws the wait and the failure; the list draws the empty state and holds
+ * the two windows. The title, the buttons, the scope and the search are in the layout model. It also names the
+ * refresh button of the heading, a library icon button that translates no label, and the search field.
  */
 import { SlicePipe } from "@angular/common";
 import {
@@ -34,8 +34,10 @@ import {
   DcfHarnessSettingsPreviewComponent,
   DcfHarnessSettingsRowsComponent,
   focusAfterDelete,
+  harnessSettingsRowButtonClass,
   harnessSettingsRowTheme,
   nameRefreshButton,
+  nameSettingsSearch,
 } from "@decaf-ts/harness-core/ui";
 import type { CustomCommandRow } from "../../../shared/types.js";
 import { confirmCommandDelete } from "../../helpers/confirm";
@@ -82,15 +84,21 @@ export class DcfHarnessCommandsListComponent implements OnInit {
   private readonly translate = inject(TranslateService);
   private readonly injector = inject(EnvironmentInjector);
   protected readonly rowTheme = harnessSettingsRowTheme;
+  protected readonly rowButtonClass = harnessSettingsRowButtonClass;
   protected readonly confirmDelete = (linked?: boolean): Promise<boolean> =>
     confirmCommandDelete(this.translate, this.injector, linked);
 
   constructor() {
     // The refresh button over the card is the library icon, which translates no label and takes
-    // none from the model: it is named here, in the language of the moment. After every render, because
-    // the heading may be drawn after this list.
+    // none from the model, and the search field of the filter line takes no accessible name from it:
+    // both are named here, in the language of the moment. After every render, because the heading and
+    // the search may be drawn after this list.
     const label = toSignal(this.translate.stream("settings.commands.refresh"), { initialValue: "" });
-    afterEveryRender(() => nameRefreshButton(this.host.nativeElement, label()));
+    const search = toSignal(this.translate.stream("settings.commands.search"), { initialValue: "" });
+    afterEveryRender(() => {
+      nameRefreshButton(this.host.nativeElement, label());
+      nameSettingsSearch(this.host.nativeElement, search());
+    });
   }
 
   ngOnInit(): void {

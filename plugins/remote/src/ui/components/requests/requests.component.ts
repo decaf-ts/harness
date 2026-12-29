@@ -10,6 +10,7 @@ import {
   harnessSettingsRowTheme,
   harnessSettingsRowsClass,
 } from "@decaf-ts/harness-core/ui";
+import { HarnessInnerAriaDirective } from "@decaf-ts/harness-core/ui/common";
 import { DcfHarnessRemotePageService } from "../../services/page.service";
 import { remoteRequestsTheme } from "./theme";
 
@@ -24,6 +25,7 @@ import { remoteRequestsTheme } from "./theme";
     DcfTranslatePipe,
     DcfHarnessSettingsCardComponent,
     DcfHarnessSettingsItemComponent,
+    HarnessInnerAriaDirective,
   ],
   templateUrl: "./requests.component.html",
   host: { class: "contents" },

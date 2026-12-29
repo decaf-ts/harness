@@ -7,7 +7,7 @@
             name="remote-request-code"
             type="text"
             [value]="code()"
-            [ariaLabel]="'remote.panel.phoneCode' | translate"
+            [harnessInnerAria]="{ 'aria-label': ('remote.panel.phoneCode' | translate) }"
             data-testid="remote-request-phone-code"
             (inputEvent)="setCode($event)"
           />

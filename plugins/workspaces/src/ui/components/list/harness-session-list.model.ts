@@ -2,22 +2,14 @@
  * @module harness-workspaces/ui/components/list/harness-session-list.model
  * @description Pure derivation helpers of the harness workspace sessions list.
  * @summary Turns the workspace and session API snapshots into display rows and
- * workspace groups, filters them by a local title/workspace query, splits pinned
- * rows, nests forked sessions below their source and applies the 5-row collapse. Timestamps and time buckets follow the
+ * workspace groups, splits pinned rows and nests forked sessions below their source. Timestamps and time buckets follow the
  * reference engine page thresholds (60 s / 1 h / 24 h / 30 d / 365 d floors).
  */
-import { DELEGATED_SESSION_ORIGINS } from "@decaf-ts/harness/shared";
+import { DELEGATED_SESSION_ORIGINS, type SessionLineage } from "@decaf-ts/harness/shared";
 import type { SessionSummary, WorkspaceView } from '@decaf-ts/harness-core/ui/common';
 
 /** Order modes supported by the grouping derivation. */
 export type SessionsListOrderBy = 'updated' | 'manual';
-
-/**
- * Archived-row visibility of the session list: `default` hides archived rows,
- * `show` mixes them into their places, and `only` restricts the list and its
- * search to archived rows.
- */
-export type ArchivedFilter = 'default' | 'show' | 'only';
 
 /** Live status derived from a workspace activity descriptor. */
 export type SessionRowStatus = 'running' | 'waiting' | 'idle';
@@ -48,6 +40,8 @@ export interface IRelativeTime {
 /** Session summary extended with the optional runtime workspace id. */
 export interface IHarnessSessionListSession extends SessionSummary {
   workspaceId?: string;
+  /** Where the conversation comes from, given by the server with a page; a session read alone has none. */
+  lineage?: SessionLineage;
 }
 
 /** Display row of one session in the list. */
@@ -98,36 +92,10 @@ export interface IDeriveGroupsInput {
   pinnedSessionIds?: readonly string[];
   unreadSessionIds?: readonly string[];
   archivedSessionIds?: readonly string[];
-  /** Which archived rows the list shows; omitted hides them. */
-  archivedFilter?: ArchivedFilter;
   /** Live state per session from the tab's notices; the newer of it and the workspace activity counts. */
   liveStatuses?: Readonly<Record<string, SessionLiveReading>>;
   orderBy?: SessionsListOrderBy;
 }
-
-/** Result of {@link collapseSessionRows}. */
-export interface ICollapsedRowsResult {
-  visible: IHarnessSessionRow[];
-  hiddenCount: number;
-  canToggle: boolean;
-}
-
-/** Input of {@link deriveSearchResults}. */
-export interface IDeriveSearchInput {
-  rows: readonly IHarnessSessionRow[];
-  query: string;
-  limit?: number;
-}
-
-/** Result of {@link deriveSearchResults}. */
-export interface ISearchResults {
-  results: IHarnessSessionRow[];
-  total: number;
-  hasMore: boolean;
-}
-
-/** Ordinary (non-blank) rows shown per collapsed group. */
-export const COLLAPSED_SESSION_LIMIT = 5;
 
 /** Maximum search query length in UTF-16 code units. */
 export const SEARCH_QUERY_MAX_LENGTH = 500;
@@ -231,9 +199,27 @@ export function conversationStart(
 }
 
 /**
+ * The lineage of a session read alone, from the sessions this page knows; the server gives the whole one with a page.
+ */
+function lineageOf(
+  session: IHarnessSessionListSession,
+  sessions: ReadonlyMap<string, IHarnessSessionListSession>
+): SessionLineage {
+  const start = conversationStart(session, sessions);
+  const forkedFrom = start.origin === 'fork' ? start.parentSessionId : undefined;
+  const parent = forkedFrom ? sessions.get(forkedFrom) : undefined;
+  return {
+    conversationId: start.sessionId,
+    ...(forkedFrom
+      ? { forkedFrom, parentConversationId: parent ? conversationStart(parent, sessions).sessionId : forkedFrom }
+      : {}),
+  };
+}
+
+/**
  * @description Build a display row from a session summary.
  * @summary Empty titles become blank rows (localized `New Session`, no time,
- * excluded from search and the 5-row count). Missing timestamps stay `NaN`.
+ * never found by a search). Missing timestamps stay `NaN`.
  * `running` and `waiting` are kept as separate flags (`status` shows waiting
  * over running over idle); `unread` is true only for a non-archived row in the
  * unread marks. Rows start at depth 0; {@link nestForkedRows} places
@@ -265,10 +251,7 @@ export function buildSessionRow(
   const status: SessionRowStatus = waiting ? 'waiting' : running ? 'running' : 'idle';
   const updatedAt = timestampOf(session.updatedAt);
   const sessions = context.sessions ?? new Map<string, IHarnessSessionListSession>();
-  const start = conversationStart(session, sessions);
-  const forked = start.origin === 'fork';
-  const parentId = forked ? start.parentSessionId : undefined;
-  const parent = parentId ? sessions.get(parentId) : undefined;
+  const lineage = session.lineage ?? lineageOf(session, sessions);
   return {
     sessionId: session.sessionId,
     title,
@@ -284,13 +267,10 @@ export function buildSessionRow(
     running,
     waiting,
     depth: 0,
-    forked,
-    conversationId: start.sessionId,
-    ...(parentId
-      ? {
-          parentSessionId: parentId,
-          parentConversationId: parent ? conversationStart(parent, sessions).sessionId : parentId,
-        }
+    forked: !!lineage.forkedFrom,
+    conversationId: lineage.conversationId,
+    ...(lineage.forkedFrom
+      ? { parentSessionId: lineage.forkedFrom, parentConversationId: lineage.parentConversationId ?? lineage.forkedFrom }
       : {}),
   };
 }
@@ -400,41 +380,6 @@ export function nestForkedRows(rows: readonly IHarnessSessionRow[]): IHarnessSes
   return nested;
 }
 
-/**
- * @description Apply the 5-row collapse to a group's rows.
- * @summary Blank rows always render and do not count toward the limit. When
- * collapsed, only the first `limit` ordinary top-level rows show; `hiddenCount`
- * is the number of hidden rows. A nested fork follows its top-level row: it does
- * not count toward the limit and is shown or hidden with it. When expanded every
- * row shows and `canToggle` stays true while the ordinary top-level count exceeds
- * the limit so the control can collapse back.
- * @param {readonly IHarnessSessionRow[]} rows - group rows.
- * @param {boolean} collapsed - whether the group is collapsed.
- * @param {number} [limit] - ordinary top-level row limit, defaults to 5.
- * @return {ICollapsedRowsResult} visible rows and overflow information.
- * @function collapseSessionRows
- */
-export function collapseSessionRows(
-  rows: readonly IHarnessSessionRow[],
-  collapsed: boolean,
-  limit: number = COLLAPSED_SESSION_LIMIT
-): ICollapsedRowsResult {
-  const list = rows.slice();
-  const ordinary = list.filter((row) => !row.blank && row.depth === 0).length;
-  if (!collapsed) return { visible: list, hiddenCount: 0, canToggle: ordinary > limit };
-  const visible: IHarnessSessionRow[] = [];
-  let shown = 0;
-  let rootVisible = false;
-  for (const row of list) {
-    if (row.depth === 0) {
-      rootVisible = row.blank || shown < limit;
-      if (rootVisible && !row.blank) shown += 1;
-    }
-    if (rootVisible || row.blank) visible.push(row);
-  }
-  return { visible, hiddenCount: list.length - visible.length, canToggle: ordinary > limit };
-}
-
 function statusOf(state: unknown): SessionRowStatus {
   if (state === 'running') return 'running';
   if (state === 'waiting') return 'waiting';
@@ -467,7 +412,6 @@ function buildGroup(
     workspaceId: string | null;
     title: string;
     archived: Set<string>;
-    archivedFilter: ArchivedFilter;
     pinned: Set<string>;
     unread: Set<string>;
     orderBy: SessionsListOrderBy;
@@ -481,9 +425,7 @@ function buildGroup(
     if (seen.has(sessionId)) continue;
     const session = sessionById.get(sessionId);
     if (!session) continue;
-    const archived = options.archived.has(sessionId);
-    if (options.archivedFilter === 'default' && archived) continue;
-    if (options.archivedFilter === 'only' && !archived) continue;
+    if (options.archived.has(sessionId)) continue;
     seen.add(sessionId);
     const live = options.statuses.get(sessionId);
     rows.push(
@@ -492,9 +434,8 @@ function buildGroup(
         workspaceTitle: options.title || undefined,
         running: live?.running === true,
         waiting: live?.waiting === true,
-        archived,
-        pinned: !archived && options.pinned.has(sessionId),
-        unread: !archived && options.unread.has(sessionId),
+        pinned: options.pinned.has(sessionId),
+        unread: options.unread.has(sessionId),
         sessions: sessionById,
       })
     );
@@ -558,7 +499,6 @@ export function deriveGroups(input: IDeriveGroupsInput): IHarnessSessionGroup[] 
     (session) => !DELEGATED_SESSION_ORIGINS.has(session.origin ?? "")
   );
   const archived = collectArchivedIds(input);
-  const archivedFilter = input.archivedFilter ?? 'default';
   const pinned = new Set(input.pinnedSessionIds ?? []);
   const unread = new Set(input.unreadSessionIds ?? []);
   const orderBy = input.orderBy ?? 'updated';
@@ -576,7 +516,6 @@ export function deriveGroups(input: IDeriveGroupsInput): IHarnessSessionGroup[] 
       workspaceId: scopedId,
       title,
       archived,
-      archivedFilter,
       pinned,
       unread,
       orderBy,
@@ -604,7 +543,6 @@ export function deriveGroups(input: IDeriveGroupsInput): IHarnessSessionGroup[] 
       workspaceId: workspace.workspaceId,
       title,
       archived,
-      archivedFilter,
       pinned,
       unread,
       orderBy,
@@ -612,7 +550,6 @@ export function deriveGroups(input: IDeriveGroupsInput): IHarnessSessionGroup[] 
       statuses: statusMapFor(workspace, input.liveStatuses),
     });
     for (const row of group.rows) claimed.add(row.sessionId);
-    if (archivedFilter === 'only' && group.rows.length === 0) continue;
     groups.push(group);
   }
 
@@ -624,43 +561,13 @@ export function deriveGroups(input: IDeriveGroupsInput): IHarnessSessionGroup[] 
       workspaceId: null,
       title: '',
       archived,
-      archivedFilter,
       pinned,
       unread,
       orderBy: 'updated',
       manualOrder: [],
       statuses: statusMapFor(null, input.liveStatuses),
     });
-    if (archivedFilter !== 'only' || loose.rows.length > 0) groups.push(loose);
+    groups.push(loose);
   }
   return groups;
-}
-
-/**
- * @description Filter rows by a local title/workspace query.
- * @summary Blank and archived rows never match. The match is a
- * case-insensitive substring over the title or workspace title, sorted by
- * recency first and capped at `limit` (default 50); `hasMore` reports the
- * overflow. An empty query returns no results.
- * @param {IDeriveSearchInput} input - rows, raw query and result limit.
- * @return {ISearchResults} results, total and overflow flag.
- * @function deriveSearchResults
- */
-export function deriveSearchResults(input: IDeriveSearchInput): ISearchResults {
-  const query = sanitizeSearchQuery(input.query).toLocaleLowerCase();
-  if (!query) return { results: [], total: 0, hasMore: false };
-  const limit = input.limit !== undefined && input.limit > 0 ? Math.floor(input.limit) : 50;
-  const matches = input.rows
-    .filter((row) => !row.blank)
-    .filter(
-      (row) =>
-        row.title.toLocaleLowerCase().includes(query) ||
-        (row.workspaceTitle ?? '').toLocaleLowerCase().includes(query)
-    )
-    .sort(compareRowsByRecency);
-  return {
-    results: matches.slice(0, limit),
-    total: matches.length,
-    hasMore: matches.length > limit,
-  };
 }

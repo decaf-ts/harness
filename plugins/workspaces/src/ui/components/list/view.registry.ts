@@ -22,7 +22,7 @@ export interface WorkspaceSidebarViewEntry {
   readonly injector?: EnvironmentInjector;
   /** Originating plugin or module name for diagnostics. */
   readonly registrant?: string;
-  /** Host input names forwarded to the component: `workspaceId`, `workspacePath` and `treeOnly`. */
+  /** Host input names forwarded to the component: `workspaceId`, `workspacePath`, `treeOnly`, `treeTitle` and `focusRequest`. */
   readonly hostInputs?: readonly string[];
 }
 

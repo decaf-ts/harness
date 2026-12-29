@@ -16,6 +16,7 @@ from `@decaf-ts/harness-terminal/ui`.
 | `takeFocus` | `boolean` | `true` | whether a terminal just opened takes the focus; read once |
 | `savedState`, `saveState` | tab state | - | keep that id across a reload |
 | `transport` | `TerminalPtyTransport \| undefined` | `undefined` | transport of this terminal only |
+| `typed` | `string \| undefined` | `undefined` | text typed into the session once for the terminal id, when the terminal is ready, with no line end; refused with a line break or control character; a remounted tab of the same terminal id types nothing; comes only from a component of the application |
 
 There are no outputs.
 

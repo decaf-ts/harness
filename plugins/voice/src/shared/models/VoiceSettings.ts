@@ -34,6 +34,9 @@ export type VoiceShortcutCode = string;
 /** How the shortcut key works: `toggle` a press starts and the next stops; `hold` records while held. */
 export type VoiceShortcutMode = "toggle" | "hold";
 
+/** How the movable microphone of the desktop app is shown. */
+export type VoiceDesktopDisplay = "floating" | "docked";
+
 /** Default of every field, with the fixed id of the only row. */
 export const DEFAULT_VOICE_SETTINGS = {
   id: VOICE_SETTINGS_ID,
@@ -58,6 +61,11 @@ export const DEFAULT_VOICE_SETTINGS = {
   normalize: true,
   shortcut: "F8" satisfies VoiceShortcutCode,
   shortcutMode: "toggle" as VoiceShortcutMode,
+  desktopDisplay: "floating" as VoiceDesktopDisplay,
+  desktopOpacity: 0.9,
+  desktopAlwaysOnTop: true,
+  desktopX: null as number | null,
+  desktopY: null as number | null,
 };
 
 /**
@@ -222,6 +230,26 @@ export class VoiceSettings extends Model {
   /** Whether the captured audio is normalized. */
   @prop()
   normalize!: boolean;
+
+  /** Desktop orb display: floating on the screen or docked while active. */
+  @prop()
+  desktopDisplay!: VoiceDesktopDisplay;
+
+  /** Opacity of the desktop orb, from 0.2 to 1. */
+  @prop()
+  desktopOpacity!: number;
+
+  /** Whether the desktop orb stays above other windows. */
+  @prop()
+  desktopAlwaysOnTop!: boolean;
+
+  /** Stored horizontal place of the desktop orb in logical pixels; `null` is the default place. */
+  @prop()
+  desktopX!: number | null;
+
+  /** Stored vertical place of the desktop orb in logical pixels; `null` is the default place. */
+  @prop()
+  desktopY!: number | null;
 }
 
 /** Static options of the backend select; the values are stable identifiers, not translations. */

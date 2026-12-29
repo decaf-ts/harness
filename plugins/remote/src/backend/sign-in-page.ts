@@ -7,21 +7,23 @@
  * @description HTML of the sign-in page
  * @summary No script or style comes from outside. The page asks to enter, waits
  * for the owner's decision and reloads once admitted; it also accepts the
- * one-use code from the link fragment and the 10-digit entry PIN when the PIN is
- * on. The fragment leaves the address bar before anything else and the code is
+ * one-use code from the link fragment and the entry PIN when the PIN is on.
+ * The fragment leaves the address bar before anything else and the code is
  * posted once. Everything the phone typed is put on the page with `textContent`,
- * so a name with markup shows as text. The entry PIN has 10 digits on every way.
+ * so a name with markup shows as text. The entry PIN takes 4 to 12 digits and
+ * says nothing about its length or how many tries are left.
  * @param {boolean} [pinEnabled=false] - whether the entry PIN form is drawn.
  * @return {string} the page markup.
  * @function signInPage
  * @category Plugins
  */
 export function signInPage(pinEnabled: boolean = false): string {
-  const digits = 10;
+  const minDigits = 4;
+  const maxDigits = 12;
   const pinForm = pinEnabled
     ? `<form id="pin-form">
 <label for="pin"><span id="pin-label"></span>
-<input id="pin" name="pin" type="password" inputmode="numeric" pattern="[0-9]{${digits}}" minlength="${digits}" maxlength="${digits}" autocomplete="off" required>
+<input id="pin" name="pin" type="password" inputmode="numeric" pattern="[0-9]{${minDigits},${maxDigits}}" minlength="${minDigits}" maxlength="${maxDigits}" autocomplete="off" required>
 </label>
 <p id="pin-hint"></p>
 <button id="pin-submit" type="submit"></button>
@@ -136,7 +138,7 @@ ${pinForm}
     pinForm.addEventListener("submit", function (event) {
       event.preventDefault();
       var pin = pinInput.value.trim();
-      if (!/^\\d{${digits}}$/.test(pin)) { show(text.pinInvalid); return; }
+      if (!/^\\d{${minDigits},${maxDigits}}$/.test(pin)) { show(text.pinInvalid); return; }
       pinButton.disabled = true;
       post("/sign-in/pin", { pin: pin }, text.pinInvalid, function () { location.replace("/"); })
         .then(function () { pinButton.disabled = false; });

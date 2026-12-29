@@ -1,0 +1,20 @@
+<ngx-decaf-container>
+  <div class="flex flex-col gap-4">
+    <ngx-decaf-filter
+      [model]="model"
+      [multiple]="true"
+      (filterEvent)="list.handleFilter($event)"
+      (searchEvent)="list.handleSearch($event)"
+    />
+    <ngx-decaf-list
+      #list
+      [model]="model"
+      type="paginated"
+      [limit]="10"
+      [showSearchbar]="false"
+      [createButton]="true"
+      [operations]="operations"
+      (createEvent)="createItem()"
+    />
+  </div>
+</ngx-decaf-container>

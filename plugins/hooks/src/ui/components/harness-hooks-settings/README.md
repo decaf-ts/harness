@@ -5,7 +5,13 @@ edit and delete, and the hooks found in Claude Code and Codex, each group in a
 settings card and the infinite list of the settings. A project has also its settings file here.
 
 The title, the buttons, the scope, the count and the search are in `../../layout/HooksLayoutModel.ts`
-and reach the list through `../../handlers/section.handler.ts`.
+and reach the list through `../../handlers/section.handler.ts`. The list names
+the refresh button of the heading and the search field.
+
+The first card draws the wait and the failure with Retry. Row icon buttons use
+the kit icon button (`harnessSettingsRowButtonClass`); the dialect mark is
+`ngx-decaf-badge`; selects, inputs and the text area are the kit controls with
+no look of their own (the text area keeps `resize-y font-mono`).
 
 Inputs: `apiBaseUrl`, `apiToken`, plus the `IDecafComponent` inputs. The server
 is reached through `HooksSettingsTransport` (token `HOOKS_SETTINGS_TRANSPORT`).

@@ -143,7 +143,7 @@ describe('DcfHarnessWorkspacesChatComponent roll back against the session log', 
         { provide: DcfHarnessConversationService, useFactory: () => inject(DcfHarnessPanesService).focused() },
       ],
     });
-    TestBed.inject(WorkspaceService).activeSessionId.set('session-1');
+    TestBed.inject(DcfHarnessPanesService).focused().activeSessionId.set('session-1');
     component = TestBed.runInInjectionContext(() => {
       // The chat of the page, bound to the host the binding builds.
       const binding = new DcfHarnessWorkspacesChatComponent();
@@ -498,8 +498,8 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
     toastError = vi.spyOn(getNgxToast(), 'error').mockResolvedValue(undefined as never);
     page = TestBed.inject(WorkspaceService);
     conversation = TestBed.inject(DcfHarnessPanesService).focused();
-    page.activeWorkspaceId.set('ws-1');
-    page.activeSessionId.set(null);
+    conversation.activeWorkspaceId.set('ws-1');
+    conversation.activeSessionId.set(null);
     page.openTabs.set([]);
     fixture = TestBed.createComponent(DcfHarnessWorkspacesChatComponent);
     fixture.detectChanges();
@@ -733,7 +733,7 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
 
     page.models.set([{ ...page.models()[0], vision: false, contextWindow: 32_000 }]);
     conversation.contextReading.set({ used: 10, window: 200_000 });
-    page.activeSessionId.set('s1');
+    conversation.activeSessionId.set('s1');
     await flushAll();
     expect(notice()).not.toBeNull();
     // The window of the selected model, not the one of the last run.
@@ -803,7 +803,7 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
         createdAt: 1,
       },
     ]);
-    page.activeSessionId.set('source');
+    conversation.activeSessionId.set('source');
     const warning = () =>
       root().querySelector('[data-testid="workspace-approval-escalation"]');
     await vi.waitFor(async () => {
@@ -830,7 +830,7 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
         updatedAt: 1,
       },
     ]);
-    page.activeSessionId.set('source');
+    conversation.activeSessionId.set('source');
     await vi.waitFor(async () => {
       await flushAll();
       expect(
@@ -844,7 +844,7 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
     api.terminalInteractions.mockResolvedValue([
       { id: 'q1', sessionId: 'source', kind: 'question', status: 'pending', payload: { questions: [{ question: 'Which?', options: [{ label: 'this' }] }] }, createdAt: 1, updatedAt: 1 },
     ]);
-    page.activeSessionId.set('source');
+    conversation.activeSessionId.set('source');
     const card = () => root().querySelector('ngx-decaf-terminal-question')!;
     await vi.waitFor(async () => {
       await flushAll();
@@ -866,7 +866,7 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
     beforeEach(async () => {
       api.respondApproval.mockReset().mockResolvedValue({});
       api.sessionApprovals.mockImplementation(async () => [request()]);
-      page.activeSessionId.set('source');
+      conversation.activeSessionId.set('source');
       await vi.waitFor(async () => {
         await flushAll();
         expect(card()).not.toBeNull();
@@ -1233,7 +1233,7 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
       fixture.destroy();
       address = '/workspace/ws-1';
       vi.spyOn(TestBed.inject(Router), 'url', 'get').mockImplementation(() => address);
-      page.activeWorkspaceId.set('ws-9');
+      conversation.activeWorkspaceId.set('ws-9');
       await page.selectWorkspace('ws-1');
       first = build('/workspace/ws-1');
       await flushAll();
@@ -1374,12 +1374,12 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
   describe('a command whose conversation was left', () => {
     const leave = async () => {
       chat.sessionId = 'other';
-      page.activeSessionId.set('other');
+      conversation.activeSessionId.set('other');
       await flushAll();
     };
 
     beforeEach(async () => {
-      page.activeSessionId.set('new-session');
+      conversation.activeSessionId.set('new-session');
       await flushAll();
     });
 
@@ -1397,7 +1397,7 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
       expect(textarea().value).toBe('');
       expect(keep).toHaveBeenCalledWith('new-session', { text: '/compact the first part', attachments: [] });
       chat.sessionId = 'new-session';
-      page.activeSessionId.set('new-session');
+      conversation.activeSessionId.set('new-session');
       await flushAll();
       await vi.waitFor(() => expect(textarea().value).toBe('/compact the first part'));
     });
@@ -1907,7 +1907,7 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
       expect(root().querySelector('[data-testid="test-branch-seat"]')?.textContent?.trim()).toBe('ws-1');
       expect(root().querySelector('[data-testid="workspace-footer-branch"]')).toBeNull();
 
-      page.activeSessionId.set('session-running');
+      conversation.activeSessionId.set('session-running');
       fixture.detectChanges();
       expect(root().querySelector('[data-testid="test-branch-seat"]')).not.toBeNull();
 
@@ -1929,7 +1929,7 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
       sdkMessages.set([]);
       conversation.branch.set(null);
       page.workspaces.set([]);
-      page.activeSessionId.set(null);
+      conversation.activeSessionId.set(null);
     }
   });
 
@@ -2077,7 +2077,7 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
 
   it('keeps what is written with its conversation, and draws it again after a navigation empties the field', async () => {
     api.history.mockResolvedValue([]);
-    page.activeWorkspaceId.set('ws-1');
+    conversation.activeWorkspaceId.set('ws-1');
     await page.openSession('one', 'One', 'ws-1');
     await flushAll();
     typeInto('for one');
@@ -2105,7 +2105,7 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
       slash: { claim: WritableSignal<unknown> };
     };
     chat.slash.claim.set({ name: 'goal', token: '/goal', title: 'Goal', row: { name: 'goal' } });
-    page.activeWorkspaceId.set('ws-1');
+    conversation.activeWorkspaceId.set('ws-1');
     await page.selectWorkspace('ws-2', true);
     fixture.destroy();
     fixture = TestBed.createComponent(DcfHarnessWorkspacesChatComponent);
@@ -2160,7 +2160,7 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
       await vi.waitFor(() => expect(page.activeWorkspaceId()).toBe(id));
       await flushAll();
     };
-    page.activeWorkspaceId.set('ws-3');
+    conversation.activeWorkspaceId.set('ws-3');
     await page.selectWorkspace('ws-1');
     const first = build();
     await flushAll();
@@ -2214,7 +2214,7 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
       expect(selectorHidden()).toBe(true);
 
       // Another workspace is open: this page is behind it.
-      page.activeWorkspaceId.set('ws-2');
+      conversation.activeWorkspaceId.set('ws-2');
       page1.detectChanges();
       expect(seat().focused()).toBe(false);
       expect(selectorHidden()).toBe(false);
@@ -2302,23 +2302,23 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
 
   it('C7 keeps the text of another conversation', async () => {
     const store = TestBed.inject(DcfHarnessComposerInsertService);
-    page.activeSessionId.set('session-a');
+    conversation.activeSessionId.set('session-a');
     await flushAll();
     draftWithSelection('abc', 1);
     const caret = store.captureInsertion()!;
-    page.activeSessionId.set('session-b');
+    conversation.activeSessionId.set('session-b');
     await flushAll();
     const before = textarea().value;
 
     expect(store.insert('x', caret)).toBe(false);
     await applyInsert();
     expect(textarea().value).toBe(before);
-    page.activeSessionId.set('session-a');
+    conversation.activeSessionId.set('session-a');
     await flushAll();
     expect(textarea().value).not.toContain('x');
 
     // "Insert here": the kept text goes to the conversation that is open.
-    page.activeSessionId.set('session-b');
+    conversation.activeSessionId.set('session-b');
     await flushAll();
     draftWithSelection('', 0);
     expect(store.insert('x')).toBe(true);
@@ -2460,7 +2460,7 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
 
     it('M10 keeps the send button in the capture row', async () => {
       conversation.contextReading.set({ used: 10, window: 200_000 });
-      page.activeSessionId.set('s1');
+      conversation.activeSessionId.set('s1');
       await flushAll();
       const hidden = (selector: string): boolean => root().querySelector(selector)!.closest('.hidden, .hidden\\!') !== null;
       const others = [
@@ -2485,14 +2485,14 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
     it('M14 cancels only a recording', async () => {
       const store = TestBed.inject(DcfHarnessComposerInsertService);
       store.nameDraft('ws-1', 'draft-1');
-      page.activeSessionId.set(null);
+      conversation.activeSessionId.set(null);
       await flushAll();
       await press('chat-mic-button');
       // The first message of an unstarted conversation gives it its id: the same conversation.
-      page.activeSessionId.set('draft-1');
+      conversation.activeSessionId.set('draft-1');
       await settle();
       expect(bar()).not.toBeNull();
-      page.activeSessionId.set('session-b');
+      conversation.activeSessionId.set('session-b');
       await settle();
       expect(bar()).toBeNull();
       expect(root().querySelector('[data-testid="voice-mic-busy"]')).toBeNull();
@@ -2513,13 +2513,13 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
     });
 
     it('writes a kept text once, also in the next chat', async () => {
-      page.activeSessionId.set('session-a');
+      conversation.activeSessionId.set('session-a');
       await flushAll();
       draftWithSelection('', 0);
       holdText();
       await press('chat-mic-button');
       await press('voice-capture-stop');
-      page.activeSessionId.set('session-b');
+      conversation.activeSessionId.set('session-b');
       await flushAll();
       release();
       await settle();
@@ -2527,7 +2527,7 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
       expect(textarea().value).toBe('x');
 
       fixture.destroy();
-      page.activeSessionId.set('session-c');
+      conversation.activeSessionId.set('session-c');
       fixture = TestBed.createComponent(DcfHarnessWorkspacesChatComponent);
       document.body.appendChild(fixture.nativeElement);
       await settle();
@@ -2546,7 +2546,7 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
       files: [{ relative: 'src/a.ts', kind: 'file', name: 'a.ts' }],
       truncated: false,
     });
-    page.activeWorkspaceId.set('ws-9');
+    conversation.activeWorkspaceId.set('ws-9');
     await page.selectWorkspace('ws-2');
     fixture = TestBed.createComponent(DcfHarnessWorkspacesChatComponent);
     document.body.appendChild(fixture.nativeElement);
@@ -2683,7 +2683,7 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
     window.dispatchEvent(new Event('pagehide'));
     expect(localStorage.getItem('dcf-harness-workspace-draft:ws-1:')).toContain('for source only');
     fixture.destroy();
-    page.activeWorkspaceId.set('ws-9');
+    conversation.activeWorkspaceId.set('ws-9');
     await page.selectWorkspace('ws-2');
     fixture = TestBed.createComponent(DcfHarnessWorkspacesChatComponent);
     document.body.appendChild(fixture.nativeElement);

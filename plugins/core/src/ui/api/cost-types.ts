@@ -132,6 +132,11 @@ export interface HarnessCostRow {
   priceKnown?: boolean;
   /** Service tier the provider reported serving the call, when it reported one. */
   serviceTier?: string;
+  /**
+   * How many calls this row adds up: present on a group of the server, where the row has
+   * the shape of one call. Absent means one call.
+   */
+  calls?: number;
 }
 
 /**
@@ -324,7 +329,8 @@ export function collectUsageWidgets(
  * {@link HarnessCostRow}: requires a non-empty string `provider` and `model`
  * plus a usable `createdAt` (a valid `Date`, a finite number, or a non-empty
  * string), defaults missing token and cost numbers to `0` while dropping
- * non-finite values, and upper-cases `currency` (defaulting to `USD`). Returns
+ * non-finite values, upper-cases `currency` (defaulting to `USD`), and keeps a
+ * finite `calls` count of a group when present. Returns
  * `undefined` when the entry is not a plain object or lacks any required
  * identity field, so callers can safely drop malformed rows.
  * @param {unknown} value - the raw cost-row entry.
@@ -340,6 +346,7 @@ export function normalizeCostRow(value: unknown): HarnessCostRow | undefined {
   const createdAt = readTimestamp(value['createdAt']);
   if (!provider || !model || createdAt === undefined) return undefined;
   const currency = readString(value, 'currency') ?? 'USD';
+  const calls = readNumber(value, 'calls');
   return {
     id: readString(value, 'id'),
     projectId: readString(value, 'projectId'),
@@ -359,6 +366,7 @@ export function normalizeCostRow(value: unknown): HarnessCostRow | undefined {
     totalCost: readNumber(value, 'totalCost') ?? 0,
     currency: currency.toUpperCase(),
     createdAt,
+    ...(calls !== undefined ? { calls } : {}),
     ...(typeof value['priceKnown'] === 'boolean' ? { priceKnown: value['priceKnown'] } : {}),
     ...(readString(value, 'serviceTier') ? { serviceTier: readString(value, 'serviceTier') } : {}),
   };
@@ -371,7 +379,8 @@ export function normalizeCostRow(value: unknown): HarnessCostRow | undefined {
  * numbers as zero, upper-casing the currency, and falling back to `USD` when it
  * is missing or not a non-empty string), and marks a currency total when any of
  * its rows has an unknown price (`priceKnown === false`), returning totals
- * sorted by currency.
+ * sorted by currency. A row adds its `calls` count to the calls; absent (or not
+ * a finite number) is one call.
  * @param {Array<HarnessCostRow>} rows - the cost rows to aggregate.
  * @returns {Array<HarnessCostTotals>} one totals entry per currency.
  * @function summarizeCostRows
@@ -394,7 +403,7 @@ export function summarizeCostRows(rows: readonly HarnessCostRow[]): HarnessCostT
     entry.totalCost += readNumber(row, 'totalCost') ?? 0;
     entry.inputTokens += readNumber(row, 'inputTokens') ?? 0;
     entry.outputTokens += readNumber(row, 'outputTokens') ?? 0;
-    entry.calls += 1;
+    entry.calls += readNumber(row, 'calls') ?? 1;
     if (row.priceKnown === false) entry.hasUnknownPrice = true;
     totals.set(currency, entry);
   }

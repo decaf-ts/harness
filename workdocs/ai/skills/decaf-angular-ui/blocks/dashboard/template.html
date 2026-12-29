@@ -1,0 +1,27 @@
+<ngx-decaf-container>
+  <div class="flex flex-col gap-4">
+    <ngx-decaf-card-title [content]="'dashboard.title'" [translatable]="true" ariaLevel="1" />
+    <ngx-decaf-grid gap="medium">
+      <ngx-decaf-col width="1-2" breakpoint="small">
+        <ngx-decaf-card
+          [title]="'dashboard.revenue.title'"
+          [description]="'dashboard.revenue.description' | translate"
+          [translatable]="true"
+        >
+          <ngx-decaf-badge [content]="'dashboard.revenue.trend' | translate" color="success" />
+          <ngx-decaf-progress [value]="revenueProgress()" [max]="100" />
+        </ngx-decaf-card>
+      </ngx-decaf-col>
+      <ngx-decaf-col width="1-2" breakpoint="small">
+        <ngx-decaf-card
+          [title]="'dashboard.orders.title'"
+          [description]="'dashboard.orders.description' | translate"
+          [translatable]="true"
+        >
+          <ngx-decaf-badge [content]="'dashboard.orders.trend' | translate" color="primary" />
+          <ngx-decaf-progress [value]="ordersProgress()" [max]="100" />
+        </ngx-decaf-card>
+      </ngx-decaf-col>
+    </ngx-decaf-grid>
+  </div>
+</ngx-decaf-container>

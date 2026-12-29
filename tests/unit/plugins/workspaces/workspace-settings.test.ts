@@ -22,6 +22,8 @@ const DEFAULTS = {
   workFolder: "workdocs/ai",
   turnRailThreshold: 5,
   deleteConversations: false,
+  autoArchive: false,
+  archiveRetention: "14",
   defaultEditor: null,
   approvalPinLength: 4,
 };
@@ -62,6 +64,8 @@ describe("workspace settings rules", () => {
       workFolder: "workdocs/ai",
       turnRailThreshold: 5,
       deleteConversations: false,
+      autoArchive: false,
+      archiveRetention: "14",
       defaultEditor: null,
       approvalPinLength: 4,
     });
@@ -126,6 +130,8 @@ describe("workspace settings rules", () => {
       workFolder: "docs/ai",
       turnRailThreshold: 5,
       deleteConversations: false,
+      autoArchive: false,
+      archiveRetention: "14",
       defaultEditor: null,
       approvalPinLength: 4,
     });
@@ -292,6 +298,17 @@ describe("WorkspaceSettingsService", () => {
     await repo.update(old);
     expect(await service.get()).toMatchObject({ deleteConversations: false });
     expect(await service.conversationsDeletable()).toBe(false);
+  });
+});
+
+describe("auto-archive settings", () => {
+  test("is off with 14 days by default, and refuses anything it does not offer", () => {
+    expect(workspaceSettingsValues({})).toMatchObject({ autoArchive: false, archiveRetention: "14" });
+    expect(workspaceSettingsValues({ autoArchive: true, archiveRetention: "30" })).toMatchObject({ autoArchive: true, archiveRetention: "30" });
+    expect(() => workspaceSettingsValues({ autoArchive: "yes" })).toThrow(/^\[?.*autoArchive must be true or false/);
+    for (const days of [14, "15", "x"]) {
+      expect(() => workspaceSettingsValues({ archiveRetention: days })).toThrow(/archiveRetention/);
+    }
   });
 });
 

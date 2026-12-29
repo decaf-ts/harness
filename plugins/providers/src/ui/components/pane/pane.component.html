@@ -16,7 +16,7 @@
               type="text"
               name="provider-name"
               autocomplete="off"
-              [ariaLabel]="'harness.ai.providers.displayName' | translate"
+              [harnessInnerAria]="{ 'aria-label': ('harness.ai.providers.displayName' | translate) }"
               [value]="renaming() ?? ''"
               (inputEvent)="typeName($event)"
             />

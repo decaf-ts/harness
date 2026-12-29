@@ -27,14 +27,14 @@
       @if (worktreeOptions().length > 1) {
         <div [class]="theme.row">
           <span [class]="theme.label">{{ 'harness.git.worktree' | translate }}</span>
-          <ngx-decaf-select [class]="theme.grow" name="git-worktree" [ariaLabel]="'harness.git.worktree' | translate" [options]="worktreeOptions()" [value]="worktree() ?? ''" [translatable]="false" [disabled]="busy()" [required]="true" [clearInput]="false" data-testid="git-worktree" (changeEvent)="chooseWorktree($event)" />
+          <ngx-decaf-select [class]="theme.grow" name="git-worktree" [placeholder]="'harness.git.worktree'" [options]="worktreeOptions()" [value]="worktree() ?? ''" [translatable]="false" [disabled]="busy()" [required]="true" [clearInput]="false" data-testid="git-worktree" (changeEvent)="chooseWorktree($event)" />
         </div>
       }
       <div [class]="theme.row">
         @if (repoOptions().length > 1) {
-          <ngx-decaf-select [class]="theme.grow" name="git-repository" [ariaLabel]="'harness.git.repository' | translate" [options]="repoOptions()" [value]="repo() ?? repoOptions()[0].value" [translatable]="false" [disabled]="busy()" [required]="true" [clearInput]="false" data-testid="git-repository" (changeEvent)="chooseRepo($event)" />
+          <ngx-decaf-select [class]="theme.grow" name="git-repository" [placeholder]="'harness.git.repository'" [options]="repoOptions()" [value]="repo() ?? repoOptions()[0].value" [translatable]="false" [disabled]="busy()" [required]="true" [clearInput]="false" data-testid="git-repository" (changeEvent)="chooseRepo($event)" />
         }
-        <ngx-decaf-select [class]="theme.grow" name="git-branch" [ariaLabel]="'harness.git.branch' | translate" [options]="branchOptions()" [value]="status()?.branch ?? ''" [translatable]="false" [controlled]="true" [disabled]="busy() || !repository()" [required]="true" [clearInput]="false" data-testid="git-branch" (changeEvent)="chooseBranch($event)" />
+        <ngx-decaf-select [class]="theme.grow" name="git-branch" [placeholder]="'harness.git.branch'" [options]="branchOptions()" [value]="status()?.branch ?? ''" [translatable]="false" [controlled]="true" [disabled]="busy() || !repository()" [required]="true" [clearInput]="false" data-testid="git-branch" (changeEvent)="chooseBranch($event)" />
       </div>
 
       @if (loading()) {
@@ -66,7 +66,7 @@
               </div>
               @if (graphOpen()) {
                 <div [class]="theme.row">
-                  <ngx-decaf-select [class]="theme.grow" name="git-graph-branch" [ariaLabel]="'harness.git.graph.filter' | translate" [options]="graphOptions()" [value]="graphBranch()" [translatable]="false" [required]="true" [clearInput]="false" data-testid="git-graph-filter" (changeEvent)="filterGraph($event)" />
+                  <ngx-decaf-select [class]="theme.grow" name="git-graph-branch" [placeholder]="'harness.git.graph.filter'" [options]="graphOptions()" [value]="graphBranch()" [translatable]="false" [required]="true" [clearInput]="false" data-testid="git-graph-filter" (changeEvent)="filterGraph($event)" />
                 </div>
                 @if (graphError(); as text) {
                   <p [class]="theme.error" role="alert">{{ text }}</p>
@@ -134,7 +134,7 @@
   <div [class]="theme.commitBox">
     <div [class]="theme.commitRow">
       <div [class]="theme.messageField" (keydown)="handleMessageKey($event)">
-        <ngx-decaf-input type="text" name="git-message" [value]="message()" [placeholder]="'harness.git.commitPlaceholder' | translate" [ariaLabel]="'harness.git.commitPlaceholder' | translate" [disabled]="busy()" data-testid="git-message" (inputEvent)="typeMessage($event)" />
+        <ngx-decaf-input type="text" name="git-message" [value]="message()" [placeholder]="'harness.git.commitPlaceholder' | translate" [harnessInnerAria]="{ 'aria-label': ('harness.git.commitPlaceholder' | translate) }" [disabled]="busy()" data-testid="git-message" (inputEvent)="typeMessage($event)" />
       </div>
       @if (suggestInfo()?.enabled) {
         <ngx-decaf-button

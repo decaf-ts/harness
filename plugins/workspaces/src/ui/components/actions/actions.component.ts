@@ -28,7 +28,7 @@ import {
   DcfIconComponent,
   DcfTooltipDirective,
 } from "@decaf-ts/for-angular";
-import { HarnessPreferencesService } from "@decaf-ts/harness-core/ui/common";
+import { HARNESS_SHORTCUTS, HarnessPreferencesService } from "@decaf-ts/harness-core/ui/common";
 import type { IMenuAction } from "./actions.registry";
 import { HARNESS_SHORTCUT_KEYS, menuActions } from "./actions.registry";
 import type { IShellMenuActionsTheme } from "./theme";
@@ -67,6 +67,8 @@ export class DcfHarnessWorkspacesActionsComponent {
   private readonly router = inject(Router);
   private readonly preferences = inject(HarnessPreferencesService);
   private readonly shortcutLookup = inject(HARNESS_SHORTCUT_KEYS);
+  /** The shortcuts registry of the application; absent in a standalone render, the lookup above holds. */
+  private readonly shortcuts = inject(HARNESS_SHORTCUTS, { optional: true });
 
   /** Whether the sidebar renders its 64px collapsed rail. */
   readonly collapsed = input(false);
@@ -88,6 +90,7 @@ export class DcfHarnessWorkspacesActionsComponent {
    */
   protected shortcutKeys(action: IMenuAction): string[] {
     if (!action.shortcut) return [];
+    if (this.shortcuts) return [...this.shortcuts.keysOf(action.shortcut)];
     return [...this.shortcutLookup(action.shortcut)];
   }
 

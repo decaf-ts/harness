@@ -6,7 +6,6 @@ import "reflect-metadata";
 import {
   createHash,
   randomBytes,
-  randomInt,
   scrypt,
   timingSafeEqual,
 } from "node:crypto";
@@ -16,6 +15,7 @@ import {
   RemoteError,
   RemoteLimitError,
   RemoteUnauthorizedError,
+  RemoteValidationError,
 } from "../../shared/errors.js";
 import type { RemoteDevicesService } from "./RemoteDevicesService.js";
 import { addressGroup } from "../ways/way.js";
@@ -46,16 +46,26 @@ export const PIN_WRONG_LIMIT = 50;
 export const PIN_PAUSE_BASE_MS = 60_000;
 export const PIN_PAUSE_MAX_MS = 3_600_000;
 
-/** One year and the size of the 10-digit PIN space, for the odds. */
-export const PIN_SEARCH_YEAR_MS = 365 * 24 * 60 * 60 * 1000;
-export const PIN_SPACE = 10_000_000_000;
-/** Digits of every new entry PIN, on every way. */
-export const PIN_DIGITS = 10;
-/** Prefix of the stored PIN hash format; earlier 8-digit hashes lack it and count as off. */
-export const PIN_HASH_PREFIX = `${PIN_DIGITS}:`;
+/** Digits a chosen entry PIN must have: at least 4, at most 12. */
+export const PIN_MIN_DIGITS = 4;
+export const PIN_MAX_DIGITS = 12;
+/** One entry PIN the person chooses: 4 to 12 digits. */
+export const PIN_PATTERN = /^\d{4,12}$/;
+/** Wrong tries in a row from everybody together that turn the entry PIN off. */
+export const PIN_MAX_WRONGS = 10;
 /**
- * Wrong PINs in one window that slow every PIN. At 191 a minute, covering the
- * 10-digit space takes about 99 years (0.003% a day); a year needs 317 a second.
+ * The smallest PIN space (4 digits). Ten wrong tries guess it with odds of at
+ * most 10 in 10,000 (0.1%); after the tenth the PIN turns itself off.
+ */
+export const PIN_SPACE = 10_000;
+/** Prefix of the stored PIN hash format of a chosen PIN. */
+export const PIN_HASH_PREFIX = "v2:";
+/** Prefix of the earlier 10-digit PIN hash; it stays valid until the PIN is changed. */
+export const LEGACY_PIN_HASH_PREFIX = "10:";
+/**
+ * Wrong PINs in one window that slow every PIN. The slow bound stays together
+ * with the per-address limits; no more than 10 tries in a row reach the PIN
+ * before it turns itself off.
  */
 export const PIN_RATE_LIMIT = 191;
 
@@ -71,10 +81,16 @@ export const PIN_DISABLED = "!";
 const SCRYPT_KEY_BYTES = 32;
 const SCRYPT_SALT_BYTES = 16;
 
-/** Durable off marker of the entry PIN, apart from the vault hash. */
+/** Durable off marker and wrong-try count of the entry PIN, stored with the settings row. */
 export interface RemotePinStateStore {
   pinIsOff(...args: MaybeContextualArg<any>[]): Promise<boolean>;
   setPinOff(off: boolean, ...args: MaybeContextualArg<any>[]): Promise<void>;
+  /** Wrong tries in a row stored so far. */
+  pinWrongCount(...args: MaybeContextualArg<any>[]): Promise<number>;
+  /** Counts one wrong try and answers the new count; serialized. */
+  addPinWrong(...args: MaybeContextualArg<any>[]): Promise<number>;
+  /** Sets the wrong-try count back to 0. */
+  resetPinWrongs(...args: MaybeContextualArg<any>[]): Promise<void>;
 }
 
 /** Structural vault surface the plugin uses for the entry PIN hash. */
@@ -122,10 +138,15 @@ function scryptAsync(password: string, salt: Buffer, keylen: number): Promise<Bu
   });
 }
 
-/** Reads the current stored hash format; an older 8-digit hash has no prefix and is undefined. */
+/** Reads a stored hash of the current format or of the earlier 10-digit one; an older 8-digit hash has no prefix and is undefined. */
 function parseStoredPin(value: string): { salt: Buffer; expected: Buffer } | undefined {
-  if (!value.startsWith(PIN_HASH_PREFIX)) return undefined;
-  const [saltText, hashText] = value.slice(PIN_HASH_PREFIX.length).split(":");
+  const prefix = value.startsWith(PIN_HASH_PREFIX)
+    ? PIN_HASH_PREFIX
+    : value.startsWith(LEGACY_PIN_HASH_PREFIX)
+      ? LEGACY_PIN_HASH_PREFIX
+      : undefined;
+  if (!prefix) return undefined;
+  const [saltText, hashText] = value.slice(prefix.length).split(":");
   if (!saltText || !hashText) return undefined;
   try {
     const salt = Buffer.from(saltText, "base64url");
@@ -140,12 +161,15 @@ function parseStoredPin(value: string): { salt: Buffer; expected: Buffer } | und
 /**
  * @description Creates the entry code and the entry PIN, and owns their tries
  * @summary One code lasts 120 s and is kept only as a SHA-256 hash. The entry
- * PIN is 10 random digits kept in the vault as a scrypt hash with its own salt;
- * the vault secret's presence means on. Limits are checked before the code or
- * PIN is looked at, a try is counted when it arrives and given back when right,
- * and memory stays bounded without a timer for each address. A code is taken
- * out of memory in the turn it is found right, before any await, so two phones
- * make one device.
+ * PIN is 4 to 12 digits the person chooses, kept in the vault as a scrypt hash
+ * with its own salt; the vault secret's presence means on. Ten wrong tries in a
+ * row from everybody together turn it off, and that count is stored with the
+ * settings row; a try is counted and stored before the PIN is compared, one at
+ * a time, and a write the store refuses refuses the try without comparing. A
+ * right PIN sets the count back to 0. Limits are checked before the code or PIN
+ * is looked at, and memory stays bounded without a timer for each address. A
+ * code is taken out of memory in the turn it is found right, before any await,
+ * so two phones make one device.
  * @class RemoteCodesService
  * @extends Service
  * @category Plugins
@@ -164,6 +188,9 @@ export class RemoteCodesService extends Service {
   private pinWrongs: number[] = [];
   private pinPausedUntil = 0;
   private pinPauseMs = PIN_PAUSE_BASE_MS;
+  private pinWrongsFallback = 0;
+  /** One PIN try at a time: counted and stored before comparing. */
+  private pinQueue: Promise<void> = Promise.resolve();
 
   constructor() {
     super();
@@ -247,21 +274,26 @@ export class RemoteCodesService extends Service {
   }
 
   /**
-   * @description Make a new 10-digit entry PIN and keep only its scrypt hash
+   * @description Keep the chosen entry PIN as its scrypt hash with its own salt
    * @summary The previous PIN stops working; devices already in stay. The plain
-   * PIN is returned once and never stored or logged.
+   * PIN is never returned, stored in clear or logged. A text outside 4 to 12
+   * digits is refused with 400.
+   * @param {unknown} pin - the entry PIN the person chose.
    * @param {...MaybeContextualArg<any>} args trailing decaf contextual arguments.
-   * @return {Promise<string>} the new entry PIN.
+   * @return {Promise<void>} resolves when the hash is stored and the PIN is on.
+   * @throws {RemoteValidationError} 400 when the PIN is not 4 to 12 digits.
    * @method
    */
-  async createPin(...args: MaybeContextualArg<any>): Promise<string> {
+  async setPin(pin: unknown, ...args: MaybeContextualArg<any>): Promise<void> {
+    if (typeof pin !== "string" || !PIN_PATTERN.test(pin)) {
+      throw new RemoteValidationError("The entry PIN needs 4 to 12 digits");
+    }
     this.pinGeneration += 1;
-    const { log } = (await this.logCtx(args, "createPin", true)).for(this.createPin);
+    const { log } = (await this.logCtx(args, "setPin", true)).for(this.setPin);
     const secrets = this.secrets;
     if (!secrets) {
       throw new RemoteError("The secret vault is not available", "RemoteVaultError", 503);
     }
-    const pin = String(randomInt(0, 10 ** PIN_DIGITS)).padStart(PIN_DIGITS, "0");
     const salt = randomBytes(SCRYPT_SALT_BYTES);
     const hash = await scryptAsync(pin, salt, SCRYPT_KEY_BYTES);
     const value = `${PIN_HASH_PREFIX}${salt.toString("base64url")}:${hash.toString("base64url")}`;
@@ -277,6 +309,7 @@ export class RemoteCodesService extends Service {
     this.pinSecret = storedName;
     try {
       await this.pinState?.setPinOff(false, ...args);
+      await this.resetPinWrongCount(...args);
     } catch (error: unknown) {
       this.pinDisabled = true;
       this.pinSecret = undefined;
@@ -285,7 +318,6 @@ export class RemoteCodesService extends Service {
     this.pinDisabled = false;
     this.resetPinPause();
     log.info("Enabled the entry PIN");
-    return pin;
   }
 
   /**
@@ -383,7 +415,32 @@ export class RemoteCodesService extends Service {
   }
 
   /**
-   * @description Enter by the 10-digit entry PIN
+   * @description Check the entry PIN of the owner routes before a code of entry is made
+   * @summary Uses the wrong-try count and the turn-off rule of the entry PIN: a try is
+   * counted and stored before the PIN is compared, one try at a time, and a store that
+   * refuses the write refuses the try without comparing. Ten wrong tries in a row from
+   * everybody turn the PIN off; a right PIN sets the count back to 0. The plain PIN is
+   * never logged or returned.
+   * @param {unknown} pin - the entry PIN the person typed.
+   * @param {...MaybeContextualArg<any>} args trailing decaf contextual arguments.
+   * @return {Promise<void>} resolves when the PIN is right.
+   * @throws {RemoteUnauthorizedError} 401 when the PIN is not valid.
+   * @method
+   */
+  async verifyEntryPin(pin: unknown, ...args: MaybeContextualArg<any>): Promise<void> {
+    const generation = this.pinGeneration;
+    return this.serializedPinTry(async () => {
+      const right = await this.verifyPinTry(pin, generation, args, {
+        wrong: () => undefined,
+        abort: () => undefined,
+      });
+      if (!right) throw new RemoteUnauthorizedError("The entry PIN is not valid");
+      await this.resetPinWrongCount(...args).catch(() => undefined);
+    });
+  }
+
+  /**
+   * @description Enter by the chosen entry PIN
    * @param {unknown} pin - the PIN the phone sent.
    * @param {RemoteEntryContext} context - label, way, host and how it entered.
    * @param {function(): Promise<string | null>} [lookup] - confirms the address for this request.
@@ -410,40 +467,115 @@ export class RemoteCodesService extends Service {
     }
     const stamp = this.beginAddressTry(key, now);
     const pinStamp = this.beginPinTry(now);
-    const stored = await this.readPin(...args);
-    if (!stored) {
+    return this.serializedPinTry(async () => {
+      const right = await this.verifyPinTry(pin, generation, args, {
+        wrong: () => {
+          const end = Date.now();
+          this.finishAddressWrong(key, stamp, end);
+          this.finishPinWrong(pinStamp, end);
+        },
+        abort: () => {
+          this.removeAddressTry(key, stamp);
+          this.removePinTry(pinStamp);
+        },
+      });
+      if (!right) throw new RemoteUnauthorizedError("The entry PIN is not valid");
       this.removeAddressTry(key, stamp);
       this.removePinTry(pinStamp);
-      throw new RemoteUnauthorizedError("The entry PIN is not valid");
+      this.resetPinPause();
+      await this.resetPinWrongCount(...args).catch(() => undefined);
+      const cookie = await this.devicesService().createDevice(
+        context.label,
+        context.way,
+        context.host,
+        context.enteredBy,
+        ...args
+      );
+      if (generation !== this.pinGeneration || this.pinDisabled) {
+        await this.devicesService().leave(cookie, ...args).catch(() => undefined);
+        throw new RemoteUnauthorizedError("The entry PIN is not valid");
+      }
+      log.info("A device entered by the entry PIN");
+      return cookie;
+    });
+  }
+
+  /**
+   * Counts one entry PIN try, compares the PIN with the stored one and sets the count
+   * back to 0 on a right PIN; wrong tries up to the limit turn the PIN off.
+   * @param {unknown} pin - the typed PIN.
+   * @param {number} generation - the PIN generation the try belongs to.
+   * @param {MaybeContextualArg<any>[]} args - trailing decaf contextual arguments.
+   * @param {{ wrong: () => void; abort: () => void }} hooks - undo the caller's own try
+   * marks: `wrong` for a counted wrong try, `abort` when the stored PIN was gone or changed.
+   * @return {Promise<boolean>} true when the PIN is right and still the same generation.
+   * @method
+   */
+  private async verifyPinTry(
+    pin: unknown,
+    generation: number,
+    args: MaybeContextualArg<any>[],
+    hooks: { readonly wrong: () => void; readonly abort: () => void }
+  ): Promise<boolean> {
+    const stored = await this.readPin(...args);
+    if (!stored) {
+      hooks.abort();
+      return false;
+    }
+    const counted = await this.countPinTry(...args);
+    if (!counted.ok) {
+      hooks.wrong();
+      return false;
+    }
+    if (counted.count > PIN_MAX_WRONGS) {
+      await this.turnOffPin(generation, args);
+      hooks.wrong();
+      return false;
     }
     const valid = await this.verifyPin(pin, stored);
     if (!valid) {
-      const end = Date.now();
-      this.finishAddressWrong(key, stamp, end);
-      this.finishPinWrong(pinStamp, end);
-      throw new RemoteUnauthorizedError("The entry PIN is not valid");
+      if (counted.count >= PIN_MAX_WRONGS) await this.turnOffPin(generation, args);
+      hooks.wrong();
+      return false;
     }
     if (generation !== this.pinGeneration || this.pinDisabled) {
-      this.removeAddressTry(key, stamp);
-      this.removePinTry(pinStamp);
-      throw new RemoteUnauthorizedError("The entry PIN is not valid");
+      hooks.abort();
+      return false;
     }
-    this.removeAddressTry(key, stamp);
-    this.removePinTry(pinStamp);
-    this.resetPinPause();
-    const cookie = await this.devicesService().createDevice(
-      context.label,
-      context.way,
-      context.host,
-      context.enteredBy,
-      ...args
+    return true;
+  }
+
+  /** Runs one PIN try after the one before it ended. */
+  private serializedPinTry<T>(step: () => Promise<T>): Promise<T> {
+    const run = this.pinQueue.then(step, step);
+    this.pinQueue = run.then(
+      () => undefined,
+      () => undefined
     );
-    if (generation !== this.pinGeneration || this.pinDisabled) {
-      await this.devicesService().leave(cookie, ...args).catch(() => undefined);
-      throw new RemoteUnauthorizedError("The entry PIN is not valid");
+    return run;
+  }
+
+  /** Counts and stores the try before the PIN is compared; refuses when the store does not take it. */
+  private async countPinTry(
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<{ ok: true; count: number } | { ok: false }> {
+    if (!this.pinState) return { ok: true, count: ++this.pinWrongsFallback };
+    try {
+      const count = Number(await this.pinState.addPinWrong(...args));
+      return Number.isFinite(count) ? { ok: true, count } : { ok: false };
+    } catch {
+      return { ok: false };
     }
-    log.info("A device entered by the entry PIN");
-    return cookie;
+  }
+
+  /** Turns the PIN off when its stored count reached the limit, for this generation only. */
+  private async turnOffPin(generation: number, args: MaybeContextualArg<any>[]): Promise<void> {
+    if (generation !== this.pinGeneration) return;
+    try {
+      await this.clearPin(...args);
+    } catch {
+      // the PIN is already dead in memory; the durable marker is still written by clearPin
+    }
   }
 
   private lookup(lookup?: () => Promise<string | null>): Promise<string | null> {
@@ -614,8 +746,33 @@ export class RemoteCodesService extends Service {
     }
   }
 
+  /**
+   * @description Whether the entry PIN turned itself off after too many wrong tries
+   * @param {...MaybeContextualArg<any>} args trailing decaf contextual arguments.
+   * @return {Promise<boolean>} true when the PIN is off and the stored wrong-try count reached the limit.
+   * @method
+   */
+  async pinTurnedOff(...args: MaybeContextualArg<any>[]): Promise<boolean> {
+    if (await this.pinEnabled(...args)) return false;
+    try {
+      return (await this.pinWrongCount(...args)) >= PIN_MAX_WRONGS;
+    } catch {
+      return false;
+    }
+  }
+
+  private async pinWrongCount(...args: MaybeContextualArg<any>[]): Promise<number> {
+    if (!this.pinState) return this.pinWrongsFallback;
+    return Number(await this.pinState.pinWrongCount(...args));
+  }
+
+  private async resetPinWrongCount(...args: MaybeContextualArg<any>[]): Promise<void> {
+    this.pinWrongsFallback = 0;
+    await this.pinState?.resetPinWrongs(...args);
+  }
+
   private async verifyPin(pin: unknown, stored: string): Promise<boolean> {
-    if (typeof pin !== "string" || !/^\d{10}$/.test(pin)) return false;
+    if (typeof pin !== "string" || !PIN_PATTERN.test(pin)) return false;
     const parsed = parseStoredPin(stored);
     if (!parsed) return false;
     try {

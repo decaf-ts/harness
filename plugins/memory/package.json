@@ -101,7 +101,7 @@
         "id": "memory.settings",
         "title": "Memory",
         "description": "Configure layered memory providers and strategy.",
-        "order": 7
+        "order": 60
       }
     }
   },

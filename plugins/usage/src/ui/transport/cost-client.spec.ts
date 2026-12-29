@@ -181,4 +181,44 @@ describe('createHarnessCostClient', () => {
       (globalThis as unknown as { fetch?: typeof fetch }).fetch = originalFetch;
     }
   });
+
+  it('reads the groups added up by the server, keeping their calls count', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({ groups: [{ ...ROWS[0], calls: 4 }, null] }));
+    const client = createClient(fetchImpl);
+
+    const groups = await client.groups({ from: '2026-01-01', to: '2026-01-31' });
+
+    const [url, init] = fetchImpl.mock.calls[0];
+    expect(url).toBe('http://api.test/ai/cost/groups?from=2026-01-01&to=2026-01-31');
+    expect(init).toMatchObject({ method: 'GET', cache: 'no-store' });
+    expect(groups).toEqual([{ ...ROWS[0], calls: 4 }]);
+  });
+
+  it('refuses a groups answer without a groups array', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(ROWS));
+    const client = createClient(fetchImpl);
+
+    await expect(client.groups({ from: '2026-01-01', to: '2026-01-31' })).rejects.toBeInstanceOf(HarnessCostClientError);
+  });
+
+  it('reads one page of calls and its total', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({ rows: ROWS, total: 81 }));
+    const client = createClient(fetchImpl);
+
+    const answer = await client.page({ from: '2026-01-01', to: '2026-01-31' }, 2, 50);
+
+    const [url] = fetchImpl.mock.calls[0];
+    expect(url).toBe('http://api.test/ai/cost/page?from=2026-01-01&to=2026-01-31&page=2&limit=50');
+    expect(answer).toEqual({ rows: ROWS, total: 81 });
+  });
+
+  it('refuses a page answer without rows or a finite total', async () => {
+    for (const payload of [{ rows: ROWS }, { total: 2 }, { rows: 'x', total: 2 }, { rows: ROWS, total: 'many' }, null]) {
+      const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(payload));
+      const client = createClient(fetchImpl);
+      await expect(client.page({ from: '2026-01-01', to: '2026-01-31' }, 1, 50)).rejects.toBeInstanceOf(
+        HarnessCostClientError
+      );
+    }
+  });
 });

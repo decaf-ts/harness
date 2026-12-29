@@ -51,6 +51,9 @@ One class per plugin, `plugins/<id>/src/ui/plugin.ts`, extends `HarnessPlugin` (
 | `layout` | `() => Promise<new () => Model>`, imported when the section opens; `@panel` on the plugin class gives `title` and `order`. With both members, the layout is drawn |
 | `loadSettings(api)` | `GET /<id>/settings`; model sections only. Override to remember or convert |
 | `saveSettings(api, values)` | `PUT /<id>/settings` with the fields of the model only; model sections only. Answer a JSON object, or the call rejects even on 200 |
+| `settingsGroup` | group of the settings menu that holds its sections: `basics`, `agents`, `tools` (default) or `data`; groups are ordered by that type and their sections by `order`, then by name |
+| `sections` | more sections of the same plugin: `{ key, title, icon?, order?, group?, layout }`, each at `/settings/<key>` with its own layout, listed whether the plugin is on or off; `group` defaults to `settingsGroup`, and `key` is unique among all sections |
+| `shortcuts` | the plugin's keyboard shortcuts `{ id, title, group, defaults?, run?, fixed?, keys? }`, registered through `HARNESS_SHORTCUTS` (`@decaf-ts/harness-core/ui/common`) while the plugin is on: Settings > Keyboard shortcuts lists them and turning the plugin off takes them away |
 | `texts` | `{ en, pt }` of the plugin, under the texts of the application. They stay while the plugin is off |
 | `providers`, `start()` | the injector of the plugin, which lives while it is on |
 
@@ -77,7 +80,7 @@ export class ProvidersPlugin extends HarnessPlugin {
 }
 ```
 
-Run `npm run plugin-list`: it writes `src/frontend/src/app/plugins/plugins.generated.ts` from every `plugins/<id>/src/ui/plugin.ts`. `plugin-settings.registry.ts` (`src/frontend/src/app/pages/settings/`) builds the section: write no entry by hand. Layout sections come after General, model sections last, each group by `order`.
+Run `npm run plugin-list`: it writes `src/frontend/src/app/plugins/plugins.generated.ts` from every `plugins/<id>/src/ui/plugin.ts`. `plugin-settings.registry.ts` (`src/frontend/src/app/pages/settings/`) builds the sections, including those of `sections`: write no entry by hand. The menu groups them as Basics (`general`, `shortcuts`, `side-panel`, `voice`, `remote`), AI and agents (`providers`, `agents`, `skills`, `commands`, `hooks`, `memory`, `workflow`, `modlens`), Tools (`browser`, `terminal`, `git`, `genui` and any other; a section with no plugin goes here) and Data and statistics (`usage`, `projects`, `worktrees`, `archived`); inside a group by `order`, then by name. The group headings are texts of the application catalogue (`settings.groups.<group>`).
 
 **A model section exists because the server lists it.** The page reads the `settings` list of `GET /plugins/ui-contributions` and matches each item with the `HarnessPlugin` of the same id, which gives the form, the load and the save. To be listed, on or off, the plugin declares in `package.json` a copy of the `@panel` of its model (the server never loads the code of a plugin that is off):
 

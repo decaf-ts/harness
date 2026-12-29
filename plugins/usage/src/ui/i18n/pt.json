@@ -3,10 +3,13 @@
     "ai": {
       "usage": {
         "title": "Uso e custo",
-        "subtitle": "Uso de tokens e gastos atribuídos por provedor, modelo, projeto, tarefa e agente.",
+        "subtitle": "Tokens e gastos dos últimos 92 dias, por provedor, modelo, projeto, tarefa e agente.",
+        "overview": "Visão geral",
+        "showMore": "Mostrar mais",
         "calls": "Chamadas",
-        "loading": "Carregando uso…",
         "error": "Não foi possível carregar os registros de uso.",
+        "moreError": "Não foi possível carregar mais chamadas.",
+        "exportError": "Não foi possível exportar as chamadas.",
         "empty": "Ainda não há registros de uso.",
         "widgets": "Widgets de uso",
         "tableCaption": "Uso de tokens e custo por chamada de modelo",
@@ -22,7 +25,6 @@
         "outputTokens": "Tokens de saída",
         "cost": "Custo",
         "priceUnknown": "Preço desconhecido",
-        "costSubtitle": "Gastos, tokens e chamadas atribuídos por projeto, modelo e provedor.",
         "total": "Total",
         "tokens": "Tokens",
         "cacheSavings": "Tokens em cache",
@@ -67,7 +69,6 @@
         "on": "Ligado",
         "off": "Desligado",
         "export": "Exportar",
-        "exportHint": "Transferir as linhas de uso atribuídas",
         "exportCsv": "Exportar CSV",
         "exportJson": "Exportar JSON",
         "tab": "Uso",
@@ -95,6 +96,16 @@
             "unavailable": "A conta não está disponível agora."
           }
         }
+      }
+    }
+  },
+  "settings": {
+    "menu": {
+      "usage": "Utilização"
+    },
+    "off": {
+      "about": {
+        "usage": "Mostra quanto custaram as chamadas da IA, atribuídas por provedor, modelo, projeto, tarefa e agente."
       }
     }
   }

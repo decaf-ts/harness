@@ -81,6 +81,19 @@ const ZOOM_SAVE_MS = 500;
 const BACKLOG_LIMIT = 1 << 20;
 /** Longest wait pattern shown in the notice. */
 const NEEDLE_LENGTH = 80;
+/** Terminal ids that already received their typed text; a remounted tab of the same id types nothing. */
+const typedFor = new Set<string>();
+/** Most remembered terminal ids; past it the oldest ones are forgotten. */
+const TYPED_MEMORY_LIMIT = 500;
+
+/** Whether a text has a line break or another control character. */
+function hasControlCharacter(text: string): boolean {
+  for (let index = 0; index < text.length; index += 1) {
+    const code = text.charCodeAt(index);
+    if (code < 0x20 || code === 0x7f) return true;
+  }
+  return false;
+}
 
 /** Reads a host service; one whose own dependencies are absent reads as absent. */
 function optional<T>(read: () => T): T | null {
@@ -128,6 +141,12 @@ export class TerminalComponent implements AfterViewInit, OnDestroy {
   readonly savedState = input<unknown>(undefined);
   /** Keeps a state with the tab. */
   readonly saveState = input<((state: unknown) => void) | undefined>(undefined);
+  /**
+   * Text typed into the session once the terminal is ready, with no line end, only once.
+   * A text with a line break or a control character is refused. It comes only from a
+   * component of the application, never from an address or from the server.
+   */
+  readonly typed = input<string | undefined>(undefined);
   /**
    * PTY transport of this terminal. It wins over the app-wide `TERMINAL_PTY_TRANSPORT`; without
    * either, the terminal uses {@link TerminalPtyClient} with `apiBaseUrl` and `apiToken`. It is read
@@ -247,6 +266,7 @@ export class TerminalComponent implements AfterViewInit, OnDestroy {
   /** Whether the next attach was asked for by the person. */
   private restarting = false;
   private muted = false;
+  private typedSent = false;
   private destroyed = false;
   private attachSeq = 0;
   private unsubscribe: (() => void) | undefined;
@@ -433,6 +453,26 @@ export class TerminalComponent implements AfterViewInit, OnDestroy {
     });
   }
 
+  /** Writes the typed text once, before any line end, unless it carries a line break or control character. */
+  private writeTypedOnce(): void {
+    if (this.typedSent || this.phase() !== "running") return;
+    const text = this.typed();
+    if (typeof text !== "string" || text.length === 0) return;
+    if (hasControlCharacter(text)) return;
+    const id = this.id();
+    if (!id || typedFor.has(id)) {
+      this.typedSent = true;
+      return;
+    }
+    this.typedSent = true;
+    if (typedFor.size >= TYPED_MEMORY_LIMIT) {
+      const oldest = typedFor.values().next().value;
+      if (oldest !== undefined) typedFor.delete(oldest);
+    }
+    typedFor.add(id);
+    this.connection()?.input(id, text);
+  }
+
   /** Whether the program ended or is gone, so nothing attaches on its own. */
   private over(): boolean {
     return this.phase() === "exited" || this.phase() === "gone";
@@ -521,6 +561,7 @@ export class TerminalComponent implements AfterViewInit, OnDestroy {
       this.agent.set(info.kind === "agent");
       this.exitCode.set(info.exitCode);
       this.phase.set(info.state === "exited" ? "exited" : "running");
+      if (this.phase() === "running") this.writeTypedOnce();
       const key = this.instanceKey();
       if (key !== undefined && info.kind === "user" && !this.isForeignTerminal(info)) nameTerminalTab(info);
       if (terminal && (terminal.cols !== info.cols || terminal.rows !== info.rows)) {

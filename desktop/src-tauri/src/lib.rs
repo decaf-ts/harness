@@ -6,6 +6,7 @@
 //! `app` wires them to Tauri.
 
 pub mod app;
+pub mod deliver;
 pub mod instance;
 pub mod linux;
 pub mod locale;
@@ -13,6 +14,8 @@ pub mod log;
 pub mod messages;
 pub mod provision;
 pub mod server;
+pub mod orb;
+pub mod hotkey;
 pub mod tray;
 pub mod window;
 
@@ -79,7 +82,16 @@ pub fn run() {
             app::splash_copy,
             app::splash_retry,
             app::splash_close,
-            app::restart_app
+            app::restart_app,
+            app::orb_drag_start,
+            app::orb_drag_end,
+            app::orb_resize,
+            app::orb_phase,
+            app::dictation_deliver,
+            app::panel_ready,
+            app::panel_close,
+            app::orb_show,
+            app::voice_state
         ])
         .on_window_event(app::on_window_event)
         .setup(move |app| app::setup(app, session_bus, Some(guard)))

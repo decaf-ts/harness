@@ -104,6 +104,10 @@ describe("DcfHarnessCommandsImportComponent", () => {
 
   it("C40 selects what can be imported", async () => {
     await mount();
+    expect(byId("modal-controls")!.querySelector('[data-testid="commands-rescan"]')).not.toBeNull();
+    expect(byId("modal-footer")!.querySelectorAll("button")).toHaveLength(1);
+    expect(byId("commands-import-run")).not.toBeNull();
+    expect(byId("commands-import-mode")!.querySelector('[role="combobox"]')!.parentElement!.getAttribute("class")).not.toContain("min-h-9");
     await click(toggle("claude-code"));
     await click(toggle("opencode"));
 
@@ -125,6 +129,7 @@ describe("DcfHarnessCommandsImportComponent", () => {
     const transport = await mount();
     await click(toggle("claude-code"));
     const mode = byId("commands-import-mode")!;
+    expect(mode.querySelector('[role="combobox"]')!.getAttribute("aria-label")).toBe("Import mode");
     await click(mode.querySelector<HTMLElement>('[role="combobox"]')!);
     await click(all('[role="option"]').find((option) => option.textContent!.trim() === "Symlink")!);
     await click(byId("commands-select-all")!);

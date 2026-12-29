@@ -350,4 +350,79 @@ describe("TerminalComponent", () => {
     );
     fixture.destroy();
   });
+
+  it("writes the typed text once when ready and refuses a line break or control character", async () => {
+    const fake = fakeTransport();
+    const fixture = TestBed.createComponent(TerminalComponent);
+    for (const [name, value] of Object.entries({
+      transport: fake as unknown as TerminalPtyTransport,
+      sessionId: "s1",
+      workspaceId: "w1",
+      instanceKey: "t1",
+      typed: "sudo apt-get install -y tailscale",
+    })) {
+      fixture.componentRef.setInput(name, value);
+    }
+    fixture.detectChanges();
+    await settle(fixture, () =>
+      expect(fake.liveInput).toHaveBeenCalledWith(expect.any(String), "t1", "sudo apt-get install -y tailscale")
+    );
+    const calls = fake.liveInput.mock.calls.length;
+    fixture.detectChanges();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(fake.liveInput).toHaveBeenCalledTimes(calls);
+  });
+
+  it("M3 types the text once for each request, also when the tab of the same terminal is mounted again", async () => {
+    resetTerminalConnections();
+    const fake = fakeTransport();
+    const mount = () => {
+      const fixture = TestBed.createComponent(TerminalComponent);
+      for (const [name, value] of Object.entries({
+        transport: fake as unknown as TerminalPtyTransport,
+        sessionId: "s1",
+        workspaceId: "w1",
+        instanceKey: "typed-once",
+        typed: "sudo apt-get install -y tailscale",
+      })) {
+        fixture.componentRef.setInput(name, value);
+      }
+      fixture.detectChanges();
+      return fixture;
+    };
+    const first = mount();
+    await settle(first, () =>
+      expect(fake.liveInput).toHaveBeenCalledWith(expect.any(String), "typed-once", "sudo apt-get install -y tailscale")
+    );
+    expect(fake.liveInput).toHaveBeenCalledTimes(1);
+    first.destroy();
+
+    const second = mount();
+    await settle(second, () => expect(fake.attach).toHaveBeenCalledTimes(2));
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(fake.liveInput).toHaveBeenCalledTimes(1);
+    second.destroy();
+  });
+
+  it("refuses a typed text with a line break, carriage return or control character", async () => {
+    for (const bad of ["one\ntwo", "one\r", "one\u0007two", "one\u001b[D"]) {
+      resetTerminalConnections();
+      const fake = fakeTransport();
+      const fixture = TestBed.createComponent(TerminalComponent);
+      for (const [name, value] of Object.entries({
+        transport: fake as unknown as TerminalPtyTransport,
+        sessionId: "s1",
+        workspaceId: "w1",
+        instanceKey: "t1",
+        typed: bad,
+      })) {
+        fixture.componentRef.setInput(name, value);
+      }
+      fixture.detectChanges();
+      await settle(fixture, () => expect(fake.attach).toHaveBeenCalled());
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(fake.liveInput, JSON.stringify(bad)).not.toHaveBeenCalled();
+      fixture.destroy();
+    }
+  });
 });

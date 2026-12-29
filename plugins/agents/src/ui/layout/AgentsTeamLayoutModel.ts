@@ -82,7 +82,7 @@ export class AgentsTeamBodyModel extends Model {
  * @class AgentsTeamLayoutModel
  * @extends HarnessLayoutModel
  */
-@uilayout("ngx-decaf-section", 1, 1, { body: "blank", breakpoint: "medium" })
+@uilayout("ngx-decaf-section", 1, 1, { breakpoint: "medium" })
 @model()
 export class AgentsTeamLayoutModel extends HarnessLayoutModel {
   /** Read by the settings page: the section draws its own title and frame. */

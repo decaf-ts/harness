@@ -1,6 +1,6 @@
 /**
  * @module harness-workspaces/ui/helpers/split-menu.spec
- * @summary C30: Open in has Split view for an active conversation, and not for an archived one.
+ * @summary C30: Open in has Split view for a conversation.
  */
 import { describe, expect, it, vi } from 'vitest';
 import { conversationMenu } from './conversation-menu';
@@ -11,7 +11,7 @@ const row = (over: Partial<IHarnessSessionRow> = {}): IHarnessSessionRow =>
   ({ sessionId: 's', title: 'S', workspaceId: 'ws', archived: false, pinned: false, unread: false, ...over }) as IHarnessSessionRow;
 
 const actions = () => ({
-  archive: vi.fn(), unarchive: vi.fn(), pin: vi.fn(), unpin: vi.fn(), markUnread: vi.fn(), markRead: vi.fn(),
+  archive: vi.fn(), pin: vi.fn(), unpin: vi.fn(), markUnread: vi.fn(), markRead: vi.fn(),
   rename: vi.fn(), fork: vi.fn(), export: vi.fn(), delete: vi.fn(), newWindow: vi.fn(), openInApp: vi.fn(), split: vi.fn(),
 });
 
@@ -26,7 +26,26 @@ describe('conversation split menu', () => {
     expect(split.label).toBe('harness.sessionsList.session.splitView');
     split.run?.();
     expect(calls.split).toHaveBeenCalledWith(target);
-    expect(conversationMenu(row({ archived: true }), calls, { canDelete: false, openInApps: [] }).some((entry) => entry.id === 'open-in')).toBe(false);
+  });
+
+  it('Split view is in the menu and in Open in, and the key S opens it once', () => {
+    const calls = actions();
+    const target = row();
+    const menu = conversationMenu(target, calls, { canDelete: false, openInApps: [] });
+    const ids = menu.map((entry) => entry.id);
+    expect(ids.slice(0, 2)).toEqual(['open-in', 'split']);
+    const top = menu.find((entry) => entry.id === 'split')! as IHarnessListMenuItem;
+    expect([top.label, top.key, top.icon]).toEqual(['harness.sessionsList.session.splitView', 'S', 'layout-columns']);
+    const openIn = menu.find((entry) => entry.id === 'open-in')! as IHarnessListMenuItem;
+    const child = openIn.children!.find((entry) => entry.id === 'split')! as IHarnessListMenuItem;
+    expect(child.key).toBeUndefined();
+    const withKey = menu.filter((entry) => entry.key?.toLowerCase() === 's');
+    expect(withKey).toEqual([top]);
+    withKey[0].run?.();
+    expect(calls.split).toHaveBeenCalledExactlyOnceWith(target);
+    const noSplit = conversationMenu(target, { ...calls, split: undefined }, { canDelete: false, openInApps: [] });
+    expect(noSplit.some((entry) => entry.id === 'split')).toBe(false);
+    expect(noSplit.find((entry) => entry.id === 'open-in')!.children!.some((entry) => entry.id === 'split')).toBe(false);
   });
 
   it('F5 hides New window only in the desktop application', () => {

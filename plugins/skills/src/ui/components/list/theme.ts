@@ -11,9 +11,6 @@
  */
 export interface IHarnessSkillsListTheme {
   readonly section: string;
-  readonly button: string;
-  readonly buttonPrimary: string;
-  readonly iconButton: string;
   readonly rowTitle: string;
   readonly rowText: string;
   readonly rowError: string;
@@ -36,16 +33,12 @@ export interface IHarnessSkillsListTheme {
   readonly candidate: string;
   readonly candidateMain: string;
   readonly candidateSkipped: string;
-  readonly footer: string;
-  readonly footerRow: string;
-  readonly hint: string;
+  readonly mode: string;
+  readonly modeField: string;
 }
 
 const focus =
   "focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:focus-visible:outline-primary-400";
-const button = `min-h-8 cursor-pointer rounded-lg border px-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${focus}`;
-const neutral =
-  "border-gray-200 bg-white text-gray-900 hover:bg-gray-50 aria-pressed:border-primary-500 aria-pressed:bg-primary-50 dark:border-gray-700 dark:bg-white/[0.03] dark:text-white dark:hover:bg-white/[0.06] dark:aria-pressed:border-primary-400 dark:aria-pressed:bg-primary-500/10";
 
 /**
  * @description Tailwind class map of the Skills settings section
@@ -55,9 +48,6 @@ const neutral =
  */
 export const harnessSkillsListTheme = {
   section: "flex flex-col gap-3 px-6 py-4 empty:hidden",
-  button: `${button} ${neutral}`,
-  buttonPrimary: `${button} border-primary-500 bg-primary-500 text-white hover:bg-primary-600 dark:border-primary-400`,
-  iconButton: `${button} ${neutral} inline-flex size-8 items-center justify-center px-0`,
   rowTitle: "m-0 text-sm font-medium break-words",
   rowText: "m-0 line-clamp-2 text-xs break-words text-gray-500 dark:text-gray-400",
   rowError: "m-0 text-xs text-error-600 dark:text-error-400",
@@ -83,7 +73,6 @@ export const harnessSkillsListTheme = {
   candidate: "flex items-start gap-3 py-2",
   candidateMain: "flex min-w-0 flex-1 flex-col gap-0.5",
   candidateSkipped: "opacity-60",
-  footer: "flex w-full flex-col gap-2 text-gray-900 dark:text-white",
-  footerRow: "flex flex-wrap items-center gap-2",
-  hint: "m-0 text-xs text-gray-500 dark:text-gray-400",
+  mode: "flex flex-wrap items-center gap-3",
+  modeField: "block w-44 shrink-0",
 } as const satisfies IHarnessSkillsListTheme;

@@ -52,7 +52,7 @@ export const DEFAULT_GENUI_SETTINGS: GenuiSettingsData = {
 // The `@panel` feeds the catalogue of the server, where the settings page reads the title and the order of the section.
 // `decaf.plugin.settings` of package.json repeats them for when the plugin is off.
 @table(GENUI_SETTINGS_TABLE)
-@panel({ id: GENUI_SETTINGS_PANEL_ID, pluginId: "genui", slot: "sidebar.settings", title: "Gen UI", description: "Configure generative UI rendering and validation.", order: 6 })
+@panel({ id: GENUI_SETTINGS_PANEL_ID, pluginId: "genui", slot: "sidebar.settings", title: "Gen UI", description: "Configure generative UI rendering and validation.", order: 40 })
 @uimodel("ngx-decaf-crud-form", { class: "dcf-genui-settings-model" })
 @model()
 export class GenuiSettings extends Model {

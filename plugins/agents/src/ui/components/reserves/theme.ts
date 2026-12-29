@@ -11,7 +11,6 @@
  * @property {string} reserve - one reserve with its heading.
  * @property {string} heading - the heading of a reserve.
  * @property {string} error - the refusal of a reserve.
- * @property {string} footer - the buttons of the footer.
  */
 export interface IHarnessAgentsReservesTheme {
   readonly hint: string;
@@ -19,7 +18,6 @@ export interface IHarnessAgentsReservesTheme {
   readonly reserve: string;
   readonly heading: string;
   readonly error: string;
-  readonly footer: string;
 }
 
 export const harnessAgentsReservesTheme = {
@@ -28,5 +26,4 @@ export const harnessAgentsReservesTheme = {
   reserve: "flex flex-col gap-2",
   heading: "m-0 text-sm font-medium text-[var(--dcf-harness-fg-muted)]",
   error: "m-0 text-xs break-words text-[var(--dcf-harness-color-text-danger)]",
-  footer: "flex w-full flex-wrap items-center gap-2",
 } as const satisfies IHarnessAgentsReservesTheme;

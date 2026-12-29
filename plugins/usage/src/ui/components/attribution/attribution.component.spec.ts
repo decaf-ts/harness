@@ -1,10 +1,11 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { TranslateService } from '@ngx-translate/core';
 import { By } from '@angular/platform-browser';
 import { DcfApexBarChartComponent, DcfApexLineChartComponent } from '@decaf-ts/for-angular/charts';
 import type { HarnessCostRow } from '@decaf-ts/harness-core/ui/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { costRow } from '@harness/testing/eval-fixtures';
-import { usageCsv, usageJson } from '../../helpers/export';
+import { usageCsv } from '../../helpers/export';
 import { flat, setup, texts } from '../../testing/setup';
 import { DcfHarnessUsageAttributionComponent, type HarnessProviderLimit } from './attribution.component';
 
@@ -22,7 +23,7 @@ const byTestId = (fixture: Fixture, id: string): HTMLElement | null => root(fixt
 const count = (value: number): string => new Intl.NumberFormat().format(value);
 const money = (value: number, currency: string): string =>
   new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(value);
-const day = (date: string): string => new Date(date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+const day = (date: string, locale = 'en'): string => new Date(date).toLocaleDateString(locale, { month: 'short', day: 'numeric' });
 const lines = (fixture: Fixture) =>
   fixture.debugElement.queryAll(By.directive(DcfApexLineChartComponent)).map((node) => node.componentInstance as DcfApexLineChartComponent);
 const bars = (fixture: Fixture) =>
@@ -219,20 +220,11 @@ describe('DcfHarnessUsageAttributionComponent', () => {
       money(2, 'USD'),
     ]);
 
-    // The files hold what is on screen.
-    const files: [string, Blob][] = [];
-    vi.stubGlobal('URL', { ...URL, createObjectURL: (blob: Blob) => (files.push(['', blob]), 'blob:x'), revokeObjectURL: () => undefined });
-    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
-      files.at(-1)![0] = this.download;
-    });
-    for (const format of ['csv', 'json']) byTestId(fixture, `usage-export-${format}`)!.querySelector('button')!.click();
-    expect(files.map(([name, { type }]) => [name.replace(/^harness-usage-.+\./, ''), type])).toEqual([
-      ['csv', 'text/csv;charset=utf-8'],
-      ['json', 'application/json;charset=utf-8'],
-    ]);
-    expect(files.map(([, { size }]) => size)).toEqual([usageCsv(DAYS).length, usageJson(DAYS).length]);
-    expect(parseCsv(usageCsv(DAYS))).toHaveLength(4);
-    expect(JSON.parse(usageJson(DAYS))).toMatchObject({ totals: [{ currency: 'USD', totalCost: 3.5, calls: 3 }], rows: DAYS });
+    // The numbers and the rows live in settings cards, never in a card of their own.
+    const outside = [...root(fixture).querySelectorAll('ngx-decaf-card')].filter(
+      (card) => !card.closest('ngx-decaf-harness-settings-card')
+    );
+    expect(outside).toEqual([]);
   });
 
   it('C51 draws the two charts with Apex', () => {
@@ -274,6 +266,19 @@ describe('DcfHarnessUsageAttributionComponent', () => {
     expect(byTestId(fixture, 'usage-cost-scope-quarter')!.querySelector('button')!.getAttribute('aria-pressed')).toBe('true');
   });
 
+  it('writes the chart labels in the language of the interface', async () => {
+    const fixture = mount({ rows: DAYS });
+    TestBed.inject(TranslateService).use('pt');
+    const first = day('2026-01-02T03:04:05.000Z', 'pt');
+    const second = day('2026-01-03T03:04:05.000Z', 'pt');
+    const labels = (points: unknown): unknown[] => (points as { label: string }[]).map(({ label }) => label);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(labels(lines(fixture)[0].data())).toEqual([first, second]);
+      expect(labels(bars(fixture)[0].data())).toEqual([first, second, second]);
+    });
+  });
+
   it('C49 draws no part without data', () => {
     const parts = ['usage-cost-budget', 'usage-cost-provider-limits', 'usage-guardrail-hard-stop', 'usage-cost-chrome'];
     const fixture = mount({ rows: DAYS });
@@ -293,6 +298,11 @@ describe('DcfHarnessUsageAttributionComponent', () => {
       ['usage-guardrail-hard-stop', 'on'],
       ['usage-guardrail-fallback', 'off'],
     ]);
+  });
+
+  it('counts the calls of the groups, not the groups', () => {
+    const fixture = mount({ rows: [{ ...DAYS[0], calls: 4 }, DAYS[1]] });
+    expect(flat(byTestId(fixture, 'usage-cost-calls'))).toContain(count(5));
   });
 
   it('renders spend, token, call and average-cost KPIs per currency', () => {
@@ -394,6 +404,30 @@ describe('DcfHarnessUsageAttributionComponent', () => {
     expect(tile('avg')).not.toContain(texts.priceUnknown);
   });
 
+  it('keeps a known zero total as a plain amount and marks a mixed total as incomplete', () => {
+    const free = costRow({
+      id: 'free',
+      provider: 'mock',
+      model: 'mock-model',
+      totalCost: 0,
+      priceKnown: true,
+      createdAt: '2026-01-05T05:06:07.000Z',
+    });
+    const fixture = mount({ rows: [free] });
+    const totalOf = (): string => flat(byTestId(fixture, 'usage-cost-total-USD'));
+    expect(totalOf()).toContain(money(0, 'USD'));
+    expect(totalOf()).not.toContain(texts.priceUnknown);
+
+    fixture.componentRef.setInput('rows', [
+      free,
+      { ...free, id: 'known-cost', totalCost: 5 },
+      { ...free, id: 'unknown', priceKnown: false },
+    ]);
+    fixture.detectChanges();
+    expect(totalOf()).toContain(money(5, 'USD'));
+    expect(totalOf()).toContain(texts.priceUnknown);
+  });
+
   it('marks a mixed attribution group and keeps its known cost visible', () => {
     const fixture = mount({
       rows: [
@@ -448,12 +482,14 @@ describe('DcfHarnessUsageAttributionComponent', () => {
     expect(byTestId(fixture, 'usage-cost-limit-anthropic')?.textContent).toContain('100%');
   });
 
-  it('renders the empty attribution state with zero KPIs', () => {
+  it('renders the empty attribution state and no numbers', () => {
     const fixture = mount();
 
     expect(byTestId(fixture, 'usage-cost-empty')).not.toBeNull();
-    expect(byTestId(fixture, 'usage-cost-calls')?.textContent).toContain('0');
-    expect(byTestId(fixture, 'usage-cost-avg')?.textContent).toContain('—');
+    expect(byTestId(fixture, 'usage-cost-empty')?.closest('ngx-decaf-harness-settings-card')).not.toBeNull();
+    expect(byTestId(fixture, 'usage-cost-tiles')).toBeNull();
+    expect(byTestId(fixture, 'usage-cost-calls')).toBeNull();
+    expect(byTestId(fixture, 'usage-cost-avg')).toBeNull();
     expect(byTestId(fixture, 'usage-cost-budget')).toBeNull();
     expect(byTestId(fixture, 'usage-cost-provider-limits')).toBeNull();
   });

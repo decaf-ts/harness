@@ -45,6 +45,8 @@ import {
 export interface SessionDeletionOptions {
   /** Stop what runs for the conversation instead of refusing with `409`. */
   stopActivity?: boolean;
+  /** Refuse with `409` when the conversation is no longer archived, such as one restored while a list was being deleted. */
+  archivedOnly?: boolean;
 }
 
 /** Answer of deleting one conversation for good. */
@@ -129,7 +131,8 @@ export class SessionDeletionService extends Service {
    * conversation, requested one first.
    * @throws {HarnessError} `403` when the setting is off or cannot be read,
    * `404` when the conversation is unknown and no delete of it is unfinished,
-   * `409` with the activity when work runs and `stopActivity` is not given.
+   * `409` with the activity when work runs and `stopActivity` is not given, or when
+   * `archivedOnly` is given and the conversation is not archived any more.
    * @method
    * @memberOf SessionDeletionService
    */
@@ -141,7 +144,7 @@ export class SessionDeletionService extends Service {
     const id = typeof sessionId === "string" ? sessionId.trim() : "";
     const existing = this.inFlight.get(id);
     if (existing) return existing;
-    const run = this.runDelete(id, options.stopActivity === true, ...args);
+    const run = this.runDelete(id, options, ...args);
     this.inFlight.set(id, run);
     try {
       return await run;
@@ -181,7 +184,7 @@ export class SessionDeletionService extends Service {
 
   private async runDelete(
     id: string,
-    stopActivity: boolean,
+    { stopActivity = false, archivedOnly = false }: SessionDeletionOptions,
     ...args: MaybeContextualArg<any>[]
   ): Promise<SessionDeletionResult> {
     const { log } = (await this.logCtx(args, "deleteSession", true)).for(
@@ -194,12 +197,14 @@ export class SessionDeletionService extends Service {
     if (!(await this.isKnown(id, ...args))) {
       throw new SessionNotFoundError(`Session "${id}" was not found`);
     }
-    const result = this.turn.then(async () =>
+    const result = this.turn.then(async () => {
       // The delete of its parent may have removed it while this one waited.
-      (await this.isKnown(id, ...args))
-        ? this.deleteTree(id, stopActivity, log, ...args)
-        : [id]
-    );
+      if (!(await this.isKnown(id, ...args))) return [id];
+      if (archivedOnly && !(await this.isArchived(id, ...args))) {
+        throw new HarnessError(`Session "${id}" is no longer archived`, "SessionNotArchivedError", 409);
+      }
+      return this.deleteTree(id, stopActivity, log, ...args);
+    });
     this.turn = result.catch(() => undefined);
     return { sessionId: id, removed: await result };
   }
@@ -212,6 +217,12 @@ export class SessionDeletionService extends Service {
     if (await this.rowOf(id, ...args)) return true;
     const unfinished = await this.registry().deletingSessions(...args);
     return unfinished.some((entry) => entry.sessionId === id);
+  }
+
+  /** Whether the registry, or the row itself, says that the conversation is archived. */
+  private async isArchived(id: string, ...args: MaybeContextualArg<any>[]): Promise<boolean> {
+    if (await this.registry().isSessionArchived(id, ...args)) return true;
+    return (await this.rowOf(id, ...args))?.status === "archived";
   }
 
   private async deleteTree(

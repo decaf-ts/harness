@@ -10,7 +10,7 @@ import { model } from "@decaf-ts/decorator-validation";
 import { uilayout } from "@decaf-ts/ui-decorators";
 import { HarnessPageModel, SLOT_REGISTRY, SlotRegistry, uislot } from "@decaf-ts/harness-core/ui/slots";
 import { NEVER } from "rxjs";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { MenuService } from "./menu.service";
 import { PageSlotsService } from "./page-slots.service";
 
@@ -20,14 +20,15 @@ class BaseRegionComponent {}
 class ChildRegionComponent {}
 
 /** Opens a page and gives what the application mounts in the two kinds of region: `footer` takes one part, `right` a list. */
-function openPage(modelName: string): { open: () => void; mounted: () => Record<string, unknown[]> } {
+function openPage(modelName: string): { open: () => void; mounted: () => Record<string, unknown[]>; resizable: () => boolean | undefined } {
   const registry = new SlotRegistry();
   registry.declare("shell.footer", { kind: "single" }, "spec");
   registry.declare("shell.right", { kind: "list" }, "spec");
+  const setResizableMenu = vi.fn();
   TestBed.configureTestingModule({
     providers: [
       { provide: SLOT_REGISTRY, useValue: registry },
-      { provide: MenuService, useValue: {} },
+      { provide: MenuService, useValue: { setResizableMenu } },
       { provide: Router, useValue: { events: NEVER, url: "/page", routerState: { snapshot: { root: { data: { modelName }, children: [] } } } } },
     ],
   });
@@ -37,8 +38,26 @@ function openPage(modelName: string): { open: () => void; mounted: () => Record<
     open: () => service.registerActivePage(),
     mounted: () =>
       Object.fromEntries(["footer", "right"].map((name) => [name, registry.entries(`shell.${name}`).map(({ component }) => component)])),
+    resizable: () => setResizableMenu.mock.calls.at(-1)?.[0] as boolean | undefined,
   };
 }
+
+@uilayout("ngx-decaf-section", 1)
+@model()
+class ResizableRegionPage extends HarnessPageModel {
+  static readonly shell = { resizableMenu: true };
+  @uislot(BaseRegionComponent) override footer!: string;
+}
+
+it("tells the shell the page's option to resize the side menu, and only pages that ask get it", () => {
+  const page = openPage(ResizableRegionPage.name);
+  page.open();
+  expect(page.resizable()).toBe(true);
+  TestBed.resetTestingModule();
+  const other = openPage(ContractRegionBase.name);
+  other.open();
+  expect(other.resizable()).toBeUndefined();
+});
 
 @uilayout("ngx-decaf-section", 1)
 @model()

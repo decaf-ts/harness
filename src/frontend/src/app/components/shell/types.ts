@@ -53,6 +53,15 @@ export function clampNumber(value: number, min: number, max: number): number {
 /** Minimum width in pixels of the right sidebar. */
 export const SHELL_RIGHT_MIN_WIDTH = 300;
 
+/** Minimum width in pixels of the side menu when the page lets it be resized. */
+export const SHELL_SIDEBAR_MIN_WIDTH = 200;
+/** Default width in pixels of the side menu. */
+export const SHELL_SIDEBAR_DEFAULT_WIDTH = 240;
+/** Maximum width in pixels of the side menu (the center column minimum still applies). */
+export const SHELL_SIDEBAR_MAX_WIDTH = 480;
+/** Browser storage key of the dragged width of the side menu. */
+export const SHELL_SIDEBAR_WIDTH_KEY = 'dcf-harness-sidebar-width.v1';
+
 /**
  * @description Pages the "Collapsed sidebar" setting applies to, by first route segment.
  * @summary On any other page a collapsed sidebar is always the icon rail. Add a page here.

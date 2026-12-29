@@ -681,6 +681,8 @@ export class WorkspaceRegistry extends Service {
    * returns `409` when active without `stopActivity`, or stops and returns the
    * current archive set when `stopActivity` is true). Otherwise an
    * already-archived session is a no-op that returns the current archive set.
+   * With {@link WorkspaceArchiveOptions.unlessPinned} a pinned session is left as
+   * it is and the current archive set is returned.
    * Archive follow-up is then admitted on `workspace/session-archived`.
    * @param {string} sessionId - the session to archive.
    * @param {WorkspaceArchiveOptions | MaybeContextualArg} [optionsOrArg] -
@@ -706,6 +708,9 @@ export class WorkspaceRegistry extends Service {
       await this.ensureReady();
       const session = this.sessionIdOrThrow(sessionId);
       const snapshot = this.requireSnapshot();
+      if (options.unlessPinned && snapshot.pinnedSessionIds.includes(session)) {
+        return { archivedSessionIds: [...snapshot.archivedSessionIds] };
+      }
       if (snapshot.archivedSessionIds.includes(session)) {
         if (options.stopActivity === true) {
           await this.stopSessionActivity(session, ...args);
@@ -766,6 +771,43 @@ export class WorkspaceRegistry extends Service {
       log.debug(`Archived session "${session}"`);
       return { archivedSessionIds: [...archivedSessionIds] };
     });
+  }
+
+  /**
+   * @description Archive a session only when nobody uses it, for a rule that runs by itself
+   * @summary A pinned one stays, and one with a turn, a question, an approval, a job, a subagent or a schedule.
+   * Nothing is stopped for it. With {@link before}, the row and the events are asked again: a conversation
+   * restored or written to since the rule read them is left as it is.
+   * @param {string} sessionId - the session.
+   * @param {number} [before] - the moment the rule counts the old conversations from, in milliseconds.
+   * @param {...MaybeContextualArg} args - trailing contextual arguments.
+   * @return {Promise<boolean>} whether it was archived now.
+   * @method
+   * @category Workspace
+   */
+  async archiveUnusedSession(
+    sessionId: string,
+    before?: number,
+    ...args: MaybeContextualArg<any>
+  ): Promise<boolean> {
+    if (await this.isSessionArchived(sessionId, ...args)) return false;
+    if (before !== undefined) {
+      const idle = await this.deps.sessions?.isIdleBefore?.(sessionId, before, ...args);
+      if (idle === false) return false;
+    }
+    const { running, waiting } = await this.liveState(sessionId, ...args);
+    if (running || waiting) return false;
+    try {
+      const { archivedSessionIds } = await this.archiveSession(
+        sessionId,
+        { stopActivity: false, unlessPinned: true },
+        ...args
+      );
+      return archivedSessionIds.includes(sessionId);
+    } catch (error: unknown) {
+      if (error instanceof WorkspaceError && error.reason === "WORKSPACE_SESSION_ACTIVE") return false;
+      throw error;
+    }
   }
 
   /**
@@ -902,6 +944,9 @@ export class WorkspaceRegistry extends Service {
               ...args
             );
             restoredInRow = true;
+          } else {
+            // Restored is used: an old one would be archived again by the next check.
+            await this.deps.sessions.touchSession?.(session, ...args);
           }
         }
       } catch (error: unknown) {
@@ -1138,6 +1183,69 @@ export class WorkspaceRegistry extends Service {
     const archived = this.requireSnapshot().archivedSessionIds.includes(sessionId);
     log.debug(`Session "${sessionId}" archived=${archived}`);
     return archived;
+  }
+
+  /**
+   * @description Ids of every session in the registry archive set
+   * @summary Reads only the durable registry snapshot, as {@link isSessionArchived}.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments for logging.
+   * @return {Promise<string[]>} the ids.
+   * @method
+   * @category Workspace
+   */
+  async archivedSessions(...args: MaybeContextualArg<any>): Promise<string[]> {
+    const { log } = this.logCtx(withHarnessContext(args), this.archivedSessions);
+    await this.ensureReady();
+    const ids = [...this.requireSnapshot().archivedSessionIds];
+    log.debug(`${ids.length} archived session(s)`);
+    return ids;
+  }
+
+  /**
+   * @description Ids of the pinned sessions, the last pinned first
+   * @param {...MaybeContextualArg<any>} args - contextual arguments for logging.
+   * @return {Promise<string[]>} the ids.
+   * @method
+   * @category Workspace
+   */
+  async pinnedSessions(...args: MaybeContextualArg<any>): Promise<string[]> {
+    const { log } = this.logCtx(withHarnessContext(args), this.pinnedSessions);
+    await this.ensureReady();
+    const ids = [...this.requireSnapshot().pinnedSessionIds];
+    log.debug(`${ids.length} pinned session(s)`);
+    return ids;
+  }
+
+  /**
+   * @description Ids of the sessions the registry accounts to one workspace
+   * @param {string} workspaceId - the workspace.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments for logging.
+   * @return {Promise<string[]>} the ids; none for an unknown workspace.
+   * @method
+   * @category Workspace
+   */
+  async sessionsOf(workspaceId: string, ...args: MaybeContextualArg<any>): Promise<string[]> {
+    const { log } = this.logCtx(withHarnessContext(args), this.sessionsOf);
+    await this.ensureReady();
+    const ids = [...(this.entities.get(workspaceId)?.sessionIds ?? [])];
+    log.debug(`${ids.length} session(s) of workspace "${workspaceId}"`);
+    return ids;
+  }
+
+  /**
+   * @description Title of every registered workspace, by its id
+   * @summary Reads no activity and no session, unlike {@link list}.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments for logging.
+   * @return {Promise<Map<string, string>>} the titles.
+   * @method
+   * @category Workspace
+   */
+  async titles(...args: MaybeContextualArg<any>): Promise<Map<string, string>> {
+    const { log } = this.logCtx(withHarnessContext(args), this.titles);
+    await this.ensureReady();
+    const titles = new Map([...this.entities.values()].map(({ id, title }) => [id, title]));
+    log.debug(`${titles.size} workspace title(s)`);
+    return titles;
   }
 
   async baseline(

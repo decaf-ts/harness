@@ -124,6 +124,7 @@ export function projectedSpend(spent: number, now: Date = new Date()): number {
 
 /**
  * @description Groups the calls by project, provider and model, the most expensive first
+ * @summary A row adds its `calls` count (one when absent), so a group of the server counts as its calls.
  * @param {readonly HarnessCostRow[]} rows - the calls.
  * @return {AttributionRow[]} the groups.
  * @function attributionOf
@@ -146,7 +147,7 @@ export function attributionOf(rows: readonly HarnessCostRow[]): AttributionRow[]
       priceKnown: false,
       hasUnknownPrice: false,
     };
-    entry.calls += 1;
+    entry.calls += row.calls ?? 1;
     entry.inputTokens += row.inputTokens ?? 0;
     entry.outputTokens += row.outputTokens ?? 0;
     entry.cost += row.totalCost ?? 0;
@@ -182,7 +183,7 @@ const LEVELS = ["projectId", "taskId", "agentId"] as const;
 /**
  * @description The cost of each project, opened by task and by agent
  * @summary The same calls as {@link attributionOf}, so the two always agree. A call with no task or agent stays
- * under a dash.
+ * under a dash. A row adds its `calls` count to the node (one when absent).
  * @param {readonly HarnessCostRow[]} rows - the calls.
  * @param {number} [level] - level of the tree, for the calls of a node.
  * @param {string} [prefix] - key of the node above.
@@ -204,7 +205,7 @@ export function drilldownOf(rows: readonly HarnessCostRow[], level = 0, prefix =
       key,
       label: calls[0][field] || NONE,
       currency: calls[0].currency,
-      calls: calls.length,
+      calls: calls.reduce((total, row) => total + (row.calls ?? 1), 0),
       cost: calls.reduce((total, row) => total + (row.totalCost ?? 0), 0),
       hasUnknownPrice: calls.some((row) => row.priceKnown === false),
       children: drilldownOf(calls, level + 1, `${key}-`),

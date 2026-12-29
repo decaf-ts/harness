@@ -15,7 +15,7 @@ state.
 ```html
 <ngx-decaf-harness-chat-conversation [messages]="messages()" [running]="running()">
   @for (message of messages(); track message.id) {
-    <ngx-decaf-harness-chat-message [message]="message" />
+    <ngx-decaf-harness-chat-message [content]="message.content" [role]="message.role" />
   }
 </ngx-decaf-harness-chat-conversation>
 ```

@@ -49,6 +49,8 @@ that is not installed is `unavailable`, one that is signed out is `unauthorized`
 
 - **Usage & Cost page** at `/usage` — token usage and spend across models and
   agents.
+- **Usage section** of the settings (`/settings/usage`, key `usage`, group `data`) — the same screens as the page,
+  in the settings menu.
 - **Usage widget** `usage.by-model` — cost and token totals grouped by provider
   model.
 - **Usage widget** `usage.by-agent` — cost and token totals grouped by agent or

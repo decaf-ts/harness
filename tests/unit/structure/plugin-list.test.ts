@@ -52,14 +52,17 @@ const WORKSPACES_MENU_CONTRACT = /^import \{ DcfHarnessWorkspacesActionsComponen
 /** The shell, the pages and the onboarding window mount what the core plugin gives every screen. */
 const CORE_CONTRACT = /^(import|export) (type )?\{[^}]*\} from ["']@decaf-ts\/harness-core\/(ui(\/[a-z-]+)?|shell|shared)["'];$/gm;
 
-/** The Usage page mounts the screens of the usage plugin. */
-const USAGE_CONTRACT = /^import \{ DcfHarnessUsageScreensComponent \} from ["']@decaf-ts\/harness-usage\/ui["'];$/gm;
+/** The Usage page draws the layout of the usage plugin. */
+const USAGE_CONTRACT = /^import \{ UsageLayoutModel \} from ["']@decaf-ts\/harness-usage\/ui["'];$/gm;
 
 /** The Orchestration page mounts the views of the board plugin. */
 const BOARD_CONTRACT = /^import \{ DcfHarnessBoardViewsComponent \} from ["']@decaf-ts\/harness-board\/ui["'];$/gm;
 
 /** The Team run page mounts the run screen of the agents plugin. */
 const AGENTS_TEAM_RUN_CONTRACT = /^import \{ DcfHarnessAgentsRunComponent \} from ["']@decaf-ts\/harness-agents\/ui["'];$/gm;
+
+/** The desktop panel page mounts the panel of the voice plugin, which takes the whole body. */
+const VOICE_PANEL_CONTRACT = /^import \{ DcfHarnessVoicePanelComponent \} from ["']@decaf-ts\/harness-voice\/ui["'];$/gm;
 
 /** The application opens the side panel from outside its injector, mounts its tabs and registers the stub cards. */
 const SIDE_PANEL_CONTRACT = /^import (type )?\{[^}]*\} from ["']@decaf-ts\/harness-side-panel\/(ui|ui\/shell)["'];$/gm;
@@ -106,7 +109,7 @@ describe("the list of plugins of the application", () => {
       .map((file) => `${APP}/${file}`)
       .filter((file) => file.endsWith(".ts") && !file.endsWith(".spec.ts") && file !== LIST);
     const imports = packages.map((name) => new RegExp(`["']${name}(/[^"']*)?["']`));
-    expect(files.filter((file) => imports.some((name) => name.test(recoveryTypesOnly(read(file).replace(PROVIDERS_CONTRACT, "").replace(WORKSPACES_CONTRACT, "").replace(COMMANDS_CONTRACT, "").replace(FILES_CONTRACT, "").replace(GENUI_CONTRACT, "").replace(GENUI_ENGINES_CONTRACT, "").replace(USAGE_CONTRACT, "").replace(BOARD_CONTRACT, "").replace(AGENTS_TEAM_RUN_CONTRACT, "").replace(WEBHOOK_CONTRACT, "").replace(CHAT_CONTRACT, "").replace(SIDE_PANEL_CONTRACT, "").replace(WORKSPACE_PAGE_CONTRACT, "").replace(WORKSPACES_MENU_CONTRACT, "")))))).toEqual([]);
+    expect(files.filter((file) => imports.some((name) => name.test(recoveryTypesOnly(read(file).replace(PROVIDERS_CONTRACT, "").replace(WORKSPACES_CONTRACT, "").replace(COMMANDS_CONTRACT, "").replace(FILES_CONTRACT, "").replace(GENUI_CONTRACT, "").replace(GENUI_ENGINES_CONTRACT, "").replace(USAGE_CONTRACT, "").replace(BOARD_CONTRACT, "").replace(VOICE_PANEL_CONTRACT, "").replace(AGENTS_TEAM_RUN_CONTRACT, "").replace(WEBHOOK_CONTRACT, "").replace(CHAT_CONTRACT, "").replace(SIDE_PANEL_CONTRACT, "").replace(WORKSPACE_PAGE_CONTRACT, "").replace(WORKSPACES_MENU_CONTRACT, "")))))).toEqual([]);
     expect(read(`${APP}/app.config.ts`)).toContain("provideHarnessPlugins(HARNESS_PLUGINS)");
   });
 

@@ -64,7 +64,7 @@ const GROUPS: readonly string[] = [
   "goal.phase", "harness.ai.cli", "harness.ai.providers", "harness.workspaces.list.table", "settings.commands", "settings.fields",
   "settings.genui.fenceSections", "settings.preferences.busySend.options", "settings.preferences.connection.options",
   "settings.preferences.language.options", "settings.preferences.sideMenu.options", "settings.preferences.workDetail.options",
-  "settings.workspace.sidebarActions.options", "settings.workspace.sidebarCollapse.options",
+  "settings.workspace.archiveRetention.options", "settings.workspace.sidebarActions.options", "settings.workspace.sidebarCollapse.options",
 ];
 
 const isText = (value: unknown): boolean => typeof value === "string" && value.trim() !== "";
@@ -127,7 +127,6 @@ const FAMILIES: Readonly<Record<string, readonly string[]>> = {
   "settings.commands.harness": commandHarnesses,
   "settings.skills.harness": commandHarnesses,
   "settings.commands.scope": declared("plugins/commands/src/shared/types.ts", /type CustomCommandScope/),
-  "settings.skills.mode": declared("src/shared/skills/library.ts", /type SkillImportMode/),
   "settings.hooks.status": declared("plugins/hooks/src/shared/contracts.ts", /type HookSourceStatus/),
   "settings.hooks.errors": declared("plugins/hooks/src/shared/settings.ts", /\| "invalid-boolean"/),
   "harness.git.selector.error": declared("plugins/git/src/ui/helpers/error-copy.ts", /const CODE_KEYS/, /: "(\w+)"/g),
@@ -151,16 +150,16 @@ const FAMILIES: Readonly<Record<string, readonly string[]>> = {
 };
 
 /**
- * Every text and group of our catalogues, by its dotted key, as the screen gets them: the application wins over the plugins,
- * except that a group of a plugin wins over a string.
+ * Every text and group of the given catalogues (the application and every plugin by default), by its dotted key, as the screen
+ * gets them: the application wins over the plugins, except that a group of a plugin wins over a string.
  */
-function catalogue(language: string): Map<string, unknown> {
+function catalogue(language: string, folders: readonly string[] = ["src/frontend/src/assets", ...screens]): Map<string, unknown> {
   const entries = new Map<string, unknown>();
   const visit = (node: unknown, path: string): void => {
     if (path && (!entries.has(path) || (isGroup(node) && !isGroup(entries.get(path))))) entries.set(path, node);
     if (node && typeof node === "object") for (const [key, child] of Object.entries(node)) visit(child, path ? `${path}.${key}` : key);
   };
-  for (const folder of ["src/frontend/src/assets", ...screens]) {
+  for (const folder of folders) {
     const file = `${folder}/i18n/${language}.json`;
     if (existsSync(file)) visit(JSON.parse(readFileSync(file, "utf8")), "");
   }
@@ -193,6 +192,11 @@ describe.each(["en", "pt"])("our texts: %s", (language) => {
     expect(members.filter((member) => !isText(texts.get(`${family}.${member}`)))).toEqual([]);
   });
 
+  it("has a text for every member of settings.skills.mode", () => {
+    const members = declared("src/shared/skills/library.ts", /type SkillImportMode/);
+    expect(members.filter((member) => !isText(texts.get(`settings.skills.mode.${member}`)))).toEqual([]);
+  });
+
   it("has under a key built from parts every text that the other language has", () => {
     const under = (key: string): boolean => prefixes.some((prefix) => key.startsWith(`${prefix}.`));
     expect([...other.keys()].filter((key) => under(key) && isText(other.get(key)) && !isText(texts.get(key)))).toEqual([]);
@@ -203,7 +207,7 @@ describe.each(["en", "pt"])("our texts: %s", (language) => {
   });
 });
 
-/** The core is on every screen: its texts are in the catalogue of the application, which no switch of a plugin takes away. */
+/** The core is on every screen: its texts are registered by the always-on core plugin under those of the application. */
 const CORE = "plugins/core/src/ui";
 const coreKeys = [
   ...new Set(
@@ -216,13 +220,13 @@ const coreKeys = [
 ].sort();
 
 describe.each(["en", "pt"])("texts of the settings parts of the core: %s", (language) => {
-  const application = JSON.parse(readFileSync(`src/frontend/src/assets/i18n/${language}.json`, "utf8"));
+  const texts = catalogue(language, ["src/frontend/src/assets", CORE]);
 
   it("finds the keys, the ones of the row of the plugin and of a failure among them", () => {
     expect(coreKeys).toEqual(expect.arrayContaining(["settings.active.label", "settings.failure.save", "settings.retry"]));
   });
 
-  it.each(coreKeys)("has %s in the application", (key) => {
-    expect(isText(key.split(".").reduce((node, part) => node?.[part], application))).toBe(true);
+  it.each(coreKeys)("has %s in the application or in the core plugin", (key) => {
+    expect(isText(texts.get(key))).toBe(true);
   });
 });

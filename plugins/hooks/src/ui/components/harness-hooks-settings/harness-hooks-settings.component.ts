@@ -2,11 +2,12 @@
  * @module harness-hooks/ui/components/harness-hooks-settings/harness-hooks-settings.component
  * @description Hooks settings section (`ngx-decaf-harness-hooks-settings`).
  * @summary The managed hooks of a scope (user or a project) with a switch each, create,
- * edit and delete, and the hooks found in Claude Code and Codex. The title, the
- * buttons, the scope, the count and the search are in the layout model and reach
- * this list through `HooksSectionHandler`. Switching a hook on, and importing
- * one, asks a confirmation that shows the exact command. The master switch,
- * the defaults and the source files are in the other tab
+ * edit and delete, and the hooks found in Claude Code and Codex. The settings card
+ * draws the wait and the failure; the list names the refresh button of the heading
+ * and the search field. The title, the buttons, the scope, the count and the search
+ * are in the layout model and reach this list through `HooksSectionHandler`. Switching
+ * a hook on, and importing one, asks a confirmation that shows the exact command.
+ * The master switch, the defaults and the source files are in the other tab
  * (`DcfHarnessHooksAdvancedComponent`).
  */
 import { SlicePipe } from "@angular/common";
@@ -29,6 +30,7 @@ import {
 } from "@angular/core";
 import {
   AngularEngineKeys,
+  DcfBadgeComponent,
   DcfButtonComponent,
   DcfCheckboxComponent,
   DcfIconComponent,
@@ -51,7 +53,9 @@ import {
   DcfHarnessSettingsItemComponent,
   DcfHarnessSettingsRowsComponent,
   focusAfterDelete,
+  harnessSettingsRowButtonClass,
   nameRefreshButton,
+  nameSettingsSearch,
 } from "@decaf-ts/harness-core/ui";
 import type { HookDialect, HooksSettingsTransport } from "../../../shared/contracts";
 import {
@@ -125,6 +129,7 @@ function codeOf(error: unknown): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     DcfHarnessSettingsEmptyComponent,
+    DcfBadgeComponent,
     DcfButtonComponent,
     DcfCheckboxComponent,
     DcfIconComponent,
@@ -146,6 +151,7 @@ function codeOf(error: unknown): string {
 export class DcfHarnessHooksSettingsComponent implements IDecafComponent, OnInit, OnDestroy {
   /** Theme slots of the section. */
   readonly theme: IHarnessHooksSettingsTheme = harnessHooksSettingsTheme;
+  protected readonly rowButtonClass = harnessSettingsRowButtonClass;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
   private readonly injectedTransport = inject(HOOKS_SETTINGS_TRANSPORT, { optional: true });
@@ -239,9 +245,14 @@ export class DcfHarnessHooksSettingsComponent implements IDecafComponent, OnInit
         this.mediaService.toggleClass(this.host, AngularEngineKeys.DARK_PALETTE_CLASS, isDark)
       );
     });
-    const refresh = toSignal(inject(TranslateService).stream(`${PREFIX}refresh`), { initialValue: "" });
-    // After every render, because the heading may be drawn after this list.
-    afterEveryRender(() => nameRefreshButton(this.host.nativeElement, refresh()));
+    const translate = inject(TranslateService);
+    const refresh = toSignal(translate.stream(`${PREFIX}refresh`), { initialValue: "" });
+    const search = toSignal(translate.stream(`${PREFIX}filter`), { initialValue: "" });
+    // After every render, because the heading and the search may be drawn after this list.
+    afterEveryRender(() => {
+      nameRefreshButton(this.host.nativeElement, refresh());
+      nameSettingsSearch(this.host.nativeElement, search());
+    });
   }
 
   /** Loads the user scope. */

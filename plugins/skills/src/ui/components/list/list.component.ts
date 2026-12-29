@@ -27,6 +27,7 @@ import {
   DcfButtonComponent,
   DcfCheckboxComponent,
   DcfIconComponent,
+  DcfSelectComponent,
   DcfTranslatePipe,
   Dynamic,
   NgxMediaService,
@@ -47,10 +48,12 @@ import {
   DcfHarnessSettingsPreviewComponent,
   DcfHarnessSettingsRowsComponent,
   focusAfterDelete,
+  harnessSettingsRowButtonClass,
   harnessSettingsRowTheme,
   nameRefreshButton,
+  nameSettingsSearch,
 } from "@decaf-ts/harness-core/ui";
-import { DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
+import { DcfHarnessModalComponent, HarnessInnerAriaDirective } from "@decaf-ts/harness-core/ui/common";
 import { TranslateService } from "@ngx-translate/core";
 import { SkillsSectionHandler } from "../../handlers/section.handler";
 import { SKILL_LIBRARY_TRANSPORT } from "../../transport/token";
@@ -71,6 +74,7 @@ function messageOf(error: unknown): string {
     DcfButtonComponent,
     DcfCheckboxComponent,
     DcfIconComponent,
+    DcfSelectComponent,
     DcfTranslatePipe,
     SlicePipe,
     DcfHarnessModalComponent,
@@ -78,6 +82,7 @@ function messageOf(error: unknown): string {
     DcfHarnessSettingsItemComponent,
     DcfHarnessSettingsPreviewComponent,
     DcfHarnessSettingsRowsComponent,
+    HarnessInnerAriaDirective,
   ],
   templateUrl: "./list.component.html",
   styleUrl: "./list.component.scss",
@@ -91,6 +96,7 @@ export class DcfHarnessSkillsListComponent
   private readonly translate = inject(TranslateService);
   private readonly injector = inject(EnvironmentInjector);
   protected readonly rowTheme = harnessSettingsRowTheme;
+  protected readonly rowButtonClass = harnessSettingsRowButtonClass;
 
   readonly className = input("");
   readonly uid = input(`dcf-harness-skills-${generateRandomValue()}`);
@@ -125,7 +131,10 @@ export class DcfHarnessSkillsListComponent
   readonly selected = signal<ReadonlySet<string>>(new Set());
   readonly openGroups = signal<ReadonlySet<string>>(new Set());
   readonly results = signal<SkillImportResult[] | null>(null);
-  readonly modes: readonly SkillImportMode[] = ["copy", "symlink"];
+  readonly modeOptions = [
+    { value: "copy", text: "settings.skills.mode.copy" },
+    { value: "symlink", text: "settings.skills.mode.symlink" },
+  ];
 
   readonly importable = computed(() =>
     (this.scan() ?? []).flatMap((group) =>
@@ -163,8 +172,12 @@ export class DcfHarnessSkillsListComponent
       );
     });
     const refresh = toSignal(this.translate.stream("settings.skills.rescan"), { initialValue: "" });
-    // After every render, because the heading may be drawn after this list.
-    afterEveryRender(() => nameRefreshButton(this.host.nativeElement, refresh()));
+    const search = toSignal(this.translate.stream("settings.skills.searchPlaceholder"), { initialValue: "" });
+    // After every render, because the heading and the search may be drawn after this list.
+    afterEveryRender(() => {
+      nameRefreshButton(this.host.nativeElement, refresh());
+      nameSettingsSearch(this.host.nativeElement, search());
+    });
   }
 
   ngOnInit(): void {

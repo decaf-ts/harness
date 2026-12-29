@@ -101,6 +101,7 @@ describe('DcfHarnessProvidersPaneComponent', () => {
       await click('provider-menu');
       await click('provider-rename');
       await until(() => expect(find('input[name="provider-name"]')).not.toBeNull());
+      expect(find('input[name="provider-name"]')!.getAttribute('aria-label')).toBe('Display name');
       const field = find<HTMLInputElement>('input[name="provider-name"]')!;
       field.value = value;
       field.dispatchEvent(new Event('input', { bubbles: true }));

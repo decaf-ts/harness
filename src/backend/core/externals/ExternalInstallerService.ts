@@ -8,13 +8,20 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { access, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { userInfo } from "node:os";
 import { dirname, join } from "node:path";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import type { InstallErrorCode, InstallState } from "../../../shared/externals";
 import { HarnessError } from "../../../shared/errors";
 import { harnessExternalsPath } from "../config";
 import { downloadFile, fileName, InstallFailure, isHttps, isInside, unpack } from "./download";
-import { packageCommand, runPrivileged, type InstallSpawn } from "./privileged";
+import {
+  isInstallScript,
+  packageCommand,
+  runPrivileged,
+  scriptCommand,
+  type InstallSpawn,
+} from "./privileged";
 import type { ExternalInstaller, InstallPlan } from "./types";
 
 /** Written last: without it an install does not exist. */
@@ -23,6 +30,8 @@ const PACKAGE_NAME = /^[a-z0-9][a-z0-9+._-]*$/;
 
 type DownloadPlan = Extract<InstallPlan, { downloads: unknown }>;
 type PackagePlan = Extract<InstallPlan, { packages: unknown }>;
+type ScriptPlan = Extract<InstallPlan, { script: unknown }>;
+type PrivilegedPlan = PackagePlan | ScriptPlan;
 
 /** Settings of {@link ExternalInstallerService}; tests give fakes. */
 export interface ExternalInstallerOptions {
@@ -31,6 +40,10 @@ export interface ExternalInstallerOptions {
   readonly spawn?: InstallSpawn;
   readonly platform?: NodeJS.Platform;
   readonly osRelease?: () => Promise<string>;
+  /** User of the process of the server, carried by the privileged scripts; tests give a fake. */
+  readonly user?: string;
+  /** Whether the privileged process of an id belongs to root (dialog closed); tests give a fake. */
+  readonly authorized?: (pid: number) => boolean;
 }
 
 interface Job {
@@ -51,6 +64,10 @@ function refuse(reason: string): never {
 
 function check(plan: InstallPlan): void {
   if (!plan.id) refuse("no id");
+  if ("script" in plan) {
+    if (!isInstallScript(plan.script)) refuse("script");
+    return;
+  }
   if ("packages" in plan) {
     const names = [plan.packages.apt, plan.packages.dnf, plan.packages.pacman].flatMap((list) => list ?? []);
     if (!names.length) refuse("no package");
@@ -145,17 +162,19 @@ export class ExternalInstallerService extends Service implements ExternalInstall
     const entry = this.entry(id);
     if (entry.job) return { ...(entry.last as InstallState) };
     const { plan } = entry;
-    if ("packages" in plan && this.privileged) {
+    const privileged = "packages" in plan || "script" in plan;
+    if (privileged && this.privileged) {
       throw new HarnessError("Another system install is running", "InstallBusyError", 409);
     }
     const job: Job = { abort: new AbortController(), done: Promise.resolve() };
     entry.job = job;
-    entry.last =
-      "packages" in plan ? { id, state: "authorizing" } : { id, state: "downloading", progress: 0 };
+    entry.last = privileged ? { id, state: "authorizing" } : { id, state: "downloading", progress: 0 };
     const started = { ...entry.last };
-    if ("packages" in plan) this.privileged = id;
+    if (privileged) this.privileged = id;
     job.done = (
-      "packages" in plan ? this.runPackages(entry, plan, job) : this.runDownloads(entry, plan, job)
+      privileged
+        ? this.runPrivilegedPlan(entry, plan as PrivilegedPlan, job)
+        : this.runDownloads(entry, plan as DownloadPlan, job)
     ).then(() => {
       entry.job = undefined;
       return this.report(entry, args);
@@ -187,7 +206,7 @@ export class ExternalInstallerService extends Service implements ExternalInstall
   async state(id: string): Promise<InstallState> {
     const entry = this.entry(id);
     const { plan, last } = entry;
-    if (entry.job || (last && (last.state === "failed" || "packages" in plan))) {
+    if (entry.job || (last && (last.state === "failed" || !("downloads" in plan)))) {
       return { ...(last as InstallState) };
     }
     if ("downloads" in plan && (await this.installed(plan))) return { id, state: "ready" };
@@ -292,32 +311,56 @@ export class ExternalInstallerService extends Service implements ExternalInstall
     await rm(backup, { recursive: true, force: true }).catch(() => undefined);
   }
 
-  private async runPackages(entry: Entry, plan: PackagePlan, job: Job): Promise<void> {
+  private async runPrivilegedPlan(entry: Entry, plan: PrivilegedPlan, job: Job): Promise<void> {
     const { id } = plan;
     let argv: string[] | undefined;
     let running = false;
     const fail = (code: InstallErrorCode): void => {
-      entry.last = {
-        id,
-        state: "failed",
-        code,
-        ...(argv && { manualCommand: `sudo ${argv.join(" ")}` }),
-      };
+      const manual =
+        code === "no-curl"
+          ? "sudo apt-get install -y curl"
+          : argv && !("script" in plan)
+            ? `sudo ${argv.join(" ")}`
+            : undefined;
+      entry.last = { id, state: "failed", code, ...(manual ? { manualCommand: manual } : {}) };
     };
     try {
       const platform = this.options.platform ?? process.platform;
       const osRelease =
         this.options.osRelease ?? (() => readFile("/etc/os-release", "utf8").catch(() => ""));
-      argv = platform === "linux" ? packageCommand(plan.packages, await osRelease()) : undefined;
+      const release = await osRelease();
+      let user = this.options.user;
+      if (user === undefined) {
+        try {
+          user = userInfo().username;
+        } catch {
+          user = "";
+        }
+      }
+      argv =
+        platform !== "linux"
+          ? undefined
+          : "packages" in plan
+            ? packageCommand(plan.packages, release)
+            : scriptCommand(plan.script, { osRelease: release, platform, user: user ?? "" });
       if (job.abort.signal.aborted) {
         entry.last = { id, state: "absent", code: "cancelled" };
         return;
       }
       if (!argv) return fail("unsupported");
-      const run = runPrivileged(argv, this.options.spawn);
+      const run = runPrivileged(
+        argv,
+        this.options.spawn,
+        this.options.authorized ? { authorized: this.options.authorized } : {}
+      );
       running = true;
-      // The slot is free only once the process is gone: root cannot be signalled.
+      // The slot and the job are free only once the process is gone: root cannot be signalled.
       void run.closed.then(() => (this.privileged = undefined));
+      void run.authorized.then(() => {
+        if (entry.job === job && entry.last?.state === "authorizing") {
+          entry.last = { id, state: "installing" };
+        }
+      });
       job.abort.signal.addEventListener("abort", run.stop, { once: true });
       const code = await run.outcome;
       if (code === "cancelled") entry.last = { id, state: "absent", code };
@@ -331,6 +374,8 @@ export class ExternalInstallerService extends Service implements ExternalInstall
         if (verified) entry.last = { id, state: "ready" };
         else fail("verify");
       }
+      // A timed-out root command keeps its job and its place until the process closes.
+      if (running) await run.closed;
     } catch {
       fail("failed");
     } finally {

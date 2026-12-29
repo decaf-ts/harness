@@ -13,7 +13,14 @@ export type { IHarnessUsageAttributionTheme } from "./components/attribution/the
 export { DcfHarnessUsageScreensComponent } from "./components/screens/screens.component";
 export type { IHarnessUsageScreensTheme } from "./components/screens/theme";
 export { DcfHarnessUsageSummaryComponent } from "./components/summary/summary.component";
+export { UsageHeadingModel, UsageLayoutModel } from "./layout/SettingsLayoutModel";
 export type { IHarnessUsageSummaryTheme } from "./components/summary/theme";
 export { USAGE_COST_CLIENT } from "./transport/cost.client";
 export { HarnessCostClientError, createHarnessCostClient } from "./transport/cost-client";
-export type { HarnessCostClient, HarnessCostClientOptions, HarnessCostQuery } from "./transport/cost-client";
+export type {
+  HarnessCostClient,
+  HarnessCostClientOptions,
+  HarnessCostPage,
+  HarnessCostQuery,
+  HarnessCostRange,
+} from "./transport/cost-client";

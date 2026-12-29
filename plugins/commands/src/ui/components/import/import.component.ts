@@ -12,6 +12,7 @@ import {
   Dynamic,
 } from "@decaf-ts/for-angular";
 import { DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
+import { harnessSettingsRowButtonClass } from "@decaf-ts/harness-core/ui";
 import { USER_SCOPE } from "../../../shared/models/CommandForm.js";
 import type {
   CustomCommandHarness,
@@ -48,6 +49,7 @@ export class DcfHarnessCommandsImportComponent {
   /** Unique id prefix of the form controls. */
   readonly uid = input("dcf-harness-commands-import");
   protected readonly theme: IHarnessCommandsImportTheme = harnessCommandsImportTheme;
+  protected readonly rowButtonClass = harnessSettingsRowButtonClass;
   protected readonly textOf = textOf;
   protected readonly userScope = USER_SCOPE;
   protected readonly modeOptions = [

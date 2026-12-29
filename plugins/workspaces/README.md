@@ -15,13 +15,14 @@ and branch coordination live outside it.
 
 - **Workspaces page** at `/workspaces` — browse, select, and switch the
   workspaces registered to a project.
-- **Workspace settings** — the Workspace group of Settings > General. `GET /workspace-settings` answers every
+- **Workspace settings** — the Workspace group of Settings > General and, for `deleteConversations`, `autoArchive` and `archiveRetention`, the card of Settings > Archived conversations; each screen saves only the fields it draws. `GET /workspace-settings` answers every
   field; `PUT /workspace-settings` saves the fields of the body and keeps the others. An invalid field answers 400 with
   a message that starts with it. The values are one row, `harness_workspace_settings`, with no generated route; until it
   exists, the `workspace` group an earlier version kept in the harness settings is copied to it once. The one model is
   `src/shared/models/WorkspaceSettings.ts`; a new option is a field of it, and a default (`DEFAULT_WORKSPACE_SETTINGS`) and a reader in `src/shared/settings.ts`.
   `deleteConversations` (boolean, off by default) allows deleting a conversation for good; the core reads it through
   `harness-workspace-settings.conversationsDeletable()`, and an older row without it reads as off.
+  `autoArchive` (off by default) and `archiveRetention` (days as text, `"14"` by default) are the rule of the auto-archive: the core reads them through `harness-workspace-settings.autoArchivePolicy()` at each check, and nothing is deleted.
   The **Default editor** list comes from the open-in-app plugin's `/open-in-app/apps` through its client
   (`@decaf-ts/harness-open-in-app/ui/shell`); it is empty, with no error, while that plugin is off.
 
@@ -29,14 +30,15 @@ and branch coordination live outside it.
   message is open, opens a floating box: environment, conversation, cost and what other plugins give.
 - **Side menu of the Workspace** — the left part of the Workspace page (`ngx-decaf-harness-workspaces-sidebar`): the
   actions of the side menu (Home, Search, Refresh, New session and the overflow; `@decaf-ts/harness-workspaces/ui/menu`),
-  the folder selector or its name, the filter of archived rows, the search box, the Fixadas and Sessões sections, one
+  the folder selector or its name, the search box, the Fixadas and Sessões sections, one
   conversation row with its unread mark and its menu (Open in: New window and the installed applications; Pin/Unpin;
-  Mark as unread/read; Rename; Fork; Export; Archive/Unarchive; Delete while `deleteConversations` is on), the
+  Mark as unread/read; Rename; Fork; Export; Archive; Delete while `deleteConversations` is on), the
   stop-and-archive question, the rename question and the delete-for-good question, put together by
   `ngx-decaf-harness-workspaces-sessions-list` in one workspace or in all of them. The menu rows live in
   `helpers/conversation-menu.ts`, carry their keys (O, N, P, U, R, F, E, A, D) and a deleted conversation leaves the
   list at once; the state is one store for each list (`src/ui/services/session-list.store.ts`), loaded from
-  `GET /workspaces/baseline` (workspaces with activity, pins and unread marks) and `GET /sessions`. `session-marks`
+  `GET /workspaces/baseline` (workspaces with activity, pins and unread marks) and `GET /sessions/page` (the first 10,
+  "Show more" and then the scroll; archived conversations are only in the settings). `session-marks`
   re-reads the marks once for a burst of notices, `session-deleted` removes the row for good and `session-removed`
   stays an archive. A conversation that is gone goes through one path in `WorkspaceService`
   (`forgetDeletedSession`): the notice, the list's `sessionDeleted` answer and a `404` of the open conversation
@@ -102,6 +104,7 @@ See [plugin loading modes](../../workdocs/plugin-loading-modes.md) and the
 The Workspace page draws one or two panes with `DcfHarnessWorkspacesPanesComponent`; each pane has its own `DcfHarnessConversationService`, and `DcfHarnessPanesService` owns the rest:
 
 - **Address** (`split`, `splitWorkspace`): `goTo` of a pane and what opens or closes one end in one writer, which gives back its failure. `workspaceChanged` writes no address.
+- **Each chat in its pane**: with two panes the body of each pane is positioned (`relative`), so the absolutely placed chat (`[data-testid="workspace-chat"]` of `global.scss`) fills its own pane and not the whole page. The menu of a conversation has Split view at the first level with the key `S`, and again inside Open in without the key.
 - **Rest**: the pane with the focus always has its objects. The other has them while the page is on screen and has room for two; otherwise it is only its address, follows nothing and asks nothing. The component only tells whether there is room.
 - **What is not sent** is kept before a pane rests, closes, or is drawn again on the page of another workspace (`suspend`). The chat of a pane is not made again when the other opens or closes.
 - **A conversation or a workspace that is gone** goes once to the panes (`forgetSession`, `forgetWorkspace`), never to each conversation. With two, its pane closes, also at rest, and what was not sent goes to the new conversation of that workspace, with a notice.

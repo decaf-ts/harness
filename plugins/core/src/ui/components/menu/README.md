@@ -81,3 +81,81 @@ combobox with `aria-activedescendant`, which `ngx-decaf-searchbar` does not set.
 Not done, not closed: rows added by another plugin (the list is plain data, so a slot can join it later).
 
 Contract spec: `menu.component.spec.ts` (`npm run test:frontend`).
+
+## When to use it
+
+A context menu, a row menu, a small list of actions or a small selector of values, with optional
+submenus and search. The caller gives the rows; the menu draws them, places the boxes and reads the keys.
+
+## Words
+
+menu, menu de contexto, menu de linha, lista de ações, submenu, context menu, row menu, actions menu
+
+## Not for
+
+- A form field that selects one value: the library `ngx-decaf-select`.
+- The model or effort selector of the chat: the panel of `plugins/chat/src/ui/components/model-selector`.
+- A tab of the right panel: the side-panel `@panel` contract.
+
+## Example
+
+```html
+<ngx-decaf-harness-menu
+  [open]="!!menu()"
+  [point]="menu()?.point ?? null"
+  label="harness.x.menu.label"
+  [items]="items()"
+  (selectEvent)="run($event)"
+  (closeEvent)="menu.set(null)"
+/>
+```
+
+## Common mistakes
+
+- The caller owns `open`: set it back on `closeEvent`.
+- Row `id` values must be unique within the menu.
+- `closeEvent` comes before `selectEvent`: when it clears the caller's target, keep a copy of that target before the menu opens and use the copy in `selectEvent`. `actionEvent` keeps the menu open.
+- A searchable menu keeps the typed letters; do not add your own key handler in front of it.
+
+## Accessibility
+
+**Built in:** `role="menu"` (changed to `dialog` when searchable), arrow, Home, End, Enter and
+Escape keys with focus returned on close, a search field that is a combobox with
+`aria-activedescendant`, and `aria-keyshortcuts` on rows with a `key`. **You must provide:** a
+translated `label` that names the menu and, for an icon-only trigger, an accessible name on the trigger.
+
+## API
+
+<!-- api:start -->
+**Inputs**
+
+| Input | Type | Default | Required |
+| --- | --- | --- | --- |
+| `anchor` | `HTMLElement \| null` | `null` | no |
+| `beside` | `boolean` | `false` | no |
+| `className` | `string` | `""` | no |
+| `enableDarkMode` | `boolean` | `true` | no |
+| `items` | `readonly IHarnessMenuItem[]` | — | yes |
+| `label` | `string` | — | yes |
+| `labelParams` | `Readonly<Record<string, string>> \| undefined` | `undefined` | no |
+| `locale` | `string` | `""` | no |
+| `open` | `boolean` | `false` | no |
+| `panelTestId` | `string \| undefined` | `undefined` | no |
+| `point` | `IHarnessMenuPoint \| null` | `null` | no |
+| `refreshing` | `boolean` | `false` | no |
+| `searchable` | `boolean` | `false` | no |
+| `testId` | `string` | `"harness-menu"` | no |
+| `theme` | `Partial<IHarnessMenuTheme>` | — | no |
+| `uid` | `string` | `'dcf-harness-menu-${generateRandomValue()}'` | no |
+
+**Outputs**
+
+| Output | Type |
+| --- | --- |
+| `actionEvent` | `IHarnessMenuItem` |
+| `closeEvent` | `void` |
+| `localeChange` | `string` |
+| `refreshingChange` | `boolean` |
+| `selectEvent` | `IHarnessMenuItem` |
+
+<!-- api:end -->

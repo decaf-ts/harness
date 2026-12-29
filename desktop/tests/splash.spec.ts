@@ -425,15 +425,6 @@ test("card in two languages on the dark palette", async ({ browser }) => {
   expect(naturalWidth).toBeGreaterThan(0);
   expect(await readFile(path.join(distDir, "decaf.svg"))).toEqual(await readFile(sourceLogo));
 
-  // The glow dither noise ships with the page: two densities, copied to dist.
-  for (const [name, size] of [["glow-noise.png", 128], ["glow-noise@2x.png", 256]] as const) {
-    const source = await readFile(path.join(splashDir, name));
-    expect(await readFile(path.join(distDir, name))).toEqual(source);
-    const decoded = decodePng(source);
-    expect(decoded.width).toBe(size);
-    expect(decoded.height).toBe(size);
-  }
-
   // Tokens: dist tokens equal the source file, the page takes colours from
   // them, and the stylesheet carries no literal colour and no px radius.
   expect(await readFile(path.join(distDir, "tokens.css"))).toEqual(await readFile(sourceTokens));
@@ -447,9 +438,8 @@ test("card in two languages on the dark palette", async ({ browser }) => {
     expect(value).toMatch(/^border-radius:\s*(?:var\(--dcf-harness-radius-[a-z]+\)|50%)$/);
   }
 
-  // Approved look: glow of the brand token behind the brand block (still, no
-  // shadow on the logo), kit corners and borders, only the spinner in the
-  // brand colour, the bar in the primary (white) token.
+  // Approved look: kit corners and borders, only the spinner in the brand
+  // colour, the bar in the primary (white) token, no shadow on the logo.
   const look = await page.evaluate(() => {
     const token = (name: string) => {
       const probe = document.createElement("span");
@@ -472,8 +462,6 @@ test("card in two languages on the dark palette", async ({ browser }) => {
         position: computed.position,
       };
     };
-    const brand = document.querySelector(".dcf-splash-brand") as Element;
-    const glow = getComputedStyle(brand, "::before");
     const logoStyle = getComputedStyle(document.querySelector('[data-testid="logo"]') as Element);
     return {
       tokens: {
@@ -496,16 +484,6 @@ test("card in two languages on the dark palette", async ({ browser }) => {
       progress: style('[data-testid="progress"]'),
       progressFill: style('[data-testid="progress-fill"]'),
       brand: style(".dcf-splash-brand"),
-      glow: {
-        content: glow.content,
-        position: glow.position,
-        top: glow.top,
-        height: glow.height,
-        zIndex: glow.zIndex,
-        pointerEvents: glow.pointerEvents,
-        backgroundImage: glow.backgroundImage,
-        animationName: glow.animationName,
-      },
       logo: { filter: logoStyle.filter, boxShadow: logoStyle.boxShadow, textShadow: logoStyle.textShadow },
     };
   });
@@ -524,22 +502,6 @@ test("card in two languages on the dark palette", async ({ browser }) => {
   expect(look.spinner.borderTopColor).toBe(look.tokens.brand);
   expect(look.brand.position).toBe("relative");
   expect(look.brand.isolation).toBe("isolate");
-  expect(look.glow.content).toBe('""');
-  expect(look.glow.position).toBe("absolute");
-  expect(look.glow.top).toBe("-140px");
-  expect(look.glow.height).toBe("400px");
-  expect(look.glow.zIndex).toBe("-1");
-  expect(look.glow.pointerEvents).toBe("none");
-  expect(look.glow.animationName).toBe("none");
-  expect(look.glow.backgroundImage).toContain("52% 49.5% at 50% 50.5%");
-  expect(look.glow.backgroundImage).toContain("76%");
-  expect(look.glow.backgroundImage).toContain("80% 67.5% at 50% 53.5%");
-  expect(look.glow.backgroundImage).toContain("82%");
-  expect(look.glow.backgroundImage).toContain("0.16");
-  expect(look.glow.backgroundImage).toContain("0.06");
-  expect(look.glow.backgroundImage).toContain("glow-noise");
-  expect(look.glow.backgroundImage).toMatch(/glow-noise(?:@2x)?\.png/);
-  expect(look.glow.backgroundImage.match(/radial-gradient\(/g)?.length).toBe(2);
   expect(look.logo.filter).toBe("none");
   expect(look.logo.boxShadow).toBe("none");
   expect(look.logo.textShadow).toBe("none");
@@ -739,17 +701,12 @@ test("failure state and its buttons", async ({ browser }) => {
 
   await expect(page.getByTestId("status")).toHaveText(reason);
   expect(await textColor(page, '[data-testid="status"]')).toBe(await tokenColor(page, "--dcf-harness-color-text-danger"));
-  // The logo moves up in the failure state and the glow, a pseudo-element of
-  // the brand block, follows it.
+  // The logo moves up in the failure state.
   const brand = await page.evaluate(() => {
     const el = document.querySelector(".dcf-splash-brand") as Element;
-    const rect = el.getBoundingClientRect();
-    const glow = getComputedStyle(el, "::before");
-    return { y: rect.y, position: glow.position, zIndex: glow.zIndex };
+    return { y: el.getBoundingClientRect().y };
   });
   expect(brand.y).toBeLessThan(brandBefore);
-  expect(brand.position).toBe("absolute");
-  expect(brand.zIndex).toBe("-1");
   await expect(page.getByTestId("spinner")).toBeHidden();
   await expect(page.getByTestId("progress")).toBeHidden();
   await expect(page.getByTestId("log-box")).toBeVisible();

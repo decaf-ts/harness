@@ -1,0 +1,328 @@
+{
+  "date": "2026-12-24",
+  "agent": "fresh general-purpose sub-agent, told to read only SKILL.md and INDEX.md (3 tool calls)",
+  "total": 40,
+  "matches": 40,
+  "answers": [
+    {
+      "id": "p01",
+      "prompt": "A home da área financeira deve mostrar os números do mês em quadros lado a lado, sem listar linha por linha.",
+      "lang": "pt",
+      "lookalike": true,
+      "expected": "dashboard",
+      "answer": "dashboard"
+    },
+    {
+      "id": "p02",
+      "prompt": "A customer screen where profile, history and attachments sit behind headings I can switch between.",
+      "lang": "en",
+      "lookalike": true,
+      "expected": "detail-with-tabs",
+      "answer": "detail-with-tabs"
+    },
+    {
+      "id": "p03",
+      "prompt": "Enquanto os pedidos não chegam quero mostrar que está buscando, e se não vier nenhum, explicar isso ao usuário.",
+      "lang": "pt",
+      "lookalike": true,
+      "expected": "empty-and-loading-states",
+      "answer": "empty-and-loading-states"
+    },
+    {
+      "id": "p04",
+      "prompt": "Clicking \"new supplier\" should open a window over the screen where the fields are filled in and saved.",
+      "lang": "en",
+      "lookalike": true,
+      "expected": "form-in-modal",
+      "answer": "form-in-modal"
+    },
+    {
+      "id": "p05",
+      "prompt": "Quero ver os produtos cadastrados e poder restringir pelo nome antes de abrir um deles.",
+      "lang": "pt",
+      "lookalike": true,
+      "expected": "list-with-filters",
+      "answer": "list-with-filters"
+    },
+    {
+      "id": "p06",
+      "prompt": "Before wiping an account for good, ask the person to be sure and only then do it.",
+      "lang": "en",
+      "lookalike": true,
+      "expected": "confirm-destructive-action",
+      "answer": "confirm-destructive-action"
+    },
+    {
+      "id": "p07",
+      "prompt": "Preciso interromper o usuário com uma janela no centro para mostrar os termos antes de continuar.",
+      "lang": "pt",
+      "lookalike": true,
+      "expected": "ngx-decaf-modal",
+      "answer": "ngx-decaf-modal"
+    },
+    {
+      "id": "p08",
+      "prompt": "Extra options should slide in from the right edge while the page stays visible behind.",
+      "lang": "en",
+      "lookalike": true,
+      "expected": "ngx-decaf-offcanvas",
+      "answer": "ngx-decaf-offcanvas"
+    },
+    {
+      "id": "p09",
+      "prompt": "No topo do formulário precisa ficar fixo um recado amarelo dizendo que a conta vence amanhã.",
+      "lang": "pt",
+      "lookalike": true,
+      "expected": "ngx-decaf-alert",
+      "answer": "ngx-decaf-alert"
+    },
+    {
+      "id": "p10",
+      "prompt": "After saving, pop up a short message that goes away on its own.",
+      "lang": "en",
+      "lookalike": true,
+      "expected": "ngx-decaf-toast",
+      "answer": "ngx-decaf-toast"
+    },
+    {
+      "id": "p11",
+      "prompt": "Um botão de três pontinhos que abre as ações de imprimir, exportar e arquivar.",
+      "lang": "pt",
+      "lookalike": true,
+      "expected": "ngx-decaf-dropdown",
+      "answer": "ngx-decaf-dropdown"
+    },
+    {
+      "id": "p12",
+      "prompt": "Pick exactly one country from a long collapsible set of choices.",
+      "lang": "en",
+      "lookalike": true,
+      "expected": "ngx-decaf-select",
+      "answer": "ngx-decaf-select"
+    },
+    {
+      "id": "p13",
+      "prompt": "O cadastro precisa deixar marcar vários departamentos numa única caixinha que abre.",
+      "lang": "pt",
+      "lookalike": true,
+      "expected": "ngx-decaf-multi-select",
+      "answer": "ngx-decaf-multi-select"
+    },
+    {
+      "id": "p14",
+      "prompt": "Show three shipping methods with all visible and only one selectable.",
+      "lang": "en",
+      "lookalike": true,
+      "expected": "ngx-decaf-radio",
+      "answer": "ngx-decaf-radio"
+    },
+    {
+      "id": "p15",
+      "prompt": "O usuário só tem que marcar que leu e concorda com o contrato.",
+      "lang": "pt",
+      "lookalike": true,
+      "expected": "ngx-decaf-checkbox",
+      "answer": "ngx-decaf-checkbox"
+    },
+    {
+      "id": "p16",
+      "prompt": "Show orders in rows and columns, sortable and read only.",
+      "lang": "en",
+      "lookalike": true,
+      "expected": "ngx-decaf-table",
+      "answer": "ngx-decaf-table"
+    },
+    {
+      "id": "p17",
+      "prompt": "O pessoal quer corrigir quantidades direto nas linhas, como numa planilha.",
+      "lang": "pt",
+      "lookalike": true,
+      "expected": "ngx-decaf-editable-table",
+      "answer": "ngx-decaf-editable-table"
+    },
+    {
+      "id": "p18",
+      "prompt": "Inside a page I already have, switch between Summary and Details without leaving it.",
+      "lang": "en",
+      "lookalike": true,
+      "expected": "ngx-decaf-tab",
+      "answer": "ngx-decaf-tab"
+    },
+    {
+      "id": "p19",
+      "prompt": "O cliente precisa informar o dia de nascimento no cadastro.",
+      "lang": "pt",
+      "lookalike": true,
+      "expected": "ngx-decaf-date-picker",
+      "answer": "ngx-decaf-date-picker"
+    },
+    {
+      "id": "p20",
+      "prompt": "Show the whole month with the booked days marked so people can browse events.",
+      "lang": "en",
+      "lookalike": true,
+      "expected": "ngx-decaf-calendar",
+      "answer": "ngx-decaf-calendar"
+    },
+    {
+      "id": "p21",
+      "prompt": "O administrador precisa criar pares de chave e valor extras num registro.",
+      "lang": "pt",
+      "lookalike": false,
+      "expected": "ngx-decaf-add-properties",
+      "answer": "ngx-decaf-add-properties"
+    },
+    {
+      "id": "p22",
+      "prompt": "Ao lado do nome do pedido quero um selinho colorido dizendo pago ou pendente.",
+      "lang": "pt",
+      "lookalike": false,
+      "expected": "ngx-decaf-badge",
+      "answer": "ngx-decaf-badge"
+    },
+    {
+      "id": "p23",
+      "prompt": "Quero algo clicável que salve o que foi digitado.",
+      "lang": "pt",
+      "lookalike": false,
+      "expected": "ngx-decaf-button",
+      "answer": "ngx-decaf-button"
+    },
+    {
+      "id": "p24",
+      "prompt": "Quero agrupar os dados do cliente numa caixa com borda e sombra.",
+      "lang": "pt",
+      "lookalike": false,
+      "expected": "ngx-decaf-card",
+      "answer": "ngx-decaf-card"
+    },
+    {
+      "id": "p25",
+      "prompt": "Dentro da caixa do plano, um parágrafo explicando o que ele inclui.",
+      "lang": "pt",
+      "lookalike": false,
+      "expected": "ngx-decaf-card-description",
+      "answer": "ngx-decaf-card-description"
+    },
+    {
+      "id": "p26",
+      "prompt": "Na caixa de cada artigo, uma linha miúda com autor e data.",
+      "lang": "pt",
+      "lookalike": false,
+      "expected": "ngx-decaf-card-meta",
+      "answer": "ngx-decaf-card-meta"
+    },
+    {
+      "id": "p27",
+      "prompt": "Logo abaixo do nome da caixa preciso de uma segunda linha menor, como um subheading.",
+      "lang": "pt",
+      "lookalike": false,
+      "expected": "ngx-decaf-card-subtitle",
+      "answer": "ngx-decaf-card-subtitle"
+    },
+    {
+      "id": "p28",
+      "prompt": "A primeira linha dentro da caixa, que dá nome ao bloco e é lida como heading.",
+      "lang": "pt",
+      "lookalike": false,
+      "expected": "ngx-decaf-card-title",
+      "answer": "ngx-decaf-card-title"
+    },
+    {
+      "id": "p29",
+      "prompt": "Dividir a linha em um terço para o resumo e dois terços para o detalhe, controlando cada parte.",
+      "lang": "pt",
+      "lookalike": false,
+      "expected": "ngx-decaf-col",
+      "answer": "ngx-decaf-col"
+    },
+    {
+      "id": "p30",
+      "prompt": "O conteúdo da tela está colado nas bordas; quero centralizar com largura máxima.",
+      "lang": "pt",
+      "lookalike": false,
+      "expected": "ngx-decaf-container",
+      "answer": "ngx-decaf-container"
+    },
+    {
+      "id": "p45",
+      "prompt": "Show one photograph that adapts to the screen width.",
+      "lang": "en",
+      "lookalike": false,
+      "expected": "ngx-decaf-image",
+      "answer": "ngx-decaf-image"
+    },
+    {
+      "id": "p46",
+      "prompt": "A gallery of product photos arranged in rows and columns.",
+      "lang": "en",
+      "lookalike": false,
+      "expected": "ngx-decaf-image-grid",
+      "answer": "ngx-decaf-image-grid"
+    },
+    {
+      "id": "p47",
+      "prompt": "On phones the side navigation should hide and swipe in from the edge.",
+      "lang": "en",
+      "lookalike": false,
+      "expected": "ngx-decaf-imenu",
+      "answer": "ngx-decaf-imenu"
+    },
+    {
+      "id": "p48",
+      "prompt": "A plain box where someone types their nickname.",
+      "lang": "en",
+      "lookalike": false,
+      "expected": "ngx-decaf-input",
+      "answer": "ngx-decaf-input"
+    },
+    {
+      "id": "p49",
+      "prompt": "The caption above a form control, tied to it for screen readers.",
+      "lang": "en",
+      "lookalike": false,
+      "expected": "ngx-decaf-label",
+      "answer": "ngx-decaf-label"
+    },
+    {
+      "id": "p50",
+      "prompt": "Let visitors switch between Portuguese and English.",
+      "lang": "en",
+      "lookalike": false,
+      "expected": "ngx-decaf-lang-toggle-button",
+      "answer": "ngx-decaf-lang-toggle-button"
+    },
+    {
+      "id": "p51",
+      "prompt": "Arrange a model's fields in two columns and several rows automatically.",
+      "lang": "en",
+      "lookalike": false,
+      "expected": "ngx-decaf-layout",
+      "answer": "ngx-decaf-layout"
+    },
+    {
+      "id": "p52",
+      "prompt": "Clickable text that takes people to the privacy policy.",
+      "lang": "en",
+      "lookalike": false,
+      "expected": "ngx-decaf-link",
+      "answer": "ngx-decaf-link"
+    },
+    {
+      "id": "p53",
+      "prompt": "Show all my customers one below another, loading more as they page.",
+      "lang": "en",
+      "lookalike": false,
+      "expected": "ngx-decaf-list",
+      "answer": "ngx-decaf-list"
+    },
+    {
+      "id": "p54",
+      "prompt": "One entry of that stack, with a title, a second line and actions.",
+      "lang": "en",
+      "lookalike": false,
+      "expected": "ngx-decaf-list-item",
+      "answer": "ngx-decaf-list-item"
+    }
+  ]
+}

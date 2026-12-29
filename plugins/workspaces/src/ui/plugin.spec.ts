@@ -158,4 +158,23 @@ describe("WorkspacesPlugin", () => {
     expect([plugin.settings, plugin.layout]).toEqual([undefined, undefined]);
     expect(getPluginContributions(WorkspacesPlugin, "panel")).toEqual([]);
   });
+
+  it("keeps the old close-pane keys and a browser-free key for a new conversation", () => {
+    const shortcuts = new Map(
+      new WorkspacesPlugin().shortcuts.map((entry) => [entry.id, entry as { defaults?: Record<string, unknown> }])
+    );
+    expect(shortcuts.get("workspace.closePane")?.defaults).toMatchObject({
+      "web:windows": { code: "KeyW", modifiers: ["primary", "alt"] },
+      "web:linux": { code: "KeyW", modifiers: ["primary", "alt"] },
+      "desktop:windows": { code: "KeyW", modifiers: ["primary", "alt"] },
+      "desktop:linux": { code: "KeyW", modifiers: ["primary", "alt"] },
+      "web:macos": { code: "KeyW", modifiers: ["primary", "control"] },
+      "desktop:macos": { code: "KeyW", modifiers: ["primary", "control"] },
+    });
+    expect(shortcuts.get("workspace.newConversation")?.defaults).toMatchObject({
+      "web:windows": { code: "KeyN", modifiers: ["primary", "alt"] },
+      "web:linux": { code: "KeyN", modifiers: ["primary", "alt"] },
+      "web:macos": { code: "KeyN", modifiers: ["primary", "alt"] },
+    });
+  });
 });

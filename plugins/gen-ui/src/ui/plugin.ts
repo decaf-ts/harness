@@ -10,6 +10,7 @@ import pt from "./i18n/pt.json";
 /** The genui settings section. */
 export class GenuiPlugin extends HarnessPlugin {
   readonly id = "genui";
+  override readonly settingsGroup = "tools";
   override readonly settings = GenuiSettings;
   override readonly texts = { en, pt };
 

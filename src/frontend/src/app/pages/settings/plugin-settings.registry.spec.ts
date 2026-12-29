@@ -8,6 +8,7 @@ import { WebhookSettingsForm } from '@decaf-ts/harness-webhook/ui';
 import type { HarnessApiClient, HarnessSettingsSection } from '../../services/harness-api.client';
 import { PLUGIN_SETTINGS, findPluginSettings, settingsEntries } from './plugin-settings.registry';
 import { workspaceSettingsValues } from '@decaf-ts/harness-workspaces/ui';
+import { ARCHIVED_SETTINGS_FIELDS } from '../../../../../../plugins/workspaces/src/ui/helpers/settings-section';
 import { getEditorOptions, setEditorOptions } from '../../../../../../plugins/workspaces/src/shared/models/WorkspaceSettings';
 import { generalSettingsValues } from '@decaf-ts/harness-core/ui';
 import { HARNESS_PLUGINS } from '../../plugins/plugins.generated';
@@ -118,6 +119,20 @@ describe('workspace settings block', () => {
     expect([init.method, url, init.body]).toEqual(['PUT', 'http://x/providers/default', '{"provider":"p","model":"m"}']);
   });
 
+  it('neither draws nor saves what Archived conversations keeps, and every field has one screen', async () => {
+    const block = findPluginSettings('general')!.tabs![0].blocks![0];
+    const saveWorkspace = vi.fn(async () => undefined);
+    // Opened before the switch was turned on in the other screen.
+    await block.save!({} as never, { ...workspaceSettingsValues(), deleteConversations: false }, { saveWorkspace } as never);
+    expect(Object.keys(saveWorkspace.mock.calls[0][0 as never])).toEqual([
+      'defaultEditor', 'sidebarCollapse', 'sidebarActions', 'workFolder', 'turnRailThreshold',
+    ]);
+    const drawn = [...block.fields!, ...ARCHIVED_SETTINGS_FIELDS];
+    const model = new (block.model!)() as unknown as Record<string, unknown>;
+    const stored = Object.keys(model).filter((field) => !['id', 'updatedAt'].includes(field) && !field.startsWith('approvalPin'));
+    expect([...drawn].sort()).toEqual(stored.sort());
+  });
+
   it('offers the editors of this computer', async () => {
     setEditorOptions([]);
     (globalThis as Record<string, unknown>)['HARNESS_API_TOKEN'] = 'tok';
@@ -220,7 +235,7 @@ describe('settings menu', () => {
     expect(findPluginSettings('terminal', settingsEntries([]))).toBeUndefined();
     // Unknown to the application, drawn as a layout, or still written by hand: no second or broken entry.
     const others = ['unknown', 'providers', 'hooks'].map((pluginId) => ({ ...TERMINAL, pluginId }));
-    expect(settingsEntries(others)).toEqual(PLUGIN_SETTINGS);
+    expect(settingsEntries(others)).toEqual(settingsEntries([]));
   });
 
   it('adds no section for the plugins that only brought screens in', () => {
@@ -230,24 +245,38 @@ describe('settings menu', () => {
     expect(plugins.filter(({ settings, layout, panels, providers }) =>
       Boolean(settings) || Boolean(layout) || panels.length > 0 || providers.length > 0)).toEqual([]);
     const entries = settingsEntries([]);
-    expect(entries.map(({ key }) => key).filter((key) => screenOnly.includes(key))).toEqual([]);
+    expect(entries.filter(({ plugin }) => plugin && screenOnly.includes(plugin)).map(({ key }) => key)).toEqual([]);
     // A plugin with no settings model or layout shows no section, even if the catalogue names it.
     const listed = screenOnly.map((pluginId) => ({ ...TERMINAL, pluginId, id: `${pluginId}.settings`, title: pluginId }));
     expect(settingsEntries(listed)).toEqual(entries);
   });
 
-  it('keeps each plugin section in its place', () => {
-    const browser = { ...TERMINAL, pluginId: 'browser', id: 'browser.settings', title: 'Browser', order: 5 };
-    const git = { ...TERMINAL, pluginId: 'git', id: 'git.settings', title: 'Git', order: 10 };
-    const [genui, memory, modlens] = ['genui', 'memory', 'modlens'].map((pluginId, index) => (
-      { ...TERMINAL, pluginId, id: `${pluginId}.settings`, order: 6 + index }
-    ));
-    const workflow = { ...TERMINAL, pluginId: 'workflow', id: 'workflow.preferences', title: 'Workflow', order: 100 };
-    const entries = settingsEntries([browser, genui, memory, modlens, git, TERMINAL, workflow]);
-    expect(entries.find(({ key }) => key === 'git')).toMatchObject({ plugin: 'git', label: 'Git', model: GitSettings });
+  it('keeps each plugin section in its group and order', () => {
+    const browser = { ...TERMINAL, pluginId: 'browser', id: 'browser.settings', title: 'Browser', order: 10 };
+    const git = { ...TERMINAL, pluginId: 'git', id: 'git.settings', title: 'Git', order: 30 };
+    const [genui, memory, modlens] = ['genui', 'memory', 'modlens'].map((pluginId) => {
+      const order: Record<string, number> = { genui: 40, memory: 60, modlens: 80 };
+      return { ...TERMINAL, pluginId, id: `${pluginId}.settings`, order: order[pluginId] };
+    });
+    const workflow = { ...TERMINAL, pluginId: 'workflow', id: 'workflow.preferences', title: 'Workflow', order: 70 };
+    const terminal = { ...TERMINAL, order: 20 };
+    const entries = settingsEntries([browser, genui, memory, modlens, git, terminal, workflow]);
+    expect(entries.find(({ key }) => key === 'git')).toMatchObject({ plugin: 'git', label: 'Git', model: GitSettings, group: 'tools' });
     expect(entries.map(({ key }) => key)).toEqual([
-      'general', 'hooks', 'skills', 'commands', 'providers', 'agents', 'voice', 'remote', 'browser', 'genui',
-      'memory', 'modlens', 'git', 'terminal', 'workflow',
+      'general', 'shortcuts', 'voice', 'remote',
+      'providers', 'agents', 'skills', 'commands', 'hooks', 'memory', 'workflow', 'modlens',
+      'browser', 'terminal', 'git', 'genui',
+      'usage', 'projects', 'worktrees', 'archived',
     ]);
+  });
+
+  it('puts each section in the group of its plugin and a section with no plugin in tools', () => {
+    const git = { ...TERMINAL, pluginId: 'git', id: 'git.settings', title: 'Git', order: 30 };
+    const entries = settingsEntries([git]);
+    expect(entries.find(({ key }) => key === 'general')?.group).toBe('basics');
+    expect(entries.find(({ key }) => key === 'providers')?.group).toBe('agents');
+    expect(entries.find(({ key }) => key === 'git')?.group).toBe('tools');
+    expect(entries.find(({ key }) => key === 'voice')?.group).toBe('basics');
+    expect(entries.find(({ key }) => key === 'usage')).toMatchObject({ plugin: 'usage', group: 'data', order: 10 });
   });
 });

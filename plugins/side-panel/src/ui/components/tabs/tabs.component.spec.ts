@@ -392,6 +392,135 @@ describe('DcfHarnessSidePanelTabsComponent external requests', () => {
     fixture.destroy();
   });
 
+  it('opens a file beside the tree and never over a pane below it', async () => {
+    configure();
+    disposeExtraEntries.push(registerRightPanelEntry(entry()));
+    Element.prototype.scrollIntoView ??= () => undefined;
+    const fixture = mount();
+    const strips = () =>
+      Array.from(element(fixture).querySelectorAll('[role="tablist"]')).map((strip) =>
+        Array.from(strip.querySelectorAll('[role="tab"] span.truncate')).map((tab) => tab.textContent?.trim())
+      );
+    const open = (key: string, side?: 'right' | 'down') => {
+      requestRightPanelEntry(SKILL_SOURCE_ID, { name: key }, { key, title: key, side });
+      TestBed.tick();
+      fixture.detectChanges();
+    };
+    open('tree');
+    open('terminal', 'down');
+    expect(strips()).toEqual([['tree'], ['terminal']]);
+    // The tree pane takes the focus again, as a click on its tab does.
+    Array.from(element(fixture).querySelectorAll<HTMLElement>('[role="tab"]'))
+      .find((tab) => tab.textContent?.trim() === 'tree')
+      ?.click();
+    fixture.detectChanges();
+    open('a.ts', 'right');
+    expect(strips()).toEqual([['tree'], ['a.ts'], ['terminal']]);
+    fixture.destroy();
+  });
+
+  it('a side request with a minWidth opens beside the tree when the final width is 560 px or more, and stays a tab under it', async () => {
+    configure();
+    disposeExtraEntries.push(registerRightPanelEntry(entry()));
+    Element.prototype.scrollIntoView ??= () => undefined;
+    const fixture = mount();
+    const store = TestBed.inject(DcfHarnessSidePanelStateService);
+    const strips = () =>
+      Array.from(element(fixture).querySelectorAll('[role="tablist"]')).map((strip) =>
+        Array.from(strip.querySelectorAll('[role="tab"] span.truncate')).map((tab) => tab.textContent?.trim())
+      );
+    // The browser is still animating the column: the measured width is not the final one the shell gave.
+    let measured = 200;
+    Object.defineProperty(element(fixture), 'getBoundingClientRect', {
+      configurable: true,
+      value: () => ({ width: measured } as DOMRect),
+    });
+    store.panelWidth.set(640);
+    requestRightPanelEntry(SKILL_SOURCE_ID, {}, { key: 'tree', title: 'tree' });
+    TestBed.tick();
+    fixture.detectChanges();
+    requestRightPanelEntry(SKILL_SOURCE_ID, { name: 'a' }, { key: 'a.ts', title: 'a.ts', side: 'right', minWidth: 640 });
+    TestBed.tick();
+    fixture.detectChanges();
+    fixture.detectChanges();
+    expect(strips()).toEqual([['tree'], ['a.ts']]);
+
+    // The final width is under 560 even though the measured one is far above it.
+    measured = 900;
+    store.panelWidth.set(500);
+    requestRightPanelEntry(SKILL_SOURCE_ID, { name: 'b' }, { key: 'b.ts', title: 'b.ts', side: 'right', minWidth: 640 });
+    TestBed.tick();
+    fixture.detectChanges();
+    fixture.detectChanges();
+    expect(strips()).toEqual([['tree'], ['a.ts', 'b.ts']]);
+    fixture.destroy();
+  });
+
+  it('moves a file already open in the pane of the tree to the side when side is asked', async () => {
+    configure();
+    disposeExtraEntries.push(registerRightPanelEntry(entry()));
+    Element.prototype.scrollIntoView ??= () => undefined;
+    const fixture = mount();
+    const store = TestBed.inject(DcfHarnessSidePanelStateService);
+    const strips = () =>
+      Array.from(element(fixture).querySelectorAll('[role="tablist"]')).map((strip) =>
+        Array.from(strip.querySelectorAll('[role="tab"] span.truncate')).map((tab) => tab.textContent?.trim())
+      );
+    store.panelWidth.set(500);
+    requestRightPanelEntry(SKILL_SOURCE_ID, {}, { key: 'tree', title: 'tree' });
+    TestBed.tick();
+    fixture.detectChanges();
+    requestRightPanelEntry(SKILL_SOURCE_ID, { name: 'a' }, { key: 'a.ts', title: 'a.ts', side: 'right', minWidth: 640 });
+    TestBed.tick();
+    fixture.detectChanges();
+    fixture.detectChanges();
+    expect(strips()).toEqual([['tree', 'a.ts']]);
+
+    store.panelWidth.set(640);
+    requestRightPanelEntry(SKILL_SOURCE_ID, { name: 'a' }, { key: 'a.ts', title: 'a.ts', side: 'right', minWidth: 640 });
+    TestBed.tick();
+    fixture.detectChanges();
+    fixture.detectChanges();
+    expect(strips()).toEqual([['tree'], ['a.ts']]);
+    expect(element(fixture).querySelectorAll('[data-testid="harness-right-panel-tab"]')).toHaveLength(2);
+    fixture.destroy();
+  });
+
+  it('shows a file already open in its own pane again without moving it into the pane of the tree', async () => {
+    configure();
+    disposeExtraEntries.push(registerRightPanelEntry(entry()));
+    Element.prototype.scrollIntoView ??= () => undefined;
+    const fixture = mount();
+    const store = TestBed.inject(DcfHarnessSidePanelStateService);
+    const strips = () =>
+      Array.from(element(fixture).querySelectorAll('[role="tablist"]')).map((strip) =>
+        Array.from(strip.querySelectorAll('[role="tab"] span.truncate')).map((tab) => tab.textContent?.trim())
+      );
+    store.panelWidth.set(640);
+    requestRightPanelEntry(SKILL_SOURCE_ID, {}, { key: 'tree', title: 'tree' });
+    TestBed.tick();
+    fixture.detectChanges();
+    requestRightPanelEntry(SKILL_SOURCE_ID, { name: 'a' }, { key: 'a.ts', title: 'a.ts', side: 'right', minWidth: 640 });
+    TestBed.tick();
+    fixture.detectChanges();
+    fixture.detectChanges();
+    requestRightPanelEntry(SKILL_SOURCE_ID, { name: 'b' }, { key: 'b.ts', title: 'b.ts' });
+    TestBed.tick();
+    fixture.detectChanges();
+    expect(strips()).toEqual([['tree'], ['a.ts', 'b.ts']]);
+    // A click on the tree tab makes the pane of the tree the active one again.
+    Array.from(element(fixture).querySelectorAll<HTMLElement>('[role="tab"]'))
+      .find((tab) => tab.textContent?.trim() === 'tree')
+      ?.click();
+    fixture.detectChanges();
+    requestRightPanelEntry(SKILL_SOURCE_ID, { name: 'a' }, { key: 'a.ts', title: 'a.ts', side: 'right', minWidth: 640 });
+    TestBed.tick();
+    fixture.detectChanges();
+    fixture.detectChanges();
+    expect(strips()).toEqual([['tree'], ['a.ts', 'b.ts']]);
+    fixture.destroy();
+  });
+
   it('splits the pane where a tab is dropped', () => {
     Element.prototype.scrollIntoView ??= () => undefined;
     configure();

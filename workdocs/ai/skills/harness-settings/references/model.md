@@ -56,6 +56,7 @@ export class BrowserSettings extends Model {
 | Defaults | one constant (`DEFAULT_BROWSER_SETTINGS`), applied with `super(data); Object.assign(this, DEFAULT_X);`; whoever fills an empty form reads it. No default repeated in a field, handler or service. `super({ ...DEFAULT_X, ...data })` does not work: `Model` ignores it |
 | Switch | `switcher: true` |
 | Select | every one goes through `parseSelectOptions` (`@decaf-ts/harness-plugin-sdk/utils`): each option has a text, none repeats, a blank value is `default`. The settings item applies it; call it to label values, add the default entry or keep a stored value (`stored`) |
+| Field that depends on a switch | `enabledBy: "<switch>"` in its `@uielement`: disabled, with its value, while the switch is off (`archiveRetention` of `WorkspaceSettings`) |
 | Labels | translation keys, or literal text |
 | Stored only | no `@uielement` (`surfaceEnabled` of the terminal). Read only on screen: `readonly: true` |
 | `enabled` | reserved: it is the switch of the plugin itself. A setting that turns something on takes another name (`ingress`) |

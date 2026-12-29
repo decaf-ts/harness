@@ -84,6 +84,15 @@ private repo(): ModelService<SessionQuotes> {
   path relative to the checkout, never a name made at each start: what was saved would not be found after a restart. Tests set
   both variables to a temporary folder.
 
+## A list that grows is read by page
+
+- Rows made by use (conversations, calls, events) are asked by page; rows made by hand, and files of the disk, are read whole.
+- `Repository.forModel(X).override({ forcePrepareSimpleQueries: false, forcePrepareComplexQueries: false })`, then `.select().where(...).orderBy("updatedAt", OrderDirection.DSC).thenBy("<key>", OrderDirection.ASC).paginate(limit)`; `pager.page(n)` gives the rows and `pager.count` the total. Example: `archivedPage` in `src/backend/server/services/SessionsApiService.ts`.
+- `PagingError` is a page after the last one: answer no rows and the total.
+- A `Date` can be ordered: `HarnessFilesystemAdapter` makes it a `Date` again when it reads the file. A test proves it with a restart.
+- A search is `regexp` with the text of the person escaped, each letter in both cases: the query takes no flags.
+- Check `page` and `limit`, with a highest `limit`.
+
 ## Smells
 
 | Signal | Fix |

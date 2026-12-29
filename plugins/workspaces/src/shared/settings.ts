@@ -18,6 +18,8 @@ export const DEFAULT_WORKSPACE_SETTINGS: Readonly<Omit<WorkspaceSettings, keyof 
   workFolder: "workdocs/ai",
   turnRailThreshold: 5,
   deleteConversations: false,
+  autoArchive: false,
+  archiveRetention: "14",
   approvalPinHash: "",
   approvalPinEnabled: false,
   approvalPinLength: 4,
@@ -25,6 +27,9 @@ export const DEFAULT_WORKSPACE_SETTINGS: Readonly<Omit<WorkspaceSettings, keyof 
 
 /** Shortest and longest PIN the user can choose. */
 export const APPROVAL_PIN_LENGTHS = [4, 5, 6, 7, 8] as const;
+
+/** Days without activity after which the auto-archive may archive a conversation. Text: a select of the library takes no number. */
+export const ARCHIVE_RETENTION_DAYS = ["7", "14", "30", "60", "90"] as const;
 
 /** Values the route answers and the screens read; the id, the default model and the timestamp are not. */
 export type WorkspaceSettingsValues = Pick<
@@ -34,6 +39,8 @@ export type WorkspaceSettingsValues = Pick<
   | "workFolder"
   | "turnRailThreshold"
   | "deleteConversations"
+  | "autoArchive"
+  | "archiveRetention"
   | "approvalPinLength"
 > & {
   /** Application id opened by the Workspace "Open with" button, or `null`. */
@@ -118,14 +125,13 @@ function normalizeDefaultEditor(value: unknown): string | null {
   return value;
 }
 
-function normalizeDeleteConversations(value: unknown): boolean {
-  if (value === undefined || value === null) {
-    return DEFAULT_WORKSPACE_SETTINGS.deleteConversations;
-  }
-  if (typeof value !== "boolean") {
-    throw validationError("deleteConversations must be true or false");
-  }
-  return value;
+/** A switch: its default when empty, and nothing but true or false otherwise. */
+function normalizeSwitch(field: "deleteConversations" | "autoArchive"): (value: unknown) => boolean {
+  return (value) => {
+    if (value === undefined || value === null) return DEFAULT_WORKSPACE_SETTINGS[field];
+    if (typeof value !== "boolean") throw validationError(`${field} must be true or false`);
+    return value;
+  };
 }
 
 /**
@@ -139,7 +145,9 @@ const READERS: {
   sidebarActions: (value) => oneOf(value, SIDEBAR_ACTIONS_MODES, "sidebarActions", DEFAULT_WORKSPACE_SETTINGS.sidebarActions, validationError),
   workFolder: normalizeWorkFolder,
   turnRailThreshold: normalizeTurnRailThreshold,
-  deleteConversations: normalizeDeleteConversations,
+  deleteConversations: normalizeSwitch("deleteConversations"),
+  autoArchive: normalizeSwitch("autoArchive"),
+  archiveRetention: (value) => oneOf(value, ARCHIVE_RETENTION_DAYS, "archiveRetention", DEFAULT_WORKSPACE_SETTINGS.archiveRetention, validationError),
   defaultEditor: normalizeDefaultEditor,
   approvalPinLength: normalizeApprovalPinLength,
 };

@@ -10,6 +10,7 @@
  * `minmax(--rs-center-min, 1fr)` (center column), `--rs-dock-right` (right sidebar docked right);
  * rows `--rs-dock-top`, top, an empty one, main, bottom, `--rs-dock-bottom`, `--rs-footer`.
  */
+import { shellResizeBorder } from '@decaf-ts/harness-core/ui/common';
 
 /**
  * @description Tailwind class slots rendered by the root shell.
@@ -18,6 +19,9 @@
  * @property {string} menuMainInset - Inline inset of that column in the open menu and the drawer, as the library insets its
  * own items; the rail has none.
  * @property {string} menuTop - Box of the part above the item list, apart from the first item.
+ * @property {string} sidebarHandle - Fixed box of the side-menu resize handle, inside the menu and ending on its edge, at
+ * the layer of the other handles of the shell so it stays under the lists and windows that are open. Its own border lies
+ * over the line of the menu and is seen only while the handle is hovered, focused or dragged (`shellResizeBorder`).
  * @property {string} backdrop - Narrow drawer dismiss layer.
  * @property {string} expandSidebarButton - Logo button, without a box, shown while the collapsed sidebar is hidden.
  * @property {string} expandSidebarFloating - Cell of that button on a page without a top bar: alone at the top-left corner.
@@ -30,6 +34,7 @@ export interface IRootShellTheme {
   readonly menuMain: string;
   readonly menuMainInset: string;
   readonly menuTop: string;
+  readonly sidebarHandle: string;
   readonly backdrop: string;
   readonly expandSidebarButton: string;
   readonly expandSidebarFloating: string;
@@ -46,9 +51,10 @@ export interface IRootShellTheme {
  */
 export const rootShellTheme = {
   root: 'relative grid h-full min-w-0 overflow-hidden bg-[var(--dcf-harness-bg)] text-[var(--dcf-harness-fg)] [grid-template-columns:var(--rs-dock-left,0px)_minmax(var(--rs-center-min,0px),1fr)_var(--rs-dock-right,0px)] [grid-template-rows:var(--rs-dock-top,0px)_auto_auto_minmax(0,1fr)_auto_var(--rs-dock-bottom,0px)_var(--rs-footer,0px)] transition-[grid-template-columns] duration-300 ease-in-out has-[[role=separator]:active]:transition-none',
-  menuMain: 'flex h-full min-h-0 w-full flex-col gap-3',
+  menuMain: 'relative flex h-full min-h-0 w-full flex-col gap-3',
   menuMainInset: 'px-2',
   menuTop: 'mb-3 w-full',
+  sidebarHandle: `fixed inset-y-0 z-10 w-2 border-r border-transparent ${shellResizeBorder}`,
   backdrop: 'fixed inset-0 z-[999] bg-[var(--dcf-harness-alias-surface-scrim)]',
   expandSidebarButton:
     'inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',

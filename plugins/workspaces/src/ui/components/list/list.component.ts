@@ -2,9 +2,10 @@
  * @module harness-workspaces/ui/components/list
  * @description Harness workspace sessions list (`ngx-decaf-harness-workspaces-sessions-list`).
  * @summary Reusable sessions list with two modes: scoped when `workspaceId` is set (one
- * workspace header, Fixadas/Sessões sections, local title filter) and all-workspaces when it is
+ * workspace header, Fixadas/Sessões sections, search by title) and all-workspaces when it is
  * null (one foldable group per workspace in host order plus an ungrouped bucket). In scoped mode a header button
- * changes the Sessions section for the view a plugin registered (`workspace.sidebar.view`, the file tree) and back.
+ * changes the Sessions section for the view a plugin registered (`workspace.sidebar.view`, the file tree) and back;
+ * in tree mode the scoped branch draws only that view, and its close goes back to Sessions focusing the toggle.
  * The state and
  * the actions live in {@link DcfHarnessWorkspacesListStore}, one instance for each list (given in
  * `providers`); the component keeps its inputs, its outputs and what needs the host element: the
@@ -25,6 +26,7 @@ import {
   input,
   model,
   output,
+  signal,
   untracked,
 } from "@angular/core";
 import {
@@ -41,7 +43,7 @@ import {
   generateRandomValue,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
-import { isPluginActive } from "@decaf-ts/harness-core/ui/common";
+import { componentFailed, componentOf, isPluginActive } from "@decaf-ts/harness-core/ui/common";
 import {
   DcfHarnessWorkspacesListStore,
 } from "../../services/session-list.store";
@@ -65,7 +67,7 @@ import type { IHarnessWorkspacesListTheme } from "./theme";
  * @summary Reusable sessions list supporting a scoped single-workspace mode and an
  * all-workspaces grouped mode. The store ({@link DcfHarnessWorkspacesListStore}) self-loads
  * workspaces and sessions through {@link HarnessUiApi}, exposes search, refresh, section/group
- * fold and 5-row collapse, and emits the host actions through the outputs of this component. No
+ * fold and "Show more", and emits the host actions through the outputs of this component. No
  * router usage inside the component.
  * @class DcfHarnessWorkspacesListComponent
  * @category Harness UI
@@ -132,7 +134,7 @@ export class DcfHarnessWorkspacesListComponent implements IDecafComponent {
   readonly showOrchestration = input(false);
   /** Whether the scoped header renders its search, refresh and new-session actions. */
   readonly headerActions = input(true);
-  /** Cap of local search results. */
+  /** Most results a search shows. */
   readonly searchResultLimit = input(50);
 
   /** Emitted when a session row or search result is selected. */
@@ -162,7 +164,7 @@ export class DcfHarnessWorkspacesListComponent implements IDecafComponent {
 
   /** Registered workspaces loaded from the API. */
   readonly workspaces = this.store.workspaces;
-  /** Session summaries loaded from the API. */
+  /** The conversations read, never all there are. */
   readonly sessions = this.store.sessions;
   /** Whether the initial or refresh load is in flight. */
   readonly loading = this.store.loading;
@@ -170,7 +172,7 @@ export class DcfHarnessWorkspacesListComponent implements IDecafComponent {
   readonly error = this.store.error;
   /** Derived workspace groups/sections. */
   readonly groups = this.store.groups;
-  /** Every visible row across all groups (search source). */
+  /** Every visible row across all groups. */
   readonly allRows = this.store.allRows;
   /** Archived session ids known to this tab, seeded from the descriptors and updated by archives. */
   readonly archivedSessionIds = this.store.archivedSessionIds;
@@ -188,6 +190,14 @@ export class DcfHarnessWorkspacesListComponent implements IDecafComponent {
   });
   /** That view while it is the chosen one. */
   protected readonly shownView = computed(() => (this.store.sidebarView() === "files" ? this.viewEntry() : null));
+  /** Whether the tree really takes the place of the sessions: chosen, not searching, loaded and not failed. */
+  protected readonly treeDrawn = computed(() => {
+    const entry = this.shownView();
+    if (!entry || this.store.searching()) return false;
+    return !!componentOf(entry) && !componentFailed(entry);
+  });
+  /** Sequence asking the tree to open its search field; only the toggle button raises it. */
+  protected readonly viewFocus = signal<number | null>(null);
 
   /** Root theme classes joined with caller classes. */
   readonly elementClass = computed(() =>
@@ -230,6 +240,14 @@ export class DcfHarnessWorkspacesListComponent implements IDecafComponent {
     });
     this.store.setRowNeighbor((sessionId) => this.rowNeighbor(sessionId));
     effect(() => {
+      if (!this.treeDrawn() || this.viewFocus() === null) return;
+      untracked(() => {
+        afterNextRender(() => this.viewFocus.set(null), {
+          injector: this.injector,
+        });
+      });
+    });
+    effect(() => {
       const request = this.store.rowFocus();
       if (!request) return;
       untracked(() => {
@@ -254,6 +272,36 @@ export class DcfHarnessWorkspacesListComponent implements IDecafComponent {
   }
 
   /**
+   * Changes the Sessions section for the registered view and back; showing the tree raises its search focus request,
+   * cleared once the tree is drawn so another workspace does not take the focus to its search.
+   * @return {void}
+   * @method
+   */
+  protected handleToggleView(): void {
+    this.store.toggleSidebarView();
+    if (this.shownView()) {
+      this.viewFocus.update((value) => (value ?? 0) + 1);
+    }
+  }
+
+  /**
+   * Leaves the other view for the sessions when it asks to close; the toggle button takes the focus.
+   * @return {void}
+   * @method
+   */
+  handleCloseView(): void {
+    this.store.toggleSidebarView();
+    afterNextRender(
+      () => {
+        this.host.nativeElement
+          .querySelector<HTMLElement>('[data-testid="sessions-list-view-toggle"] button')
+          ?.focus();
+      },
+      { injector: this.injector }
+    );
+  }
+
+  /**
    * @description Reload workspaces and sessions from the API.
    * @summary Emits `refreshDone` when the reload completes (success or failure).
    * @return {void}
@@ -264,27 +312,37 @@ export class DcfHarnessWorkspacesListComponent implements IDecafComponent {
   }
 
   /**
-   * @description Expand the inline search box and focus its input.
+   * @description Expand the inline search box and focus its input, leaving the tree view first.
    * @return {void}
    * @method
    */
   focusSearch(): void {
+    this.leaveTreeForSearch();
     this.store.searchExpanded.set(true);
     this.focusSearchInput();
   }
 
   /**
    * @description Toggle the inline search box; collapsing clears the query.
+   * @summary From the tree it leaves the tree first and opens the box with the focus, even when a search box
+   * hidden behind the tree was still expanded.
    * @return {void}
    * @method
    */
   handleToggleSearch(): void {
-    if (this.store.searchExpanded()) {
+    const fromTree = !!this.shownView();
+    this.leaveTreeForSearch();
+    if (!fromTree && this.store.searchExpanded()) {
       this.store.closeSearch();
       return;
     }
     this.store.searchExpanded.set(true);
     this.focusSearchInput();
+  }
+
+  /** Closes the tree view before the search box opens, so its header and field are drawn. */
+  private leaveTreeForSearch(): void {
+    if (this.shownView()) this.store.toggleSidebarView();
   }
 
   /**
@@ -298,16 +356,6 @@ export class DcfHarnessWorkspacesListComponent implements IDecafComponent {
    */
   handleArchiveSession(row: IHarnessSessionRow): void {
     this.store.handleArchiveSession(row);
-  }
-
-  /**
-   * @description Restore an archived session from its row menu or search result.
-   * @param {IHarnessSessionRow} row - the archived row to restore.
-   * @return {void}
-   * @method
-   */
-  handleUnarchiveSession(row: IHarnessSessionRow): void {
-    this.store.handleUnarchiveSession(row);
   }
 
   /**

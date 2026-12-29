@@ -6,18 +6,12 @@
       [unstyled]="true"
       [class]="theme.rowButtonHost"
       [className]="
-        row.archived
-          ? theme.searchResultArchived
-          : row.sessionId === store.activeSessionId()
-            ? theme.searchResultSelected
-            : theme.searchResultRow
+        row.sessionId === store.activeSessionId() ? theme.searchResultSelected : theme.searchResultRow
       "
       [harnessInnerAria]="{
         role: 'listitem',
-        'aria-current': !row.archived && row.sessionId === store.activeSessionId() ? 'true' : null,
-        'aria-description': row.archived ? ('harness.sessionsList.session.archivedNotOpenable' | translate) : null,
+        'aria-current': row.sessionId === store.activeSessionId() ? 'true' : null,
       }"
-      [attr.data-archived]="row.archived ? 'true' : null"
       [attr.data-testid]="'sessions-list-search-result-' + row.sessionId"
       (clickEvent)="store.handleSelectSession(row, $event)"
     >
@@ -30,20 +24,6 @@
         <span [class]="theme.searchResultMeta">{{ row.workspaceTitle }}</span>
       }
     </ngx-decaf-button>
-    @if (row.archived) {
-      <span [class]="theme.rowActions">
-        <ngx-decaf-button
-          type="button"
-          [unstyled]="true"
-          [className]="theme.iconButtonCompact"
-          [ariaLabel]="'harness.sessionsList.session.unarchive' | translate"
-          [attr.data-testid]="'sessions-list-search-unarchive-' + row.sessionId"
-          (clickEvent)="store.handleUnarchiveSession(row)"
-        >
-          <ngx-decaf-icon name="archive-restore" [size]="14" aria-hidden="true" />
-        </ngx-decaf-button>
-      </span>
-    }
   </div>
 } @else {
   <div
@@ -55,21 +35,15 @@
       [unstyled]="true"
       [class]="theme.rowButtonHost"
       [className]="
-        row.archived
-          ? theme.sessionRowArchived
-          : row.sessionId === store.activeSessionId()
-            ? theme.sessionRowSelected
-            : theme.sessionRow
+        row.sessionId === store.activeSessionId() ? theme.sessionRowSelected : theme.sessionRow
       "
       [harnessInnerAria]="{
         role: 'listitem',
         'aria-level': '' + (row.depth + 1),
-        'aria-current': !row.archived && row.sessionId === store.activeSessionId() ? 'true' : null,
-        'aria-description': row.archived ? ('harness.sessionsList.session.archivedNotOpenable' | translate) : null,
+        'aria-current': row.sessionId === store.activeSessionId() ? 'true' : null,
       }"
       [ngStyle]="{ 'padding-inline-start': store.rowIndent(row) + 'px' }"
       [attr.data-depth]="row.depth"
-      [attr.data-archived]="row.archived ? 'true' : null"
       [attr.data-testid]="'sessions-list-session-' + row.sessionId"
       (clickEvent)="store.handleSelectSession(row, $event)"
     >
@@ -122,17 +96,15 @@
 
 <ng-template #statusSlot let-row>
   <span [class]="theme.sessionStatusSlot">
-    @if (!row.archived) {
-      @if (row.status === 'running') {
-        <span [class]="theme.statusSpinner" aria-hidden="true"></span>
-        <span [class]="theme.visuallyHidden">{{ 'harness.sessionsList.status.running' | translate }}</span>
-      } @else if (row.status === 'waiting') {
-        <span [ngClass]="[theme.statusDot, theme.statusDotWarning]" aria-hidden="true"></span>
-        <span [class]="theme.visuallyHidden">{{ 'harness.sessionsList.status.waiting' | translate }}</span>
-      } @else if (row.unread) {
-        <span [ngClass]="[theme.statusDot, theme.statusDotUnread]" aria-hidden="true"></span>
-        <span [class]="theme.visuallyHidden">{{ 'harness.sessionsList.session.unread' | translate }}</span>
-      }
+    @if (row.status === 'running') {
+      <span [class]="theme.statusSpinner" aria-hidden="true"></span>
+      <span [class]="theme.visuallyHidden">{{ 'harness.sessionsList.status.running' | translate }}</span>
+    } @else if (row.status === 'waiting') {
+      <span [ngClass]="[theme.statusDot, theme.statusDotWarning]" aria-hidden="true"></span>
+      <span [class]="theme.visuallyHidden">{{ 'harness.sessionsList.status.waiting' | translate }}</span>
+    } @else if (row.unread) {
+      <span [ngClass]="[theme.statusDot, theme.statusDotUnread]" aria-hidden="true"></span>
+      <span [class]="theme.visuallyHidden">{{ 'harness.sessionsList.session.unread' | translate }}</span>
     }
   </span>
 </ng-template>

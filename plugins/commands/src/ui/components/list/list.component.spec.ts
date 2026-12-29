@@ -72,29 +72,29 @@ describe("DcfHarnessCommandsListComponent", () => {
     const pending = makeTransport();
     pending.list.mockReturnValue(new Promise(() => undefined));
     mount(pending);
-    await until(() => expect(byId("commands-loading")).not.toBeNull());
+    await until(() => expect(byId("settings-card-loading")).not.toBeNull());
     expect(byId("commands-empty")).toBeNull();
-    expect(byId("commands-error")).toBeNull();
+    expect(byId("settings-card-error")).toBeNull();
     unmount();
 
     mount(makeTransport([]));
     await until(() => expect(byId("commands-empty")).not.toBeNull());
     expect(byId("commands-empty")!.textContent).toContain(en.settings.commands.empty);
-    expect(byId("commands-loading")).toBeNull();
-    expect(byId("commands-error")).toBeNull();
+    expect(byId("settings-card-loading")).toBeNull();
+    expect(byId("settings-card-error")).toBeNull();
     unmount();
 
     const failing = makeTransport();
     failing.list.mockRejectedValueOnce(new Error("boom"));
     mount(failing);
-    await until(() => expect(byId("commands-error")).not.toBeNull());
-    expect(byId("commands-error")!.getAttribute("role")).toBe("alert");
-    expect(byId("commands-loading")).toBeNull();
+    await until(() => expect(byId("settings-card-error")).not.toBeNull());
+    expect(byId("settings-card-error")!.querySelector('[role="alert"]')).not.toBeNull();
+    expect(byId("settings-card-loading")).toBeNull();
     expect(byId("commands-empty")).toBeNull();
-    byId("commands-retry")!.querySelector("button")!.click();
+    byId("settings-card-retry")!.querySelector("button")!.click();
     await until(() => expect(all('[data-testid="commands-row"]')).toHaveLength(1));
     expect(failing.list).toHaveBeenCalledTimes(2);
-    expect(byId("commands-error")).toBeNull();
+    expect(byId("settings-card-error")).toBeNull();
   });
 
   it("C43 offers what each row can do", async () => {

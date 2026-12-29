@@ -122,13 +122,18 @@ To install the dependencies only, use `npm ci` or `npm install`, or `npm run do-
 The desktop app for Linux opens Decaf Harness in its own window, with no repository, Node or terminal installed on the computer. One `.deb` installs the program and a small opening window; the first start downloads the pinned Node (`desktop/runtime.json`), checks its SHA-256, copies the packed server and installs its packages from the lock.
 
 ```bash
+npm run desktop:release    # runs build, build:plugins, build:client, desktop:pack and desktop:deb in order; prints the .deb path
 npm run desktop:pack       # compiled server, plugins, built page and pinned Bubblewrap -> desktop/pack
 node desktop/scripts/check-clean-start.mjs   # proves the packed server starts alone, repository and home hidden
 npm run desktop:deb        # builds decaf-harness_<version>_amd64.deb
 sudo apt install ./decaf-harness_<version>_amd64.deb
 ```
 
+`desktop:release` (`bin/desktop-release.mjs`) calls the steps above one by one and stops at the first failure, naming the step. It installs nothing: a missing command (`cargo`, `dpkg-deb`, `tar`) or missing `node_modules` is reported before the first step runs.
+
 A successful `desktop:deb` ends with the light clean of `desktop/` (`desktop/pack`, the staging, extraction and smoke folders and `desktop/splash/dist` go; the installer and the download cache stay). A failed build leaves everything to look at. `npm run clean` removes those plus the heavy outputs (the Rust `target/`, `desktop/.cache`, Angular caches), moving finished installers found under `target/*/bundle` into `desktop/` before removing `target/`; `npm run clean -- --dry-run` only lists them with sizes.
+
+**Microphone.** With the voice plugin on (`@decaf-ts/harness-voice`, off by default), the app shows the movable 44 by 44 orb (never taking focus, also on a `--hidden` start) and `F8` records from any program: `desktop/server/start.mjs` sends the shell a `voice` line from `VoiceSettings`; the shell holds the key on X11 (`global-hotkey`), the orb page (`plugins/voice/src/desktop/orb.html`, served as `/desktop/orb.html`) records raw 16 kHz mono PCM16 and sends it to `/voice/transcriptions`; `desktop/src-tauri/src/deliver.rs` puts the text on the clipboard (`arboard`) and pastes it with `Shift+Insert` in terminals or `Ctrl+V` elsewhere (`enigo`, `x11rb`), or copies only on Wayland. The tray has Show window, Voice capture, Settings, Minimize to tray on close, Quit on close, Show logs, Restart server, Restart and Quit; "Voice capture" opens the panel (`/desktop/panel`, 320 by 420, near the top right) on the voice row and "Settings" on the settings row. The panel saves the plugin switch, microphone, key, display, opacity, always-on-top and orb visibility in `VoiceSettings` (`desktopDisplay`, `desktopOpacity`, `desktopAlwaysOnTop`, `desktopX`, `desktopY`) and hides 300 ms after losing focus or on `Escape`. The browser page is unchanged: `/desktop/orb.html` without the Tauri bridge does nothing and the chat button keeps its own capture. `desktop/scripts/smoke-microphone.sh all` proves the checks under Xvfb with a false microphone; `desktop/scripts/check-deb.mjs` checks the package and its notices.
 
 **Folders.** The app keeps its files outside the repository, following the XDG folders:
 
@@ -1570,6 +1575,8 @@ Limits and repairs:
 - The browser opens the microphone only on HTTPS or `localhost`.
 - The light model has no Portuguese: with that language the browser takes its place; choose Whisper,
   Parakeet or an endpoint instead.
+
+In the Linux desktop app the same plugin also draws the movable orb, the panel opened from the tray and the global `F8` key; see `plugins/voice/README.md` for the five desktop settings and the shell commands.
 
 See `plugins/voice/README.md` for the routes and every setting.
 

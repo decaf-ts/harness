@@ -104,5 +104,67 @@
     "cancel": "Cancelar",
     "use": "Usar esta pasta",
     "choose": "Escolher"
+  },
+  "shortcuts": {
+    "search": "Buscar por nome ou pressione as teclas",
+    "change": "Alterar",
+    "recording": "Pressione as teclas…",
+    "cancel": "Esc cancela",
+    "restore": "Restaurar",
+    "restoreAll": "Restaurar tudo",
+    "fixed": "Fixa",
+    "browserOnly": "As alterações ficam só neste navegador.",
+    "conflict": "Já usada por {name}",
+    "empty": "Nenhum atalho corresponde à busca.",
+    "groups": {
+      "general": "Geral",
+      "workspace": "Workspace",
+      "files": "Arquivos",
+      "chat": "Conversa",
+      "terminal": "Terminal",
+      "voice": "Voz"
+    },
+    "actions": {
+      "filesOpen": "Abrir Arquivos",
+      "workspaceSearch": "Buscar conversas",
+      "workspaceNewConversation": "Nova conversa",
+      "workspaceClosePane": "Fechar o painel dividido",
+      "voiceDictate": "Iniciar ou parar o ditado",
+      "chatStop": "Parar o turno",
+      "chatSend": "Enviar mensagem",
+      "chatNewline": "Nova linha",
+      "chatAlternateSend": "Enviar do outro jeito enquanto ocupado",
+      "menuOpen": "Abrir o menu da conversa",
+      "menuNewWindow": "Nova janela",
+      "menuPin": "Fixar conversa",
+      "menuUnread": "Marcar como não lida",
+      "menuRename": "Renomear conversa",
+      "menuFork": "Bifurcar conversa",
+      "menuExport": "Exportar conversa",
+      "menuArchive": "Arquivar conversa",
+      "menuDelete": "Excluir conversa",
+      "expandPanel": "Expandir o painel lateral"
+    },
+    "invalid": "Essa tecla não pode ser usada aqui.",
+    "issues": {
+      "reserved": "Essa tecla é reservada pelo navegador ou pelo sistema.",
+      "unsupportedBrowser": "O navegador não permite essa tecla.",
+      "modifierRequired": "Pressione uma tecla modificadora junto com a tecla.",
+      "unsupportedKey": "Essa tecla não pode ser usada aqui."
+    },
+    "errors": {
+      "stale": "Os atalhos mudaram em outra janela. Tente novamente.",
+      "writeFailed": "Não foi possível salvar os atalhos.",
+      "unreadable": "Não foi possível ler os atalhos salvos.",
+      "notReady": "Os atalhos ainda não estão prontos. Tente novamente."
+    }
+  },
+  "settings": {
+    "menu": {
+      "shortcuts": "Atalhos do teclado"
+    },
+    "rows": {
+      "moreError": "Não foi possível ler as próximas linhas."
+    }
   }
 }

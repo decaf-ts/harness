@@ -26,6 +26,7 @@ import {
   Component,
   DestroyRef,
   EnvironmentInjector,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -48,6 +49,7 @@ import {
   presentModalConfirm,
 } from "@decaf-ts/for-angular";
 import {
+  HARNESS_SHORTCUTS,
   HARNESS_UI_API_BASE,
   HARNESS_UI_API_TOKEN,
   HarnessPreferencesService,
@@ -116,6 +118,9 @@ interface MountedTab {
 /** Height of a pane's tab strip in pixels. */
 const STRIP_PX = 44;
 
+/** Least width in pixels of the panel for a tab requested `side`: below it the tab stays a tab. */
+const SIDE_MIN_WIDTH = 560;
+
 /** Drag data of a tab of the strip. */
 const TAB_DRAG = "application/x-dcf-panel-tab";
 
@@ -162,6 +167,8 @@ export class DcfHarnessSidePanelTabsComponent {
   /** Registered panel plugins, sorted by order. */
   protected readonly entries = rightPanelEntries;
   private readonly store = inject(DcfHarnessSidePanelStateService);
+  /** Registry of the shortcuts; absent in a story or a spec: the default Mod+P holds. */
+  private readonly shortcuts = inject(HARNESS_SHORTCUTS, { optional: true });
   /** Open tabs of every session, in strip order. */
   protected readonly tabs = this.store.tabs;
   /** Focused tab of each session panel. */
@@ -422,7 +429,7 @@ export class DcfHarnessSidePanelTabsComponent {
     const own = leafOf(tree, id);
     if (!own) return null;
     if (besideOf(tree, id)) return true;
-    return own.tabs.length > 1 || leaves(tree).length > 1 ? false : null;
+    return own.tabs.length > 1 ? false : null;
   }
 
   private splitterOf(id: string): (on: boolean) => void {
@@ -572,12 +579,12 @@ export class DcfHarnessSidePanelTabsComponent {
     this.setActive(id);
   }
 
-  /** Moves a tab to the pane at the right or below, splitting when there is none. */
+  /** Moves a tab to the pane at the right or below, splitting its own pane when there is none. */
   private toSide(id: string, side: "right" | "down"): void {
-    const own = leafOf(this.layout(), id);
+    const tree = keepTabs(this.layout(), new Set(this.listed().map((tab) => tab.id)));
+    const own = leafOf(tree, id);
     if (!own) return;
-    const panes = leaves(this.layout());
-    const target = side === "down" ? lowerPane(this.layout()) : panes[panes.indexOf(own) + 1];
+    const target = side === "down" ? lowerPane(tree) : besideOf(tree, id);
     if (target) this.place(id, target.id, "center");
     else if (own.tabs.length > 1) this.place(id, own.id, side);
   }
@@ -611,7 +618,9 @@ export class DcfHarnessSidePanelTabsComponent {
   /**
    * Opens a panel entry from the launcher or an external request: activates the existing tab of
    * that entry (updating its request data when supplied) and closes the launcher tab, or turns
-   * the launcher tab into the entry tab.
+   * the launcher tab into the entry tab. An existing tab that shares its pane with others and is
+   * in the pane focused when the request came is moved to the side when `side` is asked; a tab
+   * already in its own pane only receives the focus.
    */
   protected handleOpenEntry(
     entry: RightPanelEntry,
@@ -643,9 +652,17 @@ export class DcfHarnessSidePanelTabsComponent {
           )
         );
       }
+      const tree = keepTabs(this.layout(), new Set(this.listed().map((tab) => tab.id)));
+      const askedFrom = activeId ? leafOf(tree, activeId)?.id : undefined;
       this.handleActivate(existing.id);
       const launcher = this.tabs().find((tab) => tab.id === activeId && tab.entryId === null);
       if (launcher) this.handleClose(launcher.id);
+      if (instance?.side) {
+        const own = leafOf(tree, existing.id);
+        if (own && own.tabs.length > 1 && own.id === askedFrom) {
+          this.openSide(existing.id, instance.side, instance.minWidth);
+        }
+      }
       this.scrollActiveIntoView();
       return;
     }
@@ -658,7 +675,7 @@ export class DcfHarnessSidePanelTabsComponent {
             : tab
         )
       );
-      if (instance?.side) this.toSide(active.id, instance.side);
+      if (instance?.side) this.openSide(active.id, instance.side, instance.minWidth);
       this.scrollActiveIntoView();
       return;
     }
@@ -671,8 +688,27 @@ export class DcfHarnessSidePanelTabsComponent {
     };
     this.addToFocused(tab.id);
     this.tabs.update((tabs) => [...tabs, tab]);
-    if (instance?.side) this.toSide(tab.id, instance.side);
+    if (instance?.side) this.openSide(tab.id, instance.side, instance.minWidth);
     this.scrollActiveIntoView();
+  }
+
+  /**
+   * Moves a tab to a side pane; with a requested `minWidth` it reads the final width the shell
+   * gives the right panel and leaves it as a tab when that width is under {@link SIDE_MIN_WIDTH}.
+   */
+  private openSide(id: string, side: "right" | "down", minWidth?: number): void {
+    if (minWidth === undefined) {
+      this.toSide(id, side);
+      return;
+    }
+    afterNextRender(
+      () => {
+        if (!this.tabs().some((tab) => tab.id === id)) return;
+        if (this.store.panelWidth() < SIDE_MIN_WIDTH) return;
+        this.toSide(id, side);
+      },
+      { injector: this.injector }
+    );
   }
 
   /**
@@ -1086,9 +1122,13 @@ export class DcfHarnessSidePanelTabsComponent {
    */
   protected handleModP(event: KeyboardEvent): void {
     if (event.defaultPrevented || event.isComposing) return;
-    if (event.shiftKey || event.altKey) return;
-    if (!event.ctrlKey && !event.metaKey) return;
-    if (event.key.toLowerCase() !== "p" && event.code !== "KeyP") return;
+    const matched = this.shortcuts
+      ? this.shortcuts.matches("files.open", event)
+      : !event.shiftKey &&
+        !event.altKey &&
+        (event.ctrlKey || event.metaKey) &&
+        (event.key.toLowerCase() === "p" || event.code === "KeyP");
+    if (!matched) return;
     if (this.hasOpenModal()) return;
     const entry = this.entries().find((candidate) => candidate.shortcut === "Mod+P");
     if (!entry || !this.isEntryAvailable(entry)) return;

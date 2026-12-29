@@ -1046,6 +1046,9 @@ describe("HarnessWorkspaceFilesTab search", () => {
     const input = byTestId(fixture, "workspace-files-rule-input")?.querySelector(
       "input"
     ) as HTMLInputElement;
+    expect(input.getAttribute("aria-label")).toBe(
+      lookup(CATALOGUES.en, "harness.workspaces.files.settings.addPlaceholder")
+    );
     input.value = "*.log";
     input.dispatchEvent(new Event("input", { bubbles: true }));
     fixture.detectChanges();
@@ -1746,7 +1749,113 @@ describe("HarnessWorkspaceFilesTab file view, layout and keyboard", () => {
       Array.from(menu.querySelectorAll('[role^="menuitem"]'), (row) => row.getAttribute("data-testid"))
     );
     expect(rows).toEqual(
-      ["hidden", "settings", "sort", "reload", "upload", "upload-folder"].map((id) => `workspace-files-more-menu-${id}`)
+      ["new-file", "new-folder", "copy-path", "hidden", "settings", "sort", "reload", "upload", "upload-folder"].map(
+        (id) => `workspace-files-more-menu-${id}`
+      )
+    );
+    fixture.destroy();
+  });
+
+  it("in tree mode the tree takes the whole menu: no root row, the name once, the close and the short search", async () => {
+    entriesFixture(transport, { ".": [entry("a.ts")] });
+    const fixture = mount({
+      workspaceId: "w1",
+      workspacePath: "/repo/ws",
+      treeOnly: true,
+      treeTitle: "ws",
+    });
+    await flush(fixture);
+    expect(byTestId(fixture, "workspace-files-root")).toBeNull();
+    const named = Array.from(rootOf(fixture).querySelectorAll("*")).filter(
+      (element) => element.children.length === 0 && element.textContent?.trim() === "ws"
+    );
+    expect(named).toHaveLength(1);
+    const title = byTestId(fixture, "workspace-files-tree-title")!;
+    expect(title.textContent).toBe("ws");
+    expect(allByTestId(fixture, "workspace-files-tree-title")).toHaveLength(1);
+    const header = byTestId(fixture, "workspace-files-header")!;
+    expect(header.querySelector('[data-testid="workspace-files-search"]')).not.toBeNull();
+    expect(header.querySelector('[placeholder="Search files"]')).not.toBeNull();
+    expect(byTestId(fixture, "sessions-list-view-close")).not.toBeNull();
+    expect(rowHost(fixture, "a.ts")?.style.getPropertyValue("--dcf-files-level")).toBe("0");
+    const closed = vi.fn();
+    fixture.componentInstance.closeEvent.subscribe(closed);
+    byTestId(fixture, "sessions-list-view-close")?.querySelector("button")?.click();
+    expect(closed).toHaveBeenCalledOnce();
+    fixture.destroy();
+  });
+
+  it("copy path of the tree root copies the absolute folder", async () => {
+    entriesFixture(transport, { ".": [entry("a.ts")] });
+    const fixture = mount({
+      workspaceId: "w1",
+      workspacePath: "/repo/ws",
+      treeOnly: true,
+      treeTitle: "ws",
+    });
+    await flush(fixture);
+    byTestId(fixture, "workspace-files-more")?.querySelector("button")?.click();
+    await flush(fixture, 2);
+    byTestId(fixture, "workspace-files-more-menu-copy-path")?.click();
+    await flush(fixture);
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith("/repo/ws");
+    fixture.destroy();
+  });
+
+  it("the menu of the tree creates a file at the root", async () => {
+    entriesFixture(transport, { ".": [] });
+    const fixture = mount({
+      workspaceId: "w1",
+      workspacePath: "/repo/ws",
+      treeOnly: true,
+      treeTitle: "ws",
+    });
+    await flush(fixture);
+    byTestId(fixture, "workspace-files-more")?.querySelector("button")?.click();
+    await flush(fixture, 2);
+    byTestId(fixture, "workspace-files-more-menu-new-file")?.click();
+    await flush(fixture, 2);
+    const field = byTestId<HTMLInputElement>(fixture, "workspace-files-name");
+    expect(field).not.toBeNull();
+    field!.value = "new.ts";
+    field!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    await flush(fixture);
+    expect(transport.create).toHaveBeenCalledWith("w1", "new.ts", "file");
+    fixture.destroy();
+  });
+
+  it("the empty area of the tree alone brings the context menu of the root", async () => {
+    entriesFixture(transport, { ".": [entry("a.ts")] });
+    const fixture = mount({
+      workspaceId: "w1",
+      workspacePath: "/repo/ws",
+      treeOnly: true,
+      treeTitle: "ws",
+    });
+    await flush(fixture);
+    byTestId(fixture, "workspace-files-tree-pane")?.dispatchEvent(
+      new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 80, clientY: 80 })
+    );
+    await flush(fixture, 2);
+    expect(menuItemIds(fixture)).toContain("workspace-files-menu-new-file");
+    expect(menuItemIds(fixture)).toContain("workspace-files-menu-new-folder");
+    fixture.destroy();
+  });
+
+  it("the search of the tree alone opens and takes the focus when the view asks for it", async () => {
+    entriesFixture(transport, { ".": [entry("a.ts")] });
+    const fixture = mount({
+      workspaceId: "w1",
+      workspacePath: "/repo/ws",
+      treeOnly: true,
+      treeTitle: "ws",
+      focusRequest: "w1",
+    });
+    await flush(fixture);
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(
+        byTestId(fixture, "workspace-files-search")?.querySelector("input")
+      )
     );
     fixture.destroy();
   });
@@ -2376,14 +2485,14 @@ describe("HarnessWorkspaceFilesTab visibility, workspace lifecycle and disabled 
       fixture.destroy();
     });
 
-    it("a narrow panel opens it in a tab", async () => {
+    it("a narrow panel still asks for the side; the host widens the panel or falls back to a tab", async () => {
       const openFile = tabsHost();
       const fixture = mount({ workspaceId: "w1" });
       await flush(fixture);
       resizeViewport(400);
       await flush(fixture);
       rowButton(fixture, "a.ts")?.click();
-      expect(openFile).toHaveBeenCalledWith("a.ts", false);
+      expect(openFile).toHaveBeenCalledWith("a.ts", true);
       fixture.componentRef.setInput("split", true);
       rowButton(fixture, "b.ts")?.click();
       expect(openFile).toHaveBeenLastCalledWith("b.ts", true);

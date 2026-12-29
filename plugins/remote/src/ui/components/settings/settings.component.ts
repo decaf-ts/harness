@@ -11,6 +11,7 @@ import {
   Dynamic,
 } from "@decaf-ts/for-angular";
 import { DcfHarnessSettingsCardComponent, DcfHarnessSettingsItemComponent } from "@decaf-ts/harness-core/ui";
+import { HarnessInnerAriaDirective } from "@decaf-ts/harness-core/ui/common";
 import { switchPosition } from "../../helpers/switch";
 import { DcfHarnessRemotePageService } from "../../services/page.service";
 import { remoteSettingsTheme } from "./theme";
@@ -27,6 +28,7 @@ import { remoteSettingsTheme } from "./theme";
     DcfTranslatePipe,
     DcfHarnessSettingsCardComponent,
     DcfHarnessSettingsItemComponent,
+    HarnessInnerAriaDirective,
   ],
   templateUrl: "./settings.component.html",
   host: { class: "contents" },
@@ -50,8 +52,8 @@ export class DcfHarnessRemoteSettingsComponent {
     { value: "cloudflare", text: "Cloudflare" },
   ];
   protected readonly accessOptions = [
-    { value: "full", text: "remote.panel.accesses.full" },
-    { value: "limited", text: "remote.panel.accesses.limited" },
+    { value: "full", text: "remote.panel.accessOptions.full" },
+    { value: "limited", text: "remote.panel.accessOptions.limited" },
   ];
   protected readonly tunnelOptions = [
     { value: "quick", text: "remote.panel.tunnels.quick" },

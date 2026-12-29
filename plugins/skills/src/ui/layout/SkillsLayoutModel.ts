@@ -53,7 +53,6 @@ export class SkillsFilterModel extends Model {
   @uielement("ngx-decaf-input", {
     type: "search",
     placeholder: "settings.skills.searchPlaceholder",
-    ariaLabel: "settings.skills.searchPlaceholder",
     col: 2,
   })
   @uionrender(() => SkillsSectionHandler)
@@ -92,7 +91,7 @@ export class SkillsPreferencesModel extends Model {
  * @class SkillsLayoutModel
  * @extends HarnessLayoutModel
  */
-@uilayout("ngx-decaf-section", 1, 1, { body: "blank", breakpoint: "medium" })
+@uilayout("ngx-decaf-section", 1, 1, { breakpoint: "medium" })
 @model()
 export class SkillsLayoutModel extends HarnessLayoutModel {
   /** Read by the settings page: the section draws its own title and cards. */

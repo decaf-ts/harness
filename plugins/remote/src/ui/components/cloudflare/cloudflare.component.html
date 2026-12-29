@@ -10,7 +10,7 @@
           type="password"
           [value]="token()"
           [placeholder]="'remote.cloudflare.tokenPlaceholder' | translate"
-          [ariaLabel]="'remote.cloudflare.token' | translate"
+          [harnessInnerAria]="{ 'aria-label': ('remote.cloudflare.token' | translate) }"
           data-testid="remote-token"
           (inputEvent)="setToken($event)"
         />

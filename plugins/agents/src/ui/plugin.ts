@@ -21,9 +21,10 @@ import { chatAgentLoaderOf } from "./transport/chat-agents";
  * @class AgentsPlugin
  * @extends HarnessPlugin
  */
-@panel({ id: "agents.settings", pluginId: "agents", slot: "sidebar.settings", title: "settings.menu.agents", order: 10 })
+@panel({ id: "agents.settings", pluginId: "agents", slot: "sidebar.settings", title: "settings.menu.agents", order: 20 })
 export class AgentsPlugin extends HarnessPlugin {
   readonly id = "agents";
+  override readonly settingsGroup = "agents";
   override readonly settings = AgentsSettings;
   override readonly texts = { en, pt };
   override readonly layout = () => import("./layout/AgentsTabsLayoutModel").then((m) => m.AgentsTabsLayoutModel);

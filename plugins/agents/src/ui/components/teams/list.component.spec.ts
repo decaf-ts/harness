@@ -59,6 +59,7 @@ describe("DcfHarnessAgentsTeamListComponent", () => {
     expect(items()[0].textContent).toContain("2 agents");
     expect(items()[0].querySelector("button")!.getAttribute("aria-selected")).toBe("true");
     const search = byId("hierarchy-search")!.querySelector<HTMLInputElement>("input")!;
+    expect(search.getAttribute("aria-label")).toBe("Search teams");
     search.value = "sup";
     search.dispatchEvent(new Event("input", { bubbles: true }));
     await vi.waitFor(() => expect(items()).toHaveLength(1));

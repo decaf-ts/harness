@@ -2,7 +2,7 @@
  * @module harness-files/ui/plugin
  * @description The files plugin in the browser.
  */
-import { HarnessPlugin } from "@decaf-ts/harness-core/ui/shell";
+import { HarnessPlugin, shortcutDefaults } from "@decaf-ts/harness-core/ui/shell";
 import en from "./i18n/en.json";
 import pt from "./i18n/pt.json";
 import { FilesPanel, FilesSidebarPanel } from "./panels";
@@ -15,4 +15,12 @@ export class FilesPlugin extends HarnessPlugin {
   readonly id = "files";
   override readonly panels = [FilesPanel, FilesSidebarPanel];
   override readonly texts = { en, pt };
+  override readonly shortcuts = [
+    {
+      id: "files.open",
+      title: "shortcuts.actions.filesOpen",
+      group: "shortcuts.groups.files",
+      defaults: shortcutDefaults("KeyP", ["primary"]),
+    },
+  ];
 }

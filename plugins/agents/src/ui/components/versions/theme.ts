@@ -19,7 +19,6 @@
  * @property {string} diff - the difference against the draft.
  * @property {string} empty - no version yet.
  * @property {string} error - the versions could not be read.
- * @property {string} footer - the buttons of the footer.
  */
 export interface IHarnessAgentsVersionsTheme {
   readonly root: string;
@@ -35,7 +34,6 @@ export interface IHarnessAgentsVersionsTheme {
   readonly diff: string;
   readonly empty: string;
   readonly error: string;
-  readonly footer: string;
 }
 
 /** Height of the two columns, shared by the list and the difference. */
@@ -55,5 +53,4 @@ export const harnessAgentsVersionsTheme = {
   diff: `min-w-0 overflow-y-auto sm:h-full`,
   empty: "m-0 text-sm text-[var(--dcf-harness-fg-muted)]",
   error: "m-0 text-xs break-words text-[var(--dcf-harness-color-text-danger)]",
-  footer: "flex w-full flex-wrap items-center gap-2",
 } as const satisfies IHarnessAgentsVersionsTheme;

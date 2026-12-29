@@ -168,15 +168,26 @@ export class SettingsMenuService {
   });
   /** Whether the search left no section. */
   readonly nothingFound = computed(() => !!this.query().trim() && this.found().length === 0);
-  /** Menu items of the sections. */
-  private readonly items = computed<IDcfMenuItem[]>(() =>
-    this.found().map((entry) => ({
-      label: entry.label,
-      title: entry.description ?? entry.label,
-      url: `${this.base}/${encodeURIComponent(entry.key)}`,
-      icon: entry.icon ?? pluginIcon(entry.key),
-    }))
-  );
+  /** Menu items of the sections, with a heading item before the sections of each group. */
+  private readonly items = computed<IDcfMenuItem[]>(() => {
+    const items: IDcfMenuItem[] = [];
+    let group: string | undefined;
+    for (const entry of this.found()) {
+      const next = entry.group ?? "tools";
+      if (next !== group) {
+        // A heading: the library menu draws a separator with no children as a section subheading.
+        items.push({ label: `settings.groups.${next}`, separator: true });
+        group = next;
+      }
+      items.push({
+        label: entry.label,
+        title: entry.description ?? entry.label,
+        url: `${this.base}/${encodeURIComponent(entry.key)}`,
+        icon: entry.icon ?? pluginIcon(entry.plugin ?? entry.key),
+      });
+    }
+    return items;
+  });
   /** Whether the sidebar currently shows the settings items. */
   private owns = false;
   /** Sequence guard for asynchronous plugin settings loads. */
@@ -264,6 +275,12 @@ export class SettingsMenuService {
     if (plugin === undefined) {
       this.mainSeq++;
       this.clearPages();
+      return;
+    }
+    // The usage tab of the providers settings is a section of its own: an old address with that tab goes there.
+    const hash = this.router.url.split("#")[1];
+    if (plugin === "providers" && (hash === "usage" || hash === "usage.providers")) {
+      void this.router.navigateByUrl(`${this.base}/usage`, { replaceUrl: true });
       return;
     }
     const tab = plugin ? SETTINGS_ALIASES[plugin] : undefined;

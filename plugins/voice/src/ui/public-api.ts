@@ -18,3 +18,4 @@ export { VoiceLayoutModel } from "./layout/VoiceLayoutModel";
 export { DictationRun } from "./helpers/dictation";
 export type { DictationOptions, DictationPhase, DictationResult, DictationSettings } from "./helpers/dictation";
 export { VoiceCaptureError, type VoiceCaptureFailure } from "./helpers/capture-error";
+export { DcfHarnessVoicePanelComponent } from "./components/panel/panel.component";

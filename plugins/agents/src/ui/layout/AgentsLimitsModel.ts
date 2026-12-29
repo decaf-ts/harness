@@ -88,7 +88,7 @@ export class AgentsLimitsCardsModel extends Model {
  * @class AgentsLimitsModel
  * @extends HarnessLayoutModel
  */
-@uilayout("ngx-decaf-section", 1, 1, { body: "blank", breakpoint: "medium" })
+@uilayout("ngx-decaf-section", 1, 1, { breakpoint: "medium" })
 @model()
 export class AgentsLimitsModel extends HarnessLayoutModel {
   /** Read by the settings page: the section draws its own title and frame. */

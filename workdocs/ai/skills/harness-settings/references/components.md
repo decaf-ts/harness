@@ -4,15 +4,16 @@ In `plugins/core/src/ui/components/settings/`, imported from `@decaf-ts/harness-
 
 | Component | For | You use it |
 |:--|:--|:--|
-| `DcfHarnessSettingsItemComponent` (`ngx-decaf-harness-settings-item`) | one row: label and help left, control right | as the tag of every model field; in a template for a control of your own |
+| `DcfHarnessSettingsItemComponent` (`ngx-decaf-harness-settings-item`) | one row: label and help left, control right; option texts follow the page language (`translatable: false` keeps them literal) | as the tag of every model field; in a template for a control of your own |
 | `DcfHarnessSettingsSectionComponent` (`ngx-decaf-harness-settings-section`) | the rows of one model, with a line between them; titled when nested; `gate` hides them behind a switch | as the tag of a `@uichild` model, in an inner class of a layout, never in `src/shared/models/` |
 | `DcfHarnessSettingsFormComponent` (`ngx-decaf-harness-settings-form`) | the settings form of a model | never: the application draws it |
 | `DcfHarnessSettingsCardComponent` (`ngx-decaf-harness-settings-card`) | the card of one group, its title above it | a layout with `static ownCard`; else never: the application draws one per group |
 | `DcfHarnessSettingsPageComponent` (`ngx-decaf-harness-settings-page`) | container, heading, tabs | never: the application renders it |
 | `DcfHarnessSettingsTabsComponent` (`ngx-decaf-harness-settings-tabs`) | tabs over the cards | when a layout needs tabs: `@uislot(DcfHarnessSettingsTabsComponent, { tabs: [{ title, layout: Model }] })` |
 | `DcfHarnessSettingsEmptyComponent` (`ngx-decaf-harness-settings-empty`) | the empty state without a surface of its own | every empty state of a plugin screen, inside a card or frame; never `ngx-decaf-empty-state` |
-| `DcfHarnessSettingsRowsComponent` (`ngx-decaf-harness-settings-rows`) | the infinite list of the library around the rows of a list | every list of records of a layout |
-| `harnessSettingsHeading`, `bindSettingsFilter`, `nameRefreshButton` | title line with its buttons; filter, count and search line | over a list: Commands, Skills, Hooks |
+| `DcfHarnessSettingsRowsComponent` (`ngx-decaf-harness-settings-rows`) | the infinite list of the library around the rows of a list | every list of records of a layout; the page scrolls and loads the next rows; one for each page; for a list that grows give `total`, `moreError` and `(moreEvent)`: the scroll asks the server for the next page |
+| `[harnessInView]` with `(inViewEvent)` (`@decaf-ts/harness-core/ui/common`) | says that the end of a list came into view; asks again each time it is turned on | a page with **many** lists read by page, each with its own end (Archived conversations: 10, Show more, then the scroll); one list uses `settings-rows` |
+| `harnessSettingsHeading`, `bindSettingsFilter`, `nameRefreshButton`, `nameSettingsSearch`, `harnessSettingsRowButtonClass` | title line with its buttons; filter, count and search line; the accessible name of the search; the square icon button of a row | over a list: Commands, Skills, Hooks |
 | `HarnessThemeSettingsComponent` | the Theme row | only in the Theme tab |
 | `HarnessBrandingAssetRowComponent` | a logo or favicon upload row | only for branding |
 

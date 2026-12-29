@@ -4,8 +4,16 @@
  */
 import { InjectionToken, inject } from "@angular/core";
 import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@decaf-ts/harness-core/ui/common";
-import type { RemoteQrView, RemoteState } from "../../shared/contracts";
+import type { RemoteQrView, RemoteSignInView, RemoteState } from "../../shared/contracts";
 import type { RemoteSettings } from "../../shared/models/RemoteSettings";
+
+/** The error name out of a `[Name][code] ...` framework error, or the plain value given. */
+function errorNameOf(value: unknown): string | undefined {
+  if (typeof value !== "string" || !value.trim().length) return undefined;
+  const text = value.trim();
+  const match = /^\[([A-Za-z0-9_]+)\]\[\d+\]/.exec(text);
+  return match ? match[1] : text;
+}
 
 /** Error of one remote control call, with the HTTP status and error name of the answer. */
 export class RemoteClientError extends Error {
@@ -18,10 +26,10 @@ export class RemoteClientError extends Error {
   }
 }
 
-/** One action the panel runs, with the confirmation PIN when its dialog collected one. */
+/** One action the panel runs, with the PIN when its dialog collected one. */
 export type RemoteAction = (pin?: string) => Promise<void>;
 
-/** Runs an action through the panel's one handler, which opens the confirmation PIN on 401. */
+/** Runs an action through the panel's one handler, which opens the PIN question (confirmation PIN or entry PIN) on 401. */
 export type RemoteActionRunner = (action: RemoteAction, pin?: string) => Promise<void>;
 
 /** The requests of the remote control screen. */
@@ -36,11 +44,18 @@ export interface RemoteTransport {
   setTunnelToken(token: string, pin?: string): Promise<{ saved: boolean }>;
   startCloudflared(accepted: boolean, pin?: string): Promise<RemoteState>;
   cancelCloudflared(): Promise<RemoteState>;
+  /** Installs what is missing with one click after the acceptance. */
+  startInstall(accepted: boolean, pin?: string): Promise<RemoteState>;
+  /** Cancels the one-click install. */
+  cancelInstall(): Promise<RemoteState>;
+  /** Starts the Tailscale login and answers the official sign-in link it printed, when it came. */
+  signIn(pin?: string): Promise<RemoteSignInView>;
   revokeDevice(id: string): Promise<RemoteState>;
   revokeAll(): Promise<RemoteState>;
   showQr(pin?: string): Promise<RemoteQrView>;
   cancelQr(): Promise<RemoteState>;
-  setPin(on: boolean, pin?: string): Promise<{ pin?: string }>;
+  /** Turns the entry PIN on with the chosen 4 to 12 digit PIN, or off; the PIN is never answered back. */
+  setPin(on: boolean, entryPin?: string, pin?: string): Promise<{ pin?: string }>;
   leave(): Promise<void>;
 }
 
@@ -95,6 +110,18 @@ export class RemoteClient implements RemoteTransport {
     return this.call("DELETE", "/remote/cloudflared");
   }
 
+  startInstall(accepted: boolean, pin?: string): Promise<RemoteState> {
+    return this.call("POST", "/remote/install", { accepted: accepted === true }, pin);
+  }
+
+  cancelInstall(): Promise<RemoteState> {
+    return this.call("DELETE", "/remote/install");
+  }
+
+  signIn(pin?: string): Promise<RemoteSignInView> {
+    return this.call("POST", "/remote/login", {}, pin);
+  }
+
   revokeDevice(id: string): Promise<RemoteState> {
     return this.call("DELETE", `/remote/devices/${encodeURIComponent(id)}`);
   }
@@ -111,8 +138,8 @@ export class RemoteClient implements RemoteTransport {
     return this.call("DELETE", "/remote/qr");
   }
 
-  setPin(on: boolean, pin?: string): Promise<{ pin?: string }> {
-    return this.call("PUT", "/remote/pin", { on }, pin);
+  setPin(on: boolean, entryPin?: string, pin?: string): Promise<{ pin?: string }> {
+    return this.call("PUT", "/remote/pin", entryPin === undefined ? { on } : { on, pin: entryPin }, pin);
   }
 
   async leave(): Promise<void> {
@@ -146,7 +173,7 @@ export class RemoteClient implements RemoteTransport {
       try {
         const parsed = (await response.json()) as { message?: unknown; error?: unknown };
         if (typeof parsed?.message === "string" && parsed.message.length) message = parsed.message;
-        if (typeof parsed?.error === "string" && parsed.error.length) errorName = parsed.error;
+        errorName = errorNameOf(parsed?.error);
       } catch {
         // keep the status message
       }

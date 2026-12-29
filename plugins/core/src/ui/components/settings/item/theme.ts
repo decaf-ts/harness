@@ -73,3 +73,6 @@ export const harnessSettingsFieldActionTheme = {
 /** Class of the list around item rows: no line after the last one. */
 export const harnessSettingsRowsClass =
   "m-0 flex list-none flex-col p-0 [&>li:last-child_[data-testid=settings-item]]:border-b-0";
+
+/** Class of an icon-only button of the kit in a row: a square. The button is `fill="outline" color="default" size="small"`. */
+export const harnessSettingsRowButtonClass = "aspect-square px-0!";

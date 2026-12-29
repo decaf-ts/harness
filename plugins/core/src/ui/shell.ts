@@ -13,7 +13,20 @@ export type {
   HarnessPluginConnection,
   HarnessPluginOptions,
   HarnessPluginSettings,
+  SettingsGroup,
+  SettingsSection,
 } from "./plugin/plugin";
+export type {
+  HarnessShortcutBinding,
+  HarnessShortcutDefaults,
+  HarnessShortcutDefinition,
+  HarnessShortcutEditResult,
+  HarnessShortcutModifier,
+  HarnessShortcutPlatform,
+  HarnessShortcutRow,
+  HarnessShortcuts,
+} from "./shortcuts";
+export { HARNESS_SHORTCUTS, shortcutDefaults } from "./shortcuts";
 export { registerPanelSlots, registerPluginPanels } from "./plugin/panels";
 export type { PanelSlots, PluginPanel, PluginPanelClass } from "./plugin/panels";
 export { provideHarnessPlugins } from "./plugin/provide";

@@ -1,0 +1,191 @@
+{
+  "rootDir": "../../../..",
+  "skillDir": "workdocs/ai/skills/harness-ui",
+  "tsconfig": "src/frontend/tsconfig.json",
+  "generator": "$DECAF_FOR_ANGULAR_DIR/bin/build-ui-skill.mjs",
+  "entries": [
+    {
+      "name": "agents",
+      "file": "plugins/agents/src/ui/public-api.ts",
+      "package": "@decaf-ts/harness-agents/ui"
+    },
+    {
+      "name": "board",
+      "file": "plugins/board/src/ui/public-api.ts",
+      "package": "@decaf-ts/harness-board/ui"
+    },
+    {
+      "name": "browser",
+      "file": "plugins/browser/src/ui/public-api.ts",
+      "package": "@decaf-ts/harness-browser/ui"
+    },
+    {
+      "name": "chat",
+      "file": "plugins/chat/src/ui/public-api.ts",
+      "package": "@decaf-ts/harness-chat/ui"
+    },
+    {
+      "name": "commands",
+      "file": "plugins/commands/src/ui/public-api.ts",
+      "package": "@decaf-ts/harness-commands/ui"
+    },
+    {
+      "name": "core",
+      "file": "plugins/core/src/ui/public-api.ts",
+      "package": "@decaf-ts/harness-core/ui"
+    },
+    {
+      "name": "dummy",
+      "file": "plugins/dummy/src/ui/public-api.ts",
+      "package": "@decaf-ts/harness-dummy/ui"
+    },
+    {
+      "name": "evals",
+      "file": "plugins/evals/src/ui/public-api.ts",
+      "package": "@decaf-ts/harness-evals/ui"
+    },
+    {
+      "name": "files",
+      "file": "plugins/files/src/ui/public-api.ts",
+      "package": "@decaf-ts/harness-files/ui"
+    },
+    {
+      "name": "gen-ui",
+      "file": "plugins/gen-ui/src/ui/public-api.ts",
+      "package": "@decaf-ts/harness-genui/ui"
+    },
+    {
+      "name": "git",
+      "file": "plugins/git/src/ui/public-api.ts",
+      "package": "@decaf-ts/harness-git/ui"
+    },
+    {
+      "name": "hooks",
+      "file": "plugins/hooks/src/ui/public-api.ts",
+      "package": "@decaf-ts/harness-hooks/ui"
+    },
+    {
+      "name": "memory",
+      "file": "plugins/memory/src/ui/public-api.ts",
+      "package": "@decaf-ts/harness-memory/ui"
+    },
+    {
+      "name": "open-in-app",
+      "file": "plugins/open-in-app/src/ui/public-api.ts",
+      "package": "@decaf-ts/harness-open-in-app/ui"
+    },
+    {
+      "name": "projects",
+      "file": "plugins/projects/src/ui/public-api.ts",
+      "package": "@decaf-ts/harness-projects/ui"
+    },
+    {
+      "name": "providers",
+      "file": "plugins/providers/src/ui/public-api.ts",
+      "package": "@decaf-ts/harness-providers/ui"
+    },
+    {
+      "name": "remote",
+      "file": "plugins/remote/src/ui/public-api.ts",
+      "package": "@decaf-ts/harness-remote/ui"
+    },
+    {
+      "name": "runners",
+      "file": "plugins/runners/src/ui/public-api.ts",
+      "package": "@decaf-ts/harness-runners/ui"
+    },
+    {
+      "name": "session-auto-resume",
+      "file": "plugins/session-auto-resume/src/ui/public-api.ts",
+      "package": "@decaf-ts/harness-session-auto-resume/ui"
+    },
+    {
+      "name": "side-panel",
+      "file": "plugins/side-panel/src/ui/public-api.ts",
+      "package": "@decaf-ts/harness-side-panel/ui"
+    },
+    {
+      "name": "skills",
+      "file": "plugins/skills/src/ui/public-api.ts",
+      "package": "@decaf-ts/harness-skills/ui"
+    },
+    {
+      "name": "studio-workflows",
+      "file": "plugins/studio-workflows/src/ui/public-api.ts",
+      "package": "@decaf-ts/harness-studio-workflows/ui"
+    },
+    {
+      "name": "terminal",
+      "file": "plugins/terminal/src/ui/public-api.ts",
+      "package": "@decaf-ts/harness-terminal/ui"
+    },
+    {
+      "name": "usage",
+      "file": "plugins/usage/src/ui/public-api.ts",
+      "package": "@decaf-ts/harness-usage/ui"
+    },
+    {
+      "name": "voice",
+      "file": "plugins/voice/src/ui/public-api.ts",
+      "package": "@decaf-ts/harness-voice/ui"
+    },
+    {
+      "name": "webhook",
+      "file": "plugins/webhook/src/ui/public-api.ts",
+      "package": "@decaf-ts/harness-webhook/ui"
+    },
+    {
+      "name": "workspaces",
+      "file": "plugins/workspaces/src/ui/public-api.ts",
+      "package": "@decaf-ts/harness-workspaces/ui"
+    }
+  ],
+  "exclude": [
+    "plugins/*/src/ui/undrawn/**",
+    "plugins/dummy/**",
+    "src/ui/agent/**"
+  ],
+  "hostAttributes": [
+    { "name": "class", "reason": "CSS classes on the host element, styled through theme classes" },
+    { "name": "id", "reason": "host element id, used for anchors, aria-controls and aria-labelledby references" },
+    { "name": "hidden", "reason": "hides the host element from layout and the accessibility tree" },
+    { "name": "title", "reason": "native tooltip and accessible description of the host" },
+    { "name": "style", "reason": "inline style on the host, where the template writes it; [style.prop] bindings are skipped as attribute bindings" },
+    { "name": "role", "reason": "ARIA role of the host element" },
+    { "name": "tabindex", "reason": "focus order of the host element, such as -1 to make an alert focusable through data-focus" },
+    { "name": "aria-*", "reason": "ARIA state and property attributes of the host" },
+    { "name": "data-*", "reason": "data attributes such as data-testid and slot markers" }
+  ],
+  "directives": [
+    "harnessInnerAria",
+    "ngx-decaf-tooltip",
+    "dcfOverlayPanel",
+    "visibleWhen",
+    "dcf-grid",
+    "ngx-decaf-svg"
+  ],
+  "guides": {
+    "form": "readme",
+    "selectors": [
+      "ngx-decaf-harness-settings-item",
+      "ngx-decaf-harness-modal",
+      "ngx-decaf-harness-menu",
+      "ngx-decaf-harness-settings-empty",
+      "ngx-decaf-harness-settings-card",
+      "ngx-decaf-harness-settings-rows",
+      "ngx-decaf-harness-resize-handle",
+      "ngx-decaf-harness-modal-section",
+      "ngx-decaf-harness-approval-question",
+      "ngx-decaf-harness-pin"
+    ],
+    "start": "<!-- api:start -->",
+    "end": "<!-- api:end -->",
+    "heading": "## API"
+  },
+  "blocks": {
+    "dir": "blocks",
+    "file": "block.md"
+  },
+  "requiredBlocks": [],
+  "indexTitle": "harness-ui index"
+}

@@ -1,7 +1,9 @@
+import { signal } from '@angular/core';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideTranslateService } from '@ngx-translate/core';
+import { HARNESS_SHORTCUTS } from '@decaf-ts/harness-core/ui/common';
 import { ShellRegionMenuComponent } from './region-menu.component';
 
 beforeEach(() => TestBed.configureTestingModule({ providers: [provideTranslateService(), provideRouter([])] }));
@@ -61,6 +63,23 @@ describe('ShellRegionMenuComponent', () => {
     expect(item(el, 'shell-region-menu-expand').disabled).toBe(true);
     item(el, 'shell-region-menu-detach').click();
     expect(cmp.position()).toBe('right');
+  });
+
+  it('shows the expand hint from the shortcut registry and follows a changed key', () => {
+    const rows = signal([{ id: 'app.expandPanel', keys: ['Ctrl', '+', 'Shift', '+', ']'] }]);
+    TestBed.overrideProvider(HARNESS_SHORTCUTS, {
+      useValue: {
+        rows,
+        keysOf: (id: string) => rows().find((row) => row.id === id)?.keys ?? [],
+      },
+    });
+    TestBed.configureTestingModule({ providers: [provideTranslateService(), provideRouter([])] });
+    const { fixture, el } = create();
+    open(fixture, el);
+    expect(item(el, 'shell-region-menu-expand').textContent).toContain('Ctrl+Shift+]');
+    rows.set([{ id: 'app.expandPanel', keys: ['Ctrl', '+', 'Shift', '+', 'K'] }]);
+    fixture.detectChanges();
+    expect(item(el, 'shell-region-menu-expand').textContent).toContain('Ctrl+Shift+K');
   });
 
   it('closes on Escape and returns focus to the trigger', () => {

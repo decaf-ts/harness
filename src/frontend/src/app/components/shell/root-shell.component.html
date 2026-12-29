@@ -1,7 +1,12 @@
 <!-- The shell of the library with the parts of the page inside it: the left part in the menu, the regions in the content.
      The `main` element stays outside any `@if`: without it the library creates a router outlet of its own.
      `z-auto`: Ionic gives the content a layer below the menu, and a dialog drawn in a page would not cover it. -->
-<ngx-decaf-shell className="z-auto" [model]="shellModel()">
+<ngx-decaf-shell
+  className="z-auto"
+  [model]="shellModel()"
+  [style.--dcf-sidebar-width-expanded]="sidebarWidthVar()"
+  [class.dcf-harness-sidebar-resizing]="sidebarDragging()"
+>
   @if (menuTop(); as top) {
     <!-- Library gap: anything in `menuMain` hides the item list, except what carries the class of the list itself. -->
     <div menuMain class="dcf-menu-main-items" [class]="shellTheme.menuTop + (menuRail() ? '' : ' ' + shellTheme.menuMainInset)" data-testid="root-shell-menu-top">
@@ -159,3 +164,21 @@
     }
   </div>
 </ngx-decaf-shell>
+
+@if (sidebarHandleShown()) {
+  <div [class]="shellTheme.sidebarHandle" [style.left.px]="sidebarWidthPx() - 8" data-testid="root-shell-sidebar-handle">
+    <ngx-decaf-harness-resize-handle
+      edge="end"
+      [value]="sidebarWidthPx()"
+      [min]="minSidebarWidth"
+      [max]="maxSidebarWidth()"
+      [label]="'shell.resizeSidebar' | translate"
+      (valueChange)="handleSidebarWidth($event)"
+      (commitEvent)="handleSidebarCommit($event)"
+      (pointerdown)="sidebarDragging.set(true)"
+      (pointerup)="sidebarDragging.set(false)"
+      (pointercancel)="sidebarDragging.set(false)"
+      (dblclick)="handleSidebarReset()"
+    />
+  </div>
+}

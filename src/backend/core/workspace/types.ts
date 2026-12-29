@@ -208,6 +208,8 @@ export interface WorkspaceArchiveOptions {
    * `WORKSPACE_SESSION_ACTIVE` (409) and writes nothing.
    */
   stopActivity?: boolean;
+  /** Leave a pinned session as it is, which an archive otherwise unpins; used by what nobody asked for. */
+  unlessPinned?: boolean;
 }
 
 /**
@@ -448,7 +450,9 @@ export interface WorkspaceRegistryDependencies {
     SessionLogService,
     "getSession" | "isTurnRunning" | "cancelRunningTurns"
   > &
-    Partial<Pick<SessionLogService, "updateSessionStatus">>;
+    Partial<
+      Pick<SessionLogService, "updateSessionStatus" | "touchSession" | "isIdleBefore">
+    >;
 }
 
 /**

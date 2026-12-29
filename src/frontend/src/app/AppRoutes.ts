@@ -47,6 +47,19 @@ export class AppRoutes {
   onboarding!: IDcfUiRouteConfig;
 
   @uipage<DcfPageComponent>({
+    path: "desktop/panel",
+    model: () =>
+      import("./pages/desktop-panel/DesktopPanelPage").then(
+        (m) => m.DesktopPanelPage
+      ),
+    isCrud: false,
+    showMenu: false,
+    showHeader: false,
+    page: { fullscreen: true, card: "blank" },
+  })
+  desktopPanel!: IDcfUiRouteConfig;
+
+  @uipage<DcfPageComponent>({
     path: "home",
     model: () =>
       import("./pages/home/HomePage").then((m) => m.HomePage),

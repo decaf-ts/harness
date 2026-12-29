@@ -4,20 +4,12 @@
   (keydown)="handleRootKeydown($event)"
 >
   @if (headerShown()) {
-  <header [class]="treeOnly() ? theme.headerMenu : theme.header" data-testid="workspace-files-header">
-    @if (!filesPluginDisabled()) {
-      <div [class]="treeOnly() ? theme.searchFieldMenu : theme.searchField">
-        <ngx-decaf-searchbar
-          [debounce]="0"
-          [showShortcutBadge]="false"
-          [showCancelButton]="'never'"
-          [placeholder]="'harness.workspaces.files.searchPlaceholder' | translate"
-          data-testid="workspace-files-search"
-          (searchEvent)="handleSearchEvent($event)"
-        />
-      </div>
-    }
-    @if (treeOnly()) {
+  @if (treeHeaderShown()) {
+  <div [class]="theme.treeHeader" data-testid="workspace-files-tree-header">
+    <span [class]="theme.treeHeaderIcon" aria-hidden="true">
+      <ngx-decaf-icon name="folder" [size]="16" aria-hidden="true" />
+    </span>
+    <span [class]="theme.headerTitle" [attr.title]="treeTitle()" data-testid="workspace-files-tree-title">{{ treeTitle() }}</span>
     <span #moreAnchor [class]="theme.tooltipHost">
       <ngx-decaf-button
         type="button"
@@ -44,7 +36,60 @@
       (selectEvent)="handleMoreItem($event)"
       (closeEvent)="moreMenuOpen.set(false)"
     />
-    } @else {
+    <ngx-decaf-button
+      type="button"
+      [unstyled]="true"
+      [className]="theme.iconButton"
+      [ariaLabel]="'harness.sessionsList.view.close' | translate"
+      [attr.title]="'harness.sessionsList.view.close' | translate"
+      data-testid="sessions-list-view-close"
+      (clickEvent)="closeEvent.emit()"
+    >
+      <ngx-decaf-icon name="x" [size]="16" aria-hidden="true" />
+    </ngx-decaf-button>
+  </div>
+  }
+  <header [class]="treeOnly() ? theme.headerMenu : theme.header" data-testid="workspace-files-header">
+    @if (!filesPluginDisabled()) {
+      <div [class]="treeOnly() ? theme.searchFieldMenu : theme.searchField">
+        <ngx-decaf-searchbar
+          [debounce]="0"
+          [showShortcutBadge]="false"
+          [showCancelButton]="'never'"
+          [placeholder]="searchPlaceholderKey() | translate"
+          data-testid="workspace-files-search"
+          (searchEvent)="handleSearchEvent($event)"
+        />
+      </div>
+    }
+    @if (treeOnly() && !treeHeaderShown()) {
+    <span #moreAnchor [class]="theme.tooltipHost">
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="theme.iconButton"
+        [ariaLabel]="'harness.workspaces.files.moreActions' | translate"
+        [attr.title]="'harness.workspaces.files.moreActions' | translate"
+        [ariaHasPopup]="'menu'"
+        [ariaExpanded]="moreMenuOpen()"
+        [ariaControls]="uid() + '-more'"
+        data-testid="workspace-files-more"
+        (clickEvent)="moreMenuOpen.set(!moreMenuOpen())"
+      >
+        <ngx-decaf-icon name="dots" [size]="16" aria-hidden="true" />
+      </ngx-decaf-button>
+    </span>
+    <ngx-decaf-harness-menu
+      [open]="moreMenuOpen()"
+      [anchor]="moreAnchor"
+      [uid]="uid() + '-more'"
+      label="harness.workspaces.files.moreActions"
+      testId="workspace-files-more-menu"
+      [items]="moreItems()"
+      (selectEvent)="handleMoreItem($event)"
+      (closeEvent)="moreMenuOpen.set(false)"
+    />
+    } @else if (!treeOnly()) {
     <div [class]="theme.headerActions">
       @if (!filesPluginDisabled()) {
       <span
@@ -235,7 +280,7 @@
           name="workspace-files-rule-input"
           [value]="newRuleText()"
           [placeholder]="'harness.workspaces.files.settings.addPlaceholder' | translate"
-          [attr.aria-label]="'harness.workspaces.files.settings.addPlaceholder' | translate"
+          [harnessInnerAria]="{ 'aria-label': ('harness.workspaces.files.settings.addPlaceholder' | translate) }"
           data-testid="workspace-files-rule-input"
           (inputEvent)="handleNewRuleInput($event)"
         />
@@ -319,6 +364,7 @@
         (dragover)="handleDrag($event)"
         (dragleave)="dropFolder.set(null)"
         (drop)="handleDrop($event)"
+        (contextmenu)="handleTreeContextMenu($event)"
       >
         @if (currentFile() && layoutMode() === 'cover') {
         <div [class]="theme.treeToolbar">
@@ -444,6 +490,7 @@
             role="list"
             data-testid="workspace-files-list"
           >
+            @if (!treeOnly()) {
             <li [class]="theme.treeItem">
               <div
                 [class]="theme.rootRow"
@@ -460,9 +507,10 @@
                 ></ng-container>
               </div>
             </li>
+            }
             <ng-container
               [ngTemplateOutlet]="levelTpl"
-              [ngTemplateOutletContext]="{ $implicit: '.', level: 1 }"
+              [ngTemplateOutletContext]="{ $implicit: '.', level: treeOnly() ? 0 : 1 }"
             ></ng-container>
           </ul>
         }

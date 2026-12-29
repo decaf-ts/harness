@@ -97,7 +97,7 @@
         "id": "genui.settings",
         "title": "Gen UI",
         "description": "Configure generative UI rendering and validation.",
-        "order": 6
+        "order": 40
       }
     }
   },

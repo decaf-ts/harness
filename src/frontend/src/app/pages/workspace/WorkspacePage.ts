@@ -28,6 +28,8 @@ import { HarnessPageModel, uislot } from "@decaf-ts/harness-core/ui/slots";
 @model()
 export class WorkspacePage extends HarnessPageModel {
   static ngxProviders = [DcfHarnessWorkspacesPanesComponent];
+  /** Shell option of this page: its side menu can be resized from the right edge. */
+  static readonly shell = { resizableMenu: true } as const;
 
   constructor(args: ModelArg<WorkspacePage> = {}) {
     super(args);

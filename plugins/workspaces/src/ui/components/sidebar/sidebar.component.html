@@ -3,7 +3,7 @@
     <ngx-decaf-harness-workspaces-sessions-list
       [className]="theme.list"
       [headerActions]="false"
-      [workspaceId]="page.activeWorkspaceId()"
+      [workspaceId]="workspaceId()"
       [activeSessionId]="page.activeSessionId()"
       [workspaceOptions]="workspaceOptions()"
       (sessionSelected)="handleSessionSelected($event)"

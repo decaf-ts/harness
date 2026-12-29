@@ -95,6 +95,7 @@ export {
   bindSettingsFilter,
   harnessSettingsHeading,
   nameRefreshButton,
+  nameSettingsSearch,
 } from "./helpers/section-parts";
 export type { HarnessSettingsFilter } from "./helpers/section-parts";
 export { GENERAL_SECTION } from "./helpers/settings-tabs";
@@ -140,9 +141,9 @@ export { DcfHarnessSettingsFormComponent } from "./components/settings/form/form
 export { DcfHarnessSettingsGroupComponent } from "./components/settings/group/group.component";
 export { DcfHarnessSettingsItemComponent } from "./components/settings/item/item.component";
 export type { IHarnessSettingsItemTheme } from "./components/settings/item/theme";
-export { harnessSettingsFieldActionTheme, harnessSettingsRowTheme, harnessSettingsRowsClass } from "./components/settings/item/theme";
+export { harnessSettingsFieldActionTheme, harnessSettingsRowButtonClass, harnessSettingsRowTheme, harnessSettingsRowsClass } from "./components/settings/item/theme";
 export { harnessSettingsCardsClass } from "./components/settings/page/theme";
-export { DcfHarnessSettingsRowsComponent } from "./components/settings/rows/rows.component";
+export { DcfHarnessSettingsRowsComponent, HARNESS_SETTINGS_ROWS_PAGE } from "./components/settings/rows/rows.component";
 export type { IHarnessSettingsRowsTheme } from "./components/settings/rows/theme";
 export { DcfHarnessSettingsPreviewComponent } from "./components/settings/preview/preview.component";
 export { DcfHarnessSettingsPageComponent } from "./components/settings/page/page.component";
@@ -204,3 +205,5 @@ export {
   sessionActivityViews,
 } from "./undrawn/session-activities/session-activities-model";
 export type { HarnessSessionActivitySection, HarnessSessionActivityView } from "./undrawn/session-activities/session-activities-model";
+export { DcfHarnessShortcutsComponent } from "./components/shortcuts/shortcuts.component";
+export { ShortcutsLayoutModel } from "./layout/ShortcutsLayoutModel";

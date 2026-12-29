@@ -4,10 +4,10 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { provideTranslateService } from '@ngx-translate/core';
-import { DcfIMenuComponent, NgxMenuService } from '@decaf-ts/for-angular';
+import { DECAF_MENU_CONFIG, DcfIMenuComponent, type IDcfMenuItem, NgxMenuService } from '@decaf-ts/for-angular';
 import { generalSettingsValues } from '@decaf-ts/harness-core/ui';
 import { workspaceSettingsValues } from '@decaf-ts/harness-workspaces/ui';
-import { HARNESS_PREFERENCES_API, HARNESS_PROVIDERS_API, HARNESS_UI_API_BASE, HarnessPreferencesService } from '@decaf-ts/harness-core/ui/common';
+import { HARNESS_PREFERENCES_API, HARNESS_PROVIDERS_API, HARNESS_SHORTCUTS, HARNESS_UI_API_BASE, HarnessPreferencesService, shellResizeBorder } from '@decaf-ts/harness-core/ui/common';
 import { WorkspaceService } from '@decaf-ts/harness-workspaces/ui/shell';
 import { DcfHarnessSidePanelTabsComponent } from '@decaf-ts/harness-side-panel/ui';
 import {
@@ -85,6 +85,20 @@ class MenuHeaderHostComponent {
 
 @Component({
   standalone: true,
+  imports: [RootShellComponent, ShellSlotDirective],
+  template: `
+    <app-root-shell [menuMain]="leftPart" [resizableMenu]="resizable()">
+      <section main data-testid="p-main">main</section>
+    </app-root-shell>
+  `,
+})
+class ResizableMenuHostComponent {
+  readonly leftPart = TestLeftPartComponent;
+  readonly resizable = signal(true);
+}
+
+@Component({
+  standalone: true,
   selector: 'ngx-test-files-panel',
   template: `<div data-testid="test-files-panel">{{ focusRequest() }}</div>`,
 })
@@ -158,8 +172,21 @@ const root = (el: HTMLElement) => q(el, 'root-shell')!;
 const grid = root;
 const collapseButton = (el: HTMLElement) => el.querySelector<HTMLButtonElement>('.dcf-menu-collapse-button');
 
+const registeredShortcuts: { id: string; title: string; group: string; defaults?: Record<string, unknown> }[] = [];
+const shortcutMatches = vi.fn((id: string, event: KeyboardEvent) => {
+  if (id === 'app.expandPanel') return event.ctrlKey && event.shiftKey && event.code === 'BracketRight';
+  if (id === 'files.open')
+    return event.ctrlKey && !event.shiftKey && (event.code === 'KeyP' || event.key.toLowerCase() === 'p');
+  return false;
+});
+
 describe('RootShellComponent', () => {
+  let menuItems: IDcfMenuItem[] = [];
+
   beforeEach(async () => {
+    registeredShortcuts.splice(0);
+    shortcutMatches.mockClear();
+    menuItems = [];
     TestBed.configureTestingModule({
       providers: [
         provideTranslateService(),
@@ -169,7 +196,22 @@ describe('RootShellComponent', () => {
           { path: 'workspace/:workspaceId', children: [] },
           { path: 'closed', children: [], canActivate: [() => false] },
           { path: 'login', children: [], data: { showMenu: false, showHeader: false } },
+          { path: 'settings', children: [] },
+          { path: 'settings/:plugin', children: [] },
         ]),
+        { provide: DECAF_MENU_CONFIG, useValue: { handlers: { build: () => menuItems } } },
+        {
+          provide: HARNESS_SHORTCUTS,
+          useValue: {
+            register: (entry: { id: string; title: string; group: string; defaults?: Record<string, unknown> }) => {
+              registeredShortcuts.push(entry);
+              return () => undefined;
+            },
+            matches: shortcutMatches,
+            rows: () => [],
+            keysOf: () => [],
+          },
+        },
         {
           provide: HARNESS_PROVIDERS_API,
           useValue: {
@@ -200,12 +242,231 @@ describe('RootShellComponent', () => {
     await TestBed.inject(Router).navigateByUrl('/');
     localStorage.removeItem(SHELL_LAYOUT_PERSIST_NAME);
     localStorage.removeItem(NgxMenuService.STORAGE_MENU_STATE_KEY);
+    localStorage.removeItem('dcf-harness-sidebar-width.v1');
   });
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
     localStorage.removeItem(SHELL_LAYOUT_PERSIST_NAME);
     localStorage.removeItem(NgxMenuService.STORAGE_MENU_STATE_KEY);
+    localStorage.removeItem('dcf-harness-sidebar-width.v1');
+  });
+
+  it('grows the docked right panel to the requested minWidth, never shrinks it and leaves the floating one', async () => {
+    stubViewport(1400);
+    const fixture = TestBed.createComponent(RightPanelHostComponent);
+    fixture.detectChanges();
+    const shell = fixture.debugElement.query(By.directive(RootShellComponent))
+      .componentInstance as RootShellComponent;
+    shell.rightWidth.set(320);
+    shell.rightVisibility.set(true);
+    fixture.detectChanges();
+    requestRightPanelEntry('test.panel', undefined, { key: 'a', title: 'a', side: 'right', minWidth: 640 });
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(shell.rightWidth()).toBe(640);
+      expect(TestBed.inject(DcfHarnessSidePanelStateService).panelWidth()).toBe(640);
+    });
+    requestRightPanelEntry('test.panel', undefined, { key: 'b', title: 'b', side: 'right', minWidth: 400 });
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(shell.rightWidth()).toBe(640);
+    });
+    shell.rightPosition.set('floating');
+    fixture.detectChanges();
+    requestRightPanelEntry('test.panel', undefined, { key: 'c', title: 'c', side: 'right', minWidth: 900 });
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(shell.rightWidth()).toBe(640);
+    });
+    shell.rightPosition.set('right');
+    fixture.detectChanges();
+    requestRightPanelEntry('test.panel', undefined, { key: 'd', title: 'd', side: 'right', minWidth: 3000 });
+    const max = (shell as unknown as { maxRightWidth: () => number }).maxRightWidth();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(shell.rightWidth()).toBe(max);
+    });
+    fixture.destroy();
+  });
+
+  describe('the width of the side menu', () => {
+    const KEY = 'dcf-harness-sidebar-width.v1';
+    const openMenu = (resizable = true) => {
+      const resize = stubViewport(1400);
+      const fixture = TestBed.createComponent(ResizableMenuHostComponent);
+      fixture.componentInstance.resizable.set(resizable);
+      const menu = fixture.debugElement.children[0].injector.get(NgxMenuService);
+      menu.fixed.set(true);
+      menu.collapsed.set(false);
+      fixture.detectChanges();
+      const el = fixture.nativeElement as HTMLElement;
+      const shellEl = el.querySelector('ngx-decaf-shell') as HTMLElement;
+      const handle = () => el.querySelector<HTMLElement>('ngx-decaf-harness-resize-handle [role="separator"]');
+      const widthVar = () => shellEl.style.getPropertyValue('--dcf-sidebar-width-expanded');
+      return { fixture, el, menu, shellEl, handle, widthVar, resize };
+    };
+    const pointer = (sep: HTMLElement, type: string, clientX: number) =>
+      sep.dispatchEvent(Object.assign(new MouseEvent(type, { clientX, button: 0, bubbles: true }), { pointerId: 1 }));
+
+    it('the menu takes the dragged width only in the Workspace', () => {
+      const { fixture, handle, widthVar } = openMenu();
+      expect(widthVar()).toBe('240px');
+      const sep = handle()!;
+      expect(sep).not.toBeNull();
+      pointer(sep, 'pointerdown', 240);
+      pointer(sep, 'pointermove', 320);
+      pointer(sep, 'pointerup', 320);
+      fixture.detectChanges();
+      expect(widthVar()).toBe('320px');
+      expect(localStorage.getItem(KEY)).toBe('320');
+      fixture.destroy();
+
+      const other = openMenu(false);
+      expect(other.widthVar()).toBe('');
+      expect(other.handle()).toBeNull();
+      other.fixture.destroy();
+    });
+
+    it('the width comes back after a reload and stays within the limits', () => {
+      const first = openMenu();
+      const sep = first.handle()!;
+      pointer(sep, 'pointerdown', 240);
+      pointer(sep, 'pointermove', 1000);
+      pointer(sep, 'pointerup', 1000);
+      first.fixture.detectChanges();
+      expect(first.widthVar()).toBe('480px');
+      first.fixture.destroy();
+
+      const second = openMenu();
+      expect(second.widthVar()).toBe('480px');
+      second.fixture.destroy();
+
+      localStorage.setItem(KEY, '50');
+      const low = openMenu();
+      expect(low.widthVar()).toBe('200px');
+      low.fixture.destroy();
+    });
+
+    it('a double click gives the default back', () => {
+      const { fixture, handle, widthVar } = openMenu();
+      const sep = handle()!;
+      pointer(sep, 'pointerdown', 240);
+      pointer(sep, 'pointermove', 360);
+      pointer(sep, 'pointerup', 360);
+      fixture.detectChanges();
+      expect(widthVar()).toBe('360px');
+      sep.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+      fixture.detectChanges();
+      expect(widthVar()).toBe('240px');
+      expect(localStorage.getItem(KEY)).toBe('240');
+      fixture.destroy();
+    });
+
+    it('no handle in the rail nor in the drawer', () => {
+      const { fixture, menu, handle, resize } = openMenu();
+      menu.fixed.set(false);
+      menu.collapsed.set(true);
+      fixture.detectChanges();
+      expect(handle()).toBeNull();
+      const prefs = TestBed.inject(HarnessPreferencesService);
+      prefs.general.set({ ...prefs.general(), sideMenu: 'hover' });
+      menu.fixed.set(false);
+      menu.collapsed.set(false);
+      fixture.detectChanges();
+      expect(handle()).toBeNull();
+      prefs.general.set({ ...prefs.general(), sideMenu: 'button' });
+      menu.fixed.set(true);
+      menu.collapsed.set(false);
+      fixture.detectChanges();
+      resize(800);
+      fixture.detectChanges();
+      expect(handle()).toBeNull();
+      fixture.destroy();
+    });
+
+    it('a menu at its largest settles in a window of 1250 px and stays', async () => {
+      vi.stubGlobal('innerWidth', 1250);
+      stubViewport(1250);
+      const observers: Array<(entries: ResizeObserverEntry[]) => void> = [];
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(callback: (entries: ResizeObserverEntry[]) => void) {
+            observers.push(callback);
+          }
+          observe(): void {}
+          unobserve(): void {}
+          disconnect(): void {}
+        }
+      );
+      localStorage.setItem(KEY, '480');
+      const fixture = TestBed.createComponent(ResizableMenuHostComponent);
+      const menu = fixture.debugElement.children[0].injector.get(NgxMenuService);
+      menu.fixed.set(true);
+      menu.collapsed.set(false);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(observers.length).toBeGreaterThan(0);
+      const shellEl = (fixture.nativeElement as HTMLElement).querySelector('ngx-decaf-shell') as HTMLElement;
+      const widthVar = () => shellEl.style.getPropertyValue('--dcf-sidebar-width-expanded');
+      const feed = (): void => {
+        const width = 1250 - parseInt(widthVar() || '0', 10);
+        for (const callback of observers) callback([{ contentRect: { width, height: 800 } } as ResizeObserverEntry]);
+      };
+      const seen: string[] = [];
+      for (let turn = 0; turn < 8; turn += 1) {
+        feed();
+        fixture.detectChanges();
+        TestBed.tick();
+        fixture.detectChanges();
+        seen.push(widthVar());
+      }
+      expect(widthVar()).toBe('480px');
+      expect(seen.slice(-3)).toEqual(['480px', '480px', '480px']);
+      feed();
+      fixture.detectChanges();
+      expect(widthVar()).toBe('480px');
+      fixture.destroy();
+    });
+
+    it('keeps the handle under the open lists, at the layer of the other handles of the shell', () => {
+      const { fixture, handle } = openMenu();
+      expect(handle()).not.toBeNull();
+      const wrapper = handle()!.closest<HTMLElement>('[data-testid="root-shell-sidebar-handle"]')!;
+      expect(classSet(wrapper.className)).toContain('z-10');
+      expect(classSet(wrapper.className)).not.toContain('z-[999]');
+      fixture.destroy();
+    });
+
+    it('the handle ends on the menu edge', () => {
+      const { fixture, handle } = openMenu();
+      const sep = handle()!;
+      pointer(sep, 'pointerdown', 240);
+      pointer(sep, 'pointermove', 300);
+      pointer(sep, 'pointerup', 300);
+      fixture.detectChanges();
+      const wrapper = sep.closest<HTMLElement>('[data-testid="root-shell-sidebar-handle"]');
+      expect(wrapper).not.toBeNull();
+      expect(wrapper!.style.left).toBe('292px');
+      expect(classSet(wrapper!.className)).toContain('w-2');
+      expect(classSet(wrapper!.className)).toContain('fixed');
+      fixture.destroy();
+    });
+
+    it('marks the edge of the menu as the right panel marks its own', () => {
+      const { fixture, el, handle } = openMenu();
+      const sep = handle()!;
+      const wrapper = sep.closest<HTMLElement>('[data-testid="root-shell-sidebar-handle"]')!;
+      const classes = classSet(wrapper.className);
+      for (const token of shellResizeBorder.split(' ')) expect(classes, token).toContain(token);
+      expect(classes).toContain('border-r');
+      expect(classes).toContain('border-transparent');
+      const resizeHandle = el.querySelector('ngx-decaf-harness-resize-handle');
+      expect(resizeHandle).not.toBeNull();
+      expect(resizeHandle!.parentElement).toBe(wrapper);
+      fixture.destroy();
+    });
   });
 
   it('projects every slot into its region component', () => {
@@ -254,6 +515,13 @@ describe('RootShellComponent', () => {
 
   it('toggles expand on Ctrl+Shift+] and ignores editable targets', () => {
     const { fixture, el } = create();
+    expect(registeredShortcuts.map((entry) => entry.id)).toContain('app.expandPanel');
+    expect(registeredShortcuts.find((entry) => entry.id === 'app.expandPanel')?.defaults).toMatchObject({
+      'web:linux': { code: 'BracketRight', modifiers: ['primary', 'shift'] },
+      'web:windows': { code: 'BracketRight', modifiers: ['primary', 'shift'] },
+      'web:macos': { code: 'BracketRight', modifiers: ['control', 'shift'] },
+      'desktop:macos': { code: 'BracketRight', modifiers: ['control', 'shift'] },
+    });
     const press = (target: EventTarget) =>
       target.dispatchEvent(
         new KeyboardEvent('keydown', { key: ']', code: 'BracketRight', ctrlKey: true, shiftKey: true, bubbles: true }),
@@ -267,6 +535,7 @@ describe('RootShellComponent', () => {
       press(document.body);
       fixture.detectChanges();
       expect(root(el).dataset['rightExpanded']).toBe('true');
+      expect(shortcutMatches).toHaveBeenCalledWith('app.expandPanel', expect.any(KeyboardEvent));
     } finally {
       input.remove();
     }
@@ -916,5 +1185,42 @@ describe('RootShellComponent', () => {
     };
     expect(order(ActionsHostComponent)).toEqual(['root-shell-top-footer-toggle', 'p-actions', 'root-shell-top-right-toggle']);
     expect(order(OnlyActionsHostComponent)).toEqual(['p-actions']);
+  });
+
+  describe('the group titles of the Settings menu', () => {
+    const settingsItems = (): IDcfMenuItem[] => [
+      { label: 'settings.groups.basics', separator: true },
+      { label: 'General', url: '/settings/general', icon: 'ti-settings' },
+      { label: 'settings.groups.tools', separator: true },
+      { label: 'Commands', url: '/settings/commands', icon: 'ti-terminal' },
+    ];
+
+    const headings = (el: HTMLElement): HTMLElement[] =>
+      [...el.querySelectorAll<HTMLElement>('.dcf-menu-separator-heading')];
+
+    it('draws the titles one text step below the items, with space above from the second one on', async () => {
+      stubViewport(1400);
+      menuItems = settingsItems();
+      await TestBed.inject(Router).navigateByUrl('/settings/general');
+      const { fixture, el } = create();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(headings(el).length).toBe(2);
+      });
+      const [first, second] = headings(el);
+      const item = el.querySelector('.dcf-menu-leaf-link') as HTMLElement;
+      // The library title takes `text-xs`; the item takes `menu-item`, whose library utility applies `text-sm`
+      // (`--dcf-font-size`), one step above `--text-xs`.
+      expect(classSet(first.className)).toContain('text-xs');
+      expect(classSet(item.className)).toContain('menu-item');
+      // The library space variant `[li:not(:first-child)>div>&]:mt-3` sits on every title and matches only the
+      // title of a list entry that is not the first.
+      expect(classSet(first.className)).toContain('[li:not(:first-child)>div>&]:mt-3');
+      expect(first.parentElement!.matches('div')).toBe(true);
+      expect(first.parentElement!.parentElement!.matches('li:not(:first-child)')).toBe(false);
+      expect(classSet(second.className)).toContain('[li:not(:first-child)>div>&]:mt-3');
+      expect(second.parentElement!.matches('div')).toBe(true);
+      expect(second.parentElement!.parentElement!.matches('li:not(:first-child)')).toBe(true);
+    });
   });
 });

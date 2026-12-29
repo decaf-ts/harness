@@ -5,7 +5,17 @@
  */
 import "reflect-metadata";
 import { createHash, randomBytes, randomUUID, scryptSync } from "node:crypto";
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { EventEmitter } from "node:events";
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  mkdtempSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { spawn } from "node:child_process";
 import { Agent, request as httpRequest } from "node:http";
 import { connect, createServer as createTcpServer, type AddressInfo, type Socket } from "node:net";
@@ -1497,6 +1507,10 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
     expect((await mainJson("PUT", "/remote/settings", { terminal: false })).status).toBe(200);
     expect((await entryCall(entryPort, "PUT", "/api/remote/settings", { cookie, body: { terminal: false } })).status).toBe(403);
     expect((await mainJson("POST", "/remote/start", { accepted: false })).status).toBe(400);
+    expect((await state()).install).toBeNull();
+    expect((await mainJson("POST", "/remote/install", {})).status).toBe(400);
+    expect((await mainJson("POST", "/remote/install", { accepted: false })).status).toBe(400);
+    expect((await mainJson("DELETE", "/remote/install")).status).toBe(200);
     expect((await entryCall(entryPort, "POST", "/api/remote/start", { cookie, body: { accepted: true } })).status).toBe(403);
     expect((await mainJson("POST", "/remote/requests/unknown", { admit: true })).status).toBe(404);
     expect((await entryCall(entryPort, "POST", "/api/remote/requests/unknown", { cookie, body: { admit: true } })).status).toBe(403);
@@ -1515,13 +1529,14 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
     expect(enteredByQr.status).toBe(200);
     expect(enteredByQr.headers["set-cookie"]).toBeDefined();
     expect((await mainJson("DELETE", "/remote/qr")).status).toBe(200);
-    expect((await entryCall(entryPort, "POST", "/sign-in/pin", { body: { pin: "1234567890" } })).status).toBe(401);
+    expect((await entryCall(entryPort, "POST", "/sign-in/pin", { body: { pin: "4821" } })).status).toBe(401);
     expect((await mainJson("PUT", "/remote/pin", {})).status).toBe(400);
     expect((await mainJson("PUT", "/remote/pin", { on: "yes" })).status).toBe(400);
-    const pinOn = await mainFetch("PUT", "/remote/pin", { on: true });
-    expect(pinOn.status).toBe(200);
-    const entryPin = String(pinOn.body.pin);
-    expect((await entryCall(entryPort, "POST", "/sign-in/pin", { body: { pin: entryPin } })).status).toBe(200);
+    expect((await mainJson("PUT", "/remote/pin", { on: true })).status).toBe(400);
+    const pinOn = await mainFetch("PUT", "/remote/pin", { on: true, pin: "4821" });
+    expect(pinOn.status, pinOn.text).toBe(200);
+    expect(pinOn.body).toEqual({});
+    expect((await entryCall(entryPort, "POST", "/sign-in/pin", { body: { pin: "4821" } })).status).toBe(200);
     expect((await mainJson("PUT", "/remote/pin", { on: false })).status).toBe(200);
 
     expect((await entryCall(entryPort, "POST", "/api/remote/qr", { body: {} })).status).toBe(401);
@@ -1626,19 +1641,30 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
   });
 
 
-  it("C33 the entry PIN is off at first, is shown once, enters, changes and turns off", async () => {
+  it("C33 the entry PIN is off at first, takes a chosen 4 to 12 digit PIN, enters, changes and turns off", async () => {
     if (!entryPort) entryPort = await startDeviceBoot();
     const fresh = await state();
     expect(fresh.pin).toBe(false);
+    expect(fresh.pinTurnedOff).toBe(false);
     expect((await entryCall(entryPort, "POST", "/sign-in/pin", { body: { pin: "1234567890" } })).status).toBe(401);
     expect((await mainJson("PUT", "/remote/pin", {})).status).toBe(400);
     expect((await mainJson("PUT", "/remote/pin", { on: "yes" })).status).toBe(400);
 
-    const turnedOn = await mainFetch("PUT", "/remote/pin", { on: true });
+    // A PIN of 3 digits, of 13 or with a letter is refused, and none of them reaches an answer or the state.
+    for (const bad of ["123", "1234567890123", "12ab"]) {
+      const refused = await mainFetch("PUT", "/remote/pin", { on: true, pin: bad });
+      expect(refused.status, bad).toBe(400);
+      expect(refused.text).toContain("The entry PIN needs 4 to 12 digits");
+      expect(refused.text).not.toContain(bad);
+      expect((await state()).pin).toBe(false);
+    }
+
+    const firstPin = "4821";
+    const turnedOn = await mainFetch("PUT", "/remote/pin", { on: true, pin: firstPin });
     expect(turnedOn.status, turnedOn.text).toBe(200);
     expect(turnedOn.headers["cache-control"]).toContain("no-store");
-    expect(turnedOn.body.pin).toMatch(/^\d{10}$/);
-    const firstPin = String(turnedOn.body.pin);
+    expect(turnedOn.body).toEqual({});
+    expect(turnedOn.text).not.toContain(firstPin);
     const afterOn = await state();
     expect(afterOn.pin).toBe(true);
     expect(JSON.stringify(afterOn)).not.toContain(firstPin);
@@ -1664,15 +1690,15 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
     // A phone that is already in gets 200 and spends nothing.
     const again = await entryCall(entryPort, "POST", "/sign-in/pin", {
       cookie: firstCookie as string,
-      body: { pin: "0000000000" },
+      body: { pin: "0000" },
     });
     expect(again.status).toBe(200);
     expect((await state()).devices.length).toBe(devicesAfterFirst);
 
-    const changed = await mainFetch("PUT", "/remote/pin", { on: true });
+    const secondPin = "9137";
+    const changed = await mainFetch("PUT", "/remote/pin", { on: true, pin: secondPin });
     expect(changed.status, changed.text).toBe(200);
-    expect(changed.body.pin).toMatch(/^\d{10}$/);
-    const secondPin = String(changed.body.pin);
+    expect(changed.body).toEqual({});
     expect((await entryCall(entryPort, "POST", "/sign-in/pin", { body: { pin: firstPin } })).status).toBe(401);
     const second = await entryCall(entryPort, "POST", "/sign-in/pin", { body: { pin: secondPin } });
     expect(second.status, second.text).toBe(200);
@@ -1686,28 +1712,81 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
     expect((await entryCall(entryPort, "POST", "/sign-in/pin", { body: { pin: secondPin } })).status).toBe(401);
     expect((await state()).devices.length).toBe(devicesAfterFirst + 1);
 
-    // A PIN stored by an earlier version (8 digits, no 10-digit marker) counts as off.
+    // A PIN of before (10-digit hash marker) still enters until it is changed.
     await Service.get<any>("harness-remote-settings").setPinOff(false);
+    // A restart forgets the in-memory off flag of the service; the vault and the marker decide.
+    (Service.get<any>("harness-remote-codes") as any).pinDisabled = false;
     const secrets = Service.get<any>("harness-secret-store");
-    const legacyPin = "12345678";
+    const legacyPin = "1234567890";
     const salt = randomBytes(16);
     const legacyHash = scryptSync(legacyPin, salt, 32);
-    const legacyValue = `${salt.toString("base64url")}:${legacyHash.toString("base64url")}`;
+    const legacyValue = `10:${salt.toString("base64url")}:${legacyHash.toString("base64url")}`;
     try {
       await secrets.store("remote.entry-pin", legacyValue);
     } catch {
       await secrets.store("remote-entry-pin", legacyValue);
     }
+    expect((await state()).pin).toBe(true);
+    expect(
+      (await entryCall(entryPort, "POST", "/sign-in/pin", { body: { pin: legacyPin } })).status
+    ).toBe(200);
+    expect((await mainJson("PUT", "/remote/pin", { on: false })).status).toBe(200);
+
+    // An older hash without a marker (8 digits) counts as off.
+    await Service.get<any>("harness-remote-settings").setPinOff(false);
+    const oldPin = "12345678";
+    const oldSalt = randomBytes(16);
+    const oldHash = scryptSync(oldPin, oldSalt, 32);
+    const oldValue = `${oldSalt.toString("base64url")}:${oldHash.toString("base64url")}`;
+    try {
+      await secrets.store("remote.entry-pin", oldValue);
+    } catch {
+      await secrets.store("remote-entry-pin", oldValue);
+    }
     expect((await state()).pin).toBe(false);
-    expect((await entryCall(entryPort, "POST", "/sign-in/pin", { body: { pin: legacyPin } })).status).toBe(401);
-    const freshPin = await mainFetch("PUT", "/remote/pin", { on: true });
-    expect(freshPin.status, freshPin.text).toBe(200);
-    expect(freshPin.body.pin).toMatch(/^\d{10}$/);
+    expect((await entryCall(entryPort, "POST", "/sign-in/pin", { body: { pin: oldPin } })).status).toBe(401);
+
+    // The sign-in page takes 4 to 12 digits and says nothing about the length or the tries left.
+    expect((await mainFetch("PUT", "/remote/pin", { on: true, pin: firstPin })).status).toBe(200);
     const page = await entryCall(entryPort, "GET", "/sign-in");
     expect(page.status).toBe(200);
-    expect(page.text).toContain('pattern="[0-9]{10}"');
-    expect(page.text).toContain('minlength="10"');
+    expect(page.text).toContain('pattern="[0-9]{4,12}"');
+    expect(page.text).toContain('minlength="4"');
+    expect(page.text).toContain('maxlength="12"');
     expect(page.text).toContain("When away from the computer, the QR code is the better way to enter.");
+    expect(page.text).not.toContain("tries left");
+    expect(page.text).not.toContain("10 wrong");
+    expect((await mainJson("PUT", "/remote/pin", { on: false })).status).toBe(200);
+  });
+
+  it("S4 fix a refused PIN that turns itself off tells the open page", async () => {
+    if (!entryPort) entryPort = await startDeviceBoot();
+    const pin = "4821";
+    expect((await mainFetch("PUT", "/remote/pin", { on: true, pin })).status).toBe(200);
+    const bus = Service.get<any>("harness-event-bus");
+    let told = 0;
+    const subscription = bus.observable("remote/changed").subscribe(() => {
+      told += 1;
+    });
+    process.env.FAKE_WHOIS_ECHO = "1";
+    try {
+      for (let attempt = 0; attempt < 10; attempt += 1) {
+        expect(
+          (await entryCall(entryPort, "POST", "/sign-in/pin", {
+            body: { pin: "0000" },
+            headers: { "x-forwarded-for": `100.64.81.${attempt + 1}` },
+          })).status
+        ).toBe(401);
+      }
+    } finally {
+      delete process.env.FAKE_WHOIS_ECHO;
+      subscription.unsubscribe?.();
+    }
+    expect(told).toBeGreaterThan(0);
+    expect((await state()).pin).toBe(false);
+    expect((await state()).pinTurnedOff).toBe(true);
+    // Put the PIN state back to a clean off for the tests after this one.
+    expect((await mainFetch("PUT", "/remote/pin", { on: true, pin })).status).toBe(200);
     expect((await mainJson("PUT", "/remote/pin", { on: false })).status).toBe(200);
   });
 
@@ -1738,11 +1817,12 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
       expect(code).toMatch(/^[A-Za-z0-9_-]{43}$/);
       expect(JSON.stringify(await state())).not.toContain(code);
 
-      const pinOn = await mainFetch("PUT", "/remote/pin", { on: true });
+      const pin = "482137";
+      const pinOn = await mainFetch("PUT", "/remote/pin", { on: true, pin });
       expect(pinOn.status, pinOn.text).toBe(200);
       expect(pinOn.headers["cache-control"]).toContain("no-store");
-      const pin = String(pinOn.body.pin);
-      expect(pin).toMatch(/^\d{10}$/);
+      expect(pinOn.body).toEqual({});
+      expect(pinOn.text).not.toContain(pin);
       const current = await state();
       expect(current.pin).toBe(true);
       expect(current.qrExpiresAt).toBe(shown.body.expiresAt);
@@ -1778,6 +1858,67 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
       await mainJson("PUT", "/remote/pin", { on: false });
     }
   });
+  it("C32b the owner QR route asks the entry PIN only while the confirmation PIN is off", async () => {
+    if ((await state()).status !== "on") await startDeviceBoot();
+    const entryPin = "9753";
+    await mainJson("PUT", "/workspace-settings/pin", { enabled: false, currentPin: PIN });
+    await mainJson("PUT", "/remote/pin", { on: false });
+    await mainFetch("DELETE", "/remote/qr");
+
+    // No PIN on: the request makes the code at once.
+    const free = await mainFetch("POST", "/remote/qr");
+    expect(free.status, free.text).toBe(200);
+    expect(String(free.body.link)).toContain("/sign-in#code=");
+    expect((await state()).qrExpiresAt).toBe(free.body.expiresAt);
+    expect((await mainFetch("DELETE", "/remote/qr")).status).toBe(200);
+
+    expect((await mainFetch("PUT", "/remote/pin", { on: true, pin: entryPin })).status).toBe(200);
+    try {
+      // Entry PIN on: the request without it makes no code and says what is missing.
+      const missing = await mainFetch("POST", "/remote/qr");
+      expect(missing.status, missing.text).toBe(401);
+      expect(String(missing.body?.error ?? missing.text)).toMatch(/entry.?pin/i);
+      expect((await state()).qrExpiresAt).toBeNull();
+
+      const wrong = await mainFetch("POST", "/remote/qr", {}, { "x-harness-approval-pin": "0000" });
+      expect(wrong.status, wrong.text).toBe(401);
+      expect(String(wrong.body?.error ?? wrong.text)).toContain("The entry PIN is not valid");
+      expect((await state()).qrExpiresAt).toBeNull();
+
+      const right = await mainFetch("POST", "/remote/qr", {}, { "x-harness-approval-pin": entryPin });
+      expect(right.status, right.text).toBe(200);
+      expect((await state()).qrExpiresAt).toBe(right.body.expiresAt);
+      expect((await mainFetch("DELETE", "/remote/qr")).status).toBe(200);
+
+      // Ten wrong tries turn the entry PIN off; then the request needs no PIN.
+      for (let attempt = 0; attempt < 10; attempt += 1) {
+        const refused = await mainFetch("POST", "/remote/qr", {}, { "x-harness-approval-pin": "0000" });
+        expect(refused.status, refused.text).toBe(401);
+      }
+      const turnedOff = await state();
+      expect(turnedOff.pin).toBe(false);
+      expect(turnedOff.pinTurnedOff).toBe(true);
+      const open = await mainFetch("POST", "/remote/qr");
+      expect(open.status, open.text).toBe(200);
+      expect(String(open.body.link)).toContain("/sign-in#code=");
+      await mainFetch("DELETE", "/remote/qr");
+
+      // Both PINs on: only the confirmation PIN is asked; the entry PIN is not.
+      expect((await mainFetch("PUT", "/remote/pin", { on: true, pin: entryPin })).status).toBe(200);
+      expect((await mainFetch("PUT", "/workspace-settings/pin", { pin: PIN, enabled: true, currentPin: PIN })).status).toBe(200);
+      const noConfirmation = await mainFetch("POST", "/remote/qr");
+      expect(noConfirmation.status, noConfirmation.text).toBe(401);
+      const onlyConfirmation = await mainFetch("POST", "/remote/qr", {}, PIN_HEADER);
+      expect(onlyConfirmation.status, onlyConfirmation.text).toBe(200);
+      await mainFetch("DELETE", "/remote/qr");
+    } finally {
+      await mainFetch("PUT", "/workspace-settings/pin", { enabled: false, currentPin: PIN });
+      await mainFetch("PUT", "/remote/pin", { on: true, pin: entryPin });
+      await mainFetch("PUT", "/remote/pin", { on: false });
+      await mainFetch("DELETE", "/remote/qr");
+    }
+  });
+
   it("C37 cloudflared is asked first: state has version, source and size; nothing asked before yes; cancel and wrong hash leave no file", async () => {
     if ((await state()).status === "on") await mainJson("POST", "/remote/stop");
     await mainJson("PUT", "/remote/settings", { way: "cloudflare", tunnel: "named", hostname: "box.example.com", restore: false });
@@ -1892,13 +2033,22 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
       const logText = readFileSync(cloudflaredFake.log, "utf8");
       expect(logText).not.toContain(token);
 
-      // Saving another domain closes the stored open flag; what runs goes on until stopped.
+      // Saving another domain closes remote control at once and puts every device out.
+      expect((await mainJson("DELETE", "/remote/devices")).status).toBe(200);
+      const devices = Service.get<any>("harness-remote-devices");
+      await devices.createDevice("Phone", "cloudflare", "box.example.com", "owner");
+      const beforeChange = await state();
+      const deviceCount = (beforeChange.devices as unknown[]).length;
+      expect(deviceCount).toBe(1);
+      expect((beforeChange.devices as Array<{ label: string }>)[0].label).toBe("Phone");
       const changed = await mainJson("PUT", "/remote/settings", { hostname: "other.example.com" });
       expect(changed.status).toBe(200);
       expect(changed.body.open).toBe(false);
       const still = await state();
-      expect(still.status).toBe("on");
-      expect(still.address).toBe("https://box.example.com");
+      expect(still.status).toBe("off");
+      expect(still.address).toBeNull();
+      expect(still.devices).toEqual([]);
+      expect(await devices.views()).toEqual([]);
       await mainJson("POST", "/remote/stop");
 
       // An error line shows no token and no long text.
@@ -1942,6 +2092,29 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
       delete process.env.FAKE_EXIT_MESSAGE;
       await close();
       await boot();
+    }
+  });
+
+  it("R5 a tunnel token vault that does not answer is its own missing step with Try again", async () => {
+    if ((await state()).status === "on") await mainJson("POST", "/remote/stop");
+    const token = "test-tunnel-token-not-a-real-secret-0123456789";
+    expect((await mainFetch("PUT", "/remote/tunnel-token", { token })).status).toBe(200);
+    expect(
+      (await mainJson("PUT", "/remote/settings", { way: "cloudflare", tunnel: "named", hostname: "box.example.com", restore: false })).status
+    ).toBe(200);
+    const secrets = Service.get<any>("harness-secret-store");
+    const originalExists = secrets.exists;
+    secrets.exists = vi.fn().mockRejectedValue(new Error("vault unavailable"));
+    try {
+      const current = await state();
+      expect(current.missing).toMatchObject({
+        code: "vault",
+        message: "The Cloudflare tunnel token could not be read from the vault.",
+        instruction: "Try again; the vault did not answer.",
+      });
+    } finally {
+      secrets.exists = originalExists;
+      await mainJson("PUT", "/remote/settings", { way: "tailscale", tunnel: "quick", hostname: "", restore: true });
     }
   });
 
@@ -2356,9 +2529,10 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
     try {
       expect((await mainJson("PUT", "/remote/settings", { way: "tailscale", tunnel: "quick", hostname: "", restore: true })).status).toBe(200);
       entryPort = await startDeviceBoot();
-      const turned = await mainFetch("PUT", "/remote/pin", { on: true });
+      const pin = "4821";
+      const turned = await mainFetch("PUT", "/remote/pin", { on: true, pin });
       expect(turned.status, turned.text).toBe(200);
-      const pin = String(turned.body.pin);
+      expect(turned.body).toEqual({});
       const secrets = Service.get<any>("harness-secret-store");
       const originalDelete = secrets.delete;
       secrets.delete = vi.fn().mockRejectedValue(new Error("vault delete failed"));
@@ -2646,6 +2820,251 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
       await close();
       await boot();
       await mainJson("POST", "/remote/stop");
+      await mainJson("PUT", "/remote/settings", { way: "tailscale", tunnel: "quick", hostname: "", restore: true });
+    }
+  });
+
+  it("M5 installs through RemoteService with the fake launcher: steps, refusal, failures, next look, two at once and cancel", async () => {
+    const root = join(workRoot, "m5-install");
+    const pkexecDir = join(root, "bin");
+    mkdirSync(pkexecDir, { recursive: true });
+    writeFileSync(join(pkexecDir, "pkexec"), "#!/bin/sh\nexit 0\n", "utf8");
+    chmodSync(join(pkexecDir, "pkexec"), 0o755);
+    if ((await state()).status === "on") await mainJson("POST", "/remote/stop");
+    const installer = Service.get<any>("harness-external-installer");
+    const remoteService = Service.get<any>("harness-remote-service");
+    let authorized = false;
+    const calls: Array<{ args: readonly string[]; child: any }> = [];
+    const spawn = (_command: string, args: readonly string[], _options: object): any => {
+      const child = Object.assign(new EventEmitter(), {
+        kill: (): boolean => {
+          if (authorized) {
+            queueMicrotask(() => child.emit("error", Object.assign(new Error("EPERM"), { code: "EPERM" })));
+            return false;
+          }
+          queueMicrotask(() => child.emit("close", null));
+          return true;
+        },
+      });
+      calls.push({ args, child });
+      return child;
+    };
+    const ubuntu = "ID=ubuntu\nID_LIKE=debian\nVERSION_CODENAME=noble\n";
+    installer.configure({
+      spawn,
+      platform: "linux",
+      osRelease: async () => ubuntu,
+      user: "ana",
+      authorized: () => authorized,
+    });
+    remoteService.configure({
+      path: pkexecDir,
+      platform: "linux",
+      osRelease: async () => ubuntu,
+      user: "ana",
+      childEnvironment: (overrides?: NodeJS.ProcessEnv) => ({ ...process.env, ...(overrides ?? {}) }),
+    });
+    remoteService.attachInstaller(installer);
+    process.env.FAKE_STATUS = JSON.stringify({ BackendState: "NeedsLogin", Self: { DNSName: `${HOST}.` } });
+    process.env.FAKE_UP_URL = "https://login.tailscale.com/a/m5-login";
+    const put = await mainJson("PUT", "/remote/settings", { way: "tailscale", tunnel: "quick", hostname: "", restore: true, access: "limited" });
+    expect(put.status, put.text).toBe(200);
+    try {
+      // The missing alert offers Install; the first start inspects and finds no program.
+      expect((await mainJson("POST", "/remote/start", { accepted: true })).status).toBe(200);
+      let current = await state();
+      expect(current.status).toBe("missing");
+      expect(current.missing).toMatchObject({ code: "command", install: "tailscale" });
+      expect((await mainJson("POST", "/remote/install", {})).status).toBe(400);
+
+      // Start: authorizing, one real constant script through pkexec, nothing of the request inside.
+      const started = await mainJson("POST", "/remote/install", { accepted: true });
+      expect(started.status, started.text).toBe(202);
+      expect(started.body.install).toMatchObject({ kind: "tailscale", state: "authorizing" });
+      await until(async () => (calls.length === 1 ? true : undefined));
+      expect(calls[0].args.slice(0, 3)[0]).toBe("/bin/sh");
+      expect(calls[0].args.slice(0, 3)[1]).toBe("-c");
+      const script = String(calls[0].args[2]);
+      expect(script).toContain("/usr/bin/apt-get install -y tailscale");
+      expect(script).not.toMatch(/request/);
+
+      // Refusal: declined, and the next attempt runs again.
+      calls[0].child.emit("close", 126);
+      await until(async () => ((await state()).install?.state === "failed" ? true : undefined));
+      expect((await state()).install).toMatchObject({ state: "failed", code: "declined" });
+
+      // Two at once: a second accepted start while one waits returns the same job and spawns nothing.
+      const again = await mainJson("POST", "/remote/install", { accepted: true });
+      expect(again.status, again.text).toBe(202);
+      await until(async () => (calls.length === 2 ? true : undefined));
+      const both = await mainJson("POST", "/remote/install", { accepted: true });
+      expect(both.status).toBe(202);
+      expect(calls.length).toBe(2);
+      // End and next look: once the program exists, the state shows the sign-in step by itself.
+      copyFileSync(fake.binary, join(pkexecDir, "tailscale"));
+      chmodSync(join(pkexecDir, "tailscale"), 0o755);
+      calls[1].child.emit("close", 0);
+      await until(async () => {
+        const row = await state();
+        return row.install?.state === "ready" && row.missing?.code === "login" ? row : undefined;
+      }, 4_000);
+      current = await state();
+      expect(current.install).toMatchObject({ state: "ready", kind: "tailscale" });
+      expect(current.missing).toMatchObject({ code: "login" });
+
+      // M2 through the route: the click starts the login, reads the link and follows the state.
+      const login = await mainFetch("POST", "/remote/login", {});
+      expect(login.status, login.text).toBe(200);
+      expect(login.body).toEqual({ link: "https://login.tailscale.com/a/m5-login" });
+      process.env.FAKE_STATUS = JSON.stringify({ BackendState: "Running", Self: { DNSName: `${HOST}.` } });
+      await until(async () => {
+        const row = await state();
+        return row.missing === null ? row : undefined;
+      }, 4_000);
+
+      // Failure of each step names its own code.
+      rmSync(join(pkexecDir, "tailscale"));
+      expect((await mainJson("POST", "/remote/start", { accepted: true })).status).toBe(200);
+      const steps: Array<[number, string]> = [
+        [10, "no-curl"],
+        [11, "temp-folder"],
+        [12, "download-key"],
+        [13, "download-list"],
+        [14, "install-key"],
+        [15, "install-list"],
+        [16, "apt-update"],
+        [17, "package-install"],
+        [18, "service-enable"],
+        [19, "operator-set"],
+      ];
+      for (const [exit, code] of steps) {
+        const before = calls.length;
+        const asked = await mainJson("POST", "/remote/install", { accepted: true });
+        expect(asked.status, asked.text).toBe(202);
+        await until(async () => (calls.length === before + 1 ? true : undefined));
+        if (code === "operator-set") {
+          // A failure looks again too: with the program present the next step shows by itself.
+          copyFileSync(fake.binary, join(pkexecDir, "tailscale"));
+          chmodSync(join(pkexecDir, "tailscale"), 0o755);
+          process.env.FAKE_STATUS = JSON.stringify({ BackendState: "NeedsLogin" });
+        }
+        calls.at(-1)!.child.emit("close", exit);
+        await until(async () => {
+          const row = await state();
+          return row.install?.state === "failed" && row.install?.code === code ? row : undefined;
+        }, 4_000);
+        const failed = (await state()).install;
+        if (code === "no-curl") {
+          expect(failed.manualCommand).toBe("sudo apt-get install -y curl");
+        }
+        if (code === "operator-set") {
+          await until(async () => {
+            const row = await state();
+            return row.missing?.code === "login" ? row : undefined;
+          }, 4_000);
+        }
+      }
+      // Changing the way drops the failure of the old one.
+      expect((await mainJson("PUT", "/remote/settings", { way: "cloudflare", tunnel: "quick" })).status).toBe(200);
+      expect((await state()).install).toBeNull();
+      expect((await mainJson("PUT", "/remote/settings", { way: "tailscale", tunnel: "quick", hostname: "" })).status).toBe(200);
+      rmSync(join(pkexecDir, "tailscale"));
+      expect((await mainJson("POST", "/remote/start", { accepted: true })).status).toBe(200);
+      expect((await state()).missing).toMatchObject({ code: "command", install: "tailscale" });
+
+      // Cancel before the authorization stops the waiting dialog at once.
+      const beforeCancel = calls.length;
+      expect((await mainJson("POST", "/remote/install", { accepted: true })).status).toBe(202);
+      await until(async () => (calls.length === beforeCancel + 1 ? true : undefined));
+      const cancelled = await mainJson("DELETE", "/remote/install");
+      expect(cancelled.status).toBe(200);
+      await until(async () => ((await state()).install === null ? true : undefined));
+      expect((await state()).missing).toMatchObject({ code: "command", install: "tailscale" });
+
+      // After the authorization the root command cannot be stopped; the job keeps its place until close.
+      expect((await mainJson("POST", "/remote/install", { accepted: true })).status).toBe(202);
+      await until(async () => (calls.length === beforeCancel + 2 ? true : undefined));
+      authorized = true;
+      await until(async () => ((await state()).install?.state === "installing" ? true : undefined), 4_000);
+      let cancelDone = false;
+      const pendingCancel = mainJson("DELETE", "/remote/install").then((answer) => {
+        cancelDone = true;
+        return answer;
+      });
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      expect(cancelDone).toBe(false);
+      // While the root process lives, the job keeps its place: a second plan is refused and a
+      // second request for the same one launches nothing.
+      const attempts = calls.length;
+      const same = await mainJson("POST", "/remote/install", { accepted: true });
+      expect(same.status).toBe(202);
+      expect(same.body.install?.state).toBe("installing");
+      expect(calls.length).toBe(attempts);
+      expect(() => installer.start("remote-cloudflared-pacman")).toThrow(expect.objectContaining({ code: 409 }));
+      expect((await state()).install?.state).toBe("installing");
+      calls.at(-1)!.child.emit("close", 0);
+      const finished = await pendingCancel;
+      expect(finished.status).toBe(200);
+      expect(finished.body.install).toMatchObject({ state: "ready", kind: "tailscale" });
+    } finally {
+      authorized = false;
+      process.env.FAKE_STATUS = JSON.stringify({ BackendState: "Running", Self: { DNSName: `${HOST}.` } });
+      delete process.env.FAKE_UP_URL;
+      process.env.PATH = basePath;
+      await close();
+      await boot();
+      entryPort = 0;
+      await mainJson("PUT", "/remote/settings", { way: "tailscale", tunnel: "quick", hostname: "", restore: true });
+    }
+  });
+
+  it("R1 a refused tailscale up becomes the Give permission step", async () => {
+    if ((await state()).status === "on") await mainJson("POST", "/remote/stop");
+    const root = join(workRoot, "r1-refused");
+    const bin = join(root, "bin");
+    mkdirSync(bin, { recursive: true });
+    writeFileSync(join(bin, "pkexec"), "#!/bin/sh\nexit 0\n", "utf8");
+    chmodSync(join(bin, "pkexec"), 0o755);
+    copyFileSync(fake.binary, join(bin, "tailscale"));
+    chmodSync(join(bin, "tailscale"), 0o755);
+    const remoteService = Service.get<any>("harness-remote-service");
+    remoteService.configure({
+      path: bin,
+      platform: "linux",
+      osRelease: async () => "ID=ubuntu\nID_LIKE=debian\nVERSION_CODENAME=noble\n",
+      user: "ana",
+      childEnvironment: (overrides?: NodeJS.ProcessEnv) => ({ ...process.env, ...(overrides ?? {}) }),
+    });
+    process.env.FAKE_STATUS = JSON.stringify({ BackendState: "NeedsLogin", Self: { DNSName: `${HOST}.` } });
+    process.env.FAKE_OPERATOR = "missing";
+    try {
+      expect(
+        (await mainJson("PUT", "/remote/settings", { way: "tailscale", tunnel: "quick", hostname: "", restore: false })).status
+      ).toBe(200);
+      expect((await mainJson("POST", "/remote/start", { accepted: true })).status).toBe(200);
+      await until(async () => {
+        const row = await state();
+        return row.missing?.code === "login" && row.missing?.command === "sudo tailscale up" ? row : undefined;
+      }, 4_000);
+      const refused = await mainJson("POST", "/remote/login", {});
+      expect(refused.status, refused.text).toBe(200);
+      expect(refused.body).toEqual({ refused: true });
+      const after = await until(async () => {
+        const row = await state();
+        return row.missing?.code === "permission" ? row : undefined;
+      }, 4_000);
+      expect(after.missing).toMatchObject({
+        code: "permission",
+        command: "sudo tailscale set --operator=$USER",
+        install: "tailscale",
+      });
+    } finally {
+      delete process.env.FAKE_OPERATOR;
+      process.env.FAKE_STATUS = JSON.stringify({ BackendState: "Running", Self: { DNSName: `${HOST}.` } });
+      process.env.PATH = basePath;
+      await close();
+      await boot();
+      entryPort = 0;
       await mainJson("PUT", "/remote/settings", { way: "tailscale", tunnel: "quick", hostname: "", restore: true });
     }
   });

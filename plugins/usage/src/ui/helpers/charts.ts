@@ -23,16 +23,16 @@ export interface SpendChart {
 }
 
 /** Sorting key and label of the bucket of a date. */
-function bucketOf(date: Date, scope: SpendScope): [string, string] {
+function bucketOf(date: Date, scope: SpendScope, locale?: string): [string, string] {
   const year = date.getFullYear();
   if (scope === "quarter") {
     const quarter = Math.floor(date.getMonth() / 3) + 1;
     return [`${year}-Q${quarter}`, `Q${quarter} ${year}`];
   }
   if (scope === "month")
-    return [dayOf(date).slice(0, 7), date.toLocaleDateString(undefined, { month: "short", year: "numeric" })];
+    return [dayOf(date).slice(0, 7), date.toLocaleDateString(locale || undefined, { month: "short", year: "numeric" })];
   // ponytail: no year in the label, so the same day of two years would be one point. The host reads 92 days.
-  return [dayOf(date), date.toLocaleDateString(undefined, { month: "short", day: "numeric" })];
+  return [dayOf(date), date.toLocaleDateString(locale || undefined, { month: "short", day: "numeric" })];
 }
 
 /**
@@ -40,17 +40,23 @@ function bucketOf(date: Date, scope: SpendScope): [string, string] {
  * @param {readonly HarnessCostRow[]} rows - the calls; one without a real date is left out.
  * @param {SpendScope} scope - the grouping.
  * @param {boolean} [byProject] - one point for each project of each bucket, instead of one for the bucket.
+ * @param {string} [locale] - language of the date labels, like `en` or `pt`; the environment's when absent.
  * @return {SpendChart[]} one chart for each currency, by its code.
  * @function spendCharts
  */
-export function spendCharts(rows: readonly HarnessCostRow[], scope: SpendScope, byProject = false): SpendChart[] {
+export function spendCharts(
+  rows: readonly HarnessCostRow[],
+  scope: SpendScope,
+  byProject = false,
+  locale?: string
+): SpendChart[] {
   const currencies = new Map<string, Map<string, SpendPoint>>();
   for (const row of rows) {
     const date = new Date(row.createdAt);
     if (Number.isNaN(date.getTime())) continue;
     const currency = (row.currency || "USD").toUpperCase();
     const points = currencies.get(currency) ?? new Map<string, SpendPoint>();
-    const [bucket, label] = bucketOf(date, scope);
+    const [bucket, label] = bucketOf(date, scope, locale);
     const project = byProject ? row.projectId || "—" : undefined;
     const key = `${bucket} ${project ?? ""}`;
     const point = points.get(key) ?? { label, ...(project && { project }), cost: 0 };

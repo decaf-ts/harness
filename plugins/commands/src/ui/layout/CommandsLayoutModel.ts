@@ -67,7 +67,6 @@ export class CommandsFilterModel extends Model {
   }
 
   @uielement("ngx-decaf-select", {
-    ariaLabel: "settings.commands.fieldScope",
     placeholder: "settings.commands.fieldScope",
     required: true,
     col: 1,
@@ -82,7 +81,6 @@ export class CommandsFilterModel extends Model {
   @uielement("ngx-decaf-input", {
     type: "search",
     placeholder: "settings.commands.search",
-    ariaLabel: "settings.commands.search",
     col: 2,
   })
   @uionrender(() => CommandsFilterHandler)
@@ -133,7 +131,7 @@ export class CommandsBodyModel extends HarnessLayoutModel {
  * @class CommandsLayoutModel
  * @extends HarnessLayoutModel
  */
-@uilayout("ngx-decaf-section", 1, 1, { body: "blank", breakpoint: "medium" })
+@uilayout("ngx-decaf-section", 1, 1, { breakpoint: "medium" })
 @model()
 export class CommandsLayoutModel extends HarnessLayoutModel {
   /** Read by the settings page: the section draws its own title and card. */

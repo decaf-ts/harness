@@ -109,6 +109,50 @@ export class RemoteSettingsService extends Service {
     log.info("Updated the entry PIN state", { off });
   }
 
+  /**
+   * @description Wrong entry PIN tries in a row stored so far
+   * @param {...MaybeContextualArg<any>} args trailing decaf contextual arguments.
+   * @return {Promise<number>} the stored count; 0 for an older row without it.
+   * @method
+   */
+  async pinWrongCount(...args: MaybeContextualArg<any>): Promise<number> {
+    const { ctxArgs } = (await this.logCtx(args, "pinWrongCount", true)).for(this.pinWrongCount);
+    return Number((await this.read(...ctxArgs))?.pinWrongs ?? 0);
+  }
+
+  /**
+   * @description Counts one wrong entry PIN try and answers the new count
+   * @summary Read and write happen in one serialized step, so two wrong tries at
+   * the same instant count two and a restart keeps the count.
+   * @param {...MaybeContextualArg<any>} args trailing decaf contextual arguments.
+   * @return {Promise<number>} the count after this try.
+   * @method
+   */
+  async addPinWrong(...args: MaybeContextualArg<any>): Promise<number> {
+    const { ctxArgs } = (await this.logCtx(args, "addPinWrong", true)).for(this.addPinWrong);
+    return this.change(async () => {
+      const current = await this.readOrCreate(...ctxArgs);
+      const next = Number(current.pinWrongs ?? 0) + 1;
+      await this.repo().update(new RemoteSettings({ ...current, pinWrongs: next }), ...ctxArgs);
+      return next;
+    });
+  }
+
+  /**
+   * @description Sets the wrong entry PIN tries back to 0
+   * @param {...MaybeContextualArg<any>} args trailing decaf contextual arguments.
+   * @return {Promise<void>} resolves after the row is saved.
+   * @method
+   */
+  async resetPinWrongs(...args: MaybeContextualArg<any>): Promise<void> {
+    const { ctxArgs } = (await this.logCtx(args, "resetPinWrongs", true)).for(this.resetPinWrongs);
+    await this.change(async () => {
+      const current = await this.readOrCreate(...ctxArgs);
+      if (!Number(current.pinWrongs ?? 0)) return current;
+      return this.repo().update(new RemoteSettings({ ...current, pinWrongs: 0 }), ...ctxArgs);
+    });
+  }
+
   /** Sets the stored `open` flag without validation noise; closing forgets what was accepted. */
   async setOpen(open: boolean, ...args: MaybeContextualArg<any>): Promise<RemoteSettings> {
     return this.change(async () => {

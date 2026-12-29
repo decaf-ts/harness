@@ -5,6 +5,8 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
+  inject,
   input,
   model,
   signal,
@@ -15,6 +17,7 @@ import {
   DcfDropdownItemComponent,
   DcfIconComponent,
 } from "@decaf-ts/for-angular";
+import { HARNESS_SHORTCUTS } from "@decaf-ts/harness-core/ui/common";
 import type { ShellDockPosition, ShellRegionPosition } from "../types";
 import { SHELL_DOCK_POSITIONS } from "../types";
 import type { IShellRegionMenuTheme } from "./theme";
@@ -86,8 +89,16 @@ export class ShellRegionMenuComponent {
   readonly expandLabel = input("Expand");
   /** Label of the expand entry while expanded. */
   readonly collapseLabel = input("Collapse");
-  /** Shortcut hint of the expand entry. */
+  /** Shortcut hint of the expand entry when the registry has no key for it. */
   readonly shortcutLabel = input("Ctrl+Shift+]");
+  /** Registry of the shortcuts; absent in a standalone render: the input hint holds. */
+  private readonly shortcuts = inject(HARNESS_SHORTCUTS, { optional: true });
+  /** Hint of the expand entry from the current key of the action. */
+  protected readonly expandHint = computed(() => {
+    this.shortcuts?.rows();
+    const keys = this.shortcuts?.keysOf("app.expandPanel") ?? [];
+    return keys.length ? keys.filter((key) => key !== "+").join("+") : this.shortcutLabel();
+  });
   /** Label of the detach entry. */
   readonly detachLabel = input("Move to new window");
   /** Label of the detach entry while floating. */

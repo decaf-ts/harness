@@ -18,7 +18,7 @@ import {
   type SidebarCollapseMode,
 } from "../constants/sidebar";
 import { WORKSPACE_SETTINGS_TABLE } from "../constants/tables";
-import { DEFAULT_WORKSPACE_SETTINGS } from "../settings";
+import { ARCHIVE_RETENTION_DAYS, DEFAULT_WORKSPACE_SETTINGS } from "../settings";
 
 /** One provider/model select option. */
 export interface ProviderModelOption {
@@ -255,6 +255,29 @@ export class WorkspaceSettings extends Model {
     switcher: true,
   })
   deleteConversations!: boolean;
+
+  /** Whether the server archives the conversations nobody used for {@link archiveRetention} days; off by default. */
+  @required()
+  @prop()
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "settings.workspace.autoArchive.label",
+    helperText: "settings.workspace.autoArchive.description",
+    switcher: true,
+  })
+  autoArchive!: boolean;
+
+  /** Days without activity after which a conversation is old. */
+  @required()
+  @prop()
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "settings.workspace.archiveRetention.label",
+    helperText: "settings.workspace.archiveRetention.description",
+    type: "select",
+    startEmpty: false,
+    enabledBy: "autoArchive",
+    options: parseSelectOptions(ARCHIVE_RETENTION_DAYS, { label: "settings.workspace.archiveRetention.options" }),
+  })
+  archiveRetention!: (typeof ARCHIVE_RETENTION_DAYS)[number];
 
   /**
    * Hash an earlier version kept here. `harness-workspace-settings` moves it to the secret vault and

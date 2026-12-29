@@ -29,7 +29,7 @@
             type="search"
             [name]="uid() + '-search'"
             [className]="resolvedTheme().search"
-            [ariaLabel]="searchKey() | translate"
+            [harnessInnerAria]="{ 'aria-label': (searchKey() | translate) }"
             [placeholder]="searchKey() | translate"
             data-testid="agents-picker-search"
             [value]="search()"

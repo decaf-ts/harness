@@ -29,7 +29,7 @@
             [unstyled]="true"
             [className]="theme.action"
             [ariaLabel]="text('harness.workspace.split.close') + ': ' + pane.title"
-            [attr.title]="text(closeHint)"
+            [attr.title]="closeHint()"
             [attr.data-testid]="'workspace-pane-close-' + pane.index"
             (clickEvent)="closePane(pane.index)"
           >

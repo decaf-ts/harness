@@ -106,3 +106,14 @@ export function nameRefreshButton(host: HTMLElement, name: string): void {
   const button = page.querySelector('ngx-decaf-icon button use[href$="#tabler-refresh"]')?.closest("button");
   if (name) button?.setAttribute("aria-label", name);
 }
+
+/**
+ * @description Names the search field over a settings list: the library input takes no accessible name from a model
+ * @param {HTMLElement} host - the list of the section, on the same page.
+ * @param {string} name - the translated name.
+ * @function nameSettingsSearch
+ */
+export function nameSettingsSearch(host: HTMLElement, name: string): void {
+  const page: ParentNode = host.closest(".ion-page") ?? host.ownerDocument;
+  if (name) page.querySelector<HTMLInputElement>('input[type="search"]')?.setAttribute("aria-label", name);
+}

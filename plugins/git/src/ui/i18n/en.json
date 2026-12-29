@@ -331,6 +331,62 @@
           "not-allowed": "Your account is not allowed to create pull requests in this repository.",
           "create-failed": "GitHub refused to create the pull request. Try again."
         }
+      },
+      "worktrees": {
+        "hint": "The worktree folder and the isolation of new sessions are in the Git settings.",
+        "gitSettings": "Open Git settings",
+        "filter": "Workspace",
+        "allWorkspaces": "All workspaces",
+        "search": "Search by branch or folder",
+        "noResults": "No worktree matches the search.",
+        "refresh": "Refresh worktrees",
+        "menu": "Actions for {name}",
+        "menuLabel": "Worktree actions",
+        "removeUnused": "Remove the unused ones",
+        "unusedTitle": "Remove unused worktrees",
+        "unusedIntro": "These worktrees have no uncommitted changes, no commits of their own and no conversation:",
+        "unusedConfirm": "Remove {count}",
+        "openConversation": "Open conversation",
+        "openIn": "Open in",
+        "copyPath": "Copy path",
+        "copied": "Path copied",
+        "remove": "Remove",
+        "branchDetached": "Detached HEAD",
+        "changes": "{count} uncommitted",
+        "madeByConversation": "From conversation “{title}”",
+        "madeByAgent": "Made by the agent tool",
+        "madeByPerson": "Made by a person",
+        "lastUse": "Last used {date}",
+        "neverUsed": "Not used yet",
+        "removeLossesTitle": "Remove this worktree and lose changes?",
+        "removeLossesMessage": "Removing “{branch}” loses: {losses}. Remove it anyway?",
+        "lossUncommitted": "uncommitted files",
+        "lossOwnCommits": "commits that exist only there",
+        "removed": "Worktree removed",
+        "removedKeptBranch": "The worktree was removed, but branch \"{branch}\" was kept: git refused to delete it.",
+        "unusedRemoved": "Removed {count} unused worktrees.",
+        "unusedSkipped": "{count} worktrees could not be removed.",
+        "loadError": "Could not read the worktrees.",
+        "empty": "No worktrees yet.",
+        "removedBranchStays": "Worktree removed; branch \"{branch}\" stays.",
+        "unusedBranchesStay": "The worktree branches stay.",
+        "removeConfirmTitle": "Remove this worktree?",
+        "removeConfirmMessage": "Remove “{branch}” from {path}? This deletes the folder.",
+        "removeConfirmWithConversation": "Remove “{branch}” from {path}? It holds the conversation “{conversation}”; its folder is deleted.",
+        "removeConfirmUnknownConversations": "Remove “{branch}” from {path}? The conversations could not be read, so a conversation may still use it; its folder is deleted.",
+        "runningConversation": "A conversation is running in this worktree. Stop it first.",
+        "makerUnknown": "Conversations could not be read",
+        "sessionsUnknown": "The worktree conversations could not be read, so Remove the unused ones is off."
+      }
+    }
+  },
+  "settings": {
+    "menu": {
+      "worktrees": "Worktrees"
+    },
+    "off": {
+      "about": {
+        "git": "Brings the Changes and Diff tabs, the branch selector, the isolation of new sessions and the Worktrees section."
       }
     }
   }

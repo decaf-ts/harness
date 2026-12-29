@@ -99,6 +99,11 @@ export class DcfHarnessSidePanelStateService {
   readonly actives = signal<Readonly<Record<string, string | null>>>({});
   /** Panes and their tabs, per session panel. */
   readonly layouts = signal<Readonly<Record<string, PaneNode>>>({});
+  /**
+   * Width in pixels of the right region of the session on screen, as the shell computed it
+   * (docked, floating, expanded or the narrow drawer); `0` while the region is closed.
+   */
+  readonly panelWidth = signal(0);
 
   /** Key of the panel on screen: the session id, or one draft per workspace. */
   readonly key = computed(() => {

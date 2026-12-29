@@ -30,6 +30,7 @@ import {
 } from "@decaf-ts/for-angular";
 import { DcfHarnessMenuComponent, harnessMenuPoint } from "@decaf-ts/harness-core/ui";
 import type { IHarnessMenuItem, IHarnessMenuPoint } from "@decaf-ts/harness-core/ui";
+import { HarnessInnerAriaDirective } from "@decaf-ts/harness-core/ui/common";
 import type {
   GitGraphEntry,
   GitLogEntry,
@@ -145,6 +146,7 @@ function rowsOf(nodes: readonly ChangeNode[], band: string, folded: ReadonlySet<
     DcfHarnessGitCommitRowsComponent,
     DcfHarnessGitDiffComponent,
     DcfHarnessGitSessionComponent,
+    HarnessInnerAriaDirective,
   ],
   templateUrl: "./changes.component.html",
   styleUrl: "./changes.component.scss",
@@ -307,7 +309,7 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
   protected readonly worktreeOptions = computed(() =>
     this.worktrees().map((entry) => ({
       value: entry.path,
-      text: `${entry.branch} · ${entry.path.slice(entry.path.lastIndexOf("/") + 1)} (${entry.changes})`,
+      text: `${entry.branch} · ${entry.path.slice(entry.path.lastIndexOf("/") + 1)} (${entry.changes ?? 0})`,
     }))
   );
   protected readonly repoOptions = computed(() =>
@@ -689,7 +691,7 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
     this.ticks = 0;
     this.worktrees.set(listed);
     const current = listed.find((entry) => entry.current);
-    const dirty = listed.filter((entry) => !entry.current && entry.changes > 0);
+    const dirty = listed.filter((entry) => !entry.current && (entry.changes ?? 0) > 0);
     let chosen = listed.some((entry) => entry.path === this.worktree()) ? this.worktree() : current?.path;
     // A typed commit message belongs to the checkout on screen: the automatic pick waits.
     if (!this.chosenByUser && !this.message()) {

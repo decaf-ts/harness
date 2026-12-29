@@ -5,11 +5,6 @@
 
 /** Class slots of the rows of the custom commands. */
 export interface IHarnessCommandsListTheme {
-  /** What takes the place of the rows: loading, failure or nothing yet. */
-  readonly section: string;
-  readonly button: string;
-  readonly iconButton: string;
-  readonly state: string;
   readonly error: string;
   readonly rowDimmed: string;
   readonly rowMain: string;
@@ -21,19 +16,10 @@ export interface IHarnessCommandsListTheme {
   readonly rowToggle: string;
 }
 
-const focus =
-  "focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:focus-visible:outline-primary-400";
-const button = `min-h-8 cursor-pointer rounded-lg border px-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${focus}`;
-const neutral =
-  "border-gray-200 bg-white text-gray-900 hover:bg-gray-50 dark:border-gray-700 dark:bg-white/[0.03] dark:text-white dark:hover:bg-white/[0.06]";
 const muted = "text-xs text-gray-500 dark:text-gray-400";
 
 /** Theme of the rows of the custom commands. */
 export const harnessCommandsListTheme = {
-  section: "flex flex-col gap-3 px-6 py-4",
-  button: `${button} ${neutral}`,
-  iconButton: `${button} ${neutral} inline-flex size-8 items-center justify-center px-0`,
-  state: "m-0 py-2 text-sm text-gray-600 dark:text-gray-300",
   error:
     "m-0 flex flex-wrap items-center gap-2 rounded-md bg-error-50 px-3 py-2 text-xs text-error-600 dark:bg-error-500/10 dark:text-error-400",
   rowDimmed: "[&>div:first-child]:opacity-60",

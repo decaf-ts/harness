@@ -29,6 +29,7 @@ export interface RemoteMissing {
     | "address"
     | "program"
     | "token"
+    | "vault"
     | "domain"
     | "websocket"
     | "failed";
@@ -39,6 +40,8 @@ export interface RemoteMissing {
   readonly link?: string;
   /** The command that builds what is missing, when one does. */
   readonly command?: string;
+  /** What the one-click Install button installs, when it is offered on this computer. */
+  readonly install?: "tailscale" | "cloudflared";
 }
 
 /** One admitted device as the screen sees it; never its token or hash. */
@@ -79,11 +82,42 @@ export interface RemoteDownloadView {
     | "verifying"
     | "extracting"
     | "authorizing"
+    | "installing"
     | "ready"
     | "failed";
   readonly progress: number;
   /** Why the download failed, when it did. */
   readonly code?: string;
+}
+
+/** State of the one-click install of what is missing, as the screen reads it. */
+export interface RemoteInstallView {
+  readonly kind: "tailscale" | "cloudflared";
+  readonly state:
+    | "absent"
+    | "downloading"
+    | "verifying"
+    | "extracting"
+    | "authorizing"
+    | "installing"
+    | "ready"
+    | "failed";
+  /** Share of the download received, 0 to 1; 1 when the install ended ready. */
+  readonly progress: number;
+  /** Why the install failed, when it did; never text of a process. */
+  readonly code?: string;
+  /** Command a person can run by hand when the failure names one (for example no curl). */
+  readonly manualCommand?: string;
+}
+
+/**
+ * What starting the Tailscale login answers: the official sign-in link it printed, when it came.
+ * `refused` is true when `tailscale up` was denied for lack of the operator; the state then carries
+ * the permission step.
+ */
+export interface RemoteSignInView {
+  readonly link?: string;
+  readonly refused?: boolean;
 }
 
 /** The state the screen reads from `GET /remote/state`; never a secret. */
@@ -98,12 +132,16 @@ export interface RemoteState {
   readonly terminal: boolean;
   /** Whether the entry PIN is on; never the PIN itself. */
   readonly pin: boolean;
+  /** True when the entry PIN turned itself off after 10 wrong tries in a row. */
+  readonly pinTurnedOff: boolean;
   /** When the one entry code ends, or null when none is current. */
   readonly qrExpiresAt: number | null;
   /** Whether a Cloudflare tunnel token is in the vault; never the token. */
   readonly tokenSaved: boolean;
   /** The download of `cloudflared` when this way is chosen and no program was found. */
   readonly download: RemoteDownloadView | null;
+  /** State of the one-click install of what is missing, when one ran or runs. */
+  readonly install: RemoteInstallView | null;
   /** How much admitted devices may do now. */
   readonly access: RemoteAccess;
   /** True when this answer is shown to an admitted device (the page offers Leave). */

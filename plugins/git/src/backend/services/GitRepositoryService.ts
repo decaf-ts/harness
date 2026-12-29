@@ -6,6 +6,7 @@ import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import {
   GIT_FILE_MAX_BYTES,
   GIT_STATUS_LIMIT,
+  GIT_WORKTREE_BRANCH_PREFIX,
   gitMarkCode,
   isGitHash,
   isGitRevision,
@@ -39,6 +40,7 @@ import {
 import {
   blameArgv,
   branchNamesArgv,
+  branchOwnCommitsArgv,
   cherryPickArgv,
   commitArgv,
   commitDiffArgv,
@@ -64,6 +66,7 @@ import {
   stagedRenamesArgv,
   statusPorcelainArgv,
   statusPorcelainZArgv,
+  unheldCommitsArgv,
   upstreamArgv,
 } from "../git-parsers.js";
 import {
@@ -1078,23 +1081,42 @@ export class GitRepositoryService extends Service {
       )
       .catch(() => undefined);
     const rows = await Promise.all(
-      listed.map(async (entry, index) => ({
-        managed:
-          index > 0 &&
-          home !== undefined &&
-          isManagedWorktreeOf(home, await realpath(entry.path).catch(() => entry.path)),
-        path: entry.path,
-        branch: entry.branch,
-        head: entry.head,
-        main: index === 0,
-        current: pathIdentity(entry.path) === currentRoot,
-        changes: await this.gitRunner
+      listed.map(async (entry, index) => {
+        const changes = await this.gitRunner
           .run(statusPorcelainZArgv(), entry.path, { read: true })
           .then((result) =>
-            result.exitCode === 0 ? parsePorcelainZ(result.stdout).length : 0
+            result.exitCode === 0 ? parsePorcelainZ(result.stdout).length : undefined
           )
-          .catch(() => 0),
-      }))
+          .catch(() => undefined);
+        const ownCommits =
+          index === 0
+            ? 0
+            : await this.gitRunner
+                .run(
+                  entry.branch.startsWith(GIT_WORKTREE_BRANCH_PREFIX)
+                    ? branchOwnCommitsArgv(entry.branch)
+                    : unheldCommitsArgv(entry.head),
+                  target.checkoutRoot,
+                  { read: true, signal: options.signal }
+                )
+                .then((result) =>
+                  result.exitCode === 0 ? Number(result.stdout.trim()) || 0 : undefined
+                )
+                .catch(() => undefined);
+        return {
+          managed:
+            index > 0 &&
+            home !== undefined &&
+            isManagedWorktreeOf(home, await realpath(entry.path).catch(() => entry.path)),
+          path: entry.path,
+          branch: entry.branch,
+          head: entry.head,
+          main: index === 0,
+          current: pathIdentity(entry.path) === currentRoot,
+          ...(changes === undefined ? {} : { changes }),
+          ...(ownCommits === undefined ? {} : { ownCommits }),
+        };
+      })
     );
     rows.sort((left, right) => Number(right.current) - Number(left.current));
     log.debug("Read git worktrees", { worktrees: rows.length });

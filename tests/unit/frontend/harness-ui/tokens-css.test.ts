@@ -203,6 +203,14 @@ const lightTokens = new Map(harnessDecls(tokensRoot).map((d) => [d.name, d.value
 const darkTokens = new Map(harnessDecls(tokensDark).map((d) => [d.name, d.value]));
 
 const varDecls = collectDecls(varsCss);
+/**
+ * Palette tokens emitted by `ThemePaletteService` at runtime for the side menu; `tokens.css` keeps
+ * the static fallbacks.
+ */
+const RUNTIME_PALETTE_TOKENS = new Set([
+  "--dcf-harness-color-menu-text",
+  "--dcf-harness-color-menu-muted",
+]);
 const varsByName = new Map<string, string[]>();
 for (const decl of varDecls) {
   const list = varsByName.get(decl.name) ?? [];
@@ -899,7 +907,7 @@ describe("[C26] declared and referenced harness names join", () => {
     );
     expect(orphans).toEqual([]);
     const dangling = Array.from(referenced).filter(
-      (name) => !declared.has(name)
+      (name) => !declared.has(name) && !RUNTIME_PALETTE_TOKENS.has(name)
     );
     expect(dangling).toEqual([]);
   });
@@ -932,6 +940,10 @@ describe("[C28] mapped harness tokens resolve light and dark values", () => {
     }
     expect(referenced.size).toBeGreaterThan(0);
     for (const name of referenced) {
+      if (RUNTIME_PALETTE_TOKENS.has(name)) {
+        expect(varsCss).toContain(`var(${name},`);
+        continue;
+      }
       const expected = expectedTokens.get(name);
       expect(expected).toBeDefined();
       if (!expected) continue;

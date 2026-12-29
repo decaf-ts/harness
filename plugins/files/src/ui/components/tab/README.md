@@ -125,17 +125,25 @@ promise- and `AbortSignal`-based: `list`, `read`, `blob`, `search`,
   tree (ArrowLeft widens, 20 px a key, Home and End). The header path is a field:
   Enter opens the typed path, Escape or leaving it restores the open one.
 - **Split view:** setting `splitView` (on by default; `filesSplitView` in `helpers/split-view.ts` is its
-  one owner on the page). A file clicked in a tab that shows no file opens at the right when the pane already
-  has one beside it or the tab is 560 px wide or more; from a tab that shows a file it opens in its own pane.
+  one owner on the page). A file clicked in a tab that shows no file always asks the host for the side; the
+  request carries `minWidth: 640` so the shell grows the docked right panel to it (limited by the center
+  minimum, never shrunk) and the side panel opens beside the tree when the final width is 560 px or more,
+  falling back to a tab under it. From a tab that shows a file it opens in its own tab.
   The host inputs `split` and `setSplit` of the right panel drive the button `workspace-files-split` of the
   file view (file tabs only): it joins or splits the panes and saves the setting.
 - **Tree alone (`treeOnly`, default `false`):** the same component in the side menu of the Workspace
   (`FilesSidebarPanel`, slot `workspace.sidebar.view`). A file always opens in the right panel, never in place
-  and with no side, whatever the settings say, and the last one opened from here stays marked. The header is one
-  line with the search field and one menu (`workspace-files-more`, `workspace-files-more-menu-<row>`): hidden
+  and with no side, whatever the settings say, and the last one opened from here stays marked. The root row is
+  not drawn and the first level starts at indent 0; the empty area below the files takes the drop and the
+  context menu of the root. With `treeTitle` the component draws the first line (folder icon, the repository
+  name once, the menu and the `x` that emits `closeEvent`) and the search sits below it with the short
+  placeholder (`harness.workspaces.files.searchShort`). The header is then one line with the search field and
+  the menu (`workspace-files-more`, `workspace-files-more-menu-<row>`): new file, new folder, copy path (copies
+  the absolute folder of the root), hidden
   entries (checked), search settings, sort (submenu), refresh, upload files and upload folder; with the plugin
-  off, sort and refresh. The background is transparent (`rootMenu`, `treePaneMenu`). `Mod+P`, `savedState` and
-  `focusRequest` belong to the tab of the right panel only.
+  off, sort and refresh. Without `treeTitle` the menu sits on the search line. The background is transparent
+  (`rootMenu`, `treePaneMenu`). `Mod+P`, `savedState` and `focusRequest` belong to the tab of the right panel
+  only.
 - **One tab per file:** when the host
   provides `WORKSPACE_FILES_TABS`, choosing a file asks it for a tab and the
   `openRequest` input shows a file in the tab. Without the token the file opens

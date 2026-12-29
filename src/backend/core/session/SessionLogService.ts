@@ -584,11 +584,10 @@ export class SessionLogService extends Service {
       this.listSessions
     );
     await this.ensureReady();
-    // Sorted here: the fs adapter returns createdAt as a string, which
-    // `orderBy` rejects with "sorting not supported for type date".
-    const sessions = (
-      (await this.sessions!.select().execute(...args)) as Session[]
-    ).sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt));
+    const sessions = (await this.sessions!
+      .select()
+      .orderBy("createdAt", OrderDirection.DSC)
+      .execute(...args)) as Session[];
     log.debug(`Listed ${sessions.length} harness session(s)`);
     return sessions;
   }
@@ -624,6 +623,106 @@ export class SessionLogService extends Service {
     );
     log.debug(`Updated harness session "${sessionId}"`);
     return updated;
+  }
+
+  /**
+   * @description Says that a session was used now, with no other change
+   * @summary Moves `updatedAt`, which orders the lists and is what makes a session old.
+   * @param {string} sessionId - the session.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {Promise<Session>} the updated session.
+   * @throws {SessionNotFoundError} when the session does not exist.
+   * @method
+   * @memberOf SessionLogService
+   */
+  async touchSession(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<Session> {
+    const { log } = (await this.logCtx(args, "touchSession", true)).for(this.touchSession);
+    await this.ensureReady();
+    this.assertSessionId(sessionId);
+    const updated = await this.enqueue(sessionId, () => this.writeSession(sessionId, {}, ...args));
+    log.debug(`Session "${sessionId}" used now`);
+    return updated;
+  }
+
+  /**
+   * @description Conversations with nothing newer than a moment, the oldest first
+   * @summary Neither the row nor an event is newer: a message does not always move the row. A conversation with no
+   * message counts by its row. Archived rows and delegated sessions, which no list shows, are left out.
+   * @param {number} before - the moment, in milliseconds.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {Promise<string[]>} their ids.
+   * @method
+   * @memberOf SessionLogService
+   */
+  async idleSessions(
+    before: number,
+    ...args: MaybeContextualArg<any>
+  ): Promise<string[]> {
+    const { log } = (await this.logCtx(args, "idleSessions", true)).for(this.idleSessions);
+    await this.ensureReady();
+    const rows = (await this.sessions!.select()
+      .where(
+        Condition.attr<Session>("updatedAt")
+          .lt(new Date(before))
+          .and(Condition.attr<Session>("status").eq("active"))
+      )
+      .orderBy("updatedAt", OrderDirection.ASC)
+      .execute(...args)) as Session[];
+    if (!rows.length) return [];
+    // One read of the events for all of them, and not one for each.
+    const recent = (await this.events!.select(["sessionId"])
+      .where(Condition.attr<SessionEvent>("ts").gte(before))
+      .execute(...args)) as Pick<SessionEvent, "sessionId">[];
+    const used = new Set(recent.map(({ sessionId }) => sessionId));
+    const idle = rows.filter(
+      ({ sessionId, origin }) => !used.has(sessionId) && !DELEGATED_SESSION_ORIGINS.has(origin ?? "")
+    );
+    log.debug(`${idle.length} idle session(s)`);
+    return idle.map(({ sessionId }) => sessionId);
+  }
+
+  /**
+   * @description Whether one conversation has nothing newer than a moment, read again now
+   * @summary The rule of {@link SessionLogService.idleSessions} for one conversation: its row is older than the
+   * moment, its status is active and no event of it is at or after the moment.
+   * @param {string} sessionId - the session.
+   * @param {number} before - the moment, in milliseconds.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {Promise<boolean>} whether it is idle before the moment.
+   * @method
+   * @memberOf SessionLogService
+   */
+  async isIdleBefore(
+    sessionId: string,
+    before: number,
+    ...args: MaybeContextualArg<any>
+  ): Promise<boolean> {
+    const { log } = (await this.logCtx(args, "isIdleBefore", true)).for(this.isIdleBefore);
+    this.assertSessionId(sessionId);
+    await this.ensureReady();
+    const rows = (await this.sessions!.select()
+      .where(
+        Condition.attr<Session>("sessionId")
+          .eq(sessionId)
+          .and(Condition.attr<Session>("updatedAt").lt(new Date(before)))
+          .and(Condition.attr<Session>("status").eq("active"))
+      )
+      .limit(1)
+      .execute(...args)) as Session[];
+    if (!rows.length) return false;
+    const recent = (await this.events!.select(["sessionId"])
+      .where(
+        Condition.attr<SessionEvent>("sessionId")
+          .eq(sessionId)
+          .and(Condition.attr<SessionEvent>("ts").gte(before))
+      )
+      .limit(1)
+      .execute(...args)) as Pick<SessionEvent, "sessionId">[];
+    log.debug(`${sessionId} ${recent.length ? "is not" : "is"} idle before ${before}`);
+    return recent.length === 0;
   }
 
   /** Reads the row, joins the patch and stores it; only for a task of the session queue. */
@@ -859,6 +958,8 @@ export class SessionLogService extends Service {
         this.lastSeq.set(sessionId, seq);
         if (type === SESSION_TITLE_EVENT) {
           await this.copyTitle(sessionId, payload.title, log, ...args);
+        } else if (type === "user/message") {
+          await this.markUsed(sessionId, log, ...args);
         }
         return created;
       } catch (error) {
@@ -905,6 +1006,19 @@ export class SessionLogService extends Service {
     }
     await this.bus.dispatch(SESSION_EVENT_CHANNEL, published, ...args);
     return published;
+  }
+
+  /** A message of the person is the last use of the conversation: the lists put it first. A failure never holds the message. */
+  private async markUsed(
+    sessionId: string,
+    log: { warn: (message: string) => void },
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    try {
+      await this.writeSession(sessionId, {}, ...args);
+    } catch (error: unknown) {
+      log.warn(`Could not move the date of session "${sessionId}": ${error instanceof Error ? error.message : String(error)}`);
+    }
   }
 
   /**

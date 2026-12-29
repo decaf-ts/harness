@@ -111,6 +111,7 @@ describe("DcfHarnessAgentsListComponent", () => {
     expect(row("impl")!.getAttribute("aria-selected")).toBe("false");
 
     const search = find<HTMLInputElement>('[data-testid="agents-search"] input')!;
+    expect(search.getAttribute("aria-label")).toBe("Search agents");
     const shown = (): string[] =>
       rowsOnScreen().map((node) => node.getAttribute("data-testid")!.replace("agents-row-", ""));
     for (const [text, expected] of [

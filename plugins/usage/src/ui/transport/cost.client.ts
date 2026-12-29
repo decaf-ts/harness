@@ -7,7 +7,7 @@ import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@decaf-ts/harness-cor
 import { createHarnessCostClient, type HarnessCostClient } from "./cost-client";
 
 /**
- * @description Client of `GET /ai/cost`
+ * @description Client of the cost routes of the harness (`/ai/cost`, `/ai/cost/groups`, `/ai/cost/page`)
  * @summary The one of the harness, on the address and the token the application already gives to its components;
  * provide another one to replace it. In the root because the page draws the screens outside the plugin.
  * @const USAGE_COST_CLIENT

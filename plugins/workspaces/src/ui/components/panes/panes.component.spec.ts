@@ -3,7 +3,7 @@
  * @summary Two conversations side by side, with the real services, chats, router and page stack.
  */
 import { Location } from '@angular/common';
-import { EnvironmentInjector, createEnvironmentInjector } from '@angular/core';
+import { EnvironmentInjector, computed, createEnvironmentInjector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { getNgxToast } from '@decaf-ts/for-angular';
 import {
@@ -72,6 +72,26 @@ describe('two conversations side by side', () => {
     expect(regions().map((region) => region.getAttribute('aria-current'))).toEqual(['true', null]);
   });
 
+  it('C22b the page signals of the active conversation follow the focus to the other pane', async () => {
+    await openTwo();
+    const active = computed(() => app.page.activeSessionId());
+    expect(active()).toBe('b');
+    await app.panes.focusPane(0);
+    await app.settle();
+    expect(active()).toBe('a');
+  });
+
+  it('C22c the page signals of the active conversation follow closing the focused pane', async () => {
+    await app.open('/workspace/w1?sessionId=a');
+    await app.page.openSplit('a');
+    await app.settle();
+    const active = computed(() => app.page.activeSessionId());
+    expect(active()).toBe('a');
+    await app.page.closePane(1);
+    await app.settle();
+    expect(active()).toBeNull();
+  });
+
   it('C23 the other heading keeps 4.5 to 1', () => {
     const classes = harnessWorkspacesPanesTheme.titleOther;
     expect(classes).toContain('--dcf-harness-fg-muted');
@@ -98,6 +118,64 @@ describe('two conversations side by side', () => {
     for (let element = app.chats[0].parentElement!; element !== app.root; element = element.parentElement!) {
       expect(element.className).toBe('contents');
     }
+  });
+
+  it('C25b in two panes each chat fills its own pane', async () => {
+    await openTwo();
+    expect(regions()).toHaveLength(2);
+    for (const region of regions()) {
+      const chat = region.querySelector('[data-testid="workspace-chat"]');
+      expect(chat).not.toBeNull();
+      let holder: HTMLElement | null = chat!.parentElement;
+      while (holder && holder !== region && !holder.classList.contains('relative')) holder = holder.parentElement;
+      expect(holder && holder !== region).toBe(true);
+    }
+  });
+
+  it('C25c the two panes fill the positioned page, not a height chain of library wrappers', async () => {
+    await openTwo();
+    const region = app.find('[data-testid="workspace-panes"]')!;
+    const classes = region.className.split(/\s+/);
+    expect(classes).toEqual(expect.arrayContaining(['absolute', 'inset-0']));
+    expect(classes).not.toContain('h-full');
+  });
+
+  describe('splitting', () => {
+    it('moves a conversation open in the only pane to the second pane, with the focus, and opens a new one in the first', async () => {
+      await app.open('/workspace/w1?sessionId=a');
+      await app.type(0, 'of a');
+      await app.page.openSplit('a');
+      await app.settle();
+      expect(app.panes.count()).toBe(2);
+      expect(app.panes.paneInfos().map((pane) => ({ sessionId: pane.sessionId, focused: pane.focused }))).toEqual([
+        { sessionId: null, focused: false },
+        { sessionId: 'a', focused: true },
+      ]);
+      expect(app.url).toBe('/workspace/w1?split=a');
+      expect(app.written).toEqual(['', 'of a']);
+      expect(app.panes.conversationAt(0).activeWorkspaceId()).toBe('w1');
+      expect(app.panes.conversationAt(0).activeSessionId()).toBeNull();
+      expect(app.panes.conversationAt(0).draftSessionId()).toBeTruthy();
+      expect(app.panes.conversationAt(1).activeSessionId()).toBe('a');
+    });
+
+    it('opens a conversation chosen while another is open side by side', async () => {
+      await app.open('/workspace/w1?sessionId=a');
+      await app.page.openSplit('b');
+      await app.settle();
+      expect(app.panes.paneInfos().map((pane) => pane.sessionId)).toEqual(['a', 'b']);
+      expect(app.panes.focusedIndex()).toBe(1);
+      expect(app.url).toBe('/workspace/w1?sessionId=a&split=b');
+    });
+
+    it('only takes the focus when two panes exist and the conversation is in one of them', async () => {
+      await openTwo();
+      await app.page.openSplit('a');
+      await app.settle();
+      expect(app.panes.count()).toBe(2);
+      expect(app.panes.focusedIndex()).toBe(0);
+      expect(app.panes.paneInfos().map((pane) => pane.sessionId)).toEqual(['a', 'b']);
+    });
   });
 
   describe('the width', () => {

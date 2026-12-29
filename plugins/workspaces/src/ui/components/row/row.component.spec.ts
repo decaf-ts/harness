@@ -1,8 +1,8 @@
 /**
  * @module harness-workspaces/ui/components/row/row.component.spec
  * @description Coverage for {@link DcfHarnessWorkspacesRowComponent}: the row of one conversation
- * (state, fork mark, title, time, selection) and its menu; the search-result shape with the
- * restore action; and the selection, archive and restore calls it makes on the list store.
+ * (state, fork mark, title, time, selection) and its menu; the search-result shape; and the
+ * selection and archive calls it makes on the list store.
  */
 import { Component, inject, output, signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
@@ -182,20 +182,13 @@ describe("DcfHarnessWorkspacesRowComponent", () => {
     expect(fork.textContent).toContain("harness.sessionsList.session.forked");
   });
 
-  it("emits selection through the store when clicked and toasts for an archived row", () => {
+  it("emits selection through the store when clicked", () => {
     const fixture = mount();
     const selected: { sessionId: string; workspaceId?: string }[] = [];
     fixture.componentInstance.sessionSelected.subscribe((event) => selected.push(event));
 
     find(fixture, "sessions-list-session-s1")!.querySelector("button")!.click();
     expect(selected).toEqual([{ sessionId: "s1", workspaceId: "ws-1" }]);
-
-    const toast = vi.spyOn(getNgxToast(), "error").mockResolvedValue(undefined as never);
-    fixture.componentInstance.row.set(row({ sessionId: "s-archived", archived: true }));
-    fixture.detectChanges();
-    find(fixture, "sessions-list-session-s-archived")!.querySelector("button")!.click();
-    expect(toast).toHaveBeenCalledWith("harness.sessionsList.session.archivedNotOpenable");
-    expect(selected).toHaveLength(1);
   });
 
   it("opens its menu with the rows of conversation-menu and archives through the store", () => {
@@ -215,27 +208,7 @@ describe("DcfHarnessWorkspacesRowComponent", () => {
     expect(archived).toEqual([{ sessionId: "s1" }]);
   });
 
-  it("offers the restore row for an archived conversation", () => {
-    api.unarchiveWorkspaceSession.mockReturnValue(of({ archivedSessionIds: [] }));
-    const fixture = mount();
-    const restored: { sessionId: string }[] = [];
-    fixture.componentInstance.row.set(row({ sessionId: "s-archived", archived: true }));
-    fixture.componentInstance.sessionUnarchived.subscribe((event) => restored.push(event));
-    fixture.detectChanges();
-
-    clickable(fixture, "sessions-list-session-menu-s-archived").click();
-    fixture.detectChanges();
-    const unarchive = find(fixture, "sessions-list-session-unarchive")!;
-    expect(unarchive.textContent).toContain("harness.sessionsList.session.unarchive");
-    clickable(fixture, "sessions-list-session-unarchive").click();
-    fixture.detectChanges();
-
-    expect(api.unarchiveWorkspaceSession).toHaveBeenCalledExactlyOnceWith("s-archived");
-    expect(restored).toEqual([{ sessionId: "s-archived" }]);
-  });
-
-  it("draws a search result with the workspace name and restores an archived one", () => {
-    api.unarchiveWorkspaceSession.mockReturnValue(of({ archivedSessionIds: [] }));
+  it("draws a search result with the workspace name", () => {
     const fixture = mount();
     fixture.componentInstance.searchResult.set(true);
     fixture.componentInstance.activeSessionId.set("s1");
@@ -243,22 +216,16 @@ describe("DcfHarnessWorkspacesRowComponent", () => {
 
     const result = find(fixture, "sessions-list-search-result-s1")!;
     expect(result.querySelector("button")!.textContent).toContain("Angular");
-    expect(find(fixture, "sessions-list-search-unarchive-s1")).toBeNull();
-
-    fixture.componentInstance.row.set(row({ sessionId: "s-archived", archived: true, title: "Archived task" }));
-    fixture.detectChanges();
-    clickable(fixture, "sessions-list-search-unarchive-s-archived").click();
-    fixture.detectChanges();
-    expect(api.unarchiveWorkspaceSession).toHaveBeenCalledExactlyOnceWith("s-archived");
   });
 
-  it("C19 shows the rows of an active conversation in order with their keys, and only four for an archived one", () => {
+  it("C19 shows the rows of an active conversation in order with their keys", () => {
     const fixture = mount();
     preferences.set({ deleteConversations: true });
     openMenu(fixture);
     const rows = menuRows(fixture);
     expect(rows.map((entry) => entry.dataset["row"])).toEqual([
       "open-in",
+      "split",
       "pin",
       "unread",
       "rename",
@@ -269,6 +236,7 @@ describe("DcfHarnessWorkspacesRowComponent", () => {
     ]);
     expect(rows.map((entry) => entry.getAttribute("aria-keyshortcuts"))).toEqual([
       "O",
+      "S",
       "P",
       "U",
       "R",
@@ -278,29 +246,11 @@ describe("DcfHarnessWorkspacesRowComponent", () => {
       "D",
     ]);
     expect(rows[0].textContent).toContain("harness.sessionsList.session.openIn");
-    expect(rows[1].textContent).toContain("harness.sessionsList.session.pin");
-    expect(rows[2].textContent).toContain("harness.sessionsList.session.markUnread");
-    expect(rows[6].textContent).toContain("harness.sessionsList.session.archive");
-    expect(rows[7].textContent).toContain("harness.sessionsList.session.delete");
-
-    fixture.componentInstance.row.set(
-      row({ sessionId: "s-archived", archived: true, title: "Archived task" })
-    );
-    fixture.detectChanges();
-    openMenu(fixture, "s-archived");
-    const archivedRows = menuRows(fixture, "s-archived");
-    expect(archivedRows.map((entry) => entry.dataset["row"])).toEqual([
-      "rename",
-      "export",
-      "unarchive",
-      "delete",
-    ]);
-    expect(archivedRows.map((entry) => entry.getAttribute("aria-keyshortcuts"))).toEqual([
-      "R",
-      "E",
-      "A",
-      "D",
-    ]);
+    expect(rows[1].textContent).toContain("harness.sessionsList.session.splitView");
+    expect(rows[2].textContent).toContain("harness.sessionsList.session.pin");
+    expect(rows[3].textContent).toContain("harness.sessionsList.session.markUnread");
+    expect(rows[7].textContent).toContain("harness.sessionsList.session.archive");
+    expect(rows[8].textContent).toContain("harness.sessionsList.session.delete");
   });
 
   it("C19 pins and unpins at once and goes back when the server refuses", async () => {
@@ -376,7 +326,7 @@ describe("DcfHarnessWorkspacesRowComponent", () => {
     openMenu(fixture);
     await settle();
     const ids = fixture.componentInstance.store.conversationMenu(row()).map((entry) => entry.id);
-    expect(ids).toEqual(["open-in", "pin", "unread", "rename", "fork", "export", "archive"]);
+    expect(ids).toEqual(["open-in", "split", "pin", "unread", "rename", "fork", "export", "archive"]);
     const children = fixture.componentInstance.store
       .conversationMenu(row())
       .find((entry) => entry.id === "open-in")!

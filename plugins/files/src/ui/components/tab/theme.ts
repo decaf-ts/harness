@@ -13,6 +13,10 @@ export interface IHarnessWorkspaceFilesTabTheme {
   /** Root, header, search field and tree pane of the tree alone in the side menu, over the menu's background. */
   readonly rootMenu: string;
   readonly headerMenu: string;
+  /** First line of the tree alone (folder icon, repository name, menu, close), with the look of the list header. */
+  readonly treeHeader: string;
+  readonly treeHeaderIcon: string;
+  readonly headerTitle: string;
   readonly searchFieldMenu: string;
   readonly treePaneMenu: string;
   readonly header: string;
@@ -86,6 +90,9 @@ export const harnessWorkspaceFilesTabTheme = {
   root: 'dcf-harness-workspace-files flex h-full min-h-0 flex-col bg-[var(--dcf-harness-bg)] text-[var(--dcf-harness-fg)] dark:bg-[var(--dcf-harness-bg)] dark:text-[var(--dcf-harness-fg)]',
   rootMenu: 'dcf-harness-workspace-files flex h-full min-h-0 flex-col bg-transparent text-[var(--dcf-harness-fg)] dark:text-[var(--dcf-harness-fg)]',
   headerMenu: 'flex min-w-0 shrink-0 items-center gap-1 px-2 py-1',
+  treeHeader: 'flex h-[34px] min-w-0 shrink-0 select-none items-center gap-[6px] rounded-lg px-2 text-[var(--dcf-harness-fg)]',
+  treeHeaderIcon: 'flex size-4 shrink-0 items-center justify-center text-[var(--dcf-harness-fg-muted)]',
+  headerTitle: 'min-w-0 flex-1 truncate text-sm leading-[calc(var(--dcf-font-size)*20/14)]',
   searchFieldMenu: 'min-w-0 flex-1',
   treePaneMenu: 'flex min-h-0 min-w-0 flex-col bg-transparent',
   header:

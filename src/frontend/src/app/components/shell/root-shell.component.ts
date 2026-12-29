@@ -39,7 +39,7 @@ import {
   ShellModel,
   mergeTheme,
 } from '@decaf-ts/for-angular';
-import { HarnessPreferencesService } from '@decaf-ts/harness-core/ui/common';
+import { HARNESS_SHORTCUTS, HarnessPreferencesService } from '@decaf-ts/harness-core/ui/common';
 import { DcfHarnessSidePanelStateService, rightPanelRequest } from '@decaf-ts/harness-side-panel/ui/shell';
 import { NavigationCancel, NavigationCancellationCode, NavigationEnd, NavigationError, Router } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -58,13 +58,35 @@ import type { IRootShellTheme } from './theme';
 import { rootShellTheme } from './theme';
 import { ShellTopComponent } from './top/top.component';
 import type { ShellDockPosition, ShellPoint, ShellRegionPosition } from './types';
-import { SHELL_FOOTER_MIN_HEIGHT, SIDEBAR_COLLAPSE_PAGES, SHELL_RIGHT_MIN_WIDTH } from './types';
+import { SHELL_FOOTER_MIN_HEIGHT, SIDEBAR_COLLAPSE_PAGES, SHELL_RIGHT_MIN_WIDTH, SHELL_SIDEBAR_DEFAULT_WIDTH, SHELL_SIDEBAR_MAX_WIDTH, SHELL_SIDEBAR_MIN_WIDTH, SHELL_SIDEBAR_WIDTH_KEY } from './types';
+import { ShellResizeHandleComponent } from '@decaf-ts/harness-core/ui/common';
+import { clampNumber } from './types';
 
 /** Sidebar logo size in pixels, the same on every page: icon side and full-logo height. */
 const SHELL_LOGO_SIZE = 24;
 
 /** Debounce, in milliseconds, of layout writes to the persisted store. */
 const PERSIST_DEBOUNCE_MS = 250;
+
+/** Reads the kept side-menu width, brought into the absolute limits; the default on failure. */
+function readSidebarWidth(): number {
+  try {
+    const value = Number(localStorage.getItem(SHELL_SIDEBAR_WIDTH_KEY));
+    if (!Number.isFinite(value) || value <= 0) return SHELL_SIDEBAR_DEFAULT_WIDTH;
+    return clampNumber(Math.round(value), SHELL_SIDEBAR_MIN_WIDTH, SHELL_SIDEBAR_MAX_WIDTH);
+  } catch {
+    return SHELL_SIDEBAR_DEFAULT_WIDTH;
+  }
+}
+
+/** Writes the side-menu width to this browser; no storage keeps it for the page only. */
+function writeSidebarWidth(value: number): void {
+  try {
+    localStorage.setItem(SHELL_SIDEBAR_WIDTH_KEY, String(Math.round(value)));
+  } catch {
+    // No storage: the width holds for this page only.
+  }
+}
 
 /**
  * @description Root layout shell of the harness client.
@@ -113,6 +135,7 @@ const PERSIST_DEBOUNCE_MS = 250;
     ShellFooterComponent,
     ShellMainComponent,
     DcfHarnessWorkspacesActionsComponent,
+    ShellResizeHandleComponent,
     ShellRightComponent,
     ShellTopComponent,
     TranslatePipe,
@@ -242,6 +265,62 @@ export class RootShellComponent {
   /** Accessible label of the inspector region. */
   readonly inspectorLabel = input('Inspector');
 
+  /** Whether the page lets the side menu be resized from its right edge (the Workspace only). */
+  readonly resizableMenu = input(false);
+  /** Width in pixels of the resized side menu, as kept in this browser. */
+  readonly sidebarWidth = signal(readSidebarWidth());
+  /** Whether the side-menu handle is being dragged (no width transition then). */
+  protected readonly sidebarDragging = signal(false);
+  /** Least width in pixels of the side menu, for the handle. */
+  protected readonly minSidebarWidth = SHELL_SIDEBAR_MIN_WIDTH;
+
+  /**
+   * Width bound of the side menu that still leaves the center column its minimum.
+   * @summary Computed from the whole window (the content beside the menu plus the menu width in
+   * force), so the bound does not change when the menu itself changes width.
+   */
+  protected readonly maxSidebarWidth = computed(() => {
+    const menu = this.sidebarHandleShown()
+      ? clampNumber(this.sidebarWidth(), SHELL_SIDEBAR_MIN_WIDTH, SHELL_SIDEBAR_MAX_WIDTH)
+      : 0;
+    return Math.max(
+      SHELL_SIDEBAR_MIN_WIDTH,
+      Math.min(SHELL_SIDEBAR_MAX_WIDTH, this.shellSize().width + menu - this.centerMin())
+    );
+  });
+  /** Width of the side menu in pixels, within its bounds. */
+  protected readonly sidebarWidthPx = computed(() =>
+    clampNumber(this.sidebarWidth(), SHELL_SIDEBAR_MIN_WIDTH, this.maxSidebarWidth())
+  );
+  /** The library's expanded-width variable, set only for a page that asks to resize the menu. */
+  protected readonly sidebarWidthVar = computed(() =>
+    this.resizableMenu() ? `${this.sidebarWidthPx()}px` : null
+  );
+  /** Whether the menu handle shows: the menu is open and fixed on a desktop viewport. */
+  protected readonly sidebarHandleShown = computed(
+    () =>
+      this.resizableMenu() &&
+      this.desktop() &&
+      this.menuService.visible() &&
+      !this.minimal() &&
+      !this.menuService.collapsed() &&
+      this.menuService.fixed()
+  );
+
+  /** Width in pixels the shell gives the right region right now; `0` while it is closed. */
+  private readonly rightPanelWidth = computed(() => {
+    if (!this.rightOpen()) return 0;
+    if (this.narrow()) {
+      const viewport = typeof innerWidth === "number" ? innerWidth : 1280;
+      return Math.min(320, Math.floor(viewport * 0.92));
+    }
+    const position = this.rightPosition();
+    if (position === "floating") return this.rightFloatingWidth();
+    if (this.rightExpanded()) return this.shellSize().width;
+    if (position === "left" || position === "right") return Math.min(this.rightWidth(), this.maxRightWidth());
+    return this.shellSize().width;
+  });
+
   /** Left part of the page, drawn in the menu in place of the item list; `null` keeps the items. */
   readonly menuMain = input<Type<unknown> | null>(null);
 
@@ -264,6 +343,8 @@ export class RootShellComponent {
     width: typeof innerWidth === 'number' ? innerWidth : 1280,
     height: typeof innerHeight === 'number' ? innerHeight : 800,
   });
+  /** Registry of the shortcuts; absent in a standalone render: the default key holds. */
+  private readonly shortcuts = inject(HARNESS_SHORTCUTS, { optional: true });
   private readonly shellRoot = viewChild<ElementRef<HTMLElement>>('shellRoot');
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
@@ -289,6 +370,28 @@ export class RootShellComponent {
    */
   protected hasSlot(slot: ShellSlot): boolean {
     return this.projectedSlots().has(slot);
+  }
+
+  /**
+   * @description Takes a new side-menu width from the handle, within its bounds.
+   * @param {number} value - Width in pixels asked by the handle.
+   * @returns {void}
+   */
+  protected handleSidebarWidth(value: number): void {
+    if (Number.isFinite(value)) this.sidebarWidth.set(clampNumber(Math.round(value), SHELL_SIDEBAR_MIN_WIDTH, this.maxSidebarWidth()));
+  }
+
+  /** Keeps the side-menu width when a drag or key gesture ends. */
+  protected handleSidebarCommit(value: number): void {
+    this.handleSidebarWidth(value);
+    this.sidebarDragging.set(false);
+    writeSidebarWidth(this.sidebarWidthPx());
+  }
+
+  /** A double click on the handle gives the menu its default width back. */
+  protected handleSidebarReset(): void {
+    this.sidebarWidth.set(SHELL_SIDEBAR_DEFAULT_WIDTH);
+    writeSidebarWidth(SHELL_SIDEBAR_DEFAULT_WIDTH);
   }
 
   /** Whether the right sidebar is open (docked, floating or drawer). */
@@ -394,6 +497,22 @@ export class RootShellComponent {
 
   constructor() {
     const destroyRef = inject(DestroyRef);
+    if (this.shortcuts) {
+      const dispose = this.shortcuts.register({
+        id: 'app.expandPanel',
+        title: 'shortcuts.actions.expandPanel',
+        group: 'shortcuts.groups.general',
+        defaults: {
+          'web:macos': { code: 'BracketRight', modifiers: ['control', 'shift'] as const },
+          'desktop:macos': { code: 'BracketRight', modifiers: ['control', 'shift'] as const },
+          'web:windows': { code: 'BracketRight', modifiers: ['primary', 'shift'] as const },
+          'desktop:windows': { code: 'BracketRight', modifiers: ['primary', 'shift'] as const },
+          'web:linux': { code: 'BracketRight', modifiers: ['primary', 'shift'] as const },
+          'desktop:linux': { code: 'BracketRight', modifiers: ['primary', 'shift'] as const },
+        },
+      });
+      destroyRef.onDestroy(dispose);
+    }
     // Library gap: the desktop paneModeEffect opens ion-menu and Ionic focuses its host on
     // load, stealing the first keyboard focus from the page. Keep the initial focus on the
     // page until the user interacts; once they do, the menu owns focus as usual.
@@ -461,7 +580,9 @@ export class RootShellComponent {
 
     // An external right-panel request (requestRightPanelEntry) opens the right region on a
     // wide viewport and the drawer at the narrow breakpoint, once per new request token. A
-    // request issued before this shell mounted is not treated as new.
+    // request issued before this shell mounted is not treated as new. A docked panel smaller
+    // than the request's `instance.minWidth` grows to it, limited by the center minimum, and
+    // is never shrunk; a floating panel keeps its size.
     this.lastPanelRequest = rightPanelRequest()?.token ?? 0;
     effect(() => {
       const request = rightPanelRequest();
@@ -471,7 +592,17 @@ export class RootShellComponent {
         if (this.narrow()) {
           this.mobileInspectorOpen.set(true);
           this.rememberDrawer();
-        } else this.rightVisibility.set(true);
+        } else {
+          this.rightVisibility.set(true);
+          const minWidth = request.instance?.minWidth;
+          if (
+            this.rightPosition() !== 'floating' &&
+            typeof minWidth === 'number' &&
+            minWidth > this.rightWidth()
+          ) {
+            this.rightWidth.set(Math.max(this.rightWidth(), Math.min(minWidth, this.maxRightWidth())));
+          }
+        }
       });
     });
 
@@ -488,6 +619,13 @@ export class RootShellComponent {
     };
     follow(() => `(max-width: ${this.mobileBreakpoint()}px)`, this.narrow);
     follow(() => this.shellModel().menu.when, this.desktop);
+
+    // The side panel reads the width the shell gave its region, never a mid-transition measurement.
+    effect(() => {
+      const width = this.rightPanelWidth();
+      const panels = this.panels;
+      if (panels?.panelWidth) untracked(() => panels.panelWidth.set(width));
+    });
 
     afterNextRender(() => {
       const root = this.shellRoot()?.nativeElement;
@@ -625,14 +763,19 @@ export class RootShellComponent {
   }
 
   /**
-   * @description Toggles the expanded layout on Ctrl+Shift+], unless focus is in an editable field.
+   * @description Toggles the expanded layout on the `app.expandPanel` shortcut (Ctrl+Shift+] by
+   * default), unless focus is in an editable field.
    * @param {KeyboardEvent} event - Document keydown.
    * @returns {void}
    */
   @HostListener('document:keydown', ['$event'])
   protected handleKeydown(event: KeyboardEvent): void {
-    if (!event.ctrlKey || !event.shiftKey) return;
-    if (event.code !== 'BracketRight' && event.key !== ']' && event.key !== '}') return;
+    const matched = this.shortcuts
+      ? this.shortcuts.matches('app.expandPanel', event)
+      : event.ctrlKey &&
+        event.shiftKey &&
+        (event.code === 'BracketRight' || event.key === ']' || event.key === '}');
+    if (!matched) return;
     const target = event.target as HTMLElement | null;
     if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
     if (!this.rightDocked()) return;

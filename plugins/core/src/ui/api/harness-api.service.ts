@@ -1,7 +1,7 @@
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable, InjectionToken, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import type { AgentProfileView } from '@decaf-ts/harness/shared';
+import type { AgentProfileView, ArchivedGroup, SessionListPage, SessionPage, SessionPageFilter } from '@decaf-ts/harness/shared';
 import type { HarnessApprovalAccess, HarnessApprovalHeaders } from '../approval/approval.types';
 import type {
   AddAgentHierarchyNodeRequest,
@@ -436,6 +436,36 @@ export class HarnessUiApi {
   }
 
   /**
+   * @description Rename one registered workspace
+   * @summary Calls `PATCH /workspaces/:workspaceId` with the new title.
+   * @param {string} workspaceId - the workspace id.
+   * @param {string} title - the new title.
+   * @return {Observable<{ workspace: WorkspaceView }>} the renamed workspace.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  renameWorkspace(workspaceId: string, title: string): Observable<{ workspace: WorkspaceView }> {
+    return this.http.patch<{ workspace: WorkspaceView }>(
+      this.url(`/workspaces/${encodeURIComponent(workspaceId)}`),
+      { title }
+    );
+  }
+
+  /**
+   * @description Read the current git branch of one workspace
+   * @summary Calls `GET /workspaces/:workspaceId/branch`; `branch` is `null` when the folder is not a git repository.
+   * @param {string} workspaceId - the workspace id.
+   * @return {Observable<{ branch: string | null }>} the checked-out branch or `null`.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  workspaceBranch(workspaceId: string): Observable<{ branch: string | null }> {
+    return this.http.get<{ branch: string | null }>(
+      this.url(`/workspaces/${encodeURIComponent(workspaceId)}/branch`)
+    );
+  }
+
+  /**
    * @description Register a workspace pointing at a folder on disk.
    * @summary POSTs `{ path, title? }` to `/workspaces`; the server validates
    * the folder and returns the persisted workspace together with a `created`
@@ -693,15 +723,17 @@ export class HarnessUiApi {
    * @param {string} sessionId - the conversation to delete.
    * @param {object} [options] - delete options.
    * @param {boolean} [options.stopActivity] - stop running work first.
+   * @param {boolean} [options.archivedOnly] - refuse `409` when it is no longer archived.
    * @return {Observable<SessionDeleteValue>} the requested id and every removed conversation.
    * @method
    * @memberOf HarnessUiApi
    */
   deleteSession(
     sessionId: string,
-    options: { stopActivity?: boolean } = {}
+    options: { stopActivity?: boolean; archivedOnly?: boolean } = {}
   ): Observable<SessionDeleteValue> {
-    const params = options.stopActivity === true ? new HttpParams().set('stopActivity', 'true') : new HttpParams();
+    let params = withParam(new HttpParams(), 'stopActivity', options.stopActivity ? 'true' : null);
+    params = withParam(params, 'archivedOnly', options.archivedOnly ? 'true' : null);
     return this.http.delete<SessionDeleteValue>(
       this.url(`/sessions/${encodeURIComponent(sessionId)}`),
       { params }
@@ -1020,6 +1052,66 @@ export class HarnessUiApi {
    */
   sessions(): Observable<SessionSummary[]> {
     return this.http.get<SessionSummary[]>(this.url('/sessions'));
+  }
+
+  /**
+   * @description Read one page of the conversations of a workspace, the most recent first
+   * @summary Calls `GET /sessions/page`; no archived one is ever in it.
+   * @param {SessionPageFilter & { page: number, limit: number }} query - filter, page from 1 and rows of a page.
+   * @return {Observable<SessionListPage<SessionSummary>>} the rows, their total and, with page 1, the pinned ones apart.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  sessionsPage(
+    query: SessionPageFilter & { page: number; limit: number }
+  ): Observable<SessionListPage<SessionSummary>> {
+    let params = new HttpParams().set('page', query.page).set('limit', query.limit);
+    params = withParam(params, 'workspace', query.workspace);
+    params = withParam(params, 'search', query.search);
+    return this.http.get<SessionListPage<SessionSummary>>(this.url('/sessions/page'), { params });
+  }
+
+  /**
+   * @description Read one page of the archived conversations, the most recent first
+   * @summary Calls `GET /sessions/archived`; the server searches, filters, orders and counts.
+   * @param {SessionPageFilter & { page: number, limit: number }} query - filter, page from 1 and rows of a page.
+   * @return {Observable<SessionPage<SessionSummary>>} the rows and the total of the filter.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  archivedSessions(
+    query: SessionPageFilter & { page: number; limit: number }
+  ): Observable<SessionPage<SessionSummary>> {
+    let params = new HttpParams().set('page', query.page).set('limit', query.limit);
+    params = withParam(params, 'workspace', query.workspace);
+    params = withParam(params, 'search', query.search);
+    return this.http.get<SessionPage<SessionSummary>>(this.url('/sessions/archived'), { params });
+  }
+
+  /**
+   * @description Read the workspaces that have an archived conversation, with how many match a search
+   * @param {string} [search] - text the title contains.
+   * @return {Observable<ArchivedGroup[]>} no conversation: a group asks its own by {@link archivedSessions}.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  archivedGroups(search?: string): Observable<ArchivedGroup[]> {
+    return this.http.get<ArchivedGroup[]>(this.url('/sessions/archived/groups'), {
+      params: withParam(new HttpParams(), 'search', search),
+    });
+  }
+
+  /**
+   * @description Read the ids of every archived conversation of a workspace, or of all of them
+   * @param {string} [workspace] - only this workspace; `none` for the ones without a workspace.
+   * @return {Observable<{ ids: string[] }>}
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  archivedSessionIds(workspace?: string): Observable<{ ids: string[] }> {
+    return this.http.get<{ ids: string[] }>(this.url('/sessions/archived/ids'), {
+      params: withParam(new HttpParams(), 'workspace', workspace),
+    });
   }
 
   /**

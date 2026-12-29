@@ -110,3 +110,10 @@ changes is left for the user and its workspace registration stays.
 The session info box gets from this plugin the branch line of Environment (`workspace.info.environment`) and the
 Changes group (`workspace.info.group`): files, lines added and removed, one read of
 `GET /workspaces/:workspaceId/git/status` shared by both, read again when `GitWorkspace` says the workspace changed.
+
+## Settings
+
+The settings sections are **Git** (worktree folder, isolation, commit messages and pull request texts) and
+**Worktrees** (`/settings/worktrees`, key `worktrees`, group `data`): the worktrees of the registered workspaces,
+with who made them, their uncommitted changes, last use, removal (a second question when something would be lost)
+and removal of the unused ones.

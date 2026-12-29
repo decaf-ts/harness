@@ -3,7 +3,7 @@
  * @description One conversation of the side menu of the Workspace.
  * @summary Draws the state, the fork mark, the title, the relative time and the menu of one
  * conversation row, and the same conversation as one search result when `searchResult` is set
- * (title, workspace name and the restore action of an archived one). The rows of its menu come
+ * (title and workspace name). The rows of its menu come
  * from `conversation-menu` through the list store; selecting, the menu and the restore actions
  * call the store. The host element is `contents`, so the row keeps the layout it had inside the
  * list.

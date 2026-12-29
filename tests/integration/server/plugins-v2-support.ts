@@ -76,7 +76,7 @@ export const SIDE_PANEL_SETTINGS_PANEL = {
   slot: "sidebar",
   title: "sidePanel.settings.title",
   description: "sidePanel.settings.description",
-  order: 55,
+  order: 20,
   kind: "panel",
   component: "SidePanelSettings",
 };

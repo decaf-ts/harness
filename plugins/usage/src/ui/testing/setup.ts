@@ -19,6 +19,10 @@ const under = (app: any, plugin: typeof pluginEn) => ({
     ...app.harness,
     ai: { ...app.harness.ai, usage: { ...plugin.harness.ai.usage, ...app.harness.ai.usage } },
   },
+  settings: {
+    ...app.settings,
+    menu: { ...app.settings?.menu, usage: plugin.settings.menu.usage },
+  },
 });
 export const en = under(appEn, pluginEn);
 export const pt = under(appPt, pluginPt);

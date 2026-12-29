@@ -1,0 +1,15 @@
+<ngx-decaf-container>
+  <ngx-decaf-card [title]="'detail.title'" [translatable]="true">
+    <ngx-decaf-tab [items]="tabs" [(activeIndex)]="activeTab">
+      <ng-template dcfTabPanel let-index="index">
+        @if (index === 0) {
+          <ngx-decaf-button [label]="'detail.actions.edit'" (clickEvent)="edit()" />
+        } @else if (index === 1) {
+          <ngx-decaf-button [label]="'detail.actions.export'" (clickEvent)="exportRecord()" />
+        } @else {
+          <ngx-decaf-empty-state [title]="'detail.empty.title'" [subtitle]="'detail.empty.subtitle'" />
+        }
+      </ng-template>
+    </ngx-decaf-tab>
+  </ngx-decaf-card>
+</ngx-decaf-container>

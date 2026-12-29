@@ -9,7 +9,7 @@ import { HarnessWorkspacesList } from "@decaf-ts/harness-workspaces/ui";
 import { HarnessPageModel, uislot } from "@decaf-ts/harness-core/ui/slots";
 import { DcfSectionComponent } from "@decaf-ts/for-angular";
 
-@uilayout("ngx-decaf-section", true, 1, {body: 'blank'})
+@uilayout("ngx-decaf-section", true, 1)
 @model()
 export class HomePage extends HarnessPageModel {
   static ngxProviders = [HarnessWorkspacesList];

@@ -8,11 +8,9 @@ export interface IHarnessSettingsDeleteDialogTheme {
   readonly body: string;
   /** Name of the item, as the user wrote it. */
   readonly name: string;
-  readonly footer: string;
 }
 
 export const harnessSettingsDeleteDialogTheme = {
   body: "m-0",
   name: "mt-3 mb-0 font-semibold break-words",
-  footer: "flex w-full flex-wrap items-center justify-end gap-2",
 } as const satisfies IHarnessSettingsDeleteDialogTheme;

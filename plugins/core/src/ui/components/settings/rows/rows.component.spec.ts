@@ -22,9 +22,42 @@ class HostComponent {
   readonly list = viewChild.required(DcfHarnessSettingsRowsComponent);
 }
 
+@Component({
+  imports: [DcfHarnessSettingsRowsComponent, SlicePipe],
+  template: `<ngx-decaf-harness-settings-rows #list [rows]="rows()" [theme]="{ scroller: 'h-40 overflow-y-auto' }">
+    @for (row of rows() | slice: 0 : list.count(); track row.id) {
+      <div role="listitem"><button type="button">{{ row.id }} {{ row.on }}</button></div>
+    }
+  </ngx-decaf-harness-settings-rows>`,
+})
+class BoxHostComponent {
+  readonly rows = signal(rowsOf(120));
+  readonly list = viewChild.required(DcfHarnessSettingsRowsComponent);
+}
+
+@Component({
+  imports: [DcfHarnessSettingsRowsComponent, SlicePipe],
+  template: `<ngx-decaf-harness-settings-rows #list [rows]="rows()" [total]="total()" [moreError]="error()" (moreEvent)="asked.push(rows().length)">
+    @for (row of rows() | slice: 0 : list.count(); track row.id) {
+      <div role="listitem">{{ row.id }}</div>
+    }
+  </ngx-decaf-harness-settings-rows>`,
+})
+class PagedHostComponent {
+  readonly rows = signal(rowsOf(60));
+  readonly total = signal(150);
+  readonly error = signal<string | null>(null);
+  readonly asked: number[] = [];
+  readonly list = viewChild.required(DcfHarnessSettingsRowsComponent);
+}
+
+type Host = HostComponent | BoxHostComponent | PagedHostComponent;
+
 describe("DcfHarnessSettingsRowsComponent", () => {
-  let fixture: ComponentFixture<HostComponent>;
+  let fixture: ComponentFixture<Host>;
   let root: HTMLElement;
+  let page: HTMLElement;
+  let box: HTMLElement | undefined;
   const drawn = (): HTMLElement[] => [...root.querySelectorAll<HTMLElement>('ion-list [role="listitem"]')];
   const until = (count: number): Promise<void> =>
     vi.waitFor(() => {
@@ -32,100 +65,198 @@ describe("DcfHarnessSettingsRowsComponent", () => {
       expect(drawn()).toHaveLength(count);
     });
   const scroller = (): HTMLElement => root.querySelector<HTMLElement>('[data-testid="settings-rows-scroller"]')!;
-  /** jsdom has no layout: the box shows 400px of rows of 40px, and is scrolled to its end. */
+  /** jsdom has no layout: the page (and the box, when the list has one) shows 400px of rows of 40px; the rest is 50px. */
   const layout = (): void => {
+    const hosts = (element: Element): boolean => element === page || element === box;
     vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
-      return this === scroller() ? 400 : 50;
+      return hosts(this) ? 400 : 50;
     });
-    vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(400);
-    vi.spyOn(Element.prototype, "scrollHeight", "get").mockImplementation(() => drawn().length * 40);
+    vi.spyOn(Element.prototype, "clientHeight", "get").mockImplementation(function (this: Element) {
+      return hosts(this) ? 400 : 50;
+    });
+    vi.spyOn(Element.prototype, "scrollHeight", "get").mockImplementation(function (this: Element) {
+      return hosts(this) ? drawn().length * 40 : 50;
+    });
   };
-  const scroll = async (target: EventTarget = scroller()): Promise<void> => {
-    scroller().scrollTop = scroller().scrollHeight - 400;
+  const scroll = async (target: EventTarget = page): Promise<void> => {
+    const host = target instanceof HTMLElement ? target : page;
+    host.scrollTop = host.scrollHeight - 400;
     // The element finds its scroll host on its own turn.
     await new Promise((resolve) => setTimeout(resolve, 20));
     target.dispatchEvent(new Event("scroll"));
   };
-
-  beforeEach(() => {
+  const mount = (host: typeof HostComponent | typeof BoxHostComponent | typeof PagedHostComponent): void => {
     TestBed.configureTestingModule({
-      imports: [HostComponent],
+      imports: [host],
       providers: [provideTranslateService(), provideRouter([])],
     });
-    fixture = TestBed.createComponent(HostComponent);
+    fixture = TestBed.createComponent(host);
     root = fixture.nativeElement as HTMLElement;
-    // The page scrolls too, as in the application.
-    const page = document.body.appendChild(document.createElement("ion-content"));
+    // The page scrolls too, as in the application. jsdom does not upgrade `ion-content`: give it what Ionic asks.
+    page = document.createElement("ion-content");
+    Object.assign(page, { getScrollElement: () => Promise.resolve(page) });
+    document.body.appendChild(page);
     page.appendChild(root);
     layout();
+  };
+
+  beforeEach(() => {
+    box = undefined;
   });
 
   afterEach(() => {
-    fixture.destroy();
+    fixture?.destroy();
     document.body.replaceChildren();
     vi.restoreAllMocks();
   });
 
   it("draws one page and the next ones as it is scrolled, each row once", async () => {
-    await until(40);
-    await scroll();
-    await until(80);
+    mount(HostComponent);
+    await until(60);
     await scroll();
     await until(120);
     expect(new Set(drawn().map((row) => row.textContent)).size).toBe(120);
     expect(root.querySelector("ion-infinite-scroll")).toBeNull();
   });
 
-  it("follows the scroll of its own box, never the one of the page", async () => {
-    await until(40);
-    expect(root.querySelector("ion-infinite-scroll")!.closest("ion-content, .ion-content-scroll-host")).toBe(scroller());
-    await scroll(document.querySelector("ion-content")!);
-    await scroll(document);
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    fixture.detectChanges();
-    expect(drawn()).toHaveLength(40);
+  it("follows the scroll of the page, never a box of its own", async () => {
+    mount(HostComponent);
+    await until(60);
+    expect(root.querySelector("ion-infinite-scroll")!.closest("ion-content, .ion-content-scroll-host")).toBe(page);
+    expect(scroller().classList).not.toContain("ion-content-scroll-host");
     await scroll();
-    await until(80);
-  });
-
-  it("holds the wheel at its end only while the rows overflow", async () => {
-    await until(40);
-    await vi.waitFor(() => {
-      fixture.detectChanges();
-      expect(scroller().classList).toContain("overscroll-contain");
-    });
-    fixture.componentInstance.rows.set(rowsOf(3));
-    await until(3);
-    await vi.waitFor(() => {
-      fixture.detectChanges();
-      expect(scroller().classList).not.toContain("overscroll-contain");
-    });
+    await until(120);
   });
 
   it("shows a change of a row in place, with the focus and the pages kept", async () => {
-    await until(40);
+    mount(HostComponent);
+    await until(60);
     await scroll();
-    await until(80);
+    await until(120);
     const button = drawn()[60].querySelector("button")!;
     button.focus();
     fixture.componentInstance.rows.update((rows) => rows.map((row) => (row.id === 60 ? { ...row, on: true } : row)));
     fixture.detectChanges();
     await fixture.whenStable();
-    expect(drawn()).toHaveLength(80);
+    expect(drawn()).toHaveLength(120);
     expect(drawn()[60].textContent).toContain("60 true");
     expect(document.activeElement).toBe(button);
   });
 
   it("draws a short list whole, restarts on other rows and can draw all of them", async () => {
+    mount(HostComponent);
     fixture.componentInstance.rows.set(rowsOf(3));
     await until(3);
     // Asked in the same turn the rows change, before they are drawn.
     fixture.componentInstance.rows.set(rowsOf(200));
-    scroller().scrollTop = 80;
+    const setTop = vi.fn();
+    Object.defineProperty(scroller(), "scrollTop", { configurable: true, get: () => 0, set: setTop });
     fixture.componentInstance.list().restart();
-    await until(40);
-    expect(scroller().scrollTop).toBe(0);
+    await until(60);
+    expect(setTop).not.toHaveBeenCalled();
     fixture.componentInstance.list().showAll();
     await until(200);
+  });
+
+  describe("read by page", () => {
+    const host = (): PagedHostComponent => fixture.componentInstance as PagedHostComponent;
+    const part = (id: string): HTMLElement | null => root.querySelector(`[data-testid="settings-rows-${id}"]`);
+
+    it("asks for the next page only when the scroll passes the rows, and draws nothing it was not given", async () => {
+      mount(PagedHostComponent);
+      await until(60);
+      expect(host().asked).toEqual([]);
+      expect(part("loading")).toBeNull();
+      await scroll();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(host().asked).toEqual([60]);
+      });
+      expect(part("loading")).not.toBeNull();
+      expect(drawn()).toHaveLength(60);
+      host().rows.set(rowsOf(120));
+      await until(120);
+      expect(part("loading")).toBeNull();
+      expect(host().asked).toEqual([60]);
+      await scroll();
+      await vi.waitFor(() => expect(host().asked).toEqual([60, 120]));
+      host().rows.set(rowsOf(150));
+      await until(150);
+      expect(host().asked).toEqual([60, 120]);
+    });
+
+    it("says that a page failed after the rows, asks nothing by itself, and asks on Retry", async () => {
+      mount(PagedHostComponent);
+      await until(60);
+      await scroll();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(host().asked).toEqual([60]);
+      });
+      host().error.set("offline");
+      fixture.detectChanges();
+      expect(part("error")!.textContent).toContain("offline");
+      expect(part("loading")).toBeNull();
+      expect(host().asked).toEqual([60]);
+      part("retry")!.querySelector("button")!.click();
+      expect(host().asked).toEqual([60, 60]);
+    });
+
+    it("asks nothing when other rows come with restart(), also after a list that was drawn whole", async () => {
+      mount(PagedHostComponent);
+      host().rows.set(rowsOf(3));
+      host().total.set(3);
+      await until(3);
+      host().rows.set(rowsOf(60));
+      host().total.set(5000);
+      host().list().restart();
+      await until(60);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      fixture.detectChanges();
+      expect(host().asked).toEqual([]);
+    });
+  });
+
+  describe("inside a box", () => {
+    beforeEach(() => {
+      mount(BoxHostComponent);
+      box = scroller();
+    });
+
+    it("keeps the box, follows its scroll and nothing of the page, and restarts at its top", async () => {
+      await until(60);
+      expect(scroller().classList).toContain("ion-content-scroll-host");
+      expect(scroller().classList).toContain("h-40");
+      expect(scroller().classList).toContain("overflow-y-auto");
+      await scroll(page);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      fixture.detectChanges();
+      expect(drawn()).toHaveLength(60);
+      await scroll(box);
+      await until(120);
+      let top = 80;
+      Object.defineProperty(scroller(), "scrollTop", {
+        configurable: true,
+        get: () => top,
+        set: (value: number) => (top = value),
+      });
+      fixture.componentInstance.list().restart();
+      await until(60);
+      expect(top).toBe(0);
+    });
+
+    it("holds the wheel at its end only while the rows overflow", async () => {
+      await until(60);
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(scroller().classList).toContain("overscroll-contain");
+      });
+      fixture.componentInstance.rows.set(rowsOf(3));
+      await until(3);
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(scroller().classList).not.toContain("overscroll-contain");
+      });
+    });
   });
 });

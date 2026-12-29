@@ -52,6 +52,8 @@ import { HarnessAgentChatTransport } from './transport/harness-agent-chat.transp
 import { HarnessSessionFollower } from './transport/session.follower';
 import { HarnessAgentCommandTransport } from './transport/harness-agent-command.transport';
 import { HarnessApiClient } from './services/harness-api.client';
+import { HarnessShortcutsService } from './services/harness-shortcuts.service';
+import { HARNESS_SHORTCUTS } from '@decaf-ts/harness-core/ui/common';
 
 /** First path of a page -> id of the plugin that draws it; its menu item is gone while the plugin is off. */
 const PLUGIN_PATHS: Record<string, string> = { orchestration: "board" };
@@ -101,6 +103,7 @@ export const appConfig: ApplicationConfig = {
       inject(PageSlotsService);
       inject(ThemePaletteService);
       inject(ThemeModeService);
+      inject(HarnessShortcutsService);
     }),
     provideDecafPageTransition(),
     provideZoneChangeDetection({ eventCoalescing: true }),
@@ -122,6 +125,7 @@ export const appConfig: ApplicationConfig = {
     { provide: HARNESS_SESSION_FOLLOWER, useExisting: HarnessSessionFollower },
     { provide: HARNESS_PAGE_UPDATES, useExisting: HARNESS_UPDATES },
     { provide: HARNESS_PREFERENCES_API, useExisting: HarnessApiClient },
+    { provide: HARNESS_SHORTCUTS, useExisting: HarnessShortcutsService },
     // Loaded with the first preview that holds a mermaid block.
     {
       provide: HARNESS_MERMAID_RENDERER,

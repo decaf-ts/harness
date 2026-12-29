@@ -77,4 +77,17 @@ describe("RemoteSettingsService", () => {
     expect(await service.acceptOpen(accepted)).toBeUndefined();
     expect((await service.get()).open).toBe(false);
   });
+
+  it("the wrong-try count is stored, counts two at the same instant and survives a restart", async () => {
+    expect(await service.pinWrongCount()).toBe(0);
+    const counts = await Promise.all([service.addPinWrong(), service.addPinWrong()]);
+    expect(counts.sort()).toEqual([1, 2]);
+    expect(await service.pinWrongCount()).toBe(2);
+    const restarted = new RemoteSettingsService();
+    expect(await restarted.pinWrongCount()).toBe(2);
+    await restarted.addPinWrong();
+    expect(await restarted.pinWrongCount()).toBe(3);
+    await restarted.resetPinWrongs();
+    expect(await restarted.pinWrongCount()).toBe(0);
+  });
 });

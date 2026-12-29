@@ -15,10 +15,12 @@ import { Service } from "@decaf-ts/core";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
 import {
   APPROVAL_ACCESS_SERVICE_KEY,
+  APPROVAL_PIN_HEADER,
   remoteVisitorOf,
   type ApprovalAccessHeaders,
 } from "@decaf-ts/harness-plugin-sdk/shared";
-import type { RemoteQrView, RemoteState } from "../../shared/contracts.js";
+import type { RemoteQrView, RemoteSignInView, RemoteState } from "../../shared/contracts.js";
+import { RemoteEntryPinRequiredError } from "../../shared/errors.js";
 import type { RemoteSettings } from "../../shared/models/RemoteSettings.js";
 import { RemoteService } from "../services/RemoteService.js";
 
@@ -32,6 +34,12 @@ interface HeaderWriter {
 
 async function requireApproval(headers?: ApprovalAccessHeaders): Promise<void> {
   await (Service.get<any>(APPROVAL_ACCESS_SERVICE_KEY) as ApprovalAccessLike).verify(headers ?? {});
+}
+
+function headerOf(headers: ApprovalAccessHeaders | undefined, name: string): string | undefined {
+  const value = headers?.[name];
+  const text = (Array.isArray(value) ? value.join(",") : (value ?? "")).trim();
+  return text.length ? text : undefined;
 }
 
 /**
@@ -103,7 +111,37 @@ export class RemoteController {
     return this.shown(this.service().stop(this.context), headers);
   }
 
-  /** Shows one new code of entry and its link to the sign-in page; never a secret in state. */
+  /**
+   * Whether the confirmation PIN of Settings > General is on.
+   * The workspaces plugin keeps it; an absent owner means it is off.
+   */
+  private async confirmationPinOn(): Promise<boolean> {
+    try {
+      const settings = Service.get<any>("harness-workspace-settings");
+      return (await settings?.pinEnabled?.(this.context)) === true;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * The entry PIN gate of the owner route: when the confirmation PIN is off and the
+   * entry PIN of Remote control is on, the printed PIN is checked (and counted) before
+   * a code is made. With both on, only the confirmation PIN is asked.
+   */
+  private async requireEntryPin(headers?: ApprovalAccessHeaders): Promise<void> {
+    if (await this.confirmationPinOn()) return;
+    if (!(await this.service().entryPinEnabled(this.context))) return;
+    const pin = headerOf(headers, APPROVAL_PIN_HEADER);
+    if (!pin) throw new RemoteEntryPinRequiredError();
+    await this.service().verifyEntryPin(pin, this.context);
+  }
+
+  /**
+   * Shows one new code of entry and its link to the sign-in page; never a secret in state.
+   * With the confirmation PIN off and the entry PIN on, the entry PIN is checked first,
+   * with the wrong-try limit of the entry PIN, and no code is made when it fails.
+   */
   @Post("qr")
   @HttpCode(200)
   async showQr(
@@ -111,6 +149,7 @@ export class RemoteController {
     @Res({ passthrough: true }) response?: HeaderWriter
   ): Promise<RemoteQrView> {
     await requireApproval(headers);
+    await this.requireEntryPin(headers);
     response?.setHeader("cache-control", "no-store");
     return this.service().showQr(this.context);
   }
@@ -121,16 +160,16 @@ export class RemoteController {
     return this.shown(this.service().cancelQr(this.context), headers);
   }
 
-  /** Turns the entry PIN on with a new PIN, or off; a new PIN is returned once. */
+  /** Turns the entry PIN on with the chosen 4 to 12 digit PIN, or off; the PIN is never answered back. */
   @Put("pin")
   async setPin(
-    @Body() body: { on?: unknown } = {},
+    @Body() body: { on?: unknown; pin?: unknown } = {},
     @Headers() headers: ApprovalAccessHeaders = {},
     @Res({ passthrough: true }) response?: HeaderWriter
   ): Promise<{ pin?: string }> {
     await requireApproval(headers);
     response?.setHeader("cache-control", "no-store");
-    return this.service().setPin(body?.on, this.context);
+    return this.service().setPin(body?.on, body?.pin, this.context);
   }
 
   /** Saves the Cloudflare tunnel token in the vault; empty text keeps it. */
@@ -160,6 +199,35 @@ export class RemoteController {
   @Delete("cloudflared")
   cancelCloudflared(@Headers() headers: ApprovalAccessHeaders = {}): Promise<RemoteState> {
     return this.shown(this.service().cancelCloudflaredDownload(this.context), headers);
+  }
+
+  /** Installs what is missing with one click after the acceptance; answers 202 with the state. */
+  @Post("install")
+  @HttpCode(202)
+  async startInstall(
+    @Body() body: { accepted?: unknown } = {},
+    @Headers() headers: ApprovalAccessHeaders = {}
+  ): Promise<RemoteState> {
+    await requireApproval(headers);
+    return this.shown(this.service().startInstall(body?.accepted, this.context), headers);
+  }
+
+  /** Cancels the install of what is missing and answers the state. */
+  @Delete("install")
+  cancelInstall(@Headers() headers: ApprovalAccessHeaders = {}): Promise<RemoteState> {
+    return this.shown(this.service().cancelInstall(this.context), headers);
+  }
+
+  /** Starts the Tailscale login and answers the official sign-in link `tailscale up` printed, when it came. */
+  @Post("login")
+  @HttpCode(200)
+  async startSignIn(
+    @Headers() headers: ApprovalAccessHeaders = {},
+    @Res({ passthrough: true }) response?: HeaderWriter
+  ): Promise<RemoteSignInView> {
+    await requireApproval(headers);
+    response?.setHeader("cache-control", "no-store");
+    return this.service().startSignIn(this.context);
   }
 
   /** Admits or denies a waiting request to enter. */

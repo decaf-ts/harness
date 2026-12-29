@@ -27,7 +27,7 @@
     <ngx-decaf-input
       type="search"
       [name]="uid() + '-search'"
-      [ariaLabel]="'agents.search' | translate"
+      [harnessInnerAria]="{ 'aria-label': ('agents.search' | translate) }"
       [placeholder]="'agents.search' | translate"
       [className]="resolvedTheme().search"
       data-testid="agents-search"

@@ -52,7 +52,10 @@ interface Fixture {
   commands(): string[][];
 }
 
-function fixture(env: Record<string, string> = {}, extra: { withBinary?: boolean; startTimeoutMs?: number } = {}): Fixture {
+function fixture(
+  env: Record<string, string> = {},
+  extra: { withBinary?: boolean; startTimeoutMs?: number; platform?: NodeJS.Platform } = {}
+): Fixture {
   const root = mkdtempSync(join(tmpdir(), "harness-tailscale-way-"));
   roots.push(root);
   const fake = makeFakeTailscale(root);
@@ -66,10 +69,12 @@ function fixture(env: Record<string, string> = {}, extra: { withBinary?: boolean
     ...env,
     ...(overrides ?? {}),
   });
+  const platform = extra.platform ?? "linux";
   const way = new TailscaleWay({
     path: pathValue,
     childEnvironment,
-    platform: "linux",
+    platform,
+    ...(platform === "win32" && withBinary ? { binary: fake.binary } : {}),
     startTimeoutMs: extra.startTimeoutMs ?? 5_000,
   });
   return {
@@ -120,17 +125,19 @@ describe("TailscaleWay", () => {
     const needsLogin = await login.way.start({ entryPort: ENTRY_PORT });
     expect(needsLogin).toMatchObject({ ok: false, state: "missing" });
     if (!needsLogin.ok) {
-      expect(needsLogin.missing).toMatchObject({ code: "login", instruction: "tailscale up" });
+      expect(needsLogin.missing).toMatchObject({ code: "login", command: "tailscale up" });
+      expect(needsLogin.missing?.instruction).toBeUndefined();
     }
-    expect(login.commands().map((args) => args[0])).toEqual(["status"]);
+    expect(login.commands().map((args) => args[0])).toEqual(["status", "debug"]);
 
     const stopped = fixture({ FAKE_STATUS: JSON.stringify({ BackendState: "Stopped", Self: { DNSName: `${HOST}.` } }) });
     const isStopped = await stopped.way.start({ entryPort: ENTRY_PORT });
     expect(isStopped).toMatchObject({ ok: false, state: "missing" });
     if (!isStopped.ok) {
-      expect(isStopped.missing).toMatchObject({ code: "stopped", instruction: "tailscale up" });
+      expect(isStopped.missing).toMatchObject({ code: "stopped", command: "tailscale up" });
+      expect(isStopped.missing?.instruction).toBeUndefined();
     }
-    expect(stopped.commands().map((args) => args[0])).toEqual(["status"]);
+    expect(stopped.commands().map((args) => args[0])).toEqual(["status", "debug"]);
 
     const consent = fixture({ FAKE_SERVE: "consent", FAKE_CONSENT_URL: "https://login.tailscale.com/a/xyz" });
     const needsHttps = await consent.way.start({ entryPort: ENTRY_PORT });
@@ -150,10 +157,38 @@ describe("TailscaleWay", () => {
     if (!denied.ok) {
       expect(denied.missing).toMatchObject({
         code: "permission",
-        instruction: "sudo tailscale set --operator=$USER",
+        command: "sudo tailscale set --operator=$USER",
       });
+      expect(denied.missing?.instruction).toBeUndefined();
     }
     expect(permission.commands().some((args) => args[0] === "up" || args[0] === "set" || args[0] === "reset")).toBe(false);
+  });
+
+  it("R1 the operator comes from debug prefs, not serve status, and a refused up is refused", async () => {
+    const needsLogin = JSON.stringify({ BackendState: "NeedsLogin", Self: { DNSName: `${HOST}.` } });
+    const missing = fixture({ FAKE_STATUS: needsLogin, FAKE_OPERATOR: "missing" });
+    const inspected = await missing.way.inspect(ENTRY_PORT);
+    expect(inspected.missing).toMatchObject({ code: "login", command: "sudo tailscale up" });
+    expect(missing.commands().some((args) => args[0] === "debug" && args[1] === "prefs")).toBe(true);
+    expect(missing.commands().some((args) => args[0] === "serve" && args[1] === "status")).toBe(false);
+    expect(await missing.way.signIn(4_000)).toBe("refused");
+
+    const present = fixture({ FAKE_STATUS: needsLogin });
+    expect((await present.way.inspect(ENTRY_PORT)).missing).toMatchObject({
+      code: "login",
+      command: "tailscale up",
+    });
+    expect(present.commands().some((args) => args[0] === "debug" && args[1] === "prefs")).toBe(true);
+  });
+
+  it("S1 only Linux asks for sudo when the operator is missing", async () => {
+    const needsLogin = JSON.stringify({ BackendState: "NeedsLogin", Self: { DNSName: `${HOST}.` } });
+    for (const platform of ["win32", "darwin"] as NodeJS.Platform[]) {
+      const f = fixture({ FAKE_STATUS: needsLogin, FAKE_OPERATOR: "missing" }, { platform });
+      expect((await f.way.inspect(ENTRY_PORT)).missing).toMatchObject({ code: "login", command: "tailscale up" });
+    }
+    const linux = fixture({ FAKE_STATUS: needsLogin, FAKE_OPERATOR: "missing" }, { platform: "linux" });
+    expect((await linux.way.inspect(ENTRY_PORT)).missing).toMatchObject({ code: "login", command: "sudo tailscale up" });
   });
 
   it("C20 443 in use takes 8443; both in use says so; no reset or off of what it did not create", async () => {
@@ -749,7 +784,8 @@ describe("CloudflareWay", () => {
         token: CF_TOKEN,
       });
       const missing = await mac.inspect(ENTRY_PORT);
-      expect(missing.missing).toMatchObject({ code: "program", instruction: "brew install cloudflared" });
+      expect(missing.missing).toMatchObject({ code: "program", command: "brew install cloudflared" });
+      expect(missing.missing?.instruction).toBeUndefined();
     } finally {
       if (previous === undefined) delete process.env.HARNESS__HOME;
       else process.env.HARNESS__HOME = previous;

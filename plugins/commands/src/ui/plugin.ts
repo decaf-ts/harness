@@ -13,9 +13,10 @@ import pt from "./i18n/pt.json";
  * @class CommandsPlugin
  * @extends HarnessPlugin
  */
-@panel({ id: "commands.settings", pluginId: "commands", slot: "sidebar.settings", title: "settings.menu.commands" })
+@panel({ id: "commands.settings", pluginId: "commands", slot: "sidebar.settings", title: "settings.menu.commands", order: 40 })
 export class CommandsPlugin extends HarnessPlugin {
   readonly id = "commands";
+  override readonly settingsGroup = "agents";
   override readonly texts = { en, pt };
   override readonly layout = () => import("./layout/CommandsLayoutModel").then((m) => m.CommandsLayoutModel);
 }

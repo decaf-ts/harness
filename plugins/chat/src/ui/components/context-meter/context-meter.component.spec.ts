@@ -28,7 +28,10 @@ describe('DcfHarnessChatContextMeterComponent colour', () => {
   });
 
   it('shows both texts in the tooltip of the library, hidden from assistive technology', () => {
-    const tooltip = ring({}).parentElement!.parentElement!.querySelector('.dcf-tooltip')!;
+    const ringElement = ring({});
+    const host = ringElement.parentElement!;
+    host.dispatchEvent(new MouseEvent('mouseenter'));
+    const tooltip = host.querySelector('.dcf-tooltip')!;
     expect(tooltip.textContent).toBe('harness.workspace.composer.contextWindow · harness.workspace.composer.contextTokens');
     expect(tooltip.getAttribute('aria-hidden')).toBe('true');
   });

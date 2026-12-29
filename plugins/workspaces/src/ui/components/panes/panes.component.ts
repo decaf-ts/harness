@@ -3,8 +3,9 @@
  * @description Split panes of the Workspace page: one or two conversations side by side.
  * @summary Draws the chat of each pane that does not rest, always in the same place of the template, so
  * opening or closing the other never makes it again. Alone, a pane is only wrappers without a box. With two
- * there are headings and a divider; without room for two the pane with the focus stays and its heading offers
- * the other. The pointer and the keyboard give a pane the focus on the capture phase.
+ * the region fills the positioned page (`inset-0`) with headings and a divider; without room for two the pane
+ * with the focus stays and its heading offers the other. The pointer and the keyboard give a pane the focus
+ * on the capture phase.
  */
 import { NgComponentOutlet, NgStyle } from '@angular/common';
 import {
@@ -20,7 +21,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { DcfButtonComponent, DcfIconComponent, Dynamic, NgxTranslateService } from '@decaf-ts/for-angular';
-import { DcfHarnessComposerInsertService, ShellResizeHandleComponent } from '@decaf-ts/harness-core/ui/common';
+import { DcfHarnessComposerInsertService, HARNESS_SHORTCUTS, ShellResizeHandleComponent } from '@decaf-ts/harness-core/ui/common';
 import { DcfHarnessPanesService } from '../../services/panes.service';
 import { DcfHarnessWorkspacesChatComponent } from '../chat/chat.component';
 import { harnessWorkspacesPanesTheme } from './theme';
@@ -53,6 +54,8 @@ export class DcfHarnessWorkspacesPanesComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly translate = inject(NgxTranslateService);
   private readonly composerInsert = inject(DcfHarnessComposerInsertService);
+  /** Registry of the shortcuts; absent in a spec: the default keys hold. */
+  private readonly shortcuts = inject(HARNESS_SHORTCUTS, { optional: true });
   /** The element that holds the panes. The host has no box, so it has no width either. */
   private readonly region = viewChild.required<ElementRef<HTMLElement>>('region');
 
@@ -116,7 +119,15 @@ export class DcfHarnessWorkspacesPanesComponent {
   }
 
   /** Text key of the tooltip of the close button, which says the keys. */
-  protected readonly closeHint = `harness.workspace.split.closeHint${IS_MAC ? 'Mac' : ''}`;
+  protected closeHint(): string {
+    const bound = this.shortcuts?.keysOf('workspace.closePane') ?? [];
+    const keys = bound.length
+      ? bound.filter((key) => key !== '+').join('+')
+      : IS_MAC
+        ? 'Cmd+Ctrl+W'
+        : 'Ctrl+Alt+W';
+    return this.translate.instant('harness.workspace.split.closeHint', { keys });
+  }
 
   /** Translated text of one key. */
   protected text(key: string): string {
@@ -132,9 +143,11 @@ export class DcfHarnessWorkspacesPanesComponent {
 
   /** Closes the focused pane on Ctrl+Alt+W (Cmd+Ctrl+W on a Mac) while two panes exist. */
   protected handleKeydown(event: KeyboardEvent): void {
-    if (event.code !== 'KeyW' || event.defaultPrevented || !this.two() || !this.panes.onPage()) return;
-    const withCommand = IS_MAC ? event.metaKey && event.ctrlKey : event.ctrlKey && event.altKey;
-    if (!withCommand || event.getModifierState?.('AltGraph')) return;
+    if (event.defaultPrevented || !this.two() || !this.panes.onPage()) return;
+    const matched = this.shortcuts
+      ? this.shortcuts.matches('workspace.closePane', event)
+      : event.code === 'KeyW' && (IS_MAC ? event.metaKey && event.ctrlKey : event.ctrlKey && event.altKey);
+    if (!matched || event.getModifierState?.('AltGraph')) return;
     if ((event.target as Element | null)?.closest?.(KEYS_BLOCKED)) return;
     event.preventDefault();
     void this.closePane(this.panes.focusedIndex());

@@ -9,6 +9,7 @@ import type { HarnessSession, WorkspaceSummary } from "./workspace-api";
 /** What a plugin may ask the open page; the page service of the workspaces plugin answers. */
 export interface HarnessWorkspacePage {
   readonly workspaces: Signal<WorkspaceSummary[]>;
+  /** The conversations this page opened. */
   readonly sessions: Signal<HarnessSession[]>;
   readonly activeWorkspaceId: Signal<string | null>;
   readonly activeSessionId: Signal<string | null>;
@@ -19,7 +20,7 @@ export interface HarnessWorkspacePage {
   readonly newSessionIsolate: Signal<boolean>;
   readonly newSessionIsolating: Signal<boolean>;
   setNewSessionIsolate(enabled: boolean): void;
-  /** Reads the workspaces and the conversations again. */
+  /** Reads the workspaces and the conversations this page opened again. */
   refresh(): Promise<void>;
   selectWorkspace(workspaceId: string, moveDraft?: boolean): Promise<void>;
   newSession(): Promise<void>;

@@ -2,8 +2,16 @@
  * @module shared/externals
  * @description State of an install of something external, as the screens read it
  * @summary Pure types: the server's installer answers them and plugins hand them on. No text
- * of a failed process is ever carried: it can hold paths and cannot be translated.
+ * of a failed process is ever carried: it can hold paths and cannot be translated. The one
+ * reader of `/etc/os-release` lives in the plugin SDK and is re-exported here.
  */
+export {
+  INSTALL_CODENAME,
+  INSTALL_USER,
+  installSystemFacts,
+  type InstallSystemFacts,
+  type InstallSystemFamily,
+} from "@decaf-ts/harness-plugin-sdk/utils";
 
 /** Where an install stands. */
 export type InstallStateName =
@@ -12,6 +20,7 @@ export type InstallStateName =
   | "verifying"
   | "extracting"
   | "authorizing"
+  | "installing"
   | "ready"
   | "failed";
 
@@ -26,6 +35,16 @@ export type InstallErrorCode =
   | "declined"
   | "unavailable"
   | "cancelled"
+  | "no-curl"
+  | "temp-folder"
+  | "download-key"
+  | "download-list"
+  | "install-key"
+  | "install-list"
+  | "apt-update"
+  | "package-install"
+  | "service-enable"
+  | "operator-set"
   | "failed";
 
 /**

@@ -1,35 +1,11 @@
-<ngx-decaf-harness-settings-card>
-  @if (state.loading() || state.failed() || !state.visible().length) {
-    <div [class]="theme.section">
-      @if (state.loading()) {
-        <p [class]="theme.state" role="status" data-testid="commands-loading">
-          {{ "settings.commands.loading" | translate }}
-        </p>
-      } @else if (state.failed()) {
-        <div [class]="theme.error" role="alert" data-testid="commands-error">
-          <span>{{ "settings.commands.error" | translate }}</span>
-          <ngx-decaf-button
-            type="button"
-            [unstyled]="true"
-            [className]="theme.button"
-            data-testid="commands-retry"
-            (clickEvent)="state.load()"
-          >
-            {{ "settings.commands.retry" | translate }}
-          </ngx-decaf-button>
-        </div>
-      } @else if (!state.visible().length) {
-        <div data-testid="commands-empty">
-          <ngx-decaf-harness-settings-empty
-            [title]="'settings.commands.empty'"
-            [subtitle]="'settings.commands.emptyHint'"
-            icon="terminal"
-          />
-        </div>
-      }
-    </div>
-  } @else {
-    <ngx-decaf-harness-settings-rows #list [rows]="state.visible()">
+<ngx-decaf-harness-settings-card
+  [loading]="state.loading()"
+  [error]="state.failed() ? 'settings.commands.error' : ''"
+  (retryEvent)="state.load()"
+>
+  @if (!state.failed()) {
+    @if (state.visible().length) {
+      <ngx-decaf-harness-settings-rows #list [rows]="state.visible()">
       @for (row of state.visible() | slice: 0 : list.count(); track row.id) {
         <div
           role="listitem"
@@ -91,8 +67,10 @@
               }
               <ngx-decaf-button
                 type="button"
-                [unstyled]="true"
-                [className]="theme.iconButton"
+                fill="outline"
+                color="default"
+                size="small"
+                [className]="rowButtonClass"
                 data-testid="commands-preview"
                 [ariaLabel]="
                   ('settings.commands.preview' | translate) + ' /' + row.name
@@ -104,8 +82,10 @@
               @if (row.origin === "created") {
                 <ngx-decaf-button
                   type="button"
-                  [unstyled]="true"
-                  [className]="theme.iconButton"
+                  fill="outline"
+                  color="default"
+                  size="small"
+                  [className]="rowButtonClass"
                   data-testid="commands-edit"
                   [ariaLabel]="
                     ('settings.commands.edit' | translate) + ' /' + row.name
@@ -117,8 +97,10 @@
               }
               <ngx-decaf-button
                 type="button"
-                [unstyled]="true"
-                [className]="theme.iconButton"
+                fill="outline"
+                color="default"
+                size="small"
+                [className]="rowButtonClass"
                 data-testid="commands-row-delete"
                 [disabled]="!!row.reserved && row.origin !== 'created'"
                 [ariaLabel]="
@@ -133,6 +115,14 @@
         </div>
       }
     </ngx-decaf-harness-settings-rows>
+    } @else {
+      <ngx-decaf-harness-settings-empty
+        data-testid="commands-empty"
+        title="settings.commands.empty"
+        subtitle="settings.commands.emptyHint"
+        icon="terminal"
+      />
+    }
   }
 </ngx-decaf-harness-settings-card>
 

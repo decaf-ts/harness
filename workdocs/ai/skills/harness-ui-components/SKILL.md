@@ -7,7 +7,7 @@ description: Make any harness UI component - search before creating, pick the pl
 
 **Mandatory order**, root `AGENTS.md`, "Creating or changing a plugin": this skill before any file, then `../harness-plugin/references/decorators.md`, and the structure test when done.
 
-**This skill answers: how do I make a component?** What a plugin is and how it declares itself: `harness-plugin`. How to make a settings page: `harness-settings`.
+**This skill answers: how do I make a component?** What a plugin is and how it declares itself: `harness-plugin`. How to make a settings page: `harness-settings`. Which shared harness component goes in a screen and which inputs and outputs it takes: `harness-ui` (`../harness-ui/SKILL.md`).
 
 Owner rule (`workdocs/ai/project/instructions.md`, Decisions): **a plugin owns its UI.** `src/frontend` is only the app shell. This wins over page or plugin skills that say otherwise.
 

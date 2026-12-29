@@ -31,7 +31,7 @@
       ></ngx-decaf-harness-text-editor>
     </div>
   }
-  <div dcfModalFooter [class]="resolvedTheme().footer + ' justify-end'">
+  <div dcfModalFooter>
     <ngx-decaf-button type="button" fill="outline" size="small" data-testid="agents-notes-cancel" [disabled]="saving()" (clickEvent)="cancel()">
       {{ "agents.action.cancel" | translate }}
     </ngx-decaf-button>

@@ -62,7 +62,7 @@ export const DEFAULT_MEMORY_SETTINGS: MemorySettingsData = {
 // The `@panel` feeds the catalogue of the server, where the settings page reads the title and the order of the section.
 // `decaf.plugin.settings` of package.json repeats them for when the plugin is off.
 @table(MEMORY_SETTINGS_TABLE)
-@panel({ id: MEMORY_SETTINGS_PANEL_ID, pluginId: "memory", slot: "sidebar.settings", title: "Memory", description: "Configure layered memory providers and strategy.", order: 7 })
+@panel({ id: MEMORY_SETTINGS_PANEL_ID, pluginId: "memory", slot: "sidebar.settings", title: "Memory", description: "Configure layered memory providers and strategy.", order: 60 })
 @uimodel("ngx-decaf-crud-form", { class: "dcf-memory-settings-model" })
 @model()
 export class MemorySettings extends Model {

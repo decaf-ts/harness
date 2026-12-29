@@ -171,6 +171,11 @@ export interface RightPanelInstance {
    * `down` the lower pane, split once and joined by the next ones.
    */
   readonly side?: "right" | "down";
+  /**
+   * Least width in pixels the docked right panel is grown to for this request (never shrunk);
+   * the panel only opens a `side` pane when its final width is at least 560 px.
+   */
+  readonly minWidth?: number;
 }
 
 /** What a tab of an entry belongs to; given to the entry hooks that act without its component. */
@@ -348,11 +353,12 @@ export function registerRightPanelEntry(entry: RightPanelEntry): () => void {
  * @summary Keeps the request pending until a mounted panel serves it once (opening the tab,
  * activating it, forwarding `data` as component inputs). The latest request also feeds
  * `rightPanelRequest`, so the shell opens the region — or the drawer at the narrow breakpoint —
- * on every call regardless of whether the shell or the panel observes it first.
+ * on every call regardless of whether the shell or the panel observes it first; a docked panel
+ * smaller than the request's `instance.minWidth` is grown to it (never shrunk).
  * @param {string} id - Registered entry id to open or activate.
  * @param {Readonly<Record<string, unknown>>} [data] - Optional inputs forwarded to the entry.
  * @param {RightPanelInstance} [instance] - Opens one tab per `instance.key` instead of the
- * single tab of the entry.
+ * single tab of the entry; its `minWidth` asks the shell for room.
  * @returns {void}
  */
 export function requestRightPanelEntry(

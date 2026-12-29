@@ -75,7 +75,9 @@ const FOCUSABLE =
  * @description Shared harness modal (`ngx-decaf-harness-modal`).
  * @summary Frame for any dialog of the harness: the caller binds `[(open)]` and projects the default
  * content plus `[dcfModalTitleIcon]`, `[dcfModalActions]` and `[dcfModalFooter]`. A region with no
- * projected content is not rendered.
+ * projected content is not rendered. The footer row aligns its items to the end; a `div` projected in
+ * `[dcfModalFooter]` with no class of its own is `contents`, so its buttons are the items of that
+ * row, and a class of its own makes it arrange itself.
  * The overlay is a `popover="manual"` element in the top layer, so no ancestor clips it. Opening
  * moves focus to `[data-modal-autofocus]` or to the dialog; closing returns it. The close button,
  * Escape (unless {@link closeOnEscape} is `false`) and a mask click close the modal and emit

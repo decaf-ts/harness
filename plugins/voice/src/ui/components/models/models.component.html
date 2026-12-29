@@ -75,7 +75,7 @@
     <p [class]="theme.text">{{ question().key | translate: question().params }}</p>
     <p [class]="theme.note">{{ "voice.models.replace.safe" | translate }}</p>
   </ngx-decaf-harness-modal-section>
-  <div dcfModalFooter [class]="theme.side">
+  <div dcfModalFooter>
     <ngx-decaf-button type="button" fill="outline" data-modal-autofocus data-testid="voice-replace-keep" (clickEvent)="answer(false)">
       {{ "voice.models.replace.keep" | translate }}
     </ngx-decaf-button>

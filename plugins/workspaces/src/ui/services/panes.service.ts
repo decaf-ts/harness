@@ -122,9 +122,15 @@ export class DcfHarnessPanesService {
     });
   }
 
-  /** The conversation of the pane with the focus. */
+  /**
+   * @description The conversation of the pane with the focus
+   * @summary Reading it in a reactive context tracks the focus and the list of panes, so a
+   * `computed` follows the pane that has the focus.
+   * @return {DcfHarnessConversationService} the conversation of that pane.
+   */
   focused(): DcfHarnessConversationService {
-    return untracked(() => this.withObjects(this.focusedNode())).conversation!;
+    const node = this.focusedNode();
+    return untracked(() => this.withObjects(node)).conversation!;
   }
 
   /** The injector of the pane with the focus. */
@@ -214,9 +220,11 @@ export class DcfHarnessPanesService {
 
   /**
    * @description Opens a conversation in the second pane, with the focus
-   * @summary A conversation already in a pane only receives the focus. When two panes exist the
-   * new one takes the place of the one without the focus, which asks about unsaved files when it
-   * is the first and the workspace of the page changes. The keyboard goes along when it is in a composer.
+   * @summary A conversation already open in the only pane moves to the second pane with the focus,
+   * keeping its unsent text, and the first pane shows a new conversation of the same workspace. When
+   * two panes exist it only receives the focus. Otherwise the new pane takes the place of the one
+   * without the focus, which asks about unsaved files when it is the first and the workspace of the
+   * page changes. The keyboard goes along when it is in a composer.
    * @param {string} sessionId - conversation to show in the second pane.
    * @param {string} [title] - title shown in the tab when known.
    * @param {string | null} [workspaceId] - workspace of the conversation when known.
@@ -226,8 +234,12 @@ export class DcfHarnessPanesService {
     if (!sessionId) return;
     const existing = this.indexOfSession(sessionId);
     if (existing >= 0) {
-      this.composerInsert.requestFocus();
-      return this.focusPane(existing);
+      if (this.nodes().length > 1) {
+        this.composerInsert.requestFocus();
+        return this.focusPane(existing);
+      }
+      await this.splitOpen(existing, sessionId, title, workspaceId);
+      return;
     }
     const workspace = workspaceId ?? this.page().workspaceOf(sessionId) ?? this.focused().activeWorkspaceId();
     if (!workspace) return;
@@ -242,6 +254,29 @@ export class DcfHarnessPanesService {
     this.nodes.set(at === 0 ? [node, from] : [from, node]);
     this.copyPanel(from, node);
     this.focus.set(at);
+    const ready = this.settle();
+    this.composerInsert.requestFocus();
+    if (title) this.page().addTab({ sessionId, title });
+    await this.writeAddress();
+    await ready;
+  }
+
+  /** Moves the only open conversation to the second pane and starts a new one in the first, same workspace. */
+  private async splitOpen(
+    index: number,
+    sessionId: string,
+    title?: string,
+    workspaceId?: string | null
+  ): Promise<void> {
+    const existing = this.nodes()[index];
+    if (!existing) return;
+    const workspace =
+      workspaceId ?? this.page().workspaceOf(sessionId) ?? this.addressOf(existing).workspaceId ?? this.focused().activeWorkspaceId();
+    if (!workspace) return;
+    const fresh = this.newNode(workspace, null);
+    this.nodes.set([fresh, existing]);
+    this.copyPanel(existing, fresh);
+    this.focus.set(1);
     const ready = this.settle();
     this.composerInsert.requestFocus();
     if (title) this.page().addTab({ sessionId, title });

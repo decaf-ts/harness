@@ -21,6 +21,17 @@ import pt from "./i18n/pt.json";
  */
 export class CorePlugin extends HarnessPlugin {
   readonly id = "core";
+  override readonly settingsGroup = "basics";
+  override readonly sections = [
+    {
+      key: "shortcuts",
+      title: "settings.menu.shortcuts",
+      icon: "ti-keyboard",
+      order: 10,
+      group: "basics" as const,
+      layout: () => import("./layout/ShortcutsLayoutModel").then((m) => m.ShortcutsLayoutModel),
+    },
+  ];
   override readonly panels = [OnboardingPluginsPanel, OnboardingSettingsPanel];
   override readonly providers = [OnboardingStepScope];
   override readonly texts = { en, pt };

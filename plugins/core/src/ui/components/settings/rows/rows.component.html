@@ -1,9 +1,5 @@
-<!-- `ion-content-scroll-host`: the infinite scroll of the library listens to this element, not to the page. -->
-<div
-  #scroller
-  [class]="'ion-content-scroll-host ' + resolvedTheme().scroller + (overflowing() ? ' ' + resolvedTheme().contained : '')"
-  data-testid="settings-rows-scroller"
->
+<!-- No box by default: the page scrolls. A list in a window gives one in "theme.scroller". -->
+<div #scroller [class]="boxClass()" data-testid="settings-rows-scroller">
   <ngx-decaf-list
     #list
     type="infinite"
@@ -17,4 +13,25 @@
   >
     <ng-content />
   </ngx-decaf-list>
+  @if (moreError(); as message) {
+    <div [class]="resolvedTheme().state">
+      <ngx-decaf-alert
+        data-testid="settings-rows-error"
+        color="danger"
+        [header]="'settings.rows.moreError' | translate"
+        [message]="message | translate"
+        [translatable]="false"
+        [closable]="false"
+        [animated]="false"
+      >
+        <ngx-decaf-button type="button" fill="outline" size="small" data-testid="settings-rows-retry" (clickEvent)="moreEvent.emit()">
+          {{ "settings.retry" | translate }}
+        </ngx-decaf-button>
+      </ngx-decaf-alert>
+    </div>
+  } @else if (waiting()) {
+    <div [class]="resolvedTheme().state" data-testid="settings-rows-loading">
+      <ngx-decaf-spinner name="crescent" color="primary" [label]="'main.loading' | translate" />
+    </div>
+  }
 </div>

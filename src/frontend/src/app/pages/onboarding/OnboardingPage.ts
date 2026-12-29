@@ -9,7 +9,7 @@ import { uilayout } from "@decaf-ts/ui-decorators";
 import { DcfHarnessOnboardingComponent } from "@decaf-ts/harness-core/ui";
 import { HarnessPageModel, uislot } from "@decaf-ts/harness-core/ui/slots";
 
-@uilayout("ngx-decaf-section", true, 1, { body: "blank" })
+@uilayout("ngx-decaf-section", true, 1)
 @model()
 export class OnboardingPage extends HarnessPageModel {
   static ngxProviders = [DcfHarnessOnboardingComponent];

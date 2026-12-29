@@ -1,11 +1,11 @@
 /**
  * @module frontend/app/transport/harness-agent-command.transport
  * @description HTTP implementation of the slash-command plane transport.
- * @summary Reads the session catalogue (falling back to `GET /commands` when
- * the session route answers 404), creates the session before a write, uploads
- * staged attachments before posting the line, records dialog feedback,
- * downloads the session archive with the client's bearer token, and forwards
- * the shared notice service's plugin notices to catalogue listeners.
+ * @summary Reads the session catalogue (the global `GET /commands` before the session exists on the
+ * server — a new conversation has none yet — or when the session route answers 404), creates the
+ * session before a write, uploads staged attachments before posting the line, records dialog
+ * feedback, downloads the session archive with the client's bearer token, and forwards the shared
+ * notice service's plugin notices to catalogue listeners.
  */
 import { Injectable, Injector, inject } from "@angular/core";
 import { HarnessError } from "@decaf-ts/harness/shared";
@@ -40,9 +40,12 @@ export class HarnessAgentCommandTransport implements AgentCommandTransport {
   private readonly injector = inject(Injector);
   private readonly notices = inject(DcfHarnessNoticesService);
 
-  /** Read the session catalogue, or `GET /commands` before the session exists. */
+  /**
+   * Read the session catalogue of a conversation, or the global `GET /commands` before the session
+   * exists on the server (a new conversation has none yet) or when the session route answers 404.
+   */
   async list(sessionId?: string): Promise<CommandDescriptor[]> {
-    if (!sessionId) return this.globalCatalogue();
+    if (!sessionId || this.conversation()?.isUnstarted?.(sessionId)) return this.globalCatalogue();
     try {
       return await this.api.listSessionCommands(sessionId);
     } catch (error) {

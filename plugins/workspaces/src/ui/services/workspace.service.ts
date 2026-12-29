@@ -4,12 +4,12 @@
  * @summary Holds the workspaces and conversations lists, the model catalogue, last used models,
  * the saved default, favourites and open tabs, the removed workspaces and the notices of what
  * was removed, and reads the route. For the focused pane it gives the members somebody outside a
- * chat reads, as getters of that pane's signals. The rules of one conversation live in
+ * chat reads, as signals that follow the pane with the focus. The rules of one conversation live in
  * {@link DcfHarnessConversationService}; what survives a pane lives in
  * {@link DcfHarnessDraftsService}; the panes and the address live in
  * {@link DcfHarnessPanesService}.
  */
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
@@ -38,7 +38,7 @@ import { DcfHarnessDraftsService } from './drafts.service';
 import { DcfHarnessPanesService, routeSelectionOf, workspaceIdOfRoute } from './panes.service';
 import type { DcfHarnessConversationService } from './conversation.service';
 import type { DcfHarnessRouteSelection } from './panes.service';
-import type { Signal, WritableSignal } from '@angular/core';
+import type { Signal } from '@angular/core';
 
 export type { WorkspaceLiveFrame } from '@decaf-ts/harness-core/ui/common';
 export type { WorkspaceQueuedMessage } from '../helpers/workspace-queue-state';
@@ -153,7 +153,10 @@ export class WorkspaceService implements HarnessWorkspacePage {
 
   /** Registered workspaces. */
   readonly workspaces = signal<WorkspaceSummary[]>([]);
-  /** Durable sessions newest first. */
+  /**
+   * The conversations this page knows: the ones it opened. Never all there are: the side menu and the settings read their own
+   * lists by page, and to know whether the server has another one, ask {@link shownByServer}.
+   */
   readonly sessions = signal<HarnessSession[]>([]);
   /** Whether the lists are loading. */
   readonly loading = signal(false);
@@ -171,8 +174,12 @@ export class WorkspaceService implements HarnessWorkspacePage {
   readonly lastUsed = signal<ILastUsedModels>({ workspaces: {}, providers: {} });
   /** Default provider and model of the settings. */
   readonly savedDefault = signal<IModelRoute | null>(null);
-  /** The sessions answered once: before that a routed session looks new. */
-  readonly sessionsSettled = signal(false);
+  /** The page read its lists once: before that a routed session looks new. */
+  private readonly listsRead = signal(false);
+  /** Conversations asked to the server, whatever it answered. */
+  private readonly askedSessions = signal<ReadonlySet<string>>(new Set());
+  /** Goes up each time the open conversations were read again, as after an answer: the side menu reads its first page again. */
+  readonly sessionsRead = signal(0);
   private initPromise: Promise<void> | null = null;
   private workspacesLoaded = false;
   /** Request generation of the workspace list, so an older answer never replaces a newer one. */
@@ -185,68 +192,52 @@ export class WorkspaceService implements HarnessWorkspacePage {
   /** Conversations the server has shown to this page, by a good read or a stored event; see {@link shownByServer}. */
   private readonly shown = new Set<string>();
 
+  /**
+   * The conversation of the pane with the focus. Reading it tracks the focus and the list of panes,
+   * so the signals below follow the pane that has the focus, not the one of the first read.
+   */
+  private readonly focusedPane = computed(() => this.panes.focused());
+
   /** Active workspace id of the focused pane (route parameter `workspaceId`). */
-  get activeWorkspaceId(): WritableSignal<string | null> {
-    return this.panes.focused().activeWorkspaceId;
-  }
+  readonly activeWorkspaceId: Signal<string | null> = computed(() => this.focusedPane().activeWorkspaceId());
 
   /** Active session id of the focused pane (query param `sessionId`). */
-  get activeSessionId(): WritableSignal<string | null> {
-    return this.panes.focused().activeSessionId;
-  }
+  readonly activeSessionId: Signal<string | null> = computed(() => this.focusedPane().activeSessionId());
 
   /**
    * Id the first message of the empty conversation will use, or `null` when a session is open.
    * The panel of the conversation works with it before anything is saved.
    */
-  get draftSessionId(): WritableSignal<string | null> {
-    return this.panes.focused().draftSessionId;
-  }
+  readonly draftSessionId: Signal<string | null> = computed(() => this.focusedPane().draftSessionId());
 
   /** Active workspace descriptor of the focused pane, or `null`. */
-  get activeWorkspace(): Signal<WorkspaceSummary | null> {
-    return this.panes.focused().activeWorkspace;
-  }
+  readonly activeWorkspace: Signal<WorkspaceSummary | null> = computed(() => this.focusedPane().activeWorkspace());
 
   /** Active session row of the focused pane, or `null`. */
-  get activeSession(): Signal<HarnessSession | null> {
-    return this.panes.focused().activeSession;
-  }
+  readonly activeSession: Signal<HarnessSession | null> = computed(() => this.focusedPane().activeSession());
 
   /** Display title of the active session. */
-  get activeTitle(): Signal<string> {
-    return this.panes.focused().activeTitle;
-  }
+  readonly activeTitle: Signal<string> = computed(() => this.focusedPane().activeTitle());
 
   /** Selected model of the focused pane, or `null` until the catalogue loads. */
-  get selectedModel(): Signal<AgentChatModel | null> {
-    return this.panes.focused().selectedModel;
-  }
+  readonly selectedModel: Signal<AgentChatModel | null> = computed(() => this.focusedPane().selectedModel());
 
   /** Selected reasoning effort id of the focused pane, or `null` for the provider default. */
-  get selectedEffort(): Signal<string | null> {
-    return this.panes.focused().selectedEffort;
-  }
+  readonly selectedEffort: Signal<string | null> = computed(() => this.focusedPane().selectedEffort());
 
   /** Selected approval mode of the focused pane. */
-  get approvalMode(): Signal<WorkspaceApprovalMode | 'read-only'> {
-    return this.panes.focused().approvalMode;
-  }
+  readonly approvalMode: Signal<WorkspaceApprovalMode | 'read-only'> = computed(() => this.focusedPane().approvalMode());
 
   /** Whether the worktree choice applies to the open new conversation of the focused pane. */
-  get newSessionIsolationAvailable(): Signal<boolean> {
-    return this.panes.focused().newSessionIsolationAvailable;
-  }
+  readonly newSessionIsolationAvailable: Signal<boolean> = computed(() =>
+    this.focusedPane().newSessionIsolationAvailable()
+  );
 
   /** Worktree choice of the open new conversation of the focused pane. */
-  get newSessionIsolate(): Signal<boolean> {
-    return this.panes.focused().newSessionIsolate;
-  }
+  readonly newSessionIsolate: Signal<boolean> = computed(() => this.focusedPane().newSessionIsolate());
 
   /** Whether the worktree of a new conversation is being created for its first message. */
-  get newSessionIsolating(): Signal<boolean> {
-    return this.panes.focused().newSessionIsolating;
-  }
+  readonly newSessionIsolating: Signal<boolean> = computed(() => this.focusedPane().newSessionIsolating());
 
   constructor() {
     const destroyRef = inject(DestroyRef);
@@ -314,7 +305,10 @@ export class WorkspaceService implements HarnessWorkspacePage {
     await this.panes.openSession(sessionId, title, workspaceId);
   }
 
-  /** Opens a conversation in the second pane, with the focus. */
+  /**
+   * Opens a conversation in the second pane, with the focus.
+   * @summary A conversation already open in the only pane moves there, and the first pane shows a new conversation of the same workspace.
+   */
   async openSplit(sessionId: string, title?: string, workspaceId?: string | null): Promise<void> {
     await this.panes.openSplit(sessionId, title, workspaceId);
   }
@@ -556,15 +550,60 @@ export class WorkspaceService implements HarnessWorkspacePage {
     }
   }
 
-  /** Reads the conversations list again. */
+  /** Reads again the conversations of the panes, and the ones of the tabs that are not known yet. */
   async loadSessions(): Promise<void> {
+    this.listsRead.set(true);
+    const known = new Set(this.sessions().map(({ sessionId }) => sessionId));
+    const ids = new Set([
+      ...this.panes.paneInfos().map(({ sessionId }) => sessionId),
+      ...this.openTabs().map(({ sessionId }) => sessionId).filter((sessionId) => !known.has(sessionId)),
+    ]);
+    await Promise.all([...ids].map((sessionId) => this.readOpened(sessionId)));
+    this.syncTabTitles();
+    this.sessionsRead.update((count) => count + 1);
+  }
+
+  /** Puts a conversation somebody already read, as a row of the side menu, among the ones the page knows. */
+  keepSession(session: HarnessSession): void {
+    this.shown.add(session.sessionId);
+    this.sessions.update((list) =>
+      list.some(({ sessionId }) => sessionId === session.sessionId)
+        ? list.map((entry) => (entry.sessionId === session.sessionId ? { ...entry, ...session } : entry))
+        : [session, ...list]
+    );
+  }
+
+  /** Reads a conversation the page opened without knowing it, such as one of an address. */
+  async knowSession(sessionId: string | null): Promise<void> {
+    if (!sessionId || this.sessionSettled(sessionId)) return;
+    await this.readOpened(sessionId);
+    this.syncTabTitles();
+  }
+
+  /**
+   * @description Whether what this page can know of a conversation is known
+   * @summary Until then its model, title and settings are not the ones of a new conversation.
+   * @param {string | null} sessionId - the conversation, or `null` for a new one.
+   * @return {boolean} `true` when it was read or asked, or was begun here.
+   */
+  sessionSettled(sessionId: string | null): boolean {
+    if (!sessionId) return this.listsRead();
+    return (
+      this.askedSessions().has(sessionId) ||
+      this.sessions().some((session) => session.sessionId === sessionId) ||
+      this.drafts.hasUnstarted(sessionId)
+    );
+  }
+
+  /** Reads one opened conversation. One that is gone leaves the list; any other failure keeps what was known. */
+  private async readOpened(sessionId: string | null): Promise<void> {
+    if (!sessionId || this.drafts.hasUnstarted(sessionId)) return;
     try {
-      const sessions = await this.api.listSessions();
-      this.sessions.set(Array.isArray(sessions) ? sessions : []);
+      this.keepSession(await this.readSession(sessionId));
     } catch (error) {
-      this.loadError.set(errorMessageOf(error));
+      if (isNotFoundError(error)) this.removeSession(sessionId);
     } finally {
-      this.sessionsSettled.set(true);
+      this.askedSessions.update((asked) => new Set(asked).add(sessionId));
     }
   }
 
@@ -628,7 +667,9 @@ export class WorkspaceService implements HarnessWorkspacePage {
   private async initialize(): Promise<void> {
     this.loading.set(true);
     this.loadError.set(null);
-    await Promise.all([this.loadWorkspaces(), this.loadSessions(), this.loadModels()]);
+    // No conversation is open yet: the address, read next, says which ones to read.
+    await Promise.all([this.loadWorkspaces(), this.loadModels()]);
+    this.listsRead.set(true);
     this.loading.set(false);
     if (this.isWorkspaceUrl(this.router.url)) await this.applyRouteSelection();
   }

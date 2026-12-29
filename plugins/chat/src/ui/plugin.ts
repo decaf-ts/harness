@@ -12,4 +12,32 @@ export class ChatPlugin extends HarnessPlugin {
   readonly id = "chat";
   override readonly panels = [SkillSourcePanel];
   override readonly texts = { en, pt };
+  override readonly shortcuts = [
+    {
+      id: "chat.send",
+      title: "shortcuts.actions.chatSend",
+      group: "shortcuts.groups.chat",
+      fixed: [{ code: "Enter", modifiers: [] }],
+      keys: ["Enter"],
+    },
+    {
+      id: "chat.newline",
+      title: "shortcuts.actions.chatNewline",
+      group: "shortcuts.groups.chat",
+      fixed: [{ code: "Enter", modifiers: ["shift"] as const }],
+    },
+    {
+      id: "chat.alternateSend",
+      title: "shortcuts.actions.chatAlternateSend",
+      group: "shortcuts.groups.chat",
+      fixed: [{ code: "Enter", modifiers: ["primary"] as const }],
+    },
+    {
+      id: "chat.stop",
+      title: "shortcuts.actions.chatStop",
+      group: "shortcuts.groups.chat",
+      fixed: [{ code: "Escape", modifiers: [] }],
+      keys: ["Esc", "Esc"],
+    },
+  ];
 }

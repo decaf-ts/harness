@@ -69,6 +69,8 @@ export class DcfHarnessApprovalQuestionComponent implements IDecafComponent {
 
   /** What the server asks the person to type. */
   readonly prompt = input.required<HarnessApprovalPrompt>();
+  /** Text key of the PIN field label; defaults to the confirmation PIN text. */
+  readonly pinLabel = input("harness.approval.pin");
   /** Prefix of the data-testid hooks of the question. */
   readonly testId = input("approval-question");
 

@@ -24,6 +24,8 @@ export class MenuService {
   private readonly menuMain = signal<Type<unknown> | null>(null);
   /** Part drawn above the items, which stay; `null` draws none. */
   private readonly menuTop = signal<Type<unknown> | null>(null);
+  /** Whether the page on screen lets the side menu be resized from its edge. */
+  private readonly menuResizable = signal(false);
   /** Read-only view of {@link MenuService.menuItems}. */
   readonly items: Signal<IDcfMenuItem[] | undefined> = this.menuItems.asReadonly();
   /** Changes of {@link MenuService.items}, for the refresh handler of the library menu. */
@@ -33,6 +35,9 @@ export class MenuService {
 
   /** Read-only view of {@link MenuService.menuTop}. */
   readonly top: Signal<Type<unknown> | null> = this.menuTop.asReadonly();
+
+  /** Read-only view of the page option that lets the side menu be resized. */
+  readonly resizableMenu: Signal<boolean> = this.menuResizable.asReadonly();
 
   /**
    * @description Pushes the given items to the shell sidebar.
@@ -59,6 +64,15 @@ export class MenuService {
    */
   setTop(component: Type<unknown> | null): void {
     this.menuTop.set(component);
+  }
+
+  /**
+   * @description Tells the shell whether the page on screen lets the side menu be resized.
+   * @param {boolean} on - Whether the menu edge can be dragged.
+   * @returns {void}
+   */
+  setResizableMenu(on: boolean): void {
+    this.menuResizable.set(on);
   }
 
   /**

@@ -3,7 +3,8 @@
  * @summary The notice of what a device can do.
  */
 import { TestBed } from "@angular/core/testing";
-import { provideTranslateService } from "@ngx-translate/core";
+import { provideTranslateParser, provideTranslateService } from "@ngx-translate/core";
+import { I18nParser } from "@decaf-ts/for-angular";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { REMOTE_TRANSPORT } from "../../transport/remote.transport";
 import { DcfHarnessRemoteAboutComponent } from "./about.component";
@@ -19,7 +20,7 @@ async function draw(state: Record<string, unknown>) {
   };
   TestBed.configureTestingModule({
     imports: [DcfHarnessRemoteAboutComponent],
-    providers: [provideTranslateService(), { provide: REMOTE_TRANSPORT, useValue: transport }],
+    providers: [provideTranslateService({ parser: provideTranslateParser(I18nParser) }), { provide: REMOTE_TRANSPORT, useValue: transport }],
   });
   const fixture = TestBed.createComponent(DcfHarnessRemoteAboutComponent);
   const root: HTMLElement = fixture.nativeElement;

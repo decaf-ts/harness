@@ -50,7 +50,7 @@ export class FilesPanel {
   component: "HarnessWorkspaceFilesTab",
   props: {
     icon: "folders",
-    hostInputs: ["workspaceId", "workspacePath", "treeOnly"],
+    hostInputs: ["workspaceId", "workspacePath", "treeOnly", "treeTitle", "focusRequest"],
   },
 })
 export class FilesSidebarPanel {

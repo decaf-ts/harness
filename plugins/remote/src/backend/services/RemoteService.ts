@@ -7,10 +7,12 @@ import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import { remoteVisitorOf, type RemoteVisitor } from "@decaf-ts/harness-plugin-sdk/shared";
 import type {
   RemoteDownloadView,
+  RemoteInstallView,
   RemoteMissing,
   RemoteQrView,
   RemoteState,
   RemoteStatus,
+  RemoteSignInView,
 } from "../../shared/contracts.js";
 import {
   RemoteConflictError,
@@ -28,7 +30,7 @@ import {
   deviceCookieHeader,
   parseDeviceCookie,
 } from "./RemoteDevicesService.js";
-import { RemoteCodesService, type RemoteSecretStoreLike } from "./RemoteCodesService.js";
+import { PIN_PATTERN, RemoteCodesService, type RemoteSecretStoreLike } from "./RemoteCodesService.js";
 import { RemoteSettingsService } from "./RemoteSettingsService.js";
 import { TailscaleWay } from "../ways/TailscaleWay.js";
 import {
@@ -42,6 +44,12 @@ import {
   type RemoteInstallStateLike,
   type RemoteInstallerLike,
 } from "../ways/CloudflareWay.js";
+import {
+  detectInstallSystem,
+  hasPkexec,
+  installChoice,
+  REMOTE_INSTALL_PLANS,
+} from "../ways/install-commands.js";
 import type { ConnectionWay, WayChild, WayExitInfo } from "../ways/way.js";
 import { CONNECTION_TYPE, type ConnectionType } from "@decaf-ts/harness-plugin-sdk/utils";
 import { signInPage } from "../sign-in-page.js";
@@ -99,6 +107,10 @@ export interface RemoteServiceOptions {
   readonly platform?: NodeJS.Platform;
   /** Secret vault that holds the tunnel token. */
   readonly secrets?: RemoteSecretStoreLike;
+  /** Contents of `/etc/os-release`; this computer's when absent. */
+  readonly osRelease?: () => Promise<string>;
+  /** User of the server process, carried by the install script; this user when absent. */
+  readonly user?: string;
 }
 
 const MAX_SIGN_IN_BODY_BYTES = 8_192;
@@ -261,6 +273,12 @@ export class RemoteService extends Service {
   private restoreDelayMs = RESTORE_RETRY_BASE_MS;
   private personStarted = false;
   private downloadPoll?: ReturnType<typeof setInterval>;
+  private installJob?: { kind: "tailscale" | "cloudflared"; planId: string };
+  private installPoll?: ReturnType<typeof setInterval>;
+  /** Last ended install view, kept so a failure stays readable until it is retried or settings change. */
+  private installLast?: RemoteInstallView;
+  private loginPoll?: ReturnType<typeof setInterval>;
+  private loginPollTicks = 0;
 
   constructor() {
     super();
@@ -275,6 +293,10 @@ export class RemoteService extends Service {
     const previousTemporaryHost =
       this.running?.way === "cloudflare" && this.running?.tunnel === "quick" ? this.running.host : undefined;
     this.stopDownloadPoll();
+    this.stopInstallPoll();
+    this.stopLoginPoll();
+    this.installJob = undefined;
+    this.installLast = undefined;
     this.unregisterInstaller?.();
     this.unregisterInstaller = undefined;
     this.installer = undefined;
@@ -342,6 +364,9 @@ export class RemoteService extends Service {
       new TailscaleWay({
         path: this.options.path ?? process.env.PATH,
         ...(this.options.procRoot ? { procRoot: this.options.procRoot } : {}),
+        ...(this.options.platform ? { platform: this.options.platform } : {}),
+        ...(this.options.osRelease ? { osRelease: this.options.osRelease } : {}),
+        ...(this.options.user !== undefined ? { user: this.options.user } : {}),
         childEnvironment:
           this.options.childEnvironment ??
           ((overrides?: NodeJS.ProcessEnv) => ({ ...process.env, ...(overrides ?? {}) })),
@@ -398,14 +423,25 @@ export class RemoteService extends Service {
     this.installer = installer;
     this.cloudflaredPresent = undefined;
     this.stopDownloadPoll();
+    this.stopInstallPoll();
+    this.installJob = undefined;
     const release = cloudflaredRelease(this.options.platform ?? process.platform, process.arch);
-    const unregister = installer && release ? installer.register(cloudflaredInstallPlan(release)) : undefined;
+    const unregisters: Array<() => void> = [];
+    if (installer && release) unregisters.push(installer.register(cloudflaredInstallPlan(release)));
+    if (installer) {
+      for (const plan of REMOTE_INSTALL_PLANS) {
+        unregisters.push(installer.register({ id: plan.id, script: plan.script }));
+      }
+    }
+    const unregister = unregisters.length ? () => unregisters.forEach((dispose) => dispose()) : undefined;
     this.unregisterInstaller = unregister;
     return () => {
       unregister?.();
       if (this.unregisterInstaller === unregister) this.unregisterInstaller = undefined;
       if (this.installer === installer) this.installer = undefined;
       this.stopDownloadPoll();
+      this.stopInstallPoll();
+      this.installJob = undefined;
       this.cloudflaredPresent = undefined;
     };
   }
@@ -473,7 +509,7 @@ export class RemoteService extends Service {
     const vaultMissing =
       this.tokenVaultError && settings.way === "cloudflare" && settings.tunnel === "named" && !this.missing
         ? {
-            code: "token" as const,
+            code: "vault" as const,
             message: "The Cloudflare tunnel token could not be read from the vault.",
             instruction: "Try again; the vault did not answer.",
           }
@@ -488,9 +524,11 @@ export class RemoteService extends Service {
       port: this.port,
       terminal: settings.terminal,
       pin,
+      pinTurnedOff: await codes.pinTurnedOff(...args),
       qrExpiresAt: codes.qrExpiresAt(),
       tokenSaved,
       download,
+      install: await this.installViewNow(),
       access: settings.access,
       device: false,
       devices,
@@ -527,6 +565,25 @@ export class RemoteService extends Service {
     const saved = await this.settingsService().update(patch, ...args);
     this.applySettings(saved);
     this.cloudflaredPresent = undefined;
+    const closes =
+      saved.way !== before.way ||
+      saved.tunnel !== before.tunnel ||
+      String(saved.hostname ?? "") !== String(before.hostname ?? "");
+    // A failure of another way or tunnel no longer belongs to the page.
+    if (closes) {
+      this.installLast = undefined;
+      this.stopLoginPoll();
+    }
+    if (closes && (this.status === "on" || this.starting || this.running)) {
+      // A change of way, tunnel or domain closes remote control at once and puts every device out.
+      try {
+        await this.stop(...args);
+      } catch {
+        // the state is read again below; the old connection is gone either way
+      }
+      await this.devices().revokeAll(...args).catch(() => undefined);
+      this.applySettings(saved);
+    }
     if (saved.access === "limited" && before.terminal && !saved.terminal) {
       // Turning the terminal switch off cuts the open terminal/other device connections.
       const devices = await this.devices().views(...args);
@@ -534,6 +591,35 @@ export class RemoteService extends Service {
     }
     this.notifyChanged();
     return saved;
+  }
+
+  /**
+   * @description Whether the entry PIN is on
+   * @param {...MaybeContextualArg<any>} args trailing decaf contextual arguments.
+   * @return {Promise<boolean>} true while the entry PIN is on.
+   * @method
+   */
+  entryPinEnabled(...args: MaybeContextualArg<any>): Promise<boolean> {
+    return this.codes().pinEnabled(...args);
+  }
+
+  /**
+   * @description Check the entry PIN before a code of entry is made
+   * @summary Uses the wrong-try count and the turn-off rule of the entry PIN; when the
+   * wrong tries turn the PIN off, the pages are told. The PIN is never logged.
+   * @param {unknown} pin - the entry PIN the person typed.
+   * @param {...MaybeContextualArg<any>} args trailing decaf contextual arguments.
+   * @return {Promise<void>} resolves when the PIN is right.
+   * @throws {RemoteUnauthorizedError} 401 when the PIN is not valid.
+   * @method
+   */
+  async verifyEntryPin(pin: unknown, ...args: MaybeContextualArg<any>): Promise<void> {
+    try {
+      await this.codes().verifyEntryPin(pin, ...args);
+    } catch (error: unknown) {
+      if (await this.codes().pinTurnedOff(...args).catch(() => false)) this.notifyChanged();
+      throw error;
+    }
   }
 
   /**
@@ -571,21 +657,27 @@ export class RemoteService extends Service {
   }
 
   /**
-   * @description Turn the entry PIN on with a new 10-digit PIN, or off
+   * @description Turn the entry PIN on with the PIN the person chose, or off
+   * @summary Turning on takes a PIN of 4 to 12 digits; it is never answered back,
+   * logged or kept in the state. Turning off kills it at once.
    * @param {unknown} on - true or false.
+   * @param {unknown} [pin] - the entry PIN the person chose; required when turning on.
    * @param {...MaybeContextualArg<any>} args trailing decaf contextual arguments.
-   * @return {Promise<{ pin?: string }>} the new PIN once when on; empty when off.
-   * @throws {RemoteValidationError} 400 when `on` is not a boolean.
+   * @return {Promise<{ pin?: string }>} empty; the PIN is never answered back.
+   * @throws {RemoteValidationError} 400 when `on` is not a boolean or the PIN is not 4 to 12 digits.
    * @method
    */
-  async setPin(on: unknown, ...args: MaybeContextualArg<any>): Promise<{ pin?: string }> {
+  async setPin(on: unknown, pin?: unknown, ...args: MaybeContextualArg<any>): Promise<{ pin?: string }> {
     if (typeof on !== "boolean") {
       throw new RemoteValidationError("on must be true or false");
     }
     if (on) {
-      const pin = await this.codes().createPin(...args);
+      if (typeof pin !== "string" || !PIN_PATTERN.test(pin)) {
+        throw new RemoteValidationError("The entry PIN needs 4 to 12 digits");
+      }
+      await this.codes().setPin(pin, ...args);
       this.notifyChanged();
-      return { pin };
+      return {};
     }
     try {
       await this.codes().clearPin(...args);
@@ -792,6 +884,8 @@ export class RemoteService extends Service {
     const quickHost =
       this.running?.way === "cloudflare" && this.running?.tunnel === "quick" ? this.running.host : undefined;
     this.stopDownloadPoll();
+    this.stopInstallPoll();
+    this.stopLoginPoll();
     this.endAddress();
     this.disposed = true;
     this.generation += 1;
@@ -1059,6 +1153,7 @@ export class RemoteService extends Service {
         body = {};
       }
       const settings = await this.currentSettings();
+      const wasEnabled = await this.codes().pinEnabled();
       try {
         const cookie = await this.codes().enterByPin(
           body?.pin,
@@ -1073,6 +1168,7 @@ export class RemoteService extends Service {
         writeJson(response, 200, {}, { "set-cookie": deviceCookieHeader(cookie) });
         this.notifyChanged();
       } catch (error: unknown) {
+        if (wasEnabled && (await this.codes().pinTurnedOff())) this.notifyChanged();
         const status = Number((error as { code?: number })?.code) || 400;
         writeJson(response, status, {
           statusCode: status,
@@ -1151,6 +1247,8 @@ export class RemoteService extends Service {
       return new TailscaleWay({
         path: this.options.path ?? process.env.PATH,
         ...(this.options.procRoot ? { procRoot: this.options.procRoot } : {}),
+        ...(this.options.osRelease ? { osRelease: this.options.osRelease } : {}),
+        ...(this.options.user !== undefined ? { user: this.options.user } : {}),
         childEnvironment:
           this.options.childEnvironment ??
           ((overrides?: NodeJS.ProcessEnv) => ({ ...process.env, ...(overrides ?? {}) })),
@@ -1175,6 +1273,8 @@ export class RemoteService extends Service {
       path: this.options.path ?? process.env.PATH,
       ...(this.options.procRoot ? { procRoot: this.options.procRoot } : {}),
       ...(this.options.platform ? { platform: this.options.platform } : {}),
+      ...(this.options.osRelease ? { osRelease: this.options.osRelease } : {}),
+      ...(this.options.user !== undefined ? { user: this.options.user } : {}),
       ...(token ? { token } : {}),
       hostname: quick ? "" : settings.hostname,
       tunnel: quick ? "quick" : "named",
@@ -1289,6 +1389,247 @@ export class RemoteService extends Service {
     this.downloadPoll = undefined;
   }
 
+  private viewOf(job: { kind: "tailscale" | "cloudflared"; planId: string }, state: RemoteInstallStateLike): RemoteInstallView {
+    return {
+      kind: job.kind,
+      state: state.state,
+      progress:
+        typeof state.progress === "number" ? state.progress : state.state === "ready" ? 1 : 0,
+      ...(state.code ? { code: state.code } : {}),
+      ...(state.manualCommand ? { manualCommand: state.manualCommand } : {}),
+    };
+  }
+
+  private async installViewNow(): Promise<RemoteInstallView | null> {
+    const job = this.installJob;
+    const installer = this.installer;
+    if (!job || !installer) return this.installLast ?? null;
+    let state: RemoteInstallStateLike;
+    try {
+      state = await installer.state(job.planId);
+    } catch {
+      state = { id: job.planId, state: "absent" };
+    }
+    return this.viewOf(job, state);
+  }
+
+  /**
+   * @description Install what is missing with one click through the core installer
+   * @summary Needs `{ accepted: true }`; only what the missing alert offers on this
+   * computer can start, and one job runs at a time. The script never takes a value
+   * of a request.
+   * @param {unknown} accepted - must be true.
+   * @param {...MaybeContextualArg<any>} args trailing decaf contextual arguments.
+   * @return {Promise<RemoteState>} the state with the install view.
+   * @throws {RemoteValidationError} 400 without the acceptance.
+   * @throws {RemoteConflictError} 409 when nothing is offered, no installer or another install runs.
+   * @method
+   */
+  async startInstall(accepted: unknown, ...args: MaybeContextualArg<any>): Promise<RemoteState> {
+    const { log } = (await this.logCtx(args, "startInstall", true)).for(this.startInstall);
+    if (accepted !== true) {
+      throw new RemoteValidationError(
+        "Installing what is missing needs the owner's acceptance because it changes this computer"
+      );
+    }
+    const installer = this.installer;
+    if (!installer) {
+      throw new RemoteConflictError("The installer is not available");
+    }
+    if (this.installJob) {
+      const view = await this.installViewNow();
+      if (view && view.state !== "failed" && view.state !== "absent" && view.state !== "ready") {
+        return this.state(...args);
+      }
+    }
+    const current = await this.state(...args);
+    const missing = current.missing;
+    if (!missing?.install) {
+      throw new RemoteConflictError("Install is not offered for this system");
+    }
+    const platform = this.options.platform ?? process.platform;
+    const system = await detectInstallSystem({
+      platform,
+      ...(this.options.osRelease ? { osRelease: this.options.osRelease } : {}),
+      ...(this.options.user !== undefined ? { user: this.options.user } : {}),
+    });
+    const pkexec = hasPkexec(this.options.path, platform);
+    const choice =
+      missing.install === "tailscale"
+        ? installChoice("tailscale", system, { hasPkexec: pkexec, permission: missing.code === "permission" })
+        : installChoice("cloudflared", system, {
+            hasPkexec: pkexec,
+            download: cloudflaredRelease(platform, process.arch) !== undefined,
+          });
+    if (!choice) {
+      throw new RemoteConflictError("Install is not offered for this system");
+    }
+    const planId = choice.kind === "download" ? CLOUDFLARED_PLAN_ID : choice.planId;
+    let started: RemoteInstallStateLike;
+    try {
+      started = installer.start(planId);
+    } catch (error: unknown) {
+      throw new RemoteConflictError(errorMessage(error));
+    }
+    this.installLast = undefined;
+    this.installJob = { kind: missing.install, planId };
+    this.startInstallPoll();
+    log.info("Started the install", { kind: missing.install, state: started.state });
+    this.notifyChanged();
+    return this.state(...args);
+  }
+
+  /**
+   * @description Cancel the one-click install of what is missing
+   * @summary The installer answers only once the job is gone: while the password dialog
+   * waits it stops at once, after the authorization the root command keeps the job and
+   * its place until it closes.
+   * @param {...MaybeContextualArg<any>} args trailing decaf contextual arguments.
+   * @return {Promise<RemoteState>} the state after the cancel.
+   * @method
+   */
+  async cancelInstall(...args: MaybeContextualArg<any>): Promise<RemoteState> {
+    const { log } = (await this.logCtx(args, "cancelInstall", true)).for(this.cancelInstall);
+    const job = this.installJob;
+    let ended: RemoteInstallStateLike | undefined;
+    if (job && this.installer) {
+      ended = await this.installer.cancel(job.planId).catch(() => undefined);
+    }
+    this.stopInstallPoll();
+    this.installJob = undefined;
+    if (job && ended && (ended.state === "ready" || ended.state === "failed")) {
+      // The root command could not be stopped and ended by itself: its result stays readable.
+      this.installLast = this.viewOf(job, ended);
+    } else if (this.installLast?.state !== "ready") {
+      this.installLast = undefined;
+    }
+    this.cloudflaredPresent = undefined;
+    await this.refreshMissing().catch(() => undefined);
+    log.info("Cancelled the install");
+    this.notifyChanged();
+    return this.state(...args);
+  }
+
+  private startInstallPoll(): void {
+    if (this.installPoll) return;
+    const timer = setInterval(() => {
+      void (async () => {
+        const job = this.installJob;
+        const installer = this.installer;
+        if (!job || !installer) {
+          this.stopInstallPoll();
+          return;
+        }
+        let state: RemoteInstallStateLike;
+        try {
+          state = await installer.state(job.planId);
+        } catch {
+          this.stopInstallPoll();
+          return;
+        }
+        this.notifyChanged();
+        if (state.state === "ready" || state.state === "failed" || state.state === "absent") {
+          this.stopInstallPoll();
+          this.installLast = this.viewOf(job, state);
+          this.installJob = undefined;
+          this.cloudflaredPresent = undefined;
+          // The page looks again after every end, a failure included, to show the next step.
+          await this.refreshMissing().catch(() => undefined);
+          this.notifyChanged();
+        }
+      })();
+    }, 500);
+    timer.unref?.();
+    this.installPoll = timer;
+  }
+
+  private stopInstallPoll(): void {
+    if (this.installPoll) clearInterval(this.installPoll);
+    this.installPoll = undefined;
+  }
+
+  /**
+   * @description Start the Tailscale login and read the sign-in link it prints
+   * @summary Runs `tailscale up` only when the person asks, never on its own; answers the
+   * official link when it came, the permission step when the lack of the operator refused it,
+   * and follows the state until the sign-in changes it.
+   * @param {...MaybeContextualArg<any>} args trailing decaf contextual arguments.
+   * @return {Promise<RemoteSignInView>} the link printed by `tailscale up` when it came, or `refused`.
+   * @throws {RemoteConflictError} 409 when the way is not Tailscale or has no login.
+   * @method
+   */
+  async startSignIn(...args: MaybeContextualArg<any>): Promise<RemoteSignInView> {
+    const { log } = (await this.logCtx(args, "startSignIn", true)).for(this.startSignIn);
+    const settings = await this.currentSettings(...args);
+    if (settings.way !== "tailscale") {
+      throw new RemoteConflictError("Sign-in is only for Tailscale");
+    }
+    const way = await this.wayFor(settings);
+    if (typeof (way as TailscaleWay).signIn !== "function") {
+      throw new RemoteConflictError("Sign-in is not available");
+    }
+    const link = await (way as TailscaleWay).signIn();
+    if (link === "refused") {
+      this.missing = await (way as TailscaleWay).missingOperator();
+      if (this.status !== "on") this.status = "missing";
+      log.info("The Tailscale sign-in was refused");
+      this.notifyChanged();
+      return { refused: true };
+    }
+    if (link) {
+      const base = this.missing && this.missing.code === "login" ? this.missing : undefined;
+      this.missing = {
+        code: "login",
+        message: "Tailscale needs sign-in.",
+        command: base?.command ?? "tailscale up",
+        link,
+      };
+      if (this.status !== "on") this.status = "missing";
+    }
+    this.startLoginPoll();
+    log.info("Started the Tailscale sign-in", { link: !!link });
+    this.notifyChanged();
+    return link ? { link } : {};
+  }
+
+  private startLoginPoll(): void {
+    this.stopLoginPoll();
+    this.loginPollTicks = 0;
+    const timer = setInterval(() => {
+      void (async () => {
+        this.loginPollTicks += 1;
+        await this.refreshMissing().catch(() => undefined);
+        this.notifyChanged();
+        if (this.missing?.code !== "login" || this.loginPollTicks >= 300) this.stopLoginPoll();
+      })();
+    }, 1_000);
+    timer.unref?.();
+    this.loginPoll = timer;
+  }
+
+  private stopLoginPoll(): void {
+    if (this.loginPoll) clearInterval(this.loginPoll);
+    this.loginPoll = undefined;
+  }
+
+  /** Looks again at the way after an install or sign-in changed something, so the screen shows the next step. */
+  private async refreshMissing(): Promise<void> {
+    const settings = await this.currentSettings();
+    try {
+      const way = await this.wayFor(settings);
+      const plan = await way.inspect(settings.port);
+      if (plan.missing) {
+        this.missing = plan.missing;
+        this.status = "missing";
+      } else {
+        this.missing = null;
+        if (this.status === "missing") this.status = "off";
+      }
+    } catch {
+      // the state keeps what it had
+    }
+  }
+
   private acceptedSettings(settings: RemoteSettings): boolean {
     return this.settingsService().acceptedMatches(settings);
   }
@@ -1319,7 +1660,6 @@ export class RemoteService extends Service {
         code: "client",
         message: "The built client page is missing.",
         command: REMOTE_CLIENT_COMMAND,
-        instruction: REMOTE_CLIENT_COMMAND,
       };
       return this.state(...args);
     }

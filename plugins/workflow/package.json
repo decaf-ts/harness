@@ -89,7 +89,7 @@
         "id": "workflow.preferences",
         "title": "Workflow",
         "description": "Configure workflow skills, roles, and subagents.",
-        "order": 100
+        "order": 70
       }
     }
   },

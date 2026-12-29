@@ -16,6 +16,7 @@ const NUMBERS = new Set(["timeoutMs", "maxImageBytes"]);
 /** The modlens settings section. */
 export class ModlensPlugin extends HarnessPlugin {
   readonly id = "modlens";
+  override readonly settingsGroup = "agents";
   override readonly settings = ModlensSettings;
   override readonly texts = { en, pt };
 

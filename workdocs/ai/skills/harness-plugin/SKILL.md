@@ -96,7 +96,7 @@ export class TerminalPlugin extends HarnessPlugin {
 |:--|:--|
 | `plugins/<id>/src/ui/shell.ts` | exports the plugin class; it and all it reaches import no component |
 | `bin/plugin-list.mjs` (`npm run plugin-list`; also run by `npm start`, the builds and `test:frontend`) | writes `src/frontend/src/app/plugins/plugins.generated.ts`, the list of the plugins that have `src/ui/plugin.ts`, references left out. Never edited by hand |
-| `plugins/core/src/ui/plugin/plugin.ts` | `HarnessPlugin`: `id`, `panels`, `texts`, `providers`, `start()`, the settings section, and the constructor `super({ connection: { type, own } })`, both optional: no constructor means it shares the connection of the stored type ([updates](./references/updates.md)) |
+| `plugins/core/src/ui/plugin/plugin.ts` | `HarnessPlugin`: `id`, `panels`, `texts`, `providers`, `start()`, the settings section (`settingsGroup`, `sections`), `shortcuts` (its keyboard shortcuts, declared here and registered through `HARNESS_SHORTCUTS` of `@decaf-ts/harness-core/ui/common` while the plugin is on), and the constructor `super({ connection: { type, own } })`, both optional: no constructor means it shares the connection of the stored type ([updates](./references/updates.md)) |
 | `plugins/core/src/ui/plugin/provide.ts` | turns each plugin of the list on and off with the server; off, its injector is destroyed and its texts stay |
 | `plugins/core/src/ui/plugin/panels.ts` | gives each panel to the owner of its slot, in any order of arrival; a panel whose slot has no owner is ignored |
 
@@ -114,11 +114,11 @@ The last one belongs to the providers plugin (`plugins/providers/src/ui/slots.ts
 | `chat-region.footer.branch` | branch seat of the new-conversation row above the composer (slot name kept from the old footer); one component | `hostInputs` | nothing |
 | `chat-region.composer.microphone` | microphone seat of the composer, in place of the disabled mic button; one component | `hostInputs` | the disabled button |
 | `chat-region.composer.worktree` | worktree checkbox seat at the end of the new-conversation row above the composer; one component | `hostInputs` | nothing |
-| `workspace.sidebar.view` | takes the place of the Sessions section of the side menu of the Workspace, chosen by a header button; one component. Example: `plugins/files/src/ui/panels.ts` | `icon`, `hostInputs` (`workspaceId`, `workspacePath`, `treeOnly`) | no button, the sessions show |
+| `workspace.sidebar.view` | takes the whole side menu of the Workspace when chosen by the header button (Sessions mode keeps the header, filter and Pinned; tree mode draws only the view); one component. Example: `plugins/files/src/ui/panels.ts` | `icon`, `hostInputs` (`workspaceId`, `workspacePath`, `treeOnly`, `treeTitle`, `focusRequest`) | no button, the sessions show |
 | `workspace.dock.bottom` | bottom part of the page; one component | `hostInputs`, `settingsKey` | its name and the link to its settings |
 | `workspace.info.group` | a group of the session info box, by `order`; a panel with no `component` is a line "On"/"Off" | `hostInputs` (`sessionId`, `workspaceId`, `provider`, `apiBaseUrl`, `apiToken`), `settingsKey` | with `settingsKey` its name, "Off" and the link to its settings; without it, nothing |
 | `workspace.info.environment` | a line of the Environment group of that box, same rules | same | same |
-| `settings.providers.tab` | tab of the providers settings, after "By key"; its text is `title`, its place `order`. Example: `plugins/usage/src/ui/panels.ts` | none | nothing |
+| `settings.providers.tab` | tab of the providers settings, after "By key"; its text is `title`, its place `order`. No plugin uses it today (empty: the usage has its own settings section) | none | nothing |
 | `onboarding.step` | a page of the onboarding window (`/onboarding`), by `order`: `title` and `description` are its texts, `component` its content, `hooks` the `OnboardingStepHooks` (`complete()`, `action?()`, `status?()`, `leave?()`, `closed?()`) and `props` `skippable`/`required`; the core plugin owns the slot | `skippable`, `required` | the page is not drawn |
 
 In a place for one component the last panel registered wins. What a tab of the right panel can do is in

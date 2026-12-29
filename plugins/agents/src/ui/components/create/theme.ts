@@ -11,7 +11,6 @@
  * @property {string} input - the control.
  * @property {string} helper - the help under the description.
  * @property {string} error - the refusal of a field, or of the request.
- * @property {string} footer - the buttons of the footer.
  */
 export interface IHarnessAgentsCreateTheme {
   readonly form: string;
@@ -19,7 +18,6 @@ export interface IHarnessAgentsCreateTheme {
   readonly input: string;
   readonly helper: string;
   readonly error: string;
-  readonly footer: string;
 }
 
 export const harnessAgentsCreateTheme = {
@@ -28,5 +26,4 @@ export const harnessAgentsCreateTheme = {
   input: "w-full",
   helper: "m-0 text-xs text-[var(--dcf-harness-fg-muted)]",
   error: "m-0 text-xs break-words text-[var(--dcf-harness-color-text-danger)]",
-  footer: "flex w-full flex-wrap items-center gap-2",
 } as const satisfies IHarnessAgentsCreateTheme;

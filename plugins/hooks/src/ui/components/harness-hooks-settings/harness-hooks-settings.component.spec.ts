@@ -89,6 +89,14 @@ async function mount(transport = makeTransport()) {
 }
 
 describe("DcfHarnessHooksSettingsComponent", () => {
+  it("names the project settings file select for a screen reader", async () => {
+    const view = await mount();
+    view.fixture.componentInstance.workspaceId.set("/tmp/demo");
+    await view.settle();
+    const select = view.q("hooks-file")!;
+    expect(select.querySelector('[role="combobox"]')!.getAttribute("aria-label")).toBe("Settings file");
+  });
+
   afterEach(() => {
     for (const fixture of fixtures.splice(0)) fixture.destroy();
   });
@@ -230,8 +238,8 @@ describe("DcfHarnessHooksSettingsComponent", () => {
     const broken = makeTransport();
     broken.entries.mockRejectedValueOnce(new Error("down"));
     const failed = await mount(broken);
-    expect(failed.q("hooks-load-error")?.textContent).toContain("Hooks could not be loaded.");
-    await failed.click(failed.q("hooks-retry"));
+    expect(failed.q("settings-card-error")?.textContent).toContain("Hooks could not be loaded.");
+    await failed.click(failed.q("settings-card-retry"));
     expect(failed.all("hooks-row")).toHaveLength(2);
 
     const off = makeTransport();

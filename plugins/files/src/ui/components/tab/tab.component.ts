@@ -13,8 +13,10 @@
  * chooses between a tab per file (off, default) and opening in this tab. Installed
  * extras render Word, PowerPoint, spreadsheet and rich PDF documents in the
  * sandboxed frame, and name the missing extra when one is absent. With `treeOnly` (the side menu of the
- * Workspace) it is the tree alone: a file opens in the right panel and stays marked, and the header holds
- * the search and one menu with the other actions.
+ * Workspace) it is the tree alone: a file opens in the right panel and stays marked, the root row is not
+ * drawn and the first level starts at indent 0; the header holds the search and one menu with the other
+ * actions, and with `treeTitle` the component draws the first line itself (folder icon, title, the menu
+ * and the close button that emits `closeEvent`) and the search sits below it.
  * @class HarnessWorkspaceFilesTab
  * @category Harness Files
  */
@@ -54,7 +56,7 @@ import {
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { HarnessFilePreviewComponent, filePreviewKind } from "@decaf-ts/harness-core/ui";
-import { harnessErrorMessage } from "@decaf-ts/harness-core/ui/common";
+import { HarnessInnerAriaDirective, harnessErrorMessage } from "@decaf-ts/harness-core/ui/common";
 import { mentionToken } from "@decaf-ts/harness-core/ui/common";
 import type { HarnessFilePreviewKind } from "@decaf-ts/harness-core/ui";
 import {
@@ -235,6 +237,7 @@ function ignoreAbort(error: unknown): string {
     DcfHarnessFileEditorComponent,
     DcfHarnessFileFrameComponent,
     HarnessFilePreviewComponent,
+    HarnessInnerAriaDirective,
   ],
   templateUrl: "./tab.component.html",
   styleUrl: "./tab.component.scss",
@@ -326,10 +329,24 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
 
   /** The tree alone, in the side menu: a file opens in the right panel, never in this tab. */
   readonly treeOnly = input(false);
+  /** Title of the first line of the tree alone (the repository name, once); empty draws no first line. */
+  readonly treeTitle = input("");
+  /** Emitted when the close button of the first line of the tree alone is pressed. */
+  readonly closeEvent = output<void>();
   /** Last file opened in the right panel from the tree of the side menu. */
   private readonly openedPath = signal<string | null>(null);
   /** Whether the menu of the header of the tree alone is open. */
   protected readonly moreMenuOpen = signal(false);
+  /** Whether the first line of the tree alone (icon, title, menu and close) is drawn. */
+  protected readonly treeHeaderShown = computed(
+    () => this.treeOnly() && this.treeTitle().length > 0
+  );
+  /** Translation key of the search placeholder: short in the tree alone so it is never cut. */
+  protected readonly searchPlaceholderKey = computed(() =>
+    this.treeOnly()
+      ? "harness.workspaces.files.searchShort"
+      : "harness.workspaces.files.searchPlaceholder"
+  );
 
   /** Emits the file entry when a file is activated. */
   readonly fileSelected = output<WorkspaceFilesListEntry>();
@@ -551,6 +568,9 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
     const reload: IHarnessMenuItem = { id: "reload", icon: "refresh", label: "harness.workspaces.files.actions.reload" };
     if (!enabled) return [sort, reload];
     return [
+      { id: "new-file", icon: "file-plus", label: "harness.workspaces.files.menu.newFile", disabled: !this.workspaceId() },
+      { id: "new-folder", icon: "folder-plus", label: "harness.workspaces.files.menu.newFolder", disabled: !this.workspaceId() },
+      { id: "copy-path", icon: "copy", label: "harness.workspaces.files.menu.copyPath" },
       { id: "hidden", icon: "eye", label: "harness.workspaces.files.actions.showHidden", checked: this.showHidden() },
       { id: "settings", icon: "info-circle", label: "harness.workspaces.files.settings.toggle" },
       sort,
@@ -995,6 +1015,17 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
   /** Runs a row of the menu of the header of the tree alone; the sort rows come from its submenu. */
   protected handleMoreItem({ id }: IHarnessMenuItem): void {
     switch (id) {
+      case "new-file":
+        void this.startCreate(this.rootEntry(), "file");
+        return;
+      case "new-folder":
+        void this.startCreate(this.rootEntry(), "directory");
+        return;
+      case "copy-path":
+        void this.runAction("harness.workspaces.files.menu.copyPath", () =>
+          this.copyPath(".", this.absolutePath("."))
+        );
+        return;
       case "hidden":
         return this.handleToggleHidden();
       case "settings":
@@ -1484,8 +1515,9 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
 
   /**
    * Opens a file the user chose: in a tab of its own when the host has tabs, beside the tree when
-   * the split view is on, this tab is the tree and there is room for two panes. The tree of the side menu
-   * always opens in the right panel, whatever the settings say.
+   * the split view is on and this tab shows no file. A narrow panel asks the host for the side
+   * anyway: the host grows the panel to make room and falls back to a tab when it still cannot.
+   * The tree of the side menu always opens in the right panel, whatever the settings say.
    */
   protected openFile(entry: WorkspaceFilesListEntry): void {
     if (!isOpenableEntry(entry) || !this.workspaceId()) return;
@@ -1500,8 +1532,7 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
       return;
     }
     this.fileSelected.emit(entry);
-    const side =
-      filesSplitView() && !this.currentFile() && (this.split() === true || this.containerWidth() >= 560);
+    const side = filesSplitView() && !this.currentFile();
     this.tabs.openFile(entry.path, side);
   }
 
@@ -1945,6 +1976,14 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
   /** Opens the menu of the root row, on click position or below the row. */
   protected handleRootContextMenu(event: MouseEvent): void {
     this.handleEntryContextMenu(event, this.rootEntry());
+  }
+
+  /** The empty area of the tree alone takes the context menu of the root; a row brings its own. */
+  protected handleTreeContextMenu(event: MouseEvent): void {
+    if (!this.treeOnly()) return;
+    const target = event.target as HTMLElement | null;
+    if (target?.closest("[data-path]")) return;
+    this.handleRootContextMenu(event);
   }
 
   protected handleRootRowKeydown(event: KeyboardEvent): void {

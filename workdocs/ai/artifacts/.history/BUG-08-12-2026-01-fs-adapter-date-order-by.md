@@ -15,3 +15,11 @@ Sort in memory in `src/server/services/SessionsApiService.ts` (`list`) and
 ## Pending
 Fix date hydration upstream, then restore `orderBy`. Add an fs-adapter restart test
 that lists two or more sessions.
+
+## Resolved
+`HarnessFilesystemAdapter.revert` makes the `Date` again before the query orders, and the
+server boots with that adapter (`src/backend/server/bootstrap.ts`). The in-memory sorts in
+`SessionsApiService.list` and `SessionLogService.listSessions` are replaced by
+`orderBy("createdAt", OrderDirection.DSC)`; no library is edited. The restart proof is
+`tests/integration/server/archived-pages.test.ts` ("lists the sessions by their creation,
+the newest first, after the restart").

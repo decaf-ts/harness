@@ -1,30 +1,4 @@
 @if (part() === 'actions') {
-  <span #viewMenuAnchor class="inline-flex">
-    <ngx-decaf-button
-      type="button"
-      [unstyled]="true"
-      [className]="theme.iconButton"
-      [ariaLabel]="'harness.sessionsList.viewOptions.label' | translate"
-      [ariaExpanded]="store.viewMenuOpen()"
-      [ariaHasPopup]="'menu'"
-      [ariaControls]="store.viewMenuId()"
-      data-testid="sessions-list-view-options"
-      (clickEvent)="store.handleToggleViewMenu()"
-    >
-      <ngx-decaf-icon name="adjustments-horizontal" [size]="16" aria-hidden="true" />
-    </ngx-decaf-button>
-    <ngx-decaf-harness-menu
-      [open]="store.viewMenuOpen()"
-      [anchor]="viewMenuAnchor"
-      [uid]="store.viewMenuId()"
-      label="harness.sessionsList.viewOptions.label"
-      testId="sessions-list-archived-filter"
-      panelTestId="sessions-list-view-menu"
-      [items]="store.viewMenuItems()"
-      (selectEvent)="store.handleMenuItem($event)"
-      (closeEvent)="store.viewMenuOpen.set(false)"
-    />
-  </span>
   @if (showSearch()) {
     <ngx-decaf-button
       type="button"

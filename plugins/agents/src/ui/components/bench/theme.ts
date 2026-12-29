@@ -17,7 +17,6 @@
  * @property {string} output - the text answered.
  * @property {string} meta - provider, model, tokens and cost.
  * @property {string} reserve - the reserve that answered.
- * @property {string} footer - the buttons of the footer.
  */
 export interface IHarnessAgentsBenchTheme {
   readonly root: string;
@@ -31,7 +30,6 @@ export interface IHarnessAgentsBenchTheme {
   readonly output: string;
   readonly meta: string;
   readonly reserve: string;
-  readonly footer: string;
 }
 
 export const harnessAgentsBenchTheme = {
@@ -46,5 +44,4 @@ export const harnessAgentsBenchTheme = {
   output: "m-0 whitespace-pre-wrap text-sm",
   meta: "m-0 text-xs text-[var(--dcf-harness-fg-muted)]",
   reserve: "m-0 text-xs text-[var(--dcf-harness-fg-muted)]",
-  footer: "flex w-full flex-wrap items-center gap-2",
 } as const satisfies IHarnessAgentsBenchTheme;

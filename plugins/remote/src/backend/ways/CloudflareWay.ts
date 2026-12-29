@@ -9,6 +9,12 @@ import { delimiter, dirname, join } from "node:path";
 import { isIP } from "node:net";
 import { WEBSOCKET_NODE_RANGE, websocketSupport as nodeWebsocketSupport } from "@decaf-ts/harness-plugin-sdk/backend";
 import type { RemoteMissing } from "../../shared/contracts.js";
+import {
+  detectInstallSystem,
+  hasPkexec,
+  installChoice,
+  installCommand,
+} from "./install-commands.js";
 import type { RemoteTunnel } from "../../shared/models/RemoteSettings.js";
 import {
   childOwnerMarker,
@@ -135,6 +141,7 @@ export interface RemoteInstallStateLike {
     | "verifying"
     | "extracting"
     | "authorizing"
+    | "installing"
     | "ready"
     | "failed";
   readonly progress?: number;
@@ -148,6 +155,16 @@ export interface RemoteInstallStateLike {
     | "declined"
     | "unavailable"
     | "cancelled"
+    | "no-curl"
+    | "temp-folder"
+    | "download-key"
+    | "download-list"
+    | "install-key"
+    | "install-list"
+    | "apt-update"
+    | "package-install"
+    | "service-enable"
+    | "operator-set"
     | "failed";
   readonly manualCommand?: string;
 }
@@ -168,12 +185,22 @@ export interface RemoteInstallDownloadLike {
 }
 
 /** A download plan of the core installer. */
-export interface RemoteInstallPlanLike {
+export interface RemoteInstallDownloadPlanLike {
   readonly id: string;
   readonly destination: string;
   readonly downloads: RemoteInstallDownloadLike[];
   verify?(folder: string): Promise<void>;
 }
+
+/** A constant privileged script plan of the core installer; `script` is an id, never free text. */
+export interface RemoteInstallScriptPlanLike {
+  readonly id: string;
+  readonly script: string;
+  verify?(): Promise<void>;
+}
+
+/** A plan of the core installer. */
+export type RemoteInstallPlanLike = RemoteInstallDownloadPlanLike | RemoteInstallScriptPlanLike;
 
 /** The part of the core installer the plugin uses, as structural types. */
 export interface RemoteInstallerLike {
@@ -226,6 +253,10 @@ export interface CloudflareWayOptions {
   readonly environment?: () => NodeJS.ProcessEnv;
   /** Folder holding `proc` to scan for a leftover child; defaults to `/proc` on Linux. */
   readonly procRoot?: string;
+  /** Contents of `/etc/os-release`; this computer's when absent. */
+  readonly osRelease?: () => Promise<string>;
+  /** User of the server process, carried by the install script; this user when absent. */
+  readonly user?: string;
   readonly startTimeoutMs?: number;
   /** File written with `0600`, holding only `no-autoupdate: true`. */
   readonly configPath: string;
@@ -241,19 +272,10 @@ export interface CloudflareWayOptions {
   readonly websocketSupport?: () => string | undefined;
 }
 
-function missingProgram(platform: NodeJS.Platform): RemoteMissing {
-  if (platform === "darwin") {
-    return {
-      code: "program",
-      message: "cloudflared is not installed.",
-      instruction: CLOUDFLARED_MAC_INSTRUCTION,
-      link: CLOUDFLARED_DOWNLOAD_PAGE,
-    };
-  }
+function baseMissingProgram(): RemoteMissing {
   return {
     code: "program",
     message: "cloudflared is not installed.",
-    instruction: `Download cloudflared from ${CLOUDFLARED_DOWNLOAD_PAGE}`,
     link: CLOUDFLARED_DOWNLOAD_PAGE,
   };
 }
@@ -358,6 +380,28 @@ export class CloudflareWay implements ConnectionWay {
     return this.options.tunnel === "quick";
   }
 
+  private async programMissing(): Promise<RemoteMissing> {
+    const base = baseMissingProgram();
+    const system = await detectInstallSystem({
+      platform: this.platform,
+      ...(this.options.osRelease ? { osRelease: this.options.osRelease } : {}),
+      ...(this.options.user !== undefined ? { user: this.options.user } : {}),
+    });
+    const pkexec = hasPkexec(this.options.path, this.platform);
+    const command = installCommand("cloudflared", system);
+    const install = installChoice("cloudflared", system, {
+      hasPkexec: pkexec,
+      download: cloudflaredRelease(this.platform, process.arch) !== undefined,
+    });
+    return {
+      ...base,
+      ...(command
+        ? { command }
+        : { instruction: `Download cloudflared from ${CLOUDFLARED_DOWNLOAD_PAGE}` }),
+      ...(install ? { install: "cloudflared" as const } : {}),
+    };
+  }
+
   private downloadedTrusted(binary: string, force = false): boolean {
     if (!this.options.downloadedSha256 || binary !== this.options.downloadedBinary) return true;
     try {
@@ -420,7 +464,7 @@ export class CloudflareWay implements ConnectionWay {
    */
   async inspect(entryPort: number): Promise<WayInspection> {
     void entryPort;
-    if (!this.findBinary()) return { missing: missingProgram(this.platform) };
+    if (!this.findBinary()) return { missing: await this.programMissing() };
     if (this.quick) {
       const unavailable = (this.options.websocketSupport ?? nodeWebsocketSupport)();
       if (unavailable !== undefined) return { missing: missingWebsocket() };
@@ -443,7 +487,8 @@ export class CloudflareWay implements ConnectionWay {
       return { ok: false, state: "failed", reason: "The start was cancelled" };
     }
     const binary = this.findBinary(true);
-    if (!binary) return { ok: false, state: "missing", missing: missingProgram(this.platform) };
+    const missing = await this.programMissing();
+    if (!binary) return { ok: false, state: "missing", missing };
     if (this.quick) {
       const unavailable = (this.options.websocketSupport ?? nodeWebsocketSupport)();
       if (unavailable !== undefined) {
@@ -522,7 +567,7 @@ export class CloudflareWay implements ConnectionWay {
       }),
       onError: (error): WayNotStarted => {
         if (error.code === "ENOENT") {
-          return { ok: false, state: "missing", missing: missingProgram(this.platform) };
+          return { ok: false, state: "missing", missing };
         }
         return {
           ok: false,

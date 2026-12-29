@@ -75,6 +75,7 @@ describe("DcfHarnessGitChangesComponent", () => {
     expect(one("git-staged").textContent).toContain("a.ts");
     expect(one("git-unstaged").textContent).toContain("b.ts");
     expect(all("git-folder-row")).toHaveLength(2);
+    expect(one("git-branch").querySelector('[role="combobox"]')!.getAttribute("aria-label")).toBe("harness.git.branch");
     press("git-folder-row", 0);
     expect(all("git-file-row")).toHaveLength(2);
   });
@@ -89,6 +90,7 @@ describe("DcfHarnessGitChangesComponent", () => {
     await until(() => expect(one("git-generate").querySelector("button")?.disabled).toBeFalsy());
     press("git-generate");
     await until(() => expect(one("git-message").querySelector("input")?.value).toBe("suggested"));
+    expect(one("git-message").querySelector("input")!.getAttribute("aria-label")).toBe("harness.git.commitPlaceholder");
     expect(transport.commit).not.toHaveBeenCalled();
     transport.commit.mockRejectedValueOnce(new Error("hook said no"));
     const enter = () =>

@@ -32,16 +32,16 @@
       "entered": "Entrou",
       "lastSeen": "Visto por último",
       "address": "Endereço",
-      "timeLeft": "{{seconds}} s restantes",
+      "timeLeft": "{seconds} s restantes",
       "missing": "Falta",
       "reason": "Motivo",
       "open": "Abrir a ligação",
-      "running": "O controle remoto está ligado em {{address}}",
-      "error": "A ação falhou: {{reason}}",
+      "running": "O controle remoto está ligado em {address}",
+      "error": "A ação falhou: {reason}",
       "addressUnknown": "endereço desconhecido",
       "identity": "Tailscale",
       "code": "Código",
-      "settings": "Definições",
+      "settings": "Configurações",
       "tunnel": "Túnel",
       "hostname": "Domínio",
       "port": "Porta",
@@ -49,7 +49,7 @@
       "terminal": "Terminal nos dispositivos",
       "enteredBy": "Entrou por",
       "leave": "Sair deste dispositivo",
-      "deviceNotice": "As definições do controle remoto estão no computador. Sair termina este dispositivo nele.",
+      "deviceNotice": "As configurações do controle remoto estão no computador. Sair termina este dispositivo nele.",
       "pinPrompt": "Esta ação precisa do PIN de confirmação.",
       "ways": {
         "tailscale": "Tailscale",
@@ -75,47 +75,90 @@
         "failed": "O arranque falhou.",
         "program": "O cloudflared não está instalado.",
         "token": "O token do túnel Cloudflare não está guardado.",
+        "vault": "O cofre de segredos não respondeu.",
         "domain": "O domínio do túnel Cloudflare falta ou não é válido.",
         "websocket": "Este Node não aceita o WebSocket que o endereço temporário usa; use Node ^22.21.0 || >=24.9.0."
       },
+      "missingInstructions": {
+        "client": "npm run build:client",
+        "way": "Escolha uma ligação nas configurações.",
+        "command": "Instale a Tailscale a partir de https://tailscale.com/download",
+        "login": "tailscale up",
+        "stopped": "tailscale up",
+        "https": "Abra a ligação para permitir HTTPS e depois ligue de novo o controle remoto.",
+        "permission": "sudo tailscale set --operator=$USER",
+        "ports": "Liberte a porta 443 ou a 8443 na Tailscale e tente de novo.",
+        "port": "Escolha outra porta nas configurações.",
+        "status": "tailscale status",
+        "address": "tailscale status",
+        "program": "Transfira o cloudflared de https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/",
+        "token": "Guarde o token do túnel nas configurações.",
+        "vault": "Tente de novo; o cofre não respondeu.",
+        "domain": "Escreva um nome DNS em minúsculas, sem esquema, porta ou caminho.",
+        "websocket": "Use Node ^22.21.0 || >=24.9.0",
+        "failed": "Tente de novo."
+      },
       "access": "Acesso dos dispositivos",
+      "accessOptions": {
+        "full": "Acesso total",
+        "limited": "Acesso limitado"
+      },
       "accesses": {
-        "full": "Acesso total: quem tiver um dispositivo admitido controla este computador até o dispositivo ser posto fora ou sair.",
-        "limited": "Acesso limitado: o dispositivo fica na lista restrita; não pode usar o modo total, segredos, plugins nem acrescentar áreas de trabalho, e só pode usar o terminal quando o ligar."
+        "full": "Quem tiver um dispositivo admitido controla este computador até o dispositivo ser posto fora ou sair.",
+        "limited": "O dispositivo fica na lista restrita; não pode usar o modo total, segredos, plugins nem acrescentar áreas de trabalho, e só pode usar o terminal quando o ligar."
       },
       "phoneCode": "Código mostrado no telefone",
       "publicTitle": "Abrir um endereço público?",
       "publicNotice": "O endereço é público: qualquer pessoa pode abrir a página de entrada, a Cloudflare pode ler o tráfego e um dispositivo que admitir controla este computador (ou o que o acesso limitado permitir).",
       "tunnels": {
-        "quick": "Endereço temporário (sem conta)",
+        "quick": "Endereço temporário",
         "named": "O meu domínio"
+      },
+      "tunnelHelps": {
+        "quick": "Sem conta. O endereço muda de cada vez, os dispositivos são postos fora quando fecha, e a Cloudflare quer o endereço temporário para testes.",
+        "named": "O seu próprio domínio através de um túnel nomeado da Cloudflare."
       },
       "tempNotice": "O endereço muda de cada vez, os dispositivos são postos fora quando fecha, e a Cloudflare quer o endereço temporário para testes.",
       "copy": "Copiar",
       "copied": "Copiado",
-      "requestCount": "{{count}} à espera",
+      "requestCount": "{count} à espera",
       "admitCode": "Admitir com este código",
-      "requestsFull": "A lista de espera está cheia. Use o código QR para entrar: tem uma forma própria."
+      "requestsFull": "A lista de espera está cheia. Use o código QR para entrar: tem uma forma própria.",
+      "changeTitle": "Mudar as configurações do controle remoto?",
+      "changeNotice": "O controle remoto está ligado. Mudar isto fecha o controle e tira todos os dispositivos.",
+      "install": "Instalar",
+      "givePermission": "Dar permissão",
+      "openTerminal": "Abrir no terminal",
+      "signIn": "Entrar na Tailscale",
+      "signInNoLink": "Não veio nenhuma ligação de início de sessão. Tente de novo.",
+      "terminalTitle": "Terminal",
+      "pinWrong": "O PIN de confirmação não é válido."
     },
     "qr": {
       "title": "Conexão",
       "show": "Mostrar código QR",
       "label": "Código QR para entrar neste computador",
-      "timeLeft": "{{seconds}} s restantes",
+      "timeLeft": "{seconds} s restantes",
       "copy": "Copiar ligação",
       "copied": "Ligação copiada",
-      "cancel": "Cancelar"
+      "hide": "Esconder",
+      "entryPinPrompt": "Digite o PIN de entrada de outro aparelho",
+      "entryPinLabel": "PIN de entrada",
+      "entryPinWrong": "O PIN de entrada não é válido."
     },
     "entryPin": {
       "title": "PIN de entrada",
-      "on": "O PIN de entrada está ligado. Escreva-o na página de entrada para entrar.",
-      "off": "O PIN de entrada está desligado. Um PIN de 8 dígitos de uma versão anterior já não funciona; ligue-o para criar um novo PIN de entrada de 10 dígitos.",
+      "help": "No mínimo 4 dígitos. Depois de 10 erros ele se desliga. Fora de casa, o QR code é o melhor jeito de entrar.",
       "enable": "Ligar o PIN de entrada",
-      "new": "Novo PIN de entrada",
-      "disable": "Desligar o PIN de entrada",
-      "shown": "PIN de entrada: {{pin}}",
-      "written": "Anotei-o",
-      "qrBetter": "Fora do computador, o código QR é a melhor forma de entrar."
+      "change": "Mudar o PIN",
+      "setTitle": "Escolha o PIN de entrada",
+      "changeTitle": "Mudar o PIN de entrada",
+      "newPin": "Novo PIN de entrada",
+      "repeatPin": "PIN de entrada de novo",
+      "cancel": "Cancelar",
+      "errorDigits": "O PIN de entrada precisa de 4 a 12 dígitos.",
+      "errorMismatch": "Os dois PINs de entrada não são iguais.",
+      "turnedOff": "O PIN de entrada foi desligado depois de 10 tentativas erradas. Ligue de novo para usar."
     },
     "cloudflare": {
       "title": "Túnel nomeado da Cloudflare",
@@ -133,10 +176,10 @@
       },
       "download": {
         "title": "cloudflared",
-        "version": "Versão: {{version}}",
-        "source": "Origem: {{source}}",
-        "size": "Tamanho: {{size}}",
-        "progress": "A transferir… {{percent}}%",
+        "version": "Versão: {version}",
+        "source": "Origem: {source}",
+        "size": "Tamanho: {size}",
+        "progress": "A transferir… {percent}%",
         "download": "Transferir",
         "cancel": "Cancelar",
         "failed": "A transferência falhou.",
@@ -158,7 +201,7 @@
     "info": {
       "name": "Controle remoto",
       "switch": "Ligar ou desligar o controle remoto",
-      "pinRequired": "O PIN de confirmação está ligado: abra as definições",
+      "pinRequired": "O PIN de confirmação está ligado: abra as configurações",
       "deviceOffTitle": "Desligar o controle remoto?",
       "deviceOffNotice": "Este dispositivo perde a ligação de imediato, e só o computador o pode voltar a ligar.",
       "states": {
@@ -166,8 +209,43 @@
         "missing": "Falta alguma coisa",
         "starting": "A iniciar…",
         "consent": "À espera do consentimento de HTTPS",
-        "on": "Ligado em {{address}}",
+        "on": "Ligado em {address}",
         "failed": "Falhou"
+      }
+    },
+    "install": {
+      "cancel": "Cancelar",
+      "states": {
+        "absent": "Não instalado",
+        "downloading": "A transferir…",
+        "verifying": "A verificar o ficheiro…",
+        "extracting": "A descomprimir…",
+        "authorizing": "À espera da permissão do sistema…",
+        "ready": "Instalado",
+        "failed": "A instalação falhou.",
+        "installing": "A instalação continua…"
+      },
+      "errors": {
+        "network": "Não foi possível chegar à rede.",
+        "integrity": "O ficheiro não corresponde ao hash e foi removido.",
+        "too-large": "O ficheiro é maior do que o esperado.",
+        "extract": "Não foi possível abrir o arquivo.",
+        "verify": "Não foi possível verificar o programa transferido.",
+        "unsupported": "A instalação não está disponível para este sistema.",
+        "declined": "A autorização foi recusada.",
+        "unavailable": "A janela de permissão do sistema não está disponível.",
+        "cancelled": "A instalação foi cancelada.",
+        "failed": "A instalação falhou.",
+        "no-curl": "Instale primeiro o curl.",
+        "temp-folder": "Não foi possível criar a pasta temporária.",
+        "download-key": "Não foi possível transferir a chave do repositório.",
+        "download-list": "Não foi possível transferir a lista do repositório.",
+        "install-key": "Não foi possível guardar a chave do repositório.",
+        "install-list": "Não foi possível guardar a lista do repositório.",
+        "apt-update": "Não foi possível atualizar as listas de pacotes.",
+        "package-install": "Não foi possível instalar o pacote.",
+        "service-enable": "Não foi possível iniciar o serviço.",
+        "operator-set": "Não foi possível dar a permissão de operador."
       }
     }
   },

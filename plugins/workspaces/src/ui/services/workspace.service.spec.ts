@@ -158,11 +158,30 @@ describe('WorkspaceService lists, route and removed workspaces', () => {
     page.openTabs.set([{ sessionId: 'source', title: 'Old name' }]);
     TestBed.tick();
     api.getSession.mockResolvedValue({ ...row('source', 'New name'), running: false, pendingMessages: [] } as never);
-    api.listSessions.mockResolvedValue([row('source', 'New name')] as never);
     notify({ type: 'session-title', sessionId: 'source' });
     await vi.waitFor(() => expect(page.openTabs()[0].title).toBe('New name'));
     expect(service.activeTitle()).toBe('New name');
     expect(page.sessions()[0].title).toBe('New name');
+  });
+
+  it('C21 gives an open tab its title as soon as the session answers, and never asks for the whole list', async () => {
+    build('ws-1', null);
+    page.sessions.set([]);
+    page.openTabs.set([{ sessionId: 'fresh', title: '' }]);
+    api.getSession.mockResolvedValue({ ...row('fresh', 'From the server'), running: false, pendingMessages: [] } as never);
+    await page.loadSessions();
+    expect(page.openTabs()).toEqual([{ sessionId: 'fresh', title: 'From the server' }]);
+
+    page.sessions.set([]);
+    page.openTabs.set([{ sessionId: 'other', title: '' }]);
+    api.getSession.mockRejectedValue({ status: 404 } as never);
+    await page.loadSessions();
+    expect(page.openTabs()).toEqual([{ sessionId: 'other', title: '' }]);
+    api.getSession.mockResolvedValue({ ...row('other', 'From session'), running: false, pendingMessages: [] } as never);
+    api.history.mockResolvedValue([] as never);
+    await service.openSession('other', undefined, 'ws-1');
+    expect(page.openTabs()).toEqual([{ sessionId: 'other', title: 'From session' }]);
+    expect(api.listSessions).not.toHaveBeenCalled();
   });
 
   it('C21 a session-title notice that changes nothing leaves the sessions and tabs signals as they are', async () => {

@@ -5,6 +5,7 @@
 import { ChangeDetectionStrategy, Component, inject } from "@angular/core";
 import { DcfCheckboxComponent, Dynamic } from "@decaf-ts/for-angular";
 import { harnessInfoRowTheme } from "@decaf-ts/harness-core/ui";
+import { HarnessInnerAriaDirective } from "@decaf-ts/harness-core/ui/common";
 import { TranslatePipe } from "@ngx-translate/core";
 import { DcfHarnessRemoteInfoService } from "../../services/info.service";
 import { switchPosition } from "../../helpers/switch";
@@ -13,7 +14,7 @@ import { switchPosition } from "../../helpers/switch";
 @Component({
   selector: "ngx-decaf-harness-remote-info-line",
   standalone: true,
-  imports: [DcfCheckboxComponent, TranslatePipe],
+  imports: [DcfCheckboxComponent, TranslatePipe, HarnessInnerAriaDirective],
   templateUrl: "./line.component.html",
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: "contents" },

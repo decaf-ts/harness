@@ -6,17 +6,20 @@
 /**
  * @description Class slots of a list of rows
  * @interface IHarnessSettingsRowsTheme
- * @property {string} scroller - Own scroll of the rows. The height has a ceiling in `rem` too, always under the one of the
- * first page, so there is something to scroll in any window. `relative` holds the hidden inputs of the switches, and the
- * scroll padding keeps a focused control off the edge.
- * @property {string} contained - Added while the rows overflow: the end of them does not move the page.
+ * @property {string} root - Around the list. `relative` holds the hidden inputs of the switches.
+ * @property {string} scroller - Box with a scroll of its own, for a list inside a window. Empty by default: the page
+ * scrolls. It must give a height and `overflow-y-auto`.
+ * @property {string} contained - Added to a box while its rows overflow: the end of them does not move the page.
  * @property {string} list - Library list: no line after the last settings item.
+ * @property {string} state - The wait for the next page and its failure, after the rows.
  * @memberOf module:harness-core/ui/components/settings/rows/theme
  */
 export interface IHarnessSettingsRowsTheme {
+  readonly root: string;
   readonly scroller: string;
   readonly contained: string;
   readonly list: string;
+  readonly state: string;
 }
 
 /**
@@ -26,7 +29,9 @@ export interface IHarnessSettingsRowsTheme {
  * @memberOf module:harness-core/ui/components/settings/rows/theme
  */
 export const harnessSettingsRowsTheme = {
-  scroller: "relative max-h-[min(60vh,75rem)] scroll-py-4 overflow-x-hidden overflow-y-auto",
+  root: "relative",
+  scroller: "",
   contained: "overscroll-contain",
   list: "min-w-0 [&_[role=listitem]:last-child_[data-testid=settings-item]]:border-b-0",
+  state: "px-6 py-4",
 } as const satisfies IHarnessSettingsRowsTheme;

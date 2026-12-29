@@ -2024,7 +2024,7 @@
       },
       "list": {
         "aria": "Workspaces",
-        "searchPlaceholder": "Search workspaces by title or path…",
+        "searchPlaceholder": "Search workspaces",
         "loading": "Loading workspaces…",
         "empty": "No workspaces yet.",
         "emptyFiltered": "No workspaces match the search.",
@@ -2238,12 +2238,6 @@
           "aria": "Switch workspace"
         }
       },
-      "viewOptions": {
-        "label": "View options",
-        "hideArchived": "Hide archived",
-        "showArchived": "All conversations (show archived)",
-        "onlyArchived": "Archived only"
-      },
       "section": {
         "pinned": "Pinned",
         "sessions": "Sessions"
@@ -2253,8 +2247,7 @@
       },
       "sessions": {
         "empty": "No Historic Yet",
-        "expand": "Show {n} more sessions",
-        "collapse": "Show less"
+        "more": "Show more"
       },
       "empty": {
         "none": "No sessions yet"
@@ -2268,18 +2261,12 @@
         "actions": {
           "aria": "Session “{name}” actions"
         },
-        "archive": "Archive session",
-        "unarchive": "Unarchive session",
-        "archivedNotOpenable": "Archived sessions cannot be opened. Unarchive it to view."
-      },
-      "archived": {
-        "empty": "No archived sessions yet",
-        "viewOthers": "View other sessions"
+        "archive": "Archive session"
       },
       "archive": {
         "confirm": {
           "title": "Stop and archive this session?",
-          "description": "“{title}” still has work in progress. Archiving stops it first; you can restore the session later from the “All conversations (show archived)” filter in the sidebar, and the stopped work will not resume on its own.",
+          "description": "“{title}” still has work in progress. Archiving stops it first; you can restore the session later in Settings > Archived conversations, and the stopped work will not resume on its own.",
           "activity": "Work that will be stopped",
           "turn": "The turn in progress",
           "subagents": {
@@ -2318,7 +2305,8 @@
       },
       "view": {
         "files": "Show files",
-        "sessions": "Show sessions"
+        "sessions": "Show sessions",
+        "close": "Close files"
       }
     },
     "common": {
@@ -2508,7 +2496,8 @@
       "overflow": "More actions",
       "brand": "Decaf Harness"
     },
-    "expandSidebar": "Expand sidebar"
+    "expandSidebar": "Expand sidebar",
+    "resizeSidebar": "Resize side menu"
   },
   "settings": {
     "active": {
@@ -2594,6 +2583,21 @@
       "turnRailThreshold": {
         "label": "Turn rail after",
         "description": "The turn marks beside the chat show once a session has more turns than this. 0 always shows them."
+      },
+      "autoArchive": {
+        "label": "Auto-archive old sessions",
+        "description": "Periodically archive sessions whose last activity is older than the retention window; pinned and running sessions are never affected."
+      },
+      "archiveRetention": {
+        "label": "Archive retention",
+        "description": "A session becomes eligible for auto-archive only after its last update is older than this window.",
+        "options": {
+          "7": "Archive after 7 days",
+          "14": "Archive after 14 days",
+          "30": "Archive after 30 days",
+          "60": "Archive after 60 days",
+          "90": "Archive after 90 days"
+        }
       },
       "deleteConversations": {
         "label": "Delete conversations for good",
@@ -2686,8 +2690,8 @@
         "label": "Side menu",
         "description": "How the side menu opens, on every page",
         "options": {
-          "button": "Open and collapse with the button",
-          "hover": "Collapsed, opens with the mouse",
+          "button": "Toggle with the button",
+          "hover": "Open on hover",
           "open": "Always open"
         }
       },
@@ -2730,6 +2734,12 @@
         "label": "Start with the computer",
         "description": "Opens Decaf Harness when you log in, hidden in the tray while closing to the tray is on."
       }
+    },
+    "groups": {
+      "basics": "Basics",
+      "agents": "AI and agents",
+      "tools": "Tools",
+      "data": "Data and statistics"
     }
   },
   "main": {

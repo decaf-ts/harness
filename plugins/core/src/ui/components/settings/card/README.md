@@ -18,3 +18,67 @@ adds its own card only when it brings its title too (a layout with `static ownCa
   select panels and menus.
 
 Spec: `card.component.spec.ts` (`npm run test:frontend -- "<glob>"`).
+
+## When to use it
+
+The card of one group of settings, with the group title above it, and its loading, error and Retry
+states. The application draws one per group; a section adds its own card only when it brings its title too.
+
+## Words
+
+card de configurações, grupo de configurações, cartão de settings, settings card, settings group, settings panel
+
+## Not for
+
+- A generic content card: the library `ngx-decaf-card`.
+- A list of settings rows inside the card: `ngx-decaf-harness-settings-rows`.
+- An empty message inside the card: `ngx-decaf-harness-settings-empty`.
+
+## Example
+
+```html
+<ngx-decaf-harness-settings-card title="settings.providers.title" [loading]="loading()" [error]="error()" (retryEvent)="load()">
+  <ngx-decaf-harness-settings-rows [rows]="rows()">...</ngx-decaf-harness-settings-rows>
+</ngx-decaf-harness-settings-card>
+```
+
+## Common mistakes
+
+- The content area has no inset: content that is not a row brings its own `px-6`.
+- The card does not clip (`overflow-visible!`); do not add clipping that would cut select panels or menus.
+- `error` is only for a card with nothing else to draw; a failed save belongs over the page.
+- Do not draw the plugin switch yourself: the first card of a plugin receives it from the state service.
+
+## Accessibility
+
+**Built in:** a `section` named by its `h2` title through `aria-labelledby`; the loading spinner
+has a translated label; the error is a danger `ngx-decaf-alert` with a Retry button. **You must
+provide:** a translated `title` and `errorTitle`, and a translated `error` message.
+
+## API
+
+<!-- api:start -->
+**Inputs**
+
+| Input | Type | Default | Required |
+| --- | --- | --- | --- |
+| `className` | `string` | `""` | no |
+| `enableDarkMode` | `boolean` | `true` | no |
+| `error` | `string` | `""` | no |
+| `errorTitle` | `string` | `"settings.card.failed"` | no |
+| `loading` | `boolean` | `false` | no |
+| `locale` | `string` | `""` | no |
+| `refreshing` | `boolean` | `false` | no |
+| `theme` | `Partial<IHarnessSettingsCardTheme>` | — | no |
+| `title` | `string \| undefined` | — | no |
+| `uid` | `string` | `'dcf-harness-settings-card-${generateRandomValue()}'` | no |
+
+**Outputs**
+
+| Output | Type |
+| --- | --- |
+| `localeChange` | `string` |
+| `refreshingChange` | `boolean` |
+| `retryEvent` | `void` |
+
+<!-- api:end -->

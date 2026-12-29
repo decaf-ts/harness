@@ -1,32 +1,27 @@
 /**
  * @module harness-usage/ui/places.spec
- * @summary The two places that show the usage, drawn for real: the tab of the providers settings, through its slot, and
- * the page of the application, through its route and guard.
+ * @summary The places that show the usage, drawn for real: the settings section of the plugin, through the registry of
+ * the settings page, and the page of the application, through its route and guard.
  */
-import { readFileSync, readdirSync } from 'node:fs';
-import { join, resolve } from 'node:path';
 import { Component } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { DcfRendererComponent, toAngularRoutes } from '@decaf-ts/for-angular';
-import { provideHarnessPlugins, registerPluginPanels } from '@decaf-ts/harness-core/ui/shell';
-import { ProvidersTabsLayoutModel } from '@decaf-ts/harness-providers/ui';
-import { PROVIDERS_TRANSPORT, ProvidersPlugin } from '@decaf-ts/harness-providers/ui/shell';
-import { panel } from '@decaf-ts/ui-decorators/plugin';
+import { provideHarnessPlugins } from '@decaf-ts/harness-core/ui/shell';
+import { getPluginContributions } from '@decaf-ts/ui-decorators/plugin';
 import { HARNESS_UI_API_BASE, setActivePlugins } from '@decaf-ts/harness-core/ui/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../../../src/frontend/src/app/AppRoutes';
 import { usageGuard } from '../../../../src/frontend/src/app/guards/usage.guard';
 import { UsagePage } from '../../../../src/frontend/src/app/pages/usage/UsagePage';
+import { settingsEntries } from '../../../../src/frontend/src/app/pages/settings/plugin-settings.registry';
 import { HarnessApiClient } from '../../../../src/frontend/src/app/services/harness-api.client';
+import { usageCsv, usageJson } from './helpers/export';
 import { lastDays } from './helpers/period';
+import { UsageHeadingHandler } from './handlers/heading.handler';
+import { UsageLayoutModel } from './layout/SettingsLayoutModel';
 import { UsagePlugin } from './plugin';
-import { flat, setup, texts } from './testing/setup';
-
-@Component({ imports: [DcfRendererComponent], template: '<ngx-decaf-renderer [model]="layout" />' })
-class SettingsHost {
-  readonly layout = new ProvidersTabsLayoutModel();
-}
+import { en, flat, setup } from './testing/setup';
 
 @Component({ imports: [DcfRendererComponent], template: '<ngx-decaf-renderer [model]="layout" />' })
 class PageHost {
@@ -36,26 +31,6 @@ class PageHost {
 @Component({ template: '' })
 class HomeHost {}
 
-@Component({ selector: 'ngx-decaf-test-other', template: 'the other screen' })
-class OtherScreen {}
-
-@panel({ id: 'other.tab', pluginId: 'other', slot: 'settings.providers.tab', title: 'Other', order: 9, component: 'Other' })
-class OtherPanel {
-  static readonly components = { Other: async () => OtherScreen };
-}
-
-const provider = {
-  id: 'acme',
-  label: 'Acme',
-  baseUrl: 'https://acme.test/v1',
-  protocol: 'openai-completions',
-  models: [{ id: 'alpha' }],
-  defaultModel: 'alpha',
-  enabled: true,
-  hasCredential: true,
-  createdAt: 1,
-  updatedAt: 1,
-};
 const ROW = {
   id: 'row-1',
   projectId: 'project-1',
@@ -71,22 +46,28 @@ const ROW = {
 describe('the places of the usage', () => {
   const fetch = vi.fn<(url: string) => Promise<Response>>();
   let statuses: { id: string; name: string; enabled: boolean }[];
-  let fixture: ComponentFixture<unknown>;
-  const cleanups: (() => void)[] = [];
+  const fixtures: ComponentFixture<unknown>[] = [];
 
   beforeEach(() => {
     statuses = ['providers', 'usage'].map((id) => ({ id, name: `@decaf-ts/harness-${id}`, enabled: true }));
-    // The notices service reads which plugins are on with `fetch`; the rest is what the calls cost.
-    fetch.mockReset().mockImplementation(async (url) => new Response(JSON.stringify(String(url).endsWith('/plugins') ? statuses : [ROW])));
+    // The notices service reads which plugins are on with `fetch`; the rest is the usage: its sums, a page and the export.
+    const answer = (url: string, groups: unknown[], rows: unknown[], total: number): unknown => {
+      if (url.endsWith('/plugins')) return statuses;
+      if (url.includes('/ai/cost/groups')) return { groups };
+      if (url.includes('/ai/cost/page')) return { rows, total };
+      return rows;
+    };
+    fetch.mockReset().mockImplementation(async (url) =>
+      new Response(JSON.stringify(answer(String(url), [{ ...ROW, calls: 1 }], [ROW], 1)))
+    );
     vi.stubGlobal('fetch', fetch);
     setup([
       provideRouter([
         { path: 'usage', canActivate: [usageGuard], component: PageHost },
         { path: '**', component: HomeHost },
       ]),
-      provideHarnessPlugins([new ProvidersPlugin(), new UsagePlugin()]),
+      provideHarnessPlugins([new UsagePlugin()]),
       { provide: HARNESS_UI_API_BASE, useValue: 'http://harness.test' },
-      { provide: PROVIDERS_TRANSPORT, useValue: { list: async () => [provider], getDefault: async () => undefined, update: async () => provider } },
       {
         provide: HarnessApiClient,
         useValue: {
@@ -99,78 +80,210 @@ describe('the places of the usage', () => {
   });
 
   afterEach(() => {
-    fixture?.destroy();
-    cleanups.splice(0).forEach((clean) => clean());
+    for (const mounted of fixtures.splice(0)) {
+      mounted.destroy();
+      mounted.nativeElement.remove();
+    }
+    UsageHeadingHandler.screens.set([]);
+    UsageHeadingHandler.buttons.set([]);
     setActivePlugins(null);
     document.body.replaceChildren();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 
-  const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
-  const until = (check: () => void): Promise<void> =>
+  const rootOf = (target: ComponentFixture<unknown>): HTMLElement => target.nativeElement as HTMLElement;
+  const until = (target: ComponentFixture<unknown>, check: () => void): Promise<void> =>
     vi.waitFor(() => {
-      fixture.detectChanges();
+      target.detectChanges();
       check();
     }, 4000);
   const turn = (...ids: string[]): void => {
     setActivePlugins(ids);
     TestBed.tick();
   };
-  /** The tabs of the section, without the ones of the list of providers inside the first. */
-  const tabs = (): HTMLElement[] => {
-    const list = root().querySelector('ngx-decaf-tab [role="tablist"]')!;
-    return list.classList.contains('hidden') ? [] : [...list.querySelectorAll<HTMLElement>('[role="tab"]')];
-  };
-  const openTab = (title: string): void => tabs().find((tab) => flat(tab) === title)!.click();
-  const baseUrl = (): HTMLInputElement => root().querySelector<HTMLInputElement>('input[name="baseUrl"]')!;
-  const shown = (node: Element): boolean => !node.closest('[hidden]');
-  /** Titles of level one a person or a screen reader finds. */
-  const titles = (): string[] =>
-    [...root().querySelectorAll('h1, [role="heading"][aria-level="1"]')].filter(shown).map(flat);
   const costs = (): string[] => fetch.mock.calls.map(([url]) => url).filter((url) => url.includes('/ai/cost'));
+  const titles = (target: ComponentFixture<unknown>): string[] =>
+    [...rootOf(target).querySelectorAll('h1, [role="heading"][aria-level="1"]')].map(flat);
+  const cardTitles = (target: ComponentFixture<unknown>): string[] =>
+    [...rootOf(target).querySelectorAll('[data-testid="settings-card-title"]')].map(flat);
+  const exportButton = (target: ComponentFixture<unknown>, key: 'exportCsv' | 'exportJson'): HTMLButtonElement | undefined =>
+    [...rootOf(target).querySelectorAll('button')].find((button) => flat(button) === en.harness.ai.usage[key]) as
+      | HTMLButtonElement
+      | undefined;
 
-  async function settings(...ids: string[]): Promise<void> {
-    turn(...ids);
-    fixture = TestBed.createComponent(SettingsHost);
-    document.body.appendChild(fixture.nativeElement);
-    await until(() => expect(baseUrl()?.value).toBe(provider.baseUrl));
+  function keep(target: ComponentFixture<unknown>): ComponentFixture<unknown> {
+    document.body.appendChild(target.nativeElement);
+    fixtures.push(target);
+    return target;
   }
+  const mountSection = (): ComponentFixture<unknown> => {
+    const target = keep(TestBed.createComponent(DcfRendererComponent));
+    target.componentRef.setInput('model', new UsageLayoutModel());
+    return target;
+  };
+  const mountPage = (): ComponentFixture<unknown> => keep(TestBed.createComponent(PageHost));
+  const dispose = (target: ComponentFixture<unknown>): void => {
+    const index = fixtures.indexOf(target);
+    if (index >= 0) fixtures.splice(index, 1);
+    target.destroy();
+    target.nativeElement.remove();
+  };
 
   /** Both screens, in their order, with the call. */
-  async function expectScreens(): Promise<void> {
-    await until(() => {
-      expect(root().querySelector('[data-testid="usage-cost-row-project-1-openai-gpt-4o"]')).not.toBeNull();
-      expect(root().querySelectorAll('ngx-decaf-harness-usage-summary tbody tr')).toHaveLength(1);
+  const groupsUrl = (): string => {
+    const { from, to } = lastDays(92);
+    return `http://harness.test/ai/cost/groups?from=${from}&to=${to}`;
+  };
+  const pageUrl = (page = 1): string => {
+    const { from, to } = lastDays(92);
+    return `http://harness.test/ai/cost/page?from=${from}&to=${to}&page=${page}&limit=50`;
+  };
+  const listUrl = (): string => {
+    const { from, to } = lastDays(92);
+    return `http://harness.test/ai/cost?from=${from}&to=${to}`;
+  };
+  const readUrls = (): string[] => [groupsUrl(), pageUrl()];
+  async function expectScreens(target: ComponentFixture<unknown>): Promise<void> {
+    const root = rootOf(target);
+    await until(target, () => {
+      expect(root.querySelector('[data-testid="usage-cost-row-project-1-openai-gpt-4o"]')).not.toBeNull();
+      expect(root.querySelectorAll('ngx-decaf-harness-usage-summary tbody tr')).toHaveLength(1);
     });
-    const screens = root().querySelector('ngx-decaf-harness-usage-screens > div')!;
+    const screens = root.querySelector('ngx-decaf-harness-usage-screens > div')!;
     expect([...screens.children].map(({ localName }) => localName)).toEqual([
       'ngx-decaf-harness-usage-attribution',
       'ngx-decaf-harness-usage-summary',
     ]);
-    const { from, to } = lastDays(92);
-    expect(costs()).toEqual([`http://harness.test/ai/cost?from=${from}&to=${to}`]);
   }
 
-  it('C40 draws the two screens in the tab and in the page', async () => {
-    await settings('providers', 'usage');
-    expect(costs()).toEqual([]);
-    openTab(texts.tab);
-    await expectScreens();
-    fixture.destroy();
-
-    fetch.mockClear();
-    fixture = TestBed.createComponent(PageHost);
-    await expectScreens();
+  it('is the section usage of the settings, in the data group, drawn by the plugin layout', async () => {
+    const entry = settingsEntries([]).find(({ key }) => key === 'usage')!;
+    expect(entry).toMatchObject({ plugin: 'usage', group: 'data', order: 10, label: 'settings.menu.usage' });
+    turn('usage');
+    const section = mountSection();
+    await expectScreens(section);
+    expect(costs()).toEqual(readUrls());
+    expect(titles(section)).toEqual([en.settings.menu.usage]);
+    expect(en.settings.menu.usage).toBe('Usage');
+    expect(flat(rootOf(section))).toContain(en.harness.ai.usage.subtitle);
   });
 
-  it('C42 off has no tab and no page', async () => {
-    statuses[1].enabled = false;
-    await settings('providers');
-    expect(tabs().map(flat)).toContain('By key');
-    expect(tabs().map(flat)).not.toContain(texts.tab);
-    expect(root().textContent).not.toContain(texts.tab);
+  it('draws the two screens in the page', async () => {
+    turn('usage');
+    const page = mountPage();
+    await expectScreens(page);
+    expect(costs()).toEqual(readUrls());
+    expect(titles(page)).toEqual([en.settings.menu.usage]);
+    expect(flat(rootOf(page))).toContain(en.harness.ai.usage.subtitle);
+    expect(rootOf(page).querySelector('[role="tab"], ngx-decaf-harness-settings-page')).toBeNull();
+  });
 
+  it('draws the same sequence of settings-card titles in both places', async () => {
+    turn('usage');
+    const section = mountSection();
+    await expectScreens(section);
+    const expected = cardTitles(section);
+    expect(costs()).toEqual(readUrls());
+    expect(expected).toContain(en.harness.ai.usage.overview);
+    expect(expected).toContain(en.harness.ai.usage.calls);
+    dispose(section);
+    fetch.mockClear();
+    const page = mountPage();
+    await expectScreens(page);
+    expect(costs()).toEqual(readUrls());
+    expect(cardTitles(page)).toEqual(expected);
+  });
+
+  it('keeps the two export buttons off with no calls and on with one, in both places', async () => {
+    fetch.mockImplementation(async (url) => {
+      const target = String(url);
+      const value = target.endsWith('/plugins')
+        ? statuses
+        : target.includes('/ai/cost/groups')
+          ? { groups: [] }
+          : target.includes('/ai/cost/page')
+            ? { rows: [], total: 0 }
+            : [];
+      return new Response(JSON.stringify(value));
+    });
+    turn('usage');
+    for (const place of [mountSection, mountPage]) {
+      fetch.mockClear();
+      const target = place();
+      await until(target, () => expect(exportButton(target, 'exportCsv')).toBeTruthy());
+      await until(target, () => expect(exportButton(target, 'exportCsv')!.disabled).toBe(true));
+      expect(exportButton(target, 'exportJson')!.disabled).toBe(true);
+      expect(costs()).toEqual(readUrls());
+      dispose(target);
+    }
+    fetch.mockImplementation(async (url) => {
+      const target = String(url);
+      const value = target.endsWith('/plugins')
+        ? statuses
+        : target.includes('/ai/cost/groups')
+          ? { groups: [{ ...ROW, calls: 1 }] }
+          : target.includes('/ai/cost/page')
+            ? { rows: [ROW], total: 1 }
+            : [ROW];
+      return new Response(JSON.stringify(value));
+    });
+    for (const place of [mountSection, mountPage]) {
+      fetch.mockClear();
+      const target = place();
+      await expectScreens(target);
+      expect(costs()).toEqual(readUrls());
+      await until(target, () => expect(exportButton(target, 'exportCsv')!.disabled).toBe(false));
+      expect(exportButton(target, 'exportJson')!.disabled).toBe(false);
+      dispose(target);
+    }
+  });
+
+  it('exports CSV and then JSON of every call, read when each button is pressed', async () => {
+    turn('usage');
+    const page = mountPage();
+    await expectScreens(page);
+    expect(costs()).toEqual(readUrls());
+    const files: [string, Blob][] = [];
+    vi.stubGlobal('URL', { ...URL, createObjectURL: (blob: Blob) => (files.push(['', blob]), 'blob:x'), revokeObjectURL: () => undefined });
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      files.at(-1)![0] = this.download;
+    });
+    exportButton(page, 'exportCsv')!.click();
+    await until(page, () => expect(files).toHaveLength(1));
+    await until(page, () => expect(exportButton(page, 'exportJson')!.disabled).toBe(false));
+    exportButton(page, 'exportJson')!.click();
+    await until(page, () => expect(files).toHaveLength(2));
+    expect(files.map(([name, { type }]) => [name.replace(/^harness-usage-.+\./, ''), type])).toEqual([
+      ['csv', 'text/csv;charset=utf-8'],
+      ['json', 'application/json;charset=utf-8'],
+    ]);
+    expect(files.map(([, { size }]) => size)).toEqual([
+      new Blob([usageCsv([ROW])]).size,
+      new Blob([usageJson([ROW])]).size,
+    ]);
+    expect(costs()).toEqual([...readUrls(), listUrl(), listUrl()]);
+  });
+
+  it('with both places alive, destroying the last one leaves the export of the first working', async () => {
+    turn('usage');
+    const section = mountSection();
+    const page = mountPage();
+    await expectScreens(section);
+    await expectScreens(page);
+    expect(costs()).toEqual([...readUrls(), ...readUrls()]);
+    dispose(page);
+    const files: Blob[] = [];
+    vi.stubGlobal('URL', { ...URL, createObjectURL: (blob: Blob) => (files.push(blob), 'blob:x'), revokeObjectURL: () => undefined });
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    await until(section, () => expect(exportButton(section, 'exportCsv')!.disabled).toBe(false));
+    exportButton(section, 'exportCsv')!.click();
+    await until(section, () => expect(files).toHaveLength(1));
+    expect(files[0].type).toBe('text/csv;charset=utf-8');
+  });
+
+  it('C42 off has no page', async () => {
+    statuses[1].enabled = false;
     const router = TestBed.inject(Router);
     await router.navigateByUrl('/usage');
     expect(router.url).toBe('/home');
@@ -179,76 +292,21 @@ describe('the places of the usage', () => {
     expect(costs()).toEqual([]);
   });
 
-  it('leaves the page and the tab when the plugin is turned off', async () => {
+  it('leaves the page when the plugin is turned off', async () => {
     const router = TestBed.inject(Router);
     turn('providers', 'usage');
     await router.navigateByUrl('/usage');
     expect(router.url).toBe('/usage');
-    await settings('providers', 'usage');
-    openTab(texts.tab);
-    await until(() => expect(root().querySelector('ngx-decaf-harness-usage-screens')).not.toBeNull());
+    statuses[1].enabled = false;
     turn('providers');
     await vi.waitFor(() => expect(router.url).toBe('/home'));
-    await until(() => expect(root().querySelector('ngx-decaf-harness-usage-screens')).toBeNull());
-    expect(shown(baseUrl())).toBe(true);
   });
 
-  it('C44 the providers stay as they are in the first tab', async () => {
-    await settings('providers', 'usage');
-    expect(flat(tabs()[0])).toBe('By key');
-    expect(tabs().filter((tab) => tab.getAttribute('aria-selected') === 'true').map(flat)).toEqual(['By key']);
-    expect(tabs().map(flat)).toContain(texts.tab);
-    const panel = root().querySelector('ngx-decaf-tab [role="tabpanel"]:not([hidden])')!;
-    expect(panel.querySelector('ngx-decaf-harness-providers-list')).not.toBeNull();
-    expect(panel.querySelector('ngx-decaf-harness-providers-models')).not.toBeNull();
-
-    const field = baseUrl();
-    field.value = 'https://typed.test/v1';
-    field.dispatchEvent(new Event('input', { bubbles: true }));
-    openTab(texts.tab);
-    await until(() => expect(shown(field)).toBe(false));
-    // Also when the other tab leaves and comes back.
-    turn('providers');
-    fixture.detectChanges();
-    turn('providers', 'usage');
-    await until(() => expect(shown(field)).toBe(true));
-    expect(baseUrl()).toBe(field);
-    expect(field.value).toBe('https://typed.test/v1');
-  });
-
-  it('C45 the tab comes from the slot', async () => {
-    cleanups.push(registerPluginPanels([OtherPanel]));
-    await settings('providers');
-    const names = tabs().map(flat);
-    expect(names).toContain('By key');
-    expect(names.indexOf('Other')).toBeGreaterThan(names.indexOf('By key'));
-    expect(root().textContent).not.toContain('the other screen');
-    openTab('Other');
-    await until(() => expect(root().textContent).toContain('the other screen'));
-
-    const folder = resolve(process.cwd(), '../../plugins/providers');
-    const files = ['src', 'tests'].flatMap((name) =>
-      readdirSync(join(folder, name), { recursive: true, encoding: 'utf8' }).map((file) => join(folder, name, file))
+  it('is not a tab of the providers settings anymore', () => {
+    const slots = new UsagePlugin().panels.flatMap((panel) =>
+      (getPluginContributions(panel as never, 'panel') as { slot?: string }[]).map(({ slot }) => slot)
     );
-    const named = [...files, join(folder, 'package.json')].filter(
-      (file) => /\.(ts|html|json|md)$/.test(file) && /harness-usage|plugins\/usage|UsagePlugin/.test(readFileSync(file, 'utf8'))
-    );
-    expect(named).toEqual([]);
-  });
-
-  it('C50 has one title in each place', async () => {
-    await settings('providers', 'usage');
-    expect(titles()).toEqual(['Providers']);
-    openTab(texts.tab);
-    await expectScreens();
-    expect(titles()).toEqual(['Providers']);
-    fixture.destroy();
-
-    fetch.mockClear();
-    fixture = TestBed.createComponent(PageHost);
-    await expectScreens();
-    expect(titles()).toEqual([texts.title]);
-    expect(root().querySelector('[role="tab"], app-settings-menu, ngx-decaf-harness-settings-page')).toBeNull();
-    expect(root().innerHTML).not.toContain('ngx-decaf-harness-providers');
+    expect(slots).not.toContain('settings.providers.tab');
+    expect(slots).toContain('workspace.info.group');
   });
 });

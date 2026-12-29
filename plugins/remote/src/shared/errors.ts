@@ -62,6 +62,19 @@ export class RemoteUnauthorizedError extends RemoteError {
 }
 
 /**
+ * @description Raised when the entry PIN is required to make a code of entry (401)
+ * @param {string} msg - the reason.
+ * @class RemoteEntryPinRequiredError
+ * @extends RemoteError
+ * @category Plugins
+ */
+export class RemoteEntryPinRequiredError extends RemoteError {
+  constructor(msg: string = "The entry PIN is required") {
+    super(msg, "RemoteEntryPinRequiredError", 401);
+  }
+}
+
+/**
  * @description Raised when a remote action conflicts with the current state (409)
  * @param {string} msg - the reason.
  * @class RemoteConflictError

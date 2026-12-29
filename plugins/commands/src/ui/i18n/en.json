@@ -19,7 +19,6 @@
       "new": "New",
       "loading": "Loading commands…",
       "error": "Commands could not be loaded.",
-      "retry": "Retry",
       "empty": "No commands yet.",
       "emptyHint": "Create your own command or import the ones you already keep for other agents.",
       "overriddenBy": "Overridden by",

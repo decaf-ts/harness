@@ -105,3 +105,104 @@ export function foldDays(rows: CostRow[]): CostDay[] {
   }
   return [...days.values()].sort((left, right) => left.day.localeCompare(right.day));
 }
+
+/**
+ * @description Model calls equal in day, project, task, agent, provider, model, currency and known price, added up
+ * @summary In the shape of one call, with a `calls` count. Amounts of two currencies are never added, and a
+ * call with an unknown price is never added to one with a known price.
+ * @interface CostGroup
+ * @category Cost
+ */
+export interface CostGroup
+  extends Pick<
+    CostRow,
+    | "projectId"
+    | "taskId"
+    | "agentId"
+    | "provider"
+    | "model"
+    | "currency"
+    | "priceKnown"
+    | "inputTokens"
+    | "outputTokens"
+    | "totalCost"
+  > {
+  readonly calls: number;
+  readonly cacheReadTokens: number;
+  readonly cacheWriteTokens: number;
+  /** Moment of the last call of the group: the day the screens put it in. */
+  readonly createdAt: number;
+}
+
+/** The group being added up, with its fields writable. */
+interface CostGroupAccumulator {
+  projectId?: string;
+  taskId?: string;
+  agentId?: string;
+  provider: string;
+  model: string;
+  currency: string;
+  priceKnown: boolean;
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
+  totalCost: number;
+  calls: number;
+  createdAt: number;
+}
+
+/**
+ * @description Add the calls that are equal where the screens group them
+ * @summary One group for each day of the server, project, task, agent, provider, model, currency and known
+ * price; the key is those eight values as JSON, so two names can never mix. A row without `priceKnown`
+ * counts as known. The groups keep the order in which each first appears in `rows`.
+ * @param {CostRow[]} rows - the calls, in any order.
+ * @return {CostGroup[]} the groups, each in the shape of one call with `calls`.
+ * @function foldGroups
+ * @category Cost
+ */
+export function foldGroups(rows: CostRow[]): CostGroup[] {
+  const groups = new Map<string, CostGroupAccumulator>();
+  for (const row of rows) {
+    const priceKnown = row.priceKnown !== false;
+    const key = JSON.stringify([
+      localDay(row.createdAt),
+      row.projectId,
+      row.taskId,
+      row.agentId,
+      row.provider,
+      row.model,
+      row.currency,
+      priceKnown,
+    ]);
+    const current = groups.get(key);
+    if (current) {
+      current.calls += 1;
+      current.inputTokens += row.inputTokens;
+      current.outputTokens += row.outputTokens;
+      current.cacheReadTokens += row.cacheReadTokens ?? 0;
+      current.cacheWriteTokens += row.cacheWriteTokens ?? 0;
+      current.totalCost += row.totalCost;
+      current.createdAt = Math.max(current.createdAt, row.createdAt);
+    } else {
+      groups.set(key, {
+        projectId: row.projectId,
+        taskId: row.taskId,
+        agentId: row.agentId,
+        provider: row.provider,
+        model: row.model,
+        currency: row.currency,
+        priceKnown,
+        inputTokens: row.inputTokens,
+        outputTokens: row.outputTokens,
+        cacheReadTokens: row.cacheReadTokens ?? 0,
+        cacheWriteTokens: row.cacheWriteTokens ?? 0,
+        totalCost: row.totalCost,
+        calls: 1,
+        createdAt: row.createdAt,
+      });
+    }
+  }
+  return [...groups.values()];
+}

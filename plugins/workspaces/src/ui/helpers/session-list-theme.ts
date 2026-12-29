@@ -20,8 +20,8 @@ export const sessionListSectionTheme = {
   hostFull: 'flex w-full min-w-0 [&>div]:flex [&>div]:w-full [&>div]:min-w-0',
   sectionHeader: 'mt-2',
   sectionHeaderButton:
-    'flex h-7 w-full items-center gap-[6px] rounded-md px-[10px] text-left text-xs leading-[calc(var(--dcf-font-size)*18/14)] font-medium text-[var(--dcf-harness-fg-muted)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
+    'flex h-7 w-full items-center gap-[6px] rounded-md px-[10px] text-left text-xs leading-[calc(var(--dcf-font-size)*18/14)] font-medium text-[var(--dcf-menu-muted)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
   sectionChevron: 'flex size-[14px] shrink-0 items-center justify-center',
   sectionTitle: 'min-w-0 flex-1 truncate',
-  emptySection: 'm-0 py-1.5 pr-3 pl-7 text-xs leading-[calc(var(--dcf-font-size)*18/14)] text-[var(--dcf-harness-fg-muted)]',
+  emptySection: 'm-0 py-1.5 pr-3 pl-7 text-xs leading-[calc(var(--dcf-font-size)*18/14)] text-[var(--dcf-menu-muted)]',
 } as const satisfies ISessionListSectionTheme;

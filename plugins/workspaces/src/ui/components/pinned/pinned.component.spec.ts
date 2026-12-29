@@ -1,8 +1,7 @@
 /**
  * @module harness-workspaces/ui/components/pinned/pinned.component.spec
  * @description Coverage for {@link DcfHarnessWorkspacesPinnedComponent}: the Fixadas section with
- * its fold, the empty line, the pinned rows drawn by the row component, and its hiding while the
- * archived-only filter is set.
+ * its fold, the empty line and the pinned rows drawn by the row component.
  */
 import { Component, computed, inject, output, signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
@@ -144,12 +143,5 @@ describe("DcfHarnessWorkspacesPinnedComponent", () => {
   it("shows the no-pinned text when nothing is pinned", () => {
     const fixture = mount();
     expect(find(fixture, "sessions-list-pinned-empty")!.textContent).toContain("harness.sessionsList.pinned.empty");
-  });
-
-  it("hides itself while the archived-only filter is set", () => {
-    const fixture = mount();
-    fixture.componentInstance.store.handleSelectArchivedFilter("only");
-    fixture.detectChanges();
-    expect(find(fixture, "sessions-list-pinned-toggle")).toBeNull();
   });
 });

@@ -9,15 +9,30 @@ Remote control of the harness of this computer from another device.
 - `src/backend/`: `bundle.ts` registers the models, the controller and the shutdown of the service; `models/RemoteDevice.ts`
   is a device row closed to generated routes (`tokenHash` only, never the cookie); `services/RemoteDevicesService.ts` owns
   requests to enter, cookies and devices (the one `createDevice` place); `services/RemoteCodesService.ts` owns the one
-  entry code, the 10-digit entry PIN in the vault as a scrypt hash (an earlier 8-digit hash counts as off) and the wrong tries; `services/RemoteSettingsService.ts`
+  entry code, the chosen 4 to 12 digit entry PIN in the vault as a scrypt hash (`v2:` format; an earlier 10-digit
+  `10:` hash stays valid until changed and an 8-digit hash counts as off) and the wrong tries (a try is counted and stored
+  before the PIN is compared, one try at a time, so a store that refuses the write refuses the try without comparing; 10
+  wrong tries in a row from everybody turn the PIN off, stored as `pinWrongs` in the settings row so a restart keeps the
+  count; a right PIN sets it to 0; the sign-in route tells an open page when a refused try turned it off);
+  `services/RemoteSettingsService.ts`
   the settings row; `services/RemoteService.ts` the connection state, start/stop/restore, the sign-in routes and the
   QR/PIN owner routes, the Cloudflare tunnel token and download routes; `ways/way.ts` and `ways/child.ts` are the common
   contract and foreground child runner; `ways/TailscaleWay.ts` runs `tailscale serve` and `ways/CloudflareWay.ts` runs
   the pinned `cloudflared` named tunnel with an own `0600` configuration, token only in the child environment and the
-  official release plan of `ctx.installer` (no download on macOS, where the missing piece tells `brew install cloudflared`).
+  official release plan of `ctx.installer` (no download on macOS, where the missing piece tells `brew install cloudflared`);
+  `ways/install-commands.ts` owns the one table of install commands per system (platform and `/etc/os-release`, read
+  through `installSystemFacts` of `@decaf-ts/harness-plugin-sdk/utils`), which `RemoteMissing` uses for `command`
+  (only a real command) and `install`. `services/RemoteService.ts` registers the constant privileged script plans
+  (`REMOTE_INSTALL_PLANS`, `tailscale-apt`, `tailscale-dnf`, `tailscale-pacman`, `tailscale-operator`,
+  `cloudflared-pacman`) with `ctx.installer`, and `POST`/`DELETE /remote/install` (202, acceptance, approval check) start
+  and cancel what is missing; the state carries the install view and looks again after every end, a failure included, so
+  the next step (sign-in, operator permission, HTTPS link) appears by itself. `POST /remote/login` starts `tailscale up`
+  as the person's click asks, reads the official sign-in link it prints and follows the state until it changes.
 - `src/ui/`: the settings layout and its components: `components/status` (state and Start or Stop, at the right of the
   title), `components/section` (alerts and the cards in order, the PIN question in the harness window),
-  `components/settings` (one row for each field, saved on change; tunnel and domain only under Cloudflare),
+  `components/settings` (one row for each field, saved on change; tunnel and domain only under Cloudflare; a change of
+  way, tunnel or domain while remote control is on asks first and a confirmed change closes it and puts every device
+  out),
   `components/qr` (the Connection card: address and entry QR code; the link stays only in that component's signal),
   `components/cloudflare` (token, dashboard steps and download), `components/entry-pin` (always named entry PIN),
   `components/requests` (under Cloudflare the owner types the phone code instead of seeing it), `components/devices` and
@@ -50,7 +65,18 @@ Remote control of the harness of this computer from another device.
   domain. Saving a different way, tunnel or domain closes the stored `open` flag in the same save.
 - Every registration goes through `ctx.effect(...)`; the shutdown closes the entry, ends the child and leaves no `serve`
   configuration it created.
-- `tailscale` is never installed, never signed in and never run with `sudo`; a missing piece is shown with its command or link.
+- Remote control installs Tailscale or cloudflared only when the person asks and authorizes it: one click through the
+  core installer (`ExternalInstallerService`, `pkexec` only where it exists and the system script is a constant of its
+  table, never free text and never a value of a request), or the person runs the shown command in a terminal. The harness
+  never signs in to Tailscale by itself: "Sign in to Tailscale" runs `tailscale up` only when clicked, opens the official
+  link (`https://login.tailscale.com/`) it prints and follows the state. Only a real command is a code box, Copy and
+  "Open in the terminal" (`typed` input of the terminal component, written once per terminal id); a phrase is plain
+  text. "Open in the terminal" goes first to the Workspace of the last workspace opened and is offered only with a
+  workspace registered; the request is dropped when that navigation does not serve it. Nothing of this is offered on a
+  remote device. The root scripts use absolute programs and a fixed `PATH`, download through `curl` or `wget` into a
+  `mktemp -d` folder and move files with `install -m 0644`, remove our apt list when `apt-get update` fails, and exit
+  with their own codes from 10 up (126 and 127 belong to `pkexec`). Cancel stops only the waiting password dialog; after
+  the authorization the job and its place are held until the process closes.
   `cloudflared` is pinned to 2026.12.2 with its official sha-256 and size; its download starts only with the acceptance,
   never runs on macOS, a failed or cancelled download leaves no file, and the downloaded program is checked again
   against its sha-256 before each run.

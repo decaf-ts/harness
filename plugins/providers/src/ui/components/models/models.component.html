@@ -171,7 +171,7 @@
       </details>
     </div>
   }
-  <div dcfModalFooter [class]="resolvedTheme().footer">
+  <div dcfModalFooter>
     @if (window()?.record) {
       <ngx-decaf-button type="button" color="danger" fill="outline" size="small" data-testid="provider-model-delete" (clickEvent)="deleteEdited()">
         {{ "harness.ai.providers.deleteModel" | translate }}

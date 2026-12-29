@@ -175,6 +175,7 @@ export { ShellResizeHandleComponent } from "./components/harness-resize-handle/r
 export { shellResizeBorder, shellResizeHandleTheme } from "./components/harness-resize-handle/theme";
 export type { IShellResizeHandleTheme, ShellResizeEdge } from "./components/harness-resize-handle/theme";
 export { DcfHarnessThemeModeComponent } from "./components/harness-theme-mode/harness-theme-mode.component";
+export { HarnessInViewDirective } from "./directives/harness-in-view.directive";
 export { HarnessInnerAriaDirective } from "./directives/harness-inner-aria.directive";
 export type {
   AtFileCandidate,
@@ -274,3 +275,4 @@ export { DcfHarnessChatCodeBlockComponent } from "./components/code-block/code-b
 export { HARNESS_DESKTOP_GLOBAL, isDesktopApplication } from "./helpers/desktop";
 export { menuFooterActions, registerMenuFooterAction } from "./plugin/menu-footer.registry";
 export type { IMenuFooterAction } from "./plugin/menu-footer.registry";
+export * from "./shortcuts";

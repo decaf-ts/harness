@@ -410,13 +410,30 @@ describe("linux libraries", () => {
     expect(start).toHaveBeenCalledWith("pkexec", ["dnf", "install"], { stdio: "ignore" });
   });
 
-  it("[C53] stops pkexec without waiting for it", async () => {
+  it("[C53] stops pkexec while the dialog waits and holds the job until close after authorization", async () => {
     const child = Object.assign(new EventEmitter(), { kill: vi.fn() });
     const abort = new AbortController();
     const run = new PkexecRunner(() => child as unknown as ChildProcess).run(["true"], { signal: abort.signal });
     abort.abort();
-    expect(await run).toBe("declined");
     expect(child.kill).toHaveBeenCalledWith("SIGTERM");
+    child.emit("close", null);
+    expect(await run).toBe("declined");
+
+    const root = Object.assign(new EventEmitter(), {
+      kill: () => {
+        root.emit("error", Object.assign(new Error("EPERM"), { code: "EPERM" }));
+        return false;
+      },
+    });
+    const later = new AbortController();
+    const authorized = new PkexecRunner(() => root as unknown as ChildProcess).run(["true"], {
+      signal: later.signal,
+    });
+    later.abort();
+    // A refused signal does not end the root command; its own close does.
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    root.emit("close", 0);
+    expect(await authorized).toBe("installed");
   });
 });
 
