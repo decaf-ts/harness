@@ -2044,10 +2044,17 @@ currency, `0 < warningThreshold <= hardStopThreshold`, non-negative per-provider
 caps), persists it, and returns the recomputed view. The Usage screen's
 **Budgets & caps** editor writes through this route and re-populates from the
 response; the budget meter, thresholds, and provider limits on the page read
-`GET /ai/budget`, not a fixture or hard-coded value. The state badge reflects
-persisted spend against the thresholds and is a reporting signal, not a
-model-call gate. Model fallback editing stays in the `/routing` editor, which
-the budget editor's fallback action opens.
+`GET /ai/budget`, not a fixture or hard-coded value. A cap that is reached now
+stops the work before the next model call: the agent loop dispatches
+`agent/provider-call` before each provider call, `BudgetGate` asks
+`BudgetService.check` for the company, project, provider and task caps (a task
+cap counts the task and every task below it, by money in USD or by tokens) and
+throws `BudgetReachedError` (`402`) naming the cap; the task settles blocked
+waiting for the person, and raising the cap and using Retry goes on in the same
+conversation. A task cap is `budgetUsd` or `budgetTokens` of the task, set
+through `PATCH /tasks/:id` (`null` clears it). With `HARNESS__AI__COST` off
+nothing is counted, so no cap holds. Model fallback editing stays in the
+`/routing` editor, which the budget editor's fallback action opens.
 
 ### Evals and prompt evaluation
 
