@@ -199,7 +199,7 @@ layout = dm.GetLayout(0, -1, [])
 def find(node):
     id_, data, children = node
     label = str(data.get("label", ""))
-    if "Quit" in label or "Sair" in label:
+    if label in ("Quit", "Sair"):
         return id_
     for child in children:
         found = find(child)
@@ -970,9 +970,15 @@ import sys
 from PIL import Image
 im = Image.open(sys.argv[1]).convert("RGB")
 # The light "Start Session" button of the workspace card on Home; the
-# onboarding window is dark at this point.
-r, g, b = im.getpixel((535, int(sys.argv[2]) + 412))
-raise SystemExit(0 if (0.299 * r + 0.587 * g + 0.114 * b) > 150 else 1)
+# onboarding window is dark at this point. Count bright pixels inside the
+# button so the text antialiasing at its centre does not decide the check.
+bright = 0
+for y in range(int(sys.argv[2]) + 405, int(sys.argv[2]) + 420):
+    for x in range(485, 586):
+        r, g, b = im.getpixel((x, y))
+        if (0.299 * r + 0.587 * g + 0.114 * b) > 150:
+            bright += 1
+raise SystemExit(0 if bright > 500 else 1)
 PYHOME
     then return 0; fi
     sleep 0.5

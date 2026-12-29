@@ -259,11 +259,6 @@ const bridgeScript = `
 })();
 `;
 
-interface Fixture {
-  page: Page;
-  api: ApiState;
-}
-
 async function openOrb(
   page: Page,
   api: ApiState,
@@ -554,7 +549,6 @@ test.describe("microphone orb page", () => {
         delivered: false,
       },
     ];
-    let deliveredBefore = 0;
     for (const entry of cases) {
       await page.evaluate(() => {
         (window as unknown as { __rejectMic: string | null }).__rejectMic = null;
@@ -564,7 +558,7 @@ test.describe("microphone orb page", () => {
       await page.evaluate((result) => {
         (window as unknown as { __deliverResult: unknown }).__deliverResult = result;
       }, api.deliverResult);
-      deliveredBefore = await page.evaluate(() => (window as unknown as { __deliveredTexts: string[] }).__deliveredTexts.length);
+      const deliveredBefore = await page.evaluate(() => (window as unknown as { __deliveredTexts: string[] }).__deliveredTexts.length);
       await clickOrb(page);
       await page.clock.fastForward(30);
       await expect.poll(() => phase(page), { timeout: 3000, message: entry.title }).toBe("notice");
