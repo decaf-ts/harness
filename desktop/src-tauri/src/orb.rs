@@ -25,19 +25,14 @@ pub const ORB_DOCKED_BOTTOM: f64 = 60.0;
 const ORB_MARGIN: f64 = ORB_SIZE;
 
 /// How the orb is shown.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum DisplayMode {
     /// Always on the screen, movable.
+    #[default]
     Floating,
     /// Visible only while it records, transcribes or gives a notice.
     Docked,
-}
-
-impl Default for DisplayMode {
-    fn default() -> Self {
-        DisplayMode::Floating
-    }
 }
 
 impl DisplayMode {
@@ -246,16 +241,16 @@ mod tests {
         assert_eq!(place_on_monitor(42.0, 24.0, &[], None), (42.0, 24.0));
 
         let single = monitor(0.0, 0.0, 1920.0, 1080.0, 1.0);
-        assert_eq!(place_on_monitor(100.0, 200.0, &[single.clone()], None), (100.0, 200.0));
-        assert_eq!(place_on_monitor(5000.0, -20.0, &[single.clone()], None), (1920.0 - 44.0, 0.0));
+        assert_eq!(place_on_monitor(100.0, 200.0, std::slice::from_ref(&single), None), (100.0, 200.0));
+        assert_eq!(place_on_monitor(5000.0, -20.0, std::slice::from_ref(&single), None), (1920.0 - 44.0, 0.0));
 
         let scaled = monitor(0.0, 0.0, 3840.0, 2160.0, 2.0);
-        assert_eq!(place_on_monitor(100.0, 200.0, &[scaled.clone()], None), (100.0, 200.0));
+        assert_eq!(place_on_monitor(100.0, 200.0, std::slice::from_ref(&scaled), None), (100.0, 200.0));
         assert_eq!(
-            place_on_monitor(5000.0, 5000.0, &[scaled.clone()], None),
+            place_on_monitor(5000.0, 5000.0, std::slice::from_ref(&scaled), None),
             (1920.0 - 44.0, 1080.0 - 44.0)
         );
-        assert_eq!(place_on_monitor(-10.0, -10.0, &[scaled.clone()], None), (0.0, 0.0));
+        assert_eq!(place_on_monitor(-10.0, -10.0, std::slice::from_ref(&scaled), None), (0.0, 0.0));
 
         let two = [
             single.clone(),

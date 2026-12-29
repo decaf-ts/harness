@@ -285,7 +285,7 @@ fn orb_monitors(app: &AppHandle) -> (Vec<OrbMonitor>, Option<usize>) {
                     && (monitor.scale_factor() - wanted.scale_factor()).abs() < 1e-9
             })
         })
-        .or_else(|| if monitors.is_empty() { None } else { Some(0) });
+        .or(if monitors.is_empty() { None } else { Some(0) });
     (monitors, primary_index)
 }
 
@@ -371,7 +371,6 @@ fn open_orb_window(app: &AppHandle, origin: Url) -> tauri::Result<()> {
     let window = WebviewWindowBuilder::new(app, "orb", WebviewUrl::External(url))
         .title("Decaf Harness Microphone")
         .inner_size(ORB_SIZE, ORB_SIZE)
-        .resizable(false)
         .maximizable(false)
         .minimizable(false)
         .decorations(false)
