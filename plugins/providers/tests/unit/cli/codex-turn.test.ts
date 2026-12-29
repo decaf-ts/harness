@@ -421,10 +421,7 @@ describe("a message to Codex", () => {
       model_provider: "openai",
       notify: [],
       features: { hooks: false, plugins: false, apps: false },
-      mcp_servers: {
-        home: { enabled: false },
-        ours: { command: "node", args: ["server.js"], enabled: true },
-      },
+      mcp_servers: { home: { enabled: false } },
     });
 
     // Not isolated: the computer configuration stays, only the trust override is sent.

@@ -559,7 +559,12 @@ export class CodexThread {
     if (!codexTrustsFolder(homeConfig, cwd)) {
       overrides["projects"] = { [cwd]: { trust_level: "untrusted" } };
     }
-    if (config.isolated) Object.assign(overrides, codexIsolationConfig(homeConfig, config.mcpServers));
+    if (config.isolated) {
+      Object.assign(
+        overrides,
+        codexIsolationConfig(homeConfig, conversation ? config.mcpServers : [])
+      );
+    }
     if (Object.keys(overrides).length) params["config"] = overrides;
     return params;
   }
