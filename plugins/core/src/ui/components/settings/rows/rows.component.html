@@ -1,9 +1,5 @@
-<!-- `ion-content-scroll-host`: the infinite scroll of the library listens to this element, not to the page. -->
-<div
-  #scroller
-  [class]="'ion-content-scroll-host ' + resolvedTheme().scroller + (overflowing() ? ' ' + resolvedTheme().contained : '')"
-  data-testid="settings-rows-scroller"
->
+<!-- No box by default: the page scrolls. A list in a window gives one in "theme.scroller". -->
+<div #scroller [class]="boxClass()" data-testid="settings-rows-scroller">
   <ngx-decaf-list
     #list
     type="infinite"

@@ -3,7 +3,8 @@
  * @description Infinite list of rows in the settings.
  * @summary The library list, type `infinite`, around rows the caller draws. The list only decides how many
  * rows are on screen: the caller draws them from its own live data, so a switch or a test result never makes
- * the list read again and the focus stays where it is. The rows scroll in a box of their own, never with the page.
+ * the list read again and the focus stays where it is. The page scrolls; a list inside a window gives a box in
+ * `theme.scroller`.
  */
 import {
   ChangeDetectionStrategy,
@@ -60,15 +61,24 @@ export class DcfHarnessSettingsRowsComponent implements IDecafComponent {
   protected readonly resolvedTheme = computed<IHarnessSettingsRowsTheme>(() =>
     mergeTheme<IHarnessSettingsRowsTheme>(harnessSettingsRowsTheme, this.theme())
   );
+  /** Whether the caller gave a box of its own. Without one the page scrolls. */
+  private readonly boxed = computed(() => !!this.resolvedTheme().scroller);
+  /** `ion-content-scroll-host` makes the infinite scroll of the library listen to the box and not to the page. */
+  protected readonly boxClass = computed(() => {
+    const { root, scroller, contained } = this.resolvedTheme();
+    if (!this.boxed()) return root;
+    return `ion-content-scroll-host ${root} ${scroller}${this.overflowing() ? ` ${contained}` : ""}`;
+  });
   /** Every row there is, drawn or not. */
   readonly rows = input.required<readonly object[]>();
   protected readonly data = computed(() => [...this.rows()] as Record<string, unknown>[]);
   /**
-   * Rows of one page. The library loads the next page only on a scroll, so the first one has to be taller than the
-   * scroller: 40 rows of the lowest kind (37px) pass its 75rem.
+   * Rows of one page. The library loads the next page only on a scroll, so the first one has to be taller than the window:
+   * 60 rows of the lowest kind (37px) pass the 2160px of a 4K screen.
+   * ponytail: a taller window would need the list to load until it overflows.
    */
-  protected readonly limit = 40;
-  /** Whether there are more rows than the scroller shows. A short list lets the wheel move the page. */
+  protected readonly limit = 60;
+  /** Whether there are more rows than its own box shows. A short list lets the wheel move the page. */
   protected readonly overflowing = signal(false);
   /** Caller-provided classes, on the library list. */
   readonly className = input("");
@@ -91,7 +101,7 @@ export class DcfHarnessSettingsRowsComponent implements IDecafComponent {
       this.rows();
       this.count();
       const { scrollHeight, clientHeight } = this.scroller().nativeElement;
-      this.overflowing.set(scrollHeight > clientHeight);
+      this.overflowing.set(this.boxed() && scrollHeight > clientHeight);
     });
     effect(() => {
       const isDark = this.enableDarkMode() && this.mediaService.isDarkModeSignal();
@@ -101,12 +111,15 @@ export class DcfHarnessSettingsRowsComponent implements IDecafComponent {
     });
   }
 
-  /** Goes back to the first page and to the top, for rows that are not the ones it was opened with. */
+  /**
+   * Goes back to the first page, and to the top of the box when the list has one, for rows that are not the ones it
+   * was opened with.
+   */
   restart(): void {
     // The rows just changed: they reach the list with the next render.
     afterNextRender(
       () => {
-        this.scroller().nativeElement.scrollTop = 0;
+        if (this.boxed()) this.scroller().nativeElement.scrollTop = 0;
         void this.list().handleRefresh();
       },
       { injector: this.injector }
