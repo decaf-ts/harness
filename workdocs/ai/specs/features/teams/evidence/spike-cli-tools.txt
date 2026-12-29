@@ -1,0 +1,5 @@
+A: NOT RUN - the model gave no answer: listed=true called=false said="Failed to authenticate: this login reached its time limit and cannot be renewed. Run `claude auth login` to sign in again, or use `claude setup-token` and set CLAUDE_CODE_OAUTH_TOKEN for unattended jo"
+B: NOT RUN - the model gave no answer: listed=true called=false said="Failed to authenticate: this login reached its time limit and cannot be renewed. Run `claude auth login` to sign in again, or use `claude setup-token` and set CLAUDE_CODE_OAUTH_TOKEN for unattended jo"
+C: A canUseTool=none PreToolUse=none ; B canUseTool=none PreToolUse=none
+D: yes - tool(name, description, fromJSONSchema(schema).shape, handler)
+PROGRAM: 2.1.358 (Claude Code) ; SDK: 0.3.358

@@ -1,5 +1,7 @@
 # Implementer, slice 1: the board on a page of its own, with the real tasks
 
+> Delivered. This page is the record of what was asked then, and it is not run again. What holds today about the screens, the code to take and the numbers of the slices is in `plan.md` and `SCREENS.md`. What it draws is corrected by slice 4C (bar, card, window) and by slice 11 (drawer).
+
 You run alone: nobody answers a question. Everything is decided here. If something needed is missing or two lines of this page disagree, change nothing more and end with `STATUS: BLOCKED - <the question>`.
 
 **Start condition.** None: start from the tip of the branch you were given.
@@ -187,7 +189,7 @@ Build the plugin before the server test: `npm --prefix plugins/board run build`.
 - Changing the Workspace page, its side menu or its services.
 - A second board, a second drawer, a panel in the right region of the Workspace.
 - A second model, service, tool or route for something that exists. The owner of each decision is in `plan.md`, "Who owns each decision".
-- Copying code of the fork or of any reference. Read it to learn the behaviour, then write ours. The rules you need are written in this page.
+- Copying code of any reference. Read it to learn the behaviour, then write ours. The rules you need are written in this page.
 - A connection, an event stream or a timer that asks the server for the state.
 - An exception, a longer list or a looser rule in a structure test, except the lines this page names. Weakening or deleting a test so that it passes.
 - `console.*`, a raw `Error`, `any` where a type exists, an option nobody asked for.

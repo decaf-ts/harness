@@ -1,5 +1,7 @@
 # Implementer, slice 4: the rules of a team, and the defaults
 
+> Delivered. This page is the record of what was asked then, and it is not run again. What holds today about the screens, the code to take and the numbers of the slices is in `plan.md` and `SCREENS.md`. Its form grows in slice 4B.
+
 You run alone: nobody answers a question. Everything is decided here. If something needed is missing or two lines of this page disagree, change nothing more and end with `STATUS: BLOCKED - <the question>`.
 
 **Start condition.** None: start from the tip of the branch you were given. It may run while slices 1, 2 and 3 run.
@@ -183,7 +185,7 @@ grep -nE '<(input|select|textarea|button)[ >]' plugins/agents/src/ui/components/
 - Fields of review or approval on the agent itself.
 - Using the rules to start, review or approve anything: slices 5, 10 and 11.
 - A second model, service, tool or route for something that exists. The owner of each decision is in `plan.md`, "Who owns each decision".
-- Copying code of the fork or of any reference. Read it to learn the behaviour, then write ours. The rules you need are written in this page.
+- Copying code of any reference. Read it to learn the behaviour, then write ours. The rules you need are written in this page.
 - A connection, an event stream or a timer that asks the server for the state.
 - An exception, a longer list or a looser rule in a structure test, except the lines this page names. Weakening or deleting a test so that it passes.
 - `console.*`, a raw `Error`, `any` where a type exists, an option nobody asked for.

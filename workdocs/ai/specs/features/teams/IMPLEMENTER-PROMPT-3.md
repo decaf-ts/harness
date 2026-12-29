@@ -1,5 +1,7 @@
 # Implementer, slice 3: a task runs on its agent, reports and goes on
 
+> Delivered. This page is the record of what was asked then, and it is not run again. What holds today about the screens, the code to take and the numbers of the slices is in `plan.md` and `SCREENS.md`. One slip of it is corrected by slice 4B.
+
 You run alone: nobody answers a question. Everything is decided here. If something needed is missing or two lines of this page disagree, change nothing more and end with `STATUS: BLOCKED - <the question>`.
 
 **Start condition.** Slice 2 is approved and merged in your base. Otherwise reply `STATUS: BLOCKED - <what is missing>`.
@@ -217,7 +219,7 @@ grep -nE '<(input|select|textarea|button)[ >]' plugins/board/src/ui/components/h
 - Raising the limits of the settings of the team run: a run of a task does not read them.
 - Worktrees, checks, review and wakes: later slices. Leave no empty method for them.
 - A second model, service, tool or route for something that exists. The owner of each decision is in `plan.md`, "Who owns each decision".
-- Copying code of the fork or of any reference. Read it to learn the behaviour, then write ours. Behaviour worth knowing: a worker that only stops writing is not done; its last line says it.
+- Copying code of any reference. Read it to learn the behaviour, then write ours. Behaviour worth knowing: a worker that only stops writing is not done; its last line says it.
 - A connection, an event stream or a timer that asks the server for the state.
 - An exception, a longer list or a looser rule in a structure test, except the lines this page names. Weakening or deleting a test so that it passes.
 - `console.*`, a raw `Error`, `any` where a type exists, an option nobody asked for.

@@ -1,5 +1,7 @@
 # Implementer, slice 2: one owner of the task: fields, one change at a time, the thread
 
+> Delivered. This page is the record of what was asked then, and it is not run again. What holds today about the screens, the code to take and the numbers of the slices is in `plan.md` and `SCREENS.md`.
+
 You run alone: nobody answers a question. Everything is decided here. If something needed is missing or two lines of this page disagree, change nothing more and end with `STATUS: BLOCKED - <the question>`.
 
 **Start condition.** Slice 1 is approved and merged in your base. Otherwise reply `STATUS: BLOCKED - <what is missing>`.
@@ -199,7 +201,7 @@ grep -cE "\.tasks\(\)\.update\(" src/backend/core/task/TaskService.ts   # 1: one
 - Starting agents, reading reports, or any rule of what comes next: slice 3.
 - A lock with a library, a new dependency, a second queue for each field.
 - A second model, service, tool or route for something that exists. The owner of each decision is in `plan.md`, "Who owns each decision".
-- Copying code of the fork or of any reference. Read it to learn the behaviour, then write ours. The rules you need are written in this page.
+- Copying code of any reference. Read it to learn the behaviour, then write ours. The rules you need are written in this page.
 - A connection, an event stream or a timer that asks the server for the state.
 - An exception, a longer list or a looser rule in a structure test, except the lines this page names. Weakening or deleting a test so that it passes.
 - `console.*`, a raw `Error`, `any` where a type exists, an option nobody asked for.
