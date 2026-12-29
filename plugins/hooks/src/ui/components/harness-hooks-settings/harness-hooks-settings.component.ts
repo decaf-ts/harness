@@ -248,7 +248,7 @@ export class DcfHarnessHooksSettingsComponent implements IDecafComponent, OnInit
     const translate = inject(TranslateService);
     const refresh = toSignal(translate.stream(`${PREFIX}refresh`), { initialValue: "" });
     const search = toSignal(translate.stream(`${PREFIX}filter`), { initialValue: "" });
-    // After every render, because the heading may be drawn after this list.
+    // After every render, because the heading and the search may be drawn after this list.
     afterEveryRender(() => {
       nameRefreshButton(this.host.nativeElement, refresh());
       nameSettingsSearch(this.host.nativeElement, search());

@@ -90,8 +90,9 @@ export class DcfHarnessCommandsListComponent implements OnInit {
 
   constructor() {
     // The refresh button over the card is the library icon, which translates no label and takes
-    // none from the model: it is named here, in the language of the moment. After every render, because
-    // the heading may be drawn after this list.
+    // none from the model, and the search field of the filter line takes no accessible name from it:
+    // both are named here, in the language of the moment. After every render, because the heading and
+    // the search may be drawn after this list.
     const label = toSignal(this.translate.stream("settings.commands.refresh"), { initialValue: "" });
     const search = toSignal(this.translate.stream("settings.commands.search"), { initialValue: "" });
     afterEveryRender(() => {
