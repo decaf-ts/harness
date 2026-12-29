@@ -37,7 +37,8 @@ export type HarnessPersistenceAdapter = "fs" | "ram";
  * `DEFAULT_ENABLED_PLUGINS` (`@decaf-ts/harness-genui`, `@decaf-ts/harness-open-in-app`,
  * `@decaf-ts/harness-files`, `@decaf-ts/harness-git`, `@decaf-ts/harness-core`, `@decaf-ts/harness-commands`, `@decaf-ts/harness-skills`,
  * `@decaf-ts/harness-providers`, `@decaf-ts/harness-workspaces`, `@decaf-ts/harness-usage`, `@decaf-ts/harness-chat`,
- * `@decaf-ts/harness-side-panel`, `@decaf-ts/harness-agents`, `@decaf-ts/harness-board`) are always added on top of `plugins.enabled`, so `PLUGINS__ENABLED__N` entries only add plugins
+ * `@decaf-ts/harness-side-panel`, `@decaf-ts/harness-agents`, `@decaf-ts/harness-board`,
+ * `@decaf-ts/harness-projects`) are always added on top of `plugins.enabled`, so `PLUGINS__ENABLED__N` entries only add plugins
  * and `PLUGINS__DISABLED__N` is the only way to turn a default off. An explicit
  * `enabledPlugins` boot option replaces defaults and environment alike. `LOCKED_PLUGINS` stay on whatever
  * these lists say.
@@ -301,6 +302,7 @@ export const DEFAULT_ENABLED_PLUGINS: readonly string[] = [
   "@decaf-ts/harness-side-panel",
   "@decaf-ts/harness-agents",
   "@decaf-ts/harness-board",
+  "@decaf-ts/harness-projects",
 ];
 
 /**

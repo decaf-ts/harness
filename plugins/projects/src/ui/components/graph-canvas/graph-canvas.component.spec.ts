@@ -1,9 +1,13 @@
 import { ElementRef, isSignal, signal } from '@angular/core';
 import type { WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
 import { Subject, of, throwError } from 'rxjs';
+import { vi } from 'vitest';
 
 import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
+import { HARNESS_PAGE_UPDATES } from '@decaf-ts/harness-core/ui/common';
+import { BOARD_UPDATES } from '@decaf-ts/harness/shared';
 import { GraphCanvas } from './graph-canvas.component';
 import type { TaskGraphView } from '@decaf-ts/harness-core/ui/common';
 import { TASK_PRIORITIES, TASK_STATUSES } from '@decaf-ts/harness-core/ui/common';
@@ -16,6 +20,7 @@ import {
   normalizeText,
 } from '@harness/testing/harness-ui-testing';
 import { graphView } from '@harness/testing/harness-fixtures';
+import { graphToMermaid } from '../../helpers/export';
 import type { IHarnessGraphCanvasTheme } from './theme';
 import { harnessGraphCanvasTheme } from './theme';
 
@@ -88,6 +93,23 @@ const ALL_GRAPH: TaskGraphView = graphView({
   order: ['n1', 'n2', 'n3', 'n4', 'n5', 'n6', 'n7'],
 });
 
+const CRITICAL_GRAPH: TaskGraphView = graphView({
+  nodes: [
+    { id: 'a', title: 'Alpha', status: 'done' },
+    { id: 'b', title: 'Beta', status: 'todo', openNeeds: [], ready: true, agentProfileId: 'ag-1' },
+    { id: 'c', title: 'Gamma', status: 'todo', openNeeds: ['Beta'], ready: false },
+    { id: 'd', title: 'Delta', status: 'blocked', openNeeds: ['Beta'] },
+    { id: 'e', title: 'Epsilon', status: 'todo' },
+  ],
+  edges: [
+    { id: 'e1', from: 'b', to: 'a', kind: 'depends' },
+    { id: 'e2', from: 'c', to: 'b', kind: 'depends' },
+    { id: 'e3', from: 'c', to: 'd', kind: 'depends' },
+  ],
+  order: ['a', 'b', 'c', 'd', 'e'],
+  critical: ['a', 'b', 'c'],
+});
+
 /** Node id holding each task status in {@link ALL_GRAPH}. */
 const STATUS_NODE: Record<(typeof TASK_STATUSES)[number], string> = {
   backlog: 'n1',
@@ -115,8 +137,10 @@ function mediaProvider(): { provide: unknown; useValue: unknown } {
     provide: NgxMediaService,
     useValue: {
       isDarkModeSignal: mediaDark,
-      toggleClass: (host: ElementRef<HTMLElement>, name: string, enabled: boolean) =>
-        host.nativeElement.classList.toggle(name, enabled),
+      toggleClass: (host: ElementRef<HTMLElement> | HTMLElement, name: string, enabled: boolean) => {
+        const element = host instanceof ElementRef ? host.nativeElement : (host as HTMLElement | undefined);
+        element?.classList?.toggle(name, enabled);
+      },
     },
   };
 }
@@ -242,12 +266,30 @@ const INSPECTOR_SLOTS: ScalarSlot[] = [
 
 describe('GraphCanvas', () => {
   let api: ReturnType<typeof createFakeHarnessApi>;
+  let observers: { name: string; id: string; changed: (data?: unknown) => void }[];
 
   beforeEach(() => {
     api = createFakeHarnessApi();
+    observers = [];
     TestBed.configureTestingModule({
       imports: [GraphCanvas],
-      providers: [...harnessTestProviders(api), mediaProvider()],
+      providers: [
+        provideRouter([]),
+        ...harnessTestProviders(api),
+        mediaProvider(),
+        {
+          provide: HARNESS_PAGE_UPDATES,
+          useValue: {
+            observe: (name: string, id: string, changed: (data?: unknown) => void) => {
+              const entry = { name, id, changed };
+              observers.push(entry);
+              return () => {
+                observers = observers.filter((other) => other !== entry);
+              };
+            },
+          },
+        },
+      ],
     });
   });
 
@@ -617,6 +659,276 @@ describe('GraphCanvas', () => {
     expect(fixture.componentInstance.announcement()).toContain('harness.graph.announce.movedUp');
   });
 
+  it('run now only on a ready node, else it says what it waits for', async () => {
+    const fixture = mount({ graph: CRITICAL_GRAPH, actions: true });
+    const ran: string[] = [];
+    const opened: string[] = [];
+    fixture.componentInstance.runNow.subscribe((id) => ran.push(id));
+    fixture.componentInstance.openTask.subscribe((id) => opened.push(id));
+
+    expect(byTestId(fixture, 'graph-canvas-actions')).toBeNull();
+    click(node(fixture, 'b'));
+    fixture.detectChanges();
+    const run = innerButton(fixture, 'graph-canvas-run') as HTMLButtonElement;
+    expect(run.disabled).toBe(false);
+    expect(byTestId(fixture, 'graph-canvas-reason')).toBeNull();
+
+    run.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(api.startTask).toHaveBeenCalledWith('b');
+    expect(ran).toEqual(['b']);
+
+    (innerButton(fixture, 'graph-canvas-open') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(opened).toEqual(['b']);
+
+    click(node(fixture, 'c'));
+    fixture.detectChanges();
+    expect((innerButton(fixture, 'graph-canvas-run') as HTMLButtonElement).disabled).toBe(true);
+    expect(normalizeText(byTestId(fixture, 'graph-canvas-reason')?.textContent)).toBe(
+      'harness.projects.graph.waits names=Beta'
+    );
+
+    click(node(fixture, 'e'));
+    fixture.detectChanges();
+    expect((innerButton(fixture, 'graph-canvas-run') as HTMLButtonElement).disabled).toBe(true);
+    expect(normalizeText(byTestId(fixture, 'graph-canvas-reason')?.textContent)).toBe(
+      'harness.projects.graph.noAgent'
+    );
+  });
+
+  it('filters the nodes and keeps only the edges between them', () => {
+    const blocked = mount({ graph: CRITICAL_GRAPH, filter: 'blocked' });
+    expect(nodeIds(blocked)).toEqual(['c', 'd']);
+    expect(edgePaths(blocked)).toHaveLength(1);
+
+    const ready = mount({ graph: CRITICAL_GRAPH, filter: 'ready' });
+    expect(nodeIds(ready)).toEqual(['b']);
+
+    const done = mount({ graph: CRITICAL_GRAPH, filter: 'done' });
+    expect(nodeIds(done)).toEqual(['a']);
+    expect(edgePaths(done)).toHaveLength(0);
+
+    const all = mount({ graph: CRITICAL_GRAPH, filter: 'all' });
+    expect([...nodeIds(all)].sort()).toEqual(['a', 'b', 'c', 'd', 'e']);
+  });
+
+  it('marks the critical path on its nodes, its edges and the legend', () => {
+    const fixture = mount({ graph: CRITICAL_GRAPH });
+
+    expect(node(fixture, 'a').getAttribute('data-critical')).toBe('true');
+    expect(node(fixture, 'b').getAttribute('data-critical')).toBe('true');
+    expect(node(fixture, 'c').getAttribute('data-critical')).toBe('true');
+    expect(node(fixture, 'd').getAttribute('data-critical')).toBeNull();
+    const box = node(fixture, 'a').querySelector('rect[rx="10"]');
+    expectTokens(box, harnessGraphCanvasTheme.nodeCritical, 'nodeCritical');
+
+    const edges = edgePaths(fixture);
+    expect(edges.map((edge) => edge.getAttribute('data-critical'))).toEqual(['true', 'true', null]);
+    expectTokens(edges[0], harnessGraphCanvasTheme.edgeCritical, 'edgeCritical');
+
+    const legend = byTestId(fixture, 'graph-canvas-legend') as HTMLElement;
+    expect(normalizeText(legend.textContent)).toContain('harness.projects.graph.critical');
+    const line = legend.querySelector('[data-slot="legend-line-critical"]');
+    expectTokens(line, harnessGraphCanvasTheme.legendLineCritical, 'legendLineCritical');
+
+    const plain = mount({ graph: DIRECTED_GRAPH });
+    expect((byTestId(plain, 'graph-canvas-legend') as HTMLElement).textContent).not.toContain(
+      'harness.projects.graph.critical'
+    );
+    expect(harnessRoot(plain).querySelector('[data-critical]')).toBeNull();
+  });
+
+  it('with no new input nothing changed', () => {
+    const fixture = mount({ graph: DIRECTED_GRAPH, height: 360 });
+    expect(fixture.componentInstance.asView()).toBe(false);
+    expect(api.graph).not.toHaveBeenCalled();
+    expect(byTestId(fixture, 'graph-filter')).toBeNull();
+    expect(byTestId(fixture, 'graph-export')).toBeNull();
+    expect(byTestId(fixture, 'graph-replan')).toBeNull();
+    expect((byTestId(fixture, 'graph-canvas-viewport') as HTMLElement).style.height).toBe('360px');
+
+    click(node(fixture, 'a'));
+    fixture.detectChanges();
+    expect(byTestId(fixture, 'graph-canvas-inspector')).not.toBeNull();
+    expect(byTestId(fixture, 'graph-canvas-actions')).toBeNull();
+    expect(byTestId(fixture, 'graph-canvas-reason')).toBeNull();
+  });
+
+  it('the view has the parts of its map in order', async () => {
+    api.graph.mockReturnValue(of(CRITICAL_GRAPH));
+    const fixture = mount({ workspaceId: 'ws-1', sessionId: 's-1' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const root = harnessRoot(fixture);
+    const parts = [
+      'graph-filter',
+      'graph-export',
+      'graph-replan',
+      'graph-canvas-legend',
+      'graph-canvas-inspector',
+      'graph-canvas-open',
+      'graph-canvas-run',
+    ];
+    const seen = (): string[] =>
+      Array.from(root.querySelectorAll('[data-testid]'))
+        .map((element) => element.getAttribute('data-testid') ?? '')
+        .filter((id) => parts.includes(id));
+
+    expect(fixture.componentInstance.asView()).toBe(true);
+    expect((byTestId(fixture, 'graph-canvas-viewport') as HTMLElement).style.height).toBe('520px');
+    expect(seen()).toEqual(['graph-filter', 'graph-export', 'graph-replan', 'graph-canvas-legend']);
+
+    click(node(fixture, 'b'));
+    fixture.detectChanges();
+    expect(seen()).toEqual([
+      'graph-filter',
+      'graph-export',
+      'graph-replan',
+      'graph-canvas-legend',
+      'graph-canvas-inspector',
+      'graph-canvas-open',
+      'graph-canvas-run',
+    ]);
+    const inspector = byTestId(fixture, 'graph-canvas-inspector') as HTMLElement;
+    expect(normalizeText(inspector.textContent)).toContain('harness.projects.graph.agent');
+    expect(byTestId(fixture, 'graph-canvas-agent')?.textContent?.trim()).toBe('ag-1');
+  });
+
+  it('filters the view from its select', async () => {
+    api.graph.mockReturnValue(of(CRITICAL_GRAPH));
+    const fixture = mount({ workspaceId: 'ws-1', sessionId: 's-1' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const select = byTestId(fixture, 'graph-filter') as HTMLElement;
+    select.querySelector<HTMLElement>('[role="combobox"]')?.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const option = Array.from(document.querySelectorAll<HTMLElement>('[role="option"]')).find(
+      (item) => item.textContent?.trim() === 'harness.projects.graph.blocked'
+    );
+    expect(option, 'blocked option').toBeTruthy();
+    option?.click();
+    fixture.detectChanges();
+    expect(nodeIds(fixture)).toEqual(['c', 'd']);
+  });
+
+  it('starts a node from the view', async () => {
+    api.graph.mockReturnValue(of(CRITICAL_GRAPH));
+    const fixture = mount({ workspaceId: 'ws-1', sessionId: 's-1' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const ran: string[] = [];
+    const opened: string[] = [];
+    fixture.componentInstance.runNow.subscribe((id) => ran.push(id));
+    fixture.componentInstance.openTask.subscribe((id) => opened.push(id));
+
+    click(node(fixture, 'b'));
+    fixture.detectChanges();
+    (innerButton(fixture, 'graph-canvas-run') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(api.startTask).toHaveBeenCalledWith('b');
+    expect(ran).toEqual(['b']);
+    expect(api.graph).toHaveBeenCalledTimes(2);
+
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    (innerButton(fixture, 'graph-canvas-open') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(opened).toEqual(['b']);
+    expect(navigate).toHaveBeenCalledWith([], {
+      queryParams: { task: 'b', view: null },
+      queryParamsHandling: 'merge',
+    });
+  });
+
+  it('a wide agent asks for the PIN', async () => {
+    api.graph.mockReturnValue(of(CRITICAL_GRAPH));
+    api.startTask.mockReturnValue(throwError(() => ({ status: 401, error: 'needs pin' })));
+    api.approvalAccess.mockReturnValue(of({ secret: 'pin', pinLength: 4 }));
+    const fixture = mount({ workspaceId: 'ws-1', sessionId: 's-1' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    click(node(fixture, 'b'));
+    fixture.detectChanges();
+    (innerButton(fixture, 'graph-canvas-run') as HTMLButtonElement).click();
+    await vi.waitFor(async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(harnessRoot(fixture).querySelector('[data-testid="graph-approval"]')).not.toBeNull();
+    });
+  });
+
+  it('reads nothing but its own graph', async () => {
+    api.graph.mockReturnValue(of(CRITICAL_GRAPH));
+    const fixture = mount({ workspaceId: 'ws-1', sessionId: 's-1', projectId: 'proj-9' });
+    await vi.waitFor(() => expect(api.graph).toHaveBeenCalledTimes(1));
+    expect(api.graph).toHaveBeenCalledWith(null, 'ws-1', 's-1');
+    expect(api.board).not.toHaveBeenCalled();
+    expect(api.tasks).not.toHaveBeenCalled();
+    expect(api.agents).toHaveBeenCalledTimes(1);
+    const watched = observers.find((entry) => entry.name === BOARD_UPDATES && entry.id === 'all');
+    expect(watched, 'the view follows the board updates').toBeTruthy();
+    watched?.changed();
+    await vi.waitFor(() => expect(api.graph).toHaveBeenCalledTimes(2));
+    expect(api.graph).toHaveBeenLastCalledWith(null, 'ws-1', 's-1');
+
+    api.graph.mockClear();
+    fixture.componentRef.setInput('sessionId', undefined);
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(api.graph).toHaveBeenCalledTimes(1));
+    expect(api.graph).toHaveBeenCalledWith(null, 'ws-1', null);
+  });
+
+  it('exports a title with quotes', async () => {
+    const quoted = graphView({
+      nodes: [{ id: 'q', title: 'Say "hi" <now> #1 `x`\nline', status: 'todo' }],
+      edges: [],
+      order: ['q'],
+    });
+    api.graph.mockReturnValue(of(quoted));
+    const created: Blob[] = [];
+    const downloads: string[] = [];
+    const createUrl = vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => {
+      created.push(blob as Blob);
+      return 'blob:graph';
+    });
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+    const clickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(function (this: HTMLAnchorElement) {
+        downloads.push(this.download);
+      });
+    try {
+      const fixture = mount({ workspaceId: 'ws-1', sessionId: 's-1' });
+      await fixture.whenStable();
+      fixture.detectChanges();
+      (innerButton(fixture, 'graph-export') as HTMLButtonElement).click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      const item = byTestId(fixture, 'graph-export-menu-mermaid') as HTMLElement;
+      expect(item, 'Mermaid row').toBeTruthy();
+      (item.querySelector<HTMLElement>('button, ion-item, a, li') ?? item).click();
+      fixture.detectChanges();
+      await vi.waitFor(() => expect(downloads).toHaveLength(1));
+      expect(downloads[0]).toMatch(/^harness-graph-.*\.mmd$/);
+      expect(created).toHaveLength(1);
+      const text = await new Promise<string>((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.readAsText(created[0]);
+      });
+      expect(text).toContain(graphToMermaid(quoted));
+      expect(graphToMermaid(quoted)).toContain('t0["Say #quot;hi#quot; #lt;now#gt; #35;1 #96;x#96; line"]');
+    } finally {
+      createUrl.mockRestore();
+      clickSpy.mockRestore();
+    }
+  });
+
   it('renders every theme slot and record entry through the DOM from the theme constant', () => {
     const asserted = new Set<string>();
     const check = (fixture: ComponentFixture<GraphCanvas>, slot: ScalarSlot): void => {
@@ -661,10 +973,24 @@ describe('GraphCanvas', () => {
     const cycled = mount();
     check(cycled, 'banner');
 
+    const critical = mount({ graph: CRITICAL_GRAPH, actions: true });
+    check(critical, 'edgeCritical');
+    check(critical, 'nodeCritical');
+    check(critical, 'legendLineCritical');
+    click(node(critical, 'b'));
+    critical.detectChanges();
+    check(critical, 'inspectorActions');
+
+    api.graph.mockReturnValue(of(CRITICAL_GRAPH));
+    const viewFixture = mount({ workspaceId: 'ws-1', sessionId: 's-1' });
+    check(viewFixture, 'viewBar');
+    check(viewFixture, 'filterSelect');
+    check(viewFixture, 'viewActions');
+
     const scalarSlots = (Object.keys(harnessGraphCanvasTheme) as (keyof IHarnessGraphCanvasTheme)[]).filter(
       (key): key is ScalarSlot => key !== 'nodeBox' && key !== 'priorityAccent'
     );
-    expect(scalarSlots).toHaveLength(47);
+    expect(scalarSlots).toHaveLength(54);
     expect(asserted).toEqual(new Set(scalarSlots));
   });
 

@@ -1,8 +1,27 @@
 # orchestration
 
 `DcfHarnessBoardViewsComponent` (`ngx-decaf-harness-board-views`): the views of the orchestration
-page. In this slice there is one view, the board (`ngx-decaf-harness-board-page`), and with one view
-the strip of tabs is not drawn; with more views the views are drawn with `ngx-decaf-tab`.
+page. The board (`ngx-decaf-harness-board-page`) is always first (id `board`); other plugins add a
+view to the slot `orchestration.view` (`plugins/board/src/ui/slots.ts` with
+`views.registry.ts`), ordered by `panel.order`. With only the board the strip of tabs is not drawn;
+with more views they are drawn with `ngx-decaf-tab`.
+
+## The slot `orchestration.view`
+
+- A plugin declares a class with `@panel({ id, pluginId, slot: "orchestration.view", title, order,
+  component })` in its `src/ui/panels.ts` and lists it in `panels` of its plugin class
+  (example: `plugins/projects/src/ui/panels.ts`, id `projects.orchestration-graph`, title
+  `harness.projects.graph.view`, order 20, component `GraphCanvas`). While the plugin is off the
+  board gets no injector and the tab is not there.
+- The chosen view is `?view=<id of the panel>` in the address, keeping the other parameters; a tab
+  click merges that parameter in (the board clears it with `view: null`). None, or an id that is
+  not registered, draws the board.
+- The view is loaded the first time it is opened; while it loads the board shows a spinner and a
+  failed load shows an alert with Retry.
+- Every view of this slot receives the same inputs the board gets:
+  `[ngComponentOutletInputs]="{ workspaceId, sessionId }"` (`sessionId` is `null` unless the
+  conversation has `orchestration`). **A view must declare the two inputs `workspaceId` and
+  `sessionId`, or Angular throws** when the view is created.
 
 ## Behaviour
 
@@ -25,8 +44,10 @@ the strip of tabs is not drawn; with more views the views are drawn with `ngx-de
 - The conversation of the address is passed as `[sessionId]` to the board only when that
   conversation has `orchestration` in `HARNESS_WORKSPACE_PAGE.sessions()`; an ordinary conversation
   passes `null` and the board falls back to the workspace scope.
-- Switching `[task]` (a new `task` in the address) puts the view back on the board tab;
-  staying in the same task does not change the active view.
+- Switching `[task]` (a new `task` in the address) puts the view back on the board tab (clearing
+  `view` in the address when another view was shown); staying in the same task does not change the
+  active view. The drawer is drawn only by the board, so "Open the task" of the graph navigates to
+  `?task=<id>&view=`.
 - The bar of the orchestration page (`OrchestrationTeamModel`, `right`) draws the waiting
   count button: `DcfHarnessBoardOrchestrationService.waitingTasks` holds the open tasks of the
   scope that wait on the person (a question with `waiting.messageId` first, then the others),

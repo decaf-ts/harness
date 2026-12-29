@@ -17,6 +17,12 @@ data stays queryable even when the plugin is disabled.
   associated with each project.
 - **Settings section** — a Projects section for project defaults and
   configuration.
+- **View Graph** — on the orchestration page, through the slot `orchestration.view`
+  (panel `projects.orchestration-graph`, id in the address `?view=projects.orchestration-graph`):
+  the task graph with what each task waits for, the critical path, cost of a task and of its
+  branch, filters (all, blocked, ready, done), Mermaid/JSON export, "Run now" on a ready task and
+  the window "Plan again" (preview the difference, then apply). The plugin is on by default
+  (`DEFAULT_ENABLED_PLUGINS`); turned off, the tab is not there.
 
 The live `GET /plugins/:id/detail` catalogue lists the exact contribution ids
 this package registers at runtime; this README covers intent and usage.

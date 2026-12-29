@@ -33,6 +33,10 @@ import type { TaskPriority, TaskStatus } from '@decaf-ts/harness-core/ui/common'
  * @property {string} legendItem - One legend entry.
  * @property {string} legendLine - Solid legend line of a `decomposes` edge.
  * @property {string} legendLineDashed - Dashed legend line of a `depends` edge.
+ * @property {string} legendLineCritical - Solid brand legend line of the critical path.
+ * @property {string} viewBar - Row over the canvas of the graph view: the filter and the view actions.
+ * @property {string} filterSelect - Width of the filter select.
+ * @property {string} viewActions - End of the view bar holding Export and Plan again, at the right.
  * @property {string} zoom - Zoom button group.
  * @property {string} zoomButton - Zoom step button, repeating the button surface.
  * @property {string} zoomValue - Zoom reset button showing the current percentage.
@@ -44,11 +48,13 @@ import type { TaskPriority, TaskStatus } from '@decaf-ts/harness-core/ui/common'
  * @property {string} viewport - Focusable scrollable canvas viewport.
  * @property {string} svg - Graph SVG surface.
  * @property {string} edge - Directed edge line.
+ * @property {string} edgeCritical - Directed edge of the critical path.
  * @property {string} arrow - Arrowhead path of the edge marker.
  * @property {string} node - Node group interaction cursor.
  * @property {string} nodeAccent - Priority accent bar of a node without a priority.
  * @property {string} nodeFocused - Node box in the focused state.
  * @property {string} nodePicked - Node box in the picked state.
+ * @property {string} nodeCritical - Node box of the critical path, neither picked nor focused.
  * @property {string} nodeTitle - Node title text, never below the 13 px floor.
  * @property {string} nodeStatus - Node status text.
  * @property {string} inspector - Inspector panel surface.
@@ -65,6 +71,7 @@ import type { TaskPriority, TaskStatus } from '@decaf-ts/harness-core/ui/common'
  * @property {string} inspectorListItem - One relation list entry.
  * @property {string} inspectorLink - Relation link button focusing the related node.
  * @property {string} inspectorState - Relation status label.
+ * @property {string} inspectorActions - Row of the inspector actions (Open the task, Run now), at the right.
  * @property {string} inspectorId - Trailing node id.
  * @property {string} state - Loading and empty state paragraph.
  * @interface IHarnessGraphCanvasTheme
@@ -84,6 +91,10 @@ export interface IHarnessGraphCanvasTheme {
   readonly legendItem: string;
   readonly legendLine: string;
   readonly legendLineDashed: string;
+  readonly legendLineCritical: string;
+  readonly viewBar: string;
+  readonly filterSelect: string;
+  readonly viewActions: string;
   readonly zoom: string;
   readonly zoomButton: string;
   readonly zoomValue: string;
@@ -95,11 +106,13 @@ export interface IHarnessGraphCanvasTheme {
   readonly viewport: string;
   readonly svg: string;
   readonly edge: string;
+  readonly edgeCritical: string;
   readonly arrow: string;
   readonly node: string;
   readonly nodeAccent: string;
   readonly nodeFocused: string;
   readonly nodePicked: string;
+  readonly nodeCritical: string;
   readonly nodeTitle: string;
   readonly nodeStatus: string;
   readonly inspector: string;
@@ -116,6 +129,7 @@ export interface IHarnessGraphCanvasTheme {
   readonly inspectorListItem: string;
   readonly inspectorLink: string;
   readonly inspectorState: string;
+  readonly inspectorActions: string;
   readonly inspectorId: string;
   readonly state: string;
   readonly nodeBox: Readonly<Record<TaskStatus, string>>;
@@ -153,6 +167,11 @@ export const harnessGraphCanvasTheme = {
     'inline-block h-0 w-7 border-t-2 border-solid border-gray-400 dark:border-gray-500',
   legendLineDashed:
     'inline-block h-0 w-7 border-t-2 border-dashed border-gray-400 dark:border-gray-500',
+  legendLineCritical:
+    'inline-block h-0 w-7 border-t-2 border-solid border-primary-500 dark:border-primary-400',
+  viewBar: 'flex flex-wrap items-center gap-2',
+  filterSelect: 'w-40',
+  viewActions: 'ms-auto flex flex-wrap justify-end gap-2',
   zoom: 'inline-flex items-center gap-1',
   zoomButton:
     'inline-flex min-h-9 min-w-9 cursor-pointer items-center justify-center rounded-[10px] border border-gray-200 bg-white px-2 text-gray-900 transition-colors hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:bg-white/[0.03] dark:text-white dark:hover:bg-white/[0.06] dark:focus-visible:outline-primary-400',
@@ -170,6 +189,7 @@ export const harnessGraphCanvasTheme = {
     'flex overflow-auto rounded-[10px] border border-gray-200 bg-white scroll-p-2 focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-primary-500 dark:border-gray-700 dark:bg-white/[0.03] dark:focus-visible:outline-primary-400',
   svg: 'm-auto block flex-none',
   edge: 'fill-none stroke-2 stroke-gray-400 dark:stroke-gray-500',
+  edgeCritical: 'fill-none stroke-[2.5] stroke-primary-500 dark:stroke-primary-400',
   arrow: 'stroke-none fill-gray-500 dark:fill-gray-400',
   node: 'cursor-pointer outline-none',
   nodeAccent: 'fill-transparent',
@@ -177,6 +197,8 @@ export const harnessGraphCanvasTheme = {
     'fill-white stroke-[2.5] stroke-primary-500 transition-colors dark:fill-white/[0.03] dark:stroke-primary-400',
   nodePicked:
     'fill-primary-50 stroke-[1.5] stroke-primary-500 transition-colors dark:fill-primary-500/10 dark:stroke-primary-400',
+  nodeCritical:
+    'fill-white stroke-[2.5] stroke-primary-500 dark:fill-white/[0.03] dark:stroke-primary-400',
   nodeTitle: 'fill-gray-900 text-[length:calc(var(--dcf-font-size)*13/14)] font-semibold dark:fill-white',
   nodeStatus: 'fill-gray-500 text-[length:calc(var(--dcf-font-size)*11/14)] dark:fill-gray-400',
   inspector:
@@ -199,6 +221,7 @@ export const harnessGraphCanvasTheme = {
   inspectorLink:
     'cursor-pointer border-0 bg-transparent p-0 text-left text-[length:calc(var(--dcf-font-size)*13.12/14)] text-primary-600 hover:underline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-primary-400 dark:focus-visible:outline-primary-400',
   inspectorState: 'flex-none text-[length:calc(var(--dcf-font-size)*11.2/14)] text-gray-500 dark:text-gray-400',
+  inspectorActions: 'flex flex-wrap justify-end gap-2',
   inspectorId:
     'mt-auto font-mono text-[length:calc(var(--dcf-font-size)*10.88/14)] break-all text-gray-500 dark:text-gray-400',
   state: 'm-0 p-4 text-center opacity-90',

@@ -20,6 +20,7 @@ import {
   inject,
   input,
   model,
+  output,
   signal,
   untracked,
   viewChild,
@@ -28,17 +29,31 @@ import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { TranslateService } from "@ngx-translate/core";
 import {
   AngularEngineKeys,
+  DcfAlertComponent,
   DcfButtonComponent,
+  DcfLabelComponent,
+  DcfSelectComponent,
+  DcfSpinnerComponent,
   DcfTranslatePipe,
   Dynamic,
   NgxMediaService,
   generateRandomValue,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
-import { HarnessUiApi } from "@decaf-ts/harness-core/ui/common";
-import { harnessErrorMessage } from "@decaf-ts/harness-core/ui/common";
-import { layoutGraph, subtreeOf, type GraphLayoutNode } from "@decaf-ts/harness-core/ui";
-import type { CycleReport, TaskGraphView } from "@decaf-ts/harness-core/ui/common";
+import { DcfHarnessApprovalQuestionComponent } from "@decaf-ts/harness-core/ui";
+import { HarnessUiApi, harnessErrorMessage } from "@decaf-ts/harness-core/ui/common";
+import { DcfHarnessMenuComponent, type IHarnessMenuItem } from "@decaf-ts/harness-core/ui/menu";
+import { layoutGraph, subtreeOf, type GraphLayoutEdge, type GraphLayoutNode } from "@decaf-ts/harness-core/ui";
+import type {
+  CycleReport,
+  TaskCostLine,
+  TaskGraphNode,
+  TaskGraphView,
+  TaskStatus,
+} from "@decaf-ts/harness-core/ui/common";
+import { downloadGraph } from "../../helpers/export";
+import { DcfHarnessProjectsOrchestrationGraphService } from "../../services/orchestration-graph.service";
+import { DcfHarnessProjectsReplanComponent } from "../replan/replan.component";
 import type { IHarnessGraphCanvasTheme } from "./theme";
 import { harnessGraphCanvasTheme } from "./theme";
 
@@ -47,6 +62,10 @@ const MAX_ZOOM = 2.5;
 const ZOOM_STEP = 0.25;
 const MAX_AUTO_SCALE = 1.5;
 const MAX_SCALE = 3;
+const VIEW_HEIGHT = 520;
+const ENDED: ReadonlySet<TaskStatus> = new Set<TaskStatus>(["done", "cancelled"]);
+const FILTERS = ["all", "blocked", "ready", "done"] as const;
+type GraphFilter = (typeof FILTERS)[number];
 
 /**
  * @description Task-graph canvas (`ngx-decaf-harness-graph-canvas`).
@@ -74,7 +93,20 @@ const MAX_SCALE = 3;
   selector: "ngx-decaf-harness-graph-canvas",
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, DcfButtonComponent, DcfTranslatePipe, NgStyle],
+  imports: [
+    CommonModule,
+    DcfAlertComponent,
+    DcfButtonComponent,
+    DcfHarnessApprovalQuestionComponent,
+    DcfHarnessMenuComponent,
+    DcfHarnessProjectsReplanComponent,
+    DcfLabelComponent,
+    DcfSelectComponent,
+    DcfSpinnerComponent,
+    DcfTranslatePipe,
+    NgStyle,
+  ],
+  providers: [DcfHarnessProjectsOrchestrationGraphService],
   templateUrl: "./graph-canvas.component.html",
   styleUrl: "./graph-canvas.component.scss",
 })
@@ -88,6 +120,8 @@ export class GraphCanvas implements IDecafComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
   private readonly viewportRef = viewChild<ElementRef<HTMLElement>>("viewport");
+  /** Data and actions of the view; idle until the canvas is a view. */
+  protected readonly viewData = inject(DcfHarnessProjectsOrchestrationGraphService);
 
   /** Caller-provided classes joined to the root slot. */
   readonly className = input("");
@@ -129,6 +163,23 @@ export class GraphCanvas implements IDecafComponent {
   readonly height = input(420);
   /** Select the first laid-out node on load so the inspector opens immediately. */
   readonly autoSelect = input(false);
+  /** Given by the slot `orchestration.view`. With one that is not `undefined` the canvas is the view: it reads that graph and draws its two lines. */
+  readonly workspaceId = input<string | null | undefined>(undefined);
+  /** Conversation of the orchestration, or none for the workspace graph. */
+  readonly sessionId = input<string | null | undefined>(undefined);
+  /** Which nodes stay in the drawing. */
+  readonly filter = input<GraphFilter>("all");
+  /** Whether the inspector ends with the task actions (Open the task, Run now). */
+  readonly actions = input(false);
+  /** Name of each agent by its id. */
+  readonly agentNames = input<Readonly<Record<string, string>>>({});
+  /** Emitted with the id of the task to run now. */
+  readonly runNow = output<string>();
+  /** Emitted with the id of the task to open. */
+  readonly openTask = output<string>();
+
+  /** Whether the canvas is the view of the slot `orchestration.view`. */
+  readonly asView = computed(() => this.workspaceId() !== undefined);
 
   readonly view = signal<TaskGraphView | null>(null);
   readonly loading = signal(false);
@@ -141,15 +192,87 @@ export class GraphCanvas implements IDecafComponent {
   readonly zoom = signal(1);
   readonly helpOpen = signal(false);
   readonly viewportWidth = signal(0);
+  /** Filter of the view, kept here; the `filter` input only gives its first value. */
+  readonly viewFilter = signal<GraphFilter>(this.filter());
+  /** Whether the export menu is open. */
+  readonly exportOpen = signal(false);
 
   readonly effectiveView = computed<TaskGraphView | null>(() => {
-    const source = this.graph() ?? this.view();
+    const source = this.asView() ? this.viewData.view() : this.graph() ?? this.view();
     if (!source) return null;
     return subtreeOf(source, this.rootTaskId());
   });
 
-  readonly layout = computed(() => {
+  /** The filter in force: the view's own signal, else the input. */
+  readonly activeFilter = computed<GraphFilter>(() =>
+    this.asView() ? this.viewFilter() : this.filter()
+  );
+
+  /** The graph after the filter: only its nodes and the edges between them. */
+  readonly filteredView = computed<TaskGraphView | null>(() => {
     const view = this.effectiveView();
+    if (!view) return null;
+    const filter = this.activeFilter();
+    if (filter === "all") return view;
+    const keep = (node: TaskGraphNode): boolean => {
+      if (filter === "blocked") {
+        return node.status === "blocked" || (!ENDED.has(node.status) && (node.openNeeds?.length ?? 0) > 0);
+      }
+      if (filter === "ready") return node.ready === true;
+      return node.status === "done";
+    };
+    const nodes = view.nodes.filter(keep);
+    const ids = new Set(nodes.map((node) => node.id));
+    return {
+      ...view,
+      nodes,
+      edges: view.edges.filter((edge) => ids.has(edge.from) && ids.has(edge.to)),
+      order: view.order.filter((id) => ids.has(id)),
+      ...(view.critical ? { critical: view.critical.filter((id) => ids.has(id)) } : {}),
+    };
+  });
+
+  /** Node of `effectiveView` that is picked, with the fields the layout does not carry. */
+  readonly pickedSource = computed<TaskGraphNode | null>(() => {
+    const id = this.pickedId();
+    return id ? (this.effectiveView()?.nodes.find((node) => node.id === id) ?? null) : null;
+  });
+
+  /** Ids of the critical path among the drawn nodes. */
+  readonly criticalIds = computed<ReadonlySet<string>>(
+    () => new Set(this.filteredView()?.critical ?? [])
+  );
+
+  /** Whether the legend shows the line of the critical path. */
+  protected readonly hasCritical = computed(() => (this.filteredView()?.critical?.length ?? 0) > 0);
+
+  /** Height of the scrollable viewport: fixed in the view, the input otherwise. */
+  protected readonly effectiveHeight = computed(() => (this.asView() ? VIEW_HEIGHT : this.height()));
+  /** Whether the inspector ends with the actions: always in the view. */
+  protected readonly effectiveActions = computed(() => this.asView() || this.actions());
+  /** Name of each agent by its id: the profiles in the view, the input otherwise. */
+  protected readonly resolvedAgentNames = computed<Readonly<Record<string, string>>>(() =>
+    this.asView() ? this.viewData.agentNames() : this.agentNames()
+  );
+  /** Whether the graph is loading. */
+  protected readonly effectiveLoading = computed(() =>
+    this.asView() ? this.viewData.loading() : this.loading()
+  );
+  /** Failure of the reading or of an action, as text for the alert. */
+  protected readonly alertError = computed<string | null>(() =>
+    this.asView() ? this.viewData.error() : (this.error() ?? this.viewData.error())
+  );
+  /** Text of the empty state: no task at all, or no task with the filter. */
+  protected readonly emptyKey = computed(() =>
+    this.asView()
+      ? (this.effectiveView()?.nodes.length ?? 0) > 0
+        ? "harness.projects.graph.noResult"
+        : "harness.projects.graph.empty"
+      : "harness.graph.empty"
+  );
+
+  readonly layout = computed(() => {
+    const view = this.filteredView();
     if (!view) return null;
     const order = this.orderOverride();
     return layoutGraph(order ? { ...view, order } : view);
@@ -173,7 +296,7 @@ export class GraphCanvas implements IDecafComponent {
   }>(() => {
     const picked = this.pickedNode();
     const layout = this.layout();
-    const view = this.effectiveView();
+    const view = this.filteredView();
     if (!picked || !layout || !view) {
       return { parent: null, children: [], dependsOn: [], dependents: [] };
     }
@@ -210,7 +333,7 @@ export class GraphCanvas implements IDecafComponent {
     const canvas = this.layout();
     if (!canvas || !canvas.nodes.length) return 1;
     const width = this.viewportWidth();
-    const height = this.height();
+    const height = this.effectiveHeight();
     const fitW = width > 0 ? width / canvas.width : Number.POSITIVE_INFINITY;
     const fitH = height > 0 ? height / canvas.height : Number.POSITIVE_INFINITY;
     const fit = Math.min(fitW, fitH);
@@ -260,6 +383,12 @@ export class GraphCanvas implements IDecafComponent {
       });
     });
     effect(() => {
+      if (this.asView()) {
+        const workspaceId = this.workspaceId();
+        const sessionId = this.sessionId();
+        untracked(() => this.viewData.load(workspaceId, sessionId));
+        return;
+      }
       const supplied = this.graph();
       if (supplied) {
         untracked(() => {
@@ -272,9 +401,18 @@ export class GraphCanvas implements IDecafComponent {
       const projectId = this.projectId();
       untracked(() => this.load(projectId ?? undefined));
     });
+    effect(() => {
+      if (!this.asView()) return;
+      const loaded = this.viewData.view();
+      if (loaded) untracked(() => this.validate(loaded));
+    });
   }
 
   reload(): void {
+    if (this.asView()) {
+      this.viewData.reload();
+      return;
+    }
     if (this.graph()) {
       this.validate(this.graph() ?? undefined);
       return;
@@ -585,6 +723,99 @@ export class GraphCanvas implements IDecafComponent {
 
   private announce(key: string, params: Record<string, string> = {}): void {
     this.announcement.set(this.translate.instant(key, params));
+  }
+
+  /** Options of the filter select of the view. */
+  protected readonly filterOptions = FILTERS.map((value) => ({
+    value,
+    text: `harness.projects.graph.${value}`,
+  }));
+
+  /** Rows of the export menu: Mermaid and JSON, names as they are. */
+  protected readonly exportItems: readonly IHarnessMenuItem[] = [
+    { id: "mermaid", label: "Mermaid", literal: true },
+    { id: "json", label: "JSON", literal: true },
+  ];
+
+  /** Records the filter chosen in the view bar. */
+  protected onFilterChange(event: unknown): void {
+    const value = event && typeof event === "object" && "value" in event
+      ? (event as { value?: unknown }).value
+      : event;
+    this.viewFilter.set(FILTERS.includes(value as GraphFilter) ? (value as GraphFilter) : "all");
+  }
+
+  /** Opens or closes the export menu. */
+  protected toggleExportMenu(): void {
+    this.exportOpen.update((open) => !open);
+  }
+
+  /** Downloads the graph in the format of the chosen row. */
+  protected handleExport(item: IHarnessMenuItem): void {
+    this.exportOpen.set(false);
+    const view = this.effectiveView();
+    if (!view) return;
+    if (item.id === "mermaid") downloadGraph(view, "mermaid");
+    else if (item.id === "json") downloadGraph(view, "json");
+  }
+
+  /** Whether the edge is a need edge between two neighbours of the critical path. */
+  protected isCriticalEdge(edge: GraphLayoutEdge): boolean {
+    if (edge.kind !== "depends") return false;
+    const path = this.filteredView()?.critical ?? [];
+    const from = path.indexOf(edge.from);
+    const to = path.indexOf(edge.to);
+    return from >= 0 && to >= 0 && Math.abs(from - to) === 1;
+  }
+
+  /** Name of the agent of a node, or its id when no name is known. */
+  protected agentLabel(node: TaskGraphNode | null): string {
+    const id = node?.agentProfileId;
+    if (!id) return "";
+    return this.resolvedAgentNames()[id] ?? id;
+  }
+
+  /** Text of a cost line; an unknown price never reads as whole. */
+  protected costText(line: TaskCostLine | undefined): string {
+    if (!line) return "";
+    const currency = line.currency || "USD";
+    let amount: string;
+    try {
+      amount = new Intl.NumberFormat([], { style: "currency", currency }).format(line.cost);
+    } catch {
+      amount = `${line.cost.toFixed(2)} ${currency}`;
+    }
+    if (line.priceKnown) return amount;
+    const unknown = this.translate.instant("harness.projects.graph.priceUnknown");
+    return line.cost > 0 ? `${amount} ${unknown}` : unknown;
+  }
+
+  /** Text of the reason Run now is off: open needs, no agent, or nothing. */
+  protected reasonText(node: TaskGraphNode | null): string {
+    if (!node) return "";
+    if (node.openNeeds?.length) {
+      return this.translate.instant("harness.projects.graph.waits", {
+        names: node.openNeeds.join(", "),
+      });
+    }
+    if (!node.agentProfileId) return this.translate.instant("harness.projects.graph.noAgent");
+    return "";
+  }
+
+  /** Emits the task to open; the view also opens it in the drawer of the board. */
+  protected handleOpenTask(): void {
+    const id = this.pickedId();
+    if (!id) return;
+    this.openTask.emit(id);
+    if (this.asView()) this.viewData.openTask(id);
+  }
+
+  /** Runs a ready task; the service starts it and asks for approval on a 401. */
+  protected handleRunNow(): void {
+    const id = this.pickedId();
+    if (!id || !this.pickedSource()?.ready) return;
+    this.runNow.emit(id);
+    this.viewData.runNow(id, () => this.reload());
   }
 }
 

@@ -6118,6 +6118,16 @@
     "entry": "projects",
     "file": "plugins/projects/src/ui/components/graph-canvas/graph-canvas.component.ts",
     "inputs": {
+      "actions": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "agentNames": {
+        "type": "Readonly<Record<string, string>>",
+        "default": "{}",
+        "required": false
+      },
       "autoSelect": {
         "type": "boolean",
         "default": "false",
@@ -6131,6 +6141,11 @@
       "enableDarkMode": {
         "type": "boolean",
         "default": "true",
+        "required": false
+      },
+      "filter": {
+        "type": "\"all\" | \"blocked\" | \"ready\" | \"done\"",
+        "default": "\"all\"",
         "required": false
       },
       "graph": {
@@ -6163,9 +6178,19 @@
         "default": "null",
         "required": false
       },
+      "sessionId": {
+        "type": "string | null | undefined",
+        "default": "undefined",
+        "required": false
+      },
       "uid": {
         "type": "string",
         "default": "`dcf-harness-graph-canvas-${generateRandomValue()}`",
+        "required": false
+      },
+      "workspaceId": {
+        "type": "string | null | undefined",
+        "default": "undefined",
         "required": false
       }
     },
@@ -6173,8 +6198,14 @@
       "localeChange": {
         "type": "string"
       },
+      "openTask": {
+        "type": "string"
+      },
       "refreshingChange": {
         "type": "boolean"
+      },
+      "runNow": {
+        "type": "string"
       }
     },
     "internal": true
@@ -7104,6 +7135,86 @@
     },
     "internal": true
   },
+  "ngx-decaf-harness-projects-replan": {
+    "class": "DcfHarnessProjectsReplanComponent",
+    "entry": "projects",
+    "file": "plugins/projects/src/ui/components/replan/replan.component.ts",
+    "inputs": {
+      "agents": {
+        "type": "readonly ReplanAgent[]",
+        "default": "[]",
+        "required": false
+      },
+      "className": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "current": {
+        "type": "readonly PlanTask[]",
+        "default": "[]",
+        "required": false
+      },
+      "enableDarkMode": {
+        "type": "boolean",
+        "default": "true",
+        "required": false
+      },
+      "kept": {
+        "type": "readonly string[]",
+        "default": "[]",
+        "required": false
+      },
+      "locale": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "open": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "refreshing": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "task": {
+        "type": "TaskView | null",
+        "default": "null",
+        "required": false
+      },
+      "theme": {
+        "type": "Partial<IHarnessProjectsReplanTheme>",
+        "default": null,
+        "required": false
+      },
+      "uid": {
+        "type": "string",
+        "default": "`dcf-harness-projects-replan-${generateRandomValue()}`",
+        "required": false
+      }
+    },
+    "outputs": {
+      "appliedEvent": {
+        "type": "void"
+      },
+      "closeEvent": {
+        "type": "void"
+      },
+      "localeChange": {
+        "type": "string"
+      },
+      "openChange": {
+        "type": "boolean"
+      },
+      "refreshingChange": {
+        "type": "boolean"
+      }
+    },
+    "internal": true
+  },
   "ngx-decaf-harness-prompt-eval-page": {
     "class": "HarnessPromptEvalPage",
     "entry": "evals",
@@ -7121,7 +7232,7 @@
       },
       "datasetLabel": {
         "type": "string",
-        "default": "\"—\"",
+        "default": "\"\u2014\"",
         "required": false
       },
       "entryLabel": {
@@ -7136,7 +7247,7 @@
       },
       "gradersLabel": {
         "type": "string",
-        "default": "\"—\"",
+        "default": "\"\u2014\"",
         "required": false
       },
       "modelIds": {

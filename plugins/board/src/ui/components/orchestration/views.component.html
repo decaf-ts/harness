@@ -34,10 +34,44 @@
     ></ngx-decaf-harness-board-page>
   </ng-template>
   @if (views().length > 1) {
-    <ngx-decaf-tab [items]="items()" [(activeIndex)]="activeIndex">
+    <ngx-decaf-tab [items]="items()" [activeIndex]="activeIndex()" (activeIndexChange)="handleViewChange($event)">
       <ng-template let-index="index">
-        @if (views()[index].id === "board") {
+        @let view = views()[index];
+        @if (view.id === 'board') {
           <ng-container *ngTemplateOutlet="boardView"></ng-container>
+        } @else if (view.entry; as entry) {
+          <div [class]="theme.view" [attr.data-view]="view.id">
+            @if (visited().has(view.id)) {
+              @if (componentOf(entry); as type) {
+                <ng-container
+                  [ngComponentOutlet]="type"
+                  [ngComponentOutletEnvironmentInjector]="entry.injector"
+                  [ngComponentOutletInputs]="viewInputs()"
+                />
+              } @else if (componentFailed(entry)) {
+                <ngx-decaf-alert
+                  data-testid="orchestration-view-failed"
+                  color="danger"
+                  message="harness.workspace.rightPanel.loadFailed"
+                  [closable]="false"
+                  [animated]="false"
+                >
+                  <ngx-decaf-button
+                    type="button"
+                    fill="outline"
+                    size="small"
+                    (clickEvent)="retryComponent(entry)"
+                  >
+                    {{ "settings.retry" | translate }}
+                  </ngx-decaf-button>
+                </ngx-decaf-alert>
+              } @else {
+                <div [class]="theme.state">
+                  <ngx-decaf-spinner name="crescent" color="primary" [label]="'main.loading' | translate" />
+                </div>
+              }
+            }
+          </div>
         }
       </ng-template>
     </ngx-decaf-tab>

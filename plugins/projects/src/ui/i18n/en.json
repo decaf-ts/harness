@@ -1,0 +1,44 @@
+{
+  "harness": {
+    "projects": {
+      "graph": {
+        "view": "Graph",
+        "show": "Show",
+        "empty": "No task here yet.",
+        "noResult": "No task with this filter.",
+        "all": "All",
+        "blocked": "Blocked",
+        "ready": "Ready",
+        "done": "Done",
+        "critical": "Critical path",
+        "open": "Open the task",
+        "run": "Run now",
+        "waits": "Waits for {names}",
+        "noAgent": "Choose an agent first.",
+        "agent": "Agent",
+        "cost": "Cost",
+        "treeCost": "Cost of this branch",
+        "priceUnknown": "price not known",
+        "estimate": "Estimate",
+        "minutes": "{n} min",
+        "export": "Export",
+        "replan": "Plan again",
+        "name": "Title",
+        "description": "What has to be done",
+        "needs": "Starts after",
+        "add": "Add task",
+        "remove": "Remove",
+        "kept": "Not changed: they already started",
+        "cancel": "Cancel",
+        "back": "Back",
+        "difference": "See the difference",
+        "apply": "Apply",
+        "added": "Added",
+        "changed": "Changed",
+        "cancelled": "Cancelled",
+        "nothing": "Nothing changes.",
+        "stale": "The tasks changed meanwhile. Look at the difference again."
+      }
+    }
+  }
+}

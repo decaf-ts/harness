@@ -1,4 +1,4 @@
-<section [class]="elementClass()" data-testid="graph-canvas" [attr.aria-busy]="loading()">
+<section [class]="elementClass()" data-testid="graph-canvas" [attr.aria-busy]="effectiveLoading()">
   <header [class]="theme.header">
     <h1 [class]="theme.title">{{ 'harness.graph.title' | translate }}</h1>
     <div [class]="theme.actions">
@@ -7,7 +7,7 @@
         [unstyled]="true"
         [className]="theme.button"
         data-testid="graph-canvas-validate"
-        [disabled]="loading() || !layout()"
+        [disabled]="effectiveLoading() || !layout()"
         (clickEvent)="validate()"
       >
         {{ 'harness.graph.validate' | translate }}
@@ -17,12 +17,12 @@
         [unstyled]="true"
         [className]="theme.buttonGhost"
         data-testid="graph-canvas-reload"
-        [disabled]="loading()"
+        [disabled]="effectiveLoading()"
         (clickEvent)="reload()"
       >
         {{ 'harness.common.retry' | translate }}
       </ngx-decaf-button>
-      @if (!error() && !loading() && layout()?.nodes?.length) {
+      @if (!alertError() && !effectiveLoading() && layout()?.nodes?.length) {
         <ngx-decaf-button
           type="button"
           [unstyled]="true"
@@ -38,31 +38,122 @@
     </div>
   </header>
 
+  @if (asView()) {
+    <div [class]="theme.viewBar" data-testid="graph-view-bar">
+      <ngx-decaf-label [for]="uid() + '-filter'" label="harness.projects.graph.show"></ngx-decaf-label>
+      <ngx-decaf-select
+        [for]="uid() + '-filter'"
+        [name]="'graphFilter'"
+        [className]="theme.filterSelect"
+        data-testid="graph-filter"
+        [options]="filterOptions"
+        [value]="activeFilter()"
+        [translatable]="true"
+        [disableClear]="true"
+        (changeEvent)="onFilterChange($event)"
+      ></ngx-decaf-select>
+      <div [class]="theme.viewActions">
+        <span #exportAnchor>
+          <ngx-decaf-button
+            type="button"
+            fill="outline"
+            size="small"
+            data-testid="graph-export"
+            [ariaHasPopup]="'menu'"
+            [ariaExpanded]="exportOpen()"
+            [ariaControls]="uid() + '-export-menu'"
+            (clickEvent)="toggleExportMenu()"
+          >
+            {{ 'harness.projects.graph.export' | translate }}
+          </ngx-decaf-button>
+        </span>
+        <ngx-decaf-harness-menu
+          [open]="exportOpen()"
+          [anchor]="exportAnchor"
+          [uid]="uid() + '-export-menu'"
+          label="harness.projects.graph.export"
+          testId="graph-export-menu"
+          [items]="exportItems"
+          (selectEvent)="handleExport($event)"
+          (closeEvent)="exportOpen.set(false)"
+        />
+        <ngx-decaf-button
+          type="button"
+          color="primary"
+          size="small"
+          data-testid="graph-replan"
+          [disabled]="!viewData.taskToPlan()"
+          (clickEvent)="viewData.openReplan()"
+        >
+          {{ 'harness.projects.graph.replan' | translate }}
+        </ngx-decaf-button>
+      </div>
+    </div>
+  }
+
+  @if (asView()) {
+    @if (viewData.approval.prompt(); as prompt) {
+      <ngx-decaf-harness-approval-question
+        [prompt]="prompt"
+        testId="graph-approval"
+        (submitEvent)="viewData.approval.submit($event)"
+        (cancelEvent)="viewData.approval.cancel()"
+      ></ngx-decaf-harness-approval-question>
+    }
+  }
+
   <p [class]="theme.srOnly" aria-live="polite">{{ announcement() }}</p>
   <p [class]="theme.srOnly" [id]="helpId()" data-testid="graph-canvas-help">
     {{ 'harness.graph.help' | translate }}
   </p>
 
-  @if (error()) {
-    <div [ngClass]="theme.banner" role="alert" aria-live="assertive" data-testid="graph-canvas-alert">
-      <p>{{ error() }}</p>
-      <ngx-decaf-button
-        type="button"
-        [unstyled]="true"
-        [className]="theme.button"
-        (clickEvent)="reload()"
+  @if (alertError(); as message) {
+    @if (asView()) {
+      <ngx-decaf-alert
+        data-testid="graph-canvas-alert"
+        color="danger"
+        [message]="message"
+        [translatable]="false"
+        [closable]="false"
+        [animated]="false"
       >
-        {{ 'harness.common.retry' | translate }}
-      </ngx-decaf-button>
-    </div>
-  } @else if (loading()) {
-    <p [class]="theme.state" role="status" aria-live="polite" data-testid="graph-canvas-state">
-      {{ 'harness.graph.loading' | translate }}
-    </p>
+        <ngx-decaf-button
+          type="button"
+          fill="outline"
+          size="small"
+          data-testid="graph-canvas-retry"
+          (clickEvent)="reload()"
+        >
+          {{ 'settings.retry' | translate }}
+        </ngx-decaf-button>
+      </ngx-decaf-alert>
+    } @else {
+      <div [ngClass]="theme.banner" role="alert" aria-live="assertive" data-testid="graph-canvas-alert">
+        <p>{{ message }}</p>
+        <ngx-decaf-button
+          type="button"
+          [unstyled]="true"
+          [className]="theme.button"
+          (clickEvent)="reload()"
+        >
+          {{ 'harness.common.retry' | translate }}
+        </ngx-decaf-button>
+      </div>
+    }
+  } @else if (effectiveLoading()) {
+    @if (asView()) {
+      <div [class]="theme.state" role="status" aria-live="polite" data-testid="graph-canvas-state">
+        <ngx-decaf-spinner name="crescent" color="primary" [label]="'harness.graph.loading' | translate" />
+      </div>
+    } @else {
+      <p [class]="theme.state" role="status" aria-live="polite" data-testid="graph-canvas-state">
+        {{ 'harness.graph.loading' | translate }}
+      </p>
+    }
   } @else if (layout(); as canvas) {
     @if (!canvas.nodes.length) {
       <p [class]="theme.state" role="status" aria-live="polite" data-testid="graph-canvas-state">
-        {{ 'harness.graph.empty' | translate }}
+        {{ emptyKey() | translate }}
       </p>
     } @else {
       @if (cycle(); as report) {
@@ -89,6 +180,12 @@
             <span [ngClass]="theme.legendLineDashed" data-slot="legend-line-dashed" aria-hidden="true"></span>
             {{ 'harness.graph.legend.depends' | translate }}
           </span>
+          @if (hasCritical()) {
+            <span [class]="theme.legendItem">
+              <span [ngClass]="theme.legendLineCritical" data-slot="legend-line-critical" aria-hidden="true"></span>
+              {{ 'harness.projects.graph.critical' | translate }}
+            </span>
+          }
         </div>
         <div
           [ngClass]="theme.zoom"
@@ -157,7 +254,7 @@
           data-testid="graph-canvas-viewport"
           [attr.aria-label]="'harness.graph.canvas' | translate"
           [attr.aria-describedby]="helpId()"
-          [ngStyle]="{ height: height() + 'px' }"
+          [ngStyle]="{ height: effectiveHeight() + 'px' }"
           (keydown)="onViewportKey($event)"
         >
           <svg
@@ -185,7 +282,8 @@
             <g>
               @for (edge of canvas.edges; track edge.id) {
                 <path
-                  [ngClass]="theme.edge"
+                  [ngClass]="isCriticalEdge(edge) ? theme.edgeCritical : theme.edge"
+                  [attr.data-critical]="isCriticalEdge(edge) ? 'true' : null"
                   [attr.d]="edge.path"
                   [attr.stroke-dasharray]="edge.kind === 'depends' ? '6 5' : null"
                   [attr.marker-end]="arrowMarkerRef()"
@@ -201,6 +299,7 @@
                   [attr.data-graph-node]="node.id"
                   [attr.data-status]="node.status"
                   [attr.data-priority]="node.priority ?? 'none'"
+                  [attr.data-critical]="criticalIds().has(node.id) ? 'true' : null"
                   [attr.aria-label]="nodeAriaLabel(node)"
                   [attr.aria-pressed]="pickedId() === node.id"
                   (focus)="focusedId.set(node.id)"
@@ -222,7 +321,9 @@
                         ? theme.nodePicked
                         : focusedId() === node.id
                           ? theme.nodeFocused
-                          : theme.nodeBox[node.status]
+                          : criticalIds().has(node.id)
+                            ? theme.nodeCritical
+                            : theme.nodeBox[node.status]
                     "
                     [attr.data-state]="
                       pickedId() === node.id ? 'picked' : focusedId() === node.id ? 'focused' : null
@@ -296,6 +397,34 @@
                 <dt [class]="theme.inspectorMetaTerm">{{ 'harness.graph.inspector.layer' | translate }}</dt>
                 <dd [class]="theme.inspectorMetaValue">{{ picked.layer + 1 }}</dd>
               </div>
+              @if (pickedSource(); as source) {
+                @if (agentLabel(source)) {
+                  <div>
+                    <dt [class]="theme.inspectorMetaTerm">{{ 'harness.projects.graph.agent' | translate }}</dt>
+                    <dd [class]="theme.inspectorMetaValue" data-testid="graph-canvas-agent">{{ agentLabel(source) }}</dd>
+                  </div>
+                }
+                @if (source.cost) {
+                  <div>
+                    <dt [class]="theme.inspectorMetaTerm">{{ 'harness.projects.graph.cost' | translate }}</dt>
+                    <dd [class]="theme.inspectorMetaValue" data-testid="graph-canvas-cost">{{ costText(source.cost) }}</dd>
+                  </div>
+                }
+                @if (source.treeCost) {
+                  <div>
+                    <dt [class]="theme.inspectorMetaTerm">{{ 'harness.projects.graph.treeCost' | translate }}</dt>
+                    <dd [class]="theme.inspectorMetaValue" data-testid="graph-canvas-tree-cost">{{ costText(source.treeCost) }}</dd>
+                  </div>
+                }
+                @if (source.estimate !== undefined) {
+                  <div>
+                    <dt [class]="theme.inspectorMetaTerm">{{ 'harness.projects.graph.estimate' | translate }}</dt>
+                    <dd [class]="theme.inspectorMetaValue" data-testid="graph-canvas-estimate">
+                      {{ 'harness.projects.graph.minutes' | translate: { n: source.estimate } }}
+                    </dd>
+                  </div>
+                }
+              }
             </dl>
 
             @if (relations().parent; as parent) {
@@ -381,6 +510,33 @@
               </section>
             }
 
+            @if (effectiveActions()) {
+              @if (reasonText(pickedSource()); as reason) {
+                <p [class]="theme.inspectorState" data-testid="graph-canvas-reason">{{ reason }}</p>
+              }
+              <div [class]="theme.inspectorActions" data-testid="graph-canvas-actions">
+                <ngx-decaf-button
+                  type="button"
+                  fill="outline"
+                  size="small"
+                  data-testid="graph-canvas-open"
+                  (clickEvent)="handleOpenTask()"
+                >
+                  {{ 'harness.projects.graph.open' | translate }}
+                </ngx-decaf-button>
+                <ngx-decaf-button
+                  type="button"
+                  color="primary"
+                  size="small"
+                  data-testid="graph-canvas-run"
+                  [disabled]="!pickedSource()?.ready"
+                  (clickEvent)="handleRunNow()"
+                >
+                  {{ 'harness.projects.graph.run' | translate }}
+                </ngx-decaf-button>
+              </div>
+            }
+
             <p [class]="theme.inspectorId">{{ picked.id }}</p>
           </aside>
         }
@@ -388,7 +544,19 @@
     }
   } @else {
     <p [class]="theme.state" role="status" aria-live="polite" data-testid="graph-canvas-state">
-      {{ 'harness.graph.empty' | translate }}
+      {{ emptyKey() | translate }}
     </p>
+  }
+
+  @if (asView()) {
+    <ngx-decaf-harness-projects-replan
+      [open]="viewData.replanOpen()"
+      [task]="viewData.replanTask()"
+      [agents]="viewData.replanAgents()"
+      [current]="viewData.replanCurrent()"
+      [kept]="viewData.replanKept()"
+      (closeEvent)="viewData.closeReplan()"
+      (appliedEvent)="viewData.appliedReplan()"
+    ></ngx-decaf-harness-projects-replan>
   }
 </section>

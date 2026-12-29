@@ -1,0 +1,9 @@
+/**
+ * @module harness-projects/ui/components/replan/replan.component
+ * @description Host stylesheet of the window "Plan again".
+ * @summary Holds only the host layout block. Every other visual rule lives in the `theme.ts`
+ * slots bound by the template.
+ */
+:host {
+  display: contents;
+}

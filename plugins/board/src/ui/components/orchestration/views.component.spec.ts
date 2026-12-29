@@ -2,16 +2,17 @@ import { provideRouter, Router } from '@angular/router';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
-import { signal, type WritableSignal } from '@angular/core';
+import { EnvironmentInjector, input, signal, type WritableSignal } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { Subject, of } from 'rxjs';
 import { vi } from 'vitest';
 import { DcfRendererComponent, NgxMediaService } from '@decaf-ts/for-angular';
 import { HARNESS_PAGE_UPDATES, HARNESS_WORKSPACE_PAGE } from '@decaf-ts/harness-core/ui/common';
 import type { HarnessSession, HarnessWorkspacePage } from '@decaf-ts/harness-core/ui/common';
-import { boardColumn, boardView, createFakeHarnessApi, harnessTestProviders, taskView } from '@harness/testing/harness-ui-testing';
+import { boardColumn, boardView, createFakeHarnessApi, harnessTestProviders, normalizeText, taskView } from '@harness/testing/harness-ui-testing';
 import { OrchestrationTeamModel } from '../../layout/OrchestrationBarModel';
 import { DcfHarnessBoardOrchestrationService } from '../../services/orchestration.service';
+import { registerOrchestrationView } from './views.registry';
 import { DcfHarnessBoardViewsComponent } from './views.component';
 import { HarnessBoardPage } from '../harness-board-page/harness-board-page.component';
 import { orchestrationAddress } from '../../helpers/address';
@@ -25,6 +26,16 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 })
 class TeamLineHostComponent {
   readonly layout = new OrchestrationTeamModel();
+}
+
+@Component({
+  selector: 'test-orchestration-view',
+  standalone: true,
+  template: '<p data-testid="test-view">{{ workspaceId() }}|{{ sessionId() }}</p>',
+})
+class TestOrchestrationViewComponent {
+  readonly workspaceId = input<string | null>(null);
+  readonly sessionId = input<string | null>(null);
 }
 
 describe('DcfHarnessBoardViewsComponent', () => {
@@ -270,5 +281,56 @@ describe('DcfHarnessBoardViewsComponent', () => {
     });
     expect(line.nativeElement.textContent).toContain('gpt-5');
     expect(line.nativeElement.textContent).toContain('mock-model');
+  });
+
+  it('shows a tab for a view of another plugin and keeps it in the address', async () => {
+    pageSessions.set([
+      {
+        sessionId: 's-1',
+        title: 'Lead',
+        orchestration: { teamId: 'team-1', worktrees: true },
+      } as HarnessSession,
+    ]);
+    api.board.mockReturnValue(of(boardView([])));
+    const dispose = registerOrchestrationView({
+      id: 'projects.test-graph',
+      title: 'harness.projects.graph.view',
+      order: 20,
+      loadComponent: () => Promise.resolve(TestOrchestrationViewComponent),
+      injector: TestBed.inject(EnvironmentInjector),
+    });
+    try {
+      const fixture = await mountAt('/orchestration/ws-42?sessionId=s-1');
+      const root = fixture.nativeElement as HTMLElement;
+      const router = TestBed.inject(Router);
+      await vi.waitFor(() => expect(root.querySelectorAll('[role="tab"]')).toHaveLength(2));
+      expect(fixture.componentInstance.activeIndex()).toBe(0);
+
+      (root.querySelectorAll<HTMLElement>('[role="tab"]')[1] as HTMLElement).click();
+      await vi.waitFor(() => expect(orchestrationAddress(router.url).view).toBe('projects.test-graph'));
+      expect(orchestrationAddress(router.url).sessionId).toBe('s-1');
+      await vi.waitFor(() => expect(root.querySelector('[data-testid="test-view"]')).not.toBeNull());
+      expect(normalizeText(root.querySelector('[data-testid="test-view"]')?.textContent)).toBe('ws-42|s-1');
+      expect(fixture.componentInstance.activeIndex()).toBe(1);
+    } finally {
+      dispose();
+    }
+  });
+
+  it('a view that is not there shows the board', async () => {
+    api.board.mockReturnValue(of(boardView([])));
+    const fixture = await mountAt('/orchestration/ws-42?view=missing-view');
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('[data-testid="test-view"]')).toBeNull();
+    expect(fixture.debugElement.query(By.directive(HarnessBoardPage))).not.toBeNull();
+    expect(fixture.componentInstance.activeIndex()).toBe(0);
+  });
+
+  it('with only the board there is no strip of tabs', async () => {
+    api.board.mockReturnValue(of(boardView([])));
+    const fixture = await mountAt('/orchestration/ws-42');
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('[role="tablist"]')).toBeNull();
+    expect(fixture.debugElement.query(By.directive(HarnessBoardPage))).not.toBeNull();
   });
 });

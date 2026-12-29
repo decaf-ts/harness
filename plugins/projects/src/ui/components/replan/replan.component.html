@@ -1,0 +1,212 @@
+<ngx-decaf-harness-modal
+  [(open)]="open"
+  [title]="'harness.projects.graph.replan' | translate"
+  size="large"
+  (closeEvent)="handleClose()"
+  data-testid="projects-replan-modal"
+>
+  <div [class]="resolvedTheme().root + ' ' + className()" data-testid="replan-body">
+    @if (page() === 'edit') {
+      @if (stale()) {
+        <p [class]="resolvedTheme().error" role="alert" data-testid="replan-stale">
+          {{ 'harness.projects.graph.stale' | translate }}
+        </p>
+      }
+      @for (row of rows(); track row.key; let i = $index) {
+        <ngx-decaf-harness-settings-card [title]="row.title" [attr.data-testid]="'replan-task-' + i">
+          <div [class]="resolvedTheme().block">
+            <div [class]="resolvedTheme().cardActions">
+              <ngx-decaf-button
+                type="button"
+                fill="clear"
+                size="small"
+                [ariaLabel]="removeLabel(row, i)"
+                (clickEvent)="handleRemove(row)"
+              >
+                {{ 'harness.projects.graph.remove' | translate }}
+              </ngx-decaf-button>
+            </div>
+            <div [class]="resolvedTheme().field">
+              <ngx-decaf-label [for]="fieldId(row, 'title')" label="harness.projects.graph.name"></ngx-decaf-label>
+              <ngx-decaf-input
+                type="text"
+                [for]="fieldId(row, 'title')"
+                [name]="'replan-title-' + row.key"
+                [className]="resolvedTheme().control"
+                [value]="row.title"
+                autocomplete="off"
+                (inputEvent)="setTitle(row, $event)"
+              ></ngx-decaf-input>
+            </div>
+            <div [class]="resolvedTheme().field">
+              <ngx-decaf-label [for]="fieldId(row, 'agent')" label="harness.projects.graph.agent"></ngx-decaf-label>
+              <ngx-decaf-select
+                [for]="fieldId(row, 'agent')"
+                [name]="'replan-agent-' + row.key"
+                [className]="resolvedTheme().control"
+                [options]="agentOptions()"
+                [value]="row.agentProfileId"
+                [translatable]="false"
+                (changeEvent)="setAgent(row, $event)"
+              ></ngx-decaf-select>
+            </div>
+            <div [class]="resolvedTheme().field">
+              <ngx-decaf-label [for]="fieldId(row, 'description')" label="harness.projects.graph.description"></ngx-decaf-label>
+              <ngx-decaf-text-area
+                [rows]="3"
+                [for]="fieldId(row, 'description')"
+                [name]="'replan-description-' + row.key"
+                [className]="resolvedTheme().control"
+                [value]="row.description"
+                (inputEvent)="setDescription(row, $event)"
+              ></ngx-decaf-text-area>
+            </div>
+            <div [class]="resolvedTheme().field">
+              <ngx-decaf-label [for]="fieldId(row, 'needs')" label="harness.projects.graph.needs"></ngx-decaf-label>
+              <ngx-decaf-multi-select
+                [for]="fieldId(row, 'needs')"
+                [name]="'replan-needs-' + row.key"
+                [className]="resolvedTheme().control"
+                [options]="needsOptions(row)"
+                [selected]="row.needs"
+                [translatable]="false"
+                (selectionChangeEvent)="setNeeds(row, $event)"
+              ></ngx-decaf-multi-select>
+            </div>
+          </div>
+        </ngx-decaf-harness-settings-card>
+      }
+      @if (kept().length) {
+        <div data-testid="replan-kept">
+          <p [class]="resolvedTheme().kept">{{ 'harness.projects.graph.kept' | translate }}</p>
+          <ul [class]="resolvedTheme().keptList">
+            @for (title of kept(); track title) {
+              <li>{{ title }}</li>
+            }
+          </ul>
+        </div>
+      }
+      <div>
+        <ngx-decaf-button
+          type="button"
+          fill="outline"
+          size="small"
+          data-testid="replan-add"
+          (clickEvent)="handleAdd()"
+        >
+          {{ 'harness.projects.graph.add' | translate }}
+        </ngx-decaf-button>
+      </div>
+      @if (error()) {
+        <p [class]="resolvedTheme().error" role="alert" data-testid="replan-error">{{ error() }}</p>
+      }
+    } @else {
+      @if (diff(); as current) {
+        @if (current.add.length) {
+          <section [class]="resolvedTheme().section" data-testid="replan-added">
+            <h3 [class]="resolvedTheme().sectionTitle">{{ 'harness.projects.graph.added' | translate }}</h3>
+            <ul [class]="resolvedTheme().list">
+              @for (task of current.add; track $index) {
+                <li [class]="resolvedTheme().item">
+                  <p [class]="resolvedTheme().itemTitle">{{ task.title }}</p>
+                  @if (taskAgent(task)) {
+                    <p [class]="resolvedTheme().itemMeta">
+                      {{ 'harness.projects.graph.agent' | translate }}: {{ taskAgent(task) }}
+                    </p>
+                  }
+                  @if (taskNeeds(task)) {
+                    <p [class]="resolvedTheme().itemMeta">
+                      {{ 'harness.projects.graph.needs' | translate }}: {{ taskNeeds(task) }}
+                    </p>
+                  }
+                </li>
+              }
+            </ul>
+          </section>
+        }
+        @if (current.change.length) {
+          <section [class]="resolvedTheme().section" data-testid="replan-changed">
+            <h3 [class]="resolvedTheme().sectionTitle">{{ 'harness.projects.graph.changed' | translate }}</h3>
+            <ul [class]="resolvedTheme().list">
+              @for (entry of current.change; track entry.id) {
+                <li [class]="resolvedTheme().item">
+                  <p [class]="resolvedTheme().itemTitle">{{ entry.title }}</p>
+                  @for (line of changeLines(entry); track line.field) {
+                    <p [class]="resolvedTheme().itemMeta">
+                      {{ line.label }}: {{ line.before }} → {{ line.after }}
+                    </p>
+                  }
+                </li>
+              }
+            </ul>
+          </section>
+        }
+        @if (current.cancel.length) {
+          <section [class]="resolvedTheme().section" data-testid="replan-cancelled">
+            <h3 [class]="resolvedTheme().sectionTitle">{{ 'harness.projects.graph.cancelled' | translate }}</h3>
+            <ul [class]="resolvedTheme().list">
+              @for (entry of current.cancel; track entry.id) {
+                <li [class]="resolvedTheme().item">
+                  <p [class]="resolvedTheme().itemTitle">{{ entry.title }}</p>
+                </li>
+              }
+            </ul>
+          </section>
+        }
+        @if (nothing()) {
+          <p data-testid="replan-nothing">{{ 'harness.projects.graph.nothing' | translate }}</p>
+        }
+      }
+      @if (error()) {
+        <p [class]="resolvedTheme().error" role="alert" data-testid="replan-error">{{ error() }}</p>
+      }
+    }
+  </div>
+  <div dcfModalFooter>
+    @if (page() === 'edit') {
+      <ngx-decaf-button
+        type="button"
+        fill="outline"
+        size="small"
+        data-testid="replan-cancel"
+        [disabled]="busy()"
+        (clickEvent)="handleCancel()"
+      >
+        {{ 'harness.projects.graph.cancel' | translate }}
+      </ngx-decaf-button>
+      <ngx-decaf-button
+        type="button"
+        color="primary"
+        size="small"
+        data-testid="replan-difference"
+        [disabled]="busy() || !task()"
+        (clickEvent)="handleDifference()"
+      >
+        {{ 'harness.projects.graph.difference' | translate }}
+      </ngx-decaf-button>
+    } @else {
+      <ngx-decaf-button
+        type="button"
+        fill="outline"
+        size="small"
+        data-testid="replan-back"
+        [disabled]="busy()"
+        (clickEvent)="handleBack()"
+      >
+        {{ 'harness.projects.graph.back' | translate }}
+      </ngx-decaf-button>
+      @if (canApply()) {
+        <ngx-decaf-button
+          type="button"
+          color="primary"
+          size="small"
+          data-testid="replan-apply"
+          [disabled]="busy()"
+          (clickEvent)="handleApply()"
+        >
+          {{ 'harness.projects.graph.apply' | translate }}
+        </ngx-decaf-button>
+      }
+    }
+  </div>
+</ngx-decaf-harness-modal>

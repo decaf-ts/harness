@@ -1,25 +1,32 @@
 # AGENTS.md - projects
 
 `@decaf-ts/harness-projects` (id `projects`): the projects plugin. It owns the projects screens,
-the project settings component, the workspace picker, the integrations bindings panel and the task
-graph canvas under `src/ui/`, plus its contribution contract under `src/`; the projects data,
-bindings and graph engine stay in the core and their services. Layout and rules: skills
-`harness-plugin` and `harness-ui-components`.
+the project settings component, the workspace picker, the integrations bindings panel, the task
+graph canvas (also the view Graph of the orchestration page through the slot `orchestration.view`)
+and the window "Plan again" under `src/ui/`, plus its contribution contract under `src/`; the
+projects data, bindings and graph engine stay in the core and their services. It is in
+`DEFAULT_ENABLED_PLUGINS`. Layout and rules: skills `harness-plugin` and `harness-ui-components`.
 
 ## Layout
 
 - `src/contracts.ts`, `src/index.ts`: the contribution contract and bundle the loader reads.
-- `src/ui/`: `plugin.ts` (`ProjectsPlugin`), `shell.ts` (`@decaf-ts/harness-projects/ui/shell`)
-  and `public-api.ts` (`@decaf-ts/harness-projects/ui`).
+- `src/ui/`: `plugin.ts` (`ProjectsPlugin`, with `texts` from `i18n/` and `panels`),
+  `panels.ts` (`ProjectsOrchestrationGraphPanel`, slot `orchestration.view`), `shell.ts`
+  (`@decaf-ts/harness-projects/ui/shell`) and `public-api.ts` (`@decaf-ts/harness-projects/ui`).
 - `src/ui/components/`: `harness-projects-page`, `harness-project-settings`,
-  `harness-workspace-picker`, `harness-integrations` and `graph-canvas`, each with its template,
-  styles, theme, spec and README where the folder holds a component or page.
+  `harness-workspace-picker`, `harness-integrations`, `graph-canvas` and `replan`, each with its
+  template, styles, theme, spec and README where the folder holds a component or page.
+- `src/ui/services/orchestration-graph.service.ts` (`DcfHarnessProjectsOrchestrationGraphService`):
+  the data and actions of the graph view (graph read, board updates, profiles, "Run now" with the
+  approval owner, "Open the task", the fill of "Plan again"); `src/ui/helpers/export.ts`: Mermaid
+  and JSON export; `src/ui/i18n/{en,pt}.json`: `harness.projects.graph.*`.
 
 ## Boundaries
 
 - `src/ui` never imports `src/backend`, and `src/shared` imports neither.
-- The project and integration data, their persistence and the graph layout live in the core; no
-  route or slot draws these screens today.
+- The project and integration data, their persistence, the graph layout and the replan diff/apply
+  engine live in the core; the projects page and settings stay registered by the application, and
+  the slot `orchestration.view` draws the graph view on the orchestration page.
 - Do not import host internals. The UI uses `@decaf-ts/harness-core/ui/shell`,
   `@decaf-ts/harness-core/ui/common`, `@decaf-ts/harness/shared` and `@decaf-ts/for-angular`.
 - Failures are `BaseError` subclasses; never a raw `Error`, never `console.*`.

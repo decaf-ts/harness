@@ -1,0 +1,44 @@
+{
+  "harness": {
+    "projects": {
+      "graph": {
+        "view": "Grafo",
+        "show": "Mostrar",
+        "empty": "Ainda não há tarefas aqui.",
+        "noResult": "Nenhuma tarefa com este filtro.",
+        "all": "Todas",
+        "blocked": "Bloqueadas",
+        "ready": "Prontas",
+        "done": "Concluídas",
+        "critical": "Caminho crítico",
+        "open": "Abrir a tarefa",
+        "run": "Executar agora",
+        "waits": "Espera por {names}",
+        "noAgent": "Escolha um agente primeiro.",
+        "agent": "Agente",
+        "cost": "Custo",
+        "treeCost": "Custo deste ramo",
+        "priceUnknown": "preço desconhecido",
+        "estimate": "Estimativa",
+        "minutes": "{n} min",
+        "export": "Exportar",
+        "replan": "Replanejar",
+        "name": "Título",
+        "description": "O que tem de ser feito",
+        "needs": "Começa depois de",
+        "add": "Adicionar tarefa",
+        "remove": "Remover",
+        "kept": "Não mudam: já começaram",
+        "cancel": "Cancelar",
+        "back": "Voltar",
+        "difference": "Ver a diferença",
+        "apply": "Aplicar",
+        "added": "Adicionadas",
+        "changed": "Alteradas",
+        "cancelled": "Canceladas",
+        "nothing": "Nada muda.",
+        "stale": "As tarefas mudaram entretanto. Veja a diferença de novo."
+      }
+    }
+  }
+}
