@@ -1133,6 +1133,23 @@ describe("TaskFlowService with the reviewer (fakes)", () => {
     expect(workRun).toBeTruthy();
   });
 
+  it("moving an in-review task to in_progress while its review runs stops the review", async () => {
+    const teamId = await team();
+    const leadChat = await leadSession(teamId);
+    const task = await subtask(teamId, leadChat);
+    await startWork(task);
+    const review = await reviewOf(task);
+    const moved = await flow.move(task.id, "in_progress", { by: "person" });
+    await drain();
+    expect(moved.status).toBe("in_progress");
+    expect(moved.holder).not.toBe(review.runId);
+    expect(
+      runs.calls.some(
+        (call) => call.kind === "cancel" && call.runId === review.runId
+      )
+    ).toBe(true);
+  });
+
   it("assigning a task while its review runs stops the review", async () => {
     const teamId = await team();
     const leadChat = await leadSession(teamId);

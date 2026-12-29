@@ -5608,6 +5608,11 @@ export class TaskFlowService extends Service {
   ): Promise<TaskView> {
     const task = await this.deps.tasks.get(taskId, ...args);
     if (status === "in_progress") {
+      if (task.status === "in_review" && task.holder) {
+        if (await this.stopReviewHolder(task, undefined, ...args)) {
+          await this.deps.tasks.release(taskId, task.holder, ...args);
+        }
+      }
       return this.startNow(taskId, order, ...args);
     }
     if (status === "done" && task.status === "in_review") {
