@@ -95,6 +95,7 @@ export {
   bindSettingsFilter,
   harnessSettingsHeading,
   nameRefreshButton,
+  nameSettingsSearch,
 } from "./helpers/section-parts";
 export type { HarnessSettingsFilter } from "./helpers/section-parts";
 export { GENERAL_SECTION } from "./helpers/settings-tabs";
@@ -140,7 +141,7 @@ export { DcfHarnessSettingsFormComponent } from "./components/settings/form/form
 export { DcfHarnessSettingsGroupComponent } from "./components/settings/group/group.component";
 export { DcfHarnessSettingsItemComponent } from "./components/settings/item/item.component";
 export type { IHarnessSettingsItemTheme } from "./components/settings/item/theme";
-export { harnessSettingsFieldActionTheme, harnessSettingsRowTheme, harnessSettingsRowsClass } from "./components/settings/item/theme";
+export { harnessSettingsFieldActionTheme, harnessSettingsRowButtonClass, harnessSettingsRowTheme, harnessSettingsRowsClass } from "./components/settings/item/theme";
 export { harnessSettingsCardsClass } from "./components/settings/page/theme";
 export { DcfHarnessSettingsRowsComponent } from "./components/settings/rows/rows.component";
 export type { IHarnessSettingsRowsTheme } from "./components/settings/rows/theme";

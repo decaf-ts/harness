@@ -36,6 +36,7 @@ import {
   focusAfterDelete,
   harnessSettingsRowTheme,
   nameRefreshButton,
+  nameSettingsSearch,
 } from "@decaf-ts/harness-core/ui";
 import type { CustomCommandRow } from "../../../shared/types.js";
 import { confirmCommandDelete } from "../../helpers/confirm";
@@ -90,7 +91,11 @@ export class DcfHarnessCommandsListComponent implements OnInit {
     // none from the model: it is named here, in the language of the moment. After every render, because
     // the heading may be drawn after this list.
     const label = toSignal(this.translate.stream("settings.commands.refresh"), { initialValue: "" });
-    afterEveryRender(() => nameRefreshButton(this.host.nativeElement, label()));
+    const search = toSignal(this.translate.stream("settings.commands.search"), { initialValue: "" });
+    afterEveryRender(() => {
+      nameRefreshButton(this.host.nativeElement, label());
+      nameSettingsSearch(this.host.nativeElement, search());
+    });
   }
 
   ngOnInit(): void {

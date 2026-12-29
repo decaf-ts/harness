@@ -52,6 +52,7 @@ import {
   DcfHarnessSettingsRowsComponent,
   focusAfterDelete,
   nameRefreshButton,
+  nameSettingsSearch,
 } from "@decaf-ts/harness-core/ui";
 import type { HookDialect, HooksSettingsTransport } from "../../../shared/contracts";
 import {
@@ -239,9 +240,14 @@ export class DcfHarnessHooksSettingsComponent implements IDecafComponent, OnInit
         this.mediaService.toggleClass(this.host, AngularEngineKeys.DARK_PALETTE_CLASS, isDark)
       );
     });
-    const refresh = toSignal(inject(TranslateService).stream(`${PREFIX}refresh`), { initialValue: "" });
+    const translate = inject(TranslateService);
+    const refresh = toSignal(translate.stream(`${PREFIX}refresh`), { initialValue: "" });
+    const search = toSignal(translate.stream(`${PREFIX}filter`), { initialValue: "" });
     // After every render, because the heading may be drawn after this list.
-    afterEveryRender(() => nameRefreshButton(this.host.nativeElement, refresh()));
+    afterEveryRender(() => {
+      nameRefreshButton(this.host.nativeElement, refresh());
+      nameSettingsSearch(this.host.nativeElement, search());
+    });
   }
 
   /** Loads the user scope. */

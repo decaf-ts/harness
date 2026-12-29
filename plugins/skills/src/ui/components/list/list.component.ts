@@ -49,6 +49,7 @@ import {
   focusAfterDelete,
   harnessSettingsRowTheme,
   nameRefreshButton,
+  nameSettingsSearch,
 } from "@decaf-ts/harness-core/ui";
 import { DcfHarnessModalComponent, HarnessInnerAriaDirective } from "@decaf-ts/harness-core/ui/common";
 import { TranslateService } from "@ngx-translate/core";
@@ -164,8 +165,12 @@ export class DcfHarnessSkillsListComponent
       );
     });
     const refresh = toSignal(this.translate.stream("settings.skills.rescan"), { initialValue: "" });
+    const search = toSignal(this.translate.stream("settings.skills.searchPlaceholder"), { initialValue: "" });
     // After every render, because the heading may be drawn after this list.
-    afterEveryRender(() => nameRefreshButton(this.host.nativeElement, refresh()));
+    afterEveryRender(() => {
+      nameRefreshButton(this.host.nativeElement, refresh());
+      nameSettingsSearch(this.host.nativeElement, search());
+    });
   }
 
   ngOnInit(): void {

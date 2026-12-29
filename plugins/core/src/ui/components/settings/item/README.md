@@ -18,7 +18,8 @@
 - Inputs: `label`, `helperText` (text or translation key), `literal` (show both as given: a user's own names),
   `required` (mark only), `usableWhileOff`, `theme`, `className`. `[itemText]` projects more lines under the helper.
 - A row of a list (Hooks, Skills, Commands): `[theme]="harnessSettingsRowTheme"`, inside a list with
-  `harnessSettingsRowsClass`.
+  `harnessSettingsRowsClass`. An icon-only button of the row is `fill="outline" color="default" size="small"` with
+  `[className]="harnessSettingsRowButtonClass"` (a square).
 - A field with a button beside it (add one more to a list): `[theme]="harnessSettingsFieldActionTheme"`, the field first.
 - While the plugin of the page is off, the control of a declared field is disabled in place, by its form control and the `disabled`
   input of the library: what was typed stays. A projected control is of the caller (`handler.on()`).
