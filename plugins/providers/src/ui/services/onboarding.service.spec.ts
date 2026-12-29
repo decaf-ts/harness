@@ -196,6 +196,29 @@ describe('DcfHarnessProvidersOnboardingService', () => {
     expect(service.clis()[0].state).toBe('ready');
   });
 
+  it('[C53] finishes with Codex', async () => {
+    summaries = [
+      summary({ id: 'claude', label: 'Claude Code', installed: true, signedIn: true, on: false }),
+      summary({ id: 'codex', label: 'Codex', installed: true, signedIn: true, on: false }),
+    ];
+    cliModels = [{ id: 'gpt-6' }, { id: 'gpt-6-mini' }];
+    await service.open();
+    await settle();
+    expect(service.clis().map(({ id, label }) => ({ id, label }))).toEqual([
+      { id: 'claude', label: 'Claude Code' },
+      { id: 'codex', label: 'Codex' },
+    ]);
+    // Both ready and nothing chosen: Claude Code is picked, as today.
+    expect(service.choice()).toBe('claude');
+    service.choose('codex');
+    await settle();
+    expect(service.choice()).toBe('codex');
+    expect(cli.update).toHaveBeenCalledWith('codex', { on: true });
+    expect(service.cliModel()).toBe('gpt-6');
+    expect(await service.complete()).toBe(true);
+    expect(api.setDefault).toHaveBeenCalledWith('codex-cli', 'gpt-6');
+  });
+
   it('[C7] offers the programs of the shared list', async () => {
     cli.list.mockImplementationOnce(() => Promise.reject(new Error('no answer')));
     await service.open();

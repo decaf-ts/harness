@@ -101,7 +101,8 @@
         "copy": "Copy",
         "copied": "Copied",
         "install": {
-          "claude": "npm install -g @anthropic-ai/claude-code"
+          "claude": "npm install -g @anthropic-ai/claude-code",
+          "codex": "npm install -g @openai/codex"
         },
         "id": "ID",
         "command": "Command",
@@ -163,7 +164,17 @@
           "newProfile": "Makes a separate place for another account. Then run the command shown in the terminal to sign in to it.",
           "token": "Instead of signing in: the token of the command `claude setup-token`. It is stored encrypted and not shown again. It may not show the quota.",
           "models": "Asks the CLI for the models of your account. The ones turned on show in the chat; the first of the list is the default.",
-          "quota": "How much of your plan was used and when it resets. The CLI itself answers, with no message spent."
+          "quota": "How much of your plan was used and when it resets. The CLI itself answers, with no message spent.",
+          "codex": {
+            "isolated": "On, Codex uses only what the harness gives it. Off, it uses the configuration of Codex (config.toml, AGENTS.md, skills, plugins, prompts and rules). With the login of this computer, two things cannot be left out even when isolated or with project instructions off: the global AGENTS.md and the command rules (rules/*.rules), which then run without asking. In \"Accept edits\" and \"Auto-approve\", what those rules already allow runs without asking; in \"Use agent permissions\" and read-only, a message is refused when the home in use has command rules, and everything that does more than read is still asked.",
+            "mcpServers": "Extra tools Codex can use. While isolated only these are used; otherwise the ones of Codex are added. The servers of these settings always ask before running one of their tools.",
+            "token": "Instead of signing in: a login token of your account, sent to Codex as `CODEX_ACCESS_TOKEN`. It is stored encrypted and not shown again. It may not show the quota."
+          },
+          "claude": {
+            "isolated": "On, the CLI uses only what the harness gives it. Off, it uses the configuration of Claude Code, with its permissions, hooks and MCP servers. With \"Accept edits\" and \"Auto-approve\", what is already allowed there runs without asking. With \"Use agent permissions\", everything that does more than read is still asked.",
+            "mcpServers": "Extra tools the CLI can use. They count only while it is isolated; otherwise the ones of Claude Code are used.",
+            "token": "Instead of signing in: the token of the command `claude setup-token`. It is stored encrypted and not shown again. It may not show the quota."
+          }
         }
       }
     }

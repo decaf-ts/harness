@@ -406,6 +406,25 @@ Trust: an enabled plugin runs in-process with the full service graph,
 environment (LLM credentials) and network. No sandbox. Enable/install are
 trust-boundary changes.
 
+## A CLI of the providers plugin
+
+`plugins/providers/src/cli` runs the CLIs installed on this computer: `claude-cli` (Claude Code, over its agent SDK) and
+`codex-cli` (Codex, through `codex app-server` over stdio, JSON lines, one process for each conversation or message). A new
+CLI is a driver folder under `src/cli/backend/`, a line of `src/shared/clis.ts` and a line of `src/cli/backend/drivers.ts`.
+`CliGate` decides every approval; the chat mode reaches Codex only through `backend/codex/permission.ts`:
+
+| Mode | Sandbox | `approvalPolicy` | Who decides |
+|:--|:--|:--|:--|
+| `read-only`, `ask` | `read-only` | `untrusted` | the person, each write, command and tool that is not a read |
+| `edits` | permission profile `harness` | `untrusted` | writes in the workspace pass; the rest, the person |
+| `auto` | permission profile `harness` | `on-request` | what stays in the sandbox passes; what leaves it, the person |
+| `full` | `danger-full-access` | `untrusted` | the gate, with no question |
+
+The profile `harness` extends `:workspace` and gives each protected folder only `read`. With the login of the computer, the
+global `AGENTS.md` and the command rules (`rules/*.rules`) cannot be left out even when isolated; in `read-only` and `ask` a
+message is refused when the home in use has command rules. The rows of the CLIs tab never name another program than their
+own; the help texts per CLI live in `plugins/providers/src/ui/i18n`.
+
 ## 7. Tests
 
 Tests live in the harness `tests/unit` + `tests/integration` (and the plugin's

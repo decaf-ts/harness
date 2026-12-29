@@ -138,6 +138,28 @@ describe("Codex in the built server", () => {
     expect(received("turn/start")).toHaveLength(2);
   });
 
+  it("[C54] lists the account", async () => {
+    await start();
+    const accounts = async () =>
+      (await request<{ accounts: Array<Record<string, any>> }>(`${server!.url}/usage/accounts`)).body.accounts;
+    expect((await accounts()).map(({ id }) => id)).toEqual([]);
+    expect((await putJson(`${server!.url}/cli/codex`, { on: true })).status).toBe(200);
+    const [account] = await accounts();
+    expect(account).toMatchObject({
+      id: "codex-cli",
+      label: "Codex",
+      kind: "cli",
+      status: "ok",
+      plan: "plus",
+      stale: false,
+      windows: [{ kind: "5h" }, { kind: "week" }],
+    });
+    const one = await request(`${server!.url}/usage/accounts/codex-cli`);
+    expect([one.status, one.body]).toEqual([200, account]);
+    expect((await putJson(`${server!.url}/cli/codex`, { on: false })).status).toBe(200);
+    expect((await accounts()).map(({ id }) => id)).toEqual([]);
+  });
+
   it("[C47] ends the process with its owner", async () => {
     const lives: Array<{ root: string; server: ServerLife }> = [];
     const closed = new Set<ServerLife>();

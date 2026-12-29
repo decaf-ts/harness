@@ -86,6 +86,25 @@ describe('DcfHarnessProvidersQuotaComponent', () => {
     await until(() => expect(find('[data-testid="cli-profile-row"]')).not.toBeNull());
   }
 
+  it('[C52] names each window', async () => {
+    cli['usage'].mockResolvedValue({
+      status: 'ok',
+      stale: false,
+      windows: [
+        { kind: '5h', usedPercent: 30, remainingPercent: 70, resetsAt: null },
+        { kind: 'week', usedPercent: 30, remainingPercent: 70, resetsAt: null },
+        { kind: 'week', model: 'gpt-6', usedPercent: 30, remainingPercent: 70, resetsAt: null },
+        { kind: '30d', usedPercent: 30, remainingPercent: 70, resetsAt: null },
+      ],
+    });
+    await mount();
+    await until(() => expect(root().querySelectorAll('[data-testid="cli-quota-row"]')).toHaveLength(4));
+    const names = [...root().querySelectorAll('[data-testid="cli-quota-row"]')].map((row) =>
+      row.querySelector('[data-testid="settings-item-label"]')!.textContent!.trim()
+    );
+    expect(names).toEqual(['5 hours', 'Week', 'Week, gpt-6', '30d']);
+  });
+
   it('C69 creates a profile', async () => {
     await mount();
     const name = find<HTMLInputElement>('input[name="cli-new-profile"]')!;

@@ -193,7 +193,9 @@ the stored provider. Delete the row, or change its address, and the environment 
 ## The CLIs of this computer
 
 `src/cli` offers a program installed on this computer, which uses its own login, as a provider of the chat. It knows
-Claude Code (`claude`, provider id `claude-cli`) and Codex (`codex`, provider id `codex-cli`). A CLI starts off and
+Claude Code (`claude`, provider id `claude-cli`) and Codex (`codex`, provider id `codex-cli`). Claude Code runs over its
+agent SDK; Codex runs the installed `codex app-server` over stdio (JSON lines), one process for each conversation or
+message. A CLI starts off and
 isolated. The ids and names shown come from one list, `src/shared/clis.ts`, read by `drivers.ts` and the first-run
 window; a new CLI is a driver folder under `src/cli/backend/`, a line of `clis.ts` and a line of `drivers.ts`. With the
 login of the computer, two things cannot be left out even when isolated or with project instructions off: the global

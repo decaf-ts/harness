@@ -22,6 +22,7 @@ import type { ProvidersViewProgram, ProvidersViewRow, ProvidersViewState } from 
 import type { CliUpdateRequest, CliView } from "../../shared/contracts";
 import { CLI_TIME_LIMIT } from "../../shared/models/CliProvider";
 import { serversOf, serversText, variablesOf, variablesText, type CliLines } from "../helpers/fields";
+import { cliHelpKey } from "../helpers/cli-help";
 import { CLI_TRANSPORT } from "../transport/cli.transport";
 
 /** The fields of the form. */
@@ -227,8 +228,26 @@ export class DcfHarnessProvidersCliService implements ProvidersViewState {
       this.write(field, view);
     }
     this.formOwner = view.id;
+    this.applyHelp(view.id);
     // A select has no native change event: its control says it changed.
     this.selects = ["way", "isolated"].map((field) => group.get(field)!.valueChanges.subscribe(() => this.commitForm()));
+  }
+
+  /** Help of the fields that name the program of the CLI on screen. */
+  private applyHelp(id: string, tries = 5): void {
+    if (this.formOwner !== id) return;
+    const fields = this.form?.session?.()?.componentRefs?.filter(({ instance }) => {
+      const name = (instance as { name?: () => string }).name?.();
+      return name === "isolated" || name === "mcpServers";
+    });
+    if (!fields?.length) {
+      if (tries) setTimeout(() => this.applyHelp(id, tries - 1));
+      return;
+    }
+    for (const field of fields) {
+      const name = (field.instance as { name?: () => string }).name?.() as "isolated" | "mcpServers";
+      field.setInput("helperText", cliHelpKey(id, name));
+    }
   }
 
   private write(field: Field, view: CliView): void {

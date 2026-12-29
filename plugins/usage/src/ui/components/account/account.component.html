@@ -18,8 +18,9 @@
           </div>
         }
         @for (window of account.windows ?? []; track $index) {
+          @let name = windowName(window.kind, window.model);
           <div [class]="rows.row">
-            <span [class]="theme.label">{{ (windowKey(window.kind) | translate) + (window.model ? ' · ' + window.model : '') }}</span>
+            <span [class]="theme.label">{{ name.key | translate: name.params }}</span>
             <span [class]="account.alert === 'critical' ? theme.critical : account.alert === 'warning' ? theme.warning : theme.number">{{ 'harness.ai.usage.account.left' | translate: { percent: window.remainingPercent } }}</span>
           </div>
           @if (date(window.resetsAt); as resets) {
