@@ -152,8 +152,6 @@ export function registerTeamTurn(
     }
     try {
       const flow = serviceOf(deps.flow);
-      const hierarchies = serviceOf(deps.hierarchies);
-      const profilesService = serviceOf(deps.profiles);
       const session = await sessionOf(payload.sessionId, payload.turnId);
       const tools = payload.assembly.tools ?? [];
       if (!session || (!session.orchestration && !session.taskId)) {
@@ -229,6 +227,8 @@ export function registerTeamTurn(
         });
       }
 
+      const hierarchies = serviceOf(deps.hierarchies);
+      const profilesService = serviceOf(deps.profiles);
       const teamId = (session.orchestration?.teamId ?? task?.teamId) as string;
       let rules: TeamRules;
       try {
