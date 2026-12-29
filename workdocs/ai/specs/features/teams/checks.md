@@ -209,22 +209,22 @@ Proof: run device | ✓ remote-device-routes.test.ts a limited device follows th
 **C32** - `POST /orchestrations` gives a session with no origin, the agent of the root and `orchestration.teamId` (AC 32)
 Proof: run lead | ✓ orchestration-lead.test.ts the route makes an ordinary conversation whose agent is the root
 
-**C33** - A plan of three with one wrong agent stores 0 tasks and names the agents under the caller; the right one stores 4 rows (AC 33)
-Proof: run plan | ✓ task-plan.test.ts stores the main task and its subtasks, or nothing
+**C33** - A plan with a missing need stores 0 tasks; the right plan stores the main task, its two subtasks and the dependency; a wrong agent is refused and names the agents under the caller (AC 33)
+Proof: run plan | ✓ task-plan.test.ts stores the main task and its subtasks, or nothing; refuses an agent that is not under the caller and names who is
 
 **C34** - The request to the model of the lead has `task_plan` and no name that starts with `subagent_` or `team_`; an ordinary one has no `task_` (AC 34)
 Proof: run lead | ✓ orchestration-lead.test.ts the lead gets the task tools, and no subagent or team tool
 
-**C38** - `task_plan` for an agent above the caller is refused and stores 0 tasks (AC 38)
-Proof: run plan | ✓ task-plan.test.ts refuses to give work to who waits for it
+**C38** - `task_plan` for the caller itself or an agent above the caller is refused with "It waits for you: the result returns by itself" and stores 0 tasks (AC 38)
+Proof: run plan | ✓ task-plan.test.ts refuses to give work to who waits for it; refuses to give work to an agent above the caller and stores nothing
 
-**C119** - With the three instructions replaced by one word, the text still has every fixed line of the prompt, after the edited one (AC 119)
+**C119** - With the three instructions replaced by one word, the text has the edited word before `## Fixed rules of the program` and `- You coordinate.` after it, and the default lead text is gone (AC 119)
 Proof: run lead | ✓ orchestration-lead.test.ts an edited text keeps the fixed rules after it
 
 **C120** - Table of four positions: the headings in the text are exactly the ones of the table (AC 120)
 Proof: run text | ✓ team-text.test.ts each position hears its own phases
 
-**C121** - The agent with one chosen skill loads the one of the phase in its task, and is refused it with `SKILL_NOT_AVAILABLE` in an ordinary conversation (AC 121)
+**C121** - The phase skill's line is in the team text, the `skill` tool is offered, `skillsForSession` adds the phase skill in the team conversation and not in another conversation of the agent, and `flow.skillsOf` lists it only there (AC 121)
 Proof: run lead | ✓ orchestration-lead.test.ts a skill of a phase is loaded in the conversation of the team, and only there
 
 **C122** - Three requests give `409` with the title; with the row taken out by hand, `next` blocks the task with "The team of this task was deleted" (AC 122)

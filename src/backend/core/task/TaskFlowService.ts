@@ -18,7 +18,7 @@ import type { AgentProfileService } from "../studio/AgentProfileService";
 import type { SessionLogService } from "../session/SessionLogService";
 import type { PermissionPresetService } from "../interaction/PermissionPresetService";
 import { TaskCycleError, TaskError, TaskTransitionError } from "./errors";
-import { findCycle } from "./graph";
+import { descendantsOf, findCycle } from "./graph";
 import type { TaskPlanInput, TaskService } from "./TaskService";
 import { readStatusLine } from "./statusLine";
 import type {
@@ -64,32 +64,6 @@ function stringList(value: unknown, field: string): string[] {
     throw new TaskError(`${field} must be a list of strings`);
   }
   return [...(value as string[])];
-}
-
-function descendantsOf(
-  tasks: readonly TaskView[],
-  rootId: string
-): TaskView[] {
-  const children = new Map<string, TaskView[]>();
-  for (const task of tasks) {
-    if (!task.parentId) continue;
-    const list = children.get(task.parentId) ?? [];
-    list.push(task);
-    children.set(task.parentId, list);
-  }
-  const out: TaskView[] = [];
-  const seen = new Set<string>([rootId]);
-  const queue: string[] = [rootId];
-  while (queue.length > 0) {
-    const current = queue.shift() as string;
-    for (const child of children.get(current) ?? []) {
-      if (seen.has(child.id)) continue;
-      seen.add(child.id);
-      out.push(child);
-      queue.push(child.id);
-    }
-  }
-  return out;
 }
 
 /**
@@ -743,7 +717,7 @@ export class TaskFlowService extends Service {
 
   /**
    * @description Store the collaborators and listen to the end of every run
-   * @param {TaskFlowDependencies} deps - task store, runs, profiles, session log and permissions.
+   * @param {TaskFlowDependencies} deps - task store, runs, profiles (with `list`), session log, teams (when wired) and permissions.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @returns {function(): void} stops listening to the ends of runs.
    * @category Tasks
@@ -985,6 +959,11 @@ export class TaskFlowService extends Service {
     if (task.status === "done" || task.status === "cancelled") {
       throw new TaskTransitionError(
         `Task "${taskId}" cannot be claimed from ${task.status}`
+      );
+    }
+    if (await this.isLeadMain(task, ...args)) {
+      throw new TaskTransitionError(
+        "The lead works on this task: write to it in its conversation"
       );
     }
     const approveOnce = this.memoizedApproval(order);

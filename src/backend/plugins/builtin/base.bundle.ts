@@ -1044,13 +1044,11 @@ Use this checkout when a task concerns the harness itself: its services, tools, 
         ctx.bus,
         {
           sessions: ctx.sessions,
-          flow: Service.get<TaskFlowService>("harness-task-flow"),
-          hierarchies: Service.get<AgentHierarchyService>(
-            "harness-agent-hierarchies"
-          ),
-          profiles: Service.get<AgentProfileService>(
-            "harness-agent-profiles"
-          ),
+          flow: () => Service.get<TaskFlowService>("harness-task-flow"),
+          hierarchies: () =>
+            Service.get<AgentHierarchyService>("harness-agent-hierarchies"),
+          profiles: () =>
+            Service.get<AgentProfileService>("harness-agent-profiles"),
           tools,
         },
         ctx.context

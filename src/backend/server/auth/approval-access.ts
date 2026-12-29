@@ -326,6 +326,24 @@ export class ApprovalAccessService extends Service {
 }
 
 /**
+ * @description Whether a request comes from a limited remote device
+ * @summary The one reader of the admitted visitor of the headers for the
+ * routes that stay on the computer.
+ * @param {ApprovalAccessHeaders} [headers] - headers of the request.
+ * @return {boolean} true when the request carries a limited admitted visitor.
+ * @function requestIsLimitedDevice
+ * @category Server
+ */
+export function requestIsLimitedDevice(
+  headers?: ApprovalAccessHeaders
+): boolean {
+  const visitor = remoteVisitorOf({
+    headers: (headers ?? {}) as Record<string | symbol, unknown>,
+  });
+  return remoteVisitorIsLimited(visitor);
+}
+
+/**
  * @description The check of the person behind a request that starts an agent
  * @summary Handed by the routes to the service that starts the agent;
  * `PermissionPresetService.approveAgentStart` decides whether it is asked.

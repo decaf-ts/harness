@@ -44,10 +44,19 @@ interface TeamStepPayload {
  */
 export interface TeamTurnDependencies {
   sessions: SessionLogService;
-  flow: TaskFlowService;
-  hierarchies: AgentHierarchyService;
-  profiles: AgentProfileService;
+  /** The flow, or a getter that resolves it at each turn: it is initialized after the base bundle. */
+  flow: TaskFlowService | (() => TaskFlowService);
+  /** The hierarchies, or a getter that resolves them at each turn. */
+  hierarchies: AgentHierarchyService | (() => AgentHierarchyService);
+  /** The profiles, or a getter that resolves them at each turn. */
+  profiles: AgentProfileService | (() => AgentProfileService);
   tools: ToolRegistry;
+}
+
+function serviceOf<T>(dependency: T | (() => T)): T {
+  return typeof dependency === "function"
+    ? (dependency as () => T)()
+    : dependency;
 }
 
 function hasPrefix(name: string, prefixes: readonly string[]): boolean {
@@ -142,6 +151,9 @@ export function registerTeamTurn(
       return next();
     }
     try {
+      const flow = serviceOf(deps.flow);
+      const hierarchies = serviceOf(deps.hierarchies);
+      const profilesService = serviceOf(deps.profiles);
       const session = await sessionOf(payload.sessionId, payload.turnId);
       const tools = payload.assembly.tools ?? [];
       if (!session || (!session.orchestration && !session.taskId)) {
@@ -157,7 +169,7 @@ export function registerTeamTurn(
       const task = session.taskId
         ? allTasks.find((entry) => entry.id === session.taskId)
         : undefined;
-      const settings = deps.flow.settings();
+      const settings = flow.settings();
 
       if (!session.orchestration && !task?.teamId) {
         const filtered = tools.filter(
@@ -220,7 +232,7 @@ export function registerTeamTurn(
       const teamId = (session.orchestration?.teamId ?? task?.teamId) as string;
       let rules: TeamRules;
       try {
-        rules = await deps.hierarchies.rulesOf(teamId, ...args);
+        rules = await hierarchies.rulesOf(teamId, ...args);
       } catch (error: unknown) {
         if (error instanceof HarnessError && error.code === 404) {
           const filtered = tools.filter(
@@ -243,7 +255,7 @@ export function registerTeamTurn(
             const found = rules.positionOf(callerAgentId);
             return found === "lead" ? "middle" : found;
           })();
-      const profiles = await deps.profiles.list(...args);
+      const profiles = await profilesService.list(...args);
       const callNames = agentCallNames(profiles);
       const underIds = rules.under(callerAgentId);
       const underCallNames = underIds.map((id) => callNames.get(id) ?? id);
@@ -256,12 +268,16 @@ export function registerTeamTurn(
       });
 
       const teamName =
-        (await deps.hierarchies
+        (await hierarchies
           .get(teamId, ...args)
           .then((view) => view?.name)
           .catch(() => undefined)) ?? teamId;
-      const rawPhases = rules.phasesOf(position);
-      const rawSkills = [...new Set(rawPhases.flatMap((phase) => phase.skills))];
+      const ownedSkills = new Set(await flow.skillsOf(payload.sessionId, ...args));
+      const rawPhases = rules.phasesOf(position).map((phase) => ({
+        ...phase,
+        skills: phase.skills.filter((skill) => ownedSkills.has(skill)),
+      }));
+      const rawSkills = [...ownedSkills];
       let installed: Set<string> | undefined;
       if (rawSkills.length > 0) {
         const skills = tryService<Pick<SkillRegistryService, "catalog">>(

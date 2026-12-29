@@ -8,6 +8,7 @@ import type {
   TaskPlanRequest,
 } from "../../task/TaskFlowService";
 import type { TaskView } from "../../task/types";
+import { descendantsOf } from "../../task/graph";
 import type { SessionLogService } from "../../session/SessionLogService";
 import { agentCallNames } from "../../../../shared/agents";
 import {
@@ -198,29 +199,6 @@ async function belowTarget(
   const scope = await deps.flow().below(context.sessionId, ...args);
   const target = scope.below.find((task) => task.id === taskId);
   return { target, below: scope.below };
-}
-
-function descendantsOf(tasks: readonly TaskView[], rootId: string): TaskView[] {
-  const children = new Map<string, TaskView[]>();
-  for (const task of tasks) {
-    if (!task.parentId) continue;
-    const list = children.get(task.parentId) ?? [];
-    list.push(task);
-    children.set(task.parentId, list);
-  }
-  const out: TaskView[] = [];
-  const seen = new Set<string>([rootId]);
-  const queue: string[] = [rootId];
-  while (queue.length) {
-    const current = queue.shift() as string;
-    for (const child of children.get(current) ?? []) {
-      if (seen.has(child.id)) continue;
-      seen.add(child.id);
-      out.push(child);
-      queue.push(child.id);
-    }
-  }
-  return out;
 }
 
 /**

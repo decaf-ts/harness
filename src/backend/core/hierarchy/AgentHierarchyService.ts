@@ -542,6 +542,7 @@ export class AgentHierarchyService extends Service {
    * @returns {Promise<AgentHierarchyView>} the updated hierarchy view.
    * @throws {HierarchyNotFoundError} when no hierarchy has that id.
    * @throws {HierarchyError} when a supplied field is malformed or too long.
+   * @throws {HierarchyError} (409) while the team is at work, when the main agent changes.
    * @throws {HierarchyValidationError} when the resulting tree is invalid.
    * @category Hierarchy
    * @memberOf module:harness/core/hierarchy
@@ -643,6 +644,7 @@ export class AgentHierarchyService extends Service {
    * @param {...MaybeContextualArg<any>} args - contextual arguments.
    * @returns {Promise<void>}
    * @throws {HierarchyNotFoundError} when no hierarchy has that id.
+   * @throws {HierarchyError} (409) while the team is at work.
    * @category Hierarchy
    * @memberOf module:harness/core/hierarchy
    */
@@ -743,6 +745,7 @@ export class AgentHierarchyService extends Service {
    * @param {...MaybeContextualArg<any>} args - contextual arguments.
    * @returns {Promise<AgentHierarchyView>} the updated hierarchy view.
    * @throws {HierarchyNotFoundError} when the hierarchy or node does not exist.
+   * @throws {HierarchyError} (409) while the team is at work, when a place whose agent has an open task is moved.
    * @throws {HierarchyValidationError} when the move would create a cycle, point
    * at an unknown parent, or break a structural invariant.
    * @category Hierarchy
@@ -863,6 +866,7 @@ export class AgentHierarchyService extends Service {
    * @param {...MaybeContextualArg<any>} args - contextual arguments.
    * @returns {Promise<AgentHierarchyView>} the updated hierarchy view.
    * @throws {HierarchyNotFoundError} when the hierarchy or node does not exist.
+   * @throws {HierarchyError} (409) while the team is at work, when a place whose agent has an open task is removed.
    * @throws {HierarchyValidationError} when the target is the root node.
    * @category Hierarchy
    * @memberOf module:harness/core/hierarchy

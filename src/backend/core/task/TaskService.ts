@@ -723,6 +723,12 @@ export class TaskService extends Service {
     if (typeof owner.worktrees !== "boolean") {
       throw new TaskError("worktrees must be a boolean");
     }
+    let resolvedProjectId: string | undefined;
+    if (workspaceId) {
+      const projects = Service.get<ProjectService>("harness-projects");
+      const matches = await projects.listByWorkspace(workspaceId, ...args);
+      if (matches.length === 1) resolvedProjectId = matches[0].id;
+    }
     const parsed = rawItems.map((raw, index) => {
       if (!raw || typeof raw !== "object") {
         throw new TaskError(`items[${index}] must be an object`);
@@ -814,6 +820,7 @@ export class TaskService extends Service {
           description: optionalText(main.description, "main.description", 20000),
           status: "in_progress",
           priority: DEFAULT_PRIORITY,
+          projectId: resolvedProjectId,
           workspaceId,
           sessionId: requesterSessionId,
           agentProfileId: leadAgentId,
@@ -846,8 +853,9 @@ export class TaskService extends Service {
     const siblings = rows.filter((row) => row.parentId === parentIdForChildren);
     const reused = new Map<string, Task>();
     for (const item of parsed) {
+      const title = item.title.toLowerCase();
       const match = siblings.find(
-        (row) => isOpen(row) && row.title === item.title
+        (row) => isOpen(row) && row.title.toLowerCase() === title
       );
       if (match) reused.set(item.key, match);
     }
@@ -869,9 +877,11 @@ export class TaskService extends Service {
       dependsOnTaskId: string;
     }> = [];
     const edges: Array<{ from: string; to: string }> = [];
+    let existingDependencies: Map<string, Set<string>> | undefined;
     for (const item of parsed) {
       const taskId = idByKey.get(item.key) as string;
       const seen = new Set<string>();
+      const requested = new Set<string>();
       for (const need of item.needs) {
         let needId: string | undefined;
         if (idByKey.has(need)) needId = idByKey.get(need);
@@ -883,9 +893,32 @@ export class TaskService extends Service {
         }
         if (seen.has(needId)) continue;
         seen.add(needId);
+        requested.add(needId);
         if (!newIds.has(taskId)) continue;
         dependencies.push({ taskId, dependsOnTaskId: needId });
         if (newIds.has(needId)) edges.push({ from: taskId, to: needId });
+      }
+      if (!newIds.has(taskId) && requested.size > 0) {
+        if (!existingDependencies) {
+          existingDependencies = new Map();
+          const existing = (await this.dependencies()
+            .select()
+            .execute(...args)) as TaskDependency[];
+          for (const row of existing) {
+            const needs = existingDependencies.get(row.taskId) ?? new Set();
+            needs.add(row.dependsOnTaskId);
+            existingDependencies.set(row.taskId, needs);
+          }
+        }
+        const current = existingDependencies.get(taskId) ?? new Set<string>();
+        const same =
+          current.size === requested.size &&
+          [...requested].every((needId) => current.has(needId));
+        if (!same) {
+          throw new TaskError(
+            `The open task "${item.title}" already has other needs`
+          );
+        }
       }
     }
     if (edges.length) {
@@ -936,7 +969,7 @@ export class TaskService extends Service {
           description: item.description,
           status: "todo",
           priority: item.priority,
-          projectId: parentRow.projectId,
+          projectId: parentRow.projectId ?? resolvedProjectId,
           workspaceId: parentRow.workspaceId ?? workspaceId,
           parentId: parentRow.id,
           agentProfileId: item.agentProfileId,

@@ -136,3 +136,39 @@ export function topologicalOrder(
   }
   return ordered;
 }
+
+/**
+ * @description Every task below one task, at any depth, following `parentId`
+ * @summary Breadth-first in the order of the supplied list; the root is never
+ * included and a repeated id is visited once.
+ * @param {readonly T[]} tasks - the tasks to read.
+ * @param {string} rootId - the id of the task above.
+ * @returns {T[]} the tasks strictly below the root.
+ * @function descendantsOf
+ * @memberOf module:harness/core/task
+ */
+export function descendantsOf<T extends { id: string; parentId?: string }>(
+  tasks: readonly T[],
+  rootId: string
+): T[] {
+  const children = new Map<string, T[]>();
+  for (const task of tasks) {
+    if (!task.parentId) continue;
+    const list = children.get(task.parentId) ?? [];
+    list.push(task);
+    children.set(task.parentId, list);
+  }
+  const out: T[] = [];
+  const seen = new Set<string>([rootId]);
+  const queue: string[] = [rootId];
+  while (queue.length > 0) {
+    const current = queue.shift() as string;
+    for (const child of children.get(current) ?? []) {
+      if (seen.has(child.id)) continue;
+      seen.add(child.id);
+      out.push(child);
+      queue.push(child.id);
+    }
+  }
+  return out;
+}

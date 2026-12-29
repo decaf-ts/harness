@@ -2,13 +2,9 @@ import "reflect-metadata";
 import { Body, Controller, Headers, Post } from "@nestjs/common";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
 import { Service } from "@decaf-ts/core";
-import {
-  remoteVisitorIsLimited,
-  remoteVisitorOf,
-  type ApprovalAccessHeaders,
-} from "@decaf-ts/harness-plugin-sdk/shared";
+import type { ApprovalAccessHeaders } from "@decaf-ts/harness-plugin-sdk/shared";
 import { ComputerOnlyError } from "../../../shared/errors";
-import { personCheck } from "../auth/approval-access";
+import { personCheck, requestIsLimitedDevice } from "../auth/approval-access";
 import {
   SessionsApiService,
   type CreateOrchestrationBody,
@@ -34,13 +30,6 @@ function pick(body: unknown): CreateOrchestrationBody {
   return picked as unknown as CreateOrchestrationBody;
 }
 
-function isLimitedDevice(headers?: ApprovalAccessHeaders): boolean {
-  const visitor = remoteVisitorOf({
-    headers: (headers ?? {}) as Record<string | symbol, unknown>,
-  });
-  return remoteVisitorIsLimited(visitor);
-}
-
 /**
  * @description REST surface for the conversations of the leads of teams
  * @summary Mounted at `/orchestrations`. A limited remote device is refused;
@@ -64,7 +53,7 @@ export class OrchestrationsController {
     @Body() body: CreateOrchestrationBody,
     @Headers() headers?: ApprovalAccessHeaders
   ) {
-    if (isLimitedDevice(headers)) {
+    if (requestIsLimitedDevice(headers)) {
       throw new ComputerOnlyError(
         "This action is not open to a remote device"
       );

@@ -13,17 +13,13 @@ import {
 import { DecafRequestContext, expose } from "@decaf-ts/for-nest";
 import { Service } from "@decaf-ts/core";
 import { InternalError } from "@decaf-ts/db-decorators";
-import {
-  remoteVisitorIsLimited,
-  remoteVisitorOf,
-  type ApprovalAccessHeaders,
-} from "@decaf-ts/harness-plugin-sdk/shared";
+import type { ApprovalAccessHeaders } from "@decaf-ts/harness-plugin-sdk/shared";
 import { TaskService } from "../../core/task/TaskService";
 import { TaskFlowService } from "../../core/task/TaskFlowService";
 import { TaskRoutingService } from "../../core/task/TaskRoutingService";
 import { TaskMessage } from "../../core/task/models";
 import { TaskError } from "../../core/task/errors";
-import { personCheck } from "../auth/approval-access";
+import { personCheck, requestIsLimitedDevice } from "../auth/approval-access";
 import { withApprovalWaiting } from "./approval-waiting";
 import type {
   CreateTaskRequest,
@@ -103,21 +99,13 @@ const COMPUTER_ONLY_STATUSES: readonly TaskStatus[] = [
   "cancelled",
 ];
 
-/** Whether the request comes from a limited remote device. */
-function isLimitedDevice(headers?: ApprovalAccessHeaders): boolean {
-  const visitor = remoteVisitorOf({
-    headers: (headers ?? {}) as Record<string | symbol, unknown>,
-  });
-  return remoteVisitorIsLimited(visitor);
-}
-
 /** Refuses a limited remote device a status that stays on the computer. */
 function assertTasksComputerOnly(
   headers?: ApprovalAccessHeaders,
   status?: TaskStatus
 ): void {
   if (status && !COMPUTER_ONLY_STATUSES.includes(status)) return;
-  if (isLimitedDevice(headers)) {
+  if (requestIsLimitedDevice(headers)) {
     throw new InternalError(
       "This route is not open to a remote device",
       "ComputerOnlyError",
@@ -279,7 +267,7 @@ export class TaskController {
   ) {
     if (body?.target === "agent" || body?.target === "workflow") {
       assertTasksComputerOnly(headers, "in_progress");
-    } else if (body?.target === "chat" && isLimitedDevice(headers)) {
+    } else if (body?.target === "chat" && requestIsLimitedDevice(headers)) {
       const current = await tasks().get(id, this.context);
       if (current.status === "in_progress") {
         assertTasksComputerOnly(headers, "in_progress");
@@ -416,7 +404,7 @@ export class TaskController {
   ) {
     const target = (body?.status ?? "todo") as TaskStatus;
     assertTasksComputerOnly(headers, target);
-    if (isLimitedDevice(headers)) {
+    if (requestIsLimitedDevice(headers)) {
       const current = await tasks().get(id, this.context);
       if (current.status === "in_progress" && target !== current.status) {
         assertTasksComputerOnly(headers, "in_progress");
