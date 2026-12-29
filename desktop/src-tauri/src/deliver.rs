@@ -51,11 +51,15 @@ pub fn paste_key_for_class(class: Option<&str>) -> PasteKey {
 /// becomes one space and outer spaces are trimmed, so a command never runs.
 pub fn clean_text(text: &str, terminal: bool) -> String {
     let mut cleaned = String::with_capacity(text.len());
-    for ch in text.chars() {
-        if ch == '\n' {
+    let mut chars = text.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if ch == '\r' {
+            // CRLF is one line break, as is a lone CR.
+            if chars.peek() == Some(&'\n') {
+                chars.next();
+            }
             cleaned.push('\n');
-        } else if ch == '\r' {
-            // CRLF and a lone CR are line breaks; keep one mark for normalization below.
+        } else if ch == '\n' {
             cleaned.push('\n');
         } else if ch == '\t' {
             cleaned.push('\t');
@@ -371,6 +375,8 @@ mod tests {
             assert_eq!(clean_text(&format!("a{control}b"), false), "ab");
         }
         assert_eq!(clean_text("a\r\nb", true), "a b");
+        assert_eq!(clean_text("a\r\nb", false), "a\nb");
+        assert_eq!(clean_text("a\rb", false), "a\nb");
         let mut backend = FakeBackend::ok();
         let result = perform_delivery(&mut backend, "ls\n\x1b", SessionKind::X11, true);
         assert!(result.pasted);
