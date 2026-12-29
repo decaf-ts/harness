@@ -7725,8 +7725,9 @@ export class TaskFlowService extends Service {
 
   /**
    * Closes the folder of a merged task and finishes the approval. The merge row
-   * names the commit when it is known, and the folder is kept with a warning
-   * when it still holds work.
+   * has the fixed id `merge-<branch>` (a recovered pass finds it and adds no
+   * second row) and names the commit when it is known; a folder already gone
+   * skips the close, and one that still holds work is kept with a warning.
    * @private
    */
   private async afterMerge(
@@ -7749,7 +7750,7 @@ export class TaskFlowService extends Service {
     }
     await this.deps.tasks.say(
       {
-        ...(rowId ? { id: rowId } : {}),
+        id: rowId ?? `merge-${worktree.branch}`,
         taskId: task.id,
         kind: "merge",
         author: "program",
@@ -7758,18 +7759,26 @@ export class TaskFlowService extends Service {
       },
       ...args
     );
-    const closed = await delivery!.close(
-      worktree,
-      task.workspaceId ?? worktree.workspaceId
-    );
-    if (!closed.removed) {
-      await this.warningRow(
-        task.id,
-        `The folder of this task is kept at ${worktree.path}: ${
-          closed.warning ?? "it holds work that is not committed"
-        }`,
-        ...args
+    let present = true;
+    try {
+      present = await delivery!.present(worktree);
+    } catch {
+      present = false;
+    }
+    if (present) {
+      const closed = await delivery!.close(
+        worktree,
+        task.workspaceId ?? worktree.workspaceId
       );
+      if (!closed.removed) {
+        await this.warningRow(
+          task.id,
+          `The folder of this task is kept at ${worktree.path}: ${
+            closed.warning ?? "it holds work that is not committed"
+          }`,
+          ...args
+        );
+      }
     }
     return this.finishApproval(task, order, ...args);
   }
@@ -8574,7 +8583,12 @@ export class TaskFlowService extends Service {
         const worktree = task.worktree;
         let mergeRowAfter = false;
         for (let index = mergeIndex + 1; index < thread.length; index += 1) {
-          if (thread[index].kind === "merge") {
+          const entry = thread[index];
+          if (
+            entry.kind === "merge" &&
+            entry.facts?.bringIn === undefined &&
+            entry.facts?.url === undefined
+          ) {
             mergeRowAfter = true;
             break;
           }
@@ -8593,6 +8607,7 @@ export class TaskFlowService extends Service {
                 await this.deps.tasks.settle(
                   task.id,
                   {
+                    holder: null,
                     waiting: {
                       on: "person",
                       who: "person",

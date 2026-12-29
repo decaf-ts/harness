@@ -2626,7 +2626,13 @@ export async function bootstrapHarnessServer(
       });
       if (recoveryStopped) return;
       const second = await owns();
-      if (second.known && !second.owned) {
+      if (!second.known) {
+        log.warn(
+          "The data root owner could not be asked: the task flow does not recover after this start"
+        );
+        return;
+      }
+      if (!second.owned) {
         log.warn(
           "Another server owns this data root: the task flow does not recover after this start"
         );

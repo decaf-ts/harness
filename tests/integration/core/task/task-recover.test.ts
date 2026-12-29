@@ -795,7 +795,7 @@ describe("TaskFlowService recovery after a start (fakes)", () => {
       workspaceId,
       worktrees: true,
     });
-    await unit.tasks.settle(task.id, { worktree });
+    await unit.tasks.settle(task.id, { worktree, holder: "merge-1" });
     await unit.tasks.say({
       taskId: task.id,
       kind: "report",
@@ -812,6 +812,7 @@ describe("TaskFlowService recovery after a start (fakes)", () => {
     });
     await new Promise((resolve) => setTimeout(resolve, 3));
     await unit.tasks.say({
+      id: `merge-${worktree.branch}`,
       taskId: task.id,
       kind: "merge",
       author: "program",
@@ -821,8 +822,13 @@ describe("TaskFlowService recovery after a start (fakes)", () => {
     delivery.presentValue = false;
     await flow.recover();
     expect(delivery.mergedCalls).toBe(0);
-    expect((await unit.tasks.get(task.id)).status).toBe("done");
-    expect(delivery.closes).toHaveLength(1);
+    expect(delivery.closes).toHaveLength(0);
+    const done = await unit.tasks.get(task.id);
+    expect(done.status).toBe("done");
+    expect(done.holder).toBeUndefined();
+    const thread = await unit.tasks.wholeThread(task.id);
+    expect(thread.filter((row) => row.kind === "merge")).toHaveLength(1);
+    expect(thread.filter((row) => row.kind === "warning")).toHaveLength(0);
 
     const second = await createTask({
       title: "Gone without merge",
@@ -832,7 +838,7 @@ describe("TaskFlowService recovery after a start (fakes)", () => {
       workspaceId,
       worktrees: true,
     });
-    await unit.tasks.settle(second.id, { worktree });
+    await unit.tasks.settle(second.id, { worktree, holder: "merge-2" });
     await unit.tasks.say({
       taskId: second.id,
       kind: "report",
@@ -847,9 +853,19 @@ describe("TaskFlowService recovery after a start (fakes)", () => {
       text: "Merging",
       facts: { step: "merge", by: "program" },
     });
+    await new Promise((resolve) => setTimeout(resolve, 3));
+    await unit.tasks.say({
+      taskId: second.id,
+      kind: "merge",
+      author: "program",
+      text: "Bringing main into the folder",
+      facts: { bringIn: "main" },
+    });
     await flow.recover();
     expect(delivery.mergedCalls).toBe(0);
-    expect((await unit.tasks.get(second.id)).status).toBe("in_review");
+    const waited = await unit.tasks.get(second.id);
+    expect(waited.status).toBe("in_review");
+    expect(waited.holder).toBeUndefined();
   });
 
   it("wakes an agent again for a question that never reached it", async () => {
