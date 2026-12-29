@@ -1,22 +1,32 @@
 # worktrees
 
-`DcfHarnessGitWorktreesComponent` (`ngx-decaf-harness-git-worktrees`): the Worktrees section of the settings
-(key `worktrees`, group `data`). Lists the linked worktrees of every registered repository in one core settings card
-for each main repository workspace (title above the card, rows with a line between them): branch (the row label),
-folder, who made it, changes not committed and last use. Action buttons are at the right, named with the action and
-the branch (`ariaLabel`).
+`DcfHarnessGitWorktreesComponent` (`ngx-decaf-harness-git-worktrees`): the rows of the Worktrees section of the
+settings (key `worktrees`, group `data`), drawn by the settings standard: one settings card
+(`ngx-decaf-harness-settings-card`) with the rows through `ngx-decaf-harness-settings-rows`, each row a
+`ngx-decaf-harness-settings-item` with the branch as label, the whole folder as help text and as the row `title`,
+and the workspace, who made it, changes not committed and last use under it (`[itemText]`).
 
-- Worktrees are grouped by the main checkout (the `main` entry of the git list), not by whichever registered
-  workspace came first; removals go through the main workspace, or through a registered workspace that is not a
-  worktree when the main checkout is not registered. When no such workspace exists, the worktree of the owning
+- The title with Remove the unused ones and Refresh, and the filter line (workspace select, count and search, tied by
+  `bindSettingsFilter`) are in `../../layout/WorktreesLayoutModel.ts` through
+  `../../handlers/worktrees-section.handler.ts`. The Refresh button and the search field are named by this list after
+  render in the language of the page; the workspace select takes its accessible name from its placeholder and hides
+  the clear button.
+- One list for every registered workspace, the last used first and the never used last; the filter keeps the rows of
+  one workspace and the search matches branch, folder and workspace name. The workspace filter, the search and the
+  count never change the list of unused worktrees.
+- A worktree belongs to the workspace of its main checkout (the `main` entry of the git list), not to whichever
+  registered workspace came first; removals go through the main workspace, or through a registered workspace that is
+  not a worktree when the main checkout is not registered. When no such workspace exists, the worktree of the owning
   workspace is removed last.
 - Who made it: a conversation bound to the registered workspace of the worktree folder (with a link to it), the
   agent tool (a registration titled `wt: ...` with no conversation), a person, or unknown when the conversations
   could not be read. Last use is the latest update of that conversation or of the registration; the git worktree
   list carries neither creator nor time.
 - Changes are shown only when git read them; a failed read leaves the count out and nothing counts as unused.
-- Row actions: Open conversation, Open in (the applications of `open-in-app` while on and the worktree is a
-  registered workspace), Copy path and Remove.
+- The row menu (`ngx-decaf-harness-menu`) holds Open conversation, Open in (the applications of `open-in-app` while on
+  and the worktree is a registered workspace), Copy path and Remove. The menu button is the kit icon button
+  (`harnessSettingsRowButtonClass`) named with `harness.git.worktrees.menu`. The menu offers no Remove for a checkout
+  outside the worktrees folder.
 - Remove always asks first, naming branch, folder and the conversation when there is one, and saying when the
   conversations could not be read; it refuses to proceed while a conversation of that worktree is running. The
   section reads the worktrees and conversations again before the question and before removing; when the
@@ -25,15 +35,14 @@ the branch (`ariaLabel`).
   naming each loss, and the confirmed call sends those losses only (`acceptLosses`), never `--force` without that
   second question. A successful removal also unregisters the workspace of the folder and says the `wt/` branch
   stays (the branch manager keeps its own checkbox).
-- "Remove the unused ones" is shown only when the conversations were read and is enabled while there are worktrees
-  with known zero changes, known zero own commits (`ownCommits` of `GET .../git/worktrees`) and no conversation; its
-  modal lists them, reads everything again on confirm and removes only rows listed there that are still unused.
+- Remove the unused ones is a button of the title line, disabled while the conversations were not read or nothing is
+  unused; its window lists every unused worktree (no change, no commit of its own and no conversation), reads
+  everything again on confirm and removes only rows still unused, with Cancel before Remove in the footer.
 - The worktree folder and the isolation stay in the Git settings, linked at the top.
-- Empty state, loading and the failure with Retry. No git command runs here.
+- Empty, no results and the failure with Retry live inside the card.
 
-Test ids: `worktrees-list`, `worktrees-remove-unused`, `worktrees-git-settings-link`, `worktrees-group-<id>`,
-`worktrees-row`, `worktrees-branch`, `worktrees-path`, `worktrees-maker`, `worktrees-changes`,
-`worktrees-last-use`, `worktrees-open-conversation`, `worktrees-open-in`, `worktrees-copy-path`,
-`worktrees-remove`, `worktrees-unused-modal`, `worktrees-unused-list`, `worktrees-unused-confirm`,
-`worktrees-sessions-unknown`, `worktrees-empty`, `worktrees-error`, `worktrees-retry`.
-Spec: `worktrees.component.spec.ts`.
+Test ids: `worktrees-list`, `worktrees-card`, `worktrees-git-settings-link`, `worktrees-sessions-unknown`,
+`worktrees-row`, `worktrees-workspace`, `worktrees-maker`, `worktrees-changes`, `worktrees-last-use`,
+`worktrees-menu-button`, `worktrees-menu-<path>-<id>`, `worktrees-unused-modal`, `worktrees-unused-list`,
+`worktrees-unused-cancel`, `worktrees-unused-confirm`, `worktrees-empty`, `worktrees-no-results`.
+Spec: `worktrees.component.spec.ts` (alone); `../../layout/WorktreesLayoutModel.spec.ts` (inside the screen).

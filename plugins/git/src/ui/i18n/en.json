@@ -335,6 +335,13 @@
       "worktrees": {
         "hint": "The worktree folder and the isolation of new sessions are in the Git settings.",
         "gitSettings": "Open Git settings",
+        "filter": "Workspace",
+        "allWorkspaces": "All workspaces",
+        "search": "Search by branch or folder",
+        "noResults": "No worktree matches the search.",
+        "refresh": "Refresh worktrees",
+        "menu": "Actions for {name}",
+        "menuLabel": "Worktree actions",
         "removeUnused": "Remove the unused ones",
         "unusedTitle": "Remove unused worktrees",
         "unusedIntro": "These worktrees have no uncommitted changes, no commits of their own and no conversation:",

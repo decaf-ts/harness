@@ -6,9 +6,11 @@ commit-message suggestions and the sandboxed preview address, plus the opt-in
 `git_worktree` model tool and the plugin-owned git screens.
 
 - `src/ui/components/worktrees/` (`ngx-decaf-harness-git-worktrees`, section `worktrees` of the settings, group
-  `data`, layout `src/ui/layout/WorktreesLayoutModel.ts`): the worktrees of every registered workspace with branch,
-  folder, who made it, changes, last use, Open conversation, Open in, Copy path, Remove (second question for losses),
-  and Remove the unused ones. It calls the git transport only; `GET .../git/worktrees` also reports `ownCommits`.
+  `data`, layout `src/ui/layout/WorktreesLayoutModel.ts`, handler `src/ui/handlers/worktrees-section.handler.ts`): one
+  list of the worktrees of every registered workspace with a workspace filter, count and search in the filter line,
+  each row naming its workspace with branch, folder, who made it, changes and last use, last used first, and the row
+  actions (Open conversation, Open in, Copy path, Remove with a second question for losses) in a menu; Remove the
+  unused ones in the title line. It calls the git transport only; `GET .../git/worktrees` also reports `ownCommits`.
 ## Boundaries
 
 - `src/shared/` holds pure, isomorphic contracts, settings, name rules, errors

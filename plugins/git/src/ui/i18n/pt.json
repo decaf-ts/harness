@@ -335,6 +335,13 @@
       "worktrees": {
         "hint": "A pasta das worktrees e o isolamento de novas sessões ficam nas configurações do Git.",
         "gitSettings": "Abrir configurações do Git",
+        "filter": "Workspace",
+        "allWorkspaces": "Todos os workspaces",
+        "search": "Buscar por branch ou pasta",
+        "noResults": "Nenhuma worktree corresponde à busca.",
+        "refresh": "Atualizar worktrees",
+        "menu": "Ações de {name}",
+        "menuLabel": "Ações da worktree",
         "removeUnused": "Remover as não usadas",
         "unusedTitle": "Remover worktrees não usadas",
         "unusedIntro": "Estas worktrees não têm alterações sem commit, nem commits próprios, nem conversa:",

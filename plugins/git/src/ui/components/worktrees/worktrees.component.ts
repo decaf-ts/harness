@@ -1,33 +1,41 @@
 /**
  * @module harness-git/ui/components/worktrees
  * @description The Worktrees section of the settings.
- * @summary The worktrees of every registered workspace, grouped by the main repository workspace:
- * branch, folder, who made it (a conversation with a link, the agent tool or a person), changes
- * not committed and last use. Row actions: Open conversation, Open in, Copy path and Remove.
+ * @summary One list of the worktrees of every registered workspace, each row in the workspace of its main repository
+ * with branch, folder, workspace, who made it (a conversation with a link, the agent tool or a person), changes not
+ * committed and last use, the last used first. The title with Remove the unused ones and Refresh, and the filter line
+ * (workspace select, count and search) live in the `WorktreesLayoutModel`; the list draws one settings card with the
+ * rows and their states. Row actions: Open conversation, Open in, Copy path and Remove, in a menu.
  * Remove always asks first, naming branch, folder and conversation, says when the conversations
  * could not be read, and reads the worktrees again before the question and before removing; it
  * asks again when the conversation changed, and a worktree with something to lose is refused with
  * `worktree-dirty` and asks again naming each loss before accepting it. "Remove the unused ones"
- * is enabled only when the conversations were read, lists the worktrees with no change, no commit
- * of their own and no conversation, reads again on confirm and removes only rows still unused,
- * leaving the worktree of the workspace the removals go through for last.
+ * is enabled only when the conversations were read and something is unused, lists every unused
+ * worktree whatever the filter and the search, reads again on confirm and removes only rows still
+ * unused, leaving the worktree of the workspace the removals go through for last.
  */
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
+  ElementRef,
   EnvironmentInjector,
   OnInit,
+  afterEveryRender,
   computed,
+  effect,
   inject,
   input,
   model,
   signal,
 } from "@angular/core";
+import { SlicePipe } from "@angular/common";
+import { toSignal } from "@angular/core/rxjs-interop";
 import { Router, RouterLink } from "@angular/router";
 import { TranslateService } from "@ngx-translate/core";
 import {
   DcfButtonComponent,
-  DcfSpinnerComponent,
+  DcfIconComponent,
   DcfTranslatePipe,
   Dynamic,
   generateRandomValue,
@@ -48,16 +56,21 @@ import {
   DcfHarnessSettingsCardComponent,
   DcfHarnessSettingsEmptyComponent,
   DcfHarnessSettingsItemComponent,
+  DcfHarnessSettingsRowsComponent,
+  harnessSettingsCardsClass,
+  harnessSettingsRowButtonClass,
   harnessSettingsRowTheme,
-  harnessSettingsRowsClass,
+  nameRefreshButton,
+  nameSettingsSearch,
 } from "@decaf-ts/harness-core/ui";
-import { DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
+import { DcfHarnessModalComponent, DcfHarnessModalSectionComponent } from "@decaf-ts/harness-core/ui/common";
 import { DcfHarnessMenuComponent, type IHarnessMenuItem } from "@decaf-ts/harness-core/ui/menu";
 import { OpenInAppClient, formatLaunchFailure, kindFallbackIcon, orderMenuApps } from "@decaf-ts/harness-open-in-app/ui/shell";
 import { firstValueFrom } from "rxjs";
 import { GIT_TRANSPORT, type IGitTransport } from "../../transport/git.transport";
 import { GitClient } from "../../transport/git.client";
 import { GIT_WORKTREE_BRANCH_PREFIX, type GitRemovalLoss, type GitWorktree } from "../../../shared/index";
+import { WorktreesSectionHandler } from "../../handlers/worktrees-section.handler";
 import { gitWorktreesTheme } from "./theme";
 import type { IHarnessGitWorktreesTheme } from "./theme";
 
@@ -115,14 +128,17 @@ function pathKey(path: string): string {
   selector: "ngx-decaf-harness-git-worktrees",
   standalone: true,
   imports: [
+    SlicePipe,
     RouterLink,
     DcfButtonComponent,
-      DcfSpinnerComponent,
+    DcfIconComponent,
     DcfTranslatePipe,
     DcfHarnessModalComponent,
+    DcfHarnessModalSectionComponent,
     DcfHarnessSettingsCardComponent,
     DcfHarnessSettingsEmptyComponent,
     DcfHarnessSettingsItemComponent,
+    DcfHarnessSettingsRowsComponent,
     DcfHarnessMenuComponent,
   ],
   templateUrl: "./worktrees.component.html",
@@ -133,8 +149,10 @@ export class DcfHarnessGitWorktreesComponent implements IDecafComponent, OnInit 
   readonly theme: IHarnessGitWorktreesTheme = gitWorktreesTheme;
   /** Theme of a row of the settings list. */
   protected readonly rowTheme = harnessSettingsRowTheme;
-  /** Class of the list around the rows: no line after the last. */
-  protected readonly rowsClass = harnessSettingsRowsClass;
+  /** Class of the column of the section: one card. */
+  protected readonly cardsClass = harnessSettingsCardsClass;
+  /** Class of a row's icon button. */
+  protected readonly rowButtonClass = harnessSettingsRowButtonClass;
   /** Caller-provided classes. */
   readonly className = input("");
   /** Unique component instance id. */
@@ -156,17 +174,50 @@ export class DcfHarnessGitWorktreesComponent implements IDecafComponent, OnInit 
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly busy = signal(false);
-  protected readonly openInFor = signal<string | null>(null);
+  protected readonly menuFor = signal<string | null>(null);
   protected readonly openInApps = signal<readonly IOpenInEntry[]>([]);
   protected readonly unusedOpen = signal(false);
   /** Whether the conversations were read in the last load: unknown is never unused. */
   protected readonly sessionsRead = signal(true);
   private readonly unusedListed = signal<readonly string[]>([]);
 
+  /** Search term over branch, folder and workspace; written by the filter line of the layout. */
+  readonly search = signal("");
+  /** Workspace chosen in the filter line: the key of a group, or "all". */
+  readonly workspaceFilter = signal("all");
+  /** Choices of the filter: every workspace with a worktree. Their names are of the user. */
+  readonly workspaceOptions = computed(() => [
+    { value: "all", text: this.translate.instant("harness.git.worktrees.allWorkspaces") as string },
+    ...this.groups()
+      .map(({ key, title }) => ({ value: key, text: title }))
+      .sort((left, right) => left.text.localeCompare(right.text)),
+  ]);
+  /** The filter in force: a workspace whose last worktree went away counts as "all". */
+  readonly workspace = computed(() =>
+    this.workspaceOptions().some(({ value }) => value === this.workspaceFilter()) ? this.workspaceFilter() : "all"
+  );
+  /** The rows on screen, the last used first and the never used last. */
+  protected readonly visible = computed<readonly IWorktreeRow[]>(() => {
+    const term = this.search().trim().toLowerCase();
+    const workspace = this.workspace();
+    return this.groups()
+      .filter(({ key }) => workspace === "all" || key === workspace)
+      .flatMap(({ title, rows }) =>
+        rows.filter((row) => `${row.worktree.branch ?? ""} ${row.worktree.path} ${title}`.toLowerCase().includes(term))
+      )
+      .sort((left, right) => millis(right.lastUse ?? 0) - millis(left.lastUse ?? 0));
+  });
+  /** How many worktrees match; read by the filter line. */
+  readonly count = computed(() => this.visible().length);
+  /** Whether there is an unused worktree to remove now. Unknown conversations are never unused. */
+  readonly canRemoveUnused = computed(() => this.sessionsRead() && !this.busy() && this.unused().length > 0);
+
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly api = inject(HarnessUiApi);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
   private readonly injector = inject(EnvironmentInjector);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly appTransport = inject(GIT_TRANSPORT, { optional: true });
   private readonly baseUrl = inject(HARNESS_UI_API_BASE, { optional: true }) ?? "";
   private readonly token = inject(HARNESS_UI_API_TOKEN, { optional: true });
@@ -181,13 +232,30 @@ export class DcfHarnessGitWorktreesComponent implements IDecafComponent, OnInit 
       .filter((row) => this.isUnused(row))
   );
 
+  constructor() {
+    WorktreesSectionHandler.list.set(this);
+    // The refresh button and the search field are drawn by the layout, outside this card: the library
+    // icon translates no label and the input takes no accessible name from the model, so both are
+    // named here, in the language of the moment.
+    const refreshLabel = toSignal(this.translate.stream("harness.git.worktrees.refresh"), { initialValue: "" });
+    const searchLabel = toSignal(this.translate.stream("harness.git.worktrees.search"), { initialValue: "" });
+    afterEveryRender(() => {
+      nameRefreshButton(this.host.nativeElement, refreshLabel());
+      nameSettingsSearch(this.host.nativeElement, searchLabel());
+    });
+    effect(() => WorktreesSectionHandler.unusedButton()?.disabled.set(!this.canRemoveUnused()));
+    this.destroyRef.onDestroy(() => {
+      WorktreesSectionHandler.list.update((list) => (list === this ? undefined : list));
+    });
+  }
+
   /** Reads the registered workspaces, their conversations and their worktrees. */
   ngOnInit(): void {
     this.load();
   }
 
   /** Reads everything again. */
-  protected load(): void {
+  load(): void {
     this.loading.set(true);
     this.error.set(null);
     void this.fetch()
@@ -354,6 +422,11 @@ export class DcfHarnessGitWorktreesComponent implements IDecafComponent, OnInit 
       : branch;
   }
 
+  /** Name of the workspace of a row. */
+  protected workspaceOf(row: IWorktreeRow): string {
+    return this.groups().find(({ key }) => key === row.workspaceId)?.title ?? "";
+  }
+
   /** Translation key and params of who made the worktree. */
   protected makerText(row: IWorktreeRow): string {
     if (row.maker === "conversation") return "harness.git.worktrees.madeByConversation";
@@ -395,6 +468,44 @@ export class DcfHarnessGitWorktreesComponent implements IDecafComponent, OnInit 
     }
   }
 
+  /** Opens or closes the row menu. */
+  protected toggleMenu(row: IWorktreeRow): void {
+    this.menuFor.update((current) => (current === row.worktree.path ? null : row.worktree.path));
+  }
+
+  /** Rows of the menu of one worktree. */
+  protected menuItems(row: IWorktreeRow): readonly IHarnessMenuItem[] {
+    const apps = this.openInItems(row);
+    return [
+      { id: "open", icon: "message", label: "harness.git.worktrees.openConversation", disabled: !row.conversation || !row.registered },
+      ...(apps.length ? [{ id: "open-in", icon: "apps", label: "harness.git.worktrees.openIn", children: apps }] : []),
+      { id: "copy", icon: "copy", label: "harness.git.worktrees.copyPath", separatorBefore: true },
+      ...(this.removable(row)
+        ? [{ id: "remove", icon: "trash", label: "harness.git.worktrees.remove", danger: true, separatorBefore: true, disabled: this.busy() }]
+        : []),
+    ];
+  }
+
+  /** Runs the chosen row of a worktree menu. */
+  protected runMenu(row: IWorktreeRow, item: IHarnessMenuItem): void {
+    this.menuFor.set(null);
+    if (item.id.startsWith("open-in:")) {
+      this.runOpenIn(row, item);
+      return;
+    }
+    switch (item.id) {
+      case "open":
+        this.openConversation(row);
+        break;
+      case "copy":
+        void this.copyPath(row);
+        break;
+      case "remove":
+        void this.remove(row);
+        break;
+    }
+  }
+
   /** Rows of the Open in menu of one worktree. */
   protected openInItems(row: IWorktreeRow): readonly IHarnessMenuItem[] {
     if (!row.registered || !isPluginActive("open-in-app")) return [];
@@ -408,7 +519,7 @@ export class DcfHarnessGitWorktreesComponent implements IDecafComponent, OnInit 
 
   /** Launches a worktree folder in one installed application. */
   protected runOpenIn(row: IWorktreeRow, item: IHarnessMenuItem): void {
-    this.openInFor.set(null);
+    this.menuFor.set(null);
     if (!item.id.startsWith("open-in:") || !row.registered) return;
     const appId = item.id.slice("open-in:".length);
     const entry = this.openInApps().find(({ app }) => app.id === appId);
@@ -591,9 +702,9 @@ export class DcfHarnessGitWorktreesComponent implements IDecafComponent, OnInit 
   }
 
   /** Opens the question that lists the unused worktrees before removing them. */
-  protected openUnused(): void {
+  openUnused(): void {
+    if (!this.canRemoveUnused()) return;
     const listed = this.unused();
-    if (!listed.length) return;
     this.unusedListed.set(listed.map((row) => row.worktree.path));
     this.unusedOpen.set(true);
   }

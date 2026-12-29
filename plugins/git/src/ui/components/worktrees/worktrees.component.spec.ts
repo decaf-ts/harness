@@ -1,8 +1,9 @@
 /**
  * @module harness-git/ui/components/worktrees/worktrees.component.spec
  * @summary The Worktrees section: the worktrees of each registered workspace with branch, folder,
- * who made it, changes and last use; Open conversation, Copy path, Remove with the second
- * question for losses, Remove the unused ones, the link to Git settings, empty and failed states.
+ * workspace, who made it, changes and last use; one card with the rows; the workspace filter, the
+ * count and the search; the row menu with Open conversation, Copy path and Remove with the second
+ * question for losses; Remove the unused ones; the link to Git settings, empty and failed states.
  */
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { Router, provideRouter } from "@angular/router";
@@ -29,6 +30,18 @@ import type { DcfHarnessGitWorktreesComponent as Worktrees } from "./worktrees.c
 import { GIT_TRANSPORT, type IGitTransport } from "../../transport/git.transport";
 
 const NOW = 1700000000000;
+const FIX = "/work/alpha/.harness/worktrees/fix";
+const FEATURE = "/work/alpha/.harness/worktrees/feature";
+
+type Instance = Worktrees & {
+  canRemoveUnused(): boolean;
+  openUnused(): void;
+  search: { set(value: string): void };
+  workspaceFilter: { set(value: string): void };
+  workspaceOptions(): { value: string; text: string }[];
+  workspace(): string;
+  count(): number;
+};
 
 describe("DcfHarnessGitWorktreesComponent", () => {
   let DcfHarnessGitWorktreesComponent: typeof Worktrees;
@@ -52,6 +65,17 @@ describe("DcfHarnessGitWorktreesComponent", () => {
     ...over,
   });
 
+  const mainEntry = (root: string) => ({
+    path: root,
+    branch: "main",
+    head: "a",
+    main: true,
+    current: true,
+    changes: 0,
+    managed: false,
+    ownCommits: 0,
+  });
+
   beforeEach(() => {
     presentModalConfirm.mockReset();
     toast.success.mockReset();
@@ -65,8 +89,8 @@ describe("DcfHarnessGitWorktreesComponent", () => {
       of({
         items: [
           workspaceView({ workspaceId: "main", title: "Alpha", path: "/work/alpha", updatedAt: "2026-12-20T10:00:00.000Z" }),
-          workspaceView({ workspaceId: "wt-ws", title: "wt: feature", path: "/work/alpha/.harness/worktrees/feature" }),
-          workspaceView({ workspaceId: "made-ws", title: "fix-login", path: "/work/alpha/.harness/worktrees/fix" }),
+          workspaceView({ workspaceId: "wt-ws", title: "wt: feature", path: FEATURE }),
+          workspaceView({ workspaceId: "made-ws", title: "fix-login", path: FIX }),
         ],
         workspaceIds: ["main", "wt-ws", "made-ws"],
         archivedSessionIds: [],
@@ -83,9 +107,9 @@ describe("DcfHarnessGitWorktreesComponent", () => {
       worktrees: vi.fn(async () => ({
         root: "/work/alpha",
         worktrees: [
-          { path: "/work/alpha", branch: "main", head: "a", main: true, current: true, changes: 0, managed: false, ownCommits: 0 },
-          worktree("/work/alpha/.harness/worktrees/fix", { changes: 2 }),
-          worktree("/work/alpha/.harness/worktrees/feature", { ownCommits: 3 }),
+          mainEntry("/work/alpha"),
+          worktree(FIX, { changes: 2 }),
+          worktree(FEATURE, { ownCommits: 3 }),
         ],
       })),
       removeWorktree: vi.fn(async () => ({ ok: true })),
@@ -113,18 +137,35 @@ describe("DcfHarnessGitWorktreesComponent", () => {
   const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const byTestId = (id: string): HTMLElement | null => root().querySelector(`[data-testid="${id}"]`);
   const all = (id: string): HTMLElement[] => [...root().querySelectorAll<HTMLElement>(`[data-testid="${id}"]`)];
+  const instance = (): Instance => fixture.componentInstance as unknown as Instance;
+  const paths = (): (string | null)[] => all("worktrees-row").map((row) => row.getAttribute("data-path"));
+  const rowByPath = (path: string): HTMLElement => all("worktrees-row").find((row) => row.getAttribute("data-path") === path)!;
+  const menuButton = (row: HTMLElement): HTMLButtonElement =>
+    row.querySelector<HTMLButtonElement>('[data-testid="worktrees-menu-button"] button')!;
+  const menuItem = (row: HTMLElement, id: string): HTMLButtonElement | null =>
+    document.querySelector<HTMLButtonElement>(`[data-testid="worktrees-menu-${row.getAttribute("data-path")}-${id}"]`);
+  const toggleMenu = async (row: HTMLElement): Promise<void> => {
+    menuButton(row).click();
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(menuItem(row, "copy")).not.toBeNull());
+  };
+  const choose = async (row: HTMLElement, id: string): Promise<void> => {
+    await toggleMenu(row);
+    menuItem(row, id)!.click();
+    fixture.detectChanges();
+  };
   const answer = (role: string) => async () => ({ present: async () => undefined, onDidDismiss: async () => ({ role }) });
   const confirmOnce = () => presentModalConfirm.mockImplementationOnce(answer("confirm"));
 
-  it("lists the worktrees of the registered workspaces once, without the main checkout", async () => {
+  it("lists the worktrees of the registered workspaces once, without the main checkout, last used first", async () => {
     await vi.waitFor(() => expect(all("worktrees-row")).toHaveLength(2));
-    expect(all("worktrees-row").map((row) => row.getAttribute("data-path"))).toEqual([
-      "/work/alpha/.harness/worktrees/fix",
-      "/work/alpha/.harness/worktrees/feature",
-    ]);
-    expect(all("worktrees-row")[0].querySelector('[data-testid="settings-item-label"]')?.textContent).toContain("wt/fix");
-    expect(byTestId("worktrees-maker")?.textContent).toContain("harness.git.worktrees.madeByConversation");
-    expect(byTestId("worktrees-changes")?.textContent).toContain("harness.git.worktrees.changes");
+    expect(paths()).toEqual([FEATURE, FIX]);
+    const fix = rowByPath(FIX);
+    expect(fix.querySelector('[data-testid="settings-item-label"]')?.textContent).toContain("wt/fix");
+    expect(fix.querySelector('[data-testid="worktrees-maker"]')?.textContent).toContain("harness.git.worktrees.madeByConversation");
+    expect(fix.querySelector('[data-testid="worktrees-changes"]')?.textContent).toContain("harness.git.worktrees.changes");
+    expect(fix.querySelector('[data-testid="worktrees-workspace"]')?.textContent?.trim()).toBe("Alpha");
+    expect(fix.closest("ngx-decaf-harness-settings-card")).not.toBeNull();
     expect(root().textContent).toContain("/work/alpha");
   });
 
@@ -140,16 +181,16 @@ describe("DcfHarnessGitWorktreesComponent", () => {
     );
   });
 
-  it("opens the conversation that made the worktree", async () => {
+  it("opens the conversation that made the worktree from the row menu, disabled when there is none", async () => {
     const navigate = vi.spyOn(TestBed.inject(Router), "navigate").mockResolvedValue(true);
     await vi.waitFor(() => expect(all("worktrees-row")).toHaveLength(2));
-    const conversationRow = all("worktrees-row").find((row) => row.getAttribute("data-path")?.endsWith("/fix"))!;
-    conversationRow.querySelector<HTMLElement>('[data-testid="worktrees-open-conversation"] button')!.click();
+    await choose(rowByPath(FIX), "open");
     await vi.waitFor(() =>
       expect(navigate).toHaveBeenCalledWith(["/workspace", "made-ws"], { queryParams: { sessionId: "s1" } })
     );
-    const other = all("worktrees-row").find((row) => row.getAttribute("data-path")?.endsWith("/feature"))!;
-    expect(other.querySelector<HTMLButtonElement>('[data-testid="worktrees-open-conversation"] button')!.disabled).toBe(true);
+    const other = rowByPath(FEATURE);
+    await toggleMenu(other);
+    expect(menuItem(other, "open")!.disabled).toBe(true);
   });
 
   it("links the Git settings for the worktree folder and the isolation", () => {
@@ -160,15 +201,14 @@ describe("DcfHarnessGitWorktreesComponent", () => {
     await vi.waitFor(() => expect(all("worktrees-row")).toHaveLength(2));
     confirmOnce();
     const instant = vi.spyOn(TestBed.inject(TranslateService), "instant");
-    const row = all("worktrees-row").find((entry) => entry.getAttribute("data-path")?.endsWith("/feature"))!;
-    row.querySelector<HTMLElement>('[data-testid="worktrees-remove"] button')!.click();
-    await vi.waitFor(() => expect(transport["removeWorktree"]).toHaveBeenCalledWith("main", "/work/alpha/.harness/worktrees/feature", {}));
+    await choose(rowByPath(FEATURE), "remove");
+    await vi.waitFor(() => expect(transport["removeWorktree"]).toHaveBeenCalledWith("main", FEATURE, {}));
     expect(presentModalConfirm).toHaveBeenCalledOnce();
     expect(presentModalConfirm.mock.calls[0][0]).toMatchObject({ title: "harness.git.worktrees.removeConfirmTitle" });
     expect(presentModalConfirm.mock.calls[0][0].message).toBe("harness.git.worktrees.removeConfirmMessage");
     expect(instant).toHaveBeenCalledWith("harness.git.worktrees.removeConfirmMessage", {
       branch: "wt/feature",
-      path: "/work/alpha/.harness/worktrees/feature",
+      path: FEATURE,
     });
     await vi.waitFor(() => expect(api.deleteWorkspace).toHaveBeenCalledWith("wt-ws"));
     expect(toast.success.mock.calls.at(-1)?.[0]).toContain("harness.git.worktrees.removedBranchStays");
@@ -181,16 +221,15 @@ describe("DcfHarnessGitWorktreesComponent", () => {
     );
     confirmOnce();
     const instant = vi.spyOn(TestBed.inject(TranslateService), "instant");
-    const row = all("worktrees-row").find((entry) => entry.getAttribute("data-path")?.endsWith("/feature"))!;
-    row.querySelector<HTMLElement>('[data-testid="worktrees-remove"] button')!.click();
+    await choose(rowByPath(FEATURE), "remove");
     await vi.waitFor(() => expect(presentModalConfirm).toHaveBeenCalledOnce());
     expect(presentModalConfirm.mock.calls[0][0].message).toBe("harness.git.worktrees.removeConfirmWithConversation");
     expect(instant).toHaveBeenCalledWith("harness.git.worktrees.removeConfirmWithConversation", {
       branch: "wt/feature",
-      path: "/work/alpha/.harness/worktrees/feature",
+      path: FEATURE,
       conversation: "Fresh talk",
     });
-    await vi.waitFor(() => expect(transport["removeWorktree"]).toHaveBeenCalledWith("main", "/work/alpha/.harness/worktrees/feature", {}));
+    await vi.waitFor(() => expect(transport["removeWorktree"]).toHaveBeenCalledWith("main", FEATURE, {}));
   });
 
   it("refuses to remove a worktree whose conversation is running", async () => {
@@ -201,10 +240,10 @@ describe("DcfHarnessGitWorktreesComponent", () => {
           workspaceView({
             workspaceId: "wt-ws",
             title: "wt: feature",
-            path: "/work/alpha/.harness/worktrees/feature",
+            path: FEATURE,
             activity: { activeSessions: [{ sessionId: "s2", running: true, state: "running" }] },
           }),
-          workspaceView({ workspaceId: "made-ws", title: "fix-login", path: "/work/alpha/.harness/worktrees/fix" }),
+          workspaceView({ workspaceId: "made-ws", title: "fix-login", path: FIX }),
         ],
         workspaceIds: ["wt-ws", "main", "made-ws"],
         archivedSessionIds: [],
@@ -215,8 +254,7 @@ describe("DcfHarnessGitWorktreesComponent", () => {
     fixture.componentInstance.ngOnInit();
     fixture.detectChanges();
     await vi.waitFor(() => expect(all("worktrees-row")).toHaveLength(2));
-    const row = all("worktrees-row").find((entry) => entry.getAttribute("data-path")?.endsWith("/feature"))!;
-    row.querySelector<HTMLElement>('[data-testid="worktrees-remove"] button')!.click();
+    await choose(rowByPath(FEATURE), "remove");
     await vi.waitFor(() => expect(toast.error).toHaveBeenCalled());
     expect(toast.error.mock.calls[0][0]).toContain("harness.git.worktrees.runningConversation");
     expect(presentModalConfirm).not.toHaveBeenCalled();
@@ -227,9 +265,9 @@ describe("DcfHarnessGitWorktreesComponent", () => {
     api.workspaceBaseline.mockReturnValue(
       of({
         items: [
-          workspaceView({ workspaceId: "wt-ws", title: "wt: feature", path: "/work/alpha/.harness/worktrees/feature" }),
+          workspaceView({ workspaceId: "wt-ws", title: "wt: feature", path: FEATURE }),
           workspaceView({ workspaceId: "main", title: "Alpha", path: "/work/alpha", updatedAt: "2026-12-20T10:00:00.000Z" }),
-          workspaceView({ workspaceId: "made-ws", title: "fix-login", path: "/work/alpha/.harness/worktrees/fix" }),
+          workspaceView({ workspaceId: "made-ws", title: "fix-login", path: FIX }),
         ],
         workspaceIds: ["wt-ws", "main", "made-ws"],
         archivedSessionIds: [],
@@ -239,12 +277,15 @@ describe("DcfHarnessGitWorktreesComponent", () => {
     );
     fixture.componentInstance.ngOnInit();
     fixture.detectChanges();
-    await vi.waitFor(() => expect(byTestId("worktrees-group-main")).not.toBeNull());
-    expect(byTestId("worktrees-group-wt-ws")).toBeNull();
+    await vi.waitFor(() => expect(all("worktrees-row")).toHaveLength(2));
+    expect(all("worktrees-workspace").map((node) => node.textContent?.trim())).toEqual(["Alpha", "Alpha"]);
+    expect(instance().workspaceOptions()).toEqual([
+      { value: "all", text: "harness.git.worktrees.allWorkspaces" },
+      { value: "main", text: "Alpha" },
+    ]);
     confirmOnce();
-    const row = all("worktrees-row").find((entry) => entry.getAttribute("data-path")?.endsWith("/feature"))!;
-    row.querySelector<HTMLElement>('[data-testid="worktrees-remove"] button')!.click();
-    await vi.waitFor(() => expect(transport["removeWorktree"]).toHaveBeenCalledWith("main", "/work/alpha/.harness/worktrees/feature", {}));
+    await choose(rowByPath(FEATURE), "remove");
+    await vi.waitFor(() => expect(transport["removeWorktree"]).toHaveBeenCalledWith("main", FEATURE, {}));
   });
 
   it("leaves the counts out and makes nothing unused when sessions or git counts cannot be read", async () => {
@@ -252,14 +293,18 @@ describe("DcfHarnessGitWorktreesComponent", () => {
     transport["worktrees"].mockResolvedValue({
       root: "/work/alpha",
       worktrees: [
-        { path: "/work/alpha", branch: "main", head: "a", main: true, current: true, changes: 0, managed: false, ownCommits: 0 },
+        mainEntry("/work/alpha"),
         worktree("/work/alpha/.harness/worktrees/unknown", { changes: undefined, ownCommits: undefined }),
       ],
     });
     fixture.componentInstance.ngOnInit();
     fixture.detectChanges();
     await vi.waitFor(() => expect(all("worktrees-row")).toHaveLength(1));
-    expect(byTestId("worktrees-remove-unused")).toBeNull();
+    expect(byTestId("worktrees-sessions-unknown")).not.toBeNull();
+    expect(instance().canRemoveUnused()).toBe(false);
+    instance().openUnused();
+    fixture.detectChanges();
+    expect(byTestId("worktrees-unused-confirm")).toBeNull();
     expect(byTestId("worktrees-changes")).toBeNull();
     expect(byTestId("worktrees-maker")?.textContent).toContain("harness.git.worktrees.makerUnknown");
   });
@@ -267,10 +312,7 @@ describe("DcfHarnessGitWorktreesComponent", () => {
   it("skips an unused worktree that gained a conversation before the confirmation", async () => {
     transport["worktrees"].mockResolvedValue({
       root: "/work/alpha",
-      worktrees: [
-        { path: "/work/alpha", branch: "main", head: "a", main: true, current: true, changes: 0, managed: false, ownCommits: 0 },
-        worktree("/work/alpha/.harness/worktrees/unused", { changes: 0, ownCommits: 0 }),
-      ],
+      worktrees: [mainEntry("/work/alpha"), worktree("/work/alpha/.harness/worktrees/unused", { changes: 0, ownCommits: 0 })],
     });
     api.sessions.mockReturnValue(of([]));
     api.workspaceBaseline.mockReturnValue(
@@ -287,10 +329,8 @@ describe("DcfHarnessGitWorktreesComponent", () => {
     );
     fixture.componentInstance.ngOnInit();
     fixture.detectChanges();
-    await vi.waitFor(() =>
-      expect((byTestId("worktrees-remove-unused")!.querySelector("button") as HTMLButtonElement).disabled).toBe(false)
-    );
-    byTestId("worktrees-remove-unused")!.querySelector("button")!.click();
+    await vi.waitFor(() => expect(instance().canRemoveUnused()).toBe(true));
+    instance().openUnused();
     fixture.detectChanges();
     api.sessions.mockReturnValue(
       of([{ sessionId: "s9", title: "Started", workspaceId: "ws-unused", createdAt: NOW, updatedAt: NOW }])
@@ -300,21 +340,30 @@ describe("DcfHarnessGitWorktreesComponent", () => {
     expect(transport["removeWorktree"]).not.toHaveBeenCalled();
   });
 
-  it("draws the groups and rows with the settings kit and names repeated buttons", async () => {
-    await vi.waitFor(() => expect(byTestId("worktrees-group-main")).not.toBeNull());
-    expect(byTestId("worktrees-group-main")!.tagName.toLowerCase()).toBe("ngx-decaf-harness-settings-card");
-    const row = all("worktrees-row")[0];
+  it("draws one settings card with the rows inside it and names the menu button after the branch", async () => {
+    await vi.waitFor(() => expect(all("worktrees-row")).toHaveLength(2));
+    const card = byTestId("worktrees-card")!;
+    expect(card.tagName.toLowerCase()).toBe("ngx-decaf-harness-settings-card");
+    expect(card.querySelector("ngx-decaf-harness-settings-rows")).not.toBeNull();
+    const row = rowByPath(FIX);
     expect(row.querySelector('[data-testid="settings-item"]')).not.toBeNull();
-    expect(row.querySelector('[data-testid="worktrees-remove"] button')?.getAttribute("aria-label")).toContain("wt/fix");
-    expect(row.querySelector('[data-testid="worktrees-copy-path"] button')?.getAttribute("aria-label")).toContain("wt/fix");
+    expect(row.querySelector('[data-testid="settings-item-label"]')?.textContent).toContain("wt/fix");
+    expect(row.querySelector('[data-testid="worktrees-workspace"]')?.textContent?.trim()).toBe("Alpha");
+    const button = menuButton(row);
+    expect(button.getAttribute("aria-label")).toContain("harness.git.worktrees.menu");
+    expect(button.getAttribute("aria-haspopup")).toBe("menu");
+    await toggleMenu(row);
+    expect(menuItem(row, "open")).not.toBeNull();
+    expect(menuItem(row, "copy")).not.toBeNull();
+    expect(menuItem(row, "remove")).not.toBeNull();
   });
 
   it("removes the owner's own worktree last when no registered workspace is the main checkout", async () => {
     api.workspaceBaseline.mockReturnValue(
       of({
         items: [
-          workspaceView({ workspaceId: "wt-ws", title: "wt: feature", path: "/work/alpha/.harness/worktrees/feature" }),
-          workspaceView({ workspaceId: "made-ws", title: "fix-login", path: "/work/alpha/.harness/worktrees/fix" }),
+          workspaceView({ workspaceId: "wt-ws", title: "wt: feature", path: FEATURE }),
+          workspaceView({ workspaceId: "made-ws", title: "fix-login", path: FIX }),
         ],
         workspaceIds: ["wt-ws", "made-ws"],
         archivedSessionIds: [],
@@ -325,11 +374,7 @@ describe("DcfHarnessGitWorktreesComponent", () => {
     api.sessions.mockReturnValue(of([]));
     transport["worktrees"].mockResolvedValue({
       root: "/work/alpha",
-      worktrees: [
-        { path: "/work/alpha", branch: "main", head: "a", main: true, current: true, changes: 0, managed: false, ownCommits: 0 },
-        worktree("/work/alpha/.harness/worktrees/feature"),
-        worktree("/work/alpha/.harness/worktrees/fix"),
-      ],
+      worktrees: [mainEntry("/work/alpha"), worktree(FEATURE), worktree(FIX)],
     });
     const calls: string[] = [];
     transport["removeWorktree"].mockImplementation(async (workspaceId: string, path: string) => {
@@ -338,11 +383,13 @@ describe("DcfHarnessGitWorktreesComponent", () => {
     });
     fixture.componentInstance.ngOnInit();
     fixture.detectChanges();
-    await vi.waitFor(() => expect(byTestId("worktrees-group-wt-ws")).not.toBeNull());
-    await vi.waitFor(() =>
-      expect((byTestId("worktrees-remove-unused")!.querySelector("button") as HTMLButtonElement).disabled).toBe(false)
-    );
-    byTestId("worktrees-remove-unused")!.querySelector("button")!.click();
+    await vi.waitFor(() => expect(all("worktrees-row")).toHaveLength(2));
+    await vi.waitFor(() => expect(instance().canRemoveUnused()).toBe(true));
+    expect(instance().workspaceOptions()).toEqual([
+      { value: "all", text: "harness.git.worktrees.allWorkspaces" },
+      { value: "wt-ws", text: "wt: feature" },
+    ]);
+    instance().openUnused();
     fixture.detectChanges();
     byTestId("worktrees-unused-confirm")!.querySelector("button")!.click();
     await vi.waitFor(() => expect(calls).toHaveLength(2));
@@ -366,17 +413,14 @@ describe("DcfHarnessGitWorktreesComponent", () => {
       },
     }));
     const instant = vi.spyOn(TestBed.inject(TranslateService), "instant");
-    const row = all("worktrees-row").find((entry) => entry.getAttribute("data-path")?.endsWith("/feature"))!;
-    row.querySelector<HTMLElement>('[data-testid="worktrees-remove"] button')!.click();
-    await vi.waitFor(() =>
-      expect(transport["removeWorktree"]).toHaveBeenCalledWith("main", "/work/alpha/.harness/worktrees/feature", {})
-    );
+    await choose(rowByPath(FEATURE), "remove");
+    await vi.waitFor(() => expect(transport["removeWorktree"]).toHaveBeenCalledWith("main", FEATURE, {}));
     expect(presentModalConfirm).toHaveBeenCalledTimes(2);
     expect(presentModalConfirm.mock.calls[0][0].message).toBe("harness.git.worktrees.removeConfirmMessage");
     expect(presentModalConfirm.mock.calls[1][0].message).toBe("harness.git.worktrees.removeConfirmWithConversation");
     expect(instant).toHaveBeenCalledWith("harness.git.worktrees.removeConfirmWithConversation", {
       branch: "wt/feature",
-      path: "/work/alpha/.harness/worktrees/feature",
+      path: FEATURE,
       conversation: "Fresh talk",
     });
   });
@@ -388,17 +432,14 @@ describe("DcfHarnessGitWorktreesComponent", () => {
     await vi.waitFor(() => expect(all("worktrees-row")).toHaveLength(2));
     confirmOnce();
     const instant = vi.spyOn(TestBed.inject(TranslateService), "instant");
-    const row = all("worktrees-row").find((entry) => entry.getAttribute("data-path")?.endsWith("/feature"))!;
-    row.querySelector<HTMLElement>('[data-testid="worktrees-remove"] button')!.click();
+    await choose(rowByPath(FEATURE), "remove");
     await vi.waitFor(() => expect(presentModalConfirm).toHaveBeenCalledOnce());
     expect(presentModalConfirm.mock.calls[0][0].message).toBe("harness.git.worktrees.removeConfirmUnknownConversations");
     expect(instant).toHaveBeenCalledWith("harness.git.worktrees.removeConfirmUnknownConversations", {
       branch: "wt/feature",
-      path: "/work/alpha/.harness/worktrees/feature",
+      path: FEATURE,
     });
-    await vi.waitFor(() =>
-      expect(transport["removeWorktree"]).toHaveBeenCalledWith("main", "/work/alpha/.harness/worktrees/feature", {})
-    );
+    await vi.waitFor(() => expect(transport["removeWorktree"]).toHaveBeenCalledWith("main", FEATURE, {}));
   });
 
   it("asks again naming the losses before accepting them, and never forces without that answer", async () => {
@@ -409,13 +450,13 @@ describe("DcfHarnessGitWorktreesComponent", () => {
     const dismiss = vi.fn(async () => ({ role: "confirm" }));
     presentModalConfirm.mockImplementation(async () => ({ present: async () => undefined, onDidDismiss: dismiss }));
     await vi.waitFor(() => expect(all("worktrees-row")).toHaveLength(2));
-    byTestId("worktrees-remove")!.querySelector("button")!.click();
+    await choose(rowByPath(FIX), "remove");
     await vi.waitFor(() => expect(presentModalConfirm).toHaveBeenCalledTimes(2));
     expect(presentModalConfirm.mock.calls[0][0]).toMatchObject({ role: "delete", buttonColor: "error" });
     expect(presentModalConfirm.mock.calls[0][0].title).toBe("harness.git.worktrees.removeConfirmTitle");
     expect(presentModalConfirm.mock.calls[1][0].title).toBe("harness.git.worktrees.removeLossesTitle");
     await vi.waitFor(() =>
-      expect(transport["removeWorktree"]).toHaveBeenLastCalledWith("main", "/work/alpha/.harness/worktrees/fix", {
+      expect(transport["removeWorktree"]).toHaveBeenLastCalledWith("main", FIX, {
         acceptLosses: ["uncommitted-files", "own-commits"],
       })
     );
@@ -431,7 +472,7 @@ describe("DcfHarnessGitWorktreesComponent", () => {
     confirmOnce();
     presentModalConfirm.mockImplementationOnce(answer("cancel"));
     await vi.waitFor(() => expect(all("worktrees-row")).toHaveLength(2));
-    byTestId("worktrees-remove")!.querySelector("button")!.click();
+    await choose(rowByPath(FIX), "remove");
     await vi.waitFor(() => expect(presentModalConfirm).toHaveBeenCalledTimes(2));
     expect(transport["removeWorktree"]).toHaveBeenCalledTimes(1);
   });
@@ -439,23 +480,18 @@ describe("DcfHarnessGitWorktreesComponent", () => {
   it("lists the unused ones before removing them", async () => {
     await vi.waitFor(() => expect(all("worktrees-row")).toHaveLength(2));
     // The feature worktree has own commits and the fix one has changes: nothing is unused.
-    expect((byTestId("worktrees-remove-unused")!.querySelector("button") as HTMLButtonElement).disabled).toBe(true);
+    expect(instance().canRemoveUnused()).toBe(false);
     transport["worktrees"].mockResolvedValue({
       root: "/work/alpha",
-      worktrees: [
-        { path: "/work/alpha", branch: "main", head: "a", main: true, current: true, changes: 0, managed: false, ownCommits: 0 },
-        worktree("/work/alpha/.harness/worktrees/unused", { changes: 0, ownCommits: 0 }),
-      ],
+      worktrees: [mainEntry("/work/alpha"), worktree("/work/alpha/.harness/worktrees/unused", { changes: 0, ownCommits: 0 })],
     });
     api.sessions.mockReturnValue(of([]));
     fixture.componentInstance.ngOnInit();
     fixture.detectChanges();
-    await vi.waitFor(() =>
-      expect((byTestId("worktrees-remove-unused")!.querySelector("button") as HTMLButtonElement).disabled).toBe(false)
-    );
-    byTestId("worktrees-remove-unused")!.querySelector("button")!.click();
+    await vi.waitFor(() => expect(instance().canRemoveUnused()).toBe(true));
+    instance().openUnused();
     fixture.detectChanges();
-    expect(byTestId("worktrees-unused-modal")).not.toBeNull();
+    expect(byTestId("worktrees-unused-confirm")).not.toBeNull();
     expect(byTestId("worktrees-unused-list")?.textContent).toContain("/work/alpha/.harness/worktrees/unused");
     transport["removeWorktree"] = vi.fn(async () => ({ ok: true }));
     byTestId("worktrees-unused-confirm")!.querySelector("button")!.click();
@@ -464,23 +500,210 @@ describe("DcfHarnessGitWorktreesComponent", () => {
     );
   });
 
-  it("shows the empty state", async () => {
+  it("keeps the rows of one workspace in the filter and puts the last used first", async () => {
+    api.workspaceBaseline.mockReturnValue(
+      of({
+        items: [
+          workspaceView({ workspaceId: "alpha", title: "Alpha", path: "/work/alpha" }),
+          workspaceView({ workspaceId: "beta", title: "Beta", path: "/work/beta" }),
+        ],
+        workspaceIds: ["alpha", "beta"],
+        archivedSessionIds: [],
+        pinnedSessionIds: [],
+        unreadSessionIds: [],
+      })
+    );
+    api.sessions.mockReturnValue(of([]));
+    transport["worktrees"].mockImplementation(async (workspaceId: string) =>
+      workspaceId === "beta"
+        ? { root: "/work/beta", worktrees: [mainEntry("/work/beta"), worktree("/work/beta/.harness/worktrees/other")] }
+        : { root: "/work/alpha", worktrees: [mainEntry("/work/alpha"), worktree(FIX)] }
+    );
+    fixture.componentInstance.ngOnInit();
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(all("worktrees-row")).toHaveLength(2));
+    expect(instance().workspaceOptions().map(({ text }) => text)).toEqual([
+      "harness.git.worktrees.allWorkspaces",
+      "Alpha",
+      "Beta",
+    ]);
+    instance().workspaceFilter.set("beta");
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(paths()).toEqual(["/work/beta/.harness/worktrees/other"]));
+    expect(instance().count()).toBe(1);
+    expect(byTestId("worktrees-workspace")?.textContent?.trim()).toBe("Beta");
+    instance().workspaceFilter.set("alpha");
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(paths()).toEqual([FIX]));
+    expect(instance().count()).toBe(1);
+    instance().workspaceFilter.set("all");
+    fixture.detectChanges();
+    await vi.waitFor(() => expect([...paths()].sort()).toEqual([FIX, "/work/beta/.harness/worktrees/other"].sort()));
+    expect(instance().count()).toBe(2);
+  });
+
+  it("gives all again when the chosen workspace loses its last worktree", async () => {
+    api.workspaceBaseline.mockReturnValue(
+      of({
+        items: [
+          workspaceView({ workspaceId: "alpha", title: "Alpha", path: "/work/alpha" }),
+          workspaceView({ workspaceId: "beta", title: "Beta", path: "/work/beta" }),
+        ],
+        workspaceIds: ["alpha", "beta"],
+        archivedSessionIds: [],
+        pinnedSessionIds: [],
+        unreadSessionIds: [],
+      })
+    );
+    api.sessions.mockReturnValue(of([]));
+    transport["worktrees"].mockImplementation(async (workspaceId: string) =>
+      workspaceId === "beta"
+        ? { root: "/work/beta", worktrees: [mainEntry("/work/beta"), worktree("/work/beta/.harness/worktrees/other")] }
+        : { root: "/work/alpha", worktrees: [mainEntry("/work/alpha"), worktree(FIX)] }
+    );
+    fixture.componentInstance.ngOnInit();
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(all("worktrees-row")).toHaveLength(2));
+    instance().workspaceFilter.set("beta");
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(paths()).toEqual(["/work/beta/.harness/worktrees/other"]));
+    transport["worktrees"].mockImplementation(async (workspaceId: string) =>
+      workspaceId === "beta"
+        ? { root: "/work/beta", worktrees: [mainEntry("/work/beta")] }
+        : { root: "/work/alpha", worktrees: [mainEntry("/work/alpha"), worktree(FIX)] }
+    );
+    fixture.componentInstance.ngOnInit();
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(paths()).toEqual([FIX]));
+    expect(instance().workspace()).toBe("all");
+    expect(instance().workspaceOptions().map(({ value }) => value)).toEqual(["all", "alpha"]);
+  });
+
+  it("puts the last used first and the never used last", async () => {
+    api.workspaceBaseline.mockReturnValue(
+      of({
+        items: [
+          workspaceView({ workspaceId: "alpha", title: "Alpha", path: "/work/alpha" }),
+          workspaceView({ workspaceId: "old-ws", title: "old", path: "/work/alpha/.harness/worktrees/old" }),
+          workspaceView({ workspaceId: "new-ws", title: "new", path: "/work/alpha/.harness/worktrees/new" }),
+        ],
+        workspaceIds: ["alpha", "old-ws", "new-ws"],
+        archivedSessionIds: [],
+        pinnedSessionIds: [],
+        unreadSessionIds: [],
+      })
+    );
+    api.sessions.mockReturnValue(
+      of([
+        { sessionId: "s-old", title: "Old", workspaceId: "old-ws", createdAt: NOW - 9000, updatedAt: NOW - 5000 },
+        { sessionId: "s-new", title: "New", workspaceId: "new-ws", createdAt: NOW - 2000, updatedAt: NOW - 1000 },
+      ])
+    );
+    transport["worktrees"].mockResolvedValue({
+      root: "/work/alpha",
+      worktrees: [
+        mainEntry("/work/alpha"),
+        worktree("/work/alpha/.harness/worktrees/old"),
+        worktree("/work/alpha/.harness/worktrees/new"),
+        worktree("/work/alpha/.harness/worktrees/never"),
+      ],
+    });
+    fixture.componentInstance.ngOnInit();
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(all("worktrees-row")).toHaveLength(3));
+    expect(paths()).toEqual([
+      "/work/alpha/.harness/worktrees/new",
+      "/work/alpha/.harness/worktrees/old",
+      "/work/alpha/.harness/worktrees/never",
+    ]);
+  });
+
+  it("keeps no results inside the card", async () => {
+    await vi.waitFor(() => expect(all("worktrees-row")).toHaveLength(2));
+    instance().search.set("zzz");
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(all("worktrees-row")).toHaveLength(0));
+    expect(instance().count()).toBe(0);
+    expect(byTestId("worktrees-no-results")).not.toBeNull();
+    expect(byTestId("worktrees-no-results")!.closest("ngx-decaf-harness-settings-card")).not.toBeNull();
+    instance().search.set("");
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(all("worktrees-row")).toHaveLength(2));
+  });
+
+  it("leaves the list of unused worktrees as it was under the filter and the search", async () => {
+    api.workspaceBaseline.mockReturnValue(
+      of({
+        items: [
+          workspaceView({ workspaceId: "alpha", title: "Alpha", path: "/work/alpha" }),
+          workspaceView({ workspaceId: "beta", title: "Beta", path: "/work/beta" }),
+        ],
+        workspaceIds: ["alpha", "beta"],
+        archivedSessionIds: [],
+        pinnedSessionIds: [],
+        unreadSessionIds: [],
+      })
+    );
+    api.sessions.mockReturnValue(of([]));
+    transport["worktrees"].mockImplementation(async (workspaceId: string) =>
+      workspaceId === "beta"
+        ? { root: "/work/beta", worktrees: [mainEntry("/work/beta"), worktree("/work/beta/.harness/worktrees/u2")] }
+        : { root: "/work/alpha", worktrees: [mainEntry("/work/alpha"), worktree("/work/alpha/.harness/worktrees/u1")] }
+    );
+    fixture.componentInstance.ngOnInit();
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(instance().canRemoveUnused()).toBe(true));
+    instance().workspaceFilter.set("alpha");
+    instance().search.set("zzz");
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(all("worktrees-row")).toHaveLength(0));
+    expect(instance().count()).toBe(0);
+    instance().openUnused();
+    fixture.detectChanges();
+    const listed = byTestId("worktrees-unused-list")?.textContent ?? "";
+    expect(listed).toContain("/work/alpha/.harness/worktrees/u1");
+    expect(listed).toContain("/work/beta/.harness/worktrees/u2");
+  });
+
+  it("puts the two buttons of the unused window in its footer, Cancel first", async () => {
+    transport["worktrees"].mockResolvedValue({
+      root: "/work/alpha",
+      worktrees: [mainEntry("/work/alpha"), worktree("/work/alpha/.harness/worktrees/unused", { changes: 0, ownCommits: 0 })],
+    });
+    api.sessions.mockReturnValue(of([]));
+    fixture.componentInstance.ngOnInit();
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(instance().canRemoveUnused()).toBe(true));
+    instance().openUnused();
+    fixture.detectChanges();
+    const footer = byTestId("modal-footer")!;
+    expect(footer).not.toBeNull();
+    expect([...footer.querySelectorAll("button")].map((button) => button.textContent!.trim())).toEqual([
+      "settings.cancel",
+      "harness.git.worktrees.unusedConfirm",
+    ]);
+    expect(byTestId("worktrees-unused-cancel")!.closest('[data-testid="modal-footer"]')).not.toBeNull();
+    expect(byTestId("worktrees-unused-confirm")!.closest('[data-testid="modal-footer"]')).not.toBeNull();
+  });
+
+  it("shows the empty state inside the card", async () => {
     transport["worktrees"].mockResolvedValue({ root: "/work/alpha", worktrees: [] });
     fixture.componentInstance.ngOnInit();
     fixture.detectChanges();
     await vi.waitFor(() => expect(byTestId("worktrees-empty")).not.toBeNull());
+    expect(byTestId("worktrees-empty")!.closest("ngx-decaf-harness-settings-card")).not.toBeNull();
   });
 
-  it("shows the failure with Retry and reads again", async () => {
+  it("shows the failure with Retry in the card and reads again", async () => {
     api.workspaceBaseline.mockReturnValueOnce(throwError(() => new Error("offline")));
     api.sessions.mockReturnValueOnce(throwError(() => new Error("offline")));
     fixture.componentInstance.ngOnInit();
     fixture.detectChanges();
-    await vi.waitFor(() => expect(byTestId("worktrees-error")).not.toBeNull());
-    byTestId("worktrees-retry")!.querySelector("button")!.click();
+    await vi.waitFor(() => expect(byTestId("settings-card-error")).not.toBeNull());
+    byTestId("settings-card-retry")!.querySelector("button")!.click();
     fixture.detectChanges();
-    await vi.waitFor(() => expect(byTestId("worktrees-error")).toBeNull());
-    expect(all("worktrees-row")).toHaveLength(2);
+    await vi.waitFor(() => expect(byTestId("settings-card-error")).toBeNull());
+    await vi.waitFor(() => expect(all("worktrees-row")).toHaveLength(2));
     expect(en.harness.git.worktrees.removeLossesMessage).toContain("{losses}");
   });
 });
