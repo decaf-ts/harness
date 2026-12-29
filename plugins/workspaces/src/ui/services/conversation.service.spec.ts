@@ -565,6 +565,11 @@ describe('DcfHarnessConversationService fork and rewind', () => {
         expect(provider.isolate).toHaveBeenCalledWith('ws-1');
         expect(sent).toEqual([['first', 'ws-1', service.activeSessionId()]]);
         expect(service.activeWorkspaceId()).toBe('ws-1');
+        // The only navigation is the one of adopting the new session; a move would add a second one.
+        expect(navigate).toHaveBeenCalledTimes(1);
+        expect(navigate).toHaveBeenCalledWith(['/workspace', 'ws-1'], {
+          queryParams: { sessionId: service.activeSessionId() },
+        });
       } finally {
         dispose();
       }
