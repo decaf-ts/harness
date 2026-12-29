@@ -260,6 +260,20 @@ export interface ResolvedAgentHierarchy {
 }
 
 /**
+ * @description The open work of a team, as the guard of its changes sees it
+ * @summary `title` is the title of the first open main task, `leadAgentId` its lead
+ * and `agents` the agents of its open tasks.
+ * @interface TeamAtWork
+ * @category Hierarchy
+ * @memberOf module:harness/core/hierarchy
+ */
+export interface TeamAtWork {
+  title: string;
+  leadAgentId: string;
+  agents: readonly string[];
+}
+
+/**
  * @description The rules of a team, as they apply to each agent of its tree.
  * @summary What the flow of a task reads: who reviews a place, who is told when
  * it fails, how approvals and delivery work, how many review rounds and tasks at

@@ -111,6 +111,21 @@ export const DELEGATED_SESSION_ORIGINS: ReadonlySet<string> = new Set([
 export type SessionStatus = (typeof SESSION_STATUSES)[number];
 
 /**
+ * @description What makes a conversation the one of the lead of a team
+ * @summary The team whose root is the agent of the conversation, and whether each
+ * code task gets its own folder. A fork does not copy it; a rewind does, because it is
+ * the same conversation going on.
+ * @interface SessionOrchestration
+ * @category Session
+ */
+export interface SessionOrchestration {
+  /** Team (`AgentHierarchy`) whose root is the agent of the conversation. */
+  teamId: string;
+  /** Whether each code task gets its own folder. */
+  worktrees: boolean;
+}
+
+/**
  * @description A durable harness session
  * @summary Persisted through the decaf model stack and renderable by
  * for-angular. The primary key is the session id; the log itself lives in
@@ -261,6 +276,10 @@ export class Session extends Model {
   @prop()
   @column()
   taskId?: string;
+
+  /** Team whose lead this conversation is, when it is an orchestration. */
+  @prop()
+  orchestration?: SessionOrchestration;
 }
 
 /**

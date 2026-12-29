@@ -56,6 +56,7 @@ import type { TaskService } from "../core/task/TaskService";
 import "../core/task/TaskFlowService";
 import type { TaskFlowService } from "../core/task/TaskFlowService";
 import type { AgentProfileService } from "../core/studio/AgentProfileService";
+import type { AgentHierarchyService } from "../core/hierarchy/AgentHierarchyService";
 import "../core/workflow/WorkflowService";
 import "../core/workspace/WorkspaceDirectoryPicker";
 import "../core/workspace/WorkspaceFiles";
@@ -2567,13 +2568,27 @@ export async function bootstrapHarnessServer(
   const unregisterBoardSource = updateSources.register(
     new BoardSource(Service.get<TaskService>("harness-tasks"), sse)
   );
-  const stopTaskFlow = Service.get<TaskFlowService>("harness-task-flow").initialize({
+  const taskFlow = Service.get<TaskFlowService>("harness-task-flow");
+  const taskProfiles = Service.get<AgentProfileService>(
+    "harness-agent-profiles"
+  );
+  const taskHierarchies = Service.get<AgentHierarchyService>(
+    "harness-agent-hierarchies"
+  );
+  const stopTaskFlow = taskFlow.initialize({
     tasks: Service.get<TaskService>("harness-tasks"),
     runs: Service.get<AgenticRunService>("harness-agentic-runs"),
-    profiles: Service.get<AgentProfileService>("harness-agent-profiles"),
+    profiles: taskProfiles,
     sessions: Service.get<SessionLogService>("harness-sessions"),
+    hierarchies: taskHierarchies,
     permissions: Service.get<PermissionPresetService>("harness-permissions"),
   });
+  const stopTeamSkills = taskProfiles.useTeamSkills((sessionId, ...args) =>
+    taskFlow.skillsOf(sessionId, ...args)
+  );
+  const stopTeamInUse = taskHierarchies.useInUse((teamId, ...args) =>
+    taskFlow.teamAtWork(teamId, ...args)
+  );
   // The settings it reads are of a plugin, and what a page shows is known by the updates: it starts after both.
   const stopAutoArchive = Service.get<SessionAutoArchiveService>("harness-session-auto-archive").start(
     { directory: asFsStore(adapter)?.getStoragePath() },
@@ -2920,6 +2935,8 @@ export async function bootstrapHarnessServer(
       unregisterWorkflowRunSource();
       unregisterAgenticRunSource();
       unregisterBoardSource();
+      stopTeamInUse();
+      stopTeamSkills();
       stopTaskFlow();
       updateSources.stop();
       while (coreSeamCleanups.length) {

@@ -24,9 +24,11 @@ import {
   AGENTIC_RUN_SERVICE_KEY,
   AGENT_HIERARCHY_SERVICE_KEY,
   AGENT_PROFILE_SERVICE_KEY,
+  TASK_FLOW_SERVICE_KEY,
   type AgentHierarchyServiceLike,
   type AgentProfileServiceLike,
   type AgenticRunServiceLike,
+  type TaskFlowServiceLike,
 } from "./contracts.js";
 
 /** What an accepted value of a choice looks like, said after its name. */
@@ -204,6 +206,20 @@ export class AgentsSettingsService extends Service {
       hierarchies.configureTeamDefaults({
         reviewRounds: effective.reviewRounds,
         tasksAtOnce: effective.tasksAtOnce,
+      });
+    }
+    const flow = tryService<TaskFlowServiceLike>(TASK_FLOW_SERVICE_KEY);
+    if (flow && typeof flow.configure === "function") {
+      flow.configure({
+        worktrees: effective.worktrees,
+        talk: effective.talk,
+        protectedBranches: effective.protectedBranches,
+        leadInstructions: effective.leadInstructions,
+        workerInstructions: effective.workerInstructions,
+        reviewerInstructions: effective.reviewerInstructions,
+        maxChildren: effective.maxChildren,
+        stallMinutes: effective.stallMinutes,
+        checkMinutes: effective.checkMinutes,
       });
     }
   }

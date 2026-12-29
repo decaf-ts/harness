@@ -33,6 +33,7 @@ import type {
   ReorderAgentHierarchyRequest,
   ResolvedAgentHierarchy,
   ResolvedAgentHierarchyNode,
+  TeamAtWork,
   TeamRules,
   UpdateAgentHierarchyNodeRequest,
   UpdateAgentHierarchyRequest,
@@ -295,6 +296,12 @@ export class AgentHierarchyService extends Service {
   private nodeRepo?: ModelService<AgentHierarchyNode>;
   private profilesRef?: AgentProfileService;
   private teamDefaults = { reviewRounds: 2, tasksAtOnce: 3 };
+  private inUseCheck?:
+    | ((
+        teamId: string,
+        ...args: MaybeContextualArg<any>
+      ) => Promise<TeamAtWork | undefined>)
+    | undefined;
 
   constructor() {
     super();
@@ -555,6 +562,7 @@ export class AgentHierarchyService extends Service {
         : requiredText(patch.rootAgentId, "rootAgentId", MAX_OWNER);
     let candidate = nodes;
     if (rootAgentId !== hierarchy.rootAgentId) {
+      await this.assertNotAtWork(hierarchy.id, "any", ...args);
       await this.assertProfile(rootAgentId, "rootAgentId", ...args);
       const root = nodes.find((node) => !node.parentNodeId);
       if (!root) {
@@ -641,6 +649,7 @@ export class AgentHierarchyService extends Service {
   async remove(id: string, ...args: MaybeContextualArg<any>): Promise<void> {
     const hierarchy = await this.row(id, ...args);
     const nodes = await this.nodesOf(hierarchy.id, ...args);
+    await this.assertNotAtWork(hierarchy.id, "any", ...args);
     for (const node of nodes) {
       await this.nodes().delete(node.id, ...args);
     }
@@ -835,6 +844,9 @@ export class AgentHierarchyService extends Service {
     const candidate = nodes.map((entry) =>
       entry.id === node.id ? nextNode : entry
     );
+    if (nextNode.parentNodeId !== node.parentNodeId) {
+      await this.assertNotAtWork(hierarchy.id, [node.agentProfileId], ...args);
+    }
     const tree = this.normalize(hierarchy, candidate);
     await this.persist(nodes, tree.nodes, ...args);
     const next = await this.touch(hierarchy, ...args);
@@ -884,6 +896,13 @@ export class AgentHierarchyService extends Service {
         }
       }
     }
+    await this.assertNotAtWork(
+      hierarchy.id,
+      nodes
+        .filter((entry) => doomed.has(entry.id))
+        .map((entry) => entry.agentProfileId),
+      ...args
+    );
     for (const entry of nodes) {
       if (doomed.has(entry.id)) await this.nodes().delete(entry.id, ...args);
     }
@@ -1090,6 +1109,67 @@ export class AgentHierarchyService extends Service {
     ) {
       this.teamDefaults.tasksAtOnce = defaults.tasksAtOnce;
     }
+  }
+
+  /**
+   * @description Give the service the owner that answers whether a team is at work
+   * @summary One check at a time: a new one replaces the previous. While the check
+   * answers a team at work, deleting it, changing its main agent or taking out a place
+   * whose agent has an open task is refused with `409` naming the task.
+   * @param {function(string, ...MaybeContextualArg<any>): Promise<TeamAtWork | undefined>} check - answers the open work of the team, or `undefined`.
+   * @returns {function(): void} stops the check.
+   * @category Hierarchy
+   * @memberOf module:harness/core/hierarchy
+   */
+  useInUse(
+    check: (
+      teamId: string,
+      ...args: MaybeContextualArg<any>
+    ) => Promise<TeamAtWork | undefined>
+  ): () => void {
+    this.inUseCheck = check;
+    return () => {
+      if (this.inUseCheck === check) this.inUseCheck = undefined;
+    };
+  }
+
+  /**
+   * @description The defaults a team uses for the fields it does not store
+   * @summary A copy of the defaults pushed by the agents settings row (2 review
+   * rounds and 3 tasks at once before anybody configures them).
+   * @returns {{ reviewRounds: number; tasksAtOnce: number }} the defaults.
+   * @category Hierarchy
+   * @memberOf module:harness/core/hierarchy
+   */
+  defaults(): { reviewRounds: number; tasksAtOnce: number } {
+    return { ...this.teamDefaults };
+  }
+
+  /**
+   * @description Refuse a change while the team has open work
+   * @param {string} teamId - the team.
+   * @param {readonly string[] | "any"} scope - the agents that leave the team, or `any` for a change that makes the team rest first.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<void>}
+   * @throws {HierarchyError} `409` naming the title of the open main task.
+   * @private
+   */
+  private async assertNotAtWork(
+    teamId: string,
+    scope: readonly string[] | "any",
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    if (!this.inUseCheck) return;
+    const atWork = await this.inUseCheck(teamId, ...args);
+    if (!atWork) return;
+    const blocked =
+      scope === "any" ||
+      scope.some((agentId) => atWork.agents.includes(agentId));
+    if (!blocked) return;
+    throw new HierarchyError(
+      `The team is at work on "${atWork.title}". Finish or cancel it first.`,
+      409
+    );
   }
 
   /**

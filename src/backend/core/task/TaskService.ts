@@ -122,6 +122,79 @@ export interface TaskSettlePatch {
   expectedHolder?: string | null;
 }
 
+/**
+ * @description Main task requested by a plan of a lead
+ * @summary Created when the lead has no open main task; its kind is `code` when
+ * any subtask of the plan is `code`.
+ * @interface TaskPlanMainInput
+ * @category Tasks
+ */
+export interface TaskPlanMainInput {
+  title: string;
+  description?: string;
+  acceptance?: string[];
+  kind?: TaskKind;
+}
+
+/**
+ * @description One subtask requested by a plan
+ * @summary `needs` names keys of the same plan or ids of sibling tasks. `writes`
+ * becomes the `writeScopes` of the task.
+ * @interface TaskPlanItemInput
+ * @category Tasks
+ */
+export interface TaskPlanItemInput {
+  key: string;
+  title: string;
+  description?: string;
+  agentProfileId: string;
+  kind?: TaskKind;
+  acceptance?: string[];
+  needs?: string[];
+  writeScopes?: string[];
+  priority?: TaskPriority;
+}
+
+/**
+ * @description Who owns a plan and the team it belongs to
+ * @interface TaskPlanOwner
+ * @category Tasks
+ */
+export interface TaskPlanOwner {
+  requesterSessionId: string;
+  teamId: string;
+  worktrees: boolean;
+  workspaceId?: string;
+  /** Lead agent of the main task created by the plan. */
+  leadAgentId?: string;
+}
+
+/**
+ * @description Request to store a plan of tasks in one change
+ * @interface TaskPlanInput
+ * @category Tasks
+ */
+export interface TaskPlanInput {
+  /** Main task to create when the lead has no open one. */
+  main?: TaskPlanMainInput;
+  /** Task the subtasks go under, when it already exists. */
+  parentId?: string;
+  items: TaskPlanItemInput[];
+  owner: TaskPlanOwner;
+}
+
+/**
+ * @description Stored result of a plan, one task for each item of the request
+ * @interface TaskPlanResult
+ * @category Tasks
+ */
+export interface TaskPlanResult {
+  /** Main task of the lead, or the task the subtasks went under. */
+  mainId: string;
+  /** Tasks in the order of the request items. */
+  tasks: TaskView[];
+}
+
 function nullableRoute(
   value: unknown,
   field: string,
@@ -601,6 +674,311 @@ export class TaskService extends Service {
     const created = await this.tasks().create(row, ...args);
     this.notify();
     return this.view(created);
+  }
+
+  /**
+   * @description Store a plan of subtasks, and its main task when it has none
+   * @summary One change inside the store queue: it looks again for the open main
+   * task and for open tasks with an equal title under the same parent, so two
+   * calls at once make one. A task whose title is still open is answered as it is
+   * and nothing is created for it. Every dependency row is written before any
+   * subtask row appears, so nothing can start one before its needs are known. If
+   * a write fails, it deletes in inverse order what this call wrote and throws.
+   * @param {TaskPlanInput} input - main task, parent, items and owner.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<TaskPlanResult>} the main task id and the stored tasks.
+   * @throws {TaskError} (400) when the request is malformed.
+   * @throws {TaskCycleError} (422) when the needs form a circle.
+   * @category Tasks
+   */
+  async plan(
+    input: TaskPlanInput,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskPlanResult> {
+    return this.enqueue(() => this.planNow(input, ...args));
+  }
+
+  private async planNow(
+    input: TaskPlanInput,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskPlanResult> {
+    if (!input || typeof input !== "object") {
+      throw new TaskError("A task plan is required");
+    }
+    const rawItems = Array.isArray(input.items) ? input.items : [];
+    if (!rawItems.length) {
+      throw new TaskError("A plan takes at least one task");
+    }
+    const owner = input.owner;
+    if (!owner || typeof owner !== "object") {
+      throw new TaskError("A plan needs its owner");
+    }
+    const requesterSessionId = text(
+      owner.requesterSessionId,
+      "requesterSessionId",
+      120
+    );
+    const teamId = text(owner.teamId, "teamId", 120);
+    const workspaceId = optionalText(owner.workspaceId, "workspaceId", 120);
+    if (typeof owner.worktrees !== "boolean") {
+      throw new TaskError("worktrees must be a boolean");
+    }
+    const parsed = rawItems.map((raw, index) => {
+      if (!raw || typeof raw !== "object") {
+        throw new TaskError(`items[${index}] must be an object`);
+      }
+      return {
+        key: text(raw.key, `items[${index}].key`, 120),
+        title: text(raw.title, `items[${index}].title`, 240),
+        description: optionalText(
+          raw.description,
+          `items[${index}].description`,
+          20000
+        ),
+        agentProfileId: text(
+          raw.agentProfileId,
+          `items[${index}].agentProfileId`,
+          120
+        ),
+        kind: kindValue(raw.kind, "work"),
+        acceptance:
+          raw.acceptance === undefined
+            ? []
+            : stringList(raw.acceptance, `items[${index}].acceptance`),
+        writeScopes:
+          raw.writeScopes === undefined
+            ? undefined
+            : stringList(raw.writeScopes, `items[${index}].writeScopes`),
+        priority: priority(raw.priority),
+        needs:
+          raw.needs === undefined
+            ? []
+            : stringList(raw.needs, `items[${index}].needs`),
+      };
+    });
+    const keys = new Set<string>();
+    const titles = new Set<string>();
+    for (const item of parsed) {
+      if (keys.has(item.key)) {
+        throw new TaskError(`duplicate task key "${item.key}"`);
+      }
+      keys.add(item.key);
+      const title = item.title.toLowerCase();
+      if (titles.has(title)) {
+        throw new TaskError(`duplicate task title "${item.title}"`);
+      }
+      titles.add(title);
+    }
+    const rows = (await this.tasks().select().execute(...args)) as Task[];
+    const isOpen = (row: Task): boolean =>
+      row.status !== "done" && row.status !== "cancelled";
+    const now = Date.now();
+    let parent: Task | undefined;
+    let mainDraft: Task | undefined;
+    if (input.parentId) {
+      const parentId = optionalText(input.parentId, "parentId", 120);
+      parent = parentId ? rows.find((row) => row.id === parentId) : undefined;
+      if (!parent) {
+        throw new TaskNotFoundError(
+          `Task "${String(input.parentId)}" was not found`
+        );
+      }
+    } else if (input.main) {
+      const existingMain = [...rows]
+        .filter(
+          (row) =>
+            !row.parentId &&
+            row.sessionId === requesterSessionId &&
+            isOpen(row)
+        )
+        .sort(
+          (left, right) =>
+            left.createdAt - right.createdAt ||
+            (left.id < right.id ? -1 : left.id > right.id ? 1 : 0)
+        )[0];
+      if (existingMain) {
+        parent = existingMain;
+      } else {
+        const main = input.main;
+        if (typeof main !== "object") {
+          throw new TaskError("A main task is required");
+        }
+        const leadAgentId = optionalText(owner.leadAgentId, "leadAgentId", 120);
+        if (!leadAgentId) {
+          throw new TaskError("The main task needs the lead agent");
+        }
+        await this.assertAgentProfile(leadAgentId, ...args);
+        mainDraft = new Task({
+          id: randomUUID(),
+          title: text(main.title, "main.title", 240),
+          description: optionalText(main.description, "main.description", 20000),
+          status: "in_progress",
+          priority: DEFAULT_PRIORITY,
+          workspaceId,
+          sessionId: requesterSessionId,
+          agentProfileId: leadAgentId,
+          source: "local",
+          order: 0,
+          kind:
+            main.kind !== undefined
+              ? kindValue(main.kind, "work")
+              : parsed.some((item) => item.kind === "code")
+                ? "code"
+                : "work",
+          revision: 0,
+          acceptance:
+            main.acceptance === undefined
+              ? []
+              : stringList(main.acceptance, "main.acceptance"),
+          teamId,
+          worktrees: owner.worktrees,
+          createdAt: now,
+          updatedAt: now,
+        });
+      }
+    } else {
+      throw new TaskError("A plan needs the task it goes under");
+    }
+    const parentIdForChildren = parent?.id ?? mainDraft?.id;
+    if (!parentIdForChildren) {
+      throw new TaskError("A plan needs the task it goes under");
+    }
+    const siblings = rows.filter((row) => row.parentId === parentIdForChildren);
+    const reused = new Map<string, Task>();
+    for (const item of parsed) {
+      const match = siblings.find(
+        (row) => isOpen(row) && row.title === item.title
+      );
+      if (match) reused.set(item.key, match);
+    }
+    const newItems = parsed.filter((item) => !reused.has(item.key));
+    for (const item of newItems) {
+      await this.assertAgentProfile(item.agentProfileId, ...args);
+    }
+    const idByKey = new Map<string, string>();
+    for (const item of parsed) {
+      const existing = reused.get(item.key);
+      idByKey.set(item.key, existing ? existing.id : randomUUID());
+    }
+    const siblingIds = new Set(siblings.map((row) => row.id));
+    const newIds = new Set(
+      newItems.map((item) => idByKey.get(item.key) as string)
+    );
+    const dependencies: Array<{
+      taskId: string;
+      dependsOnTaskId: string;
+    }> = [];
+    const edges: Array<{ from: string; to: string }> = [];
+    for (const item of parsed) {
+      const taskId = idByKey.get(item.key) as string;
+      const seen = new Set<string>();
+      for (const need of item.needs) {
+        let needId: string | undefined;
+        if (idByKey.has(need)) needId = idByKey.get(need);
+        else if (siblingIds.has(need)) needId = need;
+        if (!needId) {
+          throw new TaskError(
+            `The need "${need}" is not a task of this plan or a sibling`
+          );
+        }
+        if (seen.has(needId)) continue;
+        seen.add(needId);
+        if (!newIds.has(taskId)) continue;
+        dependencies.push({ taskId, dependsOnTaskId: needId });
+        if (newIds.has(needId)) edges.push({ from: taskId, to: needId });
+      }
+    }
+    if (edges.length) {
+      const report = findCycle([...newIds], edges);
+      if (report.hasCycle) {
+        throw new TaskCycleError(
+          `A plan cannot wait in a circle: ${report.cycle.join(" -> ")}`
+        );
+      }
+    }
+    const written: Array<{ kind: "task" | "dependency"; id: string }> = [];
+    const storedByKey = new Map<string, Task>();
+    try {
+      if (mainDraft) {
+        const stored = await this.tasks().create(mainDraft, ...args);
+        written.push({ kind: "task", id: stored.id });
+        parent = stored;
+      }
+      const parentRow = parent as Task;
+      for (const item of parsed) {
+        const existing = reused.get(item.key);
+        if (existing) storedByKey.set(item.key, existing);
+      }
+      for (const dependency of dependencies) {
+        const id = dependencyId(
+          dependency.taskId,
+          dependency.dependsOnTaskId
+        );
+        await this.dependencies().create(
+          new TaskDependency({
+            id,
+            taskId: dependency.taskId,
+            dependsOnTaskId: dependency.dependsOnTaskId,
+            createdAt: now,
+          }),
+          ...args
+        );
+        written.push({ kind: "dependency", id });
+      }
+      const existingCount = siblings.length;
+      let index = 0;
+      for (const item of parsed) {
+        if (storedByKey.has(item.key)) continue;
+        const id = idByKey.get(item.key) as string;
+        const row = new Task({
+          id,
+          title: item.title,
+          description: item.description,
+          status: "todo",
+          priority: item.priority,
+          projectId: parentRow.projectId,
+          workspaceId: parentRow.workspaceId ?? workspaceId,
+          parentId: parentRow.id,
+          agentProfileId: item.agentProfileId,
+          source: parentRow.source ?? "local",
+          order: existingCount + index,
+          kind: item.kind,
+          revision: 0,
+          acceptance: item.acceptance,
+          writeScopes: item.writeScopes,
+          requesterSessionId,
+          teamId,
+          worktrees: owner.worktrees,
+          createdAt: now,
+          updatedAt: now,
+        });
+        const stored = await this.tasks().create(row, ...args);
+        written.push({ kind: "task", id: stored.id });
+        storedByKey.set(item.key, stored);
+        index += 1;
+      }
+      this.notify();
+      return {
+        mainId: parentRow.id,
+        tasks: parsed.map((item) =>
+          this.view(storedByKey.get(item.key) as Task)
+        ),
+      };
+    } catch (error: unknown) {
+      for (const entry of [...written].reverse()) {
+        try {
+          if (entry.kind === "task") {
+            await this.tasks().delete(entry.id, ...args);
+          } else {
+            await this.dependencies().delete(entry.id, ...args);
+          }
+        } catch {
+          // One failed delete never stops the others or hides the first failure.
+        }
+      }
+      this.notify();
+      throw error;
+    }
   }
 
   /**

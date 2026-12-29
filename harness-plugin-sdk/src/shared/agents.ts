@@ -36,6 +36,7 @@ export const AGENT_DELEGATION_TOOL_PREFIXES = [
   "pstack_",
   "team_",
   "agent_delegate_",
+  "task_",
 ] as const;
 
 /**

@@ -44,6 +44,7 @@ import {
   sessionEventTypes,
   withoutProviderReplay,
   type LlmMessage,
+  type SessionOrchestration,
   type SessionStatus,
 } from "../../../shared/session/models";
 import {
@@ -145,6 +146,8 @@ export interface CreateSessionInput {
   agentRevision?: number;
   /** Task whose agent works in this conversation. */
   taskId?: string;
+  /** Team whose lead this conversation is, when it is an orchestration. */
+  orchestration?: SessionOrchestration;
 }
 
 /**
@@ -1497,6 +1500,9 @@ export class SessionLogService extends Service {
           ...(source.agentRevision !== undefined
             ? { agentRevision: source.agentRevision }
             : {}),
+          ...((input.origin ?? "fork") === "rewind" && source.orchestration
+            ? { orchestration: source.orchestration }
+            : {}),
         },
         ...args
       );
@@ -2186,6 +2192,14 @@ export class SessionLogService extends Service {
         ? { agentRevision: input.agentRevision }
         : {}),
       ...(input.taskId ? { taskId: input.taskId } : {}),
+      ...(input.orchestration
+        ? {
+            orchestration: {
+              teamId: input.orchestration.teamId,
+              worktrees: input.orchestration.worktrees,
+            },
+          }
+        : {}),
       ...(deviceOrigin ? { deviceOrigin: true } : {}),
     });
     this.assertMayOpen(session);

@@ -90,6 +90,8 @@ const HARD_MAX_STEPS = agentsSettingCeiling("maxSteps");
 const HARD_MAX_TOKENS = agentsSettingCeiling("maxTokens");
 
 const MAX_PROMPT_CHARS = 20_000;
+/** Limit of the request of a task run; a card, a review or a finding may be long. */
+const MAX_TASK_PROMPT_CHARS = 400_000;
 
 function requiredText(value: unknown, field: string, max: number): string {
   if (typeof value !== "string") {
@@ -581,8 +583,12 @@ export class AgenticRunService extends Service {
   ): Promise<AgenticRunView> {
     const { log } = (await this.logCtx(args, "start", true)).for(this.start);
     const rootAgentId = requiredText(request?.rootAgentId, "rootAgentId", 200);
-    const prompt = requiredText(request?.prompt, "prompt", MAX_PROMPT_CHARS);
     const taskId = optionalText(request?.taskId);
+    const prompt = requiredText(
+      request?.prompt,
+      "prompt",
+      taskId ? MAX_TASK_PROMPT_CHARS : MAX_PROMPT_CHARS
+    );
     const parentSessionId = optionalText(request?.parentSessionId);
     const hierarchy = taskId
       ? undefined
@@ -767,7 +773,7 @@ export class AgenticRunService extends Service {
     }
     this.continuing.add(id);
     try {
-      const prompt = requiredText(input?.prompt, "prompt", MAX_PROMPT_CHARS);
+      const prompt = requiredText(input?.prompt, "prompt", MAX_TASK_PROMPT_CHARS);
       const messageId = requiredText(input?.messageId, "messageId", 120);
       const source = input?.source;
       if (

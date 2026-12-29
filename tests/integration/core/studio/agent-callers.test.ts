@@ -248,6 +248,7 @@ const DELEGATION_PREFIXES = [
   "pstack_",
   "team_",
   "agent_delegate_",
+  "task_",
 ];
 
 function isDelegation(name: string): boolean {

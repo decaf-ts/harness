@@ -59,9 +59,15 @@ import {
   registerPlanModeTools,
   registerScheduleTools,
   registerSubagentTools,
+  registerTaskTools,
   registerTeamTools,
   registerWebBundle,
 } from "../../core/tools/builtin/index";
+import { registerTeamTurn } from "../../core/task/teamTurn";
+import type { TaskFlowService } from "../../core/task/TaskFlowService";
+import type { TaskService } from "../../core/task/TaskService";
+import type { AgentHierarchyService } from "../../core/hierarchy/AgentHierarchyService";
+import type { AgentProfileService } from "../../core/studio/AgentProfileService";
 import { TeamTaskService } from "../../core/team/TeamTaskService";
 import { TeamRunner } from "../../core/team/TeamRunner";
 import "../../core/tools/builtin/job.service";
@@ -1022,6 +1028,34 @@ Use this checkout when a task concerns the harness itself: its services, tools, 
       )
     );
     ctx.effect(() => teamTaskService.dispose());
+    ctx.effect(
+      registerTaskTools(
+        tools,
+        {
+          flow: () => Service.get<TaskFlowService>("harness-task-flow"),
+          tasks: () => Service.get<TaskService>("harness-tasks"),
+          sessions: ctx.sessions,
+        },
+        ctx.context
+      )
+    );
+    ctx.effect(
+      registerTeamTurn(
+        ctx.bus,
+        {
+          sessions: ctx.sessions,
+          flow: Service.get<TaskFlowService>("harness-task-flow"),
+          hierarchies: Service.get<AgentHierarchyService>(
+            "harness-agent-hierarchies"
+          ),
+          profiles: Service.get<AgentProfileService>(
+            "harness-agent-profiles"
+          ),
+          tools,
+        },
+        ctx.context
+      )
+    );
 
     const interactions = Service.get<InteractionService>(
       "harness-interactions"

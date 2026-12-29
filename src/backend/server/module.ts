@@ -47,6 +47,7 @@ import {
 } from "../core/scoping/models";
 import { AttachmentController } from "./controllers/attachments.controller";
 import { TaskController } from "./controllers/tasks.controller";
+import { OrchestrationsController } from "./controllers/orchestrations.controller";
 import { CommandsController } from "./controllers/commands.controller";
 import { ProjectController } from "./controllers/projects.controller";
 import { BoardController } from "./controllers/board.controller";
@@ -236,6 +237,7 @@ export function harnessControllers(includeWeb = true): Type<any>[] {
     WorkspaceFilesController,
     AttachmentController,
     TaskController,
+    OrchestrationsController,
     CommandsController,
     ProjectController,
     BoardController,

@@ -447,9 +447,37 @@ export class AgentProfileService extends Service {
     maxCalls: TEST_BENCH_MAX_CALLS,
     maxSpend: TEST_BENCH_MAX_SPEND,
   };
+  private teamSkillsSource?:
+    | ((
+        sessionId: string,
+        ...args: MaybeContextualArg<any>
+      ) => Promise<readonly string[]>)
+    | undefined;
 
   constructor() {
     super();
+  }
+
+  /**
+   * @description Give the service the source of the skills of a team
+   * @summary One source at a time: a new one replaces the previous. In
+   * {@link skillsForSession}, an agent with no list still answers `undefined`; one
+   * with a list answers its list and the ones the source gives for that
+   * conversation. A conversation the source gives nothing for keeps its list.
+   * @param {function(string, ...MaybeContextualArg<any>): Promise<readonly string[]>} source - answers the skills of the team of a conversation.
+   * @returns {function(): void} stops the source.
+   * @category Studio
+   */
+  useTeamSkills(
+    source: (
+      sessionId: string,
+      ...args: MaybeContextualArg<any>
+    ) => Promise<readonly string[]>
+  ): () => void {
+    this.teamSkillsSource = source;
+    return () => {
+      if (this.teamSkillsSource === source) this.teamSkillsSource = undefined;
+    };
   }
 
   /**
@@ -1485,8 +1513,9 @@ export class AgentProfileService extends Service {
    * @description The chosen skills of the agent of a conversation, when it has one
    * @summary Reads the conversation's `agentProfileId` and `agentRevision` and
    * asks {@link runtimeOfSession}, so the skill catalogue and the `skill` tool use the
-   * same list. `undefined` means every skill is available: the conversation has
-   * no agent, or its agent named no skill.
+   * same list. A conversation of a team also answers the skills its phases name
+   * (the source given by {@link useTeamSkills}). `undefined` means every skill is
+   * available: the conversation has no agent, or its agent named no skill.
    * @param {string} sessionId - the conversation id.
    * @param {...MaybeContextualArg<any>} args - contextual arguments.
    * @returns {Promise<readonly string[] | undefined>} the chosen skills, or
@@ -1514,7 +1543,15 @@ export class AgentProfileService extends Service {
       });
     if (!session?.agentProfileId) return undefined;
     const runtime = await this.runtimeOfSession(session, ...args);
-    return runtime.skills.length > 0 ? [...runtime.skills] : undefined;
+    if (runtime.skills.length === 0) return undefined;
+    const skills = [...runtime.skills];
+    const teamSkills = this.teamSkillsSource
+      ? await this.teamSkillsSource(sessionId, ...args)
+      : [];
+    for (const skill of teamSkills) {
+      if (!skills.includes(skill)) skills.push(skill);
+    }
+    return skills;
   }
 
   /**

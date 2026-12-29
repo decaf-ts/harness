@@ -1,18 +1,35 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
+import { HarnessError } from "../../../shared/errors";
+import {
+  agentCallNames,
+  effectiveAgentSetting,
+  effectiveAgentsChoices,
+  type AgentsSettingsChoices,
+  type TeamPosition,
+} from "../../../shared/agents";
 import { withHarnessContext } from "../context";
 import type { AgenticRunService } from "../agentic/AgenticRunService";
 import type { AgenticRunView } from "../agentic/types";
+import type { AgentHierarchyService } from "../hierarchy/AgentHierarchyService";
+import type { TeamAtWork, TeamRules } from "../hierarchy/types";
 import type { AgentProfileService } from "../studio/AgentProfileService";
 import type { SessionLogService } from "../session/SessionLogService";
 import type { PermissionPresetService } from "../interaction/PermissionPresetService";
-import { TaskTransitionError } from "./errors";
-import type { TaskService } from "./TaskService";
+import { TaskCycleError, TaskError, TaskTransitionError } from "./errors";
+import { findCycle } from "./graph";
+import type { TaskPlanInput, TaskService } from "./TaskService";
 import { readStatusLine } from "./statusLine";
-import type { TaskPriority, TaskStatus, TaskView, TaskWaiting } from "./types";
+import type {
+  TaskPriority,
+  TaskStatus,
+  TaskView,
+  TaskWaiting,
+} from "./types";
+import { TASK_PRIORITIES } from "./types";
 
-/** How many tasks of one requester run at once, until slice 5 reads the team. */
+/** How many tasks of one requester run at once, when its team sets none. */
 const TASKS_AT_ONCE = 3;
 /** Failures in a row before a task waits for the person. */
 const MAX_FAILURES = 3;
@@ -42,6 +59,39 @@ const PRIORITY_ORDER: Record<TaskPriority, number> = {
   low: 3,
 };
 
+function stringList(value: unknown, field: string): string[] {
+  if (!Array.isArray(value) || value.some((item) => typeof item !== "string")) {
+    throw new TaskError(`${field} must be a list of strings`);
+  }
+  return [...(value as string[])];
+}
+
+function descendantsOf(
+  tasks: readonly TaskView[],
+  rootId: string
+): TaskView[] {
+  const children = new Map<string, TaskView[]>();
+  for (const task of tasks) {
+    if (!task.parentId) continue;
+    const list = children.get(task.parentId) ?? [];
+    list.push(task);
+    children.set(task.parentId, list);
+  }
+  const out: TaskView[] = [];
+  const seen = new Set<string>([rootId]);
+  const queue: string[] = [rootId];
+  while (queue.length > 0) {
+    const current = queue.shift() as string;
+    for (const child of children.get(current) ?? []) {
+      if (seen.has(child.id)) continue;
+      seen.add(child.id);
+      out.push(child);
+      queue.push(child.id);
+    }
+  }
+  return out;
+}
+
 /**
  * @description Collaborators of {@link TaskFlowService}
  * @interface TaskFlowDependencies
@@ -53,10 +103,92 @@ export interface TaskFlowDependencies {
     AgenticRunService,
     "start" | "continueRun" | "cancel" | "get" | "onRunEnd"
   >;
-  profiles: Pick<AgentProfileService, "getStored" | "runtimeForRun">;
+  profiles: Pick<AgentProfileService, "getStored" | "runtimeForRun" | "list">;
   sessions: SessionLogService;
+  /** The teams a task belongs to, when wired. */
+  hierarchies?: Pick<AgentHierarchyService, "rulesOf" | "defaults">;
   /** The owner of the human check of a wide agent, when wired. */
   permissions?: Pick<PermissionPresetService, "approveAgentStart">;
+}
+
+/**
+ * @description The settings the task flow reads, pushed by the agents plugin
+ * @summary The three instructions and the other choices of the agents settings,
+ * plus the cap of children of a plan and the two times of the checks.
+ * @interface TaskFlowSettings
+ * @category Tasks
+ */
+export interface TaskFlowSettings extends AgentsSettingsChoices {
+  maxChildren: number;
+  stallMinutes: number;
+  checkMinutes: number;
+}
+
+const DEFAULT_FLOW_SETTINGS: TaskFlowSettings = {
+  ...effectiveAgentsChoices({}),
+  maxChildren: effectiveAgentSetting("maxChildren"),
+  stallMinutes: effectiveAgentSetting("stallMinutes"),
+  checkMinutes: effectiveAgentSetting("checkMinutes"),
+};
+
+/**
+ * @description One subtask of {@link TaskFlowService.plan}
+ * @interface TaskPlanItemRequest
+ * @category Tasks
+ */
+export interface TaskPlanItemRequest {
+  key: string;
+  title: string;
+  description?: string;
+  /** Call name of the agent it goes to. */
+  agent: string;
+  kind?: "code" | "work";
+  acceptance?: string[];
+  needs?: string[];
+  writes?: string[];
+  priority?: TaskPriority;
+}
+
+/**
+ * @description Request of {@link TaskFlowService.plan}
+ * @interface TaskPlanRequest
+ * @category Tasks
+ */
+export interface TaskPlanRequest {
+  main?: {
+    title: string;
+    description?: string;
+    acceptance?: string[];
+  };
+  tasks: TaskPlanItemRequest[];
+}
+
+/**
+ * @description Answer of {@link TaskFlowService.plan}
+ * @interface TaskPlanAnswer
+ * @category Tasks
+ */
+export interface TaskPlanAnswer {
+  main: { id: string };
+  tasks: Array<{
+    key: string;
+    id: string;
+    title: string;
+    agent: string;
+    status: TaskStatus;
+  }>;
+}
+
+/**
+ * @description The task of a conversation and every task below it
+ * @interface TaskBelow
+ * @category Tasks
+ */
+export interface TaskBelow {
+  /** The task of the conversation, when there is one. */
+  task?: TaskView;
+  /** Every task strictly below it, at any depth. */
+  below: TaskView[];
 }
 
 /**
@@ -120,6 +252,494 @@ export class TaskFlowService extends Service {
   private choosing: Promise<void> = Promise.resolve();
   private readonly missingAsked = new Set<string>();
   private readonly cancelledByFlow = new Set<string>();
+  private flowSettings: TaskFlowSettings = { ...DEFAULT_FLOW_SETTINGS };
+
+  /**
+   * @description Replace the settings the flow reads
+   * @summary Pushed by the agents plugin settings service at the start and after
+   * every save; the values come with the defaults of the choices already applied.
+   * @param {TaskFlowSettings} values - the effective settings.
+   * @returns {void}
+   * @category Tasks
+   */
+  configure(values: TaskFlowSettings): void {
+    this.flowSettings = { ...values };
+  }
+
+  /**
+   * @description The settings the flow reads now
+   * @returns {TaskFlowSettings} a copy of the effective settings.
+   * @category Tasks
+   */
+  settings(): TaskFlowSettings {
+    return { ...this.flowSettings };
+  }
+
+  /**
+   * @description The task of a conversation and every task below it
+   * @summary For a conversation with `orchestration`, its open main task (a task
+   * with no parent whose `sessionId` is this one); for the conversation of a task,
+   * that task. The tasks below it follow `parentId` at any depth. A task of no
+   * team answers no task below it.
+   * @param {string} sessionId - the conversation.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<TaskBelow>} the caller task and the tasks strictly below it.
+   * @category Tasks
+   */
+  async below(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskBelow> {
+    const sessions = this.deps.sessions;
+    const session =
+      typeof sessions.getSession === "function"
+        ? await sessions.getSession(sessionId, ...args).catch((error: unknown) => {
+            if (error instanceof HarnessError && error.code === 404) {
+              return undefined;
+            }
+            throw error;
+          })
+        : undefined;
+    if (!session) return { below: [] };
+    const tasks = await this.deps.tasks.list({}, ...args);
+    let caller: TaskView | undefined;
+    if (session.orchestration) {
+      caller = tasks.find(
+        (task) =>
+          !task.parentId &&
+          task.sessionId === sessionId &&
+          task.status !== "done" &&
+          task.status !== "cancelled"
+      );
+    } else if (session.taskId) {
+      caller = await this.deps.tasks
+        .get(session.taskId, ...args)
+        .catch((error: unknown) => {
+          if (error instanceof HarnessError && error.code === 404) {
+            return undefined;
+          }
+          throw error;
+        });
+      if (!caller?.teamId) {
+        return { ...(caller ? { task: caller } : {}), below: [] };
+      }
+    }
+    if (!caller) return { below: [] };
+    return { task: caller, below: descendantsOf(tasks, caller.id) };
+  }
+
+  /**
+   * @description Divide a request of a lead, or of an agent on a team task, into tasks
+   * @summary Who calls must be a lead conversation or the conversation of a task
+   * with a team. Every check runs before anything is stored: the number of tasks,
+   * unique keys and titles, agents under the caller (an agent above it or itself is
+   * refused), needs that name keys of the call or ids of siblings, and no circle.
+   * A task with an equal title still open under the same parent is answered as it
+   * is. A lead with no open main task creates it from `main`.
+   * @param {{ sessionId: string }} caller - the conversation that asks.
+   * @param {TaskPlanRequest} request - main task and items.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<TaskPlanAnswer>} the main task id and the stored tasks.
+   * @throws {TaskError} (400) when the caller or the request is refused.
+   * @throws {TaskCycleError} (422) when the needs form a circle.
+   * @category Tasks
+   */
+  async plan(
+    caller: { sessionId: string },
+    request: TaskPlanRequest,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskPlanAnswer> {
+    const session = await this.deps.sessions.getSession(
+      caller.sessionId,
+      ...args
+    );
+    const settings = this.settings();
+    if (!request || typeof request !== "object" || !Array.isArray(request.tasks)) {
+      throw new TaskError("A plan request is required");
+    }
+    const rawTasks = request.tasks;
+    if (rawTasks.length < 1) {
+      throw new TaskError("A plan takes at least one task");
+    }
+    if (rawTasks.length > settings.maxChildren) {
+      throw new TaskError(
+        `A plan takes at most ${settings.maxChildren} tasks`
+      );
+    }
+    const allTasks = await this.deps.tasks.list({}, ...args);
+    const isLead = Boolean(session.orchestration);
+    let teamId: string;
+    let worktrees: boolean;
+    let rules: TeamRules;
+    let callerAgentId: string;
+    let parentTask: TaskView | undefined;
+    if (session.orchestration) {
+      teamId = session.orchestration.teamId;
+      worktrees = session.orchestration.worktrees;
+      if (!this.deps.hierarchies) {
+        throw new TaskError("Only an agent of a team may divide work");
+      }
+      rules = await this.deps.hierarchies.rulesOf(teamId, ...args);
+      callerAgentId = rules.leadAgentId;
+      parentTask = allTasks.find(
+        (task) =>
+          !task.parentId &&
+          task.sessionId === caller.sessionId &&
+          task.status !== "done" &&
+          task.status !== "cancelled"
+      );
+      if (!parentTask && !request.main) {
+        throw new TaskError(
+          "A main task is required when the lead has no open main task"
+        );
+      }
+    } else if (session.taskId) {
+      const task = await this.deps.tasks.get(session.taskId, ...args);
+      if (!task.teamId || !task.agentProfileId || !this.deps.hierarchies) {
+        throw new TaskError("Only an agent of a team may divide work");
+      }
+      rules = await this.deps.hierarchies.rulesOf(task.teamId, ...args);
+      teamId = task.teamId;
+      worktrees = task.worktrees ?? settings.worktrees;
+      callerAgentId = task.agentProfileId;
+      parentTask = task;
+    } else {
+      throw new TaskError("Only an agent of a team may divide work");
+    }
+    const profiles =
+      typeof this.deps.profiles.list === "function"
+        ? await this.deps.profiles.list(...args)
+        : [];
+    const callNames = agentCallNames(profiles);
+    const idByCallName = new Map<string, string>();
+    for (const [id, name] of callNames) idByCallName.set(name, id);
+    const underIds = rules.under(callerAgentId);
+    const underNames = underIds.map((id) => callNames.get(id) ?? id);
+    const aboveChain = new Set<string>();
+    let above = rules.above(callerAgentId);
+    while (above) {
+      aboveChain.add(above);
+      above = rules.above(above);
+    }
+    const keys = new Set<string>();
+    const titles = new Set<string>();
+    const items: Array<{
+      item: TaskPlanItemRequest;
+      agentProfileId: string;
+      kind: "code" | "work";
+      acceptance: string[];
+      writeScopes?: string[];
+      needs: string[];
+      priority?: TaskPriority;
+    }> = [];
+    for (const raw of rawTasks) {
+      if (!raw || typeof raw !== "object") {
+        throw new TaskError("Each task of a plan must be an object");
+      }
+      const key = typeof raw.key === "string" ? raw.key.trim() : "";
+      if (!key.length || key.length > 120) {
+        throw new TaskError("Each task of a plan needs a key");
+      }
+      if (keys.has(key)) {
+        throw new TaskError(`duplicate task key "${key}"`);
+      }
+      keys.add(key);
+      const title = typeof raw.title === "string" ? raw.title.trim() : "";
+      if (!title.length || title.length > 240) {
+        throw new TaskError("Each task of a plan needs a title");
+      }
+      if (titles.has(title.toLowerCase())) {
+        throw new TaskError(`duplicate task title "${title}"`);
+      }
+      titles.add(title.toLowerCase());
+      if (raw.description !== undefined && typeof raw.description !== "string") {
+        throw new TaskError("description must be a string");
+      }
+      const agent = typeof raw.agent === "string" ? raw.agent.trim() : "";
+      if (!agent.length) {
+        throw new TaskError("Each task of a plan needs an agent");
+      }
+      const agentProfileId = idByCallName.get(agent);
+      if (
+        agentProfileId &&
+        (agentProfileId === callerAgentId || aboveChain.has(agentProfileId))
+      ) {
+        throw new TaskError("It waits for you: the result returns by itself");
+      }
+      if (!agentProfileId || !underIds.includes(agentProfileId)) {
+        throw new TaskError(
+          `The agent "${agent}" is not under you. Agents under you: ${
+            underNames.length ? underNames.join(", ") : "none"
+          }`
+        );
+      }
+      if (
+        raw.kind !== undefined &&
+        raw.kind !== "code" &&
+        raw.kind !== "work"
+      ) {
+        throw new TaskError('kind must be one of code, work');
+      }
+      const acceptance =
+        raw.acceptance === undefined
+          ? []
+          : stringList(raw.acceptance, "acceptance");
+      const writeScopes =
+        raw.writes === undefined
+          ? undefined
+          : stringList(raw.writes, "writes");
+      if (
+        raw.priority !== undefined &&
+        !TASK_PRIORITIES.includes(raw.priority)
+      ) {
+        throw new TaskError(
+          `priority must be one of ${TASK_PRIORITIES.join(", ")}`
+        );
+      }
+      const needs =
+        raw.needs === undefined ? [] : stringList(raw.needs, "needs");
+      items.push({
+        item: raw,
+        agentProfileId,
+        kind: raw.kind ?? "work",
+        acceptance,
+        writeScopes,
+        needs,
+        priority: raw.priority,
+      });
+    }
+    const siblingIds = new Set(
+      parentTask
+        ? allTasks
+            .filter((task) => task.parentId === parentTask!.id)
+            .map((task) => task.id)
+        : []
+    );
+    const edges: Array<{ from: string; to: string }> = [];
+    for (const entry of items) {
+      for (const rawNeed of entry.needs) {
+        const need = rawNeed.trim();
+        if (!keys.has(need) && !siblingIds.has(need)) {
+          throw new TaskError(
+            `The need "${need}" is not a task of this plan or a sibling`
+          );
+        }
+        if (keys.has(need)) edges.push({ from: entry.item.key.trim(), to: need });
+      }
+    }
+    if (edges.length) {
+      const report = findCycle([...keys], edges);
+      if (report.hasCycle) {
+        throw new TaskCycleError(
+          `A plan cannot wait in a circle: ${report.cycle.join(" -> ")}`
+        );
+      }
+    }
+    const mainInput =
+      isLead && !parentTask ? request.main : undefined;
+    if (isLead && !parentTask && !mainInput) {
+      throw new TaskError(
+        "A main task is required when the lead has no open main task"
+      );
+    }
+    const planInput: TaskPlanInput = {
+      ...(mainInput
+        ? {
+            main: {
+              title: mainInput.title,
+              ...(mainInput.description !== undefined
+                ? { description: mainInput.description }
+                : {}),
+              ...(mainInput.acceptance !== undefined
+                ? { acceptance: mainInput.acceptance }
+                : {}),
+            },
+          }
+        : {}),
+      ...(parentTask ? { parentId: parentTask.id } : {}),
+      items: items.map((entry) => ({
+        key: entry.item.key.trim(),
+        title: entry.item.title.trim(),
+        ...(entry.item.description !== undefined
+          ? { description: entry.item.description }
+          : {}),
+        agentProfileId: entry.agentProfileId,
+        kind: entry.kind,
+        acceptance: entry.acceptance,
+        needs: entry.needs.map((need) => need.trim()),
+        ...(entry.writeScopes !== undefined
+          ? { writeScopes: entry.writeScopes }
+          : {}),
+        ...(entry.priority !== undefined ? { priority: entry.priority } : {}),
+      })),
+      owner: {
+        requesterSessionId: caller.sessionId,
+        teamId,
+        worktrees,
+        ...(session.workspaceId ?? parentTask?.workspaceId
+          ? {
+              workspaceId:
+                session.workspaceId ?? parentTask?.workspaceId,
+            }
+          : {}),
+        ...(isLead ? { leadAgentId: callerAgentId } : {}),
+      },
+    };
+    const stored = await this.deps.tasks.plan(planInput, ...args);
+    void this.follow(this.next(...args));
+    return {
+      main: { id: stored.mainId },
+      tasks: stored.tasks.map((task, index) => ({
+        key: items[index].item.key.trim(),
+        id: task.id,
+        title: task.title,
+        agent: items[index].item.agent.trim(),
+        status: task.status,
+      })),
+    };
+  }
+
+  /**
+   * @description The skills the phases of the team of a conversation name
+   * @summary For a conversation with `orchestration`, the phases of the lead; for
+   * the conversation of a task with a team, the phases of its position (`middle`
+   * when the position answers `lead`). Each name once, in phase order. Any other
+   * conversation answers `[]`; a failure answers `[]` and warns.
+   * @param {string} sessionId - the conversation.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<readonly string[]>} the skill names.
+   * @category Tasks
+   */
+  async skillsOf(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<readonly string[]> {
+    try {
+      const session = await this.deps.sessions.getSession(sessionId, ...args);
+      let position: TeamPosition;
+      let rules: TeamRules | undefined;
+      if (session.orchestration) {
+        if (!this.deps.hierarchies) return [];
+        rules = await this.deps.hierarchies.rulesOf(
+          session.orchestration.teamId,
+          ...args
+        );
+        position = "lead";
+      } else if (session.taskId) {
+        const task = await this.deps.tasks
+          .get(session.taskId, ...args)
+          .catch((error: unknown) => {
+            if (error instanceof HarnessError && error.code === 404) {
+              return undefined;
+            }
+            throw error;
+          });
+        if (!task?.teamId || !this.deps.hierarchies) return [];
+        rules = await this.deps.hierarchies.rulesOf(task.teamId, ...args);
+        const found: TeamPosition = task.agentProfileId
+          ? rules.positionOf(task.agentProfileId)
+          : "worker";
+        position = found === "lead" ? "middle" : found;
+      } else {
+        return [];
+      }
+      if (!rules) return [];
+      const skills: string[] = [];
+      for (const phase of rules.phasesOf(position)) {
+        for (const skill of phase.skills) {
+          if (!skills.includes(skill)) skills.push(skill);
+        }
+      }
+      return skills;
+    } catch (error: unknown) {
+      const { log } = this.logCtx(withHarnessContext(args), this.skillsOf);
+      log.warn("Could not read the skills of the team of a conversation", {
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return [];
+    }
+  }
+
+  /**
+   * @description The open work of a team, for the guard of its changes
+   * @summary The title of its first open main task, its lead and the agents of
+   * its open tasks; `undefined` when it has no open main task.
+   * @param {string} teamId - the team.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<TeamAtWork | undefined>} the open work, when there is one.
+   * @category Tasks
+   */
+  async teamAtWork(
+    teamId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TeamAtWork | undefined> {
+    const tasks = await this.deps.tasks.list({}, ...args);
+    const open = tasks.filter(
+      (task) =>
+        task.teamId === teamId &&
+        task.status !== "done" &&
+        task.status !== "cancelled"
+    );
+    const main = [...open]
+      .filter((task) => !task.parentId)
+      .sort(
+        (left, right) =>
+          left.createdAt - right.createdAt ||
+          (left.id < right.id ? -1 : left.id > right.id ? 1 : 0)
+      )[0];
+    if (!main) return undefined;
+    let leadAgentId = main.agentProfileId;
+    if (!leadAgentId && this.deps.hierarchies) {
+      try {
+        leadAgentId = (
+          await this.deps.hierarchies.rulesOf(teamId, ...args)
+        ).leadAgentId;
+      } catch {
+        return undefined;
+      }
+    }
+    if (!leadAgentId) return undefined;
+    const agents: string[] = [];
+    for (const task of open) {
+      if (task.agentProfileId && !agents.includes(task.agentProfileId)) {
+        agents.push(task.agentProfileId);
+      }
+    }
+    return { title: main.title, leadAgentId, agents };
+  }
+
+  /** The rules of the team of a task, or `undefined` when it has no team or its team is gone. */
+  private async rulesFor(
+    task: Pick<TaskView, "teamId">,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TeamRules | undefined> {
+    if (!task.teamId || !this.deps.hierarchies) return undefined;
+    try {
+      return await this.deps.hierarchies.rulesOf(task.teamId, ...args);
+    } catch (error: unknown) {
+      if (error instanceof HarnessError && error.code === 404) return undefined;
+      throw error;
+    }
+  }
+
+  /** Whether the task is the main task of the lead of a team. */
+  private async isLeadMain(
+    task: TaskView,
+    ...args: MaybeContextualArg<any>
+  ): Promise<boolean> {
+    if (task.runId || !task.sessionId) return false;
+    if (typeof this.deps.sessions.getSession !== "function") return false;
+    try {
+      const session = await this.deps.sessions.getSession(
+        task.sessionId,
+        ...args
+      );
+      return Boolean(session?.orchestration);
+    } catch (error: unknown) {
+      if (error instanceof HarnessError && error.code === 404) return false;
+      throw error;
+    }
+  }
 
   /**
    * @description Store the collaborators and listen to the end of every run
@@ -431,6 +1051,12 @@ export class TaskFlowService extends Service {
     order: TaskOrder & { force?: boolean },
     ...args: MaybeContextualArg<any>
   ): Promise<TaskView> {
+    const task = await this.deps.tasks.get(taskId, ...args);
+    if (await this.isLeadMain(task, ...args)) {
+      throw new TaskTransitionError(
+        "The lead works on this task: write to it in its conversation"
+      );
+    }
     return this.runStart(taskId, order, undefined, ...args);
   }
 
@@ -502,6 +1128,12 @@ export class TaskFlowService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<TaskView> {
     const task = await this.deps.tasks.get(taskId, ...args);
+    if (task.teamId && this.deps.hierarchies) {
+      const rules = await this.rulesFor(task, ...args);
+      if (!rules) {
+        return await this.lostTeam(taskId, ...args);
+      }
+    }
     const originalStatus = task.status;
     const fallbackStatus: TaskStatus =
       originalStatus === "in_progress" ? "todo" : originalStatus;
@@ -752,6 +1384,13 @@ export class TaskFlowService extends Service {
       log.error("Could not store the report of a task run", error);
     }
     if (task.status !== "in_progress") return;
+    if (task.teamId && this.deps.hierarchies) {
+      const rules = await this.rulesFor(task, ...args);
+      if (!rules) {
+        await this.lostTeam(taskId, ...args);
+        return;
+      }
+    }
     const holder = task.holder;
     if (view.status === "done") {
       const ending = readStatusLine(view.content ?? "");
@@ -825,6 +1464,33 @@ export class TaskFlowService extends Service {
       return;
     }
     await this.failed(task, view.error ?? "The run stopped", ...args);
+  }
+
+  /** Settles a task whose team is gone to wait for the person, and answers it. */
+  private async lostTeam(
+    taskId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView> {
+    try {
+      return await this.deps.tasks.settle(
+        taskId,
+        {
+          status: "blocked",
+          holder: null,
+          waiting: {
+            on: "person",
+            who: "person",
+            why: "The team of this task was deleted",
+          },
+        },
+        ...args
+      );
+    } catch (error: unknown) {
+      if (error instanceof TaskTransitionError) {
+        return await this.deps.tasks.get(taskId, ...args);
+      }
+      throw error;
+    }
   }
 
   private async continueTask(
@@ -999,6 +1665,11 @@ export class TaskFlowService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<TaskView> {
     const task = await this.deps.tasks.get(taskId, ...args);
+    if (await this.isLeadMain(task, ...args)) {
+      throw new TaskTransitionError(
+        "The lead works on this task: write to it in its conversation"
+      );
+    }
     if (
       (task.status !== "blocked" && task.status !== "in_review") ||
       task.holder
@@ -1057,7 +1728,40 @@ export class TaskFlowService extends Service {
         list.push(edge.to);
         needs.set(edge.from, list);
       }
+      const rulesByTeam = new Map<string, TeamRules | undefined>();
+      const rulesOfTeam = async (
+        teamId: string
+      ): Promise<TeamRules | undefined> => {
+        if (!rulesByTeam.has(teamId)) {
+          rulesByTeam.set(
+            teamId,
+            await this.rulesFor({ teamId }, ...args)
+          );
+        }
+        return rulesByTeam.get(teamId);
+      };
+      const lostTaskIds = new Set<string>();
+      if (this.deps.hierarchies) {
+        for (const task of tasks) {
+          if (
+            !task.teamId ||
+            task.status === "done" ||
+            task.status === "cancelled"
+          ) {
+            continue;
+          }
+          const rules = await rulesOfTeam(task.teamId);
+          if (rules) continue;
+          try {
+            await this.lostTeam(task.id, ...args);
+            lostTaskIds.add(task.id);
+          } catch {
+            // A task that cannot settle is left for its own queue.
+          }
+        }
+      }
       for (const task of tasks) {
+        if (lostTaskIds.has(task.id)) continue;
         if (task.status !== "todo") continue;
         const ids = needs.get(task.id) ?? [];
         if (!ids.length) continue;
@@ -1082,17 +1786,38 @@ export class TaskFlowService extends Service {
           if (!(error instanceof TaskTransitionError)) throw error;
         }
       }
+      const defaultLimit =
+        this.deps.hierarchies?.defaults?.().tasksAtOnce ?? TASKS_AT_ONCE;
+      const countKey = (task: TaskView): string =>
+        task.requesterSessionId
+          ? `requester:${task.requesterSessionId}`
+          : `workspace:${task.workspaceId ?? ""}`;
       const running = new Map<string, number>();
       for (const task of tasks) {
+        if (lostTaskIds.has(task.id)) continue;
         if (task.status !== "in_progress" && !task.holder) continue;
-        const requester = task.requesterSessionId ?? "";
-        running.set(requester, (running.get(requester) ?? 0) + 1);
+        if (await this.isLeadMain(task, ...args)) continue;
+        if (task.status === "in_progress") {
+          let active = false;
+          if (task.runId) {
+            try {
+              const view = await this.deps.runs.get(task.runId, ...args);
+              active = view?.status === "running";
+            } catch {
+              active = false;
+            }
+          }
+          if (!active) continue;
+        }
+        const key = countKey(task);
+        running.set(key, (running.get(key) ?? 0) + 1);
       }
       const candidates = tasks
         .filter((task) => {
+          if (lostTaskIds.has(task.id)) return false;
           if (task.status !== "todo" || !task.agentProfileId) return false;
           const ids = needs.get(task.id) ?? [];
-          if (!ids.length) return false;
+          if (!ids.length) return Boolean(task.requesterSessionId);
           return ids.every((id) => {
             const node = nodes.get(id);
             return node?.status === "done";
@@ -1106,8 +1831,14 @@ export class TaskFlowService extends Service {
         });
       const picked: Array<{ taskId: string; holder: string }> = [];
       for (const task of candidates) {
-        const requester = task.requesterSessionId ?? "";
-        if ((running.get(requester) ?? 0) >= TASKS_AT_ONCE) continue;
+        const key = countKey(task);
+        let limit = defaultLimit;
+        if (task.requesterSessionId && task.teamId) {
+          const rules = await rulesOfTeam(task.teamId);
+          if (!rules) continue;
+          limit = rules.tasksAtOnce;
+        }
+        if ((running.get(key) ?? 0) >= limit) continue;
         const holder = `flow-${randomUUID()}`;
         try {
           await this.deps.tasks.claim(task.id, { holder, from: ["todo"] }, ...args);
@@ -1115,7 +1846,7 @@ export class TaskFlowService extends Service {
           if (error instanceof TaskTransitionError) continue;
           throw error;
         }
-        running.set(requester, (running.get(requester) ?? 0) + 1);
+        running.set(key, (running.get(key) ?? 0) + 1);
         picked.push({ taskId: task.id, holder });
       }
       return picked;

@@ -17,6 +17,7 @@ export * from "./web-fetch.tool";
 export * from "./web-search.tool";
 export * from "./subagent.tools";
 export * from "./team.tools";
+export * from "./task.tools";
 export * from "./lsp.tool";
 export * from "./present.tool";
 export * from "../../plan/tools";

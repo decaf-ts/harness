@@ -1239,9 +1239,9 @@ export class AgentLoopService extends Service {
         if (step === 0 && allowedToolNames !== undefined) {
           turnToolNames = effective.assembly.tools.map((tool) => tool.name);
         }
-        if (effective.request === request) {
+        if (effective.request.tools === request.tools) {
           effective.request = {
-            ...request,
+            ...effective.request,
             tools: effective.assembly.tools,
           };
         }

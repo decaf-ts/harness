@@ -29,6 +29,9 @@ export const AGENTIC_RUN_SERVICE_KEY = "harness-agentic-runs";
 /** Service key of the agent hierarchies (`AgentHierarchyService` in the core). */
 export const AGENT_HIERARCHY_SERVICE_KEY = "harness-agent-hierarchies";
 
+/** Service key of the task flow (`TaskFlowService` in the core). */
+export const TASK_FLOW_SERVICE_KEY = "harness-task-flow";
+
 /** Service key of the tool registry (`ToolRegistry` in the core). */
 export const TOOL_REGISTRY_SERVICE_KEY = "harness-tools";
 
@@ -179,4 +182,23 @@ export interface AgentHierarchyServiceLike {
     defaults: { reviewRounds: number; tasksAtOnce: number },
     ...args: unknown[]
   ): void;
+}
+
+/**
+ * @description What the plugin calls of the task flow service
+ * @interface TaskFlowServiceLike
+ * @category Plugins
+ */
+export interface TaskFlowServiceLike {
+  configure(values: {
+    worktrees: boolean;
+    talk: "under" | "team";
+    protectedBranches: string;
+    leadInstructions: string;
+    workerInstructions: string;
+    reviewerInstructions: string;
+    maxChildren: number;
+    stallMinutes: number;
+    checkMinutes: number;
+  }): void;
 }

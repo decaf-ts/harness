@@ -13,7 +13,7 @@ import {
 } from "@decaf-ts/core";
 import { AgentLoopService } from "../../core/agent/AgentLoopService";
 import { LlmSelector } from "../../core/llm/LlmSelector";
-import { HarnessError, asHarnessError } from "../../../shared/errors";
+import { HarnessError, SessionNotFoundError, asHarnessError } from "../../../shared/errors";
 import { SessionLogService } from "../../core/session/SessionLogService";
 import {
   SessionDeletionService,
@@ -28,6 +28,10 @@ import {
 import type { GoalService } from "../../core/goal/GoalService";
 import type { ProjectService } from "../../core/project/ProjectService";
 import type { WorkspaceRegistry } from "../../core/workspace/WorkspaceRegistry";
+import type { AgentHierarchyService } from "../../core/hierarchy/AgentHierarchyService";
+import type { AgentProfileService } from "../../core/studio/AgentProfileService";
+import type { PermissionPresetService } from "../../core/interaction/PermissionPresetService";
+import type { TaskFlowService } from "../../core/task/TaskFlowService";
 import {
   DELEGATED_SESSION_ORIGINS,
   Session,
@@ -77,6 +81,21 @@ export interface CreateSessionBody {
   settings?: Record<string, any>;
   /** Lifecycle status; defaults to `"active"`. */
   status?: SessionStatus;
+}
+
+/**
+ * @description Request accepted by `POST /orchestrations`
+ * @summary Opens the conversation of the lead of a team, or answers the one
+ * that exists for the same session and team.
+ * @interface CreateOrchestrationBody
+ * @category Server
+ */
+export interface CreateOrchestrationBody {
+  sessionId?: string;
+  workspaceId: string;
+  teamId: string;
+  worktrees?: boolean;
+  title?: string;
 }
 
 /**
@@ -282,6 +301,7 @@ export class SessionsApiService extends Service {
   protected graphSignalService!: SessionGraphInvolvementService;
 
   private readonly queues = new Map<string, Promise<void>>();
+  private readonly orchestrationQueues = new Map<string, Promise<void>>();
   private readonly failures = new Map<string, string>();
   /** Running and queued turns by the id of their message. */
   private readonly turns = new Map<
@@ -472,6 +492,167 @@ export class SessionsApiService extends Service {
     await this.attachToWorkspace(session, log, ...args);
     log.info(`Created harness session "${session.sessionId}"`);
     return session;
+  }
+
+  /**
+   * @description Open the conversation of the lead of a team, or answer the one in use
+   * @summary Reads the team with the rules of the hierarchy (unknown team `404`),
+   * the workspace through the session context (unknown workspace `404`), the lead
+   * agent and its human check when its mode is wider than the default. A session
+   * id already open for the same team is answered as it is; one of another team,
+   * or without `orchestration`, is refused with `409`. Two calls at once with the
+   * same session id run one after the other. The `worktrees` default comes from the
+   * settings of the task flow.
+   * @param {CreateOrchestrationBody} input - session id, workspace, team and optional choices.
+   * @param {function(): Promise<unknown>} [approve] - the human check of the person who asks.
+   * @param {...MaybeContextualArg<any>} args - request-scoped decaf context.
+   * @returns {Promise<Session>} the orchestration conversation.
+   * @throws {HarnessError} `400` for a malformed body, `404` for an unknown team or workspace, `409` when the session is in use.
+   * @method
+   */
+  async createOrchestration(
+    input: CreateOrchestrationBody,
+    approve?: () => Promise<unknown>,
+    ...args: MaybeContextualArg<any>
+  ): Promise<Session> {
+    const { log } = (await this.logCtx(args, "createOrchestration", true)).for(
+      this.createOrchestration
+    );
+    if (!input || typeof input !== "object") {
+      throw new HarnessError("A request is required", "ValidationError", 400);
+    }
+    const workspaceId =
+      typeof input.workspaceId === "string" ? input.workspaceId.trim() : "";
+    if (!workspaceId.length) {
+      throw new HarnessError(
+        "workspaceId must be a non-empty string",
+        "ValidationError",
+        400
+      );
+    }
+    const teamId = typeof input.teamId === "string" ? input.teamId.trim() : "";
+    if (!teamId.length) {
+      throw new HarnessError(
+        "teamId must be a non-empty string",
+        "ValidationError",
+        400
+      );
+    }
+    let sessionId: string | undefined;
+    if (input.sessionId !== undefined) {
+      if (typeof input.sessionId !== "string" || !input.sessionId.trim().length) {
+        throw new HarnessError(
+          "sessionId must be a non-empty string",
+          "ValidationError",
+          400
+        );
+      }
+      sessionId = input.sessionId.trim();
+    }
+    if (input.worktrees !== undefined && typeof input.worktrees !== "boolean") {
+      throw new HarnessError(
+        "worktrees must be a boolean",
+        "ValidationError",
+        400
+      );
+    }
+    if (input.title !== undefined && typeof input.title !== "string") {
+      throw new HarnessError("title must be a string", "ValidationError", 400);
+    }
+    const normalized: CreateOrchestrationBody = {
+      ...(sessionId ? { sessionId } : {}),
+      workspaceId,
+      teamId,
+      ...(input.worktrees !== undefined ? { worktrees: input.worktrees } : {}),
+      ...(input.title !== undefined ? { title: input.title } : {}),
+    };
+    const key = sessionId ?? randomUUID();
+    const session = await this.enqueueOrchestration(key, async () => {
+      const hierarchies = Service.get<AgentHierarchyService>(
+        "harness-agent-hierarchies"
+      );
+      const rules = await hierarchies.rulesOf(teamId, ...args);
+      const context = await this.resolveContext({ workspaceId }, ...args);
+      if (sessionId) {
+        const existing = await this.sessions
+          .getSession(sessionId, ...args)
+          .catch((error: unknown) => {
+            if (error instanceof SessionNotFoundError) return undefined;
+            throw error;
+          });
+        if (existing) {
+          if (existing.orchestration?.teamId === teamId) return existing;
+          throw new HarnessError(
+            "This conversation is already in use",
+            "SessionInUseError",
+            409
+          );
+        }
+      }
+      const profiles = Service.get<AgentProfileService>(
+        "harness-agent-profiles"
+      );
+      const runtime = await profiles.runtimeForRun(
+        rules.leadAgentId,
+        undefined,
+        ...args
+      );
+      if (approve) {
+        const permissions = Service.get<PermissionPresetService>(
+          "harness-permissions"
+        );
+        await permissions.approveAgentStart(runtime.approvalMode, approve);
+      }
+      const settings = Service.get<TaskFlowService>(
+        "harness-task-flow"
+      ).settings();
+      const created = await this.sessions.createSession(
+        {
+          ...(sessionId ? { sessionId } : {}),
+          ...(normalized.title !== undefined
+            ? { title: normalized.title }
+            : {}),
+          workspaceId: context.workspaceId,
+          agentProfileId: rules.leadAgentId,
+          ...(runtime.revision !== undefined
+            ? { agentRevision: runtime.revision }
+            : {}),
+          provider: runtime.route.provider || undefined,
+          model: runtime.route.model ?? "",
+          orchestration: {
+            teamId,
+            worktrees: normalized.worktrees ?? settings.worktrees,
+          },
+          status: "active",
+        },
+        ...args
+      );
+      await this.attachToWorkspace(created, log, ...args);
+      log.info(`Opened the orchestration conversation "${created.sessionId}"`, {
+        teamId,
+      });
+      return created;
+    });
+    return session;
+  }
+
+  private enqueueOrchestration<T>(
+    key: string,
+    work: () => Promise<T>
+  ): Promise<T> {
+    const previous = this.orchestrationQueues.get(key) ?? Promise.resolve();
+    const result = previous.then(work, work);
+    const tail = result.then(
+      () => undefined,
+      () => undefined
+    );
+    this.orchestrationQueues.set(key, tail);
+    void tail.then(() => {
+      if (this.orchestrationQueues.get(key) === tail) {
+        this.orchestrationQueues.delete(key);
+      }
+    });
+    return result;
   }
 
   /**
