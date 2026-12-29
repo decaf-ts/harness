@@ -45,8 +45,8 @@ import { HarnessUiApi, harnessErrorMessage } from "@decaf-ts/harness-core/ui/com
 import { DcfHarnessMenuComponent, type IHarnessMenuItem } from "@decaf-ts/harness-core/ui/menu";
 import { layoutGraph, subtreeOf, type GraphLayoutEdge, type GraphLayoutNode } from "@decaf-ts/harness-core/ui";
 import type {
+  CostLine,
   CycleReport,
-  TaskCostLine,
   TaskGraphNode,
   TaskGraphView,
   TaskStatus,
@@ -776,7 +776,7 @@ export class GraphCanvas implements IDecafComponent {
   }
 
   /** Text of a cost line; an unknown price never reads as whole. */
-  protected costText(line: TaskCostLine | undefined): string {
+  protected costText(line: CostLine | undefined): string {
     if (!line) return "";
     const currency = line.currency || "USD";
     let amount: string;

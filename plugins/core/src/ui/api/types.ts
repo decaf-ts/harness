@@ -6,7 +6,9 @@
  * Task/board/project/workspace contracts come first; workflow and agent
  * profile contracts follow with their palette and validation metadata.
  */
-import type { TaskActivity, TeamPhases } from "@decaf-ts/harness/shared";
+import type { CostLine, TaskActivity, TeamPhases } from "@decaf-ts/harness/shared";
+
+export type { CostLine };
 
 /**
  * @description Ordered list of every task status used by the harness board.
@@ -473,35 +475,15 @@ export interface TaskGraphNode {
   /** What the task waits for, when it waits. */
   waiting?: TaskWaiting;
   /** Cost of the calls of the task itself; absent when it made none. */
-  cost?: TaskCostLine;
+  cost?: CostLine;
   /** Cost of the calls of the task and of every task below it; absent when there are none. */
-  treeCost?: TaskCostLine;
+  treeCost?: CostLine;
   /** True when the task is `todo`, has an agent, no holder and no open need. */
   ready?: boolean;
   /** Titles of the needs that are not `done`, read over every task. */
   openNeeds?: string[];
   /** Estimate of the agent, in minutes, as it gave it. */
   estimate?: number;
-}
-
-/**
- * @description Cost and tokens of a set of calls, added up
- * @summary Tokens, call count and cost; `currency` is the first currency of
- * the rows, and `priceKnown` is `false` when some call had no known price or
- * when two currencies were found.
- * @interface TaskCostLine
- * @category Harness UI
- * @memberOf module:harness-core/ui/api
- */
-export interface TaskCostLine {
-  inputTokens: number;
-  outputTokens: number;
-  cacheReadTokens: number;
-  cacheWriteTokens: number;
-  calls: number;
-  cost: number;
-  currency?: string;
-  priceKnown: boolean;
 }
 
 /**

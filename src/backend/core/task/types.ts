@@ -6,6 +6,9 @@
  * `todo -> in_progress -> in_review -> done`.
  */
 import type { TaskActivity } from "../../../shared/tasks/activity";
+import type { CostLine } from "../../../shared/tasks/cost";
+
+export type { CostLine };
 
 /**
  * @description Every task status the board/task engine understands.
@@ -551,34 +554,15 @@ export interface TaskGraphNode {
   /** What the task waits for, when it waits. */
   waiting?: TaskWaiting;
   /** Cost of the calls of the task itself; absent when it made none. */
-  cost?: TaskCostLine;
+  cost?: CostLine;
   /** Cost of the calls of the task and of every task below it; absent when there are none. */
-  treeCost?: TaskCostLine;
+  treeCost?: CostLine;
   /** True when the task is `todo`, has an agent, no holder and no open need. */
   ready: boolean;
   /** Titles of the needs that are not `done`, read over every task. */
   openNeeds: string[];
   /** Estimate of the agent, in minutes, as it gave it. */
   estimate?: number;
-}
-
-/**
- * @description Cost and tokens of a set of calls, added up
- * @summary Tokens, call count and cost; `currency` is the first currency of
- * the rows, and `priceKnown` is `false` when some call had no known price or
- * when two currencies were found.
- * @interface TaskCostLine
- * @category Tasks
- */
-export interface TaskCostLine {
-  inputTokens: number;
-  outputTokens: number;
-  cacheReadTokens: number;
-  cacheWriteTokens: number;
-  calls: number;
-  cost: number;
-  currency?: string;
-  priceKnown: boolean;
 }
 
 /**
