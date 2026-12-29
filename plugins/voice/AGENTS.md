@@ -51,9 +51,15 @@ skill `harness-settings`.
 - Only the reference of `HARNESS_VOICE_API_KEY` is accepted and resolved, and a saved key never
   goes to an origin it was not typed for.
 - Native engines and packs load only in a child process, never in the server, with the scrubbed
-  environment `captureEnvironment` builds. Downloads come only from `shared/catalog.ts`, pinned by hash.
+  environment `captureEnvironment` builds; the child is capped to four worker threads and a lower CPU
+  priority and its timing (load, inference, reuse) is logged. Downloads come only from `shared/catalog.ts`,
+  pinned by hash. `import/openwhispr.ts` is the one owner that looks for a model OpenWhispr already
+  downloaded; it links only after checking size and SHA-256 and never deletes the original. The OpenWhispr
+  graphics drivers are not compatible and are never linked.
 - There is no automatic mode. The chosen engine is used, or `browser` when it cannot be
-  (`EngineResolver`, with the reason in `fallback`); no other engine ever takes its place. A local
+  (`EngineResolver`, with the reason in `fallback`); no other engine ever takes its place. In the desktop
+  app the browser engine is hidden and unavailable (`voice.engine.noBrowser`). Downloading a model selects
+  it as active at the click. Turning GPU acceleration off keeps the driver pack; only `gpu/remove` deletes it. A local
   engine that failed (503 or 504) is left out until the settings or the installs change; `remote`
   never is. for-os is not used for a language outside `VOICE_FOR_OS_LANGUAGES`, the chosen one or,
   with "detect", the one of the application (`?locale=`, never stored nor logged).

@@ -21,7 +21,10 @@ the message. The server opens no microphone: it takes the whole recording at
   (for-os 30 seconds minus 1, Parakeet 20) and joins the texts; Whisper and the endpoint get the
   whole recording.
 - `GET /voice/models`; `POST /voice/models/:id/install` (`202`) and `.../cancel`;
-  `DELETE /voice/models/:id` (`409` in use or installing). Whisper `tiny` to `turbo` and Parakeet
+  `POST /voice/models/:id/import` (links a file OpenWhispr already downloaded after checking size and
+  SHA-256; removing the model deletes only the link); `DELETE /voice/models/:id` (`409` in use or
+  installing). Installing a local model makes it the active one at the click, used as soon as it is ready.
+  Whisper `tiny` to `turbo` and Parakeet
   TDT 0.6B v3, in `<harness home>/externals/models/<engine>/<id>/`, checked by size and SHA-256;
   the engine is installed first, from pinned npm archives (SHA-512) into
   `externals/voice/runtime/`. What installs or removes answers only to the machine itself.
@@ -29,10 +32,13 @@ the message. The server opens no microphone: it takes the whole recording at
   models): once the new model is ready, it becomes the active one if the active one is in the list, and
   the listed ones are removed (a model in use, when that use ends). A failed or cancelled download
   removes nothing. The intention lives in memory: a server restart forgets it and nothing is removed.
-- `GET /voice/gpu`, `POST /voice/gpu/enable` (`202`, `409` with no card) and `.../disable`. The
+- `GET /voice/gpu`, `POST /voice/gpu/enable` (`202`, `409` with no card), `.../disable` and
+  `.../remove`. Disabling only turns the acceleration off and keeps the downloaded pack; turning it on
+  again uses the pack with no download; Remove deletes the packs from the disk. The
   card decides: CUDA then Vulkan, Vulkan, or the processor. Each pack
   (`externals/voice/gpu/<driver>/`) is loaded once in a process apart before it counts. The view
-  carries `progress` (0 to 1) while a pack installs.
+  carries `progress` (0 to 1) while a pack installs. The OpenWhispr driver packs are whisper.cpp server
+  binaries and are not linked (not compatible with the `@fugood` node-whisper packs).
 - `GET /voice/health` — `{ os, items }`: `ffmpeg`, `for-os`, `whisper-engine`, `parakeet-engine`,
   `model` and, with a card, `gpu` (system libraries, installed with the system password). It reads
   only. `detail` is a translation key, or the path of the program that was found.
@@ -138,7 +144,10 @@ of the commands of for-os gets that folder. On other machines the row carries th
 
 `src/backend/engines/`: `for-os.ts` is the only file that imports `@decaf-ts/for-os`, always by
 dynamic import, and only to transcribe a file. Recordings go through `resolver.ts`, then `worker.ts`
-(Whisper and Parakeet, one child process that stays 60 seconds), `for-os.ts` or `remote.ts`. The
+(Whisper and Parakeet, one child process that stays warm five minutes, capped to four worker threads
+and a lower CPU priority; the timing log of each transcription carries `durationMs`, `loadMs`,
+`inferenceMs` and `workerReused`), `for-os.ts` or `remote.ts`. In the desktop app (`DECAF_HARNESS_DESKTOP=1`)
+the browser engine is not usable and the resolver gives `voice.engine.noBrowser`. The
 for-os `Config` object is built in code: `parseConfig` would read `VOICE_*` variables and a
 `voice.config.json` of the current folder, and neither may reach a transcription. The capture,
 the hotkey service, the clipboard paste and the tool routing of for-os are never started.
