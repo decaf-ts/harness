@@ -222,7 +222,7 @@ export class VoiceModelsService extends Service {
   }
 
   /**
-   * @description Installs a model, its engine first
+   * @description Installs a model, its engine first, and selects it as the active model at the click
    * @param {string} id - model id.
    * @param {unknown} [replace] - ids of Whisper models to remove once this one is ready. Each call
    * takes the place of what an earlier call of the same model asked. The model asked for also leaves
@@ -296,7 +296,8 @@ export class VoiceModelsService extends Service {
   }
 
   /**
-   * @description Links the copy OpenWhispr already downloaded, checking size and SHA-256
+   * @description Links the copy OpenWhispr already downloaded, checking size and SHA-256, and selects it
+   * as the active model
    * @param {string} id - model id.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @return {Promise<VoiceInstallState>} `ready` once linked.

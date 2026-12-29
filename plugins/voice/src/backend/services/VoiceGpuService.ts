@@ -120,7 +120,7 @@ export class VoiceGpuService extends Service {
   }
 
   /**
-   * @description Turns the acceleration off and removes its packs
+   * @description Turns the acceleration off and keeps its packs on the disk
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @return {Promise<VoiceGpuView>} the view after it.
    */
