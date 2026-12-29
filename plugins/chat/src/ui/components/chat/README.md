@@ -42,16 +42,33 @@ wrapper.
 
 The host element is `display: contents`: the section fills the container of the page, which gives it its height.
 
+## Boxes above the composer
+
+Every box that opens above the composer goes through the one dock box of the chat (`theme.dockStack`
+and `theme.dockBox` in `theme.ts`; `data-testid="workspace-composer-dock"`): the `@` file picker, the
+`/` command menu, the command popup select, the question dock, the approval dock with its escalation
+warning, the PIN or credential form and the goal bar. A new box takes the look with no style of its
+own: the dock box owns the surface (the same classes as the new-conversation strip, `composerStrip`),
+the rounded top corners, the straight bottom, the composer-radius overlap and the `dockEnter` /
+`dockLeave` rise (`dcf-dock-rise`, 200 ms ease-out, none under reduced motion) and fade; the inner
+component drops its own card, radius, background and animation through the `theme` or `className` it
+takes. Each box overlaps the one below it (or the composer card when the new-conversation strip is
+hidden) by its negative bottom margin, which its empty bottom padding absorbs, so stacked boxes have
+no gap and only the lowest touches the composer card; the card stays in front with its own corners.
+Boxes scroll inside vertically only, never horizontally, keep their action buttons at the right and
+let the text wrap whole. The `@` or `/` box does not re-animate while the person types to filter it.
+
 ## Goal strip
 
 Above the composer stack (and above the new-conversation strip) the chat draws
-`ngx-decaf-harness-chat-goal-bar` (`../goal-bar/README.md`) with `host.goal()` and the host's four goal
-verbs. It shows nothing while loading, absent, complete or just cleared; otherwise it shows the phase
-label (`Ongoing Goal`, `Inactive Goal`, `Paused Goal`, `Blocked Goal`), the truncated objective and the
+`ngx-decaf-harness-chat-goal-bar` (`../goal-bar/README.md`) in a dock box with `host.goal()` and the
+host's four goal verbs; its dock theme override strips the inner card. It shows nothing while loading,
+absent, complete or just cleared (`shownChange` hides its dock box too); otherwise it shows the phase
+label (`Ongoing Goal`, `Inactive Goal`, `Paused Goal`, `Blocked Goal`), the wrapped objective and the
 edit, clear and pause/resume actions. It owns the inline edit draft and error, single-flights actions and
 hides the cleared goal until the new projection arrives. The message box, the new-conversation row and
-the waiting messages keep their layout: the strip is a sibling above `theme.composerStack` inside the
-composer column.
+the waiting messages keep their layout: the strip is one item of `theme.dockStack` inside the composer
+column.
 
 ## Turn triggers
 
@@ -88,13 +105,14 @@ The sections below that name the server or the workspace service describe what t
   does not rename them; none under `prefers-reduced-motion`), the page brings back
   its footer and removes the composer strip; the prompt keeps focus. An opening conversation whose
   transcript is still loading renders no empty layout, so an existing conversation does not flash.
-- The composer stack (`composerStack`) keeps the strip and the card at the same width. The strip
-  (`composerStrip`) is the surface behind the card: existing tokens (light `--dcf-harness-bg-2`,
-  dark mixed toward the page with `color-mix`, no new colour), no border and no shadow. Only its top corners take the composer radius; the bottom is
-  square and runs behind the card, so nothing of the strip shows below or outside the card. The
-  card wrapper overlaps it by `composerCardOverlap` (`-mt-[var(--dcf-harness-radius-chat-composer)]`,
+- The composer stack (`composerStack`) keeps the strip, the dock boxes and the card at the same width. The strip
+  (`composerStrip`) and every dock box (`dockBox`) share one surface: existing tokens (light `--dcf-harness-bg-2`,
+  dark mixed toward the page with `color-mix`, no new colour), no border and no shadow. Only their top corners take the composer radius; the bottom is
+  square and runs behind the next box or the card, so nothing of the strip shows below or outside the card. The
+  card wrapper overlaps the strip by `composerCardOverlap` (`-mt-[var(--dcf-harness-radius-chat-composer)]`,
   one badge radius) and paints the card (`composerCard` / `harnessWorkspaceComposerTheme.root`)
-  with its own surface, border and four rounded corners in front. The strip shows behind the top
+  with its own surface, border and four rounded corners in front; when the strip is hidden the last dock box
+  overlaps the card instead through its negative bottom margin. The strip and the boxes show behind the top
   corners; the card's focus border covers only the card. The strip holds only the page's
   row, vertically centred in its visible part with equal padding above and below (the bottom
   padding includes the overlap hidden behind the card); the row items are centred between
@@ -204,8 +222,9 @@ and previews update live while a reply streams.
   are not re-projected) and closes the follower; switching session or destroying closes it.
 - **Approval dock.** The oldest pending approval interaction of the active session
   (the workspace service: `pendingApproval`, refreshed quietly on session change, after answers, on
-  turn finish and by a quiet poll) renders above the composer in a translucent dock
-  (`data-testid="workspace-approval-dock"`, max-width 744 px) using `ngx-decaf-terminal-approval`
+  turn finish and by a quiet poll) renders above the composer in a dock box
+  (`data-testid="workspace-approval-dock"`, full composer-column width) with a vertical scroll
+  (`dockScroll`) around the escalation warning and `ngx-decaf-terminal-approval`
   from `@decaf-ts/for-angular/terminal`. "Always allow" is hidden (`disableAlways`), because the server records
   one call; the free text ("Tell the model what to do instead") denies with that text as the reason on Enter. One click (or
   Enter) on Allow or Deny decides: the card's Confirm button is hidden. Nothing is typed unless the server refuses with
@@ -266,8 +285,8 @@ switch) gets its colours back once the session index loads:
 `DcfHarnessChatAtFileController` loads the index when the draft has an `@` token. Paths with
 whitespace or `@` are written in the quoted form (`@"my docs/"`, `@"space file.md"`) by the menu,
 the Files tab Add to chat action, the draft parser and the server mention expansion; paths with a
-quote or a control character are left out of the `@` menu (`canMentionPath`). The picker host spans
-the chat column (`w-full max-w-[var(--dcf-chat-width,768px)]`) so Browse stays reachable at 390 px.
+quote or a control character are left out of the `@` menu (`canMentionPath`). The picker sits in a
+dock box of the composer stack (the chat column width) so Browse stays reachable at 390 px.
 
 The same `@` menu shows the callable agents above the files, filtered by call name, name and
 description, under the heading Agents (`agents.call.group`) and the heading Files (`agents.call.files`);

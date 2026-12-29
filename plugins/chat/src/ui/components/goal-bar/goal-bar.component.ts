@@ -17,6 +17,7 @@ import {
   inject,
   input,
   model,
+  output,
   signal,
   untracked,
 } from '@angular/core';
@@ -105,6 +106,8 @@ export class DcfHarnessChatGoalBarComponent implements IDecafComponent {
   readonly onResume = input.required<GoalAction>();
   /** Clears the current goal. */
   readonly onClear = input.required<GoalAction>();
+  /** Emits whether the strip is currently drawn (a goal is visible, loading, absent, complete and just-cleared goals draw nothing). */
+  readonly shownChange = output<boolean>();
 
   /** Caller-provided classes. */
   readonly className = input('');
@@ -177,6 +180,10 @@ export class DcfHarnessChatGoalBarComponent implements IDecafComponent {
   protected readonly editorId = computed(() => `${this.uid()}-objective`);
 
   constructor() {
+    effect(() => {
+      const shown = this.visibleGoal() !== null;
+      untracked(() => this.shownChange.emit(shown));
+    });
     effect(() => {
       const dark = this.enableDarkMode() && this.mediaService.isDarkModeSignal();
       untracked(() =>

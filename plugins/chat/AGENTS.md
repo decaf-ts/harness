@@ -11,6 +11,13 @@
   `DcfHarnessChat<Name>Component`. The goal strip above the composer is `components/goal-bar/`; the page
   supplies its goal signal and verbs through `HarnessChatHost` (`goal`, `editGoal`, `pauseGoal`, `resumeGoal`,
   `clearGoal`).
+- Every box that opens above the composer goes through the one dock box of the chat
+  (`theme.dockStack` / `theme.dockBox` / `theme.dockEnter` / `theme.dockLeave` in
+  `components/chat/theme.ts`, drawn inside `composerStack` before the new-conversation strip and the
+  composer card): the `@` picker, the `/` command menu, the command popup, the question dock, the
+  approval dock, the PIN or credential form and the goal bar. A new box takes the look with no style of
+  its own; the inner component drops its own card, radius, background and animation through its
+  `theme` or `className`; the box scrolls vertically only and its text wraps whole.
 - Markdown is drawn by the reader of the core plugin (`ngx-decaf-harness-markdown`); the message gives it the code block of the chat.
 - Non-human `user/message` sources (`goal`, `schedule`) render as collapsible turn-trigger notices in the chat; the durable message and its model-facing content stay unchanged (live and reload).
 - `src/ui/services/`: `AgentChatService`, the transports' adapters, the `/` and `@` controllers

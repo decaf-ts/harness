@@ -21,6 +21,7 @@ import { DcfHarnessChatCommandPopupSelectComponent } from '@decaf-ts/harness-cha
 | `searchPlaceholder`, `searchLabel` | input | Search field placeholder and combobox accessible name. |
 | `emptyLabel`, `noResultsLabel` | input | Line shown when the catalogue is empty or a query hides every row. |
 | `className`, `uid`, `locale`, `refreshing`, `enableDarkMode` | shared | Standard component contract. |
+| `theme` | input `Partial<IHarnessCommandPopupSelectTheme>` | Theme override merged one level over `harnessCommandPopupSelectTheme`; in the chat it drops the popup card and padding for the shared dock box. |
 | `pick` | output `HarnessCommandPopupOption` | Emitted when an option is accepted (Enter, Tab, click). |
 | `dismiss` | output `void` | Emitted on Escape, Shift+Tab or when the host closes the popup. |
 

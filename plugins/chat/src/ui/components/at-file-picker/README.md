@@ -19,6 +19,7 @@ and OnPush, and follows the media service's dark palette.
   [loading]="loading"              <!-- boolean -->
   [error]="error"                  <!-- string | null -->
   [truncated]="truncated"          <!-- boolean -->
+  [theme]="themeOverride"          <!-- Partial<IHarnessAtFilePickerTheme> merged one level over the defaults -->
   (pick)="onPick($event)"          <!-- HarnessAtMentionCandidate -->
   (navigate)="onNavigate($event)"  <!-- folder candidate; from the browse button, ArrowRight or Tab -->
   (dismiss)="onDismiss()"          <!-- Escape while focus is inside the picker -->

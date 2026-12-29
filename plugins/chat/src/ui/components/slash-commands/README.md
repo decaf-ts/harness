@@ -23,6 +23,7 @@ import { DcfHarnessChatSlashCommandsComponent } from '@decaf-ts/harness-chat/ui'
 | `open` | `boolean` | `true` | Controls whether the menu is rendered. |
 | `ariaLabel` | `string` | `''` | Optional accessible name override for the list. |
 | `className` | `string` | `''` | Appended to root theme classes. |
+| `theme` | `Partial<IChatSlashCommandsTheme>` | — | Theme override merged one level over `chatSlashCommandsTheme`. In the chat it drops the list card and padding for the shared dock box. |
 | `uid` | `string` | generated | Per-instance component identifier; the listbox id is `${uid}-listbox`. |
 | `locale`, `refreshing`, `enableDarkMode` | shared component inputs | — | Shared runtime and palette contract. |
 | `select` | `AgentChatSlashCommand` output | — | Emits the chosen row. |

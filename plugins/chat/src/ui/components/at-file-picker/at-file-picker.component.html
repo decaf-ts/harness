@@ -4,21 +4,21 @@
   role="group"
   [attr.aria-label]="'harness.atFile.aria' | translate"
   data-testid="harness-at-file-picker"
-  [animate.enter]="theme.panelEnter"
-  [animate.leave]="theme.panelLeave"
+  [animate.enter]="resolvedTheme().panelEnter"
+  [animate.leave]="resolvedTheme().panelLeave"
   (keydown.escape)="handleDismiss()"
 >
-  <header [class]="theme.header">
-    <span [class]="theme.title" data-testid="harness-at-file-picker-header">{{ 'harness.atFile.header' | translate }}</span>
+  <header [class]="resolvedTheme().header">
+    <span [class]="resolvedTheme().title" data-testid="harness-at-file-picker-header">{{ 'harness.atFile.header' | translate }}</span>
   </header>
 
   @if (error()) {
-    <p [class]="theme.error" role="alert" data-testid="harness-at-file-picker-error" [animate.enter]="theme.stateEnter">
+    <p [class]="resolvedTheme().error" role="alert" data-testid="harness-at-file-picker-error" [animate.enter]="resolvedTheme().stateEnter">
       {{ 'harness.atFile.error' | translate }}
       <span>{{ error() }}</span>
     </p>
   } @else if (loading()) {
-    <p [class]="theme.status" role="status" aria-busy="true" data-testid="harness-at-file-picker-loading" [animate.enter]="theme.stateEnter">
+    <p [class]="resolvedTheme().status" role="status" aria-busy="true" data-testid="harness-at-file-picker-loading" [animate.enter]="resolvedTheme().stateEnter">
       {{ 'harness.atFile.loading' | translate }}
     </p>
   }
@@ -26,7 +26,7 @@
   @if (safeActiveIndex() >= 0) {
     <div
       [id]="listId()"
-      [class]="theme.list"
+      [class]="resolvedTheme().list"
       role="listbox"
       tabindex="-1"
       [attr.aria-label]="'harness.atFile.aria' | translate"
@@ -35,7 +35,7 @@
       @if (hasAgentGroups()) {
         @for (group of groups(); track group.key) {
           <div
-            [class]="theme.group"
+            [class]="resolvedTheme().group"
             role="group"
             [attr.aria-labelledby]="groupHeadingId(group.key)"
             [attr.data-testid]="'harness-at-file-picker-' + group.key + '-group'"
@@ -43,7 +43,7 @@
             @if (group.headingKey) {
               <div
                 [id]="groupHeadingId(group.key)"
-                [class]="theme.groupHeading"
+                [class]="resolvedTheme().groupHeading"
                 role="presentation"
                 [attr.data-testid]="'harness-at-file-picker-' + group.key + '-heading'"
               >{{ group.headingKey | translate }}</div>
@@ -66,13 +66,13 @@
       }
     </div>
   } @else if (!loading() && !error()) {
-    <p [class]="theme.empty" role="status" data-testid="harness-at-file-picker-empty" [animate.enter]="theme.stateEnter">
+    <p [class]="resolvedTheme().empty" role="status" data-testid="harness-at-file-picker-empty" [animate.enter]="resolvedTheme().stateEnter">
       {{ 'harness.atFile.empty' | translate }}
     </p>
   }
 
   @if (truncated()) {
-    <p [class]="theme.truncated" role="note" data-testid="harness-at-file-picker-truncated">
+    <p [class]="resolvedTheme().truncated" role="note" data-testid="harness-at-file-picker-truncated">
       {{ 'harness.atFile.truncated' | translate }}
     </p>
   }
@@ -91,29 +91,29 @@
       (click)="rowClicked($event, candidate)"
     >
       @if (candidate.kind === 'agent') {
-        <span [class]="theme.initials" aria-hidden="true">{{ initialsOf(candidate.name) }}</span>
-        <span [class]="theme.agentText">
-          <span [class]="theme.name" data-slot="name">{{ candidate.name }}</span>
+        <span [class]="resolvedTheme().initials" aria-hidden="true">{{ initialsOf(candidate.name) }}</span>
+        <span [class]="resolvedTheme().agentText">
+          <span [class]="resolvedTheme().name" data-slot="name">{{ candidate.name }}</span>
           @if (candidate.description) {
-            <span [class]="theme.description" data-slot="description">{{ candidate.description }}</span>
+            <span [class]="resolvedTheme().description" data-slot="description">{{ candidate.description }}</span>
           }
         </span>
       } @else {
         <ngx-decaf-icon
-          [class]="theme.icon"
+          [class]="resolvedTheme().icon"
           [name]="candidate.kind === 'dir' ? 'folder' : 'file'"
           [size]="14"
         />
-        <span [class]="theme.name">{{ candidate.name }}</span>
+        <span [class]="resolvedTheme().name">{{ candidate.name }}</span>
         @if (candidate.kind === 'dir') {
-          <span [class]="theme.trailing">
+          <span [class]="resolvedTheme().trailing">
             @if (index === safeActiveIndex()) {
-              <span [class]="theme.drillHintText" aria-hidden="true">{{ 'harness.atFile.drill.hint' | translate }}</span>
-              <kbd [class]="theme.drillHint" aria-hidden="true">{{ 'harness.atFile.drill.key' | translate }}</kbd>
+              <span [class]="resolvedTheme().drillHintText" aria-hidden="true">{{ 'harness.atFile.drill.hint' | translate }}</span>
+              <kbd [class]="resolvedTheme().drillHint" aria-hidden="true">{{ 'harness.atFile.drill.key' | translate }}</kbd>
             }
             <button
               type="button"
-              [class]="theme.drill"
+              [class]="resolvedTheme().drill"
               [attr.aria-label]="'harness.atFile.drill.aria' | translate: { name: candidate.name }"
               [attr.title]="'harness.atFile.drill.aria' | translate: { name: candidate.name }"
               tabindex="-1"

@@ -381,18 +381,30 @@ While a turn runs the composer stays editable: Enter and Send do what the "Send 
   centres the greeting and the composer stack (`justify-center`), the page hides its footer row and
   shows one row above the composer: workspace selector, existing branch selector, and (git plugin
   active) the worktree checkbox at the far end. The workspace and branch menus open above the
-  composer card. The row lives in a strip behind the card, same width as the card: own surface
-  made from existing tokens (`color-mix` between the card surface and the page surface, no new hex,
-  no border, no shadow), rounded on top, while the card sits in front with its own surface, border
-  and four rounded corners, overlapping the strip by the composer radius (`20px`) so the strip shows
-  behind the two top corners. The card's focus border covers only the card. Keyboard order
-  is row controls then prompt. On the first message the strip disappears, the footer returns, the
-  composer settles to its bottom place with a short motion (none under reduced motion) and the
+  composer card. The row lives in the shared dock strip behind the card, same width as the card:
+  own surface made from existing tokens (`color-mix` between the card surface and the page surface,
+  no new hex, no border, no shadow), rounded on top, while the card sits in front with its own
+  surface, border and four rounded corners, overlapping the strip by the composer radius (`20px`) so
+  the strip shows behind the two top corners. The card's focus border covers only the card. Keyboard
+  order is row controls then prompt. On the first message the strip disappears, the footer returns,
+  the composer settles to its bottom place with a short motion (none under reduced motion) and the
   prompt keeps focus; an already-loaded conversation never shows the empty layout. A narrow page
   wraps the row to two lines, growing the strip while the card keeps the same overlap. Worktree is
   chosen per conversation, starts from `autoIsolate`, and is created only when the first message is
   sent; while creating, the notice says so and ignores another send, and a failure keeps the draft
   and shows the reason with no send. With git off the row holds only the workspace selector.
+- Boxes above the composer: every box that opens above the composer (the `@` file picker, the `/`
+  command menu, the command popup, the question dock, the approval dock with its escalation warning,
+  the PIN or credential form and the goal bar) goes through the one dock box of the chat (`dockBox`
+  and its enter/leave in `plugins/chat/src/ui/components/chat/theme.ts`): the same surface, width,
+  side inset, rounded top corners, straight bottom and composer-radius overlap as the new-conversation
+  strip, with no card of its own inside and no gap. Two at once stack, each overlapping the one below
+  by the composer radius, so only the lowest touches the composer card and the card stays in front
+  with its own corners; the overlap covers empty bottom padding only. A box rises from behind the
+  composer with a 200 ms ease-out move and fade (`dcf-dock-rise`), leaves with a 100 ms fade when it
+  can, plays none under reduced motion and re-animates only when it opens again, never while a list is
+  filtered by typing. Boxes taller than the space scroll inside, vertically only and never
+  horizontally; action buttons stay at the right and text wraps whole.
 - The attach button renders the shared attachment-input fallback `ngx-decaf-harness-chat-icon name="plus"`
   (Tabler `tabler-plus`) at 14 px; the workspace no longer passes the `/assets/harness/icons/plus.svg`
   mask glyph.
@@ -402,17 +414,17 @@ While a turn runs the composer stays editable: Enter and Send do what the "Send 
   the last segment with the full name in `title` and the `Branch: <name>` accessible name; it
   comes from `GET /workspaces/:workspaceId/branch` (`WorkspaceRegistry` + lazy `GitService`),
   absent for non-repos/unreadable branches.
-- Goal strip: when the open conversation has an incomplete goal, one compact `ngx-decaf-card` strip sits
-  above the composer stack (inside the composer column, same 768 px column minus 16 px and centred; the
-  new-conversation strip and message box keep their layout). It carries a 14 px `target` glyph, the
+- Goal strip: when the open conversation has an incomplete goal, one compact box sits in the shared
+  dock above the composer (the full 768 px composer column; the new-conversation strip and message box
+  keep their layout). It carries a 14 px `target` glyph, the
   13 px/24 px medium phase label (`Ongoing Goal`, `Inactive Goal`, `Paused Goal`, `Blocked Goal`), the
-  truncated 13 px muted objective and 28 px icon actions in order edit, clear and pause or resume
+  13 px muted objective and 28 px icon actions in order edit, clear and pause or resume
   (`pencil`, `trash`, `pause`/`play`). A blocked goal shows its blocker reason as the strip title; the
   active-unknown state keeps pause disabled; the edit form swaps the strip for a linked `sr-only` label
   and `ngx-decaf-text-area` with check and x actions; a rejected mutation shows a 12 px danger alert
   inline; a complete, absent or cleared goal renders nothing. All colours and radii are `--dcf-harness-*`
   tokens and library card/button surfaces in both palettes; 28 px actions keep the `dcf-touch-target-hit`
-  hit area. The strip truncates the objective so it never scrolls horizontally at 390 px.
+  hit area. The objective wraps whole so it never scrolls horizontally at 390 px.
 - Turn activity (placement A): between the user message and the assistant message a 28 px header
   button (8 px padding-bottom, 1 px column divider, 14 px muted text to foreground on hover in
   100 ms, chevron) reads `Working for Ns` while live (1 s tick), `Completed in <duration>`

@@ -1120,6 +1120,11 @@
         "default": "false",
         "required": false
       },
+      "theme": {
+        "type": "Partial<IHarnessAtFilePickerTheme>",
+        "default": null,
+        "required": false
+      },
       "truncated": {
         "type": "boolean",
         "default": "false",
@@ -1535,6 +1540,11 @@
       "searchPlaceholder": {
         "type": "string",
         "default": "''",
+        "required": false
+      },
+      "theme": {
+        "type": "Partial<IHarnessCommandPopupSelectTheme>",
+        "default": null,
         "required": false
       },
       "title": {
@@ -2062,6 +2072,9 @@
         "type": "string"
       },
       "refreshingChange": {
+        "type": "boolean"
+      },
+      "shownChange": {
         "type": "boolean"
       }
     },
@@ -3198,6 +3211,11 @@
       "refreshing": {
         "type": "boolean",
         "default": "false",
+        "required": false
+      },
+      "theme": {
+        "type": "Partial<IChatSlashCommandsTheme>",
+        "default": null,
         "required": false
       },
       "uid": {

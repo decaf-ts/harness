@@ -192,4 +192,11 @@ describe('DcfHarnessChatAtFilePickerComponent', () => {
     expect(navigate).toHaveBeenCalledTimes(1);
     expect(pick).not.toHaveBeenCalled();
   });
+
+  it('merges the consumer theme override over the default slots', () => {
+    const { root } = mount({ candidates: CANDIDATES, theme: { root: 'custom-dock-root', panelEnter: '' } });
+    const panel = root.querySelector('[data-testid="harness-at-file-picker"]')!;
+    expect(panel.classList.contains('custom-dock-root')).toBe(true);
+    expect(panel.classList.contains('shadow-lg')).toBe(false);
+  });
 });

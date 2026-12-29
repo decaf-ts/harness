@@ -307,4 +307,15 @@ describe('DcfHarnessChatGoalBarComponent', () => {
     overridden.click('Edit goal');
     expect(overridden.root().querySelector('[data-testid="workspace-goal-edit-form"]')).not.toBeNull();
   });
+
+  it('emits shownChange as the strip appears and hides', () => {
+    const { fixture, component, setGoal } = mount({ goal: undefined });
+    const seen: boolean[] = [];
+    component.shownChange.subscribe((shown) => seen.push(shown));
+    setGoal(goal({ activation: 'armed' }));
+    setGoal(goal({ phase: 'complete' }));
+    setGoal(null);
+    expect(seen).toEqual([true, false]);
+    expect(fixture.componentInstance).toBe(component);
+  });
 });

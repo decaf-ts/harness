@@ -221,111 +221,135 @@
     (paste)="atFile.handlePaste($event)"
     (keydown)="atFile.handleKeydown($event)"
   >
-    @if (atFile.atFileEnabled() && atFile.atQuery() !== null) {
-      <ngx-decaf-harness-chat-at-file-picker
-        class="w-full max-w-[var(--dcf-chat-width,768px)]"
-        [candidates]="atFile.atCandidates()"
-        [activeIndex]="atFile.atActiveIndex()"
-        [loading]="atFile.atLoading()"
-        [error]="atFile.atError()"
-        [truncated]="atFile.atTruncated()"
-        (pick)="atFile.handlePick($event)"
-        (navigate)="atFile.handleNavigate($event)"
-        (dismiss)="atFile.handleAtDismiss()"
-      />
-    }
-    @if (slash.commandMenuOpen()) {
-      <div [class]="theme.composerCard">
-        <ngx-decaf-harness-chat-slash-commands
-          [commands]="slash.menuCommands()"
-          [query]="slash.slashQuery() ?? ''"
-          [open]="true"
-          (select)="slash.handleCommandSelect($event)"
-          (close)="slash.handleCommandDismiss()"
-        />
-      </div>
-    }
-    @if (slash.commandPopup(); as popup) {
-      <div [class]="theme.composerCard">
-        <ngx-decaf-harness-chat-command-popup-select
-          [options]="slash.popupOptions()"
-          [title]="slash.popupTitle()"
-          [searchPlaceholder]="'harness.commands.popup.search' | translate"
-          [searchLabel]="'harness.commands.popup.searchAria' | translate"
-          [emptyLabel]="popup.kind === 'client' ? slash.clientPopup().message : ('harness.commands.popup.empty' | translate)"
-          [noResultsLabel]="'harness.commands.popup.noResults' | translate"
-          (pick)="slash.handlePopupPick($event)"
-          (dismiss)="slash.handlePopupDismiss()"
-        />
-      </div>
-    }
-    @if (question.shown(); as asked) {
-      <div
-        [class]="theme.approvalDock"
-        data-testid="workspace-question-dock"
-        (mousedown)="question.handlePress($event)"
-        (keydown)="question.handlePress($event)"
-      >
-        <ngx-decaf-terminal-question
-          [questions]="asked.items"
-          [className]="theme.questionCard"
-          [disabled]="question.answering()"
-          (answeredEvent)="question.handleAnswer($event)"
-          (cancelEvent)="question.handleAnswer(null)"
-        />
-      </div>
-    } @else if (pendingApproval(); as approval) {
-      <div [class]="theme.approvalDock" data-testid="workspace-approval-dock">
-        @if (approvalEscalation(approval); as escalation) {
-          <div [class]="theme.approvalWarning" role="alert" data-testid="workspace-approval-escalation">
-            <p>{{ escalation.key | translate }}</p>
-            <p>{{ 'harness.workspace.approval.escalation_reason' | translate }} {{ escalation.justification }}</p>
+    <div [class]="theme.composerStack">
+      <div [class]="theme.dockStack" data-testid="workspace-composer-dock">
+        @if (atFile.atFileEnabled() && atFile.atQuery() !== null) {
+          <div [class]="theme.dockBox" [animate.enter]="theme.dockEnter" [animate.leave]="theme.dockLeave">
+            <ngx-decaf-harness-chat-at-file-picker
+              [theme]="atFilePickerTheme"
+              [candidates]="atFile.atCandidates()"
+              [activeIndex]="atFile.atActiveIndex()"
+              [loading]="atFile.atLoading()"
+              [error]="atFile.atError()"
+              [truncated]="atFile.atTruncated()"
+              (pick)="atFile.handlePick($event)"
+              (navigate)="atFile.handleNavigate($event)"
+              (dismiss)="atFile.handleAtDismiss()"
+            />
           </div>
         }
-        <ngx-decaf-terminal-approval
-          #approvalCard
-          [payload]="approvalRequest()?.payload ?? null"
-          [className]="theme.approvalCard"
-          [theme]="approvalCardTheme"
-          [disabled]="answeringApproval()"
-          (click)="handleApprovalClick($event, approvalCard)"
-          (decideEvent)="handleApprovalDecision($event)"
-        />
-      </div>
-    }
-    @if (host().approvalSecret(); as secret) {
-      <form
-        [class]="theme.secretForm"
-        data-testid="workspace-approval-secret"
-        (submit)="$event.preventDefault(); host().submitApprovalSecret(secretPin()?.value() ?? secretInput()?.nativeElement?.value ?? '')"
-      >
-        @if (secret === 'pin') {
-          <ngx-decaf-harness-pin
-            [name]="secretId"
-            label="harness.workspace.approval.pin_label"
-            [length]="host().approvalPinLength()"
-          />
-        } @else {
-          <label [for]="secretId" role="alert">{{ 'harness.workspace.approval.' + secret + '_label' | translate }}</label>
-          <input
-            #secretInput
-            [id]="secretId"
-            type="password"
-            autocomplete="off"
-            [class]="theme.secretInput"
-          />
+        @if (slash.commandMenuOpen()) {
+          <div [class]="theme.dockBox" [animate.enter]="theme.dockEnter" [animate.leave]="theme.dockLeave">
+            <ngx-decaf-harness-chat-slash-commands
+              [theme]="slashCommandsTheme"
+              [commands]="slash.menuCommands()"
+              [query]="slash.slashQuery() ?? ''"
+              [open]="true"
+              (select)="slash.handleCommandSelect($event)"
+              (close)="slash.handleCommandDismiss()"
+            />
+          </div>
         }
-        <ngx-decaf-button type="submit" size="small">{{ 'harness.workspace.approval.' + secret + '_save' | translate }}</ngx-decaf-button>
-      </form>
-    }
-    <ngx-decaf-harness-chat-goal-bar
-      [goal]="host().goal()"
-      [onEdit]="host().editGoal"
-      [onPause]="host().pauseGoal"
-      [onResume]="host().resumeGoal"
-      [onClear]="host().clearGoal"
-    />
-    <div [class]="theme.composerStack">
+        @if (slash.commandPopup(); as popup) {
+          <div [class]="theme.dockBox" [animate.enter]="theme.dockEnter" [animate.leave]="theme.dockLeave">
+            <ngx-decaf-harness-chat-command-popup-select
+              [theme]="commandPopupTheme"
+              [options]="slash.popupOptions()"
+              [title]="slash.popupTitle()"
+              [searchPlaceholder]="'harness.commands.popup.search' | translate"
+              [searchLabel]="'harness.commands.popup.searchAria' | translate"
+              [emptyLabel]="popup.kind === 'client' ? slash.clientPopup().message : ('harness.commands.popup.empty' | translate)"
+              [noResultsLabel]="'harness.commands.popup.noResults' | translate"
+              (pick)="slash.handlePopupPick($event)"
+              (dismiss)="slash.handlePopupDismiss()"
+            />
+          </div>
+        }
+        @if (question.shown(); as asked) {
+          <div
+            [class]="theme.dockBox"
+            [animate.enter]="theme.dockEnter"
+            [animate.leave]="theme.dockLeave"
+            data-testid="workspace-question-dock"
+            (mousedown)="question.handlePress($event)"
+            (keydown)="question.handlePress($event)"
+          >
+            <ngx-decaf-terminal-question
+              [questions]="asked.items"
+              [className]="theme.questionCard"
+              [disabled]="question.answering()"
+              (answeredEvent)="question.handleAnswer($event)"
+              (cancelEvent)="question.handleAnswer(null)"
+            />
+          </div>
+        } @else if (pendingApproval(); as approval) {
+          <div
+            [class]="theme.dockBox"
+            [animate.enter]="theme.dockEnter"
+            [animate.leave]="theme.dockLeave"
+            data-testid="workspace-approval-dock"
+          >
+            <div [class]="theme.dockScroll">
+              @if (approvalEscalation(approval); as escalation) {
+                <div [class]="theme.approvalWarning" role="alert" data-testid="workspace-approval-escalation">
+                  <p>{{ escalation.key | translate }}</p>
+                  <p>{{ 'harness.workspace.approval.escalation_reason' | translate }} {{ escalation.justification }}</p>
+                </div>
+              }
+              <ngx-decaf-terminal-approval
+                #approvalCard
+                [payload]="approvalRequest()?.payload ?? null"
+                [className]="theme.approvalCard"
+                [theme]="approvalCardTheme"
+                [disabled]="answeringApproval()"
+                (click)="handleApprovalClick($event, approvalCard)"
+                (decideEvent)="handleApprovalDecision($event)"
+              />
+            </div>
+          </div>
+        }
+        @if (host().approvalSecret(); as secret) {
+          <div [class]="theme.dockBox" [animate.enter]="theme.dockEnter" [animate.leave]="theme.dockLeave">
+            <form
+              [class]="theme.secretForm"
+              data-testid="workspace-approval-secret"
+              (submit)="$event.preventDefault(); host().submitApprovalSecret(secretPin()?.value() ?? secretInput()?.nativeElement?.value ?? '')"
+            >
+              @if (secret === 'pin') {
+                <ngx-decaf-harness-pin
+                  [name]="secretId"
+                  label="harness.workspace.approval.pin_label"
+                  [length]="host().approvalPinLength()"
+                />
+              } @else {
+                <label [for]="secretId" role="alert">{{ 'harness.workspace.approval.' + secret + '_label' | translate }}</label>
+                <input
+                  #secretInput
+                  [id]="secretId"
+                  type="password"
+                  autocomplete="off"
+                  [class]="theme.secretInput"
+                />
+              }
+              <ngx-decaf-button type="submit" size="small" [className]="theme.secretSubmit">{{ 'harness.workspace.approval.' + secret + '_save' | translate }}</ngx-decaf-button>
+            </form>
+          </div>
+        }
+        <div
+          [class]="theme.dockBox + (goalShown() ? ' ' + theme.dockEnter : ' hidden')"
+          data-testid="workspace-goal-dock"
+        >
+          <ngx-decaf-harness-chat-goal-bar
+            [theme]="goalBarTheme"
+            [goal]="host().goal()"
+            [onEdit]="host().editGoal"
+            [onPause]="host().pauseGoal"
+            [onResume]="host().resumeGoal"
+            [onClear]="host().clearGoal"
+            (shownChange)="goalShown.set($event)"
+          />
+        </div>
+      </div>
       <div [class]="theme.composerStrip" data-testid="workspace-composer-strip" [class.hidden]="!conversationEmpty()">
         <ng-content select="[chatComposerHeader]" />
       </div>

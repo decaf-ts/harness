@@ -503,4 +503,11 @@ describe('DcfHarnessChatSlashCommandsComponent', () => {
     compiledOutline(option);
     expect(compiledRule('focus-visible:outline-2')).toContain('outline-width:2px');
   });
+
+  it('merges the consumer theme override over the default slots', () => {
+    const fixture = mount({ commands: COMMANDS, theme: { list: 'custom-dock-list' } });
+    const listbox = listboxOf(fixture);
+    expect(listbox.classList.contains('custom-dock-list')).toBe(true);
+    expect(listbox.classList.contains('border')).toBe(false);
+  });
 });

@@ -133,4 +133,11 @@ describe('DcfHarnessChatCommandPopupSelectComponent', () => {
     const empty = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="harness-command-popup-empty"]');
     expect(empty?.textContent).toContain('No options');
   });
+
+  it('merges the consumer theme override over the default slots', () => {
+    const fixture = mount({ options: OPTIONS, theme: { root: 'custom-popup-root' } });
+    const popup = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="harness-command-popup-select"]')!;
+    expect(popup.classList.contains('custom-popup-root')).toBe(true);
+    expect(popup.classList.contains('[box-shadow:var(--dcf-harness-shadow-popover)]')).toBe(false);
+  });
 });

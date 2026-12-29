@@ -27,6 +27,7 @@ import {
   Dynamic,
   NgxMediaService,
   generateRandomValue,
+  mergeTheme,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import type { IHarnessAtFilePickerTheme } from "./theme";
@@ -92,8 +93,6 @@ interface PickerGroup {
   styleUrl: "./at-file-picker.component.scss",
 })
 export class DcfHarnessChatAtFilePickerComponent implements IDecafComponent {
-  /** Theme slots of the picker. */
-  readonly theme: IHarnessAtFilePickerTheme = harnessAtFilePickerTheme;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
   private readonly destroyRef = inject(DestroyRef);
@@ -101,6 +100,8 @@ export class DcfHarnessChatAtFilePickerComponent implements IDecafComponent {
 
   /** Caller-provided classes joined to the root slot. */
   readonly className = input("");
+  /** Consumer theme override merged one level over `harnessAtFilePickerTheme`. */
+  readonly theme = input<Partial<IHarnessAtFilePickerTheme>>();
   /** Unique component instance id. */
   readonly uid = input(`dcf-harness-at-file-picker-${generateRandomValue()}`);
   /** Application locale. */
@@ -128,9 +129,13 @@ export class DcfHarnessChatAtFilePickerComponent implements IDecafComponent {
   /** Emits when the user dismisses the picker. */
   readonly dismiss = output<void>();
 
+  /** Theme slots of the picker after the consumer override. */
+  protected readonly resolvedTheme = computed<IHarnessAtFilePickerTheme>(() =>
+    mergeTheme<IHarnessAtFilePickerTheme>(harnessAtFilePickerTheme, this.theme())
+  );
   /** Root theme classes joined with caller classes. */
   readonly elementClass = computed(() =>
-    `${this.theme.root} ${this.className()}`.trim()
+    `${this.resolvedTheme().root} ${this.className()}`.trim()
   );
   /** Agent rows, shown above the files when any exist. */
   protected readonly agentCandidates = computed<readonly HarnessAtAgentCandidate[]>(() =>
@@ -317,8 +322,8 @@ export class DcfHarnessChatAtFilePickerComponent implements IDecafComponent {
    */
   protected rowClass(index: number): string {
     return index === this.safeActiveIndex()
-      ? this.theme.rowActive
-      : this.theme.row;
+      ? this.resolvedTheme().rowActive
+      : this.resolvedTheme().row;
   }
 
   /**
