@@ -39,8 +39,8 @@ One slice is delivered, reviewed and merged, and then the next one starts, in th
 | 17 | `teams` | 12 | a question belongs to the task | `workdocs/ai/specs/features/teams/IMPLEMENTER-PROMPT-12.md` | Slice 11 is approved and merged in your base. | done |
 | 18 | `teams` | 13 | after a restart, and when nothing moves | `workdocs/ai/specs/features/teams/IMPLEMENTER-PROMPT-13.md` | Slice 12 is approved and merged in your base. | done |
 | 19 | `teams` | 13B | notes, checks of the program, and the model in use | `workdocs/ai/specs/features/teams/IMPLEMENTER-PROMPT-13B.md` | Slice 13 is approved and merged in your base. `workdocs/ai/reports/TEAMS-CODE-MAP.md` is there. | done |
-| 20 | `teams` | 14 | the budget that stops a run | `workdocs/ai/specs/features/teams/IMPLEMENTER-PROMPT-14.md` | Slice 13B is approved and merged in your base. | at work |
-| 21 | `teams` | 15 | the graph of the work | `workdocs/ai/specs/features/teams/IMPLEMENTER-PROMPT-15.md` | Slice 14 is approved and merged in your base. | to do |
+| 20 | `teams` | 14 | the budget that stops a run | `workdocs/ai/specs/features/teams/IMPLEMENTER-PROMPT-14.md` | Slice 13B is approved and merged in your base. | done |
+| 21 | `teams` | 15 | the graph of the work | `workdocs/ai/specs/features/teams/IMPLEMENTER-PROMPT-15.md` | Slice 14 is approved and merged in your base. | at work |
 | 22 | `teams` | 15B | order by priority, what is left to spend, and another task above | `workdocs/ai/specs/features/teams/IMPLEMENTER-PROMPT-15B.md` | Slice 15 is approved and merged in your base. | to do |
 | 23 | `teams` | 16 | team, usage and history on the page | `workdocs/ai/specs/features/teams/IMPLEMENTER-PROMPT-16.md` | Slice 15B is approved and merged in your base. | to do |
 | 24 | `teams` | 16B | copy a team, keep a folder, instructions from a folder, and a notice outside the page | `workdocs/ai/specs/features/teams/IMPLEMENTER-PROMPT-16B.md` | Slice 16 is approved and merged in your base. `workdocs/ai/reports/TEAMS-CODE-MAP.md` is there. | to do |
