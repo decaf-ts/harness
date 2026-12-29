@@ -1,6 +1,6 @@
 # AGENTS.md - core
 
-`@decaf-ts/harness-core`: general and theme settings, the components every plugin uses (settings, PIN, menu, and what `@decaf-ts/harness-core/ui/common` exports), the undrawn components (`plugins/core/src/ui/undrawn`), the token stylesheets (`plugins/core/src/ui/styles`) and the slot contract (v2 plugin, id `core`, always on: `LOCKED_PLUGINS`).
+`@decaf-ts/harness-core`: general and theme settings, the components every plugin uses (settings, PIN, menu, the decisions card and what `@decaf-ts/harness-core/ui/common` exports), the undrawn components (`plugins/core/src/ui/undrawn`), the token stylesheets (`plugins/core/src/ui/styles`) and the slot contract (v2 plugin, id `core`, always on: `LOCKED_PLUGINS`).
 
 ## Boundaries
 
@@ -33,6 +33,7 @@
 - `plugins/core/src/ui/components/menu/`: the one menu of the harness (`ngx-decaf-harness-menu`, from `@decaf-ts/harness-core/ui`): rows,
   boxes beside them, search and keys (a row's `key` runs it with that letter at the level of the focus and is said with
   `aria-keyshortcuts`). It knows no caller. `src/ui` takes it from `@decaf-ts/harness-core/ui/menu`, which imports nothing of the core outside its folder. Its README.
+- `plugins/core/src/ui/components/decisions/`: the shared decision card `ngx-decaf-harness-decisions` (`HarnessDecisionsComponent`, exported from `@decaf-ts/harness-core/ui`): one card per decision with kind (`question` reads `Decision needed`), status text, options as a radiogroup with recommendation and chosen marks; choosing is not answering — an option click only marks, the main approve button (`chat-decision-approve-<id>`, `Approve "{label}"`, disabled while `loading()` or nothing marked) emits `choose`, Discuss emits `discuss`; settled cards are read-only. Used by the board drawer for the open question of a task. Its README.
 - `plugins/core/src/ui/components/markdown/`: the one Markdown reader of the harness (`ngx-decaf-harness-markdown`). Any place that shows Markdown uses it; no
   other file imports a Markdown parser. Entry `@decaf-ts/harness-core/ui/markdown`, which imports nothing of the core outside its folder: `src/ui` takes it from there, and
   `@decaf-ts/harness-core/ui` imports `src/ui`. Limits, links and streaming: its README.

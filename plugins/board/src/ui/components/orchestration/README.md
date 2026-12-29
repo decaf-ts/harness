@@ -25,6 +25,20 @@ the strip of tabs is not drawn; with more views the views are drawn with `ngx-de
 - The conversation of the address is passed as `[sessionId]` to the board only when that
   conversation has `orchestration` in `HARNESS_WORKSPACE_PAGE.sessions()`; an ordinary conversation
   passes `null` and the board falls back to the workspace scope.
-- Has no inputs or outputs of its own beyond the `IDecafComponent` surface.
+- Switching `[task]` (a new `task` in the address) puts the view back on the board tab;
+  staying in the same task does not change the active view.
+- The bar of the orchestration page (`OrchestrationTeamModel`, `right`) draws the waiting
+  count button: `DcfHarnessBoardOrchestrationService.waitingTasks` holds the open tasks of the
+  scope that wait on the person (a question with `waiting.messageId` first, then the others),
+  kept while the page lives by reading the board once on `enter()` and again on the `Board`
+  update item (`BOARD_UPDATES`, `all`) through `HARNESS_PAGE_UPDATES`, dropped on `leave()`.
+  `waitingText()` reads `harness.board.topbar.waiting` (`{n}`) or
+  `harness.board.topbar.waitingNone`; the button is disabled with none waiting, and
+  `openNextWaiting()` goes to the next waiting task after the one in the address, wrapping
+  around, merging `?task=<id>` into the current URL. `OrchestrationWaitingHandler` draws the
+  text and the disabled state into the engine-created `ngx-decaf-button`.
+- Has no inputs or outputs of its own beyond the `IDecafComponent` surface. The
+  `DcfHarnessBoardOrchestrationService` unit expectations in `views.component.spec.ts` boot the
+  real router for `openNextWaiting()`.
 
 Spec: `views.component.spec.ts`, `../../services/orchestration.service.spec.ts`.

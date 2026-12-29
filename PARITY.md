@@ -1797,3 +1797,56 @@ groups to it through the slots `workspace.info.group` and `workspace.info.enviro
   copied from a third party.
 - **Added (slice 11, the person decides):** `TaskFlowService.requestChanges` (from `in_review` or `blocked` with no holder: message row, `rounds: 0`, `attempts: 0`, `tell` `The person asks for changes:`), `review` (code task in review of a team: `rounds: 0`, `attempts: 0`, status row, new review without the same-change rule), `evidence` (checks, verdicts, `change` from the folder while there or the last `merge` row's files, `finished`), the person-approval guards in `approveNow` (holder, `waiting.messageId`, open subtasks `Still open: <titles>`, protected base branch from `isProtected` in `protectedBranches.ts` and the `*` pattern), `rules.delivery: "pull-request"` (`TaskDelivery.pullRequest` in `delivery.ts`, `GitTaskDeliveryService.pullRequest` through `view`/`create`, row `merge` with `facts: { url, number }`, folder and branch kept), no-folder rules (main task worktree at its first code subtask, in-review code task holds the workspace folder until approved), `TaskService.thread(taskId, page)` by page with `wholeThread`, routes `GET /tasks/:id/thread?before=&limit=`, `GET /tasks/:id/evidence` (a reading in `device-routes.ts`), `POST /tasks/:id/request-changes` and `POST /tasks/:id/review` (person, limited device `403`); screen: `DcfHarnessBoardTaskService` (thread by page and evidence), `helpers/{actions,reason,format}.ts`, the drawer rewritten to its map (change/evidence/thread, message, actions menu, changes window, conversation window on slot `orchestration.conversation`), card reason line, `ngx-decaf-harness-menu`, `DcfHarnessAgentsRunConversationComponent` reading and following a `sessionId` (`panels.ts`).
 - **Upstream:** the drawer, its actions and the reason follow the S11 code-map rules and the slice 11 prompt; no code was copied from a third party.
+
+## Teams: a question belongs to the task
+
+- **Added (door 9 and the flow):** `src/backend/core/task/talk.ts` (`mayTalk`: `targets` are `person`,
+  the requester agent, the agents strictly under the caller and, with `talk === "team"`, every member
+  of the team, caller excluded; an ask outside them is refused `You may ask: <labels>`);
+  `TaskService.redirectQuestion(messageId, to)` (an unanswered `question` row moves to another
+  target; unknown row 404, answered 409); `TaskAskTool` (`task_ask`) and `TaskAnswerTool`
+  (`task_answer`, limited device refused) in `tools/builtin/task.tools.ts`, offered by `teamTurn`
+  (`task_answer` only when agents are under the caller or `talk === "team"`, `task_ask` also to a
+  task with no team); `TaskFlowService.ask` (question 1 to 4000 characters, up to 6 unique options
+  with `consequence`/`estimate`, a `recommendation` that is a label, `followAfterMinutes` 5 to 1440
+  only with one; a second open question refused; stores `question-<uuid>` kind `question`, settles
+  `in_review` waiting on the person or the agent at `question.to` keeping the holder, routes and
+  arms the follow timer), `answer` (`by` the person, the asked agent or the program; `option` must
+  be a label; closes the question and stores an `answer` row; the program stores the recommendation
+  or text with `Nobody answered in time: the recommendation was followed.`; tells the agent
+  `Answer to your question "<text>": <value>` as a plain message for a lead, or wakes the task at
+  once), `routeQuestion`/`redirectQuestionTo`/`deliverQuestionToLead`/`leadQuestions`/
+  `answerQuestionsAtEnd` (the lead in its orchestration, else the agent's task of the same main root
+  told at once or at its turn end, asked message id `<row>-asked`; redirect to the requester agent
+  or the person with a `status` row when the target is not at work, never answered or cannot be
+  told), the follow timer (`armFollow`/`runFollow`, one unref'd `setTimeout`, re-armed on `initialize`
+  for the open questions with `followAt`, also after the server was off), `hasOpenQuestion` (blocks
+  settle, plan, approval and `finishMainIfEnded`), a `STATUS: QUESTION` line with no open question
+  creating one to the requester agent or the person, `message` refusing another author while one is
+  open (`It waits for an answer: use task_answer.`) and answering `when its turn ends`, `ended`
+  delivering an answer that came while the agent worked, and `cancel` closing every open question
+  (`answer: "Cancelled"`, `answeredBy: "cancelled"`). Under `stoppedBy: "person"` the person's answer
+  releases the task in one turn with the answer first; an agent's answer is held. Sub-agent runs
+  whose status line is `QUESTION` end in `in_review` waiting for the asker through the same row.
+- **Added (routes):** `POST /tasks/:id/questions/:messageId/answer` (`option` or `text` required;
+  `by: "person"`, `201 { answered: true }`, `400` empty/wrong body, `404` unknown task or row, `409`
+  already answered, `401` without a session), allowed to a limited device in `device-routes.ts`.
+- **Added (screen):** `plugins/core/src/ui/undrawn/harness-decisions` moved to
+  `plugins/core/src/ui/components/decisions` (`HarnessDecisionsComponent`, exported from
+  `@decaf-ts/harness-core/ui`): kind `question` reads `Decision needed`, status reads
+  `Waiting`/`Answered`, options are a `radiogroup` (`role="radio"`, `aria-checked`), a recommendation
+  starts marked, choosing only marks and the main approve button (`chat-decision-approve-<id>`,
+  `Approve "{label}"`, `color="primary"`, `size="small"`, `[loading]` disables it with `aria-busy`)
+  emits `choose`; Discuss is outline small; the `button` theme slot is gone. Board drawer: the
+  question card between meta and waiting (`board-question`), the free answer (`board-question-answer`,
+  `board-question-text`, `board-question-send`) while the question is open, the follow line
+  (`board-question-follow`, `harness.board.question.follow`) and `answerTaskQuestion`. Orchestration:
+  `OrchestrationTeamModel.right` waiting count button (`harness.board.topbar.waiting` / `waitingNone`,
+  disabled with none), `DcfHarnessBoardOrchestrationService.waitingTasks`/`waitingText`/
+  `openNextWaiting` (reads the board on `enter` and on `Board` updates; questions first; goes to the
+  next waiting task after the one in the address, wrapping), `OrchestrationWaitingHandler`, and the
+  views tab back to the board when the `task` of the address changes. i18n keys
+  `harness.chat.decisions.{approve,needed,pending,answered}`, `harness.board.question.*` and
+  `harness.board.topbar.{waiting,waitingNone}` in en and pt.
+- **Upstream:** the behavior follows the S12 code-map rules and the slice 12 prompt; no code was
+  copied from a third party.

@@ -36,7 +36,17 @@ their own live roles. When the drawer shows a task waiting on its checks file
 (`ngx-decaf-harness-modal` with `ngx-decaf-harness-chat-code-block` rows) that
 shows the setup and the checks of `.harness/checks.json` before approving them.
 A waiting badge whose `waiting.who` is `person` says `harness.board.waiting.person`
-whatever `waiting.on` is. The cost block of the drawer adds the review rounds
+whatever `waiting.on` is. When the thread of the open task has a `question` row
+(`questionRow`, the newest with a question) the drawer draws the shared decision card
+(`ngx-decaf-harness-decisions`, `data-testid="board-question"`) between the meta line and the
+waiting section: kind `question` ("Decision needed"), options as a radiogroup and the main
+approve button (`data-testid="chat-decision-approve-<row id>"`) that sends the marked option
+through `answerTaskQuestion`. While the question is open (`questionOpen`) a free-answer
+section follows (`board-question-answer`, textarea `board-question-text`, send
+`board-question-send`, disabled while `questionBusy` or the text is blank), and when it has a
+`followAt` a line reads `harness.board.question.follow` with the time
+(`board-question-follow`). `discussQuestion` focuses the free-answer textarea. An answered
+question renders the card read-only and hides the answer row. The cost block of the drawer adds the review rounds
 (`data-testid="board-drawer-rounds"`, text `harness.board.drawer.rounds`,
 `theme.costRow`) only when `task.rounds` is above 0.
 
@@ -105,6 +115,11 @@ and observes the `Board` item `all`.
 | `menuItems` | Computed | Rows of `ngx-decaf-harness-menu`: the card actions, Chat about this task for a card with no team, Clear routing when routed, Cancel last. |
 | `menuOpen`, `changesOpen`, `changesText`, `changesBusy`, `messageText` | signals | State of the actions menu, the "What has to change?" window and the message to the agent. |
 | `conversationOpen`, `conversationSessionId` | signals | State of the read-only conversation window of the slot `orchestration.conversation`. |
+| `questionText`, `questionBusy` | signals | Free answer typed for the open question and whether its answer is in flight (disables the card and the send button). |
+| `questionRow` | Computed | Newest `question` row of the thread with a question, or `null`. |
+| `questionOpen` | Computed | The question row has no `answer` yet. |
+| `questionDecisions` | Computed | `HarnessDecision[]` of the question row (kind `question`, options, recommendation, chosen/status/decidedBy). |
+| `questionFollowAt` | Computed | `followAt` of the open question when present, else `null`. |
 | `conversations`, `conversationEntry`, `conversationType`, `conversationInputs` | Computed | Entries of the slot `orchestration.conversation`, the one whose plugin is on, its loaded component and `{ sessionId }`. |
 | `checksFile` | Computed | The checks file state of the view (`null` when there is none). |
 | `checksSetup` | Computed | Setup command of the window: the file's, else the stored one. |
@@ -130,7 +145,7 @@ Public methods: `columnTitle`, `columnTitleFor`, `shortId`, `initials`, `priorit
 `failedCheck`, `verdictLabel`, `summaryText`, `summaryFiles`, `summaryMore`, `changeTooLarge`,
 `costForTask`, `tokenSummary`, `needsText`, `waitingKey`, `waitingText`, `onScopePick`,
 `onAgentFilterPick`, `onSourceFilterPick`, `clearFilters`, `onCreated`, `reload`, `load`,
-`routeLabel`, `routeKind`, `fieldId`, `valueOf`, `onAgentPick`, `onWorkflowPick`,
+`answerQuestion`, `sendQuestionText`, `discussQuestion`, `routeLabel`, `routeKind`, `fieldId`, `valueOf`, `onAgentPick`, `onWorkflowPick`,
 `routeWithAgent`, `routeWithWorkflow`, `chatAboutTask`, `openConversation`, `openSession`,
 `openReview`, `closeConversation`, `clearRoute`, `newTask`, `intake`, `transition`, `runAction`,
 `onMenuSelect`, `openChanges`, `closeChanges`, `sendChanges`, `sendMessage`, `askCancel`,
@@ -158,7 +173,9 @@ task opens and again when its `revision` or `noteAt` changes, keeping the older 
 `earlier()` reads the page before (`before` = first loaded row id) and prepends it; `retry()` reads
 again; an answer for a task that is no longer open is thrown away. The actions are `stopTask`,
 `reviewTask` and `requestTaskChanges` (both asking the shared approval question on `401`),
-`messageTask` for the message to the agent, and `approveTask`/`retryTask`/`cancelTask` as before.
+`messageTask` for the message to the agent, `answerTaskQuestion(taskId, rowId, { option } | { text })`
+for the question card and the free answer (a failure sets `actionError` and reads the thread
+again), and `approveTask`/`retryTask`/`cancelTask` as before.
 The page persists nothing locally (no `localStorage`).
 
 The bar filters are browser only: `shownTasks` feeds the kanban and is never sent to the server
@@ -181,6 +198,7 @@ when neither exists it sets `routeError` to `harness.board.route.noWorkspace`.
 `TranslateService.instant`. The new keys (`harness.board.scope.*` (`conversation` included), `harness.board.topbar.*`, `harness.board.lead.*`, `harness.board.card.needs`,
 `harness.board.route.noWorkspace`, `harness.board.view.board`, `harness.board.filter.*`,
 `harness.board.budget.priceUnknown`, `harness.board.waiting.*`, `harness.board.action.*`,
+`harness.board.question.*`, `harness.board.topbar.waiting`, `harness.board.topbar.waitingNone`,
 `harness.board.cancel.question`) live in `plugins/board/src/ui/i18n`; the older `harness.board.*`
 keys stay in the application catalogue.
 
@@ -200,7 +218,9 @@ Static: `board-page`, `board-title`, `board-new-task`, `board-agent-filter`,
 `board-route-status`, `board-route-error`, `board-scope`, `board-card-needs`,
 `board-card-waiting`, `board-drawer-waiting`, `board-message`, `board-message-input`,
 `board-message-send`, `board-actions-more`, `board-actions-menu`, `board-changes`,
-`board-changes-text`, `board-changes-send`, `board-conversation`.
+`board-changes-text`, `board-changes-send`, `board-conversation`, `board-question`,
+`board-question-answer`, `board-question-text`, `board-question-send`,
+`board-question-follow`.
 
 Dynamic: `board-intake-<sourceId>`, `board-card-<taskId>`, `board-action-<name>` (main and menu
 rows: `todo`, `in_progress`, `in_review`, `approve`, `retry`, `stop`, `changes`, `review`,
