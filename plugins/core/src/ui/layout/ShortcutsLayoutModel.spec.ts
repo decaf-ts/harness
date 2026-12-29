@@ -121,6 +121,11 @@ describe("keyboard shortcuts section of the settings", () => {
     // `harnessSettingsHeading.secondary` adds to hide a button behind a second tab, which this page never has.
     expect(title.closest("ngx-decaf-col")!.className).toBe("dcf-first-column dcf-width-expand@m");
     expect(restore.closest("ngx-decaf-col")!.className).toBe("dcf-width-auto@m");
-    expect(restore.className.split(/\s+/)).toContain(harnessSettingsListActionClass);
+    const hide = harnessSettingsListActionClass;
+    expect(title.className).toBe("dark:text-white font-bold mb-2 text-gray-900 text-xl tracking-tight");
+    expect(restore.className.split(/\s+/).filter((name) => name !== hide).join(" ")).toBe(
+      "bg-transparent border border-primary-500 cursor-pointer dark:border-primary-300 dark:focus-visible:ring-offset-gray-900 dark:focus-visible:ring-primary-tint dark:hover:bg-primary-500/10 dark:text-primary-300 dcf-button focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-primary-500 font-medium forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-[Highlight] forced-colors:focus-visible:outline-solid gap-2 h-[calc(var(--dcf-control-height)-0.5rem)] hover:bg-primary-50 inline-flex items-center justify-center motion-reduce:transition-none px-3 rounded-lg text-primary-500 text-xs transition-colors"
+    );
+    expect(restore.className.split(/\s+/)).toContain(hide);
   });
 });

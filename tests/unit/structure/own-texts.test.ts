@@ -150,16 +150,16 @@ const FAMILIES: Readonly<Record<string, readonly string[]>> = {
 };
 
 /**
- * Every text and group of our catalogues, by its dotted key, as the screen gets them: the application wins over the plugins,
- * except that a group of a plugin wins over a string.
+ * Every text and group of the given catalogues (the application and every plugin by default), by its dotted key, as the screen
+ * gets them: the application wins over the plugins, except that a group of a plugin wins over a string.
  */
-function catalogue(language: string): Map<string, unknown> {
+function catalogue(language: string, folders: readonly string[] = ["src/frontend/src/assets", ...screens]): Map<string, unknown> {
   const entries = new Map<string, unknown>();
   const visit = (node: unknown, path: string): void => {
     if (path && (!entries.has(path) || (isGroup(node) && !isGroup(entries.get(path))))) entries.set(path, node);
     if (node && typeof node === "object") for (const [key, child] of Object.entries(node)) visit(child, path ? `${path}.${key}` : key);
   };
-  for (const folder of ["src/frontend/src/assets", ...screens]) {
+  for (const folder of folders) {
     const file = `${folder}/i18n/${language}.json`;
     if (existsSync(file)) visit(JSON.parse(readFileSync(file, "utf8")), "");
   }
@@ -220,13 +220,13 @@ const coreKeys = [
 ].sort();
 
 describe.each(["en", "pt"])("texts of the settings parts of the core: %s", (language) => {
-  const texts = catalogue(language);
+  const texts = catalogue(language, ["src/frontend/src/assets", CORE]);
 
   it("finds the keys, the ones of the row of the plugin and of a failure among them", () => {
     expect(coreKeys).toEqual(expect.arrayContaining(["settings.active.label", "settings.failure.save", "settings.retry"]));
   });
 
-  it.each(coreKeys)("has %s in the catalogue the screen reads", (key) => {
+  it.each(coreKeys)("has %s in the application or in the core plugin", (key) => {
     expect(isText(texts.get(key))).toBe(true);
   });
 });
