@@ -69,6 +69,12 @@
 - `backend/CliDriver.ts` is the contract. Another CLI is one folder with its driver, one line in `src/shared/clis.ts` and one in
   `backend/drivers.ts`; `clis.ts` is the one list of ids and names, read by `drivers.ts` and the first-run window. No other file of
   `src/cli` has the name of a program: a test reads them, comments included.
+- `backend/hidden.ts` masks the secrets of a run in a failure for every driver. `backend/codex/` talks `codex app-server`
+  over JSON lines on stdio (`server.ts`): `status.ts` asks `--version` and `account/read`, `models.ts` reads every page of
+  `model/list` (the `isDefault` one first, `hidden` left out, levels and images from its own fields) and `usage.ts` reads
+  `account/rateLimits/read` (windows named by their length; a limit of a model carries its name). A profile runs with its
+  folder as `CODEX_HOME` and its token as `CODEX_ACCESS_TOKEN`; the login file is never read, copied or linked. The driver
+  is not registered in `drivers.ts` yet.
 - Every process starts through `CliProcesses` (`config.processes`), in a group of its own. It ends with the CLI, the plugin
   and the server, with what it started. Its log never has an argument, a variable or a line of output.
 - When a conversation is deleted for good, `CliConversations` ends its processes and removes its `CliSession` link rows on

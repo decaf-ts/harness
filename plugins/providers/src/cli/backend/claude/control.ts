@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { ProvidersError } from "../../../shared/errors";
 import type { CliConfig } from "../CliDriver";
 import { claudeEnvironment } from "./environment";
-import { hidden } from "./hidden";
+import { hidden } from "../hidden";
 
 /** Longest wait for the answer to one question. */
 export const CLAUDE_ASK_TIMEOUT_MS = 30_000;

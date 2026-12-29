@@ -28,7 +28,7 @@ import { isNarrower, type CliPermission } from "../permission";
 import { computerSettings } from "./computer";
 import { claudeSdk } from "./control";
 import { claudeEnvironment } from "./environment";
-import { hidden } from "./hidden";
+import { hidden } from "../hidden";
 import { readProjectInstructions } from "./instructions";
 import { claudeToolCall, toolSummaries } from "./tool-calls";
 import { claudeQuota } from "./usage";
