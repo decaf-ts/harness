@@ -112,15 +112,20 @@ workspace index loads for the restored text.
 
 Below the composer one 24 px row with 12 px top margin shows muted 13 px text and 14 px Tabler
 icons: folder icon + the active workspace `title`, and, when `WorkspaceService.branch()` has one,
-git-branch icon + the current branch, with a 20 px gap between the items. The branch label is
-middle-truncated keeping the leading segment and the ends of the final segment (`spec/harness-ui...and-elements`);
-the full branch stays in `title` and the `Branch: <name>` aria-label. A non-git workspace or an
-unreadable branch omits the branch item without surfacing an error.
+git-branch icon + the current branch; items sit 12 px apart, and the branch seat cancels its own
+horizontal padding so it looks as far from its neighbours as they are from each other. The branch
+label is middle-truncated keeping the leading segment and the ends of the final segment
+(`spec/harness-ui...and-elements`); the full branch stays in `title` and the `Branch: <name>`
+aria-label. A non-git workspace or an unreadable branch omits the branch item without surfacing an
+error.
 
 The open session adds up to three counters: turns (`ti-brand-speedtest`), input tokens
-(`ti-arrow-up`) and output tokens (`ti-arrow-down`); a zero counter is hidden. When the composer
-is 468 px wide or less each one shows only icon and value. The full label (`Turns: N`) stays for
-screen readers and as the item `title`.
+(`ti-arrow-up`) and output tokens (`ti-arrow-down`); a zero counter is hidden. Their labels are
+`Turns: N`, `Input: N` and `Output: N` (`Turnos`, `Entrada`, `Saída` in Portuguese); the numeric
+value repeats only when the composer is narrower than 609 px, the width below which the labels no
+longer fit on one line with a 24-character branch and counts such as `279.6K`. The full text
+(`Turns: N`, `Input tokens: N`, `Output tokens: N`) stays for screen readers and as the item
+`title`.
 
 ## Composer microphone seat
 

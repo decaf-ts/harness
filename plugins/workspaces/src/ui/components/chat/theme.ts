@@ -13,6 +13,7 @@ export interface IHarnessWorkspaceChatTheme {
   readonly footerCounterLabel: string;
   readonly footerCounterValue: string;
   readonly footerBranch: string;
+  readonly footerSeat: string;
   readonly composerRow: string;
   readonly composerRowStart: string;
   readonly composerRowEnd: string;
@@ -28,14 +29,17 @@ export interface IHarnessWorkspaceChatTheme {
 
 export const harnessWorkspaceChatTheme = {
   footer:
-    'mx-auto flex min-h-6 w-full min-w-0 max-w-[var(--dcf-chat-width,768px)] flex-wrap items-center gap-x-5 text-[length:calc(var(--dcf-font-size)*13/14)] leading-[calc(var(--dcf-font-size)*20/14)] text-[var(--dcf-harness-fg-muted)]',
-  footerItem: 'inline-flex min-w-0 items-center gap-2',
+    'mx-auto flex min-h-6 w-full min-w-0 max-w-[var(--dcf-chat-width,768px)] flex-wrap items-center gap-x-3 text-[length:calc(var(--dcf-font-size)*13/14)] leading-[calc(var(--dcf-font-size)*20/14)] text-[var(--dcf-harness-fg-muted)]',
+  footerItem: 'inline-flex min-w-0 items-center gap-1.5',
   footerIcon: 'inline-flex size-3.5 shrink-0 items-center justify-center',
   footerLabel: 'whitespace-nowrap',
-  // Icon and value only when the composer is 468px wide or less; the label stays for screen readers.
-  footerCounterLabel: '@max-[469px]:sr-only whitespace-nowrap',
-  footerCounterValue: 'hidden whitespace-nowrap @max-[469px]:inline',
+  // Icon and value only when the composer is narrower than 609px, where the labels no longer fit on one line
+  // (24-character branch, 279.6K counts, Portuguese the longest); the label stays for screen readers.
+  footerCounterLabel: '@max-[609px]:sr-only whitespace-nowrap',
+  footerCounterValue: 'hidden whitespace-nowrap @max-[609px]:inline',
   footerBranch: 'min-w-0 overflow-hidden whitespace-nowrap',
+  // Cancels the branch seat's own px-2 so folder, branch and counters sit the footer gap apart.
+  footerSeat: '-mx-2 flex min-w-0 items-center',
   composerRow:
     'flex w-full min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 py-[2.5px]',
   composerRowStart: 'flex min-w-0 flex-1 flex-wrap items-center gap-1',

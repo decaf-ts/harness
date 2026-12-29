@@ -380,8 +380,11 @@
       "footer": {
         "branch": "Branch",
         "turns": "Turnos: {count}",
-        "input": "Tokens de entrada: {count}",
-        "output": "Tokens de saída: {count}"
+        "turnsTitle": "Turnos: {count}",
+        "input": "Entrada: {count}",
+        "inputTitle": "Tokens de entrada: {count}",
+        "output": "Saída: {count}",
+        "outputTitle": "Tokens de saída: {count}"
       },
       "chat": {
         "resize": "Redimensionar a largura da conversa",

@@ -9,8 +9,8 @@ import type { ComponentFixture } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { NgxMediaService, NgxTranslateService, getNgxToast } from '@decaf-ts/for-angular';
+import { TranslateModule, TranslateService, provideTranslateParser } from '@ngx-translate/core';
+import { I18nParser, NgxMediaService, NgxTranslateService, getNgxToast } from '@decaf-ts/for-angular';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BUILTIN_COMMAND_DEFINITION_IDS } from '@decaf-ts/harness/shared';
@@ -450,7 +450,7 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
     chat.sessionId = 'new-session';
     chat.configure.mockReset();
     TestBed.configureTestingModule({
-      imports: [DcfHarnessWorkspacesChatComponent, TranslateModule.forRoot()],
+      imports: [DcfHarnessWorkspacesChatComponent, TranslateModule.forRoot({ parser: provideTranslateParser(I18nParser) })],
       providers: [
         provideRouter([]),
         { provide: HARNESS_WORKSPACE_API, useValue: api },
@@ -1875,6 +1875,17 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
     expect(text('workspace-footer-turns')).toContain('1');
     expect(text('workspace-footer-input')).toContain('1.2');
     expect(text('workspace-footer-output')).toContain('30');
+    const labelOf = (id: string) =>
+      Array.from(view.querySelector(`[data-testid="${id}"]`)?.children ?? [])
+        .find((child) => child.tagName === 'SPAN' && child.getAttribute('aria-hidden') !== 'true')
+        ?.textContent?.trim();
+    const titleOf = (id: string) => view.querySelector(`[data-testid="${id}"]`)?.getAttribute('title');
+    expect(labelOf('workspace-footer-turns')).toBe('Turns: 1');
+    expect(titleOf('workspace-footer-turns')).toBe('Turns: 1');
+    expect(labelOf('workspace-footer-input')).toBe('Input: 1.2K');
+    expect(titleOf('workspace-footer-input')).toBe('Input tokens: 1.2K');
+    expect(labelOf('workspace-footer-output')).toBe('Output: 30');
+    expect(titleOf('workspace-footer-output')).toBe('Output tokens: 30');
     expect(view.querySelector('[data-testid="workspace-composer-row"]')).toBeNull();
     const composer = view.querySelector('[data-testid="chat-composer"] [data-role="end"]') as HTMLElement;
     expect(composer.querySelector('ngx-decaf-harness-workspace-approval-selector')).not.toBeNull();
@@ -1888,6 +1899,25 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
     page.workspaces.set([]);
     conversation.branch.set(null);
     page.noProvider.set(false);
+  });
+
+  it('C34 the footer keeps brief counter labels in English and Portuguese and the full text in the title', () => {
+    const load = (lang: string) =>
+      JSON.parse(readFileSync(join(process.cwd(), `src/assets/i18n/${lang}.json`), 'utf8')).harness.workspace.footer;
+    const en = load('en');
+    expect(en.turns).toBe('Turns: {count}');
+    expect(en.turnsTitle).toBe('Turns: {count}');
+    expect(en.input).toBe('Input: {count}');
+    expect(en.inputTitle).toBe('Input tokens: {count}');
+    expect(en.output).toBe('Output: {count}');
+    expect(en.outputTitle).toBe('Output tokens: {count}');
+    const pt = load('pt');
+    expect(pt.turns).toBe('Turnos: {count}');
+    expect(pt.turnsTitle).toBe('Turnos: {count}');
+    expect(pt.input).toBe('Entrada: {count}');
+    expect(pt.inputTitle).toBe('Tokens de entrada: {count}');
+    expect(pt.output).toBe('Saída: {count}');
+    expect(pt.outputTitle).toBe('Tokens de saída: {count}');
   });
 
   it('C33 the footer shows the branch seat with git on, the label with git off and nothing without a repository', async () => {
@@ -1905,6 +1935,7 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
       setActivePlugins(['git']);
       fixture.detectChanges();
       expect(root().querySelector('[data-testid="test-branch-seat"]')?.textContent?.trim()).toBe('ws-1');
+      expect(root().querySelector('[data-testid="workspace-footer"] > span.-mx-2 [data-testid="test-branch-seat"]')).not.toBeNull();
       expect(root().querySelector('[data-testid="workspace-footer-branch"]')).toBeNull();
 
       conversation.activeSessionId.set('session-running');
