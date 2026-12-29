@@ -40,7 +40,7 @@ export interface IVoicePanelTheme {
 
 /** Theme of the desktop panel; the palette is always the dark harness palette. */
 export const voicePanelTheme = {
-  root: "dcf-palette-dark fixed inset-0 z-10 flex h-full w-full flex-col overflow-hidden rounded-xl border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)] text-[var(--dcf-harness-fg)] shadow-lg",
+  root: "dcf-palette-dark fixed left-0 top-0 z-10 flex h-screen w-screen flex-col overflow-hidden rounded-xl border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)] text-[var(--dcf-harness-fg)] shadow-lg",
   header: "flex flex-none items-center gap-2 px-3.5 pt-2.5 pb-2",
   brandDot: "size-2.5 shrink-0 rounded-full bg-[var(--dcf-harness-color-brand-primary)]",
   title: "text-[11px] font-semibold tracking-wider text-[var(--dcf-harness-fg-muted)]",
