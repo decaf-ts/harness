@@ -27,6 +27,7 @@ import {
   DcfButtonComponent,
   DcfCheckboxComponent,
   DcfIconComponent,
+  DcfSelectComponent,
   DcfTranslatePipe,
   Dynamic,
   NgxMediaService,
@@ -47,6 +48,7 @@ import {
   DcfHarnessSettingsPreviewComponent,
   DcfHarnessSettingsRowsComponent,
   focusAfterDelete,
+  harnessSettingsRowButtonClass,
   harnessSettingsRowTheme,
   nameRefreshButton,
   nameSettingsSearch,
@@ -72,6 +74,7 @@ function messageOf(error: unknown): string {
     DcfButtonComponent,
     DcfCheckboxComponent,
     DcfIconComponent,
+    DcfSelectComponent,
     DcfTranslatePipe,
     SlicePipe,
     DcfHarnessModalComponent,
@@ -93,6 +96,7 @@ export class DcfHarnessSkillsListComponent
   private readonly translate = inject(TranslateService);
   private readonly injector = inject(EnvironmentInjector);
   protected readonly rowTheme = harnessSettingsRowTheme;
+  protected readonly rowButtonClass = harnessSettingsRowButtonClass;
 
   readonly className = input("");
   readonly uid = input(`dcf-harness-skills-${generateRandomValue()}`);
@@ -127,7 +131,10 @@ export class DcfHarnessSkillsListComponent
   readonly selected = signal<ReadonlySet<string>>(new Set());
   readonly openGroups = signal<ReadonlySet<string>>(new Set());
   readonly results = signal<SkillImportResult[] | null>(null);
-  readonly modes: readonly SkillImportMode[] = ["copy", "symlink"];
+  readonly modeOptions = [
+    { value: "copy", text: "settings.skills.mode.copy" },
+    { value: "symlink", text: "settings.skills.mode.symlink" },
+  ];
 
   readonly importable = computed(() =>
     (this.scan() ?? []).flatMap((group) =>

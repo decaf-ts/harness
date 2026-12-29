@@ -1,4 +1,8 @@
-<ngx-decaf-harness-settings-card [className]="className()" data-testid="skills-settings">
+<ngx-decaf-harness-settings-card
+  [className]="className()"
+  [loading]="loading()"
+  data-testid="skills-settings"
+>
   <div [class]="theme.section">
     @if (error()) {
       <p [class]="theme.error" role="alert" data-testid="skills-error">
@@ -13,8 +17,8 @@
         }}</span>
         <ngx-decaf-button
           type="button"
-          [unstyled]="true"
-          [className]="theme.button"
+          fill="outline"
+          size="small"
           data-testid="skills-consolidate"
           [disabled]="busy()"
           (clickEvent)="consolidate()"
@@ -24,11 +28,7 @@
       </div>
     }
 
-    @if (loading()) {
-      <p [class]="theme.notice" role="status" data-testid="skills-loading">
-        {{ "settings.skills.loading" | translate }}
-      </p>
-    } @else if (!filtered().length && !error()) {
+    @if (!filtered().length && !error()) {
       <ngx-decaf-harness-settings-empty
         data-testid="skills-empty"
         icon="tool"
@@ -38,7 +38,7 @@
       />
     }
   </div>
-  @if (!loading() && filtered().length) {
+  @if (filtered().length) {
     <ngx-decaf-harness-settings-rows #list [rows]="filtered()" data-testid="skills-list">
       @for (row of filtered() | slice: 0 : list.count(); track row.name + row.dir) {
         <div role="listitem" data-testid="skills-row" [attr.data-skill]="row.name">
@@ -81,8 +81,10 @@
               ></ngx-decaf-checkbox>
               <ngx-decaf-button
                 type="button"
-                [unstyled]="true"
-                [className]="theme.iconButton"
+                fill="outline"
+                color="default"
+                size="small"
+                [className]="rowButtonClass"
                 data-testid="skills-preview"
                 [ariaLabel]="
                   ('settings.skills.preview' | translate) + ' · ' + row.name
@@ -94,8 +96,10 @@
               </ngx-decaf-button>
               <ngx-decaf-button
                 type="button"
-                [unstyled]="true"
-                [className]="theme.iconButton"
+                fill="outline"
+                color="default"
+                size="small"
+                [className]="rowButtonClass"
                 data-testid="skills-delete"
                 [ariaLabel]="
                   ('settings.skills.delete' | translate) + ' · ' + row.name
@@ -258,46 +262,44 @@
         {{ "settings.skills.importReason." + result.reason | translate }}
       </p>
     }
-  </div>
-  <div dcfModalFooter [class]="theme.footer">
+    <div [class]="theme.mode">
+      <ngx-decaf-select
+        [class]="theme.modeField"
+        [required]="true"
+        [for]="uid() + '-mode'"
+        name="importMode"
+        data-testid="skills-mode"
+        placeholder="settings.skills.importMode"
+        [options]="modeOptions"
+        [translatable]="true"
+        [value]="importMode()"
+        (changeEvent)="
+          importMode.set(valueOf($event) === 'symlink' ? 'symlink' : 'copy')
+        "
+      ></ngx-decaf-select>
+      <span [class]="theme.muted + ' min-w-0 flex-1 basis-48'">{{
+        "settings.skills.importModeInfo" | translate
+      }}</span>
+    </div>
     <span [class]="theme.muted" data-testid="skills-found">
       {{ "settings.skills.found" | translate: { n: importable().length } }}
     </span>
-    <div
-      [class]="theme.footerRow"
-      role="group"
-      [attr.aria-label]="'settings.skills.importMode' | translate"
-    >
-      @for (mode of modes; track mode) {
-        <ngx-decaf-button
-          type="button"
-          [unstyled]="true"
-          [className]="theme.button"
-          [ariaPressed]="importMode() === mode"
-          [attr.data-testid]="'skills-mode-' + mode"
-          (clickEvent)="importMode.set(mode)"
-        >
-          {{ "settings.skills.mode." + mode | translate }}
-        </ngx-decaf-button>
-      }
-      <ngx-decaf-button
-        type="button"
-        [unstyled]="true"
-        [className]="theme.buttonPrimary"
-        data-testid="skills-run-import"
-        [disabled]="importBusy() || !selected().size"
-        (clickEvent)="runImport()"
-      >
-        {{ "settings.skills.importToGlobal" | translate }}
-      </ngx-decaf-button>
-    </div>
-    <p [class]="theme.hint">
-      {{ "settings.skills.importModeInfo" | translate }}
-    </p>
     @if (summary(); as counts) {
       <span [class]="theme.muted" role="status" data-testid="skills-results">
         {{ "settings.skills.results" | translate: counts }}
       </span>
     }
+  </div>
+  <div dcfModalFooter>
+    <ngx-decaf-button
+      type="button"
+      color="primary"
+      size="small"
+      data-testid="skills-run-import"
+      [disabled]="importBusy() || !selected().size"
+      (clickEvent)="runImport()"
+    >
+      {{ "settings.skills.importToGlobal" | translate }}
+    </ngx-decaf-button>
   </div>
 </ngx-decaf-harness-modal>

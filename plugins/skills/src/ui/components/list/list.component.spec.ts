@@ -88,7 +88,15 @@ async function mount(transport = makeTransport()) {
     (target?.querySelector<HTMLElement>("button, input") ?? target)?.click();
     await settle(fixture);
   };
-  return { fixture, component: fixture.componentInstance, transport, q, all, click };
+  const pick = async (select: HTMLElement, text: string) => {
+    select.querySelector<HTMLElement>('[role="combobox"]')!.click();
+    await settle(fixture);
+    [...document.querySelectorAll<HTMLElement>('[role="option"]')]
+      .find((option) => option.textContent!.trim() === text)!
+      .click();
+    await settle(fixture);
+  };
+  return { fixture, component: fixture.componentInstance, transport, q, all, click, pick };
 }
 
 afterEach(() => {
@@ -172,7 +180,7 @@ describe("DcfHarnessSkillsListComponent", () => {
   it("shows loading, empty and error states", async () => {
     const pending = makeTransport([]);
     pending.skillLibrary.mockReturnValue(new Promise(() => undefined));
-    expect((await mount(pending)).q("skills-loading")).not.toBeNull();
+    expect((await mount(pending)).q("settings-card-loading")).not.toBeNull();
 
     const empty = (await mount(makeTransport([]))).q("skills-empty");
     expect(empty?.textContent).toContain("No skills in the global skills folder.");
@@ -217,7 +225,7 @@ describe("DcfHarnessSkillsListComponent", () => {
 
     await view.click(view.q("skills-select-all"));
     expect(view.q("skills-selected")?.textContent?.trim()).toBe("1/1 selected");
-    await view.click(view.q("skills-mode-symlink"));
+    await view.pick(view.q("skills-mode")!, "Symlink");
     await view.click(view.q("skills-run-import"));
 
     expect(view.transport.importSkills).toHaveBeenCalledWith("symlink", [

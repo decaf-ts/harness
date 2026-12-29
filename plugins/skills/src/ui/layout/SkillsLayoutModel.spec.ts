@@ -90,6 +90,7 @@ describe("skills section of the settings", () => {
 
     const count = (): string => list.querySelector("ngx-decaf-card-description")!.textContent!.trim();
     const search = list.querySelector<HTMLInputElement>('input[type="search"]')!;
+    expect(search.getAttribute("aria-label")).toBe("Search skills by title…");
     expect(count()).toBe("Installed 1");
     for (const [text, shown] of [["zzz", "Installed 0"], ["", "Installed 1"]]) {
       search.value = text;
