@@ -482,6 +482,10 @@ The `jira` and `github` sources exist only while
 - The program checks the running tasks every `checkMinutes` (default 5) from memory, with no model: a card shows the tool it runs, silent after the interval, or its last activity; silence stops nothing (`stallMinutes` is the stopping setting).
 - A team with `leadCheckMinutes` (5 to 240, off by default) wakes its lead with a `task-check-<taskId>-<newestNoteAt>` message listing the new notes since `Task.notesToldAt` when it has open tasks, is idle and has no due notice.
 - `GET /tasks/:id`, the board and the orchestration bar show the model in use (last `request/header` of the conversation) and the model of the agent when it differs.
+- The Graph view of an orchestration orders the nodes inside each layer by priority (`Order`: as they are done, or the most urgent first), never moving a task to another layer.
+- The Graph view shows about what the whole graph and each branch cost in the end (estimate from the mean of finished tasks of the same agent in the last 30 days, plus `partial` when some task has nothing to compare with, or that it is not known); the server computes it in `projectCost`, the canvas only formats it.
+- A task that did not begin and has no begun task below it may be moved under another one by dragging its node (allowed targets take `data-drop`) or by "Move under..." in its panel, also by keyboard; a refused move shows the reason and the graph is read again.
+- Routes: `GET /tasks/:id/parents` (allowed parents, `{"id":"","title":""}` first for the top) and `POST /tasks/:id/parent` `{ parentId, revision }` (computer only; `409` on an old revision or a refused move with its reason).
 
 ### Transport security
 
