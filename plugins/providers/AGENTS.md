@@ -73,8 +73,21 @@
   over JSON lines on stdio (`server.ts`): `status.ts` asks `--version` and `account/read`, `models.ts` reads every page of
   `model/list` (the `isDefault` one first, `hidden` left out, levels and images from its own fields) and `usage.ts` reads
   `account/rateLimits/read` (windows named by their length; a limit of a model carries its name). A profile runs with its
-  folder as `CODEX_HOME` and its token as `CODEX_ACCESS_TOKEN`; the login file is never read, copied or linked. The driver
-  is not registered in `drivers.ts` yet.
+  folder as `CODEX_HOME` and its token as `CODEX_ACCESS_TOKEN`; the login file is never read, copied or linked.
+- `thread.ts` answers a message through `thread/start` or `thread/resume` and `turn/start`: it streams the text and
+  reasoning deltas of the turn's thread only, counts the token usage of that answer (total minus total at its start,
+  input without the cached part), sends the newest images as data URLs and never earlier ones, and keeps one process
+  open per conversation (`CodexProcess`). A resume the program refuses before anything is shown is retried once on a new
+  thread with the history in the message. A stop sends `turn/interrupt` once and ends the process group after 5 seconds;
+  the time limit pauses while a question waits. `permission.ts` asks every thread read only with `never` for now;
+  unsupported server requests are refused with `-32601`; `approvals.ts` and `questions.ts` carry the wording of the
+  requests and the gate answers.
+- `computer.ts` keeps the profile folder's links to the owner home (`config.toml`, `AGENTS.md`, `skills`, `plugins`,
+  `prompts`, `rules`, only when not isolated; isolated removes only those links), reads `config.toml` for the trusted
+  folders without ever writing it, and builds the isolation overrides: disabled home MCP servers, enabled settings
+  servers, no hooks, plugins, apps or notify, `model_provider: "openai"`, `project_doc_max_bytes: 0` when project
+  instructions are left out, and `untrusted` for a folder the config does not trust. The driver is not registered in
+  `drivers.ts` yet.
 - Every process starts through `CliProcesses` (`config.processes`), in a group of its own. It ends with the CLI, the plugin
   and the server, with what it started. Its log never has an argument, a variable or a line of output.
 - When a conversation is deleted for good, `CliConversations` ends its processes and removes its `CliSession` link rows on
