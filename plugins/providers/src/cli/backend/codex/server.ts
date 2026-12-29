@@ -74,7 +74,7 @@ export class CodexServer {
   private nextId = 0;
   private buffer = "";
   private readonly pending = new Map<number, Pending>();
-  private ended?: Error;
+  private ended?: CodexRequestError;
 
   /**
    * @param {ChildProcess} child - the process started through `CliProcesses`.
