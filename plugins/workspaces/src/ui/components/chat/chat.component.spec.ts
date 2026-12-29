@@ -2076,6 +2076,26 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
       expect(page.activeWorkspaceId()).toBe('ws-3');
     });
 
+    it('opens upwards with the box of the branch selector', async () => {
+      page.workspaces.set(workspaces(7));
+      fixture.detectChanges();
+      await openMenu();
+      const panelId = trigger().getAttribute('aria-controls')!;
+      const menu = root().querySelector(`[id="${panelId}"]`) as HTMLElement;
+      for (const token of [
+        'bottom-full',
+        'mb-1',
+        'w-80',
+        'border-[var(--dcf-harness-color-border-overlay)]',
+        '[box-shadow:var(--dcf-harness-shadow-popover)]',
+      ]) {
+        expect(menu.classList.contains(token), token).toBe(true);
+      }
+      expect(menu.classList.contains('top-full')).toBe(false);
+      expect(option('ws-1')!.classList.contains('h-8')).toBe(true);
+      expect(menu.querySelector('[data-testid="workspace-composer-workspace-search"]')).not.toBeNull();
+    });
+
     it('opens with the current workspace marked and in view', async () => {
       const scrolled: { id: string; options?: ScrollIntoViewOptions }[] = [];
       const proto = Element.prototype as Element & { scrollIntoView?: (options?: ScrollIntoViewOptions) => void };

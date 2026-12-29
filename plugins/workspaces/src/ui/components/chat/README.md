@@ -42,7 +42,9 @@ Before the first message, the chat is empty and the page projects one row into
   the `harness.workspaces.list.searchPlaceholder` text as its label and placeholder): the field is focused on
   opening, filters without regard to case, says when nothing matches, takes arrows, Enter and Escape (focus
   returns to the trigger), and the current workspace is marked and pointed from the start. Six or fewer show
-  no field. The menu caps at 320 px with only the rows scrolling under the fixed field.
+  no field. The menu caps at 320 px with only the rows scrolling under the fixed field. It opens upwards
+  (`placement="top"`) and flips below when there is no room above; its box matches the branch selector
+  (border, shadow, radius, 32 px rows and the search field with its magnifier).
 - **Branch seat** (`chat-region.footer.branch`): the git plugin's existing branch selector, moved
   from the old footer into the row; the slot keeps its original name, never copied.
 - **Worktree seat** (`chat-region.composer.worktree`): the git plugin's checkbox
