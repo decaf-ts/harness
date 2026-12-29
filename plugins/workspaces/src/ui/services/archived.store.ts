@@ -38,6 +38,7 @@ export function archivedRowOf(session: SessionSummary): IHarnessSessionRow {
     waiting: false,
     depth: 0,
     forked: false,
+    orchestration: !!session.orchestration,
     conversationId: session.sessionId,
   };
 }

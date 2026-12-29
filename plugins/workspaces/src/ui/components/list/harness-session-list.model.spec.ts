@@ -372,6 +372,66 @@ describe('harness-session-list.model', () => {
     });
   });
 
+  describe('orchestrations', () => {
+    const orchestrationSession = (sessionId: string, overrides: Partial<IHarnessSessionListSession> = {}) =>
+      session(sessionId, {
+        workspaceId: 'ws-o',
+        updatedAt: NOW,
+        orchestration: { teamId: 'team-1', worktrees: false },
+        ...overrides,
+      });
+    const derive = (sessions: IHarnessSessionListSession[], pinnedSessionIds: string[] = []) =>
+      deriveGroups({ workspaces: [workspace('ws-o')], workspaceId: 'ws-o', sessions, pinnedSessionIds })[0];
+
+    it('an orchestration is in its own list, and not in the ordinary one', () => {
+      const group = derive([
+        orchestrationSession('orch'),
+        session('plain', { workspaceId: 'ws-o', updatedAt: NOW - 1000 }),
+      ]);
+      expect(group.orchestrationRows.map((row) => row.sessionId)).toEqual(['orch']);
+      expect(group.orchestrationRows[0].orchestration).toBe(true);
+      expect(group.unpinnedRows.map((row) => row.sessionId)).toEqual(['plain']);
+      expect(group.unpinnedRows[0].orchestration).toBe(false);
+      expect(group.rows.map((row) => row.sessionId)).toEqual(['orch', 'plain']);
+    });
+
+    it('a pinned one is only in the pinned list', () => {
+      const group = derive([orchestrationSession('orch')], ['orch']);
+      expect(group.pinnedRows.map((row) => row.sessionId)).toEqual(['orch']);
+      expect(group.orchestrationRows).toEqual([]);
+      expect(group.unpinnedRows).toEqual([]);
+    });
+
+    it('a fork of it is ordinary', () => {
+      const group = derive([
+        orchestrationSession('orch'),
+        session('fork', {
+          workspaceId: 'ws-o',
+          origin: 'fork',
+          parentSessionId: 'orch',
+          updatedAt: NOW - 1000,
+        }),
+      ]);
+      expect(group.orchestrationRows.map((row) => row.sessionId)).toEqual(['orch']);
+      expect(group.unpinnedRows.map((row) => [row.sessionId, row.orchestration])).toEqual([['fork', false]]);
+    });
+
+    it('a conversation of a task is in no list', () => {
+      const groups = deriveGroups({
+        workspaces: [workspace('ws-o')],
+        workspaceId: 'ws-o',
+        sessions: [
+          session('task', { workspaceId: 'ws-o', origin: 'agentic', taskId: 'task-1' }),
+          orchestrationSession('orch'),
+        ],
+      });
+      expect(groups[0].rows.map((row) => row.sessionId)).toEqual(['orch']);
+      expect(groups[0].orchestrationRows.map((row) => row.sessionId)).toEqual(['orch']);
+      expect(groups[0].unpinnedRows).toEqual([]);
+      expect(groups[0].pinnedRows).toEqual([]);
+    });
+  });
+
   describe('fork nesting', () => {
     const fork = (id: string, parentSessionId: string, updatedAt = NOW): IHarnessSessionListSession =>
       session(id, { parentSessionId, origin: 'fork', workspaceId: 'ws', updatedAt });

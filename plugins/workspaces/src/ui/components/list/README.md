@@ -28,7 +28,9 @@ in all of them.
 
 ## How it reads
 
-The first 10 conversations of the workspace, the pinned ones apart, and never an archived one: `GET /sessions/page`. With more than
+The first 10 conversations of the workspace, the pinned and the orchestration ones apart, and never an archived one:
+`GET /sessions/page`. Orchestrations come apart with page 1 only and with no search, never in `rows` nor in `total`; a
+search gives them in `rows`. With more than
 10, "Show more" reads the next ones and from there the scroll asks, 60 at a time. That lasts while the page is open and is not
 stored. A conversation created, renamed, archived or deleted, here or in another tab, changes the rows at once, and 300 ms later
 what is on screen is read again in one request: without it the next page skips or repeats a row.
@@ -49,7 +51,11 @@ what is on screen is read again in one request: without it the next page skips o
   `handleToggleSearch()`, which leaves the tree first, opens the box and asks for the focus on that gesture (the box
   never takes the focus when it is created again after an error).
 - `ngx-decaf-harness-workspaces-pinned`: the Fixadas section of one workspace.
-- `ngx-decaf-harness-workspaces-conversations`: the Sessões section of one workspace, or the rows of one group.
+- `ngx-decaf-harness-workspaces-pinned` (bound again): the Orchestrations section of one workspace, between the
+  pinned and the ordinary ones, from `group.orchestrationRows`, folded by `store.foldedOrchestrations()`, absent
+  when there is none (`testId="sessions-list-orchestrations"`, `hideEmpty` on).
+- `ngx-decaf-harness-workspaces-conversations`: the Sessões section of one workspace (the ordinary
+  `group.unpinnedRows`), or the rows of one group.
 - `ngx-decaf-harness-workspaces-view`: in one workspace, takes the place of the whole side menu while the view of
   the slot `workspace.sidebar.view` (the file tree) is chosen. The header button that changes it
   (`sessions-list-view-toggle`) exists only in Sessions mode, with a registered view (`view.registry.ts`) of an

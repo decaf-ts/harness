@@ -1,9 +1,9 @@
 /**
  * @module harness-workspaces/ui/components/row
  * @description One conversation of the side menu of the Workspace.
- * @summary Draws the state, the fork mark, the title, the relative time and the menu of one
+ * @summary Draws the state, the fork and orchestration marks, the title, the relative time and the menu of one
  * conversation row, and the same conversation as one search result when `searchResult` is set
- * (title and workspace name). The rows of its menu come
+ * (title and workspace name). An orchestration also gets a link to its page while the board plugin is on. The rows of its menu come
  * from `conversation-menu` through the list store; selecting, the menu and the restore actions
  * call the store. The host element is `contents`, so the row keeps the layout it had inside the
  * list.

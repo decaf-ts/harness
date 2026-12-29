@@ -2241,6 +2241,7 @@
       },
       "section": {
         "pinned": "Fixadas",
+        "orchestrations": "Orquestrações",
         "sessions": "Sessões"
       },
       "pinned": {
@@ -2259,6 +2260,8 @@
       "session": {
         "new": "Nova sessão",
         "forked": "Sessão bifurcada",
+        "orchestration": "Orquestração",
+        "openOrchestration": "Abrir a página da orquestração",
         "actions": {
           "aria": "Ações da sessão “{name}”"
         },

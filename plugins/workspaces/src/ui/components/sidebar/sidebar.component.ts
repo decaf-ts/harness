@@ -4,7 +4,7 @@
  * @summary Mounted as the `left` part in the middle of the menu, entry of `WorkspacePage`.
  * Draws `ngx-decaf-harness-workspaces-sessions-list` with the active workspace/session, the workspace
  * choices of its header selector and the page handlers of its outputs (`openSession`,
- * `newSession`, `selectWorkspace`, `forgetArchivedSession`, `forgetDeletedSession`), and while mounted registers the
+ * `newSession`, `selectWorkspace`, `orchestrationClick`, `forgetArchivedSession`, `forgetDeletedSession`), and while mounted registers the
  * three sessions-list actions (search, refresh, new session) in the actions row through
  * `registerMenuAction`: their handlers call the list's `handleToggleSearch()` and `refresh()`
  * and `newSession()` of the page service. On destroy it runs its disposers so the row returns to
@@ -24,8 +24,9 @@ import {
   viewChild,
 } from "@angular/core";
 import { Dynamic } from "@decaf-ts/for-angular";
+import { Router } from "@angular/router";
+import { isPluginActive, HARNESS_SHORTCUTS } from "@decaf-ts/harness-core/ui/common";
 import { WorkspaceService } from "../../services/workspace.service";
-import { HARNESS_SHORTCUTS } from "@decaf-ts/harness-core/ui/common";
 import type { HarnessSession, WorkspaceSummary } from "@decaf-ts/harness-core/ui/common";
 import { registerMenuAction } from "../actions/actions.registry";
 import { DcfHarnessWorkspacesListComponent } from "../list/list.component";
@@ -54,6 +55,7 @@ export class DcfHarnessWorkspacesSidebarComponent implements OnInit, OnDestroy {
   readonly theme: IHarnessWorkspacesSidebarTheme = harnessWorkspacesSidebarTheme;
   /** Page service of the Workspace: active workspace/session and their actions. */
   protected readonly page = inject(WorkspaceService);
+  private readonly router = inject(Router);
   /** Registry of the shortcuts; absent in a standalone render: the actions keep their buttons. */
   private readonly shortcuts = inject(HARNESS_SHORTCUTS, { optional: true });
   private readonly sessions = viewChild(DcfHarnessWorkspacesListComponent);
@@ -72,6 +74,9 @@ export class DcfHarnessWorkspacesSidebarComponent implements OnInit, OnDestroy {
       path: workspace.path,
     }))
   );
+
+  /** Whether the board plugin is active, so the list offers its orchestration button. */
+  protected readonly orchestrationOn = computed(() => isPluginActive("board"));
 
   constructor() {
     effect(() => {
@@ -211,6 +216,11 @@ export class DcfHarnessWorkspacesSidebarComponent implements OnInit, OnDestroy {
   /** Drops the page state of a conversation that was just deleted for good. */
   protected handleSessionDeleted(event: { sessionId: string }): void {
     this.page.forgetDeletedSession(event.sessionId);
+  }
+
+  /** Opens the orchestration page of the workspace. */
+  protected handleOrchestration(event: { workspaceId: string }): void {
+    void this.router.navigate(["/orchestration", event.workspaceId]);
   }
 
   /** Display label of a workspace. */

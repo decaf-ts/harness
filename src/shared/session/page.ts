@@ -73,4 +73,6 @@ export interface SessionLineage {
 export interface SessionListPage<Row> extends SessionPage<Row & { readonly lineage: SessionLineage }> {
   /** Pinned conversations, with page 1 only and never in `rows` nor in `total`. A search gives them in `rows`. */
   readonly pinned: (Row & { readonly lineage: SessionLineage })[];
+  /** Orchestrations, with page 1 only and never in `rows` nor in `total`. A search gives them in `rows`. */
+  readonly orchestrations: (Row & { readonly lineage: SessionLineage })[];
 }

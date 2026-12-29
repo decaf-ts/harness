@@ -10641,9 +10641,38 @@
         "type": "IHarnessSessionGroup",
         "default": null,
         "required": true
+      },
+      "rows": {
+        "type": "readonly IHarnessSessionRow[] | null",
+        "default": "null",
+        "required": false
+      },
+      "titleKey": {
+        "type": "string",
+        "default": "\"harness.sessionsList.section.pinned\"",
+        "required": false
+      },
+      "folded": {
+        "type": "boolean | null",
+        "default": "null",
+        "required": false
+      },
+      "testId": {
+        "type": "string",
+        "default": "\"sessions-list-pinned\"",
+        "required": false
+      },
+      "hideEmpty": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
       }
     },
-    "outputs": {},
+    "outputs": {
+      "toggleEvent": {
+        "type": "void"
+      }
+    },
     "internal": true
   },
   "ngx-decaf-harness-workspaces-projects": {

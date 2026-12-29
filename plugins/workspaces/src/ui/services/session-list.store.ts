@@ -222,7 +222,7 @@ export class DcfHarnessWorkspacesListStore {
     const open = this.openRow();
     const known = new Map<string, IHarnessSessionListSession>(open ? [[open.sessionId, open]] : []);
     for (const pages of this.pages().values()) {
-      for (const row of [...pages.rows(), ...pages.pinned()]) known.set(row.sessionId, row);
+      for (const row of [...pages.rows(), ...pages.pinned(), ...pages.orchestrations()]) known.set(row.sessionId, row);
     }
     return [...known.values()];
   });
@@ -250,6 +250,8 @@ export class DcfHarnessWorkspacesListStore {
   readonly sidebarView = signal<HarnessSidebarView>(readSidebarView());
   /** Whether the Fixadas section is folded. */
   readonly foldedPinned = signal(false);
+  /** Whether the Orchestrations section is folded. */
+  readonly foldedOrchestrations = signal(false);
   /** Whether the Sessões section is folded. */
   readonly foldedSessions = signal(false);
   /** Folded workspace group keys in all-workspaces mode. */
@@ -790,6 +792,18 @@ export class DcfHarnessWorkspacesListStore {
   handleTogglePinned(): void {
     this.foldedPinned.update((folded) => !folded);
   }
+
+  /**
+   * @description Toggle the Orchestrations section fold.
+   * @return {void}
+   * @method
+   */
+  handleToggleOrchestrations(): void {
+    this.foldedOrchestrations.update((folded) => !folded);
+  }
+
+  /** Whether the board plugin is active, so the orchestration link and button may show. */
+  readonly orchestrationOn = computed(() => isPluginActive("board"));
 
   /**
    * @description Toggle the Sessões section fold.
@@ -1553,6 +1567,23 @@ export class DcfHarnessWorkspacesListStore {
    */
   handleOrchestrationClick(workspaceId: string): void {
     this.outputs?.orchestrationClick.emit({ workspaceId });
+  }
+
+  /**
+   * @description Open the orchestration page of the conversation named by a row.
+   * @summary Uses the workspace of the row, or the scope of the list when the row names none; with no workspace the
+   * person is told why it cannot open.
+   * @param {IHarnessSessionRow} row - orchestration row whose link was used.
+   * @return {void}
+   * @method
+   */
+  openOrchestration(row: IHarnessSessionRow): void {
+    const workspaceId = row.workspaceId ?? this.workspaceId() ?? undefined;
+    if (!workspaceId) {
+      void getNgxToast().error(this.translate.instant("harness.sessionsList.session.noWorkspace"));
+      return;
+    }
+    void this.router?.navigate(["/orchestration", workspaceId], { queryParams: { sessionId: row.sessionId } });
   }
 
   /**

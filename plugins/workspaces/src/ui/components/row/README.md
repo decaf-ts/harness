@@ -7,8 +7,12 @@ Workspace, and the same conversation as a search result.
 
 - `sessionRow` (`input.required<IHarnessSessionRow>`) — the conversation row drawn: status (`running`, `waiting`),
   the unread mark (a dot in the place of the state while nothing runs, with a hidden text; the title in weight,
-  which a running unread row keeps), fork mark and depth (indentation and `aria-level`), title (`New session` when
-  blank), relative time and the `sessionSelected`/`rowMenuSessionId` marks.
+  which a running unread row keeps), fork mark and orchestration mark (`sitemap`, `harness.sessionsList.session.orchestration`)
+  and depth (indentation and `aria-level`), title (`New session` when blank), relative time and the
+  `sessionSelected`/`rowMenuSessionId` marks.
+- An orchestration row also gets, before its menu and while the board plugin is on, a link
+  (`sessions-list-open-orchestration-<sessionId>`) that opens `/orchestration/<workspaceId>?sessionId=<sessionId>`
+  through `store.openOrchestration(row)` without selecting the conversation.
 - `searchResult` (`input<boolean>`, default `false`) — draws the search-result shape: heading with status and
   fork mark, title and workspace name.
 

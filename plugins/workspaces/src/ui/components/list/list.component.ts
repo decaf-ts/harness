@@ -2,7 +2,7 @@
  * @module harness-workspaces/ui/components/list
  * @description Harness workspace sessions list (`ngx-decaf-harness-workspaces-sessions-list`).
  * @summary Reusable sessions list with two modes: scoped when `workspaceId` is set (one
- * workspace header, Fixadas/Sessões sections, search by title) and all-workspaces when it is
+ * workspace header, Fixadas/Orchestrations/Sessões sections, search by title) and all-workspaces when it is
  * null (one foldable group per workspace in host order plus an ungrouped bucket). In scoped mode a header button
  * changes the Sessions section for the view a plugin registered (`workspace.sidebar.view`, the file tree) and back;
  * in tree mode the scoped branch draws only that view, and its close goes back to Sessions focusing the toggle.

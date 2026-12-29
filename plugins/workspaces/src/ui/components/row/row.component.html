@@ -18,6 +18,7 @@
       <span [class]="theme.searchResultHeading">
         <ng-container [ngTemplateOutlet]="statusSlot" [ngTemplateOutletContext]="{ $implicit: row }" />
         <ng-container [ngTemplateOutlet]="forkMark" [ngTemplateOutletContext]="{ $implicit: row }" />
+        <ng-container [ngTemplateOutlet]="orchestrationMark" [ngTemplateOutletContext]="{ $implicit: row }" />
         <span [class]="row.unread ? theme.searchResultTitleUnread : theme.searchResultTitle">{{ row.title }}</span>
       </span>
       @if (row.workspaceTitle) {
@@ -49,6 +50,7 @@
     >
       <ng-container [ngTemplateOutlet]="statusSlot" [ngTemplateOutletContext]="{ $implicit: row }" />
       <ng-container [ngTemplateOutlet]="forkMark" [ngTemplateOutletContext]="{ $implicit: row }" />
+      <ng-container [ngTemplateOutlet]="orchestrationMark" [ngTemplateOutletContext]="{ $implicit: row }" />
       <span [class]="row.unread ? theme.sessionTitleUnread : theme.sessionTitle">{{
         row.blank ? ('harness.sessionsList.session.new' | translate) : row.title
       }}</span>
@@ -64,6 +66,18 @@
         [class]="theme.rowActions"
         [attr.data-menu-open]="store.rowMenuSessionId() === row.sessionId ? 'true' : null"
       >
+        @if (row.orchestration && store.orchestrationOn() && !row.archived) {
+          <ngx-decaf-button
+            type="button"
+            [unstyled]="true"
+            [className]="theme.iconButtonCompact"
+            [ariaLabel]="'harness.sessionsList.session.openOrchestration' | translate"
+            [attr.data-testid]="'sessions-list-open-orchestration-' + row.sessionId"
+            (clickEvent)="store.openOrchestration(row)"
+          >
+            <ngx-decaf-icon name="external-link" [size]="16" aria-hidden="true" />
+          </ngx-decaf-button>
+        }
         <ngx-decaf-button
           type="button"
           [unstyled]="true"
@@ -118,6 +132,19 @@
     >
       <ngx-decaf-icon name="git-branch" [size]="14" aria-hidden="true" />
       <span [class]="theme.visuallyHidden">{{ 'harness.sessionsList.session.forked' | translate }}</span>
+    </span>
+  }
+</ng-template>
+
+<ng-template #orchestrationMark let-row>
+  @if (row.orchestration) {
+    <span
+      [class]="theme.forkIcon"
+      [attr.title]="'harness.sessionsList.session.orchestration' | translate"
+      data-testid="sessions-list-orchestration-icon"
+    >
+      <ngx-decaf-icon name="sitemap" [size]="14" aria-hidden="true" />
+      <span [class]="theme.visuallyHidden">{{ 'harness.sessionsList.session.orchestration' | translate }}</span>
     </span>
   }
 </ng-template>

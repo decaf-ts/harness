@@ -7,9 +7,11 @@ part, the side menu of the Workspace. It joins the former `workspace-sidebar-hos
 ## Behaviour
 
 - Draws `ngx-decaf-harness-workspaces-sessions-list` with `workspaceId`, `activeSessionId` and `workspaceOptions` of
-  `WorkspaceService`, `headerActions` off (the actions are the three menu actions) and the page handlers of its
-  outputs: `sessionSelected` -> `openSession`, `newSession` -> `newSession`, `workspaceSelected` ->
-  `selectWorkspace`, `sessionArchived` -> `forgetArchivedSession`, `sessionDeleted` -> `forgetDeletedSession`.
+  `WorkspaceService`, `showOrchestration` from `orchestrationOn()` (`isPluginActive("board")`), `headerActions` off
+  (the actions are the three menu actions) and the page handlers of its outputs: `sessionSelected` -> `openSession`,
+  `newSession` -> `newSession`, `workspaceSelected` -> `selectWorkspace`, `orchestrationClick` -> the Router at
+  `/orchestration/<workspaceId>`, `sessionArchived` -> `forgetArchivedSession`, `sessionDeleted` ->
+  `forgetDeletedSession`.
 - A chosen conversation goes to the page with the row the list read (`keepSession`), so its title and model show at once.
 - On init registers three actions through `registerMenuAction` (`components/actions`):
   - `search` (`ti-search`, order 1, `harness.sessionsList.search.sessions.aria`) calls `toggleSearch()`;

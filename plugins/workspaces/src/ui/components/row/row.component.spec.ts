@@ -6,7 +6,7 @@
  */
 import { Component, inject, output, signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
-import { provideRouter } from "@angular/router";
+import { provideRouter, Router } from "@angular/router";
 import { TranslateService } from "@ngx-translate/core";
 import { of, Subject, throwError } from "rxjs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -59,6 +59,7 @@ const row = (overrides: Partial<IHarnessSessionRow> = {}): IHarnessSessionRow =>
   waiting: false,
   depth: 0,
   forked: false,
+  orchestration: false,
   conversationId: "s1",
   ...overrides,
 });
@@ -206,6 +207,44 @@ describe("DcfHarnessWorkspacesRowComponent", () => {
 
     expect(api.archiveWorkspaceSession).toHaveBeenCalledExactlyOnceWith("s1", { stopActivity: false });
     expect(archived).toEqual([{ sessionId: "s1" }]);
+  });
+
+  it("marks an orchestration, and its link opens the page without opening the conversation", () => {
+    const fixture = mount();
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, "navigate").mockResolvedValue(true);
+    const selected: { sessionId: string; workspaceId?: string }[] = [];
+    fixture.componentInstance.sessionSelected.subscribe((event) => selected.push(event));
+    fixture.componentInstance.row.set(row({ sessionId: "orch-1", orchestration: true }));
+    fixture.detectChanges();
+
+    const mark = find(fixture, "sessions-list-orchestration-icon")!;
+    expect(mark).not.toBeNull();
+    expect(mark.textContent).toContain("harness.sessionsList.session.orchestration");
+    clickable(fixture, "sessions-list-open-orchestration-orch-1").click();
+    fixture.detectChanges();
+    expect(navigate).toHaveBeenCalledWith(["/orchestration", "ws-1"], { queryParams: { sessionId: "orch-1" } });
+    expect(selected).toEqual([]);
+
+    clickable(fixture, "sessions-list-session-orch-1").click();
+    expect(selected).toEqual([{ sessionId: "orch-1", workspaceId: "ws-1" }]);
+
+    fixture.componentInstance.searchResult.set(true);
+    fixture.detectChanges();
+    expect(find(fixture, "sessions-list-orchestration-icon")).not.toBeNull();
+  });
+
+  it("no link while the board plugin is off", () => {
+    setActivePlugins(["workspaces"]);
+    const fixture = mount();
+    fixture.componentInstance.row.set(row({ orchestration: true }));
+    fixture.detectChanges();
+    expect(find(fixture, "sessions-list-orchestration-icon")).not.toBeNull();
+    expect(find(fixture, "sessions-list-open-orchestration-s1")).toBeNull();
+
+    fixture.componentInstance.row.set(row({ orchestration: false }));
+    fixture.detectChanges();
+    expect(find(fixture, "sessions-list-orchestration-icon")).toBeNull();
   });
 
   it("draws a search result with the workspace name", () => {

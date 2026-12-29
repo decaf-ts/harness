@@ -936,7 +936,7 @@ interface SessionsPageQuery {
 
 /**
  * One page as the server gives it, from what the fake answers to `sessions` and to its baseline, so a spec states only its
- * conversations: no archived and no delegated one, the pinned ones apart, the search over every title.
+ * conversations: no archived and no delegated one, the pinned and orchestration ones apart, the search over every title.
  */
 function pageOfSessions(api: Record<HarnessApiMethod, unknown>, query: SessionsPageQuery): Observable<unknown> {
   const call = (method: HarnessApiMethod): Observable<any> => {
@@ -961,11 +961,20 @@ function pageOfSessions(api: Record<HarnessApiMethod, unknown>, query: SessionsP
         )
         .sort((left, right) => +new Date(right.updatedAt) - +new Date(left.updatedAt) || left.sessionId.localeCompare(right.sessionId));
       const pinned = search ? [] : (pinnedSessionIds ?? []);
-      const rows = listed.filter(({ sessionId }) => !pinned.includes(sessionId));
+      const orchestrationIds = search
+        ? []
+        : listed
+            .filter((session) => !!session.orchestration && !pinned.includes(session.sessionId))
+            .map(({ sessionId }) => sessionId);
+      const rows = listed.filter(
+        ({ sessionId }) => !pinned.includes(sessionId) && !orchestrationIds.includes(sessionId)
+      );
       return {
         rows: rows.slice((query.page - 1) * query.limit, query.page * query.limit),
         total: rows.length,
         pinned: query.page === 1 ? listed.filter(({ sessionId }) => pinned.includes(sessionId)) : [],
+        orchestrations:
+          query.page === 1 ? listed.filter(({ sessionId }) => orchestrationIds.includes(sessionId)) : [],
       };
     })
   );

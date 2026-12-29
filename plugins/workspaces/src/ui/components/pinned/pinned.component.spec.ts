@@ -12,6 +12,8 @@ import { HarnessUiApi } from "@decaf-ts/harness-core/ui/common";
 import { createHarnessApi, sessionSummary, workspaceView } from "@harness/testing/harness-fixtures";
 import type { HarnessApiMethod } from "@harness/testing/harness-fixtures";
 import { DcfHarnessWorkspacesListStore } from "../../services/session-list.store";
+import { deriveGroups } from "../list/harness-session-list.model";
+import type { IHarnessSessionGroup, IHarnessSessionListSession } from "../list/harness-session-list.model";
 import { DcfHarnessWorkspacesPinnedComponent } from "./pinned.component";
 
 function createFakeHarnessApi(overrides: Partial<Record<HarnessApiMethod, ReturnType<typeof vi.fn>>> = {}) {
@@ -143,5 +145,99 @@ describe("DcfHarnessWorkspacesPinnedComponent", () => {
   it("shows the no-pinned text when nothing is pinned", () => {
     const fixture = mount();
     expect(find(fixture, "sessions-list-pinned-empty")!.textContent).toContain("harness.sessionsList.pinned.empty");
+  });
+});
+
+@Component({
+  imports: [DcfHarnessWorkspacesPinnedComponent],
+  template: `@if (group(); as group) {
+    <ngx-decaf-harness-workspaces-pinned
+      [sessionGroup]="group"
+      [rows]="group.orchestrationRows"
+      titleKey="harness.sessionsList.section.orchestrations"
+      [folded]="folded()"
+      (toggleEvent)="handleToggle()"
+      testId="sessions-list-orchestrations"
+      [hideEmpty]="true"
+    />
+  }`,
+})
+class OrchestrationsHostComponent {
+  readonly group = signal<IHarnessSessionGroup | null>(null);
+  readonly folded = signal(false);
+  toggles = 0;
+
+  handleToggle(): void {
+    this.toggles += 1;
+    this.folded.update((folded) => !folded);
+  }
+}
+
+describe("DcfHarnessWorkspacesPinnedComponent orchestrations section", () => {
+  const groupWith = (sessions: IHarnessSessionListSession[]): IHarnessSessionGroup =>
+    deriveGroups({ workspaces: [], workspaceId: "ws-1", sessions })[0];
+
+  const mount = (group: IHarnessSessionGroup) => {
+    TestBed.configureTestingModule({
+      imports: [OrchestrationsHostComponent],
+      providers: [
+        DcfHarnessWorkspacesListStore,
+        { provide: HarnessUiApi, useValue: createFakeHarnessApi() },
+        { provide: TranslateService, useValue: translateStub() },
+      ],
+    });
+    const fixture = TestBed.createComponent(OrchestrationsHostComponent);
+    fixture.componentInstance.group.set(group);
+    fixture.detectChanges();
+    return fixture;
+  };
+
+  const find = (fixture: ReturnType<typeof mount>, testId: string): HTMLElement | null =>
+    (fixture.nativeElement as HTMLElement).querySelector(`[data-testid="${testId}"]`);
+
+  afterEach(() => {
+    TestBed.resetTestingModule();
+  });
+
+  it("lists the orchestrations and folds", () => {
+    const fixture = mount(
+      groupWith([
+        {
+          sessionId: "orch-1",
+          title: "Orchestration 1",
+          workspaceId: "ws-1",
+          createdAt: NOW,
+          updatedAt: NOW,
+          orchestration: { teamId: "team-1", worktrees: false },
+        },
+      ])
+    );
+
+    const toggle = find(fixture, "sessions-list-orchestrations-toggle")!;
+    expect(toggle.querySelector("button")!.getAttribute("aria-expanded")).toBe("true");
+    expect(toggle.textContent).toContain("harness.sessionsList.section.orchestrations");
+    const list = find(fixture, "sessions-list-orchestrations-list")!;
+    expect(list.querySelector('[data-testid="sessions-list-session-orch-1"]')).not.toBeNull();
+
+    toggle.querySelector("button")!.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.toggles).toBe(1);
+    expect(find(fixture, "sessions-list-orchestrations-toggle")!.querySelector("button")!.getAttribute("aria-expanded")).toBe(
+      "false"
+    );
+    expect(find(fixture, "sessions-list-orchestrations-list")).toBeNull();
+
+    find(fixture, "sessions-list-orchestrations-toggle")!.querySelector("button")!.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.toggles).toBe(2);
+    expect(find(fixture, "sessions-list-orchestrations-list")).not.toBeNull();
+  });
+
+  it("draws nothing when there is none", () => {
+    const fixture = mount(
+      groupWith([{ sessionId: "plain", title: "Plain", workspaceId: "ws-1", createdAt: NOW, updatedAt: NOW }])
+    );
+    expect((fixture.nativeElement as HTMLElement).querySelector("[data-testid]")).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).textContent?.trim()).toBe("");
   });
 });

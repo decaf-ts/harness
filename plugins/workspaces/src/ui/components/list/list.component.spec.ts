@@ -648,6 +648,41 @@ describe('HarnessWorkspaceSessionsList', () => {
       expect(clicks).toEqual([{ workspaceId: 'ws-1' }]);
     });
 
+    it('places the Orchestrations section between the pinned and the ordinary ones', () => {
+      api.sessions.mockReturnValue(
+        of([
+          ...SESSIONS,
+          sessionSummary({
+            sessionId: 'orch-1',
+            title: 'Orchestration 1',
+            workspaceId: 'ws-1',
+            updatedAt: NOW,
+            orchestration: { teamId: 'team-1', worktrees: false },
+          }),
+        ])
+      );
+      const fixture = mount({ workspaceId: 'ws-1' });
+      const order = Array.from(
+        harnessRoot(fixture).querySelectorAll(
+          '[data-testid="sessions-list-pinned-toggle"], [data-testid="sessions-list-orchestrations-toggle"], [data-testid="sessions-list-sessions-toggle"]'
+        )
+      ).map((element) => element.getAttribute('data-testid'));
+      expect(order).toEqual([
+        'sessions-list-pinned-toggle',
+        'sessions-list-orchestrations-toggle',
+        'sessions-list-sessions-toggle',
+      ]);
+      const orchestrationRows = rowsOf(fixture, 'sessions-list-orchestrations-list');
+      expect(
+        orchestrationRows.map((row) => row.closest('ngx-decaf-button')?.getAttribute('data-testid'))
+      ).toEqual(['sessions-list-session-orch-1']);
+      expect(
+        rowsOf(fixture, 'sessions-list-sessions').map((row) =>
+          row.closest('ngx-decaf-button')?.getAttribute('data-testid')
+        )
+      ).not.toContain('sessions-list-session-orch-1');
+    });
+
     it('toggles the Fixadas and Sessões sections without persistence', () => {
       const fixture = mount({ workspaceId: 'ws-1' });
       const pinnedToggle = clickable(fixture, 'sessions-list-pinned-toggle');

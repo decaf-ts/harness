@@ -888,9 +888,11 @@ export class SessionsApiService extends Service {
   /**
    * @description One page of the conversations of a workspace, the most recent first
    * @summary No archived one, and no delegated one, which no list shows. The pinned ones come apart, with page 1.
+   * The orchestrations that are not pinned come apart too, with page 1 and no search: their ids leave `rows` and `total`.
    * @param {SessionPageFilter & { page?: unknown, limit?: unknown }} query - filter, page from 1 and rows of a page.
    * @param {...MaybeContextualArg} args - request-scoped decaf context.
-   * @return {Promise<SessionListPage<Session>>} the rows, the total without the pinned ones, and the pinned ones.
+   * @return {Promise<SessionListPage<Session>>} the rows, the total without the pinned and orchestration ones, the pinned
+   * ones and the orchestrations.
    * @throws {HarnessError} `400` when `page` or `limit` is not a whole number in its range.
    * @method
    * @memberOf SessionsApiService
@@ -903,9 +905,9 @@ export class SessionsApiService extends Service {
     const page = pageNumber(query.page, "page", Number.MAX_SAFE_INTEGER, 1);
     const limit = pageNumber(query.limit, "limit", SESSION_PAGE_MAX, 60);
     const rows = this.rows();
-    const pinned = query.search?.trim() ? [] : await this.workspaces().pinnedSessions(...ctxArgs);
+    const search = query.search?.trim();
+    const pinned = search ? [] : await this.workspaces().pinnedSessions(...ctxArgs);
     const listed = await this.listedCondition(query, ...ctxArgs);
-    const found = await this.readPage(this.without(listed, "sessionId", pinned), page, limit, ...ctxArgs);
     const apart =
       page === 1 && pinned.length
         ? ((await rows
@@ -914,13 +916,39 @@ export class SessionsApiService extends Service {
             .orderBy("updatedAt", OrderDirection.DSC)
             .execute(...ctxArgs)) as Session[])
         : [];
-    log.debug(`Read ${found.rows.length} of ${found.total} session(s) and ${apart.length} pinned`);
+    const orchestrationIds = search
+      ? []
+      : ((await rows
+          .select(["sessionId"])
+          .where(listed.and(rows.attr("orchestration").exists(true)))
+          .execute(...ctxArgs)) as Pick<Session, "sessionId">[])
+          .map(({ sessionId }) => sessionId)
+          .filter((sessionId) => !pinned.includes(sessionId));
+    const found = await this.readPage(
+      this.without(listed, "sessionId", [...pinned, ...orchestrationIds]),
+      page,
+      limit,
+      ...ctxArgs
+    );
+    const orchestrationApart =
+      page === 1 && orchestrationIds.length
+        ? ((await rows
+            .select()
+            .where(listed.and(rows.attr("sessionId").in(orchestrationIds)))
+            .orderBy("updatedAt", OrderDirection.DSC)
+            .thenBy("sessionId", OrderDirection.ASC)
+            .execute(...ctxArgs)) as Session[])
+        : [];
+    log.debug(
+      `Read ${found.rows.length} of ${found.total} session(s), ${apart.length} pinned and ${orchestrationApart.length} orchestration`
+    );
     const withLineage = async (session: Session) =>
       Object.assign(this.shown(session), { lineage: await this.lineageOf(session, ...ctxArgs) });
     return {
       rows: await Promise.all(found.rows.map(withLineage)),
       total: found.total,
       pinned: await Promise.all(apart.map(withLineage)),
+      orchestrations: await Promise.all(orchestrationApart.map(withLineage)),
     };
   }
 

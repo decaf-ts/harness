@@ -2241,6 +2241,7 @@
       },
       "section": {
         "pinned": "Pinned",
+        "orchestrations": "Orchestrations",
         "sessions": "Sessions"
       },
       "pinned": {
@@ -2259,6 +2260,8 @@
       "session": {
         "new": "New Session",
         "forked": "Forked session",
+        "orchestration": "Orchestration",
+        "openOrchestration": "Open the orchestration page",
         "actions": {
           "aria": "Session “{name}” actions"
         },

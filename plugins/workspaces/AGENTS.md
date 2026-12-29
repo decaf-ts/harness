@@ -43,11 +43,15 @@
 - The side menu of the Workspace is this plugin's UI too: `components/actions/` (Home, Search, Refresh, New session and
   the overflow; light entry `@decaf-ts/harness-workspaces/ui/menu`), `components/sidebar/` (the host of the page left
   part: registers the three actions, gives the page to the list), `components/folder/`, `components/filter/`,
-  `components/pinned/`, `components/conversations/`, `components/row/`, `components/archive-dialog/`,
+  `components/pinned/` (the Pinned section and, through its optional inputs, the folded Orchestrations
+  section between Pinned and Sessions; absent with none), `components/conversations/`, `components/row/` (the
+  orchestration mark and, while the board plugin is on, the link to `/orchestration/<workspaceId>?sessionId=`),
+  `components/archive-dialog/`,
   `components/rename-dialog/`, `components/delete-dialog/` and `components/list/` (puts the sections together in one
   workspace or in all). One store for each list, `services/session-list.store.ts`
   (`DcfHarnessWorkspacesListStore`), holds the baseline load (`GET /workspaces/baseline` with pins and unread marks,
-  `GET /sessions/page`: 10 of the workspace, then "Show more" and the scroll, never an archived one), notices (reads joined by conversation, one marks read for a burst of `session-marks`,
+  `GET /sessions/page`: 10 of the workspace, then "Show more" and the scroll, never an archived one; the pinned and
+  the orchestration ones apart, and the orchestrations never in `rows` or `total`), notices (reads joined by conversation, one marks read for a burst of `session-marks`,
   `session-deleted` removes the row for good, `session-removed` stays an archive), archive and restore, pin/unpin and
   unread/read with an optimistic change (a refusal undoes only the conversation of that request, with a toast),
   rename and delete questions (`deleteConversations` only, the archive activity lines shared through

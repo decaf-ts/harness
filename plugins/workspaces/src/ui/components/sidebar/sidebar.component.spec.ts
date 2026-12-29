@@ -8,12 +8,12 @@
 import { ElementRef, signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
-import { provideRouter } from "@angular/router";
+import { provideRouter, Router } from "@angular/router";
 import { TranslateModule } from "@ngx-translate/core";
 import { of } from "rxjs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NgxMediaService } from "@decaf-ts/for-angular";
-import { HARNESS_SHORTCUTS, HarnessUiApi, type HarnessShortcuts } from "@decaf-ts/harness-core/ui/common";
+import { HARNESS_SHORTCUTS, HarnessUiApi, setActivePlugins, type HarnessShortcuts } from "@decaf-ts/harness-core/ui/common";
 import { WorkspaceService } from "../../services/workspace.service";
 import type { HarnessSession, WorkspaceSummary } from "@decaf-ts/harness-core/ui/common";
 import { menuActions } from "../actions/actions.registry";
@@ -121,6 +121,7 @@ describe("HarnessWorkspaceSidebarComponent", () => {
 
   afterEach(() => {
     TestBed.resetTestingModule();
+    setActivePlugins(null);
   });
 
   const mount = () => {
@@ -131,6 +132,25 @@ describe("HarnessWorkspaceSidebarComponent", () => {
 
   const listOf = (fixture: ReturnType<typeof mount>): DcfHarnessWorkspacesListComponent =>
     fixture.debugElement.query(By.directive(DcfHarnessWorkspacesListComponent)).componentInstance;
+
+  it("the button opens the page of the workspace, and is absent while the plugin is off", () => {
+    setActivePlugins(null);
+    const fixture = mount();
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, "navigate").mockResolvedValue(true);
+    const host = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+      '[data-testid="sessions-list-orchestration"]'
+    );
+    expect(host).not.toBeNull();
+    (host!.matches("button") ? host : host!.querySelector("button"))!.click();
+    expect(navigate).toHaveBeenCalledWith(["/orchestration", "ws-1"]);
+
+    setActivePlugins(["workspaces"]);
+    fixture.detectChanges();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('[data-testid="sessions-list-orchestration"]')
+    ).toBeNull();
+  });
 
   it("calls init once and sends the chosen conversation, workspace, new session and archived conversation to the page service", () => {
     const fixture = mount();

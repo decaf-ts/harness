@@ -70,6 +70,11 @@ describe("harness server integration: conversations by page", () => {
     await talk("fork", 504, { origin: "fork", parentSessionId: "rewound-2" });
     for (const id of ["s000", "s149"]) expect((await call("POST", `/workspaces/sessions/${id}/archive`)).status).toBeLessThan(300);
     expect((await call("POST", "/workspaces/sessions/s001/pin")).status).toBeLessThan(300);
+    await talk("orch-old", 0, {
+      createdAt: new Date(Date.UTC(2025, 11, 30, 0, 0)),
+      updatedAt: new Date(Date.UTC(2025, 11, 30, 0, 0)),
+      orchestration: { teamId: "team-1", worktrees: false },
+    });
   });
 
   afterAll(async () => {
@@ -97,6 +102,25 @@ describe("harness server integration: conversations by page", () => {
     expect(ids((await read(`?workspace=${workspaceId}&limit=10`)).pinned)).toEqual(["s001"]);
     expect((await read(`?workspace=${workspaceId}&limit=60&page=2`)).pinned).toEqual([]);
     expect((await read("?workspace=none")).pinned).toEqual([]);
+  });
+
+  it("an orchestration older than the first page is in its own list", async () => {
+    const first = await read(`?workspace=${workspaceId}&limit=10`);
+    expect(ids(first.rows)).not.toContain("orch-old");
+    expect(ids(first.orchestrations)).toEqual(["orch-old"]);
+    expect(first.orchestrations[0].lineage).toEqual({ conversationId: "orch-old" });
+    expect(ids((await read(`?workspace=${workspaceId}&limit=60&page=2`)).orchestrations)).toEqual([]);
+  });
+
+  it("the total and the pages do not count it, and a search finds it", async () => {
+    const first = await read(`?workspace=${workspaceId}&limit=10`);
+    expect(first.total).toBe(149);
+    const pages = await Promise.all([1, 2, 3].map((page) => read(`?workspace=${workspaceId}&limit=60&page=${page}`)));
+    expect(pages.flatMap((page) => ids(page.rows))).not.toContain("orch-old");
+    const found = await read(`?workspace=${workspaceId}&search=orch-old`);
+    expect(ids(found.rows)).toEqual(["orch-old"]);
+    expect(found.orchestrations).toEqual([]);
+    expect(found.total).toBe(1);
   });
 
   it("says where a fork and a rewind come from without sending what was archived", async () => {

@@ -9,8 +9,11 @@ import { SESSION_PAGE_MAX, type SessionPage } from "@decaf-ts/harness/shared";
 import { harnessErrorMessage, type SessionSummary } from "@decaf-ts/harness-core/ui/common";
 import type { Observable, Subscription } from "rxjs";
 
-/** What a list needs of a page; the menu also gets its pinned ones, with page 1. */
-export type SessionPageAnswer = SessionPage<SessionSummary> & { readonly pinned?: readonly SessionSummary[] };
+/** What a list needs of a page; the menu also gets its pinned and orchestration ones, with page 1. */
+export type SessionPageAnswer = SessionPage<SessionSummary> & {
+  readonly pinned?: readonly SessionSummary[];
+  readonly orchestrations?: readonly SessionSummary[];
+};
 
 /** Conversations a list shows before "Show more". */
 export const SESSIONS_FIRST = 10;
@@ -32,7 +35,9 @@ export class SessionPages {
   readonly rows = signal<readonly SessionSummary[]>([]);
   /** The pinned ones of the list, which the server gives apart. */
   readonly pinned = signal<readonly SessionSummary[]>([]);
-  /** How many there are in the server, without the pinned ones. */
+  /** The orchestrations of the list, which the server gives apart. */
+  readonly orchestrations = signal<readonly SessionSummary[]>([]);
+  /** How many there are in the server, without the pinned and the orchestration ones. */
   readonly total = signal(0);
   /** Whether the first rows were read. */
   readonly loaded = signal(false);
@@ -94,9 +99,9 @@ export class SessionPages {
     this.ask(this.last);
   }
 
-  /** Whether the row was read, pinned or not. */
+  /** Whether the row was read, pinned, orchestration or not. */
   has(sessionId: string): boolean {
-    return [...this.rows(), ...this.pinned()].some((row) => row.sessionId === sessionId);
+    return [...this.rows(), ...this.pinned(), ...this.orchestrations()].some((row) => row.sessionId === sessionId);
   }
 
   /** Takes a row out at once; `reload` then fills its place. Says whether it was here. */
@@ -107,12 +112,17 @@ export class SessionPages {
     if (rows.length < this.rows().length) this.total.update((total) => Math.max(0, total - 1));
     this.rows.set(rows);
     this.pinned.update(others);
+    this.orchestrations.update(others);
     return true;
   }
 
-  /** Changes a row that is here, or puts a new one first. */
+  /** Changes a row that is here, or puts a new one first; an orchestration goes to its own list. */
   put(row: SessionSummary): void {
     if (!this.has(row.sessionId)) {
+      if (row.orchestration) {
+        this.orchestrations.update((rows) => [row, ...rows]);
+        return;
+      }
       this.rows.update((rows) => [row, ...rows]);
       this.total.update((total) => total + 1);
       return;
@@ -121,16 +131,20 @@ export class SessionPages {
       rows.map((entry) => (entry.sessionId === row.sessionId ? { ...entry, ...row } : entry));
     this.rows.update(changed);
     this.pinned.update(changed);
+    this.orchestrations.update(changed);
   }
 
   /** Takes the answer of a page that somebody else asked for, as the first load of a menu does. */
-  take(query: ISessionPageQuery, { rows, total, pinned }: SessionPageAnswer): void {
+  take(query: ISessionPageQuery, { rows, total, pinned, orchestrations }: SessionPageAnswer): void {
     this.stop();
     const before = query.page === 1 ? [] : this.rows();
     const known = new Set(before.map(({ sessionId }) => sessionId));
     const added = rows.filter(({ sessionId }) => !known.has(sessionId));
     this.rows.set([...before, ...added]);
-    if (query.page === 1) this.pinned.set(pinned ?? []);
+    if (query.page === 1) {
+      this.pinned.set(pinned ?? []);
+      this.orchestrations.set(orchestrations ?? []);
+    }
     this.total.set(total);
     this.error.set(null);
     this.loaded.set(true);

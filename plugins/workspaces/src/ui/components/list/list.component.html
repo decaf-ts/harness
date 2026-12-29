@@ -98,6 +98,16 @@
         } @else {
           <ngx-decaf-harness-workspaces-pinned [sessionGroup]="group" />
 
+          <ngx-decaf-harness-workspaces-pinned
+            [sessionGroup]="group"
+            [rows]="group.orchestrationRows"
+            titleKey="harness.sessionsList.section.orchestrations"
+            [folded]="store.foldedOrchestrations()"
+            (toggleEvent)="store.handleToggleOrchestrations()"
+            testId="sessions-list-orchestrations"
+            [hideEmpty]="true"
+          />
+
           <ngx-decaf-harness-workspaces-conversations [sessionGroup]="group" />
         }
       </div>

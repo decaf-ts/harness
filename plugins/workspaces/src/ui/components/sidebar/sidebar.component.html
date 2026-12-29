@@ -6,10 +6,12 @@
       [workspaceId]="workspaceId()"
       [activeSessionId]="page.activeSessionId()"
       [workspaceOptions]="workspaceOptions()"
+      [showOrchestration]="orchestrationOn()"
       (sessionSelected)="handleSessionSelected($event)"
       (sessionSplit)="handleSessionSplit($event)"
       (newSession)="handleNewSession()"
       (workspaceSelected)="handleWorkspaceSelected($event)"
+      (orchestrationClick)="handleOrchestration($event)"
       (sessionArchived)="handleSessionArchived($event)"
       (sessionDeleted)="handleSessionDeleted($event)"
     />
