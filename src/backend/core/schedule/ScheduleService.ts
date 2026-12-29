@@ -325,6 +325,30 @@ export class ScheduleService extends Service {
     return this.adapter?.alias;
   }
 
+  /** How long a lease of another process looks alive after its last renewal. */
+  get leaseStaleMs(): number {
+    return Math.max(MIN_LEASE_STALE_MS, 3 * this.pollIntervalMs);
+  }
+
+  /**
+   * @description Whether this server owns the data root of the schedules now
+   * @summary The same answer `deliverDue` reads: the scheduler lease is taken or
+   * renewed, and is true with no lease. Another server on the same data root
+   * keeps it until it goes stale or gives it up.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<boolean>} true when this server may work on the data root.
+   * @category Schedule
+   */
+  async ownsData(...args: MaybeContextualArg<any>): Promise<boolean> {
+    const { log } = (await this.logCtx(args, "ownsData", true)).for(
+      this.ownsData
+    );
+    await this.ensureReady();
+    const owner = this.lease ? await this.lease.acquire() : true;
+    log.debug(`Schedule data root owned=${owner}`);
+    return owner;
+  }
+
   async create(
     request: CreateScheduleRequest,
     ...args: MaybeContextualArg<any>
@@ -1479,10 +1503,7 @@ export class ScheduleService extends Service {
     const store = asFsStore(adapter);
     this.lease =
       store &&
-      new SchedulerLease(
-        store.getStoragePath(),
-        Math.max(MIN_LEASE_STALE_MS, 3 * this.pollIntervalMs)
-      );
+      new SchedulerLease(store.getStoragePath(), this.leaseStaleMs);
 
     const scheduleRepository = Repository.forModel<Schedule, Repo<Schedule>>(
       Schedule,

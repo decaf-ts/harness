@@ -569,4 +569,19 @@ describe("GitTaskDeliveryService over a real temporary repository", () => {
     expect(patchCall?.options?.maxOutputBytes).toBe(65537);
   });
 
+  it("merged is true after the merge, and false before it", async () => {
+    const { dir, workspaceId } = await repo();
+    const worktree = await openTask(workspaceId, "merged-task-1");
+    await writeAndCommit(worktree.path, { "merged.txt": "one\n" });
+    expect(await delivery.merged(worktree)).toBe(false);
+    const result = await delivery.merge({
+      path: dir,
+      into: "main",
+      branch: worktree.branch,
+      message: "Merge task: merged",
+    });
+    expect(result.ok).toBe(true);
+    expect(await delivery.merged(worktree)).toBe(true);
+  });
+
 });

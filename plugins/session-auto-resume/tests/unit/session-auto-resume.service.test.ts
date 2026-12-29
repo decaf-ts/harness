@@ -361,6 +361,60 @@ describe("session auto-resume service (unit)", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
 
+  it("leaves the conversations of a team alone and continues the others", async () => {
+    const teamId = "team-conversation";
+    const taskId = "task-conversation";
+    const ordinaryId = "ordinary-conversation";
+    await seedState(true);
+    await seedMarker(teamId);
+    await seedMarker(taskId);
+    await seedMarker(ordinaryId);
+    const dependency = deps({
+      sessions: {
+        getSession: async (sessionId: string) => ({
+          sessionId,
+          title: "Resumed session",
+          model: "model-1",
+          ...(sessionId.startsWith("team-")
+            ? { orchestration: { teamId: "team-1" } }
+            : {}),
+          ...(sessionId.startsWith("task-") ? { taskId: "task-1" } : {}),
+        }),
+        history: async () => [],
+        append: async () => ({ type: "noop" }),
+      },
+    });
+    const runTurn = dependency.agents.runTurn as Mock;
+    const instance = service({ policy: "resume", unsettledPolicy: "resume" });
+    instance.attach(dependency);
+    await instance.start();
+    await waitFor(
+      () => instance.view(),
+      (view) => view.items.some((item) => item.sessionId === ordinaryId && item.status === "resumed")
+    );
+    const ids = instance.view().items.map((item) => item.sessionId);
+    expect(ids).toContain(ordinaryId);
+    expect(ids).not.toContain(teamId);
+    expect(ids).not.toContain(taskId);
+    expect(await readMarker(teamId)).toBeUndefined();
+    expect(await readMarker(taskId)).toBeUndefined();
+    expect(runTurn).toHaveBeenCalledTimes(1);
+    const bus = dependency.bus as FakeBus;
+    await bus.dispatch("session/event", {
+      type: "turn/start",
+      sessionId: "team-live",
+    });
+    await bus.dispatch("session/event", {
+      type: "turn/start",
+      sessionId: "ordinary-live",
+    });
+    await waitFor(
+      () => readMarker("ordinary-live"),
+      (marker) => marker !== undefined
+    );
+    expect(await readMarker("team-live")).toBeUndefined();
+  });
+
   it("validates recovery decisions before applying them", () => {
     expect(normalizeDecision({})).toEqual({
       resume: [],

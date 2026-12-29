@@ -319,6 +319,7 @@ export class ClaudeProcess implements CliConversation {
 
     let result: Extract<SDKMessage, { type: "result" }> | undefined;
     let failed: string | undefined;
+    const toolNames = new Map<string, string>();
     try {
       const first = !this.asked;
       if (answering.stopped === undefined && first) await this.start(answering);
@@ -329,6 +330,7 @@ export class ClaudeProcess implements CliConversation {
         for (;;) {
           const { value: message, done } = await this.messages.next();
           if (done) break;
+          request.onActivity?.();
           if (message.type === "result") {
             result = message;
             break;
@@ -345,12 +347,27 @@ export class ClaudeProcess implements CliConversation {
               answering.shown = true;
               yield { type: "reasoning", text: delta.thinking };
             }
-          } else if (message.type === "assistant" && this.summary) {
+          } else if (message.type === "assistant") {
             for (const block of message.message.content) {
-              const line = block.type === "tool_use" ? this.summary(block) : undefined;
+              if (block.type !== "tool_use") continue;
+              toolNames.set(block.id, block.name);
+              request.onActivity?.({ id: block.id, name: block.name });
+              const line = this.summary ? this.summary(block) : undefined;
               if (!line) continue;
               answering.shown = true;
               yield { type: "reasoning", text: line };
+            }
+          } else if (message.type === "user") {
+            const content = message.message?.content;
+            if (!Array.isArray(content)) continue;
+            for (const block of content) {
+              const resultBlock = block as { type?: string; tool_use_id?: string };
+              if (resultBlock?.type !== "tool_result" || !resultBlock.tool_use_id) continue;
+              request.onActivity?.({
+                id: resultBlock.tool_use_id,
+                name: toolNames.get(resultBlock.tool_use_id) ?? "",
+                done: true,
+              });
             }
           }
         }

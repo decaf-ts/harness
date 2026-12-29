@@ -166,6 +166,25 @@ export class CliConversations {
         ...(request.projectInstructions !== undefined
           ? { projectInstructions: request.projectInstructions }
           : {}),
+        ...(sessionId
+          ? {
+              onActivity: (tool?: { id: string; name: string; done?: true }) => {
+                try {
+                  const flow = this.lookup("harness-task-flow") as
+                    | {
+                        noteActivity?: (
+                          sessionId: string,
+                          tool?: { id: string; name: string; done?: true }
+                        ) => void;
+                      }
+                    | undefined;
+                  flow?.noteActivity?.(sessionId, tool);
+                } catch {
+                  // The task flow is off: nothing watches this conversation.
+                }
+              },
+            }
+          : {}),
       };
       if (!sessionId) {
         for await (const chunk of driver.turn({

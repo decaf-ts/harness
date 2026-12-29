@@ -35,7 +35,10 @@
         "priceUnknown": "Preço desconhecido"
       },
       "card": {
-        "needs": "espera por {n}"
+        "needs": "espera por {n}",
+        "activity": "Última atividade {time}",
+        "attempt": "Tentativa {n} de 3",
+        "reserve": "Modelo reserva: {model}"
       },
       "route": {
         "noWorkspace": "Esta tarefa não tem workspace, por isso a conversa não pode ser aberta."

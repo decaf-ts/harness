@@ -74,6 +74,8 @@ export interface TaskDelivery {
   snapshot(path: string): Promise<string>;
   /** What changed in the folder since an id of `snapshot` or a commit. */
   changes(path: string, since: string): Promise<TaskChange>;
+  /** Whether the branch of the task is inside its base now (`git merge-base --is-ancestor`). */
+  merged(worktree: TaskWorktree): Promise<boolean>;
   /** Merges a branch into the branch checked out at `path`, which must be `into`. */
   merge(request: {
     path: string;

@@ -130,3 +130,7 @@ The core hook lives in `@decaf-ts/harness`'s `src/backend/core/session/turnTrack
 - A failed restoration is reported once and is not retried automatically.
 - A process that runs past `settleMs` and then crashes counts as settled.
 - Only sessions that started a turn while the plugin was enabled gain markers.
+- A conversation of a team (`orchestration`) or of a task (`taskId`) is not its work:
+  no marker is written for it, and a marker left for it is deleted at the scan;
+  the task flow recovers those conversations. A row that cannot be read is treated
+  as an ordinary conversation.

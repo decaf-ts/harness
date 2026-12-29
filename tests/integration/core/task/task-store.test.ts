@@ -439,4 +439,30 @@ describe("TaskService store over a RAM adapter (integration)", () => {
     expect((await tasks.get(parent.id)).description).toBe("Updated");
     expect((await tasks.list({ parentId: parent.id })).length).toBe(1);
   });
+
+  it("a report of 300,000 characters keeps its end", async () => {
+    const { tasks } = unit;
+    const task = await tasks.create({ title: "Long report" });
+    const text = `HEAD${"x".repeat(300_000)}TAIL`;
+    const report = await tasks.say({
+      taskId: task.id,
+      kind: "report",
+      author: "agent-a",
+      text,
+    });
+    expect(report.text.length).toBeLessThanOrEqual(200_000);
+    expect(report.text.startsWith("HEAD")).toBe(true);
+    expect(report.text.endsWith("TAIL")).toBe(true);
+    expect(report.text).toContain("left out");
+    const verdict = await tasks.say({
+      taskId: task.id,
+      kind: "verdict",
+      author: "agent-a",
+      text: `VERDICT${"y".repeat(300_000)}APPROVE`,
+      facts: { verdict: "approve", round: 1 },
+    });
+    expect(verdict.text.length).toBeLessThanOrEqual(200_000);
+    expect(verdict.text.startsWith("VERDICT")).toBe(true);
+    expect(verdict.text.endsWith("APPROVE")).toBe(true);
+  });
 });

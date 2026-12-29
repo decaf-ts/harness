@@ -10,7 +10,8 @@ import {
   submitReport,
   tempDir,
 } from "../tools/support";
-import { describe, afterEach } from "vitest";
+import { describe, afterEach, it, expect } from "vitest";
+import { SchedulerLease } from "../../../../src/backend/core/schedule/schedulerLease";
 
 const NOW = Date.UTC(2026, 0, 1, 0, 0, 0);
 const ONE_DAY = 86_400_000;
@@ -81,4 +82,15 @@ describe("schedule persistence (unit, fs adapter)", () => {
       await submitReport(reporter, report, { status: 200, data: { id: created.id } });
     }
   );
+
+  it("a fresh lease of the same process number is owned after its stale time", async () => {
+    const dir = await tempDir("harness-schedule-lease-");
+    roots.push(dir);
+    const first = new SchedulerLease(dir, 120);
+    expect(await first.acquire()).toBe(true);
+    const second = new SchedulerLease(dir, 120);
+    expect(await second.acquire()).toBe(false);
+    await new Promise((resolve) => setTimeout(resolve, 180));
+    expect(await second.acquire()).toBe(true);
+  });
 });

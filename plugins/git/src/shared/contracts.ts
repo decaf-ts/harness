@@ -455,6 +455,7 @@ export interface TaskDelivery {
   ): Promise<{ committed: boolean; movedFrom?: string; problem?: string }>;
   snapshot(path: string): Promise<string>;
   changes(path: string, since: string): Promise<TaskChange>;
+  merged(worktree: TaskWorktree): Promise<boolean>;
   merge(request: {
     path: string;
     into: string;

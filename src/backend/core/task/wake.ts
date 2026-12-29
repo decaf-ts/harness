@@ -223,6 +223,78 @@ export function stoppedLine(task: TaskView): string {
 }
 
 /**
+ * @description The sentence a cut tells the agent or the lead
+ * @summary Sent when a server stops in the middle of a turn and the work goes
+ * on after the restart.
+ * @const CUT_TEXT
+ * @category Tasks
+ */
+export const CUT_TEXT =
+  "The server stopped while you worked. Look at what is already done before you repeat anything, and go on.";
+
+/**
+ * @description Id of the durable user message that tells an agent a run was cut
+ * @param {string} conversationId - the conversation of the run.
+ * @param {number} seq - seq of its last `turn/start`, or 0.
+ * @returns {string} `task-cut-<conversationId>-<seq>`.
+ * @function cutMessageId
+ * @category Tasks
+ */
+export function cutMessageId(conversationId: string, seq: number): string {
+  return `task-cut-${conversationId}-${seq}`;
+}
+
+/**
+ * @description Id of the `status` row left by a cut of a conversation
+ * @param {string} conversationId - the conversation of the run.
+ * @param {number} seq - seq of its last `turn/start`, or 0.
+ * @returns {string} `cut-<conversationId>-<seq>`.
+ * @function cutRowId
+ * @category Tasks
+ */
+export function cutRowId(conversationId: string, seq: number): string {
+  return `cut-${conversationId}-${seq}`;
+}
+
+/**
+ * @description Text of one cut: what it was asked, when it never got it, then the cut sentence
+ * @param {string} [prefix] - what the agent never received, when there is such a text.
+ * @returns {string} the text.
+ * @function cutText
+ * @category Tasks
+ */
+export function cutText(prefix?: string): string {
+  const head = prefix?.trim();
+  return head ? `${head}\n\n${CUT_TEXT}` : CUT_TEXT;
+}
+
+/**
+ * @description The last `turn/start` of a conversation log
+ * @param {readonly SessionEvent[]} history - the conversation log, oldest first.
+ * @returns {{ seq: number; inputId?: string; index: number } | undefined} its seq, the id of its input and its index; nothing when there is none.
+ * @function lastTurnStart
+ * @category Tasks
+ */
+export function lastTurnStart(
+  history: readonly SessionEvent[]
+): { seq: number; inputId?: string; index: number } | undefined {
+  for (let index = history.length - 1; index >= 0; index -= 1) {
+    const event = history[index];
+    if (event.type !== "turn/start") continue;
+    const inputId =
+      typeof event.payload?.inputId === "string"
+        ? event.payload.inputId
+        : undefined;
+    return {
+      seq: typeof event.seq === "number" ? event.seq : 0,
+      ...(inputId !== undefined ? { inputId } : {}),
+      index,
+    };
+  }
+  return undefined;
+}
+
+/**
  * @description Text of one assistant message payload
  * @param {unknown} message - the `message` of the `assistant/message` event.
  * @returns {string} its text content.

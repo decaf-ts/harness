@@ -55,6 +55,8 @@ import "../core/task/TaskService";
 import type { TaskService } from "../core/task/TaskService";
 import "../core/task/TaskFlowService";
 import type { TaskFlowService } from "../core/task/TaskFlowService";
+import { ScheduleService } from "../core/schedule/ScheduleService";
+import type { WorkspaceRegistry } from "../core/workspace/WorkspaceRegistry";
 import "../core/task/checks/TaskChecksService";
 import type { TaskChecksService } from "../core/task/checks/TaskChecksService";
 import type { AgentProfileService } from "../core/studio/AgentProfileService";
@@ -2587,7 +2589,47 @@ export async function bootstrapHarnessServer(
     agents: Service.get<AgentLoopService>("harness-agents"),
     bus: Service.get<EventBus>("harness-event-bus"),
     checks: Service.get<TaskChecksService>("harness-task-checks"),
+    interactions,
+    workspace: Service.get<WorkspaceRegistry>("harness-workspace-registry"),
   });
+  let recoveryTimer: ReturnType<typeof setTimeout> | undefined;
+  let recoveryStopped = false;
+  const recoverTaskFlowAfterStart = async (): Promise<void> => {
+    const owns = async (): Promise<{
+      known: boolean;
+      owned: boolean;
+      staleMs: number;
+    }> => {
+      try {
+        const schedules = ScheduleService.current();
+        const owned = await schedules.ownsData();
+        return { known: true, owned, staleMs: schedules.leaseStaleMs };
+      } catch {
+        return { known: false, owned: true, staleMs: 0 };
+      }
+    };
+    const first = await owns();
+    if (recoveryStopped) return;
+    if (first.known && !first.owned) {
+      await new Promise<void>((resolve) => {
+        recoveryTimer = setTimeout(() => {
+          recoveryTimer = undefined;
+          resolve();
+        }, first.staleMs + 1000);
+        recoveryTimer.unref?.();
+      });
+      if (recoveryStopped) return;
+      const second = await owns();
+      if (second.known && !second.owned) {
+        log.warn(
+          "Another server owns this data root: the task flow does not recover after this start"
+        );
+        return;
+      }
+    }
+    if (recoveryStopped) return;
+    await taskFlow.recover();
+  };
   const stopTeamSkills = taskProfiles.useTeamSkills((sessionId, ...args) =>
     taskFlow.skillsOf(sessionId, ...args)
   );
@@ -2816,9 +2858,24 @@ export async function bootstrapHarnessServer(
       log.info(`Harness server listening on http://${host}:${listeningPort}`, {
         profile: profile.name,
       });
+      void recoverTaskFlowAfterStart().catch((error: unknown) => {
+        log.error(
+          "Failed to recover the task flow after the start",
+          asHarnessError(
+            error,
+            "Failed to recover the task flow after the start",
+            "TaskRecoveryError"
+          )
+        );
+      });
       return server;
     },
     async close(): Promise<void> {
+      recoveryStopped = true;
+      if (recoveryTimer) {
+        clearTimeout(recoveryTimer);
+        recoveryTimer = undefined;
+      }
       await homeLease?.release().catch(() => undefined);
       homeLease = undefined;
       await stopAutoArchive();

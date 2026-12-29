@@ -2636,4 +2636,53 @@ describe('HarnessBoardPage', () => {
     expect(root.querySelector('[data-testid="board-question-text"]')).toBeNull();
     expect(root.querySelector('[data-testid="board-question-send"]')).toBeNull();
   });
+
+  it('shows the last activity and the reserve model', () => {
+    const task = taskView({
+      id: 't1',
+      title: 'Ship the board',
+      status: 'in_progress',
+      lastActivityAt: Date.now() - 60_000,
+      reserve: { provider: 'provider-a', model: 'model-reserve' },
+    });
+    api.board.mockReturnValue(of(viewFor(task)));
+
+    const fixture = mount();
+    const root = harnessRoot(fixture);
+    const meta = root.querySelector('[data-testid="board-card-t1"] [data-slot="card-meta"]');
+    expect(normalizeText(meta?.textContent)).toContain('harness.board.card.activity');
+    const reserve = root.querySelector('[data-testid="board-card-reserve"]');
+    expect(reserve?.tagName).toBe('NGX-DECAF-BADGE');
+    expect(normalizeText(reserve?.textContent)).toContain('harness.board.card.reserve');
+    fixture.destroy();
+  });
+
+  it('shows the try', () => {
+    const running = taskView({
+      id: 't1',
+      title: 'Ship the board',
+      status: 'in_progress',
+      attempts: 2,
+    });
+    api.board.mockReturnValue(of(viewFor(running)));
+
+    const fixture = mount();
+    const root = harnessRoot(fixture);
+    const meta = root.querySelector('[data-testid="board-card-t1"] [data-slot="card-meta"]');
+    expect(normalizeText(meta?.textContent)).toContain('harness.board.card.attempt');
+
+    fixture.destroy();
+
+    const ended = taskView({
+      id: 't2',
+      title: 'Done task',
+      status: 'done',
+      attempts: 2,
+    });
+    api.board.mockReturnValue(of(viewFor(ended)));
+    const second = mount();
+    const endedMeta = harnessRoot(second).querySelector('[data-testid="board-card-t2"] [data-slot="card-meta"]');
+    expect(normalizeText(endedMeta?.textContent)).not.toContain('harness.board.card.attempt');
+    second.destroy();
+  });
 });

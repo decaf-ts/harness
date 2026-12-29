@@ -35,7 +35,10 @@
         "priceUnknown": "Price not known"
       },
       "card": {
-        "needs": "waits for {n}"
+        "needs": "waits for {n}",
+        "activity": "Last activity {time}",
+        "attempt": "Try {n} of 3",
+        "reserve": "Reserve model: {model}"
       },
       "route": {
         "noWorkspace": "This task has no workspace, so its conversation cannot be opened."

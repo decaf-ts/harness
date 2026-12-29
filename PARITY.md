@@ -1858,3 +1858,6 @@ groups to it through the slots `workspace.info.group` and `workspace.info.enviro
   JSDoc corrected.
 - **Upstream:** the behavior follows the S12 code-map rules and the slice 12 prompt; no code was
   copied from a third party.
+
+
+- **Added (teams slice 13):** `TaskFlowService.recover` after a server start (cut runs, reviews, questions, answers, merges, leads, due wakes and `next()`, once per data root through `ScheduleService.ownsData`), the activity watch with `noteActivity`/`activityOf` and the stall timer (`TaskView.lastActivityAt`/`reserve`), `TaskDelivery.merged`, `CliRequest.onActivity` in the providers CLI, the auto-resume skip for team conversations, and the board card's last activity, try and reserve badge.

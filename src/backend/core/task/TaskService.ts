@@ -1589,7 +1589,8 @@ export class TaskService extends Service {
    * @description Adds one row to the thread of a task.
    * @summary An id that exists answers the stored row and adds nothing. A `report`
    * takes up to 200000 characters; a longer one is cut in the middle with a line
-   * that says how much was left out. Any other row is at most 20000 characters.
+   * that says how much was left out. A `verdict` takes the same rule. Any other
+   * row is at most 20000 characters.
    * @param {Omit<TaskMessageView, "id" | "createdAt"> & { id?: string }} message - the row to say.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @returns {Promise<TaskMessageView>} the stored row.
@@ -1615,11 +1616,11 @@ export class TaskService extends Service {
       if (typeof message.text !== "string") {
         throw new TaskError("text must be a string");
       }
-      const stored =
-        kind === "report"
-          ? cutReport(message.text, MAX_REPORT_CHARS)
-          : message.text;
-      const limit = kind === "report" ? MAX_REPORT_CHARS : MAX_MESSAGE_CHARS;
+      const long = kind === "report" || kind === "verdict";
+      const stored = long
+        ? cutReport(message.text, MAX_REPORT_CHARS)
+        : message.text;
+      const limit = long ? MAX_REPORT_CHARS : MAX_MESSAGE_CHARS;
       if (stored.length > limit) {
         throw new TaskError(`text must be at most ${limit} characters`);
       }

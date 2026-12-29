@@ -95,6 +95,8 @@ export interface CliRequest {
    */
   forbids?: (call: CliToolCall) => Promise<string | undefined>;
   signal?: AbortSignal;
+  /** Told for each message the program reads and each tool it opens or closes, so the task flow sees it work. */
+  onActivity?: (tool?: { id: string; name: string; done?: true }) => void;
 }
 
 /** One part of an answer; `session` has the id the CLI gave to its session. A failure is thrown. */

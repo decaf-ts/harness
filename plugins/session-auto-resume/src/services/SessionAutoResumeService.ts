@@ -45,6 +45,10 @@ export interface SessionRowLike {
   sessionId: string;
   title?: string;
   model?: string;
+  /** Team whose lead this conversation is, when it is an orchestration. */
+  orchestration?: unknown;
+  /** Task whose agent works in this conversation, when it is a task run. */
+  taskId?: string;
 }
 
 /**
@@ -606,6 +610,7 @@ export class SessionAutoResumeService extends Service {
         typeof event?.sessionId === "string" ? event.sessionId : undefined;
       if (!sessionId) return;
       if (event.type === "turn/start") {
+        if (await this.teamConversation(sessionId)) return;
         const item = this.items.get(sessionId);
         if (
           item &&
@@ -633,6 +638,20 @@ export class SessionAutoResumeService extends Service {
     }
   }
 
+  /** Whether a conversation belongs to a team (a lead orchestration or a task run). */
+  private async teamConversation(
+    sessionId: string,
+    ...args: any[]
+  ): Promise<boolean> {
+    if (!this.deps) return false;
+    try {
+      const session = await this.deps.sessions.getSession(sessionId, ...args);
+      return Boolean(session?.orchestration || session?.taskId);
+    } catch {
+      return false;
+    }
+  }
+
   private async scan(...args: any[]): Promise<void> {
     let markers: AutoResumeMarker[];
     try {
@@ -655,6 +674,10 @@ export class SessionAutoResumeService extends Service {
         }
       } catch {
         // Status lookup failed; treat the session as not running.
+      }
+      if (await this.teamConversation(sessionId, ...args)) {
+        await this.deleteMarker(sessionId);
+        continue;
       }
       const policy = selectStartupPolicy(
         this.previousRun,

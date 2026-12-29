@@ -607,4 +607,53 @@ describe("a message to Claude Code", () => {
     // What it has is kept, so the next message resumes it.
     expect(await stored()).toMatchObject({ nativeId: "n-1", answerHash: "" });
   });
+
+  it("a tool of the program and a message of its helper are told as activity", async () => {
+    const service = await open();
+    const calls: Array<{ sessionId: string; tool?: { id: string; name: string; done?: true } }> = [];
+    const baseLookup = service.conversations.lookup;
+    service.conversations.lookup = (name: string) =>
+      name === "harness-task-flow"
+        ? {
+            noteActivity: (
+              sessionId: string,
+              tool?: { id: string; name: string; done?: true }
+            ) => calls.push({ sessionId, ...(tool ? { tool } : {}) }),
+          }
+        : baseLookup(name);
+    scripts = [
+      () => [
+        init("n-1"),
+        {
+          type: "assistant",
+          parent_tool_use_id: null,
+          message: { content: [{ type: "tool_use", id: "tool-1", name: "Bash" }] },
+        },
+        {
+          type: "assistant",
+          parent_tool_use_id: "tool-1",
+          message: { content: [{ type: "text", text: "helper" }] },
+        },
+        {
+          type: "user",
+          parent_tool_use_id: null,
+          message: { content: [{ type: "tool_result", tool_use_id: "tool-1" }] },
+        },
+        text("done"),
+        done,
+      ],
+    ];
+    await send(first);
+    expect(calls.length).toBeGreaterThanOrEqual(4);
+    expect(calls.every((call) => call.sessionId === "s-1")).toBe(true);
+    expect(calls.some((call) => call.tool === undefined)).toBe(true);
+    expect(calls).toContainEqual({
+      sessionId: "s-1",
+      tool: { id: "tool-1", name: "Bash" },
+    });
+    expect(calls).toContainEqual({
+      sessionId: "s-1",
+      tool: { id: "tool-1", name: "Bash", done: true },
+    });
+  });
 });

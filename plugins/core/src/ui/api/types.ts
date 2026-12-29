@@ -343,6 +343,10 @@ export interface TaskView {
   stoppedBy?: 'person' | 'agent';
   /** How many messages wait for the agent of a task with `stoppedBy: "person"`. */
   held?: number;
+  /** When the run, review or lead turn of the task last moved, in memory (not stored). */
+  lastActivityAt?: number;
+  /** Reserve provider and model the turn of the task is on now, in memory (not stored). */
+  reserve?: { provider: string; model: string };
   /** What a finished task changed, stored before its merge or deliver (one task view only). */
   finished?: TaskFinished;
   /** Whether the task has a stored `finished` summary (board rows carry only this). */

@@ -975,6 +975,28 @@ export class GitTaskDeliveryService extends Service implements TaskDelivery {
   }
 
   /**
+   * @description Whether the branch of the task is inside its base now
+   * @summary Asks `git merge-base --is-ancestor <branch> <base>` in the folder
+   * of the task; a refusal or a failure of git answers `false`.
+   * @param {TaskWorktree} worktree - folder, branch and base of the task.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<boolean>} true when the base already has the branch.
+   * @category Git
+   */
+  async merged(
+    worktree: TaskWorktree,
+    ...args: MaybeContextualArg<any>
+  ): Promise<boolean> {
+    await this.logCtx(args, "merged", true);
+    const result = await this._gitRunner.run(
+      isAncestorArgv(worktree.branch, worktree.base),
+      worktree.path,
+      { read: true }
+    );
+    return result.exitCode === 0;
+  }
+
+  /**
    * @description Merges a branch into the branch checked out at `path`
    * @summary Refusals answer a value in the order: the checkout is on another
    * branch, an operation is in progress, the person has changes that a staged

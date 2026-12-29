@@ -232,6 +232,15 @@
                     [content]="needsText($any(task).openNeeds)"
                   ></ngx-decaf-badge>
                 }
+                @if (reserveText($any(task)); as reserve) {
+                  <ngx-decaf-badge
+                    color="light"
+                    fill="light"
+                    size="small"
+                    data-testid="board-card-reserve"
+                    [content]="reserve"
+                  ></ngx-decaf-badge>
+                }
                 @if (costForTask($any(task)); as cost) {
                   <ngx-decaf-badge
                     size="small"

@@ -13,7 +13,13 @@ import type { Session } from "../../../shared/session/models";
 import type { SessionEvent } from "../../../shared/session/models";
 import type { AgentLoopService } from "../agent/AgentLoopService";
 import type { AgenticRunService } from "../agentic/AgenticRunService";
+import {
+  AGENTIC_CANCEL_EVENT,
+  AGENTIC_RUN_CONTINUE_EVENT,
+  AGENTIC_RUN_START_EVENT,
+} from "../agentic/events";
 import type { AgenticRunView } from "../agentic/types";
+import { LLM_FALLBACK_EVENT_TYPE } from "../ai/routing/LlmRoutingService";
 import { withHarnessContext } from "../context";
 import { runWithDeviceOrigin } from "../context/device-origin";
 import {
@@ -22,6 +28,7 @@ import {
 } from "../events/EventBus";
 import type { AgentHierarchyService } from "../hierarchy/AgentHierarchyService";
 import type { TeamAtWork, TeamRules } from "../hierarchy/types";
+import type { InteractionService } from "../interaction/InteractionService";
 import type { PermissionPresetService } from "../interaction/PermissionPresetService";
 import type { SessionLogService } from "../session/SessionLogService";
 import { SESSION_LIVE_CHANNEL } from "../session/liveState";
@@ -58,6 +65,10 @@ import type {
 import { TASK_PRIORITIES } from "./types";
 import {
   canMoveByItself,
+  cutMessageId,
+  cutRowId,
+  cutText,
+  lastTurnStart,
   messageText,
   startLeadTurn,
   stoppedLine,
@@ -221,12 +232,34 @@ export interface TaskFlowDependencies {
   hierarchies?: Pick<AgentHierarchyService, "rulesOf" | "defaults">;
   /** The owner of the human check of a wide agent, when wired. */
   permissions?: Pick<PermissionPresetService, "approveAgentStart">;
-  /** The agent loop, for the wake and `tell` of a lead conversation, when wired. */
-  agents?: Pick<AgentLoopService, "runTurn">;
+  /** The agent loop, for the wake and `tell` of a lead conversation and its live text, when wired. */
+  agents?: Pick<AgentLoopService, "runTurn" | "partialText">;
   /** The event bus, for the listeners of the wake, when wired. */
   bus?: EventBus;
   /** The checks of a workspace: setup before the work, verification after it, when wired. */
   checks?: Pick<TaskChecksService, "resolve" | "setup" | "run" | "approveFile">;
+  /** The answers that wait for a person, so a run waiting for one is not a stall, when wired. */
+  interactions?: Pick<InteractionService, "answerable">;
+  /** The workspaces of the conversations, to skip archived leads after a restart, when wired. */
+  workspace?: Pick<WorkspaceRegistry, "isSessionArchived">;
+}
+
+/** One run, review or lead turn watched for activity and stalls, by session id. */
+interface ActivityEntry {
+  taskId: string;
+  lastActivityAt: number;
+  /** Pieces of text of the running step when the timer was armed. */
+  pieces: number;
+  reserve?: { provider: string; model: string };
+  timer?: ReturnType<typeof setTimeout>;
+  /** Tools of the present turn that were called and have not answered. */
+  tools: Map<string, { name: string; since: number }>;
+  /** Times in a row the timer was armed again for a tool still at work. */
+  toolArms: number;
+  /** A turn of a lead conversation with an open main task. */
+  lead: boolean;
+  /** Run id to cancel when stuck (absent for a lead conversation). */
+  runId?: string;
 }
 
 /**
@@ -387,6 +420,23 @@ export class TaskFlowService extends Service {
   private followTimer?: ReturnType<typeof setTimeout>;
   /** Set when the flow is stopped: a pending follow pass arms no timer. */
   private followStopped = false;
+  /** Holders this flow gave since `initialize`: a task held by one belongs to this start. */
+  private readonly givenHolders = new Set<string>();
+  /** The runs, reviews and lead turns watched for activity and stalls, by session id. */
+  private readonly activity = new Map<string, ActivityEntry>();
+  /** Runs stopped for no activity, by run id, with the minutes of the setting when stopped. */
+  private readonly stalled = new Map<string, { minutes: number; taskId: string }>();
+  /** One-minute timers that block a task whose stopped run did not end. */
+  private readonly stalledEndTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  /** The contextual arguments of the last `initialize`, for timers. */
+  private flowArgs: MaybeContextualArg<any>[] = [];
+
+  /** A new holder of a task, kept so this start knows what it holds. */
+  private newHolder(): string {
+    const holder = `flow-${randomUUID()}`;
+    this.givenHolders.add(holder);
+    return holder;
+  }
 
   /**
    * @description Replace the settings the flow reads
@@ -2260,11 +2310,15 @@ export class TaskFlowService extends Service {
   ): () => void {
     const { log } = this.logCtx(withHarnessContext(args), this.initialize);
     this.deps = deps;
+    this.flowArgs = args;
     this.missingAsked.clear();
     this.cancelledByFlow.clear();
     this.reviews.clear();
     this.pendingWakes.clear();
     this.checkAborts.clear();
+    this.givenHolders.clear();
+    this.clearActivity();
+    this.stalled.clear();
     this.followStopped = false;
     if (this.followTimer) {
       clearTimeout(this.followTimer);
@@ -2277,6 +2331,7 @@ export class TaskFlowService extends Service {
         clearTimeout(this.followTimer);
         this.followTimer = undefined;
       }
+      this.clearActivity();
     });
     stops.push(() => {
       for (const controller of this.checkAborts.values()) controller.abort();
@@ -2330,6 +2385,21 @@ export class TaskFlowService extends Service {
           SESSION_EVENT_CHANNEL,
           "emit",
           (event) => {
+            if (event?.sessionId) {
+              this.onActivityEvent(
+                event.sessionId,
+                event.type,
+                event.payload ?? {}
+              );
+              if (event.type === "turn/start") {
+                const sessionId = event.sessionId;
+                this.follow(
+                  runWithDeviceOrigin(false, () =>
+                    this.watchLeadTurn(sessionId, ...args)
+                  )
+                );
+              }
+            }
             if (event?.type !== "user/message" || !event.sessionId) return;
             const sessionId = event.sessionId;
             this.follow(
@@ -3255,7 +3325,7 @@ export class TaskFlowService extends Service {
         : undefined;
     // An agent route claims the task in the same write, so the choosing queue never sees a
     // free slot while the new run starts; every other target frees it here.
-    const holder = agentTarget ? `flow-${randomUUID()}` : null;
+    const holder = agentTarget ? this.newHolder() : null;
     await this.deps.tasks.settle(
       taskId,
       {
@@ -3570,7 +3640,7 @@ export class TaskFlowService extends Service {
             `Task "${taskId}" cannot be claimed from ${current.status}`
           );
         }
-        holder = `flow-${randomUUID()}`;
+        holder = this.newHolder();
         if (current.runId) {
           await this.cancelRun(current.runId, undefined, ...args);
         }
@@ -3586,7 +3656,7 @@ export class TaskFlowService extends Service {
           ...args
         );
       } else {
-        holder = `flow-${randomUUID()}`;
+        holder = this.newHolder();
         await this.deps.tasks.claim(
           taskId,
           { holder, from: ["backlog", "todo", "blocked", "in_review"] },
@@ -3737,6 +3807,11 @@ export class TaskFlowService extends Service {
           ...args
         );
       }
+      this.trackRun(
+        started.rootSessionId ?? fresh.sessionId ?? started.runId,
+        taskId,
+        started.runId
+      );
       const after = await this.deps.tasks.get(taskId, ...args);
       if (after.status === "cancelled") {
         await this.cancelRun(started.runId, undefined, ...args);
@@ -3926,6 +4001,11 @@ export class TaskFlowService extends Service {
   ): Promise<void> {
     const taskId = view.taskId;
     if (!taskId) return;
+    // A closing server writes no end: the turn was stopped by the close, not by the task.
+    if (view.status === "cancelled" && this.deps.sessions.isClosing?.()) {
+      this.endActivity(view.runId);
+      return;
+    }
     if (view.role === "review") {
       await this.finishReview(view, ...args);
       return;
@@ -3935,7 +4015,13 @@ export class TaskFlowService extends Service {
         ? this.cancelledByFlow.delete(view.runId)
         : false;
     const task = await this.deps.tasks.get(taskId, ...args);
-    if (task.runId !== view.runId) return;
+    if (task.runId !== view.runId) {
+      this.endActivity(view.runId);
+      this.clearStalledTimer(view.runId);
+      return;
+    }
+    this.endActivity(view.runId);
+    this.clearStalledTimer(view.runId);
     const rowId = `report-${view.runId}-${view.turn}`;
     const thread = await this.deps.tasks.wholeThread(taskId, ...args);
     if (thread.some((row) => row.id === rowId)) return;
@@ -3956,6 +4042,51 @@ export class TaskFlowService extends Service {
       const { log } = (await this.logCtx(args, "ended", true)).for(this.ended);
       log.error("Could not store the report of a task run", error);
     }
+    this.endActivity(view.runId);
+    this.clearStalledTimer(view.runId);
+    if (view.status === "cancelled" && task.status === "blocked") {
+      this.stalled.delete(view.runId);
+      if (task.holder) {
+        try {
+          await this.deps.tasks.settle(taskId, { holder: null }, ...args);
+        } catch (error: unknown) {
+          if (!(error instanceof TaskTransitionError)) throw error;
+        }
+      }
+      return;
+    }
+    const stalled =
+      view.status === "cancelled" ? this.stalled.get(view.runId) : undefined;
+    const stalledMinutes = stalled?.minutes;
+    if (stalledMinutes !== undefined) {
+      this.stalled.delete(view.runId);
+      const rules =
+        task.teamId && this.deps.hierarchies
+          ? await this.rulesFor(task, ...args)
+          : undefined;
+      await this.failed(
+        task,
+        `No activity for ${stalledMinutes} minutes`,
+        rules,
+        {},
+        ...args
+      );
+      return;
+    }
+    await this.afterReport(task, view, byFlow, ...args);
+  }
+
+  /** What follows the row `report` of a run: its end, also found again after a restart. */
+  private async afterReport(
+    task: TaskView,
+    view: AgenticRunView,
+    byFlow: boolean,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const taskId = task.id;
+    const thread = await this.deps.tasks
+      .wholeThread(taskId, ...args)
+      .catch(() => []);
     if (openQuestionRows(thread).length > 0) {
       if (task.status !== "done" && task.status !== "cancelled") {
         try {
@@ -4640,7 +4771,7 @@ export class TaskFlowService extends Service {
         ...args
       );
     } catch (error: unknown) {
-      await this.reviewFailed(task, rules, reviewerId, round, error, ...args);
+      await this.reviewFailed(task, rules, reviewerId, round, error, {}, ...args);
       return;
     }
     this.reviews.set(view.runId, {
@@ -4667,6 +4798,7 @@ export class TaskFlowService extends Service {
         },
         ...args
       );
+      this.trackRun(view.rootSessionId ?? view.runId, task.id, view.runId);
     } catch (error: unknown) {
       if (error instanceof TaskTransitionError) {
         this.reviews.delete(view.runId);
@@ -4691,27 +4823,52 @@ export class TaskFlowService extends Service {
       view.status === "cancelled"
         ? this.cancelledByFlow.delete(view.runId)
         : false;
+    const stalled =
+      view.status === "cancelled" ? this.stalled.get(view.runId) : undefined;
+    const stalledMinutes = stalled?.minutes;
+    this.endActivity(view.runId);
+    this.clearStalledTimer(view.runId);
     const task = await this.deps.tasks
       .get(taskId, ...args)
       .catch(() => undefined);
     const record = this.reviews.get(view.runId);
     if (!task || task.holder !== view.runId) {
       this.reviews.delete(view.runId);
+      this.stalled.delete(view.runId);
       return;
     }
-    if (byFlow) {
+    if (byFlow && stalledMinutes === undefined) {
       this.reviews.delete(view.runId);
+      this.stalled.delete(view.runId);
       return;
     }
     const reviewer = record?.reviewer ?? view.rootAgentId;
     const round = record?.round ?? (task.rounds ?? 0) + 1;
     const since = record?.since ?? task.worktree?.baseCommit ?? "";
+    const rowId = `verdict-${view.runId}-${view.turn}`;
     let rules: TeamRules | undefined;
     if (task.teamId && this.deps.hierarchies) {
       rules = await this.rulesFor(task, ...args);
       if (!rules) {
         this.reviews.delete(view.runId);
+        this.stalled.delete(view.runId);
         await this.lostTeam(taskId, ...args);
+        return;
+      }
+    }
+    if (stalledMinutes !== undefined) {
+      this.reviews.delete(view.runId);
+      this.stalled.delete(view.runId);
+      if (rules) {
+        await this.reviewFailed(
+          task,
+          rules,
+          reviewer,
+          round,
+          new TaskError(`No activity for ${stalledMinutes} minutes`),
+          { rowId },
+          ...args
+        );
         return;
       }
     }
@@ -4727,19 +4884,33 @@ export class TaskFlowService extends Service {
       const verdict = readVerdict(content);
       if (verdict.verdict === "approve") {
         this.reviews.delete(view.runId);
-        await this.sayVerdict(task, reviewer, content, {
-          ...facts,
-          verdict: "approve",
-        }, ...args);
+        await this.sayVerdict(
+          task,
+          reviewer,
+          content,
+          {
+            ...facts,
+            verdict: "approve",
+          },
+          rowId,
+          ...args
+        );
         await this.reviewed(task, rules, true, {}, ...args);
         return;
       }
       if (verdict.verdict === "changes") {
         this.reviews.delete(view.runId);
-        const row = await this.sayVerdict(task, reviewer, content, {
-          ...facts,
-          verdict: "changes",
-        }, ...args);
+        const row = await this.sayVerdict(
+          task,
+          reviewer,
+          content,
+          {
+            ...facts,
+            verdict: "changes",
+          },
+          rowId,
+          ...args
+        );
         await this.reviewChanges(
           task,
           rules,
@@ -4764,6 +4935,7 @@ export class TaskFlowService extends Service {
             },
             ...args
           );
+          this.trackRun(view.rootSessionId ?? view.runId, taskId, view.runId);
           return;
         } catch {
           // A review that cannot continue counts as a failed one.
@@ -4777,6 +4949,7 @@ export class TaskFlowService extends Service {
           reviewer,
           round,
           new TaskError("The review has no verdict"),
+          { rowId },
           ...args
         );
       }
@@ -4789,6 +4962,7 @@ export class TaskFlowService extends Service {
         reviewer,
         "The review was stopped",
         { verdict: "failed", round },
+        rowId,
         ...args
       );
       try {
@@ -4818,21 +4992,33 @@ export class TaskFlowService extends Service {
         reviewer,
         round,
         new TaskError(view.error ?? "The review stopped"),
+        { rowId },
         ...args
       );
     }
   }
 
-  /** Stores one `verdict` row of the thread, authored by the reviewer. */
+  /**
+   * Stores one `verdict` row of the thread, authored by the reviewer.
+   * An id names the row of one review end (`verdict-<runId>-<turn>`), so it counts once.
+   */
   private async sayVerdict(
     task: TaskView,
     author: string,
     text: string,
     facts: Record<string, string | number | boolean | string[]>,
+    rowId?: string,
     ...args: MaybeContextualArg<any>
   ): Promise<TaskMessageView> {
     return this.deps.tasks.say(
-      { taskId: task.id, kind: "verdict", author, text, facts },
+      {
+        ...(rowId ? { id: rowId } : {}),
+        taskId: task.id,
+        kind: "verdict",
+        author,
+        text,
+        facts,
+      },
       ...args
     );
   }
@@ -4925,6 +5111,7 @@ export class TaskFlowService extends Service {
     reviewer: string,
     round: number,
     error: unknown,
+    options: { rowId?: string } = {},
     ...args: MaybeContextualArg<any>
   ): Promise<void> {
     const reason = error instanceof Error ? error.message : String(error);
@@ -4933,6 +5120,7 @@ export class TaskFlowService extends Service {
       reviewer,
       reason,
       { verdict: "failed", round },
+      options.rowId,
       ...args
     );
     const thread = await this.deps.tasks
@@ -5485,7 +5673,7 @@ export class TaskFlowService extends Service {
       return;
     }
     if (next.kind === "start") {
-      const flowHolder = `flow-${randomUUID()}`;
+      const flowHolder = this.newHolder();
       try {
         await this.deps.tasks.settle(
           taskId,
@@ -6190,6 +6378,7 @@ export class TaskFlowService extends Service {
     if (!(await this.hasOpenQuestion(above.id, ...args))) {
       await this.settleStarted(above.id, "in_progress", ...args);
     }
+    this.trackRun(above.sessionId ?? above.runId!, above.id, above.runId!);
     await this.markStoppedTold(stopped, ...args);
   }
 
@@ -6484,6 +6673,27 @@ export class TaskFlowService extends Service {
     ) {
       return "none";
     }
+    // The task is in progress before the run is continued: a stop between the
+    // two leaves a task the restart finds and goes on with.
+    const settled = !(await this.hasOpenQuestion(task.id, ...args));
+    if (settled) await this.settleStarted(task.id, status, ...args);
+    const restore = async (): Promise<void> => {
+      if (!settled) return;
+      try {
+        await this.deps.tasks.settle(
+          task.id,
+          {
+            status: task.status,
+            waiting: task.waiting ?? null,
+            holder: task.holder ?? null,
+            stoppedBy: task.stoppedBy ?? null,
+          },
+          ...args
+        );
+      } catch (error: unknown) {
+        if (!(error instanceof TaskTransitionError)) throw error;
+      }
+    };
     let continued: AgenticRunView | undefined;
     try {
       continued = await this.deps.runs.continueRun(
@@ -6496,6 +6706,7 @@ export class TaskFlowService extends Service {
         ...args
       );
     } catch (error: unknown) {
+      await restore();
       if (isBusyError(error)) return "none";
       const { log } = (await this.logCtx(args, "tellNow", true)).for(
         this.tellNow
@@ -6506,10 +6717,15 @@ export class TaskFlowService extends Service {
       });
       return "none";
     }
-    if (continued && continued.status !== "running") return "none";
-    if (!(await this.hasOpenQuestion(task.id, ...args))) {
-      await this.settleStarted(task.id, status, ...args);
+    if (continued && continued.status !== "running") {
+      await restore();
+      return "none";
     }
+    this.trackRun(
+      continued?.rootSessionId ?? task.sessionId ?? task.runId!,
+      task.id,
+      task.runId!
+    );
     return "delivered";
   }
 
@@ -6618,7 +6834,7 @@ export class TaskFlowService extends Service {
         taskId,
         {
           status,
-          holder: `flow-${randomUUID()}`,
+          holder: this.newHolder(),
           ...(status === "in_progress"
             ? { waiting: null, stoppedBy: null }
             : {}),
@@ -6712,6 +6928,7 @@ export class TaskFlowService extends Service {
         },
         ...args
       );
+      this.trackRun(task.sessionId ?? runId, task.id, runId);
     } catch (error: unknown) {
       const reason = error instanceof Error ? error.message : String(error);
       await this.deps.tasks.settle(
@@ -7406,6 +7623,16 @@ export class TaskFlowService extends Service {
       );
     }
     const message = `Merge task: ${task.title}`;
+    await this.deps.tasks.say(
+      {
+        taskId: task.id,
+        kind: "status",
+        author: "program",
+        text: "Merging the work into its base",
+        facts: { step: "merge", by: order.by },
+      },
+      ...args
+    );
     let result = await delivery.merge({
       path: receivingPath,
       into,
@@ -7639,6 +7866,1362 @@ export class TaskFlowService extends Service {
     );
   }
 
+  /**
+   * @description Continue the work that a stopped server left half done
+   * @summary Runs once at the start of the server, after `listen`: every open
+   * task is handled by the first rule that fits it, then the leads that were
+   * cut, the wakes that were due and the choosing pass. A task held by this
+   * start, or whose run is active, is left alone. A failure of one task is
+   * logged and the next goes on. Stops when the sessions are closing.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<void>} resolves when the recovery pass ended.
+   * @category Tasks
+   */
+  async recover(...args: MaybeContextualArg<any>): Promise<void> {
+    const { log } = (await this.logCtx(args, "recover", true)).for(this.recover);
+    if (this.deps.sessions.isClosing?.()) return;
+    log.info("Recovering the task flow after a start");
+    const tasks = await this.deps.tasks.list({}, ...args);
+    const open = tasks
+      .filter((task) => task.status !== "done" && task.status !== "cancelled")
+      .sort(
+        (left, right) =>
+          left.createdAt - right.createdAt || left.id.localeCompare(right.id)
+      );
+    for (const listed of open) {
+      if (this.deps.sessions.isClosing?.()) return;
+      try {
+        await this.enqueueTask(listed.id, () =>
+          runWithDeviceOrigin(false, () =>
+            this.recoverTask(listed.id, tasks, ...args)
+          )
+        );
+      } catch (error: unknown) {
+        log.warn("Could not recover a task after a start", {
+          taskId: listed.id,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
+    if (this.deps.sessions.isClosing?.()) return;
+    await this.recoverLeads(...args);
+    if (this.deps.sessions.isClosing?.()) return;
+    await this.recoverWakes(...args);
+    if (this.deps.sessions.isClosing?.()) return;
+    await this.recoverNext(...args);
+  }
+
+  /**
+   * @description Whether a conversation is watched for activity, putting a tool at work or done
+   * @summary Called by a provider that runs its own tools (a CLI), which answers
+   * a whole turn with no `tool/call` nor `tool/result`: each message and each
+   * tool it reports counts as activity and arms the stall timer again. Nothing
+   * happens for a conversation that is not watched.
+   * @param {string} sessionId - the conversation of the run, review or lead turn.
+   * @param {{ id: string; name: string; done?: true }} [tool] - the tool that began, or ended with `done`.
+   * @returns {void}
+   * @category Tasks
+   */
+  noteActivity(
+    sessionId: string,
+    tool?: { id: string; name: string; done?: true }
+  ): void {
+    const entry = this.activity.get(sessionId);
+    if (!entry) return;
+    const now = Date.now();
+    if (tool && typeof tool.id === "string") {
+      if (tool.done) entry.tools.delete(tool.id);
+      else if (!entry.tools.has(tool.id)) {
+        entry.tools.set(tool.id, {
+          name: typeof tool.name === "string" ? tool.name : "",
+          since: now,
+        });
+      }
+    }
+    entry.lastActivityAt = now;
+    entry.toolArms = 0;
+    entry.pieces = this.piecesOf(sessionId);
+    this.armTimer(sessionId, entry);
+  }
+
+  /**
+   * @description When a task last moved and whether its turn is on a reserve model
+   * @summary Read from the memory of the runs watched now, never stored.
+   * @param {string} taskId - the task.
+   * @returns {{ lastActivityAt?: number; reserve?: { provider: string; model: string } }} its last activity and reserve model, when known.
+   * @category Tasks
+   */
+  activityOf(taskId: string): {
+    lastActivityAt?: number;
+    reserve?: { provider: string; model: string };
+  } {
+    let lastActivityAt: number | undefined;
+    let reserve: { provider: string; model: string } | undefined;
+    for (const entry of this.activity.values()) {
+      if (entry.taskId !== taskId) continue;
+      if (lastActivityAt === undefined || entry.lastActivityAt > lastActivityAt) {
+        lastActivityAt = entry.lastActivityAt;
+        reserve = entry.reserve ? { ...entry.reserve } : undefined;
+      } else if (
+        entry.lastActivityAt === lastActivityAt &&
+        !reserve &&
+        entry.reserve
+      ) {
+        reserve = { ...entry.reserve };
+      }
+    }
+    return {
+      ...(lastActivityAt !== undefined ? { lastActivityAt } : {}),
+      ...(reserve ? { reserve } : {}),
+    };
+  }
+
+  /** The minutes of the stall setting, or 0 when the timer is off. */
+  private stallMinutes(): number {
+    const value = Number(this.flowSettings.stallMinutes);
+    return Number.isFinite(value) && value > 0 ? value : 0;
+  }
+
+  /** Pieces of text written so far by the running step of a conversation. */
+  private piecesOf(sessionId: string): number {
+    try {
+      const partial = this.deps.agents?.partialText?.(sessionId);
+      return typeof partial?.pieces === "number" ? partial.pieces : 0;
+    } catch {
+      return 0;
+    }
+  }
+
+  /** Watches one run of a task from now until its end. */
+  private trackRun(
+    sessionId: string | undefined,
+    taskId: string,
+    runId: string | undefined
+  ): void {
+    if (!sessionId || !runId) return;
+    const previous = this.activity.get(sessionId);
+    if (previous?.timer) clearTimeout(previous.timer);
+    const entry: ActivityEntry = {
+      taskId,
+      lastActivityAt: Date.now(),
+      pieces: this.piecesOf(sessionId),
+      timer: undefined,
+      tools: new Map(),
+      toolArms: 0,
+      lead: false,
+      runId,
+    };
+    this.activity.set(sessionId, entry);
+    this.armTimer(sessionId, entry);
+  }
+
+  /** Watches a turn of a lead conversation with an open main task. */
+  private async watchLeadTurn(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    if (this.activity.has(sessionId)) return;
+    const session = await this.sessionOf(sessionId, ...args);
+    if (!session?.orchestration) return;
+    const tasks = await this.deps.tasks.list({}, ...args);
+    const main = tasks.find(
+      (task) =>
+        !task.parentId &&
+        task.sessionId === sessionId &&
+        task.status !== "done" &&
+        task.status !== "cancelled"
+    );
+    if (!main || this.activity.has(sessionId)) return;
+    const entry: ActivityEntry = {
+      taskId: main.id,
+      lastActivityAt: Date.now(),
+      pieces: this.piecesOf(sessionId),
+      timer: undefined,
+      tools: new Map(),
+      toolArms: 0,
+      lead: true,
+    };
+    this.activity.set(sessionId, entry);
+    this.armTimer(sessionId, entry);
+  }
+
+  /** Stops watching a conversation and clears its timer. */
+  private endActivity(sessionId: string): void {
+    const entry = this.activity.get(sessionId);
+    if (!entry) return;
+    if (entry.timer) clearTimeout(entry.timer);
+    this.activity.delete(sessionId);
+  }
+
+  /** Clears every activity timer and the stall timers. */
+  private clearActivity(): void {
+    for (const entry of this.activity.values()) {
+      if (entry.timer) clearTimeout(entry.timer);
+    }
+    this.activity.clear();
+    for (const timer of this.stalledEndTimers.values()) clearTimeout(timer);
+    this.stalledEndTimers.clear();
+  }
+
+  /** Clears the one-minute timer that blocks a task whose stopped run did not end. */
+  private clearStalledTimer(runId: string): void {
+    const timer = this.stalledEndTimers.get(runId);
+    if (!timer) return;
+    clearTimeout(timer);
+    this.stalledEndTimers.delete(runId);
+  }
+
+  /** Arms the stall timer of one conversation again. */
+  private armTimer(sessionId: string, entry: ActivityEntry): void {
+    if (entry.timer) clearTimeout(entry.timer);
+    entry.timer = undefined;
+    const minutes = this.stallMinutes();
+    if (!(minutes > 0)) return;
+    const timer = setTimeout(() => {
+      entry.timer = undefined;
+      this.follow(
+        runWithDeviceOrigin(false, () =>
+          this.checkStall(sessionId, ...this.flowArgs)
+        )
+      );
+    }, minutes * 60_000);
+    timer.unref?.();
+    entry.timer = timer;
+  }
+
+  /** Handles one session event of a watched conversation as activity. */
+  private onActivityEvent(
+    sessionId: string,
+    type: string | undefined,
+    payload: Record<string, any>
+  ): void {
+    const entry = this.activity.get(sessionId);
+    if (!entry) return;
+    if (type === "turn/start") {
+      entry.reserve = undefined;
+      entry.tools.clear();
+    } else if (type === LLM_FALLBACK_EVENT_TYPE) {
+      const to = payload?.to as
+        | { provider?: unknown; model?: unknown }
+        | undefined;
+      if (
+        typeof to?.provider === "string" &&
+        typeof to?.model === "string"
+      ) {
+        entry.reserve = { provider: to.provider, model: to.model };
+      }
+    } else if (type === "tool/call") {
+      const call = payload?.call as
+        | { id?: unknown; name?: unknown }
+        | undefined;
+      if (typeof call?.id === "string") {
+        entry.tools.set(call.id, {
+          name: typeof call.name === "string" ? call.name : "",
+          since: Date.now(),
+        });
+      }
+    } else if (type === "tool/result") {
+      const id =
+        (payload?.call as { id?: unknown } | undefined)?.id ??
+        (payload?.result as { callId?: unknown } | undefined)?.callId;
+      if (typeof id === "string") entry.tools.delete(id);
+    }
+    if (entry.lead && type === "turn/end") {
+      this.endActivity(sessionId);
+      return;
+    }
+    entry.lastActivityAt = Date.now();
+    entry.toolArms = 0;
+    entry.pieces = this.piecesOf(sessionId);
+    this.armTimer(sessionId, entry);
+  }
+
+  /** The stall timer of one conversation fired. */
+  private async checkStall(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const entry = this.activity.get(sessionId);
+    if (!entry) return;
+    const pieces = this.piecesOf(sessionId);
+    if (pieces !== entry.pieces) {
+      entry.pieces = pieces;
+      entry.lastActivityAt = Date.now();
+      entry.toolArms = 0;
+      this.armTimer(sessionId, entry);
+      return;
+    }
+    const answerable = this.deps.interactions?.answerable?.(sessionId) ?? [];
+    if (answerable.length > 0) {
+      entry.toolArms = 0;
+      this.armTimer(sessionId, entry);
+      return;
+    }
+    if (entry.tools.size > 0 && entry.toolArms < 3) {
+      entry.toolArms += 1;
+      this.armTimer(sessionId, entry);
+      return;
+    }
+    await this.stall(sessionId, entry, ...args);
+  }
+
+  /** Stops a watch with no activity and arranges what follows. */
+  private async stall(
+    sessionId: string,
+    entry: ActivityEntry,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const minutes = this.stallMinutes();
+    if (entry.lead) {
+      this.endActivity(sessionId);
+      this.deps.sessions.cancelRunningTurns?.(sessionId, "no activity");
+      await this.serial(this.wakeQueues, sessionId, () =>
+        runWithDeviceOrigin(false, () =>
+          this.continueLeadAfterStall(sessionId, minutes, ...args)
+        )
+      );
+      return;
+    }
+    const runId = entry.runId;
+    if (!runId) {
+      this.endActivity(sessionId);
+      return;
+    }
+    this.stalled.set(runId, { minutes, taskId: entry.taskId });
+    this.endActivity(sessionId);
+    try {
+      await this.deps.runs.cancel(runId, "no activity", ...args);
+    } catch (error: unknown) {
+      this.stalled.delete(runId);
+      const { log } = (await this.logCtx(args, "stall", true)).for(this.stall);
+      log.warn("Could not stop a run with no activity", {
+        runId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return;
+    }
+    if (!this.stalled.has(runId)) return;
+    const timer = setTimeout(() => {
+      this.stalledEndTimers.delete(runId);
+      this.follow(
+        runWithDeviceOrigin(false, () =>
+          this.blockStalledRun(runId, ...this.flowArgs)
+        )
+      );
+    }, 60_000);
+    timer.unref?.();
+    this.stalledEndTimers.set(runId, timer);
+  }
+
+  /** Blocks a task whose run stopped for no activity did not end after one minute. */
+  private async blockStalledRun(
+    runId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const stalled = this.stalled.get(runId);
+    if (!stalled) return;
+    this.stalled.delete(runId);
+    const task = await this.deps.tasks
+      .get(stalled.taskId, ...args)
+      .catch(() => undefined);
+    if (!task || task.status === "done" || task.status === "cancelled") return;
+    try {
+      await this.deps.tasks.settle(
+        task.id,
+        {
+          status: "blocked",
+          holder: null,
+          waiting: {
+            on: "person",
+            who: "person",
+            why: "The run did not stop",
+          },
+        },
+        ...args
+      );
+    } catch (error: unknown) {
+      if (!(error instanceof TaskTransitionError)) throw error;
+    }
+  }
+
+  /** Lets a lead whose turn stalled go on once, and the second time waits for the person. */
+  private async continueLeadAfterStall(
+    sessionId: string,
+    minutes: number,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const tasks = await this.deps.tasks.list({}, ...args);
+    const main = tasks.find(
+      (task) =>
+        !task.parentId &&
+        task.sessionId === sessionId &&
+        task.status !== "done" &&
+        task.status !== "cancelled"
+    );
+    if (!main) return;
+    const history = await this.historyOf(sessionId, ...args);
+    const last = lastTurnStart(history);
+    const events = history.slice(last ? last.index + 1 : history.length);
+    const cut = await this.cutInfo(main, sessionId, history, events, ...args);
+    if (cut.twice) {
+      await this.blockLead(
+        main,
+        `The lead did not answer for ${minutes} minutes`,
+        ...args
+      );
+      return;
+    }
+    const outcome = await startLeadTurn(
+      this.deps,
+      sessionId,
+      cut.text,
+      cut.id,
+      { kind: "task", taskId: main.id },
+      {
+        inputGuard: async () => {
+          const current = await this.deps.tasks
+            .get(main.id, ...args)
+            .catch(() => undefined);
+          return Boolean(
+            current &&
+              current.status !== "done" &&
+              current.status !== "cancelled"
+          );
+        },
+      },
+      ...args
+    );
+    if (outcome.status === "failed") {
+      const reason =
+        outcome.error instanceof Error
+          ? outcome.error.message
+          : String(outcome.error);
+      await this.blockLead(
+        main,
+        `The lead could not start: ${reason}`,
+        ...args
+      );
+    }
+  }
+
+  /** Reads the thread of a task, empty when none. */
+  private async threadOf(
+    taskId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskMessageView[]> {
+    return this.deps.tasks.wholeThread(taskId, ...args).catch(() => []);
+  }
+
+  /** Frees the holder of a task, if any. */
+  private async freeHolder(
+    task: TaskView,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    if (!task.holder) return;
+    try {
+      await this.deps.tasks.settle(task.id, { holder: null }, ...args);
+    } catch (error: unknown) {
+      if (!(error instanceof TaskTransitionError)) throw error;
+    }
+  }
+
+  /** Whether a task is at work now: held, with an active run, or a lead with a running turn. */
+  private async taskWorking(
+    task: TaskView,
+    ...args: MaybeContextualArg<any>
+  ): Promise<boolean> {
+    if (task.holder) return true;
+    if (task.runId && (await this.runActive(task, ...args))) return true;
+    if (
+      !task.runId &&
+      task.sessionId &&
+      (await this.isLeadMain(task, ...args)) &&
+      this.deps.sessions.isTurnRunning?.(task.sessionId)
+    ) {
+      return true;
+    }
+    return false;
+  }
+
+  /** Whether a run was cut by a server stop: interrupted, or cancelled with no end in its log. */
+  private runWasCut(
+    view: AgenticRunView,
+    history: readonly SessionEvent[]
+  ): boolean {
+    if (view.status === "interrupted") return true;
+    if (view.status !== "cancelled") return false;
+    const events = eventsAfterLastRunStart(history);
+    return !events.some(
+      (event) =>
+        event.type === "turn/end" || event.type === AGENTIC_CANCEL_EVENT
+    );
+  }
+
+  /** Whether the last turn of a conversation began and never ended. */
+  private turnWasCut(history: readonly SessionEvent[]): boolean {
+    const last = lastTurnStart(history);
+    if (!last) return false;
+    return !history
+      .slice(last.index + 1)
+      .some((event) => event.type === "turn/end");
+  }
+
+  /**
+   * The id, text and row of one cut of a conversation: the last `turn/start`
+   * fixes the end; what the agent never received goes before the cut sentence.
+   */
+  private async cutInfo(
+    task: TaskView | undefined,
+    conversationId: string,
+    history: readonly SessionEvent[],
+    events: readonly SessionEvent[],
+    ...args: MaybeContextualArg<any>
+  ): Promise<{
+    id: string;
+    rowId: string;
+    seq: number;
+    twice: boolean;
+    text: string;
+  }> {
+    const last = lastTurnStart(history);
+    const seq = last?.seq ?? 0;
+    const twice = Boolean(last?.inputId?.startsWith("task-cut-"));
+    let prefix: string | undefined;
+    if (!events.some((event) => event.type === "user/message")) {
+      const anyUser = history.some((event) => event.type === "user/message");
+      if (!anyUser && task) {
+        try {
+          prefix = await this.promptOf(task, ...args);
+        } catch {
+          prefix = undefined;
+        }
+      } else if (task) {
+        const thread = await this.threadOf(task.id, ...args);
+        const lastReport = thread.map((row) => row.kind).lastIndexOf("report");
+        const rows = thread
+          .slice(lastReport + 1)
+          .filter(
+            (row) =>
+              row.kind === "verdict" ||
+              (row.kind === "check" && row.facts?.result !== "pass") ||
+              row.kind === "answer"
+          );
+        const joined = rows.map((row) => row.text).join("\n\n");
+        prefix = joined || undefined;
+      }
+    }
+    return {
+      id: cutMessageId(conversationId, seq),
+      rowId: cutRowId(conversationId, seq),
+      seq,
+      twice,
+      text: cutText(prefix),
+    };
+  }
+
+  /** The first rule that fits one open task after a start. */
+  private async recoverTask(
+    taskId: string,
+    all: readonly TaskView[],
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const task = await this.deps.tasks.get(taskId, ...args);
+    if (task.status === "done" || task.status === "cancelled") return;
+    if (task.holder && this.givenHolders.has(task.holder)) return;
+    if (task.runId && (await this.runActive(task, ...args))) return;
+    if (
+      task.holder &&
+      task.holder !== task.runId &&
+      (await this.runActive({ runId: task.holder }, ...args))
+    ) {
+      return;
+    }
+    if (
+      !task.runId &&
+      task.sessionId &&
+      this.deps.sessions.isTurnRunning?.(task.sessionId)
+    ) {
+      return;
+    }
+    // Rule 0: stopped by a person or an agent, or a team that is gone.
+    if (task.stoppedBy === "person") {
+      await this.freeHolder(task, ...args);
+      return;
+    }
+    if (task.stoppedBy === "agent") {
+      await this.freeHolder(task, ...args);
+      const waiting = await this.waitingMessages(task, ...args);
+      if (waiting.length > 0) {
+        const last = waiting[waiting.length - 1];
+        await this.tellNow(
+          task.id,
+          waiting.map((row) => row.text).join("\n\n"),
+          `task-message-${last.id}`,
+          { by: task.waiting?.who ?? "agent" },
+          ...args
+        );
+      }
+      return;
+    }
+    let rules: TeamRules | undefined;
+    if (task.teamId && this.deps.hierarchies) {
+      rules = await this.rulesFor(task, ...args);
+      if (!rules) {
+        await this.lostTeam(task.id, ...args);
+        return;
+      }
+    }
+    // Rule 1: the task above it was cancelled.
+    if (task.parentId) {
+      const parent =
+        all.find((entry) => entry.id === task.parentId) ??
+        (await this.deps.tasks
+          .get(task.parentId, ...args)
+          .catch(() => undefined));
+      if (parent?.status === "cancelled") {
+        await this.cancelNow(
+          task.id,
+          { by: "program", reason: "The task above was cancelled" },
+          { silent: true },
+          ...args
+        );
+        return;
+      }
+    }
+    // Rule 2: a workflow, or a run of before slice 3.
+    if (task.workflowId) return;
+    let view: AgenticRunView | undefined;
+    if (task.runId) {
+      try {
+        view = await this.deps.runs.get(task.runId, ...args);
+      } catch {
+        view = undefined;
+      }
+      if (view && !view.taskId) return;
+    }
+    // Rule 3: the conversation of the run is gone.
+    if (task.runId && typeof this.deps.sessions.getSession === "function") {
+      const conversation = await this.sessionOf(task.runId, ...args);
+      if (!conversation) {
+        try {
+          await this.deps.tasks.settle(
+            task.id,
+            {
+              status: "blocked",
+              runId: null,
+              sessionId: null,
+              holder: null,
+              waiting: {
+                on: "person",
+                who: "person",
+                why: "The conversation of this task is gone",
+              },
+            },
+            ...args
+          );
+        } catch (error: unknown) {
+          if (!(error instanceof TaskTransitionError)) throw error;
+        }
+        return;
+      }
+    }
+    const thread = await this.threadOf(task.id, ...args);
+    const lastReport = thread.map((row) => row.kind).lastIndexOf("report");
+    // Rule 4: the merge was cut, or refused before the stop.
+    if (task.status === "in_review") {
+      let mergeIndex = -1;
+      for (let index = thread.length - 1; index >= 0; index -= 1) {
+        const row = thread[index];
+        if (row.kind === "status" && row.facts?.step === "merge") {
+          mergeIndex = index;
+          break;
+        }
+      }
+      if (mergeIndex > lastReport) {
+        const row = thread[mergeIndex];
+        const merged =
+          this.delivery && task.worktree
+            ? await this.delivery.merged(task.worktree)
+            : false;
+        if (merged) {
+          await this.finishMerged(task, row, ...args);
+          return;
+        }
+        if (row.facts?.by === "person") {
+          await this.freeHolder(task, ...args);
+          return;
+        }
+        await this.approveNow(task.id, { by: "program" }, ...args);
+        return;
+      }
+    }
+    // Rule 5: an open question that waits.
+    if (task.status === "in_review" && task.waiting?.messageId) {
+      const row = thread.find((entry) => entry.id === task.waiting!.messageId);
+      if (
+        row &&
+        row.kind === "question" &&
+        row.question &&
+        row.question.answer === undefined
+      ) {
+        await this.freeHolder(task, ...args);
+        await this.armFollow(...args);
+        const to = row.question.to;
+        if (to && to !== "person" && to !== "program") {
+          await this.recoverQuestion(task, row, all, rules, ...args);
+        }
+        return;
+      }
+    }
+    // Rule 6: an answer that was stored and not told.
+    const answers = thread.filter((row) => row.kind === "answer");
+    if (answers.length > 0) {
+      const answer = answers[answers.length - 1];
+      const conversation = task.sessionId ?? task.runId;
+      if (conversation) {
+        const history = await this.historyOf(conversation, ...args);
+        const stored = history.some(
+          (event) =>
+            event.type === "user/message" &&
+            event.payload?.id === `task-message-${answer.id}`
+        );
+        if (!stored) {
+          const question = answer.facts?.question
+            ? thread.find((row) => row.id === answer.facts!.question)
+            : undefined;
+          await this.freeHolder(task, ...args);
+          const value = question?.question?.answer ?? answer.text;
+          const leadMain =
+            !task.runId && task.sessionId
+              ? await this.isLeadMain(task, ...args)
+              : false;
+          await this.tellNow(
+            task.id,
+            `Answer to your question "${question?.text ?? ""}": ${value}`,
+            `task-message-${answer.id}`,
+            {
+              status: "in_progress",
+              by: answer.author,
+              ...(leadMain ? { plain: true as const } : {}),
+            },
+            ...args
+          );
+          return;
+        }
+      }
+    }
+    // Rule 7: a review that waits.
+    if (task.status === "in_review" && task.waiting?.on === "reviewer") {
+      const holder = task.holder;
+      let review: AgenticRunView | undefined;
+      if (holder) {
+        try {
+          review = await this.deps.runs.get(holder, ...args);
+        } catch {
+          review = undefined;
+        }
+      }
+      if (!holder || !review) return;
+      const reviewer = task.waiting.who ?? review.rootAgentId;
+      const rowId = `verdict-${review.runId}-${review.turn}`;
+      const row = thread.find((entry) => entry.id === rowId);
+      if (row) {
+        const verdict = row.facts?.verdict;
+        if (verdict === "approve") {
+          await this.reviewed(task, rules, true, {}, ...args);
+          return;
+        }
+        if (verdict === "changes") {
+          const changes = thread.filter(
+            (entry) =>
+              entry.kind === "verdict" && entry.facts?.verdict === "changes"
+          ).length;
+          const conversation = task.sessionId ?? review.runId;
+          const history = await this.historyOf(conversation, ...args);
+          const told = history.some(
+            (event) =>
+              event.type === "user/message" &&
+              event.payload?.id === `task-message-${row.id}`
+          );
+          if ((task.rounds ?? 0) < changes) {
+            try {
+              await this.deps.tasks.settle(
+                task.id,
+                { rounds: changes },
+                ...args
+              );
+            } catch (error: unknown) {
+              if (!(error instanceof TaskTransitionError)) throw error;
+            }
+          }
+          if (told) {
+            await this.settleStarted(task.id, "in_progress", ...args);
+            return;
+          }
+          const parsed = readVerdict(row.text);
+          await this.reviewChanges(
+            task,
+            rules,
+            parsed.verdict === "changes" ? parsed.reason : "",
+            row.text,
+            row,
+            changes,
+            ...args
+          );
+          return;
+        }
+        if (verdict === "failed") {
+          let streak = 0;
+          for (let index = thread.length - 1; index >= 0; index -= 1) {
+            const entry = thread[index];
+            if (entry.kind !== "verdict") continue;
+            if (entry.facts?.verdict === "failed") streak += 1;
+            else break;
+          }
+          if (streak >= MAX_FAILURES) {
+            try {
+              await this.deps.tasks.settle(
+                task.id,
+                {
+                  status: "in_review",
+                  holder: null,
+                  waiting: {
+                    on: "person",
+                    who: "person",
+                    why: `The review failed ${MAX_FAILURES} times`,
+                  },
+                },
+                ...args
+              );
+            } catch (error: unknown) {
+              if (!(error instanceof TaskTransitionError)) throw error;
+            }
+            return;
+          }
+          if (!rules) return;
+          const fresh = await this.deps.tasks.get(task.id, ...args);
+          const info = await this.reviewInfo(fresh, ...args);
+          await this.startReview(fresh, rules, reviewer, info, {}, ...args);
+          return;
+        }
+      }
+      const history = await this.historyOf(review.runId, ...args);
+      if (this.runWasCut(review, history)) {
+        if (!rules) return;
+        const fresh = await this.deps.tasks.get(task.id, ...args);
+        const info = await this.reviewInfo(fresh, ...args);
+        await this.startReview(fresh, rules, reviewer, info, {}, ...args);
+        return;
+      }
+      if (review.status === "running") return;
+      await this.finishReview(review, ...args);
+      return;
+    }
+    // Rule 8: the program was setting up or running the checks.
+    if (task.waiting?.who === "program") {
+      await this.freeHolder(task, ...args);
+      const leadMain =
+        !task.runId && task.sessionId
+          ? await this.isLeadMain(task, ...args)
+          : false;
+      let reportFound = false;
+      let reportText: string | undefined;
+      if (task.runId) {
+        const history = await this.historyOf(task.runId, ...args);
+        const boundary = lastRunBoundaryTs(history);
+        const report = [...thread]
+          .reverse()
+          .find(
+            (entry) =>
+              entry.kind === "report" &&
+              (boundary === undefined || entry.createdAt >= boundary)
+          );
+        if (report) {
+          reportFound = true;
+          reportText = report.text;
+        }
+      }
+      if (leadMain) {
+        const report = [...thread]
+          .reverse()
+          .find((entry) => entry.kind === "report");
+        reportFound = true;
+        reportText = report?.text ?? "";
+      }
+      if (reportFound) {
+        await this.finished(task, reportText ?? "", {}, ...args);
+        return;
+      }
+      await this.startNow(task.id, { by: "program" }, ...args);
+      return;
+    }
+    // Rule 9: the folder of the task above is being used.
+    if (
+      task.status === "in_review" &&
+      task.waiting?.on === "folder" &&
+      task.waiting.who &&
+      task.waiting.who !== "person" &&
+      task.waiting.who !== "program"
+    ) {
+      const parent =
+        all.find((entry) => entry.id === task.waiting!.who) ??
+        (await this.deps.tasks
+          .get(task.waiting.who, ...args)
+          .catch(() => undefined));
+      const working = parent
+        ? await this.taskWorking(parent, ...args)
+        : false;
+      if (!working) {
+        await this.approveNow(task.id, { by: "program" }, ...args);
+      }
+      return;
+    }
+    // A task that waits for a person, an agent or a checks file is left alone.
+    if (
+      task.waiting?.on === "person" ||
+      task.waiting?.on === "agent" ||
+      (task.waiting?.on === "checks" && task.waiting?.who === "person")
+    ) {
+      return;
+    }
+    // Rule 10: the run was cut while the task was at work.
+    if (view && (task.status === "in_progress" || Boolean(task.holder))) {
+      const history = await this.historyOf(task.runId!, ...args);
+      if (this.runWasCut(view, history)) {
+        const cut = await this.cutInfo(
+          task,
+          task.runId!,
+          history,
+          eventsAfterLastRunStart(history),
+          ...args
+        );
+        await this.deps.tasks.say(
+          {
+            id: cut.rowId,
+            taskId: task.id,
+            kind: "status",
+            author: "program",
+            text: "The server stopped while the agent worked",
+            facts: { cut: true },
+          },
+          ...args
+        );
+        if (cut.twice) {
+          try {
+            await this.deps.tasks.settle(
+              task.id,
+              {
+                status: "blocked",
+                holder: null,
+                waiting: {
+                  on: "person",
+                  who: "person",
+                  why: "Stopped twice by a restart",
+                },
+              },
+              ...args
+            );
+          } catch (error: unknown) {
+            if (!(error instanceof TaskTransitionError)) throw error;
+          }
+          return;
+        }
+        try {
+          await this.deps.tasks.settle(
+            task.id,
+            {
+              status: "in_progress",
+              holder: null,
+              waiting: null,
+              stoppedBy: null,
+            },
+            ...args
+          );
+        } catch (error: unknown) {
+          if (!(error instanceof TaskTransitionError)) throw error;
+        }
+        const continued = await this.deps.runs.continueRun(
+          task.runId!,
+          {
+            prompt: cut.text,
+            messageId: cut.id,
+            source: { kind: "task", taskId: task.id },
+          },
+          ...args
+        );
+        this.trackRun(
+          continued?.rootSessionId ?? task.sessionId ?? task.runId!,
+          task.id,
+          task.runId!
+        );
+        return;
+      }
+    }
+    // Rule 11: the server stopped between taking the task and storing its run.
+    if (task.holder && !this.givenHolders.has(task.holder) && !view) {
+      let fresh = await this.deps.tasks.get(task.id, ...args);
+      try {
+        fresh = await this.deps.tasks.settle(
+          task.id,
+          {
+            holder: null,
+            runId: null,
+            sessionId: null,
+            ...(fresh.status === "in_progress"
+              ? { status: "todo" as TaskStatus }
+              : {}),
+          },
+          ...args
+        );
+      } catch (error: unknown) {
+        if (!(error instanceof TaskTransitionError)) throw error;
+      }
+      if (
+        ["todo", "backlog", "blocked", "in_review"].includes(fresh.status)
+      ) {
+        await this.startNow(task.id, { by: "program" }, ...args);
+      }
+      return;
+    }
+    // Rule 12: the run ended and its report is stored.
+    if (task.status === "in_progress" && task.runId && view) {
+      const rowId = `report-${task.runId}-${view.turn}`;
+      if (!thread.some((row) => row.id === rowId)) {
+        await this.ended(view, ...args);
+        return;
+      }
+      const descendants = descendantsOf(all, task.id);
+      const open = descendants.some(
+        (entry) => entry.status !== "done" && entry.status !== "cancelled"
+      );
+      const due = descendants.some((entry) => entry.notice === "due");
+      if (!open && !due) {
+        await this.afterReport(task, view, false, ...args);
+        return;
+      }
+      if (task.holder) await this.freeHolder(task, ...args);
+    }
+  }
+
+  /** Continues an open question whose message may not have reached its agent. */
+  private async recoverQuestion(
+    task: TaskView,
+    row: TaskMessageView,
+    all: readonly TaskView[],
+    rules: TeamRules | undefined,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const to = row.question?.to;
+    if (!to) return;
+    const root = this.mainRootOf(all, task);
+    const askedId = `${row.id}-asked`;
+    const isAsked = (history: readonly SessionEvent[]): boolean =>
+      history.some(
+        (event) =>
+          event.type === "user/message" && event.payload?.id === askedId
+      );
+    const redirect = async (): Promise<void> => {
+      await this.redirectQuestionTo(
+        task,
+        row,
+        "person",
+        "The agent did not answer: the question goes to the person",
+        ...args
+      );
+    };
+    if (rules && to === rules.leadAgentId && root.sessionId) {
+      if (this.deps.sessions.isTurnRunning?.(root.sessionId)) return;
+      const history = await this.historyOf(root.sessionId, ...args);
+      if (!isAsked(history)) {
+        await this.deliverQuestionToLead(
+          task,
+          row,
+          root.sessionId,
+          to,
+          ...args
+        );
+        return;
+      }
+      if (!this.turnWasCut(history)) await redirect();
+      return;
+    }
+    const targetTask = all.find(
+      (entry) =>
+        entry.id !== task.id &&
+        entry.agentProfileId === to &&
+        entry.status === "in_progress" &&
+        Boolean(entry.runId) &&
+        this.mainRootOf(all, entry).id === root.id
+    );
+    if (!targetTask) return;
+    if (await this.runActive(targetTask, ...args)) return;
+    const targetSession = targetTask.sessionId ?? targetTask.runId;
+    const history = targetSession
+      ? await this.historyOf(targetSession, ...args)
+      : [];
+    if (!isAsked(history)) {
+      await this.enqueueTask(targetTask.id, () =>
+        this.tellNow(
+          targetTask.id,
+          questionMessageText(task.title, row),
+          askedId,
+          { status: "in_progress", by: "program" },
+          ...args
+        )
+      );
+      return;
+    }
+    let view: AgenticRunView | undefined;
+    if (targetTask.runId) {
+      try {
+        view = await this.deps.runs.get(targetTask.runId, ...args);
+      } catch {
+        view = undefined;
+      }
+    }
+    const cut = view ? this.runWasCut(view, history) : false;
+    if (!cut) await redirect();
+  }
+
+  /** Goes on from after a merge that happened before the stop. */
+  private async finishMerged(
+    task: TaskView,
+    mergeRow: TaskMessageView,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const delivery = this.delivery;
+    const worktree = task.worktree;
+    if (!delivery || !worktree) return;
+    const by = typeof mergeRow.facts?.by === "string" ? mergeRow.facts.by : "program";
+    await this.deps.tasks.say(
+      {
+        id: `merge-${worktree.branch}`,
+        taskId: task.id,
+        kind: "merge",
+        author: "program",
+        text: `Merged into ${worktree.base}`,
+        facts: {},
+      },
+      ...args
+    );
+    const closed = await delivery.close(
+      worktree,
+      task.workspaceId ?? worktree.workspaceId
+    );
+    if (!closed.removed) {
+      await this.warningRow(
+        task.id,
+        `The folder of this task is kept at ${worktree.path}: ${
+          closed.warning ?? "it holds work that is not committed"
+        }`,
+        ...args
+      );
+    }
+    await this.finishApproval(task, { by }, ...args);
+    await this.next(...args);
+  }
+
+  /** The leads cut by the stop, oldest conversation first. */
+  private async recoverLeads(
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    if (typeof this.deps.sessions.listSessions !== "function") return;
+    const { log } = (await this.logCtx(args, "recoverLeads", true)).for(
+      this.recoverLeads
+    );
+    const sessions = await this.deps.sessions.listSessions(...args);
+    const tasks = await this.deps.tasks.list({}, ...args);
+    for (const session of sessions) {
+      if (this.deps.sessions.isClosing?.()) return;
+      if (!session.orchestration) continue;
+      const main = tasks.find(
+        (task) =>
+          !task.parentId &&
+          task.sessionId === session.sessionId &&
+          task.status !== "done" &&
+          task.status !== "cancelled"
+      );
+      if (!main && this.deps.workspace) {
+        let archived: boolean;
+        try {
+          archived = await this.deps.workspace.isSessionArchived(
+            session.sessionId,
+            ...args
+          );
+        } catch {
+          archived = false;
+        }
+        if (archived) continue;
+      }
+      try {
+        await this.recoverLead(session.sessionId, main, ...args);
+      } catch (error: unknown) {
+        log.warn("Could not recover a lead conversation after a start", {
+          sessionId: session.sessionId,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
+  }
+
+  /** Lets a lead conversation whose last turn was cut go on. */
+  private async recoverLead(
+    sessionId: string,
+    main: TaskView | undefined,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    if (this.deps.sessions.isTurnRunning?.(sessionId)) return;
+    const history = await this.historyOf(sessionId, ...args);
+    const last = lastTurnStart(history);
+    if (!last) return;
+    const events = history.slice(last.index + 1);
+    if (events.some((event) => event.type === "turn/end")) return;
+    if (!main) return;
+    const cut = await this.cutInfo(main, sessionId, history, events, ...args);
+    await this.deps.tasks.say(
+      {
+        id: cut.rowId,
+        taskId: main.id,
+        kind: "status",
+        author: "program",
+        text: "The server stopped while the lead worked",
+        facts: { cut: true },
+      },
+      ...args
+    );
+    if (cut.twice) {
+      try {
+        await this.deps.tasks.settle(
+          main.id,
+          {
+            status: "blocked",
+            holder: null,
+            waiting: {
+              on: "person",
+              who: "person",
+              why: "Stopped twice by a restart",
+            },
+          },
+          ...args
+        );
+      } catch (error: unknown) {
+        if (!(error instanceof TaskTransitionError)) throw error;
+      }
+      return;
+    }
+    await this.serial(this.wakeQueues, sessionId, () =>
+      runWithDeviceOrigin(false, async () => {
+        const fresh = await this.deps.tasks
+          .get(main.id, ...args)
+          .catch(() => undefined);
+        if (!fresh || fresh.status === "done" || fresh.status === "cancelled") {
+          return;
+        }
+        const outcome = await startLeadTurn(
+          this.deps,
+          sessionId,
+          cut.text,
+          cut.id,
+          { kind: "task", taskId: main.id },
+          {
+            inputGuard: async () => {
+              const current = await this.deps.tasks
+                .get(main.id, ...args)
+                .catch(() => undefined);
+              return Boolean(
+                current &&
+                  current.status !== "done" &&
+                  current.status !== "cancelled"
+              );
+            },
+          },
+          ...args
+        );
+        if (outcome.status === "failed") {
+          const reason =
+            outcome.error instanceof Error
+              ? outcome.error.message
+              : String(outcome.error);
+          await this.blockLead(
+            fresh,
+            `The lead could not start: ${reason}`,
+            ...args
+          );
+        }
+      })
+    );
+  }
+
+  /** Delivers the wakes that were due, and ends the lead main tasks that rest. */
+  private async recoverWakes(
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const { log } = (await this.logCtx(args, "recoverWakes", true)).for(
+      this.recoverWakes
+    );
+    const tasks = await this.deps.tasks.list({}, ...args);
+    const requesters = new Set<string>();
+    for (const task of tasks) {
+      if (task.notice === "due" && task.requesterSessionId) {
+        requesters.add(task.requesterSessionId);
+      }
+    }
+    for (const requester of requesters) {
+      if (this.deps.sessions.isClosing?.()) return;
+      try {
+        await this.wake(requester, ...args);
+      } catch (error: unknown) {
+        log.warn("Could not deliver a wake after a start", {
+          requester,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
+    if (typeof this.deps.sessions.listSessions !== "function") return;
+    const sessions = await this.deps.sessions.listSessions(...args);
+    for (const session of sessions) {
+      if (this.deps.sessions.isClosing?.()) return;
+      if (!session.orchestration) continue;
+      if (this.deps.sessions.isTurnRunning?.(session.sessionId)) continue;
+      if (this.activity.get(session.sessionId)?.lead) continue;
+      const fresh = await this.deps.tasks.list({}, ...args);
+      const above = fresh.find(
+        (task) =>
+          !task.parentId &&
+          task.sessionId === session.sessionId &&
+          task.status !== "done" &&
+          task.status !== "cancelled"
+      );
+      try {
+        await this.finishMainIfEnded(session.sessionId, above, fresh, ...args);
+      } catch (error: unknown) {
+        log.warn("Could not end the main task of a resting lead", {
+          sessionId: session.sessionId,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
+  }
+
+  /** Runs the choosing pass for each requester, and once for tasks with none. */
+  private async recoverNext(
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const tasks = await this.deps.tasks.list({}, ...args);
+    const requesters = new Set<string>();
+    let none = false;
+    for (const task of tasks) {
+      if (task.status === "done" || task.status === "cancelled") continue;
+      if (task.requesterSessionId) requesters.add(task.requesterSessionId);
+      else none = true;
+    }
+    const passes = requesters.size + (none ? 1 : 0);
+    for (let index = 0; index < passes; index += 1) {
+      if (this.deps.sessions.isClosing?.()) return;
+      await this.next(...args);
+    }
+  }
+
   private async next(...args: MaybeContextualArg<any>): Promise<void> {
     return runWithDeviceOrigin(false, () => this.nextPass(...args));
   }
@@ -7800,7 +9383,7 @@ export class TaskFlowService extends Service {
         if (usesFolder && busyFolders.has(this.folderKey(task))) continue;
         const folderWait = waitsForFolderTask(task);
         const from: TaskStatus[] = folderWait ? [task.status] : ["todo"];
-        const holder = `flow-${randomUUID()}`;
+        const holder = this.newHolder();
         try {
           await this.deps.tasks.claim(task.id, { holder, from }, ...args);
         } catch (error: unknown) {
@@ -7826,4 +9409,38 @@ export class TaskFlowService extends Service {
       );
     }
   }
+}
+
+/** Events of a run conversation after its last `agentic/run-start` or `agentic/run-continue`. */
+function eventsAfterLastRunStart(
+  history: readonly SessionEvent[]
+): SessionEvent[] {
+  let boundary = -1;
+  for (let index = history.length - 1; index >= 0; index -= 1) {
+    const type = history[index].type;
+    if (
+      type === AGENTIC_RUN_START_EVENT ||
+      type === AGENTIC_RUN_CONTINUE_EVENT
+    ) {
+      boundary = index;
+      break;
+    }
+  }
+  return history.slice(boundary + 1);
+}
+
+/** Time of the last `agentic/run-start` or `agentic/run-continue` of a conversation. */
+function lastRunBoundaryTs(
+  history: readonly SessionEvent[]
+): number | undefined {
+  for (let index = history.length - 1; index >= 0; index -= 1) {
+    const event = history[index];
+    if (
+      event.type === AGENTIC_RUN_START_EVENT ||
+      event.type === AGENTIC_RUN_CONTINUE_EVENT
+    ) {
+      return event.ts;
+    }
+  }
+  return undefined;
 }

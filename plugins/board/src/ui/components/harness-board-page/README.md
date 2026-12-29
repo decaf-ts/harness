@@ -263,6 +263,12 @@ selectors of the story plays and the demo page spec.
   2026-12-16). The spec asserts the exclusivity through `expectToneExclusive`. `priority`,
   The dead pill and action slots were removed when the drawer took the kit buttons; the route
   chip keeps its colour only through `routeTone`.
+- **Card meta and reserve.** A card whose task carries `lastActivityAt` shows the
+  last activity (`harness.board.card.activity`) in place of "updated"; with
+  `attempts` above 0 of a task not ended it adds `harness.board.card.attempt`
+  (`n = attempts + 1`, at most 3); with `reserve` it shows the reserve model badge
+  (`board-card-reserve`, `harness.board.card.reserve`) before the cost. None of the
+  three is stored: the server fills them from memory.
 - **Palette only.** No off-palette hex and no `color-mix` literal; every colour class
   carries its `dark:` counterpart in `theme.ts`. Fill-based primary buttons keep
   `text-white` in light and `dark:text-gray-950` in dark, because the dark primary token is

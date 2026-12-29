@@ -30,7 +30,10 @@ export async function withApprovalWaiting(task: TaskView): Promise<TaskView> {
       waiting = false;
     }
   }
-  if (!task.stoppedBy) return { ...task, approvalWaiting: waiting };
+  if (!task.stoppedBy) {
+    const activity = activityOf(task.id);
+    return { ...task, approvalWaiting: waiting, ...activity };
+  }
   let held = 0;
   try {
     held = await Service.get<TaskFlowService>("harness-task-flow").heldOf(
@@ -39,5 +42,19 @@ export async function withApprovalWaiting(task: TaskView): Promise<TaskView> {
   } catch {
     // A flow that is off leaves nothing held.
   }
-  return { ...task, approvalWaiting: waiting, held };
+  return { ...task, approvalWaiting: waiting, held, ...activityOf(task.id) };
+}
+
+/** The activity memory of the task flow, empty when the flow is off. */
+function activityOf(taskId: string): {
+  lastActivityAt?: number;
+  reserve?: { provider: string; model: string };
+} {
+  try {
+    return Service.get<TaskFlowService>("harness-task-flow").activityOf(
+      taskId
+    );
+  } catch {
+    return {};
+  }
 }

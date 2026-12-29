@@ -1854,7 +1854,10 @@
       "card": {
         "running": "running",
         "updated": "updated",
-        "subtasks": "subtasks"
+        "subtasks": "subtasks",
+        "activity": "Last activity {time}",
+        "attempt": "Try {n} of 3",
+        "reserve": "Reserve model: {model}"
       },
       "time": {
         "now": "just now",

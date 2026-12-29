@@ -797,10 +797,41 @@ export class HarnessBoardPage implements IDecafComponent {
   }
 
   cardMeta(task: TaskView): string {
-    const updated = `${this.translate.instant("harness.board.card.updated")} ${this.relativeTime(task.updatedAt)}`;
+    const parts = [
+      task.lastActivityAt !== undefined
+        ? this.translate.instant("harness.board.card.activity", {
+            time: this.relativeTime(task.lastActivityAt),
+          })
+        : `${this.translate.instant("harness.board.card.updated")} ${this.relativeTime(task.updatedAt)}`,
+    ];
+    const attempts = task.attempts ?? 0;
+    if (
+      attempts > 0 &&
+      task.status !== "done" &&
+      task.status !== "cancelled"
+    ) {
+      parts.push(
+        this.translate.instant("harness.board.card.attempt", {
+          n: Math.min(attempts + 1, 3),
+        })
+      );
+    }
     const children = this.childTasks(task).length;
-    if (!children) return updated;
-    return `${updated} · ${children} ${this.translate.instant("harness.board.card.subtasks")}`;
+    if (children) {
+      parts.push(
+        `${children} ${this.translate.instant("harness.board.card.subtasks")}`
+      );
+    }
+    return parts.join(" · ");
+  }
+
+  /** The reserve model of the turn of the task, or an empty text when none. */
+  reserveText(task: TaskView): string {
+    const reserve = task.reserve;
+    if (!reserve) return "";
+    return this.translate.instant("harness.board.card.reserve", {
+      model: reserve.model,
+    });
   }
 
   /** The one line under the card that says why it is where it is. */
