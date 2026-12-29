@@ -403,6 +403,45 @@ export class TaskController {
   }
 
   /**
+   * @description Show what planning a task again would add, change and cancel, storing nothing.
+   * @throws {TaskError} (400) when the list is missing, empty or a field has the wrong type.
+   * @throws {TaskNotFoundError} (404) when the task is unknown.
+   * @throws {TaskTransitionError} (409) when the task ended.
+   * @throws {TaskError|TaskCycleError} (422) when the plan is refused.
+   */
+  @Post(":id/plan/preview")
+  async previewPlan(
+    @Param("id") id: string,
+    @Body() body: { tasks?: unknown },
+    @Headers() headers?: ApprovalAccessHeaders
+  ) {
+    assertTasksComputerOnly(headers);
+    return flow().previewPlan(id, body?.tasks, this.context);
+  }
+
+  /**
+   * @description Apply a plan again to the subtasks of a task, when the token is still the present one.
+   * @throws {TaskError} (400) when the list is missing, empty or a field has the wrong type.
+   * @throws {TaskNotFoundError} (404) when the task is unknown.
+   * @throws {TaskTransitionError} (409) when the task ended or the token is old.
+   * @throws {TaskError|TaskCycleError} (422) when the plan is refused.
+   */
+  @Post(":id/plan/apply")
+  async applyPlan(
+    @Param("id") id: string,
+    @Body() body: { tasks?: unknown; token?: unknown },
+    @Headers() headers?: ApprovalAccessHeaders
+  ) {
+    assertTasksComputerOnly(headers);
+    return flow().applyPlan(
+      id,
+      { tasks: body?.tasks, token: body?.token },
+      { by: "person" },
+      this.context
+    );
+  }
+
+  /**
    * @description Decompose a task into child tasks linked by `parentId`.
    */
   @Post(":id/decompose")

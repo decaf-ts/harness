@@ -54,6 +54,7 @@ const PLAN_PARAMETERS: JsonSchema = {
   additionalProperties: false,
   required: ["tasks"],
   properties: {
+    replace: { type: "boolean" },
     main: {
       type: "object",
       additionalProperties: false,
@@ -83,6 +84,11 @@ const PLAN_PARAMETERS: JsonSchema = {
           priority: {
             type: "string",
             enum: ["low", "medium", "high", "critical"],
+          },
+          estimateMinutes: {
+            type: "integer",
+            minimum: 1,
+            maximum: 10080,
           },
         },
       },
@@ -274,7 +280,7 @@ async function belowTarget(
 export class TaskPlanTool extends Tool {
   readonly name = TASK_PLAN_TOOL_NAME;
   readonly description =
-    "Divide the request into tasks for the agents under you. Give each task everything its agent needs: it sees only its own text. The program starts the tasks, in the order of their needs. After this call end your turn: you are woken when they end. Do not ask for their state in a loop.";
+    "Divide the request into tasks for the agents under you. Give each task everything its agent needs: it sees only its own text. The program starts the tasks, in the order of their needs. After this call end your turn: you are woken when they end. Do not ask for their state in a loop. With replace, the list is the whole new plan of the tasks that did not start; the person sees the difference and decides.";
   readonly parameters = PLAN_PARAMETERS;
 
   constructor(private readonly deps: TaskToolDependencies) {
@@ -289,6 +295,56 @@ export class TaskPlanTool extends Tool {
     try {
       if (currentRequestIsLimitedDevice()) {
         return refuse(LIMITED_DEVICE_REFUSAL);
+      }
+      if (args?.replace === true) {
+        const callNames = await callNamesOf(...ctxArgs);
+        const idByCallName = new Map<string, string>();
+        for (const [id, name] of callNames) idByCallName.set(name, id);
+        const list = Array.isArray(args?.tasks) ? args.tasks : [];
+        const titleByKey = new Map<string, string>();
+        for (const item of list) {
+          if (!item || typeof item !== "object") continue;
+          const key = typeof item.key === "string" ? item.key.trim() : "";
+          const title = typeof item.title === "string" ? item.title.trim() : "";
+          if (key && title) titleByKey.set(key, title);
+        }
+        const tasks = list.map((item: Record<string, unknown>) => {
+          const agent = typeof item?.agent === "string" ? item.agent.trim() : "";
+          const agentProfileId = agent
+            ? idByCallName.get(agent) ?? agent
+            : undefined;
+          const needs = Array.isArray(item?.needs)
+            ? (item.needs as unknown[]).map((need) =>
+                titleByKey.get(String(need).trim()) ?? String(need).trim()
+              )
+            : undefined;
+          return {
+            ...(item?.id !== undefined ? { id: item.id } : {}),
+            title: item?.title,
+            ...(agentProfileId !== undefined ? { agentProfileId } : {}),
+            ...(item?.description !== undefined
+              ? { description: item.description }
+              : {}),
+            ...(item?.acceptance !== undefined
+              ? { acceptance: item.acceptance }
+              : {}),
+            ...(item?.kind !== undefined ? { kind: item.kind } : {}),
+            ...(item?.writes !== undefined ? { writes: item.writes } : {}),
+            ...(item?.priority !== undefined ? { priority: item.priority } : {}),
+            ...(item?.estimateMinutes !== undefined
+              ? { estimateMinutes: item.estimateMinutes }
+              : {}),
+            ...(needs !== undefined ? { needs } : {}),
+          };
+        });
+        const answer = await this.deps
+          .flow()
+          .proposeReplan(
+            { sessionId: context.sessionId },
+            { tasks: tasks as never },
+            ...ctxArgs
+          );
+        return ok(answer);
       }
       const request = {
         ...(args?.main !== undefined ? { main: args.main } : {}),

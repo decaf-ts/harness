@@ -371,6 +371,8 @@ export interface TaskView {
   rounds?: number;
   budgetUsd?: number;
   budgetTokens?: number;
+  /** Estimate of the agent, in minutes, as it gave it. */
+  estimateMinutes?: number;
   /** True while a tool approval of the conversation of the task waits for a person. */
   approvalWaiting?: boolean;
   /** Who stopped the agent last, while nothing started it again. */
@@ -542,6 +544,41 @@ export interface TaskGraphNode {
   priority?: TaskPriority;
   /** Assigned agent or person for the task, when known. */
   assignee?: string;
+  /** Agent profile that runs the task, when it has one. */
+  agentProfileId?: string;
+  /** Conversation that runs the task, when it has one. */
+  sessionId?: string;
+  /** What the task waits for, when it waits. */
+  waiting?: TaskWaiting;
+  /** Cost of the calls of the task itself; absent when it made none. */
+  cost?: TaskCostLine;
+  /** Cost of the calls of the task and of every task below it; absent when there are none. */
+  treeCost?: TaskCostLine;
+  /** True when the task is `todo`, has an agent, no holder and no open need. */
+  ready: boolean;
+  /** Titles of the needs that are not `done`, read over every task. */
+  openNeeds: string[];
+  /** Estimate of the agent, in minutes, as it gave it. */
+  estimate?: number;
+}
+
+/**
+ * @description Cost and tokens of a set of calls, added up
+ * @summary Tokens, call count and cost; `currency` is the first currency of
+ * the rows, and `priceKnown` is `false` when some call had no known price or
+ * when two currencies were found.
+ * @interface TaskCostLine
+ * @category Tasks
+ */
+export interface TaskCostLine {
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
+  calls: number;
+  cost: number;
+  currency?: string;
+  priceKnown: boolean;
 }
 
 /**
@@ -563,6 +600,8 @@ export interface TaskGraphView {
   nodes: TaskGraphNode[];
   edges: TaskGraphEdge[];
   order: string[];
+  /** The longest chain of needs among the tasks that did not end, in work order; empty when there is none of two or more. */
+  critical: string[];
 }
 
 /**

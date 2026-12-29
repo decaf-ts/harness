@@ -45,7 +45,7 @@ export function subtreeOf(view: TaskGraphView, rootTaskId?: string | null): Task
   if (!rootTaskId) return view;
   const known = new Set(view.nodes.map((node) => node.id));
   if (!known.has(rootTaskId)) {
-    return { nodes: [], edges: [], order: [] };
+    return { nodes: [], edges: [], order: [], ...(view.critical ? { critical: [] } : {}) };
   }
   const children = new Map<string, string[]>();
   for (const edge of view.edges) {
@@ -68,6 +68,7 @@ export function subtreeOf(view: TaskGraphView, rootTaskId?: string | null): Task
     nodes: view.nodes.filter((node) => included.has(node.id)),
     edges: view.edges.filter((edge) => included.has(edge.from) && included.has(edge.to)),
     order: view.order.filter((id) => included.has(id)),
+    ...(view.critical ? { critical: view.critical.filter((id) => included.has(id)) } : {}),
   };
 }
 

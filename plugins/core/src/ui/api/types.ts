@@ -338,6 +338,8 @@ export interface TaskView {
   rounds?: number;
   budgetUsd?: number;
   budgetTokens?: number;
+  /** Estimate of the agent, in minutes, as it gave it. */
+  estimateMinutes?: number;
   /** True while a tool approval of the conversation of the task waits for a person. */
   approvalWaiting?: boolean;
   /** Who stopped the agent last, while nothing started it again. */
@@ -464,6 +466,42 @@ export interface TaskGraphNode {
   parentId?: string;
   priority?: TaskPriority;
   assignee?: string;
+  /** Agent profile that runs the task, when it has one. */
+  agentProfileId?: string;
+  /** Conversation that runs the task, when it has one. */
+  sessionId?: string;
+  /** What the task waits for, when it waits. */
+  waiting?: TaskWaiting;
+  /** Cost of the calls of the task itself; absent when it made none. */
+  cost?: TaskCostLine;
+  /** Cost of the calls of the task and of every task below it; absent when there are none. */
+  treeCost?: TaskCostLine;
+  /** True when the task is `todo`, has an agent, no holder and no open need. */
+  ready?: boolean;
+  /** Titles of the needs that are not `done`, read over every task. */
+  openNeeds?: string[];
+  /** Estimate of the agent, in minutes, as it gave it. */
+  estimate?: number;
+}
+
+/**
+ * @description Cost and tokens of a set of calls, added up
+ * @summary Tokens, call count and cost; `currency` is the first currency of
+ * the rows, and `priceKnown` is `false` when some call had no known price or
+ * when two currencies were found.
+ * @interface TaskCostLine
+ * @category Harness UI
+ * @memberOf module:harness-core/ui/api
+ */
+export interface TaskCostLine {
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
+  calls: number;
+  cost: number;
+  currency?: string;
+  priceKnown: boolean;
 }
 
 /**
@@ -483,7 +521,8 @@ export interface TaskGraphEdge {
 /**
  * @description The whole task dependency graph for one project.
  * @summary `order` lists the node ids in a stable topological order when the
- * graph is acyclic (see {@link CycleReport}).
+ * graph is acyclic (see {@link CycleReport}). `critical` is the longest chain
+ * of needs among the tasks that did not end, in work order.
  * @interface TaskGraphView
  * @category Harness UI
  * @memberOf module:harness-core/ui/api
@@ -492,6 +531,51 @@ export interface TaskGraphView {
   nodes: TaskGraphNode[];
   edges: TaskGraphEdge[];
   order: string[];
+  /** The longest chain of needs among the tasks that did not end, in work order. */
+  critical?: string[];
+}
+
+/**
+ * @description One task of a plan proposed again by the lead or by the person
+ * @interface PlanTask
+ * @category Harness UI
+ * @memberOf module:harness-core/ui/api
+ */
+export interface PlanTask {
+  /** Task it speaks of. Absent: the present one with the same title, else a new one. */
+  id?: string;
+  title: string;
+  /** Id of an agent profile. */
+  agentProfileId?: string;
+  description?: string;
+  acceptance?: string[];
+  kind?: 'code' | 'work';
+  writes?: string[];
+  priority?: TaskPriority;
+  estimateMinutes?: number;
+  /** Titles of other tasks of the list, or of a task that is kept. */
+  needs?: string[];
+}
+
+/**
+ * @description What changing a plan of subtasks would do
+ * @interface PlanDiff
+ * @category Harness UI
+ * @memberOf module:harness-core/ui/api
+ */
+export interface PlanDiff {
+  add: PlanTask[];
+  /** Only the fields that differ. */
+  change: {
+    id: string;
+    title: string;
+    before: Partial<PlanTask>;
+    after: Partial<PlanTask>;
+  }[];
+  cancel: { id: string; title: string }[];
+  /** Ids that stay as they are. */
+  keep: string[];
+  token: string;
 }
 
 /**

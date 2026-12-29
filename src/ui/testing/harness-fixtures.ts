@@ -98,6 +98,8 @@ export type HarnessApiMethod =
   | 'setTaskDependencies'
   | 'graph'
   | 'validateGraph'
+  | 'previewTaskPlan'
+  | 'applyTaskPlan'
   | 'projects'
   | 'project'
   | 'createProject'
@@ -1072,6 +1074,10 @@ export function createHarnessApi<S = HarnessApiStub>(
     setTaskDependencies: spy(() => of([])),
     graph: spy(() => of(graphView())),
     validateGraph: spy(() => of(cycle)),
+    previewTaskPlan: spy(() =>
+      of({ add: [], change: [], cancel: [], keep: [], token: 'plan-token' })
+    ),
+    applyTaskPlan: spy(() => of([])),
     projects: spy(() => of([])),
     project: spy(() => of(projectView({ id: 'p1', name: 'Project', key: 'PRJ' }))),
     createProject: spy(() => of(projectView({ id: 'p1', name: 'Project', key: 'PRJ' }))),

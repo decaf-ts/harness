@@ -1,4 +1,4 @@
-import type { CycleReport } from "./types";
+import type { CycleReport, TaskGraphEdge, TaskStatus } from "./types";
 
 /**
  * @description Minimal directed-edge shape used by the graph helpers.
@@ -135,6 +135,92 @@ export function topologicalOrder(
     ordered.push(...remaining);
   }
   return ordered;
+}
+
+/** Statuses of a task that ended, left out of the critical path. */
+const ENDED_TASK_STATUSES: ReadonlySet<TaskStatus> = new Set([
+  "done",
+  "cancelled",
+]);
+
+function betterChain(
+  candidate: readonly string[],
+  current: readonly string[],
+  byId: ReadonlyMap<
+    string,
+    { id: string; status: TaskStatus; createdAt: number }
+  >
+): boolean {
+  if (!current.length) return true;
+  if (candidate.length !== current.length) {
+    return candidate.length > current.length;
+  }
+  for (let index = candidate.length - 1; index >= 0; index -= 1) {
+    const left = byId.get(candidate[index]);
+    const right = byId.get(current[index]);
+    const leftAt = left?.createdAt ?? 0;
+    const rightAt = right?.createdAt ?? 0;
+    if (leftAt !== rightAt) return leftAt < rightAt;
+    if (candidate[index] !== current[index]) {
+      return candidate[index] < current[index];
+    }
+  }
+  return false;
+}
+
+/**
+ * @description The longest chain of needs among the tasks that did not end
+ * @summary Looks only at `depends` edges, which go from a task to its need:
+ * the result is in work order, from the first task to be done to the last.
+ * Ended tasks are left out. Of two chains of the same length the one whose
+ * last task was created first wins, then the lower id. Empty when the longest
+ * chain has one task.
+ * @param {{ id: string; status: TaskStatus; createdAt: number }[]} nodes - the tasks with their creation time.
+ * @param {TaskGraphEdge[]} edges - the graph edges; only `depends` edges are read.
+ * @returns {string[]} the ids of the chain in work order, or `[]`.
+ * @function criticalPath
+ * @memberOf module:harness/core/task
+ */
+export function criticalPath(
+  nodes: { id: string; status: TaskStatus; createdAt: number }[],
+  edges: TaskGraphEdge[]
+): string[] {
+  const active = new Map(
+    nodes
+      .filter((node) => !ENDED_TASK_STATUSES.has(node.status))
+      .map((node) => [node.id, node])
+  );
+  const needs = new Map<string, string[]>();
+  for (const edge of edges) {
+    if (edge.kind !== "depends") continue;
+    if (!active.has(edge.from) || !active.has(edge.to)) continue;
+    const list = needs.get(edge.from) ?? [];
+    list.push(edge.to);
+    needs.set(edge.from, list);
+  }
+  for (const list of needs.values()) list.sort();
+  const memo = new Map<string, string[]>();
+  const visiting = new Set<string>();
+  const endingAt = (id: string): string[] => {
+    const cached = memo.get(id);
+    if (cached) return cached;
+    if (visiting.has(id)) return [id];
+    visiting.add(id);
+    let best: string[] = [id];
+    for (const needId of needs.get(id) ?? []) {
+      const candidate = [...endingAt(needId), id];
+      if (betterChain(candidate, best, active)) best = candidate;
+    }
+    visiting.delete(id);
+    memo.set(id, best);
+    return best;
+  };
+  let best: string[] = [];
+  for (const id of active.keys()) {
+    const candidate = endingAt(id);
+    if (betterChain(candidate, best, active)) best = candidate;
+  }
+  return best.length > 1 ? best : [];
 }
 
 /**

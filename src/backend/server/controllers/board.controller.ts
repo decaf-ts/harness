@@ -5,6 +5,8 @@ import { Service } from "@decaf-ts/core";
 import { BoardService } from "../../core/board/BoardService";
 import { BoardSourceRegistry } from "../../core/board/BoardSourceRegistry";
 import type { SessionLogService } from "../../core/session/SessionLogService";
+import { CostService } from "../../core/cost/CostService";
+import { rowsOfTree, sumCost, taskOfRow } from "../../core/task/cost";
 import { TaskService } from "../../core/task/TaskService";
 import type { BoardView } from "../../core/task/types";
 import {
@@ -141,14 +143,36 @@ export class BoardController {
   }
 
   /**
-   * @description Project the task DAG for the optional project and workspace.
+   * @description Project the task DAG for the optional project, workspace, conversation or subtree
+   * @summary Fills each node with the cost of its own calls and the cost of its branch, from the
+   * cost rows; a task that made no call has neither.
    */
   @Get("graph")
-  graph(
+  async graph(
     @Query("projectId") projectId?: string,
-    @Query("workspaceId") workspaceId?: string
+    @Query("workspaceId") workspaceId?: string,
+    @Query("sessionId") sessionId?: string,
+    @Query("rootId") rootId?: string
   ) {
-    return tasks().graph({ projectId, workspaceId }, this.context);
+    const view = await tasks().graph(
+      { projectId, workspaceId, sessionId, rootId },
+      this.context
+    );
+    const rows = await Service.get<CostService>("harness-cost").all(
+      this.context
+    );
+    if (!rows.length) return view;
+    const all = await tasks().list({}, this.context);
+    const nodes = view.nodes.map((node) => {
+      const own = rows.filter((row) => taskOfRow(row, all) === node.id);
+      const tree = rowsOfTree(node.id, rows, all);
+      return {
+        ...node,
+        ...(own.length ? { cost: sumCost(own) } : {}),
+        ...(tree.length ? { treeCost: sumCost(tree) } : {}),
+      };
+    });
+    return { ...view, nodes };
   }
 
   /**

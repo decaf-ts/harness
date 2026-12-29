@@ -29,6 +29,8 @@ import type {
   EffectiveCredentialBinding,
   EffectiveIntegrationBinding,
   IntegrationBindingView,
+  PlanDiff,
+  PlanTask,
   ProjectView,
   ReorderAgentHierarchyRequest,
   ResolvedAgentHierarchy,
@@ -502,10 +504,57 @@ export class HarnessUiApi {
     return this.http.post<TaskView[]>(this.url(`/tasks/${encodeURIComponent(id)}/dependencies`), { dependsOnTaskIds });
   }
 
-  graph(projectId?: string | null): Observable<TaskGraphView> {
-    return this.http.get<TaskGraphView>(this.url('/graph'), {
-      params: withParam(new HttpParams(), 'projectId', projectId),
-    });
+  /**
+   * @description Read the task graph for the optional project, workspace, conversation or subtree
+   * @param {string | null} [projectId] - project scope.
+   * @param {string | null} [workspaceId] - workspace scope.
+   * @param {string | null} [sessionId] - conversation scope: its main tasks and everything below them.
+   * @param {string | null} [rootId] - subtree root; wins over the other scopes.
+   * @return {Observable<TaskGraphView>} the graph.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  graph(
+    projectId?: string | null,
+    workspaceId?: string | null,
+    sessionId?: string | null,
+    rootId?: string | null
+  ): Observable<TaskGraphView> {
+    const params = withParam(
+      withParam(
+        withParam(withParam(new HttpParams(), 'projectId', projectId), 'workspaceId', workspaceId),
+        'sessionId',
+        sessionId
+      ),
+      'rootId',
+      rootId
+    );
+    return this.http.get<TaskGraphView>(this.url('/graph'), { params });
+  }
+
+  /**
+   * @description Show what planning a task again would add, change and cancel, storing nothing.
+   * @param {string} id - the task id.
+   * @param {PlanTask[]} tasks - the whole proposed plan.
+   * @return {Observable<PlanDiff>} the difference and its token.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  previewTaskPlan(id: string, tasks: PlanTask[]): Observable<PlanDiff> {
+    return this.http.post<PlanDiff>(this.url(`/tasks/${encodeURIComponent(id)}/plan/preview`), { tasks });
+  }
+
+  /**
+   * @description Apply a plan again to the subtasks of a task, when the token is still the present one.
+   * @param {string} id - the task id.
+   * @param {PlanTask[]} tasks - the whole new plan.
+   * @param {string} token - the token of the difference seen.
+   * @return {Observable<TaskView[]>} the direct subtasks after the change.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  applyTaskPlan(id: string, tasks: PlanTask[], token: string): Observable<TaskView[]> {
+    return this.http.post<TaskView[]>(this.url(`/tasks/${encodeURIComponent(id)}/plan/apply`), { tasks, token });
   }
 
   validateGraph(edges: Pick<TaskGraphEdge, 'from' | 'to'>[]): Observable<CycleReport> {

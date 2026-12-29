@@ -3,9 +3,11 @@ import { Service } from "@decaf-ts/core";
 import type { AgenticRunView } from "../../../../src/backend/core/agentic/types";
 import { HierarchyError } from "../../../../src/backend/core/hierarchy/errors";
 import { AgentHierarchyService } from "../../../../src/backend/core/hierarchy/AgentHierarchyService";
-import { TaskReadTool, TaskMessageTool, TaskCancelTool } from "../../../../src/backend/core/tools/builtin/task.tools";
+import { TaskReadTool, TaskMessageTool, TaskCancelTool, TaskPlanTool } from "../../../../src/backend/core/tools/builtin/task.tools";
 import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
 import { AgentProfileService } from "../../../../src/backend/core/studio/AgentProfileService";
+import { rowsOfTree, sumCost } from "../../../../src/backend/core/task/cost";
+import type { CostRow } from "../../../../src/backend/core/cost/CostRow";
 import { TaskFlowService } from "../../../../src/backend/core/task/TaskFlowService";
 import { bootScopingUnit, type ScopingUnit } from "../scoping/support";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -789,5 +791,313 @@ describe("TaskFlowService.plan over RAM", () => {
     } finally {
       spy.mockRestore();
     }
+  });
+
+  it("the preview stores nothing", async () => {
+    const session = await leadSession();
+    const plan = await flow.plan(
+      { sessionId: session.sessionId },
+      {
+        main: { title: "Preview main", description: "D" },
+        tasks: [
+          { key: "a", title: "Preview task", description: "D", agent: "worker-one" },
+        ],
+      }
+    );
+    const before = (await unit.tasks.list({})).length;
+    const diff = await flow.previewPlan(plan.main.id, [
+      { title: "Preview task", description: "D", agentProfileId: worker.id },
+      {
+        title: "Added task",
+        description: "D",
+        agentProfileId: workerTwo.id,
+        needs: ["Preview task"],
+        estimateMinutes: 45,
+      },
+    ]);
+    expect(diff.add.map((item) => item.title)).toEqual(["Added task"]);
+    expect(diff.keep).toEqual([plan.tasks[0].id]);
+    expect(diff.cancel).toEqual([]);
+    expect((await unit.tasks.list({})).length).toBe(before);
+    const thread = await unit.tasks.wholeThread(plan.main.id);
+    expect(thread.filter((row) => row.facts?.step === "plan")).toEqual([]);
+  });
+
+  it("an old token gets 409 and stores nothing", async () => {
+    const session = await leadSession();
+    const plan = await flow.plan(
+      { sessionId: session.sessionId },
+      {
+        main: { title: "Old token main", description: "D" },
+        tasks: [
+          { key: "a", title: "Token task", description: "D", agent: "worker-one" },
+        ],
+      }
+    );
+    await waitUntil(async () => (await unit.tasks.get(plan.tasks[0].id)).status === "in_progress");
+    const tasks = [
+      { title: "Token task", description: "D", agentProfileId: worker.id },
+      { title: "New one", description: "D", agentProfileId: worker.id },
+    ];
+    const diff = await flow.previewPlan(plan.main.id, tasks);
+    await unit.tasks.update(plan.tasks[0].id, { title: "Token task changed" });
+    const before = (await unit.tasks.list({})).length;
+    const error = await rejection(
+      flow.applyPlan(
+        plan.main.id,
+        { tasks, token: diff.token },
+        { by: "person" }
+      )
+    );
+    expect(error.code).toBe(409);
+    expect((await unit.tasks.list({})).length).toBe(before);
+  });
+
+  it("two applies of one token at the same time: one is stored, the other gets 409", async () => {
+    const session = await leadSession();
+    const plan = await flow.plan(
+      { sessionId: session.sessionId },
+      {
+        main: { title: "Race main", description: "D" },
+        tasks: [
+          { key: "a", title: "Race task", description: "D", agent: "worker-one" },
+        ],
+      }
+    );
+    await waitUntil(async () => (await unit.tasks.get(plan.tasks[0].id)).status === "in_progress");
+    const tasks = [
+      { title: "Race task", description: "D", agentProfileId: worker.id },
+      { title: "Race added", description: "D", agentProfileId: worker.id },
+    ];
+    const diff = await flow.previewPlan(plan.main.id, tasks);
+    const results = await Promise.allSettled([
+      flow.applyPlan(plan.main.id, { tasks, token: diff.token }, { by: "person" }),
+      flow.applyPlan(plan.main.id, { tasks, token: diff.token }, { by: "person" }),
+    ]);
+    const fulfilled = results.filter((result) => result.status === "fulfilled");
+    const rejected = results.filter(
+      (result): result is PromiseRejectedResult => result.status === "rejected"
+    );
+    expect(fulfilled).toHaveLength(1);
+    expect(rejected).toHaveLength(1);
+    expect(rejected[0].reason?.code).toBe(409);
+    const added = (await unit.tasks.list({})).filter(
+      (task) => task.title === "Race added"
+    );
+    expect(added).toHaveLength(1);
+  });
+
+  it("a write that fails leaves everything as it was", async () => {
+    const session = await leadSession();
+    const plan = await flow.plan(
+      { sessionId: session.sessionId },
+      {
+        main: { title: "Rollback main", description: "D" },
+        tasks: [
+          { key: "a", title: "Rollback task", description: "D", agent: "worker-one" },
+        ],
+      }
+    );
+    await waitUntil(async () => (await unit.tasks.get(plan.tasks[0].id)).status === "in_progress");
+    const tasks = [
+      { title: "Rollback task", description: "D", agentProfileId: worker.id },
+      {
+        title: "Rollback added",
+        description: "D",
+        agentProfileId: worker.id,
+        needs: ["Rollback task"],
+      },
+    ];
+    const diff = await flow.previewPlan(plan.main.id, tasks);
+    const beforeTasks = await unit.tasks.list({});
+    const repo = (unit.tasks as any).tasks();
+    const spy = vi
+      .spyOn(repo, "create")
+      .mockRejectedValueOnce(new Error("disk full"));
+    try {
+      const error = await rejection(
+        flow.applyPlan(plan.main.id, { tasks, token: diff.token }, { by: "person" })
+      );
+      expect(error.message).toContain("disk full");
+    } finally {
+      spy.mockRestore();
+    }
+    expect(await unit.tasks.list({})).toEqual(beforeTasks);
+    const dependencies = await (unit.tasks as any)
+      .dependencies()
+      .select()
+      .execute();
+    expect(dependencies).toEqual([]);
+  });
+
+  it("the cost of a branch is the sum below", async () => {
+    const session = await leadSession();
+    const plan = await flow.plan(
+      { sessionId: session.sessionId },
+      {
+        main: { title: "Cost main", description: "D" },
+        tasks: [
+          { key: "a", title: "Cost one", description: "D", agent: "worker-one" },
+          { key: "b", title: "Cost two", description: "D", agent: "worker-two" },
+        ],
+      }
+    );
+    const all = await unit.tasks.list({});
+    const row = (id: string, totalCost: number): CostRow =>
+      ({
+        id,
+        createdAt: Date.now(),
+        taskId: id,
+        provider: "mock",
+        model: "mock-model",
+        inputTokens: 1,
+        outputTokens: 1,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 0,
+        totalCost,
+        currency: "USD",
+        priceKnown: true,
+      }) as unknown as CostRow;
+    const first = plan.tasks[0].id;
+    const second = plan.tasks[1].id;
+    const rows = [
+      row(plan.main.id, 1.5),
+      row(first, 2.25),
+      row(second, 0.25),
+    ];
+    const tree = sumCost(rowsOfTree(plan.main.id, rows, all));
+    expect(tree.cost).toBe(4);
+    expect(tree.calls).toBe(3);
+    expect(sumCost(rowsOfTree(first, rows, all)).cost).toBe(2.25);
+  });
+
+  it("a proposal of the lead changes nothing, waits for the person and is not told back to the agent", async () => {
+    const session = await leadSession();
+    const plan = await flow.plan(
+      { sessionId: session.sessionId },
+      {
+        main: { title: "Proposal main", description: "D" },
+        tasks: [
+          { key: "a", title: "Proposal task", description: "D", agent: "worker-one" },
+        ],
+      }
+    );
+    const before = (await unit.tasks.list({})).length;
+    const tool = new TaskPlanTool({ flow: () => flow, tasks: () => unit.tasks, sessions });
+    const answer = await tool.execute(
+      {
+        replace: true,
+        tasks: [
+          { key: "x", title: "Proposed first", description: "D", agent: "worker-one" },
+          {
+            key: "y",
+            title: "Proposed second",
+            description: "D",
+            agent: "worker-two",
+            needs: ["x"],
+          },
+        ],
+      },
+      { sessionId: session.sessionId, workspaceRoot: workspaceId, workingDirectory: workspaceId }
+    );
+    expect(answer.isError).toBeUndefined();
+    const parsed = JSON.parse(String(answer.content));
+    expect(parsed.note).toBe("The person decides. End your turn.");
+    expect(typeof parsed.proposed).toBe("string");
+    expect((await unit.tasks.list({})).length).toBe(before);
+    const main = await unit.tasks.get(plan.main.id);
+    expect(main.status).toBe("in_progress");
+    expect(main.waiting).toEqual({
+      on: "person",
+      who: "person",
+      why: "A new plan waits for you: open the view Graph and use Plan again",
+    });
+    expect(main.waiting?.messageId).toBeUndefined();
+    const thread = await unit.tasks.wholeThread(plan.main.id);
+    const proposal = thread.find((row) => row.id === parsed.proposed);
+    expect(proposal?.kind).toBe("status");
+    expect(typeof proposal?.facts?.plan).toBe("string");
+    expect(String(proposal?.facts?.plan)).toContain("Proposed second");
+    expect(thread.some((row) => row.kind === "message")).toBe(false);
+  });
+
+  it("a main task with an open proposal is not finished, and goes on after it is applied", async () => {
+    hierarchies.configureTeamDefaults({ reviewRounds: 2, tasksAtOnce: 2 });
+    const session = await leadSession();
+    const plan = await flow.plan(
+      { sessionId: session.sessionId },
+      {
+        main: { title: "Open proposal main", description: "D" },
+        tasks: [
+          { key: "a", title: "Open proposal task", description: "D", agent: "worker-one" },
+        ],
+      }
+    );
+    const proposed = await flow.proposeReplan(
+      { sessionId: session.sessionId },
+      {
+        tasks: [
+          {
+            title: "Proposed renewed",
+            description: "D",
+            agentProfileId: worker.id,
+            estimateMinutes: 20,
+          },
+        ],
+      }
+    );
+    expect(proposed.proposed).toBeTruthy();
+    const main = await unit.tasks.get(plan.main.id);
+    await (flow as any).finished(main, "All done.\nSTATUS: DONE");
+    const waiting = await unit.tasks.get(plan.main.id);
+    expect(waiting.status).toBe("in_progress");
+    expect(waiting.waiting?.why).toBe(
+      "A new plan waits for you: open the view Graph and use Plan again"
+    );
+    await waitUntil(async () => (await unit.tasks.get(plan.tasks[0].id)).status === "in_progress");
+    const tasks = [
+      { title: "Proposed renewed", description: "D", agentProfileId: worker.id, estimateMinutes: 20 },
+    ];
+    const diff = await flow.previewPlan(plan.main.id, tasks);
+    expect(diff.add).toHaveLength(1);
+    const stored = await flow.applyPlan(
+      plan.main.id,
+      { tasks, token: diff.token },
+      { by: "person" }
+    );
+    expect(stored).toHaveLength(2);
+    const renewed = stored.find((task) => task.title === "Proposed renewed");
+    expect(renewed?.estimateMinutes).toBe(20);
+    const after = await unit.tasks.get(plan.main.id);
+    expect(after.waiting).toBeUndefined();
+    expect(after.status).toBe("in_progress");
+    const thread = await unit.tasks.wholeThread(plan.main.id);
+    expect(
+      thread.some((row) => row.kind === "status" && row.facts?.step === "plan")
+    ).toBe(true);
+    await waitUntil(() => runs.startsFor(renewed!.id).length >= 1);
+  });
+
+  it("a need outside the filter is still named", async () => {
+    const need = await unit.tasks.create({
+      title: "Outer need",
+      status: "todo",
+      workspaceId,
+      agentProfileId: worker.id,
+    });
+    const task = await unit.tasks.create({
+      title: "Filtered task",
+      status: "todo",
+      workspaceId,
+      agentProfileId: worker.id,
+    });
+    await unit.tasks.setDependencies(task.id, [need.id]);
+    const graph = await unit.tasks.graph({ rootId: task.id });
+    expect(graph.nodes.map((node) => node.id)).toEqual([task.id]);
+    expect(graph.nodes[0].openNeeds).toEqual(["Outer need"]);
+    expect(graph.nodes[0].ready).toBe(false);
+    const whole = await unit.tasks.graph({ workspaceId });
+    const outer = whole.nodes.find((node) => node.id === task.id);
+    expect(outer?.openNeeds).toEqual(["Outer need"]);
   });
 });

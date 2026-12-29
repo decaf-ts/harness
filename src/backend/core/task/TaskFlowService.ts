@@ -49,7 +49,8 @@ import type { ToolExecutionContext } from "../tools/Tool";
 import { TaskCycleError, TaskError, TaskNotFoundError, TaskTransitionError } from "./errors";
 import { descendantsOf, findCycle } from "./graph";
 import { budgetReachedText, budgetText, type BudgetStop } from "./budget";
-import type { TaskPlanInput, TaskService } from "./TaskService";
+import type { TaskPlanInput, TaskPlanOwner, TaskService } from "./TaskService";
+import { diffPlan, type PlanCurrent, type PlanDiff, type PlanTask } from "./replan";
 import { readStatusLine, readVerdict } from "./statusLine";
 import { reviewPrompt } from "./review";
 import { isProtected } from "./protectedBranches";
@@ -106,6 +107,10 @@ const PROMPT_END = [
 
 const MISSING_STATUS_PROMPT =
   "Your report has no status line. Do no more work. Repeat only the last line: STATUS: DONE, STATUS: BLOCKED - <reason> or STATUS: QUESTION - <reason>.";
+
+/** What the task waits for while a plan proposed again waits for the person. */
+const PLAN_PROPOSAL_WAITING =
+  "A new plan waits for you: open the view Graph and use Plan again";
 
 const PRIORITY_ORDER: Record<TaskPriority, number> = {
   critical: 0,
@@ -211,6 +216,100 @@ function stringList(value: unknown, field: string): string[] {
     throw new TaskError(`${field} must be a list of strings`);
   }
   return [...(value as string[])];
+}
+
+function parsePlanTask(raw: unknown, index: number): PlanTask {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    throw new TaskError(`tasks[${index}] must be an object`);
+  }
+  const item = raw as Record<string, unknown>;
+  const field = (name: string): string => `tasks[${index}].${name}`;
+  const optionalText = (name: string, max: number): string | undefined => {
+    const value = item[name];
+    if (value === undefined || value === null) return undefined;
+    if (typeof value !== "string") {
+      throw new TaskError(`${field(name)} must be a string`);
+    }
+    const trimmed = value.trim();
+    if (!trimmed.length || trimmed.length > max) {
+      throw new TaskError(`${field(name)} must be between 1 and ${max} characters`);
+    }
+    return trimmed;
+  };
+  const title = typeof item.title === "string" ? item.title.trim() : "";
+  if (!title.length || title.length > 240) {
+    throw new TaskError(
+      `tasks[${index}].title must be between 1 and 240 characters`
+    );
+  }
+  if (
+    item.description !== undefined &&
+    item.description !== null &&
+    typeof item.description !== "string"
+  ) {
+    throw new TaskError(`${field("description")} must be a string`);
+  }
+  if (
+    item.kind !== undefined &&
+    item.kind !== null &&
+    item.kind !== "code" &&
+    item.kind !== "work"
+  ) {
+    throw new TaskError(`${field("kind")} must be one of code, work`);
+  }
+  if (
+    item.priority !== undefined &&
+    item.priority !== null &&
+    !TASK_PRIORITIES.includes(item.priority as TaskPriority)
+  ) {
+    throw new TaskError(
+      `${field("priority")} must be one of ${TASK_PRIORITIES.join(", ")}`
+    );
+  }
+  if (
+    item.estimateMinutes !== undefined &&
+    item.estimateMinutes !== null &&
+    (typeof item.estimateMinutes !== "number" ||
+      !Number.isInteger(item.estimateMinutes) ||
+      item.estimateMinutes < 1 ||
+      item.estimateMinutes > 10_080)
+  ) {
+    throw new TaskError(
+      `${field("estimateMinutes")} must be a whole number from 1 to 10080`
+    );
+  }
+  const acceptance =
+    item.acceptance === undefined || item.acceptance === null
+      ? undefined
+      : stringList(item.acceptance, field("acceptance"));
+  const writes =
+    item.writes === undefined || item.writes === null
+      ? undefined
+      : stringList(item.writes, field("writes"));
+  const needs =
+    item.needs === undefined || item.needs === null
+      ? undefined
+      : stringList(item.needs, field("needs"));
+  const id = optionalText("id", 120);
+  const agentProfileId = optionalText("agentProfileId", 120);
+  return {
+    ...(id !== undefined ? { id } : {}),
+    title,
+    ...(agentProfileId !== undefined ? { agentProfileId } : {}),
+    ...(typeof item.description === "string"
+      ? { description: item.description }
+      : {}),
+    ...(acceptance !== undefined ? { acceptance } : {}),
+    ...(item.kind === "code" || item.kind === "work" ? { kind: item.kind } : {}),
+    ...(writes !== undefined ? { writes } : {}),
+    ...(typeof item.priority === "string"
+      ? { priority: item.priority as TaskPriority }
+      : {}),
+    ...(typeof item.estimateMinutes === "number"
+      ? { estimateMinutes: item.estimateMinutes }
+      : {}),
+    ...(needs !== undefined ? { needs } : {}),
+  };
 }
 
 function isBusyError(error: unknown): boolean {
@@ -340,6 +439,8 @@ export interface TaskPlanItemRequest {
   needs?: string[];
   writes?: string[];
   priority?: TaskPriority;
+  /** Estimate of the task, in minutes: a whole number from 1 to 10,080. */
+  estimateMinutes?: number;
 }
 
 /**
@@ -2220,6 +2321,18 @@ export class TaskFlowService extends Service {
       }
       const needs =
         raw.needs === undefined ? [] : stringList(raw.needs, "needs");
+      if (
+        raw.estimateMinutes !== undefined &&
+        raw.estimateMinutes !== null &&
+        (typeof raw.estimateMinutes !== "number" ||
+          !Number.isInteger(raw.estimateMinutes) ||
+          raw.estimateMinutes < 1 ||
+          raw.estimateMinutes > 10_080)
+      ) {
+        throw new TaskError(
+          "estimateMinutes must be a whole number from 1 to 10080"
+        );
+      }
       items.push({
         item: raw,
         agentProfileId,
@@ -2293,6 +2406,10 @@ export class TaskFlowService extends Service {
           ? { writeScopes: entry.writeScopes }
           : {}),
         ...(entry.priority !== undefined ? { priority: entry.priority } : {}),
+        ...(entry.item.estimateMinutes !== undefined &&
+        entry.item.estimateMinutes !== null
+          ? { estimateMinutes: entry.item.estimateMinutes }
+          : {}),
       })),
       owner: {
         requesterSessionId: caller.sessionId,
@@ -2335,6 +2452,421 @@ export class TaskFlowService extends Service {
         status: task.status,
       })),
     };
+  }
+
+  /**
+   * @description The difference a new plan would make to the subtasks of a task, storing nothing
+   * @summary Runs the checks of a plan with one shared function: a list of 1 to `maxChildren`
+   * tasks with unique titles, an agent under the agent of the task when it has a team (else any
+   * agent that exists), needs that exist and no circle. A malformed request (no list, an empty
+   * one, a field of the wrong type) is `400`; a refused plan is `422`; a task that ended is `409`.
+   * @param {string} taskId - the task whose subtasks are planned again.
+   * @param {unknown} tasks - the proposed plan.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<PlanDiff>} what applying the plan would add, change and cancel, and the token.
+   * @throws {TaskError} (400) when the request is malformed.
+   * @throws {TaskNotFoundError} (404) when the task is unknown.
+   * @throws {TaskTransitionError} (409) when the task ended.
+   * @throws {TaskError|TaskCycleError} (422) when the plan is refused.
+   * @category Tasks
+   */
+  async previewPlan(
+    taskId: string,
+    tasks: unknown,
+    ...args: MaybeContextualArg<any>
+  ): Promise<PlanDiff> {
+    const task = await this.assertReplanTask(taskId, ...args);
+    return (await this.interpretReplan(task, tasks, ...args)).diff;
+  }
+
+  /**
+   * @description Apply a plan again to the subtasks of a task
+   * @summary Makes the checks and the difference, then stores it in one change through
+   * {@link TaskService.replan}; an old token is `409`. After it: a row `status` in the thread of
+   * the task with `facts: { step: "plan" }`; the waiting of an open proposal leaves; a main task
+   * that was in review or blocked goes back to in progress when something was added; `next()`;
+   * the wake of the requester; then item 9 of the wake for the main task of a lead that rests.
+   * @param {string} taskId - the task whose subtasks are planned again.
+   * @param {{ tasks: unknown; token?: unknown }} request - the plan and the token of the difference seen.
+   * @param {TaskOrder} order - who asks.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<TaskView[]>} the direct subtasks after the change, without the cancelled ones.
+   * @throws {TaskError} (400) when the request is malformed.
+   * @throws {TaskNotFoundError} (404) when the task is unknown.
+   * @throws {TaskTransitionError} (409) when the task ended or the token is old.
+   * @throws {TaskError|TaskCycleError} (422) when the plan is refused.
+   * @category Tasks
+   */
+  async applyPlan(
+    taskId: string,
+    request: { tasks: unknown; token?: unknown },
+    order: TaskOrder,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView[]> {
+    const task = await this.assertReplanTask(taskId, ...args);
+    const token = typeof request?.token === "string" ? request.token : "";
+    const interpreted = await this.interpretReplan(task, request?.tasks, ...args);
+    const requester = task.requesterSessionId ?? task.sessionId;
+    const settings = this.settings();
+    const owner: TaskPlanOwner = {
+      requesterSessionId: requester ?? "",
+      teamId: task.teamId ?? "",
+      worktrees: task.worktrees ?? settings.worktrees,
+      ...(task.workspaceId ? { workspaceId: task.workspaceId } : {}),
+    };
+    const openProposal = await this.openPlanProposal(task.id, ...args);
+    const result = await this.deps.tasks.replan(
+      taskId,
+      token,
+      interpreted.tasks,
+      owner,
+      ...args
+    );
+    await this.deps.tasks.say(
+      {
+        taskId,
+        kind: "status",
+        author: order?.by ?? "person",
+        text: `Plan applied: ${result.added} added, ${interpreted.diff.change.length} changed, ${interpreted.diff.cancel.length} cancelled`,
+        facts: { step: "plan" },
+      },
+      ...args
+    );
+    if (openProposal) {
+      try {
+        await this.deps.tasks.settle(taskId, { waiting: null }, ...args);
+      } catch (error: unknown) {
+        if (!(error instanceof TaskTransitionError)) throw error;
+      }
+    }
+    if (
+      result.added > 0 &&
+      !task.parentId &&
+      (task.status === "in_review" || task.status === "blocked") &&
+      !(await this.hasOpenQuestion(taskId, ...args))
+    ) {
+      try {
+        await this.deps.tasks.settle(
+          taskId,
+          { status: "in_progress", waiting: null },
+          ...args
+        );
+      } catch (error: unknown) {
+        if (!(error instanceof TaskTransitionError)) throw error;
+      }
+    }
+    void this.follow(this.next(...args));
+    if (requester) void this.follow(this.wake(requester, ...args));
+    const main = await this.mainOf(task, ...args);
+    if (main && !this.deps.sessions.isTurnRunning?.(main.sessionId ?? "")) {
+      const fresh = await this.deps.tasks
+        .get(main.id, ...args)
+        .catch(() => undefined);
+      if (fresh?.sessionId) {
+        const all = await this.deps.tasks.list({}, ...args);
+        await this.finishMainIfEnded(fresh.sessionId, fresh, all, ...args);
+      }
+    }
+    return result.tasks;
+  }
+
+  /**
+   * @description A proposal of the lead for a new plan of the tasks that did not start
+   * @summary Changes nothing but a row `status` of the task, never a row `message`, with the
+   * list as JSON text in `facts.plan` and one line for each task. The task keeps its status
+   * and waits for the person, with no `messageId`. Open while no row with `step: "plan"` comes
+   * after it. Answers the row id and the note the lead ends its turn with.
+   * @param {{ sessionId: string }} caller - the conversation that asks.
+   * @param {{ tasks: PlanTask[] }} request - the whole new plan, with agent profile ids and needs by title.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<{ proposed: string; note: string }>} the row and the note to the lead.
+   * @throws {TaskError} (400) when there is no task to plan again or the request is malformed.
+   * @throws {TaskError} (422) when the plan is refused.
+   * @category Tasks
+   */
+  async proposeReplan(
+    caller: { sessionId: string },
+    request: { tasks: PlanTask[] },
+    ...args: MaybeContextualArg<any>
+  ): Promise<{ proposed: string; note: string }> {
+    const session = await this.deps.sessions.getSession(
+      caller.sessionId,
+      ...args
+    );
+    const allTasks = await this.deps.tasks.list({}, ...args);
+    let task: TaskView | undefined;
+    if (session.orchestration) {
+      task = allTasks.find(
+        (entry) =>
+          !entry.parentId &&
+          entry.sessionId === caller.sessionId &&
+          entry.status !== "done" &&
+          entry.status !== "cancelled"
+      );
+    } else if (session.taskId) {
+      task = await this.deps.tasks.get(session.taskId, ...args);
+    } else {
+      throw new TaskError("Only an agent of a team may divide work");
+    }
+    if (!task) {
+      throw new TaskError("There is no open task to plan again");
+    }
+    const interpreted = await this.interpretReplan(
+      task,
+      request?.tasks,
+      ...args
+    );
+    const author = session.agentProfileId ?? task.agentProfileId ?? "program";
+    const text = interpreted.tasks
+      .map((item) => {
+        const needs = (item.needs ?? []).join(", ");
+        return `- ${item.title} (${item.agentProfileId ?? "no agent"})${needs ? ` needs ${needs}` : ""}`;
+      })
+      .join("\n");
+    const row = await this.deps.tasks.say(
+      {
+        taskId: task.id,
+        kind: "status",
+        author,
+        text,
+        facts: { plan: JSON.stringify(interpreted.tasks) },
+      },
+      ...args
+    );
+    try {
+      await this.deps.tasks.settle(
+        task.id,
+        {
+          waiting: {
+            on: "person",
+            who: "person",
+            why: PLAN_PROPOSAL_WAITING,
+          },
+        },
+        ...args
+      );
+    } catch (error: unknown) {
+      if (!(error instanceof TaskTransitionError)) throw error;
+    }
+    return { proposed: row.id, note: "The person decides. End your turn." };
+  }
+
+  /** The task a plan again speaks of, refused with 409 when it ended. */
+  private async assertReplanTask(
+    taskId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView> {
+    const task = await this.deps.tasks.get(taskId, ...args);
+    if (task.status === "done" || task.status === "cancelled") {
+      throw new TaskTransitionError(
+        `Task "${taskId}" ended and cannot be planned again`
+      );
+    }
+    return task;
+  }
+
+  /** The row of the open proposal of a task, if one waits for the person. */
+  private async openPlanProposal(
+    taskId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskMessageView | undefined> {
+    const thread = await this.deps.tasks
+      .wholeThread(taskId, ...args)
+      .catch(() => []);
+    let open: TaskMessageView | undefined;
+    for (const row of thread) {
+      if (typeof row.facts?.plan === "string") open = row;
+      else if (row.facts?.step === "plan") open = undefined;
+    }
+    return open;
+  }
+
+  /** The main task above a task, the task itself when it is the main one. */
+  private async mainOf(
+    task: TaskView,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView | undefined> {
+    if (!task.parentId) return task;
+    const all = await this.deps.tasks
+      .list({}, ...args)
+      .catch(() => [] as TaskView[]);
+    const byId = new Map(all.map((entry) => [entry.id, entry]));
+    const seen = new Set<string>();
+    let cursor: TaskView | undefined = task;
+    while (cursor?.parentId && !seen.has(cursor.id)) {
+      seen.add(cursor.id);
+      cursor = byId.get(cursor.parentId);
+    }
+    return cursor && !cursor.parentId ? cursor : undefined;
+  }
+
+  /** Parses and checks a proposed plan of the subtasks of one task. */
+  private async interpretReplan(
+    task: TaskView,
+    rawTasks: unknown,
+    ...args: MaybeContextualArg<any>
+  ): Promise<{ diff: PlanDiff; tasks: PlanTask[]; current: PlanCurrent[] }> {
+    if (!Array.isArray(rawTasks)) {
+      throw new TaskError("tasks must be a list");
+    }
+    if (!rawTasks.length) {
+      throw new TaskError("A plan takes at least one task");
+    }
+    const settings = this.settings();
+    const tasks = rawTasks.map((raw, index) => parsePlanTask(raw, index));
+    if (tasks.length > settings.maxChildren) {
+      throw new TaskError(
+        `A plan takes at most ${settings.maxChildren} tasks`,
+        422
+      );
+    }
+    const titles = new Set<string>();
+    for (const item of tasks) {
+      const key = item.title.trim().toLowerCase();
+      if (titles.has(key)) {
+        throw new TaskError(`duplicate task title "${item.title}"`, 422);
+      }
+      titles.add(key);
+    }
+    const allTasks = await this.deps.tasks.list({}, ...args);
+    const graph = await this.deps.tasks.graph({}, ...args);
+    const nodeTitles = new Map(graph.nodes.map((node) => [node.id, node.title]));
+    const needsById = new Map<string, string[]>();
+    for (const edge of graph.edges) {
+      if (edge.kind !== "depends") continue;
+      const title = nodeTitles.get(edge.to);
+      if (title === undefined) continue;
+      const list = needsById.get(edge.from) ?? [];
+      list.push(title);
+      needsById.set(edge.from, list);
+    }
+    const parents = new Set(
+      allTasks
+        .filter((entry) => Boolean(entry.parentId))
+        .map((entry) => entry.parentId as string)
+    );
+    const current: PlanCurrent[] = allTasks
+      .filter(
+        (entry) => entry.parentId === task.id && entry.status !== "cancelled"
+      )
+      .map((entry) => ({
+        ...entry,
+        needs: needsById.get(entry.id) ?? [],
+        hasSubtasks: parents.has(entry.id),
+      }));
+    for (const item of tasks) {
+      if (
+        item.id !== undefined &&
+        !current.some((entry) => entry.id === item.id)
+      ) {
+        throw new TaskError(
+          `Task "${item.id}" is not a subtask of "${task.id}"`
+        );
+      }
+    }
+    const diff = diffPlan(current, tasks);
+    for (const item of diff.add) {
+      if (typeof item.description !== "string" || !item.description.trim()) {
+        throw new TaskError(
+          `The task "${item.title}" needs a description`,
+          422
+        );
+      }
+      if (!item.agentProfileId) {
+        throw new TaskError(`The task "${item.title}" needs an agent`, 422);
+      }
+    }
+    const profiles =
+      typeof this.deps.profiles.list === "function"
+        ? await this.deps.profiles.list(...args)
+        : [];
+    const knownAgents = new Set(profiles.map((profile) => profile.id));
+    let allowed: Set<string> | undefined;
+    let taskAgentId = task.agentProfileId;
+    if (task.teamId && this.deps.hierarchies) {
+      const rules = await this.deps.hierarchies.rulesOf(task.teamId, ...args);
+      taskAgentId = task.agentProfileId ?? rules.leadAgentId;
+      allowed = new Set(rules.under(taskAgentId));
+    }
+    for (const item of tasks) {
+      if (!item.agentProfileId) continue;
+      if (taskAgentId && item.agentProfileId === taskAgentId) {
+        throw new TaskError(
+          "It waits for you: the result returns by itself",
+          422
+        );
+      }
+      if (allowed) {
+        if (!allowed.has(item.agentProfileId) || !knownAgents.has(item.agentProfileId)) {
+          throw new TaskError(
+            `The agent "${item.agentProfileId}" is not under the agent of this task`,
+            422
+          );
+        }
+      } else if (knownAgents.size && !knownAgents.has(item.agentProfileId)) {
+        throw new TaskError(
+          `The agent "${item.agentProfileId}" does not exist`,
+          422
+        );
+      }
+    }
+    const keptTitles = new Set(
+      current
+        .filter((entry) => diff.keep.includes(entry.id))
+        .map((entry) => entry.title.trim().toLowerCase())
+    );
+    const nodeKeys = new Map<string, string>();
+    const idByTitle = new Map<string, string>();
+    for (const entry of current) {
+      idByTitle.set(entry.title.trim().toLowerCase(), entry.id);
+    }
+    const keyFor = (item: PlanTask, index: number): string => {
+      if (item.id) return item.id;
+      const match = idByTitle.get(item.title.trim().toLowerCase());
+      return match ?? `new:${index}`;
+    };
+    tasks.forEach((item, index) => {
+      nodeKeys.set(item.title.trim().toLowerCase(), keyFor(item, index));
+    });
+    const edges: Array<{ from: string; to: string }> = [];
+    for (const item of tasks) {
+      const from = nodeKeys.get(item.title.trim().toLowerCase()) as string;
+      for (const rawNeed of item.needs ?? []) {
+        const need = rawNeed.trim().toLowerCase();
+        if (need === item.title.trim().toLowerCase()) {
+          throw new TaskError(
+            `The need "${rawNeed}" is not a task of this plan or a task that is kept`,
+            422
+          );
+        }
+        const target = nodeKeys.get(need);
+        if (target) {
+          edges.push({ from, to: target });
+          continue;
+        }
+        const kept = keptTitles.has(need) ? idByTitle.get(need) : undefined;
+        if (kept) {
+          edges.push({ from, to: kept });
+          continue;
+        }
+        throw new TaskError(
+          `The need "${rawNeed}" is not a task of this plan or a task that is kept`,
+          422
+        );
+      }
+    }
+    if (edges.length) {
+      const report = findCycle(
+        [...new Set(edges.flatMap((edge) => [edge.from, edge.to]))],
+        edges
+      );
+      if (report.hasCycle) {
+        throw new TaskCycleError(
+          `A plan cannot wait in a circle: ${report.cycle.join(" -> ")}`
+        );
+      }
+    }
+    return { diff, tasks, current };
   }
 
   /**
@@ -4723,6 +5255,25 @@ export class TaskFlowService extends Service {
       .get(task.id, ...args)
       .catch(() => undefined);
     if (!fresh || fresh.status !== "in_progress") return;
+    if (await this.openPlanProposal(fresh.id, ...args)) {
+      try {
+        await this.deps.tasks.settle(
+          fresh.id,
+          {
+            holder: null,
+            waiting: {
+              on: "person",
+              who: "person",
+              why: PLAN_PROPOSAL_WAITING,
+            },
+          },
+          ...args
+        );
+      } catch (error: unknown) {
+        if (!(error instanceof TaskTransitionError)) throw error;
+      }
+      return;
+    }
     const summaryPatch = await this.finishCodeFolder(fresh, ...args);
     if (summaryPatch === undefined) return;
     const reloaded =
@@ -6758,6 +7309,7 @@ export class TaskFlowService extends Service {
   ): Promise<void> {
     if (!main || main.status !== "in_progress") return;
     if (await this.hasOpenQuestion(main.id, ...args)) return;
+    if (await this.openPlanProposal(main.id, ...args)) return;
     if (this.deps.sessions.isTurnRunning?.(requester)) return;
     const subtasks = descendantsOf(tasks, main.id);
     if (subtasks.length === 0) return;

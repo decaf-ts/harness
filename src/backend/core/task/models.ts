@@ -186,6 +186,10 @@ export class Task extends Model {
   @prop()
   budgetTokens?: number;
 
+  /** Estimate of the agent, in minutes, as it gave it. */
+  @prop()
+  estimateMinutes?: number;
+
   @prop()
   createdAt!: number;
 

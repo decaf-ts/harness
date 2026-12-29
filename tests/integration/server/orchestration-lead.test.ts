@@ -941,6 +941,8 @@ describe("the lead of a team on the real server", () => {
       ["POST", "/tasks/missing/questions/missing-row/answer", { text: "x" }],
       ["POST", "/tasks/missing/stop", { reason: "x" }],
       ["POST", "/tasks/missing/message", { text: "hi" }],
+      ["POST", "/tasks/missing/plan/preview", { tasks: [] }],
+      ["POST", "/tasks/missing/plan/apply", { tasks: [], token: "x" }],
       ["POST", "/orchestrations", { workspaceId, teamId }],
     ];
     for (const [method, path, body] of routes) {
@@ -969,6 +971,8 @@ describe("the lead of a team on the real server", () => {
       ["POST", "/tasks/missing/questions/missing-row/answer", { text: "x" }],
       ["POST", "/tasks/missing/stop", { reason: "x" }],
       ["POST", "/tasks/missing/message", { text: "hi" }],
+      ["POST", "/tasks/missing/plan/preview", { tasks: [] }],
+      ["POST", "/tasks/missing/plan/apply", { tasks: [], token: "x" }],
       ["POST", "/orchestrations", { workspaceId, teamId: "missing-team" }],
       ["POST", "/orchestrations", { workspaceId: "missing-ws", teamId }],
     ];
@@ -984,6 +988,10 @@ describe("the lead of a team on the real server", () => {
       ["POST", "/tasks/missing/request-changes", { text: "x".repeat(20_001) }],
       ["GET", "/tasks/missing/thread?limit=0"],
       ["GET", "/tasks/missing/thread?limit=500"],
+      ["POST", `/tasks/${todo.body.id}/plan/preview`, {}],
+      ["POST", `/tasks/${todo.body.id}/plan/preview`, { tasks: [] }],
+      ["POST", `/tasks/${todo.body.id}/plan/preview`, { tasks: [{ title: 5 }] }],
+      ["POST", `/tasks/${todo.body.id}/plan/apply`, { tasks: [] }],
       ["PATCH", `/tasks/${todo.body.id}`, { priority: "bogus" }],
       ["POST", "/orchestrations", {}],
       ["POST", "/orchestrations", { workspaceId, teamId: "" }],
@@ -1075,11 +1083,82 @@ describe("the lead of a team on the real server", () => {
         "DELETE /tasks/:id/route",
         () => taskController.unroute(running.body.id, headers),
       ],
+      [
+        "POST /tasks/:id/plan/preview",
+        () => taskController.previewPlan(todo.body.id, { tasks: [] }, headers),
+      ],
+      [
+        "POST /tasks/:id/plan/apply",
+        () => taskController.applyPlan(todo.body.id, { tasks: [], token: "x" }, headers),
+      ],
     ];
     for (const [label, run] of refused) {
       const error = await rejection(Promise.resolve().then(run));
       expect(error?.code, label).toBe(403);
     }
+  });
+
+  it("GET /graph gives the cost of a task and of its branch", async () => {
+    const cost = Service.get<any>("harness-cost");
+    cost.registerPrice("mock", "mock-model", {
+      inputPerMillion: 1_000_000,
+      outputPerMillion: 0,
+      currency: "USD",
+    });
+    const parent = await tasks.create({
+      title: "Cost parent",
+      status: "in_progress",
+      agentProfileId: lead.id,
+      workspaceId,
+    });
+    const child = await tasks.create({
+      title: "Cost child",
+      status: "todo",
+      agentProfileId: worker.id,
+      workspaceId,
+      parentId: parent.id,
+    });
+    cost.record({
+      provider: "mock",
+      model: "mock-model",
+      taskId: parent.id,
+      usage: { inputTokens: 2, outputTokens: 1 },
+    });
+    cost.record({
+      provider: "mock",
+      model: "mock-model",
+      taskId: child.id,
+      usage: { inputTokens: 3, outputTokens: 1 },
+    });
+    const graph = await call(
+      "GET",
+      `/graph?rootId=${encodeURIComponent(parent.id)}`
+    );
+    expect(graph.status, graph.text).toBe(200);
+    const parentNode = graph.body.nodes.find(
+      (node: any) => node.id === parent.id
+    );
+    const childNode = graph.body.nodes.find(
+      (node: any) => node.id === child.id
+    );
+    expect(parentNode.cost.inputTokens).toBe(2);
+    expect(parentNode.cost.cost).toBe(2);
+    expect(childNode.cost.inputTokens).toBe(3);
+    expect(childNode.cost.cost).toBe(3);
+    expect(parentNode.treeCost.cost).toBe(5);
+    expect(childNode.treeCost.cost).toBe(3);
+    expect(graph.body.critical).toEqual([]);
+    const bare = await tasks.create({
+      title: "No call task",
+      status: "todo",
+      workspaceId,
+    });
+    const bareGraph = await call(
+      "GET",
+      `/graph?rootId=${encodeURIComponent(bare.id)}`
+    );
+    expect(bareGraph.body.nodes[0].cost).toBeUndefined();
+    expect(bareGraph.body.nodes[0].treeCost).toBeUndefined();
   });
 
   it("a full turn: plan, two agents work, one wake, and the main task waits for the person", async () => {

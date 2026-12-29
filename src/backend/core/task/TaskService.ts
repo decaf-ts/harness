@@ -17,7 +17,8 @@ import {
 } from "./errors";
 import type { ProjectService } from "../project/ProjectService";
 import type { AgentProfileService } from "../studio/AgentProfileService";
-import { findCycle, topologicalOrder } from "./graph";
+import { criticalPath, descendantsOf, findCycle, topologicalOrder } from "./graph";
+import { diffPlan, type PlanTask } from "./replan";
 import { dependencyId, Task, TaskDependency, TaskMessage } from "./models";
 import type {
   BoardColumnView,
@@ -160,6 +161,7 @@ export interface TaskPlanItemInput {
   needs?: string[];
   writeScopes?: string[];
   priority?: TaskPriority;
+  estimateMinutes?: number;
 }
 
 /**
@@ -199,6 +201,20 @@ export interface TaskPlanResult {
   /** Main task of the lead, or the task the subtasks went under. */
   mainId: string;
   /** Tasks in the order of the request items. */
+  tasks: TaskView[];
+}
+
+/**
+ * @description Stored result of a plan applied again
+ * @interface TaskReplanResult
+ * @category Tasks
+ */
+export interface TaskReplanResult {
+  /** Task the subtasks go under. */
+  taskId: string;
+  /** How many subtasks this call added. */
+  added: number;
+  /** The direct subtasks after the change, without the cancelled ones. */
   tasks: TaskView[];
 }
 
@@ -335,6 +351,20 @@ function stoppedByValue(value: unknown): "person" | "agent" {
 function countValue(value: unknown, field: string): number {
   if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
     throw new TaskError(`${field} must be a non-negative integer`);
+  }
+  return value;
+}
+
+/** Estimate of a task, in minutes: a whole number from 1 to 10,080, or nothing. */
+function estimateValue(value: unknown, field: string): number | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (
+    typeof value !== "number" ||
+    !Number.isInteger(value) ||
+    value < 1 ||
+    value > 10_080
+  ) {
+    throw new TaskError(`${field} must be a whole number from 1 to 10080`);
   }
   return value;
 }
@@ -809,6 +839,10 @@ export class TaskService extends Service {
           raw.needs === undefined
             ? []
             : stringList(raw.needs, `items[${index}].needs`),
+        estimateMinutes: estimateValue(
+          raw.estimateMinutes,
+          `items[${index}].estimateMinutes`
+        ),
       };
     });
     const keys = new Set<string>();
@@ -1060,6 +1094,9 @@ export class TaskService extends Service {
           requesterSessionId,
           teamId,
           worktrees: owner.worktrees,
+          ...(item.estimateMinutes !== undefined
+            ? { estimateMinutes: item.estimateMinutes }
+            : {}),
           createdAt: now,
           updatedAt: now,
         });
@@ -1103,6 +1140,310 @@ export class TaskService extends Service {
       this.notify();
       throw error;
     }
+  }
+
+  /**
+   * @description Apply a plan again to the subtasks of a task, in one change inside the store queue
+   * @summary Reads the subtasks again, makes the difference with {@link diffPlan} and refuses with
+   * `409` when the token is not the present one. The new tasks are written as
+   * {@link TaskService.plan} writes them (needs first, with the requester, the team and the
+   * folders of the task), then the changed ones (a task blocked by a cancelled need goes back to
+   * `todo` when its new needs have none cancelled), then the cancelled ones, which take
+   * `notice: "due"` when they have a requester. A write that fails puts back what this call
+   * wrote, in the inverse order.
+   * @param {string} taskId - the task whose subtasks are planned again.
+   * @param {string} token - the token of the difference the person saw.
+   * @param {PlanTask[]} tasks - the whole new plan.
+   * @param {TaskPlanOwner} owner - requester, team and folders given to the new tasks.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<TaskReplanResult>} how many were added and the direct subtasks after the change.
+   * @throws {TaskTransitionError} (409) when the task ended or the token is not the present one.
+   * @throws {TaskError} (400) when the request is malformed.
+   * @throws {TaskCycleError} (422) when a need cannot be resolved.
+   * @category Tasks
+   */
+  async replan(
+    taskId: string,
+    token: string,
+    tasks: PlanTask[],
+    owner: TaskPlanOwner,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskReplanResult> {
+    return this.enqueue(async () => {
+      const parent = await this.row(taskId, ...args);
+      if (parent.status === "done" || parent.status === "cancelled") {
+        throw new TaskTransitionError(
+          `Task "${taskId}" ended and cannot be planned again`
+        );
+      }
+      if (!owner || typeof owner !== "object") {
+        throw new TaskError("A plan needs its owner");
+      }
+      const requesterSessionId = optionalText(
+        owner.requesterSessionId,
+        "requesterSessionId",
+        120
+      );
+      const teamId = optionalText(owner.teamId, "teamId", 120);
+      const workspaceId = optionalText(owner.workspaceId, "workspaceId", 120);
+      if (typeof owner.worktrees !== "boolean") {
+        throw new TaskError("worktrees must be a boolean");
+      }
+      const rows = (await this.tasks().select().execute(...args)) as Task[];
+      const byId = new Map(rows.map((row) => [row.id, row]));
+      const allDeps = (await this.dependencies()
+        .select()
+        .execute(...args)) as TaskDependency[];
+      const current = rows
+        .filter((row) => row.parentId === taskId && row.status !== "cancelled")
+        .sort(
+          (left, right) =>
+            left.order - right.order ||
+            left.createdAt - right.createdAt ||
+            left.id.localeCompare(right.id)
+        )
+        .map((row) => ({
+          ...this.view(row),
+          needs: allDeps
+            .filter((dep) => dep.taskId === row.id)
+            .map((dep) => byId.get(dep.dependsOnTaskId)?.title)
+            .filter((title): title is string => typeof title === "string"),
+          hasSubtasks: rows.some((other) => other.parentId === row.id),
+        }));
+      const diff = diffPlan(current, tasks);
+      if (token !== diff.token) {
+        throw new TaskTransitionError(
+          "The tasks changed meanwhile. Look at the difference again."
+        );
+      }
+      const now = Date.now();
+      const cancelledIds = new Set(diff.cancel.map((entry) => entry.id));
+      const addIds = diff.add.map(() => randomUUID());
+      const titleToId = new Map<string, string>();
+      const register = (title: string, id: string): void => {
+        const key = title.trim().toLowerCase();
+        if (!titleToId.has(key)) titleToId.set(key, id);
+      };
+      for (const row of current) {
+        if (!cancelledIds.has(row.id)) register(row.title, row.id);
+      }
+      diff.add.forEach((item, index) => register(item.title, addIds[index]));
+      const resolveNeeds = (item: PlanTask): string[] => {
+        const ids: string[] = [];
+        for (const title of item.needs ?? []) {
+          const id = titleToId.get(String(title).trim().toLowerCase());
+          if (!id) {
+            throw new TaskCycleError(
+              `The need "${title}" is not a task of this plan or a task that is kept`
+            );
+          }
+          if (!ids.includes(id)) ids.push(id);
+        }
+        return ids;
+      };
+      const written: Array<{ kind: "task" | "dependency"; id: string }> = [];
+      const restored: Array<{ previous: Task; row: Task }> = [];
+      const restoreDeps = new Map<string, TaskDependency>();
+      try {
+        for (let index = 0; index < diff.add.length; index += 1) {
+          const id = addIds[index];
+          for (const needId of resolveNeeds(diff.add[index])) {
+            const depId = dependencyId(id, needId);
+            await this.dependencies().create(
+              new TaskDependency({
+                id: depId,
+                taskId: id,
+                dependsOnTaskId: needId,
+                createdAt: now,
+              }),
+              ...args
+            );
+            written.push({ kind: "dependency", id: depId });
+          }
+        }
+        if (diff.add.some((item) => item.kind === "code")) {
+          const seen = new Set<string>();
+          let cursor: Task | undefined = parent;
+          while (
+            cursor &&
+            !seen.has(cursor.id) &&
+            (cursor.kind ?? "work") === "work"
+          ) {
+            seen.add(cursor.id);
+            const next = new Task({
+              ...cursor,
+              kind: "code",
+              revision: this.nextRevision(cursor),
+              updatedAt: now,
+            });
+            await this.tasks().update(next, ...args);
+            restored.push({ previous: cursor, row: next });
+            const above: string | undefined = cursor.parentId;
+            cursor = above ? byId.get(above) : undefined;
+          }
+        }
+        const siblings = rows.filter((row) => row.parentId === taskId);
+        let order = siblings.length;
+        for (let index = 0; index < diff.add.length; index += 1) {
+          const item = diff.add[index];
+          const id = addIds[index];
+          const row = new Task({
+            id,
+            title: item.title,
+            description: item.description,
+            status: "todo",
+            priority: item.priority ?? DEFAULT_PRIORITY,
+            projectId: parent.projectId,
+            workspaceId: parent.workspaceId ?? workspaceId,
+            parentId: taskId,
+            agentProfileId: item.agentProfileId,
+            source: parent.source ?? "local",
+            order,
+            kind: item.kind ?? "work",
+            revision: 0,
+            acceptance: item.acceptance ?? [],
+            ...(item.writes !== undefined ? { writeScopes: item.writes } : {}),
+            requesterSessionId,
+            teamId,
+            worktrees: owner.worktrees,
+            ...(item.estimateMinutes !== undefined
+              ? { estimateMinutes: item.estimateMinutes }
+              : {}),
+            createdAt: now,
+            updatedAt: now,
+          });
+          const stored = await this.tasks().create(row, ...args);
+          written.push({ kind: "task", id: stored.id });
+          order += 1;
+        }
+        for (const entry of diff.change) {
+          const before = byId.get(entry.id);
+          if (!before) {
+            throw new TaskNotFoundError(`Task "${entry.id}" was not found`);
+          }
+          const after = entry.after;
+          const previousNeeds = allDeps
+            .filter((dep) => dep.taskId === before.id)
+            .map((dep) => dep.dependsOnTaskId);
+          const desiredNeeds =
+            after.needs !== undefined
+              ? resolveNeeds({ title: entry.title, needs: after.needs ?? [] })
+              : previousNeeds;
+          for (const needId of desiredNeeds) {
+            if (previousNeeds.includes(needId)) continue;
+            const depId = dependencyId(before.id, needId);
+            await this.dependencies().create(
+              new TaskDependency({
+                id: depId,
+                taskId: before.id,
+                dependsOnTaskId: needId,
+                createdAt: now,
+              }),
+              ...args
+            );
+            written.push({ kind: "dependency", id: depId });
+          }
+          for (const needId of previousNeeds) {
+            if (desiredNeeds.includes(needId)) continue;
+            const depId = dependencyId(before.id, needId);
+            const existing = allDeps.find((dep) => dep.id === depId);
+            if (existing) restoreDeps.set(depId, existing);
+            await this.dependencies().delete(depId, ...args);
+          }
+          const patch: Record<string, unknown> = {};
+          if (after.title !== undefined) patch.title = after.title;
+          if (after.description !== undefined)
+            patch.description = after.description;
+          if (after.agentProfileId !== undefined)
+            patch.agentProfileId = after.agentProfileId;
+          if (after.acceptance !== undefined)
+            patch.acceptance = after.acceptance ?? [];
+          if (after.kind !== undefined) patch.kind = after.kind ?? "work";
+          if (after.writes !== undefined) patch.writeScopes = after.writes;
+          if (after.priority !== undefined) patch.priority = after.priority;
+          if (after.estimateMinutes !== undefined)
+            patch.estimateMinutes = after.estimateMinutes;
+          const blockedByCancelled =
+            before.status === "blocked" &&
+            before.waiting?.on === "task" &&
+            typeof before.waiting.who === "string" &&
+            (cancelledIds.has(before.waiting.who) ||
+              byId.get(before.waiting.who)?.status === "cancelled");
+          const noneCancelled = desiredNeeds.every(
+            (id) => !cancelledIds.has(id) && byId.get(id)?.status !== "cancelled"
+          );
+          if (blockedByCancelled && noneCancelled) {
+            patch.status = "todo";
+            patch.waiting = null;
+          }
+          const next = new Task({
+            ...before,
+            ...patch,
+            revision: this.nextRevision(before),
+            updatedAt: now,
+          });
+          await this.tasks().update(next, ...args);
+          restored.push({ previous: before, row: next });
+        }
+        for (const entry of diff.cancel) {
+          const before = byId.get(entry.id);
+          if (!before) continue;
+          const next = new Task({
+            ...before,
+            status: "cancelled",
+            holder: clearedValue(before.holder, undefined),
+            waiting: clearedValue(before.waiting, undefined),
+            ...(before.requesterSessionId ? { notice: "due" } : {}),
+            revision: this.nextRevision(before),
+            updatedAt: now,
+          });
+          await this.tasks().update(next, ...args);
+          restored.push({ previous: before, row: next });
+        }
+        this.notify();
+      } catch (error: unknown) {
+        for (const entry of [...written].reverse()) {
+          try {
+            if (entry.kind === "task") {
+              await this.tasks().delete(entry.id, ...args);
+            } else {
+              await this.dependencies().delete(entry.id, ...args);
+            }
+          } catch {
+            // One failed delete never stops the others or hides the first failure.
+          }
+        }
+        for (const dep of restoreDeps.values()) {
+          try {
+            await this.dependencies().create(dep, ...args);
+          } catch {
+            // A failed restore never hides the first failure.
+          }
+        }
+        for (const entry of [...restored].reverse()) {
+          try {
+            await this.tasks().update(entry.previous, ...args);
+          } catch {
+            // A failed restore never hides the first failure.
+          }
+        }
+        this.notify();
+        throw error;
+      }
+      const afterRows = ((await this.tasks().select().execute(...args)) as Task[])
+        .filter((row) => row.parentId === taskId && row.status !== "cancelled")
+        .sort(
+          (left, right) =>
+            left.order - right.order ||
+            left.createdAt - right.createdAt ||
+            left.id.localeCompare(right.id)
+        );
+      return {
+        taskId,
+        added: diff.add.length,
+        tasks: afterRows.map((row) => this.view(row)),
+      };
+    });
   }
 
   /**
@@ -1985,32 +2326,40 @@ export class TaskService extends Service {
   }
 
   /**
-   * @description Project the task graph, optionally scoped to a project or workspace.
-   * @param {object} [filter] - optional project and workspace scope.
+   * @description Project the task graph, optionally scoped to a project, workspace, conversation or subtree
+   * @summary The scope is a project, a workspace, the tasks of a conversation with everything below them
+   * (`sessionId`, as `list`), or one task and everything below it (`rootId`, which wins over the others).
+   * Every node carries what it waits for and whether it is ready, read over every task, also the ones the
+   * scope leaves out. The view carries the longest chain of needs of the tasks that did not end.
+   * @param {object} [filter] - optional scope.
    * @param {string} [filter.projectId] - restrict the graph to one project.
    * @param {string} [filter.workspaceId] - restrict the graph to one workspace.
+   * @param {string} [filter.sessionId] - restrict the graph to the main tasks of one conversation and all tasks below them.
+   * @param {string} [filter.rootId] - restrict the graph to that task and all tasks below it; wins over the others.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
-   * @returns {Promise<TaskGraphView>} nodes, edges, and a topological order.
+   * @returns {Promise<TaskGraphView>} nodes, edges, a topological order and the critical path.
    */
   async graph(
-    filter: { projectId?: string; workspaceId?: string } = {},
+    filter: {
+      projectId?: string;
+      workspaceId?: string;
+      sessionId?: string;
+      rootId?: string;
+    } = {},
     ...args: MaybeContextualArg<any>
   ): Promise<TaskGraphView> {
-    const tasks = ((await this.tasks()
+    const all = (await this.tasks().select().execute(...args)) as Task[];
+    const allDeps = (await this.dependencies()
       .select()
-      .execute(...args)) as Task[]).filter(
-      (row) =>
-        (!filter.projectId || row.projectId === filter.projectId) &&
-        (!filter.workspaceId || row.workspaceId === filter.workspaceId)
-    );
-    const ids = new Set(tasks.map((row) => row.id));
-    const deps = ((await this.dependencies()
-      .select()
-      .execute(...args)) as TaskDependency[]).filter(
+      .execute(...args)) as TaskDependency[];
+    const byId = new Map(all.map((row) => [row.id, row]));
+    const selected = this.graphScope(all, filter);
+    const ids = new Set(selected.map((row) => row.id));
+    const deps = allDeps.filter(
       (row) => ids.has(row.taskId) && ids.has(row.dependsOnTaskId)
     );
     const edges: TaskGraphEdge[] = [];
-    for (const task of tasks) {
+    for (const task of selected) {
       if (task.parentId && ids.has(task.parentId)) {
         edges.push({
           id: `decomposes:${task.parentId}->${task.id}`,
@@ -2028,14 +2377,38 @@ export class TaskService extends Service {
         kind: "depends" as TaskEdgeKind,
       });
     }
-    const nodes = tasks.map((task) => ({
-      id: task.id,
-      title: task.title,
-      status: task.status,
-      parentId: task.parentId,
-      priority: task.priority,
-      assignee: task.assignee,
-    }));
+    const openTitles = new Map<string, string[]>();
+    for (const dependency of allDeps) {
+      const need = byId.get(dependency.dependsOnTaskId);
+      if (!need || need.status === "done") continue;
+      const titles = openTitles.get(dependency.taskId) ?? [];
+      if (!titles.includes(need.title)) titles.push(need.title);
+      openTitles.set(dependency.taskId, titles);
+    }
+    const nodes = selected.map((task) => {
+      const openNeeds = openTitles.get(task.id) ?? [];
+      return {
+        id: task.id,
+        title: task.title,
+        status: task.status,
+        parentId: task.parentId,
+        priority: task.priority,
+        assignee: task.assignee,
+        agentProfileId: task.agentProfileId,
+        sessionId: task.sessionId,
+        waiting: task.waiting,
+        ready:
+          task.status === "todo" &&
+          Boolean(task.agentProfileId) &&
+          !task.holder &&
+          openNeeds.length === 0,
+        openNeeds,
+        ...(task.estimateMinutes !== undefined &&
+        task.estimateMinutes !== null
+          ? { estimate: task.estimateMinutes }
+          : {}),
+      };
+    });
     return {
       nodes,
       edges,
@@ -2043,7 +2416,63 @@ export class TaskService extends Service {
         nodes.map((node) => node.id),
         edges.map((edge) => ({ from: edge.from, to: edge.to }))
       ),
+      critical: criticalPath(
+        selected.map((row) => ({
+          id: row.id,
+          status: row.status,
+          createdAt: row.createdAt,
+        })),
+        edges
+      ),
     };
+  }
+
+  /** The tasks the scope of {@link TaskService.graph} keeps, in the order of the store. */
+  private graphScope(
+    all: readonly Task[],
+    filter: {
+      projectId?: string;
+      workspaceId?: string;
+      sessionId?: string;
+      rootId?: string;
+    }
+  ): Task[] {
+    if (filter.rootId) {
+      const root = all.find((row) => row.id === filter.rootId);
+      if (!root) return [];
+      const below = new Set(
+        descendantsOf(all, root.id).map((row) => row.id)
+      );
+      below.add(root.id);
+      return all.filter((row) => below.has(row.id));
+    }
+    let scoped: Set<string> | null = null;
+    if (filter.sessionId) {
+      scoped = new Set(
+        all
+          .filter(
+            (row) => !row.parentId && row.sessionId === filter.sessionId
+          )
+          .map((row) => row.id)
+      );
+      let grew = true;
+      while (grew) {
+        grew = false;
+        for (const row of all) {
+          if (!scoped.has(row.id) && row.parentId && scoped.has(row.parentId)) {
+            scoped.add(row.id);
+            grew = true;
+          }
+        }
+      }
+    }
+    return all.filter((row) => {
+      if (filter.projectId && row.projectId !== filter.projectId) return false;
+      if (filter.workspaceId && row.workspaceId !== filter.workspaceId)
+        return false;
+      if (scoped && !scoped.has(row.id)) return false;
+      return true;
+    });
   }
 
   /**
@@ -2176,6 +2605,9 @@ export class TaskService extends Service {
         : {}),
       ...(row.budgetTokens !== undefined && row.budgetTokens !== null
         ? { budgetTokens: row.budgetTokens }
+        : {}),
+      ...(row.estimateMinutes !== undefined && row.estimateMinutes !== null
+        ? { estimateMinutes: row.estimateMinutes }
         : {}),
     };
   }
