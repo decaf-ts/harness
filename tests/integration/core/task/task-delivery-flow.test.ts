@@ -183,14 +183,22 @@ class FakeDelivery implements TaskDelivery {
   commitQueue: Array<Record<string, any>> = [];
   closeQueue: Array<Record<string, any>> = [];
   summaryError?: Error;
+  changesError?: Error;
   changedFiles: string[] = ["a.txt"];
   openCounter = 0;
+
+  private ensureThere(path: string): void {
+    if (this.gone.has(path)) {
+      throw new Error(`git could not start in ${path}`);
+    }
+  }
 
   async present(worktree: { path: string }): Promise<boolean> {
     return !this.gone.has(worktree.path);
   }
 
-  async head(worktree: { branch: string }): Promise<string> {
+  async head(worktree: { branch: string; path: string }): Promise<string> {
+    this.ensureThere(worktree.path);
     return `head-${worktree.branch}`;
   }
 
@@ -219,11 +227,13 @@ class FakeDelivery implements TaskDelivery {
     };
   }
 
-  async start(worktree: { branch: string }): Promise<string> {
+  async start(worktree: { branch: string; path: string }): Promise<string> {
+    this.ensureThere(worktree.path);
     return `start-${worktree.branch}`;
   }
 
-  async commitAll(_worktree: { path: string }, _message: string) {
+  async commitAll(worktree: { path: string }, _message: string) {
+    this.ensureThere(worktree.path);
     return this.commitQueue.shift() ?? { committed: false };
   }
 
@@ -233,6 +243,8 @@ class FakeDelivery implements TaskDelivery {
   }
 
   async changes(path: string, since: string) {
+    this.ensureThere(path);
+    if (this.changesError) throw this.changesError;
     this.changesCalls.push({ path, since });
     return {
       patch: "",
@@ -559,6 +571,7 @@ describe("TaskFlowService with the folder and merge seam (fake delivery)", () =>
     await drain();
     const started = await unit.tasks.get(second.id);
     expect(started.status).toBe("in_progress");
+    expect(started.waiting).toBeUndefined();
     expect(runs.starts()[1]!.request?.workspaceId).toBe(workspaceId);
     expect(started.worktree?.path).toBeTruthy();
     expect(started.worktree?.workspaceId).toBe(workspaceId);
@@ -860,6 +873,41 @@ describe("TaskFlowService with the folder and merge seam (fake delivery)", () =>
         row.text === `The work done before is on the branch ${oldBranch}.`
     );
     expect(warning).toBeTruthy();
+
+    // The folder removed during the run says so at the end of the run.
+    const mid = await codeTask({ title: "Mid-run gone" });
+    await flow.start(mid.id, { by: "person" });
+    await drain();
+    const midStored = await unit.tasks.get(mid.id);
+    const midPath = midStored.worktree!.path;
+    const midRun = runs.starts().at(-1)!.runId!;
+    delivery.gone.add(midPath);
+    await finishRun(midRun);
+    const midBlocked = await unit.tasks.get(mid.id);
+    expect(midBlocked.status).toBe("blocked");
+    expect(midBlocked.holder).toBeUndefined();
+    expect(midBlocked.waiting).toEqual({
+      on: "folder",
+      who: "person",
+      why: `The folder of this task is gone: ${midPath}`,
+    });
+
+    // An unexpected git failure at the end of the run settles the task blocked with the reason.
+    const failing = await codeTask({ title: "Unreadable" });
+    await flow.start(failing.id, { by: "person" });
+    await drain();
+    const failingRun = runs.starts().at(-1)!.runId!;
+    delivery.changesError = new Error("git diff broke");
+    await finishRun(failingRun);
+    const failedStored = await unit.tasks.get(failing.id);
+    expect(failedStored.status).toBe("blocked");
+    expect(failedStored.holder).toBeUndefined();
+    expect(failedStored.waiting).toEqual({
+      on: "folder",
+      who: "person",
+      why: "The folder could not be read: git diff broke",
+    });
+    delivery.changesError = undefined;
   });
 
   it("work brought from another branch leaves a line in the thread", async () => {
@@ -876,5 +924,45 @@ describe("TaskFlowService with the folder and merge seam (fake delivery)", () =>
           `The work was on the branch side and was brought to ${stored.worktree!.branch}.`
     );
     expect(warning).toBeTruthy();
+  });
+
+  it("a refusal bringing the base into a subtask folder names that folder, and a detached folder says so", async () => {
+    const main = await codeTask({ title: "Main" });
+    const sub = await subtask(main, { title: "Sub" });
+    await flow.start(sub.id, { by: "person" });
+    await drain();
+    const subRun = runs.starts().find((call) => call.taskId === sub.id)!;
+    await finishRun(subRun.runId!);
+    const stored = await unit.tasks.get(sub.id);
+    delivery.mergeQueue.push(
+      { ok: false, reason: "conflict", files: ["x.txt"], detail: "" },
+      { ok: false, reason: "wrong-branch", files: [], detail: "no branch" }
+    );
+    const error = await rejection(flow.approve(sub.id, { by: "person" }));
+    await drain();
+    expect(error).toBeInstanceOf(TaskTransitionError);
+    expect((error as Error).message).toContain(
+      `Your copy of the project is on no branch, and the task goes to ${stored.worktree?.branch}. Change to it and approve again.`
+    );
+    expect((await unit.tasks.get(sub.id)).status).toBe("in_review");
+
+    const main2 = await codeTask({ title: "Main 2" });
+    const sub2 = await subtask(main2, { title: "Sub 2" });
+    await flow.start(sub2.id, { by: "person" });
+    await drain();
+    const subRun2 = runs.starts().find((call) => call.taskId === sub2.id)!;
+    await finishRun(subRun2.runId!);
+    const stored2 = await unit.tasks.get(sub2.id);
+    delivery.mergeQueue.push(
+      { ok: false, reason: "conflict", files: ["x.txt"], detail: "" },
+      { ok: false, reason: "busy", files: [], detail: "A git operation is in progress" }
+    );
+    const busy = await rejection(flow.approve(sub2.id, { by: "person" }));
+    await drain();
+    expect(busy).toBeInstanceOf(TaskTransitionError);
+    expect((busy as Error).message).toContain(
+      `A git operation is open in ${stored2.worktree?.path}. Finish it and approve again.`
+    );
+    expect((await unit.tasks.get(sub2.id)).status).toBe("in_review");
   });
 });

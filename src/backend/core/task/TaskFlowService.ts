@@ -1779,13 +1779,18 @@ export class TaskFlowService extends Service {
     into: string,
     reason: "wrong-branch" | "dirty" | "busy",
     detail: string,
-    files: string[]
+    files: string[],
+    ownFolder = false
   ): string {
     if (reason === "wrong-branch") {
-      const who = task.parentId
-        ? `The folder of the task above (${targetPath})`
-        : "Your copy of the project";
-      return `${who} is on the branch ${detail}, and the task goes to ${into}. Change to it and approve again.`;
+      const who =
+        task.parentId && !ownFolder
+          ? `The folder of the task above (${targetPath})`
+          : "Your copy of the project";
+      const detached = detail === "" || detail === "no branch";
+      return detached
+        ? `${who} is on no branch, and the task goes to ${into}. Change to it and approve again.`
+        : `${who} is on the branch ${detail}, and the task goes to ${into}. Change to it and approve again.`;
     }
     if (reason === "dirty") {
       return `You have changes in files that this task also changed: ${files.join(", ")}. Commit or put them away, and approve again.`;
@@ -2370,6 +2375,7 @@ export class TaskFlowService extends Service {
           runId: started.runId,
           sessionId: started.rootSessionId,
           status: "in_progress",
+          waiting: null,
         },
         ...args
       );
@@ -2746,37 +2752,51 @@ export class TaskFlowService extends Service {
     if (!delivery) return {};
     const worktree = fresh.worktree;
     if (!worktree) return {};
-    if (this.hasOwnFolder(fresh)) {
-      const commit = await delivery.commitAll(worktree, fresh.title);
-      if (commit.movedFrom) {
-        await this.warningRow(
+    const own = this.hasOwnFolder(fresh);
+    if (own) {
+      if (!(await delivery.present(worktree))) {
+        await this.blockOnFolder(
           fresh.id,
-          `The work was on the branch ${commit.movedFrom} and was brought to ${worktree.branch}.`,
+          "person",
+          `The folder of this task is gone: ${worktree.path}`,
           ...args
         );
-      }
-      if (commit.problem) {
-        const rules = await this.rulesFor(fresh, ...args);
-        await this.failed(fresh, commit.problem, rules, ...args);
         return undefined;
       }
-      const baseCommit = await delivery.start(worktree);
-      const updated = { ...worktree, baseCommit };
-      await this.deps.tasks.settle(fresh.id, { worktree: updated }, ...args);
-      const change = await delivery.changes(updated.path, baseCommit);
-      await this.deps.tasks.say(
-        {
-          taskId: fresh.id,
-          kind: "merge",
-          author: "program",
-          text: change.files.join("\n"),
-          facts: { files: change.files, bytes: change.bytes },
-        },
-        ...args
-      );
+    } else if (worktree.workspaceId !== fresh.workspaceId) {
       return {};
     }
-    if (worktree.workspaceId === fresh.workspaceId) {
+    try {
+      if (own) {
+        const commit = await delivery.commitAll(worktree, fresh.title);
+        if (commit.movedFrom) {
+          await this.warningRow(
+            fresh.id,
+            `The work was on the branch ${commit.movedFrom} and was brought to ${worktree.branch}.`,
+            ...args
+          );
+        }
+        if (commit.problem) {
+          const rules = await this.rulesFor(fresh, ...args);
+          await this.failed(fresh, commit.problem, rules, ...args);
+          return undefined;
+        }
+        const baseCommit = await delivery.start(worktree);
+        const updated = { ...worktree, baseCommit };
+        await this.deps.tasks.settle(fresh.id, { worktree: updated }, ...args);
+        const change = await delivery.changes(updated.path, baseCommit);
+        await this.deps.tasks.say(
+          {
+            taskId: fresh.id,
+            kind: "merge",
+            author: "program",
+            text: change.files.join("\n"),
+            facts: { files: change.files, bytes: change.bytes },
+          },
+          ...args
+        );
+        return {};
+      }
       const change = await delivery.changes(
         worktree.path,
         worktree.baseCommit
@@ -2798,8 +2818,33 @@ export class TaskFlowService extends Service {
         ...args
       );
       return { finished };
+    } catch (error: unknown) {
+      // The folder went away or git failed at the end of the run: the task
+      // waits for the person instead of staying in progress for ever.
+      const reason = error instanceof Error ? error.message : String(error);
+      let there: boolean;
+      try {
+        there = await delivery.present(worktree);
+      } catch {
+        there = false;
+      }
+      if (own && !there) {
+        await this.blockOnFolder(
+          fresh.id,
+          "person",
+          `The folder of this task is gone: ${worktree.path}`,
+          ...args
+        );
+      } else {
+        await this.blockOnFolder(
+          fresh.id,
+          "person",
+          `The folder could not be read: ${reason}`,
+          ...args
+        );
+      }
+      return undefined;
     }
-    return {};
   }
 
   /**
@@ -4126,6 +4171,9 @@ export class TaskFlowService extends Service {
       branch: worktree.branch,
       message,
     });
+    let refusalPath = receivingPath;
+    let refusalInto = into;
+    let refusalOwnFolder = false;
     if (!result.ok && result.reason === "conflict" && task.parentId) {
       const brought = await delivery.merge({
         path: worktree.path,
@@ -4146,6 +4194,9 @@ export class TaskFlowService extends Service {
         return this.deps.tasks.get(task.id, ...args);
       } else {
         result = brought;
+        refusalPath = worktree.path;
+        refusalInto = worktree.branch;
+        refusalOwnFolder = true;
       }
     }
     if (!result.ok) {
@@ -4161,11 +4212,12 @@ export class TaskFlowService extends Service {
       await this.deps.tasks.settle(task.id, { finished: null }, ...args);
       const text = this.mergeRefusalText(
         task,
-        receivingPath,
-        into,
+        refusalPath,
+        refusalInto,
         result.reason,
         result.detail,
-        result.files
+        result.files,
+        refusalOwnFolder
       );
       await this.deps.tasks.settle(
         task.id,
