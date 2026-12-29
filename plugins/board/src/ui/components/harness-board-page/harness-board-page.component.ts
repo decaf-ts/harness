@@ -37,6 +37,7 @@ import {
   DcfBadgeComponent,
   DcfButtonComponent,
   DcfIconComponent,
+  DcfInputFieldComponent,
   DcfLabelComponent,
   DcfProgressComponent,
   DcfSelectComponent,
@@ -93,6 +94,7 @@ import type {
   TaskRouteView,
   TaskStatus,
   TaskView,
+  UpdateTaskRequest,
   WorkflowView,
   WorkspaceCheck,
 } from "@decaf-ts/harness-core/ui/common";
@@ -126,6 +128,7 @@ interface TaskCost {
   readonly output: number;
   readonly total: number;
   readonly currency: string;
+  readonly priceKnown: boolean;
 }
 
 /** Legacy board actions a card with no team keeps, by the status it had. */
@@ -180,6 +183,7 @@ const SUMMARY_FILES_SHOWN = 20;
     DcfHarnessSettingsCardComponent,
     DcfHarnessSettingsEmptyComponent,
     DcfIconComponent,
+    DcfInputFieldComponent,
     DcfKanbanBoardComponent,
     DcfKanbanCardDirective,
     DcfLabelComponent,
@@ -269,6 +273,12 @@ export class HarnessBoardPage implements IDecafComponent {
   readonly changesBusy = signal(false);
   /** Message to the agent being written. */
   readonly messageText = signal("");
+  /** Dollar limit typed in the drawer of the task. */
+  readonly budgetUsdText = signal("");
+  /** Token limit typed in the drawer of the task. */
+  readonly budgetTokensText = signal("");
+  /** Whether the limits of the drawer of the task are being saved. */
+  readonly budgetBusy = signal(false);
   /** Free answer to the open question being written. */
   readonly questionText = signal("");
   /** Whether an answer to the open question is in flight. */
@@ -398,6 +408,16 @@ export class HarnessBoardPage implements IDecafComponent {
   readonly selectedTask = computed<TaskView | null>(
     () => this.tasks().find((task) => task.id === this.selectedId()) ?? null
   );
+
+  /** Whether a limit of the drawer of the open task changed and can be sent. */
+  readonly budgetDirty = computed<boolean>(() => {
+    const task = this.selectedTask();
+    if (!task) return false;
+    const usd = this.budgetNumber(this.budgetUsdText());
+    const tokens = this.budgetNumber(this.budgetTokensText());
+    if (Number.isNaN(usd) || Number.isNaN(tokens)) return false;
+    return usd !== (task.budgetUsd ?? null) || tokens !== (task.budgetTokens ?? null);
+  });
 
   /** Newest question row of the open task's thread, when it has one. */
   readonly questionRow = computed<TaskMessageView | null>(() => {
@@ -633,6 +653,9 @@ export class HarnessBoardPage implements IDecafComponent {
       this.messageText.set("");
       this.questionText.set("");
       this.questionBusy.set(false);
+      this.budgetUsdText.set(this.budgetFieldText(task?.budgetUsd));
+      this.budgetTokensText.set(this.budgetFieldText(task?.budgetTokens));
+      this.budgetBusy.set(false);
     });
     effect(() => {
       this.drawer.open(this.selectedTask());
@@ -1234,8 +1257,9 @@ export class HarnessBoardPage implements IDecafComponent {
         output: acc.output + (row.outputTokens ?? 0),
         total: acc.total + (row.totalCost ?? 0),
         currency: row.currency || acc.currency,
+        priceKnown: acc.priceKnown && row.priceKnown !== false,
       }),
-      { input: 0, output: 0, total: 0, currency: "USD" }
+      { input: 0, output: 0, total: 0, currency: "USD", priceKnown: true }
     );
   }
 
@@ -1243,6 +1267,85 @@ export class HarnessBoardPage implements IDecafComponent {
     const cost = this.taskCost(task);
     if (!cost) return "";
     return this.formatMoney(cost.total, cost.currency);
+  }
+
+  /** Whether some call of a task had no known price. */
+  taskPriceUnknown(task: TaskView): boolean {
+    const cost = this.taskCost(task);
+    return Boolean(cost) && !cost!.priceKnown;
+  }
+
+  /** Text of the limits of a task: dollars as money, then tokens; empty when none. */
+  budgetCapText(task: TaskView): string {
+    const parts: string[] = [];
+    if (task.budgetUsd !== undefined && task.budgetUsd !== null) {
+      parts.push(this.formatMoney(task.budgetUsd, "USD"));
+    }
+    if (task.budgetTokens !== undefined && task.budgetTokens !== null) {
+      parts.push(String(task.budgetTokens));
+    }
+    return parts.join(" · ");
+  }
+
+  /** Percent of the spent share of a task against its caps, the larger one; null with no cap. */
+  budgetBarValue(task: TaskView): number | null {
+    const hasUsd = task.budgetUsd !== undefined && task.budgetUsd !== null;
+    const hasTokens = task.budgetTokens !== undefined && task.budgetTokens !== null;
+    if (!hasUsd && !hasTokens) return null;
+    const cost = this.taskCost(task);
+    const shares: number[] = [];
+    if (hasUsd) {
+      shares.push(task.budgetUsd! <= 0 ? 1 : (cost?.total ?? 0) / task.budgetUsd!);
+    }
+    if (hasTokens) {
+      const spent = (cost?.input ?? 0) + (cost?.output ?? 0);
+      shares.push(task.budgetTokens! <= 0 ? 1 : spent / task.budgetTokens!);
+    }
+    const share = Math.max(...shares);
+    return Math.min(100, Math.max(0, Math.round(share * 100)));
+  }
+
+  /** Whether a task ended and its limits are read only. */
+  taskEnded(task: TaskView): boolean {
+    return task.status === "done" || task.status === "cancelled";
+  }
+
+  /** Saves the limits of a task that changed through the task route. */
+  saveBudget(task: TaskView): void {
+    if (this.budgetBusy() || !this.budgetDirty()) return;
+    const patch: UpdateTaskRequest = {};
+    const usd = this.budgetNumber(this.budgetUsdText());
+    const tokens = this.budgetNumber(this.budgetTokensText());
+    if (usd !== (task.budgetUsd ?? null)) patch.budgetUsd = usd;
+    if (tokens !== (task.budgetTokens ?? null)) patch.budgetTokens = tokens;
+    this.budgetBusy.set(true);
+    this.actionError.set(null);
+    this.api
+      .updateTask(task.id, patch)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (updated) => {
+          this.budgetBusy.set(false);
+          this.budgetUsdText.set(this.budgetFieldText(updated.budgetUsd));
+          this.budgetTokensText.set(this.budgetFieldText(updated.budgetTokens));
+          this.reload();
+        },
+        error: (error: unknown) => {
+          this.budgetBusy.set(false);
+          this.actionError.set(harnessErrorMessage(error));
+        },
+      });
+  }
+
+  private budgetFieldText(value: number | undefined | null): string {
+    return value === undefined || value === null ? "" : String(value);
+  }
+
+  private budgetNumber(text: string): number | null {
+    const trimmed = text.trim();
+    if (!trimmed.length) return null;
+    const value = Number(trimmed);
+    return Number.isFinite(value) && value >= 0 ? value : Number.NaN;
   }
 
   /** Formats an amount as money in its currency. */

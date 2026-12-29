@@ -32,7 +32,11 @@
         "today": "{amount} hoje"
       },
       "budget": {
-        "priceUnknown": "Preço desconhecido"
+        "priceUnknown": "Preço desconhecido",
+        "usd": "Limite em dólares",
+        "tokens": "Limite em tokens",
+        "save": "Salvar limites",
+        "help": "Conta esta tarefa e as que estão abaixo dela."
       },
       "card": {
         "needs": "espera por {n}",

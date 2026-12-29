@@ -46,9 +46,21 @@ section follows (`board-question-answer`, textarea `board-question-text`, send
 `board-question-send`, disabled while `questionBusy` or the text is blank), and when it has a
 `followAt` a line reads `harness.board.question.follow` with the time
 (`board-question-follow`). `discussQuestion` focuses the free-answer textarea. An answered
-question renders the card read-only and hides the answer row. The cost block of the drawer adds the review rounds
-(`data-testid="board-drawer-rounds"`, text `harness.board.drawer.rounds`,
-`theme.costRow`) only when `task.rounds` is above 0.
+question renders the card read-only and hides the answer row. The cost block of the drawer draws, in order: tokens (`board-cost-tokens`), cost
+so far (`board-cost-spent`) with the `ngx-decaf-badge` `board-price-unknown`
+(`color="warning" fill="light" size="small"`, `harness.board.budget.priceUnknown`)
+when a row of the card has `priceKnown === false`, the cap (`board-cost-cap`,
+`budgetUsd` as money then `budgetTokens`, else `harness.board.drawer.noBudget`),
+the bar (`ngx-decaf-progress`, `board-cost-bar`, only with a cap: the larger
+share of money and tokens, 0 to 100), the review rounds
+(`board-drawer-rounds`, text `harness.board.drawer.rounds`, only when
+`task.rounds` is above 0), then for a task not ended two `ngx-decaf-label` +
+`ngx-decaf-input` fields (`board-budget-usd`, `board-budget-tokens`,
+`type="number"`, `min="0"`, empty sends `null`) with `harness.board.budget.help`
+and Save (`board-budget-save`, off while nothing changed, in `theme.rowEnd`).
+`saveBudget` sends `PATCH /tasks/:id` (`HarnessUiApi.updateTask`) with only the
+changed limits; a refusal sets `actionError` (the page alert) and keeps what was
+typed; an ended task shows the lines and neither fields nor Save.
 
 ## Consumer API
 
@@ -145,6 +157,7 @@ Public methods: `columnTitle`, `columnTitleFor`, `shortId`, `initials`, `priorit
 `failedCheck`, `verdictLabel`, `summaryText`, `summaryFiles`, `summaryMore`, `changeTooLarge`,
 `costForTask`, `tokenSummary`, `needsText`, `waitingKey`, `waitingText`, `onScopePick`,
 `onAgentFilterPick`, `onSourceFilterPick`, `clearFilters`, `onCreated`, `reload`, `load`,
+`taskPriceUnknown`, `budgetCapText`, `budgetBarValue`, `taskEnded`, `saveBudget`,
 `answerQuestion`, `sendQuestionText`, `discussQuestion`, `routeLabel`, `routeKind`, `fieldId`, `valueOf`, `onAgentPick`, `onWorkflowPick`,
 `routeWithAgent`, `routeWithWorkflow`, `chatAboutTask`, `openConversation`, `openSession`,
 `openReview`, `closeConversation`, `clearRoute`, `newTask`, `intake`, `transition`, `runAction`,
@@ -158,7 +171,7 @@ The helpers `shortId` and `relativeTime` live in `helpers/format.ts`; `taskReaso
 
 All reads and writes go through `HarnessUiApi`: `board(projectId, workspaceId, sessionId)` (the scope picks
 which one is sent), `aiCostRows()`, `agents()`, `workflows(projectId)` for the reads, and
-`createTask`, `transitionTask`, `startTask`, `approveTask`, `retryTask`, `cancelTask`, `routeTask`, `unrouteTask`, `boardIntake` for the writes, and `taskChecks(id)` / `approveTaskChecks(id, hash)` for the checks window. The checks window opens from the drawer button when a task waits on its checks file for the person; it shows the setup and each check from the file before approving (a wrong file shows `file.error` and only Cancel), reads the file once at opening, asks the shared approval question on `401`, and on `409` reads the file again keeping the reason in the alert. Moving a task to `in_progress` (by drag or
+`createTask`, `transitionTask`, `startTask`, `approveTask`, `retryTask`, `cancelTask`, `routeTask`, `unrouteTask`, `updateTask`, `boardIntake` for the writes, and `taskChecks(id)` / `approveTaskChecks(id, hash)` for the checks window. The checks window opens from the drawer button when a task waits on its checks file for the person; it shows the setup and each check from the file before approving (a wrong file shows `file.error` and only Cancel), reads the file once at opening, asks the shared approval question on `401`, and on `409` reads the file again keeping the reason in the alert. Moving a task to `in_progress` (by drag or
 button) asks `startTask` with the same approval question as `submitRoute`; `in_review` asks
 `approveTask`, `blocked` asks `retryTask` with the same approval question as a start, and Cancel asks `confirmBoardCancel`
 (`presentModalConfirm`) before `cancelTask`. Every write guards on `busy()`/`routeBusy()`, sets
@@ -197,7 +210,7 @@ when neither exists it sets `routeError` to `harness.board.route.noWorkspace`.
 `harness.board.*` and `harness.common.*` are resolved through `DcfTranslatePipe` /
 `TranslateService.instant`. The new keys (`harness.board.scope.*` (`conversation` included), `harness.board.topbar.*`, `harness.board.lead.*`, `harness.board.card.needs`,
 `harness.board.route.noWorkspace`, `harness.board.view.board`, `harness.board.filter.*`,
-`harness.board.budget.priceUnknown`, `harness.board.waiting.*`, `harness.board.action.*`,
+`harness.board.budget.{priceUnknown,usd,tokens,save,help}`, `harness.board.waiting.*`, `harness.board.action.*`,
 `harness.board.question.*`, `harness.board.topbar.waiting`, `harness.board.topbar.waitingNone`,
 `harness.board.cancel.question`) live in `plugins/board/src/ui/i18n`; the older `harness.board.*`
 keys stay in the application catalogue.
@@ -212,7 +225,9 @@ Static: `board-page`, `board-title`, `board-new-task`, `board-agent-filter`,
 `board-drawer-live`, `board-drawer-route-kind`, `board-drawer-description`,
 `board-drawer-acceptance`, `board-drawer-graph`, `board-drawer-change`, `board-drawer-patch`,
 `board-summary`, `board-summary-files`, `board-summary-none`, `board-drawer-evidence`,
-`board-drawer-activity`, `board-thread-earlier`, `board-drawer-cost`, `board-drawer-rounds`,
+`board-drawer-activity`, `board-thread-earlier`, `board-drawer-cost`, `board-cost-tokens`,
+`board-cost-spent`, `board-cost-cap`, `board-cost-bar`, `board-price-unknown`,
+`board-budget-usd`, `board-budget-tokens`, `board-budget-save`, `board-drawer-rounds`,
 `board-drawer-agent-select`, `board-route-agent`, `board-drawer-workflow-select`,
 `board-route-workflow`, `board-route-chat`, `board-open-session`, `board-route-clear`,
 `board-route-status`, `board-route-error`, `board-scope`, `board-card-needs`,

@@ -93,6 +93,7 @@ export function taskActions(
     !task.waiting?.messageId;
   const canRetry =
     task.status === "blocked" ||
+    (task.status === "todo" && task.waiting?.on === "budget") ||
     (task.waiting?.on === "folder" && task.waiting?.who === "person");
   const legacy: TaskAction[] = [];
   for (const name of own) {

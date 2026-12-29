@@ -869,7 +869,197 @@ describe('HarnessBoardPage', () => {
     expect(normalizeText(rounds?.textContent)).toContain('harness.board.drawer.rounds n=2');
     const cost = root.querySelector('[data-testid="board-drawer-cost"]');
     expect(cost?.contains(rounds ?? null)).toBe(true);
-    expect(cost?.lastElementChild?.lastElementChild).toBe(rounds);
+    const costParts = Array.from(cost?.querySelectorAll('[data-testid]') ?? [], (element) =>
+      element.getAttribute('data-testid')
+    );
+    expect(costParts.indexOf('board-drawer-rounds')).toBeGreaterThan(costParts.indexOf('board-cost-cap'));
+    expect(costParts.indexOf('board-drawer-rounds')).toBeLessThan(costParts.indexOf('board-budget-usd'));
+  });
+
+  it('saves the limits, and an empty one removes it', async () => {
+    const capped = taskView({
+      id: 'task-caps',
+      title: 'Capped',
+      status: 'todo',
+      budgetUsd: 2,
+      budgetTokens: 500,
+    });
+    api.board.mockReturnValue(of(viewFor(capped)));
+    const fixture = mount();
+    fixture.componentInstance.selectedId.set('task-caps');
+    await flushBoard(fixture);
+    let root = harnessRoot(fixture);
+    const usd = root.querySelector('[data-testid="board-budget-usd"] input') as HTMLInputElement;
+    const tokens = root.querySelector('[data-testid="board-budget-tokens"] input') as HTMLInputElement;
+    expect(usd.value).toBe('2');
+    expect(tokens.value).toBe('500');
+    expect(root.querySelector('[data-testid="board-budget-save"] button')!.hasAttribute('disabled')).toBe(true);
+    usd.value = '3';
+    usd.dispatchEvent(new Event('input', { bubbles: true }));
+    tokens.value = '750';
+    tokens.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    const updated = taskView({
+      id: 'task-caps',
+      title: 'Capped',
+      status: 'todo',
+      budgetUsd: 3,
+      budgetTokens: 750,
+    });
+    api.updateTask.mockReturnValue(of(updated));
+    api.board.mockReturnValue(of(viewFor(updated)));
+    const save = root.querySelector('[data-testid="board-budget-save"] button') as HTMLButtonElement;
+    expect(save.disabled).toBe(false);
+    save.click();
+    await flushBoard(fixture);
+    expect(api.updateTask).toHaveBeenCalledWith('task-caps', { budgetUsd: 3, budgetTokens: 750 });
+
+    root = harnessRoot(fixture);
+    const tokensAfter = root.querySelector('[data-testid="board-budget-tokens"] input') as HTMLInputElement;
+    expect(tokensAfter.value).toBe('750');
+    tokensAfter.value = '';
+    tokensAfter.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    const cleared = taskView({
+      id: 'task-caps',
+      title: 'Capped',
+      status: 'todo',
+      budgetUsd: 3,
+    });
+    api.updateTask.mockReturnValue(of(cleared));
+    api.board.mockReturnValue(of(viewFor(cleared)));
+    const saveAgain = root.querySelector('[data-testid="board-budget-save"] button') as HTMLButtonElement;
+    expect(saveAgain.disabled).toBe(false);
+    saveAgain.click();
+    await flushBoard(fixture);
+    expect(api.updateTask).toHaveBeenLastCalledWith('task-caps', { budgetTokens: null });
+    const after = harnessRoot(fixture);
+    expect((after.querySelector('[data-testid="board-cost-cap"]')?.textContent ?? '')).toContain('$3.00');
+  });
+
+  it('says that the price is not known', async () => {
+    const priced = taskView({ id: 'task-price', title: 'Priced', status: 'in_progress' });
+    api.board.mockReturnValue(of(viewFor(priced)));
+    api.aiCostRows.mockReturnValue(
+      of([
+        {
+          provider: 'mock',
+          model: 'mock-model',
+          inputTokens: 100,
+          outputTokens: 10,
+          totalCost: 1,
+          currency: 'USD',
+          taskId: 'task-price',
+          createdAt: 1700000000000,
+          priceKnown: true,
+        } as HarnessCostRow,
+      ])
+    );
+    const known = mount();
+    known.componentInstance.selectedId.set('task-price');
+    await flushBoard(known);
+    expect(harnessRoot(known).querySelector('[data-testid="board-price-unknown"]')).toBeNull();
+    known.destroy();
+
+    api.aiCostRows.mockReturnValue(
+      of([
+        {
+          provider: 'mock',
+          model: 'mock-model',
+          inputTokens: 100,
+          outputTokens: 10,
+          totalCost: 0,
+          currency: 'USD',
+          taskId: 'task-price',
+          createdAt: 1700000000000,
+          priceKnown: false,
+        } as HarnessCostRow,
+      ])
+    );
+    const unknown = mount();
+    unknown.componentInstance.selectedId.set('task-price');
+    await flushBoard(unknown);
+    const badge = harnessRoot(unknown).querySelector('ngx-decaf-badge[data-testid="board-price-unknown"]');
+    expect(badge).not.toBeNull();
+    expect(normalizeText(badge?.textContent)).toContain('harness.board.budget.priceUnknown');
+  });
+
+  it('the block of the cost has the parts of its map in order', async () => {
+    const parts = (root: HTMLElement): string[] =>
+      Array.from(
+        root.querySelectorAll('[data-testid="board-drawer-cost"] [data-testid]'),
+        (element) => element.getAttribute('data-testid') ?? ''
+      );
+    const capped = taskView({
+      id: 'task-cost-map',
+      title: 'Cost map',
+      status: 'in_progress',
+      rounds: 1,
+      budgetUsd: 4,
+    });
+    api.board.mockReturnValue(of(viewFor(capped)));
+    api.aiCostRows.mockReturnValue(
+      of([
+        {
+          provider: 'mock',
+          model: 'mock-model',
+          inputTokens: 1000,
+          outputTokens: 100,
+          totalCost: 1,
+          currency: 'USD',
+          taskId: 'task-cost-map',
+          createdAt: 1700000000000,
+          priceKnown: true,
+        } as HarnessCostRow,
+      ])
+    );
+    const withCap = mount();
+    withCap.componentInstance.selectedId.set('task-cost-map');
+    await flushBoard(withCap);
+    const root = harnessRoot(withCap);
+    const order = parts(root);
+    expect(order).toEqual([
+      'board-cost-tokens',
+      'board-cost-spent',
+      'board-cost-cap',
+      'board-cost-bar',
+      'board-drawer-rounds',
+      'board-budget-usd',
+      'board-budget-tokens',
+      'board-budget-save',
+    ]);
+    expect(root.querySelector('[data-testid="board-cost-bar"]')!.tagName).toBe('NGX-DECAF-PROGRESS');
+    expect(root.querySelectorAll('[data-testid="board-drawer-cost"] ngx-decaf-label')).toHaveLength(2);
+    expect(root.querySelectorAll('[data-testid="board-drawer-cost"] ngx-decaf-input')).toHaveLength(2);
+    expect(root.querySelector('[data-testid="board-budget-save"]')!.tagName).toBe('NGX-DECAF-BUTTON');
+    expect(normalizeText(root.querySelector('[data-testid="board-cost-cap"]')?.textContent)).toContain('$4.00');
+    withCap.destroy();
+
+    const plain = taskView({ id: 'task-no-cap', title: 'No cap', status: 'in_progress' });
+    api.board.mockReturnValue(of(viewFor(plain)));
+    const withoutCap = mount();
+    withoutCap.componentInstance.selectedId.set('task-no-cap');
+    await flushBoard(withoutCap);
+    const noneRoot = harnessRoot(withoutCap);
+    const noneOrder = parts(noneRoot);
+    expect(noneOrder).not.toContain('board-cost-bar');
+    expect(noneOrder.indexOf('board-cost-cap')).toBeLessThan(noneOrder.indexOf('board-budget-usd'));
+    expect(normalizeText(noneRoot.querySelector('[data-testid="board-cost-cap"]')?.textContent)).toContain(
+      'harness.board.drawer.noBudget'
+    );
+    withoutCap.destroy();
+
+    const ended = taskView({ id: 'task-ended', title: 'Ended', status: 'done', budgetUsd: 4 });
+    api.board.mockReturnValue(of(viewFor(ended)));
+    const done = mount();
+    done.componentInstance.selectedId.set('task-ended');
+    await flushBoard(done);
+    const doneRoot = harnessRoot(done);
+    expect(doneRoot.querySelector('[data-testid="board-cost-cap"]')).not.toBeNull();
+    expect(doneRoot.querySelector('[data-testid="board-cost-bar"]')).not.toBeNull();
+    expect(doneRoot.querySelector('[data-testid="board-budget-usd"]')).toBeNull();
+    expect(doneRoot.querySelector('[data-testid="board-budget-tokens"]')).toBeNull();
+    expect(doneRoot.querySelector('[data-testid="board-budget-save"]')).toBeNull();
   });
 
   it('renders an em dash for a non-finite updatedAt instead of a NaN relative time', () => {

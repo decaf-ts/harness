@@ -760,24 +760,95 @@
               {{ 'harness.board.drawer.budget' | translate }}
             </div>
             <div [class]="theme.cost">
-              <div [class]="theme.costRow" data-slot="cost-row">
+              <div [class]="theme.costRow" data-slot="cost-row" data-testid="board-cost-tokens">
                 <span>{{ 'harness.board.drawer.tokensInOut' | translate }}</span>
                 <b [class]="theme.mono">{{ tokenSummary(task) }}</b>
               </div>
-              <div [class]="theme.costRow" data-slot="cost-row">
+              <div [class]="theme.costRow" data-slot="cost-row" data-testid="board-cost-spent">
                 <span>{{ 'harness.board.drawer.costSoFar' | translate }}</span>
-                <b [class]="theme.costValue">{{ costForTask(task) || '—' }}</b>
+                <span [class]="theme.badgeRow">
+                  <b [class]="theme.costValue">{{ costForTask(task) || '—' }}</b>
+                  @if (taskPriceUnknown(task)) {
+                    <ngx-decaf-badge
+                      color="warning"
+                      fill="light"
+                      size="small"
+                      data-testid="board-price-unknown"
+                    >
+                      {{ 'harness.board.budget.priceUnknown' | translate }}
+                    </ngx-decaf-badge>
+                  }
+                </span>
               </div>
-              <div [class]="theme.costRow" data-slot="cost-row">
+              <div [class]="theme.costRow" data-slot="cost-row" data-testid="board-cost-cap">
                 <span>{{ 'harness.board.drawer.budgetCap' | translate }}</span>
-                <b [class]="theme.costValue">{{ 'harness.board.drawer.noBudget' | translate }}</b>
+                <b [class]="theme.costValue">{{ budgetCapText(task) || ('harness.board.drawer.noBudget' | translate) }}</b>
               </div>
+              @let budgetPercent = budgetBarValue(task);
+              @if (budgetPercent !== null) {
+                <ngx-decaf-progress
+                  [value]="budgetPercent"
+                  [ariaLabel]="'harness.board.drawer.budgetCap' | translate"
+                  data-testid="board-cost-bar"
+                ></ngx-decaf-progress>
+              }
               @if ((task.rounds ?? 0) > 0) {
                 <div [class]="theme.costRow" data-testid="board-drawer-rounds">
                   <span>{{ 'harness.board.drawer.rounds' | translate: { n: task.rounds } }}</span>
                 </div>
               }
             </div>
+            @if (!taskEnded(task)) {
+              <div [class]="theme.formCol">
+                <div>
+                  <ngx-decaf-label
+                    [for]="fieldId('budget-usd')"
+                    [label]="'harness.board.budget.usd'"
+                    [className]="theme.fieldLabel"
+                  ></ngx-decaf-label>
+                  <ngx-decaf-input
+                    type="number"
+                    min="0"
+                    [for]="fieldId('budget-usd')"
+                    [name]="'budgetUsd'"
+                    className="w-full"
+                    data-testid="board-budget-usd"
+                    [value]="budgetUsdText()"
+                    (inputEvent)="budgetUsdText.set(textOf($event))"
+                  ></ngx-decaf-input>
+                </div>
+                <div>
+                  <ngx-decaf-label
+                    [for]="fieldId('budget-tokens')"
+                    [label]="'harness.board.budget.tokens'"
+                    [className]="theme.fieldLabel"
+                  ></ngx-decaf-label>
+                  <ngx-decaf-input
+                    type="number"
+                    min="0"
+                    [for]="fieldId('budget-tokens')"
+                    [name]="'budgetTokens'"
+                    className="w-full"
+                    data-testid="board-budget-tokens"
+                    [value]="budgetTokensText()"
+                    (inputEvent)="budgetTokensText.set(textOf($event))"
+                  ></ngx-decaf-input>
+                </div>
+                <p [class]="theme.drawerText">{{ 'harness.board.budget.help' | translate }}</p>
+              </div>
+              <div [class]="theme.rowEnd">
+                <ngx-decaf-button
+                  type="button"
+                  fill="outline"
+                  size="small"
+                  data-testid="board-budget-save"
+                  [disabled]="!budgetDirty() || budgetBusy()"
+                  (clickEvent)="saveBudget(task)"
+                >
+                  {{ 'harness.board.budget.save' | translate }}
+                </ngx-decaf-button>
+              </div>
+            }
           </div>
 
           @if (messageVisible(task)) {

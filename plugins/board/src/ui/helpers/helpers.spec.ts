@@ -69,6 +69,14 @@ describe("the actions of a card", () => {
       waiting: { on: "folder", who: "person", why: "The folder is gone" },
     });
     expect(taskActions(folder, []).main).toMatchObject({ name: "retry" });
+    const budget = card("todo", {
+      waiting: { on: "budget", who: "person", why: 'task "Login" reached 1 of 1 USD' },
+    });
+    expect(taskActions(budget, []).main).toMatchObject({
+      name: "retry",
+      kind: "retry",
+      labelKey: "harness.board.action.retry",
+    });
   });
 
   it("keeps the legacy actions of a card with no team: the first is main, the rest in the menu", () => {
