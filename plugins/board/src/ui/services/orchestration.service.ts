@@ -71,6 +71,7 @@ export class DcfHarnessBoardOrchestrationService {
   private readonly pickedFor = signal<string | null>(null);
   private disposeCreator?: () => void;
   private disposeIsolation?: () => void;
+  private readonly cleanups: (() => void)[] = [];
   private pendingReject: (() => void) | null = null;
   /** Whether the worktree box was on for the request on its way. */
   private isolated = false;
@@ -163,12 +164,23 @@ export class DcfHarnessBoardOrchestrationService {
   }
 
   /**
+   * @description Registers what the page must tear down when it is left
+   * @summary The handlers hand their effects here, so no effect outlives the visit of the page.
+   * @param {() => void} cleanup - called once, by {@link leave}.
+   * @return {void}
+   */
+  onLeave(cleanup: () => void): void {
+    this.cleanups.push(cleanup);
+  }
+
+  /**
    * @description Leaves the page: takes both registrations back and settles the open question
    * @summary Called when the views of the page are destroyed. A message still waiting for the
-   * credential is refused.
+   * credential is refused, and the effects of the bar are torn down.
    * @return {void}
    */
   leave(): void {
+    for (const cleanup of this.cleanups.splice(0).reverse()) cleanup();
     this.disposeIsolation?.();
     this.disposeIsolation = undefined;
     this.disposeCreator?.();

@@ -3,7 +3,7 @@
  * @description What the lines over a settings list have in common: the title with its buttons, then the filter, the
  * count and the search. Commands, Skills and Hooks declare them in their layout models with these props.
  */
-import { type ComponentRef, type Injector, type Signal, effect } from "@angular/core";
+import { DestroyRef, type ComponentRef, type Injector, type Signal, effect } from "@angular/core";
 import {
   DcfCardDescriptionComponent,
   DcfInputFieldComponent,
@@ -75,10 +75,12 @@ function valueOf(event: unknown): string {
 export function bindSettingsFilter(component: unknown, filterOf: (injector: Injector) => HarnessSettingsFilter): void {
   const { injector } = component as { readonly injector: Injector };
   const filter = filterOf(injector);
+  const destroyRef = injector.get(DestroyRef, null);
   if (component instanceof DcfSelectComponent) {
     const scope = filter.scope;
     if (!scope) return;
-    component.changeEvent.subscribe((event) => scope.pick(valueOf(event)));
+    const subscription = component.changeEvent.subscribe((event) => scope.pick(valueOf(event)));
+    destroyRef?.onDestroy(() => subscription.unsubscribe());
     effect(
       () => {
         component.options.set(scope.options());
@@ -87,7 +89,8 @@ export function bindSettingsFilter(component: unknown, filterOf: (injector: Inje
       { injector }
     );
   } else if (component instanceof DcfInputFieldComponent) {
-    component.inputEvent.subscribe((event) => filter.search?.(valueOf(event)));
+    const subscription = component.inputEvent.subscribe((event) => filter.search?.(valueOf(event)));
+    destroyRef?.onDestroy(() => subscription.unsubscribe());
   } else if (component instanceof DcfCardDescriptionComponent) {
     const refs = (component.session() as unknown as { componentRefs: readonly ComponentRef<unknown>[] }).componentRefs;
     const ref = refs.find(({ instance }) => instance === component);

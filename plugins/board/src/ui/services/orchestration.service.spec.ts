@@ -14,8 +14,10 @@ import {
   registerNewSessionIsolation,
 } from "@decaf-ts/harness-core/ui/common";
 import type { HarnessSession, HarnessWorkspacePage } from "@decaf-ts/harness-core/ui/common";
+import { DcfButtonComponent } from "@decaf-ts/for-angular";
 import { HarnessError } from "@decaf-ts/harness/shared";
 import { createFakeHarnessApi, harnessTestProviders } from "@harness/testing/harness-ui-testing";
+import { OrchestrationHeadingHandler } from "../handlers/orchestration-heading.handler";
 import { DcfHarnessBoardOrchestrationService } from "./orchestration.service";
 
 function leadSession(overrides: Partial<HarnessSession> = {}): HarnessSession {
@@ -247,6 +249,25 @@ describe("DcfHarnessBoardOrchestrationService", () => {
     service.approval.submit("5678");
     const created = await secondFailed;
     expect(created).toMatchObject({ sessionId: "s-2" });
+  });
+
+  it("stops the effects of the bar when the page is left", async () => {
+    await ready();
+    const fixture = TestBed.createComponent(DcfButtonComponent);
+    const button = fixture.componentInstance;
+    await new OrchestrationHeadingHandler().render(button, "left");
+    TestBed.tick();
+    expect(button.disabled()).toBe(true);
+
+    service.leave();
+    page.activeSessionId.set("s-1");
+    page.sessions.set([leadSession()]);
+    TestBed.tick();
+    await Promise.resolve();
+    TestBed.tick();
+
+    expect(button.disabled()).toBe(true);
+    fixture.destroy();
   });
 
   it("giving up the question refuses the message", async () => {

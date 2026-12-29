@@ -25,6 +25,7 @@ export class OrchestrationHeadingHandler extends NgxEventHandler {
   override async render(component: unknown, name?: unknown): Promise<void> {
     const state = OrchestrationHeadingHandler.state;
     if (!state || name !== "left" || !(component instanceof DcfButtonComponent)) return;
-    effect(() => component.disabled.set(state.open() === null), { injector: state.injector });
+    const ref = effect(() => component.disabled.set(state.open() === null), { injector: state.injector });
+    state.onLeave(() => ref.destroy());
   }
 }
