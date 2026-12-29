@@ -6,6 +6,7 @@ import { AgentHierarchyService } from "../../../../src/backend/core/hierarchy/Ag
 import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
 import { AgentProfileService } from "../../../../src/backend/core/studio/AgentProfileService";
 import { TaskFlowService } from "../../../../src/backend/core/task/TaskFlowService";
+import { wakeMessageId } from "../../../../src/backend/core/task/wake";
 import { TaskTransitionError } from "../../../../src/backend/core/task/errors";
 import {
   TaskListTool,
@@ -29,6 +30,7 @@ class FakeRuns {
   views = new Map<string, AgenticRunView>();
   listeners = new Set<(view: AgenticRunView) => void>();
   counter = 0;
+  busyNext = false;
 
   constructor(private readonly sessions: SessionLogService) {}
 
@@ -75,6 +77,12 @@ class FakeRuns {
   }
 
   async continueRun(runId: string, input: Record<string, any>) {
+    if (this.busyNext) {
+      this.busyNext = false;
+      const error = new Error("busy") as Error & { agenticCode?: string };
+      error.agenticCode = "BUSY";
+      throw error;
+    }
     const history = await this.sessions.history(runId).catch(() => []);
     if (
       history.some(
@@ -602,6 +610,7 @@ describe("TaskFlowService stop over RAM", () => {
     const afterStopByAgent = await unit.tasks.get(queuedId);
     expect(afterStopByAgent.stoppedBy).toBeUndefined();
     expect(afterStopByAgent.status).toBe("in_progress");
+    expect(afterStopByAgent.attempts ?? 0).toBe(0);
 
     const resting = await unit.tasks.get(restingId);
     expect(resting.runId).toBeDefined();
@@ -613,6 +622,7 @@ describe("TaskFlowService stop over RAM", () => {
     const restingStored = await unit.tasks.get(restingId);
     expect(restingStored.status).toBe("blocked");
     expect(restingStored.stoppedBy).toBe("agent");
+    expect(restingStored.attempts ?? 0).toBe(0);
     expect(restingStored.waiting).toEqual({
       on: "agent",
       who: lead.id,
@@ -632,7 +642,144 @@ describe("TaskFlowService stop over RAM", () => {
     expect(told.delivered).toBe("now");
     expect(runs.continues()).toHaveLength(2);
     expect(runs.continues()[1].input.prompt).toBe("go on");
-    expect((await unit.tasks.get(restingId)).stoppedBy).toBeUndefined();
+    const released = await unit.tasks.get(restingId);
+    expect(released.stoppedBy).toBeUndefined();
+    expect(released.attempts ?? 0).toBe(0);
+  });
+
+  it("a second retry after a second stop tells the agent again", async () => {
+    const task = await taskWithAgent("Twice retried");
+    await flow.start(task.id, { by: "person" });
+    await flow.stop(task.id, { by: "person" });
+    await flow.retry(task.id, { by: "person" });
+    expect(runs.continues()).toHaveLength(1);
+    expect(runs.continues()[0].input.prompt).toBe(
+      "The person asks you to go on."
+    );
+    await flow.stop(task.id, { by: "person" });
+    const retried = await flow.retry(task.id, { by: "person" });
+    expect(retried.status).toBe("in_progress");
+    expect(runs.continues()).toHaveLength(2);
+    expect(runs.continues()[1].input.prompt).toBe(
+      "The person asks you to go on."
+    );
+    expect(runs.continues()[1].input.messageId).not.toBe(
+      runs.continues()[0].input.messageId
+    );
+  });
+
+  it("a wake already stored does not mark a stopped task told", async () => {
+    const session = await leadSessionFor();
+    const main = await unit.tasks.create({
+      title: "Main request",
+      status: "in_progress",
+      agentProfileId: lead.id,
+      workspaceId,
+    });
+    await unit.tasks.settle(main.id, {
+      sessionId: session.sessionId,
+      teamId,
+    });
+    const stoppedTask = await unit.tasks.create({
+      title: "Held one",
+      status: "todo",
+      agentProfileId: worker.id,
+      workspaceId,
+    });
+    await unit.tasks.settle(stoppedTask.id, {
+      sessionId: undefined,
+      requesterSessionId: session.sessionId,
+      teamId,
+    });
+    const dueTask = await unit.tasks.create({
+      title: "Second one",
+      status: "in_review",
+      agentProfileId: worker.id,
+      workspaceId,
+    });
+    await unit.tasks.settle(dueTask.id, {
+      requesterSessionId: session.sessionId,
+      teamId,
+      status: "done",
+      notice: "due",
+    });
+    await flow.start(stoppedTask.id, { by: "person" });
+    await flow.stop(stoppedTask.id, { by: "person" });
+    const due = await unit.tasks.get(dueTask.id);
+    const storedId = wakeMessageId([due]);
+    await sessions.append(session.sessionId, "user/message", {
+      id: storedId,
+      role: "user",
+      content: "- Second one: DONE\nFull reports: task_read.",
+      source: { kind: "task", taskId: main.id },
+    });
+    await flow.wake(session.sessionId);
+    await drain(flow);
+    const thread = await unit.tasks.thread(stoppedTask.id);
+    expect(
+      thread.some(
+        (row) => row.kind === "status" && row.facts?.told === true
+      )
+    ).toBe(false);
+    await unit.tasks.settle(dueTask.id, { notice: "due" });
+    await flow.wake(session.sessionId);
+    await drain(flow);
+    const calls = agents.forSession(session.sessionId);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].content).toContain(
+      `- Held one [${stoppedTask.id}]: STOPPED BY THE PERSON - it waits for the person`
+    );
+  });
+
+  it("a waiting message is told with the next message when the stop could not tell it", async () => {
+    const task = await taskWithAgent("Busy stop");
+    await flow.start(task.id, { by: "person" });
+    await flow.message(task.id, {
+      author: lead.id,
+      text: "queued while working",
+    });
+    await tick();
+    runs.busyNext = true;
+    const stopped = await flow.stop(task.id, { by: lead.id, reason: "wait" });
+    expect(stopped.status).toBe("blocked");
+    expect(stopped.stoppedBy).toBe("agent");
+    expect(runs.continues()).toHaveLength(0);
+    const told = await flow.message(task.id, {
+      author: lead.id,
+      text: "go on",
+    });
+    expect(told.delivered).toBe("now");
+    expect(runs.continues()).toHaveLength(1);
+    expect(runs.continues()[0].input.prompt).toBe(
+      "queued while working\n\ngo on"
+    );
+    const fresh = await unit.tasks.get(task.id);
+    expect(fresh.status).toBe("in_progress");
+    expect(fresh.stoppedBy).toBeUndefined();
+  });
+
+  it("routing a stopped task to an agent releases it with the person text", async () => {
+    const task = await taskWithAgent("Routed after stop");
+    await flow.start(task.id, { by: "person" });
+    await flow.message(task.id, { author: lead.id, text: "held one" });
+    await tick();
+    await flow.stop(task.id, { by: "person" });
+    const assigned = await flow.assign(
+      task.id,
+      { kind: "agent", agentProfileId: workerTwo.id },
+      { by: "person" }
+    );
+    expect(assigned.status).toBe("in_progress");
+    expect(assigned.stoppedBy).toBeUndefined();
+    expect(runs.starts()).toHaveLength(2);
+    expect(runs.starts()[1].request.prompt).toContain(
+      [
+        "The person asks you to go on.",
+        "",
+        "This waited for you while you were stopped, in the order it was said:",
+        "- From Lead Agent: held one",
+      ].join("\n")
+    );
   });
 
   it("a stop is not a cancel", async () => {

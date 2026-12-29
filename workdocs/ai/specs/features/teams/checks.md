@@ -272,17 +272,17 @@ Proof: run wake | ✓ task-wake.test.ts an agent that went on after a message an
 **C125** - Three messages queued, one stop, then a message of the lead and a wake: 0 more `continueRun` (AC 125)
 Proof: run stop | ✓ task-stop.test.ts a person stops an agent and nothing queued starts it
 
-**C126** - One `continueRun`, whose text has the person first and then the three in order (AC 126)
+**C126** - One `continueRun`, whose text has the person first and then the two in order (AC 126)
 Proof: run stop | ✓ task-stop.test.ts the person writes and is read first, the rest in order
 
-**C127** - `{ delivered: "held" }`; `stoppedBy: "person"`, `held: 3`; 0 turns of the lead by the stop; the line `STOPPED BY THE PERSON` in the next wake (AC 127)
+**C127** - `{ delivered: "held" }`; `stoppedBy: "person"`, `held: 1`; 0 turns of the lead by the stop; the line `STOPPED BY THE PERSON` in the next wake (AC 127)
 Proof: run stop | ✓ task-stop.test.ts what the lead sees of a stop of the person
 
 **C128** - With one waiting: 1 `continueRun`; with none: 0, and the next `task_message` answers `now`; `attempts` stays 0 (AC 128)
 Proof: run stop | ✓ task-stop.test.ts a stop of the lead holds nothing
 
-**C129** - After the stop a task below ends and its notice stays `due`; the folder is there; `POST /tasks/:id/stop` with no run gives `409` (AC 129)
-Proof: run stop | ✓ task-stop.test.ts a stop is not a cancel
+**C129** - After the stop the task is blocked and not cancelled and its child stays; a task below ends and its notice stays `due`; a stop with no run gives `409` (AC 129)
+Proof: run stop | ✓ task-stop.test.ts a stop is not a cancel; an agent that divided its work and was stopped hears its wake after the person writes; a stop that arrives with the end of the run leaves the end
 
 **C188** - A finding told: at the end of that turn 0 more `continueRun`, and the status line is read (AC 188)
 Proof: run stop | ✓ task-stop.test.ts a finding that was told is not told again at the end of the turn

@@ -479,6 +479,26 @@ export class TaskFlowService extends Service {
         delivered: delivered ? "now" : "when its turn ends",
       };
     }
+    if (task.stoppedBy === "agent") {
+      const waiting = await this.waitingMessages(task, ...args);
+      const text =
+        waiting.length > 1
+          ? waiting.map((entry) => entry.text).join("\n\n")
+          : input.text;
+      const last = waiting[waiting.length - 1] ?? row;
+      const outcome = await this.tellNow(
+        taskId,
+        text,
+        `task-message-${last.id}`,
+        { by: input.author },
+        ...args
+      );
+      if (outcome === "held") return { row, delivered: "held" };
+      return {
+        row,
+        delivered: outcome === "delivered" ? "now" : "when its turn ends",
+      };
+    }
     const outcome = await this.tellNow(
       taskId,
       input.text,
@@ -1586,7 +1606,10 @@ export class TaskFlowService extends Service {
     }
   }
 
-  /** Releases a task the person stopped: one turn with what waited; `true` when told. */
+  /**
+   * Releases a task the person stopped: one turn with what waited (a fresh
+   * message id when no row was told); `true` when told.
+   */
   private async releaseStopped(
     task: TaskView,
     personText: string | undefined,
@@ -1601,7 +1624,8 @@ export class TaskFlowService extends Service {
       ...args
     );
     const last = waiting[waiting.length - 1] ?? personRow;
-    const id = last ? `task-message-${last.id}` : `task-message-${task.id}`;
+    // With no row told a fresh id keeps a second release from colliding with the first.
+    const id = last ? `task-message-${last.id}` : `task-message-${randomUUID()}`;
     const outcome = await this.tellNow(
       task.id,
       text,
@@ -1905,7 +1929,12 @@ export class TaskFlowService extends Service {
         .thread(task.id, ...args)
         .catch(() => []);
       const waiting = waitingRows(thread, new Set());
-      if (waiting.length) {
+      if (task.stoppedBy === "person") {
+        lines.push(
+          "",
+          await this.releaseText(undefined, waiting, undefined, ...args)
+        );
+      } else if (waiting.length) {
         lines.push("", "Messages:");
         for (const row of waiting) lines.push(`- ${row.text}`);
       }
@@ -2423,12 +2452,18 @@ export class TaskFlowService extends Service {
       : body;
     const id = wakeMessageId(ordered);
     const history = await this.historyOf(requester, ...args);
-    if (
-      history.some(
-        (event) => event.type === "user/message" && event.payload?.id === id
-      )
-    ) {
-      await this.markStoppedTold(stopped, ...args);
+    const alreadyStored = history.find(
+      (event) => event.type === "user/message" && event.payload?.id === id
+    );
+    if (alreadyStored) {
+      const body =
+        typeof alreadyStored.payload?.content === "string"
+          ? alreadyStored.payload.content
+          : messageText(alreadyStored.payload?.message);
+      await this.markStoppedTold(
+        stopped.filter((task) => body.includes(stoppedLine(task))),
+        ...args
+      );
       const conflict = await this.settleNotices(ordered, ...args);
       if (conflict) this.follow(this.wake(requester, ...args));
       return;
@@ -2687,8 +2722,9 @@ export class TaskFlowService extends Service {
         ) {
           return "none";
         }
+        let continued: AgenticRunView | undefined;
         try {
-          await this.deps.runs.continueRun(
+          continued = await this.deps.runs.continueRun(
             task.runId,
             {
               prompt: text,
@@ -2708,6 +2744,7 @@ export class TaskFlowService extends Service {
           });
           return "none";
         }
+        if (continued && continued.status !== "running") return "none";
         await this.settleStarted(task.id, status, ...args);
         return "delivered";
       }
