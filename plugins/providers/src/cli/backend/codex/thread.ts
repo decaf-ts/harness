@@ -8,27 +8,46 @@ import type {
 } from "../CliDriver";
 import { questionUnavailable } from "../CliGate";
 import { hidden } from "../hidden";
+import { isNarrower, type CliPermission } from "../permission";
+import {
+  createCodexActivityState,
+  itemActivityLines,
+  planActivityLines,
+  type CodexActivityState,
+} from "./activity";
 import {
   codexDecision,
+  codexElicitationAnswer,
   commandApprovalCall,
   legacyDenied,
+  mcpApprovalCall,
   patchApprovalCall,
 } from "./approvals";
 import {
   activeCodexHome,
+  codexHasRules,
   codexIsolationConfig,
+  codexMcpServerNames,
   codexTrustsFolder,
   prepareCodexHome,
   readCodexConfig,
 } from "./computer";
 import { codexEnvironment } from "./environment";
-import { codexThreadAccess } from "./permission";
+import {
+  codexPermissionProfile,
+  codexRequestMode,
+  codexThreadAccess,
+  codexTurnModeOverrides,
+} from "./permission";
 import {
   codexAdviceAnswers,
   codexAnswers,
+  codexAsyncAnswerText,
+  codexAsyncQuestions,
   codexQuestions,
   NO_USER_TO_ASK,
   QUESTION_NOT_ANSWERED,
+  type CodexQuestion,
 } from "./questions";
 import {
   CodexRequestError,
@@ -40,6 +59,12 @@ import {
 
 /** Longest wait for a stopped turn to end by itself before its process group ends. */
 const INTERRUPT_GRACE_MS = 5_000;
+/** Text of the turn that goes on in the same thread after its mode got narrower. */
+const CONTINUE_AFTER_MODE_CHANGE =
+  "The permission mode changed. Continue from where you stopped.";
+/** Why a message is refused while the home has command rules the harness cannot see. */
+const RULES_REFUSAL =
+  "Codex command rules in this home can approve commands without asking the harness. Use a profile of the harness, or another mode, to answer this message.";
 
 /** Token totals of a thread as Codex reports them. */
 interface Totals {
@@ -161,6 +186,21 @@ interface Turn {
   interruptSent: boolean;
   interruptPending: boolean;
   grace?: NodeJS.Timeout;
+  /** Per-answer activity lines and their limits. */
+  activity: CodexActivityState;
+  /** What the mode of the chat lets Codex do for this answer. */
+  mode: CliPermission;
+  /** Questions of the program waiting for the person, without blocking the turn. */
+  openAsks: number;
+  /** Whether the current turn of the program already completed, with questions still open. */
+  turnFinished: boolean;
+  /** Whether the turn is being interrupted to go on in the same thread with a narrower mode. */
+  restartForMode?: boolean;
+  nextMode?: CliPermission;
+  /** Async question items already shown. */
+  askedItems: Set<string>;
+  /** Texts to steer the running turn with once its turn id is known. */
+  pendingSteers: string[];
   pauseLimit(): void;
   resumeLimit(): void;
   stop(reason: string): void;
@@ -168,15 +208,39 @@ interface Turn {
 }
 
 /**
+ * Refuses a message in `read-only` and `ask` when the home in use has command rule files: Codex
+ * would run a command they allow without asking the harness. The text says why and the two ways
+ * out: a profile of the harness, or another approval mode.
+ */
+async function refuseRules(request: CliRequest): Promise<void> {
+  if (!request.conversation) return;
+  const mode = request.permission ?? "read-only";
+  if (mode !== "read-only" && mode !== "ask") return;
+  if (!(await codexHasRules(activeCodexHome(request.config)))) return;
+  throw new ProvidersError(RULES_REFUSAL, "CliTurnError", 409);
+}
+
+function recordOf(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+/**
  * @description One `codex app-server` process and the thread it answers
  * @summary The first message starts or resumes the thread; the later ones send another turn to
- * it. A message is answered `read-only` with approval policy `never` until the approvals slice
- * maps the modes; every thread carries `approvalsReviewer: "user"`. Deltas of the text and of the
- * reasoning are yielded as they arrive, a message of another thread (a subagent) adds no text and
- * no tokens, and its approvals go to the same gate. The answer ends with one `usage` of the
- * tokens of this answer alone. Stops and the time limit send `turn/interrupt` and end the process
- * group when the turn is not over five seconds later; the time of an open question does not count
- * and the time of an approval does.
+ * it. The mode of the chat reaches Codex by the table of {@link codexThreadAccess}; every thread
+ * carries `approvalsReviewer: "user"`. Deltas of the text and of the reasoning are yielded as
+ * they arrive, a message of another thread (a subagent) adds no text and no tokens, and its
+ * approvals go to the same gate. Deltas are accompanied by bounded activity lines (`[tool]`,
+ * `[task]`, `[plan]`) from the actions of this thread. Blocking questions wait for the person;
+ * asynchronous questions show the same card and their answer steers the running turn, or starts
+ * one in the same thread when the turn is over. When the mode gets narrower while a message is
+ * answered, the next approval follows the new mode and at the next action the turn is
+ * interrupted and goes on in the same thread with the new mode. The answer ends with one `usage`
+ * of the tokens of this answer alone. Stops and the time limit send `turn/interrupt` and end the
+ * process group when the turn is not over five seconds later; the time of an open question does
+ * not count and the time of an approval does.
  * @class CodexThread
  * @category Providers
  */
@@ -186,6 +250,8 @@ export class CodexThread {
   private started = false;
   private active?: Turn;
   private lastTotals?: Totals;
+  /** Whether the thread was started with the `harness` permission profile. */
+  private profileStarted = false;
 
   /**
    * @param {CliRequest} first - the request that started the process.
@@ -219,6 +285,12 @@ export class CodexThread {
       signal: signal ? AbortSignal.any([signal, abort.signal]) : abort.signal,
       interruptSent: false,
       interruptPending: false,
+      activity: createCodexActivityState(),
+      mode: request.permission ?? "read-only",
+      openAsks: 0,
+      turnFinished: false,
+      askedItems: new Set(),
+      pendingSteers: [],
       pauseLimit: () => undefined,
       resumeLimit: () => undefined,
       stop: (reason) => {
@@ -351,16 +423,42 @@ export class CodexThread {
   onNotification(method: string, params: Record<string, unknown>): void {
     const active = this.active;
     if (!active || active.done) return;
-    if (method === "item/started" || method === "item/completed") {
-      const item = record(params["item"]);
-      if (item["type"] === "fileChange") {
-        const id = text(item["id"]);
-        if (id) active.items.set(id, item);
-      }
+    const item = recordOf(params["item"]);
+    if ((method === "item/started" || method === "item/completed") && item["type"] === "fileChange") {
+      const id = text(item["id"]);
+      if (id) active.items.set(id, item);
     }
     const from = text(params["threadId"]);
     if (from && from !== this.threadId) return;
     switch (method) {
+      case "item/started": {
+        for (const line of itemActivityLines(item, active.request.cwd, active.activity)) {
+          active.shown = true;
+          active.queue.push({ type: "reasoning", text: line });
+        }
+        if (item["type"] === "agentMessage") this.asyncQuestions(active, item);
+        if (
+          item["type"] === "commandExecution" ||
+          item["type"] === "fileChange" ||
+          item["type"] === "mcpToolCall" ||
+          item["type"] === "webSearch" ||
+          item["type"] === "collabAgentToolCall"
+        ) {
+          this.checkMode(active);
+        }
+        return;
+      }
+      case "item/completed": {
+        if (item["type"] === "agentMessage") this.asyncQuestions(active, item);
+        return;
+      }
+      case "turn/plan/updated": {
+        for (const line of planActivityLines(params, active.activity)) {
+          active.shown = true;
+          active.queue.push({ type: "reasoning", text: line });
+        }
+        return;
+      }
       case "item/agentMessage/delta": {
         const delta = text(params["delta"]);
         if (delta) active.queue.push({ type: "text", text: delta });
@@ -373,7 +471,7 @@ export class CodexThread {
         return;
       }
       case "thread/tokenUsage/updated": {
-        const usage = record(params["tokenUsage"]);
+        const usage = recordOf(params["tokenUsage"]);
         const total = totalsOf(usage["total"]);
         if (!total) return;
         if (!active.baselineSet) {
@@ -385,21 +483,30 @@ export class CodexThread {
         return;
       }
       case "turn/started": {
-        const id = text(record(params["turn"])["id"]) ?? text(params["turnId"]);
+        const id = text(recordOf(params["turn"])["id"]) ?? text(params["turnId"]);
         if (id) this.setTurnId(active, id);
         return;
       }
       case "turn/completed": {
-        const turn = record(params["turn"]);
+        const turn = recordOf(params["turn"]);
         const status = typeof turn["status"] === "string" ? turn["status"] : "completed";
-        const message = text(record(turn["error"])["message"]) ?? active.lastError;
+        const message = text(recordOf(turn["error"])["message"]) ?? active.lastError;
+        if (active.grace !== undefined) {
+          clearTimeout(active.grace);
+          active.grace = undefined;
+        }
+        if (status === "interrupted" && active.restartForMode) {
+          this.restartTurn(active);
+          return;
+        }
         active.completion = { status, ...(message ? { error: message } : {}) };
-        active.queue.close();
+        active.turnFinished = true;
+        if (active.openAsks === 0) active.queue.close();
         return;
       }
       case "error": {
         if (params["willRetry"] === true) return;
-        const message = text(record(params["error"])["message"]);
+        const message = text(recordOf(params["error"])["message"]);
         if (message) active.lastError = message;
         return;
       }
@@ -421,7 +528,7 @@ export class CodexThread {
       case "item/permissions/requestApproval":
         return { result: { permissions: {}, scope: "turn" } };
       case "mcpServer/elicitation/request":
-        return { result: { action: "cancel", content: null, _meta: null } };
+        return this.mcpElicitation(params);
       case "execCommandApproval":
       case "applyPatchApproval":
         return legacyDenied();
@@ -480,6 +587,28 @@ export class CodexThread {
     };
   }
 
+  /**
+   * An MCP server request: the MCP tool approval template reaches the gate as a tool and gets
+   * its answer back; any other form of an MCP server is cancelled.
+   */
+  private async mcpElicitation(params: Record<string, unknown>): Promise<CodexServerAnswer> {
+    const active = this.active;
+    const gate = active?.request.conversation ? active.request.gate : undefined;
+    const call = mcpApprovalCall(params, active?.signal);
+    if (!active || !call || !gate) {
+      return { result: { action: "cancel", content: null, _meta: null } };
+    }
+    active.shown = true;
+    const allowed = await gate(call).then(
+      (verdict) => verdict.allowed,
+      () => false
+    );
+    return codexElicitationAnswer(
+      allowed,
+      active.stopped !== undefined || call.signal?.aborted === true
+    );
+  }
+
   private async userInput(params: Record<string, unknown>): Promise<CodexServerAnswer> {
     const listed = codexQuestions(params);
     const advice = (message: string): CodexServerAnswer => ({
@@ -487,6 +616,13 @@ export class CodexThread {
     });
     const active = this.active;
     const ask = active?.request.askUser;
+    const blocking = params["isBlocking"] !== false;
+    if (!blocking) {
+      if (!active || !ask) return advice(NO_USER_TO_ASK);
+      active.shown = true;
+      this.askAsync(active, listed);
+      return { result: { answers: {} } };
+    }
     if (!active || !ask) return advice(NO_USER_TO_ASK);
     active.shown = true;
     active.pauseLimit();
@@ -504,10 +640,131 @@ export class CodexThread {
     }
   }
 
+  /** Shows the card of an asynchronous question once for each `agentMessage` item. */
+  private asyncQuestions(active: Turn, item: Record<string, unknown>): void {
+    const raw = Array.isArray(item["questions"]) ? item["questions"] : [];
+    if (raw.length === 0) return;
+    const id = text(item["id"]);
+    if (id) {
+      if (active.askedItems.has(id)) return;
+      active.askedItems.add(id);
+    }
+    const listed = codexAsyncQuestions(item);
+    if (listed.length > 0) this.askAsync(active, listed);
+  }
+
+  /**
+   * Asks the person the questions of a turn that does not wait, without blocking the program, and
+   * delivers the answer as input to the running turn (or starts one when the turn is over).
+   */
+  private askAsync(active: Turn, listed: readonly CodexQuestion[]): void {
+    const ask = active.request.askUser;
+    if (!ask) {
+      void this.deliverAnswer(active, NO_USER_TO_ASK);
+      return;
+    }
+    active.openAsks += 1;
+    active.pauseLimit();
+    void (async () => {
+      let answerText: string;
+      try {
+        const answers = await ask(
+          listed.map(({ question }) => question),
+          active.signal
+        );
+        answerText = answers ? codexAsyncAnswerText(listed, answers) : NO_USER_TO_ASK;
+      } catch (error: unknown) {
+        answerText = questionUnavailable(error) ? NO_USER_TO_ASK : QUESTION_NOT_ANSWERED;
+      }
+      try {
+        await this.deliverAnswer(active, answerText);
+      } finally {
+        active.openAsks -= 1;
+        active.resumeLimit();
+        this.maybeFinish(active);
+      }
+    })();
+  }
+
+  /** Sends the answer of an asynchronous question to the turn, or starts one in the same thread. */
+  private async deliverAnswer(active: Turn, text: string): Promise<void> {
+    if (!this.threadId || active.done || active.stopped !== undefined) return;
+    if (!active.turnFinished && active.turnId) {
+      try {
+        await this.server.request("turn/steer", {
+          threadId: this.threadId,
+          expectedTurnId: active.turnId,
+          input: [{ type: "text", text }],
+        });
+        return;
+      } catch {
+        // The turn ended while the answer was on its way: start a new one below.
+      }
+    }
+    if (!active.turnFinished) {
+      if (!active.turnId) active.pendingSteers.push(text);
+      return;
+    }
+    active.turnFinished = false;
+    active.completion = undefined;
+    active.turnId = undefined;
+    this.startTurn(active, text, [], {});
+  }
+
+  private maybeFinish(active: Turn): void {
+    if (active.done || active.restartForMode) return;
+    if (active.turnFinished && active.openAsks === 0) active.queue.close();
+  }
+
+  /** Reads the mode of the chat while a message is answered and follows a narrower one. */
+  private checkMode(answering: Turn): void {
+    const current = answering.request.currentPermission;
+    if (!current || answering.restartForMode) return;
+    void current()
+      .then((now) => {
+        if (answering.done || answering.stopped !== undefined || answering.restartForMode) return;
+        if (!isNarrower(now, answering.mode)) return;
+        answering.restartForMode = true;
+        answering.nextMode = now;
+        this.interruptForMode(answering);
+      })
+      .catch(() => undefined);
+  }
+
+  /** Sends `turn/interrupt` once for a mode change, keeping the process. */
+  private interruptForMode(answering: Turn): void {
+    if ((this.child.exitCode ?? this.child.signalCode) !== null) return;
+    if (!answering.turnId) {
+      answering.interruptPending = true;
+      return;
+    }
+    if (!answering.interruptSent && this.threadId) {
+      answering.interruptSent = true;
+      this.server
+        .request("turn/interrupt", { threadId: this.threadId, turnId: answering.turnId })
+        .catch(() => undefined);
+    }
+  }
+
+  /** Starts the continuation turn in the same thread with the narrower mode. */
+  private restartTurn(answering: Turn): void {
+    const next = answering.nextMode;
+    if (!next) return;
+    answering.restartForMode = false;
+    answering.nextMode = undefined;
+    answering.completion = undefined;
+    answering.turnId = undefined;
+    answering.turnFinished = false;
+    answering.mode = next;
+    const overrides = codexTurnModeOverrides(next, this.profileStarted);
+    this.startTurn(answering, CONTINUE_AFTER_MODE_CHANGE, [], overrides);
+  }
+
   private async openThread(answering: Turn): Promise<void> {
     const request = answering.request;
     await prepareCodexHome(request.config);
     const params = await this.threadParams(request);
+    this.profileStarted = codexThreadAccess(request).permissions !== undefined;
     if (request.resume) {
       try {
         const result = await this.server.request("thread/resume", {
@@ -540,6 +797,7 @@ export class CodexThread {
       ...(model ? { model } : {}),
       approvalPolicy: access.approvalPolicy,
       approvalsReviewer: "user",
+      ...(access.permissions ? { permissions: access.permissions } : {}),
       ...(access.sandbox ? { sandbox: access.sandbox } : {}),
     };
     if (!conversation) {
@@ -565,11 +823,56 @@ export class CodexThread {
         codexIsolationConfig(homeConfig, conversation ? config.mcpServers : [])
       );
     }
+    if (access.permissions) Object.assign(overrides, codexPermissionProfile(request.protectedFolders));
+    this.addMcpApprovalConfig(overrides, homeConfig, request, conversation);
     if (Object.keys(overrides).length) params["config"] = overrides;
     return params;
   }
 
-  private startTurn(answering: Turn, content: string, images: readonly CliImage[]): void {
+  /**
+   * Adds the `prompt` approval mode of MCP tools: to every server of the home and of the settings
+   * in `read-only` and `ask`, and to the servers of the settings in every mode.
+   */
+  private addMcpApprovalConfig(
+    overrides: Record<string, unknown>,
+    homeConfig: string | undefined,
+    request: CliRequest,
+    conversation: string | undefined
+  ): void {
+    const mode = codexRequestMode(request);
+    if (!conversation || !mode) return;
+    const homeNames = codexMcpServerNames(homeConfig);
+    const promptHome = mode === "read-only" || mode === "ask";
+    if (request.config.isolated) {
+      const servers = recordOf(overrides["mcp_servers"]);
+      for (const name of homeNames) {
+        if (!promptHome) continue;
+        servers[name] = {
+          ...recordOf(servers[name]),
+          default_tools_approval_mode: "prompt",
+        };
+      }
+      for (const server of request.config.mcpServers) {
+        servers[server.name] = {
+          ...recordOf(servers[server.name]),
+          default_tools_approval_mode: "prompt",
+        };
+      }
+      if (Object.keys(servers).length > 0) overrides["mcp_servers"] = servers;
+      return;
+    }
+    if (!promptHome || homeNames.length === 0) return;
+    const servers: Record<string, unknown> = {};
+    for (const name of homeNames) servers[name] = { default_tools_approval_mode: "prompt" };
+    overrides["mcp_servers"] = servers;
+  }
+
+  private startTurn(
+    answering: Turn,
+    content: string,
+    images: readonly CliImage[],
+    extras: Record<string, unknown> = {}
+  ): void {
     const request = answering.request;
     const input: Array<Record<string, unknown>> = [
       { type: "text", text: content },
@@ -583,10 +886,15 @@ export class CodexThread {
       input,
       ...(request.effort ? { effort: request.effort } : {}),
       ...(request.conversation ? { summary: "auto" } : {}),
+      ...extras,
     };
+    answering.completion = undefined;
+    answering.turnFinished = false;
+    answering.turnId = undefined;
+    answering.interruptSent = false;
     this.server.request("turn/start", params).then(
       (result) => {
-        const id = text(record(record(result)["turn"])["id"]);
+        const id = text(recordOf(recordOf(result)["turn"])["id"]);
         if (id) this.setTurnId(answering, id);
       },
       (error: unknown) =>
@@ -596,14 +904,26 @@ export class CodexThread {
 
   private setTurnId(answering: Turn, id: string): void {
     if (!answering.turnId) answering.turnId = id;
-    if (answering.stopped !== undefined || answering.interruptPending) {
+    if (answering.stopped !== undefined) {
       this.interrupt(answering);
+    } else if (answering.restartForMode) {
+      this.interruptForMode(answering);
+    } else if (answering.interruptPending) {
+      this.interrupt(answering);
+    }
+    if (answering.turnId === id && answering.pendingSteers.length > 0) {
+      const texts = answering.pendingSteers.splice(0);
+      for (const text of texts) void this.deliverAnswer(answering, text);
     }
   }
 
   /** Sends `turn/interrupt` once and gives the turn five seconds before its group ends. */
   private interrupt(answering: Turn): void {
     if ((this.child.exitCode ?? this.child.signalCode) !== null) return;
+    if (!answering.turnId) {
+      answering.interruptPending = true;
+      return;
+    }
     if (answering.grace === undefined) {
       answering.grace = setTimeout(() => {
         void this.first.config.processes.end(
@@ -611,10 +931,6 @@ export class CodexThread {
           answering.stopped ?? "it was stopped"
         );
       }, INTERRUPT_GRACE_MS);
-    }
-    if (!answering.turnId) {
-      answering.interruptPending = true;
-      return;
     }
     if (!answering.interruptSent && this.threadId) {
       answering.interruptSent = true;
@@ -660,6 +976,7 @@ export class CodexProcess implements CliConversation {
    * @throws {ProvidersError} (502) when the program fails, is stopped or passes its time limit.
    */
   async *send(request: CliRequest): AsyncGenerator<CliChunk> {
+    await refuseRules(request);
     let failure: CodexFailure | undefined;
     try {
       if (!this.thread) await this.start();
@@ -790,6 +1107,7 @@ async function* attempt(
  * @category Providers
  */
 export async function* codexTurn(request: CliRequest): AsyncGenerator<CliChunk> {
+  await refuseRules(request);
   const why = request.conversation
     ? "message of a conversation"
     : "request without a conversation";

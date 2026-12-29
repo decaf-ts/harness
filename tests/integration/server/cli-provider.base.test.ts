@@ -73,6 +73,13 @@ describe("the CLIs of this computer, in the built server", () => {
         plan: "max",
         on: false,
       }),
+      {
+        id: "codex",
+        label: "Codex",
+        installed: false,
+        signedIn: false,
+        on: false,
+      },
     ]);
 
     fake.set({ login: null });
@@ -84,6 +91,7 @@ describe("the CLIs of this computer, in the built server", () => {
     await start({ PATH: EMPTY_SEARCH_PATH });
     expect(await read("")).toEqual([
       { id: "claude", label: "Claude Code", installed: false, signedIn: false, on: false },
+      { id: "codex", label: "Codex", installed: false, signedIn: false, on: false },
     ]);
     expect(fake.calls()).toEqual([]);
   });

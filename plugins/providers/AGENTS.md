@@ -79,15 +79,28 @@
   input without the cached part), sends the newest images as data URLs and never earlier ones, and keeps one process
   open per conversation (`CodexProcess`). A resume the program refuses before anything is shown is retried once on a new
   thread with the history in the message. A stop sends `turn/interrupt` once and ends the process group after 5 seconds;
-  the time limit pauses while a question waits. `permission.ts` asks every thread read only with `never` for now;
-  unsupported server requests are refused with `-32601`; `approvals.ts` and `questions.ts` carry the wording of the
-  requests and the gate answers.
+  the time limit pauses while a question waits. `permission.ts` maps each mode to the thread and turn settings: `ask`
+  and `read-only` run `sandbox: "read-only"` with `untrusted`; `edits` uses the permission profile `harness` (extends
+  `:workspace`, protected folders read only) with `untrusted`; `auto` uses the profile with `on-request`; `full` runs
+  `danger-full-access` with `untrusted`; every thread carries `approvalsReviewer: "user"`, and a message with no
+  permission or no gate runs `read-only` with `never`. A narrower mode is read at the next approval, and at the next
+  action the turn is interrupted once and continued in the same thread with the new mode. A home with `rules/*.rules`
+  refuses a `read-only` or `ask` message before it is sent, naming a profile of the harness or another mode; in those
+  modes each MCP server gets `default_tools_approval_mode: "prompt"`, and the servers of the settings get it in every
+  mode. `approvals.ts` sends command and patch approvals to the gate (patch paths include `move_path`; network
+  requests ask by host; MCP tool approvals are tools; other MCP elicitations cancel; permissions grants stay empty;
+  legacy approvals decline); `questions.ts` serves waiting and non-blocking questions, the latter answered into the
+  running turn by `turn/steer` or a new turn in the same thread; `activity.ts` turns action starts, plans and tasks
+  into reasoning lines; unsupported server requests are refused with `-32601`.
+  A message's subagent thread adds no text or tokens to the answer; its approvals still reach the gate.
 - `computer.ts` keeps the profile folder's links to the owner home (`config.toml`, `AGENTS.md`, `skills`, `plugins`,
   `prompts`, `rules`, only when not isolated; isolated removes only those links), reads `config.toml` for the trusted
   folders without ever writing it, and builds the isolation overrides: disabled home MCP servers, the settings
   servers enabled for a conversation only (a request without a conversation has no MCP server), no hooks, plugins,
   apps or notify, `model_provider: "openai"`, `project_doc_max_bytes: 0` when project instructions are left out,
-  and `untrusted` for a folder the config does not trust. The driver is not registered in `drivers.ts` yet.
+  and `untrusted` for a folder the config does not trust. The driver is registered in `drivers.ts` and offered as
+  `codex-cli` with `ownTools`; with the login of the computer, the global `AGENTS.md` and the command rules
+  (`rules/*.rules`) cannot be left out.
 - Every process starts through `CliProcesses` (`config.processes`), in a group of its own. It ends with the CLI, the plugin
   and the server, with what it started. Its log never has an argument, a variable or a line of output.
 - When a conversation is deleted for good, `CliConversations` ends its processes and removes its `CliSession` link rows on

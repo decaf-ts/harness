@@ -1,4 +1,4 @@
-import { lstat, mkdir, readFile, realpath, symlink, unlink } from "node:fs/promises";
+import { lstat, mkdir, readdir, readFile, realpath, symlink, unlink } from "node:fs/promises";
 import type { Stats } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -109,6 +109,23 @@ export async function prepareCodexHome(config: Configured): Promise<void> {
     await symlink(target, link).catch((error: unknown) => {
       if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
     });
+  }
+}
+
+/**
+ * @description Whether a Codex home has command rule files
+ * @summary A `.rules` file under `rules/` may approve a command without asking the harness.
+ * @param {string} home - folder of the home in use.
+ * @return {Promise<boolean>} `true` when at least one command rule file exists.
+ * @function codexHasRules
+ * @category Providers
+ */
+export async function codexHasRules(home: string): Promise<boolean> {
+  try {
+    const entries = await readdir(join(home, "rules"));
+    return entries.some((name) => name.endsWith(".rules"));
+  } catch {
+    return false;
   }
 }
 

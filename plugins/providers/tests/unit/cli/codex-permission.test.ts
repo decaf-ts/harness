@@ -1,0 +1,1094 @@
+import { afterEach, describe, expect, vi } from "vitest";
+import "reflect-metadata";
+import { mkdirSync, unlinkSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import * as core from "../../../../../src/backend/core/llm/public";
+import { DEFAULT_PERMISSION_PRESETS } from "../../../../../src/backend/core/interaction/PermissionPresetService";
+import { createCliGate, type CliGate } from "../../../src/cli/backend/CliGate";
+import { CodexDriver } from "../../../src/cli/backend/codex/CodexDriver";
+import type { CliChunk, CliRequest, CliToolCall } from "../../../src/cli/backend/CliDriver";
+import { fakePermissions, openBench, type CliBench } from "./support";
+
+const TOKENS = (input: number, cached: number, output: number) => ({
+  totalTokens: input + output,
+  inputTokens: input,
+  cachedInputTokens: cached,
+  cacheWriteInputTokens: 0,
+  outputTokens: output,
+  reasoningOutputTokens: 0,
+});
+
+const usageOf = (chunks: CliChunk[]) =>
+  chunks.filter((chunk): chunk is Extract<CliChunk, { type: "usage" }> => chunk.type === "usage");
+
+const texts = (chunks: CliChunk[]) =>
+  chunks.flatMap((chunk) => (chunk.type === "text" ? [chunk.text] : []));
+const reasoning = (chunks: CliChunk[]) =>
+  chunks.flatMap((chunk) => (chunk.type === "reasoning" ? [chunk.text] : []));
+
+const deferred = <T>() => {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => (resolve = done));
+  return { promise, resolve };
+};
+
+const until = async (check: () => boolean, ms = 4000): Promise<void> => {
+  const end = Date.now() + ms;
+  while (!check() && Date.now() < end) {
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  expect(check()).toBe(true);
+};
+
+describe("Codex approvals, questions and activity", () => {
+  let bench: CliBench | undefined;
+  let fake: ReturnType<CliBench["installCodex"]>;
+  let cwd: string;
+
+  const open = async (): Promise<CliBench> => {
+    bench = await openBench([{ label: "Codex", driver: new CodexDriver() }]);
+    fake = bench.installCodex();
+    cwd = join(bench.root, "workspace");
+    mkdirSync(cwd, { recursive: true });
+    return bench;
+  };
+
+  afterEach(async () => {
+    vi.useRealTimers();
+    await bench?.close();
+    bench = undefined;
+  });
+
+  const config = () => bench!.service.config("codex");
+
+  const request = async (more: Partial<CliRequest> = {}): Promise<CliRequest> => ({
+    config: await config(),
+    cwd,
+    prompt: "hello",
+    conversation: "s-1",
+    ...more,
+  });
+
+  const collect = async (pieces: AsyncIterable<CliChunk>): Promise<CliChunk[]> => {
+    const parts: CliChunk[] = [];
+    for await (const part of pieces) parts.push(part);
+    return parts;
+  };
+
+  const answer = async (more: Partial<CliRequest> = {}): Promise<CliChunk[]> =>
+    collect(new CodexDriver().turn(await request(more)));
+
+  const failure = async (more: Partial<CliRequest> = {}): Promise<unknown> =>
+    answer(more).then(
+      () => undefined,
+      (error: unknown) => error
+    );
+
+  const received = (method: string) =>
+    fake
+      .received()
+      .filter((frame) => frame.method === method && frame.id !== undefined && frame.id !== null);
+
+  const replyTo = (id: number) =>
+    fake.received().find((frame) => frame.id === id && frame.method === undefined);
+
+  const stubGate = (
+    calls: CliToolCall[],
+    allowed: boolean | ((call: CliToolCall) => boolean) = true
+  ): CliRequest["gate"] => {
+    return async (call) => {
+      calls.push(call);
+      const ok = typeof allowed === "function" ? allowed(call) : allowed;
+      return ok ? { allowed: true } : { allowed: false, message: "denied" };
+    };
+  };
+
+  const realGate = (
+    preset: () => string,
+    asked: Array<{ name: string; reason: string }>,
+    options: { card?: () => void } = {}
+  ): CliGate => {
+    const data = join(cwd, "data");
+    const services: Record<string, unknown> = {
+      "harness-permissions": fakePermissions(preset),
+      "harness-sandbox-policy": {
+        resolve: ({ workspaceRoot }: { workspaceRoot: string }) => ({
+          mode: DEFAULT_PERMISSION_PRESETS[preset()]!.sandbox,
+          workspaceRoot,
+          protectedRoots: [data],
+          persistenceRoot: data,
+        }),
+      },
+      "harness-approval-broker": {
+        request: async ({ call, reason }: { call: { name: string }; reason: string }) => {
+          asked.push({ name: call.name, reason });
+          return true;
+        },
+      },
+      "harness-interactions": {
+        askQuestions: async () => {
+          options.card?.();
+          return { answers: [{ selected: ["A"], custom: "mine" }] };
+        },
+      },
+    };
+    return createCliGate({
+      sessionId: "s-1",
+      cwd,
+      core,
+      lookup: (name) => services[name],
+    });
+  };
+
+  const commandApproval = (id: number, extra: Record<string, unknown> = {}) => ({
+    request: {
+      id,
+      method: "item/commandExecution/requestApproval",
+      params: {
+        kind: "command",
+        threadId: "{{threadId}}",
+        turnId: "{{turnId}}",
+        itemId: "cmd-1",
+        startedAtMs: 0,
+        approvalId: null,
+        environmentId: null,
+        command: "ls",
+        cwd,
+        availableDecisions: ["acceptForSession"],
+        ...extra,
+      },
+    },
+    wait: true,
+  });
+
+  it("[C33] sends the policy of each mode", async () => {
+    await open();
+    fake.set({ turnScript: [{ complete: "completed" }] });
+    const expected: Record<
+      string,
+      { sandbox?: string; permissions?: string; approvalPolicy: string }
+    > = {
+      "read-only": { sandbox: "read-only", approvalPolicy: "untrusted" },
+      ask: { sandbox: "read-only", approvalPolicy: "untrusted" },
+      edits: { permissions: "harness", approvalPolicy: "untrusted" },
+      auto: { permissions: "harness", approvalPolicy: "on-request" },
+      full: { sandbox: "danger-full-access", approvalPolicy: "untrusted" },
+    };
+    for (const [mode, policy] of Object.entries(expected)) {
+      for (const resume of [undefined, "thread-old"]) {
+        fake.forget();
+        fake.set({ turnScript: [{ complete: "completed" }] });
+        const calls: CliToolCall[] = [];
+        await answer({
+          permission: mode as CliRequest["permission"],
+          gate: stubGate(calls),
+          ...(resume ? { resume } : {}),
+        });
+        const params = received(resume ? "thread/resume" : "thread/start").at(-1)!.params;
+        expect([mode, resume ?? "start", params.sandbox]).toEqual([
+          mode,
+          resume ?? "start",
+          policy.sandbox,
+        ]);
+        expect([mode, params.permissions]).toEqual([mode, policy.permissions]);
+        expect([mode, params.approvalPolicy, params.approvalsReviewer]).toEqual([
+          mode,
+          policy.approvalPolicy,
+          "user",
+        ]);
+      }
+    }
+  });
+
+  it("[C34] keeps the protected folders", async () => {
+    await open();
+    const outer = join(cwd, "data");
+    const inner = join(cwd, "sub");
+    mkdirSync(outer, { recursive: true });
+    mkdirSync(inner, { recursive: true });
+    fake.set({ turnScript: [{ complete: "completed" }] });
+    await answer({
+      permission: "edits",
+      gate: stubGate([]),
+      protectedFolders: [outer, inner],
+    });
+    const start = received("thread/start").at(-1)!.params;
+    expect(start.permissions).toBe("harness");
+    expect(start.sandbox).toBeUndefined();
+    expect(start.config?.permissions).toEqual({
+      harness: {
+        extends: ":workspace",
+        filesystem: { [outer]: "read", [inner]: "read" },
+      },
+    });
+  });
+
+  it("[C35] decides a command", async () => {
+    await open();
+    // An approved command answers accept, never a lasting decision.
+    const calls: CliToolCall[] = [];
+    fake.set({ turnScript: [commandApproval(701), { complete: "completed" }] });
+    await answer({ permission: "ask", gate: stubGate(calls, true) });
+    expect(replyTo(701)?.result).toEqual({ decision: "accept" });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({ name: "shell", access: "command", input: { command: "ls" } });
+
+    // A refused command answers decline.
+    fake.forget();
+    fake.set({ turnScript: [commandApproval(702), { complete: "completed" }] });
+    const refused: CliToolCall[] = [];
+    await answer({ permission: "ask", gate: stubGate(refused, false) });
+    expect(replyTo(702)?.result).toEqual({ decision: "decline" });
+
+    // A network request is asked as a tool named by its host, not as a command.
+    fake.forget();
+    fake.set({
+      turnScript: [
+        commandApproval(703, {
+          command: "curl https://api.example.test",
+          networkApprovalContext: { host: "api.example.test", protocol: "https" },
+        }),
+        { complete: "completed" },
+      ],
+    });
+    const network: CliToolCall[] = [];
+    await answer({ permission: "ask", gate: stubGate(network, true) });
+    expect(network).toHaveLength(1);
+    expect(network[0]!.name).toBe("api.example.test");
+    expect(network[0]!.access).toBeUndefined();
+    expect(replyTo(703)?.result).toEqual({ decision: "accept" });
+
+    // A stopped answer answers cancel.
+    fake.forget();
+    fake.set({ turnScript: [commandApproval(704), { complete: "completed" }] });
+    const controller = new AbortController();
+    const stopped: CliToolCall[] = [];
+    const running = collect(
+      new CodexDriver().turn(
+        await request({
+          permission: "ask",
+          signal: controller.signal,
+          gate: (call) => {
+            stopped.push(call);
+            return new Promise((done) => {
+              call.signal?.addEventListener("abort", () =>
+                done({ allowed: false, message: "stopped" })
+              );
+            });
+          },
+        })
+      )
+    ).catch((error: unknown) => error);
+    await until(() => stopped.length === 1);
+    controller.abort("it was stopped");
+    await running;
+    await until(() => replyTo(704) !== undefined);
+    expect(replyTo(704)?.result).toEqual({ decision: "cancel" });
+  });
+
+  it("[C36] decides a patch", async () => {
+    await open();
+    const data = join(cwd, "data");
+    mkdirSync(data, { recursive: true });
+    const patch = (id: number, itemId: string, changes: unknown[]) => [
+      {
+        notify: [
+          "item/started",
+          {
+            threadId: "{{threadId}}",
+            turnId: "{{turnId}}",
+            item: { type: "fileChange", id: itemId, changes, status: "inProgress" },
+          },
+        ],
+      },
+      {
+        request: {
+          id,
+          method: "item/fileChange/requestApproval",
+          params: { threadId: "{{threadId}}", turnId: "{{turnId}}", itemId, startedAtMs: 0 },
+        },
+        wait: true,
+      },
+      { complete: "completed" as const },
+    ];
+    const changes = [
+      { path: join(cwd, "new.txt"), kind: { type: "add" }, diff: "" },
+      {
+        path: join(cwd, "old.txt"),
+        kind: { type: "update", move_path: join(cwd, "moved.txt") },
+        diff: "",
+      },
+    ];
+
+    // edits inside the workspace: the gate sees 3 paths and byMode, and asks nothing.
+    let preset = "workspace-write";
+    const asked: Array<{ name: string; reason: string }> = [];
+    const gate = realGate(() => preset, asked);
+    fake.set({ turnScript: patch(801, "fc-1", changes) });
+    const calls: CliToolCall[] = [];
+    const wrapped: CliRequest["gate"] = async (call) => {
+      calls.push(call);
+      return gate.gate(call);
+    };
+    await answer({
+      permission: "edits",
+      gate: wrapped,
+      currentPermission: gate.permission,
+    });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.paths).toEqual([
+      join(cwd, "new.txt"),
+      join(cwd, "old.txt"),
+      join(cwd, "moved.txt"),
+    ]);
+    expect(calls[0]!.byMode).toBe(true);
+    expect(asked).toHaveLength(0);
+    expect(replyTo(801)?.result).toEqual({ decision: "accept" });
+
+    // ask: 1 question.
+    fake.forget();
+    asked.length = 0;
+    preset = "ask";
+    fake.set({ turnScript: patch(802, "fc-2", changes) });
+    await answer({
+      permission: "ask",
+      gate: (call) => gate.gate(call),
+      currentPermission: gate.permission,
+    });
+    expect(asked).toHaveLength(1);
+    expect(replyTo(802)?.result).toEqual({ decision: "accept" });
+
+    // full on the data of the harness: declined with no question.
+    fake.forget();
+    asked.length = 0;
+    preset = "danger-full-access";
+    fake.set({
+      turnScript: patch(803, "fc-3", [
+        { path: join(data, "secret.txt"), kind: { type: "add" }, diff: "" },
+      ]),
+    });
+    await answer({
+      permission: "full",
+      gate: (call) => gate.gate(call),
+      currentPermission: gate.permission,
+    });
+    expect(asked).toHaveLength(0);
+    expect(replyTo(803)?.result).toEqual({ decision: "decline" });
+
+    // Unknown item: declined without a question.
+    fake.forget();
+    asked.length = 0;
+    const unknown: CliToolCall[] = [];
+    fake.set({
+      turnScript: [
+        {
+          request: {
+            id: 804,
+            method: "item/fileChange/requestApproval",
+            params: { threadId: "{{threadId}}", turnId: "{{turnId}}", itemId: "missing", startedAtMs: 0 },
+          },
+          wait: true,
+        },
+        { complete: "completed" },
+      ],
+    });
+    await answer({ permission: "ask", gate: stubGate(unknown) });
+    expect(unknown).toHaveLength(0);
+    expect(asked).toHaveLength(0);
+    expect(replyTo(804)?.result).toEqual({ decision: "decline" });
+  });
+
+  it("[C37] grants nothing more", async () => {
+    await open();
+    const calls: CliToolCall[] = [];
+    fake.set({
+      turnScript: [
+        {
+          request: {
+            id: 901,
+            method: "item/permissions/requestApproval",
+            params: {
+              threadId: "{{threadId}}",
+              turnId: "{{turnId}}",
+              itemId: "perm-1",
+              environmentId: null,
+              startedAtMs: 0,
+              cwd,
+              reason: null,
+              permissions: { network: null, fileSystem: null },
+            },
+          },
+          wait: true,
+        },
+        {
+          request: {
+            id: 902,
+            method: "mcpServer/elicitation/request",
+            params: {
+              threadId: "{{threadId}}",
+              turnId: "{{turnId}}",
+              serverName: "docs",
+              environmentId: null,
+              mode: "openai/form",
+              _meta: { "openai/ui": "mcp_tool_call_approval" },
+              message: "Allow the tool?",
+              requestedSchema: { tool: "search" },
+            },
+          },
+          wait: true,
+        },
+        {
+          request: {
+            id: 903,
+            method: "mcpServer/elicitation/request",
+            params: {
+              threadId: "{{threadId}}",
+              turnId: "{{turnId}}",
+              serverName: "other",
+              environmentId: null,
+              mode: "form",
+              _meta: null,
+              message: "Fill this in",
+              requestedSchema: { type: "object", properties: {} },
+            },
+          },
+          wait: true,
+        },
+        {
+          request: {
+            id: 904,
+            method: "execCommandApproval",
+            params: {
+              conversationId: "{{threadId}}",
+              callId: "legacy-1",
+              command: ["ls"],
+              cwd,
+              reason: null,
+              parsedCmd: [],
+            },
+          },
+          wait: true,
+        },
+        {
+          request: {
+            id: 905,
+            method: "applyPatchApproval",
+            params: {
+              conversationId: "{{threadId}}",
+              callId: "legacy-2",
+              fileChanges: {},
+              reason: null,
+              grantRoot: null,
+            },
+          },
+          wait: true,
+        },
+        { complete: "completed" },
+      ],
+    });
+    await answer({ permission: "ask", gate: stubGate(calls, true) });
+    expect(replyTo(901)?.result).toEqual({ permissions: {}, scope: "turn" });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.name).toBe("docs.search");
+    expect(calls[0]!.access).toBeUndefined();
+    expect(replyTo(902)?.result).toEqual({ action: "accept", content: null, _meta: null });
+    expect(replyTo(903)?.result).toEqual({ action: "cancel", content: null, _meta: null });
+    expect(replyTo(904)?.result?.decision).toHaveProperty("denied");
+    expect(replyTo(905)?.result?.decision).toHaveProperty("denied");
+  });
+
+  it("[C38] asks for the tools of a server", async () => {
+    await open();
+    const owner = join(bench!.root, "home", ".codex");
+    mkdirSync(owner, { recursive: true });
+    writeFileSync(join(owner, "config.toml"), '[mcp_servers.home]\ncommand = "x"\n');
+    await bench!.service.update("codex", {
+      mcpServers: [{ name: "ours", command: ["node", "server.js"] }],
+    });
+    fake.set({ turnScript: [{ complete: "completed" }] });
+    await answer({ permission: "ask", gate: stubGate([]) });
+    const asked = received("thread/start").at(-1)!.params.config?.mcp_servers;
+    expect(asked?.home).toMatchObject({
+      enabled: false,
+      default_tools_approval_mode: "prompt",
+    });
+    expect(asked?.ours).toMatchObject({
+      command: "node",
+      args: ["server.js"],
+      enabled: true,
+      default_tools_approval_mode: "prompt",
+    });
+
+    fake.forget();
+    await answer({ permission: "edits", gate: stubGate([]) });
+    const edits = received("thread/start").at(-1)!.params.config?.mcp_servers;
+    expect(edits?.home?.default_tools_approval_mode).toBeUndefined();
+    expect(edits?.ours?.default_tools_approval_mode).toBe("prompt");
+  });
+
+  it("[C39] follows a narrower mode", async () => {
+    await open();
+    // full narrowed to ask: the next approval asks the person.
+    let preset = "danger-full-access";
+    const asked: Array<{ name: string; reason: string }> = [];
+    const gate = realGate(() => preset, asked);
+    fake.set({
+      turnScript: [
+        { sleep: 150 },
+        commandApproval(1001, { availableDecisions: ["acceptForSession"] }),
+        { complete: "completed" },
+      ],
+    });
+    const running = answer({
+      permission: "full",
+      gate: (call) => gate.gate(call),
+      currentPermission: gate.permission,
+    });
+    await until(() => received("turn/start").length === 1);
+    preset = "ask";
+    await running;
+    expect(asked).toHaveLength(1);
+    expect(asked[0]!.name).toBe("shell");
+    expect(replyTo(1001)?.result).toEqual({ decision: "accept" });
+
+    // auto narrowed to ask: the next action interrupts the turn and it goes on in the same
+    // thread, read-only, once.
+    fake.forget();
+    fake.set({
+      turns: [
+        [
+          {
+            notify: [
+              "item/started",
+              {
+                threadId: "{{threadId}}",
+                turnId: "{{turnId}}",
+                item: { type: "commandExecution", id: "cmd-1", command: "ls", cwd },
+              },
+            ],
+          },
+          { sleep: 500 },
+          { complete: "completed" },
+        ],
+        [
+          {
+            notify: [
+              "item/agentMessage/delta",
+              { threadId: "{{threadId}}", turnId: "{{turnId}}", itemId: "a", delta: "continued" },
+            ],
+          },
+          { complete: "completed" },
+        ],
+      ],
+    });
+    const chunks = await answer({
+      permission: "auto",
+      gate: stubGate([]),
+      currentPermission: async () => "ask",
+    });
+    expect(texts(chunks)).toEqual(["continued"]);
+    expect(received("turn/interrupt")).toHaveLength(1);
+    const starts = received("turn/start");
+    expect(starts).toHaveLength(2);
+    expect(starts[1]!.params.threadId).toBe(starts[0]!.params.threadId);
+    expect(starts[1]!.params.approvalPolicy).toBe("untrusted");
+    expect(starts[1]!.params.sandboxPolicy).toEqual({ type: "readOnly", networkAccess: false });
+  });
+
+  it("[C40] refuses when rules would skip the question", async () => {
+    await open();
+    const owner = join(bench!.root, "home", ".codex");
+    const rules = join(owner, "rules");
+    mkdirSync(rules, { recursive: true });
+    const file = join(rules, "default.rules");
+    writeFileSync(file, "prefix_rule(pattern = [\"ls\"], decision = \"allow\")\n");
+    fake.set({ turnScript: [{ complete: "completed" }] });
+    for (const mode of ["ask", "read-only"] as const) {
+      fake.forget();
+      const error = await failure({ permission: mode, gate: stubGate([]) });
+      expect(String((error as Error)?.message)).toContain("profile of the harness");
+      expect(String((error as Error)?.message)).toContain("another mode");
+      expect(received("thread/start")).toHaveLength(0);
+    }
+    fake.forget();
+    const chunks = await answer({ permission: "edits", gate: stubGate([]) });
+    expect(chunks.some((chunk) => chunk.type === "usage")).toBe(true);
+    expect(received("thread/start")).toHaveLength(1);
+
+    // With no rule file, ask goes on.
+    unlinkSync(file);
+    fake.forget();
+    await answer({ permission: "ask", gate: stubGate([]) });
+    expect(received("thread/start")).toHaveLength(1);
+  });
+
+  it("[C41] asks and waits", async () => {
+    await open();
+    for (const mode of ["read-only", "ask", "edits", "auto", "full"] as const) {
+      fake.forget();
+      fake.set({
+        turnScript: [
+          {
+            request: {
+              id: 1101,
+              method: "item/tool/requestUserInput",
+              params: {
+                threadId: "{{threadId}}",
+                turnId: "{{turnId}}",
+                itemId: "q-item",
+                questions: [
+                  {
+                    id: "q1",
+                    header: "Pick",
+                    question: "Which one?",
+                    isOther: true,
+                    isSecret: false,
+                    options: [{ label: "A", description: "first" }],
+                  },
+                ],
+                isBlocking: true,
+                autoResolutionMs: null,
+              },
+            },
+            wait: true,
+          },
+          {
+            notify: [
+              "item/agentMessage/delta",
+              { threadId: "{{threadId}}", turnId: "{{turnId}}", itemId: "a", delta: "done" },
+            ],
+          },
+          { complete: "completed" },
+        ],
+      });
+      let cards = 0;
+      const gate = realGate(() => "ask", [], { card: () => (cards += 1) });
+      const chunks = await answer({
+        permission: mode,
+        gate: stubGate([]),
+        askUser: gate.askUser,
+      });
+      expect([mode, cards]).toEqual([mode, 1]);
+      expect(replyTo(1101)?.result).toEqual({ answers: { q1: { answers: ["A, mine"] } } });
+      expect(texts(chunks)).toEqual(["done"]);
+    }
+  });
+
+  it("[C42] asks without waiting", async () => {
+    await open();
+    // A question that does not wait enters the running turn by turn/steer.
+    const firstAsk = deferred<Record<string, string>>();
+    let firstCards = 0;
+    fake.set({
+      turnScript: [
+        {
+          notify: [
+            "item/started",
+            {
+              threadId: "{{threadId}}",
+              turnId: "{{turnId}}",
+              item: {
+                type: "agentMessage",
+                id: "am-1",
+                text: "",
+                phase: null,
+                memoryCitation: null,
+                delivery: "async",
+                questions: [{ title: "Pick", options: ["A", "B"] }],
+                fileEnvironment: null,
+              },
+            },
+          ],
+        },
+        { sleep: 400 },
+        { complete: "completed" },
+      ],
+    });
+    const running = answer({
+      permission: "ask",
+      gate: stubGate([]),
+      askUser: (questions) => {
+        firstCards += 1;
+        expect(questions[0]).toMatchObject({
+          question: "Pick",
+          options: [{ label: "A" }, { label: "B" }],
+        });
+        return firstAsk.promise;
+      },
+    });
+    await until(() => firstCards === 1);
+    firstAsk.resolve({ Pick: "A" });
+    await running;
+    expect(firstCards).toBe(1);
+    const steers = received("turn/steer");
+    expect(steers).toHaveLength(1);
+    expect(steers[0]!.params.threadId).toMatch(/^thread-\d+$/);
+    expect(steers[0]!.params.expectedTurnId).toBe("turn-1");
+    expect(steers[0]!.params.input).toEqual([{ type: "text", text: "A" }]);
+
+    // A non-blocking requestUserInput follows the same path.
+    fake.forget();
+    const secondAsk = deferred<Record<string, string>>();
+    let secondCards = 0;
+    fake.set({
+      turnScript: [
+        {
+          request: {
+            id: 1201,
+            method: "item/tool/requestUserInput",
+            params: {
+              threadId: "{{threadId}}",
+              turnId: "{{turnId}}",
+              itemId: "q-item",
+              questions: [
+                { id: "q1", header: "Pick", question: "Pick one?", isOther: true, isSecret: false, options: [{ label: "A", description: "" }] },
+              ],
+              isBlocking: false,
+              autoResolutionMs: null,
+            },
+          },
+          wait: true,
+        },
+        { sleep: 400 },
+        { complete: "completed" },
+      ],
+    });
+    const nonBlocking = answer({
+      permission: "ask",
+      gate: stubGate([]),
+      askUser: () => {
+        secondCards += 1;
+        return secondAsk.promise;
+      },
+    });
+    await until(() => secondCards === 1);
+    expect(replyTo(1201)?.result).toEqual({ answers: {} });
+    secondAsk.resolve({ "Pick one?": "A" });
+    await nonBlocking;
+    expect(secondCards).toBe(1);
+    expect(received("turn/steer").at(-1)!.params.input).toEqual([{ type: "text", text: "A" }]);
+
+    // With the turn over, the answer starts one new turn in the same thread before the answer ends.
+    fake.forget();
+    const thirdAsk = deferred<Record<string, string>>();
+    let thirdCards = 0;
+    fake.set({
+      turns: [
+        [
+          {
+            notify: [
+              "item/started",
+              {
+                threadId: "{{threadId}}",
+                turnId: "{{turnId}}",
+                item: {
+                  type: "agentMessage",
+                  id: "am-2",
+                  text: "",
+                  phase: null,
+                  memoryCitation: null,
+                  delivery: "async",
+                  questions: [{ title: "Pick", options: ["A"] }],
+                  fileEnvironment: null,
+                },
+              },
+            ],
+          },
+          { complete: "completed" },
+        ],
+        [
+          {
+            notify: [
+              "item/agentMessage/delta",
+              { threadId: "{{threadId}}", turnId: "{{turnId}}", itemId: "a", delta: "after" },
+            ],
+          },
+          { complete: "completed" },
+        ],
+      ],
+    });
+    const late = answer({
+      permission: "ask",
+      gate: stubGate([]),
+      askUser: () => {
+        thirdCards += 1;
+        return thirdAsk.promise;
+      },
+    });
+    await until(() => thirdCards === 1);
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    thirdAsk.resolve({ Pick: "A" });
+    const lateChunks = await late;
+    expect(thirdCards).toBe(1);
+    const starts = received("turn/start");
+    expect(starts).toHaveLength(2);
+    expect(starts[1]!.params.threadId).toBe(starts[0]!.params.threadId);
+    expect(starts[1]!.params.input).toEqual([{ type: "text", text: "A" }]);
+    expect(texts(lateChunks)).toEqual(["after"]);
+  });
+
+  it("[C43] nobody can answer", async () => {
+    await open();
+    // Blocking question: the reply carries the advice.
+    fake.set({
+      turnScript: [
+        {
+          request: {
+            id: 1301,
+            method: "item/tool/requestUserInput",
+            params: {
+              threadId: "{{threadId}}",
+              turnId: "{{turnId}}",
+              itemId: "q-item",
+              questions: [
+                { id: "q1", header: "Pick", question: "Which one?", isOther: true, isSecret: false, options: [{ label: "A", description: "" }] },
+              ],
+              isBlocking: true,
+              autoResolutionMs: null,
+            },
+          },
+          wait: true,
+        },
+        { complete: "completed" },
+      ],
+    });
+    await answer({ permission: "ask", gate: stubGate([]) });
+    const advice = replyTo(1301)?.result?.answers?.q1?.answers?.[0] as string;
+    expect(advice).toMatch(/best judgment/i);
+
+    // Asynchronous question: the advice goes to the running turn.
+    fake.forget();
+    fake.set({
+      turnScript: [
+        {
+          notify: [
+            "item/started",
+            {
+              threadId: "{{threadId}}",
+              turnId: "{{turnId}}",
+              item: {
+                type: "agentMessage",
+                id: "am-advice",
+                text: "",
+                phase: null,
+                memoryCitation: null,
+                delivery: "async",
+                questions: [{ title: "Pick", options: ["A"] }],
+                fileEnvironment: null,
+              },
+            },
+          ],
+        },
+        { sleep: 250 },
+        { complete: "completed" },
+      ],
+    });
+    await answer({ permission: "ask", gate: stubGate([]) });
+    const steers = received("turn/steer");
+    expect(steers).toHaveLength(1);
+    expect(steers[0]!.params.input[0].text).toMatch(/best judgment/i);
+  });
+
+  it("[C44] shows the activity", async () => {
+    await open();
+    fake.set({
+      turnScript: [
+        {
+          notify: [
+            "item/started",
+            {
+              threadId: "{{threadId}}",
+              turnId: "{{turnId}}",
+              item: { type: "commandExecution", id: "c-1", command: "echo SECRET", cwd },
+            },
+          ],
+        },
+        {
+          notify: [
+            "item/started",
+            {
+              threadId: "{{threadId}}",
+              turnId: "{{turnId}}",
+              item: {
+                type: "fileChange",
+                id: "f-1",
+                changes: [{ path: join(cwd, "src", "a.ts"), kind: { type: "add" }, diff: "" }],
+                status: "inProgress",
+              },
+            },
+          ],
+        },
+        {
+          notify: [
+            "item/started",
+            {
+              threadId: "{{threadId}}",
+              turnId: "{{turnId}}",
+              item: { type: "mcpToolCall", id: "m-1", server: "docs", tool: "search", status: "inProgress" },
+            },
+          ],
+        },
+        {
+          notify: [
+            "item/started",
+            {
+              threadId: "{{threadId}}",
+              turnId: "{{turnId}}",
+              item: { type: "webSearch", id: "w-1", query: "SECRET QUERY" },
+            },
+          ],
+        },
+        {
+          notify: [
+            "item/started",
+            {
+              threadId: "{{threadId}}",
+              turnId: "{{turnId}}",
+              item: { type: "collabAgentToolCall", id: "a-1", tool: "spawnAgent", status: "inProgress" },
+            },
+          ],
+        },
+        {
+          notify: [
+            "turn/plan/updated",
+            {
+              threadId: "{{threadId}}",
+              turnId: "{{turnId}}",
+              explanation: null,
+              plan: [{ step: "Do it", status: "inProgress" }],
+            },
+          ],
+        },
+        { complete: "completed" },
+      ],
+    });
+    const chunks = await answer({ permission: "ask", gate: stubGate([]) });
+    const lines = reasoning(chunks);
+    expect(lines).toContain("[tool] shell\n");
+    expect(lines).toContain("[tool] edit src/a.ts\n");
+    expect(lines).toContain("[tool] docs.search\n");
+    expect(lines).toContain("[tool] web search\n");
+    expect(lines).toContain("[task] spawnAgent\n");
+    expect(lines).toContain("[plan] inProgress: Do it\n");
+    expect(lines.join("")).not.toContain("SECRET");
+
+    // 25 actions give 20 lines and the omission marker.
+    fake.forget();
+    fake.set({
+      turnScript: [
+        ...Array.from({ length: 25 }, (_, index) => ({
+          notify: [
+            "item/started",
+            {
+              threadId: "{{threadId}}",
+              turnId: "{{turnId}}",
+              item: { type: "commandExecution", id: `c-${index}`, command: "ls", cwd },
+            },
+          ] as [string, Record<string, unknown>],
+        })),
+        { complete: "completed" as const },
+      ],
+    });
+    const capped = reasoning(await answer({ permission: "ask", gate: stubGate([]) }));
+    expect(capped.filter((line) => line === "[tool] shell\n")).toHaveLength(20);
+    expect(capped).toHaveLength(21);
+    expect(capped.at(-1)).toContain("more tool calls omitted");
+
+    // A path of 300 characters is cut at 160 for the line.
+    fake.forget();
+    const longPath = join(cwd, "dir", `${"a".repeat(300)}.ts`);
+    fake.set({
+      turnScript: [
+        {
+          notify: [
+            "item/started",
+            {
+              threadId: "{{threadId}}",
+              turnId: "{{turnId}}",
+              item: {
+                type: "fileChange",
+                id: "f-long",
+                changes: [{ path: longPath, kind: { type: "add" }, diff: "" }],
+                status: "inProgress",
+              },
+            },
+          ],
+        },
+        { complete: "completed" },
+      ],
+    });
+    const [long] = reasoning(await answer({ permission: "ask", gate: stubGate([]) }));
+    expect(long!.endsWith("\n")).toBe(true);
+    const body = long!.slice(0, -1);
+    expect(body.length).toBe(160);
+    expect(body.endsWith("…")).toBe(true);
+  });
+
+  it("[C45] keeps a subagent apart", async () => {
+    await open();
+    const calls: CliToolCall[] = [];
+    fake.set({
+      turnScript: [
+        {
+          notify: [
+            "item/agentMessage/delta",
+            { threadId: "sub-thread", turnId: "sub-turn", itemId: "s", delta: "LEAK-TEXT" },
+          ],
+        },
+        {
+          notify: [
+            "thread/tokenUsage/updated",
+            {
+              threadId: "sub-thread",
+              turnId: "sub-turn",
+              tokenUsage: { total: TOKENS(9999, 0, 9999), last: TOKENS(9999, 0, 9999) },
+            },
+          ],
+        },
+        {
+          request: {
+            id: 1401,
+            method: "item/commandExecution/requestApproval",
+            params: {
+              kind: "command",
+              threadId: "sub-thread",
+              turnId: "sub-turn",
+              itemId: "sub-cmd",
+              startedAtMs: 0,
+              approvalId: null,
+              environmentId: null,
+              command: "touch x",
+              cwd,
+            },
+          },
+          wait: true,
+        },
+        {
+          notify: [
+            "item/agentMessage/delta",
+            { threadId: "{{threadId}}", turnId: "{{turnId}}", itemId: "a", delta: "MINE" },
+          ],
+        },
+        {
+          notify: [
+            "thread/tokenUsage/updated",
+            {
+              threadId: "{{threadId}}",
+              turnId: "{{turnId}}",
+              tokenUsage: { total: TOKENS(100, 40, 10), last: TOKENS(100, 40, 10) },
+            },
+          ],
+        },
+        { complete: "completed" },
+      ],
+    });
+    const chunks = await answer({ permission: "ask", gate: stubGate(calls, true) });
+    expect(texts(chunks)).toEqual(["MINE"]);
+    expect(usageOf(chunks)).toEqual([
+      { type: "usage", inputTokens: 60, outputTokens: 10, cacheReadTokens: 40, cacheWriteTokens: 0 },
+    ]);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.input).toMatchObject({ command: "touch x" });
+    expect(replyTo(1401)?.result).toEqual({ decision: "accept" });
+  });
+});

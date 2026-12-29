@@ -192,10 +192,12 @@ the stored provider. Delete the row, or change its address, and the environment 
 
 ## The CLIs of this computer
 
-`src/cli` offers a program installed on this computer, which uses its own login, as a provider of the chat. Today it
-knows Claude Code (`claude`), with the provider id `claude-cli`. A CLI starts off and isolated. The ids and names shown
-come from one list, `src/shared/clis.ts`, read by `drivers.ts` and the first-run window; a new CLI is a driver folder,
-a line of that list and a line of `drivers.ts`.
+`src/cli` offers a program installed on this computer, which uses its own login, as a provider of the chat. It knows
+Claude Code (`claude`, provider id `claude-cli`) and Codex (`codex`, provider id `codex-cli`). A CLI starts off and
+isolated. The ids and names shown come from one list, `src/shared/clis.ts`, read by `drivers.ts` and the first-run
+window; a new CLI is a driver folder under `src/cli/backend/`, a line of `clis.ts` and a line of `drivers.ts`. With the
+login of the computer, two things cannot be left out even when isolated or with project instructions off: the global
+`AGENTS.md` and the command rules (`<CODEX_HOME>/rules/*.rules`) of Codex.
 
 | Method | Path | Body | Response |
 |:--|:--|:--|:--|
@@ -238,6 +240,28 @@ persistence root in full access. The mode table of each program:
 | Bypass permissions | `danger-full-access` | `bypassPermissions` | Nobody. |
 | - | `read-only` | `default` | As `ask`. |
 
+Codex receives the mode only through its thread settings:
+
+| Mode of the chat | Sandbox | `approvalPolicy` | Who decides |
+|:--|:--|:--|:--|
+| Use agent permissions, accept edits | `read-only`, then permission profile `harness` | `untrusted` | The person, each write, command and tool that is not a read; writes in the workspace pass in `edits`. |
+| Auto-approve | permission profile `harness` | `on-request` | What stays in the sandbox passes; what leaves it, the person. |
+| Bypass permissions | `danger-full-access` | `untrusted` | The gate, with no question. |
+
+The profile `harness` extends `:workspace` and gives each protected folder only `read`. Every thread carries
+`approvalsReviewer: "user"`. A command approval goes to the gate with host-only network requests asked as a tool;
+a patch approval names every path of its item, `move_path` included, and is decided `byMode`; a request for more
+permissions is answered with an empty grant; an MCP tool approval is a tool, another form of an MCP server is
+cancelled; the legacy command and patch approvals are declined; an unknown request is `-32601`. Decisions are
+`accept` or `decline`, or `cancel` when stopped. In `read-only` and `ask` each MCP server gets
+`default_tools_approval_mode: "prompt"`, and the servers of the settings get it in every mode. In `read-only` or
+`ask`, a home with a command rule file (`rules/*.rules`) refuses the message before it is sent, naming the two ways
+out: a profile of the harness, or another mode. If the mode narrows while a message is answered, the next approval
+follows the new mode; at the next action the turn is interrupted once and goes on in the same thread with the new
+mode. Action lines are `[tool] shell`, `[tool] edit <path>`, `[tool] <server>.<tool>`, `[tool] web search`,
+`[task] <text>` and `[plan] <status>: <step>`, with the same limits as the tool lines of the other CLI. A subagent
+thread adds no text or tokens to the answer; its approvals go to the same gate.
+
 A preset of a deployment is judged by its rule, not by its name, and a default that nobody chose skips no question. The
 program loads its `defaultMode` in none. A mode that gets narrower while a message is answered holds for the next tool.
 
@@ -251,11 +275,15 @@ refused with the same advice. A failure after a question reached the person is n
 
 The newest message of the person reaches the program with its images as base64 `image` blocks after the text; one that is
 not a base64 data URL fails the answer with `502` naming it before anything is sent. Earlier images are never resent:
-history goes as text only. The models of Claude Code are declared `vision: true`; the models of the other CLIs stay
-`vision: false`.
+history goes as text only. The models of Claude Code are declared `vision: true`; Codex declares it only where
+`model/list` announces `image` in `inputModalities`; the models of the other CLIs stay `vision: false`.
 
 Subagent progress (`task_started`, `task_progress`, `task_notification`) appears as reasoning lines (`[task] ...`);
 hidden tasks (`skip_transcript`, `ambient`) stay out, and the stream events of a subagent add no text or reasoning.
+Codex adds the action lines of the table above; a question that waits (`item/tool/requestUserInput`) and a
+non-blocking one (`agentMessage.questions`) use the same card. The wait answers by the id of each question; the
+non-blocking answer enters the running turn through `turn/steer`, or starts another turn in the same thread when the
+turn of the answer is over. If nobody can answer, the program receives the advice to go on with its best judgement.
 
 The setting `way` says how it is answered:
 

@@ -98,3 +98,62 @@ export function codexAdviceAnswers(
 ): Record<string, { answers: string[] }> {
   return codexAnswers(listed, undefined, advice);
 }
+
+/**
+ * @description The questions of an asynchronous `agentMessage` item
+ * @summary Codex asks without waiting with an `agentMessage` item that carries its questions and
+ * `delivery: "async"`. Each question has a title and optional options, shown in the same card as
+ * the blocking question.
+ * @param {Record<string, unknown>} item - the `agentMessage` item of the program.
+ * @return {CodexQuestion[]} each question with an id of its own; empty when the item asks nothing.
+ * @function codexAsyncQuestions
+ * @category Providers
+ */
+export function codexAsyncQuestions(item: Record<string, unknown>): CodexQuestion[] {
+  const raw = Array.isArray(item["questions"]) ? item["questions"] : [];
+  const listed: CodexQuestion[] = [];
+  raw.forEach((entry, index) => {
+    const bag = record(entry);
+    const title = typeof bag["title"] === "string" ? bag["title"].slice(0, 2_000) : "";
+    if (!title) return;
+    const options = Array.isArray(bag["options"])
+      ? bag["options"]
+          .map((option) => (typeof option === "string" ? option.trim() : ""))
+          .filter((option) => option.length > 0)
+          .map((label) => ({ label: label.slice(0, 200) }))
+      : [];
+    listed.push({
+      id: `q${index + 1}`,
+      question: {
+        question: title,
+        ...(options.length ? { options } : {}),
+      },
+    });
+  });
+  return listed;
+}
+
+/**
+ * @description The text sent to Codex with the answers of an asynchronous question
+ * @param {readonly CodexQuestion[]} listed - the questions asked.
+ * @param {Record<string, string> | undefined} answers - the answers, keyed by question text.
+ * @return {string} the answer, or the advice when nobody answered.
+ * @function codexAsyncAnswerText
+ * @category Providers
+ */
+export function codexAsyncAnswerText(
+  listed: readonly CodexQuestion[],
+  answers: Record<string, string> | undefined
+): string {
+  const parts = listed
+    .map(({ question }) => {
+      const given = answers?.[question.question];
+      return typeof given === "string" && given.length > 0
+        ? { title: question.question, answer: given }
+        : undefined;
+    })
+    .filter((entry): entry is { title: string; answer: string } => !!entry);
+  if (parts.length === 0) return NO_USER_TO_ASK;
+  if (listed.length === 1) return parts[0]!.answer;
+  return parts.map(({ title, answer }) => `${title}: ${answer}`).join("\n");
+}

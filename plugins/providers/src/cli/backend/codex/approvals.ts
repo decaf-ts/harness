@@ -106,6 +106,47 @@ export function patchApprovalCall(
 }
 
 /**
+ * @description The gate call of an MCP tool approval request
+ * @summary An MCP elicitation that carries the MCP tool approval template in its `_meta` is an
+ * approval of an MCP tool: it reaches the gate as a tool named `<server>.<tool>`. Any other form
+ * of an MCP server is not an approval and is cancelled by the driver.
+ * @param {Record<string, unknown>} params - the params of `mcpServer/elicitation/request`.
+ * @param {AbortSignal} [signal] - aborts when the turn stops waiting.
+ * @return {CliToolCall | undefined} the call, or `undefined` when the request is not an approval.
+ * @function mcpApprovalCall
+ * @category Providers
+ */
+export function mcpApprovalCall(
+  params: Record<string, unknown>,
+  signal?: AbortSignal
+): CliToolCall | undefined {
+  const meta = params["_meta"];
+  if (meta === undefined || meta === null) return undefined;
+  let raw: string;
+  try {
+    raw = typeof meta === "string" ? meta : JSON.stringify(meta);
+  } catch {
+    return undefined;
+  }
+  if (!raw.includes("mcp_tool_call_approval")) return undefined;
+  const server = text(params["serverName"]) ?? "mcp";
+  const schema = record(params["requestedSchema"]);
+  const tool =
+    text(schema["tool"]) ??
+    text(schema["tool_name"]) ??
+    text(schema["toolName"]) ??
+    text(schema["name"]) ??
+    "tool";
+  const id = text(params["itemId"]) ?? text(params["turnId"]) ?? "mcp-approval";
+  return {
+    id,
+    name: `${server.slice(0, 120)}.${tool.slice(0, 120)}`,
+    input: params,
+    ...(signal ? { signal } : {}),
+  };
+}
+
+/**
  * @description The answer to give Codex for a gate verdict
  * @param {boolean} allowed - whether the gate allowed the call.
  * @param {boolean} stopped - whether the turn stopped waiting for the answer.
@@ -116,6 +157,27 @@ export function patchApprovalCall(
 export function codexDecision(allowed: boolean, stopped: boolean): CodexDecision {
   if (stopped) return "cancel";
   return allowed ? "accept" : "decline";
+}
+
+/**
+ * @description The answer to give Codex for an MCP tool approval request
+ * @param {boolean} allowed - whether the gate allowed the tool.
+ * @param {boolean} stopped - whether the turn stopped waiting for the answer.
+ * @return {CodexServerAnswer} an elicitation answer: `accept`, `decline` or `cancel`.
+ * @function codexElicitationAnswer
+ * @category Providers
+ */
+export function codexElicitationAnswer(
+  allowed: boolean,
+  stopped: boolean
+): CodexServerAnswer {
+  return {
+    result: {
+      action: codexDecision(allowed, stopped),
+      content: null,
+      _meta: null,
+    },
+  };
 }
 
 /**

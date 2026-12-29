@@ -21,4 +21,5 @@ export interface KnownCliName {
  */
 export const CLIS: readonly KnownCliName[] = [
   { id: "claude", label: "Claude Code" },
+  { id: "codex", label: "Codex" },
 ];
