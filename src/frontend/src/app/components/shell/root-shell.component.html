@@ -166,7 +166,7 @@
 </ngx-decaf-shell>
 
 @if (sidebarHandleShown()) {
-  <div [class]="shellTheme.sidebarHandle" [style.left.px]="sidebarWidthPx() - 4" data-testid="root-shell-sidebar-handle">
+  <div [class]="shellTheme.sidebarHandle" [style.left.px]="sidebarWidthPx() - 8" data-testid="root-shell-sidebar-handle">
     <ngx-decaf-harness-resize-handle
       edge="end"
       [value]="sidebarWidthPx()"

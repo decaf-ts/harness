@@ -52,6 +52,7 @@ redimensionar, divisor, barra de redimensionamento, puxador, resize, splitter, d
 - Place the handle inside a `relative` parent on the edge it moves; a `corner` handle moves both axes.
 - Use `[scale]="2"` for a centred region, since the handle moves half the pointer distance.
 - Give `label` already translated text.
+- The handle draws no mark: give its parent a border and `shellResizeBorder`. The handle must be a direct child.
 
 ## Accessibility
 
