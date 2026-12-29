@@ -206,6 +206,27 @@
       "cancelled": "",
       "unsaved": "The test uses what is saved, and a choice was refused: {reason}",
       "failed": "{reason}"
+    },
+    "panel": {
+      "voice": "Voice capture",
+      "settings": "Settings",
+      "active": "Active",
+      "off": "Off",
+      "enabled": "Enabled",
+      "orb": "Orb",
+      "show": "Show",
+      "hide": "Hide",
+      "mic": "Microphone",
+      "shortcut": "Hotkey",
+      "save": "Save",
+      "backend": "Recognition",
+      "keyTaken": "The key {{key}} is already used by another program.",
+      "display": "Display",
+      "modeFloating": "Orb",
+      "modeDocked": "Tray",
+      "opacity": "Opacity",
+      "alwaysOnTop": "Always on top",
+      "close": "Close"
     }
   },
   "settings": {
