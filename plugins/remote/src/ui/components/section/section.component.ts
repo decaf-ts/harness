@@ -72,7 +72,7 @@ export class DcfHarnessRemoteSectionComponent {
   private readonly router = inject(Router, { optional: true });
   private readonly workspaceApi = inject(HARNESS_WORKSPACE_API, { optional: true });
   private readonly workspacePage = inject(HARNESS_WORKSPACE_PAGE, { optional: true });
-  /** The confirmation PIN, of unknown length. */
+  /** The PIN asked, of unknown length; which PIN it is comes from the 401 reason. */
   protected readonly pinPrompt: HarnessApprovalPrompt = { secret: "pin", pinLength: 0 };
   /** Whether the terminal plugin is on, so "Open in the terminal" may be offered. */
   protected readonly terminalOn = computed(() => isPluginActive("terminal"));

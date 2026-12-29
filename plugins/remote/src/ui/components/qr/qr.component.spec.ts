@@ -195,6 +195,22 @@ describe("DcfHarnessRemoteQrComponent", () => {
     expect(root.querySelector('[data-testid="remote-qr-drawing"]')).toBeNull();
   });
 
+  it("cancels the code when the page is left while the answer is still in flight", async () => {
+    let resolve!: (value: { link: string; expiresAt: number }) => void;
+    const pending = new Promise<{ link: string; expiresAt: number }>((done) => {
+      resolve = done;
+    });
+    const { fixture, transport, button } = build("on");
+    transport.showQr.mockReturnValueOnce(pending);
+    button("remote-show-qr").click();
+    expect(transport.showQr).toHaveBeenCalledTimes(1);
+    fixture.destroy();
+    resolve({ link: LINK, expiresAt: Date.now() + 120_000 });
+    await Promise.resolve();
+    await Promise.resolve();
+    await vi.waitFor(() => expect(transport.cancelQr).toHaveBeenCalled());
+  });
+
   it("ends the code in the server when the page is left", async () => {
     const { fixture, root, transport, button } = build("on");
     button("remote-show-qr").click();

@@ -7,6 +7,14 @@ import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@decaf-ts/harness-cor
 import type { RemoteQrView, RemoteSignInView, RemoteState } from "../../shared/contracts";
 import type { RemoteSettings } from "../../shared/models/RemoteSettings";
 
+/** The error name out of a `[Name][code] ...` framework error, or the plain value given. */
+function errorNameOf(value: unknown): string | undefined {
+  if (typeof value !== "string" || !value.trim().length) return undefined;
+  const text = value.trim();
+  const match = /^\[([A-Za-z0-9_]+)\]\[\d+\]/.exec(text);
+  return match ? match[1] : text;
+}
+
 /** Error of one remote control call, with the HTTP status and error name of the answer. */
 export class RemoteClientError extends Error {
   constructor(
@@ -18,10 +26,10 @@ export class RemoteClientError extends Error {
   }
 }
 
-/** One action the panel runs, with the confirmation PIN when its dialog collected one. */
+/** One action the panel runs, with the PIN when its dialog collected one. */
 export type RemoteAction = (pin?: string) => Promise<void>;
 
-/** Runs an action through the panel's one handler, which opens the confirmation PIN on 401. */
+/** Runs an action through the panel's one handler, which opens the PIN question (confirmation PIN or entry PIN) on 401. */
 export type RemoteActionRunner = (action: RemoteAction, pin?: string) => Promise<void>;
 
 /** The requests of the remote control screen. */
@@ -165,8 +173,7 @@ export class RemoteClient implements RemoteTransport {
       try {
         const parsed = (await response.json()) as { message?: unknown; error?: unknown };
         if (typeof parsed?.message === "string" && parsed.message.length) message = parsed.message;
-        else if (typeof parsed?.error === "string" && parsed.error.length) message = parsed.error;
-        if (typeof parsed?.error === "string" && parsed.error.length) errorName = parsed.error;
+        errorName = errorNameOf(parsed?.error);
       } catch {
         // keep the status message
       }

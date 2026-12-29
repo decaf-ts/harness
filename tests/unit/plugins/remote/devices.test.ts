@@ -375,6 +375,28 @@ describe("RemoteCodesService", () => {
     await expect(codes.verifyEntryPin(pin)).rejects.toMatchObject({ code: 401 });
   });
 
+  it("C31c enterByPin and verifyEntryPin share the same wrong-try count and turn-off after ten", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(T0);
+    const pinState = memoryPinState();
+    const { codes } = codesService(service, memorySecrets(), pinState);
+    const pin = "4821";
+    await codes.setPin(pin);
+    for (let index = 0; index < 5; index += 1) {
+      const address = `100.64.20.${index + 1}`;
+      await expect(codes.enterByPin("0000", PIN_CONTEXT, async () => address)).rejects.toMatchObject({ code: 401 });
+    }
+    for (let index = 0; index < 4; index += 1) {
+      await expect(codes.verifyEntryPin("0000")).rejects.toMatchObject({ code: 401 });
+    }
+    expect(pinState.wrongs).toBe(9);
+    await expect(codes.verifyEntryPin("0000")).rejects.toMatchObject({ code: 401 });
+    expect(pinState.wrongs).toBe(10);
+    expect(await codes.pinEnabled()).toBe(false);
+    expect(await codes.pinTurnedOff()).toBe(true);
+    await expect(codes.verifyEntryPin(pin)).rejects.toMatchObject({ code: 401 });
+  });
+
   it("C34 limits wrong tries by confirmed address; a right code still enters and is spent without a lookup", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(T0);

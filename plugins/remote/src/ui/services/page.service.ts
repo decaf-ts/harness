@@ -21,6 +21,9 @@ import { REMOTE_CONFIRM } from "./confirm";
 /** A field of the settings card. */
 export type RemoteField = "access" | "way" | "tunnel" | "hostname" | "port" | "restore" | "terminal";
 
+/** Which PIN the open question asks; chosen by the reason of the 401 answer, never by the state. */
+export type RemotePinKind = "confirmation" | "entry";
+
 const QUEUE_KEY = "remote.settings";
 
 /** A failed save: the text of the server, under the row of the field that was changed. */
@@ -59,6 +62,7 @@ export class DcfHarnessRemotePageService {
   private readonly rowFailureState = signal<RemoteRowFailure | undefined>(undefined);
   private readonly pinOpenState = signal(false);
   private readonly pinFailure = signal<string | undefined>(undefined);
+  private readonly pinKindState = signal<RemotePinKind>("confirmation");
   private readonly busyState = signal(false);
   private pending?: (pin: string) => void;
   /** The one open question before a closing change; a second ask is ignored while it is open. */
@@ -81,8 +85,18 @@ export class DcfHarnessRemotePageService {
   readonly error = this.failure.asReadonly();
   /** Why the last save failed, and of which field. */
   readonly rowFailure = this.rowFailureState.asReadonly();
-  /** Whether the confirmation PIN is being asked. */
+  /** Whether a PIN is being asked (the confirmation PIN or the entry PIN). */
   readonly pinOpen = this.pinOpenState.asReadonly();
+  /** Which PIN the open question asks. */
+  readonly pinKind = this.pinKindState.asReadonly();
+  /** Title text key of the open PIN question. */
+  readonly pinTitleKey = computed(() =>
+    this.pinKind() === "entry" ? "remote.qr.entryPinPrompt" : "remote.panel.pinPrompt"
+  );
+  /** Field label text key of the open PIN question. */
+  readonly pinLabelKey = computed(() =>
+    this.pinKind() === "entry" ? "remote.qr.entryPinLabel" : "harness.approval.pin"
+  );
   /** Why the PIN that was sent did not pass. */
   readonly pinError = this.pinFailure.asReadonly();
   /** True while a request is in flight. */
@@ -193,6 +207,7 @@ export class DcfHarnessRemotePageService {
 
   /** Answers the PIN question and repeats the refused action. */
   submitPin(pin: string): void {
+    if (!this.pinOpenState()) return;
     this.pending?.(pin);
   }
 
@@ -200,6 +215,7 @@ export class DcfHarnessRemotePageService {
   cancelPin(): void {
     this.pinOpenState.set(false);
     this.pinFailure.set(undefined);
+    this.pinKindState.set("confirmation");
     this.pending = undefined;
     this.draft.set({});
   }
@@ -301,6 +317,9 @@ export class DcfHarnessRemotePageService {
       this.current.set(result.value);
       this.device.set(result.value.device === true);
       this.failure.set(undefined);
+      if (result.value.pinTurnedOff && this.pinOpenState() && this.pinKindState() === "entry") {
+        this.cancelPin();
+      }
       return;
     }
     if (result.status !== "rejected") return;
@@ -339,12 +358,23 @@ export class DcfHarnessRemotePageService {
       if (!field) this.failure.set(undefined);
       this.pinOpenState.set(false);
       this.pinFailure.set(undefined);
+      this.pinKindState.set("confirmation");
       this.pending = undefined;
     } catch (error: unknown) {
       if ((error as { status?: number })?.status === 401) {
+        const kind = this.pinKindOf(error);
+        this.pinKindState.set(kind);
+        if (kind === "entry" && this.current()?.pinTurnedOff === true) {
+          this.cancelPin();
+          void this.reload();
+          return;
+        }
         this.pending = (next) => void this.attempt(action, next, field);
-        this.pinFailure.set(pin ? messageOf(error) : undefined);
+        this.pinFailure.set(
+          pin ? this.text(kind === "entry" ? "remote.qr.entryPinWrong" : "remote.panel.pinWrong") : undefined
+        );
         this.pinOpenState.set(true);
+        if (kind === "entry" && pin) void this.reload();
       } else if (field) {
         this.rowFailureState.set({ field, reason: messageOf(error) });
       } else {
@@ -353,6 +383,14 @@ export class DcfHarnessRemotePageService {
     } finally {
       this.busyState.set(false);
     }
+  }
+
+  /** Which PIN a 401 asks for, by the name of the error the server answered. */
+  private pinKindOf(error: unknown): RemotePinKind {
+    const name = (error as { errorName?: unknown })?.errorName;
+    return name === "RemoteEntryPinRequiredError" || name === "RemoteUnauthorizedError"
+      ? "entry"
+      : "confirmation";
   }
 
   private reset(): void {

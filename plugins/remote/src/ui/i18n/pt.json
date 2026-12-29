@@ -131,7 +131,8 @@
       "openTerminal": "Abrir no terminal",
       "signIn": "Entrar na Tailscale",
       "signInNoLink": "Não veio nenhuma ligação de início de sessão. Tente de novo.",
-      "terminalTitle": "Terminal"
+      "terminalTitle": "Terminal",
+      "pinWrong": "O PIN de confirmação não é válido."
     },
     "qr": {
       "title": "Conexão",
@@ -140,7 +141,10 @@
       "timeLeft": "{seconds} s restantes",
       "copy": "Copiar ligação",
       "copied": "Ligação copiada",
-      "hide": "Esconder"
+      "hide": "Esconder",
+      "entryPinPrompt": "Digite o PIN de entrada de outro aparelho",
+      "entryPinLabel": "PIN de entrada",
+      "entryPinWrong": "O PIN de entrada não é válido."
     },
     "entryPin": {
       "title": "PIN de entrada",

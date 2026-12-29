@@ -19,6 +19,7 @@ import { DcfHarnessRemoteStatusComponent } from "../status/status.component";
 import { DcfHarnessRemoteSectionComponent } from "./section.component";
 import { REMOTE_TRANSPORT } from "../../transport/remote.transport";
 import { REMOTE_CONFIRM } from "../../services/confirm";
+import { DcfHarnessRemotePageService } from "../../services/page.service";
 import { rightPanelRequest } from "@decaf-ts/harness-side-panel/ui/shell";
 
 afterEach(() => {
@@ -44,6 +45,7 @@ function build(
     stateError?: unknown;
     settingsError?: unknown;
     workspaces?: unknown[];
+    language?: "en" | "pt";
   } = {}
 ) {
   const now = Date.now();
@@ -121,8 +123,15 @@ function build(
       { provide: HARNESS_UPDATES, useValue: options.updates ?? { observe: vi.fn(() => () => undefined) } },
     ],
   });
-  TestBed.inject(TranslateService).setTranslation("en", en);
-  TestBed.inject(TranslateService).use("en");
+  TestBed.inject(TranslateService).setTranslation("en", {
+    ...en,
+    harness: { approval: { pin: "Confirmation PIN" } },
+  });
+  TestBed.inject(TranslateService).setTranslation("pt", {
+    ...pt,
+    harness: { approval: { pin: "PIN de confirmação" } },
+  });
+  TestBed.inject(TranslateService).use(options.language ?? "en");
   const fixture = TestBed.createComponent(PageHost);
   fixture.detectChanges();
   const root: HTMLElement = fixture.nativeElement;
@@ -131,7 +140,8 @@ function build(
       fixture.detectChanges();
       check();
     }, 4000);
-  return { fixture, root, transport, until, now, confirm, router, workspaceApi };
+  const page = TestBed.inject(DcfHarnessRemotePageService);
+  return { fixture, root, transport, until, now, confirm, router, workspaceApi, state, page };
 }
 
 describe("DcfHarnessRemoteSectionComponent", () => {
@@ -213,6 +223,8 @@ describe("DcfHarnessRemoteSectionComponent", () => {
     await until(() => expect(root.querySelector('[data-testid="remote-request"]')).not.toBeNull());
     (root.querySelector<HTMLElement>('[data-testid="remote-admit"] button') ?? root.querySelector<HTMLElement>('[data-testid="remote-admit"]'))!.click();
     await until(() => expect(root.querySelector('[data-testid="remote-pin-dialog"]')).not.toBeNull());
+    expect(root.querySelector('[role="dialog"] h2')!.textContent).toContain("This action needs the confirmation PIN.");
+    expect(root.querySelector('[data-testid="remote-pin-pin"]')!.textContent).toContain("Confirmation PIN");
     const input = root.querySelector<HTMLInputElement>('[data-testid="remote-pin-pin"] input')!;
     input.value = "2468";
     input.dispatchEvent(new Event("input", { bubbles: true }));
@@ -232,6 +244,9 @@ describe("DcfHarnessRemoteSectionComponent", () => {
     });
     (root.querySelector<HTMLElement>('[data-testid="remote-show-qr"] button') ?? root.querySelector<HTMLElement>('[data-testid="remote-show-qr"]'))!.click();
     await until(() => expect(root.querySelector('[data-testid="remote-pin-dialog"]')).not.toBeNull());
+    expect(root.querySelector('[role="dialog"] h2')!.textContent).toContain("Enter the PIN used to enter from another device");
+    expect(root.querySelector('[data-testid="remote-pin-pin"]')!.textContent).toContain("Entry PIN");
+    expect(root.querySelector('[data-testid="remote-pin-pin"]')!.textContent).not.toContain("Confirmation PIN");
     const input = root.querySelector<HTMLInputElement>('[data-testid="remote-pin-pin"] input')!;
     input.value = "4821";
     input.dispatchEvent(new Event("input", { bubbles: true }));
@@ -243,6 +258,96 @@ describe("DcfHarnessRemoteSectionComponent", () => {
       expect(root.querySelector('[data-testid="remote-qr-drawing"]')).not.toBeNull();
     });
     await until(() => expect(root.querySelector('[data-testid="remote-pin-dialog"]')).toBeNull());
+  });
+
+  it("names the entry PIN in Portuguese and uses the confirmation PIN when the 401 reason is the confirmation PIN", async () => {
+    const entry = build([], [], { language: "pt" });
+    await entry.until(() => expect(entry.root.querySelector('[data-testid="remote-show-qr"]')).not.toBeNull());
+    entry.transport.showQr.mockRejectedValueOnce({
+      status: 401,
+      errorName: "RemoteEntryPinRequiredError",
+      message: "The entry PIN is required",
+    });
+    (entry.root.querySelector<HTMLElement>('[data-testid="remote-show-qr"] button') ?? entry.root.querySelector<HTMLElement>('[data-testid="remote-show-qr"]'))!.click();
+    await entry.until(() => expect(entry.root.querySelector('[data-testid="remote-pin-dialog"]')).not.toBeNull());
+    expect(entry.root.querySelector('[role="dialog"] h2')!.textContent).toContain("Digite o PIN de entrada de outro aparelho");
+    expect(entry.root.querySelector('[data-testid="remote-pin-pin"]')!.textContent).toContain("PIN de entrada");
+    expect(entry.root.querySelector('[data-testid="remote-pin-pin"]')!.textContent).not.toContain("PIN de confirmação");
+
+    const confirmation = build([], [], { state: { pin: true } });
+    await confirmation.until(() => expect(confirmation.root.querySelector('[data-testid="remote-show-qr"]')).not.toBeNull());
+    confirmation.transport.showQr.mockRejectedValueOnce({
+      status: 401,
+      errorName: "ApprovalPinRequiredError",
+      message: "Approving requires the confirmation PIN",
+    });
+    (confirmation.root.querySelector<HTMLElement>('[data-testid="remote-show-qr"] button') ?? confirmation.root.querySelector<HTMLElement>('[data-testid="remote-show-qr"]'))!.click();
+    await confirmation.until(() => expect(confirmation.root.querySelector('[data-testid="remote-pin-dialog"]')).not.toBeNull());
+    expect(confirmation.root.querySelector('[role="dialog"] h2')!.textContent).toContain("This action needs the confirmation PIN.");
+    expect(confirmation.root.querySelector('[data-testid="remote-pin-pin"]')!.textContent).toContain("Confirmation PIN");
+  });
+
+  it("shows our own sentence for a wrong PIN, never the server's error name", async () => {
+    const { fixture, root, transport, until } = build();
+    await until(() => expect(root.querySelector('[data-testid="remote-show-qr"]')).not.toBeNull());
+    transport.showQr.mockRejectedValueOnce({
+      status: 401,
+      errorName: "RemoteEntryPinRequiredError",
+      message: "The entry PIN is required",
+    });
+    (root.querySelector<HTMLElement>('[data-testid="remote-show-qr"] button') ?? root.querySelector<HTMLElement>('[data-testid="remote-show-qr"]'))!.click();
+    await until(() => expect(root.querySelector('[data-testid="remote-pin-dialog"]')).not.toBeNull());
+    transport.showQr.mockRejectedValueOnce({
+      status: 401,
+      errorName: "RemoteUnauthorizedError",
+      message: "[RemoteUnauthorizedError][401]",
+    });
+    const input = root.querySelector<HTMLInputElement>('[data-testid="remote-pin-pin"] input')!;
+    input.value = "0000";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    fixture.detectChanges();
+    (root.querySelector<HTMLElement>('[data-testid="remote-pin-submit"] button') ?? root.querySelector<HTMLElement>('[data-testid="remote-pin-submit"]'))!.click();
+    await until(() => expect(root.querySelector('[data-testid="remote-pin-error"]')).not.toBeNull());
+    const error = root.querySelector('[data-testid="remote-pin-error"]')!.textContent!.trim();
+    expect(error).toBe("The entry PIN is not valid.");
+    expect(error).not.toContain("RemoteUnauthorizedError");
+    expect(root.querySelector('[data-testid="remote-pin-dialog"]')).not.toBeNull();
+  });
+
+  it("closes the question when the entry PIN turns itself off, shows the notice, and ignores a further submit", async () => {
+    const { fixture, root, transport, until, state, page } = build([], [], { state: { pin: true } });
+    await until(() => expect(root.querySelector('[data-testid="remote-show-qr"]')).not.toBeNull());
+    transport.showQr.mockRejectedValueOnce({
+      status: 401,
+      errorName: "RemoteEntryPinRequiredError",
+      message: "The entry PIN is required",
+    });
+    (root.querySelector<HTMLElement>('[data-testid="remote-show-qr"] button') ?? root.querySelector<HTMLElement>('[data-testid="remote-show-qr"]'))!.click();
+    await until(() => expect(root.querySelector('[data-testid="remote-pin-dialog"]')).not.toBeNull());
+    state.pin = false;
+    state.pinTurnedOff = true;
+    transport.state.mockImplementation(async () => ({ ...state }));
+    transport.showQr.mockRejectedValueOnce({
+      status: 401,
+      errorName: "RemoteUnauthorizedError",
+      message: "[RemoteUnauthorizedError][401]",
+    });
+    const input = root.querySelector<HTMLInputElement>('[data-testid="remote-pin-pin"] input')!;
+    input.value = "0000";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    fixture.detectChanges();
+    (root.querySelector<HTMLElement>('[data-testid="remote-pin-submit"] button') ?? root.querySelector<HTMLElement>('[data-testid="remote-pin-submit"]'))!.click();
+    await until(() => expect(root.querySelector('[data-testid="remote-pin-dialog"]')).toBeNull());
+    await until(() => expect(root.querySelector('[data-testid="remote-entry-pin-off-alert"]')).not.toBeNull());
+    expect(root.querySelector('[data-testid="remote-entry-pin-off-alert"]')!.textContent).toContain(
+      "The entry PIN was turned off after 10 wrong tries. Turn it on again to use it."
+    );
+    const calls = transport.showQr.mock.calls.length;
+    page.submitPin("4821");
+    await Promise.resolve();
+    fixture.detectChanges();
+    expect(transport.showQr.mock.calls.length).toBe(calls);
+    expect(root.querySelector('[data-testid="remote-qr-drawing"]')).toBeNull();
   });
 
   it("refreshes when the Remote update source changes and saves every setting control on change", async () => {

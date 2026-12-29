@@ -56,7 +56,7 @@ export class DcfHarnessRemoteQrComponent {
   readonly state = input<RemoteState | undefined>(undefined);
   /** Whether the address is the temporary one, which can be copied. */
   readonly quick = input(false);
-  /** The page's action runner, which owns the confirmation PIN question. */
+  /** The page's action runner, which owns the PIN question (confirmation PIN or entry PIN). */
   readonly run = input.required<RemoteActionRunner>();
   /** Tells the page to reload its state after a code change. */
   readonly changed = output<void>();
@@ -74,6 +74,8 @@ export class DcfHarnessRemoteQrComponent {
   private lastExpires: number | null | undefined;
   /** Bumped when a code is ended or the card leaves, so a late answer is dropped. */
   private epoch = 0;
+  /** The request for a code in flight, so leaving the page cancels the code it makes. */
+  private inFlight?: Promise<unknown>;
 
   protected readonly remaining = computed(() => {
     const view = this.shown();
@@ -95,7 +97,12 @@ export class DcfHarnessRemoteQrComponent {
     this.destroyRef.onDestroy(() => {
       this.epoch += 1;
       this.stopTimer();
-      if (this.shown()) void this.transport.cancelQr().catch(() => undefined);
+      const cancel = (): void => {
+        if (this.state()?.status === "on") void this.transport.cancelQr().catch(() => undefined);
+      };
+      const pending = this.inFlight;
+      if (pending) void pending.then(cancel, cancel);
+      else if (this.shown()) cancel();
     });
   }
 
@@ -103,7 +110,7 @@ export class DcfHarnessRemoteQrComponent {
     if (this.showing()) return;
     this.showing.set(true);
     const epoch = ++this.epoch;
-    void this.run()(async (pin) => {
+    const run = this.run()(async (pin) => {
       try {
         const view = pin ? await this.transport.showQr(pin) : await this.transport.showQr();
         if (epoch !== this.epoch || this.state()?.status !== "on") return;
@@ -115,6 +122,14 @@ export class DcfHarnessRemoteQrComponent {
       } finally {
         if (epoch === this.epoch) this.showing.set(false);
       }
+    });
+    const tracked = run.then(
+      () => undefined,
+      () => undefined
+    );
+    this.inFlight = tracked;
+    void tracked.finally(() => {
+      if (this.inFlight === tracked) this.inFlight = undefined;
     });
   }
 

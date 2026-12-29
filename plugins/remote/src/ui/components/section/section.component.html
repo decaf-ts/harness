@@ -159,13 +159,14 @@
   <ngx-decaf-harness-modal
     [open]="true"
     size="small"
-    [title]="'remote.panel.pinPrompt' | translate"
+    [title]="page.pinTitleKey() | translate"
     (closeEvent)="page.cancelPin()"
   >
     <div data-testid="remote-pin-dialog">
       <ngx-decaf-harness-approval-question
         testId="remote-pin"
         [prompt]="pinPrompt"
+        [pinLabel]="page.pinLabelKey()"
         (submitEvent)="page.submitPin($event)"
         (cancelEvent)="page.cancelPin()"
       />

@@ -702,6 +702,11 @@
         "default": "\"\"",
         "required": false
       },
+      "pinLabel": {
+        "type": "string",
+        "default": "\"harness.approval.pin\"",
+        "required": false
+      },
       "prompt": {
         "type": "HarnessApprovalPrompt",
         "default": null,

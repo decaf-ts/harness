@@ -17,7 +17,11 @@ afterEach(() => {
   TestBed.resetTestingModule();
 });
 
-function mount(prompt: { secret: "pin" | "token"; pinLength: number }, testId: string): ComponentFixture<DcfHarnessApprovalQuestionComponent> {
+function mount(
+  prompt: { secret: "pin" | "token"; pinLength: number },
+  testId: string,
+  pinLabel?: string
+): ComponentFixture<DcfHarnessApprovalQuestionComponent> {
   TestBed.configureTestingModule({
     imports: [DcfHarnessApprovalQuestionComponent],
     providers: [provideTranslateService()],
@@ -27,11 +31,13 @@ function mount(prompt: { secret: "pin" | "token"; pinLength: number }, testId: s
     harness: {
       approval: { pin: "Confirmation PIN", token: "Approval credential", save: "Approve", cancel: "Cancel" },
     },
+    probe: { entryPin: "Entry PIN" },
   });
   translate.use("en");
   fixture = TestBed.createComponent(DcfHarnessApprovalQuestionComponent);
   fixture.componentRef.setInput("prompt", prompt);
   fixture.componentRef.setInput("testId", testId);
+  if (pinLabel !== undefined) fixture.componentRef.setInput("pinLabel", pinLabel);
   document.body.appendChild(fixture.nativeElement);
   fixture.detectChanges();
   return fixture;
@@ -61,6 +67,12 @@ describe("the shared approval question", () => {
     const pin = document.querySelector('[data-testid="probe-pin-pin"]');
     expect(pin).not.toBeNull();
     expect(pin!.textContent).toContain("Confirmation PIN");
+  });
+
+  it("uses the PIN label input when given, keeping the confirmation PIN as the default", () => {
+    mount({ secret: "pin", pinLength: 6 }, "probe-pin-entry", "probe.entryPin");
+    expect(document.querySelector('[data-testid="probe-pin-entry-pin"]')!.textContent).toContain("Entry PIN");
+    expect(document.querySelector('[data-testid="probe-pin-entry-pin"]')!.textContent).not.toContain("Confirmation PIN");
   });
 });
 

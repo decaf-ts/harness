@@ -7,12 +7,14 @@ canvas and the board with `DcfHarnessApprovalService` (`@decaf-ts/harness-core/u
 | Input | Meaning |
 |:--|:--|
 | `prompt` | `{ secret: "pin" \| "token", pinLength }` from the service |
+| `pinLabel` | text key of the PIN field label; defaults to `harness.approval.pin` (the confirmation PIN) |
 | `testId` | prefix of the data-testid hooks (`<testId>`, `-token`, `-pin`, `-submit`, `-cancel`) |
 | `theme`, `className`, `uid`, `locale`, `refreshing`, `enableDarkMode` | component contract |
 
 `submitEvent` sends what was typed (trimmed, not empty); `cancelEvent` closes the question. The PIN uses
-`ngx-decaf-harness-pin` with `label="harness.approval.pin"`; the credential uses `ngx-decaf-label` and
-`ngx-decaf-input` (password) with `harness.approval.token`.
+`ngx-decaf-harness-pin` with a translated label: `harness.approval.pin` by default, overridden by `pinLabel` when
+another PIN is asked; the credential uses `ngx-decaf-label` and `ngx-decaf-input` (password) with
+`harness.approval.token`.
 
 Flow (`DcfHarnessApprovalService`): each screen takes its own owner with `owner()`; the question, its retry
 and any credential typed belong to that owner and die with it. `request(error, access, retry)` shows the
@@ -54,8 +56,8 @@ pedir PIN, pedir senha, pedir token, aprovação, credencial, approval, ask for 
 
 ## Accessibility
 
-**Built in:** the PIN uses `ngx-decaf-harness-pin` with the translated `harness.approval.pin`
-label; the credential uses `ngx-decaf-label` with `for` and a password `ngx-decaf-input` with
+**Built in:** the PIN uses `ngx-decaf-harness-pin` with a translated label (`harness.approval.pin`
+by default, `pinLabel` overrides it); the credential uses `ngx-decaf-label` with `for` and a password `ngx-decaf-input` with
 `autocomplete="off"`; Save and Cancel are text buttons. **You must provide:** the owning service
 that opens the question only on a 401 and handles its submit and cancel events.
 
@@ -69,6 +71,7 @@ that opens the question only on a 401 and handles its submit and cancel events.
 | `className` | `string` | `""` | no |
 | `enableDarkMode` | `boolean` | `true` | no |
 | `locale` | `string` | `""` | no |
+| `pinLabel` | `string` | `"harness.approval.pin"` | no |
 | `prompt` | `HarnessApprovalPrompt` | — | yes |
 | `refreshing` | `boolean` | `false` | no |
 | `testId` | `string` | `"approval-question"` | no |

@@ -131,7 +131,8 @@
       "openTerminal": "Open in the terminal",
       "signIn": "Sign in to Tailscale",
       "signInNoLink": "No sign-in link came. Try again.",
-      "terminalTitle": "Terminal"
+      "terminalTitle": "Terminal",
+      "pinWrong": "The confirmation PIN is not valid."
     },
     "qr": {
       "title": "Connection",
@@ -140,7 +141,10 @@
       "timeLeft": "{seconds} s left",
       "copy": "Copy link",
       "copied": "Link copied",
-      "hide": "Hide"
+      "hide": "Hide",
+      "entryPinPrompt": "Enter the PIN used to enter from another device",
+      "entryPinLabel": "Entry PIN",
+      "entryPinWrong": "The entry PIN is not valid."
     },
     "entryPin": {
       "title": "Entry PIN",

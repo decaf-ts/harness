@@ -430,23 +430,11 @@ export class RemoteCodesService extends Service {
   async verifyEntryPin(pin: unknown, ...args: MaybeContextualArg<any>): Promise<void> {
     const generation = this.pinGeneration;
     return this.serializedPinTry(async () => {
-      const refuse = (): never => {
-        throw new RemoteUnauthorizedError("The entry PIN is not valid");
-      };
-      const stored = await this.readPin(...args);
-      if (!stored) return refuse();
-      const counted = await this.countPinTry(...args);
-      if (!counted.ok) return refuse();
-      if (counted.count > PIN_MAX_WRONGS) {
-        await this.turnOffPin(generation, args);
-        return refuse();
-      }
-      const valid = await this.verifyPin(pin, stored);
-      if (!valid) {
-        if (counted.count >= PIN_MAX_WRONGS) await this.turnOffPin(generation, args);
-        return refuse();
-      }
-      if (generation !== this.pinGeneration || this.pinDisabled) return refuse();
+      const right = await this.verifyPinTry(pin, generation, args, {
+        wrong: () => undefined,
+        abort: () => undefined,
+      });
+      if (!right) throw new RemoteUnauthorizedError("The entry PIN is not valid");
       await this.resetPinWrongCount(...args).catch(() => undefined);
     });
   }
@@ -480,34 +468,18 @@ export class RemoteCodesService extends Service {
     const stamp = this.beginAddressTry(key, now);
     const pinStamp = this.beginPinTry(now);
     return this.serializedPinTry(async () => {
-      const refuse = (): never => {
-        const end = Date.now();
-        this.finishAddressWrong(key, stamp, end);
-        this.finishPinWrong(pinStamp, end);
-        throw new RemoteUnauthorizedError("The entry PIN is not valid");
-      };
-      const stored = await this.readPin(...args);
-      if (!stored) {
-        this.removeAddressTry(key, stamp);
-        this.removePinTry(pinStamp);
-        throw new RemoteUnauthorizedError("The entry PIN is not valid");
-      }
-      const counted = await this.countPinTry(...args);
-      if (!counted.ok) return refuse();
-      if (counted.count > PIN_MAX_WRONGS) {
-        await this.turnOffPin(generation, args);
-        return refuse();
-      }
-      const valid = await this.verifyPin(pin, stored);
-      if (!valid) {
-        if (counted.count >= PIN_MAX_WRONGS) await this.turnOffPin(generation, args);
-        return refuse();
-      }
-      if (generation !== this.pinGeneration || this.pinDisabled) {
-        this.removeAddressTry(key, stamp);
-        this.removePinTry(pinStamp);
-        throw new RemoteUnauthorizedError("The entry PIN is not valid");
-      }
+      const right = await this.verifyPinTry(pin, generation, args, {
+        wrong: () => {
+          const end = Date.now();
+          this.finishAddressWrong(key, stamp, end);
+          this.finishPinWrong(pinStamp, end);
+        },
+        abort: () => {
+          this.removeAddressTry(key, stamp);
+          this.removePinTry(pinStamp);
+        },
+      });
+      if (!right) throw new RemoteUnauthorizedError("The entry PIN is not valid");
       this.removeAddressTry(key, stamp);
       this.removePinTry(pinStamp);
       this.resetPinPause();
@@ -526,6 +498,51 @@ export class RemoteCodesService extends Service {
       log.info("A device entered by the entry PIN");
       return cookie;
     });
+  }
+
+  /**
+   * Counts one entry PIN try, compares the PIN with the stored one and sets the count
+   * back to 0 on a right PIN; wrong tries up to the limit turn the PIN off.
+   * @param {unknown} pin - the typed PIN.
+   * @param {number} generation - the PIN generation the try belongs to.
+   * @param {MaybeContextualArg<any>[]} args - trailing decaf contextual arguments.
+   * @param {{ wrong: () => void; abort: () => void }} hooks - undo the caller's own try
+   * marks: `wrong` for a counted wrong try, `abort` when the stored PIN was gone or changed.
+   * @return {Promise<boolean>} true when the PIN is right and still the same generation.
+   * @method
+   */
+  private async verifyPinTry(
+    pin: unknown,
+    generation: number,
+    args: MaybeContextualArg<any>[],
+    hooks: { readonly wrong: () => void; readonly abort: () => void }
+  ): Promise<boolean> {
+    const stored = await this.readPin(...args);
+    if (!stored) {
+      hooks.abort();
+      return false;
+    }
+    const counted = await this.countPinTry(...args);
+    if (!counted.ok) {
+      hooks.wrong();
+      return false;
+    }
+    if (counted.count > PIN_MAX_WRONGS) {
+      await this.turnOffPin(generation, args);
+      hooks.wrong();
+      return false;
+    }
+    const valid = await this.verifyPin(pin, stored);
+    if (!valid) {
+      if (counted.count >= PIN_MAX_WRONGS) await this.turnOffPin(generation, args);
+      hooks.wrong();
+      return false;
+    }
+    if (generation !== this.pinGeneration || this.pinDisabled) {
+      hooks.abort();
+      return false;
+    }
+    return true;
   }
 
   /** Runs one PIN try after the one before it ended. */
