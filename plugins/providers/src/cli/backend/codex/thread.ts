@@ -711,11 +711,11 @@ export class CodexThread {
         return;
       } catch {
         if (active.done || active.stopped !== undefined) return;
-        active.retiredTurns.add(steering);
         if (active.restartForMode) {
           active.pendingSteers.push(text);
           return;
         }
+        active.retiredTurns.add(steering);
         if (!retried && active.turnId && active.turnId !== steering && !active.turnFinished) {
           return this.deliverAnswer(active, text, true);
         }

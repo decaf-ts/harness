@@ -46,8 +46,10 @@ export interface FakeCodexState {
   resumeError?: string | { code: number; message: string };
   /** JSON-RPC error of `turn/start`. */
   turnStartError?: { code: number; message: string };
-  /** JSON-RPC error of `turn/steer`. */
-  turnSteerError?: { code: number; message: string };
+  /** JSON-RPC error of `turn/steer`; with `turnId`, only for that `expectedTurnId`. */
+  turnSteerError?: { code: number; message: string; turnId?: string };
+  /** Milliseconds `turn/interrupt` waits before sending `turn/completed`. */
+  interruptDelay?: number;
   /** Steps of every turn that has no script of its own. */
   turnScript?: FakeCodexStep[];
   /** Steps of each turn, in order, across processes of the program. */

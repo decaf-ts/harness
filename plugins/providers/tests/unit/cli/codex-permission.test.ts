@@ -904,6 +904,97 @@ describe("Codex approvals, questions and activity", () => {
       expect(refusedStarts[1]!.params.input).toEqual([{ type: "text", text: "A" }]);
       expect(texts(refused)).toEqual(["again"]);
     }
+
+    // A refused steer while a mode-change restart is pending is queued for the continuation; the
+    // interrupted completion of the steered turn must still start it, and the answer reaches it.
+    fake.forget();
+    fake.set({
+      turnSteerError: { code: -32600, message: "turn is not running", turnId: "turn-1" },
+      interruptDelay: 80,
+      turns: [
+        [
+          {
+            notify: [
+              "item/started",
+              {
+                threadId: "{{threadId}}",
+                turnId: "{{turnId}}",
+                item: { type: "commandExecution", id: "cmd-narrow", command: "ls", cwd },
+              },
+            ],
+          },
+          {
+            notify: [
+              "item/started",
+              {
+                threadId: "{{threadId}}",
+                turnId: "{{turnId}}",
+                item: {
+                  type: "agentMessage",
+                  id: "am-narrow",
+                  text: "",
+                  phase: null,
+                  memoryCitation: null,
+                  delivery: "async",
+                  questions: [{ title: "Pick", options: ["A"] }],
+                  fileEnvironment: null,
+                },
+              },
+            ],
+          },
+          { hang: true },
+        ],
+        [
+          { sleep: 120 },
+          {
+            notify: [
+              "item/agentMessage/delta",
+              { threadId: "{{threadId}}", turnId: "{{turnId}}", itemId: "a", delta: "after" },
+            ],
+          },
+          { complete: "completed" },
+        ],
+      ],
+    });
+    const narrowingAsk = deferred<Record<string, string>>();
+    let narrowingCards = 0;
+    const controller = new AbortController();
+    const narrowed = collect(
+      new CodexDriver().turn(
+        await request({
+          permission: "auto",
+          gate: stubGate([]),
+          signal: controller.signal,
+          currentPermission: async () => "ask",
+          askUser: () => {
+            narrowingCards += 1;
+            return narrowingAsk.promise;
+          },
+        })
+      )
+    ).catch((error: unknown) => error);
+    let narrowedResult: CliChunk[] | unknown;
+    try {
+      await until(() => narrowingCards === 1 && received("turn/interrupt").length === 1);
+      narrowingAsk.resolve({ Pick: "A" });
+      await until(() => received("turn/start").length === 2, 3000);
+      narrowedResult = await narrowed;
+    } finally {
+      controller.abort("the test is over");
+      await narrowed;
+    }
+    expect(narrowedResult).toEqual(expect.any(Array));
+    expect(texts(narrowedResult as CliChunk[])).toEqual(["after"]);
+    const narrowedStarts = received("turn/start");
+    expect(narrowedStarts).toHaveLength(2);
+    expect(narrowedStarts[1]!.params.threadId).toBe(narrowedStarts[0]!.params.threadId);
+    expect(narrowedStarts[1]!.params.approvalPolicy).toBe("untrusted");
+    expect(narrowedStarts[1]!.params.sandboxPolicy).toMatchObject({ type: "readOnly" });
+    const narrowedSteers = received("turn/steer");
+    expect(narrowedSteers).toHaveLength(2);
+    expect(narrowedSteers[0]!.params.expectedTurnId).toBe("turn-1");
+    expect(narrowedSteers[1]!.params.expectedTurnId).toBe("turn-2");
+    expect(narrowedSteers[1]!.params.input).toEqual([{ type: "text", text: "A" }]);
   });
 
   it("[C43] nobody can answer", async () => {

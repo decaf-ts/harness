@@ -210,11 +210,16 @@ function serve() {
       case "turn/interrupt": {
         if (state.ignoreInterrupt) return;
         reply({});
-        interruptTurn();
+        if (state.interruptDelay) setTimeout(interruptTurn, state.interruptDelay);
+        else interruptTurn();
         return;
       }
       case "turn/steer": {
-        if (state.turnSteerError) {
+        if (
+          state.turnSteerError &&
+          (!state.turnSteerError.turnId ||
+            state.turnSteerError.turnId === (params && params.expectedTurnId))
+        ) {
           return fail(state.turnSteerError.code, state.turnSteerError.message);
         }
         const turnId = activeTurn ? activeTurn.id : "";
