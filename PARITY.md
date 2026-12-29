@@ -1848,5 +1848,11 @@ groups to it through the slots `workspace.info.group` and `workspace.info.enviro
   views tab back to the board when the `task` of the address changes. i18n keys
   `harness.chat.decisions.{approve,needed,pending,answered}`, `harness.board.question.*` and
   `harness.board.topbar.{waiting,waitingNone}` in en and pt.
+- **Review round 1:** `ask` runs inside the task queue (`askNow`); `consequence`/`estimate` capped at
+  500 characters; `task_ask` refused to a limited device; `start`, `retry`, `move` to `in_progress`
+  and `requestChanges` refuse `409` "It waits for an answer" while a question is open; `releaseFirstText`
+  folded into `releaseText(first, waiting)`; decisions spec proves `loading` (disabled + `aria-busy`);
+  waiting handler notes its reliance on the label signal; `harness.board.question.title` dropped;
+  the unused-screens analysis links follow the moved folder.
 - **Upstream:** the behavior follows the S12 code-map rules and the slice 12 prompt; no code was
   copied from a third party.
