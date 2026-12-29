@@ -42,6 +42,11 @@ class FakeRuns {
         ? { parentSessionId: request.parentSessionId, origin: "agentic" }
         : {}),
     });
+    await this.sessions.append(runId, "user/message", {
+      id: request.messageId ?? `user-${runId}`,
+      role: "user",
+      content: String(request.prompt ?? ""),
+    });
     const view: AgenticRunView = {
       runId,
       rootSessionId: runId,
@@ -146,6 +151,7 @@ interface AgentCall {
 class FakeAgents {
   calls: AgentCall[] = [];
   failNext?: Error;
+  storeWithoutCommitNext = false;
 
   constructor(private readonly sessions: SessionLogService) {}
 
@@ -179,6 +185,7 @@ class FakeAgents {
         : undefined,
     };
     this.calls.push(call);
+    if (this.sessions.isClosing()) return { cancelled: true };
     if (this.failNext) {
       const error = this.failNext;
       this.failNext = undefined;
@@ -189,6 +196,10 @@ class FakeAgents {
       if (!allowed) return { cancelled: true };
     }
     await this.sessions.append(sessionId, "user/message", message);
+    if (this.storeWithoutCommitNext) {
+      this.storeWithoutCommitNext = false;
+      return { cancelled: true };
+    }
     options.onInputCommitted?.();
     return { cancelled: false };
   }
@@ -937,5 +948,163 @@ describe("TaskFlowService wake over RAM", () => {
     const fresh = await unit.tasks.get(task.id);
     expect(fresh.status).toBe("in_progress");
     expect(fresh.attempts).toBe(1);
+  });
+
+  it("a fourth subtask starts after the first three end", async () => {
+    const session = await leadSession();
+    const answer = await plan(session.sessionId, [
+      { title: "Q1" },
+      { title: "Q2", agent: "worker-two" },
+      { title: "Q3" },
+      { title: "Q4", agent: "worker-two" },
+    ]);
+    expect(runs.starts()).toHaveLength(3);
+    const finishTask = async (id: string) => {
+      const task = await unit.tasks.get(id);
+      runs.finish(task.runId!, { status: "done", content: "STATUS: DONE" });
+      await drain(flow);
+    };
+    await finishTask(answer.tasks[0].id);
+    expect(runs.starts()).toHaveLength(4);
+    for (const id of [
+      answer.tasks[1].id,
+      answer.tasks[2].id,
+      answer.tasks[3].id,
+    ]) {
+      await finishTask(id);
+    }
+    const calls = agents.forSession(session.sessionId);
+    expect(calls).toHaveLength(1);
+    for (const id of answer.tasks.map((task) => task.id)) {
+      expect(calls[0].content).toContain(`[${id}]: DONE`);
+    }
+  });
+
+  it("a message to a task that never ran is not told again when its first run ends", async () => {
+    const task = await unit.tasks.create({
+      title: "Never ran twice",
+      status: "todo",
+      agentProfileId: worker.id,
+      workspaceId,
+    });
+    const answer = await flow.message(task.id, {
+      author: "person",
+      text: "Include X please",
+    });
+    expect(answer.delivered).toBe("when it starts");
+    await flow.start(task.id, auth());
+    await drain(flow);
+    const running = await unit.tasks.get(task.id);
+    runs.finish(running.runId!, { status: "done", content: "STATUS: DONE" });
+    await drain(flow);
+    expect(runs.continues()).toHaveLength(0);
+    const fresh = await unit.tasks.get(task.id);
+    expect(fresh.status).toBe("in_review");
+    expect(fresh.waiting?.why).toBe("Ready for approval");
+  });
+
+  it("a lead that cannot start blocks the main task", async () => {
+    const session = await leadSession();
+    const main = await unit.tasks.create({
+      title: "Stalled main",
+      status: "in_progress",
+      agentProfileId: lead.id,
+      workspaceId,
+    });
+    await unit.tasks.settle(main.id, {
+      sessionId: session.sessionId,
+      teamId,
+    });
+    agents.failNext = new Error("No model");
+    await flow.start(main.id, auth());
+    await drain(flow);
+    const blocked = await unit.tasks.get(main.id);
+    expect(blocked.status).toBe("blocked");
+    expect(blocked.waiting).toEqual({
+      on: "person",
+      who: "person",
+      why: "The lead could not start: No model",
+    });
+    expect(blocked.holder).toBeUndefined();
+    expect(agents.forSession(session.sessionId)).toHaveLength(1);
+  });
+
+  it("a wake does not store or block while the server closes", async () => {
+    const session = await leadSession();
+    const answer = await plan(session.sessionId, [{ title: "Closing task" }]);
+    const task = await unit.tasks.get(answer.tasks[0].id);
+    sessions.closeTurns();
+    runs.finish(task.runId!, { status: "done", content: "STATUS: DONE" });
+    await drain(flow);
+    expect(agents.forSession(session.sessionId)).toHaveLength(1);
+    const history = await sessions.history(session.sessionId);
+    expect(
+      history.some(
+        (event) =>
+          event.type === "user/message" && event.payload?.source?.kind === "task"
+      )
+    ).toBe(false);
+    const main = await unit.tasks.get(answer.main.id);
+    expect(main.status).toBe("in_progress");
+    expect(main.waiting).toBeUndefined();
+  });
+
+  it("a wake whose message was already stored is not stored twice", async () => {
+    const session = await leadSession();
+    const answer = await plan(session.sessionId, [{ title: "Stored wake task" }]);
+    const task = await unit.tasks.get(answer.tasks[0].id);
+    agents.storeWithoutCommitNext = true;
+    runs.finish(task.runId!, { status: "done", content: "STATUS: DONE" });
+    await drain(flow);
+    const history = await sessions.history(session.sessionId);
+    const wakeMessages = history.filter(
+      (event) =>
+        event.type === "user/message" && event.payload?.source?.kind === "task"
+    );
+    expect(wakeMessages).toHaveLength(1);
+    const main = await unit.tasks.get(answer.main.id);
+    expect(main.status).toBe("in_progress");
+    expect(main.waiting).toBeUndefined();
+    expect((await unit.tasks.get(task.id)).notice).toBe("sent");
+  });
+
+  it("a message to the lead main task reaches the lead", async () => {
+    const session = await leadSession();
+    const main = await unit.tasks.create({
+      title: "Lead main message",
+      status: "in_progress",
+      agentProfileId: lead.id,
+      workspaceId,
+    });
+    await unit.tasks.settle(main.id, {
+      sessionId: session.sessionId,
+      teamId,
+    });
+    const release = sessions.beginTurn(
+      session.sessionId,
+      new AbortController(),
+      "lead-busy"
+    );
+    let busy: { delivered: string };
+    try {
+      busy = await flow.message(main.id, {
+        author: "person",
+        text: "Later please",
+      });
+    } finally {
+      release();
+    }
+    expect(busy.delivered).toBe("when its turn ends");
+    expect(agents.forSession(session.sessionId)).toHaveLength(0);
+    const sent = await flow.message(main.id, {
+      author: "person",
+      text: "Add the export button",
+    });
+    expect(sent.delivered).toBe("now");
+    await drain(flow);
+    const calls = agents.forSession(session.sessionId);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].content).toContain("Add the export button");
+    expect(calls[0].content).toContain("needs more work");
   });
 });
