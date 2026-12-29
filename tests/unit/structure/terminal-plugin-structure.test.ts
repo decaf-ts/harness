@@ -96,7 +96,7 @@ const TREE = [
 ];
 
 const UI_ALLOWED =
-  /^(@decaf-ts\/harness\/shared|@decaf-ts\/harness-plugin-sdk\/sse|@decaf-ts\/ui-decorators\/plugin|@harness\/[^/]+|@decaf-ts\/harness-[^/]+\/ui(\/shell)?|@decaf-ts\/harness-core\/(shared|ui\/.+)|@angular\/.+|@ngx-translate\/core|@decaf-ts\/for-angular(\/.+)?)$/;
+  /^(@decaf-ts\/harness\/shared|@decaf-ts\/harness-plugin-sdk\/sse|@decaf-ts\/ui-decorators\/plugin|@harness\/[^/]+|@decaf-ts\/harness-[^/]+\/ui(\/shell)?|@decaf-ts\/harness-core\/(shared|ui\/.+)|@angular\/.+|@ngx-translate\/core|@decaf-ts\/for-angular(\/.+)?|rxjs)$/;
 const SHARED_FORBIDDEN = /^(node:|@nestjs\/|@angular\/|@decaf-ts\/logging(\/|$))/;
 const XTERM = ["@xterm/addon-fit", "@xterm/xterm"];
 
@@ -222,7 +222,7 @@ describe("terminal plugin structure", () => {
     expect(search.status).toBe(1);
   });
 
-  it("ui imports only shared, core aliases, Angular and for-angular", () => {
+  it("ui imports only shared, core aliases, Angular, rxjs and for-angular", () => {
     const imports = importsOf("ui");
     expect(imports.length).toBeGreaterThan(0);
     const violations = imports.filter(({ file, specifier, target }) => {
