@@ -294,13 +294,16 @@
         } catch { /* a cue never breaks recording */ }
       }
 
-      function resetToIdle() {
+      // Reports idle only after the collapse finished: while the native window
+      // is still shrinking, presses, keys and drags stay ignored like in any
+      // busy phase, so a drag never starts under a pending resize.
+      async function resetToIdle() {
         clearTimeout(noticeTimer);
         noticeTimer = null;
         clearTimers();
         stopWave();
         releaseCapture();
-        setPillState("", "", 44);
+        await setPillState("", "", 44);
         reportPhase("idle");
       }
 

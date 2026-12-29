@@ -24,9 +24,13 @@ the asset input of `src/frontend/angular.json`). It is inert without the Tauri b
 - **Window and animation:** the pill fills the native window and the page drives `orb_resize`
   in order: the window grows to the new width before the CSS width transition starts and
   shrinks only after the transition ends (`transitionend`, 340 ms fallback), so the window edge
-  never cuts the pill. The native side keeps the window's horizontal center (floating, clamped
-  inside its monitor; docked keeps its bottom-center place) while it resizes, and the page
-  centers the pill in the window.
+  never cuts the pill. The native side keeps the window's horizontal center around the stored
+  orb place (floating, clamped whole inside its monitor at the current width; docked keeps its
+  bottom-center place) when it resizes and on every phase report, so a wider pill is never cut
+  by a screen edge; at the idle 44 px width it returns to the stored place and the idle orb
+  does not drift. A resize landing during a drag leaves the window place to the drag, and
+  interactions stay ignored until the collapse finished. The page centers the pill in the
+  window.
 - **Sound cues:** a short sine tone on its own `AudioContext` that reaches only the speakers: a
   higher one (660 Hz) when a capture starts, a lower one (440 Hz) when it ends. The capture
   chain records the microphone stream alone, so no cue enters the recorded samples; a cue that

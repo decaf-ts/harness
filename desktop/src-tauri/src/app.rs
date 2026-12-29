@@ -307,7 +307,8 @@ fn orb_payload_script(config: &VoiceConfig) -> String {
     )
 }
 
-/// Places and shows/hides the orb from the voice settings and phase.
+/// Places and shows/hides the orb from the voice settings and phase, with the
+/// whole window (at its current width) inside its monitor.
 fn orb_refresh(app: &AppHandle) {
     let state = app.state::<AppState>();
     let (config, phase, hidden, server_ready, size) = {
@@ -328,10 +329,8 @@ fn orb_refresh(app: &AppHandle) {
     let (monitors, primary) = orb_monitors(app);
     match config.display {
         DisplayMode::Floating => {
-            if !monitors.is_empty() {
-                let (x, y) = orb::floating_position(&config, &monitors, primary);
-                let _ = window.set_position(LogicalPosition::new(x, y));
-            } else if let (Some(x), Some(y)) = (config.x, config.y) {
+            if !monitors.is_empty() || (config.x.is_some() && config.y.is_some()) {
+                let (x, y) = orb::floating_window_position(&config, size.0, &monitors, primary);
                 let _ = window.set_position(LogicalPosition::new(x, y));
             }
         }
@@ -1754,7 +1753,9 @@ pub fn orb_drag_end(window: WebviewWindow, app: AppHandle) -> Result<serde_json:
 }
 
 /// Resizes the orb window around its horizontal center, kept inside its
-/// monitor (floating), or at its bottom-center place (docked).
+/// monitor (floating), or at its bottom-center place (docked). At the idle orb
+/// width a floating window returns to its stored place; during a drag the
+/// window place is left to the drag.
 #[tauri::command]
 pub fn orb_resize(window: WebviewWindow, app: AppHandle, width: f64, height: f64) -> Result<(), String> {
     if window.label() != "orb" {
@@ -1769,13 +1770,18 @@ pub fn orb_resize(window: WebviewWindow, app: AppHandle, width: f64, height: f64
     window
         .set_size(LogicalSize::new(width, height))
         .map_err(|error| error.to_string())?;
-    let (display, old_width) = {
+    let (display, old_width, dragging, config) = {
         let state = app.state::<AppState>();
         let mut inner = state.lock_inner();
         let old_width = inner.orb_size.0;
         inner.orb_size = (width, height);
-        (inner.voice.display, old_width)
+        (inner.voice.display, old_width, inner.drag.is_some(), inner.voice.clone())
     };
+    // A drag owns the window place: a resize that lands mid-drag must not move
+    // the window out from under the pointer.
+    if dragging {
+        return Ok(());
+    }
     if display == DisplayMode::Docked {
         let (monitors, primary) = orb_monitors(&app);
         let index = primary.unwrap_or(0).min(monitors.len().saturating_sub(1));
@@ -1786,14 +1792,19 @@ pub fn orb_resize(window: WebviewWindow, app: AppHandle, width: f64, height: f64
     } else if let Some(previous) = previous {
         let scale = window.scale_factor().unwrap_or(1.0);
         let (monitors, primary) = orb_monitors(&app);
-        let (x, y) = orb::resize_position(
-            previous.x as f64 / scale,
-            previous.y as f64 / scale,
-            old_width,
-            width,
-            &monitors,
-            primary,
-        );
+        let (x, y) = if width <= ORB_SIZE {
+            // The idle orb returns to its stored place after a wider pill.
+            orb::floating_position(&config, &monitors, primary)
+        } else {
+            orb::resize_position(
+                previous.x as f64 / scale,
+                previous.y as f64 / scale,
+                old_width,
+                width,
+                &monitors,
+                primary,
+            )
+        };
         let _ = window.set_position(LogicalPosition::new(x, y));
     }
     Ok(())
