@@ -137,6 +137,15 @@ describe("voice graphics card", () => {
     const folder = stack.installer.path("voice/gpu/cuda");
     expect(existsSync(folder)).toBe(true);
     await stack.gpu.disable();
+    expect(existsSync(folder)).toBe(true);
+    expect((await stack.transcription.transcribe(piece(), signal)).device).toBe("cpu");
+    // Turning it on again uses the installed pack: nothing is downloaded again.
+    const started = stack.installer.started.filter((id) => id === "voice.gpu.cuda").length;
+    await stack.gpu.enable();
+    await settled();
+    expect(stack.installer.started.filter((id) => id === "voice.gpu.cuda").length).toBe(started);
+    expect((await stack.transcription.transcribe(piece(), signal)).device).toBe("cuda");
+    await stack.gpu.remove();
     expect(existsSync(folder)).toBe(false);
     expect((await stack.transcription.transcribe(piece(), signal)).device).toBe("cpu");
   });

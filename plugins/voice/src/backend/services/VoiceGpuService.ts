@@ -129,6 +129,18 @@ export class VoiceGpuService extends Service {
     return view ? this.sized(view) : this.view(...args);
   }
 
+  /**
+   * @description Turns the acceleration off and removes the downloaded driver packs from the disk
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<VoiceGpuView>} the view after it.
+   * @throws {VoiceError} (409) the plugin has no graphics driver service.
+   */
+  async remove(...args: MaybeContextualArg<any>): Promise<VoiceGpuView> {
+    const view = await this.acceleration?.remove(...args);
+    if (!view) throw new VoiceError("This machine has no card to accelerate with", "VoiceNoGpuError", 409);
+    return this.sized(view);
+  }
+
   /** The unpacked size of the pack of the first driver, which only the catalogue knows. */
   private sized(view: VoiceGpuView): VoiceGpuView {
     const { platform = process.platform, arch = process.arch } = this.options;

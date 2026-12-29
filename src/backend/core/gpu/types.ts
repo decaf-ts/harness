@@ -61,6 +61,8 @@ export interface GpuAcceleration {
   enable(...args: MaybeContextualArg<any>): Promise<GpuView | undefined>;
   /** Turns it off and removes the packs. */
   disable(...args: MaybeContextualArg<any>): Promise<GpuView>;
+  /** Turns the acceleration off and removes the installed packs from the disk. */
+  remove(...args: MaybeContextualArg<any>): Promise<GpuView>;
   /** The library the last failures name. */
   missingLibrary(): GpuMissingLibrary | undefined;
   /** Stops the install and removes the plans. */

@@ -120,8 +120,8 @@ async function pick(name: string, label: string): Promise<void> {
 }
 /** The native control of a switch or of the slider. */
 const inner = (testid: string): HTMLInputElement => find<HTMLInputElement>(`[data-testid="${testid}"] input`)!;
-const gpuSwitch = (): HTMLButtonElement => id<HTMLButtonElement>("voice-gpu-switch")!;
-const isOn = (): string | null => gpuSwitch().getAttribute("aria-checked");
+const gpuSwitch = (): HTMLInputElement => inner("voice-gpu-switch");
+const isOn = (): boolean => gpuSwitch().checked;
 const click = async (element: HTMLElement): Promise<void> => {
   element.click();
   await settle();
@@ -409,7 +409,7 @@ describe("voice section of the settings", () => {
       "Limiar de ruído (nível do microfone)",
       "Restaurar padrões",
       "Aceleração por GPU",
-      "Acelera a transcrição do Whisper local com GPU NVIDIA CUDA ou Vulkan.",
+      "Acelera a transcrição local do Whisper com uma GPU NVIDIA CUDA ou Vulkan. O Parakeet sempre roda no processador.",
       "Dispositivo de entrada",
       "Padrão do sistema",
       "Cancelamento de eco",
@@ -436,8 +436,8 @@ describe("voice section of the settings", () => {
     api.gpuView = { ...api.gpuView, sizeBytes: 100_000_000 };
     await restart(api, {});
     await until(() => expect(labels("voice-gpu")).toEqual(["NVIDIA GeForce RTX 5060 Ti · 100 MB"]));
-    expect(isOn()).toBe("false");
-    expect(gpuSwitch().getAttribute("aria-label")).toBe("Aceleração por GPU");
+    expect(isOn()).toBe(false);
+    expect(gpuSwitch().getAttribute("role")).toBe("switch");
   });
 
   it("C11 shows the driver being installed", async () => {
@@ -453,7 +453,7 @@ describe("voice section of the settings", () => {
     await click(gpuSwitch());
     expect(api.setGpu).toHaveBeenCalledWith(true);
     expect(text('[data-testid="voice-gpu"] [role="status"]')).toContain("40%");
-    expect(isOn()).toBe("false");
+    await until(() => expect(isOn()).toBe(false));
     api.gpuView = {
       variants: ["cuda", "vulkan"],
       enabled: true,
@@ -461,7 +461,7 @@ describe("voice section of the settings", () => {
       state: "ready",
       failures: [{ variant: "cuda", reason: "libcudart.so is missing" }],
     };
-    await until(() => expect(isOn()).toBe("true"));
+    await until(() => expect(isOn()).toBe(true));
     const card = text('[data-testid="voice-gpu"]');
     expect(card).toContain("NVIDIA CUDA falhou: libcudart.so is missing");
     expect(card).toContain("Em uso: Vulkan");
@@ -498,6 +498,30 @@ describe("voice section of the settings", () => {
     await click(button("voice-model-remove", row()));
     expect(confirm).toHaveBeenLastCalledWith("Remover", expect.stringContaining("Whisper Pequeno"));
     expect(api.removeModel).toHaveBeenCalledWith("small");
+  });
+
+  it("C12b shows the model as active while it downloads and offers the OpenWhispr import", async () => {
+    const api = server();
+    api.set({ backend: "whisper" });
+    api.items = [model("turbo", "absent", { importable: true })];
+    await open(api);
+    const row = () => id("voice-model-turbo")!;
+    expect(button("voice-model-import", row())!.textContent!.trim()).toBe("Importar do OpenWhispr");
+    api.installModel.mockImplementationOnce(async () => {
+      api.set({ backend: "whisper", whisperModel: "turbo" });
+      api.items = [model("turbo", "downloading", { state: { id: "turbo", state: "downloading", progress: 0.3 } })];
+      return {};
+    });
+    await click(button("voice-model-download", row()));
+    // Selected at the click, the active badge shows while it downloads.
+    await until(() => expect(row().querySelector('[data-testid="voice-model-active-now"]')).not.toBeNull());
+    expect(row().textContent).toContain("Ativo");
+    expect(api.installModel).toHaveBeenCalledWith("turbo");
+    close();
+    api.items = [model("turbo", "absent", { importable: true })];
+    await open(api);
+    await click(button("voice-model-import", id("voice-model-turbo")!));
+    await until(() => expect(api.importModel).toHaveBeenCalledWith("turbo"));
   });
 
   const whisper = (ready: string[], language = "pt", backend = "whisper") => {
@@ -1328,6 +1352,24 @@ describe("voice section of the settings", () => {
       "Parakeet local",
       "Compatível com OpenAI",
     ]);
+  });
+
+  it("D2 hides the browser engine in the desktop app and explains a stored choice", async () => {
+    (globalThis as unknown as { __TAURI__?: object }).__TAURI__ = {};
+    try {
+      const api = server();
+      api.set({ backend: "browser" });
+      api.resolved = "browser";
+      api.fallback = "voice.engine.noBrowser";
+      await open(api);
+      expect((await optionsOf("backend")).map((option) => option.textContent!.trim())).not.toContain(
+        "Reconhecimento do navegador"
+      );
+      expect(text('[data-testid="voice-backend-desktop"]')).toContain("não está disponível no aplicativo desktop");
+      expect(text('[data-testid="voice-backend-fallback"]')).toContain("O navegador não reconhece fala");
+    } finally {
+      delete (globalThis as unknown as { __TAURI__?: object }).__TAURI__;
+    }
   });
 
   it("P8 says why the browser is used", async () => {
