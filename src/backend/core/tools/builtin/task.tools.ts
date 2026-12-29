@@ -24,6 +24,7 @@ export const TASK_LIST_TOOL_NAME = "task_list";
 export const TASK_READ_TOOL_NAME = "task_read";
 export const TASK_MESSAGE_TOOL_NAME = "task_message";
 export const TASK_CANCEL_TOOL_NAME = "task_cancel";
+export const TASK_STOP_TOOL_NAME = "task_stop";
 
 const LIMITED_DEVICE_REFUSAL =
   "A device with limited access cannot divide or change the work of a team.";
@@ -116,6 +117,16 @@ const CANCEL_PARAMETERS: JsonSchema = {
   properties: {
     taskId: { type: "string" },
     reason: { type: "string" },
+  },
+};
+
+const STOP_PARAMETERS: JsonSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["taskId", "reason"],
+  properties: {
+    taskId: { type: "string" },
+    reason: { type: "string", minLength: 1, maxLength: 500 },
   },
 };
 
@@ -283,12 +294,18 @@ export class TaskListTool extends Tool {
           const last = history[history.length - 1];
           if (last) lastActivityAt = last.ts;
         }
+        const held =
+          task.stoppedBy === "person"
+            ? await this.deps.flow().heldOf(task.id, ...ctxArgs)
+            : 0;
         open.push({
           id: task.id,
           title: task.title,
           agent: agentLabel(task, callNames),
           status: task.status,
           waiting: task.waiting,
+          ...(task.stoppedBy ? { stoppedBy: task.stoppedBy } : {}),
+          ...(held > 0 ? { held } : {}),
           line,
           lastActivityAt,
         });
@@ -391,6 +408,12 @@ export class TaskMessageTool extends Tool {
       const { delivered } = await this.deps
         .flow()
         .message(target.id, { author, text: args.text }, ...ctxArgs);
+      if (delivered === "held") {
+        return ok({
+          delivered,
+          note: "The person stopped this agent. It reads your message after the person writes to it.",
+        });
+      }
       return ok({ delivered });
     } catch (error: unknown) {
       return refuse(error);
@@ -407,7 +430,7 @@ export class TaskMessageTool extends Tool {
 export class TaskCancelTool extends Tool {
   readonly name = TASK_CANCEL_TOOL_NAME;
   readonly description =
-    "Stop a task and the ones below it. Silence is not a fault: look at its last activity first.";
+    "Cancel a task for good, and the ones below it. To correct an agent, use task_message; to make it stop now, task_stop.";
   readonly parameters = CANCEL_PARAMETERS;
 
   constructor(private readonly deps: TaskToolDependencies) {
@@ -459,10 +482,63 @@ export class TaskCancelTool extends Tool {
 }
 
 /**
+ * @description Stop the agent of one task under the caller and keep the task
+ * @class TaskStopTool
+ * @extends Tool
+ * @category Tools
+ */
+export class TaskStopTool extends Tool {
+  readonly name = TASK_STOP_TOOL_NAME;
+  readonly description =
+    "Stop the agent of a task and keep the task. What you already told it goes on: it reads it at once. Look at its last activity first: silence is not a fault.";
+  readonly parameters = STOP_PARAMETERS;
+
+  constructor(private readonly deps: TaskToolDependencies) {
+    super();
+  }
+
+  async execute(
+    args: Record<string, any>,
+    context: ToolExecutionContext,
+    ...ctxArgs: MaybeContextualArg<any>[]
+  ): Promise<ToolOutput> {
+    try {
+      if (currentRequestIsLimitedDevice()) {
+        return refuse(LIMITED_DEVICE_REFUSAL);
+      }
+      const { target } = await belowTarget(
+        this.deps,
+        context,
+        args?.taskId,
+        ...ctxArgs
+      );
+      if (!target) return refuse(NOT_UNDER_YOU);
+      const reason = args?.reason;
+      if (
+        typeof reason !== "string" ||
+        !reason.trim().length ||
+        reason.length > 500
+      ) {
+        return refuse("reason must be between 1 and 500 characters");
+      }
+      const author = await authorOf(this.deps, context.sessionId, ...ctxArgs);
+      await this.deps.flow().stop(
+        target.id,
+        { by: author, reason },
+        ...ctxArgs
+      );
+      return ok({ stopped: true });
+    } catch (error: unknown) {
+      return refuse(error);
+    }
+  }
+}
+
+/**
  * @description Register the team task tools on a registry
- * @summary Registers `task_plan`, `task_list`, `task_read`, `task_message` and
- * `task_cancel`. None asks for approval; the listener of a team turn is the one
- * that offers them, and each tool checks who calls it.
+ * @summary Registers `task_plan`, `task_list`, `task_read`, `task_message`,
+ * `task_cancel` and `task_stop`. None asks for approval; the listener of a team
+ * turn is the one that offers them, and each tool checks who calls it.
  * @param {ToolRegistry} registry - the tool registry.
  * @param {TaskToolDependencies} deps - the flow, task store and session log.
  * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
@@ -481,6 +557,7 @@ export function registerTaskTools(
     new TaskReadTool(deps),
     new TaskMessageTool(deps),
     new TaskCancelTool(deps),
+    new TaskStopTool(deps),
   ];
   const disposers = tools.map((tool) => registry.register(tool, ...args));
   let disposed = false;

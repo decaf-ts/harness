@@ -150,7 +150,7 @@ export class TaskController {
       },
       this.context
     );
-    return listed.map(withApprovalWaiting);
+    return Promise.all(listed.map(withApprovalWaiting));
   }
 
   /**
@@ -298,8 +298,8 @@ export class TaskController {
    */
   @Post(":id/decompose")
   async decompose(@Param("id") id: string, @Body() body: DecomposeRequest) {
-    return (await tasks().decompose(id, body, this.context)).map(
-      withApprovalWaiting
+    return Promise.all(
+      (await tasks().decompose(id, body, this.context)).map(withApprovalWaiting)
     );
   }
 
@@ -338,6 +338,30 @@ export class TaskController {
     assertTasksComputerOnly(headers);
     return withApprovalWaiting(
       await flow().cancel(
+        id,
+        {
+          by: "person",
+          approve: personCheck(headers),
+          ...(body?.reason ? { reason: body.reason } : {}),
+        },
+        this.context
+      )
+    );
+  }
+
+  /**
+   * @description Stop the agent of a task and keep the task waiting for the person.
+   * @throws {TaskTransitionError} (409) when nothing of this task is running.
+   */
+  @Post(":id/stop")
+  async stop(
+    @Param("id") id: string,
+    @Body() body: { reason?: string },
+    @Headers() headers?: ApprovalAccessHeaders
+  ) {
+    assertTasksComputerOnly(headers);
+    return withApprovalWaiting(
+      await flow().stop(
         id,
         {
           by: "person",
@@ -433,12 +457,14 @@ export class TaskController {
     @Param("id") id: string,
     @Body() body: { dependsOnTaskIds?: string[] }
   ) {
-    return (
-      await tasks().setDependencies(
-        id,
-        body?.dependsOnTaskIds ?? [],
-        this.context
-      )
-    ).map(withApprovalWaiting);
+    return Promise.all(
+      (
+        await tasks().setDependencies(
+          id,
+          body?.dependsOnTaskIds ?? [],
+          this.context
+        )
+      ).map(withApprovalWaiting)
+    );
   }
 }

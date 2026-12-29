@@ -300,6 +300,10 @@ export interface TaskView {
   budgetTokens?: number;
   /** True while a tool approval of the conversation of the task waits for a person. */
   approvalWaiting?: boolean;
+  /** Who stopped the agent last, while nothing started it again. */
+  stoppedBy?: "person" | "agent";
+  /** How many messages wait for the agent of a task with `stoppedBy: "person"` (not stored). */
+  held?: number;
 }
 
 /**

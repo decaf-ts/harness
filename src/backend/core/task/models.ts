@@ -148,6 +148,10 @@ export class Task extends Model {
   @prop()
   notice?: "due" | "sent";
 
+  /** Who stopped the agent last, while nothing started it again. */
+  @prop()
+  stoppedBy?: "person" | "agent";
+
   /** Whether worktrees are asked for the task. */
   @prop()
   worktrees?: boolean;

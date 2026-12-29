@@ -47,6 +47,8 @@ const FIXED_AFTER_PLAN =
   "- After task_plan, say in one sentence what you started and end your turn. The program starts each task, checks it, reviews it and merges it. You are woken when all of them ended, or at once when one asks, fails or is blocked. Never ask for their state in a loop.";
 const FIXED_WOKEN =
   "- When you are woken you receive one line for each task. Open a report with task_read only when the line is not enough. Then add tasks, or say what was done, how it was verified and what is left.";
+const FIXED_STOPPED =
+  "- An agent that the person stopped waits for the person. What you tell it is kept until then. Do not cancel it for being stopped.";
 
 function fillText(
   text: string,
@@ -63,7 +65,7 @@ function fixedLines(input: TeamTextInput): string[] {
   const lines: string[] = [];
   if (input.position === "lead") {
     lines.push(FIXED_LEAD_COORDINATE, FIXED_BRANCH);
-    lines.push(FIXED_SAME_FILES, FIXED_AFTER_PLAN, FIXED_WOKEN);
+    lines.push(FIXED_SAME_FILES, FIXED_AFTER_PLAN, FIXED_WOKEN, FIXED_STOPPED);
     if (input.under.length > 0) {
       lines.push(`- Agents under you: ${input.under.join("; ")}.`);
     }

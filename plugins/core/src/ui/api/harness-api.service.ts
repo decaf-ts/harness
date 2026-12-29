@@ -252,6 +252,21 @@ export class HarnessUiApi {
   }
 
   /**
+   * @description Stop the agent of a task and keep the task waiting for the person.
+   * @param {string} id - the task id.
+   * @param {string} [reason] - why it was stopped.
+   * @return {Observable<TaskView>} the stopped task.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  stopTask(id: string, reason?: string): Observable<TaskView> {
+    return this.http.post<TaskView>(
+      this.url(`/tasks/${encodeURIComponent(id)}/stop`),
+      reason ? { reason } : {}
+    );
+  }
+
+  /**
    * @description Try a blocked or reviewed task again.
    * @summary A blocked card whose agent is wider than the default asks for the human
    * check like a start.

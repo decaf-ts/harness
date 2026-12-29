@@ -12,13 +12,15 @@ function board(): BoardService {
   return Service.get<BoardService>("harness-board");
 }
 
-function boardWithApprovals(view: BoardView): BoardView {
+async function boardWithApprovals(view: BoardView): Promise<BoardView> {
   return {
     ...view,
-    columns: view.columns.map((column) => ({
-      ...column,
-      tasks: column.tasks.map(withApprovalWaiting),
-    })),
+    columns: await Promise.all(
+      view.columns.map(async (column) => ({
+        ...column,
+        tasks: await Promise.all(column.tasks.map(withApprovalWaiting)),
+      }))
+    ),
   };
 }
 

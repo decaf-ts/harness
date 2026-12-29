@@ -7,7 +7,12 @@ import { TaskError } from "./errors";
 import type { TaskMessageView, TaskView } from "./types";
 
 /** Kinds of thread rows that talk to who works on a task. */
-const TOLD_KINDS: ReadonlySet<string> = new Set(["message", "answer"]);
+const TOLD_KINDS: ReadonlySet<string> = new Set([
+  "message",
+  "verdict",
+  "check",
+  "answer",
+]);
 
 /**
  * @description Outcome of starting a turn of a lead conversation by the flow
@@ -42,6 +47,7 @@ export function isStopped(task: TaskView): boolean {
  * @summary `in_progress` moves by itself (including an agent that rests until
  * its wake); `in_review` moves when the program, the checks or a reviewer is at
  * work; `todo` moves when none of its needs, followed to the end, is stopped.
+ * A task the person stopped never moves by itself.
  * @param {TaskView} task - the subtask.
  * @param {ReadonlyMap<string, TaskView>} byId - every task by id.
  * @param {function(string): readonly string[]} needsOf - ids of the needs of a task.
@@ -56,7 +62,7 @@ export function canMoveByItself(
   needsOf: (taskId: string) => readonly string[],
   visiting: Set<string> = new Set()
 ): boolean {
-  if (isStopped(task)) return false;
+  if (isStopped(task) || task.stoppedBy === "person") return false;
   if (task.status === "in_progress") return true;
   if (task.status === "in_review") {
     const on = task.waiting?.on;
@@ -160,8 +166,10 @@ export function storedMessageIds(events: readonly SessionEvent[]): Set<string> {
 
 /**
  * @description The rows of the thread that still wait for the agent
- * @summary The rows after the last row whose message is in the conversation
- * log, restricted to the kinds that talk to the agent (`message`, `answer`).
+ * @summary The rows of the kinds that talk to the agent (`message`, `verdict`,
+ * `check`, `answer`) after the last row whose message is in the conversation
+ * log, plus a row before it not told that has a `status` row with `facts.held`
+ * naming it after the last stored message.
  * @param {readonly TaskMessageView[]} thread - the thread, oldest first.
  * @param {ReadonlySet<string>} stored - ids of the stored `user/message` events.
  * @returns {TaskMessageView[]} the waiting rows, oldest first.
@@ -172,13 +180,44 @@ export function waitingRows(
   thread: readonly TaskMessageView[],
   stored: ReadonlySet<string>
 ): TaskMessageView[] {
-  const waiting: TaskMessageView[] = [];
+  let lastTold = -1;
   for (let index = thread.length - 1; index >= 0; index -= 1) {
+    if (stored.has(`task-message-${thread[index].id}`)) {
+      lastTold = index;
+      break;
+    }
+  }
+  const heldSince = new Set<string>();
+  for (let index = lastTold + 1; index < thread.length; index += 1) {
     const row = thread[index];
-    if (stored.has(`task-message-${row.id}`)) break;
-    if (TOLD_KINDS.has(row.kind)) waiting.unshift(row);
+    if (
+      row.kind === "status" &&
+      typeof row.facts?.held === "string" &&
+      row.facts.held.length > 0
+    ) {
+      heldSince.add(row.facts.held);
+    }
+  }
+  const waiting: TaskMessageView[] = [];
+  for (let index = 0; index < thread.length; index += 1) {
+    const row = thread[index];
+    if (!TOLD_KINDS.has(row.kind)) continue;
+    const afterLast = index > lastTold;
+    const held = heldSince.has(row.id) && !stored.has(`task-message-${row.id}`);
+    if (afterLast || held) waiting.push(row);
   }
   return waiting;
+}
+
+/**
+ * @description One line of a wake for a task the person stopped
+ * @param {TaskView} task - the stopped task.
+ * @returns {string} `- <title> [<id>]: STOPPED BY THE PERSON - it waits for the person`.
+ * @function stoppedLine
+ * @category Tasks
+ */
+export function stoppedLine(task: TaskView): string {
+  return `- ${task.title} [${task.id}]: STOPPED BY THE PERSON - it waits for the person`;
 }
 
 /**

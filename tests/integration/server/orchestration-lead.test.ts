@@ -280,6 +280,7 @@ describe("the lead of a team on the real server", () => {
       "task_read",
       "task_message",
       "task_cancel",
+      "task_stop",
     ]) {
       expect(names, name).toContain(name);
     }
@@ -302,6 +303,33 @@ describe("the lead of a team on the real server", () => {
     expect(system).toContain("## Fixed rules of the program");
     expect(system).toContain("- You coordinate.");
     expect(request.agentInstructions).toContain("LEAD ONE_PERSONA");
+  });
+
+  it("the lead has task_stop, an agent with nobody under it has not", async () => {
+    const teamId = await newTeam("Stop Team");
+    const task = await tasks.create({
+      title: "Agent task",
+      status: "todo",
+      agentProfileId: worker.id,
+      workspaceId,
+    });
+    const agentSession = await sessions.createSession({
+      title: "Agent chat",
+      model: "mock-model",
+      workspaceId,
+      agentProfileId: worker.id,
+      taskId: task.id,
+    });
+    await tasks.settle(task.id, {
+      sessionId: agentSession.sessionId,
+      teamId,
+    });
+    const request = await firstRequest(agentSession.sessionId, "Do the work");
+    const names = (request.tools ?? []).map((tool) => tool.name);
+    expect(names).toContain("task_message");
+    expect(names).toContain("task_cancel");
+    expect(names).not.toContain("task_stop");
+    expect(names).not.toContain("task_plan");
   });
 
   it("an ordinary conversation gets none of them", async () => {
@@ -608,6 +636,7 @@ describe("the lead of a team on the real server", () => {
       ["POST", "/tasks/missing/cancel"],
       ["POST", "/tasks/missing/retry"],
       ["POST", "/tasks/missing/approve"],
+      ["POST", "/tasks/missing/stop", { reason: "x" }],
       ["POST", "/tasks/missing/message", { text: "hi" }],
       ["POST", "/orchestrations", { workspaceId, teamId }],
     ];
@@ -631,6 +660,7 @@ describe("the lead of a team on the real server", () => {
       ["POST", "/tasks/missing/cancel"],
       ["POST", "/tasks/missing/retry"],
       ["POST", "/tasks/missing/approve"],
+      ["POST", "/tasks/missing/stop", { reason: "x" }],
       ["POST", "/tasks/missing/message", { text: "hi" }],
       ["POST", "/orchestrations", { workspaceId, teamId: "missing-team" }],
       ["POST", "/orchestrations", { workspaceId: "missing-ws", teamId }],
@@ -681,6 +711,10 @@ describe("the lead of a team on the real server", () => {
         () => taskController.cancel(todo.body.id, {}, headers),
       ],
       ["POST /tasks/:id/retry", () => taskController.retry(todo.body.id, headers)],
+      [
+        "POST /tasks/:id/stop",
+        () => taskController.stop(todo.body.id, { reason: "x" }, headers),
+      ],
       [
         "POST /tasks/:id/approve",
         () => taskController.approve(todo.body.id, {}, headers),

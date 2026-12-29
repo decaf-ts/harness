@@ -380,6 +380,8 @@ export function registerTeamTurn(
           definition.description = `${definition.description}\n\nAgents under you: ${underLabels.join("; ")}`;
           nextTools.push(definition);
         }
+        const stopDefinition = copyDefinition(deps.tools, "task_stop", ...args);
+        if (stopDefinition) nextTools.push(stopDefinition);
       }
       if (
         rawSkills.length > 0 &&

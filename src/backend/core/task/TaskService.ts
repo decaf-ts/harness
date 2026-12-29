@@ -112,6 +112,8 @@ export interface TaskSettlePatch {
   requesterSessionId?: string | null;
   teamId?: string | null;
   notice?: "due" | "sent" | null;
+  /** Who stopped the agent last; `null` clears it once it starts again. */
+  stoppedBy?: "person" | "agent" | null;
   worktrees?: boolean | null;
   worktree?: TaskWorktree | null;
   branch?: string | null;
@@ -312,6 +314,13 @@ function budgetTokens(value: unknown): number {
 function noticeValue(value: unknown): "due" | "sent" {
   if (value !== "due" && value !== "sent") {
     throw new TaskError('notice must be one of due, sent');
+  }
+  return value;
+}
+
+function stoppedByValue(value: unknown): "person" | "agent" {
+  if (value !== "person" && value !== "agent") {
+    throw new TaskError("stoppedBy must be one of person, agent");
   }
   return value;
 }
@@ -1411,6 +1420,12 @@ export class TaskService extends Service {
           : patch.notice === null
             ? undefined
             : noticeValue(patch.notice);
+      let stoppedBy =
+        patch.stoppedBy === undefined
+          ? current.stoppedBy
+          : patch.stoppedBy === null
+            ? undefined
+            : stoppedByValue(patch.stoppedBy);
       const worktrees =
         patch.worktrees === undefined
           ? current.worktrees
@@ -1455,6 +1470,13 @@ export class TaskService extends Service {
         holder = undefined;
         waiting = undefined;
       }
+      if (
+        nextStatus === "in_progress" ||
+        nextStatus === "done" ||
+        nextStatus === "cancelled"
+      ) {
+        stoppedBy = undefined;
+      }
       if (nextStatus === "blocked" && !waiting?.who) {
         throw new TaskError("A blocked task names who unblocks it");
       }
@@ -1473,6 +1495,7 @@ export class TaskService extends Service {
         ),
         teamId: clearedValue(current.teamId, teamId),
         notice: clearedValue(current.notice, notice),
+        stoppedBy: clearedValue(current.stoppedBy, stoppedBy),
         worktrees: clearedValue(current.worktrees, worktrees),
         worktree: clearedValue(current.worktree, worktree),
         branch: clearedValue(current.branch, branch),
@@ -1931,6 +1954,9 @@ export class TaskService extends Service {
         : {}),
       ...(row.notice !== undefined && row.notice !== null
         ? { notice: row.notice }
+        : {}),
+      ...(row.stoppedBy !== undefined && row.stoppedBy !== null
+        ? { stoppedBy: row.stoppedBy }
         : {}),
       ...(row.worktrees !== undefined && row.worktrees !== null
         ? { worktrees: row.worktrees }

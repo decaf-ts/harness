@@ -1,29 +1,43 @@
 /**
  * @module harness/server/controllers/approval-waiting
- * @description Adds whether a tool approval of the conversation of a task waits for a person.
+ * @description Adds whether a tool approval of the conversation of a task waits for a person and how many messages wait for a stopped agent.
  */
 import { Service } from "@decaf-ts/core";
 import type { InteractionService } from "../../core/interaction/InteractionService";
+import type { TaskFlowService } from "../../core/task/TaskFlowService";
 import type { TaskView } from "../../core/task/types";
 
 /**
  * @description Adds whether a tool approval of the conversation of the task waits for a person
  * @summary True only when the task has a `sessionId` and `InteractionService.answerable` lists
- * one approval for that conversation.
+ * one approval for that conversation. For a task with `stoppedBy`, fills `held` with
+ * `TaskFlowService.heldOf`, the messages that wait for the agent.
  * @param {TaskView} task - task projection to stamp.
- * @return {TaskView} the task with `approvalWaiting` filled.
+ * @return {Promise<TaskView>} the task with `approvalWaiting` and, when stopped, `held` filled.
  * @function withApprovalWaiting
  * @category Tasks
  */
-export function withApprovalWaiting(task: TaskView): TaskView {
-  if (!task.sessionId) return { ...task, approvalWaiting: false };
+export async function withApprovalWaiting(task: TaskView): Promise<TaskView> {
   let waiting: boolean;
-  try {
-    waiting = Service.get<InteractionService>("harness-interactions")
-      .answerable(task.sessionId)
-      .some((item) => item.kind === "approval");
-  } catch {
+  if (!task.sessionId) {
     waiting = false;
+  } else {
+    try {
+      waiting = Service.get<InteractionService>("harness-interactions")
+        .answerable(task.sessionId)
+        .some((item) => item.kind === "approval");
+    } catch {
+      waiting = false;
+    }
   }
-  return { ...task, approvalWaiting: waiting };
+  if (!task.stoppedBy) return { ...task, approvalWaiting: waiting };
+  let held = 0;
+  try {
+    held = await Service.get<TaskFlowService>("harness-task-flow").heldOf(
+      task.id
+    );
+  } catch {
+    // A flow that is off leaves nothing held.
+  }
+  return { ...task, approvalWaiting: waiting, held };
 }
