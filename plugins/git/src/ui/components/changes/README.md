@@ -28,9 +28,11 @@ Contracts:
   resolves paths.
 - The repository selector is the library `ngx-decaf-select`. Above six repositories its panel starts with a
   search field, focused on open, that filters without regard to case, says when nothing matches, takes arrows,
-  Enter and Escape and gives the focus back. Its `theme` input (`harnessGitRepositorySelectTheme`) caps the
-  panel at 20rem (320 px) or the space left on screen, scrolls only the rows under the fixed field and cuts a
-  long name with an ellipsis. Choosing a repository reloads the checkout; the row is drawn again and the focus
+  Enter and Escape and gives the focus back. Its `theme` input (`harnessGitRepositorySelectTheme`) makes the
+  panel a flex column capped at 20rem (320 px) or the space left on screen, with the list as the only part
+  that shrinks and scrolls under the fixed field, and cuts a long name with an ellipsis; when the library
+  overlay clamps the panel to the space under the trigger, the list shrinks instead of the panel scrolling, so
+  the field stays in view. Choosing a repository reloads the checkout; the row is drawn again and the focus
   returns to the selector when the choice lost it.
 
 Spec: `changes.component.spec.ts`.

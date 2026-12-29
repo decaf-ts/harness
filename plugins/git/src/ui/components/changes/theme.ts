@@ -97,17 +97,19 @@ export const harnessGitTabTheme = {
 } satisfies NonNullable<ReturnType<DcfTabComponent["theme"]>>;
 
 /**
- * Overrides of the library select for the repository selector of the Changes tab. Its dropdown
- * caps at 20rem (320 px) or what the window leaves, so it fits the narrow side panel instead of
- * growing to the viewport; only the rows scroll under the fixed filter field, and a long
- * repository name is cut with an ellipsis.
+ * Overrides of the library select for the repository selector of the Changes tab. The dropdown
+ * is a flex column capped at 20rem (320 px) or what the window leaves, so it fits the narrow
+ * side panel instead of growing to the viewport; the list is the only part that shrinks and
+ * scrolls, under the fixed filter field, and a long repository name is cut with an ellipsis.
+ * When the library overlay clamps the panel to the space under the trigger, the list shrinks
+ * instead of the whole panel scrolling, so the filter field stays in view.
  * ponytail: the slots repeat the library select strings because mergeTheme replaces a slot whole;
  * drop the copies when the override is no longer needed.
  */
 export const harnessGitRepositorySelectTheme = {
   dropdown:
-    "absolute left-0 z-40 w-max min-w-full max-w-[min(20rem,calc(100vw-1rem))] bg-white rounded-lg shadow-lg border border-gray-200 top-full dark:bg-gray-900 dark:border-gray-700 forced-colors:border-[CanvasText]",
-  list: "flex max-h-[min(20rem,calc(100dvh-8rem))] flex-col overflow-y-auto py-1",
+    "absolute left-0 z-40 flex w-max min-w-full max-w-[min(20rem,calc(100vw-1rem))] max-h-[min(20rem,calc(100dvh-8rem))] flex-col bg-white rounded-lg shadow-lg border border-gray-200 top-full dark:bg-gray-900 dark:border-gray-700 forced-colors:border-[CanvasText]",
+  list: "flex min-h-0 flex-1 flex-col overflow-y-auto py-1",
   option:
     "min-h-(--dcf-control-height) w-full cursor-pointer px-3 py-2 text-sm hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors flex items-center justify-between [&>span]:min-w-0 [&>span]:truncate",
 } as const;
