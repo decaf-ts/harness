@@ -73,13 +73,13 @@ describe("DcfHarnessGitChangesComponent", () => {
   });
 
   const REPOSITORIES = [
-    "/w/with-ai",
-    "/w/web-page",
-    "/w/weaver",
-    "/w/utils",
-    "/w/for-typeorm",
-    "/w/for-react-native",
-    "/w/alpha",
+    "/w/repo-alpha",
+    "/w/repo-beta",
+    "/w/repo-gamma",
+    "/w/repo-delta",
+    "/w/group-epsilon",
+    "/w/group-zeta",
+    "/w/eta",
     "/w/an-extraordinarily-long-repository-name-that-is-cut",
   ];
   const openRepositories = async (): Promise<{
@@ -123,8 +123,14 @@ describe("DcfHarnessGitChangesComponent", () => {
     expect(field.compareDocumentPosition(listbox) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const dropdown = listbox.parentElement!;
     expect(dropdown.className).toContain("max-w-[min(20rem,calc(100vw-1rem))]");
-    expect(listbox.className).toContain("max-h-[min(20rem,calc(100dvh-8rem))]");
-    expect(listbox.className).toContain("overflow-y-auto");
+    expect(dropdown.classList.contains("flex")).toBe(true);
+    expect(dropdown.classList.contains("flex-col")).toBe(true);
+    expect(dropdown.classList.contains("max-h-[min(20rem,calc(100dvh-8rem))]")).toBe(true);
+    expect(field.parentElement!.nextElementSibling).toBe(listbox);
+    expect(listbox.classList.contains("min-h-0")).toBe(true);
+    expect(listbox.classList.contains("flex-1")).toBe(true);
+    expect(listbox.classList.contains("overflow-y-auto")).toBe(true);
+    expect(Array.from(listbox.classList).some((name) => name.startsWith("max-h-"))).toBe(false);
     const options = rows();
     expect(options).toHaveLength(REPOSITORIES.length);
     expect(options[0].className).toContain("[&>span]:truncate");
@@ -142,21 +148,21 @@ describe("DcfHarnessGitChangesComponent", () => {
       field.dispatchEvent(new Event("input"));
       await settle();
     };
-    await type("WEAV");
-    expect(rows().map((row) => row.textContent?.trim())).toEqual(["weaver"]);
-    await type("FOR");
-    expect(rows().map((row) => row.textContent?.trim())).toEqual(["for-typeorm", "for-react-native"]);
+    await type("GAMM");
+    expect(rows().map((row) => row.textContent?.trim())).toEqual(["repo-gamma"]);
+    await type("GROUP");
+    expect(rows().map((row) => row.textContent?.trim())).toEqual(["group-epsilon", "group-zeta"]);
     await type("does-not-exist");
     expect(rows()).toEqual([]);
     expect(select.querySelector('[role="status"]')?.textContent).toContain("component.select.no_results");
-    await type("weaver");
+    await type("gamma");
     rows()[0].click();
     await settle();
     const chosen = one("git-repository");
     await until(() => expect(one("git-repository").querySelector('[role="listbox"]')).toBeNull());
-    expect(chosen.querySelector('[role="combobox"]')?.textContent).toContain("weaver");
+    expect(chosen.querySelector('[role="combobox"]')?.textContent).toContain("repo-gamma");
     expect(document.activeElement).toBe(chosen.querySelector('[role="combobox"]'));
-    await until(() => expect(transport.status).toHaveBeenLastCalledWith("w1", { repo: "/w/weaver", worktree: "/w" }));
+    await until(() => expect(transport.status).toHaveBeenLastCalledWith("w1", { repo: "/w/repo-gamma", worktree: "/w" }));
   });
 
   it("moves through the repositories, picks with the keyboard, and Escape gives the focus back", async () => {
@@ -169,15 +175,15 @@ describe("DcfHarnessGitChangesComponent", () => {
     await settle();
     const chosen = one("git-repository");
     await until(() => expect(one("git-repository").querySelector('[role="listbox"]')).toBeNull());
-    expect(chosen.querySelector('[role="combobox"]')?.textContent).toContain("web-page");
+    expect(chosen.querySelector('[role="combobox"]')?.textContent).toContain("repo-beta");
     expect(document.activeElement).toBe(chosen.querySelector('[role="combobox"]'));
-    await until(() => expect(transport.status).toHaveBeenLastCalledWith("w1", { repo: "/w/web-page", worktree: "/w" }));
+    await until(() => expect(transport.status).toHaveBeenLastCalledWith("w1", { repo: "/w/repo-beta", worktree: "/w" }));
     chosen.querySelector<HTMLElement>('[role="combobox"]')!.click();
     await settle();
     await until(() => expect(one("git-repository").querySelector('[role="listbox"]')).toBeTruthy());
     const again = one("git-repository").querySelector<HTMLInputElement>("input")!;
     await until(() => expect(document.activeElement).toBe(again));
-    again.value = "for";
+    again.value = "group";
     again.dispatchEvent(new Event("input"));
     await settle();
     expect(one("git-repository").querySelectorAll('[role="option"]')).toHaveLength(2);
@@ -185,7 +191,7 @@ describe("DcfHarnessGitChangesComponent", () => {
     await settle();
     await until(() => expect(one("git-repository").querySelector('[role="listbox"]')).toBeNull());
     expect(document.activeElement).toBe(one("git-repository").querySelector('[role="combobox"]'));
-    expect(transport.status).not.toHaveBeenCalledWith("w1", { repo: "/w/for-typeorm", worktree: "/w" });
+    expect(transport.status).not.toHaveBeenCalledWith("w1", { repo: "/w/group-epsilon", worktree: "/w" });
   });
 
   it("C27 the git lens draws status in bands and folders", async () => {
