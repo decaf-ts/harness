@@ -6320,6 +6320,11 @@
         "default": "undefined",
         "required": false
       },
+      "placement": {
+        "type": "HarnessMenuPlacement",
+        "default": "\"bottom\"",
+        "required": false
+      },
       "point": {
         "type": "IHarnessMenuPoint | null",
         "default": "null",

@@ -36,6 +36,7 @@ const items: IHarnessMenuItem[] = [
 | `labelParams` | values of the translation of `label` |
 | `point` | opens at a point (right click) |
 | `anchor` | else opens under this trigger |
+| `placement` | preferred side of the first box: `"bottom"` (default) or `"top"`; the library dropdown flips it when there is no room, and a `point` or `beside` ignores it |
 | `beside` | the first box opens beside `anchor` (right, else left, else over it), for a row of another panel; a press outside it and the anchor closes it; it takes no focus, the caller moves it for the keys |
 | `searchable` | field on top that filters the rows: a combobox and a list |
 | `uid` | id of the first box, for the `aria-controls` of the trigger |
@@ -50,8 +51,9 @@ Shift+F10 or the ContextMenu key (`null` for any other key).
 ## Behaviour
 
 - The first box is capped at 20rem (320 px) and never grows past the space the window leaves; when the layout
-  clamps it, it scrolls its own content.
-- A searchable menu puts a field on top of a listbox: the box is a flex column, only the list shrinks and
+  clamps it, it scrolls its own content. `placement="top"` asks the first box to open above the trigger; the
+  library dropdown flips it below when there is no room above and more below. `point` and `beside` ignore it.
+- A searchable menu puts a field on top of a listbox with a magnifier at its start: the box is a flex column, only the list shrinks and
   scrolls, and the field stays in view on top also when the overlay clamps the box in a short window. The field
   takes the focus on opening and filters the rows without regard to case (on the translated label); an empty
   result shows `harness.menu.empty` with `role="status"`. The checked row starts as the pointed row and is
@@ -149,6 +151,7 @@ translated `label` that names the menu and, for an icon-only trigger, an accessi
 | `locale` | `string` | `""` | no |
 | `open` | `boolean` | `false` | no |
 | `panelTestId` | `string \| undefined` | `undefined` | no |
+| `placement` | `HarnessMenuPlacement` | `"bottom"` | no |
 | `point` | `IHarnessMenuPoint \| null` | `null` | no |
 | `refreshing` | `boolean` | `false` | no |
 | `searchable` | `boolean` | `false` | no |

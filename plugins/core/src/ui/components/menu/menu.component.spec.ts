@@ -207,6 +207,49 @@ describe('DcfHarnessMenuComponent', () => {
     expect(harnessMenuTheme.search.split(/\s+/).filter(Boolean)).toContain('shrink-0');
   });
 
+  it('opens under the trigger by default, above with placement top, and a point ignores it', async () => {
+    const anchor = document.body.appendChild(document.createElement('div'));
+    try {
+      await create({ point: null, anchor });
+      const box = (): HTMLElement => fixture.nativeElement.querySelector('ngx-decaf-dropdown [role="menu"]');
+      expect(box().classList.contains('top-full')).toBe(true);
+      expect(box().classList.contains('bottom-full')).toBe(false);
+      fixture.componentRef.setInput('placement', 'top');
+      await settle();
+      expect(box().classList.contains('bottom-full')).toBe(true);
+      expect(box().classList.contains('mb-1')).toBe(true);
+      expect(box().classList.contains('top-full')).toBe(false);
+      fixture.componentRef.setInput('point', { x: 10, y: 10 });
+      await settle();
+      expect(box().classList.contains('top-full')).toBe(true);
+      expect(box().classList.contains('bottom-full')).toBe(false);
+    } finally {
+      anchor.remove();
+    }
+  });
+
+  it('ignores placement beside an anchor', async () => {
+    const anchor = document.body.appendChild(document.createElement('div'));
+    try {
+      await create({ point: null, anchor, beside: true, placement: 'top' });
+      const box: HTMLElement = fixture.nativeElement.querySelector('[data-testid="harness-menu"]');
+      expect(box.classList.contains('bottom-full')).toBe(false);
+      expect(box.classList.contains('top-full')).toBe(false);
+    } finally {
+      anchor.remove();
+    }
+  });
+
+  it('draws the magnifier in the search field', async () => {
+    await create({ searchable: true });
+    const field: HTMLInputElement = fixture.nativeElement.querySelector('[data-testid="harness-menu-search"]');
+    const glyph = field.parentElement?.querySelector('span[aria-hidden="true"]');
+    expect(glyph).not.toBeNull();
+    for (const token of harnessMenuTheme.searchGlyph.split(/\s+/).filter(Boolean)) {
+      expect(glyph!.classList.contains(token), token).toBe(true);
+    }
+  });
+
   it('opens at a point from a right click or from the keyboard', () => {
     expect(harnessMenuPoint(new MouseEvent('contextmenu', { clientX: 3, clientY: 4 }))).toEqual({ x: 3, y: 4 });
     expect(harnessMenuPoint(new KeyboardEvent('keydown', { key: 'a' }))).toBeNull();

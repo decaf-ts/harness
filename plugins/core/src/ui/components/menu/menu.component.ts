@@ -37,6 +37,7 @@ import {
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import {
   harnessMenuTheme,
+  type HarnessMenuPlacement,
   type IHarnessMenuItem,
   type IHarnessMenuPoint,
   type IHarnessMenuTheme,
@@ -98,6 +99,11 @@ export class DcfHarnessMenuComponent implements IDecafComponent {
   readonly point = input<IHarnessMenuPoint | null>(null);
   /** Opens under this trigger when there is no `point`. */
   readonly anchor = input<HTMLElement | null>(null);
+  /**
+   * Preferred side of the first box: `"top"` opens above the trigger, and the library dropdown
+   * flips it below when there is no room. Ignored with `point` and `beside`.
+   */
+  readonly placement = input<HarnessMenuPlacement>("bottom");
   /**
    * The first box opens beside `anchor`, as the box of a row with `children` does, for a row of another
    * panel. It takes no focus when it opens (the pointer may open it): the caller moves it for the keys.
@@ -164,6 +170,11 @@ export class DcfHarnessMenuComponent implements IDecafComponent {
       },
     ];
   });
+
+  /** Classes of the first box: the side asked for, or under the trigger when opened at a point. */
+  protected readonly panelClass = computed(() =>
+    this.placement() === "top" && !this.point() ? this.resolvedTheme().panelTop : this.resolvedTheme().panel
+  );
 
   /** Where a `fixed` element at zero lands on this page: the origin of its containing block. */
   private fixedOrigin(): { x: number; y: number } {
