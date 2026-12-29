@@ -342,28 +342,50 @@ test.describe("microphone orb page", () => {
   });
 
   test("one tap is one recording", async ({ page }) => {
+    const count = (name: "__micCalls" | "__micTracks") =>
+      page.evaluate((key) => (window as unknown as Record<string, unknown[]>)[key].length, name);
+    const openTracks = () =>
+      page.evaluate(
+        () =>
+          (window as unknown as { __micTracks: { stopped: number }[] }).__micTracks.filter(
+            (track) => track.stopped === 0
+          ).length
+      );
     await page.clock.install();
     await page.evaluate(() => { (window as unknown as { __devices: unknown }).__devices = []; });
-    for (let i = 0; i < 10; i++) {
-      await tap(page, "press");
-      await tap(page, "release");
-    }
+    api.transcription = { status: 200, body: { text: "", engine: "native", device: null } };
+
+    // First press and release: exactly one recording opens and one track stays open.
+    await tap(page, "press");
+    await tap(page, "release");
     await page.clock.fastForward(50);
-    const calls = await page.evaluate(() => (window as unknown as { __micCalls: unknown[] }).__micCalls.length);
-    expect(calls).toBeLessThanOrEqual(1);
-    expect(["recording", "starting", "idle", "transcribing", "notice"]).toContain(await phase(page));
-    // A second press when one recording is open ends it and sends one recording.
-    await expect.poll(() => phase(page), { timeout: 3000 }).not.toBe("starting");
-    if ((await phase(page)) === "recording") {
-      api.transcription = { status: 200, body: { text: "", engine: "native", device: null } };
-      await tap(page, "press");
-      await page.clock.fastForward(50);
-      await expect.poll(() => phase(page), { timeout: 3000 }).not.toBe("recording");
-      expect(api.bodies.length).toBeLessThanOrEqual(1);
-    }
-    // At no point does a second recording open.
-    const active = await page.evaluate(() => (window as unknown as { __micTracks: { stopped: number }[] }).__micTracks.filter((track) => track.stopped === 0).length);
-    expect(active).toBeLessThanOrEqual(1);
+    await expect.poll(() => phase(page), { timeout: 3000 }).toBe("recording");
+    expect(await count("__micCalls")).toBe(1);
+    expect(await openTracks()).toBe(1);
+
+    // Second press ends that one recording and sends one transcription.
+    await tap(page, "press");
+    await tap(page, "release");
+    await page.clock.fastForward(50);
+    await expect.poll(() => api.bodies.length, { timeout: 3000 }).toBe(1);
+    await expect.poll(() => phase(page), { timeout: 3000 }).not.toBe("recording");
+    expect(await openTracks()).toBe(0);
+
+    // Ten quick taps never open two recordings: one new recording and one open track.
+    await page.clock.fastForward(2400);
+    await expect.poll(() => phase(page), { timeout: 3000 }).toBe("idle");
+    await page.evaluate(() => {
+      const emit = (window as unknown as { __emitKey(action: string): void }).__emitKey;
+      for (let i = 0; i < 10; i++) {
+        emit("press");
+        emit("release");
+      }
+    });
+    await page.clock.fastForward(50);
+    await expect.poll(() => phase(page), { timeout: 3000 }).toBe("recording");
+    expect(await count("__micCalls")).toBe(2);
+    expect(await openTracks()).toBe(1);
+    expect(api.bodies).toHaveLength(1);
   });
 
   test("hold records while the key is down", async ({ page }) => {
