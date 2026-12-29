@@ -987,13 +987,22 @@ export class GitTaskDeliveryService extends Service implements TaskDelivery {
     worktree: TaskWorktree,
     ...args: MaybeContextualArg<any>
   ): Promise<boolean> {
-    await this.logCtx(args, "merged", true);
-    const result = await this._gitRunner.run(
-      isAncestorArgv(worktree.branch, worktree.base),
-      worktree.path,
-      { read: true }
-    );
-    return result.exitCode === 0;
+    const { log } = (await this.logCtx(args, "merged", true)).for(this.merged);
+    try {
+      const result = await this._gitRunner.run(
+        isAncestorArgv(worktree.branch, worktree.base),
+        worktree.path,
+        { read: true }
+      );
+      return result.exitCode === 0;
+    } catch (error: unknown) {
+      log?.warn(
+        `merged: git could not be read in ${worktree.path}: ${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
+      return false;
+    }
   }
 
   /**

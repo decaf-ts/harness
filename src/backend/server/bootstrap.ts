@@ -2610,7 +2610,13 @@ export async function bootstrapHarnessServer(
     };
     const first = await owns();
     if (recoveryStopped) return;
-    if (first.known && !first.owned) {
+    if (!first.known) {
+      log.warn(
+        "The data root owner could not be asked: the task flow does not recover after this start"
+      );
+      return;
+    }
+    if (!first.owned) {
       await new Promise<void>((resolve) => {
         recoveryTimer = setTimeout(() => {
           recoveryTimer = undefined;

@@ -2294,10 +2294,14 @@ export class TaskFlowService extends Service {
    * @description Store the collaborators and listen to the end of every run
    * @summary Besides the end of a run, with a bus it listens to `session/event`
    * (the `user/message` of a wake and the message of a person that lets a
-   * blocked main task go on), to `session/live` (the wake of a lead when its
-   * turn ends) and to `workspace/session-deleted` (the open tasks of a deleted
-   * conversation and the ones below are cancelled without a notice). Every
-   * listener runs as the program, outside any device request.
+   * blocked main task go on; and the activity of a watched run, re-arming its
+   * stall timer on any event of the conversation, on a different count of
+   * `partialText` pieces, on `tool/call`/`tool/result` and `ai/routing-fallback`,
+   * and clearing the reserve and tools of a call at `turn/start`), to
+   * `session/live` (the wake of a lead when its turn ends, and a lead turn
+   * watched at `turn/start`) and to `workspace/session-deleted` (the open tasks
+   * of a deleted conversation and the ones below are cancelled without a
+   * notice). Every listener runs as the program, outside any device request.
    * @param {TaskFlowDependencies} deps - task store, runs, profiles (with `list`), session log, teams and permissions (when wired), agent loop and bus (when wired).
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @returns {function(): void} stops listening to the ends of runs, the session events and the bus.
@@ -7290,7 +7294,13 @@ export class TaskFlowService extends Service {
     }
     await this.assertNoOpenQuestion(taskId, ...args);
     const row = await this.deps.tasks.say(
-      { taskId, kind: "message", author: "person", text: order.text },
+      {
+        taskId,
+        kind: "message",
+        author: "person",
+        text: order.text,
+        facts: { roundsReset: true },
+      },
       ...args
     );
     await this.deps.tasks.settle(taskId, { rounds: 0, attempts: 0 }, ...args);
@@ -7335,6 +7345,7 @@ export class TaskFlowService extends Service {
         kind: "status",
         author: order.by,
         text: "The person asked for another review",
+        facts: { roundsReset: true },
       },
       ...args
     );
@@ -7709,25 +7720,45 @@ export class TaskFlowService extends Service {
       );
       throw new TaskTransitionError(text);
     }
+    return this.afterMerge(task, order, result.commit, undefined, ...args);
+  }
+
+  /**
+   * Closes the folder of a merged task and finishes the approval. The merge row
+   * names the commit when it is known, and the folder is kept with a warning
+   * when it still holds work.
+   * @private
+   */
+  private async afterMerge(
+    task: TaskView,
+    order: TaskOrder,
+    commit: string | undefined,
+    rowId: string | undefined,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView> {
+    const delivery = this.delivery;
+    const worktree = task.worktree!;
+    const into = worktree.base;
     const before = await this.deps.tasks.get(task.id, ...args);
-    if (before.finished) {
+    if (before.finished && commit !== undefined) {
       await this.deps.tasks.settle(
         task.id,
-        { finished: { ...before.finished, commit: result.commit } },
+        { finished: { ...before.finished, commit } },
         ...args
       );
     }
     await this.deps.tasks.say(
       {
+        ...(rowId ? { id: rowId } : {}),
         taskId: task.id,
         kind: "merge",
         author: "program",
-        text: `Merged into ${into}: ${result.commit}`,
-        facts: { commit: result.commit },
+        text: commit ? `Merged into ${into}: ${commit}` : `Merged into ${into}`,
+        facts: commit ? { commit } : {},
       },
       ...args
     );
-    const closed = await delivery.close(
+    const closed = await delivery!.close(
       worktree,
       task.workspaceId ?? worktree.workspaceId
     );
@@ -8539,10 +8570,59 @@ export class TaskFlowService extends Service {
       }
       if (mergeIndex > lastReport) {
         const row = thread[mergeIndex];
-        const merged =
-          this.delivery && task.worktree
-            ? await this.delivery.merged(task.worktree)
-            : false;
+        const delivery = this.delivery;
+        const worktree = task.worktree;
+        let mergeRowAfter = false;
+        for (let index = mergeIndex + 1; index < thread.length; index += 1) {
+          if (thread[index].kind === "merge") {
+            mergeRowAfter = true;
+            break;
+          }
+        }
+        let merged = false;
+        if (delivery && worktree) {
+          let folderGone: boolean;
+          try {
+            folderGone = !(await delivery.present(worktree));
+          } catch {
+            folderGone = true;
+          }
+          if (folderGone) {
+            if (!mergeRowAfter) {
+              try {
+                await this.deps.tasks.settle(
+                  task.id,
+                  {
+                    waiting: {
+                      on: "person",
+                      who: "person",
+                      why: "The folder of this task is gone: check whether its branch was merged",
+                    },
+                  },
+                  ...args
+                );
+              } catch (error: unknown) {
+                if (!(error instanceof TaskTransitionError)) throw error;
+              }
+              return;
+            }
+            merged = true;
+          } else {
+            try {
+              merged = await delivery.merged(worktree);
+            } catch (error: unknown) {
+              const { log } = (await this.logCtx(args, "recoverTask", true)).for(
+                this.recoverTask
+              );
+              log?.warn(
+                `merged could not be read for task ${task.id}: ${
+                  error instanceof Error ? error.message : String(error)
+                }`
+              );
+              merged = false;
+            }
+          }
+        }
         if (merged) {
           await this.finishMerged(task, row, ...args);
           return;
@@ -8632,10 +8712,25 @@ export class TaskFlowService extends Service {
           return;
         }
         if (verdict === "changes") {
-          const changes = thread.filter(
-            (entry) =>
-              entry.kind === "verdict" && entry.facts?.verdict === "changes"
-          ).length;
+          let resetIndex = -1;
+          for (let index = thread.length - 1; index >= 0; index -= 1) {
+            const entry = thread[index];
+            if (
+              entry.facts?.roundsReset === true ||
+              (entry.kind === "status" &&
+                entry.text === "The person asked for another review")
+            ) {
+              resetIndex = index;
+              break;
+            }
+          }
+          const changes = thread
+            .slice(resetIndex + 1)
+            .filter(
+              (entry) =>
+                entry.kind === "verdict" &&
+                entry.facts?.verdict === "changes"
+            ).length;
           const conversation = task.sessionId ?? review.runId;
           const history = await this.historyOf(conversation, ...args);
           const told = history.some(
@@ -8749,8 +8844,26 @@ export class TaskFlowService extends Service {
         reportText = report?.text ?? "";
       }
       if (reportFound) {
+        if (task.status === "in_review") {
+          try {
+            await this.deps.tasks.transition(
+              task.id,
+              "in_progress",
+              ...args
+            );
+          } catch (error: unknown) {
+            if (!(error instanceof TaskTransitionError)) throw error;
+          }
+        }
         await this.finished(task, reportText ?? "", {}, ...args);
         return;
+      }
+      if (task.status === "in_progress") {
+        try {
+          await this.deps.tasks.transition(task.id, "todo", ...args);
+        } catch (error: unknown) {
+          if (!(error instanceof TaskTransitionError)) throw error;
+        }
       }
       await this.startNow(task.id, { by: "program" }, ...args);
       return;
@@ -8953,7 +9066,10 @@ export class TaskFlowService extends Service {
         Boolean(entry.runId) &&
         this.mainRootOf(all, entry).id === root.id
     );
-    if (!targetTask) return;
+    if (!targetTask) {
+      await redirect();
+      return;
+    }
     if (await this.runActive(targetTask, ...args)) return;
     const targetSession = targetTask.sessionId ?? targetTask.runId;
     const history = targetSession
@@ -8993,31 +9109,13 @@ export class TaskFlowService extends Service {
     const worktree = task.worktree;
     if (!delivery || !worktree) return;
     const by = typeof mergeRow.facts?.by === "string" ? mergeRow.facts.by : "program";
-    await this.deps.tasks.say(
-      {
-        id: `merge-${worktree.branch}`,
-        taskId: task.id,
-        kind: "merge",
-        author: "program",
-        text: `Merged into ${worktree.base}`,
-        facts: {},
-      },
+    await this.afterMerge(
+      task,
+      { by } as TaskOrder,
+      undefined,
+      `merge-${worktree.branch}`,
       ...args
     );
-    const closed = await delivery.close(
-      worktree,
-      task.workspaceId ?? worktree.workspaceId
-    );
-    if (!closed.removed) {
-      await this.warningRow(
-        task.id,
-        `The folder of this task is kept at ${worktree.path}: ${
-          closed.warning ?? "it holds work that is not committed"
-        }`,
-        ...args
-      );
-    }
-    await this.finishApproval(task, { by }, ...args);
     await this.next(...args);
   }
 

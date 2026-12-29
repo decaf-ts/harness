@@ -1,5 +1,5 @@
 import "reflect-metadata";
-import { existsSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
 import {
   mkdir,
   readFile,
@@ -582,6 +582,14 @@ describe("GitTaskDeliveryService over a real temporary repository", () => {
     });
     expect(result.ok).toBe(true);
     expect(await delivery.merged(worktree)).toBe(true);
+  });
+
+  it("merged answers false when the folder is gone", async () => {
+    const { workspaceId } = await repo();
+    const worktree = await openTask(workspaceId, "merged-gone-1");
+    await writeAndCommit(worktree.path, { "gone.txt": "one\n" });
+    rmSync(worktree.path, { recursive: true, force: true });
+    expect(await delivery.merged(worktree)).toBe(false);
   });
 
 });

@@ -11,13 +11,13 @@ import { join } from "node:path";
 import type { LlmRequest } from "../../../../src/backend/core/llm/LlmService";
 import type { LlmOfflineResponse } from "../../../../src/backend/core/llm/LlmService";
 import { waitFor, removeDir } from "../../unit/core/tools/support";
-import { request, serverUrl } from "./server-support";
+import { request, resetHarnessProcessState, serverUrl } from "./server-support";
 import {
   bootGitServer,
   createWorkspace,
   gitCommand,
 } from "./git-server-support";
-import { libService } from "./terminal-server-support";
+import { libService, bootHarnessFromLib } from "./terminal-server-support";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.setConfig({ testTimeout: 180_000, hookTimeout: 180_000 });
@@ -48,6 +48,264 @@ function textContent(content: unknown): string {
 function hasToolResult(messages: LlmRequest["messages"]): boolean {
   return (messages ?? []).some((message) => message.role === "tool");
 }
+
+describe("a team task across a server restart on the real server", () => {
+  function userText(payload: LlmRequest): string {
+    return [...(payload.messages ?? [])]
+      .reverse()
+      .filter((message) => message.role === "user")
+      .map((message) => textContent(message.content))
+      .join("\n");
+  }
+
+  it("the server is closed while an agent works and opened again: the task ends, with one run and one wake", async () => {
+    mkdirSync(rootDir, { recursive: true });
+    mkdirSync(harnessHome, { recursive: true });
+    process.env.HARNESS__AUTH__TOKEN = TOKEN;
+    process.env.HARNESS__HOME = harnessHome;
+    process.env.HARNESS__LLM__PROVIDER = "mock";
+    process.env.HARNESS__GUARD = "auto";
+    process.env.HARNESS__SANDBOX__MODE = "workspace-write";
+    process.env.HARNESS__TOOLS__WORKSPACE_ROOT = rootDir;
+    const dataRoot = join(rootDir, "restart-data");
+    const workspaceDir = join(rootDir, "restart-workspace");
+    mkdirSync(workspaceDir, { recursive: true });
+    const headers: Record<string, string> = {
+      authorization: `Bearer ${TOKEN}`,
+      "content-type": "application/json",
+    };
+    const boot = () =>
+      bootHarnessFromLib({
+        persistence: {
+          adapter: "fs",
+          alias: "orchestration-restart",
+          root: dataRoot,
+        } as never,
+        port: 0,
+        host: "127.0.0.1",
+        profile: "base",
+        patchPath: false,
+        pluginRoots: [join(process.cwd(), "node_modules")],
+        enabledPlugins: ["@decaf-ts/harness-git"],
+      });
+    let phase: "working" | "after" = "working";
+    let sawWorkerRequest = false;
+    let selector: any;
+    let registeredBus: unknown;
+    let stopRequest: (() => void) | undefined;
+    const handler = (payload: LlmRequest): void => {
+      if (phase === "working") {
+        sawWorkerRequest = true;
+        selector.providerService.enqueue({
+          text: "Working...",
+          delayMs: 600_000,
+        });
+        return;
+      }
+      if (userText(payload).includes("The server stopped while you worked")) {
+        selector.providerService.enqueue({
+          text: "Done.\nSTATUS: DONE",
+          finishReason: "stop",
+        });
+        return;
+      }
+      selector.providerService.enqueue({ text: "Noted.", finishReason: "stop" });
+    };
+    const attachRequestHandler = async (): Promise<void> => {
+      selector = await libService<any>("harness-llm");
+      await selector.ensureReady();
+      const bus = await libService<any>("harness-event-bus");
+      if (bus === registeredBus) return;
+      registeredBus = bus;
+      stopRequest = bus.register("agent/request", "serial", handler);
+    };
+    let first: Awaited<ReturnType<typeof bootHarnessFromLib>> | undefined;
+    let second: Awaited<ReturnType<typeof bootHarnessFromLib>> | undefined;
+    try {
+      resetHarnessProcessState();
+      first = await boot();
+      const base = serverUrl(first);
+      await attachRequestHandler();
+      const created = await request<Record<string, any>>(`${base}/workspaces`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ path: workspaceDir, title: "Restart workspace" }),
+      });
+      expect(created.status, created.text).toBe(201);
+      const workspaceId =
+        created.body.workspace?.workspaceId ??
+        created.body.workspaceId ??
+        created.body.workspace?.id;
+      const profiles = await libService<any>("harness-agent-profiles");
+      const hierarchies = await libService<any>("harness-agent-hierarchies");
+      const lead = await profiles.create({
+        name: "Restart Lead",
+        description: "Leads the team",
+        persona: "LEAD_PERSONA",
+        provider: "mock",
+        model: "mock-model",
+        tools: [],
+      });
+      const worker = await profiles.create({
+        name: "Restart Worker",
+        description: "Does the work",
+        persona: "WORKER_PERSONA",
+        provider: "mock",
+        model: "mock-model",
+        tools: [],
+      });
+      const team = await hierarchies.create({
+        name: "Restart team",
+        rootAgentId: lead.id,
+        nodes: [{ agentProfileId: worker.id, parentAgentProfileId: lead.id }],
+      });
+      const opened = await request<Record<string, any>>(
+        `${base}/orchestrations`,
+        {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            workspaceId,
+            teamId: team.id,
+            title: "Restart chat",
+          }),
+        }
+      );
+      expect(opened.status, opened.text).toBe(201);
+      const sessionId = opened.body.sessionId as string;
+      const tasks = await libService<any>("harness-tasks");
+      const flow = await libService<any>("harness-task-flow");
+      const main = await tasks.create({
+        title: "Main work",
+        kind: "work",
+        agentProfileId: lead.id,
+        workspaceId,
+        status: "in_progress",
+      });
+      await tasks.settle(main.id, { teamId: team.id, sessionId });
+      const sub = await tasks.create({
+        title: "Worker task",
+        description: "Work slowly",
+        kind: "work",
+        agentProfileId: worker.id,
+        parentId: main.id,
+        workspaceId,
+        status: "todo",
+      });
+      await tasks.settle(sub.id, {
+        teamId: team.id,
+        sessionId: null,
+        requesterSessionId: sessionId,
+      });
+      await flow.start(sub.id, { by: "person" });
+      const started = await waitFor(
+        async () => tasks.get(sub.id),
+        (task) => Boolean(task.runId && task.sessionId),
+        30_000,
+        50
+      );
+      const workerSession = started.sessionId as string;
+      await waitFor(() => sawWorkerRequest, (seen) => seen, 30_000, 20);
+      const sessions = await libService<any>("harness-sessions");
+      const before = (await sessions.history(workerSession)) as Array<
+        Record<string, any>
+      >;
+      expect(before.some((event) => event.type === "turn/start")).toBe(true);
+
+      await first.close();
+      first = undefined;
+
+      phase = "after";
+      second = await boot();
+      await attachRequestHandler();
+      const secondBase = serverUrl(second);
+      const done = await waitFor(
+        async () => {
+          const response = await request<Record<string, any>>(
+            `${secondBase}/tasks/${sub.id}`,
+            { headers: { authorization: `Bearer ${TOKEN}` } }
+          );
+          return {
+            status: response.status,
+            task: response.body.task ?? response.body,
+          };
+        },
+        (result) => result.status === 200 && result.task?.status === "done",
+        60_000,
+        100
+      );
+      expect(done.task.status).toBe("done");
+      const history = await waitFor(
+        async () =>
+          (
+            await request<Array<Record<string, any>>>(
+              `${secondBase}/sessions/${encodeURIComponent(workerSession)}/events`,
+              { headers: { authorization: `Bearer ${TOKEN}` } }
+            )
+          ).body,
+        (events) =>
+          Array.isArray(events) &&
+          events.some(
+            (event) =>
+              event.type === "user/message" &&
+              String(event.payload?.id ?? "").startsWith("task-cut-")
+          ) &&
+          events.some(
+            (event) =>
+              event.type === "assistant/message" &&
+              textContent(event.payload?.message?.content).includes(
+                "STATUS: DONE"
+              )
+          ),
+        60_000,
+        100
+      );
+      expect(
+        history.filter((event) => event.type === "agentic/run-start")
+      ).toHaveLength(1);
+      expect(
+        history.filter((event) => event.type === "agentic/run-continue")
+      ).toHaveLength(1);
+      await waitFor(
+        async () =>
+          (
+            await request<Array<Record<string, any>>>(
+              `${secondBase}/sessions/${encodeURIComponent(sessionId)}/events`,
+              { headers: { authorization: `Bearer ${TOKEN}` } }
+            )
+          ).body,
+        (events) =>
+          Array.isArray(events) &&
+          events.some(
+            (event) =>
+              event.type === "user/message" &&
+              String(event.payload?.id ?? "").startsWith("task-wake-")
+          ),
+        60_000,
+        100
+      );
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      const leadAfter = (
+        await request<Array<Record<string, any>>>(
+          `${secondBase}/sessions/${encodeURIComponent(sessionId)}/events`,
+          { headers: { authorization: `Bearer ${TOKEN}` } }
+        )
+      ).body;
+      expect(
+        leadAfter.filter(
+          (event) =>
+            event.type === "user/message" &&
+            String(event.payload?.id ?? "").startsWith("task-wake-")
+        )
+      ).toHaveLength(1);
+    } finally {
+      stopRequest?.();
+      await first?.close().catch(() => undefined);
+      await second?.close().catch(() => undefined);
+      resetHarnessProcessState();
+    }
+  });
+});
 
 describe("the folders of the tasks of a team on the real server", () => {
   let server: Awaited<ReturnType<typeof bootGitServer>["server"]> | undefined;

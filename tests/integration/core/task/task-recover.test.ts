@@ -243,11 +243,12 @@ class FakeAgents {
 class FakeDelivery implements TaskDelivery {
   mergedCalls = 0;
   mergedValue = false;
+  presentValue = true;
   merges: Array<Record<string, any>> = [];
   closes: Array<Record<string, any>> = [];
 
   async present(): Promise<boolean> {
-    return true;
+    return this.presentValue;
   }
   async head(): Promise<string> {
     return "head-1";
@@ -315,8 +316,6 @@ describe("TaskFlowService recovery after a start (fakes)", () => {
   let agents: FakeAgents;
   let delivery: FakeDelivery;
   let flow: TaskFlowService;
-  let stop: () => void;
-  let disposeDelivery: () => void;
   let workspaceId: string;
   let leadId: string;
   let workerId: string;
@@ -391,26 +390,16 @@ describe("TaskFlowService recovery after a start (fakes)", () => {
       stallMinutes: 10,
     } as any);
     const disposeD = instance.useDelivery(delivery);
-    if (flow === instance) {
-      stop = dispose;
-      disposeDelivery = disposeD;
-    } else {
-      (instance as any).disposeForTest = () => {
-        disposeD();
-        dispose();
-      };
-    }
+    (instance as any).disposeForTest = () => {
+      disposeD();
+      dispose();
+    };
     return instance;
   }
 
   function restart(): TaskFlowService {
     (flow as any).disposeForTest?.();
-    const next = bootFlow();
-    (next as any).disposeForTest = () => {
-      disposeDelivery();
-      stop();
-    };
-    return next;
+    return bootFlow();
   }
 
   function addTeam(
@@ -442,8 +431,7 @@ describe("TaskFlowService recovery after a start (fakes)", () => {
 
   afterEach(async () => {
     try {
-      disposeDelivery?.();
-      stop?.();
+      (flow as any).disposeForTest?.();
     } catch {
       // already stopped by restart
     }
@@ -751,29 +739,117 @@ describe("TaskFlowService recovery after a start (fakes)", () => {
     expect((await unit.tasks.get(second.id)).status).toBe("done");
   });
 
-  it("does not finish a task with no change and no approval by a restart", async () => {
+  it("leaves a person's merge that did not happen for the person, and frees the holder", async () => {
+    const worktree = {
+      path: "/wt/refused",
+      branch: "wt/task-refused",
+      base: "main",
+      baseCommit: "base-1",
+      workspaceId: "wt-ws-1",
+    };
     const task = await createTask({
       title: "Ready",
       status: "in_review",
       agentProfileId: workerId,
-      kind: "work",
+      kind: "code",
       workspaceId,
+      worktrees: true,
     });
+    await unit.tasks.settle(task.id, { worktree, holder: "merge-1" });
     await unit.tasks.say({
       taskId: task.id,
       kind: "report",
       author: workerId,
       text: "Done.\nSTATUS: DONE",
     });
-    await unit.tasks.settle(task.id, {
-      waiting: { on: "person", who: "person", why: "Ready for approval" },
+    await new Promise((resolve) => setTimeout(resolve, 3));
+    await unit.tasks.say({
+      taskId: task.id,
+      kind: "status",
+      author: "program",
+      text: "Merging",
+      facts: { step: "merge", by: "person" },
     });
+    delivery.mergedValue = false;
     await flow.recover();
     const after = await unit.tasks.get(task.id);
-    expect(after.status).toBe("in_review");
-    expect(after.waiting?.why).toBe("Ready for approval");
-    expect(delivery.mergedCalls).toBe(0);
+    expect(delivery.mergedCalls).toBe(1);
     expect(delivery.merges).toHaveLength(0);
+    expect(after.status).toBe("in_review");
+    expect(after.holder).toBeUndefined();
+  });
+
+  it("finishes a merge whose folder is gone when the merge row was stored, and not when it was not", async () => {
+    const worktree = {
+      path: "/wt/gone",
+      branch: "wt/task-gone",
+      base: "main",
+      baseCommit: "base-1",
+      workspaceId: "wt-ws-1",
+    };
+    const task = await createTask({
+      title: "Gone",
+      status: "in_review",
+      agentProfileId: workerId,
+      kind: "code",
+      workspaceId,
+      worktrees: true,
+    });
+    await unit.tasks.settle(task.id, { worktree });
+    await unit.tasks.say({
+      taskId: task.id,
+      kind: "report",
+      author: workerId,
+      text: "Done.\nSTATUS: DONE",
+    });
+    await new Promise((resolve) => setTimeout(resolve, 3));
+    await unit.tasks.say({
+      taskId: task.id,
+      kind: "status",
+      author: "program",
+      text: "Merging",
+      facts: { step: "merge", by: "program" },
+    });
+    await new Promise((resolve) => setTimeout(resolve, 3));
+    await unit.tasks.say({
+      taskId: task.id,
+      kind: "merge",
+      author: "program",
+      text: "Merged into main",
+      facts: {},
+    });
+    delivery.presentValue = false;
+    await flow.recover();
+    expect(delivery.mergedCalls).toBe(0);
+    expect((await unit.tasks.get(task.id)).status).toBe("done");
+    expect(delivery.closes).toHaveLength(1);
+
+    const second = await createTask({
+      title: "Gone without merge",
+      status: "in_review",
+      agentProfileId: workerId,
+      kind: "code",
+      workspaceId,
+      worktrees: true,
+    });
+    await unit.tasks.settle(second.id, { worktree });
+    await unit.tasks.say({
+      taskId: second.id,
+      kind: "report",
+      author: workerId,
+      text: "Done.\nSTATUS: DONE",
+    });
+    await new Promise((resolve) => setTimeout(resolve, 3));
+    await unit.tasks.say({
+      taskId: second.id,
+      kind: "status",
+      author: "program",
+      text: "Merging",
+      facts: { step: "merge", by: "program" },
+    });
+    await flow.recover();
+    expect(delivery.mergedCalls).toBe(0);
+    expect((await unit.tasks.get(second.id)).status).toBe("in_review");
   });
 
   it("wakes an agent again for a question that never reached it", async () => {
@@ -1415,7 +1491,436 @@ describe("TaskFlowService recovery after a start (fakes)", () => {
     ).toBe(count);
   });
 
-  it("a second recover does nothing, and a task of a review cut counts no round", async () => {
+  it("redirects to the person a question whose agent has no task to answer it", async () => {
+    const teamId = "team-q3";
+    addTeam(teamId, { approveSubtasks: "reviewer" });
+    const lead = await leadSession(teamId);
+    const main = await createTask({
+      title: "Main",
+      status: "done",
+      kind: "work",
+      teamId,
+      agentProfileId: leadId,
+      sessionId: lead,
+      workspaceId,
+    });
+    const asker = await createTask({
+      title: "Asker",
+      status: "in_review",
+      kind: "work",
+      teamId,
+      agentProfileId: workerId,
+      parentId: main.id,
+      requesterSessionId: lead,
+      workspaceId,
+    });
+    await unit.tasks.say({
+      id: "q-3",
+      taskId: asker.id,
+      kind: "question",
+      author: workerId,
+      text: "Which color?",
+      question: { to: workerId, options: [{ label: "red" }] },
+    });
+    await unit.tasks.settle(asker.id, {
+      waiting: {
+        on: "agent",
+        who: workerId,
+        why: "Which color?",
+        messageId: "q-3",
+      },
+    });
+    await flow.recover();
+    const after = await unit.tasks.get(asker.id);
+    expect(after.waiting).toMatchObject({ on: "person", who: "person" });
+  });
+
+  it("leaves a task whose run belongs to no task alone", async () => {
+    const task = await createTask({
+      title: "Foreign run",
+      status: "in_progress",
+      kind: "work",
+      agentProfileId: workerId,
+      workspaceId,
+    });
+    await seedRun("run-foreign", undefined, {
+      status: "cancelled",
+      events: [
+        { type: "agentic/run-start", payload: {} },
+        { type: "turn/end", payload: { status: "cancelled" } },
+        { type: "agentic/cancel", payload: {} },
+      ],
+    });
+    await unit.tasks.settle(task.id, {
+      runId: "run-foreign",
+      sessionId: "run-foreign",
+      holder: "flow-old",
+    });
+    await flow.recover();
+    const after = await unit.tasks.get(task.id);
+    expect(after.status).toBe("in_progress");
+    expect(after.runId).toBe("run-foreign");
+    expect(runs.calls).toHaveLength(0);
+  });
+
+  it("runs another review at once after a failed verdict, and waits for the person after three", async () => {
+    const teamId = "team-failed";
+    addTeam(teamId, { reviewRounds: 2 });
+    const lead = await leadSession(teamId);
+    const main = await createTask({
+      title: "Main",
+      status: "done",
+      kind: "work",
+      teamId,
+      agentProfileId: leadId,
+      sessionId: lead,
+      workspaceId,
+    });
+    const task = await createTask({
+      title: "Review failed",
+      status: "in_review",
+      kind: "work",
+      teamId,
+      agentProfileId: workerId,
+      parentId: main.id,
+      requesterSessionId: lead,
+      workspaceId,
+    });
+    await seedRun("run-work-f", task.id, {
+      status: "cancelled",
+      events: [
+        { type: "agentic/run-start", payload: { taskId: task.id } },
+        { type: "turn/end", payload: { status: "cancelled" } },
+        { type: "agentic/cancel", payload: {} },
+      ],
+    });
+    await seedRun("run-review-f", task.id, {
+      role: "review",
+      status: "done",
+      turn: 1,
+      agentId: reviewerId,
+      events: [
+        { type: "agentic/run-start", payload: { taskId: task.id, role: "review" } },
+      ],
+    });
+    await unit.tasks.settle(task.id, {
+      runId: "run-work-f",
+      sessionId: "run-work-f",
+      holder: "run-review-f",
+      rounds: 1,
+      waiting: { on: "reviewer", who: reviewerId, why: "Review, round 1" },
+    });
+    await unit.tasks.say({
+      id: "verdict-run-review-f-1",
+      taskId: task.id,
+      kind: "verdict",
+      author: reviewerId,
+      text: "",
+      facts: { verdict: "failed", round: 1 },
+    });
+    const before = runs.starts().length;
+    await flow.recover();
+    expect(runs.starts().length).toBe(before + 1);
+    expect(runs.starts().at(-1)!.request?.role).toBe("review");
+
+    const three = await createTask({
+      title: "Review failed thrice",
+      status: "in_review",
+      kind: "work",
+      teamId,
+      agentProfileId: workerId,
+      parentId: main.id,
+      requesterSessionId: lead,
+      workspaceId,
+    });
+    await seedRun("run-work-g", three.id, {
+      status: "cancelled",
+      events: [
+        { type: "agentic/run-start", payload: { taskId: three.id } },
+        { type: "turn/end", payload: { status: "cancelled" } },
+        { type: "agentic/cancel", payload: {} },
+      ],
+    });
+    await seedRun("run-review-g", three.id, {
+      role: "review",
+      status: "done",
+      turn: 3,
+      agentId: reviewerId,
+      events: [
+        { type: "agentic/run-start", payload: { taskId: three.id, role: "review" } },
+      ],
+    });
+    await unit.tasks.settle(three.id, {
+      runId: "run-work-g",
+      sessionId: "run-work-g",
+      holder: "run-review-g",
+      rounds: 2,
+      waiting: { on: "reviewer", who: reviewerId, why: "Review, round 3" },
+    });
+    await unit.tasks.say({
+      id: "verdict-g-1",
+      taskId: three.id,
+      kind: "verdict",
+      author: reviewerId,
+      text: "",
+      facts: { verdict: "failed", round: 1 },
+    });
+    await unit.tasks.say({
+      id: "verdict-g-2",
+      taskId: three.id,
+      kind: "verdict",
+      author: reviewerId,
+      text: "",
+      facts: { verdict: "failed", round: 2 },
+    });
+    await unit.tasks.say({
+      id: "verdict-run-review-g-3",
+      taskId: three.id,
+      kind: "verdict",
+      author: reviewerId,
+      text: "",
+      facts: { verdict: "failed", round: 3 },
+    });
+    const startsBefore = runs.starts().length;
+    await flow.recover();
+    expect(runs.starts().length).toBe(startsBefore);
+    const after = await unit.tasks.get(three.id);
+    expect(after.status).toBe("in_review");
+    expect(after.holder).toBeUndefined();
+    expect(after.waiting).toMatchObject({
+      on: "person",
+      who: "person",
+      why: "The review failed 3 times",
+    });
+  });
+
+  it("goes on with the checks from the report that was stored, or starts the task again", async () => {
+    const task = await createTask({
+      title: "Checks report",
+      status: "in_review",
+      kind: "work",
+      agentProfileId: workerId,
+      workspaceId,
+    });
+    await seedRun("run-checks", task.id, {
+      status: "done",
+      turn: 1,
+      content: "Done.\nSTATUS: DONE",
+      events: [
+        { type: "agentic/run-start", payload: { taskId: task.id } },
+        { type: "turn/start", payload: { inputId: "u-1" } },
+        { type: "turn/end", payload: { status: "done" } },
+      ],
+    });
+    await unit.tasks.settle(task.id, {
+      runId: "run-checks",
+      sessionId: "run-checks",
+      holder: "checks-1",
+      waiting: { on: "checks", who: "program", why: "Running the checks" },
+    });
+    await new Promise((resolve) => setTimeout(resolve, 3));
+    await unit.tasks.say({
+      taskId: task.id,
+      kind: "report",
+      author: workerId,
+      text: "Done.\nSTATUS: DONE",
+    });
+    const before = runs.calls.length;
+    await flow.recover();
+    expect(runs.calls.length).toBe(before);
+    const after = await unit.tasks.get(task.id);
+    expect(after.status).toBe("in_review");
+    expect(after.waiting).toMatchObject({
+      on: "person",
+      who: "person",
+      why: "Ready for approval",
+    });
+    expect(after.holder).toBeUndefined();
+
+    const second = await createTask({
+      title: "Checks no report",
+      status: "in_review",
+      kind: "work",
+      agentProfileId: workerId,
+      workspaceId,
+    });
+    await seedRun("run-checks-2", second.id, {
+      status: "done",
+      turn: 1,
+      events: [{ type: "agentic/run-start", payload: { taskId: second.id } }],
+    });
+    await unit.tasks.settle(second.id, {
+      runId: "run-checks-2",
+      sessionId: "run-checks-2",
+      holder: "checks-2",
+      waiting: { on: "checks", who: "program", why: "Running the checks" },
+    });
+    await flow.recover();
+    expect(runs.continues("run-checks-2")).toHaveLength(1);
+    const restarted = await unit.tasks.get(second.id);
+    expect(restarted.status).toBe("in_progress");
+    expect(restarted.holder).toBeTruthy();
+  });
+
+  it("lets a lead main task go on from a stored report when the program was working on it", async () => {
+    const teamId = "team-lead-program";
+    addTeam(teamId);
+    const lead = await leadSession(teamId);
+    const main = await createTask({
+      title: "Main",
+      status: "in_progress",
+      kind: "work",
+      agentProfileId: leadId,
+      sessionId: lead,
+      workspaceId,
+    });
+    await unit.tasks.settle(main.id, {
+      holder: "checks-lead",
+      waiting: { on: "checks", who: "program", why: "Running the checks" },
+    });
+    await flow.recover();
+    const after = await unit.tasks.get(main.id);
+    expect(after.holder).toBeUndefined();
+    expect(after.status).toBe("in_review");
+    expect(after.waiting).toMatchObject({
+      on: "person",
+      who: "person",
+      why: "Ready for approval",
+    });
+  });
+
+  it("waits for the folder of its parent while the parent works, and approves once it ended", async () => {
+    const teamId = "team-folder";
+    const team = addTeam(teamId);
+    team.tasksAtOnce = 0;
+    const parent = await createTask({
+      title: "Parent",
+      status: "in_progress",
+      kind: "work",
+      agentProfileId: workerId,
+      workspaceId,
+    });
+    await seedRun("run-parent", parent.id, {
+      status: "running",
+      events: [{ type: "agentic/run-start", payload: { taskId: parent.id } }],
+    });
+    await unit.tasks.settle(parent.id, {
+      runId: "run-parent",
+      sessionId: "run-parent",
+      holder: "flow-parent",
+    });
+    const child = await createTask({
+      title: "Child folder wait",
+      status: "in_review",
+      kind: "work",
+      teamId,
+      agentProfileId: workerId,
+      parentId: parent.id,
+      requesterSessionId: "lead-folder",
+      workspaceId,
+    });
+    await unit.tasks.settle(child.id, {
+      waiting: { on: "folder", who: parent.id, why: "Waiting for the folder" },
+    });
+    await flow.recover();
+    const waiting = await unit.tasks.get(child.id);
+    expect(waiting.status).toBe("in_review");
+    expect(waiting.holder).toBeUndefined();
+
+    await unit.tasks.settle(parent.id, { holder: null });
+    await sessions.append("run-parent", "turn/end", { status: "done" });
+    runs.views.set("run-parent", {
+      ...runs.views.get("run-parent")!,
+      status: "done",
+      content: "Done.\nSTATUS: DONE",
+    });
+    await flow.recover();
+    expect((await unit.tasks.get(child.id)).status).toBe("done");
+  });
+
+  it("counts only the findings after the last reset row", async () => {
+    const teamId = "team-review-reset";
+    addTeam(teamId, { reviewRounds: 1 });
+    const lead = await leadSession(teamId);
+    const main = await createTask({
+      title: "Main",
+      status: "done",
+      kind: "work",
+      teamId,
+      agentProfileId: leadId,
+      sessionId: lead,
+      workspaceId,
+    });
+    const task = await createTask({
+      title: "Reviewed again",
+      status: "in_review",
+      kind: "work",
+      teamId,
+      agentProfileId: workerId,
+      parentId: main.id,
+      requesterSessionId: lead,
+      workspaceId,
+    });
+    await seedRun("run-work-rr", task.id, {
+      status: "cancelled",
+      events: [
+        { type: "agentic/run-start", payload: { taskId: task.id } },
+        { type: "turn/end", payload: { status: "cancelled" } },
+        { type: "agentic/cancel", payload: {} },
+      ],
+    });
+    await seedRun("run-review-rr", task.id, {
+      role: "review",
+      status: "done",
+      turn: 1,
+      agentId: reviewerId,
+      content: "VERDICT: CHANGES - again",
+      events: [
+        { type: "agentic/run-start", payload: { taskId: task.id, role: "review" } },
+      ],
+    });
+    await unit.tasks.settle(task.id, {
+      runId: "run-work-rr",
+      sessionId: "run-work-rr",
+      holder: "run-review-rr",
+      rounds: 0,
+      waiting: { on: "reviewer", who: reviewerId, why: "Review, round 1" },
+    });
+    await unit.tasks.say({
+      id: "verdict-old",
+      taskId: task.id,
+      kind: "verdict",
+      author: reviewerId,
+      text: "VERDICT: CHANGES - old",
+      facts: { verdict: "changes", round: 1, since: "base-1", sessionId: "run-review-old" },
+    });
+    await unit.tasks.say({
+      taskId: task.id,
+      kind: "message",
+      author: "person",
+      text: "Try again",
+      facts: { roundsReset: true },
+    });
+    await unit.tasks.say({
+      id: "verdict-run-review-rr-1",
+      taskId: task.id,
+      kind: "verdict",
+      author: reviewerId,
+      text: "VERDICT: CHANGES - again",
+      facts: { verdict: "changes", round: 1, since: "base-1", sessionId: "run-review-rr" },
+    });
+    await flow.recover();
+    const tells = runs
+      .continues("run-work-rr")
+      .filter((call) => call.input?.messageId === "task-message-verdict-run-review-rr-1");
+    expect(tells).toHaveLength(1);
+    expect(String(tells[0].input?.prompt)).toContain(
+      "The reviewer asks for changes (round 1 of 1):"
+    );
+    expect((await unit.tasks.get(task.id)).rounds).toBe(1);
+  });
+
+  it("a second recover does nothing to a task that waits for the person", async () => {
     const task = await createTask({
       title: "Idle",
       status: "in_review",
@@ -1427,11 +1932,11 @@ describe("TaskFlowService recovery after a start (fakes)", () => {
       waiting: { on: "person", who: "person", why: "Ready for approval" },
     });
     await flow.recover();
+    const first = await unit.tasks.get(task.id);
     await flow.recover();
+    const second = await unit.tasks.get(task.id);
     expect(runs.calls).toHaveLength(0);
-    expect((await unit.tasks.get(task.id)).revision).toBe(
-      (await unit.tasks.get(task.id)).revision
-    );
+    expect(second.revision).toBe(first.revision);
   });
 
   async function drainQuiet(): Promise<void> {

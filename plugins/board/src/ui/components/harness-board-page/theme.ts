@@ -40,7 +40,7 @@
  * @property {string} cardId - Monospace external/short id.
  * @property {string} spacer - Flex spacer inside rows.
  * @property {string} cardTitle - Card title typography.
- * @property {string} cardMeta - Card meta line (updated time, subtask count), cut to one line.
+ * @property {string} cardMeta - Card meta line (last activity or updated time, try, subtask count), cut to one line.
  * @property {string} subs - Subtask progress row.
  * @property {string} cardFoot - Card footer with the assignee, open needs and cost.
  * @property {string} avatarSm - Small card avatar, repeating the avatar base at 20 px; the dark primary fill flips its initials to `dark:text-gray-950`.
