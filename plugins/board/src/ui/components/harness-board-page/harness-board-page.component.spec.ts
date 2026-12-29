@@ -229,6 +229,7 @@ describe('HarnessBoardPage', () => {
     const alert = root.querySelector('ngx-decaf-alert[data-testid="board-error"]') as HTMLElement;
 
     expect(alert).not.toBeNull();
+    expect(alert.querySelector('[role="alert"]')).not.toBeNull();
     expect(normalizeText(alert.textContent)).toContain('boom');
 
     const retry = alert.querySelector('[data-testid="board-retry"] button') as HTMLButtonElement | null;

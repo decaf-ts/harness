@@ -286,7 +286,12 @@ export class HarnessBoardPage implements IDecafComponent {
     () => !this.loading() && this.tasks().length > 0 && this.shownTasks().length === 0
   );
 
-  /** Spend of the present local day of the tasks on the board, one total for each currency. */
+  /**
+   * Spend of the present local day of the tasks on the board, one total for each currency.
+   *
+   * ponytail: `new Date()` is read only when `tasks()` or `costRows()` change, so a tab left
+   * open across midnight keeps yesterday's day until the next reload or task change.
+   */
   readonly todayCost = computed<readonly HarnessCostTotals[]>(() => {
     const tasks = this.tasks();
     const now = new Date();
