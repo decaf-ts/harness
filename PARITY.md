@@ -349,7 +349,7 @@ What differs from the source:
 - the page gives session, workspace and folder through `registerRightPanelPage(page: RightPanelPage)`
   in `registry.ts` (door 1); the state service and the component no longer read `WorkspaceService`;
   the last page registered is on screen, and a hidden tab keeps its own workspace and folder. The
-  Workspaces plugin registers the Workspace page in its `start()`, built by the first reading;
+  Workspaces plugin registers the Workspace page in its `page()`, built by the first reading;
 - the tab menu is the shared `ngx-decaf-harness-menu` (`DcfHarnessMenuComponent`), not one written by
   hand; its rows are the plugin's `tabActions`, then Close, Close others (`disabled` with one tab of
   the pane) and Close all;
@@ -464,8 +464,8 @@ absorbed by the harness client shell (`src/frontend/`), so nothing in
   leaves it running; the removal of its workspace ends it.
 - Workspace right panel: the plugin declares it with `@panel` in `plugins/terminal/src/ui/panels.ts` (`TerminalPanel`), and
   `TerminalPlugin` (`plugins/terminal/src/ui/plugin.ts`, the first `HarnessPlugin` of `@decaf-ts/harness-core/ui/shell`) states its settings,
-  panel, en/pt texts and providers. `provideHarnessPlugins` turns it on and off with the plugin of the server: off, its screens, tabs of
-  the agent and `Terminal` item follow leave with its injector, and its card stays dimmed. The application takes it from a generated list (`bin/plugin-list.mjs`). It registers `TerminalComponent` as `terminal.panel` (`order: 30`, host inputs `sessionId`,
+  panel, en/pt texts and providers. `provideHarnessPlugins(plugins, inPage)` turns it on and off with the plugin of the server: `start()` runs always, and panels, declared shortcuts and `page()` only with `inPage` (`true` in this application); off, its screens, tabs of
+  the agent and `Terminal` item follow leave with its injector, and its card stays dimmed. A component of a plugin declared in `HarnessPlugin.components` and placed by hand on a page (`@uislot`) is created with the injector of that plugin while it is on and not drawn while it is off (`ngx-decaf-harness-plugin-host`, `plugin-injectors.ts`). The application takes it from a generated list (`bin/plugin-list.mjs`). It registers `TerminalComponent` as `terminal.panel` (`order: 30`, host inputs `sessionId`,
   `workspaceId`, `apiBaseUrl`, `apiToken`, `savedState`, `saveState`, `instanceKey`; one tab per
   terminal, up to three of the person per session, closing ends the shell; pin entries, hourglass,
   agent tabs the user can type in and close, a pin mark on a pinned tab of another session and restore after a reload through `TERMINAL_PANEL_HOOKS` and

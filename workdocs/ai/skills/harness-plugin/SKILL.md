@@ -23,6 +23,9 @@ only an example: `decaf.plugin.reference: true` in its `package.json` keeps it o
 ## Where each side registers
 
 Two sides, and each registers in its own plugin. The page says which places it has; a plugin asks for one of them by name.
+What the plugin needs to work goes in `start()`; what puts something in the page (slots it declares, the page of the right
+panel, a menu footer action, a shortcut registered from a setting) goes in `page()`, which runs after `start()` and only
+when the application passes `true` to `provideHarnessPlugins`.
 
 | Side | Says | File | Real example |
 |:--|:--|:--|:--|
@@ -30,7 +33,7 @@ Two sides, and each registers in its own plugin. The page says which places it h
 | The plugin that adds something | "put my panel in that place" | `plugins/<id>/src/ui/panels.ts` and `plugin.ts` | `plugins/terminal/src/ui/`; the smallest one is `plugins/dummy/src/ui/` |
 
 **Menu footer shortcut.** An icon button on the line of Log out, not a slot: `registerMenuFooterAction({ id, labelKey,
-icon, order, route, active? })` of `@decaf-ts/harness-core/ui/common`, called in `start()` and undone with
+icon, order, route, active? })` of `@decaf-ts/harness-core/ui/common`, called in `page()` and undone with
 `inject(DestroyRef).onDestroy(...)` (`plugins/remote/src/ui/plugin.ts`).
 
 ### The page side: declare the places
@@ -56,7 +59,7 @@ export const WORKSPACE_SLOTS: PanelSlots = {
 
 export class WorkspacesPlugin extends HarnessPlugin {
   readonly id = "workspaces";
-  override start(): void {
+  override page(): void {
     inject(DestroyRef).onDestroy(registerPanelSlots(WORKSPACE_SLOTS));
   }
 }
@@ -97,8 +100,8 @@ export class TerminalPlugin extends HarnessPlugin {
 |:--|:--|
 | `plugins/<id>/src/ui/shell.ts` | exports the plugin class; it and all it reaches import no component |
 | `bin/plugin-list.mjs` (`npm run plugin-list`; also run by `npm start`, the builds and `test:frontend`) | writes `src/frontend/src/app/plugins/plugins.generated.ts`, the list of the plugins that have `src/ui/plugin.ts`, references left out. Never edited by hand |
-| `plugins/core/src/ui/plugin/plugin.ts` | `HarnessPlugin`: `id`, `panels`, `texts`, `providers`, `start()`, the settings section (`settingsGroup`, `sections`), `shortcuts` (its keyboard shortcuts, declared here and registered through `HARNESS_SHORTCUTS` of `@decaf-ts/harness-core/ui/common` while the plugin is on), and the constructor `super({ connection: { type, own } })`, both optional: no constructor means it shares the connection of the stored type ([updates](./references/updates.md)) |
-| `plugins/core/src/ui/plugin/provide.ts` | turns each plugin of the list on and off with the server; off, its injector is destroyed and its texts stay |
+| `plugins/core/src/ui/plugin/plugin.ts` | `HarnessPlugin`: `id`, `panels`, `components` (selectors of the plugin components a page places by hand with `@uislot`: they get the plugin injector while it is on, and are not drawn while it is off), `texts`, `providers`, `start()` (what the plugin needs to work), `page()` (what puts something in the page, run after `start()` and only when the application passes `true`), the settings section (`settingsGroup`, `sections`), `shortcuts` (its keyboard shortcuts, declared here and registered through `HARNESS_SHORTCUTS` of `@decaf-ts/harness-core/ui/common` while the plugin is on), and the constructor `super({ connection: { type, own } })`, both optional: no constructor means it shares the connection of the stored type ([updates](./references/updates.md)) |
+| `plugins/core/src/ui/plugin/provide.ts` | `provideHarnessPlugins(plugins, inPage = false)` turns each plugin of the list on and off with the server: `start()` runs either way; panels, declared `shortcuts` and `page()` only with `inPage` (`true` in this application). Off, its injector is destroyed and its texts stay |
 | `plugins/core/src/ui/plugin/panels.ts` | gives each panel to the owner of its slot, in any order of arrival; a panel whose slot has no owner is ignored |
 
 The core knows no page and names one slot only, `onboarding.step`, since it owns the onboarding window; the plugin mechanism (`plugins/core/src/ui/plugin/`) still names none. The application names no plugin.
@@ -127,7 +130,7 @@ In a place for one component the last panel registered wins. What a tab of the r
 
 **A new page adds its own** in the plugin that owns it: a host component and its registry in that plugin's `src/ui` (copy `bottom/`;
 the hosts of the Workspace page are in `plugins/workspaces/src/ui`), the host mounted by the page model with `@uislot`,
-and `"<page>.<place>"` declared with `registerPanelSlots` in `start()`. `entry.injector` is `null` while the plugin of the panel is off: the
+and `"<page>.<place>"` declared with `registerPanelSlots` in `page()`. `entry.injector` is `null` while the plugin of the panel is off: the
 owner decides what stays. Then add the row to the table above. `tests/unit/structure/plugin-list.test.ts` stops the application from
 naming a plugin: the import of the host by the page model needs an exception there, as `WORKSPACES_CONTRACT` is.
 

@@ -44,7 +44,10 @@ outlet keeps `ChangeDetectionStrategy.OnPush`.
   mounted entries.
 - **Mount**: every entry component is created through the `ViewContainerRef`, stamped with
   `data-decaf-slot-scope`/`data-decaf-slot-theme` from `slotThemeAttributes`, and receives each
-  `entry.data` key only when the component declares it as an input; an unknown key is skipped.
+  `entry.data` key only when the component declares it as an input; an unknown key is skipped. A
+  component a plugin declares in `HarnessPlugin.components` is created with the injector of that
+  plugin while the plugin is on and is not mounted while the plugin is off; the outlet re-renders
+  when a plugin turns on or off.
 - **Change detection**: each mounted entry runs its own `detectChanges()`; the outlet marks itself
   for check after a render.
 - **Teardown**: `ngOnDestroy` unsubscribes from the ledger and clears the container, so a mutation

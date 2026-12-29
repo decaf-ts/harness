@@ -6,7 +6,8 @@ Complete example: put `TerminalComponent` of the terminal plugin on a new page, 
 
 Nothing to add when the plugin has `src/ui/plugin.ts`: `bin/plugin-list.mjs` (`npm run plugin-list`) lists its class
 from `<package>/ui/shell` in `HARNESS_PLUGINS` (`src/frontend/src/app/plugins/plugins.generated.ts:35`), and
-`app.config.ts:137` hands that list to `provideHarnessPlugins`. The server decides which listed plugin is enabled
+`app.config.ts:137` hands that list to `provideHarnessPlugins(HARNESS_PLUGINS, true)`: the second argument lets the plugins
+register themselves in this application's page (their panels, shortcuts and `page()`). The server decides which listed plugin is enabled
 (`GET /plugins`; the switch is in Settings or `PLUGINS__ENABLED__<n>` on the server). A plugin with
 `decaf.plugin.reference: true` (the dummy) stays out of the list.
 
@@ -38,7 +39,8 @@ export class ExamplePage extends HarnessPageModel {
 `@uislot(Component, props)` fills a position of the page (`top`, `actions`, `left`, `main`, `right`, `bottom`,
 `footer`). `main` is drawn by the engine; the other positions are shell regions mounted by `PageSlotsService`
 (`left` is the middle of the side menu). The inputs are those of the component (`plugins/terminal/src/ui/components/terminal/README.md`).
-A value that is not an input is ignored.
+A value that is not an input is ignored. A component that a plugin declares in `HarnessPlugin.components` (the git screens,
+the remote info line) is created with the injector of that plugin while the plugin is on, and not drawn while it is off.
 
 ## 3. The route and the menu entry
 

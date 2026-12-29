@@ -94,7 +94,10 @@ secrets (`redactDiff`, default true) is a field of the same row, saved through
 
 `GitPlugin` (`@decaf-ts/harness-git/ui/shell`) is the plugin in the browser: the panels, the `en`/`pt` texts (the ones of
 the application win), the settings section and, in its injector, the host of the screens (`GIT_HOST`) with the isolation
-of new sessions. The application lists it with `provideHarnessPlugins`; turned off, all of that ends. A file opens
+of new sessions. The application lists it with `provideHarnessPlugins`; turned off, all of that ends. Four of its screens
+(`ngx-decaf-harness-git-pull-request`, `...-pull-request-button`, `...-branch-line`, `...-changes-summary`) are declared
+in `components` of the plugin: a page that places one by hand with `@uislot` creates it with the plugin's injector while
+the plugin is on, and draws nothing while it is off. A file opens
 through `WORKSPACE_FILES_TABS` of the files plugin; without it, or with files off, no "open file" control is drawn.
 
 The new-conversation row above the composer gets the branch seat and the worktree checkbox

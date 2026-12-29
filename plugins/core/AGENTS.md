@@ -64,9 +64,9 @@
 - `plugins/core/src/ui/connection/WebSocketDispatcher.ts` is the one file that creates a WebSocket; no plugin or screen opens one itself
   (`tests/unit/structure/persistent-connections.test.ts`). What arrives by itself goes through `HARNESS_UPDATES` and a source of
   `harness-update-sources`.
-- `plugins/core/src/ui/plugin/`: what a plugin is in the browser. `HarnessPlugin` (`plugin.ts`) is the base class (its settings section is the form of `settings` or the `layout`), `provideHarnessPlugins`
-  (`provide.ts`) turns each plugin on and off with the one of the server, and `panels.ts` hands each panel
-  to the owner of its slot, in any order of arrival. The mechanism names no slot: the plugin that draws one declares it with `registerPanelSlots`
+- `plugins/core/src/ui/plugin/`: what a plugin is in the browser. `HarnessPlugin` (`plugin.ts`) is the base class (its settings section is the form of `settings` or the `layout`; `start()` is what it needs to work, `page()` what puts something in the page, `components` the selectors of its screens that a page places by hand), `provideHarnessPlugins(plugins, inPage = false)`
+  (`provide.ts`) turns each plugin on and off with the one of the server: `start()` runs always, panels, declared `shortcuts` and `page()` only with `inPage` (`true` in this application). `plugin-injectors.ts` keeps the injectors of the plugins that are on and the selectors each plugin declares: `components/plugin-host/` (the body of a page) and `components/slot-outlet/` (a region) create a component of a plugin with the injector of that plugin while it is on, and draw nothing while it is off. `panels.ts` hands each panel
+  to the owner of its slot, in any order of arrival. The mechanism names no slot: the plugin that draws one declares it with `registerPanelSlots` in `page()`
   (the Workspace page: `plugins/workspaces/src/ui/slots.ts`; the onboarding window: `plugins/core/src/ui/plugin.ts`). Exported by the light entry `@decaf-ts/harness-core/ui/shell`, which imports no component.
 - `plugins/core/src/ui/plugin.ts` (`CorePlugin`): the core plugin in the browser, its new texts (`plugins/core/src/ui/i18n`) and
   the one slot the core names, `onboarding.step`, since it owns the onboarding window.

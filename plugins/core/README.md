@@ -11,7 +11,10 @@ slot or template draws them yet) live in `plugins/core/src/ui/undrawn`; the main
 exports them.
 
 The slots are here too: `HarnessLayoutModel`, `HarnessPageModel`, `@uislot`, the slot registry (`plugins/core/src/ui/slots`) and the outlet
-`ngx-decaf-harness-slot-outlet`, imported from `@decaf-ts/harness-core/ui/slots`.
+`ngx-decaf-harness-slot-outlet`, imported from `@decaf-ts/harness-core/ui/slots`. A component a plugin declares in
+`HarnessPlugin.components` and a page places by hand (`@uislot(Component)`) is created with the injector of that plugin while
+it is on and is not drawn while it is off; the page body draws it through `ngx-decaf-harness-plugin-host`
+(`plugins/core/src/ui/components/plugin-host/`).
 
 The onboarding window is `ngx-decaf-harness-onboarding` (`plugins/core/src/ui/components/onboarding`), opened by the route `/onboarding`.
 It mounts the library `ngx-decaf-crud-wizard` with one page per panel of the slot `onboarding.step` (by `order`): the steps come from

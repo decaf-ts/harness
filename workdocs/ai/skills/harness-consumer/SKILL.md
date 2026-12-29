@@ -18,8 +18,8 @@ Writing or changing a plugin: `harness-plugin`. Making a component: `harness-ui-
 | Put a plugin component on a page here | page model extending `HarnessPageModel` with `@uislot(Component, inputs)` | `src/frontend/src/app/pages/<name>/<Name>Page.ts` |
 | Add a route and its menu entry | `@uipage<DcfPageComponent>({ path, model: () => import(...), isCrud: false, menu: { label, icon } })` | `src/frontend/src/app/AppRoutes.ts` |
 | Add the menu texts | `menu.<key>` in both languages | `src/frontend/src/assets/i18n/en.json`, `pt.json` |
-| Give a page slots of its own | a host registry of the page and `registerPanelSlots(...)` in `start()`; other plugins fill it with `@panel({ slot })` | `plugins/workspaces/src/ui/plugin.ts:98` |
-| Give the right panel the page's session and workspace | `registerRightPanelPage(page)` in `start()` | `plugins/side-panel/src/ui/registry.ts:51` |
+| Give a page slots of its own | a host registry of the page and `registerPanelSlots(...)` in `page()`; other plugins fill it with `@panel({ slot })` | `plugins/workspaces/src/ui/plugin.ts:98` |
+| Give the right panel the page's session and workspace | `registerRightPanelPage(page)` in `page()` | `plugins/side-panel/src/ui/registry.ts:51` |
 | Use the plugins in another Angular app | the app configuration, tokens, styles, tsconfig paths, route file and page | [references/there.md](./references/there.md) |
 
 Complete copyable examples: [references/here.md](./references/here.md) for this repository,
@@ -27,34 +27,58 @@ Complete copyable examples: [references/here.md](./references/here.md) for this 
 
 ## Turn on is not show
 
-- **Turn on** is what `provideHarnessPlugins([...])` receives and the server enables: the plugin gets an injector, its
-  panels are registered, its shortcuts are registered and its `start()` runs.
+- **Turn on** is what `provideHarnessPlugins([...])` receives and the server enables: the plugin gets an injector with
+  its `providers` and `HARNESS_UPDATES`, its `texts` are added and its `start()` runs. With the second argument `true`,
+  it also puts itself in the page: its panels are registered, its declared `shortcuts` are registered and its `page()`
+  runs.
 - **Show** is the `@uislot(Component, inputs)` of a page: it puts a component where the page draws it, whether or not
-  any panel of the plugin is on the screen. A plugin that is off on the server still shows a component placed by hand
-  (see Limits (b) and (c) for what that loses).
+  any panel of the plugin is on the screen. A component a plugin declares in `HarnessPlugin.components` is created with
+  the injector of that plugin while the plugin is on, and not drawn while the plugin is off.
 
 ## What `provideHarnessPlugins` does today
 
-`provideHarnessPlugins(plugins)` (`plugins/core/src/ui/plugin/provide.ts:32-69`) runs once as an app initializer:
+`provideHarnessPlugins(plugins, inPage = false)` (`plugins/core/src/ui/plugin/provide.ts:38-82`) runs once as an app
+initializer:
 
-1. Adds each plugin's `texts` under the application texts (`:37`).
-2. Watches `isPluginActive(plugin.id)` (`:39`). While on, it creates one environment injector for the plugin with
-   `HARNESS_UPDATES` of its connection and `plugin.providers` (`:47-57`), registers its `panels` in the slots of their
-   owners (`registerPluginPanels(plugin.panels, injector)`, `:58`), registers its `shortcuts` when the app provides
-   `HARNESS_SHORTCUTS` (`:59`), and runs `plugin.start()` inside that injector (`:65`).
-3. While off, it hands `null` as the injector (`:44`) so each slot owner decides what stays (a right-panel card stays
-   dimmed), destroys the injector and its screens, and keeps the texts.
+1. Remembers the component selectors each plugin declares in `components` (`:39`) and adds each plugin's `texts` under
+   the application texts (`:44`).
+2. Watches `isPluginActive(plugin.id)` (`:46`). While on, it creates one environment injector for the plugin with
+   `HARNESS_UPDATES` of its connection and `plugin.providers` (`:54-64`), registers it for the components of the plugin
+   that a page places by hand (`:65`), runs `plugin.start()` inside that injector (`:75`) and, only with `inPage`
+   (`true`), registers its `panels` in the slots of their owners (`:66`), registers its `shortcuts` when the app provides
+   `HARNESS_SHORTCUTS` (`:67`) and runs `plugin.page()` after `start()` (`:76`).
+3. While off, with `inPage` (`true`) it hands `null` as the injector (`:51`) so each slot owner decides what stays (a
+   right-panel card stays dimmed); it removes the injector, destroys the screens and keeps the texts.
+
+`inPage` is `true` only in this repository (`src/frontend/src/app/app.config.ts:137`:
+`provideHarnessPlugins(HARNESS_PLUGINS, true)`). Another application leaves it out: a plugin turns on and runs
+`start()`, but puts nothing in its page.
 
 Panels go to the owner of the slot their `@panel({ slot })` names (`plugins/core/src/ui/plugin/panels.ts:72-87`); a
 slot with no owner is ignored. The workspaces plugin registers the Workspace page's slots and the Workspace as the
-page the right panel follows (`plugins/workspaces/src/ui/plugin.ts:95-110`). `start()` and the plugin injector are
-disposed when the plugin turns off and made again when it turns on.
+page the right panel follows in its `page()` (`plugins/workspaces/src/ui/plugin.ts:95-110`). `start()`, `page()` and
+the plugin injector are disposed when the plugin turns off and made again when it turns on.
 
-A page declares slots of its own in the `start()` of the plugin that owns it: `registerPanelSlots(slots)` returns a
+A page declares slots of its own in the `page()` of the plugin that owns it: `registerPanelSlots(slots)` returns a
 disposer, passed to `inject(DestroyRef).onDestroy(...)` (`plugins/workspaces/src/ui/plugin.ts:98`). Each owner gets
-each panel with its `injector` (`null` while the plugin of the panel is off). The same `start()` calls
+each panel with its `injector` (`null` while the plugin of the panel is off). The same `page()` calls
 `registerRightPanelPage({ sessionId, workspaceId, workspacePath, ... })` so the side panel follows the last page on
 screen (`plugins/side-panel/src/ui/registry.ts:51-54`); the app binds the services the callbacks read.
+
+## Hand-placed components
+
+A component of a plugin put by hand on a page (`@uislot(Component)` in a `HarnessPageModel`) finds the `providers` of
+its plugin. The component is created with the injector of its plugin while the plugin is on: a region goes to the slot
+registry (`src/frontend/src/app/services/page-slots.service.ts:88-113`) and `main` is drawn by
+`ngx-decaf-harness-plugin-host` (`plugins/core/src/ui/components/plugin-host/`). While the plugin is off the component is
+not drawn; turned on or off with the page open, it leaves and comes back with the new injector.
+
+The plugin declares its hand-placed components by selector in `HarnessPlugin.components`
+(`plugins/core/src/ui/plugin/plugin.ts`): `git` declares its four screens that inject the plugin's services
+(`ngx-decaf-harness-git-pull-request`, `...-pull-request-button`, `...-branch-line`, `...-changes-summary`) and
+`remote` its info line (`ngx-decaf-harness-remote-info-line`). A component no plugin declares is created with the
+injector of the page. The step content of the onboarding window (`OnboardingStepScope`) is the exception: it only makes
+sense inside the window, which mounts each step with the injector of its plugin.
 
 ## Which plugins count as on
 
@@ -65,9 +89,9 @@ for enabled statuses afterwards.
 
 The app starts the service and re-reads on each page enter (`src/frontend/src/app/app.config.ts:130-136`). An app that
 never calls `start()` leaves the list unread, so every plugin it passed to `provideHarnessPlugins` counts as on. Before
-the first answer every listed plugin is on: its panels are registered and `start()` has run; once the answer arrives,
-those off lose their injector and their screens. A plugin the app lists but the server does not enable stays in the
-bundle (its class is loaded) and its screens are never mounted.
+the first answer every listed plugin is on: its `start()` has run (and, with `inPage`, its panels are registered and its
+`page()` ran); once the answer arrives, those off lose their injector and their screens. A plugin the app lists but the
+server does not enable stays in the bundle (its class is loaded) and its screens are never mounted.
 
 ## What another application needs besides the front end
 
@@ -95,52 +119,3 @@ and no package exports `./ui/shell`. An application that installs one of these p
 contracts from `./ui`, never a component. Another application compiles the plugins from source: the tsconfig `paths`
 of this app map each entry to `plugins/<id>/src/ui/...` (`src/frontend/tsconfig.json:33`, for example `:47-48`, `:90`).
 That is the only way today; the packaging ticket is open (`workdocs/ai/artifacts/TICKET-22-12-2026-01-ng-packagr-build-of-the-terminal-plugin.md:16`).
-
-**(b) A component put by hand with `@uislot` lives outside the plugin injector.** The plugin injector exists only while
-the plugin is on and is handed to its panels (`plugins/core/src/ui/plugin/provide.ts:47-58`). A page mounts its parts
-through the page's own injector: a region goes to the slot registry (`src/frontend/src/app/services/page-slots.service.ts:88-113`)
-and `main` is rendered by the engine as a `@uielement` tag (`plugins/core/src/ui/slots/layout-model.ts:130`). So a
-provider of the plugin's `providers` is not found by a component placed by hand. What that affects today:
-
-- `terminal`: `TerminalPlugin.providers` holds `DcfHarnessTerminalPanelService` only (`plugins/terminal/src/ui/plugin.ts:23`,
-  `@Injectable()` of `plugins/terminal/src/ui/panel/terminal-panel.service.ts:64-65`). No exported component injects it;
-  `TerminalComponent` reads root and optional tokens (`plugins/terminal/src/ui/components/terminal/terminal.component.ts:157-161`).
-  Not affected.
-- `git`: `GitPlugin.providers` holds `DcfHarnessGitHostService`, `GIT_HOST` and the info services
-  (`plugins/git/src/ui/plugin.ts:35-40`; all `@Injectable()` without `providedIn`, e.g.
-  `plugins/git/src/ui/helpers/info.service.ts:18`). Affected (inject without `optional`):
-  `DcfHarnessGitPullRequestComponent` (`plugins/git/src/ui/components/pull-request/pull-request.component.ts:72`),
-  `DcfHarnessGitPullRequestButtonComponent` (`plugins/git/src/ui/components/pull-request-button/pull-request-button.component.ts:34`),
-  `DcfHarnessGitBranchLineComponent` (`plugins/git/src/ui/components/branch-line/branch-line.component.ts:27`),
-  `DcfHarnessGitChangesSummaryComponent` (`plugins/git/src/ui/components/changes-summary/changes-summary.component.ts:32`).
-  Not affected: `DcfHarnessGitChangesComponent`, `DcfHarnessGitDiffComponent`, `DcfHarnessGitBranchComponent`,
-  `DcfHarnessGitWorktreesComponent` take `GIT_TRANSPORT` and `GIT_HOST` as optional
-  (`changes.component.ts:172-173`, `diff.component.ts:146-148`, `branch.component.ts:108-109`,
-  `worktrees.component.ts:221`) and fall back to the HTTP client. `DcfHarnessGitWorktreeToggleComponent` needs the
-  application's `HARNESS_WORKSPACE_PAGE` (`worktree-toggle.component.ts:39`), not a plugin provider.
-- `browser`: `BrowserPlugin.providers` binds `BROWSER_PICK_CHAT` (`plugins/browser/src/ui/plugin.ts:33`).
-  `BrowserPanelComponent` injects it as optional (`plugins/browser/src/ui/components/panel/panel.component.ts:157`) and
-  says so when absent; `BROWSER_INSTALL_FEED` and `BROWSER_SETTINGS_CLIENT` are root-provided
-  (`plugins/browser/src/ui/transport/install-feed.ts:168-171`, `settings-client.ts:63-66`). Not fatal; pick-to-chat is
-  off.
-- `remote`: `RemotePlugin.providers` holds `DcfHarnessRemoteInfoService` (`plugins/remote/src/ui/plugin.ts:19`,
-  `@Injectable()` of `plugins/remote/src/ui/services/info.service.ts:22-23`). Affected:
-  `DcfHarnessRemoteInfoLineComponent` (`plugins/remote/src/ui/components/line/line.component.ts:23`, no `optional`). The
-  other remote components use the root `DcfHarnessRemotePageService` (`plugins/remote/src/ui/services/page.service.ts:43`)
-  and the root tokens `REMOTE_TRANSPORT` and `REMOTE_CONFIRM` (`remote.transport.ts:188`, `confirm.ts:12`); not affected.
-- Onboarding components of `core`, `workspaces` and `providers` inject `OnboardingStepScope`, which only those plugins
-  provide (`plugins/core/src/ui/plugin.ts:36`, `plugins/workspaces/src/ui/plugin.ts:30`,
-  `plugins/providers/src/ui/plugin.ts:24`): `DcfHarnessOnboardingPluginsComponent`
-  (`plugins/core/src/ui/components/onboarding-plugins/onboarding-plugins.component.ts:57`),
-  `DcfHarnessOnboardingSettingsComponent` (`plugins/core/src/ui/components/onboarding-settings/onboarding-settings.component.ts:59`),
-  `DcfHarnessWorkspacesOnboardingComponent` (`plugins/workspaces/src/ui/components/onboarding/onboarding.component.ts:56`).
-  Affected.
-
-Put such a component on a page only inside the slot of a slot owner (a panel of the plugin) or where the plugin's
-providers are reachable.
-
-**(c) No option turns a plugin on without it registering itself in the page.** `provideHarnessPlugins` always
-registers `plugin.panels` (`plugins/core/src/ui/plugin/provide.ts:58`) and runs `start()` (`:65`); the only option of
-a plugin is its connection (`HarnessPluginOptions`, `plugins/core/src/ui/plugin/plugin.ts:34-37`). A plugin with no
-panels registers none, and its `start()` still runs.
-

@@ -222,6 +222,7 @@ export const appConfig: ApplicationConfig = {
     provideAppInitializer(() => {
       inject(DcfHarnessNoticesService).start();
     }),
+    // Turns the plugin on (its injector, providers, texts and start()) without putting anything in this page.
     provideHarnessPlugins([new ProvidersPlugin()]),
   ],
 };
@@ -282,3 +283,9 @@ npx tsc -p tsconfig.app.json --noEmit
 
 The plugins of `provideHarnessPlugins` must be enabled on the server (`GET /plugins`). The texts of the plugins are
 added to the translate service by `provideHarnessPlugins`; the application catalogue may override any key.
+
+`provideHarnessPlugins(plugins)` leaves its second argument out: a plugin turns on and runs its `start()`, but puts
+nothing in this application's page. Pass `true` (`provideHarnessPlugins(plugins, true)`) only when the plugins should
+register themselves in the page: their panels in the slots, their declared shortcuts and their `page()`. A component
+put by hand on a page (`@uislot`) of a plugin declared in `HarnessPlugin.components` finds the plugin's `providers`
+either way, while the plugin is on.

@@ -36,7 +36,7 @@ Remote control of the harness of this computer from another device.
   `components/qr` (the Connection card: address and entry QR code; the link stays only in that component's signal),
   `components/cloudflare` (token, dashboard steps and download), `components/entry-pin` (always named entry PIN),
   `components/requests` (under Cloudflare the owner types the phone code instead of seeing it), `components/devices` and
-  `components/about`; `services/page.service.ts` holds what they share. `plugin.ts` adds the menu footer shortcut. `panels.ts` adds
+  `components/about`; `services/page.service.ts` holds what they share. `plugin.ts` adds the menu footer shortcut in `page()` and declares `ngx-decaf-harness-remote-info-line` in `components` so a page may place it by hand with the plugin's injector. `panels.ts` adds
   `components/line` as the `remote.info.line` panel in `workspace.info.environment` (no `settingsKey`: off, nothing is
   drawn); `services/info.service.ts` (`DcfHarnessRemoteInfoService`, a plugin provider) holds the row state and any
   question while the session info box closes or a dialog takes focus, reads `state()` and observes `Remote`/`all`, and
