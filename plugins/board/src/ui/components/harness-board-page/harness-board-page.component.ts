@@ -23,16 +23,17 @@ import {
   signal,
   untracked,
 } from "@angular/core";
-import { NgStyle } from "@angular/common";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { firstValueFrom, type Observable } from "rxjs";
 import { Router, ActivatedRoute } from "@angular/router";
 import { TranslateService } from "@ngx-translate/core";
 import {
   AngularEngineKeys,
+  DcfAlertComponent,
   DcfBadgeComponent,
   DcfButtonComponent,
   DcfLabelComponent,
+  DcfProgressComponent,
   DcfSelectComponent,
   DcfTranslatePipe,
   Dynamic,
@@ -48,9 +49,17 @@ import {
   type TaskMoveRejectedEvent,
 } from "@decaf-ts/for-angular/kanban";
 import { DcfHarnessApprovalService, HarnessUiApi } from "@decaf-ts/harness-core/ui/common";
-import { DcfHarnessApprovalQuestionComponent } from "@decaf-ts/harness-core/ui";
-import { HARNESS_PAGE_UPDATES, harnessErrorMessage } from "@decaf-ts/harness-core/ui/common";
-import type { HarnessCostRow } from "@decaf-ts/harness-core/ui/common";
+import {
+  DcfHarnessApprovalQuestionComponent,
+  DcfHarnessSettingsCardComponent,
+  DcfHarnessSettingsEmptyComponent,
+} from "@decaf-ts/harness-core/ui";
+import {
+  HARNESS_PAGE_UPDATES,
+  harnessErrorMessage,
+  summarizeCostRows,
+} from "@decaf-ts/harness-core/ui/common";
+import type { HarnessCostRow, HarnessCostTotals } from "@decaf-ts/harness-core/ui/common";
 import type { BoardSourceDescriptor, BoardView, HarnessApprovalHeaders, TaskPriority, TaskRouteView, TaskStatus, TaskView, WorkflowView } from "@decaf-ts/harness-core/ui/common";
 import { BOARD_UPDATES } from "@decaf-ts/harness/shared";
 import type { AgentProfileView } from "@decaf-ts/harness/shared";
@@ -150,16 +159,19 @@ const NEXT_ACTIONS: Partial<Record<TaskStatus, TransitionAction[]>> = {
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    DcfAlertComponent,
     DcfBadgeComponent,
     DcfButtonComponent,
     DcfHarnessApprovalQuestionComponent,
     DcfHarnessBoardNewTaskComponent,
+    DcfHarnessSettingsCardComponent,
+    DcfHarnessSettingsEmptyComponent,
     DcfKanbanBoardComponent,
     DcfKanbanCardDirective,
     DcfLabelComponent,
+    DcfProgressComponent,
     DcfSelectComponent,
     DcfTranslatePipe,
-    NgStyle,
   ],
   templateUrl: "./harness-board-page.component.html",
   styleUrl: "./harness-board-page.component.scss",
@@ -209,6 +221,10 @@ export class HarnessBoardPage implements IDecafComponent {
   readonly knownProjectId = signal<string | null>(null);
   /** Whether the new-task window is open. */
   readonly creating = signal(false);
+  /** Agent filter of the bar: `""` all, `none` the cards without an agent, else a profile id. */
+  readonly agentFilter = signal("");
+  /** Source filter of the bar: `""` all, else a source id. */
+  readonly sourceFilter = signal("");
 
   /** Agent profiles offered by the task drawer's assignee picker. */
   readonly agentProfiles = signal<readonly AgentProfileView[]>([]);
@@ -238,6 +254,64 @@ export class HarnessBoardPage implements IDecafComponent {
   readonly tasks = computed<readonly TaskView[]>(() =>
     this.columns().flatMap((column) => column.tasks)
   );
+
+  /** Cards that pass the agent and source filters of the bar. */
+  readonly shownTasks = computed<readonly TaskView[]>(() =>
+    this.tasks().filter((task) => this.matchesFilters(task))
+  );
+
+  /** Options of the agent filter: all, no agent, and each profile that some card of the board has. */
+  readonly agentFilterOptions = computed<{ value: string; text: string }[]>(() => [
+    { value: "", text: "harness.board.filter.allAgents" },
+    { value: "none", text: "harness.board.filter.noAgent" },
+    ...this.agentProfiles()
+      .filter((profile) => this.tasks().some((task) => task.agentProfileId === profile.id))
+      .map((profile) => ({ value: profile.id, text: profile.name })),
+  ]);
+
+  /** Options of the source filter: all, and each source of the cards on the board. */
+  readonly sourceFilterOptions = computed<{ value: string; text: string }[]>(() => {
+    const sources = [...new Set(this.tasks().map((task) => task.source))].sort();
+    return [
+      { value: "", text: "harness.board.filter.allSources" },
+      ...sources.map((source) => ({ value: source, text: `harness.board.source.${source}` })),
+    ];
+  });
+
+  /** The source filter is drawn only with cards of two sources or more. */
+  readonly sourceFilterVisible = computed(() => this.sourceFilterOptions().length > 2);
+
+  /** Whether the filters are on and leave no card of a board that has tasks. */
+  readonly filtersLeaveNone = computed(
+    () => !this.loading() && this.tasks().length > 0 && this.shownTasks().length === 0
+  );
+
+  /** Spend of the present local day of the tasks on the board, one total for each currency. */
+  readonly todayCost = computed<readonly HarnessCostTotals[]>(() => {
+    const tasks = this.tasks();
+    const now = new Date();
+    const rows = this.costRows().filter(
+      (row) =>
+        this.inToday(row.createdAt, now) &&
+        tasks.some((task) => this.rowForTask(row, task))
+    );
+    return summarizeCostRows(rows);
+  });
+
+  /** Text of the cost-of-today badge: the amounts of today, or `0` when nothing was spent. */
+  readonly costTodayText = computed(() => {
+    const totals = this.todayCost();
+    const unknown = this.translate.instant("harness.board.budget.priceUnknown");
+    const amount = totals.length
+      ? totals
+          .map((total) => {
+            const money = this.formatMoney(total.totalCost, total.currency);
+            return total.hasUnknownPrice ? `${money} ${unknown}` : money;
+          })
+          .join(" · ")
+      : "0";
+    return this.translate.instant("harness.board.filter.today", { amount });
+  });
 
   private readonly statusToColumn = computed(() => {
     const map = new Map<TaskStatus, string>();
@@ -340,6 +414,18 @@ export class HarnessBoardPage implements IDecafComponent {
         this.load();
         this.loadRoutingCatalogs(projectId ?? undefined);
       });
+    });
+    effect(() => {
+      const agents = this.agentFilterOptions();
+      const agent = this.agentFilter();
+      if (agent && !agents.some((option) => option.value === agent)) {
+        this.agentFilter.set("");
+      }
+      const sources = this.sourceFilterOptions();
+      const source = this.sourceFilter();
+      if (source && !sources.some((option) => option.value === source)) {
+        this.sourceFilter.set("");
+      }
     });
     effect(() => {
       const task = this.selectedTask();
@@ -547,20 +633,41 @@ export class HarnessBoardPage implements IDecafComponent {
     return this.translate.instant("harness.board.status." + task.status);
   }
 
-  statusTone(
-    task: TaskView
-  ): "success" | "brand" | "danger" | "violet" | "neutral" {
+  /**
+   * @description Badge colour of the state of a task on a board card.
+   * @param {TaskView} task - the task.
+   * @return {"primary"|"info"|"success"|"error"|"light"} the badge colour of its status.
+   */
+  statusColor(task: TaskView): "primary" | "info" | "success" | "error" | "light" {
     switch (task.status) {
       case "done":
         return "success";
       case "in_progress":
-        return "brand";
+        return "primary";
       case "blocked":
-        return "danger";
+        return "error";
       case "in_review":
-        return "violet";
+        return "info";
       default:
-        return "neutral";
+        return "light";
+    }
+  }
+
+  /**
+   * @description Badge colour of the priority of a task on a board card.
+   * @param {TaskPriority} priority - the priority.
+   * @return {"error"|"warning"|"primary"|"light"} the badge colour of that priority.
+   */
+  priorityColor(priority: TaskPriority): "error" | "warning" | "primary" | "light" {
+    switch (priority) {
+      case "critical":
+        return "error";
+      case "high":
+        return "warning";
+      case "medium":
+        return "primary";
+      default:
+        return "light";
     }
   }
 
@@ -578,12 +685,7 @@ export class HarnessBoardPage implements IDecafComponent {
 
   /** Cost rows rolled up for a single task. */
   private taskCost(task: TaskView): TaskCost | null {
-    const rows = this.costRows().filter(
-      (row) =>
-        row.taskId === task.id ||
-        (Boolean(task.sessionId) && row.sessionId === task.sessionId) ||
-        (Boolean(task.runId) && row.runId === task.runId)
-    );
+    const rows = this.costRows().filter((row) => this.rowForTask(row, task));
     if (!rows.length) return null;
     return rows.reduce<TaskCost>(
       (acc, row) => ({
@@ -599,14 +701,52 @@ export class HarnessBoardPage implements IDecafComponent {
   costForTask(task: TaskView): string {
     const cost = this.taskCost(task);
     if (!cost) return "";
+    return this.formatMoney(cost.total, cost.currency);
+  }
+
+  /** Formats an amount as money in its currency. */
+  private formatMoney(total: number, currency: string): string {
     try {
       return new Intl.NumberFormat([], {
         style: "currency",
-        currency: cost.currency,
-      }).format(cost.total);
+        currency,
+      }).format(total);
     } catch {
-      return `${cost.total.toFixed(2)} ${cost.currency}`;
+      return `${total.toFixed(2)} ${currency}`;
     }
+  }
+
+  /** Whether a cost row belongs to a task of the board. */
+  private rowForTask(row: HarnessCostRow, task: TaskView): boolean {
+    return (
+      row.taskId === task.id ||
+      (Boolean(task.sessionId) && row.sessionId === task.sessionId) ||
+      (Boolean(task.runId) && row.runId === task.runId)
+    );
+  }
+
+  /** Whether an instant falls on the present local day. */
+  private inToday(value: HarnessCostRow["createdAt"], now: Date): boolean {
+    const date = new Date(value);
+    return (
+      date.getFullYear() === now.getFullYear() &&
+      date.getMonth() === now.getMonth() &&
+      date.getDate() === now.getDate()
+    );
+  }
+
+  /** Whether a task passes the chosen agent filter. */
+  private matchesAgent(task: TaskView): boolean {
+    const chosen = this.agentFilter();
+    if (!chosen) return true;
+    return chosen === "none" ? !task.agentProfileId : task.agentProfileId === chosen;
+  }
+
+  /** Whether a task passes the agent and source filters of the bar. */
+  private matchesFilters(task: TaskView): boolean {
+    if (!this.matchesAgent(task)) return false;
+    const source = this.sourceFilter();
+    return !source || task.source === source;
   }
 
   tokenSummary(task: TaskView): string {
@@ -687,6 +827,30 @@ export class HarnessBoardPage implements IDecafComponent {
   onScopePick(value: unknown): void {
     this.scope.set(this.valueOf(value) === "project" ? "project" : "workspace");
     this.load();
+  }
+
+  /**
+   * @description Record the agent chosen in the bar filter.
+   * @param {unknown} value - the library select event detail (`{ value }`) or bare value.
+   * @return {void}
+   */
+  onAgentFilterPick(value: unknown): void {
+    this.agentFilter.set(this.valueOf(value));
+  }
+
+  /**
+   * @description Record the source chosen in the bar filter.
+   * @param {unknown} value - the library select event detail (`{ value }`) or bare value.
+   * @return {void}
+   */
+  onSourceFilterPick(value: unknown): void {
+    this.sourceFilter.set(this.valueOf(value));
+  }
+
+  /** Clears both filters of the bar. */
+  clearFilters(): void {
+    this.agentFilter.set("");
+    this.sourceFilter.set("");
   }
 
   reload(): void {

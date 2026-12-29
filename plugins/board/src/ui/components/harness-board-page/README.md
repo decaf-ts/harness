@@ -6,18 +6,25 @@ touching the component internals.
 ## What it is
 
 Task board page of the board plugin (`plugins/board/src/ui/components/harness-board-page`, entry
-`@decaf-ts/harness-board/ui`). It renders a page toolbar (scope select, source intake, new task),
-the workspace- or project-scoped kanban columns and a right-hand task drawer with the assignee,
-route kind, subtask graph, activity timeline, budget and routing actions. The board hosts the
-already-ported kanban entry (`ngx-decaf-kanban-board` with the `ngx-decaf-kanban-card` template)
-by tag. Styling comes from `harnessBoardPageTheme` (`theme.ts`); the component implements
-`IDecafComponent`, carries `@Dynamic()` and OnPush, and follows the media service's dark palette.
-It follows the `Board` update item through `HARNESS_PAGE_UPDATES` and reads the board again when a
-task changes, keeping the columns already on screen. The server owns transition validation, so a
-rejected move surfaces as the `moveRejected` alert and the board reloads. Every action button is an
-unstyled `ngx-decaf-button` (`(clickEvent)`), the drawer agent/workflow pickers and the scope
-select are `ngx-decaf-select` controls labelled by linked `ngx-decaf-label` elements with
-uid-derived ids, and the status/alert regions carry one explicit `aria-live`.
+`@decaf-ts/harness-board/ui`). It renders a page bar (title, scope chip, agent and source filters,
+the cost of today, one Sync button for each source and New task), the workspace- or
+project-scoped kanban columns and a right-hand task drawer with the assignee, route kind, subtask
+graph, activity timeline, budget and routing actions. The agent and source filters act on the
+cards in the browser only. The bar, filters, card badges, progress, action alert, failure alert
+and clear-filters state are the kit pieces (`ngx-decaf-select`, `ngx-decaf-badge`,
+`ngx-decaf-button`, `ngx-decaf-progress`, `ngx-decaf-alert`, `ngx-decaf-harness-settings-card`
+with `ngx-decaf-harness-settings-empty`); the board itself hosts the already-ported kanban entry
+(`ngx-decaf-kanban-board` with the `ngx-decaf-kanban-card` template) by tag. Styling comes from
+`harnessBoardPageTheme` (`theme.ts`); the component implements `IDecafComponent`, carries
+`@Dynamic()` and OnPush, and follows the media service's dark palette. It follows the `Board`
+update item through `HARNESS_PAGE_UPDATES` and reads the board again when a task changes, keeping
+the columns already on screen. The server owns transition validation, so a rejected move surfaces
+as the `moveRejected` alert and the board reloads. The drawer agent/workflow pickers and the scope
+select are `ngx-decaf-select` controls; the drawer pickers are labelled by linked
+`ngx-decaf-label` elements with uid-derived ids, and the scope and filter selects carry their
+accessible name in `[placeholder]` (the select's fallback for its combobox `aria-label`, since it
+declares no `ariaLabel` input). The action and failure alerts are `ngx-decaf-alert` regions with
+their own live roles.
 
 ## Consumer API
 
@@ -41,6 +48,8 @@ and observes the `Board` item `all`.
 | `workspaceId` | `null` | Input; workspace the board reads when its scope is `workspace`. |
 | `selectedTaskId` | `null` | Input; task whose drawer opens when set. |
 | `scope` | `"workspace"` | Signal; `workspace` sends only `workspaceId` to `board()`, `project` sends only the project of the tasks shown (`knownProjectId`). |
+| `agentFilter` | `""` | Signal; agent filter of the bar, browser only: `""` all, `none` the cards without an agent, else a profile id; never sent to the server. |
+| `sourceFilter` | `""` | Signal; source filter of the bar, browser only: `""` all, else a source id; never sent to the server. |
 | `knownProjectId` | `null` | Signal; while the scope is `workspace`, the project of the first task shown that has one (`null` when none does), reset to `null` when `workspaceId` changes; the scope select is drawn only when it is known. |
 | `creating` | `false` | Signal; whether the new-task window (`ngx-decaf-harness-board-new-task`) is open. |
 | `loading` | `false` | Signal; board request in flight. |
@@ -60,6 +69,13 @@ and observes the `Board` item `all`.
 | `sources` | Computed | Source descriptors of the board. |
 | `columns` | Computed | Board columns. |
 | `tasks` | Computed | Every task of every column. |
+| `shownTasks` | Computed | Tasks of `tasks()` that pass both filters; the kanban takes it in `[items]`, while subtask progress and the drawer read `tasks()`. |
+| `agentFilterOptions` | Computed | All, No agent, and each profile of `agentProfiles()` that some card of `tasks()` has. |
+| `sourceFilterOptions` | Computed | All, and each source of the cards of the board, by their `harness.board.source.*` keys. |
+| `sourceFilterVisible` | Computed | Whether the source select is drawn (cards of two sources or more). |
+| `filtersLeaveNone` | Computed | Whether the board has tasks, is not loading and the filters leave no card; the clear-filters state takes the kanban's place. |
+| `todayCost` | Computed | `summarizeCostRows` of the cost rows created today (local day) that belong to a task of the board, one total for each currency. |
+| `costTodayText` | Computed | Text of the cost-of-today badge: the amounts joined by ` · `, `Price not known` after an amount with `priceKnown === false`, `0` when nothing was spent, by `harness.board.filter.today`. |
 | `kanbanConfig` | Computed | Kanban id/title/status/columns config. |
 | `selectedTask` | Computed | Task behind `selectedId`, or `null`. |
 | `nextActions` | Computed | Drawer actions of the selected status: move to `todo`/`in_review`, `retry` on `blocked`, `approve` on `in_review`. |
@@ -76,12 +92,13 @@ and observes the `Board` item `all`.
 | `enableDarkMode` | `true` | Toggles `AngularEngineKeys.DARK_PALETTE_CLASS` on the host from the media signal. |
 
 Public methods: `columnTitle`, `columnTitleFor`, `shortId`, `initials`, `priorityCode`,
-`childTasks`, `subtaskProgress`, `cardMeta`, `relativeTime`, `formatTime`, `isRunning`,
-`statusLabel`, `statusTone`, `statusGlyph`, `drawerChildren`, `costForTask`,
-`tokenSummary`, `activityFor`, `needsText`, `waitingKey`, `waitingText`, `onScopePick`, `onCreated`, `reload`, `load`, `routeLabel`, `routeKind`,
-`fieldId`, `valueOf`, `onAgentPick`, `onWorkflowPick`, `routeWithAgent`, `routeWithWorkflow`, `chatAboutTask`,
-`openSession`, `clearRoute`, `newTask`, `intake`, `transition`, `runAction`, `askCancel`, `onMoved`,
-`onMoveRejected`.
+`priorityColor`, `statusColor`, `childTasks`, `subtaskProgress`, `cardMeta`, `relativeTime`,
+`formatTime`, `isRunning`, `statusLabel`, `statusGlyph`, `drawerChildren`, `costForTask`,
+`tokenSummary`, `activityFor`, `needsText`, `waitingKey`, `waitingText`, `onScopePick`,
+`onAgentFilterPick`, `onSourceFilterPick`, `clearFilters`, `onCreated`, `reload`, `load`,
+`routeLabel`, `routeKind`, `fieldId`, `valueOf`, `onAgentPick`, `onWorkflowPick`,
+`routeWithAgent`, `routeWithWorkflow`, `chatAboutTask`, `openSession`, `clearRoute`, `newTask`,
+`intake`, `transition`, `runAction`, `askCancel`, `onMoved`, `onMoveRejected`.
 
 ## Data flow
 
@@ -98,6 +115,14 @@ columns stay visible during a reload from the `Board` update item. The route sel
 drawer pickers through an effect guarded by `lastRoutedSelectionId`. The page persists nothing
 locally (no `localStorage`).
 
+The bar filters are browser only: `shownTasks` feeds the kanban and is never sent to the server
+nor kept in the address. A chosen filter value that is no longer an option after a board read
+returns to all. The cost-of-today badge sums the rows of `costRows()` created on the present local
+day that match a task of the board (`taskId`, or the task's `sessionId`/`runId`), one amount for
+each currency joined by ` · `, and appends the `harness.board.budget.priceUnknown` text to an
+amount that has a `priceKnown === false` row; with nothing spent it reads `0`. The failure alert
+draws its Retry button inside the alert; closing the action alert clears `actionError`.
+
 `newTask` opens the new-task window (`ngx-decaf-harness-board-new-task`) with the workspace and
 the agent profiles; `onCreated` closes it and reads the board again. `chatAboutTask` routes the
 task to `chat` and, like `openSession`, navigates to
@@ -108,14 +133,17 @@ when neither exists it sets `routeError` to `harness.board.route.noWorkspace`.
 
 `harness.board.*` and `harness.common.*` are resolved through `DcfTranslatePipe` /
 `TranslateService.instant`. The new keys (`harness.board.scope.*`, `harness.board.card.needs`,
-`harness.board.route.noWorkspace`, `harness.board.view.board`) live in `plugins/board/src/ui/i18n`;
-the older `harness.board.*` keys stay in the application catalogue.
+`harness.board.route.noWorkspace`, `harness.board.view.board`, `harness.board.filter.*`,
+`harness.board.budget.priceUnknown`, `harness.board.waiting.*`, `harness.board.action.*`,
+`harness.board.cancel.question`) live in `plugins/board/src/ui/i18n`; the older `harness.board.*`
+keys stay in the application catalogue.
 
 ## data-testid contract (do not regress)
 
-Static: `board-page`, `board-new-task`, `board-alert`,
-`board-alert-dismiss`, `board-retry`, `board-error`, `board-columns`,
-`board-card-progress`, `board-drawer`, `board-drawer-close`, `board-drawer-assignee`,
+Static: `board-page`, `board-title`, `board-new-task`, `board-agent-filter`,
+`board-source-filter`, `board-cost-today`, `board-no-result`, `board-filter-clear`,
+`board-alert`, `board-retry`, `board-error`, `board-columns`,
+`board-card-progress`, `board-card-cost`, `board-drawer`, `board-drawer-close`, `board-drawer-assignee`,
 `board-drawer-route-kind`, `board-drawer-graph`, `board-drawer-activity`,
 `board-drawer-cost`, `board-drawer-agent-select`, `board-route-agent`,
 `board-drawer-workflow-select`, `board-route-workflow`, `board-route-chat`,
@@ -127,9 +155,13 @@ Dynamic: `board-intake-<sourceId>`, `board-card-<taskId>`, `board-action-<name>`
 (`todo`, `in_progress`, `in_review`, `approve`, `retry`, `cancel`).
 
 Card and drawer anatomy hooks stay as attributes: `data-slot` values `card-id`, `card-title`,
-`avatar`, `card-assignee`, `status-pill`, `graph-node` and `cost-row` mark the card/drawer
-elements; `data-priority` and `data-source` remain the priority/source attributes, and the
-drawer route chip carries `data-route` with `data-testid="board-drawer-route-kind"`.
+`card-meta`, `avatar`, `card-assignee`, `status-pill`, `graph-node` and `cost-row` mark the
+card/drawer elements; `data-priority` and `data-source` sit on the priority and source badges of
+the card, and the drawer route chip carries `data-route` with
+`data-testid="board-drawer-route-kind"`. A card shows exactly one state badge at the right of its
+first line: the waiting badge (`board-card-waiting`, `waitingText`) when `waitingKey(task)` has
+something, else the status badge (`data-slot="status-pill"`, `statusLabel`) coloured by
+`statusColor`. The source badge is drawn only when the source is not `local`.
 
 `board-alert` and `board-error` are additive hooks: they replace the old BEM-class
 selectors of the story plays and the demo page spec.
@@ -152,11 +184,12 @@ selectors of the story plays and the demo page spec.
   `handle*` prefix. `onAgentPick` and `onWorkflowPick` accept the library select event
   detail (`{ value }`) or a bare value and normalize it through `valueOf`.
 - **Tone slots never stack over a neutral base colour (do not regress).** `priorityTone`,
-  `sourceTone`, `pillTone`, `nodeTone` and `nodeIcon` entries are complete class sets and the
-  template picks one (`tone || base`); `routeTone`/`tlTone` carry only the colour over a base
-  stripped of that family. Concatenating a tone over a base that paints the same property leaves
-  the winner to the compiled Tailwind order and the neutral base wins in both palettes (B1 review
-  finding, 2026-12-16). The spec asserts the exclusivity through `expectToneExclusive`.
+  `nodeTone` and `nodeIcon` entries are complete class sets and the template picks one
+  (`tone || base`); `routeTone`/`tlTone` carry only the colour over a base stripped of that
+  family. Concatenating a tone over a base that paints the same property leaves the winner to the
+  compiled Tailwind order and the neutral base wins in both palettes (B1 review finding,
+  2026-12-16). The spec asserts the exclusivity through `expectToneExclusive`. `priority`,
+  `priorityTone` and `pillRun` stay for the drawer until the drawer slice.
 - **Palette only.** No off-palette hex and no `color-mix` literal; every colour class
   carries its `dark:` counterpart in `theme.ts`. Fill-based primary buttons keep
   `text-white` in light and `dark:text-gray-950` in dark, because the dark primary token is
@@ -168,10 +201,12 @@ selectors of the story plays and the demo page spec.
 npm run test:fast -- --include='**/harness-board-page*.spec.ts'
 ```
 
-`harness-board-page.component.spec.ts` proves the load/error/empty states, the toolbar
-and intake writes, the `Board` update reload that keeps the columns, the scope select and the
-workspace filter, the open-needs badge, the workspace navigation, the new-task window, the
-transition flow, the card anatomy, the drawer routing actions
-with their feedback, the move-rejected alert, the em-dash guards, every theme slot and
-keyed record entry through the DOM, the `IDecafComponent` surface, the dark palette
-reaction and WCAG A/AA.
+`harness-board-page.component.spec.ts` proves the load/error/empty states of the kit, the bar
+parts in order, the filters (narrowing, clear, reset when an option leaves, source select hidden
+with one source, subtask progress kept whole), the cost of today (today only, tasks of the board
+only, unknown price, two currencies, `0`), the intake and new-task writes, the `Board` update
+reload that keeps the columns, the scope select, the open-needs badge, the workspace navigation,
+the new-task window, the transition flow, the card parts in order (badges and progress of the
+kit, one state badge when a card waits), the drawer routing actions with their feedback, the
+move-rejected alert, the em-dash guards, every remaining theme slot and keyed record entry
+through the DOM, the `IDecafComponent` surface, the dark palette reaction and WCAG A/AA.

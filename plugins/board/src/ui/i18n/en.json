@@ -6,6 +6,19 @@
         "workspace": "This workspace",
         "project": "Whole project"
       },
+      "filter": {
+        "agent": "Agent",
+        "source": "Source",
+        "allAgents": "All agents",
+        "noAgent": "No agent",
+        "allSources": "All sources",
+        "none": "No task with these filters.",
+        "clear": "Clear filters",
+        "today": "{amount} today"
+      },
+      "budget": {
+        "priceUnknown": "Price not known"
+      },
       "card": {
         "needs": "waits for {n}"
       },

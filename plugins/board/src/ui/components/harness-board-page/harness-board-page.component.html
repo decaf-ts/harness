@@ -1,46 +1,70 @@
 <section [class]="elementClass()" data-testid="board-page" [attr.aria-busy]="loading()">
   <header [class]="theme.header">
-    <h1 [class]="theme.title">
+    <h1 [class]="theme.title" data-testid="board-title">
       {{ 'harness.board.title' | translate }}
     </h1>
+    @if (scopeKnown()) {
+      <ngx-decaf-select
+        [for]="fieldId('scope')"
+        [name]="'scope'"
+        [className]="theme.filterScope"
+        data-testid="board-scope"
+        [options]="scopeOptions()"
+        [value]="scope()"
+        [placeholder]="'harness.board.scope.label'"
+        (changeEvent)="onScopePick($event)"
+      ></ngx-decaf-select>
+    }
+    <ngx-decaf-select
+      [for]="fieldId('agent-filter')"
+      [name]="'agentFilter'"
+      [className]="theme.filterAgent"
+      data-testid="board-agent-filter"
+      [options]="agentFilterOptions()"
+      [value]="agentFilter()"
+      [placeholder]="'harness.board.filter.agent'"
+      [disableClear]="true"
+      (changeEvent)="onAgentFilterPick($event)"
+    ></ngx-decaf-select>
+    @if (sourceFilterVisible()) {
+      <ngx-decaf-select
+        [for]="fieldId('source-filter')"
+        [name]="'sourceFilter'"
+        [className]="theme.filterSource"
+        data-testid="board-source-filter"
+        [options]="sourceFilterOptions()"
+        [value]="sourceFilter()"
+        [placeholder]="'harness.board.filter.source'"
+        [disableClear]="true"
+        (changeEvent)="onSourceFilterPick($event)"
+      ></ngx-decaf-select>
+    }
     <div [class]="theme.toolbar" role="toolbar" [attr.aria-label]="'harness.board.title' | translate">
-      @if (scopeKnown()) {
-        <ngx-decaf-label
-          [for]="fieldId('scope')"
-          [label]="'harness.board.scope.label'"
-          [className]="theme.fieldLabel"
-        ></ngx-decaf-label>
-        <ngx-decaf-select
-          [for]="fieldId('scope')"
-          [name]="'scope'"
-          [className]="theme.select"
-          data-testid="board-scope"
-          [options]="scopeOptions()"
-          [value]="scope()"
-          [placeholder]="'harness.board.scope.label'"
-          (changeEvent)="onScopePick($event)"
-        ></ngx-decaf-select>
-      }
-      @if (sources().length) {
-        <div [class]="theme.sources" role="group" [attr.aria-label]="'harness.board.sources' | translate">
-          @for (source of sources(); track source.id) {
-            <ngx-decaf-button
-              type="button"
-              [unstyled]="true"
-              [className]="theme.chipAction"
-              [attr.data-testid]="'board-intake-' + source.id"
-              [disabled]="busy()"
-              (clickEvent)="intake(source.id)"
-            >
-              {{ 'harness.board.intake' | translate }} {{ source.title }}
-            </ngx-decaf-button>
-          }
-        </div>
+      <ngx-decaf-badge
+        color="light"
+        shape="rounded"
+        fill="light"
+        size="small"
+        data-testid="board-cost-today"
+        [content]="costTodayText()"
+      ></ngx-decaf-badge>
+      @for (source of sources(); track source.id) {
+        <ngx-decaf-button
+          type="button"
+          fill="outline"
+          color="default"
+          size="small"
+          [attr.data-testid]="'board-intake-' + source.id"
+          [disabled]="busy()"
+          (clickEvent)="intake(source.id)"
+        >
+          {{ 'harness.board.toolbar.sync' | translate }} {{ source.title }}
+        </ngx-decaf-button>
       }
       <ngx-decaf-button
         type="button"
-        [unstyled]="true"
-        [className]="theme.newTask"
+        color="primary"
+        size="small"
         data-testid="board-new-task"
         [disabled]="busy()"
         (clickEvent)="newTask()"
@@ -51,19 +75,15 @@
   </header>
 
   @if (actionError()) {
-    <div [class]="theme.alert" role="alert" aria-live="assertive" data-testid="board-alert">
-      <span>{{ actionError() }}</span>
-      <ngx-decaf-button
-        type="button"
-        [unstyled]="true"
-        [className]="theme.alertClose"
-        data-testid="board-alert-dismiss"
-        (clickEvent)="actionError.set(null)"
-        [ariaLabel]="'harness.common.dismiss'"
-      >
-        ×
-      </ngx-decaf-button>
-    </div>
+    <ngx-decaf-alert
+      data-testid="board-alert"
+      color="danger"
+      [closable]="true"
+      [animated]="false"
+      [translatable]="false"
+      [message]="actionError()!"
+      (closeEvent)="actionError.set(null)"
+    ></ngx-decaf-alert>
   }
 
   @if (approval.prompt(); as prompt) {
@@ -76,23 +96,50 @@
   }
 
   @if (error()) {
-    <div [class]="theme.stateError" role="alert" aria-live="assertive" data-testid="board-error">
-      <p>{{ error() }}</p>
+    <ngx-decaf-alert
+      data-testid="board-error"
+      color="danger"
+      [closable]="false"
+      [animated]="false"
+      [translatable]="false"
+      [message]="error()!"
+    >
       <ngx-decaf-button
         type="button"
-        [unstyled]="true"
-        [className]="theme.action"
+        fill="outline"
+        size="small"
         data-testid="board-retry"
         (clickEvent)="reload()"
       >
         {{ 'harness.common.retry' | translate }}
       </ngx-decaf-button>
-    </div>
+    </ngx-decaf-alert>
   } @else {
     <div [class]="theme.workarea">
+      @if (filtersLeaveNone()) {
+        <div [class]="theme.board">
+          <ngx-decaf-harness-settings-card data-testid="board-no-result">
+            <ngx-decaf-harness-settings-empty
+              icon="filter"
+              title="harness.board.filter.none"
+            />
+            <div [class]="theme.noResultActions">
+              <ngx-decaf-button
+                type="button"
+                fill="outline"
+                size="small"
+                data-testid="board-filter-clear"
+                (clickEvent)="clearFilters()"
+              >
+                {{ 'harness.board.filter.clear' | translate }}
+              </ngx-decaf-button>
+            </div>
+          </ngx-decaf-harness-settings-card>
+        </div>
+      } @else {
       <div [class]="theme.board" data-testid="board-columns">
         <ngx-decaf-kanban-board
-          [items]="tasks()"
+          [items]="shownTasks()"
           [config]="kanbanConfig()"
           [selectedId]="selectedId()"
           [loading]="loading()"
@@ -117,24 +164,48 @@
                 <span [class]="theme.cardId" data-slot="card-id">
                   {{ $any(task).externalId || shortId($any(task).id) }}
                 </span>
-                <span
-                  [class]="toneClass(theme.priorityTone, $any(task).priority) || theme.priority"
+                <ngx-decaf-badge
+                  size="small"
+                  fill="light"
+                  [color]="priorityColor($any(task).priority)"
                   [attr.data-priority]="$any(task).priority"
-                >
-                  {{ priorityCode($any(task).priority) }}
-                </span>
+                  [content]="priorityCode($any(task).priority)"
+                ></ngx-decaf-badge>
+                @if ($any(task).source !== 'local') {
+                  <ngx-decaf-badge
+                    size="small"
+                    fill="light"
+                    color="light"
+                    [attr.data-source]="$any(task).source"
+                    [content]="'harness.board.source.' + $any(task).source | translate"
+                  ></ngx-decaf-badge>
+                }
                 <span [class]="theme.spacer"></span>
-                <span [class]="toneClass(theme.sourceTone, $any(task).source) || theme.source" [attr.data-source]="$any(task).source">
-                  {{ 'harness.board.source.' + $any(task).source | translate }}
-                </span>
+                @if (waitingKey($any(task))) {
+                  <ngx-decaf-badge
+                    color="warning"
+                    size="small"
+                    data-testid="board-card-waiting"
+                    [content]="waitingText($any(task))"
+                  ></ngx-decaf-badge>
+                } @else {
+                  <ngx-decaf-badge
+                    size="small"
+                    fill="light"
+                    [color]="statusColor($any(task))"
+                    data-slot="status-pill"
+                    [content]="statusLabel($any(task))"
+                  ></ngx-decaf-badge>
+                }
               </div>
               <span [class]="theme.cardTitle" data-slot="card-title">{{ $any(task).title }}</span>
-              <div [class]="theme.cardMeta">{{ cardMeta($any(task)) }}</div>
+              <div [class]="theme.cardMeta" data-slot="card-meta">{{ cardMeta($any(task)) }}</div>
               @if (subtaskProgress($any(task)); as progress) {
                 <div [class]="theme.subs" data-testid="board-card-progress">
-                  <span [class]="theme.bar">
-                    <span [class]="theme.barFill" [ngStyle]="{ width: progress.percent + '%' }"></span>
-                  </span>
+                  <ngx-decaf-progress
+                    [value]="progress.percent"
+                    [ariaLabel]="'harness.board.card.subtasks' | translate"
+                  ></ngx-decaf-progress>
                   <span>{{ progress.done }} / {{ progress.total }}</span>
                 </div>
               }
@@ -143,6 +214,7 @@
                   {{ initials(routeLabel($any(task))) }}
                 </span>
                 <span [class]="theme.cardAssignee" data-slot="card-assignee">{{ routeLabel($any(task)) }}</span>
+                <span [class]="theme.spacer"></span>
                 @if ($any(task).openNeeds > 0) {
                   <ngx-decaf-badge
                     color="warning"
@@ -150,29 +222,21 @@
                     [content]="needsText($any(task).openNeeds)"
                   ></ngx-decaf-badge>
                 }
-                <span [class]="theme.spacer"></span>
-                <span
-                  [class]="toneClass(theme.pillTone, statusTone($any(task))) || theme.pill"
-                  data-slot="status-pill"
-                >
-                  {{ statusLabel($any(task)) }}
-                </span>
-                @if (waitingKey($any(task))) {
-                  <ngx-decaf-badge
-                    color="warning"
-                    size="small"
-                    data-testid="board-card-waiting"
-                    [content]="waitingText($any(task))"
-                  ></ngx-decaf-badge>
-                }
                 @if (costForTask($any(task)); as cost) {
-                  <span [class]="theme.pillCost">{{ cost }}</span>
+                  <ngx-decaf-badge
+                    size="small"
+                    fill="light"
+                    color="warning"
+                    data-testid="board-card-cost"
+                    [content]="cost"
+                  ></ngx-decaf-badge>
                 }
               </div>
             </div>
           </ng-template>
         </ngx-decaf-kanban-board>
       </div>
+      }
 
       @if (selectedTask(); as task) {
         <aside

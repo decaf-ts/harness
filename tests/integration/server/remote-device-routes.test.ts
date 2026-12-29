@@ -6,7 +6,7 @@
 import "reflect-metadata";
 import { mkdtempSync, readFileSync, readdirSync } from "node:fs";
 import { createServer as createTcpServer, type AddressInfo } from "node:net";
-import { request as httpRequest } from "node:http";
+import { request as httpRequest, type ClientRequest } from "node:http";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
@@ -14,6 +14,7 @@ import { bootHarness, request, resetHarnessProcessState, serverUrl } from "./ser
 import { removeDir } from "../../unit/core/tools/support";
 import { makeFakeTailscale, stopFakeChildren } from "../../unit/plugins/remote/fake-tailscale";
 import { DEVICE_ROUTES, deviceRouteRuleFor } from "../../../src/shared/remote/device-routes";
+import { BOARD_UPDATES, updateTopic } from "../../../src/shared/updates";
 import { DEFAULT_ENABLED_PLUGINS } from "../../../src/backend/core/config";
 
 vi.setConfig({ testTimeout: 180_000, hookTimeout: 120_000 });
@@ -43,10 +44,10 @@ delete process.env.HARNESS__REMOTE__CLIENT_ROOT;
 
 interface Answer { status: number; text: string; body: any }
 
-function call(port: number, method: string, path: string, options: { cookie?: string; body?: unknown } = {}): Promise<Answer> {
+function call(port: number, method: string, path: string, options: { cookie?: string; body?: unknown; headers?: Record<string, string> } = {}): Promise<Answer> {
   return new Promise((resolve, reject) => {
     const body = options.body === undefined ? undefined : JSON.stringify(options.body);
-    const headers: Record<string, string> = { host: HOST };
+    const headers: Record<string, string> = { host: HOST, ...options.headers };
     if (method !== "GET" && method !== "HEAD") headers.origin = ORIGIN;
     if (options.cookie) headers.cookie = `__Host-harness-device=${options.cookie}`;
     if (body !== undefined) {
@@ -208,6 +209,53 @@ async function prove(name: string, enabledPlugins?: string[]): Promise<void> {
   }
 }
 
+
+/** Opens one event stream at the remote entry as the admitted device and keeps what arrives. */
+function stream(
+  port: number,
+  path: string,
+  cookie: string,
+  extra: Record<string, string> = {}
+): Promise<{ text: () => string; close: () => void }> {
+  let text = "";
+  let opened: ClientRequest | undefined;
+  return new Promise((resolve, reject) => {
+    opened = httpRequest(
+      {
+        host: "127.0.0.1",
+        port,
+        path,
+        headers: {
+          host: HOST,
+          origin: ORIGIN,
+          cookie: `__Host-harness-device=${cookie}`,
+          accept: "text/event-stream",
+          ...extra,
+        },
+      },
+      (response) => {
+        response.on("data", (chunk) => (text += chunk));
+        resolve({
+          text: () => text,
+          close: () => {
+            response.destroy();
+            opened?.destroy();
+          },
+        });
+      }
+    );
+    opened.on("error", reject);
+    opened.end();
+  });
+}
+
+async function until(read: () => string, wanted: string, timeoutMs = 15_000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (!read().includes(wanted) && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+}
+
 describe("the running server's routes against a device", () => {
   it("C44 refuses every route outside the one device list with default plugins", async () => {
     await prove("default plugins", [...DEFAULT_ENABLED_PLUGINS, "@decaf-ts/harness-remote"]);
@@ -232,6 +280,48 @@ describe("the running server's routes against a device", () => {
         if (!matched) unmatched.push(key);
       }
       expect(unmatched).toEqual([]);
+    } finally {
+      await closeServer(server);
+    }
+  });
+
+  it("a limited device follows the board and receives one notice", async () => {
+    const { server, start } = await bootWith([...DEFAULT_ENABLED_PLUGINS, "@decaf-ts/harness-remote"]);
+    try {
+      const { base, port, cookie } = await start();
+      const page = { "x-correlation-id": "board-device-page" };
+      const topic = updateTopic(BOARD_UPDATES, "all");
+      const subscribed = await call(port, "POST", "/api/updates/subscribe", {
+        cookie,
+        headers: page,
+        body: { topics: [topic] },
+      });
+      expect(subscribed.status).toBe(201);
+      expect(subscribed.body.topics).toEqual([topic]);
+      const updates = await stream(port, "/api/updates", cookie, page);
+      const frames = (): number => (updates.text().match(/event: message/g) ?? []).length;
+      try {
+        // The first piece is the state the page is told when it starts to follow the item.
+        await until(() => String(frames()), "1");
+        expect(updates.text()).toContain('"Board"');
+        const before = frames();
+        const created = await request(`${base}/tasks`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ title: "Phone board task" }),
+        });
+        expect(created.status, created.text).toBe(201);
+        const deadline = Date.now() + 15_000;
+        while (frames() === before && Date.now() < deadline) {
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+        await new Promise((resolve) => setTimeout(resolve, 150));
+        expect(frames() - before, updates.text()).toBe(1);
+        expect(updates.text()).toContain('"Board"');
+        expect(updates.text()).toContain('"Board","update","all"');
+      } finally {
+        updates.close();
+      }
     } finally {
       await closeServer(server);
     }

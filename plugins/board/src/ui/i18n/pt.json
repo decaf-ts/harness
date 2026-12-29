@@ -6,6 +6,19 @@
         "workspace": "Este workspace",
         "project": "Projeto inteiro"
       },
+      "filter": {
+        "agent": "Agente",
+        "source": "Origem",
+        "allAgents": "Todos os agentes",
+        "noAgent": "Sem agente",
+        "allSources": "Todas as origens",
+        "none": "Nenhuma tarefa com estes filtros.",
+        "clear": "Limpar filtros",
+        "today": "{amount} hoje"
+      },
+      "budget": {
+        "priceUnknown": "Preço desconhecido"
+      },
       "card": {
         "needs": "espera por {n}"
       },

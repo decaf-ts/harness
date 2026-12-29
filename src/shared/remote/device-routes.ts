@@ -343,6 +343,7 @@ export const DEVICE_UPDATE_SOURCES: ReadonlySet<string> = new Set([
   "WorkflowRun",
   "AgenticRun",
   "Recovery",
+  "Board",
 ]);
 
 /**

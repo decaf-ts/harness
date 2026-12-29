@@ -4,15 +4,15 @@
  * @summary Holds the class strings rendered by {@link HarnessBoardPage}. Every slot is a plain
  * Tailwind class string; a class that changes between palettes carries its `dark:` counterpart in
  * the same string, and every colour comes from the library palette. There is no off-palette hex,
- * no `color-mix` literal and no alias-variable fallback. Modifier slots (`chipAction`,
- * `stateError`, `cardBusy`, `cardSelected`, `avatarSm`, `pillRun`, `pillCost`, `actionPrimary`,
- * `actionGhost`) repeat the base classes they compose, so the template applies exactly one slot
- * per element (the card joins its busy and selected modifiers when both apply). A keyed tone
+ * no `color-mix` literal and no alias-variable fallback. Modifier slots (`cardBusy`,
+ * `cardSelected`, `avatarSm`, `pillRun`, `actionPrimary`, `actionGhost`) repeat the base
+ * classes they compose, so the template applies exactly one slot per element (the card joins its
+ * busy and selected modifiers when both apply). A keyed tone
  * never concatenates its colour over a base that already paints the same property: `priorityTone`,
- * `sourceTone`, `pillTone`, `nodeTone` and `nodeIcon` entries are complete class sets that
- * replace the neutral base, and `routeTone`/`tlTone` carry only the colour over a base stripped
- * of that family (`routeChip` has no colour utilities and `tl` no `before:bg-*`). Equal
- * specificity means the compiled Tailwind order decides otherwise, and the neutral base wins.
+ * `nodeTone` and `nodeIcon` entries are complete class sets that replace the neutral base, and
+ * `routeTone`/`tlTone` carry only the colour over a base stripped of that family (`routeChip` has
+ * no colour utilities and `tl` no `before:bg-*`). Equal specificity means the compiled Tailwind
+ * order decides otherwise, and the neutral base wins.
  */
 
 /**
@@ -28,15 +28,12 @@
  * @property {string} header - Header row holding the title and the toolbar.
  * @property {string} title - Page title typography.
  * @property {string} toolbar - Toolbar row aligned to the end of the header.
- * @property {string} chipAction - Clickable chip (source intake), repeating the chip base.
- * @property {string} sources - Intake source group row.
- * @property {string} newTask - Brand primary action of the toolbar.
- * @property {string} alert - Action-error alert surface.
- * @property {string} alertClose - Alert dismiss control with a 28 px minimum target.
- * @property {string} state - State panel (error) surface.
- * @property {string} stateError - Error state panel, repeating the state base.
  * @property {string} workarea - Board plus drawer row, stacking under 900 px.
  * @property {string} board - Scrollable board host; forces the kanban column widths above 641 px.
+ * @property {string} filterScope - Width of the scope select of the bar.
+ * @property {string} filterAgent - Width of the agent filter select of the bar.
+ * @property {string} filterSource - Width of the source filter select of the bar.
+ * @property {string} noResultActions - Row of the clear-filters action under the empty search state.
  * @property {string} card - Board card column layout over the card surface.
  * @property {string} cardBusy - Card while a board write is in flight, repeating the card base.
  * @property {string} cardSelected - Selected card ring, repeating the card base.
@@ -44,18 +41,13 @@
  * @property {string} cardId - Monospace external/short id.
  * @property {string} priority - Priority pill base; the neutral muted text uses `text-gray-600` on `bg-gray-100` for AA in light mode.
  * @property {string} spacer - Flex spacer inside rows.
- * @property {string} source - Source label.
  * @property {string} cardTitle - Card title typography.
  * @property {string} cardMeta - Card meta line (updated time, subtask count).
  * @property {string} subs - Subtask progress row.
- * @property {string} bar - Subtask progress track.
- * @property {string} barFill - Subtask progress fill; the template sets its percentage width.
- * @property {string} cardFoot - Card footer with the assignee, status pill and cost.
+ * @property {string} cardFoot - Card footer with the assignee, open needs and cost.
  * @property {string} avatarSm - Small card avatar, repeating the avatar base at 20 px; the dark primary fill flips its initials to `dark:text-gray-950`.
  * @property {string} cardAssignee - Card assignee label with ellipsis.
- * @property {string} pill - Status pill base; the neutral muted text uses `text-gray-600` on `bg-gray-100` for AA in light mode.
- * @property {string} pillRun - Running pill, repeating the pill base.
- * @property {string} pillCost - Cost pill, repeating the pill base.
+ * @property {string} pillRun - Running pill of the drawer header.
  * @property {string} drawer - Task drawer surface and stacking rules under 900 px.
  * @property {string} drawerHead - Drawer header row.
  * @property {string} drawerClose - Drawer close control with a 28 px minimum target.
@@ -91,10 +83,6 @@
  * @property {string} actionGhost - Transparent secondary action, repeating the action base.
  * @property {Readonly<Record<'high' | 'critical', string>>} priorityTone - Complete priority pill
  * per priority that has one; other priorities keep the neutral `priority` base.
- * @property {Readonly<Record<'jira' | 'github', string>>} sourceTone - Complete source label for
- * the external sources; other sources keep the neutral `source` base.
- * @property {Readonly<Record<'success' | 'brand' | 'danger' | 'violet', string>>} pillTone -
- * Complete status pill per `statusTone` result; `neutral` keeps the `pill` base.
  * @property {Readonly<Record<'agent' | 'workflow' | 'chat', string>>} routeTone - Colour-only
  * route-kind chip per `routeKind` result, composed over the colourless `routeChip` base.
  * @property {Readonly<Record<'done' | 'in_progress', string>>} nodeTone - Complete subtask graph
@@ -111,15 +99,12 @@ export interface IHarnessBoardPageTheme {
   readonly header: string;
   readonly title: string;
   readonly toolbar: string;
-  readonly chipAction: string;
-  readonly sources: string;
-  readonly newTask: string;
-  readonly alert: string;
-  readonly alertClose: string;
-  readonly state: string;
-  readonly stateError: string;
   readonly workarea: string;
   readonly board: string;
+  readonly filterScope: string;
+  readonly filterAgent: string;
+  readonly filterSource: string;
+  readonly noResultActions: string;
   readonly card: string;
   readonly cardBusy: string;
   readonly cardSelected: string;
@@ -127,18 +112,13 @@ export interface IHarnessBoardPageTheme {
   readonly cardId: string;
   readonly priority: string;
   readonly spacer: string;
-  readonly source: string;
   readonly cardTitle: string;
   readonly cardMeta: string;
   readonly subs: string;
-  readonly bar: string;
-  readonly barFill: string;
   readonly cardFoot: string;
   readonly avatarSm: string;
   readonly cardAssignee: string;
-  readonly pill: string;
   readonly pillRun: string;
-  readonly pillCost: string;
   readonly drawer: string;
   readonly drawerHead: string;
   readonly drawerClose: string;
@@ -172,8 +152,6 @@ export interface IHarnessBoardPageTheme {
   readonly actionPrimary: string;
   readonly actionGhost: string;
   readonly priorityTone: Readonly<Record<'high' | 'critical', string>>;
-  readonly sourceTone: Readonly<Record<'jira' | 'github', string>>;
-  readonly pillTone: Readonly<Record<'success' | 'brand' | 'danger' | 'violet', string>>;
   readonly routeTone: Readonly<Record<'agent' | 'workflow' | 'chat', string>>;
   readonly nodeTone: Readonly<Record<'done' | 'in_progress', string>>;
   readonly nodeIcon: Readonly<Record<'done' | 'in_progress', string>>;
@@ -187,23 +165,14 @@ export const harnessBoardPageTheme = {
   header: 'flex flex-wrap items-center gap-2',
   title: 'm-0 text-[length:calc(var(--dcf-font-size)*17.6/14)] font-bold text-gray-900 dark:text-white',
   toolbar: 'ms-auto flex flex-wrap items-center gap-1.5',
-  chipAction:
-    'inline-flex min-h-7 cursor-pointer items-center gap-1.5 rounded-[7px] border border-gray-200 bg-white px-2.5 text-[length:calc(var(--dcf-font-size)*11.5/14)] text-gray-900 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:bg-white/[0.03] dark:text-white dark:hover:bg-white/10 dark:focus-visible:outline-primary-400',
-  sources: 'flex flex-wrap gap-1.5',
-  newTask:
-    'inline-flex min-h-[30px] cursor-pointer items-center rounded-lg border border-primary-500 bg-primary-500 px-3 text-xs font-semibold text-white hover:bg-primary-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-primary-400 dark:bg-primary-500 dark:text-gray-950 dark:hover:bg-primary-400 dark:focus-visible:outline-primary-300',
-  alert:
-    'flex items-center justify-between gap-2 rounded-[0.625rem] border border-error-500 bg-error-50 px-3 py-2 text-gray-900 dark:border-error-400 dark:bg-error-500/10 dark:text-white',
-  alertClose:
-    'inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded border-0 bg-transparent text-[length:calc(var(--dcf-font-size)*17.6/14)] text-gray-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:text-gray-200 dark:focus-visible:outline-primary-400',
-  state:
-    'rounded-[0.625rem] p-4 text-center text-gray-900 dark:text-white',
-  stateError:
-    'rounded-[0.625rem] border border-error-500 p-4 text-center text-gray-900 dark:border-error-400 dark:text-white',
   workarea:
     'flex min-h-0 flex-1 gap-3 max-[900px]:flex-col',
   board:
     'min-h-0 min-w-0 flex-1 overflow-x-auto min-[641px]:[&_ngx-decaf-kanban-column]:flex-[0_0_16.5rem] min-[641px]:[&_ngx-decaf-kanban-column]:min-w-[15rem] min-[641px]:[&_ngx-decaf-kanban-column]:max-w-[18rem]',
+  filterScope: 'w-44',
+  filterAgent: 'w-44',
+  filterSource: 'w-40',
+  noResultActions: 'flex justify-end',
   card:
     'flex flex-col gap-1.5 rounded-[10px] bg-white dark:bg-white/[0.03]',
   cardBusy:
@@ -215,25 +184,17 @@ export const harnessBoardPageTheme = {
   priority:
     'inline-flex h-[18px] items-center rounded-full bg-gray-100 px-[7px] text-[length:calc(var(--dcf-font-size)*10.5/14)] font-semibold text-gray-600 dark:bg-white/10 dark:text-gray-400',
   spacer: 'flex-1',
-  source: 'text-[length:calc(var(--dcf-font-size)*10.5/14)] text-gray-500 dark:text-gray-400',
   cardTitle:
     'text-[length:calc(var(--dcf-font-size)*12.5/14)] leading-[1.4] font-semibold text-gray-900 dark:text-white',
   cardMeta: 'text-[length:calc(var(--dcf-font-size)*10.5/14)] text-gray-500 dark:text-gray-400',
   subs: 'flex items-center gap-1.5 text-[length:calc(var(--dcf-font-size)*10.5/14)] text-gray-500 dark:text-gray-400',
-  bar:
-    'h-1 w-[54px] flex-none overflow-hidden rounded-full bg-gray-200 dark:bg-white/10',
-  barFill: 'block h-full rounded-[inherit] bg-primary-500 dark:bg-primary-400',
   cardFoot:
     'flex items-center gap-1.5 border-t border-gray-200 pt-2 text-[length:calc(var(--dcf-font-size)*11/14)] text-gray-500 dark:border-gray-700 dark:text-gray-400',
   avatarSm:
     'grid h-5 w-5 place-items-center rounded-[7px] bg-primary-600 text-[length:calc(var(--dcf-font-size)*9/14)] font-bold text-white dark:bg-primary-500 dark:text-gray-950',
   cardAssignee: 'max-w-36 truncate',
-  pill:
-    'inline-flex h-[18px] items-center whitespace-nowrap rounded-full bg-gray-100 px-[7px] text-[length:calc(var(--dcf-font-size)*10/14)] font-semibold text-gray-600 dark:bg-white/10 dark:text-gray-400',
   pillRun:
     'inline-flex h-[18px] items-center whitespace-nowrap rounded-full bg-primary-100 px-[7px] text-[length:calc(var(--dcf-font-size)*10/14)] font-semibold text-primary-700 dark:bg-primary-500/15 dark:text-primary-400',
-  pillCost:
-    'inline-flex h-[18px] items-center whitespace-nowrap rounded-full bg-warning-100 px-[7px] text-[length:calc(var(--dcf-font-size)*10/14)] font-semibold text-warning-700 dark:bg-warning-500/15 dark:text-warning-400',
   drawer:
     'flex w-[340px] flex-none flex-col gap-3 overflow-y-auto rounded-xl border border-gray-200 bg-white p-3.5 shadow-theme-sm max-[900px]:w-full max-[900px]:max-h-[46%] dark:border-gray-700 dark:bg-white/[0.03]',
   drawerHead: 'flex items-center gap-1.5',
@@ -289,21 +250,6 @@ export const harnessBoardPageTheme = {
     high: 'inline-flex h-[18px] items-center rounded-full bg-warning-100 px-[7px] text-[length:calc(var(--dcf-font-size)*10.5/14)] font-semibold text-warning-700 dark:bg-warning-500/15 dark:text-warning-400',
     critical:
       'inline-flex h-[18px] items-center rounded-full bg-error-100 px-[7px] text-[length:calc(var(--dcf-font-size)*10.5/14)] font-semibold text-error-700 dark:bg-error-500/15 dark:text-error-400',
-  },
-  sourceTone: {
-    jira: 'text-[length:calc(var(--dcf-font-size)*10.5/14)] font-semibold text-gray-600 dark:text-gray-300',
-    github:
-      'text-[length:calc(var(--dcf-font-size)*10.5/14)] font-semibold text-gray-600 dark:text-gray-300',
-  },
-  pillTone: {
-    success:
-      'inline-flex h-[18px] items-center whitespace-nowrap rounded-full bg-success-100 px-[7px] text-[length:calc(var(--dcf-font-size)*10/14)] font-semibold text-success-700 dark:bg-success-500/15 dark:text-success-400',
-    brand:
-      'inline-flex h-[18px] items-center whitespace-nowrap rounded-full bg-primary-100 px-[7px] text-[length:calc(var(--dcf-font-size)*10/14)] font-semibold text-primary-700 dark:bg-primary-500/15 dark:text-primary-400',
-    danger:
-      'inline-flex h-[18px] items-center whitespace-nowrap rounded-full bg-error-100 px-[7px] text-[length:calc(var(--dcf-font-size)*10/14)] font-semibold text-error-700 dark:bg-error-500/15 dark:text-error-400',
-    violet:
-      'inline-flex h-[18px] items-center whitespace-nowrap rounded-full bg-secondary-light-100 px-[7px] text-[length:calc(var(--dcf-font-size)*10/14)] font-semibold text-secondary-light-700 dark:bg-secondary-light-500/15 dark:text-secondary-light-300',
   },
   routeTone: {
     agent:

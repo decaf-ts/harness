@@ -91,6 +91,7 @@ function richBoardView(): BoardView {
     priority: 'high',
     source: 'jira',
     externalId: 'SAA-1',
+    projectId: 'project-ops',
   });
   const run = taskView({
     id: 'task-run',
@@ -225,13 +226,14 @@ describe('HarnessBoardPage', () => {
 
     const fixture = mount();
     const root = harnessRoot(fixture);
-    const alert = root.querySelector('[data-testid="board-error"]') as HTMLElement;
+    const alert = root.querySelector('ngx-decaf-alert[data-testid="board-error"]') as HTMLElement;
 
-    expect(alert.getAttribute('role')).toBe('alert');
+    expect(alert).not.toBeNull();
     expect(normalizeText(alert.textContent)).toContain('boom');
 
-    const retry = buttonByText(fixture, 'harness.common.retry');
+    const retry = alert.querySelector('[data-testid="board-retry"] button') as HTMLButtonElement | null;
     expect(retry).not.toBeNull();
+    expect(normalizeText(retry?.textContent)).toBe('harness.common.retry');
     retry?.click();
     fixture.detectChanges();
 
@@ -242,7 +244,7 @@ describe('HarnessBoardPage', () => {
     api.board.mockReturnValue(of(boardView([], [{ id: 'jira-1', title: 'Jira', provider: 'jira' }])));
 
     const fixture = mount();
-    const chip = buttonByText(fixture, 'harness.board.intake Jira');
+    const chip = buttonByText(fixture, 'harness.board.toolbar.sync Jira');
 
     expect(chip).not.toBeNull();
     chip?.click();
@@ -256,7 +258,7 @@ describe('HarnessBoardPage', () => {
     api.board.mockReturnValue(of(boardView([], [{ id: 'jira-1', title: 'Jira', provider: 'jira' }])));
 
     const fixture = mount({ projectId: 'proj-42' });
-    const chip = buttonByText(fixture, 'harness.board.intake Jira');
+    const chip = buttonByText(fixture, 'harness.board.toolbar.sync Jira');
 
     expect(chip).not.toBeNull();
     chip?.click();
@@ -288,7 +290,7 @@ describe('HarnessBoardPage', () => {
 
     expect(fixture.componentInstance.busy()).toBe(true);
     expect(review?.disabled).toBe(true);
-    expect(buttonByText(fixture, 'harness.board.intake Jira')?.disabled).toBe(true);
+    expect(buttonByText(fixture, 'harness.board.toolbar.sync Jira')?.disabled).toBe(true);
   });
 
   it('runs review -> done through transitionTask and approveTask and reloads the board between steps', () => {
@@ -353,8 +355,11 @@ describe('HarnessBoardPage', () => {
 
     expect(api.startTask).toHaveBeenCalledWith('t1');
     expect(api.transitionTask).not.toHaveBeenCalled();
-    const alert = harnessRoot(fixture).querySelector('[data-testid="board-alert"]');
+    const alert = harnessRoot(fixture).querySelector('ngx-decaf-alert[data-testid="board-alert"]');
     expect(normalizeText(alert?.textContent)).toContain('Choose an agent first');
+    (alert!.querySelector('button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.actionError()).toBeNull();
   });
 
   it('shows for whom a card waits', () => {
@@ -1221,6 +1226,362 @@ describe('HarnessBoardPage', () => {
     );
   });
 
+  it('the bar has the parts of its map in order', () => {
+    const jira = taskView({
+      id: 't-jira',
+      title: 'Jira task',
+      status: 'todo',
+      source: 'jira',
+      projectId: 'p-1',
+      agentProfileId: 'agent-1',
+    });
+    const local = taskView({ id: 't-local', title: 'Local task', status: 'todo', source: 'local' });
+    api.board.mockReturnValue(
+      of(
+        boardView(
+          [boardColumn('todo', ['todo'], [jira, local])],
+          [{ id: 'jira-1', title: 'Jira', provider: 'jira' }]
+        )
+      )
+    );
+    api.agents.mockReturnValue(of([agentProfileView({ id: 'agent-1', name: 'Reviewer' })]));
+
+    const fixture = mount({ workspaceId: 'workspace-1' });
+    fixture.detectChanges();
+    const root = harnessRoot(fixture);
+
+    const order = [
+      'board-title',
+      'board-scope',
+      'board-agent-filter',
+      'board-source-filter',
+      'board-cost-today',
+      'board-intake-jira-1',
+      'board-new-task',
+    ];
+    const els = order.map((id) => root.querySelector(`[data-testid="${id}"]`));
+    order.forEach((id, index) => expect(els[index], id).not.toBeNull());
+    for (let index = 1; index < els.length; index += 1) {
+      expect(
+        els[index - 1]!.compareDocumentPosition(els[index]!) & Node.DOCUMENT_POSITION_FOLLOWING,
+        order[index]
+      ).toBeTruthy();
+    }
+    expect(root.querySelector('[data-testid="board-title"]')!.tagName).toBe('H1');
+    for (const id of ['board-scope', 'board-agent-filter', 'board-source-filter']) {
+      expect(root.querySelector(`[data-testid="${id}"]`)!.tagName, id).toBe('NGX-DECAF-SELECT');
+    }
+    expect(root.querySelector('[data-testid="board-cost-today"]')!.tagName).toBe('NGX-DECAF-BADGE');
+    expect(root.querySelector('[data-testid="board-intake-jira-1"]')!.tagName).toBe('NGX-DECAF-BUTTON');
+    expect(root.querySelector('[data-testid="board-new-task"]')!.tagName).toBe('NGX-DECAF-BUTTON');
+    expect(normalizeText(root.querySelector('[data-testid="board-title"]')!.textContent)).toBe('harness.board.title');
+    expect(normalizeText(root.querySelector('[data-testid="board-intake-jira-1"]')!.textContent)).toBe(
+      'harness.board.toolbar.sync Jira'
+    );
+  });
+
+  it('the filters narrow the cards and can be cleared', () => {
+    const routed = taskView({
+      id: 't-routed',
+      title: 'Routed',
+      status: 'todo',
+      agentProfileId: 'agent-1',
+      source: 'jira',
+      projectId: 'p-1',
+    });
+    const loose = taskView({ id: 't-loose', title: 'Loose', status: 'todo', source: 'local' });
+    api.board.mockReturnValue(of(boardView([boardColumn('todo', ['todo'], [routed, loose])])));
+    api.agents.mockReturnValue(
+      of([
+        agentProfileView({ id: 'agent-1', name: 'Routing Reviewer' }),
+        agentProfileView({ id: 'agent-2', name: 'Unused Agent' }),
+      ])
+    );
+
+    const fixture = mount();
+    const root = harnessRoot(fixture);
+    const cards = (): Array<string | null> =>
+      Array.from(root.querySelectorAll('[data-testid^="board-card-t-"]')).map((card) =>
+        card.getAttribute('data-testid')
+      );
+    expect(cards()).toEqual(['board-card-t-routed', 'board-card-t-loose']);
+    expect(drawerOptionLabels(fixture, root, 'board-agent-filter')).toEqual([
+      'harness.board.filter.allAgents',
+      'harness.board.filter.noAgent',
+      'Routing Reviewer',
+    ]);
+    expect(drawerOptionLabels(fixture, root, 'board-source-filter')).toEqual([
+      'harness.board.filter.allSources',
+      'harness.board.source.jira',
+      'harness.board.source.local',
+    ]);
+    const calls = api.board.mock.calls.length;
+
+    pickDrawerOption(fixture, root, 'board-agent-filter', 'harness.board.filter.noAgent');
+    fixture.detectChanges();
+    expect(fixture.componentInstance.agentFilter()).toBe('none');
+    expect(cards()).toEqual(['board-card-t-loose']);
+    expect(api.board.mock.calls.length).toBe(calls);
+
+    pickDrawerOption(fixture, root, 'board-source-filter', 'harness.board.source.jira');
+    fixture.detectChanges();
+    expect(cards()).toEqual([]);
+    expect(root.querySelector('ngx-decaf-harness-settings-card[data-testid="board-no-result"]')).not.toBeNull();
+    expect(normalizeText(root.querySelector('[data-testid="board-no-result"]')!.textContent)).toContain(
+      'harness.board.filter.none'
+    );
+
+    (root.querySelector('[data-testid="board-filter-clear"] button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.agentFilter()).toBe('');
+    expect(fixture.componentInstance.sourceFilter()).toBe('');
+    expect(cards()).toEqual(['board-card-t-routed', 'board-card-t-loose']);
+
+    pickDrawerOption(fixture, root, 'board-agent-filter', 'Routing Reviewer');
+    fixture.detectChanges();
+    expect(cards()).toEqual(['board-card-t-routed']);
+
+    const withoutRouted = taskView({ id: 't-loose', title: 'Loose', status: 'todo', source: 'local' });
+    api.board.mockReturnValue(of(boardView([boardColumn('todo', ['todo'], [withoutRouted])])));
+    boardChanged();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.agentFilter()).toBe('');
+    expect(cards()).toEqual(['board-card-t-loose']);
+    expect(root.querySelector('[data-testid="board-source-filter"]')).toBeNull();
+  });
+
+  it('a filter keeps the progress of the subtasks whole', () => {
+    const parent = taskView({ id: 't-parent', title: 'Parent', status: 'in_progress', source: 'local' });
+    const childDone = taskView({
+      id: 't-child-done',
+      title: 'Done child',
+      status: 'done',
+      parentId: 't-parent',
+      agentProfileId: 'agent-1',
+    });
+    const childTodo = taskView({
+      id: 't-child-todo',
+      title: 'Todo child',
+      status: 'todo',
+      parentId: 't-parent',
+      agentProfileId: 'agent-1',
+    });
+    api.board.mockReturnValue(
+      of(boardView([boardColumn('in_progress', ['in_progress'], [parent, childDone, childTodo])]))
+    );
+    api.agents.mockReturnValue(of([agentProfileView({ id: 'agent-1', name: 'Routing Reviewer' })]));
+
+    const fixture = mount();
+    const root = harnessRoot(fixture);
+    pickDrawerOption(fixture, root, 'board-agent-filter', 'harness.board.filter.noAgent');
+    fixture.detectChanges();
+
+    const card = root.querySelector('[data-testid="board-card-t-parent"]');
+    expect(card).not.toBeNull();
+    expect(root.querySelector('[data-testid="board-card-t-child-done"]')).toBeNull();
+    const progress = card!.querySelector('[data-testid="board-card-progress"]');
+    expect(progress).not.toBeNull();
+    expect(progress!.querySelector('ngx-decaf-progress')).not.toBeNull();
+    expect(normalizeText(progress!.textContent)).toContain('1 / 2');
+    expect(progress!.querySelector('[role="progressbar"]')!.getAttribute('aria-valuenow')).toBe('50');
+  });
+
+  it('a card has the parts of its map in order', () => {
+    const task = taskView({
+      id: 't-card',
+      externalId: 'SAA-7',
+      title: 'Card',
+      status: 'in_progress',
+      priority: 'critical',
+      source: 'jira',
+      agentProfileId: 'agent-1',
+      openNeeds: 2,
+    });
+    const child = taskView({ id: 't-child', title: 'Child', status: 'done', parentId: 't-card' });
+    api.board.mockReturnValue(
+      of(boardView([boardColumn('in_progress', ['in_progress'], [task, child])]))
+    );
+    api.agents.mockReturnValue(of([agentProfileView({ id: 'agent-1', name: 'Routing Reviewer' })]));
+    api.aiCostRows.mockReturnValue(
+      of([
+        {
+          provider: 'mock',
+          model: 'm',
+          inputTokens: 1,
+          outputTokens: 1,
+          totalCost: 1.5,
+          currency: 'USD',
+          taskId: 't-card',
+          createdAt: Date.now(),
+        } as HarnessCostRow,
+      ])
+    );
+
+    const fixture = mount();
+    fixture.detectChanges();
+    const root = harnessRoot(fixture);
+    const card = root.querySelector('[data-testid="board-card-t-card"]')!;
+    const order = [
+      '[data-slot="card-id"]',
+      '[data-priority]',
+      '[data-source]',
+      '[data-slot="status-pill"]',
+      '[data-slot="card-title"]',
+      '[data-slot="card-meta"]',
+      '[data-testid="board-card-progress"]',
+      '[data-slot="avatar"]',
+      '[data-slot="card-assignee"]',
+      '[data-testid="board-card-needs"]',
+      '[data-testid="board-card-cost"]',
+    ];
+    const els = order.map((selector) => card.querySelector(selector));
+    order.forEach((selector, index) => expect(els[index], selector).not.toBeNull());
+    for (let index = 1; index < els.length; index += 1) {
+      expect(
+        els[index - 1]!.compareDocumentPosition(els[index]!) & Node.DOCUMENT_POSITION_FOLLOWING,
+        order[index]
+      ).toBeTruthy();
+    }
+    expect(card.querySelector('[data-priority]')!.tagName).toBe('NGX-DECAF-BADGE');
+    expect(card.querySelector('[data-priority]')!.getAttribute('data-priority')).toBe('critical');
+    expect(card.querySelector('[data-source]')!.tagName).toBe('NGX-DECAF-BADGE');
+    expect(card.querySelector('[data-slot="status-pill"]')!.tagName).toBe('NGX-DECAF-BADGE');
+    expect(card.querySelector('[data-testid="board-card-progress"] ngx-decaf-progress')).not.toBeNull();
+    expect(card.querySelector('[data-testid="board-card-needs"]')!.tagName).toBe('NGX-DECAF-BADGE');
+    expect(card.querySelector('[data-testid="board-card-cost"]')!.tagName).toBe('NGX-DECAF-BADGE');
+    const money = new Intl.NumberFormat([], { style: 'currency', currency: 'USD' }).format(1.5);
+    expect(normalizeText(card.querySelector('[data-testid="board-card-cost"]')!.textContent)).toBe(money);
+    expect(normalizeText(card.querySelector('[data-slot="card-meta"]')!.textContent)).toContain(
+      'harness.board.card.subtasks'
+    );
+    expect(root.querySelector('[data-testid="board-card-t-child"] [data-source]')).toBeNull();
+  });
+
+  it('a card that waits has one badge of state', () => {
+    const waiting = taskView({
+      id: 't-wait',
+      title: 'Waits',
+      status: 'in_review',
+      waiting: { on: 'person', who: 'person', why: 'Ready for approval' },
+    });
+    const busy = taskView({ id: 't-run', title: 'Runs', status: 'in_progress' });
+    api.board.mockReturnValue(
+      of(
+        boardView([
+          boardColumn('in_review', ['in_review'], [waiting]),
+          boardColumn('in_progress', ['in_progress'], [busy]),
+        ])
+      )
+    );
+
+    const fixture = mount();
+    const root = harnessRoot(fixture);
+    const waitingCard = root.querySelector('[data-testid="board-card-t-wait"]')!;
+    const waitingBadge = waitingCard.querySelector('[data-testid="board-card-waiting"]');
+    expect(waitingBadge).not.toBeNull();
+    expect(normalizeText(waitingBadge!.textContent)).toContain('harness.board.waiting.person');
+    expect(waitingCard.querySelector('[data-slot="status-pill"]')).toBeNull();
+
+    const busyCard = root.querySelector('[data-testid="board-card-t-run"]')!;
+    expect(busyCard.querySelector('[data-testid="board-card-waiting"]')).toBeNull();
+    const status = busyCard.querySelector('[data-slot="status-pill"]');
+    expect(status).not.toBeNull();
+    expect(normalizeText(status!.textContent)).toContain('harness.board.status.in_progress');
+  });
+
+  it('the cost of today leaves out yesterday, and says when a price is not known', () => {
+    const task = taskView({ id: 't-cost', title: 'Cost task', status: 'todo' });
+    api.board.mockReturnValue(of(viewFor(task)));
+    const now = new Date();
+    const earlierToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 30).getTime();
+    const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 12).getTime();
+    const row = (overrides: Partial<HarnessCostRow>): HarnessCostRow =>
+      ({
+        provider: 'mock',
+        model: 'm',
+        inputTokens: 1,
+        outputTokens: 1,
+        totalCost: 0,
+        currency: 'USD',
+        createdAt: earlierToday,
+        priceKnown: true,
+        ...overrides,
+      }) as HarnessCostRow;
+    api.aiCostRows.mockReturnValue(
+      of([
+        row({ totalCost: 1.5, taskId: 't-cost' }),
+        row({ totalCost: 0.5, taskId: 't-cost', priceKnown: false }),
+        row({ totalCost: 0.25, taskId: 't-cost', currency: 'EUR' }),
+        row({ totalCost: 9.99, taskId: 't-cost', createdAt: yesterday }),
+        row({ totalCost: 7, taskId: 'other-task' }),
+      ])
+    );
+
+    const fixture = mount();
+    const root = harnessRoot(fixture);
+    const badge = root.querySelector('ngx-decaf-badge[data-testid="board-cost-today"]');
+    expect(badge).not.toBeNull();
+    const usd = new Intl.NumberFormat([], { style: 'currency', currency: 'USD' }).format(2);
+    const eur = new Intl.NumberFormat([], { style: 'currency', currency: 'EUR' }).format(0.25);
+    const text = normalizeText(badge!.textContent);
+    expect(text).toContain('harness.board.filter.today');
+    expect(text).toContain(`${eur} · ${usd} harness.board.budget.priceUnknown`);
+    expect(text).not.toContain('9.99');
+    expect(text).not.toContain('7.00');
+
+    fixture.componentInstance.costRows.set([]);
+    fixture.detectChanges();
+    expect(normalizeText(root.querySelector('[data-testid="board-cost-today"]')!.textContent)).toContain(
+      'amount=0'
+    );
+  });
+
+  it('loading, empty and failure are of the kit', () => {
+    const pending = new Subject<never>();
+    api.board.mockReturnValue(pending.asObservable());
+    const loading = mount();
+    expect(harnessRoot(loading).querySelector('ngx-decaf-kanban-board')).not.toBeNull();
+    expect(harnessRoot(loading).querySelector('.dcf-kanban-state-loading')).not.toBeNull();
+    loading.destroy();
+
+    TestBed.resetTestingModule();
+    api = createFakeHarnessApi();
+    boardChanged = () => undefined;
+    TestBed.configureTestingModule({
+      imports: [HarnessBoardPage],
+      providers: [
+        ...harnessTestProviders(api),
+        mediaProvider(),
+        { provide: HARNESS_PAGE_UPDATES, useValue: updates },
+        { provide: HARNESS_BOARD_CONFIRM, useValue: confirmBoard },
+      ],
+    });
+    api.board.mockReturnValue(of(boardView([])));
+    const empty = mount();
+    expect(harnessRoot(empty).querySelector('ngx-decaf-kanban-board')).not.toBeNull();
+    expect(harnessRoot(empty).querySelector('.dcf-kanban-state-empty')).not.toBeNull();
+    empty.destroy();
+
+    TestBed.resetTestingModule();
+    api = createFakeHarnessApi();
+    boardChanged = () => undefined;
+    TestBed.configureTestingModule({
+      imports: [HarnessBoardPage],
+      providers: [
+        ...harnessTestProviders(api),
+        mediaProvider(),
+        { provide: HARNESS_PAGE_UPDATES, useValue: updates },
+        { provide: HARNESS_BOARD_CONFIRM, useValue: confirmBoard },
+      ],
+    });
+    api.board.mockReturnValue(throwError(() => ({ status: 500, error: 'boom' })));
+    const failure = mount();
+    const failureRoot = harnessRoot(failure);
+    const alert = failureRoot.querySelector('ngx-decaf-alert[data-testid="board-error"]');
+    expect(alert).not.toBeNull();
+    expect(alert!.querySelector('[data-testid="board-retry"] button')).not.toBeNull();
+  });
+
   it('has no WCAG A/AA axe violations with sources and a selected task', async () => {
     api.board.mockReturnValue(
       of(
@@ -1247,32 +1608,24 @@ describe('HarnessBoardPage', () => {
       theme.header,
       theme.title,
       theme.toolbar,
-      theme.chipAction,
-      theme.sources,
-      theme.newTask,
-      theme.alert,
-      theme.alertClose,
       theme.workarea,
       theme.board,
+      theme.filterScope,
+      theme.filterAgent,
+      theme.filterSource,
       theme.card,
       theme.cardBusy,
       theme.cardSelected,
       theme.cardTop,
       theme.cardId,
-      theme.priority,
       theme.spacer,
-      theme.source,
       theme.cardTitle,
       theme.cardMeta,
       theme.subs,
-      theme.bar,
-      theme.barFill,
       theme.cardFoot,
       theme.avatarSm,
       theme.cardAssignee,
-      theme.pill,
       theme.pillRun,
-      theme.pillCost,
       theme.drawer,
       theme.drawerHead,
       theme.drawerClose,
@@ -1309,24 +1662,21 @@ describe('HarnessBoardPage', () => {
       expectSlotRendered(fixture, slot);
     }
 
-    api.board.mockReturnValue(throwError(() => ({ status: 500, error: 'boom' })));
-    const errorFixture = mount();
-    expectSlotRendered(errorFixture, theme.state);
-    expectSlotRendered(errorFixture, theme.stateError);
+    fixture.componentInstance.selectedId.set('task-todo');
+    fixture.detectChanges();
+    expectSlotRendered(fixture, theme.priority);
+
+    fixture.componentInstance.agentFilter.set('none');
+    fixture.componentInstance.sourceFilter.set('github');
+    fixture.detectChanges();
+    expectSlotRendered(fixture, theme.noResultActions);
   });
 
   it('renders every keyed theme record entry through the rendered DOM', () => {
     const theme = harnessBoardPageTheme;
 
     const rich = mountRich();
-    expectSlotRendered(rich, theme.priorityTone.high);
     expectSlotRendered(rich, theme.priorityTone.critical);
-    expectSlotRendered(rich, theme.sourceTone.jira);
-    expectSlotRendered(rich, theme.sourceTone.github);
-    expectSlotRendered(rich, theme.pillTone.success);
-    expectSlotRendered(rich, theme.pillTone.brand);
-    expectSlotRendered(rich, theme.pillTone.danger);
-    expectSlotRendered(rich, theme.pillTone.violet);
     expectSlotRendered(rich, theme.routeTone.agent);
     expectSlotRendered(rich, theme.nodeTone.done);
     expectSlotRendered(rich, theme.nodeTone.in_progress);
@@ -1337,18 +1687,15 @@ describe('HarnessBoardPage', () => {
 
     // A tone must replace the neutral base colours, never stack over them: equal specificity
     // leaves the winner to the compiled Tailwind order and the neutral base wins (B1).
-    expectToneExclusive(rich, theme.priorityTone.high, theme.priority);
     expectToneExclusive(rich, theme.priorityTone.critical, theme.priority);
-    expectToneExclusive(rich, theme.sourceTone.jira, theme.source);
-    expectToneExclusive(rich, theme.sourceTone.github, theme.source);
-    expectToneExclusive(rich, theme.pillTone.success, theme.pill);
-    expectToneExclusive(rich, theme.pillTone.brand, theme.pill);
-    expectToneExclusive(rich, theme.pillTone.danger, theme.pill);
-    expectToneExclusive(rich, theme.pillTone.violet, theme.pill);
     expectToneExclusive(rich, theme.nodeTone.done, theme.graphNode);
     expectToneExclusive(rich, theme.nodeTone.in_progress, theme.graphNode);
     expectToneExclusive(rich, theme.nodeIcon.done, theme.graphIcon);
     expectToneExclusive(rich, theme.nodeIcon.in_progress, theme.graphIcon);
+    rich.componentInstance.selectedId.set('task-done');
+    rich.detectChanges();
+    expectSlotRendered(rich, theme.priorityTone.high);
+    expectToneExclusive(rich, theme.priorityTone.high, theme.priority);
 
     // The composed bases are stripped of the family their tones paint.
     expect(colourTokens(theme.routeChip)).toEqual([]);
