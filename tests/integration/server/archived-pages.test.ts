@@ -12,7 +12,7 @@ import { Repository, Service, type Repo } from "@decaf-ts/core";
 import { bootHarness, request, resetHarnessProcessState, serverUrl } from "./server-support";
 import { removeDir } from "../../unit/core/tools/support";
 import type { HarnessServer } from "../../../src/backend/server/bootstrap";
-import type { SessionPage } from "../../../src/shared/session/page";
+import type { ArchivedGroup, SessionPage } from "../../../src/shared/session/page";
 import { Session } from "../../../src/shared/session/models";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -142,7 +142,20 @@ describe("harness server integration: archived conversations by page", () => {
     expect(own.total).toBe(11);
     expect(own.rows.every((row) => row.workspaceId === workspaceId)).toBe(true);
     expect((await read("?workspace=none")).total).toBe(13);
-    expect((await read(`?workspace=${workspaceId}&search=nothing`)).workspaces.sort()).toEqual([workspaceId, "none"].sort());
+  });
+
+  it("counts by workspace with no conversation in the answer, and a search keeps the workspaces and their order", async () => {
+    const groups = async (query = "") => (await call<ArchivedGroup[]>("GET", `/sessions/archived/groups${query}`)).body;
+    const title = expect.any(String);
+    expect(await groups()).toEqual([{ workspace: "none", total: 13 }, { workspace: workspaceId, title, total: 11 }]);
+    // s05 and s15 have a workspace; s00, s10 and s20 have none.
+    expect((await groups(`?search=${encodeURIComponent("ação")}`)).map(({ total }) => total)).toEqual([3, 2]);
+    expect((await groups("?search=nothing")).map(({ total }) => total)).toEqual([0, 0]);
+    // A page of 10 and then one of 60 from the start, as a list that is opened does.
+    const first = idsOf(await read(`?workspace=${workspaceId}&limit=10`));
+    const whole = idsOf(await read(`?workspace=${workspaceId}&limit=60`));
+    expect([first.length, whole.length]).toEqual([10, 11]);
+    expect(whole.slice(0, 10)).toEqual(first);
   });
 
   it("pages and counts the conversations without a workspace, cleared ones included, after the restart", async () => {
@@ -153,7 +166,6 @@ describe("harness server integration: archived conversations by page", () => {
     ];
     expect(pages.map(({ rows }) => rows.length)).toEqual([5, 5, 3]);
     expect(pages.map(({ total }) => total)).toEqual([13, 13, 13]);
-    expect(pages.every(({ workspaces }) => workspaces.includes("none"))).toBe(true);
     const rows = pages.flatMap((page) => page.rows);
     expect(new Set(rows.map(({ sessionId }) => sessionId)).size).toBe(13);
     expect(

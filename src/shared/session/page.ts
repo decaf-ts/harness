@@ -33,6 +33,18 @@ export interface SessionPage<Row> {
   readonly rows: Row[];
   /** How many conversations match the filter, in every page. */
   readonly total: number;
-  /** Workspaces that have a conversation in this list, whatever the filter; {@link SESSION_NO_WORKSPACE} for none. */
-  readonly workspaces: string[];
+}
+
+/**
+ * @description The archived conversations of one workspace, without the conversations
+ * @interface ArchivedGroup
+ * @category Session
+ */
+export interface ArchivedGroup {
+  /** Id of the workspace, or {@link SESSION_NO_WORKSPACE}. */
+  readonly workspace: string;
+  /** Title of the workspace; absent when it is not registered any more. */
+  readonly title?: string;
+  /** How many match the search; 0 for a workspace whose conversations the search leaves out. */
+  readonly total: number;
 }

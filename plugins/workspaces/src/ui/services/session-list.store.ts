@@ -27,7 +27,7 @@ import type { OutputEmitterRef } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { Router } from "@angular/router";
 import { TranslateService } from "@ngx-translate/core";
-import { finalize, firstValueFrom, forkJoin, map, of } from "rxjs";
+import { finalize, forkJoin, map, of } from "rxjs";
 import type { Observable } from "rxjs";
 import { getNgxToast } from "@decaf-ts/for-angular";
 import type { IHarnessMenuItem } from "@decaf-ts/harness-core/ui/menu";
@@ -101,7 +101,7 @@ function readSidebarView(): HarnessSidebarView {
 }
 
 /** One change applied to the list while a load may be in flight, replayed on the fresh baseline. */
-type SessionListMutation =
+export type SessionListMutation =
   | { kind: "archive"; sessionId: string }
   | { kind: "delete"; sessionId: string }
   | { kind: "upsert"; row: IHarnessSessionListSession }
@@ -187,9 +187,9 @@ export interface IHarnessRowFocusRequest {
  */
 @Injectable()
 export class DcfHarnessWorkspacesListStore {
-  private readonly api = inject(HarnessUiApi);
+  protected readonly api = inject(HarnessUiApi);
   private readonly translate = inject(TranslateService);
-  private readonly destroyRef = inject(DestroyRef);
+  protected readonly destroyRef = inject(DestroyRef);
   private readonly notices = inject(HARNESS_WORKSPACE_NOTICES, { optional: true });
   private readonly router = inject(Router, { optional: true });
   private readonly preferences: HarnessPreferencesService | null;
@@ -444,7 +444,6 @@ export class DcfHarnessWorkspacesListStore {
       offNotice?.();
       offConnected?.();
     });
-    this.load(false);
   }
 
   /**
@@ -459,7 +458,7 @@ export class DcfHarnessWorkspacesListStore {
   /**
    * @description Gives the store the signals of the inputs and the outputs of its list.
    * @summary Called once by the list when it is created; the store reads the very signals of the
-   * inputs (no copy) and emits the outputs of the list through the emitters.
+   * inputs (no copy) and emits the outputs of the list through the emitters. The first read starts here.
    * @param {IHarnessWorkspacesListScope} scope - the signals of the list inputs.
    * @param {IHarnessWorkspacesListOutputs} outputs - the outputs of the list.
    * @return {void}
@@ -473,6 +472,7 @@ export class DcfHarnessWorkspacesListStore {
     this.headerActions = scope.headerActions;
     this.uid = scope.uid;
     this.outputs = outputs;
+    this.load(false);
   }
 
   /**
@@ -536,7 +536,7 @@ export class DcfHarnessWorkspacesListStore {
   }
 
   /** Apply one mutation to the current signals and log it for a load in flight. */
-  private commit(mutation: SessionListMutation): void {
+  protected commit(mutation: SessionListMutation): void {
     this.applyMutation(mutation);
     if (this.loadMutations) this.loadMutations.push(mutation);
   }
@@ -1303,47 +1303,8 @@ export class DcfHarnessWorkspacesListStore {
     this.deleteNeighbor = null;
   }
 
-  /**
-   * @description Delete archived conversations for good, one at a time, skipping any that is no longer archived
-   * @summary Used by the Delete all actions of the archived section: each id is checked against the archived set
-   * right before its delete, a conflict or failure does not stop the others, and the store's delete fold runs for
-   * each removed conversation so the right panel forgets it.
-   * @param {readonly string[]} ids - archived conversation ids the question listed.
-   * @return {Promise<{ deleted: number; left: number }>} how many were deleted and how many were left.
-   * @method
-   */
-  async deleteArchivedSessions(ids: readonly string[]): Promise<{ deleted: number; left: number }> {
-    let deleted = 0;
-    let left = 0;
-    const removedByOthers = new Set<string>();
-    for (const sessionId of new Set(ids)) {
-      if (removedByOthers.has(sessionId)) {
-        deleted += 1;
-        continue;
-      }
-      if (!this.archivedSessionIds().has(sessionId)) {
-        left += 1;
-        continue;
-      }
-      try {
-        const value = await firstValueFrom(this.api.deleteSession(sessionId, { stopActivity: false }));
-        for (const id of [sessionId, ...stringIds(value?.removed, [])]) removedByOthers.add(id);
-        this.applyDeleted(sessionId, value?.removed);
-        deleted += 1;
-      } catch (error: unknown) {
-        if (isNotFoundError(error)) {
-          this.applyDeleted(sessionId);
-          deleted += 1;
-          continue;
-        }
-        left += 1;
-      }
-    }
-    return { deleted, left };
-  }
-
   /** Removes each deleted conversation from the list, tells the host and moves the focus on. */
-  private applyDeleted(sessionId: string, removed?: readonly unknown[]): void {
+  protected applyDeleted(sessionId: string, removed?: readonly unknown[]): void {
     const next = this.deleteNeighbor;
     this.deleteNeighbor = null;
     const ids = new Set<string>([sessionId, ...stringIds(removed, [])]);
@@ -1662,7 +1623,8 @@ export class DcfHarnessWorkspacesListStore {
     );
   }
 
-  private load(emitDone: boolean): void {
+  /** Reads the workspaces and the sessions; the archived section reads a page instead. */
+  protected load(emitDone: boolean): void {
     const seq = ++this.loadSeq;
     const mutations: SessionListMutation[] = [];
     this.loadMutations = mutations;

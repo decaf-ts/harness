@@ -151,20 +151,23 @@
         "filter": "Workspace",
         "allWorkspaces": "All workspaces",
         "noWorkspace": "No workspace",
-        "count": "{count} archived",
         "open": "Open",
         "restore": "Restore",
         "delete": "Delete",
         "deleteAll": "Delete all",
         "deleteConfirmTitle": "Delete {count} archived conversations for good?",
         "deleteConfirmMessage": "Delete {count} archived conversations for good? This cannot be undone. Their files and attachments go with them.",
-        "showMore": "Show more",
-        "deleteOff": "Deleting a conversation for good is off. Turn on “Delete conversations for good” in Settings > General.",
-        "openSettings": "Open Settings",
         "loadError": "Could not read the archived conversations.",
         "empty": "No archived conversations.",
         "noResults": "No archived conversation matches the search.",
-        "deleteSummary": "{deleted} deleted, {left} left."
+        "deleteSummary": "{deleted} deleted, {left} left.",
+        "refresh": "Refresh archived conversations",
+        "menu": "Actions for {name}",
+        "menuLabel": "Conversation actions",
+        "deleteConfirmMessageOf": "Delete {count} archived conversations of {name} for good? This cannot be undone. Their files and attachments go with them.",
+        "count": "{count} archived",
+        "showMore": "Show more",
+        "settings": "Preferences"
       }
     }
   },

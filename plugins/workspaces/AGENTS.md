@@ -72,6 +72,10 @@
   the list's focus helper gives the focus after a row moves or leaves only when it was lost (`body` or a removed
   element), never out of an open window or a field; and it marks an opened conversation as read (a refusal is
   silent). `src/frontend` mounts the sidebar from `@decaf-ts/harness-workspaces/ui`.
+- Settings > Archived conversations: `services/archived.store.ts` extends the store of the side menu and changes only what is read
+  (the first read is in `connect()`); `services/session-pages.ts` is the one way a list of conversations is read by page here: 10,
+  "Show more", then the scroll (`[harnessInView]` of the core). `deleteConversations` is drawn there and not in the
+  Workspace group: `WORKSPACE_GROUP_FIELDS` and `ARCHIVED_SETTINGS_FIELDS` say which screen draws and saves each field.
 - `src/ui/helpers/settings-section.ts` (`WORKSPACE_SECTION`): the group under the general settings. The plugin class has
   no settings section of its own. Its load asks the editors of this computer with `OpenInAppClient`
   (`@decaf-ts/harness-open-in-app/ui/shell`, optional peer); a failed or absent plugin gives an empty list.

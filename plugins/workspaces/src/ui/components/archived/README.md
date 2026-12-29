@@ -1,29 +1,35 @@
 # archived
 
-`DcfHarnessWorkspacesArchivedComponent` (`ngx-decaf-harness-workspaces-archived`): the Archived conversations section
-of the settings (key `archived`, group `data`). It lists the archived conversations of every workspace grouped in one
-core settings card for each workspace (title above the card, rows with a line between them), the most recent first:
-title, last activity (`time` with `datetime`) and, at the right, Open, Restore and Delete. Repeated buttons carry
-`ariaLabel` with the action and the row title.
+`DcfHarnessWorkspacesArchivedComponent` (`ngx-decaf-harness-workspaces-archived`): the groups of the Archived
+conversations section of the settings (key `archived`, group `data`), one core settings card for each workspace that has an
+archived conversation, the one of the most recent conversation first. `ArchivedLayoutModel` draws what is over them: the
+title with Delete all and Refresh, the card with the settings of the subject, and one filter line (workspace, count, search).
 
-- Search by title and filter by workspace; the filter offers every workspace that has an archived conversation, not
-  only the filtered cards. Cards with more than 50 rows show "Show more" (+50).
-- `Delete all` of a card and `Delete all` of everything (in the filter row, shown only while deleting is allowed and
-  there is something archived) ask with the library confirmation that says how many and that it cannot be undone.
-  The bulk delete runs through `deleteArchivedSessions` of the store: it deletes exactly the ids the question listed,
-  checks each id is still archived right before its delete, continues after a conflict and folds each removal through
-  `applyDeleted`; a summary says how many were deleted and how many were left.
-- Delete is offered only while `WorkspaceSettings.deleteConversations` is on; when off, a line says where to turn it
-  on and links to Settings > General.
-- Rules, routes and dialogs are those of the side menu: the section provides `DcfHarnessWorkspacesListStore`, calls
-  its unarchive and delete actions (`handleUnarchiveSession`, `handleDeleteSession`) and renders the shared
-  `ngx-decaf-harness-workspaces-delete-dialog`. No second rule.
-- The date is the last update of the conversation: the server stores the archived session ids without an archive
-  timestamp.
-- Empty state, no-results line, loading and the failure with Retry.
+- **First row of a card:** a button as wide as the card, inside a heading, with the name of the workspace, "11 archived" at
+  the right and `aria-expanded`/`aria-controls`. Every group is closed at first, and then only names and totals were read.
+- **Open group:** its first 10 conversations and "Show more"; pressing it turns on the endless list of that group: the end of
+  its rows coming into view asks for the next 60. Each group has its own end, so two open groups never mix.
+- **Search or chosen workspace:** the groups found show open, and a group reads its rows when it comes into view. Closing one
+  by hand works; without the filter the groups are as they were left.
+- **Row:** title, last activity (`time` with `datetime`) and a menu with Open, Restore and Delete.
+- **Delete all** (title line) takes the ids from the server: those of the chosen workspace, or all of them, also the ones never
+  read; the search never narrows it. The question says the real number and the server refuses one restored meanwhile.
+- **Deleting off** (`WorkspaceSettings.deleteConversations`, the switch over the list): no Delete in the menu, and Delete all is
+  hidden by its own class, which looks for `data-delete-off` of this component in the section.
 
-Test ids: `archived-list`, `archived-search`, `archived-workspace-filter`, `archived-group-<id>`,
-`archived-delete-group-<id>`, `archived-row`, `archived-open`, `archived-restore`, `archived-delete`,
-`archived-delete-everything`, `archived-show-more`, `archived-delete-off`, `archived-empty`, `archived-error`,
-`archived-retry`.
-Spec: `archived.component.spec.ts`.
+## Owners
+
+| What | Who |
+| --- | --- |
+| Totals, filter, which groups are open, Delete all | `services/archived.store.ts`, which extends the store of the side menu: actions, questions and notices are the same |
+| The rows of one group: 10, 60, reading again after a change, the failure of a page | `services/session-pages.ts`, one for each group |
+| Search, order, count | the server: `GET /sessions/archived/groups`, `GET /sessions/archived`, `GET /sessions/archived/ids` |
+| Title, buttons, settings, filter line | `layout/ArchivedLayoutModel.ts` with `handlers/archived-section.handler.ts` and `handlers/archived-settings.handler.ts` |
+
+**Do not regress:** a change (a row restored or deleted here, a notice of another tab) is applied at once and 300 ms later the
+totals and the open groups are read again in one request each: without it the next page skips or repeats a row.
+
+Test ids: `archived-list`, `archived-group-<workspace>` (`none` without one), `archived-toggle`, `archived-row`,
+`archived-menu-button`, `archived-menu-<id>`, `archived-show-more`, `archived-more-loading`, `archived-more-error`,
+`archived-more-retry`, `archived-empty`, `archived-no-results`.
+Specs: `archived.component.spec.ts`, `../../layout/ArchivedLayoutModel.spec.ts`.

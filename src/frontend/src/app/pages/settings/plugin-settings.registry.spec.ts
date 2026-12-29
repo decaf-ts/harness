@@ -8,6 +8,7 @@ import { WebhookSettingsForm } from '@decaf-ts/harness-webhook/ui';
 import type { HarnessApiClient, HarnessSettingsSection } from '../../services/harness-api.client';
 import { PLUGIN_SETTINGS, findPluginSettings, settingsEntries } from './plugin-settings.registry';
 import { workspaceSettingsValues } from '@decaf-ts/harness-workspaces/ui';
+import { ARCHIVED_SETTINGS_FIELDS } from '../../../../../../plugins/workspaces/src/ui/helpers/settings-section';
 import { getEditorOptions, setEditorOptions } from '../../../../../../plugins/workspaces/src/shared/models/WorkspaceSettings';
 import { generalSettingsValues } from '@decaf-ts/harness-core/ui';
 import { HARNESS_PLUGINS } from '../../plugins/plugins.generated';
@@ -116,6 +117,20 @@ describe('workspace settings block', () => {
     await block.save!(api, values);
     const [url, init] = send.mock.calls.at(-1)!;
     expect([init.method, url, init.body]).toEqual(['PUT', 'http://x/providers/default', '{"provider":"p","model":"m"}']);
+  });
+
+  it('neither draws nor saves what Archived conversations keeps, and every field has one screen', async () => {
+    const block = findPluginSettings('general')!.tabs![0].blocks![0];
+    const saveWorkspace = vi.fn(async () => undefined);
+    // Opened before the switch was turned on in the other screen.
+    await block.save!({} as never, { ...workspaceSettingsValues(), deleteConversations: false }, { saveWorkspace } as never);
+    expect(Object.keys(saveWorkspace.mock.calls[0][0 as never])).toEqual([
+      'defaultEditor', 'sidebarCollapse', 'sidebarActions', 'workFolder', 'turnRailThreshold',
+    ]);
+    const drawn = [...block.fields!, ...ARCHIVED_SETTINGS_FIELDS];
+    const model = new (block.model!)() as unknown as Record<string, unknown>;
+    const stored = Object.keys(model).filter((field) => !['id', 'updatedAt'].includes(field) && !field.startsWith('approvalPin'));
+    expect([...drawn].sort()).toEqual(stored.sort());
   });
 
   it('offers the editors of this computer', async () => {

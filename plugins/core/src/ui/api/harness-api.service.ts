@@ -1,7 +1,7 @@
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable, InjectionToken, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import type { AgentProfileView, SessionPage, SessionPageFilter } from '@decaf-ts/harness/shared';
+import type { AgentProfileView, ArchivedGroup, SessionPage, SessionPageFilter } from '@decaf-ts/harness/shared';
 import type { HarnessApprovalAccess, HarnessApprovalHeaders } from '../approval/approval.types';
 import type {
   AddAgentHierarchyNodeRequest,
@@ -976,7 +976,7 @@ export class HarnessUiApi {
    * @description Read one page of the archived conversations, the most recent first
    * @summary Calls `GET /sessions/archived`; the server searches, filters, orders and counts.
    * @param {SessionPageFilter & { page: number, limit: number }} query - filter, page from 1 and rows of a page.
-   * @return {Observable<SessionPage<SessionSummary>>} the rows, the total of the filter and the workspaces to filter by.
+   * @return {Observable<SessionPage<SessionSummary>>} the rows and the total of the filter.
    * @method
    * @memberOf HarnessUiApi
    */
@@ -987,6 +987,19 @@ export class HarnessUiApi {
     params = withParam(params, 'workspace', query.workspace);
     params = withParam(params, 'search', query.search);
     return this.http.get<SessionPage<SessionSummary>>(this.url('/sessions/archived'), { params });
+  }
+
+  /**
+   * @description Read the workspaces that have an archived conversation, with how many match a search
+   * @param {string} [search] - text the title contains.
+   * @return {Observable<ArchivedGroup[]>} no conversation: a group asks its own by {@link archivedSessions}.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  archivedGroups(search?: string): Observable<ArchivedGroup[]> {
+    return this.http.get<ArchivedGroup[]>(this.url('/sessions/archived/groups'), {
+      params: withParam(new HttpParams(), 'search', search),
+    });
   }
 
   /**

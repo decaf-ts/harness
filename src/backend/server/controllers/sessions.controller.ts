@@ -21,7 +21,7 @@ import { Service as CoreService } from "@decaf-ts/core";
 import { Observable } from "rxjs";
 import type { Session, SessionEvent } from "../../../shared/session/models";
 import type { ILastUsedModels } from "../../../shared/session/lastUsed";
-import type { SessionPage } from "../../../shared/session/page";
+import type { ArchivedGroup, SessionPage } from "../../../shared/session/page";
 import { HarnessError } from "../../../shared/errors";
 import { SseBridgeService } from "../events/sse";
 import {
@@ -148,7 +148,7 @@ export class SessionsController {
    * @param {string} [search] - text the title contains, in any case.
    * @param {string} [page] - page, from 1.
    * @param {string} [limit] - rows of a page, 60 by default and at most 600.
-   * @return {Promise<SessionPage<Session>>} the rows, the total of the filter and the workspaces to filter by.
+   * @return {Promise<SessionPage<Session>>} the rows and the total of the filter.
    * @throws {HarnessError} `400` when `page` or `limit` is not a number written with decimal digits in its range.
    * @method
    * @memberOf SessionsController
@@ -161,6 +161,18 @@ export class SessionsController {
     @Query("limit") limit?: string
   ): Promise<SessionPage<Session>> {
     return this.sessions.archivedPage({ workspace, search, page, limit }, this.context);
+  }
+
+  /**
+   * @description The workspaces that have an archived conversation, with how many match a search and no conversation
+   * @param {string} [search] - text the title contains, in any case.
+   * @return {Promise<ArchivedGroup[]>} every such workspace, the one of the most recent conversation first.
+   * @method
+   * @memberOf SessionsController
+   */
+  @Get("archived/groups")
+  archivedGroups(@Query("search") search?: string): Promise<ArchivedGroup[]> {
+    return this.sessions.archivedGroups({ search }, this.context);
   }
 
   /**

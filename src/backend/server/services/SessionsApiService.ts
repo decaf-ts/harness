@@ -42,6 +42,7 @@ import type { GoalRef, GoalView } from "../../../shared/goal";
 import {
   SESSION_NO_WORKSPACE,
   SESSION_PAGE_MAX,
+  type ArchivedGroup,
   type SessionPage,
   type SessionPageFilter,
 } from "../../../shared/session/page";
@@ -678,7 +679,7 @@ export class SessionsApiService extends Service {
    * A page after the last one has no rows, so a list that shrank meanwhile is not a failure.
    * @param {SessionPageFilter & { page?: unknown, limit?: unknown }} query - filter, page from 1 and rows of a page.
    * @param {...MaybeContextualArg} args - request-scoped decaf context.
-   * @return {Promise<SessionPage<Session>>} the rows, the total of the filter and the workspaces to filter by.
+   * @return {Promise<SessionPage<Session>>} the rows and the total of the filter.
    * @throws {HarnessError} `400` when `page` or `limit` is not a number written with decimal digits in its range.
    * @method
    * @memberOf SessionsApiService
@@ -690,11 +691,9 @@ export class SessionsApiService extends Service {
     const { log, ctxArgs } = (await this.logCtx(args, "archivedPage", true)).for(this.archivedPage);
     const page = pageNumber(query.page, "page", Number.MAX_SAFE_INTEGER, 1);
     const limit = pageNumber(query.limit, "limit", SESSION_PAGE_MAX, 60);
-    const archived = await this.archivedCondition(...ctxArgs);
-    const repo = this.rows();
-    const pager = await repo
+    const pager = await this.rows()
       .select()
-      .where(this.filtered(archived, query))
+      .where(this.filtered(await this.archivedCondition(...ctxArgs), query))
       .orderBy("updatedAt", OrderDirection.DSC)
       // Two conversations of the same moment keep one order, or a page could repeat a row.
       .thenBy("sessionId", OrderDirection.ASC)
@@ -705,13 +704,48 @@ export class SessionsApiService extends Service {
     } catch (error: unknown) {
       if (!(error instanceof PagingError)) throw error;
     }
-    const workspaces = (await repo.distinct("workspaceId").where(archived).execute(...ctxArgs)) as (string | undefined)[];
     log.debug(`Read ${rows.length} of ${pager.count} archived session(s)`);
     return {
       rows: rows.map((session) => this.shown(session)),
       total: pager.count ?? 0,
-      workspaces: [...new Set(workspaces.map((id) => id || SESSION_NO_WORKSPACE))],
     };
+  }
+
+  /**
+   * @description The workspaces that have an archived conversation, each with how many match a search
+   * @summary No conversation is given: a group asks its own by {@link archivedPage}. The workspace of the most recent
+   * conversation comes first, whatever the search, so a group never changes place while one types.
+   * @param {Pick<SessionPageFilter, "search">} query - text the title contains.
+   * @param {...MaybeContextualArg} args - request-scoped decaf context.
+   * @return {Promise<ArchivedGroup[]>} every such workspace, also with a total of 0.
+   * @method
+   * @memberOf SessionsApiService
+   */
+  async archivedGroups(
+    { search }: Pick<SessionPageFilter, "search"> = {},
+    ...args: MaybeContextualArg<any>
+  ): Promise<ArchivedGroup[]> {
+    const { log, ctxArgs } = (await this.logCtx(args, "archivedGroups", true)).for(this.archivedGroups);
+    const archived = await this.archivedCondition(...ctxArgs);
+    // ponytail: one pass over two columns; a count of the database for each workspace if there are hundreds of thousands.
+    const workspacesOf = async (condition: Condition<Session>): Promise<string[]> =>
+      (
+        (await this.rows()
+          .select(["workspaceId", "updatedAt"])
+          .where(condition)
+          .orderBy("updatedAt", OrderDirection.DSC)
+          .execute(...ctxArgs)) as Pick<Session, "workspaceId">[]
+      ).map(({ workspaceId }) => workspaceId || SESSION_NO_WORKSPACE);
+    const every = await workspacesOf(archived);
+    const matching = search?.trim() ? await workspacesOf(this.filtered(archived, { search })) : every;
+    const totals = new Map<string, number>(every.map((workspace) => [workspace, 0]));
+    for (const workspace of matching) totals.set(workspace, (totals.get(workspace) ?? 0) + 1);
+    const titles = await this.workspaces().titles(...ctxArgs);
+    log.debug(`Counted ${matching.length} archived session(s) of ${totals.size} workspace(s)`);
+    return [...totals].map(([workspace, total]) => {
+      const title = titles.get(workspace);
+      return { workspace, ...(title ? { title } : {}), total };
+    });
   }
 
   /**

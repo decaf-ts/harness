@@ -1156,6 +1156,22 @@ export class WorkspaceRegistry extends Service {
     return ids;
   }
 
+  /**
+   * @description Title of every registered workspace, by its id
+   * @summary Reads no activity and no session, unlike {@link list}.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments for logging.
+   * @return {Promise<Map<string, string>>} the titles.
+   * @method
+   * @category Workspace
+   */
+  async titles(...args: MaybeContextualArg<any>): Promise<Map<string, string>> {
+    const { log } = this.logCtx(withHarnessContext(args), this.titles);
+    await this.ensureReady();
+    const titles = new Map([...this.entities.values()].map(({ id, title }) => [id, title]));
+    log.debug(`${titles.size} workspace title(s)`);
+    return titles;
+  }
+
   async baseline(
     ...args: MaybeContextualArg<any>
   ): Promise<WorkspaceBaseline> {

@@ -15,7 +15,7 @@ and branch coordination live outside it.
 
 - **Workspaces page** at `/workspaces` — browse, select, and switch the
   workspaces registered to a project.
-- **Workspace settings** — the Workspace group of Settings > General. `GET /workspace-settings` answers every
+- **Workspace settings** — the Workspace group of Settings > General and, for `deleteConversations`, the card of Settings > Archived conversations; each screen saves only the fields it draws. `GET /workspace-settings` answers every
   field; `PUT /workspace-settings` saves the fields of the body and keeps the others. An invalid field answers 400 with
   a message that starts with it. The values are one row, `harness_workspace_settings`, with no generated route; until it
   exists, the `workspace` group an earlier version kept in the harness settings is copied to it once. The one model is

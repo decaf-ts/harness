@@ -175,6 +175,7 @@ export { ShellResizeHandleComponent } from "./components/harness-resize-handle/r
 export { shellResizeBorder, shellResizeHandleTheme } from "./components/harness-resize-handle/theme";
 export type { IShellResizeHandleTheme, ShellResizeEdge } from "./components/harness-resize-handle/theme";
 export { DcfHarnessThemeModeComponent } from "./components/harness-theme-mode/harness-theme-mode.component";
+export { HarnessInViewDirective } from "./directives/harness-in-view.directive";
 export { HarnessInnerAriaDirective } from "./directives/harness-inner-aria.directive";
 export type {
   AtFileCandidate,

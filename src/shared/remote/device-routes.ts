@@ -32,6 +32,7 @@ export const DEVICE_ROUTES: readonly DeviceRouteRule[] = [
   r("GET", "/sessions", "list conversations"),
   r("POST", "/sessions", "open a conversation"),
   r("GET", "/sessions/archived", "list archived conversations by page"),
+  r("GET", "/sessions/archived/groups", "count archived conversations by workspace"),
   r("GET", "/sessions/last-used-models", "model hints for the composer"),
   r("GET", "/sessions/:id", "read a conversation"),
   r("GET", "/sessions/:id/events", "conversation events"),

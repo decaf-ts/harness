@@ -11,7 +11,20 @@ import {
   setProviderModelOptions,
   WorkspaceSettings,
 } from "../../shared/models/WorkspaceSettings";
-import { WORKSPACE_SETTINGS_FIELDS, type WorkspaceSettingsValues } from "../../shared/settings";
+import type { WorkspaceSettingsValues } from "../../shared/settings";
+
+/** Fields drawn in the Workspace group, and the only ones it saves: the value of another screen may be newer than the form. */
+export const WORKSPACE_GROUP_FIELDS = [
+  "defaultModel",
+  "defaultEditor",
+  "sidebarCollapse",
+  "sidebarActions",
+  "workFolder",
+  "turnRailThreshold",
+] as const satisfies readonly (keyof WorkspaceSettingsValues | "defaultModel")[];
+
+/** Fields drawn in Settings > Archived conversations. */
+export const ARCHIVED_SETTINGS_FIELDS = ["deleteConversations"] as const satisfies readonly (keyof WorkspaceSettingsValues)[];
 
 /** What the group reads from the server. */
 export interface WorkspaceSettingsApi {
@@ -54,8 +67,8 @@ async function save(
   // The server validates the values, so that its message shows in the row of the field.
   await store.saveWorkspace(
     Object.fromEntries(
-      // The PIN length is saved by its own row: the value of the form is the one of when it was opened.
-      WORKSPACE_SETTINGS_FIELDS.filter((field) => field !== "approvalPinLength").map((field) => [field, values[field]])
+      // The default model is kept by the providers, below.
+      WORKSPACE_GROUP_FIELDS.filter((field) => field !== "defaultModel").map((field) => [field, values[field]])
     )
   );
   const selected = decodeProviderModel(values["defaultModel"]);
@@ -71,6 +84,7 @@ export const WORKSPACE_SECTION = {
   label: "settings.general.sections.workspace",
   heading: "settings.general.sections.workspace",
   model: WorkspaceSettings,
+  fields: WORKSPACE_GROUP_FIELDS,
   autosave: true,
   load,
   save,
