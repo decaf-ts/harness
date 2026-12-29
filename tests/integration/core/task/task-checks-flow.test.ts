@@ -830,4 +830,18 @@ describe("TaskFlowService with the checks (fake checks)", () => {
       "When you say you are done"
     );
   });
+
+  it("retry after a passed verification continues the run of the agent", async () => {
+    const task = await codeTask();
+    await startTask(task);
+    checks.resolveImpl = () => storedChecks([]);
+    await finishRun("run-1");
+    const waiting = await unit.tasks.get(task.id);
+    expect(waiting.status).toBe("in_review");
+    expect(waiting.waiting?.on).toBe("person");
+    await flow.retry(task.id, { by: "person" });
+    await drain();
+    expect(runs.starts()).toHaveLength(1);
+    expect(runs.continues()).toHaveLength(1);
+  });
 });

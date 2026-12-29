@@ -1426,7 +1426,8 @@ export class TaskFlowService extends Service {
 
   /**
    * @description Try a blocked or reviewed task again
-   * @summary Only from `blocked` or `in_review` with no holder; resets the attempts and starts it.
+   * @summary Only from `blocked` or `in_review` with no holder; resets the attempts and starts it, or
+   * runs the checks again when the task waits for the person to approve its checks file.
    * @param {string} taskId - the task.
    * @param {TaskOrder} order - who asks.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
@@ -3248,11 +3249,18 @@ export class TaskFlowService extends Service {
     );
   }
 
-  /** Whether the checks step came after the last report of the task. */
+  /**
+   * Whether the task waits for the person to approve its checks file after
+   * the last report: the checks step row was written by {@link settleChecksWait}
+   * and came after the last report.
+   */
   private async checksStepAfterReport(
     task: TaskView,
     ...args: MaybeContextualArg<any>
   ): Promise<boolean> {
+    if (task.waiting?.on !== "checks" || task.waiting?.who !== "person") {
+      return false;
+    }
     const thread = await this.deps.tasks
       .thread(task.id, ...args)
       .catch(() => []);
@@ -3551,7 +3559,7 @@ export class TaskFlowService extends Service {
       next.summaryFinished !== undefined
         ? { finished: next.summaryFinished }
         : {},
-      { stepRow: false, skipSetup: true },
+      { skipSetup: true },
       ...args
     );
   }
@@ -3559,13 +3567,13 @@ export class TaskFlowService extends Service {
   /**
    * The checks stage of {@link finished} and of `retry`: resolves the checks
    * of the folder, waits for the person when the file is not approved or is
-   * wrong, runs the setup when the folder of a main task had none, or runs the
-   * checks outside the queue.
+   * wrong (writing the checks step row only there), runs the setup when the
+   * folder of a main task had none, or runs the checks outside the queue.
    */
   private async finishedChecks(
     task: TaskView,
     summaryPatch: { finished?: TaskFinished } = {},
-    options: { stepRow?: boolean; skipSetup?: boolean } = {},
+    options: { skipSetup?: boolean } = {},
     ...args: MaybeContextualArg<any>
   ): Promise<void> {
     const checks = this.deps.checks;
@@ -3577,22 +3585,6 @@ export class TaskFlowService extends Service {
     if (!folder) {
       await this.settleReady(task, summaryPatch, ...args);
       return;
-    }
-    if (options.stepRow !== false) {
-      try {
-        await this.deps.tasks.say(
-          {
-            taskId: task.id,
-            kind: "status",
-            author: "program",
-            text: "Verifying the work",
-            facts: { step: "checks" },
-          },
-          ...args
-        );
-      } catch {
-        // A missing status row never stops the verification.
-      }
     }
     const view = await checks.resolve(
       task.workspaceId ?? "",
@@ -3640,6 +3632,20 @@ export class TaskFlowService extends Service {
     summaryPatch: { finished?: TaskFinished } = {},
     ...args: MaybeContextualArg<any>
   ): Promise<void> {
+    try {
+      await this.deps.tasks.say(
+        {
+          taskId: task.id,
+          kind: "status",
+          author: "program",
+          text: "Verifying the work",
+          facts: { step: "checks" },
+        },
+        ...args
+      );
+    } catch {
+      // A missing status row never stops the verification.
+    }
     try {
       await this.deps.tasks.settle(
         task.id,
@@ -4958,7 +4964,7 @@ export class TaskFlowService extends Service {
         );
       }
       const runnable = await this.deps.tasks.get(taskId, ...args);
-      await this.finishedChecks(runnable, {}, { stepRow: false }, ...args);
+      await this.finishedChecks(runnable, {}, {}, ...args);
       return this.deps.tasks.get(taskId, ...args);
     }
     if (await this.isLeadMain(task, ...args)) {
