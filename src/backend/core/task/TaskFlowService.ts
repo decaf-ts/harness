@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
-import { HarnessError } from "../../../shared/errors";
+import { HarnessError, SessionNotFoundError } from "../../../shared/errors";
 import {
   agentCallNames,
   effectiveAgentSetting,
@@ -9,25 +9,45 @@ import {
   type AgentsSettingsChoices,
   type TeamPosition,
 } from "../../../shared/agents";
-import { withHarnessContext } from "../context";
+import type { Session } from "../../../shared/session/models";
+import type { SessionEvent } from "../../../shared/session/models";
+import type { AgentLoopService } from "../agent/AgentLoopService";
 import type { AgenticRunService } from "../agentic/AgenticRunService";
 import type { AgenticRunView } from "../agentic/types";
+import { withHarnessContext } from "../context";
+import { runWithDeviceOrigin } from "../context/device-origin";
+import {
+  SESSION_EVENT_CHANNEL,
+  type EventBus,
+} from "../events/EventBus";
 import type { AgentHierarchyService } from "../hierarchy/AgentHierarchyService";
 import type { TeamAtWork, TeamRules } from "../hierarchy/types";
-import type { AgentProfileService } from "../studio/AgentProfileService";
-import type { SessionLogService } from "../session/SessionLogService";
 import type { PermissionPresetService } from "../interaction/PermissionPresetService";
+import type { SessionLogService } from "../session/SessionLogService";
+import { SESSION_LIVE_CHANNEL } from "../session/liveState";
+import type { AgentProfileService } from "../studio/AgentProfileService";
+import { WORKSPACE_SESSION_DELETED_CHANNEL } from "../workspace/WorkspaceRegistry";
 import { TaskCycleError, TaskError, TaskTransitionError } from "./errors";
 import { descendantsOf, findCycle } from "./graph";
 import type { TaskPlanInput, TaskService } from "./TaskService";
 import { readStatusLine } from "./statusLine";
 import type {
+  TaskMessageView,
   TaskPriority,
   TaskStatus,
   TaskView,
   TaskWaiting,
 } from "./types";
 import { TASK_PRIORITIES } from "./types";
+import {
+  canMoveByItself,
+  messageText,
+  startLeadTurn,
+  storedMessageIds,
+  waitingRows,
+  wakeMessageId,
+  wakeText,
+} from "./wake";
 
 /** How many tasks of one requester run at once, when its team sets none. */
 const TASKS_AT_ONCE = 3;
@@ -66,6 +86,14 @@ function stringList(value: unknown, field: string): string[] {
   return [...(value as string[])];
 }
 
+function isBusyError(error: unknown): boolean {
+  return Boolean(
+    error &&
+      typeof error === "object" &&
+      (error as { agenticCode?: string }).agenticCode === "BUSY"
+  );
+}
+
 /**
  * @description Collaborators of {@link TaskFlowService}
  * @interface TaskFlowDependencies
@@ -83,6 +111,10 @@ export interface TaskFlowDependencies {
   hierarchies?: Pick<AgentHierarchyService, "rulesOf" | "defaults">;
   /** The owner of the human check of a wide agent, when wired. */
   permissions?: Pick<PermissionPresetService, "approveAgentStart">;
+  /** The agent loop, for the wake and `tell` of a lead conversation, when wired. */
+  agents?: Pick<AgentLoopService, "runTurn">;
+  /** The event bus, for the listeners of the wake, when wired. */
+  bus?: EventBus;
 }
 
 /**
@@ -223,9 +255,14 @@ export type TaskAssignTarget =
 export class TaskFlowService extends Service {
   private deps!: TaskFlowDependencies;
   private readonly taskQueues = new Map<string, Promise<void>>();
+  private readonly wakeQueues = new Map<string, Promise<void>>();
   private choosing: Promise<void> = Promise.resolve();
   private readonly missingAsked = new Set<string>();
   private readonly cancelledByFlow = new Set<string>();
+  private readonly pendingWakes = new Map<
+    string,
+    { requester: string; tasks: Array<{ id: string; revision: number }> }
+  >();
   private flowSettings: TaskFlowSettings = { ...DEFAULT_FLOW_SETTINGS };
 
   /**
@@ -247,6 +284,179 @@ export class TaskFlowService extends Service {
    */
   settings(): TaskFlowSettings {
     return { ...this.flowSettings };
+  }
+
+  /**
+   * @description Whether a conversation is the one of a task still at work
+   * @summary The rule of `SessionAutoArchiveService.useKeep`: a conversation
+   * with a task that is not `done` nor `cancelled` is not archived by age.
+   * @param {string} sessionId - the conversation.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<boolean>} true when an open task has this conversation.
+   * @category Tasks
+   */
+  async hasOpenTask(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<boolean> {
+    if (!sessionId) return false;
+    const tasks = await this.deps.tasks.list({}, ...args);
+    return tasks.some(
+      (task) =>
+        task.sessionId === sessionId &&
+        task.status !== "done" &&
+        task.status !== "cancelled"
+    );
+  }
+
+  /**
+   * @description Say something to who works on a task
+   * @summary The one way the program speaks to the agent of a task or to the
+   * lead of its main task, in the queue of the task. An agent with a run gets
+   * `continueRun`; the main task of a lead gets a turn whose text names the task
+   * and asks for a subtask. In both the task goes to `in_progress` (or the status
+   * the caller gives) with a new `flow-` holder in the same settle. A task
+   * `done` or `cancelled`, a conversation that is gone or being deleted, a busy
+   * run and a task that nothing can receive deliver nothing.
+   * @param {string} taskId - the task.
+   * @param {string} text - what the agent reads.
+   * @param {string} messageId - id of the durable user message, `task-message-<row id>`.
+   * @param {{ status?: TaskStatus }} [order] - status the task takes, `in_progress` when absent.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<boolean>} whether it was handed to a run or a lead turn.
+   * @category Tasks
+   */
+  async tell(
+    taskId: string,
+    text: string,
+    messageId: string,
+    order: { status?: TaskStatus } = {},
+    ...args: MaybeContextualArg<any>
+  ): Promise<boolean> {
+    await this.logCtx(args, "tell", true);
+    const id = String(taskId ?? "");
+    return this.enqueueTask(id, () =>
+      this.tellNow(id, text, messageId, order, ...args)
+    );
+  }
+
+  /**
+   * @description Put a message of the person or of the lead in the thread of a task
+   * @summary Stores the row, then tells the agent at once when the task ran
+   * before, is open and its agent does not work; otherwise the row waits and
+   * `ended` or `promptOf` deliver it later. A task that never ran answers
+   * `when it starts`; a busy run or a closed task leaves the row waiting. A
+   * cancelled task delivers nothing.
+   * @param {string} taskId - the task.
+   * @param {{ author: string; text: string }} input - who says it and what.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<{ row: TaskMessageView; delivered: "now" | "when its turn ends" | "when it starts" }>} the stored row and when it reaches the agent.
+   * @category Tasks
+   */
+  async message(
+    taskId: string,
+    input: { author: string; text: string },
+    ...args: MaybeContextualArg<any>
+  ): Promise<{
+    row: TaskMessageView;
+    delivered: "now" | "when its turn ends" | "when it starts";
+  }> {
+    await this.logCtx(args, "message", true);
+    const id = String(taskId ?? "");
+    const row = await this.deps.tasks.say(
+      { taskId: id, kind: "message", author: input.author, text: input.text },
+      ...args
+    );
+    const task = await this.deps.tasks.get(id, ...args);
+    if (!task.runId) return { row, delivered: "when it starts" };
+    if (
+      task.status === "done" ||
+      task.status === "cancelled" ||
+      (await this.runActive(task, ...args))
+    ) {
+      return { row, delivered: "when its turn ends" };
+    }
+    const delivered = await this.tell(
+      id,
+      input.text,
+      `task-message-${row.id}`,
+      {},
+      ...args
+    );
+    return {
+      row,
+      delivered: delivered ? "now" : "when its turn ends",
+    };
+  }
+
+  /**
+   * @description Wake a conversation whose subtasks have notices due
+   * @summary Runs in one queue by the conversation until the wake message is
+   * stored, never until the turn ends. It starts nothing while the requester
+   * works or while a subtask can still move by itself, unless a due task is
+   * blocked or asks. The message carries one line for each due task and never
+   * the text of a report; its id is `task-wake-` and the SHA-1 of the ids of
+   * those tasks with their revisions. A wake already in the log only settles its
+   * tasks. When the lead does not work and nothing is due, its main task is read
+   * from its last `turn/end` and ends as that turn says.
+   * @param {string} requesterSessionId - the conversation that asked for the tasks.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<void>} resolves once this pass settled.
+   * @category Tasks
+   */
+  async wake(
+    requesterSessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const requester = String(requesterSessionId ?? "");
+    if (!requester) return;
+    await this.serial(this.wakeQueues, requester, () =>
+      runWithDeviceOrigin(false, () => this.wakeNow(requester, ...args))
+    );
+  }
+
+  /**
+   * @description Move the tasks of a rewound conversation to the new one and wake it
+   * @summary Every task whose `sessionId` or `requesterSessionId` is `from`, open
+   * or with a notice `due`, takes `to`; then `wake(to)` runs. It runs in the
+   * queue of the wake of `from`, so no wake of the old conversation slips in.
+   * @param {string} from - the conversation that was rewound.
+   * @param {string} to - the conversation that goes on.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<void>} resolves once the tasks moved and the wake of `to` ran.
+   * @category Tasks
+   */
+  async moveRequester(
+    from: string,
+    to: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    await this.logCtx(args, "moveRequester", true);
+    if (!from || !to || from === to) return;
+    await this.serial(this.wakeQueues, from, () =>
+      runWithDeviceOrigin(false, async () => {
+        const tasks = await this.deps.tasks.list({}, ...args);
+        for (const task of tasks) {
+          const touches =
+            task.sessionId === from || task.requesterSessionId === from;
+          if (!touches) continue;
+          const ended = task.status === "done" || task.status === "cancelled";
+          if (ended && task.notice !== "due") continue;
+          const patch: {
+            sessionId?: string;
+            requesterSessionId?: string;
+          } = {};
+          if (task.sessionId === from) patch.sessionId = to;
+          if (task.requesterSessionId === from) patch.requesterSessionId = to;
+          try {
+            await this.deps.tasks.settle(task.id, patch, ...args);
+          } catch (error: unknown) {
+            if (!(error instanceof TaskTransitionError)) throw error;
+          }
+        }
+        await this.wake(to, ...args);
+      })
+    );
   }
 
   /**
@@ -560,6 +770,21 @@ export class TaskFlowService extends Service {
       },
     };
     const stored = await this.deps.tasks.plan(planInput, ...args);
+    if (
+      isLead &&
+      parentTask &&
+      (parentTask.status === "in_review" || parentTask.status === "blocked")
+    ) {
+      try {
+        await this.deps.tasks.settle(
+          parentTask.id,
+          { status: "in_progress", waiting: null },
+          ...args
+        );
+      } catch (error: unknown) {
+        if (!(error instanceof TaskTransitionError)) throw error;
+      }
+    }
     void this.follow(this.next(...args));
     return {
       main: { id: stored.mainId },
@@ -717,9 +942,15 @@ export class TaskFlowService extends Service {
 
   /**
    * @description Store the collaborators and listen to the end of every run
-   * @param {TaskFlowDependencies} deps - task store, runs, profiles (with `list`), session log, teams (when wired) and permissions.
+   * @summary Besides the end of a run, with a bus it listens to `session/event`
+   * (the `user/message` of a wake and the message of a person that lets a
+   * blocked main task go on), to `session/live` (the wake of a lead when its
+   * turn ends) and to `workspace/session-deleted` (the open tasks of a deleted
+   * conversation and the ones below are cancelled without a notice). Every
+   * listener runs as the program, outside any device request.
+   * @param {TaskFlowDependencies} deps - task store, runs, profiles (with `list`), session log, teams and permissions (when wired), agent loop and bus (when wired).
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
-   * @returns {function(): void} stops listening to the ends of runs.
+   * @returns {function(): void} stops listening to the ends of runs, the session events and the bus.
    * @category Tasks
    * @memberOf module:harness/core/task
    */
@@ -731,14 +962,86 @@ export class TaskFlowService extends Service {
     this.deps = deps;
     this.missingAsked.clear();
     this.cancelledByFlow.clear();
-    const stop = deps.runs.onRunEnd((view) => {
-      if (!view.taskId) return;
-      const taskId = view.taskId;
-      this.follow(this.enqueueTask(taskId, () => this.ended(view)));
-    });
+    this.pendingWakes.clear();
+    const stops: Array<() => void> = [];
+    stops.push(
+      deps.runs.onRunEnd((view) => {
+        if (!view.taskId) return;
+        const taskId = view.taskId;
+        this.follow(
+          this.enqueueTask(taskId, () =>
+            runWithDeviceOrigin(false, async () => {
+              await this.ended(view, ...args);
+              const task = await this.deps.tasks
+                .get(taskId, ...args)
+                .catch(() => undefined);
+              if (task?.requesterSessionId) {
+                this.follow(this.wake(task.requesterSessionId, ...args));
+              }
+              const own = task?.sessionId ?? view.rootSessionId;
+              if (own) this.follow(this.wake(own, ...args));
+            })
+          )
+        );
+      })
+    );
+    const bus = deps.bus;
+    if (bus) {
+      stops.push(
+        bus.register<{ sessionId?: string }>(
+          SESSION_LIVE_CHANNEL,
+          "emit",
+          (change) => {
+            if (!change?.sessionId) return;
+            this.follow(
+              runWithDeviceOrigin(false, () =>
+                this.wake(change.sessionId as string, ...args)
+              )
+            );
+          },
+          ...args
+        ),
+        bus.register<{
+          type?: string;
+          sessionId?: string;
+          payload?: Record<string, any>;
+        }>(
+          SESSION_EVENT_CHANNEL,
+          "emit",
+          (event) => {
+            if (event?.type !== "user/message" || !event.sessionId) return;
+            const sessionId = event.sessionId;
+            this.follow(
+              runWithDeviceOrigin(false, () =>
+                this.onSessionEvent(sessionId, event.payload ?? {}, ...args)
+              )
+            );
+          },
+          ...args
+        ),
+        bus.register<{ sessionId?: string }>(
+          WORKSPACE_SESSION_DELETED_CHANNEL,
+          "parallel",
+          async (payload) => {
+            if (!payload?.sessionId) return;
+            try {
+              await runWithDeviceOrigin(false, () =>
+                this.cancelConversation(payload.sessionId as string, ...args)
+              );
+            } catch (error: unknown) {
+              log.warn("Could not cancel the tasks of a deleted conversation", {
+                sessionId: payload.sessionId,
+                error: error instanceof Error ? error.message : String(error),
+              });
+            }
+          },
+          ...args
+        )
+      );
+    }
     log.info("Initialized task flow");
     return () => {
-      stop();
+      while (stops.length) stops.pop()!();
     };
   }
 
@@ -790,6 +1093,9 @@ export class TaskFlowService extends Service {
       await this.cancelBelow(id, order, ...args);
       void this.follow(this.next(...args));
     } else if (status === "done") {
+      if (moved.requesterSessionId) {
+        void this.follow(this.wake(moved.requesterSessionId, ...args));
+      }
       void this.follow(this.next(...args));
     }
     return moved;
@@ -814,7 +1120,7 @@ export class TaskFlowService extends Service {
     await this.logCtx(args, "cancel", true);
     const id = String(taskId ?? "");
     const cancelled = await this.enqueueTask(id, () =>
-      this.cancelNow(id, order, ...args)
+      this.cancelNow(id, order, {}, ...args)
     );
     await this.cancelBelow(id, order, ...args);
     void this.follow(this.next(...args));
@@ -864,6 +1170,9 @@ export class TaskFlowService extends Service {
     const approved = await this.enqueueTask(id, () =>
       this.approveNow(id, order, ...args)
     );
+    if (approved.requesterSessionId) {
+      void this.follow(this.wake(approved.requesterSessionId, ...args));
+    }
     void this.follow(this.next(...args));
     return approved;
   }
@@ -1032,9 +1341,14 @@ export class TaskFlowService extends Service {
   ): Promise<TaskView> {
     const task = await this.deps.tasks.get(taskId, ...args);
     if (await this.isLeadMain(task, ...args)) {
-      throw new TaskTransitionError(
-        "The lead works on this task: write to it in its conversation"
+      await this.tellNow(
+        taskId,
+        "The person asks you to go on with this task.",
+        `task-message-${taskId}`,
+        { status: "in_progress" },
+        ...args
       );
+      return this.deps.tasks.get(taskId, ...args);
     }
     return this.runStart(taskId, order, undefined, ...args);
   }
@@ -1275,7 +1589,11 @@ export class TaskFlowService extends Service {
     if (fallbackStatus === "backlog") {
       await this.deps.tasks.settle(taskId, { status: "todo" }, ...args);
     }
-    return await this.deps.tasks.settle(
+    const known = await this.deps.tasks
+      .get(taskId, ...args)
+      .catch(() => undefined);
+    const requester = known?.requesterSessionId;
+    const blocked = await this.deps.tasks.settle(
       taskId,
       {
         status: "blocked",
@@ -1285,9 +1603,12 @@ export class TaskFlowService extends Service {
           who: "person",
           why: `It could not start: ${reason}`,
         },
+        ...(requester ? { notice: "due" as const } : {}),
       },
       ...args
     );
+    if (requester) this.follow(this.wake(requester, ...args));
+    return blocked;
   }
 
   private async promptOf(
@@ -1314,6 +1635,16 @@ export class TaskFlowService extends Service {
           .find((row) => row.kind === "report");
         const line = this.lastStatusLineOf(report?.text ?? "");
         lines.push(`- ${need.title}${line ? `: ${line}` : ""}`);
+      }
+    }
+    if (!task.runId) {
+      const thread = await this.deps.tasks
+        .thread(task.id, ...args)
+        .catch(() => []);
+      const waiting = waitingRows(thread, new Set());
+      if (waiting.length) {
+        lines.push("", "Messages:");
+        for (const row of waiting) lines.push(`- ${row.text}`);
       }
     }
     lines.push("", PROMPT_END);
@@ -1363,10 +1694,35 @@ export class TaskFlowService extends Service {
       log.error("Could not store the report of a task run", error);
     }
     if (task.status !== "in_progress") return;
+    let rules: TeamRules | undefined;
     if (task.teamId && this.deps.hierarchies) {
-      const rules = await this.rulesFor(task, ...args);
+      rules = await this.rulesFor(task, ...args);
       if (!rules) {
         await this.lostTeam(taskId, ...args);
+        return;
+      }
+    }
+    const waiting = await this.waitingMessages(task, ...args);
+    if (waiting.length > 0) {
+      const text = waiting.map((row) => row.text).join("\n\n");
+      const messageId = `task-message-${
+        waiting[waiting.length - 1].id
+      }`;
+      await this.tellNow(taskId, text, messageId, {}, ...args);
+      return;
+    }
+    if (view.status === "done") {
+      const subtasks = await this.subtasksOf(task, ...args);
+      if (
+        subtasks.some(
+          (entry) => entry.status !== "done" && entry.status !== "cancelled"
+        )
+      ) {
+        try {
+          await this.deps.tasks.settle(taskId, { holder: null }, ...args);
+        } catch (error: unknown) {
+          if (!(error instanceof TaskTransitionError)) throw error;
+        }
         return;
       }
     }
@@ -1374,36 +1730,11 @@ export class TaskFlowService extends Service {
     if (view.status === "done") {
       const ending = readStatusLine(view.content ?? "");
       if (ending.status === "done") {
-        await this.deps.tasks.settle(
-          taskId,
-          {
-            status: "in_review",
-            holder: null,
-            waiting: {
-              on: "person",
-              who: "person",
-              why: "Ready for approval",
-            },
-            attempts: 0,
-          },
-          ...args
-        );
+        await this.finished(task, view.content ?? "", {}, ...args);
         return;
       }
       if (ending.status === "blocked" || ending.status === "question") {
-        const waiting: TaskWaiting =
-          ending.status === "blocked"
-            ? { on: "external", who: "person", why: ending.reason }
-            : { on: "person", who: "person", why: ending.reason };
-        await this.deps.tasks.settle(
-          taskId,
-          {
-            status: ending.status === "blocked" ? "blocked" : "in_review",
-            holder: null,
-            waiting,
-          },
-          ...args
-        );
+        await this.endedWaiting(task, ending, rules, ...args);
         return;
       }
       if (!this.missingAsked.has(view.runId)) {
@@ -1417,16 +1748,16 @@ export class TaskFlowService extends Service {
         );
         return;
       }
-      await this.failed(task, "The report has no status line", ...args);
+      await this.failed(task, "The report has no status line", rules, ...args);
       return;
     }
     if (view.status === "error") {
-      await this.failed(task, view.error ?? "The run failed", ...args);
+      await this.failed(task, view.error ?? "The run failed", rules, ...args);
       return;
     }
     if (view.status === "cancelled") {
       if (byFlow) return;
-      if (this.deps.sessions.isClosing()) return;
+      if (this.deps.sessions.isClosing?.()) return;
       await this.deps.tasks.settle(
         taskId,
         {
@@ -1437,12 +1768,684 @@ export class TaskFlowService extends Service {
             who: "person",
             why: "Stopped from its conversation",
           },
+          ...(task.requesterSessionId ? { notice: "due" as const } : {}),
         },
         ...args
       );
       return;
     }
-    await this.failed(task, view.error ?? "The run stopped", ...args);
+    await this.failed(task, view.error ?? "The run stopped", rules, ...args);
+  }
+
+  /** The stored messages that wait for the agent of a task. */
+  private async waitingMessages(
+    task: TaskView,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskMessageView[]> {
+    if (!task.sessionId) return [];
+    if (typeof this.deps.sessions.history !== "function") return [];
+    const thread = await this.deps.tasks.thread(task.id, ...args).catch(() => []);
+    if (!thread.length) return [];
+    const history = await this.historyOf(task.sessionId, ...args);
+    return waitingRows(thread, storedMessageIds(history));
+  }
+
+  /** Every task strictly below one task. */
+  private async subtasksOf(
+    task: TaskView,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView[]> {
+    const tasks = await this.deps.tasks.list({}, ...args);
+    return descendantsOf(tasks, task.id);
+  }
+
+  /** Settles a task that ended with a `blocked` or `question` status line. */
+  private async endedWaiting(
+    task: TaskView,
+    ending: { status: string; reason: string },
+    rules: TeamRules | undefined,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    if (task.requesterSessionId) {
+      if (ending.status === "question") {
+        const requester = await this.sessionOf(task.requesterSessionId, ...args);
+        const who =
+          requester?.agentProfileId ?? rules?.leadAgentId ?? "person";
+        await this.deps.tasks.settle(
+          task.id,
+          {
+            status: "in_review",
+            holder: null,
+            waiting: { on: "agent", who, why: ending.reason },
+            notice: "due",
+          },
+          ...args
+        );
+      } else {
+        await this.deps.tasks.settle(
+          task.id,
+          {
+            status: "blocked",
+            holder: null,
+            waiting: { on: "external", who: "person", why: ending.reason },
+            notice: "due",
+          },
+          ...args
+        );
+      }
+      return;
+    }
+    const waiting: TaskWaiting =
+      ending.status === "blocked"
+        ? { on: "external", who: "person", why: ending.reason }
+        : { on: "person", who: "person", why: ending.reason };
+    await this.deps.tasks.settle(
+      task.id,
+      {
+        status: ending.status === "blocked" ? "blocked" : "in_review",
+        holder: null,
+        waiting,
+      },
+      ...args
+    );
+  }
+
+  /**
+   * The one way on after a `done`, of an agent or of the lead
+   * @summary Stores the report row when `rowId` is given (so it counts once),
+   * settles the task `in_review` waiting for the person, and for a subtask
+   * whose team approves by reviewer, approves it at once as the program.
+   */
+  private async finished(
+    task: TaskView,
+    report: string,
+    options: { rowId?: string } = {},
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    if (options.rowId) {
+      try {
+        await this.deps.tasks.say(
+          {
+            id: options.rowId,
+            taskId: task.id,
+            kind: "report",
+            author: task.agentProfileId ?? "program",
+            text: report,
+          },
+          ...args
+        );
+      } catch (error: unknown) {
+        const { log } = (await this.logCtx(args, "finished", true)).for(
+          this.finished
+        );
+        log.error("Could not store the report of a task run", error);
+      }
+    }
+    const fresh = await this.deps.tasks
+      .get(task.id, ...args)
+      .catch(() => undefined);
+    if (!fresh || fresh.status !== "in_progress") return;
+    try {
+      await this.deps.tasks.settle(
+        task.id,
+        {
+          status: "in_review",
+          holder: null,
+          waiting: {
+            on: "person",
+            who: "person",
+            why: "Ready for approval",
+          },
+          attempts: 0,
+        },
+        ...args
+      );
+    } catch (error: unknown) {
+      if (error instanceof TaskTransitionError) return;
+      throw error;
+    }
+    if (!task.requesterSessionId) return;
+    const rules = await this.rulesFor(task, ...args);
+    if (rules?.approveSubtasks === "reviewer") {
+      try {
+        await this.approveNow(task.id, { by: "program" }, ...args);
+      } catch (error: unknown) {
+        if (!(error instanceof TaskTransitionError)) throw error;
+      }
+    }
+  }
+
+  /** Reads a conversation; `undefined` when it does not exist or is being deleted. */
+  private async sessionOf(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<Session | undefined> {
+    if (typeof this.deps.sessions.getSession !== "function") return undefined;
+    try {
+      const session = await this.deps.sessions.getSession(sessionId, ...args);
+      if (typeof this.deps.sessions.isDeleting === "function") {
+        if (this.deps.sessions.isDeleting(sessionId)) return undefined;
+      }
+      return session;
+    } catch (error: unknown) {
+      if (error instanceof SessionNotFoundError) return undefined;
+      if (error instanceof HarnessError && error.code === 404) return undefined;
+      throw error;
+    }
+  }
+
+  /** Reads the log of a conversation; empty when there is none to read. */
+  private async historyOf(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<SessionEvent[]> {
+    if (typeof this.deps.sessions.history !== "function") return [];
+    try {
+      return await this.deps.sessions.history(sessionId, ...args);
+    } catch (error: unknown) {
+      if (error instanceof SessionNotFoundError) return [];
+      if (error instanceof HarnessError && error.code === 404) return [];
+      throw error;
+    }
+  }
+
+  /** Whether the run of a task is active. */
+  private async runActive(
+    task: Pick<TaskView, "runId">,
+    ...args: MaybeContextualArg<any>
+  ): Promise<boolean> {
+    if (!task.runId) return false;
+    try {
+      const view = await this.deps.runs.get(task.runId, ...args);
+      return view?.status === "running";
+    } catch {
+      return false;
+    }
+  }
+
+  /** Marks notices `sent` with the revision they were read at; reports a 409. */
+  private async settleNotices(
+    tasks: readonly Pick<TaskView, "id" | "revision">[],
+    ...args: MaybeContextualArg<any>
+  ): Promise<boolean> {
+    let conflict = false;
+    for (const task of tasks) {
+      try {
+        await this.deps.tasks.settle(
+          task.id,
+          { notice: "sent", expectedRevision: task.revision },
+          ...args
+        );
+      } catch (error: unknown) {
+        if (error instanceof TaskTransitionError) {
+          conflict = true;
+          continue;
+        }
+        if (error instanceof HarnessError && error.code === 404) continue;
+        throw error;
+      }
+    }
+    return conflict;
+  }
+
+  /** Handles the `user/message` events the flow listens to. */
+  private async onSessionEvent(
+    sessionId: string,
+    payload: Record<string, any>,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const id = payload?.id;
+    const pending =
+      typeof id === "string" ? this.pendingWakes.get(id) : undefined;
+    if (pending) {
+      this.pendingWakes.delete(id as string);
+      const conflict = await this.settleNotices(pending.tasks, ...args);
+      if (conflict) this.follow(this.wake(pending.requester, ...args));
+    }
+    if (payload?.source === undefined || payload?.source === null) {
+      await this.personContinued(sessionId, ...args);
+    }
+  }
+
+  /** A message of a person lets a blocked main task of a lead go on. */
+  private async personContinued(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const session = await this.sessionOf(sessionId, ...args);
+    if (!session?.orchestration) return;
+    const tasks = await this.deps.tasks.list({}, ...args);
+    const main = tasks.find(
+      (task) =>
+        !task.parentId &&
+        task.sessionId === sessionId &&
+        task.status !== "done" &&
+        task.status !== "cancelled"
+    );
+    if (!main || main.status !== "blocked" || main.waiting?.on !== "person") {
+      return;
+    }
+    if (main.waiting.why === "The team of this task was deleted") return;
+    const thread = await this.deps.tasks
+      .thread(main.id, ...args)
+      .catch(() => []);
+    if (thread.some((row) => row.kind === "question" && !row.question?.answer)) {
+      return;
+    }
+    try {
+      await this.deps.tasks.settle(
+        main.id,
+        { status: "in_progress", waiting: null },
+        ...args
+      );
+    } catch (error: unknown) {
+      if (!(error instanceof TaskTransitionError)) throw error;
+    }
+  }
+
+  /** The task of a requester conversation: the open main task or the task of the agent conversation. */
+  private requesterTask(
+    session: Session,
+    requester: string,
+    tasks: readonly TaskView[]
+  ): TaskView | undefined {
+    if (session.orchestration) {
+      return tasks.find(
+        (task) =>
+          !task.parentId &&
+          task.sessionId === requester &&
+          task.status !== "done" &&
+          task.status !== "cancelled"
+      );
+    }
+    if (session.taskId) {
+      return tasks.find((task) => task.id === session.taskId);
+    }
+    return undefined;
+  }
+
+  /** One pass of the wake of a requester conversation. */
+  private async wakeNow(
+    requester: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const session = await this.sessionOf(requester, ...args);
+    if (!session) {
+      const tasks = await this.deps.tasks.list({}, ...args);
+      const due = tasks.filter(
+        (task) => task.requesterSessionId === requester && task.notice === "due"
+      );
+      if (due.length) await this.settleNotices(due, ...args);
+      return;
+    }
+    if (!session.orchestration && !session.taskId) return;
+    const tasks = await this.deps.tasks.list({}, ...args);
+    const above = this.requesterTask(session, requester, tasks);
+    const due = tasks.filter(
+      (task) => task.requesterSessionId === requester && task.notice === "due"
+    );
+    if (!due.length) {
+      if (
+        session.orchestration &&
+        !this.deps.sessions.isTurnRunning?.(requester)
+      ) {
+        await this.finishMainIfEnded(requester, above, tasks, ...args);
+      }
+      return;
+    }
+    if (!above || above.status === "done" || above.status === "cancelled") {
+      await this.settleNotices(due, ...args);
+      return;
+    }
+    if (session.orchestration) {
+      if (this.deps.sessions.isTurnRunning?.(requester)) return;
+    } else if (above.runId && (await this.runActive(above, ...args))) {
+      return;
+    }
+    const graph = await this.deps.tasks.graph({}, ...args);
+    const byId = new Map(tasks.map((task) => [task.id, task]));
+    const needs = new Map<string, string[]>();
+    for (const edge of graph.edges) {
+      if (edge.kind !== "depends") continue;
+      const list = needs.get(edge.from) ?? [];
+      list.push(edge.to);
+      needs.set(edge.from, list);
+    }
+    const needsOf = (taskId: string): readonly string[] =>
+      needs.get(taskId) ?? [];
+    const mine = tasks.filter(
+      (task) => task.requesterSessionId === requester
+    );
+    const moving = mine.filter((task) =>
+      canMoveByItself(task, byId, needsOf)
+    );
+    const stuck = due.some(
+      (task) =>
+        task.status === "blocked" ||
+        (task.status === "in_review" && task.waiting?.on === "agent")
+    );
+    if (!stuck && moving.length > 0) return;
+    const ordered = [...due].sort(
+      (left, right) =>
+        left.updatedAt - right.updatedAt ||
+        left.createdAt - right.createdAt ||
+        left.id.localeCompare(right.id)
+    );
+    const text = wakeText(ordered, moving.length);
+    const id = wakeMessageId(ordered);
+    const history = await this.historyOf(requester, ...args);
+    if (
+      history.some(
+        (event) => event.type === "user/message" && event.payload?.id === id
+      )
+    ) {
+      const conflict = await this.settleNotices(ordered, ...args);
+      if (conflict) this.follow(this.wake(requester, ...args));
+      return;
+    }
+    if (session.orchestration) {
+      const outcome = await startLeadTurn(
+        this.deps,
+        requester,
+        text,
+        id,
+        { kind: "task", taskId: above.id },
+        {
+          inputGuard: () => this.wakeStillDue(ordered, ...args),
+          onCommitted: () => this.commitWakeNotices(requester, ordered, ...args),
+        },
+        ...args
+      );
+      if (outcome.status === "refused") {
+        this.follow(this.wake(requester, ...args));
+        return;
+      }
+      if (outcome.status === "stored" && outcome.fallback) {
+        const reason =
+          outcome.error instanceof Error
+            ? outcome.error.message
+            : String(outcome.error);
+        await this.blockLead(above, `The lead could not start: ${reason}`, ...args);
+      }
+      return;
+    }
+    if (!above.runId) return;
+    this.pendingWakes.set(id, {
+      requester,
+      tasks: ordered.map((task) => ({
+        id: task.id,
+        revision: task.revision,
+      })),
+    });
+    try {
+      await this.deps.runs.continueRun(
+        above.runId,
+        {
+          prompt: text,
+          messageId: id,
+          source: { kind: "task", taskId: above.id },
+        },
+        ...args
+      );
+    } catch (error: unknown) {
+      this.pendingWakes.delete(id);
+      if (isBusyError(error)) return;
+      throw error;
+    }
+    await this.settleStarted(above.id, "in_progress", ...args);
+  }
+
+  /** The input guard of a wake: every task still has its revision and its notice due. */
+  private async wakeStillDue(
+    tasks: readonly Pick<TaskView, "id" | "revision">[],
+    ...args: MaybeContextualArg<any>
+  ): Promise<boolean> {
+    for (const task of tasks) {
+      const fresh = await this.deps.tasks
+        .get(task.id, ...args)
+        .catch(() => undefined);
+      if (!fresh || fresh.revision !== task.revision || fresh.notice !== "due") {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /** Settles the notices of a wake whose message reached the log. */
+  private async commitWakeNotices(
+    requester: string,
+    tasks: readonly Pick<TaskView, "id" | "revision">[],
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const conflict = await this.settleNotices(tasks, ...args);
+    if (conflict) this.follow(this.wake(requester, ...args));
+  }
+
+  /** Blocks a main task of a lead waiting for the person. */
+  private async blockLead(
+    task: TaskView,
+    why: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    try {
+      await this.deps.tasks.settle(
+        task.id,
+        {
+          status: "blocked",
+          holder: null,
+          waiting: { on: "person", who: "person", why },
+        },
+        ...args
+      );
+    } catch (error: unknown) {
+      if (!(error instanceof TaskTransitionError)) throw error;
+    }
+  }
+
+  /** Reads the last `turn/end` of a lead whose subtasks all ended and ends its main task. */
+  private async finishMainIfEnded(
+    requester: string,
+    main: TaskView | undefined,
+    tasks: readonly TaskView[],
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    if (!main || main.status !== "in_progress") return;
+    if (this.deps.sessions.isTurnRunning?.(requester)) return;
+    const subtasks = descendantsOf(tasks, main.id);
+    if (subtasks.length === 0) return;
+    if (
+      subtasks.some(
+        (task) => task.status !== "done" && task.status !== "cancelled"
+      )
+    ) {
+      return;
+    }
+    if (
+      tasks.some(
+        (task) => task.requesterSessionId === requester && task.notice === "due"
+      )
+    ) {
+      return;
+    }
+    const history = await this.historyOf(requester, ...args);
+    const lastEnd = [...history].reverse().find((event) => event.type === "turn/end");
+    if (!lastEnd) return;
+    const status = lastEnd.payload?.status;
+    if (status === "done") {
+      const lastAssistant = [...history]
+        .reverse()
+        .find((event) => event.type === "assistant/message");
+      const text = messageText(lastAssistant?.payload?.message);
+      const turnId =
+        typeof lastEnd.payload?.turnId === "string"
+          ? lastEnd.payload.turnId
+          : undefined;
+      await this.finished(
+        main,
+        text,
+        turnId ? { rowId: `report-${turnId}` } : {},
+        ...args
+      );
+      return;
+    }
+    if (status === "failed") {
+      const detail = lastEnd.payload?.error as
+        | { message?: string }
+        | string
+        | undefined;
+      const message =
+        typeof detail === "string"
+          ? detail
+          : detail?.message ?? "the turn failed";
+      await this.blockLead(main, `The lead stopped: ${message}`, ...args);
+      return;
+    }
+    if (status === "cancelled") {
+      if (this.deps.sessions.isClosing?.()) return;
+      await this.blockLead(main, "Stopped from its conversation", ...args);
+    }
+  }
+
+  /** Says something to who works on a task; the caller is already in the queue of the task. */
+  private async tellNow(
+    taskId: string,
+    text: string,
+    messageId: string,
+    order: { status?: TaskStatus } = {},
+    ...args: MaybeContextualArg<any>
+  ): Promise<boolean> {
+    return runWithDeviceOrigin(false, async () => {
+      const task = await this.deps.tasks.get(taskId, ...args);
+      if (task.status === "done" || task.status === "cancelled") return false;
+      const status = order.status ?? "in_progress";
+      if (task.runId) {
+        if (
+          task.sessionId &&
+          typeof this.deps.sessions.getSession === "function" &&
+          !(await this.sessionOf(task.sessionId, ...args))
+        ) {
+          return false;
+        }
+        try {
+          await this.deps.runs.continueRun(
+            task.runId,
+            {
+              prompt: text,
+              messageId,
+              source: { kind: "task", taskId },
+            },
+            ...args
+          );
+        } catch (error: unknown) {
+          if (isBusyError(error)) return false;
+          const { log } = (await this.logCtx(args, "tellNow", true)).for(
+            this.tellNow
+          );
+          log.warn("Could not tell the agent of a task", {
+            taskId,
+            error: error instanceof Error ? error.message : String(error),
+          });
+          return false;
+        }
+        await this.settleStarted(task.id, status, ...args);
+        return true;
+      }
+      if (task.sessionId && (await this.isLeadMain(task, ...args))) {
+        if (
+          typeof this.deps.sessions.getSession === "function" &&
+          !(await this.sessionOf(task.sessionId, ...args))
+        ) {
+          return false;
+        }
+        const content = `The task "${task.title}" needs more work:\n\n${text}\n\nAdd a subtask that solves it with task_plan.`;
+        const outcome = await startLeadTurn(
+          this.deps,
+          task.sessionId,
+          content,
+          messageId,
+          { kind: "task", taskId },
+          {
+            inputGuard: async () => {
+              const fresh = await this.deps.tasks
+                .get(taskId, ...args)
+                .catch(() => undefined);
+              return (
+                Boolean(fresh) &&
+                fresh!.status !== "done" &&
+                fresh!.status !== "cancelled"
+              );
+            },
+            onCommitted: async () => {
+              await this.settleStarted(taskId, status, ...args);
+            },
+          },
+          ...args
+        );
+        if (outcome.status === "failed") {
+          const reason =
+            outcome.error instanceof Error
+              ? outcome.error.message
+              : String(outcome.error);
+          await this.blockLead(
+            task,
+            `The lead could not start: ${reason}`,
+            ...args
+          );
+        }
+        return outcome.status === "stored";
+      }
+      return false;
+    });
+  }
+
+  /** Puts a task the flow is telling or waking in progress with a new holder. */
+  private async settleStarted(
+    taskId: string,
+    status: TaskStatus,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    try {
+      await this.deps.tasks.settle(
+        taskId,
+        {
+          status,
+          holder: `flow-${randomUUID()}`,
+          ...(status === "in_progress" ? { waiting: null } : {}),
+        },
+        ...args
+      );
+    } catch (error: unknown) {
+      if (!(error instanceof TaskTransitionError)) throw error;
+    }
+  }
+
+  /** Cancels the open tasks of a deleted conversation and the ones below, with no notice. */
+  private async cancelConversation(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const tasks = await this.deps.tasks.list({}, ...args);
+    const touched = tasks.filter(
+      (task) =>
+        (task.sessionId === sessionId ||
+          task.requesterSessionId === sessionId) &&
+        task.status !== "done" &&
+        task.status !== "cancelled"
+    );
+    if (!touched.length) return;
+    const touchedIds = new Set(touched.map((task) => task.id));
+    const order: TaskOrder & { reason?: string } = {
+      by: "program",
+      reason: "The conversation was deleted",
+    };
+    for (const task of touched) {
+      if (task.parentId && touchedIds.has(task.parentId)) continue;
+      await this.enqueueTask(task.id, () =>
+        this.cancelNow(task.id, order, { silent: true }, ...args)
+      );
+      await this.cancelBelow(task.id, order, ...args);
+    }
+    void this.follow(this.next(...args));
   }
 
   /** Settles a task whose team is gone to wait for the person, and answers it. */
@@ -1510,6 +2513,7 @@ export class TaskFlowService extends Service {
             who: "person",
             why: `It could not continue: ${reason}`,
           },
+          ...(task.requesterSessionId ? { notice: "due" as const } : {}),
         },
         ...args
       );
@@ -1519,6 +2523,7 @@ export class TaskFlowService extends Service {
   private async failed(
     task: TaskView,
     why: string,
+    rules: TeamRules | undefined,
     ...args: MaybeContextualArg<any>
   ): Promise<void> {
     const attempts = (task.attempts ?? 0) + 1;
@@ -1533,6 +2538,9 @@ export class TaskFlowService extends Service {
       );
       return;
     }
+    const tellRequester =
+      Boolean(task.requesterSessionId) &&
+      (!rules || rules.onFailureOf(task.agentProfileId ?? "") === "requester");
     await this.deps.tasks.settle(
       task.id,
       {
@@ -1544,6 +2552,7 @@ export class TaskFlowService extends Service {
           who: "person",
           why: `Failed ${MAX_FAILURES} times: ${why}`,
         },
+        ...(tellRequester ? { notice: "due" as const } : {}),
       },
       ...args
     );
@@ -1563,7 +2572,7 @@ export class TaskFlowService extends Service {
       return this.approveNow(taskId, order, ...args);
     }
     if (status === "cancelled") {
-      return this.cancelNow(taskId, order, ...args);
+      return this.cancelNow(taskId, order, {}, ...args);
     }
     if (
       task.status === "in_progress" &&
@@ -1583,6 +2592,7 @@ export class TaskFlowService extends Service {
   private async cancelNow(
     taskId: string,
     order: TaskOrder & { reason?: string },
+    options: { silent?: boolean } = {},
     ...args: MaybeContextualArg<any>
   ): Promise<TaskView> {
     const task = await this.deps.tasks.get(taskId, ...args);
@@ -1590,10 +2600,26 @@ export class TaskFlowService extends Service {
       return this.deps.tasks.transition(taskId, "cancelled", ...args);
     }
     if (task.status === "cancelled") return task;
+    if (
+      task.sessionId &&
+      typeof this.deps.sessions.cancelRunningTurns === "function" &&
+      (await this.isLeadMain(task, ...args))
+    ) {
+      this.deps.sessions.cancelRunningTurns(task.sessionId, "task cancelled");
+    }
     if (task.runId) {
       await this.cancelRun(task.runId, order.reason, ...args);
     }
-    return this.deps.tasks.transition(taskId, "cancelled", ...args);
+    const due = !options.silent && Boolean(task.requesterSessionId);
+    const cancelled = await this.deps.tasks.settle(
+      taskId,
+      { status: "cancelled", ...(due ? { notice: "due" as const } : {}) },
+      ...args
+    );
+    if (due && task.requesterSessionId) {
+      this.follow(this.wake(task.requesterSessionId, ...args));
+    }
+    return cancelled;
   }
 
   private async cancelBelow(
@@ -1606,7 +2632,7 @@ export class TaskFlowService extends Service {
       await this.enqueueTask(childId, async () => {
         const child = await this.deps.tasks.get(childId, ...args);
         if (child.status === "done" || child.status === "cancelled") return;
-        await this.cancelNow(childId, order, ...args);
+        await this.cancelNow(childId, order, { silent: true }, ...args);
       });
     }
   }
@@ -1644,11 +2670,6 @@ export class TaskFlowService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<TaskView> {
     const task = await this.deps.tasks.get(taskId, ...args);
-    if (await this.isLeadMain(task, ...args)) {
-      throw new TaskTransitionError(
-        "The lead works on this task: write to it in its conversation"
-      );
-    }
     if (
       (task.status !== "blocked" && task.status !== "in_review") ||
       task.holder
@@ -1656,6 +2677,17 @@ export class TaskFlowService extends Service {
       throw new TaskTransitionError(
         `Task "${taskId}" cannot be retried from ${task.status}${task.holder ? " while it is held" : ""}`
       );
+    }
+    if (await this.isLeadMain(task, ...args)) {
+      await this.deps.tasks.settle(taskId, { attempts: 0 }, ...args);
+      await this.tellNow(
+        taskId,
+        "The person asks you to go on with this task.",
+        `task-message-${taskId}`,
+        { status: "in_progress" },
+        ...args
+      );
+      return this.deps.tasks.get(taskId, ...args);
     }
     await this.deps.tasks.settle(taskId, { attempts: 0 }, ...args);
     return this.startNow(taskId, order, ...args);
@@ -1676,9 +2708,12 @@ export class TaskFlowService extends Service {
     if (task.runId) {
       await this.cancelRun(task.runId, undefined, ...args);
     }
-    const approved = await this.deps.tasks.transition(
+    const approved = await this.deps.tasks.settle(
       taskId,
-      "done",
+      {
+        status: "done",
+        ...(task.requesterSessionId ? { notice: "due" as const } : {}),
+      },
       ...args
     );
     await this.deps.tasks.say(
@@ -1696,6 +2731,10 @@ export class TaskFlowService extends Service {
   }
 
   private async next(...args: MaybeContextualArg<any>): Promise<void> {
+    return runWithDeviceOrigin(false, () => this.nextPass(...args));
+  }
+
+  private async nextPass(...args: MaybeContextualArg<any>): Promise<void> {
     const claimed = await this.choose(async () => {
       const tasks = await this.deps.tasks.list({}, ...args);
       const graph = await this.deps.tasks.graph({}, ...args);

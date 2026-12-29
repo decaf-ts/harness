@@ -18,20 +18,24 @@ import { runWithRemoteVisitor } from "../../../src/backend/core/context/device-o
 import type { EventBus } from "../../../src/backend/core/events/EventBus";
 import type { AgenticRunService } from "../../../src/backend/core/agentic/AgenticRunService";
 import { AgenticRunError } from "../../../src/backend/core/agentic/errors";
+import { AgentLoopService } from "../../../src/backend/core/agent/AgentLoopService";
 import type { AgentHierarchyService } from "../../../src/backend/core/hierarchy/AgentHierarchyService";
 import type { LlmSelector } from "../../../src/backend/core/llm/LlmSelector";
 import type { LlmRequest } from "../../../src/backend/core/llm/LlmService";
 import type { MockLlmService } from "../../../src/backend/core/llm/MockLlmService";
+import { SessionAutoArchiveService } from "../../../src/backend/core/session/SessionAutoArchiveService";
 import type { SessionLogService } from "../../../src/backend/core/session/SessionLogService";
 import type { AgentProfileService } from "../../../src/backend/core/studio/AgentProfileService";
 import type { TaskFlowService } from "../../../src/backend/core/task/TaskFlowService";
 import { TaskRoutingService } from "../../../src/backend/core/task/TaskRoutingService";
 import type { TaskService } from "../../../src/backend/core/task/TaskService";
 import type { ToolRegistry } from "../../../src/backend/core/tools/ToolRegistry";
+import type { WorkspaceRegistry } from "../../../src/backend/core/workspace/WorkspaceRegistry";
 import { DEFAULT_ENABLED_PLUGINS } from "../../../src/backend/core/config";
 import type { HarnessServer } from "../../../src/backend/server/bootstrap";
 import { OrchestrationsController } from "../../../src/backend/server/controllers/orchestrations.controller";
 import { TaskController } from "../../../src/backend/server/controllers/tasks.controller";
+import type { RewindService } from "../../../plugins/rewind/src/backend/services/RewindService";
 import { waitFor, removeDir } from "../../unit/core/tools/support";
 import {
   bootHarness,
@@ -214,7 +218,11 @@ describe("the lead of a team on the real server", () => {
       profile: "web",
       patchPath: false,
       pluginRoots: [join(process.cwd(), "node_modules")],
-      enabledPlugins: [...DEFAULT_ENABLED_PLUGINS, MEMORY_PLUGIN],
+      enabledPlugins: [
+        ...DEFAULT_ENABLED_PLUGINS,
+        MEMORY_PLUGIN,
+        "@decaf-ts/harness-rewind",
+      ],
     });
     baseUrl = serverUrl(server);
     bus = Service.get<EventBus>("harness-event-bus");
@@ -713,5 +721,381 @@ describe("the lead of a team on the real server", () => {
       const error = await rejection(Promise.resolve().then(run));
       expect(error?.code, label).toBe(403);
     }
+  });
+
+  it("a full turn: plan, two agents work, one wake, and the main task waits for the person", async () => {
+    const teamId = await newTeam("Full Turn Team");
+    const session = await openLead(teamId);
+    expect(mock.pendingResponses).toBe(0);
+    let leadRequests = 0;
+    const dispose = bus.register(
+      "agent/request",
+      "serial",
+      (request: LlmRequest) => {
+        if (request.sessionId === session.sessionId) leadRequests += 1;
+        return undefined;
+      }
+    );
+    try {
+      mock.enqueue({
+        toolCalls: [
+          {
+            id: "call-plan",
+            name: "task_plan",
+            arguments: JSON.stringify({
+              main: { title: "Ship it", description: "Ship the feature" },
+              tasks: [
+                {
+                  key: "a",
+                  title: "First half",
+                  description: "Do the first half",
+                  agent: "worker-one",
+                },
+                {
+                  key: "b",
+                  title: "Second half",
+                  description: "Do the second half",
+                  agent: "worker-one",
+                },
+              ],
+            }),
+          },
+        ],
+        finishReason: "tool-calls",
+      });
+      for (let index = 0; index < 4; index += 1) {
+        mock.enqueue({ text: "Done.\nSTATUS: DONE", finishReason: "stop" });
+      }
+      const sent = await call(
+        "POST",
+        `/sessions/${encodeURIComponent(session.sessionId)}/messages`,
+        { content: "Ship the feature" }
+      );
+      expect(sent.status, sent.text).toBe(201);
+      const settled = await waitFor(
+        async () => ({
+          main: (await tasks.list({})).find(
+            (task) =>
+              !task.parentId &&
+              task.sessionId === session.sessionId &&
+              task.status !== "cancelled"
+          ),
+          pending: mock.pendingResponses,
+        }),
+        (value) =>
+          value.main?.status === "in_review" &&
+          value.main?.waiting?.on === "person" &&
+          value.pending === 0,
+        60_000,
+        50
+      );
+      expect(settled.main?.waiting).toEqual({
+        on: "person",
+        who: "person",
+        why: "Ready for approval",
+      });
+      expect(leadRequests).toBe(3);
+      const subtasks = (await tasks.list({})).filter(
+        (task) => task.parentId === settled.main?.id
+      );
+      expect(subtasks.map((task) => task.status)).toEqual(["done", "done"]);
+      const api = await sessionsApi(server);
+      await api.whenIdle(session.sessionId);
+      expect(api.failureOf(session.sessionId)).toBeUndefined();
+    } finally {
+      dispose();
+    }
+  });
+
+  it("deleting the conversation cancels its open tasks and keeps the cards", async () => {
+    const allowed = await call("PUT", "/workspace-settings", {
+      deleteConversations: true,
+    });
+    expect(allowed.status, allowed.text).toBe(200);
+    const teamId = await newTeam("Delete Team");
+    const session = await openLead(teamId);
+    const main = await tasks.create({
+      title: "Open main",
+      status: "in_progress",
+      agentProfileId: lead.id,
+      workspaceId,
+    });
+    await tasks.settle(main.id, { sessionId: session.sessionId, teamId });
+    const child = await tasks.create({
+      title: "Open child",
+      status: "todo",
+      agentProfileId: worker.id,
+      workspaceId,
+      parentId: main.id,
+    });
+    await tasks.settle(child.id, {
+      requesterSessionId: session.sessionId,
+      teamId,
+    });
+    const card = await tasks.say({
+      taskId: main.id,
+      kind: "message",
+      author: "person",
+      text: "Keep this line on the card",
+    });
+    const deleted = await call(
+      "DELETE",
+      `/sessions/${encodeURIComponent(session.sessionId)}`
+    );
+    expect(deleted.status, deleted.text).toBe(200);
+    const cancelled = await waitFor(
+      async () => ({
+        main: await tasks.get(main.id),
+        child: await tasks.get(child.id),
+      }),
+      (value) =>
+        value.main.status === "cancelled" &&
+        value.child.status === "cancelled",
+      15_000,
+      25
+    );
+    expect(cancelled.main.status).toBe("cancelled");
+    expect(cancelled.child.status).toBe("cancelled");
+    const thread = await tasks.thread(main.id);
+    expect(thread.some((row) => row.id === card.id)).toBe(true);
+  });
+
+  it("archiving the lead leaves the agents of its tasks at work", async () => {
+    const teamId = await newTeam("Archive Team");
+    const session = await openLead(teamId);
+    const task = await tasks.create({
+      title: "Working task",
+      status: "in_progress",
+      agentProfileId: worker.id,
+      workspaceId,
+    });
+    const workerSession = await sessions.createSession({
+      sessionId: `agentic-${randomUUID()}`,
+      title: "Worker run",
+      model: "mock-model",
+      agentProfileId: worker.id,
+      parentSessionId: session.sessionId,
+      origin: "agentic",
+      taskId: task.id,
+      workspaceId,
+    });
+    await tasks.settle(task.id, {
+      sessionId: workerSession.sessionId,
+      requesterSessionId: session.sessionId,
+      teamId,
+    });
+    const release = sessions.beginTurn(
+      workerSession.sessionId,
+      new AbortController(),
+      "worker-turn"
+    );
+    try {
+      const registry = Service.get<WorkspaceRegistry>(
+        "harness-workspace-registry"
+      );
+      const archived = await registry.archiveSession(session.sessionId);
+      expect(archived.archivedSessionIds).toContain(session.sessionId);
+      expect(sessions.isTurnRunning(workerSession.sessionId)).toBe(true);
+      expect((await tasks.get(task.id)).status).toBe("in_progress");
+      const stepped = await bus.dispatch<Record<string, unknown>>(
+        "agent/pre-step",
+        {
+          sessionId: workerSession.sessionId,
+          assembly: {
+            sections: [],
+            tools: [],
+            contexts: [],
+            variables: {},
+          },
+          request: {},
+        }
+      );
+      expect(stepped).not.toEqual({ kind: "reject" });
+    } finally {
+      release();
+    }
+  });
+
+  it("an old conversation with open tasks is not archived by itself", async () => {
+    const saved = await call("PUT", "/workspace-settings", {
+      autoArchive: true,
+    });
+    expect(saved.status, saved.text).toBe(200);
+    const auto = Service.get<SessionAutoArchiveService>(
+      "harness-session-auto-archive"
+    );
+    const teamId = await newTeam("Old Team");
+    const session = await openLead(teamId);
+    const task = await tasks.create({
+      title: "Open task keeps it",
+      status: "in_progress",
+      agentProfileId: worker.id,
+      workspaceId,
+    });
+    await tasks.settle(task.id, { sessionId: session.sessionId, teamId });
+    const ahead = Date.now() + 40 * 86_400_000;
+    const first = await auto.archiveOld(ahead);
+    expect(first).not.toContain(session.sessionId);
+    await tasks.transition(task.id, "in_review");
+    await tasks.transition(task.id, "done");
+    const second = await auto.archiveOld(ahead);
+    expect(second).toContain(session.sessionId);
+  });
+
+  it("a rewound lead is woken by the tasks at work", async () => {
+    const teamId = await newTeam("Rewind Team");
+    const session = await openLead(teamId);
+    const api = await sessionsApi(server);
+    mock.enqueue({ text: "First answer.", finishReason: "stop" });
+    const sent = await call(
+      "POST",
+      `/sessions/${encodeURIComponent(session.sessionId)}/messages`,
+      { content: "First message" }
+    );
+    expect(sent.status, sent.text).toBe(201);
+    await api.whenIdle(session.sessionId);
+    expect(api.failureOf(session.sessionId)).toBeUndefined();
+    await sessions.append(session.sessionId, "turn/start", {
+      turnId: "rewind-open-turn",
+      agentId: lead.id,
+      sessionId: session.sessionId,
+      model: "mock-model",
+      inputId: "rewind-user-2",
+    });
+    await sessions.append(session.sessionId, "user/message", {
+      id: "rewind-user-2",
+      role: "user",
+      content: "Retracted message",
+    });
+    expect(mock.pendingResponses).toBe(0);
+    mock.enqueue({
+      text: "Done.\nSTATUS: DONE",
+      finishReason: "stop",
+      delayMs: 1500,
+    });
+    mock.enqueue({ text: "Noted.", finishReason: "stop" });
+    const plan = await flow.plan(
+      { sessionId: session.sessionId },
+      {
+        main: { title: "Rewind main", description: "Do the work" },
+        tasks: [
+          {
+            key: "a",
+            title: "Worker at work",
+            description: "In progress",
+            agent: "worker-one",
+          },
+        ],
+      }
+    );
+    const taskId = plan.tasks[0].id;
+    await waitFor(
+      async () => tasks.get(taskId),
+      (task) => Boolean(task.runId),
+      10_000,
+      25
+    );
+    const rewind = Service.get<RewindService>("harness-rewind");
+    const rewound = await rewind.rewind(session.sessionId, {
+      retractedUserMessageId: "rewind-user-2",
+    });
+    expect(rewound.newSessionId).toBeTruthy();
+    const child = await sessions.getSession(rewound.newSessionId);
+    expect(child.orchestration).toEqual({ teamId, worktrees: true });
+    const settled = await waitFor(
+      async () => ({
+        main: await tasks.get(plan.main.id),
+        history: await sessions.history(rewound.newSessionId),
+        pending: mock.pendingResponses,
+      }),
+      (value) =>
+        value.main.status === "in_review" && value.pending === 0,
+      30_000,
+      50
+    );
+    expect(settled.main.sessionId).toBe(rewound.newSessionId);
+    expect(
+      settled.history.some(
+        (event) =>
+          event.type === "user/message" &&
+          event.payload?.source?.kind === "task"
+      )
+    ).toBe(true);
+  });
+
+  it("a wake after a turn of a limited device may plan", async () => {
+    const teamId = await newTeam("Limited Wake Team", {
+      approveSubtasks: "person",
+    });
+    const session = await openLead(teamId);
+    const main = await tasks.create({
+      title: "Device main",
+      status: "in_progress",
+      agentProfileId: lead.id,
+      workspaceId,
+    });
+    await tasks.settle(main.id, { sessionId: session.sessionId, teamId });
+    const due = await tasks.create({
+      title: "Due task",
+      status: "in_review",
+      agentProfileId: worker.id,
+      workspaceId,
+      parentId: main.id,
+    });
+    await tasks.settle(due.id, {
+      requesterSessionId: session.sessionId,
+      teamId,
+      status: "done",
+      notice: "due",
+    });
+    expect(mock.pendingResponses).toBe(0);
+    mock.enqueue({ text: "Working on it.", finishReason: "stop" });
+    mock.enqueue({
+      toolCalls: [
+        {
+          id: "call-device-plan",
+          name: "task_plan",
+          arguments: JSON.stringify({
+            tasks: [
+              {
+                key: "a",
+                title: "After device",
+                description: "Planned after a limited turn",
+                agent: "worker-one",
+              },
+            ],
+          }),
+        },
+      ],
+      finishReason: "tool-calls",
+    });
+    mock.enqueue({ text: "Done.\nSTATUS: DONE", finishReason: "stop" });
+    mock.enqueue({ text: "Done.\nSTATUS: DONE", finishReason: "stop" });
+    const agentLoop = Service.get<AgentLoopService>("harness-agents");
+    const limited: RemoteVisitor = {
+      id: "device-1",
+      label: "Phone",
+      terminal: false,
+      access: "limited",
+    };
+    await runWithRemoteVisitor(limited, () =>
+      agentLoop.runTurn(session.sessionId, "Check the team")
+    );
+    const created = await waitFor(
+      async () => ({
+        tasks: await tasks.list({}),
+        pending: mock.pendingResponses,
+      }),
+      (value) =>
+        value.tasks.some((task) => task.title === "After device") &&
+        value.pending === 0,
+      30_000,
+      50
+    );
+    const planned = created.tasks.find(
+      (task) => task.title === "After device"
+    );
+    expect(planned?.requesterSessionId).toBe(session.sessionId);
+    expect(planned?.parentId).toBe(main.id);
   });
 });

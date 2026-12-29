@@ -2,6 +2,8 @@
  * @module harness-chat/ui/services/turn-trigger.controller.spec
  * @summary Presentation state and labels of the turn-trigger notices.
  */
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { AgentChatMessageView } from "@decaf-ts/harness-chat/shared";
 import {
@@ -50,5 +52,25 @@ describe("DcfHarnessChatTurnTriggerController", () => {
     expect(controller.canRetry([human, trigger], message({ inputId: "u1" }))).toBe(true);
     expect(controller.canRetry([human, trigger], message({ inputId: "t1" }))).toBe(false);
     expect(controller.canRetry([human, trigger], message({}))).toBe(false);
+  });
+
+  it("names the report of the team", () => {
+    expect(triggerTitleKey("task")).toBe("message.trigger.task");
+    expect(triggerIcon("task")).toBe("sitemap");
+    const controller = new DcfHarnessChatTurnTriggerController();
+    expect(controller.titleKey("task")).toBe("message.trigger.task");
+    expect(controller.icon("task")).toBe("sitemap");
+    for (const [language, expected] of [
+      ["en", "Report of the team"],
+      ["pt", "Relatório da equipe"],
+    ] as const) {
+      const dictionary = JSON.parse(
+        readFileSync(
+          resolve(process.cwd(), `src/assets/i18n/${language}.json`),
+          "utf8"
+        )
+      ) as { message: { trigger: Record<string, string> } };
+      expect(dictionary.message.trigger["task"]).toBe(expected);
+    }
   });
 });

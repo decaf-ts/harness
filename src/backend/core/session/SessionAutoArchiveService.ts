@@ -48,9 +48,34 @@ export class SessionAutoArchiveService extends Service {
   private lease?: SchedulerLease;
   private running?: Promise<unknown>;
   private stopped = false;
+  private keep?: (
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ) => Promise<boolean>;
 
   constructor() {
     super();
+  }
+
+  /**
+   * @description Give the rule that keeps a conversation out of the old ones
+   * @summary One keeper at a time; `archiveOld` passes over a conversation
+   * when it answers `true`. Disposing clears it when it is still the current one.
+   * @param {function(string, ...MaybeContextualArg<any>[]): Promise<boolean>} keep - answers `true` to leave the conversation as it is.
+   * @return {function(): void} stops asking `keep`.
+   * @method
+   * @memberOf SessionAutoArchiveService
+   */
+  useKeep(
+    keep: (
+      sessionId: string,
+      ...args: MaybeContextualArg<any>
+    ) => Promise<boolean>
+  ): () => void {
+    this.keep = keep;
+    return () => {
+      if (this.keep === keep) this.keep = undefined;
+    };
   }
 
   /**
@@ -127,6 +152,7 @@ export class SessionAutoArchiveService extends Service {
     for (const sessionId of await Service.get<SessionLogService>("harness-sessions").idleSessions(before, ...args)) {
       if (this.stopped) break;
       if (updates.followed(SESSION_UPDATES).includes(sessionId)) continue;
+      if (this.keep && (await this.keep(sessionId, ...args))) continue;
       try {
         if (await registry.archiveUnusedSession(sessionId, before, ...args)) archived.push(sessionId);
       } catch (error: unknown) {

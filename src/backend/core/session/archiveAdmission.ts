@@ -93,7 +93,11 @@ async function buildDescendantIndex(
     let depth = 0;
     const seen = new Set<string>([row.sessionId]);
     let alive = true;
-    while (current && DELEGATED_SESSION_ORIGINS.has(current.origin ?? "")) {
+    while (
+      current &&
+      DELEGATED_SESSION_ORIGINS.has(current.origin ?? "") &&
+      !current.taskId
+    ) {
       const parentId = current.parentSessionId;
       if (!parentId) break;
       depth += 1;
@@ -166,7 +170,11 @@ async function archivedAncestor(
 ): Promise<boolean> {
   const seen = new Set<string>([sessionId]);
   let current = await readSession(sessions, sessionId);
-  while (current && DELEGATED_SESSION_ORIGINS.has(current.origin ?? "")) {
+  while (
+    current &&
+    DELEGATED_SESSION_ORIGINS.has(current.origin ?? "") &&
+    !current.taskId
+  ) {
     const parentId = current.parentSessionId;
     if (!parentId || seen.has(parentId)) break;
     seen.add(parentId);
@@ -185,10 +193,12 @@ async function archivedAncestor(
  * one running-descendant index through the payload scope, and each child is
  * checked for liveness again after the header reads and before it is named. On
  * `workspace/session-stop`, repeats the search (bounded) until no running
- * descendant is left, aborting each descendant's running turns. When
- * `isArchived` is given, `agent/pre-step` refuses later steps beneath an
- * archived ancestor, without touching forks or normal conversations. All
- * listeners live until the returned disposer runs.
+ * descendant is left, aborting each descendant's running turns. A conversation
+ * with `taskId` stops the walk: it is no running descendant of its parent, and
+ * an archived ancestor does not reject its steps. When `isArchived` is given,
+ * `agent/pre-step` refuses later steps beneath an archived ancestor, without
+ * touching forks or normal conversations. All listeners live until the
+ * returned disposer runs.
  * @param {EventBus} bus - event bus carrying the workspace session channels.
  * @param {SessionArchiveAdmission} sessions - session log seam that lists running ids, reads headers and cancels turns.
  * @param {SessionArchiveAdmissionOptions} [options] - optional archived-session lookup for pre-step refusal.

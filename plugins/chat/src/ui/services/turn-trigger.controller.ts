@@ -10,6 +10,7 @@ import type { AgentChatMessageView } from "@decaf-ts/harness-chat/shared";
 export function triggerTitleKey(kind: string): string {
   if (kind === "goal") return "message.trigger.goal";
   if (kind === "schedule") return "message.trigger.schedule";
+  if (kind === "task") return "message.trigger.task";
   return "message.trigger.request";
 }
 
@@ -17,6 +18,7 @@ export function triggerTitleKey(kind: string): string {
 export function triggerIcon(kind: string): string {
   if (kind === "goal") return "target";
   if (kind === "schedule") return "clock";
+  if (kind === "task") return "sitemap";
   return "info";
 }
 

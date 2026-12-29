@@ -2582,6 +2582,8 @@ export async function bootstrapHarnessServer(
     sessions: Service.get<SessionLogService>("harness-sessions"),
     hierarchies: taskHierarchies,
     permissions: Service.get<PermissionPresetService>("harness-permissions"),
+    agents: Service.get<AgentLoopService>("harness-agents"),
+    bus: Service.get<EventBus>("harness-event-bus"),
   });
   const stopTeamSkills = taskProfiles.useTeamSkills((sessionId, ...args) =>
     taskFlow.skillsOf(sessionId, ...args)
@@ -2590,7 +2592,11 @@ export async function bootstrapHarnessServer(
     taskFlow.teamAtWork(teamId, ...args)
   );
   // The settings it reads are of a plugin, and what a page shows is known by the updates: it starts after both.
-  const stopAutoArchive = Service.get<SessionAutoArchiveService>("harness-session-auto-archive").start(
+  const autoArchive = Service.get<SessionAutoArchiveService>("harness-session-auto-archive");
+  const stopAutoArchiveKeep = autoArchive.useKeep((sessionId, ...args) =>
+    taskFlow.hasOpenTask(sessionId, ...args)
+  );
+  const stopAutoArchive = autoArchive.start(
     { directory: asFsStore(adapter)?.getStoragePath() },
     context
   );
@@ -2937,6 +2943,7 @@ export async function bootstrapHarnessServer(
       unregisterBoardSource();
       stopTeamInUse();
       stopTeamSkills();
+      stopAutoArchiveKeep();
       stopTaskFlow();
       updateSources.stop();
       while (coreSeamCleanups.length) {

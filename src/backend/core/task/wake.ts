@@ -1,0 +1,326 @@
+import { createHash } from "node:crypto";
+import type { MaybeContextualArg } from "@decaf-ts/core";
+import type { AgentLoopService } from "../agent/AgentLoopService";
+import type { SessionEvent } from "../../../shared/session/models";
+import type { SessionLogService } from "../session/SessionLogService";
+import { TaskError } from "./errors";
+import type { TaskMessageView, TaskView } from "./types";
+
+/** Kinds of thread rows that talk to who works on a task. */
+const TOLD_KINDS: ReadonlySet<string> = new Set(["message", "answer"]);
+
+/**
+ * @description Outcome of starting a turn of a lead conversation by the flow
+ * @summary `stored` means the message is in the log (through the turn or, when
+ * the model could not start, stored directly); `refused` means the guard said no
+ * and nothing was stored; `failed` carries why the message could not be stored.
+ * @interface LeadTurnOutcome
+ * @category Tasks
+ */
+export type LeadTurnOutcome =
+  | { status: "stored"; fallback?: true; error?: unknown }
+  | { status: "refused" }
+  | { status: "failed"; error: unknown };
+
+/**
+ * @description Whether a task cannot move without somebody else
+ * @summary A task is stopped when it is cancelled, blocked, or waits for a
+ * person or an agent.
+ * @param {TaskView} task - the task.
+ * @returns {boolean} true when the task is stopped.
+ * @function isStopped
+ * @category Tasks
+ */
+export function isStopped(task: TaskView): boolean {
+  if (task.status === "cancelled" || task.status === "blocked") return true;
+  const on = task.waiting?.on;
+  return on === "person" || on === "agent";
+}
+
+/**
+ * @description Whether a subtask can still move by itself
+ * @summary `in_progress` moves by itself (including an agent that rests until
+ * its wake); `in_review` moves when the program, the checks or a reviewer is at
+ * work; `todo` moves when none of its needs, followed to the end, is stopped.
+ * @param {TaskView} task - the subtask.
+ * @param {ReadonlyMap<string, TaskView>} byId - every task by id.
+ * @param {function(string): readonly string[]} needsOf - ids of the needs of a task.
+ * @param {Set<string>} [visiting] - ids on the current walk, against circles.
+ * @returns {boolean} true when the subtask can still move by itself.
+ * @function canMoveByItself
+ * @category Tasks
+ */
+export function canMoveByItself(
+  task: TaskView,
+  byId: ReadonlyMap<string, TaskView>,
+  needsOf: (taskId: string) => readonly string[],
+  visiting: Set<string> = new Set()
+): boolean {
+  if (isStopped(task)) return false;
+  if (task.status === "in_progress") return true;
+  if (task.status === "in_review") {
+    const on = task.waiting?.on;
+    return !on || on === "reviewer" || on === "checks";
+  }
+  if (task.status === "todo") {
+    if (visiting.has(task.id)) return false;
+    visiting.add(task.id);
+    const result = needsOf(task.id).every((id) => {
+      const need = byId.get(id);
+      if (!need) return true;
+      if (isStopped(need)) return false;
+      if (need.status === "done") return true;
+      return canMoveByItself(need, byId, needsOf, visiting);
+    });
+    visiting.delete(task.id);
+    return result;
+  }
+  return false;
+}
+
+/**
+ * @description The status word and reason of one line of a wake
+ * @param {TaskView} task - a task whose notice is `due`.
+ * @returns {string} `DONE`, `CANCELLED`, `QUESTION - …`, `BLOCKED - …` or `FAILED - …`.
+ * @function wakeLabel
+ * @category Tasks
+ */
+export function wakeLabel(task: TaskView): string {
+  if (task.status === "done") return "DONE";
+  if (task.status === "cancelled") return "CANCELLED";
+  const why = task.waiting?.why ?? "";
+  if (task.status === "in_review") return `QUESTION - ${why}`;
+  if ((task.attempts ?? 0) >= 3) return `FAILED - ${why}`;
+  return `BLOCKED - ${why}`;
+}
+
+/**
+ * @description One line of a wake for one task
+ * @param {TaskView} task - the task.
+ * @returns {string} `- <title> [<id>]: <status and reason>`.
+ * @function wakeLine
+ * @category Tasks
+ */
+export function wakeLine(task: TaskView): string {
+  return `- ${task.title} [${task.id}]: ${wakeLabel(task)}`;
+}
+
+/**
+ * @description The text of one wake, never the text of a report
+ * @param {readonly TaskView[]} tasks - the tasks whose notice is `due`, in the order they ended.
+ * @param {number} moving - how many subtasks can still move by themselves.
+ * @returns {string} one line for each task, the count when any still works, and the pointer to the reports.
+ * @function wakeText
+ * @category Tasks
+ */
+export function wakeText(tasks: readonly TaskView[], moving: number): string {
+  const lines = tasks.map(wakeLine);
+  if (moving > 0) lines.push(`${moving} task(s) still work.`);
+  lines.push("Full reports: task_read.");
+  return lines.join("\n");
+}
+
+/**
+ * @description Deterministic id of one wake
+ * @summary `task-wake-` and the SHA-1 of the ids of those tasks with their revisions.
+ * @param {readonly Pick<TaskView, "id" | "revision">[]} tasks - the tasks of the wake.
+ * @returns {string} the message id.
+ * @function wakeMessageId
+ * @category Tasks
+ */
+export function wakeMessageId(
+  tasks: readonly Pick<TaskView, "id" | "revision">[]
+): string {
+  const key = tasks
+    .map((task) => `${task.id}:${task.revision}`)
+    .sort()
+    .join("|");
+  return `task-wake-${createHash("sha1").update(key).digest("hex")}`;
+}
+
+/**
+ * @description Ids of the user messages stored in a conversation
+ * @param {readonly SessionEvent[]} events - the conversation log.
+ * @returns {Set<string>} ids of every stored `user/message`.
+ * @function storedMessageIds
+ * @category Tasks
+ */
+export function storedMessageIds(events: readonly SessionEvent[]): Set<string> {
+  const ids = new Set<string>();
+  for (const event of events) {
+    if (
+      event.type === "user/message" &&
+      typeof event.payload?.id === "string"
+    ) {
+      ids.add(event.payload.id);
+    }
+  }
+  return ids;
+}
+
+/**
+ * @description The rows of the thread that still wait for the agent
+ * @summary The rows after the last row whose message is in the conversation
+ * log, restricted to the kinds that talk to the agent (`message`, `answer`).
+ * @param {readonly TaskMessageView[]} thread - the thread, oldest first.
+ * @param {ReadonlySet<string>} stored - ids of the stored `user/message` events.
+ * @returns {TaskMessageView[]} the waiting rows, oldest first.
+ * @function waitingRows
+ * @category Tasks
+ */
+export function waitingRows(
+  thread: readonly TaskMessageView[],
+  stored: ReadonlySet<string>
+): TaskMessageView[] {
+  const waiting: TaskMessageView[] = [];
+  for (let index = thread.length - 1; index >= 0; index -= 1) {
+    const row = thread[index];
+    if (stored.has(`task-message-${row.id}`)) break;
+    if (TOLD_KINDS.has(row.kind)) waiting.unshift(row);
+  }
+  return waiting;
+}
+
+/**
+ * @description Text of one assistant message payload
+ * @param {unknown} message - the `message` of the `assistant/message` event.
+ * @returns {string} its text content.
+ * @function messageText
+ * @category Tasks
+ */
+export function messageText(message: unknown): string {
+  if (!message || typeof message !== "object") return "";
+  const content = (message as { content?: unknown }).content;
+  if (typeof content === "string") return content;
+  if (!Array.isArray(content)) return "";
+  return content
+    .filter(
+      (block): block is { text?: string } =>
+        Boolean(block) && typeof block === "object"
+    )
+    .map((block) => block.text ?? "")
+    .join("");
+}
+
+/**
+ * @description Start a turn of a lead conversation the way a scheduled turn starts
+ * @summary Calls `agents.runTurn` with the message and waits only until the
+ * message is in the log (`onInputCommitted`) or the guard refuses; a turn whose
+ * model could not start stores the message directly after the guard answers
+ * yes, so nothing decided is lost. The turn goes on after this resolves.
+ * @param {object} deps - the agent loop and the session log.
+ * @param {string} sessionId - the conversation of the lead.
+ * @param {string} content - the text the lead reads.
+ * @param {string} id - id of the durable user message.
+ * @param {{ kind: "task"; taskId: string }} source - the source mark of the notice.
+ * @param {object} [options] - hooks of the turn.
+ * @param {function(): Promise<boolean>} [options.inputGuard] - asks again if the input may enter the log.
+ * @param {function(): Promise<void>} [options.onCommitted] - runs after the message is in the log.
+ * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+ * @returns {Promise<LeadTurnOutcome>} whether the message is stored, refused or failed.
+ * @function startLeadTurn
+ * @category Tasks
+ */
+export async function startLeadTurn(
+  deps: {
+    agents?: Pick<AgentLoopService, "runTurn">;
+    sessions: Pick<SessionLogService, "append">;
+  },
+  sessionId: string,
+  content: string,
+  id: string,
+  source: { kind: "task"; taskId: string },
+  options: {
+    inputGuard?: () => Promise<boolean>;
+    onCommitted?: () => Promise<void> | void;
+  } = {},
+  ...args: MaybeContextualArg<any>[]
+): Promise<LeadTurnOutcome> {
+  if (!deps.agents) {
+    return {
+      status: "failed",
+      error: new TaskError("The agent loop is not available"),
+    };
+  }
+  const message = { id, role: "user" as const, content, source };
+  let resolveCommit!: () => void;
+  let rejectCommit!: (error: unknown) => void;
+  let settled = false;
+  const committed = new Promise<void>((resolve, reject) => {
+    resolveCommit = () => {
+      if (settled) return;
+      settled = true;
+      resolve();
+    };
+    rejectCommit = (error) => {
+      if (settled) return;
+      settled = true;
+      reject(error);
+    };
+  });
+  const guardState = {
+    rejected: false,
+    error: undefined as unknown,
+  };
+  let turnError: unknown;
+  const turn = deps.agents.runTurn(
+    sessionId,
+    { content, id, message },
+    {
+      onInputCommitted: resolveCommit,
+      inputGuard: async () => {
+        if (!options.inputGuard) return true;
+        try {
+          const allowed = await options.inputGuard();
+          if (!allowed) guardState.rejected = true;
+          return allowed;
+        } catch (error: unknown) {
+          guardState.rejected = true;
+          guardState.error = error;
+          throw error;
+        }
+      },
+    },
+    ...args
+  );
+  void turn.then(
+    () =>
+      rejectCommit(
+        new TaskError("The lead turn ended before storing its message")
+      ),
+    (error: unknown) => {
+      turnError = error;
+      rejectCommit(error);
+    }
+  );
+  try {
+    await committed;
+    await options.onCommitted?.();
+    return { status: "stored" };
+  } catch {
+    if (guardState.rejected) {
+      if (guardState.error !== undefined) {
+        return { status: "failed", error: guardState.error };
+      }
+      return { status: "refused" };
+    }
+    if (options.inputGuard) {
+      let allowed: boolean;
+      try {
+        allowed = await options.inputGuard();
+      } catch (error: unknown) {
+        return { status: "failed", error };
+      }
+      if (!allowed) return { status: "refused" };
+    }
+    const error =
+      turnError ?? new TaskError("The lead turn ended before storing its message");
+    try {
+      await deps.sessions.append(sessionId, "user/message", message, ...args);
+    } catch (appendError: unknown) {
+      return { status: "failed", error: appendError };
+    }
+    await options.onCommitted?.();
+    return { status: "stored", fallback: true, error };
+  }
+}

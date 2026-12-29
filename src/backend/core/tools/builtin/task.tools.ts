@@ -388,19 +388,10 @@ export class TaskMessageTool extends Tool {
         return refuse("text must be a non-empty string");
       }
       const author = await authorOf(this.deps, context.sessionId, ...ctxArgs);
-      await this.deps.tasks().say(
-        {
-          taskId: target.id,
-          kind: "message",
-          author,
-          text: args.text,
-        },
-        ...ctxArgs
-      );
-      const neverRan = !target.runId && !target.sessionId;
-      return ok({
-        delivered: neverRan ? "when it starts" : "when its turn ends",
-      });
+      const { delivered } = await this.deps
+        .flow()
+        .message(target.id, { author, text: args.text }, ...ctxArgs);
+      return ok({ delivered });
     } catch (error: unknown) {
       return refuse(error);
     }

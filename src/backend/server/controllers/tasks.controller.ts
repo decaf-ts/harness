@@ -187,7 +187,7 @@ export class TaskController {
    * @throws {TaskError} (400) when the text is missing, empty or over 20000 characters.
    */
   @Post(":id/message")
-  message(@Param("id") id: string, @Body() body: { text?: string }) {
+  async message(@Param("id") id: string, @Body() body: { text?: string }) {
     const text = body?.text;
     if (
       typeof text !== "string" ||
@@ -196,15 +196,12 @@ export class TaskController {
     ) {
       throw new TaskError("text must be between 1 and 20000 characters");
     }
-    return tasks().say(
-      {
-        taskId: id,
-        kind: "message",
-        author: "person",
-        text,
-      },
+    const { row } = await flow().message(
+      id,
+      { author: "person", text },
       this.context
     );
+    return row;
   }
 
   /**

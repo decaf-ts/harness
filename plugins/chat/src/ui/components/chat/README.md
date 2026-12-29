@@ -56,11 +56,12 @@ composer column.
 ## Turn triggers
 
 A recorded `user/message` whose durable `source.kind` is not `user` (a goal round, a scheduled
-delivery, or another producer) is a turn-trigger notice (`workspace-turn-trigger`), not a user
-bubble. `sessionTranscript` carries the source kind in `metadata.trigger`; `agentChatMessagesFromUI`
-keeps it in `AgentChatMessageView.trigger`. The collapsed row shows the source glyph and translated
-title (`Continuing goal`, `Automation task`, generic `Execution requested`), the message clock and a
-chevron; expanding it shows the explanation (`This notification triggered this response.`) and the
+delivery, a wake or message of a team task, or another producer) is a turn-trigger notice
+(`workspace-turn-trigger`), not a user bubble. `sessionTranscript` carries the source kind in
+`metadata.trigger`; `agentChatMessagesFromUI` keeps it in `AgentChatMessageView.trigger`. The
+collapsed row shows the source glyph and translated title (`Continuing goal`, `Automation task`,
+`Report of the team` for `task`, generic `Execution requested`), the message clock and a chevron;
+expanding it shows the explanation (`This notification triggered this response.`) and the
 recorded model-facing content in a scrollable focusable block. The raw content stays in the session
 log and the model transcript unchanged, and the message keeps its user role for turn telemetry,
 navigation, fork and rollback. Goal, schedule, export, fork and rewind data stay as recorded; only

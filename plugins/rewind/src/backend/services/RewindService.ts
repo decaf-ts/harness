@@ -248,6 +248,23 @@ export class RewindService extends Service {
       ...args
     );
 
+    try {
+      const flow = Service.get<
+        Service & {
+          moveRequester?: (
+            from: string,
+            to: string,
+            ...flowArgs: MaybeContextualArg<any>[]
+          ) => Promise<void>;
+        }
+      >("harness-task-flow");
+      if (typeof flow?.moveRequester === "function") {
+        await flow.moveRequester(sessionId, forked.childSessionId, ...args);
+      }
+    } catch {
+      // A rewind never fails because the task flow is not wired.
+    }
+
     await this.attachChild(source, forked.childSessionId, log, ...args);
     const sourceArchived = await this.archiveSource(sessionId, log, ...args);
 

@@ -1980,6 +1980,21 @@ export class SessionLogService extends Service {
     }
   }
 
+  /**
+   * @description Whether a deletion of the conversation runs in this process
+   * @summary True from the moment a deletion marks the conversation until the
+   * attempt settles (its own disposer clears the mark, whether it ended or not).
+   * A caller that must not start anything in a conversation being deleted asks
+   * this before writing.
+   * @param {string} sessionId - the conversation.
+   * @return {boolean} true while a deletion of the conversation is marked.
+   * @method
+   * @memberOf SessionLogService
+   */
+  isDeleting(sessionId: string): boolean {
+    return this.deletingSessions.has(sessionId);
+  }
+
   /** Refuse a new row that a deletion made impossible or would remove by mistake. */
   private assertMayOpen(session: Session): void {
     this.assertNotDeleted(session.sessionId);
