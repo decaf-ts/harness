@@ -213,7 +213,10 @@ export class CliConversations {
           shown = true;
           return gate(call);
         },
-        askUser,
+        askUser: (questions, signal) => {
+          shown = true;
+          return askUser(questions, signal);
+        },
         forbids: (call) => {
           shown = true;
           return forbids(call);

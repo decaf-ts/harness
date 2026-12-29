@@ -85,7 +85,7 @@
   `undefined`. A driver
   names what each tool does (`CliToolCall.access`), asks `forbids` before the rules of its program, has the harness decide
   each tool in `ask` and `read-only`, and never stays in a wider mode than `currentPermission` answers. The system prompt and tools of the harness never reach a CLI, nor the harness-only marks (`skill-catalog-*`, `skill-invoke-*`, `agent-call-*`): the person's newest message wins, the agent's own text travels apart as `agentInstructions` and the driver appends it, and `projectInstructions: false` sets `claudeMdExcludes` so the user, project and local instruction files (`CLAUDE.md`, `AGENTS.md`, their `.claude` copies and the rules) stay out while the `project` setting source, permission rules and hooks stay loaded (a driver that does not declare `honorsProjectInstructions` is refused with a message instead of loading them). The newest message's images travel as base64 `image` blocks (earlier ones stay out of history; a part that is not a base64 data URL fails 502 before anything is sent); `AskUserQuestion` reaches the person in every approval mode with the time limit paused while a question is open; task messages become reasoning lines unless marked hidden. After something was
-  shown, an error has `noFallback`.
+  shown or a question was asked about, an error has `noFallback`.
 - `CliConversations` keeps the processes that stay (`CliDriver.open`): one for each conversation, at most 5. What a
   process is started with is its `signature`: a message that needs something else takes a new one. The `gate`, `forbids`
   and signal are the ones of each message. Whatever removes something a process uses ends it first

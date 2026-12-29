@@ -239,7 +239,8 @@ for the tool itself. While a question is open it does not count against `timeLim
 `updatedInput` keyed by question text (labels, then custom text, joined by `", "`), and stopping the answer cancels the
 question. A delegated session, a request with no conversation or one where no surface can answer is refused with the
 message that says to proceed with best judgment, and a question that ends without an answer while the turn is alive is
-refused with the same advice.
+refused with the same advice. A failure after a question reached the person is not sent again (the error has
+`noFallback`), nor retried on another process or session.
 
 The newest message of the person reaches the program with its images as base64 `image` blocks after the text; one that is
 not a base64 data URL fails the answer with `502` naming it before anything is sent. Earlier images are never resent:

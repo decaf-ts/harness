@@ -479,6 +479,7 @@ describe("Claude Code questions, images and task progress", () => {
         task("task_started", { description: "Search the repository" }),
         task("task_progress", { description: "Search the repository", summary: "found 3 files" }),
         task("task_progress", { description: "Search the repository", last_tool_name: "Grep" }),
+        task("task_progress", { description: "No detail yet" }),
         task("task_notification", { status: "completed", output_file: "out", summary: "All done" }),
         task("task_started", { description: "Hidden work", skip_transcript: true }),
         task("task_progress", { description: "Hidden progress", ambient: true }),
@@ -490,6 +491,7 @@ describe("Claude Code questions, images and task progress", () => {
       "[task] Search the repository",
       "[task] Search the repository: found 3 files",
       "[task] Search the repository: Grep",
+      "[task] No detail yet",
       "[task] completed: All done",
     ]);
   });
@@ -508,6 +510,118 @@ describe("Claude Code questions, images and task progress", () => {
     const parts = await send(first("s-child"));
     expect(parts.filter((part) => part.type === "text" || part.type === "reasoning")).toEqual([
       { type: "text", text: "main text" },
+    ]);
+  });
+
+  it("[R1] keeps the answer of a question and does not send the message again", async () => {
+    await open();
+    const failing: Script = async function* (call: Started) {
+      verdicts.push(
+        await call.options.canUseTool(
+          "AskUserQuestion",
+          { questions: askQuestions },
+          { signal: new AbortController().signal, toolUseID: "t-1" }
+        )
+      );
+      yield { type: "result", subtype: "success", is_error: true, result: "boom", usage: USAGE };
+    };
+    scripts = [failing];
+    const error = await send(first("s-answer")).then(
+      () => undefined,
+      (failure: unknown) => failure
+    );
+    expect(verdicts[0]).toMatchObject({ behavior: "allow" });
+    expect(error).toMatchObject({ noFallback: true, message: expect.stringContaining("boom") });
+    expect(started).toHaveLength(1);
+  });
+
+  it("[R1] keeps the answer of a question and does not retry a resumed session", async () => {
+    await open({ way: "turn" });
+    scripts = [answers("one")];
+    await send(first("s-retry"));
+    const failing: Script = async function* (call: Started) {
+      verdicts.push(
+        await call.options.canUseTool(
+          "AskUserQuestion",
+          { questions: askQuestions },
+          { signal: new AbortController().signal, toolUseID: "t-1" }
+        )
+      );
+      yield { type: "result", subtype: "success", is_error: true, result: "boom", usage: USAGE };
+    };
+    scripts = [failing];
+    const resumed: LlmRequest = {
+      ...first("s-retry"),
+      messages: [user("hello"), { id: "a-1", role: "assistant", content: "one" }, user("again")],
+    };
+    const error = await send(resumed).then(
+      () => undefined,
+      (failure: unknown) => failure
+    );
+    expect(verdicts[0]).toMatchObject({ behavior: "allow" });
+    expect(error).toMatchObject({ noFallback: true, message: expect.stringContaining("boom") });
+    expect(started).toHaveLength(2);
+  });
+
+  it("[R2] counts the time limit only after every open question is answered", async () => {
+    await open({ timeLimit: 1 });
+    vi.useFakeTimers({
+      toFake: [
+        "setTimeout",
+        "clearTimeout",
+        "setInterval",
+        "clearInterval",
+        "process.hrtime",
+        "captureStackTrace",
+        "requestAnimationFrame",
+        "cancelAnimationFrame",
+        "requestIdleCallback",
+        "cancelIdleCallback",
+        "performance",
+        "Date",
+      ],
+    });
+    const releases: Array<(value: unknown) => void> = [];
+    let bothAsked!: () => void;
+    const asked = new Promise<void>((resolve) => (bothAsked = resolve));
+    interactionAnswer = () =>
+      new Promise((resolve) => {
+        releases.push(resolve);
+        if (releases.length === 2) bothAsked();
+      });
+    scripts = [
+      async function* (call: Started) {
+        const signal = new AbortController().signal;
+        const one = call.options.canUseTool(
+          "AskUserQuestion",
+          { questions: askQuestions },
+          { signal, toolUseID: "t-1" }
+        );
+        const two = call.options.canUseTool(
+          "AskUserQuestion",
+          { questions: askQuestions },
+          { signal, toolUseID: "t-2" }
+        );
+        yield init("n-1");
+        verdicts.push(...(await Promise.all([one, two])));
+        yield done;
+      } as Script,
+    ];
+    const pending = send(first("s-two")).then(
+      (parts) => ({ parts }),
+      (error: unknown) => ({ error })
+    );
+    await asked;
+    expect(interactionCalls).toHaveLength(2);
+    releases[0]({ answers: [{ selected: ["Yes"] }] });
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    releases[1]({ answers: [{ selected: ["Yes"] }] });
+    const outcome = await pending;
+    expect(outcome).toHaveProperty("parts");
+    expect(verdicts).toEqual([
+      expect.objectContaining({ behavior: "allow" }),
+      expect.objectContaining({ behavior: "allow" }),
     ]);
   });
 });

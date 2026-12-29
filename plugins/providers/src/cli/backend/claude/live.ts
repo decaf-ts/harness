@@ -51,7 +51,8 @@ function taskLine(message: SDKMessage): string | undefined {
   const text = (key: string): string => (typeof raw[key] === "string" ? (raw[key] as string) : "");
   if (raw.subtype === "task_started") return `[task] ${text("description")}`;
   if (raw.subtype === "task_progress") {
-    return `[task] ${text("description")}: ${text("summary") || text("last_tool_name")}`;
+    const detail = text("summary") || text("last_tool_name");
+    return `[task] ${text("description")}${detail ? `: ${detail}` : ""}`;
   }
   if (raw.subtype === "task_notification") {
     return `[task] ${text("status")}: ${text("summary")}`;
@@ -371,18 +372,24 @@ export class ClaudeProcess implements CliConversation {
     let timer: NodeJS.Timeout | undefined;
     let left = config.timeLimitMs;
     let from = 0;
+    /** Questions open at the same time: the limit counts again only when the last one ends. */
+    let openQuestions = 0;
     const arm = (): void => {
       from = Date.now();
       timer = setTimeout(overLimit, Math.max(0, left));
     };
     const pause = (): void => {
-      if (timer === undefined) return;
+      openQuestions += 1;
+      if (openQuestions > 1 || timer === undefined) return;
       clearTimeout(timer);
       timer = undefined;
       left -= Date.now() - from;
     };
     const resumeLimit = (): void => {
-      if (timer !== undefined || answering.done || answering.stopped !== undefined) return;
+      if (openQuestions > 0) openQuestions -= 1;
+      if (openQuestions > 0 || timer !== undefined || answering.done || answering.stopped !== undefined) {
+        return;
+      }
       if (left <= 0) {
         overLimit();
         return;
@@ -511,6 +518,8 @@ export class ClaudeProcess implements CliConversation {
       if (!answering || !ask) {
         return { behavior: "deny", message: NO_USER_TO_ASK };
       }
+      // The person was asked about the tool: a later failure is not sent again.
+      answering.shown = true;
       const questions = Array.isArray(input.questions) ? (input.questions as CliQuestion[]) : [];
       const signal = AbortSignal.any([options.signal, this.abort.signal]);
       answering.pauseLimit();
