@@ -158,7 +158,6 @@ describe('WorkspaceService lists, route and removed workspaces', () => {
     page.openTabs.set([{ sessionId: 'source', title: 'Old name' }]);
     TestBed.tick();
     api.getSession.mockResolvedValue({ ...row('source', 'New name'), running: false, pendingMessages: [] } as never);
-    api.listSessions.mockResolvedValue([row('source', 'New name')] as never);
     notify({ type: 'session-title', sessionId: 'source' });
     await vi.waitFor(() => expect(page.openTabs()[0].title).toBe('New name'));
     expect(service.activeTitle()).toBe('New name');

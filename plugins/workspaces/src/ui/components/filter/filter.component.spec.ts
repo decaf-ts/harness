@@ -1,8 +1,7 @@
 /**
  * @module harness-workspaces/ui/components/filter/filter.component.spec
- * @description Coverage for {@link DcfHarnessWorkspacesFilterComponent}: the view options menu of
- * archived rows, the search toggle and the search box (filtering, clearing, Escape), and the
- * `showSearch` input.
+ * @description Coverage for {@link DcfHarnessWorkspacesFilterComponent}: the search toggle and the
+ * search box (filtering, clearing, Escape), and the `showSearch` input.
  */
 import { Component, inject, output, signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";

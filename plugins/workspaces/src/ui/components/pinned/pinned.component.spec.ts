@@ -1,8 +1,7 @@
 /**
  * @module harness-workspaces/ui/components/pinned/pinned.component.spec
  * @description Coverage for {@link DcfHarnessWorkspacesPinnedComponent}: the Fixadas section with
- * its fold, the empty line, the pinned rows drawn by the row component, and its hiding while the
- * archived-only filter is set.
+ * its fold, the empty line and the pinned rows drawn by the row component.
  */
 import { Component, computed, inject, output, signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";

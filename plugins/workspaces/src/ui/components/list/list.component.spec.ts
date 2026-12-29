@@ -570,6 +570,7 @@ describe('HarnessWorkspaceSessionsList', () => {
     api = createFakeHarnessApi({
       workspaces: vi.fn(() => of(WORKSPACES)),
       sessions: vi.fn(() => of(SESSIONS)),
+      sessionsPage: vi.fn(() => of({ rows: SESSIONS, total: SESSIONS.length, pinned: [] })),
     });
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -590,7 +591,8 @@ describe('HarnessWorkspaceSessionsList', () => {
     mount({ workspaceId: 'ws-1' });
     await Promise.resolve();
     expect(api.workspaceBaseline).toHaveBeenCalledTimes(1);
-    expect(api.sessions).toHaveBeenCalledTimes(1);
+    expect(api.sessionsPage).toHaveBeenCalledTimes(1);
+    expect(api.sessions).not.toHaveBeenCalled();
   });
 
   function mount(inputs: Record<string, unknown> = {}): ComponentFixture<DcfHarnessWorkspacesListComponent> {

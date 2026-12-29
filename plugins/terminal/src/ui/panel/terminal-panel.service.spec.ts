@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { signal } from "@angular/core";
+import { of } from "rxjs";
 import type { ComponentFixture } from "@angular/core/testing";
 import { TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
 import { provideRouter } from "@angular/router";
 import { TranslateService, provideTranslateService } from "@ngx-translate/core";
-import { HARNESS_UI_API_BASE, HarnessPreferencesService, HARNESS_WORKSPACE_PAGE } from "@decaf-ts/harness-core/ui/common";
+import { HARNESS_UI_API_BASE, HarnessPreferencesService, HarnessUiApi, HARNESS_WORKSPACE_PAGE } from "@decaf-ts/harness-core/ui/common";
 import { WORKSPACE_BOTTOM_KEY } from "@decaf-ts/harness-workspaces/ui";
 import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
 import { DcfHarnessSidePanelTabsComponent } from "@decaf-ts/harness-side-panel/ui";
@@ -27,6 +28,7 @@ import { TERMINAL_PANEL_ID, nameTerminalTab, resetTerminalTabs } from "./termina
 vi.mock("@xterm/xterm", async () => await import("../testing/xterm.stub"));
 vi.mock("@xterm/addon-fit", async () => await import("../testing/xterm.stub"));
 
+const sessionApi = { session: vi.fn((id: string) => of({ sessionId: id, title: id === "s3" ? "Gamma" : `Title ${id}` })) };
 const activeSessionId = signal<string | null>("s1");
 const activeWorkspaceId = signal<string | null>("w1");
 const page = {
@@ -117,6 +119,7 @@ describe("terminal tabs of the right panel", () => {
   beforeEach(async () => {
     Element.prototype.scrollIntoView ??= () => undefined;
     activeSessionId.set("s1");
+    sessionApi.session.mockClear();
     server = fakeServer();
     disposePage = registerRightPanelPage({
       sessionId: activeSessionId,
@@ -141,6 +144,7 @@ describe("terminal tabs of the right panel", () => {
         provideTranslateService(),
         provideRouter([]),
         { provide: HARNESS_WORKSPACE_PAGE, useValue: page },
+        { provide: HarnessUiApi, useValue: sessionApi },
         { provide: HARNESS_UI_API_BASE, useValue: "http://127.0.0.1:9" },
         { provide: HarnessPreferencesService, useValue: { workspace: signal({ defaultEditor: "" }) } },
         { provide: TERMINAL_PTY_TRANSPORT, useValue: server },
@@ -298,6 +302,14 @@ describe("terminal tabs of the right panel", () => {
     expect(card().getAttribute("aria-disabled")).toBe("true");
   });
 
+  it("C17 a pinned terminal reads the title of its conversation by id, also when this page never opened it", async () => {
+    server.add("other-1", { sessionId: "s3", pinned: "global" });
+    server.emit();
+    await settle();
+    expect(sessionApi.session).toHaveBeenCalledWith("s3");
+    expect(titles()).toContain("bash (pinned from Gamma)");
+  });
+
   it("C16 a pinned terminal shows in another session, and a reload brings terminals back", async () => {
     await openTerminals(1);
     const id = server.attach.mock.calls[0][1].id;
@@ -341,6 +353,7 @@ describe("terminal panel service: plugin injector", () => {
       providers: [
         provideTranslateService(),
         { provide: HARNESS_WORKSPACE_PAGE, useValue: page },
+        { provide: HarnessUiApi, useValue: sessionApi },
         { provide: HARNESS_UI_API_BASE, useValue: "http://127.0.0.1:9" },
         { provide: HARNESS_UPDATES, useValue: { observe } },
         DcfHarnessTerminalPanelService,

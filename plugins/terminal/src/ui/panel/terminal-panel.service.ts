@@ -6,12 +6,20 @@
  * reload. Built when the plugin is turned on, and destroyed when it is turned off.
  */
 import { DestroyRef, Injectable, computed, effect, inject, untracked } from "@angular/core";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import { catchError, of } from "rxjs";
 import { TranslateService } from "@ngx-translate/core";
-import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN, HARNESS_WORKSPACE_PAGE } from "@decaf-ts/harness-core/ui/common";
+import {
+  HARNESS_UI_API_BASE,
+  HARNESS_UI_API_TOKEN,
+  HARNESS_WORKSPACE_PAGE,
+  HarnessUiApi,
+} from "@decaf-ts/harness-core/ui/common";
 import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
 import {
   DcfHarnessSidePanelStateService,
   setRightPanelGuests,
+  updateRightPanelTabs,
 } from "@decaf-ts/harness-side-panel/ui/shell";
 import type {
   RightPanelEntry,
@@ -56,6 +64,8 @@ let restoreTabs: NonNullable<RightPanelEntry["restore"]> = () => Promise.resolve
 @Injectable()
 export class DcfHarnessTerminalPanelService {
   private readonly page = inject(HARNESS_WORKSPACE_PAGE);
+  private readonly api = inject(HarnessUiApi, { optional: true });
+  private readonly destroyRef = inject(DestroyRef);
   private readonly panels = inject(DcfHarnessSidePanelStateService);
   private readonly apiBaseUrl = inject(HARNESS_UI_API_BASE, { optional: true }) ?? "";
   private readonly apiToken = inject(HARNESS_UI_API_TOKEN, { optional: true });
@@ -65,6 +75,10 @@ export class DcfHarnessTerminalPanelService {
   /** Guest tabs by panel key; the panel drops any guest that is left out. */
   private readonly guests = new Map<string, readonly RightPanelGuest[]>();
   private readonly waiters = new Set<RestoreWaiter>();
+  /** Titles of conversations read by id for the pinned terminals. */
+  private readonly sessionTitles = new Map<string, string>();
+  private readonly readingTitles = new Set<string>();
+  private listing?: TerminalListing;
   private live?: TerminalLiveConnection;
 
   private readonly scope = computed<Scope>(
@@ -100,7 +114,7 @@ export class DcfHarnessTerminalPanelService {
       }
       untracked(() => this.apply(listing));
     });
-    inject(DestroyRef).onDestroy(() => {
+    this.destroyRef.onDestroy(() => {
       this.live?.stop();
       setRightPanelGuests(TERMINAL_PANEL_ID, []);
     });
@@ -153,7 +167,7 @@ export class DcfHarnessTerminalPanelService {
   /** "bash (pinned from <conversation>)". */
   private pinnedTitle(name: string, sessionId: string | null): string {
     const source =
-      this.page.sessions?.().find((entry) => entry.sessionId === sessionId)?.title ||
+      this.sessionTitle(sessionId) ||
       this.translate?.instant("harness.workspace.rightPanel.terminal.anotherConversation");
     return (
       this.translate?.instant("harness.workspace.rightPanel.terminal.pinnedFrom", {
@@ -161,6 +175,47 @@ export class DcfHarnessTerminalPanelService {
         session: source,
       }) ?? name
     );
+  }
+
+  /** Title of a conversation: the opened one, or read by id as the row of the side menu does. */
+  private sessionTitle(sessionId: string | null): string | undefined {
+    if (!sessionId) return undefined;
+    const opened = this.page.sessions?.().find((entry) => entry.sessionId === sessionId)?.title;
+    if (opened) return opened;
+    const known = this.sessionTitles.get(sessionId);
+    if (known) return known;
+    this.readSessionTitle(sessionId);
+    return undefined;
+  }
+
+  /** Reads one conversation by id; the pinned tabs take its title when it answers. */
+  private readSessionTitle(sessionId: string): void {
+    if (!this.api || typeof this.api.session !== "function" || this.readingTitles.has(sessionId)) return;
+    this.readingTitles.add(sessionId);
+    this.api
+      .session(sessionId)
+      .pipe(
+        catchError(() => of(null)),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe((session) => {
+        this.readingTitles.delete(sessionId);
+        const title = session?.title;
+        if (typeof title !== "string" || !title) return;
+        this.sessionTitles.set(sessionId, title);
+        queueMicrotask(() => {
+          for (const terminal of this.listing?.terminals ?? []) {
+            if (terminal.kind !== "user" || !terminal.pinned || terminal.sessionId !== sessionId) continue;
+            updateRightPanelTabs({
+              id: TERMINAL_PANEL_ID,
+              map: (key) =>
+                key === terminal.id
+                  ? { instance: { key, title: this.pinnedTitle(terminalTitle(terminal), terminal.sessionId) } }
+                  : undefined,
+            });
+          }
+        });
+      });
   }
 
   private connection(): TerminalLiveConnection {
@@ -171,6 +226,7 @@ export class DcfHarnessTerminalPanelService {
   }
 
   private apply(listing: TerminalListing): void {
+    this.listing = listing;
     listedTerminals(listing);
     const session = this.page.activeSessionId?.() ?? undefined;
     const panel = this.panels.key();

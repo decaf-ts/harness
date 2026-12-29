@@ -1,8 +1,8 @@
 /**
  * @module harness-workspaces/ui/components/row/row.component.spec
  * @description Coverage for {@link DcfHarnessWorkspacesRowComponent}: the row of one conversation
- * (state, fork mark, title, time, selection) and its menu; the search-result shape with the
- * restore action; and the selection, archive and restore calls it makes on the list store.
+ * (state, fork mark, title, time, selection) and its menu; the search-result shape; and the
+ * selection and archive calls it makes on the list store.
  */
 import { Component, inject, output, signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
