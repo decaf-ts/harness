@@ -2,9 +2,12 @@ import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import {
   ModelService,
+  OrderDirection,
+  PagingError,
   Repository,
   Service,
   service,
+  type Condition,
   type MaybeContextualArg,
   type Repo,
 } from "@decaf-ts/core";
@@ -36,6 +39,12 @@ import { NotFoundError } from "@decaf-ts/db-decorators";
 import type { ILastUsedModels } from "../../../shared/session/lastUsed";
 import { LastUsedModel } from "../models/LastUsedModel";
 import type { GoalRef, GoalView } from "../../../shared/goal";
+import {
+  SESSION_NO_WORKSPACE,
+  SESSION_PAGE_MAX,
+  type SessionPage,
+  type SessionPageFilter,
+} from "../../../shared/session/page";
 
 /**
  * @description Input accepted by `POST /sessions`
@@ -209,6 +218,26 @@ export interface GoalRefBody {
  */
 export interface GoalEditBody extends GoalRefBody {
   objective?: string;
+}
+
+/** Text as a pattern that finds it in any case: the query of the adapters takes no flags. */
+function anyCase(text: string): string {
+  return [...text]
+    .map((char) => {
+      const [lower, upper] = [char.toLowerCase(), char.toUpperCase()];
+      return lower !== upper && lower.length === 1 && upper.length === 1
+        ? `[${lower}${upper}]`
+        : char.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
+    })
+    .join("");
+}
+
+/** A whole number from a query parameter, between 1 and `max`. */
+function pageNumber(value: unknown, name: string, max: number, absent: number): number {
+  if (value === undefined || value === "") return absent;
+  const number = Number(value);
+  if (Number.isInteger(number) && number >= 1 && number <= max) return number;
+  throw new HarnessError(`"${name}" must be a whole number from 1 to ${max}`, "ValidationError", 400);
 }
 
 /**
@@ -631,14 +660,103 @@ export class SessionsApiService extends Service {
    */
   async list(...args: MaybeContextualArg<any>): Promise<Session[]> {
     const { log } = (await this.logCtx(args, "list", true)).for(this.list);
-    const repo = Repository.forModel<Session, Repo<Session>>(Session);
-    // Sorted here: the fs adapter returns createdAt as a string, which
-    // `orderBy` rejects with "sorting not supported for type date".
-    const sessions = ((await repo.select().execute(...args)) as Session[]).sort(
-      (a, b) => +new Date(b.createdAt) - +new Date(a.createdAt)
-    );
+    const sessions = (await Repository.forModel<Session, Repo<Session>>(Session)
+      .select()
+      .orderBy("createdAt", OrderDirection.DSC)
+      .execute(...args)) as Session[];
     log.debug(`Listed ${sessions.length} harness session(s)`);
     return sessions.map((session) => this.shown(session));
+  }
+
+  /**
+   * @description One page of the archived conversations, the most recent first
+   * @summary The rows, the filter, the order and the total come from the paginator of the persistence.
+   * A page after the last one has no rows, so a list that shrank meanwhile is not a failure.
+   * @param {SessionPageFilter & { page?: unknown, limit?: unknown }} query - filter, page from 1 and rows of a page.
+   * @param {...MaybeContextualArg} args - request-scoped decaf context.
+   * @return {Promise<SessionPage<Session>>} the rows, the total of the filter and the workspaces to filter by.
+   * @throws {HarnessError} `400` when `page` or `limit` is not a whole number in its range.
+   * @method
+   * @memberOf SessionsApiService
+   */
+  async archivedPage(
+    query: SessionPageFilter & { page?: unknown; limit?: unknown } = {},
+    ...args: MaybeContextualArg<any>
+  ): Promise<SessionPage<Session>> {
+    const { log, ctxArgs } = (await this.logCtx(args, "archivedPage", true)).for(this.archivedPage);
+    const page = pageNumber(query.page, "page", Number.MAX_SAFE_INTEGER, 1);
+    const limit = pageNumber(query.limit, "limit", SESSION_PAGE_MAX, 60);
+    const archived = await this.archivedCondition(...ctxArgs);
+    const repo = this.rows();
+    const pager = await repo
+      .select()
+      .where(this.filtered(archived, query))
+      .orderBy("updatedAt", OrderDirection.DSC)
+      // Two conversations of the same moment keep one order, or a page could repeat a row.
+      .thenBy("sessionId", OrderDirection.ASC)
+      .paginate(limit, ...ctxArgs);
+    let rows: Session[] = [];
+    try {
+      rows = (await pager.page(page, ...ctxArgs)) as Session[];
+    } catch (error: unknown) {
+      if (!(error instanceof PagingError)) throw error;
+    }
+    const workspaces = (await repo.distinct("workspaceId").where(archived).execute(...ctxArgs)) as (string | undefined)[];
+    log.debug(`Read ${rows.length} of ${pager.count} archived session(s)`);
+    return {
+      rows: rows.map((session) => this.shown(session)),
+      total: pager.count ?? 0,
+      workspaces: [...new Set(workspaces.map((id) => id || SESSION_NO_WORKSPACE))],
+    };
+  }
+
+  /**
+   * @description Ids of every archived conversation of a filter, also the ones no page has read
+   * @param {SessionPageFilter} query - the filter.
+   * @param {...MaybeContextualArg} args - request-scoped decaf context.
+   * @return {Promise<string[]>} the ids.
+   * @method
+   * @memberOf SessionsApiService
+   */
+  async archivedIds(
+    query: SessionPageFilter = {},
+    ...args: MaybeContextualArg<any>
+  ): Promise<string[]> {
+    const { log, ctxArgs } = (await this.logCtx(args, "archivedIds", true)).for(this.archivedIds);
+    const rows = (await this.rows()
+      .select(["sessionId"])
+      .where(this.filtered(await this.archivedCondition(...ctxArgs), query))
+      .execute(...ctxArgs)) as Pick<Session, "sessionId">[];
+    log.debug(`Read the ids of ${rows.length} archived session(s)`);
+    return rows.map(({ sessionId }) => sessionId);
+  }
+
+  /** The stored sessions, asked with the conditions as they are and never as a prepared statement. */
+  private rows(): Repo<Session> {
+    return Repository.forModel<Session, Repo<Session>>(Session).override({
+      forcePrepareSimpleQueries: false,
+      forcePrepareComplexQueries: false,
+    });
+  }
+
+  /** Archived in the registry, or on its own row, as a rewind does with its source. */
+  private async archivedCondition(...args: MaybeContextualArg<any>): Promise<Condition<Session>> {
+    // ponytail: the ids go in the query, one comparison for each row and id; a field on the row if there are tens of thousands.
+    const ids = await this.workspaces().archivedSessions(...args);
+    const rows = this.rows();
+    return rows.attr("sessionId").in(ids).or(rows.attr("status").eq("archived"));
+  }
+
+  /** The condition with the workspace and the title of a filter. */
+  private filtered(condition: Condition<Session>, { workspace, search }: SessionPageFilter): Condition<Session> {
+    const rows = this.rows();
+    const term = search?.trim().slice(0, 500);
+    let all = condition;
+    if (workspace) {
+      const attr = rows.attr("workspaceId");
+      all = all.and(workspace === SESSION_NO_WORKSPACE ? attr.exists(false) : attr.eq(workspace));
+    }
+    return term ? all.and(rows.attr("title").regexp(anyCase(term))) : all;
   }
 
   /**
@@ -861,7 +979,8 @@ export class SessionsApiService extends Service {
    * or refuses running work, removes the conversation and what belongs to it
    * and answers the removed conversation ids.
    * @param {string} sessionId - conversation to delete.
-   * @param {{ stopActivity?: boolean }} [options] - stop what runs instead of refusing `409`.
+   * @param {{ stopActivity?: boolean, archivedOnly?: boolean }} [options] - stop what runs instead of refusing `409`;
+   * refuse `409` when the conversation is no longer archived.
    * @param {...MaybeContextualArg} args - request-scoped decaf context.
    * @return {Promise<SessionDeletionResult>} the requested id and every removed conversation.
    * @throws {HarnessError} `403` when the setting is off, `404` when unknown, `409` with the activity when work runs and `stopActivity` is not given.
@@ -870,12 +989,12 @@ export class SessionsApiService extends Service {
    */
   async deleteSession(
     sessionId: string,
-    options: { stopActivity?: boolean } = {},
+    options: { stopActivity?: boolean; archivedOnly?: boolean } = {},
     ...args: MaybeContextualArg<any>
   ): Promise<SessionDeletionResult> {
     return this.deletion.deleteSession(
       sessionId,
-      { stopActivity: options?.stopActivity === true },
+      { stopActivity: options?.stopActivity === true, archivedOnly: options?.archivedOnly === true },
       ...args
     );
   }

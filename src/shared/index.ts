@@ -17,6 +17,7 @@ export * from "./notices";
 export * from "./goal";
 export * from "./session/models";
 export * from "./session/info";
+export * from "./session/page";
 export type * from "./session/lastUsed";
 export * from "./session/projections";
 export { projectSessionTurns, formatTurnDuration } from "./session/projections";

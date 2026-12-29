@@ -1140,6 +1140,22 @@ export class WorkspaceRegistry extends Service {
     return archived;
   }
 
+  /**
+   * @description Ids of every session in the registry archive set
+   * @summary Reads only the durable registry snapshot, as {@link isSessionArchived}.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments for logging.
+   * @return {Promise<string[]>} the ids.
+   * @method
+   * @category Workspace
+   */
+  async archivedSessions(...args: MaybeContextualArg<any>): Promise<string[]> {
+    const { log } = this.logCtx(withHarnessContext(args), this.archivedSessions);
+    await this.ensureReady();
+    const ids = [...this.requireSnapshot().archivedSessionIds];
+    log.debug(`${ids.length} archived session(s)`);
+    return ids;
+  }
+
   async baseline(
     ...args: MaybeContextualArg<any>
   ): Promise<WorkspaceBaseline> {

@@ -21,6 +21,7 @@ import { Service as CoreService } from "@decaf-ts/core";
 import { Observable } from "rxjs";
 import type { Session, SessionEvent } from "../../../shared/session/models";
 import type { ILastUsedModels } from "../../../shared/session/lastUsed";
+import type { SessionPage } from "../../../shared/session/page";
 import { HarnessError } from "../../../shared/errors";
 import { SseBridgeService } from "../events/sse";
 import {
@@ -142,6 +143,39 @@ export class SessionsController {
   }
 
   /**
+   * @description One page of the archived conversations, the most recent first
+   * @param {string} [workspace] - only this workspace; `none` for the ones without a workspace.
+   * @param {string} [search] - text the title contains, in any case.
+   * @param {string} [page] - page, from 1.
+   * @param {string} [limit] - rows of a page, 60 by default and at most 600.
+   * @return {Promise<SessionPage<Session>>} the rows, the total of the filter and the workspaces to filter by.
+   * @throws {HarnessError} `400` when `page` or `limit` is not a whole number in its range.
+   * @method
+   * @memberOf SessionsController
+   */
+  @Get("archived")
+  archived(
+    @Query("workspace") workspace?: string,
+    @Query("search") search?: string,
+    @Query("page") page?: string,
+    @Query("limit") limit?: string
+  ): Promise<SessionPage<Session>> {
+    return this.sessions.archivedPage({ workspace, search, page, limit }, this.context);
+  }
+
+  /**
+   * @description Ids of every archived conversation of a workspace, or of all of them, for Delete all
+   * @param {string} [workspace] - only this workspace; `none` for the ones without a workspace.
+   * @return {Promise<{ ids: string[] }>} the ids.
+   * @method
+   * @memberOf SessionsController
+   */
+  @Get("archived/ids")
+  async archivedIds(@Query("workspace") workspace?: string): Promise<{ ids: string[] }> {
+    return { ids: await this.sessions.archivedIds({ workspace }, this.context) };
+  }
+
+  /**
    * @description Read one session with its graph-involvement signal
    * @summary The response carries the session fields plus a `graph` signal so a
    * client can decide from a single read whether to render the graph panel.
@@ -176,11 +210,12 @@ export class SessionsController {
   @Delete(":id")
   deleteSession(
     @Param("id") id: string,
-    @Query("stopActivity") stopActivity?: string
+    @Query("stopActivity") stopActivity?: string,
+    @Query("archivedOnly") archivedOnly?: string
   ): Promise<{ sessionId: string; removed: string[] }> {
     return this.sessions.deleteSession(
       id,
-      { stopActivity: stopActivity === "true" },
+      { stopActivity: stopActivity === "true", archivedOnly: archivedOnly === "true" },
       this.context
     );
   }
