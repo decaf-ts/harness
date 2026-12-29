@@ -66,8 +66,9 @@
 
 - `backend/CliService.ts` (`harness-cli`) is the only entry: every method receives which CLI. Its parts are `models`,
   `quota`, `conversations` and `profiles`, one file each in `backend/services/`, with their routes in `backend/http/`.
-- `backend/CliDriver.ts` is the contract. Another CLI is one folder with its driver and one line in `backend/drivers.ts`. No other
-  file of `src/cli` has the name of a program: a test reads them, comments included.
+- `backend/CliDriver.ts` is the contract. Another CLI is one folder with its driver, one line in `src/shared/clis.ts` and one in
+  `backend/drivers.ts`; `clis.ts` is the one list of ids and names, read by `drivers.ts` and the first-run window. No other file of
+  `src/cli` has the name of a program: a test reads them, comments included.
 - Every process starts through `CliProcesses` (`config.processes`), in a group of its own. It ends with the CLI, the plugin
   and the server, with what it started. Its log never has an argument, a variable or a line of output.
 - When a conversation is deleted for good, `CliConversations` ends its processes and removes its `CliSession` link rows on
@@ -79,7 +80,14 @@
 - `permission.ts` is the one place where the mode of a conversation becomes what the CLI may do (`CliPermission`), by the
   rule of the preset; the driver gives each the mode of its program. The permissions of the agent of the harness go there.
 - `CliGate` decides every tool that reaches it: a write to the data of the server (`isSandboxData`) is denied in every
-  mode, full access allows the rest, and otherwise a read passes and anything else asks; a doubt denies or asks. It also
+  mode, full access allows the rest, and otherwise a read passes and anything else asks; a doubt denies or asks. A write
+  names one file (`path`) or several (`paths`, moves included): one path that is data of the server or that may land
+  elsewhere refuses the whole call without asking and names that path, and one approval names the real place of every
+  target and refuses the write if a link leads elsewhere after the answer. A call marked `byMode` is decided by the gate
+  under the mode: a write whose real targets are all inside the workspace passes in `edits` and `auto` without a question,
+  a command is still asked about, and any other write asks once. The conversation gives the driver in `protectedFolders`
+  the real path of the persistence root and of every protected folder of the policy, only the persistence root in full
+  access. It also
   owns the questions of the CLI: `askUser` calls `harness-interactions` `askQuestions` and encodes the answers as the
   program reads them (labels, then custom text, joined by `", "`); a delegated session or one with no surface answers
   `undefined`. A driver

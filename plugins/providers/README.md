@@ -193,7 +193,9 @@ the stored provider. Delete the row, or change its address, and the environment 
 ## The CLIs of this computer
 
 `src/cli` offers a program installed on this computer, which uses its own login, as a provider of the chat. Today it
-knows Claude Code (`claude`), with the provider id `claude-cli`. A CLI starts off and isolated.
+knows Claude Code (`claude`), with the provider id `claude-cli`. A CLI starts off and isolated. The ids and names shown
+come from one list, `src/shared/clis.ts`, read by `drivers.ts` and the first-run window; a new CLI is a driver folder,
+a line of that list and a line of `drivers.ts`.
 
 | Method | Path | Body | Response |
 |:--|:--|:--|:--|
@@ -221,7 +223,12 @@ keeps for it. The person's newest message reaches the program whole; the harness
 out, an agent's own text is appended to the program's prompt, and with the project-instructions switch off
 `claudeMdExcludes` leaves the instruction files (`CLAUDE.md`, `AGENTS.md`, their `.claude` copies and the rules) out while the project settings, permission rules and hooks stay
 loaded (a program that cannot leave them out refuses the turn). The
-program runs in the approval mode of the conversation, and a write to the data of the harness is refused in every one:
+program runs in the approval mode of the conversation, and a write to the data of the harness is refused in every one. A
+write may name one file (`path`) or several (`paths`, moves included); one forbidden target refuses the whole write
+without a question, and the approval names the real place of every target. A call marked `byMode` is decided by the gate
+under the mode (a write inside the workspace passes in `edits` and `auto`; a command still asks), and the conversation
+gives the driver in `protectedFolders` the real path of the persistence root and the protected folders, only the
+persistence root in full access. The mode table of each program:
 
 | Mode of the chat | Preset | Program | Who decides |
 |:--|:--|:--|:--|

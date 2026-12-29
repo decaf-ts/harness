@@ -1,4 +1,4 @@
-import { isAbsolute } from "node:path";
+import { isAbsolute, relative, resolve, sep } from "node:path";
 import type { LlmCore } from "@decaf-ts/harness/llm";
 import type {
   CliAnswers,
@@ -106,14 +106,33 @@ function untilStopped<T>(answer: Promise<T>, signal?: AbortSignal): Promise<T> {
   });
 }
 
+/** Every path a call changes: `paths` for one or more files, `path` for the one-file shape. */
+function targetsOf(call: CliToolCall): string[] {
+  if (Array.isArray(call.paths)) return call.paths;
+  return call.path === undefined ? [] : [call.path];
+}
+
+/** Whether a real path is inside a folder. */
+function isInside(root: string, target: string): boolean {
+  const relationship = relative(resolve(root), resolve(target));
+  return (
+    relationship !== ".." &&
+    !relationship.startsWith(`..${sep}`) &&
+    !isAbsolute(relationship)
+  );
+}
+
 /**
  * @description Decide the tools of a CLI for one conversation
  * @summary Each call reads the mode of the conversation again, by {@link cliPermission}. A write to
- * the persistence root of the server, or to a path that may land elsewhere than it reads, is denied
- * in every mode, without asking. Full access allows the rest; the other modes deny all the data of
- * the server, its home included. In the other modes a tool that only reads passes
- * and every other one that reaches the gate is asked to the person: which ones reach it is the mode of
- * the program. A doubt denies or asks, never allows: a service that does not answer denies. The
+ * the persistence root of the server, or to any path that may land elsewhere than it reads, is denied
+ * in every mode, without asking; a write of one or more files is refused whole, and the refusal names
+ * the path at fault. Full access allows the rest; the other modes deny all the data of the server,
+ * its home included. In the other modes a tool that only reads passes and every other one that
+ * reaches the gate is asked to the person: which ones reach it is the mode of the program. A call
+ * marked `byMode` is decided by the gate itself under the mode: a write whose real targets are all
+ * inside the workspace passes in `edits` and `auto`, and any other write is asked about once, naming
+ * every real place. A doubt denies or asks, never allows: a service that does not answer denies. The
  * questions of the CLI are asked through `harness-interactions` here too: `askUser` encodes each
  * answer as the program reads it (labels, then custom text, joined by ", ") and answers `undefined`
  * when the session is delegated or no surface can answer.
@@ -138,22 +157,62 @@ export function createCliGate(options: CliGateOptions): CliGate {
     return cliPermission(presets.resolve(preset), selected, presets.humanWidening === true);
   };
 
+  /** One path of a write as text a person reads: quoted and escaped when the sandbox rules are here. */
+  const pathText = (path: unknown): string =>
+    core ? core.shownPath(String(path)) : JSON.stringify(String(path));
+
   /** Why a write may not happen in any mode. */
   const unwritable = async (call: CliToolCall): Promise<string | undefined> => {
-    const { path } = call;
-    // `..` after a link, `~` and a relative path may land elsewhere than they read.
-    if (!path || !isAbsolute(path) || path.split(/[\\/]/).includes("..")) {
+    const paths = targetsOf(call);
+    if (paths.length === 0) {
       return `${call.name} was refused: give an absolute file path without ".."`;
     }
-    return serverData(call, { ...sandbox(), mode: "danger-full-access" });
+    // `..` after a link, `~` and a relative path may land elsewhere than they read.
+    for (const path of paths) {
+      if (typeof path !== "string" || !isAbsolute(path) || path.split(/[\\/]/).includes("..")) {
+        return `${call.name} was refused: ${pathText(path)} is not an absolute file path without ".."`;
+      }
+    }
+    if (!core) throw new Error("the sandbox rules are not available");
+    const policy = { ...sandbox(), mode: "danger-full-access" as const };
+    for (const path of paths) {
+      const real = await core.realTarget(path);
+      if (await core.isSandboxData(policy, path)) {
+        const link = real === path ? "" : `, through the link in ${core.shownPath(path)}`;
+        return `${call.name} was refused: ${core.shownPath(real)} is data of the harness and is not writable${link}`;
+      }
+    }
+    return undefined;
   };
 
   /** Why a write to the data the mode of a policy protects may not happen. */
   const serverData = async (call: CliToolCall, policy: SandboxPolicy): Promise<string | undefined> => {
     if (!core) throw new Error("the sandbox rules are not available");
-    return (await core.isSandboxData(policy, call.path ?? ""))
-      ? `${call.name} was refused: ${call.path} is data of the harness and is not writable`
-      : undefined;
+    for (const path of targetsOf(call)) {
+      const real = await core.realTarget(path);
+      if (await core.isSandboxData(policy, path)) {
+        const link = real === path ? "" : `, through the link in ${core.shownPath(path)}`;
+        return `${call.name} was refused: ${core.shownPath(real)} is data of the harness and is not writable${link}`;
+      }
+    }
+    return undefined;
+  };
+
+  /** Whether every real target of a write stays inside the workspace of the policy. */
+  const inWorkspace = async (call: CliToolCall, policy: SandboxPolicy): Promise<boolean> => {
+    if (!core) throw new Error("the sandbox rules are not available");
+    const paths = targetsOf(call);
+    if (paths.length === 0) return false;
+    const roots = await Promise.all(
+      [policy.workspaceRoot, ...(policy.additionalWritableRoots ?? [])].map((root) =>
+        core.realTarget(root)
+      )
+    );
+    for (const path of paths) {
+      const real = await core.realTarget(path);
+      if (!roots.some((root) => isInside(root, real))) return false;
+    }
+    return true;
   };
 
   const ask = async (call: CliToolCall, reason: string): Promise<CliVerdict> => {
@@ -171,17 +230,31 @@ export function createCliGate(options: CliGateOptions): CliGate {
     return approved ? { allowed: true } : deny(`${call.name} was not approved`);
   };
 
-  /** Asks for the real place of a write, and refuses when a link leads elsewhere after the answer. */
+  /**
+   * Asks once for the real place of every file of a write, and refuses when a link leads elsewhere
+   * after the answer.
+   */
   const askWrite = async (call: CliToolCall, mode: string): Promise<CliVerdict> => {
-    if (!core || !call.path) throw new Error("the sandbox rules are not available");
-    const target = await core.realTarget(call.path);
-    const link = target === call.path ? "" : `, through the link in ${core.shownPath(call.path)}`;
+    if (!core) throw new Error("the sandbox rules are not available");
+    const paths = targetsOf(call);
+    if (paths.length === 0) throw new Error("the sandbox rules are not available");
+    const targets: Array<{ path: string; real: string }> = [];
+    for (const path of paths) targets.push({ path, real: await core.realTarget(path) });
+    const places = targets.map(({ path, real }) => {
+      const link = real === path ? "" : `, through the link in ${core.shownPath(path)}`;
+      return `${core.shownPath(real)}${link}`;
+    });
     const verdict = await ask(
       call,
-      `Write while the sandbox mode is "${mode}": ${core.shownPath(target)}${link}`
+      `Write while the sandbox mode is "${mode}": ${places.join("; ")}`
     );
-    if (!verdict.allowed || (await core.realTarget(call.path)) === target) return verdict;
-    return deny(`${call.name} was refused: the path no longer leads to the place that was approved`);
+    if (!verdict.allowed) return verdict;
+    for (const { path, real } of targets) {
+      if ((await core.realTarget(path)) !== real) {
+        return deny(`${call.name} was refused: the path no longer leads to the place that was approved`);
+      }
+    }
+    return verdict;
   };
 
   /** Asks the harness the questions of the CLI; a delegated session or one with no surface is nobody. */
@@ -228,7 +301,15 @@ export function createCliGate(options: CliGateOptions): CliGate {
         const { mode } = policy;
         if (call.access === "write") {
           const why = await serverData(call, policy);
-          return why ? deny(why) : await askWrite(call, mode);
+          if (why) return deny(why);
+          if (
+            call.byMode === true &&
+            (allowed === "edits" || allowed === "auto") &&
+            (await inWorkspace(call, policy))
+          ) {
+            return { allowed: true };
+          }
+          return await askWrite(call, mode);
         }
         if (call.access !== "command") {
           return await ask(call, `Use the tool "${call.name}" while the sandbox mode is "${mode}"`);

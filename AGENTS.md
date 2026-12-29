@@ -343,7 +343,7 @@ plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated
   projects/    projects page and settings contributions
   remote/      remote control of this computer from another device: `RemoteSettings`, `RemoteDevice`,
                the entry listener, the Tailscale way and the Cloudflare tunnel (named or temporary; off by default)
-  providers/   the user's AI providers: `CustomProvider` rows with their models, the adapters of the four API formats, model listing and test, the CLIs installed on this computer (`src/cli`, `/cli` routes, the tab CLIs), the default provider step of the first-run onboarding window (`providers.onboarding`, `src/ui/components/onboarding`), and the settings layout (`plugins/providers/src/ui`, `@decaf-ts/harness-providers/ui`)
+  providers/   the user's AI providers: `CustomProvider` rows with their models, the adapters of the four API formats, model listing and test, the CLIs installed on this computer (`src/cli`, `/cli` routes, the tab CLIs; one list of CLI ids and names in `src/shared/clis.ts`), the default provider step of the first-run onboarding window (`providers.onboarding`, `src/ui/components/onboarding`), and the settings layout (`plugins/providers/src/ui`, `@decaf-ts/harness-providers/ui`)
   rewind/      session rewind/retract backend: fork at the completed turn before a retracted message and archive the source
   runners/     AI agent runner screen and runner contributions
   sandbox-bwrap/ Bubblewrap OS sandbox runner: fail-closed Linux confinement of shell and subprocess argv

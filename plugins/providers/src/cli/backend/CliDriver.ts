@@ -77,8 +77,19 @@ export interface CliToolCall {
    * `path`s, a `command` runs a shell. Absent for any other tool.
    */
   access?: "read" | "write" | "command";
-  /** File a `write` changes. */
+  /**
+   * Files a `write` changes: every file of one call, moves included. `path` stays for a call that
+   * changes one file.
+   */
+  paths?: string[];
+  /** File a `write` changes when the call names one. */
   path?: string;
+  /**
+   * Set when the program did not apply the mode of the conversation itself, so the gate decides the
+   * call under the mode: a write inside the workspace passes in `edits` and `auto`, and every other
+   * write goes to the person; a command is still asked about.
+   */
+  byMode?: true;
   /** Aborts when the CLI no longer waits for the answer. */
   signal?: AbortSignal;
 }
@@ -118,6 +129,11 @@ export interface CliRequest {
   currentPermission?: () => Promise<CliPermission>;
   /** Decides each tool; a driver without it allows none. */
   gate?: (call: CliToolCall) => Promise<CliVerdict>;
+  /**
+   * Folders no write of the program may reach, as real paths: the persistence root of the server,
+   * and its protected folders unless the mode is `full`.
+   */
+  protectedFolders?: string[];
   /** Images of the new message of the user, base64 encoded, in message order. */
   images?: CliImage[];
   /** Asks the person the questions of the CLI; absent when nobody can answer. */

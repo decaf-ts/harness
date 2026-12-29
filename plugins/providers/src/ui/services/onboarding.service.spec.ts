@@ -11,6 +11,7 @@ import { I18nParser } from '@decaf-ts/for-angular';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CliSummary, CliView } from '../../cli/shared/contracts';
 import { CLI_TRANSPORT } from '../../cli/ui/transport/cli.transport';
+import { CLIS } from '../../shared/clis';
 import type {
   ProviderDefaultView,
   ProviderModelsResult,
@@ -193,6 +194,16 @@ describe('DcfHarnessProvidersOnboardingService', () => {
     expect(service.choice()).toBe(KEY_CHOICE);
     expect(cli.update).not.toHaveBeenCalled();
     expect(service.clis()[0].state).toBe('ready');
+  });
+
+  it('[C7] offers the programs of the shared list', async () => {
+    cli.list.mockImplementationOnce(() => Promise.reject(new Error('no answer')));
+    await service.open();
+    await settle();
+    expect(service.clis().map(({ id, label }) => ({ id, label }))).toEqual(
+      CLIS.map(({ id, label }) => ({ id, label }))
+    );
+    expect(service.clis().map(({ state }) => state)).toEqual(CLIS.map(() => 'unanswered'));
   });
 
   it.each([

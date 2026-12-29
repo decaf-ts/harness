@@ -1,3 +1,4 @@
+import { CLIS } from "../../shared/clis";
 import type { CliDriver } from "./CliDriver";
 import { ClaudeDriver } from "./claude/ClaudeDriver";
 
@@ -7,7 +8,13 @@ export interface KnownCli {
   driver: CliDriver;
 }
 
+/** The driver of each CLI of the shared list. */
+const DRIVERS: Readonly<Record<string, () => CliDriver>> = {
+  claude: () => new ClaudeDriver(),
+};
+
 /** Every CLI the harness knows. The only file outside a driver folder that names one. */
-export const KNOWN_CLIS: readonly KnownCli[] = [
-  { label: "Claude Code", driver: new ClaudeDriver() },
-];
+export const KNOWN_CLIS: readonly KnownCli[] = CLIS.map(({ id, label }) => ({
+  label,
+  driver: DRIVERS[id](),
+}));

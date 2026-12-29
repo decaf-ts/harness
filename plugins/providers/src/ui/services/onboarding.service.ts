@@ -32,14 +32,10 @@ import { mergeProviderModels, withChosenModel } from "../../shared/models/Custom
 import type { ProviderModelRecord } from "../../shared/models/CustomProviderModel";
 import { PROVIDERS_TRANSPORT } from "../transport/providers.transport";
 import { reasonOf } from "../helpers/values";
+import { CLIS } from "../../shared/clis";
 
 /** How the person chose to connect: the key provider, or the id of a CLI. */
 export const KEY_CHOICE = "key";
-
-/** What the step knows to show before the server answers about the programs. */
-const KNOWN_CLIS: ReadonlyArray<{ id: string; label: string }> = [
-  { id: "claude", label: "Claude Code" },
-];
 
 /** One program of this computer as the step draws it. */
 export type OnboardingCliState =
@@ -238,7 +234,7 @@ export class DcfHarnessProvidersOnboardingService {
     this.openedAt = opening;
     const session = ++this.session;
     this.reset();
-    this.clis.set(KNOWN_CLIS.map(({ id, label }) => this.card(id, label, "checking")));
+    this.clis.set(CLIS.map(({ id, label }) => this.card(id, label, "checking")));
     await this.loadStored(session);
     if (session !== this.session) return;
     await this.askCli(session);
@@ -620,7 +616,7 @@ export class DcfHarnessProvidersOnboardingService {
   private async askCli(session: number = this.session): Promise<void> {
     const known = this.clis().length
       ? this.clis().map(({ id, label }) => ({ id, label }))
-      : KNOWN_CLIS;
+      : CLIS;
     this.clis.set(known.map(({ id, label }) => this.card(id, label, "checking")));
     let summaries: CliSummary[];
     try {

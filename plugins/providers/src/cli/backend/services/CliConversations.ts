@@ -9,6 +9,7 @@ import type { CliChunk, CliConversation, CliDriver, CliRequest } from "../CliDri
 import { createCliGate } from "../CliGate";
 import type { CliService } from "../CliService";
 import { answerMark, splitMessages } from "../messages";
+import type { CliPermission } from "../permission";
 
 /** Time a process waits for the next message before it ends. */
 const IDLE_MS = 10 * 60_000;
@@ -208,6 +209,7 @@ export class CliConversations {
         conversation: sessionId,
         permission: allowed,
         currentPermission: permission,
+        protectedFolders: await this.protectedFolders(sessionId, cwd, allowed),
         ...(resume ? { resume } : {}),
         gate: (call) => {
           shown = true;
@@ -523,8 +525,46 @@ export class CliConversations {
     }
   }
 
+  /**
+   * The folders no write of the program may reach: the real path of the persistence root, and of
+   * every protected folder of the policy unless the mode is `full`.
+   */
+  private async protectedFolders(
+    sessionId: string,
+    cwd: string,
+    allowed: CliPermission
+  ): Promise<string[]> {
+    const core = this.host.deps.llmCore;
+    if (!core) return [];
+    let policy: { protectedRoots?: ReadonlyArray<string>; persistenceRoot?: string };
+    try {
+      policy = (
+        this.lookup("harness-sandbox-policy") as {
+          resolve(request: { sessionId: string; workspaceRoot: string }): {
+            protectedRoots?: ReadonlyArray<string>;
+            persistenceRoot?: string;
+          };
+        }
+      ).resolve({ sessionId, workspaceRoot: cwd });
+    } catch {
+      return [];
+    }
+    const places =
+      allowed === "full"
+        ? policy.persistenceRoot
+          ? [policy.persistenceRoot]
+          : []
+        : [policy.persistenceRoot, ...(policy.protectedRoots ?? [])].filter(
+            (place): place is string => typeof place === "string" && place.length > 0
+          );
+    if (!places.length) return [];
+    const real = await Promise.all(places.map((place) => core.realTarget(place)));
+    return [...new Set(real)];
+  }
+
   /** The folder of the workspace of a conversation; a CLI runs nowhere else. */
   private async workspace(label: string, sessionId: string, ...args: any[]): Promise<string> {
+
     const sessions = this.lookup("harness-sessions") as {
       getSession(id: string, ...args: any[]): Promise<{ workspaceId?: string } | undefined>;
     };
