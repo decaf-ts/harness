@@ -21,7 +21,7 @@ describe("nameSettingsSearch", () => {
     const host = document.createElement("div");
     page.append(inside, host);
     const outside = searchField();
-    document.body.append(page, outside);
+    document.body.append(outside, page);
 
     nameSettingsSearch(host, "Search commands");
 
