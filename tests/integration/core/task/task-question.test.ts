@@ -959,6 +959,46 @@ describe("TaskFlowService questions over RAM", () => {
     );
   });
 
+  it("moving a task with an open question to blocked is refused and keeps its mark", async () => {
+    const task = await createWorkerTask({ title: "Move while asking", team: true });
+    const asked = await flow.ask(task.sessionId!, {
+      question: "Which mode?",
+      options: OPTIONS,
+      to: "person",
+    });
+    const before = await unit.tasks.get(task.id);
+    expect(before.status).toBe("in_review");
+    expect(before.holder).toBeTruthy();
+    const error = await rejection(
+      flow.move(task.id, "blocked", { by: "person" })
+    );
+    expect(String(error?.message ?? error)).toContain("It waits for an answer");
+    const stored = await unit.tasks.get(task.id);
+    expect(stored.status).toBe("in_review");
+    expect(stored.waiting?.messageId).toBe(asked.asked);
+    expect(stored.holder).toBe(before.holder);
+  });
+
+  it("assigning a task with an open question is refused and keeps its mark", async () => {
+    const task = await createWorkerTask({ title: "Assign while asking", team: true });
+    const asked = await flow.ask(task.sessionId!, {
+      question: "Which mode?",
+      options: OPTIONS,
+      to: "person",
+    });
+    const before = await unit.tasks.get(task.id);
+    const cancelsBefore = runs.calls.filter((call) => call.kind === "cancel").length;
+    const error = await rejection(
+      flow.assign(task.id, { kind: "agent", agentProfileId: workerTwo.id }, { by: "person" })
+    );
+    expect(String(error?.message ?? error)).toContain("It waits for an answer");
+    const stored = await unit.tasks.get(task.id);
+    expect(stored.status).toBe("in_review");
+    expect(stored.waiting?.messageId).toBe(asked.asked);
+    expect(stored.holder).toBe(before.holder);
+    expect(runs.calls.filter((call) => call.kind === "cancel").length).toBe(cancelsBefore);
+  });
+
   it("an agent stopped with an open question: the question is still counted, the answer of the person releases it and is read first, and the one of an agent is held", async () => {
     const released = await createWorkerTask({
       title: "Stopped then released",

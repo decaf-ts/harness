@@ -3228,6 +3228,7 @@ export class TaskFlowService extends Service {
         "The lead works on this task: write to it in its conversation"
       );
     }
+    await this.assertNoOpenQuestion(taskId, ...args);
     const approveOnce = this.memoizedApproval(order);
     if (target?.kind === "agent") {
       const runtime = await this.deps.profiles.runtimeForRun(
@@ -3377,10 +3378,10 @@ export class TaskFlowService extends Service {
   }
 
   /**
-   * Tells one released agent in one turn: the text of the person first
-   * (or that the person asks it to go on), then what waited in the order said.
-   * Every text that waited is cut to its last 10,000 characters when the whole
-   * passes 200,000.
+   * Tells one released agent in one turn: the first line (the answer, or the
+   * person's release text), then what waited in the order said. Every text
+   * that waited is cut to its last 10,000 characters when the whole passes
+   * 200,000.
    */
   private async releaseText(
     first: string,
@@ -6793,8 +6794,10 @@ export class TaskFlowService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<TaskView> {
     const task = await this.deps.tasks.get(taskId, ...args);
-    if (status === "in_progress") {
+    if (status !== "cancelled") {
       await this.assertNoOpenQuestion(taskId, ...args);
+    }
+    if (status === "in_progress") {
       if (task.status === "in_review" && task.holder) {
         if (await this.stopReviewHolder(task, undefined, ...args)) {
           await this.deps.tasks.release(taskId, task.holder, ...args);
