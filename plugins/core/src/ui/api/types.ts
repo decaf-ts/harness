@@ -170,6 +170,45 @@ export interface TaskMessageView {
 }
 
 /**
+ * @description Where the checks that run come from
+ * @typedef {('file'|'stored'|'none')} ChecksSource
+ * @category Harness UI
+ */
+export type ChecksSource = 'file' | 'stored' | 'none';
+
+/**
+ * @description One command that proves the work of a task.
+ * @interface WorkspaceCheck
+ * @category Harness UI
+ */
+export interface WorkspaceCheck {
+  name: string;
+  run: string;
+  minutes: number;
+}
+
+/**
+ * @description What runs in the folder of a workspace, and the checks file state
+ * @interface ChecksView
+ * @category Harness UI
+ */
+export interface ChecksView {
+  workspaceId: string;
+  source: ChecksSource;
+  setup?: string;
+  setupMinutes: number;
+  checks: WorkspaceCheck[];
+  /** The file exists and was not approved, or changed since. */
+  file?: {
+    hash: string;
+    approved: boolean;
+    error?: string;
+    setup?: string;
+    checks: WorkspaceCheck[];
+  };
+}
+
+/**
  * @description A task as rendered by the board, backlog and detail views.
  * @summary Combines the editable fields with the sync metadata of its
  * {@link TaskSource} and the audit timestamps.

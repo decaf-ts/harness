@@ -183,6 +183,46 @@ export class TaskController {
   }
 
   /**
+   * @description Read the checks of the folder of a task.
+   * @throws {TaskNotFoundError} (404) when the task is unknown.
+   */
+  @Get(":id/checks")
+  checksView(
+    @Param("id") id: string,
+    @Headers() headers?: ApprovalAccessHeaders
+  ) {
+    assertTasksComputerOnly(headers);
+    return flow().taskChecks(id, this.context);
+  }
+
+  /**
+   * @description Approve the checks file of a task by its hash and run the checks again.
+   * @throws {TaskTransitionError} (409) when the hash is not the one of the folder of the task.
+   */
+  @Post(":id/checks/approve")
+  async approveChecks(
+    @Param("id") id: string,
+    @Body() body: { hash?: unknown },
+    @Headers() headers?: ApprovalAccessHeaders
+  ) {
+    assertTasksComputerOnly(headers);
+    await personCheck(headers)();
+    const hash =
+      typeof body?.hash === "string" && body.hash.trim().length
+        ? body.hash.trim()
+        : "";
+    if (!hash) throw new TaskError("hash is required");
+    await flow().approveChecks(id, hash, this.context);
+    return withApprovalWaiting(
+      await flow().retry(
+        id,
+        { by: "person", approve: personCheck(headers) },
+        this.context
+      )
+    );
+  }
+
+  /**
    * @description Add one message of the person to the thread of a task.
    * @throws {TaskError} (400) when the text is missing, empty or over 20000 characters.
    */

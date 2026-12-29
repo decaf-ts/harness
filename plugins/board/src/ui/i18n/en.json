@@ -69,6 +69,15 @@
       },
       "cancel": {
         "question": "Cancel this task? Its agent stops, and the open tasks below it are cancelled too."
+      },
+      "checks": {
+        "review": "See the checks",
+        "title": "Checks of the repository",
+        "about": "These commands come from the file .harness/checks.json. They run in the folder of each task.",
+        "approve": "Approve and run",
+        "setup": "Before the work ({n} min at most)",
+        "check": "{name} ({n} min at most)",
+        "failed": "The checks could not be read: {reason}"
       }
     }
   }

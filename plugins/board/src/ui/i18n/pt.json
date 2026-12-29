@@ -69,6 +69,15 @@
       },
       "cancel": {
         "question": "Cancelar esta tarefa? O agente para, e as tarefas abertas abaixo dela também são canceladas."
+      },
+      "checks": {
+        "review": "Ver as verificações",
+        "title": "Verificações do repositório",
+        "about": "Estes comandos vêm do arquivo .harness/checks.json. Eles rodam na pasta de cada tarefa.",
+        "approve": "Aprovar e rodar",
+        "setup": "Antes do trabalho (até {n} min)",
+        "check": "{name} (até {n} min)",
+        "failed": "Não foi possível ler as verificações: {reason}"
       }
     }
   }

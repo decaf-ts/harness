@@ -280,6 +280,18 @@
               @if (task.waiting?.why) {
                 <p [class]="theme.drawerText">{{ task.waiting?.why }}</p>
               }
+              @if (task.waiting?.on === 'checks' && task.waiting?.who === 'person') {
+                <ngx-decaf-button
+                  type="button"
+                  fill="outline"
+                  size="small"
+                  [className]="theme.waiting"
+                  data-testid="board-approve-checks"
+                  (clickEvent)="openChecks(task)"
+                >
+                  {{ 'harness.board.checks.review' | translate }}
+                </ngx-decaf-button>
+              }
             </div>
           }
           <p [class]="theme.drawerMeta">
@@ -563,4 +575,96 @@
     [agents]="agentProfiles()"
     (createdEvent)="onCreated()"
   ></ngx-decaf-harness-board-new-task>
+
+  <ngx-decaf-harness-modal
+    [(open)]="checksOpen"
+    [title]="'harness.board.checks.title' | translate"
+    size="default"
+    (closeEvent)="closeChecks()"
+    data-testid="board-checks-modal"
+  >
+    <div [class]="theme.checksBody" data-testid="board-checks-window">
+      @if (checksError()) {
+        <ngx-decaf-alert
+          color="danger"
+          [closable]="false"
+          [animated]="false"
+          [translatable]="false"
+          [message]="checksError()!"
+          data-testid="board-checks-alert"
+        >
+          <ngx-decaf-button
+            type="button"
+            fill="outline"
+            size="small"
+            data-testid="board-checks-retry"
+            (clickEvent)="loadChecks()"
+          >
+            {{ "settings.retry" | translate }}
+          </ngx-decaf-button>
+        </ngx-decaf-alert>
+      }
+      @if (checksLoading()) {
+        <ngx-decaf-spinner name="crescent" color="primary"></ngx-decaf-spinner>
+      } @else if (checksView()) {
+        @if (checksFile()?.error; as reason) {
+          <ngx-decaf-alert
+            color="danger"
+            [closable]="false"
+            [animated]="false"
+            [translatable]="false"
+            [message]="'harness.board.checks.failed' | translate: { reason }"
+            data-testid="board-checks-file-error"
+          ></ngx-decaf-alert>
+        }
+        <p [class]="theme.drawerText" data-testid="board-checks-about">
+          {{ "harness.board.checks.about" | translate }}
+        </p>
+        @if (checksSetup(); as setup) {
+          <span [class]="theme.fieldLabel">
+            {{ "harness.board.checks.setup" | translate: { n: checksSetupMinutes() } }}
+          </span>
+          <ngx-decaf-harness-chat-code-block
+            [code]="setup"
+            language="bash"
+            [wrapToggle]="true"
+            data-testid="board-checks-setup"
+          ></ngx-decaf-harness-chat-code-block>
+        }
+        @for (item of checksList(); track item.name) {
+          <span [class]="theme.fieldLabel">
+            {{ "harness.board.checks.check" | translate: { name: item.name, n: item.minutes } }}
+          </span>
+          <ngx-decaf-harness-chat-code-block
+            [code]="item.run"
+            language="bash"
+            [wrapToggle]="true"
+            [attr.data-testid]="'board-checks-item-' + item.name"
+          ></ngx-decaf-harness-chat-code-block>
+        }
+      }
+    </div>
+    <div dcfModalFooter>
+      <ngx-decaf-button
+        type="button"
+        fill="outline"
+        data-testid="board-checks-cancel"
+        (clickEvent)="closeChecks()"
+      >
+        {{ "harness.common.cancel" | translate }}
+      </ngx-decaf-button>
+      @if (!checksOnlyCancel()) {
+        <ngx-decaf-button
+          type="button"
+          color="primary"
+          [disabled]="checksApproving()"
+          [attr.aria-busy]="checksApproving() ? 'true' : null"
+          data-testid="board-checks-approve"
+          (clickEvent)="approveChecks()"
+        >
+          {{ "harness.board.checks.approve" | translate }}
+        </ngx-decaf-button>
+      }
+    </div>
+  </ngx-decaf-harness-modal>
 </section>

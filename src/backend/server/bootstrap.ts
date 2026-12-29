@@ -55,6 +55,8 @@ import "../core/task/TaskService";
 import type { TaskService } from "../core/task/TaskService";
 import "../core/task/TaskFlowService";
 import type { TaskFlowService } from "../core/task/TaskFlowService";
+import "../core/task/checks/TaskChecksService";
+import type { TaskChecksService } from "../core/task/checks/TaskChecksService";
 import type { AgentProfileService } from "../core/studio/AgentProfileService";
 import type { AgentHierarchyService } from "../core/hierarchy/AgentHierarchyService";
 import "../core/workflow/WorkflowService";
@@ -2584,6 +2586,7 @@ export async function bootstrapHarnessServer(
     permissions: Service.get<PermissionPresetService>("harness-permissions"),
     agents: Service.get<AgentLoopService>("harness-agents"),
     bus: Service.get<EventBus>("harness-event-bus"),
+    checks: Service.get<TaskChecksService>("harness-task-checks"),
   });
   const stopTeamSkills = taskProfiles.useTeamSkills((sessionId, ...args) =>
     taskFlow.skillsOf(sessionId, ...args)

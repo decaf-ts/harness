@@ -24,7 +24,13 @@ select are `ngx-decaf-select` controls; the drawer pickers are labelled by linke
 `ngx-decaf-label` elements with uid-derived ids, and the scope and filter selects carry their
 accessible name in `[placeholder]` (the select's fallback for its combobox `aria-label`, since it
 declares no `ariaLabel` input). The action and failure alerts are `ngx-decaf-alert` regions with
-their own live roles.
+their own live roles. When the drawer shows a task waiting on its checks file
+(`waiting.on = "checks"`, `waiting.who = "person"`) it draws
+`board-approve-checks`; that button opens the checks window
+(`ngx-decaf-harness-modal` with `ngx-decaf-harness-chat-code-block` rows) that
+shows the setup and the checks of `.harness/checks.json` before approving them.
+A waiting badge whose `waiting.who` is `person` says `harness.board.waiting.person`
+whatever `waiting.on` is.
 
 ## Consumer API
 
@@ -54,6 +60,12 @@ and observes the `Board` item `all`.
 | `sourceFilter` | `""` | Signal; source filter of the bar, browser only: `""` all, else a source id; never sent to the server. |
 | `knownProjectId` | `null` | Signal; while the scope is `workspace` or `conversation`, the project of the first task shown that has one (`null` when none does), reset to `null` when `workspaceId` changes. |
 | `creating` | `false` | Signal; whether the new-task window (`ngx-decaf-harness-board-new-task`) is open. |
+| `checksOpen` | `false` | Signal; whether the checks window is open. |
+| `checksTaskId` | `null` | Signal; task whose checks are in the window. |
+| `checksLoading` | `false` | Signal; the checks of the task are being read (spinner in place of the commands). |
+| `checksApproving` | `false` | Signal; the approval of the checks is in flight (approve button disabled). |
+| `checksError` | `null` | Signal; failure of the last checks read or approval (alert over the commands, with Retry). |
+| `checksView` | `null` | Signal; the `ChecksView` of the folder of the task. |
 | `loading` | `false` | Signal; board request in flight. |
 | `error` | `null` | Signal; board load failure (renders the error state with retry). |
 | `actionError` | `null` | Signal; intake/new-task/transition/move failure (renders the action alert). |
@@ -82,6 +94,11 @@ and observes the `Board` item `all`.
 | `selectedTask` | Computed | Task behind `selectedId`, or `null`. |
 | `nextActions` | Computed | Drawer actions of the selected status: move to `todo`/`in_review`, `retry` on `blocked`, `approve` on `in_review`. |
 | `canCancel` | Computed | Whether Cancel is offered (every status but `done` and `cancelled`). |
+| `checksFile` | Computed | The checks file state of the view (`null` when there is none). |
+| `checksSetup` | Computed | Setup command of the window: the file's, else the stored one. |
+| `checksSetupMinutes` | Computed | Minutes of the setup shown in the window (default 30). |
+| `checksList` | Computed | Checks of the window: the file's, else the stored ones. |
+| `checksOnlyCancel` | Computed | Whether the window can only be cancelled (no file to approve or a wrong file with `file.error`). |
 | `agentSelectOptions` | Computed | Drawer agent select options: `chooseAgent` placeholder plus each agent profile. |
 | `scopeOptions` | Computed | Scope select options: `conversation` when `sessionId` is set, `workspace` always and `project` when `knownProjectId` is known, by their `harness.board.scope.*` keys. |
 | `scopeVisible` | Computed | Whether the scope select is offered (two options or more). |
@@ -100,13 +117,14 @@ Public methods: `columnTitle`, `columnTitleFor`, `shortId`, `initials`, `priorit
 `onAgentFilterPick`, `onSourceFilterPick`, `clearFilters`, `onCreated`, `reload`, `load`,
 `routeLabel`, `routeKind`, `fieldId`, `valueOf`, `onAgentPick`, `onWorkflowPick`,
 `routeWithAgent`, `routeWithWorkflow`, `chatAboutTask`, `openSession`, `clearRoute`, `newTask`,
-`intake`, `transition`, `runAction`, `askCancel`, `onMoved`, `onMoveRejected`.
+`intake`, `transition`, `runAction`, `askCancel`, `onMoved`, `onMoveRejected`, `openChecks`,
+`loadChecks`, `closeChecks`, `approveChecks`.
 
 ## Data flow
 
 All reads and writes go through `HarnessUiApi`: `board(projectId, workspaceId, sessionId)` (the scope picks
 which one is sent), `aiCostRows()`, `agents()`, `workflows(projectId)` for the reads, and
-`createTask`, `transitionTask`, `startTask`, `approveTask`, `retryTask`, `cancelTask`, `routeTask`, `unrouteTask`, `boardIntake` for the writes. Moving a task to `in_progress` (by drag or
+`createTask`, `transitionTask`, `startTask`, `approveTask`, `retryTask`, `cancelTask`, `routeTask`, `unrouteTask`, `boardIntake` for the writes, and `taskChecks(id)` / `approveTaskChecks(id, hash)` for the checks window. The checks window opens from the drawer button when a task waits on its checks file for the person; it shows the setup and each check from the file before approving (a wrong file shows `file.error` and only Cancel), reads the file once at opening, asks the shared approval question on `401`, and on `409` reads the file again keeping the reason in the alert. Moving a task to `in_progress` (by drag or
 button) asks `startTask` with the same approval question as `submitRoute`; `in_review` asks
 `approveTask`, `blocked` asks `retryTask` with the same approval question as a start, and Cancel asks `confirmBoardCancel`
 (`presentModalConfirm`) before `cancelTask`. Every write guards on `busy()`/`routeBusy()`, sets

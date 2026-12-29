@@ -35,6 +35,7 @@ import {
   DcfLabelComponent,
   DcfProgressComponent,
   DcfSelectComponent,
+  DcfSpinnerComponent,
   DcfTranslatePipe,
   Dynamic,
   NgxMediaService,
@@ -51,16 +52,18 @@ import {
 import { DcfHarnessApprovalService, HarnessUiApi } from "@decaf-ts/harness-core/ui/common";
 import {
   DcfHarnessApprovalQuestionComponent,
+  DcfHarnessChatCodeBlockComponent,
   DcfHarnessSettingsCardComponent,
   DcfHarnessSettingsEmptyComponent,
 } from "@decaf-ts/harness-core/ui";
 import {
+  DcfHarnessModalComponent,
   HARNESS_PAGE_UPDATES,
   harnessErrorMessage,
   summarizeCostRows,
 } from "@decaf-ts/harness-core/ui/common";
 import type { HarnessCostRow, HarnessCostTotals } from "@decaf-ts/harness-core/ui/common";
-import type { BoardSourceDescriptor, BoardView, HarnessApprovalHeaders, TaskPriority, TaskRouteView, TaskStatus, TaskView, WorkflowView } from "@decaf-ts/harness-core/ui/common";
+import type { BoardSourceDescriptor, BoardView, ChecksView, HarnessApprovalHeaders, TaskPriority, TaskRouteView, TaskStatus, TaskView, WorkflowView, WorkspaceCheck } from "@decaf-ts/harness-core/ui/common";
 import { BOARD_UPDATES } from "@decaf-ts/harness/shared";
 import type { AgentProfileView } from "@decaf-ts/harness/shared";
 import { DcfHarnessBoardNewTaskComponent } from "../new-task/new-task.component";
@@ -164,6 +167,8 @@ const NEXT_ACTIONS: Partial<Record<TaskStatus, TransitionAction[]>> = {
     DcfButtonComponent,
     DcfHarnessApprovalQuestionComponent,
     DcfHarnessBoardNewTaskComponent,
+    DcfHarnessChatCodeBlockComponent,
+    DcfHarnessModalComponent,
     DcfHarnessSettingsCardComponent,
     DcfHarnessSettingsEmptyComponent,
     DcfKanbanBoardComponent,
@@ -171,6 +176,7 @@ const NEXT_ACTIONS: Partial<Record<TaskStatus, TransitionAction[]>> = {
     DcfLabelComponent,
     DcfProgressComponent,
     DcfSelectComponent,
+    DcfSpinnerComponent,
     DcfTranslatePipe,
   ],
   templateUrl: "./harness-board-page.component.html",
@@ -223,6 +229,18 @@ export class HarnessBoardPage implements IDecafComponent {
   readonly knownProjectId = signal<string | null>(null);
   /** Whether the new-task window is open. */
   readonly creating = signal(false);
+  /** Whether the checks window is open. */
+  readonly checksOpen = signal(false);
+  /** Task whose checks are in the window. */
+  readonly checksTaskId = signal<string | null>(null);
+  /** Whether the checks of the task are being read. */
+  readonly checksLoading = signal(false);
+  /** Whether the approval of the checks is in flight. */
+  readonly checksApproving = signal(false);
+  /** Failure of the last check read or approval. */
+  readonly checksError = signal<string | null>(null);
+  /** Checks of the folder of the task shown in the window. */
+  readonly checksView = signal<ChecksView | null>(null);
   /** Agent filter of the bar: `""` all, `none` the cards without an agent, else a profile id. */
   readonly agentFilter = signal("");
   /** Source filter of the bar: `""` all, else a source id. */
@@ -358,6 +376,38 @@ export class HarnessBoardPage implements IDecafComponent {
     const task = this.selectedTask();
     return Boolean(task && task.status !== "done" && task.status !== "cancelled");
   });
+  /** Checks file of the folder shown in the checks window, when there is one. */
+  readonly checksFile = computed(() => this.checksView()?.file ?? null);
+
+  /** Setup command of the checks window: the file's, else the stored one. */
+  readonly checksSetup = computed<string | null>(() => {
+    const view = this.checksView();
+    if (!view) return null;
+    const file = view.file;
+    if (view.source === "file" && file) return file.setup ?? null;
+    return view.setup ?? null;
+  });
+
+  /** Minutes of the setup shown in the checks window. */
+  readonly checksSetupMinutes = computed<number>(
+    () => this.checksView()?.setupMinutes ?? 30
+  );
+
+  /** Checks of the window: the file's, else the stored ones. */
+  readonly checksList = computed<readonly WorkspaceCheck[]>(() => {
+    const view = this.checksView();
+    if (!view) return [];
+    const file = view.file;
+    if (view.source === "file" && file) return file.checks ?? [];
+    return view.checks ?? [];
+  });
+
+  /** Whether the checks window can only be cancelled (no file to approve, or a wrong one). */
+  readonly checksOnlyCancel = computed(() => {
+    const file = this.checksFile();
+    return !file || Boolean(file.error);
+  });
+
 
   /** Options of the drawer agent select: the placeholder entry plus one per agent profile. */
   readonly agentSelectOptions = computed<{ value: string; text: string }[]>(
@@ -825,7 +875,10 @@ export class HarnessBoardPage implements IDecafComponent {
    */
   waitingKey(task: TaskView): string | null {
     if (task.approvalWaiting) return "approval";
-    return task.waiting?.on ?? null;
+    const waiting = task.waiting;
+    if (!waiting) return null;
+    if (waiting.who === "person") return "person";
+    return waiting.on;
   }
 
   /**
@@ -1123,6 +1176,91 @@ export class HarnessBoardPage implements IDecafComponent {
           this.routeError.set(harnessErrorMessage(error));
         },
       });
+  }
+
+  /**
+   * @description Open the checks window of a task and read its checks.
+   * @param {TaskView} task - the task of the card.
+   * @return {void}
+   */
+  openChecks(task: TaskView): void {
+    this.checksTaskId.set(task.id);
+    this.checksView.set(null);
+    this.checksError.set(null);
+    this.checksOpen.set(true);
+    this.loadChecks();
+  }
+
+  /**
+   * @description Read the checks of the folder of the task in the window.
+   * @param {boolean} keepError - keep the alert of the last failure while reading again.
+   * @return {void}
+   */
+  loadChecks(keepError = false): void {
+    const taskId = this.checksTaskId();
+    if (!taskId) return;
+    this.checksLoading.set(true);
+    if (!keepError) this.checksError.set(null);
+    this.api
+      .taskChecks(taskId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (view) => {
+          this.checksView.set(view);
+          this.checksLoading.set(false);
+        },
+        error: (error: unknown) => {
+          this.checksLoading.set(false);
+          this.checksError.set(harnessErrorMessage(error));
+        },
+      });
+  }
+
+  /** Close the checks window. */
+  closeChecks(): void {
+    if (this.checksApproving()) return;
+    this.checksOpen.set(false);
+    this.checksTaskId.set(null);
+    this.checksView.set(null);
+    this.checksError.set(null);
+  }
+
+  /**
+   * @description Approve the checks file of the task and run the checks again.
+   * @summary A `409` reads the file again and keeps the reason in the alert; a
+   * credential configured asks through the shared approval question.
+   * @return {void}
+   */
+  approveChecks(): void {
+    const taskId = this.checksTaskId();
+    const file = this.checksFile();
+    if (!taskId || !file || file.error || this.checksApproving()) return;
+    this.checksApproving.set(true);
+    this.checksError.set(null);
+    const approval = this.approval.headers();
+    const request =
+      approval.pin || approval.token
+        ? this.api.approveTaskChecks(taskId, file.hash, approval)
+        : this.api.approveTaskChecks(taskId, file.hash);
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.checksApproving.set(false);
+        this.checksOpen.set(false);
+        this.checksTaskId.set(null);
+        this.reload();
+      },
+      error: (error: unknown) => {
+        this.checksApproving.set(false);
+        this.checksError.set(harnessErrorMessage(error));
+        const status = (error as { status?: number } | null)?.status;
+        if (status === 409) this.loadChecks(true);
+        void this.approval.request(
+          error,
+          () => firstValueFrom(this.api.approvalAccess()),
+          () => this.approveChecks()
+        );
+      },
+    });
   }
 
   newTask(): void {

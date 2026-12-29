@@ -11,7 +11,7 @@ import { HARNESS_PAGE_UPDATES } from '@decaf-ts/harness-core/ui/common';
 import type { HarnessPageUpdates } from '@decaf-ts/harness-core/ui/common';
 import { BOARD_UPDATES } from '@decaf-ts/harness/shared';
 import { HarnessBoardPage } from './harness-board-page.component';
-import type { BoardView, TaskView } from '@decaf-ts/harness-core/ui/common';
+import type { BoardView, ChecksView, TaskView } from '@decaf-ts/harness-core/ui/common';
 import type { HarnessCostRow } from '@decaf-ts/harness-core/ui/common';
 import { agentProfileView, boardColumn, boardView, taskRouteView, taskView, workflowView } from '@harness/testing/harness-fixtures';
 import {
@@ -1792,5 +1792,139 @@ describe('HarnessBoardPage', () => {
     mounted.componentRef.setInput('enableDarkMode', false);
     mounted.detectChanges();
     expect(host.classList.contains(AngularEngineKeys.DARK_PALETTE_CLASS)).toBe(false);
+  });
+
+  it('shows the commands before approving them', () => {
+    const task = taskView({
+      id: 't-checks',
+      title: 'Checks task',
+      status: 'in_review',
+      waiting: {
+        on: 'checks',
+        who: 'person',
+        why: 'The checks of the repository changed. Look at them and approve.',
+      },
+    });
+    const view: ChecksView = {
+      workspaceId: 'w1',
+      source: 'file',
+      setupMinutes: 30,
+      checks: [],
+      file: {
+        hash: 'abc123',
+        approved: false,
+        setup: 'npm ci',
+        checks: [{ name: 'types', run: 'npx tsc --noEmit', minutes: 10 }],
+      },
+    };
+    api.board.mockReturnValue(of(boardView([boardColumn('in_review', ['in_review'], [task])])));
+    api.taskChecks.mockReturnValue(of(view));
+    api.approveTaskChecks.mockReturnValue(
+      of(taskView({ id: task.id, title: task.title, status: 'in_progress' }))
+    );
+    const fixture = mount();
+    const root = harnessRoot(fixture);
+    fixture.componentInstance.selectedId.set(task.id);
+    fixture.detectChanges();
+    const open = drawerButton(root, 'board-approve-checks');
+    expect(open).not.toBeNull();
+    open!.click();
+    fixture.detectChanges();
+    expect(api.taskChecks).toHaveBeenCalledWith(task.id);
+    expect(normalizeText(root.querySelector('[data-testid="board-checks-about"]')?.textContent)).toContain(
+      'harness.board.checks.about'
+    );
+    const window = normalizeText(root.querySelector('[data-testid="board-checks-window"]')?.textContent);
+    expect(window).toContain('harness.board.checks.setup n=30');
+    expect(window).toContain('npm ci');
+    expect(window).toContain('harness.board.checks.check n=10 name=types');
+    expect(window).toContain('npx tsc --noEmit');
+    expect(root.querySelector('[data-testid="board-checks-setup"]')?.tagName).toBe(
+      'NGX-DECAF-HARNESS-CHAT-CODE-BLOCK'
+    );
+    const approve = root.querySelector('[data-testid="board-checks-approve"] button') as HTMLButtonElement | null;
+    expect(approve).not.toBeNull();
+    const boardCalls = api.board.mock.calls.length;
+    approve!.click();
+    fixture.detectChanges();
+    expect(api.approveTaskChecks).toHaveBeenCalledWith(task.id, 'abc123');
+    expect(fixture.componentInstance.checksOpen()).toBe(false);
+    expect(api.board.mock.calls.length).toBeGreaterThan(boardCalls);
+  });
+
+  it('the window of the checks has the parts of its map in order', () => {
+    const task = taskView({
+      id: 't-order',
+      title: 'Order task',
+      status: 'in_review',
+      waiting: { on: 'checks', who: 'person', why: 'Changed' },
+    });
+    const view: ChecksView = {
+      workspaceId: 'w1',
+      source: 'file',
+      setupMinutes: 30,
+      checks: [],
+      file: {
+        hash: 'hash-one',
+        approved: false,
+        setup: 'npm ci',
+        checks: [{ name: 'types', run: 'npx tsc --noEmit', minutes: 10 }],
+      },
+    };
+    api.board.mockReturnValue(of(boardView([boardColumn('in_review', ['in_review'], [task])])));
+    api.taskChecks.mockReturnValue(of(view));
+    const fixture = mount();
+    const root = harnessRoot(fixture);
+    const parts = (wanted: string[]) =>
+      Array.from(root.querySelectorAll<HTMLElement>('[data-testid]'))
+        .map((element) => element.getAttribute('data-testid') ?? '')
+        .filter((id) => wanted.includes(id) || (wanted.includes('board-checks-item-') && id.startsWith('board-checks-item-')));
+    const map = [
+      'board-checks-about',
+      'board-checks-setup',
+      'board-checks-item-',
+      'board-checks-cancel',
+      'board-checks-approve',
+    ];
+    fixture.componentInstance.openChecks(task);
+    fixture.detectChanges();
+    expect(parts(map)).toEqual([
+      'board-checks-about',
+      'board-checks-setup',
+      'board-checks-item-types',
+      'board-checks-cancel',
+      'board-checks-approve',
+    ]);
+    expect(root.querySelector('[data-testid="board-checks-about"]')?.tagName).toBe('P');
+    expect(root.querySelector('[data-testid="board-checks-setup"]')?.tagName).toBe(
+      'NGX-DECAF-HARNESS-CHAT-CODE-BLOCK'
+    );
+    expect(root.querySelector('[data-testid="board-checks-item-types"]')?.tagName).toBe(
+      'NGX-DECAF-HARNESS-CHAT-CODE-BLOCK'
+    );
+    expect(root.querySelector('[data-testid="board-checks-cancel"]')?.tagName).toBe('NGX-DECAF-BUTTON');
+    expect(root.querySelector('[data-testid="board-checks-approve"]')?.tagName).toBe('NGX-DECAF-BUTTON');
+    expect(root.querySelector('[data-testid="board-checks-cancel"]')?.closest('[data-testid="modal-footer"]')).not.toBeNull();
+
+    const wrong: ChecksView = {
+      workspaceId: 'w1',
+      source: 'file',
+      setupMinutes: 30,
+      checks: [],
+      file: { hash: '', approved: false, error: 'The file is a link', checks: [] },
+    };
+    api.taskChecks.mockReturnValue(of(wrong));
+    fixture.componentInstance.loadChecks();
+    fixture.detectChanges();
+    expect(parts(['board-checks-file-error', 'board-checks-about', 'board-checks-cancel', 'board-checks-approve'])).toEqual([
+      'board-checks-file-error',
+      'board-checks-about',
+      'board-checks-cancel',
+    ]);
+    const alert = root.querySelector('[data-testid="board-checks-file-error"]');
+    expect(normalizeText(alert?.textContent)).toContain('harness.board.checks.failed');
+    expect(normalizeText(alert?.textContent)).toContain('reason=The file is a link');
+    expect(root.querySelector('[data-testid="board-checks-approve"]')).toBeNull();
+    expect(root.querySelector('[data-testid="board-checks-cancel"]')).not.toBeNull();
   });
 });

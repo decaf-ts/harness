@@ -39,6 +39,7 @@ import type {
   SessionRenameValue,
   SessionSummary,
   TaskGraphEdge,
+  ChecksView,
   TaskGraphView,
   TaskMessageView,
   TaskRouteCurrentView,
@@ -380,6 +381,34 @@ export class HarnessUiApi {
 
   taskDependencies(id: string): Observable<TaskView[]> {
     return this.http.get<TaskView[]>(this.url(`/tasks/${encodeURIComponent(id)}/dependencies`));
+  }
+
+  /**
+   * @description Read the checks of the folder of a task.
+   * @param {string} id - the task id.
+   * @return {Observable<ChecksView>} what runs in its folder and its file state.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  taskChecks(id: string): Observable<ChecksView> {
+    return this.http.get<ChecksView>(this.url(`/tasks/${encodeURIComponent(id)}/checks`));
+  }
+
+  /**
+   * @description Approve the checks file of a task by its hash and run the checks again.
+   * @param {string} id - the task id.
+   * @param {string} hash - SHA-256 of the approved file.
+   * @param {HarnessApprovalHeaders} [approval] - human approval headers.
+   * @return {Observable<TaskView>} the task after the retry.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  approveTaskChecks(id: string, hash: string, approval?: HarnessApprovalHeaders): Observable<TaskView> {
+    return this.http.post<TaskView>(
+      this.url(`/tasks/${encodeURIComponent(id)}/checks/approve`),
+      { hash },
+      this.approvalOptions(approval)
+    );
   }
 
   /**

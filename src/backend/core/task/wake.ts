@@ -202,6 +202,8 @@ export function waitingRows(
   for (let index = 0; index < thread.length; index += 1) {
     const row = thread[index];
     if (!TOLD_KINDS.has(row.kind)) continue;
+    // A passed check is evidence, never a message that waits for the agent.
+    if (row.kind === "check" && row.facts?.result === "pass") continue;
     const afterLast = index > lastTold;
     const held = heldSince.has(row.id) && !stored.has(`task-message-${row.id}`);
     if (afterLast || held) waiting.push(row);

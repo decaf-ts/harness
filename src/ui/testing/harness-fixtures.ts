@@ -23,6 +23,7 @@ import type {
   BoardIntakeResult,
   BoardSourceDescriptor,
   BoardView,
+  ChecksView,
   CredentialBindingView,
   CycleReport,
   EffectiveCredentialBinding,
@@ -79,6 +80,8 @@ export type HarnessApiMethod =
   | 'cancelTask'
   | 'retryTask'
   | 'approveTask'
+  | 'taskChecks'
+  | 'approveTaskChecks'
   | 'taskRoute'
   | 'routeTask'
   | 'approvalAccess'
@@ -1015,6 +1018,17 @@ export function createHarnessApi<S = HarnessApiStub>(
     cancelTask: spy(() => of(taskView({ id: 'cancelled', title: 'Cancelled', status: 'cancelled' }))),
     retryTask: spy(() => of(taskView({ id: 'retried', title: 'Retried', status: 'in_progress' }))),
     approveTask: spy(() => of(taskView({ id: 'approved', title: 'Approved', status: 'done' }))),
+    taskChecks: spy(() =>
+      of({
+        workspaceId: '',
+        source: 'none',
+        setupMinutes: 30,
+        checks: [],
+      } satisfies ChecksView)
+    ),
+    approveTaskChecks: spy(() =>
+      of(taskView({ id: 'checks-approved', title: 'Checks approved', status: 'in_progress' }))
+    ),
     taskRoute: spy(() =>
       of({
         task: taskView({ id: 'task-1', title: 'Task', status: 'todo' }),

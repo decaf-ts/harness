@@ -29,6 +29,13 @@ import type { AgentProfileService } from "../studio/AgentProfileService";
 import { WORKSPACE_SESSION_DELETED_CHANNEL } from "../workspace/WorkspaceRegistry";
 import type { WorkspaceRegistry } from "../workspace/WorkspaceRegistry";
 import type { TaskChange, TaskDelivery } from "./delivery";
+import type {
+  CheckResult,
+  ChecksView,
+  TaskChecksService,
+} from "./checks/TaskChecksService";
+import { scrubSensitivePatterns } from "../llm/redaction";
+import type { ToolExecutionContext } from "../tools/Tool";
 import { TaskCycleError, TaskError, TaskTransitionError } from "./errors";
 import { descendantsOf, findCycle } from "./graph";
 import type { TaskPlanInput, TaskService } from "./TaskService";
@@ -130,6 +137,8 @@ export interface TaskFlowDependencies {
   agents?: Pick<AgentLoopService, "runTurn">;
   /** The event bus, for the listeners of the wake, when wired. */
   bus?: EventBus;
+  /** The checks of a workspace: setup before the work, verification after it, when wired. */
+  checks?: Pick<TaskChecksService, "resolve" | "setup" | "run" | "approveFile">;
 }
 
 /**
@@ -274,6 +283,8 @@ export class TaskFlowService extends Service {
   /** Serial queue of the folder of each workspace, for tasks that run in it. */
   private readonly folderQueues = new Map<string, Promise<void>>();
   private delivery?: TaskDelivery;
+  /** Abort controllers of the setup and checks running for each task. */
+  private readonly checkAborts = new Map<string, AbortController>();
   private choosing: Promise<void> = Promise.resolve();
   private readonly missingAsked = new Set<string>();
   private readonly cancelledByFlow = new Set<string>();
@@ -318,6 +329,128 @@ export class TaskFlowService extends Service {
     return () => {
       if (this.delivery === delivery) this.delivery = undefined;
     };
+  }
+
+  /**
+   * @description What the checks of the folder of a task are now
+   * @summary Resolves the checks of the folder the task runs in (its own,
+   * else the folder of its workspace) with the hashes approved for its request;
+   * an unknown task is `404`.
+   * @param {string} taskId - the task.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<ChecksView>} what runs and from where.
+   * @category Tasks
+   */
+  async taskChecks(
+    taskId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<ChecksView> {
+    await this.logCtx(args, "taskChecks", true);
+    const task = await this.deps.tasks.get(taskId, ...args);
+    const workspaceId = task.workspaceId ?? "";
+    const folder = await this.checksFolder(task, ...args);
+    const checks = this.deps.checks;
+    if (!checks || !folder) {
+      return { workspaceId, source: "none", setupMinutes: 30, checks: [] };
+    }
+    return checks.resolve(
+      workspaceId,
+      folder,
+      await this.approvedChecksHashes(task, ...args),
+      ...args
+    );
+  }
+
+  /**
+   * @description Approve the checks file of a task by its hash
+   * @summary The hash must be the SHA-256 of the file in the folder of the
+   * task, else `409`; a wrong file cannot be approved. When the file of the
+   * workspace folder has the same hash it is stored on the workspace row;
+   * otherwise the approval is kept in the thread of the main task
+   * (`status` row, `facts: { checksHash }`) for the tasks of that request only.
+   * @param {string} taskId - the task.
+   * @param {string} hash - SHA-256 of the approved content.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<void>} resolves once the approval is stored.
+   * @throws {TaskTransitionError} (409) when the hash is not the one of the folder of the task.
+   * @category Tasks
+   */
+  async approveChecks(
+    taskId: string,
+    hash: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    await this.logCtx(args, "approveChecks", true);
+    const id = String(taskId ?? "");
+    await this.enqueueTask(id, async () => {
+      const task = await this.deps.tasks.get(id, ...args);
+      const checks = this.deps.checks;
+      if (!checks) {
+        throw new TaskTransitionError("The checks are not available");
+      }
+      const folder = await this.checksFolder(task, ...args);
+      if (!folder) {
+        throw new TaskTransitionError("The task has no folder to check");
+      }
+      const view = await checks.resolve(
+        task.workspaceId ?? "",
+        folder,
+        undefined,
+        ...args
+      );
+      if (!view.file || view.file.error) {
+        throw new TaskTransitionError(
+          "The file of the checks cannot be approved"
+        );
+      }
+      if (view.file.hash !== hash) {
+        throw new TaskTransitionError(
+          "The checks of the folder changed. Look at the file again."
+        );
+      }
+      const workspaceId = task.workspaceId ?? "";
+      let stored = false;
+      try {
+        const root = await this.workspaceRoot(workspaceId);
+        const workspaceView = await checks.resolve(
+          workspaceId,
+          root,
+          undefined,
+          ...args
+        );
+        if (
+          workspaceView.file &&
+          !workspaceView.file.error &&
+          workspaceView.file.hash === hash
+        ) {
+          await checks.approveFile(workspaceId, hash, ...args);
+          stored = true;
+        }
+      } catch (error: unknown) {
+        if (error instanceof TaskTransitionError) throw error;
+      }
+      if (stored) return;
+      let main: TaskView = task;
+      const seen = new Set<string>([task.id]);
+      while (main.parentId) {
+        const parent = await this.deps.tasks
+          .get(main.parentId, ...args)
+          .catch(() => undefined);
+        if (!parent || seen.has(parent.id)) break;
+        seen.add(parent.id);
+        main = parent;
+      }
+      await this.deps.tasks.say(
+        {
+          taskId: main.id,
+          kind: "status",
+          author: "person",
+          text: "The checks of this request were approved.",
+          facts: { checksHash: hash },
+        },
+        ...args
+      );
+    });
   }
 
   /**
@@ -480,6 +613,9 @@ export class TaskFlowService extends Service {
     delivered: "now" | "when its turn ends" | "when it starts" | "held";
   }> {
     const task = await this.deps.tasks.get(taskId, ...args);
+    if (task.holder && this.programHolder(task.holder)) {
+      return { row, delivered: "when its turn ends" };
+    }
     const leadMain =
       !task.runId && task.sessionId
         ? await this.isLeadMain(task, ...args)
@@ -1115,7 +1251,12 @@ export class TaskFlowService extends Service {
     this.missingAsked.clear();
     this.cancelledByFlow.clear();
     this.pendingWakes.clear();
+    this.checkAborts.clear();
     const stops: Array<() => void> = [];
+    stops.push(() => {
+      for (const controller of this.checkAborts.values()) controller.abort();
+      this.checkAborts.clear();
+    });
     stops.push(
       deps.runs.onRunEnd((view) => {
         if (!view.taskId) return;
@@ -2218,9 +2359,6 @@ export class TaskFlowService extends Service {
         return await this.lostTeam(taskId, ...args);
       }
     }
-    const originalStatus = task.status;
-    const fallbackStatus: TaskStatus =
-      originalStatus === "in_progress" ? "todo" : originalStatus;
     const force = Boolean(order.force) && !preclaimed;
     const approveOnce = this.memoizedApproval(order);
     let holder = preclaimed;
@@ -2278,15 +2416,6 @@ export class TaskFlowService extends Service {
     }
 
     try {
-      if (preclaimed) this.assertAgent(task);
-      if (!force) {
-        await this.deps.profiles.runtimeForRun(
-          task.agentProfileId!,
-          undefined,
-          ...args
-        );
-        await this.assertNoOpenNeeds(taskId, ...args);
-      }
       let fresh = await this.deps.tasks.get(taskId, ...args);
       if (
         fresh.holder !== holder ||
@@ -2317,7 +2446,75 @@ export class TaskFlowService extends Service {
         ) {
           return fresh;
         }
+        if (this.deps.checks && this.hasOwnFolder(fresh)) {
+          const handed = await this.startSetupPhase(
+            fresh,
+            holder!,
+            order,
+            Boolean(preclaimed),
+            ...args
+          );
+          if (handed) return handed;
+        }
       }
+      return await this.launchAgent(
+        taskId,
+        order,
+        holder!,
+        Boolean(preclaimed),
+        ...args
+      );
+    } catch (error: unknown) {
+      return this.failStart(
+        taskId,
+        order,
+        task.status === "in_progress" ? "todo" : task.status,
+        error,
+        ...args
+      );
+    }
+  }
+
+  /** Starts or continues the run of a task, once its folder and setup are ready. */
+  private async launchAgent(
+    taskId: string,
+    order: TaskOrder & { force?: boolean },
+    holder: string,
+    preclaimed: boolean,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView> {
+    const task = await this.deps.tasks.get(taskId, ...args);
+    const fallbackStatus: TaskStatus =
+      task.status === "in_progress" ? "todo" : task.status;
+    const force = Boolean(order.force) && !preclaimed;
+    const approveOnce = this.memoizedApproval(order);
+    try {
+      if (preclaimed) this.assertAgent(task);
+      if (!force) {
+        await this.deps.profiles.runtimeForRun(
+          task.agentProfileId!,
+          undefined,
+          ...args
+        );
+        await this.assertNoOpenNeeds(taskId, ...args);
+      }
+      const fresh = await this.deps.tasks.get(taskId, ...args);
+      if (
+        fresh.holder !== holder ||
+        fresh.status === "done" ||
+        fresh.status === "cancelled"
+      ) {
+        return fresh;
+      }
+      if (
+        preclaimed &&
+        fresh.status !== "todo" &&
+        fresh.status !== "backlog" &&
+        fresh.waiting?.on !== "folder"
+      ) {
+        return fresh;
+      }
+      this.assertAgent(fresh);
       const prompt = await this.promptOf(fresh, ...args);
       const waitingNow = await this.waitingMessages(fresh, ...args);
       const messageId =
@@ -2476,6 +2673,17 @@ export class TaskFlowService extends Service {
           "You work in the folder of this conversation. Stay on it: do not create, change or name a branch. Do not commit: the program commits what you leave there."
         );
       }
+      if (this.deps.checks) {
+        const runs = await this.runnableChecks(task, ...args);
+        if (runs.length) {
+          lines.push(
+            "",
+            `When you say you are done, the program runs these checks in this folder: ${runs
+              .map((check) => `${check.name}: ${check.run}`)
+              .join("; ")}. Run them before that.`
+          );
+        }
+      }
     }
     const thread = await this.deps.tasks
       .thread(task.id, ...args)
@@ -2622,11 +2830,11 @@ export class TaskFlowService extends Service {
         );
         return;
       }
-      await this.failed(task, "The report has no status line", rules, ...args);
+      await this.failed(task, "The report has no status line", rules, {}, ...args);
       return;
     }
     if (view.status === "error") {
-      await this.failed(task, view.error ?? "The run failed", rules, ...args);
+      await this.failed(task, view.error ?? "The run failed", rules, {}, ...args);
       return;
     }
     if (view.status === "cancelled") {
@@ -2648,7 +2856,7 @@ export class TaskFlowService extends Service {
       );
       return;
     }
-    await this.failed(task, view.error ?? "The run stopped", rules, ...args);
+    await this.failed(task, view.error ?? "The run stopped", rules, {}, ...args);
   }
 
   /** The stored messages that wait for the agent of a task. */
@@ -2746,7 +2954,7 @@ export class TaskFlowService extends Service {
   private async finishCodeFolder(
     fresh: TaskView,
     ...args: MaybeContextualArg<any>
-  ): Promise<{ finished?: TaskFinished } | undefined> {
+  ): Promise<{ finished?: TaskFinished; changed?: boolean } | undefined> {
     if (fresh.kind !== "code") return {};
     const delivery = this.delivery;
     if (!delivery) return {};
@@ -2774,7 +2982,7 @@ export class TaskFlowService extends Service {
         }
         if (commit.problem) {
           const rules = await this.rulesFor(fresh, ...args);
-          await this.failed(fresh, commit.problem, rules, ...args);
+          await this.failed(fresh, commit.problem, rules, {}, ...args);
           return undefined;
         }
         const baseCommit = await delivery.start(worktree);
@@ -2791,7 +2999,13 @@ export class TaskFlowService extends Service {
           },
           ...args
         );
-        return {};
+        return {
+          changed:
+            commit.committed ||
+            Boolean(commit.movedFrom) ||
+            change.files.length > 0 ||
+            !change.empty,
+        };
       }
       const change = await delivery.changes(
         worktree.path,
@@ -2813,7 +3027,10 @@ export class TaskFlowService extends Service {
         change,
         ...args
       );
-      return { finished };
+      return {
+        finished,
+        changed: change.files.length > 0 || !change.empty,
+      };
     } catch (error: unknown) {
       // The folder went away or git failed at the end of the run: the task
       // waits for the person instead of staying in progress for ever.
@@ -2846,8 +3063,10 @@ export class TaskFlowService extends Service {
   /**
    * The one way on after a `done`, of an agent or of the lead
    * @summary Stores the report row when `rowId` is given (so it counts once),
-   * settles the task `in_review` waiting for the person, and for a subtask
-   * whose team approves by reviewer, approves it at once as the program.
+   * commits and records the folder of a code task, runs its checks when it
+   * changed something (or with no delivery the change is not known) and
+   * settles it `in_review` waiting for the person; a subtask whose team
+   * approves by reviewer is approved at once as the program.
    */
   private async finished(
     task: TaskView,
@@ -2880,6 +3099,26 @@ export class TaskFlowService extends Service {
     if (!fresh || fresh.status !== "in_progress") return;
     const summaryPatch = await this.finishCodeFolder(fresh, ...args);
     if (summaryPatch === undefined) return;
+    const reloaded =
+      (await this.deps.tasks.get(task.id, ...args).catch(() => undefined)) ??
+      fresh;
+    const runChecks =
+      reloaded.kind === "code" &&
+      Boolean(this.deps.checks) &&
+      (summaryPatch.changed === undefined || summaryPatch.changed);
+    if (runChecks) {
+      await this.finishedChecks(reloaded, summaryPatch, {}, ...args);
+      return;
+    }
+    await this.settleReady(reloaded, summaryPatch, ...args);
+  }
+
+  /** Settles a finished task in review waiting for the person and applies the reviewer rule. */
+  private async settleReady(
+    task: TaskView,
+    summaryPatch: { finished?: TaskFinished } = {},
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
     try {
       await this.deps.tasks.settle(
         task.id,
@@ -2912,6 +3151,737 @@ export class TaskFlowService extends Service {
         if (!(error instanceof TaskTransitionError)) throw error;
       }
     }
+  }
+
+  /** Whether a holder of a task is the program checking or reviewing its folder. */
+  private programHolder(holder: string | undefined): boolean {
+    return Boolean(
+      holder &&
+        (holder.startsWith("checks-") || holder.startsWith("review-"))
+    );
+  }
+
+  /** The folder a code task runs in: its own, else the folder of its workspace. */
+  private async checksFolder(
+    task: TaskView,
+    ..._args: MaybeContextualArg<any>
+  ): Promise<string | undefined> {
+    if (task.worktree?.path) return task.worktree.path;
+    if (!task.workspaceId) return undefined;
+    try {
+      return await this.workspaceRoot(task.workspaceId);
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** Hashes of the checks file approved for the request of a task (its main task's thread). */
+  private async approvedChecksHashes(
+    task: TaskView,
+    ...args: MaybeContextualArg<any>
+  ): Promise<string[]> {
+    let main: TaskView = task;
+    let above: TaskView | undefined = task;
+    const seen = new Set<string>([task.id]);
+    while (above?.parentId) {
+      const parent: TaskView | undefined = await this.deps.tasks
+        .get(above.parentId, ...args)
+        .catch(() => undefined);
+      if (!parent || seen.has(parent.id)) break;
+      seen.add(parent.id);
+      main = parent;
+      above = parent;
+    }
+    const thread = await this.deps.tasks
+      .thread(main.id, ...args)
+      .catch(() => []);
+    const hashes: string[] = [];
+    for (const row of thread) {
+      if (row.kind !== "status") continue;
+      const hash = row.facts?.checksHash;
+      if (typeof hash === "string" && hash && !hashes.includes(hash)) {
+        hashes.push(hash);
+      }
+    }
+    return hashes;
+  }
+
+  /** The checks of a task that run now: approved file, or stored row; none otherwise. */
+  private async runnableChecks(
+    task: TaskView,
+    ...args: MaybeContextualArg<any>
+  ): Promise<ChecksView["checks"]> {
+    const checks = this.deps.checks;
+    if (!checks) return [];
+    const folder = await this.checksFolder(task, ...args);
+    if (!folder) return [];
+    try {
+      const view = await checks.resolve(
+        task.workspaceId ?? "",
+        folder,
+        await this.approvedChecksHashes(task, ...args),
+        ...args
+      );
+      if (view.source === "file") {
+        if (!view.file || view.file.error || !view.file.approved) return [];
+        return view.checks;
+      }
+      return view.source === "stored" ? view.checks : [];
+    } catch {
+      return [];
+    }
+  }
+
+  /** Whether the folder of a task already had its setup pass. */
+  private async setupPassed(
+    task: TaskView,
+    ...args: MaybeContextualArg<any>
+  ): Promise<boolean> {
+    const thread = await this.deps.tasks
+      .thread(task.id, ...args)
+      .catch(() => []);
+    return thread.some(
+      (row) =>
+        row.kind === "check" &&
+        row.facts?.name === "setup" &&
+        row.facts?.result === "pass"
+    );
+  }
+
+  /** Whether the checks step came after the last report of the task. */
+  private async checksStepAfterReport(
+    task: TaskView,
+    ...args: MaybeContextualArg<any>
+  ): Promise<boolean> {
+    const thread = await this.deps.tasks
+      .thread(task.id, ...args)
+      .catch(() => []);
+    let lastReport = -1;
+    let lastStep = -1;
+    thread.forEach((row, index) => {
+      if (row.kind === "report") lastReport = index;
+      if (row.kind === "status" && row.facts?.step === "checks") {
+        lastStep = index;
+      }
+    });
+    return lastStep >= 0 && lastStep > lastReport;
+  }
+
+  /** Context of a command of the checks: session, signal and folder of the task. */
+  private async checksContext(
+    task: TaskView,
+    folder: string,
+    signal: AbortSignal,
+    ...args: MaybeContextualArg<any>
+  ): Promise<ToolExecutionContext> {
+    const declared = task.sessionId ?? task.requesterSessionId;
+    const sessionId = declared ?? `task-${task.id}`;
+    if (declared) {
+      try {
+        const session = await this.sessionOf(declared, ...args);
+        if (session) {
+          const permissions = Service.get<PermissionPresetService>(
+            "harness-permissions"
+          );
+          await permissions.apply(declared);
+        }
+      } catch {
+        // The mode of the session lives in memory; without it the default holds.
+      }
+    }
+    return {
+      sessionId,
+      workspaceRoot: folder,
+      workingDirectory: folder,
+      signal,
+    };
+  }
+
+  private beginCheckAbort(taskId: string): AbortController {
+    this.abortChecks(taskId);
+    const controller = new AbortController();
+    this.checkAborts.set(taskId, controller);
+    return controller;
+  }
+
+  private endCheckAbort(taskId: string, controller: AbortController): void {
+    if (this.checkAborts.get(taskId) === controller) {
+      this.checkAborts.delete(taskId);
+    }
+  }
+
+  /** Aborts the setup or checks running for a task. */
+  private abortChecks(taskId: string): void {
+    const current = this.checkAborts.get(taskId);
+    if (!current) return;
+    this.checkAborts.delete(taskId);
+    current.abort();
+  }
+
+  /** Settles a task blocked on the checks file for the person, naming the checks. */
+  private async blockOnChecks(
+    taskId: string,
+    why: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView> {
+    const task = await this.deps.tasks.get(taskId, ...args);
+    const waiting: TaskWaiting = { on: "checks", who: "person", why };
+    try {
+      return await this.deps.tasks.settle(
+        taskId,
+        { status: "blocked", holder: null, waiting },
+        ...args
+      );
+    } catch (error: unknown) {
+      if (error instanceof TaskTransitionError && task.status === "backlog") {
+        await this.deps.tasks.settle(taskId, { status: "todo" }, ...args);
+        return await this.deps.tasks.settle(
+          taskId,
+          { status: "blocked", holder: null, waiting },
+          ...args
+        );
+      }
+      if (error instanceof TaskTransitionError) {
+        return this.deps.tasks.get(taskId, ...args);
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Takes the task for its setup before the agent starts, leaving the queue
+   * for the command. Returns the task when it waits instead, `undefined` when
+   * the agent may go on now.
+   */
+  private async startSetupPhase(
+    fresh: TaskView,
+    holder: string,
+    order: TaskOrder & { force?: boolean },
+    preclaimed: boolean,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView | undefined> {
+    const checks = this.deps.checks;
+    if (!checks) return undefined;
+    if (await this.setupPassed(fresh, ...args)) return undefined;
+    const folder = await this.checksFolder(fresh, ...args);
+    if (!folder) return undefined;
+    const view = await checks.resolve(
+      fresh.workspaceId ?? "",
+      folder,
+      await this.approvedChecksHashes(fresh, ...args),
+      ...args
+    );
+    if (view.source === "file" && view.file) {
+      if (view.file.error) {
+        return this.blockOnChecks(
+          fresh.id,
+          `The file of the checks is wrong: ${view.file.error}`,
+          ...args
+        );
+      }
+      if (!view.file.approved && view.file.setup) {
+        return this.blockOnChecks(
+          fresh.id,
+          "The checks of the repository changed. Look at them and approve.",
+          ...args
+        );
+      }
+    }
+    const checkHolder = `checks-${randomUUID()}`;
+    try {
+      await this.deps.tasks.settle(
+        fresh.id,
+        {
+          holder: checkHolder,
+          waiting: {
+            on: "folder",
+            who: "program",
+            why: "Preparing the folder",
+          },
+          expectedHolder: holder,
+        },
+        ...args
+      );
+    } catch (error: unknown) {
+      if (error instanceof TaskTransitionError) {
+        return this.deps.tasks.get(fresh.id, ...args);
+      }
+      throw error;
+    }
+    const controller = this.beginCheckAbort(fresh.id);
+    const context = await this.checksContext(
+      fresh,
+      folder,
+      controller.signal,
+      ...args
+    );
+    this.follow(
+      this.runSetupJob(
+        fresh.id,
+        checkHolder,
+        view,
+        folder,
+        context,
+        controller,
+        { kind: "start", order, preclaimed },
+        ...args
+      )
+    );
+    return this.deps.tasks.get(fresh.id, ...args);
+  }
+
+  /** Runs the setup outside the queue of the task and puts the result back in it. */
+  private async runSetupJob(
+    taskId: string,
+    holder: string,
+    view: ChecksView,
+    folder: string,
+    context: ToolExecutionContext,
+    controller: AbortController,
+    next:
+      | {
+          kind: "start";
+          order: TaskOrder & { force?: boolean };
+          preclaimed: boolean;
+        }
+      | { kind: "checks"; summaryFinished?: TaskFinished },
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    let result: CheckResult | undefined;
+    try {
+      result = await this.deps.checks!.setup(view, folder, context, ...args);
+    } catch (error: unknown) {
+      const reason = error instanceof Error ? error.message : String(error);
+      result = {
+        name: "setup",
+        result: "fail",
+        seconds: 0,
+        tail: scrubSensitivePatterns(reason),
+      };
+    } finally {
+      this.endCheckAbort(taskId, controller);
+    }
+    await this.enqueueTask(taskId, () =>
+      this.afterSetupPhase(taskId, holder, result, next, ...args)
+    );
+  }
+
+  /** Uses the result of the setup, back in the queue of the task. */
+  private async afterSetupPhase(
+    taskId: string,
+    holder: string,
+    result: CheckResult | undefined,
+    next:
+      | {
+          kind: "start";
+          order: TaskOrder & { force?: boolean };
+          preclaimed: boolean;
+        }
+      | { kind: "checks"; summaryFinished?: TaskFinished },
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const task = await this.deps.tasks.get(taskId, ...args);
+    if (
+      task.status === "done" ||
+      task.status === "cancelled" ||
+      task.holder !== holder
+    ) {
+      return;
+    }
+    if (result) {
+      await this.deps.tasks.say(
+        {
+          taskId,
+          kind: "check",
+          author: "program",
+          text: result.tail,
+          facts: {
+            name: "setup",
+            result: result.result,
+            seconds: result.seconds,
+          },
+        },
+        ...args
+      );
+    }
+    if (result && result.result !== "pass") {
+      await this.deps.tasks.settle(
+        taskId,
+        {
+          status: "blocked",
+          holder: null,
+          waiting: {
+            on: "folder",
+            who: "person",
+            why: "The setup of the folder failed",
+          },
+        },
+        ...args
+      );
+      return;
+    }
+    if (next.kind === "start") {
+      const flowHolder = `flow-${randomUUID()}`;
+      try {
+        await this.deps.tasks.settle(
+          taskId,
+          {
+            holder: flowHolder,
+            waiting: null,
+            ...(task.status === "blocked" ? { status: "todo" as const } : {}),
+            expectedHolder: holder,
+          },
+          ...args
+        );
+      } catch (error: unknown) {
+        if (error instanceof TaskTransitionError) return;
+        throw error;
+      }
+      await this.launchAgent(
+        taskId,
+        next.order,
+        flowHolder,
+        next.preclaimed,
+        ...args
+      );
+      return;
+    }
+    await this.finishedChecks(
+      task,
+      next.summaryFinished !== undefined
+        ? { finished: next.summaryFinished }
+        : {},
+      { stepRow: false, skipSetup: true },
+      ...args
+    );
+  }
+
+  /**
+   * The checks stage of {@link finished} and of `retry`: resolves the checks
+   * of the folder, waits for the person when the file is not approved or is
+   * wrong, runs the setup when the folder of a main task had none, or runs the
+   * checks outside the queue.
+   */
+  private async finishedChecks(
+    task: TaskView,
+    summaryPatch: { finished?: TaskFinished } = {},
+    options: { stepRow?: boolean; skipSetup?: boolean } = {},
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const checks = this.deps.checks;
+    if (!checks) {
+      await this.settleReady(task, summaryPatch, ...args);
+      return;
+    }
+    const folder = await this.checksFolder(task, ...args);
+    if (!folder) {
+      await this.settleReady(task, summaryPatch, ...args);
+      return;
+    }
+    if (options.stepRow !== false) {
+      try {
+        await this.deps.tasks.say(
+          {
+            taskId: task.id,
+            kind: "status",
+            author: "program",
+            text: "Verifying the work",
+            facts: { step: "checks" },
+          },
+          ...args
+        );
+      } catch {
+        // A missing status row never stops the verification.
+      }
+    }
+    const view = await checks.resolve(
+      task.workspaceId ?? "",
+      folder,
+      await this.approvedChecksHashes(task, ...args),
+      ...args
+    );
+    if (
+      view.source === "file" &&
+      view.file &&
+      (view.file.error || !view.file.approved)
+    ) {
+      const why = view.file.error
+        ? `The file of the checks is wrong: ${view.file.error}`
+        : "The checks of the repository changed. Look at them and approve.";
+      await this.settleChecksWait(task, why, summaryPatch, ...args);
+      return;
+    }
+    if (!view.checks.length) {
+      await this.settleReady(task, summaryPatch, ...args);
+      return;
+    }
+    if (
+      options.skipSetup !== true &&
+      this.hasOwnFolder(task) &&
+      !(await this.setupPassed(task, ...args))
+    ) {
+      await this.startFinishedSetup(task, view, folder, summaryPatch, ...args);
+      return;
+    }
+    await this.startChecksRun(
+      task,
+      view,
+      folder,
+      summaryPatch,
+      undefined,
+      ...args
+    );
+  }
+
+  /** Settles a task in review waiting for the person to approve its checks file. */
+  private async settleChecksWait(
+    task: TaskView,
+    why: string,
+    summaryPatch: { finished?: TaskFinished } = {},
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    try {
+      await this.deps.tasks.settle(
+        task.id,
+        {
+          status: "in_review",
+          holder: null,
+          waiting: { on: "checks", who: "person", why },
+          ...(summaryPatch.finished !== undefined
+            ? { finished: summaryPatch.finished }
+            : {}),
+        },
+        ...args
+      );
+    } catch (error: unknown) {
+      if (!(error instanceof TaskTransitionError)) throw error;
+    }
+  }
+
+  /** Runs the setup of a folder before the checks of a main task. */
+  private async startFinishedSetup(
+    task: TaskView,
+    view: ChecksView,
+    folder: string,
+    summaryPatch: { finished?: TaskFinished } = {},
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const checkHolder = `checks-${randomUUID()}`;
+    try {
+      await this.deps.tasks.settle(
+        task.id,
+        {
+          status: "in_review",
+          holder: checkHolder,
+          waiting: {
+            on: "folder",
+            who: "program",
+            why: "Preparing the folder",
+          },
+          expectedHolder: task.holder ?? null,
+          ...(summaryPatch.finished !== undefined
+            ? { finished: summaryPatch.finished }
+            : {}),
+        },
+        ...args
+      );
+    } catch (error: unknown) {
+      if (error instanceof TaskTransitionError) return;
+      throw error;
+    }
+    const controller = this.beginCheckAbort(task.id);
+    const context = await this.checksContext(
+      task,
+      folder,
+      controller.signal,
+      ...args
+    );
+    this.follow(
+      this.runSetupJob(
+        task.id,
+        checkHolder,
+        view,
+        folder,
+        context,
+        controller,
+        {
+          kind: "checks",
+          ...(summaryPatch.finished !== undefined
+            ? { summaryFinished: summaryPatch.finished }
+            : {}),
+        },
+        ...args
+      )
+    );
+  }
+
+  /** Takes the task for its checks and leaves the queue for the commands. */
+  private async startChecksRun(
+    task: TaskView,
+    view: ChecksView,
+    folder: string,
+    summaryPatch: { finished?: TaskFinished } = {},
+    currentHolder?: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const holder = currentHolder ?? `checks-${randomUUID()}`;
+    try {
+      await this.deps.tasks.settle(
+        task.id,
+        {
+          status: "in_review",
+          holder,
+          waiting: {
+            on: "checks",
+            who: "program",
+            why: "Running the checks",
+          },
+          expectedHolder: task.holder ?? null,
+          ...(summaryPatch.finished !== undefined
+            ? { finished: summaryPatch.finished }
+            : {}),
+        },
+        ...args
+      );
+    } catch (error: unknown) {
+      if (error instanceof TaskTransitionError) return;
+      throw error;
+    }
+    const settled = await this.deps.tasks.get(task.id, ...args);
+    const controller = this.beginCheckAbort(task.id);
+    const context = await this.checksContext(
+      settled,
+      folder,
+      controller.signal,
+      ...args
+    );
+    this.follow(
+      this.runChecksJob(
+        task.id,
+        holder,
+        view.checks,
+        folder,
+        context,
+        controller,
+        summaryPatch.finished,
+        ...args
+      )
+    );
+  }
+
+  /** Runs the checks outside the queue of the task and puts the results back in it. */
+  private async runChecksJob(
+    taskId: string,
+    holder: string,
+    list: ChecksView["checks"],
+    folder: string,
+    context: ToolExecutionContext,
+    controller: AbortController,
+    summaryFinished: TaskFinished | undefined,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    let results: CheckResult[];
+    try {
+      results = await this.deps.checks!.run(folder, list, context, ...args);
+    } catch (error: unknown) {
+      const reason = error instanceof Error ? error.message : String(error);
+      results = list.map((check) => ({
+        name: check.name,
+        result: "fail" as const,
+        seconds: 0,
+        tail: scrubSensitivePatterns(reason),
+      }));
+    } finally {
+      this.endCheckAbort(taskId, controller);
+    }
+    await this.enqueueTask(taskId, () =>
+      this.afterChecksJob(taskId, holder, results, summaryFinished, ...args)
+    );
+  }
+
+  /** Uses the results of the checks, back in the queue of the task. */
+  private async afterChecksJob(
+    taskId: string,
+    holder: string,
+    results: readonly CheckResult[],
+    summaryFinished: TaskFinished | undefined,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const task = await this.deps.tasks.get(taskId, ...args);
+    if (
+      task.status === "done" ||
+      task.status === "cancelled" ||
+      task.holder !== holder
+    ) {
+      return;
+    }
+    const waiting = await this.waitingMessages(task, ...args);
+    const rows: Array<{ result: CheckResult; row: TaskMessageView }> = [];
+    for (const result of results) {
+      const row = await this.deps.tasks.say(
+        {
+          taskId,
+          kind: "check",
+          author: "program",
+          text: result.tail,
+          facts: {
+            name: result.name,
+            result: result.result,
+            seconds: result.seconds,
+          },
+        },
+        ...args
+      );
+      rows.push({ result, row });
+    }
+    const failedRows = rows.filter((entry) => entry.result.result !== "pass");
+    const lastFailed = failedRows[failedRows.length - 1];
+    if (waiting.length > 0) {
+      const parts = waiting.map((row) => row.text);
+      if (failedRows.length > 0) parts.push(this.checksFailedText(results));
+      const lastRow = rows[rows.length - 1]?.row;
+      const messageId = lastFailed
+        ? `task-message-${lastFailed.row.id}`
+        : `task-message-${(lastRow ?? waiting[waiting.length - 1]).id}`;
+      const outcome = await this.tellNow(
+        taskId,
+        parts.join("\n\n"),
+        messageId,
+        {},
+        ...args
+      );
+      if (outcome === "delivered") return;
+    }
+    if (lastFailed) {
+      const names = failedRows.map((entry) => entry.result.name).join(", ");
+      const rules = await this.rulesFor(task, ...args);
+      await this.failed(
+        task,
+        `Checks failed: ${names}`,
+        rules,
+        {
+          text: this.checksFailedText(results),
+          messageId: `task-message-${lastFailed.row.id}`,
+        },
+        ...args
+      );
+      return;
+    }
+    await this.settleReady(
+      task,
+      summaryFinished !== undefined ? { finished: summaryFinished } : {},
+      ...args
+    );
+  }
+
+  /** The text given to who works on a task when its checks failed. */
+  private checksFailedText(results: readonly CheckResult[]): string {
+    const failed = results.filter((result) => result.result !== "pass");
+    const lines = failed.map(
+      (result) =>
+        `${result.name} (${result.result}):\n${result.tail || "(no output)"}`
+    );
+    return `These checks failed. Fix the cause, never the check.\n\n${lines.join("\n\n")}`;
   }
 
   /** Reads a conversation; `undefined` when it does not exist or is being deleted. */
@@ -3784,19 +4754,37 @@ export class TaskFlowService extends Service {
     task: TaskView,
     why: string,
     rules: TeamRules | undefined,
+    options: { text?: string; messageId?: string } = {},
     ...args: MaybeContextualArg<any>
   ): Promise<void> {
     const attempts = (task.attempts ?? 0) + 1;
-    if (attempts < MAX_FAILURES && task.runId) {
-      await this.deps.tasks.settle(task.id, { attempts }, ...args);
-      await this.continueTask(
-        task,
-        task.runId,
-        `The last run stopped: ${why}. Check what is already done, do not repeat it, and go on.`,
-        task.holder,
-        ...args
-      );
-      return;
+    if (attempts < MAX_FAILURES) {
+      if (options.text) {
+        const lead = !task.runId ? await this.isLeadMain(task, ...args) : false;
+        if (task.runId || lead) {
+          await this.deps.tasks.settle(task.id, { attempts }, ...args);
+          const outcome = await this.tellNow(
+            task.id,
+            options.text,
+            options.messageId ?? `task-${randomUUID()}`,
+            {},
+            ...args
+          );
+          if (outcome === "delivered" || outcome === "held") return;
+        } else {
+          await this.deps.tasks.settle(task.id, { attempts }, ...args);
+        }
+      } else if (task.runId) {
+        await this.deps.tasks.settle(task.id, { attempts }, ...args);
+        await this.continueTask(
+          task,
+          task.runId,
+          `The last run stopped: ${why}. Check what is already done, do not repeat it, and go on.`,
+          task.holder,
+          ...args
+        );
+        return;
+      }
     }
     const tellRequester =
       Boolean(task.requesterSessionId) &&
@@ -3860,6 +4848,7 @@ export class TaskFlowService extends Service {
       return this.deps.tasks.transition(taskId, "cancelled", ...args);
     }
     if (task.status === "cancelled") return task;
+    this.abortChecks(taskId);
     if (
       task.sessionId &&
       typeof this.deps.sessions.cancelRunningTurns === "function" &&
@@ -3953,6 +4942,24 @@ export class TaskFlowService extends Service {
       throw new TaskTransitionError(
         `Task "${taskId}" cannot be retried from ${task.status}${task.holder ? " while it is held" : ""}`
       );
+    }
+    if (
+      task.kind === "code" &&
+      this.deps.checks &&
+      (await this.checksStepAfterReport(task, ...args))
+    ) {
+      await this.deps.tasks.settle(taskId, { attempts: 0 }, ...args);
+      const fresh = await this.deps.tasks.get(taskId, ...args);
+      if (fresh.status === "blocked") {
+        await this.deps.tasks.settle(
+          taskId,
+          { status: "in_progress", waiting: null },
+          ...args
+        );
+      }
+      const runnable = await this.deps.tasks.get(taskId, ...args);
+      await this.finishedChecks(runnable, {}, { stepRow: false }, ...args);
+      return this.deps.tasks.get(taskId, ...args);
     }
     if (await this.isLeadMain(task, ...args)) {
       await this.deps.tasks.settle(taskId, { attempts: 0 }, ...args);

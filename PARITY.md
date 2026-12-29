@@ -1710,3 +1710,42 @@ groups to it through the slots `workspace.info.group` and `workspace.info.enviro
 - **Added (git):** `GitTaskDeliveryService` (`harness-git-task-delivery`) with `open` (`GitBranchService.addWorktree`, whole `taskId` then `-2` to `-9`, the workspace record with `taskId`, the `.worktreeinclude` copy), `present`, `head`, `summary`, `available`, `start`, `commitAll` (conflict marks refused; work committed on another branch or with no branch brought to the task branch, else a refusal naming both), `snapshot` (temporary `GIT_INDEX_FILE`; `/.harness/sessions/` in `info/exclude` before `open` and `snapshot`), `changes` (patch capped at 64 KiB, `bytes` 65,537 when cut), `merge` (`wrong-branch`, `busy`, `dirty`, `--no-ff`, conflict aborted unless `leaveConflict`), `close` (no losses accepted); one at a time per repository; argv functions in `git-parsers.ts`; handed to `harness-task-flow` by the bundle inside a `try`.
 - **Added (flow):** a code task runs in its own folder opened from the branch of the task above (the parent's folder first, its work committed when its agent worked before dividing), or in the folder of the workspace one code task at a time (`waiting.on = folder` for start, tell and wake in a queue by workspace; `next()` starts a task that waited for a folder when its holder ends); `finished` commits the folder, updates `baseCommit` from `delivery.start`, records the `merge` row with `facts: { files, bytes }` and stores the summary of a task in the folder of the workspace; `approve` commits the folder of the task above, stores the summary before the merge, merges into the task's base, closes the folder (a warning when kept), and on a conflict brings the base into a subtask folder (`leaveConflict`, told to the agent) or tells the lead of the main task with a `merge` row `facts.bringIn` taken by the first code subtask created after it; `dirty`/`wrong-branch`/`busy` keep the task in review and answer `409`; `present` before a start or continuation; a folder gone waits for the person and `retry` opens another folder in a new conversation with the last report in the prompt; `cancel` closes the folder; `promptOf` states the branch and the no-commit rule; `AgenticRunRequest.scopeWorkspaceId` keeps the credential scope of the workspace of the person (kept in `agentic/run-start`, read by `continueRun`) while the run works in the folder.
 - **Upstream:** the upstream snapshot has no task folder, merge or summary; the behavior follows the `teams` plan and the notes of the code map, with no code copied from a third party.
+
+## Teams: the checks of a repository
+
+- **Added (door 5):** `src/backend/core/task/checks/` — `WorkspaceChecks` (`harness_workspace_checks`:
+  `id`, `setup?`, `setupMinutes?`, `checks` as a list of objects, `approvedFileHash?`, `updatedAt`; no generated
+  route), `parse.ts` (`object`, `keys`, `timeout`, `validateCi`: at most 10 checks, name `/^[a-z0-9-]{1,40}$/`
+  unique, commands 1 to 2,000 characters, minutes 1 to 60 default 10 and setupMinutes 1 to 120 default 30, unknown
+  key refused, file version 1), `setup.ts` (`LOCKFILE_INSTALLS`, `detectLockfile`, `inferredSetup`: pnpm, yarn then
+  npm lock files beside a real `package.json`, links ignored) and `TaskChecksService` (`harness-task-checks`:
+  `view`, `resolve`, `save`, `approveFile`, `setup`, `run`, `useSubprocess`). `.harness/checks.json` is read only
+  when the folder and the file are real files and up to 64 KiB; a wrong file carries `error` and runs nothing; a
+  file is used only while its SHA-256 is the stored `approvedFileHash` or a hash approved for the request; with no
+  file the stored row answers. Each command runs as `bash -lc` through a second `SubprocessService`
+  (`timeoutMs: 7_200_000`, same runner and sandbox, in the base bundle) with the package manager caches under
+  `/tmp/harness-checks`, isolated through `childEnvironment`; a refused or absent isolation, a non-zero exit or a
+  `ProcessTimeoutError` is `fail`/`timeout` with the last 20 lines cut at 500 characters and scrubbed; the setup
+  never runs in the folder of the person.
+- **Added (flow):** `TaskFlowService` dependency `checks`: setup before the agent starts (pass row not repeated; an
+  unapproved file with a setup, or a wrong file, blocks waiting for the person; failure or timeout writes a `check`
+  row `setup` and blocks with `waiting.on = "folder"`, "The setup of the folder failed"); after `finished` (code task
+  that changed something, or no delivery) the checks run outside the task queue under holder `checks-<uuid>` with
+  `waiting.on = "checks"` / `who = "program"` and an abort controller that `cancel` aborts; one `check` row per
+  result (`author: "program"`, `facts: { name, result, seconds }`, `text = tail`); all pass → in review waiting for
+  the person (attempts reset only there); a failure goes back to the agent (or the lead) through `tell` with the
+  last failed row's id as `task-message-<id>`, `attempts` counted up to three; an unapproved or wrong file waits for
+  the person with a `status` row `facts: { step: "checks" }` and `retry` runs the checks again without starting the
+  agent (and the setup of a main task folder before its checks); a message while the program holds the task waits
+  for its turn end and is told in the same text as a failed result; `promptOf` names the checks that will run;
+  `approveChecks` keeps a file changed by a task in the main task's thread (`facts: { checksHash }`) for that
+  request only, or stores it on the workspace when the folder of the workspace has the same hash;
+  `TaskFlowService.taskChecks` answers the view of the folder of a task. Board: `waiting.who = "person"` badges
+  show `harness.board.waiting.person`; the drawer button `board-approve-checks` opens the checks window
+  (`ngx-decaf-harness-modal`, `ngx-decaf-harness-chat-code-block` rows, approve + cancel in the footer), with
+  `HarnessUiApi.taskChecks`/`approveTaskChecks`; texts `harness.board.checks.*` in en and pt.
+- **Added (routes):** `WorkspaceChecksController` (`GET`/`PUT /workspaces/:id/checks`,
+  `POST /workspaces/:id/checks/approve-file`) and `GET /tasks/:id/checks`, `POST /tasks/:id/checks/approve` in
+  `TaskController`; all refuse a limited device `403`, the writes ask `personCheck(headers)`.
+- **Upstream:** the behavior follows the S9 code-map rules and the slice 9 prompt; no code was copied from a third
+  party.

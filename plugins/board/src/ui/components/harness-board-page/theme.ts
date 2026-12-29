@@ -54,6 +54,8 @@
  * @property {string} drawerTitle - Drawer task title.
  * @property {string} drawerMeta - Drawer status/parent/source/branch meta line.
  * @property {string} dotSep - Meta separator dot.
+ * @property {string} waiting - Button of the drawer that opens the checks window.
+ * @property {string} checksBody - Column of the checks window.
  * @property {string} drawerSection - One labelled drawer section.
  * @property {string} fieldLabel - Uppercase field label of every drawer section.
  * @property {string} assignee - Assignee summary row surface.
@@ -127,6 +129,8 @@ export interface IHarnessBoardPageTheme {
   readonly dotSep: string;
   readonly drawerSection: string;
   readonly fieldLabel: string;
+  readonly waiting: string;
+  readonly checksBody: string;
   readonly assignee: string;
   readonly avatar: string;
   readonly assigneeName: string;
@@ -208,6 +212,8 @@ export const harnessBoardPageTheme = {
   drawerSection: 'flex flex-col gap-[5px]',
   fieldLabel:
     'text-[length:calc(var(--dcf-font-size)*10.5/14)] font-bold tracking-[0.06em] text-gray-500 uppercase dark:text-gray-400',
+  waiting: 'self-start',
+  checksBody: 'flex flex-col gap-3',
   assignee:
     'flex items-center gap-2 rounded-lg border border-gray-200 px-[9px] py-[7px] text-xs text-gray-900 dark:border-gray-700 dark:text-white',
   avatar:

@@ -65,6 +65,7 @@ import {
 } from "../../core/tools/builtin/index";
 import { registerTeamTurn } from "../../core/task/teamTurn";
 import type { TaskFlowService } from "../../core/task/TaskFlowService";
+import { TaskChecksService } from "../../core/task/checks/TaskChecksService";
 import type { TaskService } from "../../core/task/TaskService";
 import type { AgentHierarchyService } from "../../core/hierarchy/AgentHierarchyService";
 import type { AgentProfileService } from "../../core/studio/AgentProfileService";
@@ -675,6 +676,14 @@ export const baseBundle: HarnessBundle = {
       maxOutputBytes: 2 * 1024 * 1024,
       sandbox,
     });
+    const checksSubprocess = new SubprocessService({
+      runner: processes,
+      timeoutMs: 7_200_000,
+      maxOutputBytes: 2 * 1024 * 1024,
+      sandbox,
+    });
+    const taskChecks = Service.get<TaskChecksService>("harness-task-checks");
+    ctx.effect(taskChecks.useSubprocess(checksSubprocess));
     if (ctx.services) {
       ctx.effect(
         ctx.services.provide("harness-subprocess", subprocess, {

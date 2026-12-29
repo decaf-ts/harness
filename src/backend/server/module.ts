@@ -40,6 +40,7 @@ import { LastUsedModel } from "./models/LastUsedModel";
 import { Attachment } from "../core/attachment/models";
 import { Secret, SecretPepper } from "@decaf-ts/integrations/secrets";
 import { Task, TaskDependency, TaskMessage } from "../core/task/models";
+import { WorkspaceChecks } from "../core/task/checks/models";
 import { Project } from "../core/project/models";
 import {
   CredentialBinding,
@@ -47,6 +48,7 @@ import {
 } from "../core/scoping/models";
 import { AttachmentController } from "./controllers/attachments.controller";
 import { TaskController } from "./controllers/tasks.controller";
+import { WorkspaceChecksController } from "./controllers/workspace-checks.controller";
 import { OrchestrationsController } from "./controllers/orchestrations.controller";
 import { CommandsController } from "./controllers/commands.controller";
 import { ProjectController } from "./controllers/projects.controller";
@@ -151,6 +153,7 @@ export const HARNESS_SERVER_MODELS = [
   Task,
   TaskDependency,
   TaskMessage,
+  WorkspaceChecks,
   Project,
   CredentialBinding,
   IntegrationBinding,
@@ -237,6 +240,7 @@ export function harnessControllers(includeWeb = true): Type<any>[] {
     WorkspaceFilesController,
     AttachmentController,
     TaskController,
+    WorkspaceChecksController,
     OrchestrationsController,
     CommandsController,
     ProjectController,
@@ -310,6 +314,7 @@ export function resolveHarnessControllerExposure(
     Task: false,
     TaskDependency: false,
     TaskMessage: false,
+    WorkspaceChecks: false,
     Project: false,
     AgentProfile: false,
     AgentProfileVersion: false,

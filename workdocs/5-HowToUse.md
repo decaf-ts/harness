@@ -2144,6 +2144,29 @@ real `.worktreeinclude` file at its root, matching `.gitignore` syntax; only ign
 their path are copied, up to 10 MiB each and 500 files, and a tracked file, a link or a path outside the folder is
 never copied.
 
+### Checks of a repository
+
+A repository can name the commands that prove the work of a code task in
+`.harness/checks.json`:
+
+```json
+{ "version": 1, "setup": "npm ci", "setupMinutes": 30, "checks": [{ "name": "types", "run": "npx tsc --noEmit", "minutes": 10 }] }
+```
+
+A file has at most 10 checks; `name` matches `/^[a-z0-9-]{1,40}$/` and is unique; `run` and `setup` have 1 to 2,000
+characters; `minutes` is 1 to 60 (10 when absent) and `setupMinutes` 1 to 120 (30 when absent); unknown keys are
+refused. The file is read only when it and its folder are real (no link) and up to 64 KiB. Its content is not run
+until a person approves its SHA-256: with a file not approved (or changed) no check runs and the task waits, and the
+drawer offers "See the checks" to read and approve them. Approving the file of the workspace folder stores the hash
+on the workspace row (`harness_workspace_checks`); a task that changed the file is approved for its request only,
+kept in the thread of the main task. Without a file the stored checks of the workspace run. With no setup configured
+a folder with a `package.json` beside a lock file installs by `pnpm install --frozen-lockfile`, `yarn install
+--frozen-lockfile` or `npm ci`, in that order; the setup never runs in the folder of the person. Each check runs
+in the folder of the task, confined as a command of its conversation; a failure or timeout sends the check name and
+its last 20 lines (each cut at 500 characters) back to the agent, three times at most. Routes: `GET`/`PUT
+/workspaces/:id/checks`, `POST /workspaces/:id/checks/approve-file`, `GET /tasks/:id/checks` and `POST
+/tasks/:id/checks/approve`.
+
 ## Extending the harness
 
 All extension points funnel through the bundle API described in [Plugins](#plugins):
