@@ -1,0 +1,14 @@
+element | 1 -> 0 | ngx-decaf-at-file-dock | the component-selector rule refuses the selector; renamed to ngx-decaf-harness-at-file-dock
+element | 1 -> 0 | ngx-decaf-at-file-picker | the component-selector rule refuses the selector; renamed to ngx-decaf-harness-at-file-picker
+element | 0 -> 1 | ngx-decaf-harness-at-file-dock | the selector of DcfHarnessAtFileDockComponent in the files plugin
+element | 0 -> 1 | ngx-decaf-harness-at-file-picker | the selector of DcfHarnessAtFilePickerComponent in the files plugin
+selector | 1 -> 0 | ngx-decaf-at-file-composer | the component-selector rule refuses the selector; renamed to ngx-decaf-harness-at-file-composer
+selector | 1 -> 0 | ngx-decaf-at-file-dock | the component-selector rule refuses the selector; renamed to ngx-decaf-harness-at-file-dock
+selector | 1 -> 0 | ngx-decaf-at-file-picker | the component-selector rule refuses the selector; renamed to ngx-decaf-harness-at-file-picker
+selector | 1 -> 0 | ngx-decaf-at-file-settings | the component-selector rule refuses the selector; renamed to ngx-decaf-harness-at-file-settings
+selector | 1 -> 0 | ngx-decaf-graph-canvas | the component-selector rule refuses the selector; renamed to ngx-decaf-harness-graph-canvas
+selector | 0 -> 1 | ngx-decaf-harness-at-file-composer | the selector of DcfHarnessAtFileComposerComponent in the files plugin
+selector | 0 -> 1 | ngx-decaf-harness-at-file-dock | the selector of DcfHarnessAtFileDockComponent in the files plugin
+selector | 0 -> 1 | ngx-decaf-harness-at-file-picker | the selector of DcfHarnessAtFilePickerComponent in the files plugin
+selector | 0 -> 1 | ngx-decaf-harness-at-file-settings | the selector of DcfHarnessAtFileSettingsComponent in the files plugin
+selector | 0 -> 1 | ngx-decaf-harness-graph-canvas | the selector of DcfHarnessGraphCanvasComponent in the projects plugin

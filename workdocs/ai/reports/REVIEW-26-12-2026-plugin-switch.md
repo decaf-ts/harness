@@ -57,3 +57,27 @@ The running application (no browser allowed) and the count of 26 notices on a re
 ## Incident during the review
 
 While preparing the first copy, a `node_modules` link in an existing scratchpad folder (`copy`) pointed to the real repository, so about 950 symbolic links were created by mistake inside the real `node_modules`, `plugins/*` and `harness-plugin-sdk`, at 12:49. They were removed within about a minute, matched by name, target and creation time, and a search found none left. No tracked file changed. A `vitest run tests/unit/structure tests/unit/frontend` of another agent was seen running as the cleanup ended, so a strange failure in it around 12:50 may come from this: run it again. The files of `947115a6` were also written over that `copy` folder, which another agent may have been using.
+
+## Re-review
+
+Difference reviewed: `95c405c4` and `1ff5fb54` only. Line numbers are at `95c405c4`, in `src/frontend/src/app/components/settings-menu/settings-menu.component.ts`.
+
+**Verdict: APPROVED.** F1 is fixed.
+
+| Question | Answer | Proof |
+|:--|:--|:--|
+| Does the shared read always end? | Yes, after at most 30 s: `withinLimit(reading)` at `:329` | The delivered test; it fails when the limit is taken out |
+| Is a late answer dropped? | Yes: the load number goes up at `:332`, so the old read is stale | Probe: the error stays on screen after the late answer |
+| Can the person read again? | Yes, with Retry | The delivered test: one new read, switch on |
+| Left and returned | The limit of the old read touches nothing (`:331`) | Probe: past the old limit, switch on and unlocked, no error |
+| Turned off elsewhere meanwhile | The error shows at the limit; Retry reads the status and draws the form that says off | Probe: `[error]`, then switch off and unlocked |
+
+The message with Retry is right in these paths: the page does not know the settings, and an off switch would be false. It is also what any other failed read of a section shows.
+
+Tests, in a new folder with its own `node_modules` (checked with `readlink -f` before any link): `main.component.spec.ts`, 105 passed as delivered; four probes passed; without the limit, the delivered test fails.
+
+Notes that refuse nothing:
+
+- **N3, older behaviour.** The read that Retry starts (`:435`) has no limit, like the first read of any section. If it never answers either, the page stays loading, with no Retry (probe: still loading after 120 s). Leaving the section and returning starts another read.
+- **N4.** No delivered test covers the late answer; only the probe does.
+- N2 is fixed, and N1 is recorded in `BUG-26-12-2026-04`, which describes it correctly.
