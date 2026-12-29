@@ -115,9 +115,12 @@ describe('DcfHarnessUsageScreensComponent', () => {
       const target = new URL(String(url));
       const page = Number(target.searchParams.get('page') ?? 1);
       if (target.pathname.endsWith('/groups')) return new Response(JSON.stringify({ groups: [GROUP] }));
-      if (page === 1) return new Response(JSON.stringify({ rows: rowsOf(50), total: 52 }));
-      if (page === 2) return new Response(JSON.stringify({ rows: rowsOf(2, 49), total: 52 }));
-      return new Response(JSON.stringify({ rows: rowsOf(1, 52), total: 52 }));
+      if (page === 1) return new Response(JSON.stringify({ rows: rowsOf(50), total: 100 }));
+      if (page === 2) {
+        // A full page with row-49, already on screen, at its head.
+        return new Response(JSON.stringify({ rows: [{ ...ROW, id: 'row-49' }, ...rowsOf(49, 50)], total: 100 }));
+      }
+      return new Response(JSON.stringify({ rows: rowsOf(1, 99), total: 100 }));
     });
     const { fixture, root, until } = mount();
     const tableRows = (): NodeListOf<Element> =>
@@ -125,7 +128,7 @@ describe('DcfHarnessUsageScreensComponent', () => {
     const more = (): HTMLButtonElement =>
       root.querySelector('[data-testid="usage-summary-more"] button') as HTMLButtonElement;
     await until(() => expect(tableRows()).toHaveLength(50));
-    expect(flat(root.querySelector('[data-testid="usage-summary-calls"]'))).toContain('52');
+    expect(flat(root.querySelector('[data-testid="usage-summary-calls"]'))).toContain('100');
 
     // The page fails once: the rows stay and the summary says why.
     fetch.mockImplementationOnce(async () => new Response('{}', { status: 500 }));
@@ -137,17 +140,43 @@ describe('DcfHarnessUsageScreensComponent', () => {
 
     // The next press asks the same page again: row-49 is already there and is not repeated.
     more().click();
-    await until(() => expect(tableRows()).toHaveLength(51));
+    await until(() => expect(tableRows()).toHaveLength(99));
     fixture.detectChanges();
     expect(flat(root.querySelector('[data-testid="usage-summary-more-error"]'))).toBe('');
     expect(urls().filter((url) => url.includes('/ai/cost/page') && url.includes('page=2'))).toHaveLength(2);
-    expect(flat(root.querySelector('[data-testid="usage-summary-calls"]'))).toContain('52');
+    expect(flat(root.querySelector('[data-testid="usage-summary-calls"]'))).toContain('100');
 
     // One call is left: the next press asks page 3 and Show more goes away at the total.
     more().click();
-    await until(() => expect(tableRows()).toHaveLength(52));
+    await until(() => expect(tableRows()).toHaveLength(100));
     fixture.detectChanges();
     expect(root.querySelector('[data-testid="usage-summary-more"]')).toBeNull();
+  });
+
+  it('takes Show more away when a call recorded meanwhile moves the pages and nothing is left to read', async () => {
+    fetch.mockReset().mockImplementation(async (url) => {
+      const target = new URL(String(url));
+      const page = Number(target.searchParams.get('page') ?? 1);
+      if (target.pathname.endsWith('/groups')) return new Response(JSON.stringify({ groups: [GROUP] }));
+      if (page === 1) return new Response(JSON.stringify({ rows: rowsOf(50), total: 52 }));
+      return new Response(
+        JSON.stringify({
+          rows: [{ ...ROW, id: 'row-49' }, { ...ROW, id: 'new-1' }, { ...ROW, id: 'new-2' }],
+          total: 53,
+        })
+      );
+    });
+    const { fixture, root, until } = mount();
+    const tableRows = (): NodeListOf<Element> =>
+      root.querySelectorAll('ngx-decaf-harness-usage-summary tbody tr');
+    await until(() => expect(tableRows()).toHaveLength(50));
+    (root.querySelector('[data-testid="usage-summary-more"] button') as HTMLButtonElement).click();
+    await until(() => expect(tableRows()).toHaveLength(52));
+    fixture.detectChanges();
+    // row-49 was already there and is not repeated; the last page was short, so nothing is left to read.
+    expect(tableRows()).toHaveLength(52);
+    expect(root.querySelector('[data-testid="usage-summary-more"]')).toBeNull();
+    expect(urls().filter((url) => url.includes('/ai/cost/page') && url.includes('page=2'))).toHaveLength(1);
   });
 
   it('the export reads every call once when pressed, off while it reads, and a failure is a toast', async () => {

@@ -114,7 +114,9 @@ export class DcfHarnessUsageScreensComponent implements IDecafComponent, OnInit 
 
   /**
    * Reads the next page of calls and adds the rows not already on screen, by their `id`.
-   * A failed page keeps the rows and says why; nothing is asked again by itself.
+   * A short page is the last one: `total` becomes the rows read, so Show more goes away even
+   * when a call recorded meanwhile kept the server total above them. A failed page keeps the
+   * rows and says why; nothing is asked again by itself.
    */
   more(): void {
     if (this.moreLoading() || this.calls().length >= this.total()) return;
@@ -130,7 +132,8 @@ export class DcfHarnessUsageScreensComponent implements IDecafComponent, OnInit 
           const seen = new Set(this.calls().map((row) => row.id).filter(Boolean));
           const fresh = answer.rows.filter((row) => !row.id || !seen.has(row.id));
           this.calls.update((rows) => [...rows, ...fresh]);
-          this.total.set(answer.total);
+          // A page with fewer rows than one holds is the last one: nothing is left to read.
+          this.total.set(answer.rows.length < CALLS_PAGE ? this.calls().length : answer.total);
         },
         () => this.moreError.set("harness.ai.usage.moreError")
       )

@@ -10,7 +10,8 @@ same layout `UsageLayoutModel` and so this same component.
   the page draws it outside the injector of the plugin. A failure of either fails the two as one, on the card of the
   attribution. The days are local, never UTC. It never asks `GET /ai/cost?from&to` while opening.
 - The groups go to the attribution; the page of calls and the total go to the summary. Show more asks the next page
-  (`more()`); a row already on screen, by its `id`, is not repeated when a call recorded meanwhile moves the pages; a
+  (`more()`); a row already on screen, by its `id`, is not repeated when a call recorded meanwhile moves the pages, and a
+  short page (the last one) makes `total` the rows read so Show more goes away even if the server total rose meanwhile; a
   failed page keeps the rows and says why. Page 1 is read again only by opening the screen or Retry.
 - The title line (title, Export CSV, Export JSON, and the text naming the 92 days) comes from `UsageLayoutModel`, not from
   this component. The two buttons of `UsageHeadingHandler` are disabled while there are no groups and while the export is

@@ -51,16 +51,6 @@ export class CostController {
   }
 
   /**
-   * @description Read the tokens and the cost of each local day of the server
-   * @param {string} from - first day, `YYYY-MM-DD`.
-   * @param {string} to - last day, included, `YYYY-MM-DD`.
-   * @param {string} [provider] - only the calls of this provider.
-   * @return {Promise<{ days: CostDay[] }>} the days that have saved calls.
-   * @throws {HarnessError} (400) when a day is missing or not real, or `from` is after `to`.
-   * @method
-   * @memberOf CostController
-   */
-  /**
    * @description Read the saved calls of a range of local days that are equal where the screens group them
    * @param {string} from - first day, `YYYY-MM-DD`.
    * @param {string} to - last day, included, `YYYY-MM-DD`.
@@ -100,6 +90,16 @@ export class CostController {
     return costs().page(from, to, page, limit);
   }
 
+  /**
+   * @description Read the tokens and the cost of each local day of the server
+   * @param {string} from - first day, `YYYY-MM-DD`.
+   * @param {string} to - last day, included, `YYYY-MM-DD`.
+   * @param {string} [provider] - only the calls of this provider.
+   * @return {Promise<{ days: CostDay[] }>} the days that have saved calls.
+   * @throws {HarnessError} (400) when a day is missing or not real, or `from` is after `to`.
+   * @method
+   * @memberOf CostController
+   */
   @Get("cost/days")
   async days(
     @Query("from") from: string,

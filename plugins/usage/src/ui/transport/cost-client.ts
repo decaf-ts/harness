@@ -4,8 +4,10 @@ import { normalizeCostRow, type HarnessCostRow } from '@decaf-ts/harness-core/ui
 /**
  * @description Error raised by the harness cost client.
  * @summary Thrown when {@link createHarnessCostClient} cannot find a fetch
- * implementation, when the cost endpoint rejects the request, or when its
- * response is not a cost-row array.
+ * implementation, when a cost endpoint rejects the request, or when its response
+ * does not have the expected shape: a cost-row array from `list` (`GET /ai/cost`),
+ * a `groups` array from `groups` (`GET /ai/cost/groups`), or a `rows` array and a
+ * finite `total` from `page` (`GET /ai/cost/page`).
  * @class HarnessCostClientError
  * @extends InternalError
  * @category Harness UI
