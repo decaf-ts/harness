@@ -17,4 +17,10 @@ export { UsageHeadingModel, UsageLayoutModel } from "./layout/SettingsLayoutMode
 export type { IHarnessUsageSummaryTheme } from "./components/summary/theme";
 export { USAGE_COST_CLIENT } from "./transport/cost.client";
 export { HarnessCostClientError, createHarnessCostClient } from "./transport/cost-client";
-export type { HarnessCostClient, HarnessCostClientOptions, HarnessCostQuery } from "./transport/cost-client";
+export type {
+  HarnessCostClient,
+  HarnessCostClientOptions,
+  HarnessCostPage,
+  HarnessCostQuery,
+  HarnessCostRange,
+} from "./transport/cost-client";

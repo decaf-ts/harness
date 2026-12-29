@@ -16,6 +16,7 @@
  * @property {string} cell - a cell of a call.
  * @property {string} numeric - added to a cell with a number.
  * @property {string} secondary - added to a column that a narrow screen leaves out.
+ * @property {string} moreError - the text after the rows when the next page failed.
  */
 export interface IHarnessUsageSummaryTheme {
   readonly root: string;
@@ -28,6 +29,7 @@ export interface IHarnessUsageSummaryTheme {
   readonly cell: string;
   readonly numeric: string;
   readonly secondary: string;
+  readonly moreError: string;
 }
 
 /** @const harnessUsageSummaryTheme @type {IHarnessUsageSummaryTheme} */
@@ -44,4 +46,5 @@ export const harnessUsageSummaryTheme = {
   cell: "border-b border-[var(--dcf-harness-color-border)] px-3 py-2 text-left",
   numeric: "text-right! tabular-nums",
   secondary: "max-md:hidden",
+  moreError: "text-xs text-[var(--dcf-harness-color-text-danger)]",
 } as const satisfies IHarnessUsageSummaryTheme;

@@ -50,8 +50,16 @@ describe('the places of the usage', () => {
 
   beforeEach(() => {
     statuses = ['providers', 'usage'].map((id) => ({ id, name: `@decaf-ts/harness-${id}`, enabled: true }));
-    // The notices service reads which plugins are on with `fetch`; the rest is what the calls cost.
-    fetch.mockReset().mockImplementation(async (url) => new Response(JSON.stringify(String(url).endsWith('/plugins') ? statuses : [ROW])));
+    // The notices service reads which plugins are on with `fetch`; the rest is the usage: its sums, a page and the export.
+    const answer = (url: string, groups: unknown[], rows: unknown[], total: number): unknown => {
+      if (url.endsWith('/plugins')) return statuses;
+      if (url.includes('/ai/cost/groups')) return { groups };
+      if (url.includes('/ai/cost/page')) return { rows, total };
+      return rows;
+    };
+    fetch.mockReset().mockImplementation(async (url) =>
+      new Response(JSON.stringify(answer(String(url), [{ ...ROW, calls: 1 }], [ROW], 1)))
+    );
     vi.stubGlobal('fetch', fetch);
     setup([
       provideRouter([
@@ -123,10 +131,19 @@ describe('the places of the usage', () => {
   };
 
   /** Both screens, in their order, with the call. */
-  const costUrl = (): string => {
+  const groupsUrl = (): string => {
+    const { from, to } = lastDays(92);
+    return `http://harness.test/ai/cost/groups?from=${from}&to=${to}`;
+  };
+  const pageUrl = (page = 1): string => {
+    const { from, to } = lastDays(92);
+    return `http://harness.test/ai/cost/page?from=${from}&to=${to}&page=${page}&limit=50`;
+  };
+  const listUrl = (): string => {
     const { from, to } = lastDays(92);
     return `http://harness.test/ai/cost?from=${from}&to=${to}`;
   };
+  const readUrls = (): string[] => [groupsUrl(), pageUrl()];
   async function expectScreens(target: ComponentFixture<unknown>): Promise<void> {
     const root = rootOf(target);
     await until(target, () => {
@@ -146,7 +163,7 @@ describe('the places of the usage', () => {
     turn('usage');
     const section = mountSection();
     await expectScreens(section);
-    expect(costs()).toEqual([costUrl()]);
+    expect(costs()).toEqual(readUrls());
     expect(titles(section)).toEqual([en.settings.menu.usage]);
     expect(en.settings.menu.usage).toBe('Usage');
     expect(flat(rootOf(section))).toContain(en.harness.ai.usage.subtitle);
@@ -156,7 +173,7 @@ describe('the places of the usage', () => {
     turn('usage');
     const page = mountPage();
     await expectScreens(page);
-    expect(costs()).toEqual([costUrl()]);
+    expect(costs()).toEqual(readUrls());
     expect(titles(page)).toEqual([en.settings.menu.usage]);
     expect(flat(rootOf(page))).toContain(en.harness.ai.usage.subtitle);
     expect(rootOf(page).querySelector('[role="tab"], ngx-decaf-harness-settings-page')).toBeNull();
@@ -167,19 +184,29 @@ describe('the places of the usage', () => {
     const section = mountSection();
     await expectScreens(section);
     const expected = cardTitles(section);
-    expect(costs()).toEqual([costUrl()]);
+    expect(costs()).toEqual(readUrls());
     expect(expected).toContain(en.harness.ai.usage.overview);
     expect(expected).toContain(en.harness.ai.usage.calls);
     dispose(section);
     fetch.mockClear();
     const page = mountPage();
     await expectScreens(page);
-    expect(costs()).toEqual([costUrl()]);
+    expect(costs()).toEqual(readUrls());
     expect(cardTitles(page)).toEqual(expected);
   });
 
   it('keeps the two export buttons off with no calls and on with one, in both places', async () => {
-    fetch.mockImplementation(async (url) => new Response(JSON.stringify(String(url).endsWith('/plugins') ? statuses : [])));
+    fetch.mockImplementation(async (url) => {
+      const target = String(url);
+      const value = target.endsWith('/plugins')
+        ? statuses
+        : target.includes('/ai/cost/groups')
+          ? { groups: [] }
+          : target.includes('/ai/cost/page')
+            ? { rows: [], total: 0 }
+            : [];
+      return new Response(JSON.stringify(value));
+    });
     turn('usage');
     for (const place of [mountSection, mountPage]) {
       fetch.mockClear();
@@ -187,32 +214,44 @@ describe('the places of the usage', () => {
       await until(target, () => expect(exportButton(target, 'exportCsv')).toBeTruthy());
       await until(target, () => expect(exportButton(target, 'exportCsv')!.disabled).toBe(true));
       expect(exportButton(target, 'exportJson')!.disabled).toBe(true);
-      expect(costs()).toEqual([costUrl()]);
+      expect(costs()).toEqual(readUrls());
       dispose(target);
     }
-    fetch.mockImplementation(async (url) => new Response(JSON.stringify(String(url).endsWith('/plugins') ? statuses : [ROW])));
+    fetch.mockImplementation(async (url) => {
+      const target = String(url);
+      const value = target.endsWith('/plugins')
+        ? statuses
+        : target.includes('/ai/cost/groups')
+          ? { groups: [{ ...ROW, calls: 1 }] }
+          : target.includes('/ai/cost/page')
+            ? { rows: [ROW], total: 1 }
+            : [ROW];
+      return new Response(JSON.stringify(value));
+    });
     for (const place of [mountSection, mountPage]) {
       fetch.mockClear();
       const target = place();
       await expectScreens(target);
-      expect(costs()).toEqual([costUrl()]);
+      expect(costs()).toEqual(readUrls());
       await until(target, () => expect(exportButton(target, 'exportCsv')!.disabled).toBe(false));
       expect(exportButton(target, 'exportJson')!.disabled).toBe(false);
       dispose(target);
     }
   });
 
-  it('exports CSV and then JSON of the calls on screen', async () => {
+  it('exports CSV and then JSON of every call, read when each button is pressed', async () => {
     turn('usage');
     const page = mountPage();
     await expectScreens(page);
-    expect(costs()).toEqual([costUrl()]);
+    expect(costs()).toEqual(readUrls());
     const files: [string, Blob][] = [];
     vi.stubGlobal('URL', { ...URL, createObjectURL: (blob: Blob) => (files.push(['', blob]), 'blob:x'), revokeObjectURL: () => undefined });
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
       files.at(-1)![0] = this.download;
     });
     exportButton(page, 'exportCsv')!.click();
+    await until(page, () => expect(files).toHaveLength(1));
+    await until(page, () => expect(exportButton(page, 'exportJson')!.disabled).toBe(false));
     exportButton(page, 'exportJson')!.click();
     await until(page, () => expect(files).toHaveLength(2));
     expect(files.map(([name, { type }]) => [name.replace(/^harness-usage-.+\./, ''), type])).toEqual([
@@ -223,6 +262,7 @@ describe('the places of the usage', () => {
       new Blob([usageCsv([ROW])]).size,
       new Blob([usageJson([ROW])]).size,
     ]);
+    expect(costs()).toEqual([...readUrls(), listUrl(), listUrl()]);
   });
 
   it('with both places alive, destroying the last one leaves the export of the first working', async () => {
@@ -231,7 +271,7 @@ describe('the places of the usage', () => {
     const page = mountPage();
     await expectScreens(section);
     await expectScreens(page);
-    expect(costs()).toEqual([costUrl(), costUrl()]);
+    expect(costs()).toEqual([...readUrls(), ...readUrls()]);
     dispose(page);
     const files: Blob[] = [];
     vi.stubGlobal('URL', { ...URL, createObjectURL: (blob: Blob) => (files.push(blob), 'blob:x'), revokeObjectURL: () => undefined });

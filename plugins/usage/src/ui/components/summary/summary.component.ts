@@ -1,12 +1,12 @@
 /**
  * @module harness-usage/ui/components/summary
  * @description The widgets the plugins registered and one line for each call.
- * @summary Two settings cards: the widgets, when there are any, and the calls with the table of 50 rows and its
- * Show more button. It only draws: the calls come by input. It has no title: the page or the section that shows it
- * has one.
+ * @summary Two settings cards: the widgets, when there are any, and the calls with the table of the rows given and
+ * its Show more button, which asks the caller for the next page while there are calls left. It only draws: the
+ * calls come by input. It has no title: the page or the section that shows it has one.
  */
 import { NgClass } from "@angular/common";
-import { ChangeDetectionStrategy, Component, computed, input, model, output, signal } from "@angular/core";
+import { ChangeDetectionStrategy, Component, computed, input, model, output } from "@angular/core";
 import {
   DcfBadgeComponent,
   DcfButtonComponent,
@@ -33,7 +33,13 @@ import { harnessUsageSummaryTheme, type IHarnessUsageSummaryTheme } from "./them
  * @category Harness UI
  * @example
  * ```html
- * <ngx-decaf-harness-usage-summary [rows]="rows()" [loading]="loading()" [error]="error()" (retryEvent)="load()" />
+ * <ngx-decaf-harness-usage-summary
+ *   [rows]="calls()"
+ *   [total]="total()"
+ *   [moreError]="moreError()"
+ *   [moreLoading]="moreLoading()"
+ *   (moreEvent)="more()"
+ * />
  * ```
  */
 @Dynamic()
@@ -69,8 +75,14 @@ export class DcfHarnessUsageSummaryComponent implements IDecafComponent {
   /** Whether the component follows the dark palette of the media service. */
   readonly enableDarkMode = input(true);
 
-  /** The calls. */
+  /** The calls drawn: the first page, and each next one read after Show more. */
   readonly rows = input<readonly HarnessCostRow[]>([]);
+  /** How many calls the range has; without it the rows given are all of them. */
+  readonly total = input<number | undefined>(undefined);
+  /** Why the next page could not be read; drawn after the rows, which stay. */
+  readonly moreError = input<string | null>(null);
+  /** Whether the next page is being read: Show more is off until it answers. */
+  readonly moreLoading = input(false);
   /** Catalogue whose usage widgets are named. */
   readonly catalog = input<HarnessContributionCatalogLike | null>(null);
   /** Usage widgets that are not in the catalogue. */
@@ -81,10 +93,12 @@ export class DcfHarnessUsageSummaryComponent implements IDecafComponent {
   readonly error = input<string | null>(null);
   /** Retry was pressed in the card of the calls. */
   readonly retryEvent = output<void>();
+  /** Show more was pressed, to read the next page of calls. */
+  readonly moreEvent = output<void>();
 
   protected readonly widgets = computed(() => collectUsageWidgets(this.catalog(), this.usageWidgets()));
-  /** Calls drawn before Show more is pressed; each press draws 50 more. */
-  protected readonly limit = signal(50);
+  /** Calls the range has: `total`, or the rows given when it is absent. */
+  protected readonly totalCalls = computed(() => this.total() ?? this.rows().length);
 
   protected readonly count = formatCount;
   protected readonly money = formatMoney;

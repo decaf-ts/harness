@@ -8,6 +8,8 @@
         "showMore": "Show more",
         "calls": "Calls",
         "error": "Could not load usage records.",
+        "moreError": "Could not load more calls.",
+        "exportError": "Could not export the calls.",
         "empty": "No usage records yet.",
         "widgets": "Usage widgets",
         "tableCaption": "Token usage and cost per model call",

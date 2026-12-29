@@ -24,7 +24,7 @@
       <div [ngClass]="slots.cardBody">
         <div [ngClass]="slots.cardHead">
           <ngx-decaf-badge color="light" data-testid="usage-summary-calls">
-            {{ count(rows().length) }} {{ "harness.ai.usage.calls" | translate }}
+            {{ count(totalCalls()) }} {{ "harness.ai.usage.calls" | translate }}
           </ngx-decaf-badge>
         </div>
         @if (rows().length) {
@@ -54,7 +54,7 @@
                 </tr>
               </thead>
               <tbody>
-                @for (row of rows().slice(0, limit()); track row.id ?? $index) {
+                @for (row of rows(); track row.id ?? $index) {
                   <tr>
                     <td [ngClass]="slots.cell">{{ timestamp(row.createdAt) }}</td>
                     <td [ngClass]="slots.cell">{{ row.provider }}</td>
@@ -81,14 +81,18 @@
               </tbody>
             </table>
           </div>
-          @if (rows().length > limit()) {
+          @if (moreError(); as failed) {
+            <p [ngClass]="slots.moreError" data-testid="usage-summary-more-error">{{ failed | translate }}</p>
+          }
+          @if (rows().length < totalCalls()) {
             <div>
               <ngx-decaf-button
                 type="button"
                 fill="outline"
                 size="small"
                 data-testid="usage-summary-more"
-                (clickEvent)="limit.set(limit() + 50)"
+                [disabled]="moreLoading()"
+                (clickEvent)="moreEvent.emit()"
               >
                 {{ "harness.ai.usage.showMore" | translate }}
               </ngx-decaf-button>

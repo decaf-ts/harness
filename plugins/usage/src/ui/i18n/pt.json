@@ -8,6 +8,8 @@
         "showMore": "Mostrar mais",
         "calls": "Chamadas",
         "error": "Não foi possível carregar os registros de uso.",
+        "moreError": "Não foi possível carregar mais chamadas.",
+        "exportError": "Não foi possível exportar as chamadas.",
         "empty": "Ainda não há registros de uso.",
         "widgets": "Widgets de uso",
         "tableCaption": "Uso de tokens e custo por chamada de modelo",

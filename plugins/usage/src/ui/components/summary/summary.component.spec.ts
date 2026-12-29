@@ -212,16 +212,47 @@ describe('DcfHarnessUsageSummaryComponent', () => {
     expect(cells.at(-1)).toContain(texts.priceUnknown);
   });
 
-  it('draws 50 calls, and Show more draws 50 more', () => {
-    const rows: HarnessCostRow[] = Array.from({ length: 51 }, (_, index) => ({ ...ROWS[0], id: `row-${index}` }));
-    const fixture = mount({ rows });
+  it('draws every call it is given, and the badge says the total, not the rows drawn', () => {
+    const rows: HarnessCostRow[] = Array.from({ length: 50 }, (_, index) => ({ ...ROWS[0], id: `row-${index}` }));
+    const fixture = mount({ rows, total: 120 });
     expect(root(fixture).querySelectorAll('tbody tr')).toHaveLength(50);
-    const more = root(fixture).querySelector('[data-testid="usage-summary-more"] button') as HTMLButtonElement;
-    expect(more).not.toBeNull();
-    more.click();
+    expect(flat(root(fixture).querySelector('[data-testid="usage-summary-calls"]'))).toContain('120');
+  });
+
+  it('shows Show more while there are calls left, turns it off while a page is read, and asks for it', () => {
+    const rows: HarnessCostRow[] = Array.from({ length: 50 }, (_, index) => ({ ...ROWS[0], id: `row-${index}` }));
+    const fixture = mount({ rows, total: 120 });
+    const asked: number[] = [];
+    fixture.componentInstance.moreEvent.subscribe(() => asked.push(1));
+    const button = (): HTMLButtonElement =>
+      root(fixture).querySelector('[data-testid="usage-summary-more"] button') as HTMLButtonElement;
+
+    expect(button()).not.toBeNull();
+    button().click();
+    expect(asked).toEqual([1]);
+
+    fixture.componentRef.setInput('moreLoading', true);
     fixture.detectChanges();
-    expect(root(fixture).querySelectorAll('tbody tr')).toHaveLength(51);
+    expect(button().disabled).toBe(true);
+
+    fixture.componentRef.setInput('moreLoading', false);
+    fixture.componentRef.setInput('rows', [...rows, ...Array.from({ length: 70 }, (_, index) => ({ ...ROWS[0], id: `next-${index}` }))]);
+    fixture.detectChanges();
     expect(root(fixture).querySelector('[data-testid="usage-summary-more"]')).toBeNull();
+  });
+
+  it('a failed page keeps the rows, says why, and Show more asks again', () => {
+    const rows: HarnessCostRow[] = Array.from({ length: 50 }, (_, index) => ({ ...ROWS[0], id: `row-${index}` }));
+    const fixture = mount({ rows, total: 120, moreError: 'harness.ai.usage.moreError' });
+    const asked: number[] = [];
+    fixture.componentInstance.moreEvent.subscribe(() => asked.push(1));
+
+    expect(root(fixture).querySelectorAll('tbody tr')).toHaveLength(50);
+    expect(flat(root(fixture).querySelector('[data-testid="usage-summary-more-error"]'))).toBe(texts.moreError);
+    const button = root(fixture).querySelector('[data-testid="usage-summary-more"] button') as HTMLButtonElement;
+    expect(button.disabled).toBe(false);
+    button.click();
+    expect(asked).toEqual([1]);
   });
 
   it('lets the caller change a slot and keeps the others', () => {

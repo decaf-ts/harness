@@ -9518,6 +9518,16 @@
         "default": "\"\"",
         "required": false
       },
+      "moreError": {
+        "type": "string | null",
+        "default": "null",
+        "required": false
+      },
+      "moreLoading": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
       "refreshing": {
         "type": "boolean",
         "default": "false",
@@ -9531,6 +9541,11 @@
       "theme": {
         "type": "Partial<IHarnessUsageSummaryTheme>",
         "default": null,
+        "required": false
+      },
+      "total": {
+        "type": "number | undefined",
+        "default": "undefined",
         "required": false
       },
       "uid": {
@@ -9547,6 +9562,9 @@
     "outputs": {
       "localeChange": {
         "type": "string"
+      },
+      "moreEvent": {
+        "type": "void"
       },
       "refreshingChange": {
         "type": "boolean"
