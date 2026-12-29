@@ -232,10 +232,14 @@ function anyCase(text: string): string {
     .join("");
 }
 
-/** A whole number from a query parameter, between 1 and `max`. */
+/** A whole number written with decimal digits from a query parameter, between 1 and `max`. */
 function pageNumber(value: unknown, name: string, max: number, absent: number): number {
   if (value === undefined || value === "") return absent;
-  const number = Number(value);
+  const text = String(value);
+  if (!/^\d+$/.test(text)) {
+    throw new HarnessError(`"${name}" must be a whole number from 1 to ${max}`, "ValidationError", 400);
+  }
+  const number = Number(text);
   if (Number.isInteger(number) && number >= 1 && number <= max) return number;
   throw new HarnessError(`"${name}" must be a whole number from 1 to ${max}`, "ValidationError", 400);
 }
@@ -675,7 +679,7 @@ export class SessionsApiService extends Service {
    * @param {SessionPageFilter & { page?: unknown, limit?: unknown }} query - filter, page from 1 and rows of a page.
    * @param {...MaybeContextualArg} args - request-scoped decaf context.
    * @return {Promise<SessionPage<Session>>} the rows, the total of the filter and the workspaces to filter by.
-   * @throws {HarnessError} `400` when `page` or `limit` is not a whole number in its range.
+   * @throws {HarnessError} `400` when `page` or `limit` is not a number written with decimal digits in its range.
    * @method
    * @memberOf SessionsApiService
    */
@@ -754,7 +758,9 @@ export class SessionsApiService extends Service {
     let all = condition;
     if (workspace) {
       const attr = rows.attr("workspaceId");
-      all = all.and(workspace === SESSION_NO_WORKSPACE ? attr.exists(false) : attr.eq(workspace));
+      all = all.and(
+        workspace === SESSION_NO_WORKSPACE ? attr.exists(false).or(attr.eq("")) : attr.eq(workspace)
+      );
     }
     return term ? all.and(rows.attr("title").regexp(anyCase(term))) : all;
   }
@@ -983,7 +989,7 @@ export class SessionsApiService extends Service {
    * refuse `409` when the conversation is no longer archived.
    * @param {...MaybeContextualArg} args - request-scoped decaf context.
    * @return {Promise<SessionDeletionResult>} the requested id and every removed conversation.
-   * @throws {HarnessError} `403` when the setting is off, `404` when unknown, `409` with the activity when work runs and `stopActivity` is not given.
+   * @throws {HarnessError} `403` when the setting is off, `404` when unknown, `409` with the activity when work runs and `stopActivity` is not given, or when `archivedOnly` is given and the conversation is no longer archived.
    * @method
    * @memberOf SessionsApiService
    */

@@ -149,7 +149,7 @@ export class SessionsController {
    * @param {string} [page] - page, from 1.
    * @param {string} [limit] - rows of a page, 60 by default and at most 600.
    * @return {Promise<SessionPage<Session>>} the rows, the total of the filter and the workspaces to filter by.
-   * @throws {HarnessError} `400` when `page` or `limit` is not a whole number in its range.
+   * @throws {HarnessError} `400` when `page` or `limit` is not a number written with decimal digits in its range.
    * @method
    * @memberOf SessionsController
    */
@@ -195,15 +195,17 @@ export class SessionsController {
 
   /**
    * @description Delete a conversation for good
-   * @summary `DELETE /sessions/:id?stopActivity=true` removes the conversation,
+   * @summary `DELETE /sessions/:id?stopActivity=true&archivedOnly=true` removes the conversation,
    * its events and what belongs to it. It is refused with `403` while the
    * workspace setting is off and for a remote device (the route is not in the
    * device list), `409` with the activity when work runs and `stopActivity` is
-   * not given, and `404` when the conversation is unknown.
+   * not given, `409` when `archivedOnly` is given and the conversation is no
+   * longer archived, and `404` when the conversation is unknown.
    * @param {string} id - the session id.
    * @param {string} [stopActivity] - `"true"` to stop what runs instead of refusing `409`.
+   * @param {string} [archivedOnly] - `"true"` to refuse `409` when the conversation is not archived any more.
    * @return {Promise<{ sessionId: string; removed: string[] }>} the requested id and every removed conversation.
-   * @throws {HarnessError} `403` when the setting is off, `404` when unknown, `409` with the activity.
+   * @throws {HarnessError} `403` when the setting is off, `404` when unknown, `409` with the activity, or when `archivedOnly` is given and the conversation is no longer archived.
    * @method
    * @memberOf SessionsController
    */

@@ -61,22 +61,37 @@ describe("harness server integration: archived conversations by page", () => {
     workspaceId = created.body.workspace.workspaceId;
     const repo = Repository.forModel<Session, Repo<Session>>(Session);
     // Written straight to the rows: the dates of the test are its own. Two by two they have the same moment.
+    const fixture: Session[] = [];
     for (let index = 0; index < 25; index += 1) {
       const at = new Date(Date.UTC(2026, 0, 1, 0, Math.floor(index / 2)));
       const id = `s${String(index).padStart(2, "0")}`;
-      await repo.create(
-        new Session({
-          sessionId: id,
-          title: index % 5 === 0 ? `Ação (${index})` : `Talk ${index}`,
-          model: "mock-model",
-          status: index === 24 ? "archived" : "active",
-          ...(index % 2 ? { workspaceId } : {}),
-          createdAt: at,
-          updatedAt: at,
-        })
-      );
+      const row = new Session({
+        sessionId: id,
+        title: index % 5 === 0 ? `Ação (${index})` : `Talk ${index}`,
+        model: "mock-model",
+        status: index === 24 ? "archived" : "active",
+        ...(index % 2 ? { workspaceId } : {}),
+        createdAt: at,
+        updatedAt: at,
+      });
+      fixture.push(row);
+      await repo.create(row);
       // s23 stays out of the archive; s24 is archived on its own row, as a rewind leaves its source.
       if (index < 23) expect((await call("POST", `/workspaces/sessions/${id}/archive`)).status).toBeLessThan(300);
+    }
+    // Cleared through the route that stores "": the filter has to find them with the rows that never had one.
+    const cleared = [2, 4, 6, 8, 12, 14, 16, 18, 22];
+    for (const index of cleared) {
+      const id = fixture[index].sessionId;
+      expect((await call("POST", `/sessions/${id}/context`, { workspaceId: null })).status).toBe(201);
+      // The dates are the test's own again: the context write touched updatedAt.
+      await repo.update(
+        new Session({
+          ...fixture[index],
+          workspaceId: "",
+          updatedAt: new Date(Date.UTC(2026, 0, 1, 0, Math.floor(index / 2))),
+        })
+      );
     }
     // The dates come from the files again.
     Service.get<{ sources?: Map<string, unknown> }>("harness-update-sources").sources?.clear();
@@ -106,7 +121,16 @@ describe("harness server integration: archived conversations by page", () => {
 
   it("answers no rows and the total for a page after the last one, and refuses a page that is not one", async () => {
     expect(await read("?limit=10&page=9")).toMatchObject({ rows: [], total: 24 });
-    for (const query of ["?page=0", "?page=x", "?limit=601", "?limit=1.5"])
+    for (const query of [
+      "?page=0",
+      "?page=x",
+      "?limit=601",
+      "?limit=1.5",
+      "?page=1e2",
+      "?limit=0x10",
+      "?page=%2B1",
+      "?limit=%205",
+    ])
       expect((await call("GET", `/sessions/archived${query}`)).status).toBe(400);
   });
 
@@ -119,6 +143,29 @@ describe("harness server integration: archived conversations by page", () => {
     expect(own.rows.every((row) => row.workspaceId === workspaceId)).toBe(true);
     expect((await read("?workspace=none")).total).toBe(13);
     expect((await read(`?workspace=${workspaceId}&search=nothing`)).workspaces.sort()).toEqual([workspaceId, "none"].sort());
+  });
+
+  it("pages and counts the conversations without a workspace, cleared ones included, after the restart", async () => {
+    const pages = [
+      await read("?workspace=none&limit=5"),
+      await read("?workspace=none&limit=5&page=2"),
+      await read("?workspace=none&limit=5&page=3"),
+    ];
+    expect(pages.map(({ rows }) => rows.length)).toEqual([5, 5, 3]);
+    expect(pages.map(({ total }) => total)).toEqual([13, 13, 13]);
+    expect(pages.every(({ workspaces }) => workspaces.includes("none"))).toBe(true);
+    const rows = pages.flatMap((page) => page.rows);
+    expect(new Set(rows.map(({ sessionId }) => sessionId)).size).toBe(13);
+    expect(
+      rows
+        .filter(({ workspaceId }) => workspaceId === "")
+        .map(({ sessionId }) => sessionId)
+        .sort()
+    ).toEqual(["s02", "s04", "s06", "s08", "s12", "s14", "s16", "s18", "s22"]);
+    expect(rows.some(({ sessionId }) => sessionId === "s24")).toBe(true);
+    const ids = await call<{ ids: string[] }>("GET", "/sessions/archived/ids?workspace=none");
+    expect(ids.body.ids).toHaveLength(13);
+    expect(ids.body.ids).toContain("s02");
   });
 
   it("gives the ids of the whole filter", async () => {
