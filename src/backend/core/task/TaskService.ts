@@ -1189,6 +1189,13 @@ export class TaskService extends Service {
       if (typeof owner.worktrees !== "boolean") {
         throw new TaskError("worktrees must be a boolean");
       }
+      let resolvedProjectId: string | undefined;
+      const projectWorkspace = parent.workspaceId ?? workspaceId;
+      if (!parent.projectId && projectWorkspace) {
+        const projects = Service.get<ProjectService>("harness-projects");
+        const matches = await projects.listByWorkspace(projectWorkspace, ...args);
+        if (matches.length === 1) resolvedProjectId = matches[0].id;
+      }
       const rows = (await this.tasks().select().execute(...args)) as Task[];
       const byId = new Map(rows.map((row) => [row.id, row]));
       const allDeps = (await this.dependencies()
@@ -1227,6 +1234,7 @@ export class TaskService extends Service {
       for (const row of current) {
         if (!cancelledIds.has(row.id)) register(row.title, row.id);
       }
+      for (const entry of diff.change) register(entry.title, entry.id);
       diff.add.forEach((item, index) => register(item.title, addIds[index]));
       const resolveNeeds = (item: PlanTask): string[] => {
         const ids: string[] = [];
@@ -1293,7 +1301,7 @@ export class TaskService extends Service {
             description: item.description,
             status: "todo",
             priority: item.priority ?? DEFAULT_PRIORITY,
-            projectId: parent.projectId,
+            projectId: parent.projectId ?? resolvedProjectId,
             workspaceId: parent.workspaceId ?? workspaceId,
             parentId: taskId,
             agentProfileId: item.agentProfileId,

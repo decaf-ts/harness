@@ -971,6 +971,89 @@ describe("TaskFlowService.plan over RAM", () => {
     expect(sumCost(rowsOfTree(first, rows, all)).cost).toBe(2.25);
   });
 
+  it("a renamed subtask can be the need of a new one", async () => {
+    const session = await leadSession();
+    const plan = await flow.plan(
+      { sessionId: session.sessionId },
+      {
+        main: { title: "Rename main", description: "D" },
+        tasks: [
+          { key: "gate", title: "Gate", description: "D", agent: "worker-one" },
+          {
+            key: "alpha",
+            title: "Alpha",
+            description: "D",
+            agent: "worker-two",
+            needs: ["gate"],
+          },
+        ],
+      }
+    );
+    await waitUntil(
+      async () => (await unit.tasks.get(plan.tasks[0].id)).status === "in_progress"
+    );
+    const alpha = await unit.tasks.get(plan.tasks[1].id);
+    expect(alpha.status).toBe("todo");
+    const tasks = [
+      { title: "Gate", description: "D", agentProfileId: worker.id },
+      {
+        id: alpha.id,
+        title: "Alpha new",
+        description: "D",
+        agentProfileId: workerTwo.id,
+        needs: ["Gate"],
+      },
+      {
+        title: "Beta",
+        description: "D",
+        agentProfileId: workerTwo.id,
+        needs: ["Alpha new"],
+      },
+    ];
+    const diff = await flow.previewPlan(plan.main.id, tasks);
+    expect(diff.change.map((entry) => entry.title)).toEqual(["Alpha new"]);
+    expect(diff.add.map((item) => item.needs)).toEqual([["Alpha new"]]);
+    await flow.applyPlan(plan.main.id, { tasks, token: diff.token }, { by: "person" });
+    const renamed = await unit.tasks.get(alpha.id);
+    expect(renamed.title).toBe("Alpha new");
+    const added = (await unit.tasks.list({})).find((task) => task.title === "Beta");
+    expect(added).toBeTruthy();
+    const needs = await unit.tasks.dependenciesOf(added!.id);
+    expect(needs.map((task) => task.id)).toEqual([alpha.id]);
+  });
+
+  it("a task added by replan belongs to the project of its workspace", async () => {
+    const session = await leadSession();
+    const plan = await flow.plan(
+      { sessionId: session.sessionId },
+      {
+        main: { title: "Replan project main", description: "D" },
+        tasks: [
+          { key: "a", title: "Replan project task", description: "D", agent: "worker-one" },
+        ],
+      }
+    );
+    const project = await unit.projects.create({
+      name: "Replan project",
+      key: "RPL",
+      workspaceId,
+    });
+    expect((await unit.tasks.get(plan.main.id)).projectId).toBeFalsy();
+    await waitUntil(
+      async () => (await unit.tasks.get(plan.tasks[0].id)).status === "in_progress"
+    );
+    const tasks = [
+      { title: "Replan project task", description: "D", agentProfileId: worker.id },
+      { title: "Replan project added", description: "D", agentProfileId: workerTwo.id },
+    ];
+    const diff = await flow.previewPlan(plan.main.id, tasks);
+    await flow.applyPlan(plan.main.id, { tasks, token: diff.token }, { by: "person" });
+    const added = (await unit.tasks.list({})).find(
+      (task) => task.title === "Replan project added"
+    );
+    expect(added?.projectId).toBe(project.id);
+  });
+
   it("a proposal of the lead changes nothing, waits for the person and is not told back to the agent", async () => {
     const session = await leadSession();
     const plan = await flow.plan(
