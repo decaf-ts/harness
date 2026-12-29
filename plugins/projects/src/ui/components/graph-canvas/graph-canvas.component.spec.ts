@@ -129,6 +129,55 @@ const PRIORITY_NODE: Record<(typeof TASK_PRIORITIES)[number], string> = {
   critical: 'n4',
 };
 
+const SORT_GRAPH: TaskGraphView = graphView({
+  nodes: [
+    { id: 'a', title: 'Alpha', status: 'todo', priority: 'low' },
+    { id: 'b', title: 'Beta', status: 'todo', priority: 'critical' },
+    { id: 'c', title: 'Gamma', status: 'todo' },
+    { id: 'd', title: 'Delta', status: 'todo', priority: 'high' },
+    { id: 'e', title: 'Epsilon', status: 'todo', priority: 'critical' },
+  ],
+  edges: [{ id: 'e1', from: 'a', to: 'e', kind: 'depends' }],
+  order: ['a', 'b', 'c', 'd', 'e'],
+});
+
+const KNOWN_PROJECTION = {
+  known: true,
+  spent: 120,
+  left: 200,
+  currency: 'USD',
+  counted: 2,
+  uncounted: 1,
+};
+
+const UNKNOWN_PROJECTION = {
+  known: false,
+  spent: 5,
+  currency: 'USD',
+  counted: 0,
+  uncounted: 2,
+};
+
+const PROJECTION_GRAPH: TaskGraphView = graphView({
+  nodes: [
+    { id: 'a', title: 'Alpha', status: 'todo', projection: KNOWN_PROJECTION, movable: true, revision: 3 },
+    { id: 'b', title: 'Beta', status: 'todo', projection: UNKNOWN_PROJECTION },
+  ],
+  edges: [],
+  order: ['a', 'b'],
+  projection: { known: true, spent: 125, left: 200, currency: 'USD', counted: 2, uncounted: 3 },
+});
+
+const MOVE_GRAPH: TaskGraphView = graphView({
+  nodes: [
+    { id: 'a', title: 'Alpha', status: 'todo', movable: true, revision: 3 },
+    { id: 'b', title: 'Beta', status: 'todo' },
+  ],
+  edges: [],
+  order: ['a', 'b'],
+  projection: { known: true, spent: 1, left: 0, currency: 'USD', counted: 0, uncounted: 0 },
+});
+
 let mediaDark: WritableSignal<boolean>;
 
 function mediaProvider(): { provide: unknown; useValue: unknown } {
@@ -183,6 +232,22 @@ function keydown(target: Element, key: string): KeyboardEvent {
 
 function click(target: Element): void {
   target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+}
+
+function pointer(
+  type: string,
+  target: EventTarget,
+  init: { clientX?: number; clientY?: number; button?: number } = {}
+): void {
+  target.dispatchEvent(
+    new MouseEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      button: init.button ?? 0,
+      clientX: init.clientX ?? 0,
+      clientY: init.clientY ?? 0,
+    })
+  );
 }
 
 function edgePaths(fixture: ComponentFixture<GraphCanvas>): SVGPathElement[] {
@@ -745,15 +810,20 @@ describe('GraphCanvas', () => {
     expect(fixture.componentInstance.asView()).toBe(false);
     expect(api.graph).not.toHaveBeenCalled();
     expect(byTestId(fixture, 'graph-filter')).toBeNull();
+    expect(byTestId(fixture, 'graph-sort')).toBeNull();
+    expect(byTestId(fixture, 'graph-projection')).toBeNull();
     expect(byTestId(fixture, 'graph-export')).toBeNull();
     expect(byTestId(fixture, 'graph-replan')).toBeNull();
     expect((byTestId(fixture, 'graph-canvas-viewport') as HTMLElement).style.height).toBe('360px');
+    expect(api.taskParents).not.toHaveBeenCalled();
 
     click(node(fixture, 'a'));
     fixture.detectChanges();
     expect(byTestId(fixture, 'graph-canvas-inspector')).not.toBeNull();
     expect(byTestId(fixture, 'graph-canvas-actions')).toBeNull();
     expect(byTestId(fixture, 'graph-canvas-reason')).toBeNull();
+    expect(byTestId(fixture, 'graph-node-projection')).toBeNull();
+    expect(byTestId(fixture, 'graph-canvas-move')).toBeNull();
   });
 
   it('the view has the parts of its map in order', async () => {
@@ -794,6 +864,314 @@ describe('GraphCanvas', () => {
     const inspector = byTestId(fixture, 'graph-canvas-inspector') as HTMLElement;
     expect(normalizeText(inspector.textContent)).toContain('harness.projects.graph.agent');
     expect(byTestId(fixture, 'graph-canvas-agent')?.textContent?.trim()).toBe('ag-1');
+  });
+
+  it('orders by priority', async () => {
+    api.graph.mockReturnValue(of(SORT_GRAPH));
+    const fixture = mount({ graph: SORT_GRAPH, sort: 'priority' });
+    expect(nodeIds(fixture)).toEqual(['b', 'd', 'a', 'c', 'e']);
+    const laidOut = fixture.componentInstance.layout()?.nodes ?? [];
+    expect(laidOut.filter((entry) => entry.layer === 0).map((entry) => entry.id)).toEqual([
+      'b',
+      'd',
+      'a',
+      'c',
+    ]);
+    expect(laidOut.find((entry) => entry.id === 'e')?.layer).toBe(1);
+    expect(nodeIds(mount({ graph: SORT_GRAPH }))).toEqual(['a', 'b', 'c', 'd', 'e']);
+
+    const view = mount({ workspaceId: 'ws-1', sessionId: 's-1' });
+    await view.whenStable();
+    view.detectChanges();
+    expect(nodeIds(view)).toEqual(['a', 'b', 'c', 'd', 'e']);
+    const select = byTestId(view, 'graph-sort') as HTMLElement;
+    select.querySelector<HTMLElement>('[role="combobox"]')?.click();
+    await view.whenStable();
+    view.detectChanges();
+    const option = Array.from(document.querySelectorAll<HTMLElement>('[role="option"]')).find(
+      (item) => item.textContent?.trim() === 'harness.projects.graph.sortPriority'
+    );
+    expect(option, 'priority option').toBeTruthy();
+    option?.click();
+    view.detectChanges();
+    expect(nodeIds(view)).toEqual(['b', 'd', 'a', 'c', 'e']);
+  });
+
+  it('says about how much, or that it is not known', async () => {
+    api.graph.mockReturnValue(of(PROJECTION_GRAPH));
+    const fixture = mount({ workspaceId: 'ws-1', sessionId: 's-1' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const badge = byTestId(fixture, 'graph-projection') as HTMLElement;
+    expect(badge).not.toBeNull();
+    const badgeText = normalizeText(badge.textContent);
+    expect(badgeText).toContain('harness.projects.graph.projection');
+    expect(badgeText).toContain('amount=');
+    expect(badgeText).toContain('325');
+    expect(badgeText).toContain('harness.projects.graph.partial');
+    expect(badgeText).toContain('n=3');
+    expect(badgeText).not.toContain('harness.projects.graph.projectionUnknown');
+
+    click(node(fixture, 'b'));
+    fixture.detectChanges();
+    expect(normalizeText(byTestId(fixture, 'graph-node-projection')?.textContent)).toBe(
+      'harness.projects.graph.projectionUnknown'
+    );
+    click(node(fixture, 'a'));
+    fixture.detectChanges();
+    const branch = normalizeText(byTestId(fixture, 'graph-node-projection')?.textContent);
+    expect(branch).toContain('harness.projects.graph.estimated');
+    expect(branch).toContain('amount=');
+    expect(branch).toContain('320');
+    expect(branch).toContain('harness.projects.graph.partial');
+    expect(branch).toContain('n=1');
+
+    api.graph.mockReturnValue(
+      of(
+        graphView({
+          nodes: [{ id: 'z', title: 'Zed', status: 'todo', projection: UNKNOWN_PROJECTION }],
+          order: ['z'],
+          projection: { known: false, spent: 5, currency: 'USD', counted: 0, uncounted: 1 },
+        })
+      )
+    );
+    const unknown = mount({ workspaceId: 'ws-1', sessionId: 's-1' });
+    await unknown.whenStable();
+    unknown.detectChanges();
+    expect(normalizeText(byTestId(unknown, 'graph-projection')?.textContent)).toBe(
+      'harness.projects.graph.projectionUnknown'
+    );
+    expect(normalizeText(byTestId(unknown, 'graph-projection')?.textContent)).not.toContain('amount=');
+
+    api.graph.mockReturnValue(of(graphView()));
+    const empty = mount({ workspaceId: 'ws-1', sessionId: 's-1' });
+    await empty.whenStable();
+    empty.detectChanges();
+    expect(byTestId(empty, 'graph-projection')).toBeNull();
+  });
+
+  it('drags a task under another, and a click still chooses', async () => {
+    api.graph.mockReturnValue(of(MOVE_GRAPH));
+    api.taskParents.mockReturnValue(of([{ id: 'b', title: 'Beta' }]));
+    const fixture = mount({ workspaceId: 'ws-1', sessionId: 's-1' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    pointer('pointerdown', node(fixture, 'a'), { clientX: 10, clientY: 10 });
+    pointer('pointerup', node(fixture, 'a'), { clientX: 12, clientY: 11 });
+    click(node(fixture, 'a'));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.pickedId()).toBe('a');
+    expect(byTestId(fixture, 'graph-canvas-inspector')).not.toBeNull();
+    expect(api.moveTaskUnder).not.toHaveBeenCalled();
+
+    const reads = api.graph.mock.calls.length;
+    pointer('pointerdown', node(fixture, 'a'), { clientX: 0, clientY: 0 });
+    pointer('pointermove', window, { clientX: 20, clientY: 0 });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.dragId()).toBe('a');
+    expect(node(fixture, 'b').getAttribute('data-drop')).toBe('true');
+    expect(node(fixture, 'a').getAttribute('data-drop')).toBeNull();
+    expectTokens(node(fixture, 'b').querySelector('rect[rx="10"]'), harnessGraphCanvasTheme.nodeDrop, 'nodeDrop');
+    expectTokens(node(fixture, 'a'), harnessGraphCanvasTheme.nodeDragged, 'nodeDragged');
+
+    pointer('pointerup', node(fixture, 'b'), { clientX: 20, clientY: 0 });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(api.moveTaskUnder).toHaveBeenCalledWith('a', 'b', 3);
+    expect(api.graph.mock.calls.length).toBe(reads + 1);
+    const spoken = fixture.componentInstance.announcement();
+    expect(spoken).toContain('harness.projects.graph.moved');
+    expect(spoken).toContain('Alpha');
+    expect(spoken).toContain('Beta');
+    expect(fixture.componentInstance.dragId()).toBeNull();
+    expect(node(fixture, 'b').getAttribute('data-drop')).toBeNull();
+
+    click(node(fixture, 'a'));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.pickedId()).toBe('a');
+  });
+
+  it('the menu moves it with the keyboard', async () => {
+    api.graph.mockReturnValue(of(MOVE_GRAPH));
+    api.taskParents.mockReturnValue(
+      of([
+        { id: '', title: '' },
+        { id: 'b', title: 'Beta' },
+      ])
+    );
+    const fixture = mount({ workspaceId: 'ws-1', sessionId: 's-1' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    click(node(fixture, 'a'));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const move = innerButton(fixture, 'graph-canvas-move') as HTMLButtonElement;
+    expect(move).not.toBeNull();
+    expect(move.disabled).toBe(false);
+    expect(move.getAttribute('aria-haspopup')).toBe('menu');
+    move.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const search = byTestId(fixture, 'graph-move-menu-search') as HTMLInputElement | null;
+    expect(search).not.toBeNull();
+    expect(byTestId(fixture, 'graph-move-menu-top')?.textContent).toContain(
+      'harness.projects.graph.top'
+    );
+    expect(byTestId(fixture, 'graph-move-menu-b')?.textContent).toContain('Beta');
+    keydown(search as HTMLInputElement, 'ArrowDown');
+    fixture.detectChanges();
+    keydown(search as HTMLInputElement, 'Enter');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(api.moveTaskUnder).toHaveBeenCalledWith('a', 'b', 3);
+    expect(fixture.componentInstance.announcement()).toContain('harness.projects.graph.moved');
+    expect(byTestId(fixture, 'graph-move-menu-search')).toBeNull();
+
+    api.moveTaskUnder.mockClear();
+    api.graph.mockReturnValue(of(MOVE_GRAPH));
+    const top = mount({ workspaceId: 'ws-1', sessionId: 's-1' });
+    await top.whenStable();
+    top.detectChanges();
+    click(node(top, 'a'));
+    top.detectChanges();
+    await top.whenStable();
+    top.detectChanges();
+    (innerButton(top, 'graph-canvas-move') as HTMLButtonElement).click();
+    top.detectChanges();
+    await top.whenStable();
+    top.detectChanges();
+    const topSearch = byTestId(top, 'graph-move-menu-search') as HTMLInputElement;
+    keydown(topSearch, 'Enter');
+    top.detectChanges();
+    await top.whenStable();
+    expect(api.moveTaskUnder).toHaveBeenCalledWith('a', null, 3);
+  });
+
+  it('a refusal shows its reason and reads again', async () => {
+    api.graph.mockReturnValue(of(MOVE_GRAPH));
+    api.taskParents.mockReturnValue(of([{ id: 'b', title: 'Beta' }]));
+    api.moveTaskUnder.mockReturnValue(
+      throwError(() => ({
+        status: 409,
+        error: 'It already began: its branch comes from the task above it now',
+      }))
+    );
+    const fixture = mount({ workspaceId: 'ws-1', sessionId: 's-1' });
+    await vi.waitFor(() => expect(api.graph).toHaveBeenCalledTimes(1));
+    fixture.detectChanges();
+    click(node(fixture, 'a'));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    (innerButton(fixture, 'graph-canvas-move') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const choice = byTestId(fixture, 'graph-move-menu-b') as HTMLElement;
+    expect(choice).not.toBeNull();
+    (choice.querySelector<HTMLElement>('button') ?? choice).click();
+    await vi.waitFor(async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(byTestId(fixture, 'graph-canvas-alert')).not.toBeNull();
+    });
+    expect(api.moveTaskUnder).toHaveBeenCalledWith('a', 'b', 3);
+    expect(api.graph.mock.calls.length).toBeGreaterThanOrEqual(2);
+    const alert = byTestId(fixture, 'graph-canvas-alert') as HTMLElement;
+    expect(normalizeText(alert.textContent)).toContain(
+      'It already began: its branch comes from the task above it now'
+    );
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(normalizeText(byTestId(fixture, 'graph-canvas-alert')?.textContent)).toContain(
+      'It already began: its branch comes from the task above it now'
+    );
+  });
+
+  it('the new parts are in the places of the map', async () => {
+    api.graph.mockReturnValue(of(PROJECTION_GRAPH));
+    api.taskParents.mockReturnValue(of([{ id: 'b', title: 'Beta' }]));
+    const fixture = mount({ workspaceId: 'ws-1', sessionId: 's-1' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const root = harnessRoot(fixture);
+    const parts = [
+      'graph-filter',
+      'graph-sort',
+      'graph-projection',
+      'graph-export',
+      'graph-replan',
+      'graph-canvas-legend',
+      'graph-canvas-inspector',
+      'graph-node-projection',
+      'graph-canvas-move',
+      'graph-canvas-open',
+      'graph-canvas-run',
+    ];
+    const seen = (): string[] =>
+      Array.from(root.querySelectorAll('[data-testid]'))
+        .map((element) => element.getAttribute('data-testid') ?? '')
+        .filter((id) => parts.includes(id));
+    expect(seen()).toEqual([
+      'graph-filter',
+      'graph-sort',
+      'graph-projection',
+      'graph-export',
+      'graph-replan',
+      'graph-canvas-legend',
+    ]);
+    const sort = byTestId(fixture, 'graph-sort') as HTMLElement;
+    const filter = byTestId(fixture, 'graph-filter') as HTMLElement;
+    expect(filter.compareDocumentPosition(sort) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      normalizeText(root.textContent).includes('harness.projects.graph.sort')
+    ).toBe(true);
+
+    click(node(fixture, 'a'));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(seen()).toEqual([
+      'graph-filter',
+      'graph-sort',
+      'graph-projection',
+      'graph-export',
+      'graph-replan',
+      'graph-canvas-legend',
+      'graph-canvas-inspector',
+      'graph-node-projection',
+      'graph-canvas-move',
+      'graph-canvas-open',
+      'graph-canvas-run',
+    ]);
+
+    api.taskParents.mockReturnValue(of([]));
+    api.graph.mockReturnValue(
+      of(
+        graphView({
+          nodes: [{ id: 'a', title: 'Alpha', status: 'todo', movable: true, revision: 1 }],
+          order: ['a'],
+        })
+      )
+    );
+    const alone = mount({ workspaceId: 'ws-1', sessionId: 's-1' });
+    await alone.whenStable();
+    alone.detectChanges();
+    click(node(alone, 'a'));
+    alone.detectChanges();
+    await alone.whenStable();
+    alone.detectChanges();
+    const move = innerButton(alone, 'graph-canvas-move') as HTMLButtonElement;
+    expect(move.disabled).toBe(true);
+    expect(byTestId(alone, 'graph-canvas-move')?.getAttribute('title')).toBe(
+      'harness.projects.graph.noParent'
+    );
   });
 
   it('filters the view from its select', async () => {
@@ -929,7 +1307,7 @@ describe('GraphCanvas', () => {
     }
   });
 
-  it('renders every theme slot and record entry through the DOM from the theme constant', () => {
+  it('renders every theme slot and record entry through the DOM from the theme constant', async () => {
     const asserted = new Set<string>();
     const check = (fixture: ComponentFixture<GraphCanvas>, slot: ScalarSlot): void => {
       expectSlotRendered(fixture, harnessGraphCanvasTheme[slot], slot);
@@ -987,10 +1365,29 @@ describe('GraphCanvas', () => {
     check(viewFixture, 'filterSelect');
     check(viewFixture, 'viewActions');
 
+    api.graph.mockReturnValue(of(MOVE_GRAPH));
+    api.taskParents.mockReturnValue(of([{ id: 'b', title: 'Beta' }]));
+    const dragFixture = mount({ workspaceId: 'ws-1', sessionId: 's-1' });
+    await dragFixture.whenStable();
+    dragFixture.detectChanges();
+    click(node(dragFixture, 'a'));
+    dragFixture.detectChanges();
+    await dragFixture.whenStable();
+    dragFixture.detectChanges();
+    pointer('pointerdown', node(dragFixture, 'a'), { clientX: 0, clientY: 0 });
+    pointer('pointermove', window, { clientX: 20, clientY: 0 });
+    dragFixture.detectChanges();
+    await dragFixture.whenStable();
+    dragFixture.detectChanges();
+    check(dragFixture, 'nodeDrop');
+    check(dragFixture, 'nodeDragged');
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    dragFixture.detectChanges();
+
     const scalarSlots = (Object.keys(harnessGraphCanvasTheme) as (keyof IHarnessGraphCanvasTheme)[]).filter(
       (key): key is ScalarSlot => key !== 'nodeBox' && key !== 'priorityAccent'
     );
-    expect(scalarSlots).toHaveLength(54);
+    expect(scalarSlots).toHaveLength(56);
     expect(asserted).toEqual(new Set(scalarSlots));
   });
 

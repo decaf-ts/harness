@@ -93,6 +93,7 @@ export type {
   ChecksSource,
   ChecksView,
   CostLine,
+  CostProjection,
   CreateWorkflowRequest,
   CreateWorkspaceRequest,
   CredentialBindingView,

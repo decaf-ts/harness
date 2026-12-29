@@ -3,6 +3,24 @@ import type { TaskEdgeKind, TaskGraphView, TaskPriority, TaskStatus } from '../a
 export type { TaskPriority };
 
 /**
+ * @description Order of the nodes inside each layer of the layout
+ * @summary `order` keeps the topological order of the view; `priority` puts
+ * the most urgent first inside each layer without moving a node to another
+ * layer.
+ * @typedef {('order'|'priority')} GraphSort
+ * @memberOf module:for-angular/harness-ui/graph
+ */
+export type GraphSort = 'order' | 'priority';
+
+const PRIORITY_RANK: Readonly<Record<TaskPriority | 'none', number>> = {
+  critical: 0,
+  high: 1,
+  medium: 2,
+  low: 3,
+  none: 4,
+};
+
+/**
  * @description Laid-out graph node.
  * @summary One task placed on the canvas: its grid position (`layer`, `index`),
  * pixel origin (`x`, `y`), fixed box size, and the wrapped title lines that fit
@@ -200,13 +218,17 @@ export function wrapGraphTitle(
  * @summary Orders the graph by its topological `order` (then any remaining
  * nodes) and assigns each node the deepest layer of its incoming edges, so an
  * edge always points from an earlier to a later layer. Cycles degrade to the
- * order they are encountered.
+ * order they are encountered. With `sort` `priority`, the nodes of one layer
+ * are ordered by priority (critical, high, medium, low, none) and equal ones
+ * stay as they were; a node never changes its layer. With `order` or no
+ * second argument nothing changes.
  * @param {TaskGraphView} view - the task graph projection.
+ * @param {GraphSort} [sort] - order of the nodes inside each layer.
  * @returns {string[][]} node ids grouped by layer, in draw order.
  * @function computeLayers
  * @memberOf module:for-angular/harness-ui/graph
  */
-export function computeLayers(view: TaskGraphView): string[][] {
+export function computeLayers(view: TaskGraphView, sort?: GraphSort): string[][] {
   const order = buildOrder(view);
   const incoming = new Map<string, string[]>();
   for (const id of order) incoming.set(id, []);
@@ -228,7 +250,17 @@ export function computeLayers(view: TaskGraphView): string[][] {
     while (layers.length <= level) layers.push([]);
     layers[level].push(id);
   }
-  return layers;
+  if (sort !== 'priority') return layers;
+  const priorityOf = new Map(view.nodes.map((node) => [node.id, node.priority]));
+  return layers.map((layer) => {
+    const positions = new Map(layer.map((id, index) => [id, index]));
+    return [...layer].sort((left, right) => {
+      const leftRank = PRIORITY_RANK[priorityOf.get(left) ?? 'none'];
+      const rightRank = PRIORITY_RANK[priorityOf.get(right) ?? 'none'];
+      if (leftRank !== rightRank) return leftRank - rightRank;
+      return (positions.get(left) ?? 0) - (positions.get(right) ?? 0);
+    });
+  });
 }
 
 /**
@@ -238,12 +270,13 @@ export function computeLayers(view: TaskGraphView): string[][] {
  * before the target node (leaving room for a target-end arrowhead), and returns
  * the canvas dimensions needed to contain them.
  * @param {TaskGraphView} view - the task graph projection.
+ * @param {GraphSort} [sort] - order of the nodes inside each layer.
  * @returns {GraphLayout} nodes, edges, layers, and canvas size.
  * @function layoutGraph
  * @memberOf module:for-angular/harness-ui/graph
  */
-export function layoutGraph(view: TaskGraphView): GraphLayout {
-  const layers = computeLayers(view);
+export function layoutGraph(view: TaskGraphView, sort?: GraphSort): GraphLayout {
+  const layers = computeLayers(view, sort);
   const meta = new Map(view.nodes.map((node) => [node.id, node]));
   const nodes: GraphLayoutNode[] = [];
   const byId = new Map<string, GraphLayoutNode>();

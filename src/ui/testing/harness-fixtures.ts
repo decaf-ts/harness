@@ -100,6 +100,8 @@ export type HarnessApiMethod =
   | 'validateGraph'
   | 'previewTaskPlan'
   | 'applyTaskPlan'
+  | 'taskParents'
+  | 'moveTaskUnder'
   | 'projects'
   | 'project'
   | 'createProject'
@@ -1078,6 +1080,8 @@ export function createHarnessApi<S = HarnessApiStub>(
       of({ add: [], change: [], cancel: [], keep: [], token: 'plan-token' })
     ),
     applyTaskPlan: spy(() => of([])),
+    taskParents: spy(() => of([])),
+    moveTaskUnder: spy(() => of(taskView({ id: 'moved', title: 'Moved', status: 'todo' }))),
     projects: spy(() => of([])),
     project: spy(() => of(projectView({ id: 'p1', name: 'Project', key: 'PRJ' }))),
     createProject: spy(() => of(projectView({ id: 'p1', name: 'Project', key: 'PRJ' }))),

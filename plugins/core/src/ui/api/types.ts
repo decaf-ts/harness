@@ -6,9 +6,9 @@
  * Task/board/project/workspace contracts come first; workflow and agent
  * profile contracts follow with their palette and validation metadata.
  */
-import type { CostLine, TaskActivity, TeamPhases } from "@decaf-ts/harness/shared";
+import type { CostLine, CostProjection, TaskActivity, TeamPhases } from "@decaf-ts/harness/shared";
 
-export type { CostLine };
+export type { CostLine, CostProjection };
 
 /**
  * @description Ordered list of every task status used by the harness board.
@@ -484,6 +484,12 @@ export interface TaskGraphNode {
   openNeeds?: string[];
   /** Estimate of the agent, in minutes, as it gave it. */
   estimate?: number;
+  /** About what the branch of this node costs in the end. */
+  projection?: CostProjection;
+  /** True when the node may be moved under another task. */
+  movable?: boolean;
+  /** Revision of the task, for a move. */
+  revision?: number;
 }
 
 /**
@@ -515,6 +521,8 @@ export interface TaskGraphView {
   order: string[];
   /** The longest chain of needs among the tasks that did not end, in work order. */
   critical?: string[];
+  /** The sum of the projections of the nodes with no parent. */
+  projection?: CostProjection;
 }
 
 /**

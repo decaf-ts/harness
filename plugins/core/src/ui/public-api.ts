@@ -167,7 +167,7 @@ export type { IHarnessSaveOptions } from "./services/save-queue.service";
 export { HarnessFilePreviewComponent, filePreviewKind } from "./components/harness-file-preview/harness-file-preview.component";
 export type { HarnessFilePreviewKind, IHarnessFilePreviewTheme } from "./components/harness-file-preview/theme";
 export { GRAPH_NODE_HEIGHT, GRAPH_NODE_WIDTH, computeLayers, layoutGraph, subtreeOf } from "./undrawn/graph-layout";
-export type { GraphLayout, GraphLayoutEdge, GraphLayoutNode } from "./undrawn/graph-layout";
+export type { GraphLayout, GraphLayoutEdge, GraphLayoutNode, GraphSort } from "./undrawn/graph-layout";
 export { HarnessBreadcrumbComponent } from "./undrawn/harness-breadcrumb/harness-breadcrumb.component";
 export { HarnessCommandPaletteComponent } from "./undrawn/harness-command-palette/harness-command-palette.component";
 export { HARNESS_DESTINATIONS, activeDestinationId, buildHarnessRailItems, isHarnessDestinationEnabled } from "./undrawn/harness-destinations";

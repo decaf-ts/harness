@@ -557,6 +557,35 @@ export class HarnessUiApi {
     return this.http.post<TaskView[]>(this.url(`/tasks/${encodeURIComponent(id)}/plan/apply`), { tasks, token });
   }
 
+  /**
+   * @description The tasks a task may move under, the top first when it has a task above
+   * @param {string} id - the task to move.
+   * @return {Observable<Array<{ id: string; title: string }>>} the allowed parents; the empty id is the top.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  taskParents(id: string): Observable<{ id: string; title: string }[]> {
+    return this.http.get<{ id: string; title: string }[]>(
+      this.url(`/tasks/${encodeURIComponent(id)}/parents`)
+    );
+  }
+
+  /**
+   * @description Move a task that did not begin under another task, or to the top
+   * @param {string} id - the task to move.
+   * @param {string | null} parentId - the new task above, or `null` for the top.
+   * @param {number} revision - the revision the page read; an old one is `409`.
+   * @return {Observable<TaskView>} the task after the move.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  moveTaskUnder(id: string, parentId: string | null, revision: number): Observable<TaskView> {
+    return this.http.post<TaskView>(this.url(`/tasks/${encodeURIComponent(id)}/parent`), {
+      parentId,
+      revision,
+    });
+  }
+
   validateGraph(edges: Pick<TaskGraphEdge, 'from' | 'to'>[]): Observable<CycleReport> {
     return this.http.post<CycleReport>(this.url('/graph/validate'), {
       edges: edges.map((edge) => ({ from: edge.from, to: edge.to })),

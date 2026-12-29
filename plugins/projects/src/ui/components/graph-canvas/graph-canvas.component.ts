@@ -30,6 +30,7 @@ import { TranslateService } from "@ngx-translate/core";
 import {
   AngularEngineKeys,
   DcfAlertComponent,
+  DcfBadgeComponent,
   DcfButtonComponent,
   DcfLabelComponent,
   DcfSelectComponent,
@@ -43,9 +44,16 @@ import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { DcfHarnessApprovalQuestionComponent } from "@decaf-ts/harness-core/ui";
 import { HarnessUiApi, harnessErrorMessage } from "@decaf-ts/harness-core/ui/common";
 import { DcfHarnessMenuComponent, type IHarnessMenuItem } from "@decaf-ts/harness-core/ui/menu";
-import { layoutGraph, subtreeOf, type GraphLayoutEdge, type GraphLayoutNode } from "@decaf-ts/harness-core/ui";
+import {
+  layoutGraph,
+  subtreeOf,
+  type GraphLayoutEdge,
+  type GraphLayoutNode,
+  type GraphSort,
+} from "@decaf-ts/harness-core/ui";
 import type {
   CostLine,
+  CostProjection,
   CycleReport,
   TaskGraphNode,
   TaskGraphView,
@@ -63,9 +71,11 @@ const ZOOM_STEP = 0.25;
 const MAX_AUTO_SCALE = 1.5;
 const MAX_SCALE = 3;
 const VIEW_HEIGHT = 520;
+const DRAG_THRESHOLD = 6;
 const ENDED: ReadonlySet<TaskStatus> = new Set<TaskStatus>(["done", "cancelled"]);
 const FILTERS = ["all", "blocked", "ready", "done"] as const;
 type GraphFilter = (typeof FILTERS)[number];
+const SORTS = ["order", "priority"] as const;
 
 /**
  * @description Task-graph canvas (`ngx-decaf-harness-graph-canvas`).
@@ -96,6 +106,7 @@ type GraphFilter = (typeof FILTERS)[number];
   imports: [
     CommonModule,
     DcfAlertComponent,
+    DcfBadgeComponent,
     DcfButtonComponent,
     DcfHarnessApprovalQuestionComponent,
     DcfHarnessMenuComponent,
@@ -152,6 +163,15 @@ export class GraphCanvas implements IDecafComponent {
 
   private resizeObserver: ResizeObserver | null = null;
   private observedElement: HTMLElement | null = null;
+  private pendingDrag: { id: string; x: number; y: number; pointerId: number } | null = null;
+  private suppressClick = false;
+  private pointerBound = false;
+  private readonly onWindowPointerMove = (event: PointerEvent): void => this.handlePointerMove(event);
+  private readonly onWindowPointerUp = (event: PointerEvent): void => this.handlePointerUp(event);
+  private readonly onWindowPointerCancel = (): void => this.cancelDrag();
+  private readonly onWindowKeyDown = (event: KeyboardEvent): void => {
+    if (event.key === "Escape") this.cancelDrag();
+  };
 
   /** Project whose task graph is loaded when no `graph` is supplied. */
   readonly projectId = input<string | null>(null);
@@ -169,6 +189,8 @@ export class GraphCanvas implements IDecafComponent {
   readonly sessionId = input<string | null | undefined>(undefined);
   /** Which nodes stay in the drawing. */
   readonly filter = input<GraphFilter>("all");
+  /** Order of the nodes inside each layer; the view keeps its own signal that begins with this input. */
+  readonly sort = input<GraphSort>("order");
   /** Whether the inspector ends with the task actions (Open the task, Run now). */
   readonly actions = input(false);
   /** Name of each agent by its id. */
@@ -194,8 +216,18 @@ export class GraphCanvas implements IDecafComponent {
   readonly viewportWidth = signal(0);
   /** Filter of the view, kept here; the `filter` input only gives its first value. */
   readonly viewFilter = signal<GraphFilter>(this.filter());
+  /** Order of the view, kept here; the `sort` input only gives its first value. */
+  readonly viewSort = signal<GraphSort>(this.sort());
   /** Whether the export menu is open. */
   readonly exportOpen = signal(false);
+  /** Whether the "Move under..." menu is open. */
+  readonly moveOpen = signal(false);
+  /** Parents `taskParents` answered for the chosen node; the empty id is the top. */
+  readonly moveParents = signal<readonly { id: string; title: string }[]>([]);
+  /** Id of the node that goes with the pointer while it drags. */
+  readonly dragId = signal<string | null>(null);
+  /** Ids of the nodes that may take the dragged task. */
+  readonly dropIds = signal<ReadonlySet<string>>(new Set());
 
   readonly effectiveView = computed<TaskGraphView | null>(() => {
     const source = this.asView() ? this.viewData.view() : this.graph() ?? this.view();
@@ -206,6 +238,20 @@ export class GraphCanvas implements IDecafComponent {
   /** The filter in force: the view's own signal, else the input. */
   readonly activeFilter = computed<GraphFilter>(() =>
     this.asView() ? this.viewFilter() : this.filter()
+  );
+
+  /** The order in force: the view's own signal, else the input. */
+  readonly activeSort = computed<GraphSort>(() =>
+    this.asView() ? this.viewSort() : this.sort()
+  );
+
+  /** Rows of the "Move under..." menu: the top when answered, then the allowed parents. */
+  protected readonly moveItems = computed<readonly IHarnessMenuItem[]>(() =>
+    this.moveParents().map((parent) =>
+      parent.id
+        ? { id: parent.id, label: parent.title, literal: true }
+        : { id: "top", label: "harness.projects.graph.top" }
+    )
   );
 
   /** The graph after the filter: only its nodes and the edges between them. */
@@ -275,7 +321,7 @@ export class GraphCanvas implements IDecafComponent {
     const view = this.filteredView();
     if (!view) return null;
     const order = this.orderOverride();
-    return layoutGraph(order ? { ...view, order } : view);
+    return layoutGraph(order ? { ...view, order } : view, this.activeSort());
   });
 
   readonly focusedNode = computed<GraphLayoutNode | null>(
@@ -367,10 +413,21 @@ export class GraphCanvas implements IDecafComponent {
         )
       );
     });
-    this.destroyRef.onDestroy(() => this.resizeObserver?.disconnect());
+    this.destroyRef.onDestroy(() => {
+      this.resizeObserver?.disconnect();
+      this.removePointerListeners();
+    });
     effect(() => {
       const element = this.viewportRef()?.nativeElement ?? null;
       untracked(() => this.observeViewport(element));
+    });
+    effect(() => {
+      const source = this.pickedSource();
+      untracked(() => {
+        this.moveOpen.set(false);
+        this.moveParents.set([]);
+        if (source?.movable) this.loadParents(source.id);
+      });
     });
     effect(() => {
       const autoSelect = this.autoSelect();
@@ -573,6 +630,10 @@ export class GraphCanvas implements IDecafComponent {
   }
 
   togglePick(node: GraphLayoutNode): void {
+    if (this.suppressClick) {
+      this.suppressClick = false;
+      return;
+    }
     this.focusedId.set(node.id);
     if (this.pickedId() === node.id) {
       this.pickedId.set(null);
@@ -731,6 +792,257 @@ export class GraphCanvas implements IDecafComponent {
     text: `harness.projects.graph.${value}`,
   }));
 
+  /** Options of the order select of the view. */
+  protected readonly sortOptions = [
+    { value: "order", text: "harness.projects.graph.sortOrder" },
+    { value: "priority", text: "harness.projects.graph.sortPriority" },
+  ];
+
+  /** Records the order chosen in the view bar. */
+  protected onSortChange(event: unknown): void {
+    const value =
+      event && typeof event === "object" && "value" in event
+        ? (event as { value?: unknown }).value
+        : event;
+    this.viewSort.set(
+      SORTS.includes(value as GraphSort) ? (value as GraphSort) : "order"
+    );
+  }
+
+  /** Opens the "Move under..." menu of the chosen node when it has parents. */
+  protected handleMoveMenu(): void {
+    const source = this.pickedSource();
+    if (!source?.movable || !this.moveParents().length) return;
+    this.moveOpen.set(true);
+  }
+
+  /** Moves the chosen node under the chosen parent (or to the top). */
+  protected handleMovePick(item: IHarnessMenuItem): void {
+    this.moveOpen.set(false);
+    const source = this.pickedSource();
+    if (!source?.movable) return;
+    const parentId = item.id === "top" ? null : item.id;
+    const parentTitle =
+      item.id === "top"
+        ? this.translate.instant("harness.projects.graph.top")
+        : item.label;
+    const title = source.title;
+    this.viewData.moveTask(
+      source.id,
+      parentId,
+      source.revision ?? 0,
+      () =>
+        this.announce("harness.projects.graph.moved", {
+          title,
+          parent: parentTitle,
+        })
+    );
+  }
+
+  /** Text about what the whole graph costs in the end, or that it is not known. */
+  protected projectionText(projection: CostProjection | undefined): string {
+    if (!projection || !projection.known) {
+      return this.translate.instant("harness.projects.graph.projectionUnknown");
+    }
+    const amount = this.moneyText(
+      projection.spent + (projection.left ?? 0),
+      projection.currency
+    );
+    const line = this.translate.instant("harness.projects.graph.projection", {
+      amount,
+    });
+    return this.withPartial(line, projection);
+  }
+
+  /** Text about what one branch costs in the end, or that it is not known. */
+  protected branchProjectionText(projection: CostProjection): string {
+    if (!projection.known) {
+      return this.translate.instant("harness.projects.graph.projectionUnknown");
+    }
+    const amount = this.moneyText(
+      projection.spent + (projection.left ?? 0),
+      projection.currency
+    );
+    const line = this.translate.instant("harness.projects.graph.estimated", {
+      amount,
+    });
+    return this.withPartial(line, projection);
+  }
+
+  private withPartial(line: string, projection: CostProjection): string {
+    if (!projection.uncounted) return line;
+    return `${line} ${this.translate.instant("harness.projects.graph.partial", {
+      n: String(projection.uncounted),
+    })}`;
+  }
+
+  /** Formats an amount in its currency; an unknown currency reads in USD. */
+  protected moneyText(amount: number, currency: string | undefined): string {
+    const code = currency || "USD";
+    try {
+      return new Intl.NumberFormat([], {
+        style: "currency",
+        currency: code,
+      }).format(amount);
+    } catch {
+      return `${amount.toFixed(2)} ${code}`;
+    }
+  }
+
+  /** Source node of `effectiveView` by id. */
+  private sourceOf(id: string): TaskGraphNode | null {
+    return this.effectiveView()?.nodes.find((node) => node.id === id) ?? null;
+  }
+
+  /** Asks the server which tasks the node may move under. */
+  private loadParents(id: string): void {
+    this.api
+      .taskParents(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (parents) => {
+          if (this.pickedId() !== id) return;
+          this.moveParents.set(parents ?? []);
+        },
+        error: () => {
+          if (this.pickedId() !== id) return;
+          this.moveParents.set([]);
+        },
+      });
+  }
+
+  /** Starts a possible drag of a movable node; a click under 6 px still chooses it. */
+  protected onNodePointerDown(event: PointerEvent, node: GraphLayoutNode): void {
+    if (event.button !== 0) return;
+    if (!this.effectiveActions() || this.effectiveLoading()) return;
+    const source = this.sourceOf(node.id);
+    if (!source?.movable) return;
+    this.pendingDrag = {
+      id: node.id,
+      x: event.clientX,
+      y: event.clientY,
+      pointerId: event.pointerId,
+    };
+    this.bindPointerListeners();
+  }
+
+  private bindPointerListeners(): void {
+    if (this.pointerBound || typeof window === "undefined") return;
+    this.pointerBound = true;
+    window.addEventListener("pointermove", this.onWindowPointerMove);
+    window.addEventListener("pointerup", this.onWindowPointerUp);
+    window.addEventListener("pointercancel", this.onWindowPointerCancel);
+    window.addEventListener("keydown", this.onWindowKeyDown);
+  }
+
+  private removePointerListeners(): void {
+    if (!this.pointerBound || typeof window === "undefined") return;
+    this.pointerBound = false;
+    window.removeEventListener("pointermove", this.onWindowPointerMove);
+    window.removeEventListener("pointerup", this.onWindowPointerUp);
+    window.removeEventListener("pointercancel", this.onWindowPointerCancel);
+    window.removeEventListener("keydown", this.onWindowKeyDown);
+  }
+
+  private handlePointerMove(event: PointerEvent): void {
+    const pending = this.pendingDrag;
+    if (!pending || this.dragId()) return;
+    if (
+      pending.pointerId !== undefined &&
+      event.pointerId !== undefined &&
+      pending.pointerId !== event.pointerId
+    ) {
+      return;
+    }
+    const dx = event.clientX - pending.x;
+    const dy = event.clientY - pending.y;
+    if (Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+    this.startDrag(pending.id);
+  }
+
+  private startDrag(id: string): void {
+    this.pendingDrag = null;
+    this.dragId.set(id);
+    this.dropIds.set(new Set());
+    this.api
+      .taskParents(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (parents) => {
+          if (this.dragId() !== id) return;
+          this.dropIds.set(
+            new Set(
+              (parents ?? [])
+                .map((parent) => parent.id)
+                .filter((parentId) => Boolean(parentId))
+            )
+          );
+        },
+        error: () => {
+          if (this.dragId() !== id) return;
+          this.dropIds.set(new Set());
+        },
+      });
+  }
+
+  private handlePointerUp(event: PointerEvent): void {
+    if (!this.dragId()) {
+      this.pendingDrag = null;
+      this.removePointerListeners();
+      return;
+    }
+    const id = this.dragId();
+    const targetId = this.dropTargetOf(event);
+    const accepted =
+      Boolean(targetId) &&
+      targetId !== id &&
+      this.dropIds().has(targetId as string);
+    this.cancelDrag();
+    if (!id || !accepted) return;
+    this.suppressClick = true;
+    setTimeout(() => {
+      this.suppressClick = false;
+    }, 0);
+    const source = this.sourceOf(id);
+    const target = this.sourceOf(targetId as string);
+    if (!source?.movable) return;
+    const title = source.title;
+    const parent = target?.title ?? (targetId as string);
+    this.viewData.moveTask(
+      id,
+      targetId as string,
+      source.revision ?? 0,
+      () =>
+        this.announce("harness.projects.graph.moved", {
+          title,
+          parent,
+        })
+    );
+  }
+
+  private dropTargetOf(event: PointerEvent): string | null {
+    const closest = (node: EventTarget | null): Element | null =>
+      (node as Element | null)?.closest?.("[data-drop='true']") ?? null;
+    let element = closest(event.target);
+    if (!element && typeof document !== "undefined") {
+      try {
+        element = closest(
+          document.elementFromPoint(event.clientX, event.clientY)
+        );
+      } catch {
+        element = null;
+      }
+    }
+    return element?.getAttribute("data-graph-node") ?? null;
+  }
+
+  private cancelDrag(): void {
+    this.pendingDrag = null;
+    this.dragId.set(null);
+    this.dropIds.set(new Set());
+    this.removePointerListeners();
+  }
+
   /** Rows of the export menu: Mermaid and JSON, names as they are. */
   protected readonly exportItems: readonly IHarnessMenuItem[] = [
     { id: "mermaid", label: "Mermaid", literal: true },
@@ -778,13 +1090,7 @@ export class GraphCanvas implements IDecafComponent {
   /** Text of a cost line; an unknown price never reads as whole. */
   protected costText(line: CostLine | undefined): string {
     if (!line) return "";
-    const currency = line.currency || "USD";
-    let amount: string;
-    try {
-      amount = new Intl.NumberFormat([], { style: "currency", currency }).format(line.cost);
-    } catch {
-      amount = `${line.cost.toFixed(2)} ${currency}`;
-    }
+    const amount = this.moneyText(line.cost, line.currency);
     if (line.priceKnown) return amount;
     const unknown = this.translate.instant("harness.projects.graph.priceUnknown");
     return line.cost > 0 ? `${amount} ${unknown}` : unknown;

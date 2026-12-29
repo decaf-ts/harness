@@ -37,7 +37,19 @@
         "changed": "Alteradas",
         "cancelled": "Canceladas",
         "nothing": "Nada muda.",
-        "stale": "As tarefas mudaram entretanto. Veja a diferença de novo."
+        "stale": "As tarefas mudaram entretanto. Veja a diferença de novo.",
+        "sort": "Ordem",
+        "sortOrder": "Como são feitas",
+        "sortPriority": "Mais urgentes primeiro",
+        "projection": "Cerca de {amount} no fim (estimativa)",
+        "projectionUnknown": "Custo no fim: nenhuma tarefa concluída para comparar",
+        "branchProjection": "Este ramo no fim",
+        "estimated": "cerca de {amount} (estimativa)",
+        "partial": "sem {n} tarefas que não têm com o que comparar",
+        "move": "Mover para baixo de...",
+        "top": "Nenhuma tarefa acima",
+        "noParent": "Nenhuma outra tarefa a aceita.",
+        "moved": "\"{title}\" agora está abaixo de \"{parent}\"."
       }
     }
   }

@@ -55,6 +55,8 @@ import type { TaskPriority, TaskStatus } from '@decaf-ts/harness-core/ui/common'
  * @property {string} nodeFocused - Node box in the focused state.
  * @property {string} nodePicked - Node box in the picked state.
  * @property {string} nodeCritical - Node box of the critical path, neither picked nor focused.
+ * @property {string} nodeDrop - Node box of a task that may take the dragged one.
+ * @property {string} nodeDragged - Node group that goes with the pointer.
  * @property {string} nodeTitle - Node title text, never below the 13 px floor.
  * @property {string} nodeStatus - Node status text.
  * @property {string} inspector - Inspector panel surface.
@@ -113,6 +115,8 @@ export interface IHarnessGraphCanvasTheme {
   readonly nodeFocused: string;
   readonly nodePicked: string;
   readonly nodeCritical: string;
+  readonly nodeDrop: string;
+  readonly nodeDragged: string;
   readonly nodeTitle: string;
   readonly nodeStatus: string;
   readonly inspector: string;
@@ -199,6 +203,8 @@ export const harnessGraphCanvasTheme = {
     'fill-primary-50 stroke-[1.5] stroke-primary-500 transition-colors dark:fill-primary-500/10 dark:stroke-primary-400',
   nodeCritical:
     'fill-white stroke-[2.5] stroke-primary-500 dark:fill-white/[0.03] dark:stroke-primary-400',
+  nodeDrop: 'fill-primary-50 stroke-2 stroke-primary-500 dark:fill-primary-500/15 dark:stroke-primary-400',
+  nodeDragged: 'cursor-grabbing opacity-60',
   nodeTitle: 'fill-gray-900 text-[length:calc(var(--dcf-font-size)*13/14)] font-semibold dark:fill-white',
   nodeStatus: 'fill-gray-500 text-[length:calc(var(--dcf-font-size)*11/14)] dark:fill-gray-400',
   inspector:

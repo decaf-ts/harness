@@ -92,6 +92,7 @@ export class DcfHarnessProjectsOrchestrationGraphService {
   private request = 0;
   private updatesObserved = false;
   private profilesAsked = false;
+  private loaded = false;
   private stopUpdates: (() => void) | null = null;
 
   constructor() {
@@ -109,6 +110,7 @@ export class DcfHarnessProjectsOrchestrationGraphService {
    * @method
    */
   load(workspaceId: string | null | undefined, sessionId: string | null | undefined): void {
+    this.loaded = true;
     this.scope.set({ workspaceId: workspaceId ?? null, sessionId: sessionId ?? null });
     if (!this.updatesObserved && this.updates) {
       this.updatesObserved = true;
@@ -183,6 +185,44 @@ export class DcfHarnessProjectsOrchestrationGraphService {
   }
 
   /**
+   * @description Moves a task that did not begin under another one, or to the top
+   * @summary Sends the move with the revision the page read; when it is stored the
+   * answer of the server is read again and `done` runs. A refusal shows its reason
+   * in the alert of the view and the graph is read again keeping the alert.
+   * @param {string} id - the task to move.
+   * @param {string | null} parentId - the new task above, or `null` for the top.
+   * @param {number} revision - the revision the page read.
+   * @param {() => void} [done] - runs when the move was stored.
+   * @return {void}
+   * @method
+   */
+  moveTask(
+    id: string,
+    parentId: string | null,
+    revision: number,
+    done?: () => void
+  ): void {
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.error.set(null);
+    this.api
+      .moveTaskUnder(id, parentId, revision)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.busy.set(false);
+          done?.();
+          if (this.loaded) this.read();
+        },
+        error: (error: unknown) => {
+          this.busy.set(false);
+          this.error.set(harnessErrorMessage(error));
+          if (this.loaded) this.read(true);
+        },
+      });
+  }
+
+  /**
    * @description Opens the window "Plan again" for the main task of the conversation
    * @summary Reads the tasks to tell the changeable subtasks from the ones that already started, and
    * the agents of the team (its root left out) or every profile when the conversation has no team.
@@ -231,10 +271,10 @@ export class DcfHarnessProjectsOrchestrationGraphService {
     this.read();
   }
 
-  private read(): void {
+  private read(keepError = false): void {
     const request = ++this.request;
     if (!this.view()) this.loading.set(true);
-    this.error.set(null);
+    if (!keepError) this.error.set(null);
     const { workspaceId, sessionId } = this.scope();
     this.api
       .graph(null, workspaceId, sessionId)

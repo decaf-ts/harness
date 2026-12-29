@@ -37,7 +37,19 @@
         "changed": "Changed",
         "cancelled": "Cancelled",
         "nothing": "Nothing changes.",
-        "stale": "The tasks changed meanwhile. Look at the difference again."
+        "stale": "The tasks changed meanwhile. Look at the difference again.",
+        "sort": "Order",
+        "sortOrder": "As they are done",
+        "sortPriority": "Most urgent first",
+        "projection": "About {amount} in the end (estimate)",
+        "projectionUnknown": "Cost in the end: no finished task to compare with",
+        "branchProjection": "This branch in the end",
+        "estimated": "about {amount} (estimate)",
+        "partial": "without {n} tasks that have nothing to compare with",
+        "move": "Move under...",
+        "top": "No task above",
+        "noParent": "No other task takes it.",
+        "moved": "\"{title}\" is now under \"{parent}\"."
       }
     }
   }

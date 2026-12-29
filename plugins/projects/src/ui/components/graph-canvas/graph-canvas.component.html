@@ -52,7 +52,30 @@
         [disableClear]="true"
         (changeEvent)="onFilterChange($event)"
       ></ngx-decaf-select>
+      <ngx-decaf-label [for]="uid() + '-sort'" label="harness.projects.graph.sort"></ngx-decaf-label>
+      <ngx-decaf-select
+        [for]="uid() + '-sort'"
+        [name]="'graphSort'"
+        [className]="theme.filterSelect"
+        data-testid="graph-sort"
+        [options]="sortOptions"
+        [value]="activeSort()"
+        [translatable]="true"
+        [disableClear]="true"
+        (changeEvent)="onSortChange($event)"
+      ></ngx-decaf-select>
       <div [class]="theme.viewActions">
+        @if (effectiveView()?.nodes?.length) {
+          <ngx-decaf-badge
+            color="light"
+            shape="rounded"
+            fill="light"
+            size="small"
+            data-testid="graph-projection"
+          >
+            {{ projectionText(effectiveView()?.projection) }}
+          </ngx-decaf-badge>
+        }
         <span #exportAnchor>
           <ngx-decaf-button
             type="button"
@@ -293,17 +316,19 @@
             <g>
               @for (node of canvas.nodes; track node.id) {
                 <g
-                  [ngClass]="theme.node"
+                  [ngClass]="dragId() === node.id ? theme.node + ' ' + theme.nodeDragged : theme.node"
                   tabindex="0"
                   role="button"
                   [attr.data-graph-node]="node.id"
                   [attr.data-status]="node.status"
                   [attr.data-priority]="node.priority ?? 'none'"
                   [attr.data-critical]="criticalIds().has(node.id) ? 'true' : null"
+                  [attr.data-drop]="dropIds().has(node.id) ? 'true' : null"
                   [attr.aria-label]="nodeAriaLabel(node)"
                   [attr.aria-pressed]="pickedId() === node.id"
                   (focus)="focusedId.set(node.id)"
                   (keydown)="onKey($event, node)"
+                  (pointerdown)="onNodePointerDown($event, node)"
                   (click)="togglePick(node)"
                 >
                   <title>{{ node.title }} — {{ 'harness.graph.status.' + node.status | translate }}</title>
@@ -317,13 +342,15 @@
                   />
                   <rect
                     [ngClass]="
-                      pickedId() === node.id
-                        ? theme.nodePicked
-                        : focusedId() === node.id
-                          ? theme.nodeFocused
-                          : criticalIds().has(node.id)
-                            ? theme.nodeCritical
-                            : theme.nodeBox[node.status]
+                      dropIds().has(node.id)
+                        ? theme.nodeDrop
+                        : pickedId() === node.id
+                          ? theme.nodePicked
+                          : focusedId() === node.id
+                            ? theme.nodeFocused
+                            : criticalIds().has(node.id)
+                              ? theme.nodeCritical
+                              : theme.nodeBox[node.status]
                     "
                     [attr.data-state]="
                       pickedId() === node.id ? 'picked' : focusedId() === node.id ? 'focused' : null
@@ -414,6 +441,14 @@
                   <div>
                     <dt [class]="theme.inspectorMetaTerm">{{ 'harness.projects.graph.treeCost' | translate }}</dt>
                     <dd [class]="theme.inspectorMetaValue" data-testid="graph-canvas-tree-cost">{{ costText(source.treeCost) }}</dd>
+                  </div>
+                }
+                @if (source.projection) {
+                  <div>
+                    <dt [class]="theme.inspectorMetaTerm">{{ 'harness.projects.graph.branchProjection' | translate }}</dt>
+                    <dd [class]="theme.inspectorMetaValue" data-testid="graph-node-projection">
+                      {{ branchProjectionText(source.projection) }}
+                    </dd>
                   </div>
                 }
                 @if (source.estimate !== undefined) {
@@ -515,6 +550,35 @@
                 <p [class]="theme.inspectorState" data-testid="graph-canvas-reason">{{ reason }}</p>
               }
               <div [class]="theme.inspectorActions" data-testid="graph-canvas-actions">
+                @if (pickedSource()?.movable) {
+                  <span #moveAnchor>
+                    <ngx-decaf-button
+                      type="button"
+                      fill="outline"
+                      size="small"
+                      data-testid="graph-canvas-move"
+                      [disabled]="!moveParents().length"
+                      [attr.title]="moveParents().length ? null : ('harness.projects.graph.noParent' | translate)"
+                      [ariaHasPopup]="'menu'"
+                      [ariaExpanded]="moveOpen()"
+                      [ariaControls]="uid() + '-move-menu'"
+                      (clickEvent)="handleMoveMenu()"
+                    >
+                      {{ 'harness.projects.graph.move' | translate }}
+                    </ngx-decaf-button>
+                  </span>
+                  <ngx-decaf-harness-menu
+                    [open]="moveOpen()"
+                    [anchor]="moveAnchor"
+                    [uid]="uid() + '-move-menu'"
+                    label="harness.projects.graph.move"
+                    testId="graph-move-menu"
+                    [searchable]="true"
+                    [items]="moveItems()"
+                    (selectEvent)="handleMovePick($event)"
+                    (closeEvent)="moveOpen.set(false)"
+                  />
+                }
                 <ngx-decaf-button
                   type="button"
                   fill="outline"
