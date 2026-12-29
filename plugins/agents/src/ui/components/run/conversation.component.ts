@@ -24,7 +24,7 @@ import {
   type AgenticSessionEvent,
   type AgenticSessionMeta,
 } from "@decaf-ts/harness-core/ui/common";
-import { SESSION_UPDATES } from "@decaf-ts/harness/shared";
+import { SESSION_UPDATES, observeSourceItem } from "@decaf-ts/harness/shared";
 import { agenticStatusKey, entryFromSessionEvent, type AgenticTranscriptEntry } from "../../helpers/run";
 import { AGENTS_TRANSPORT, type AgentsTransport } from "../../transport/agents.transport";
 import {
@@ -97,9 +97,13 @@ export class DcfHarnessAgentsRunConversationComponent {
       this.reading = false;
       this.again = false;
       this.readEntries.set([]);
-      const stop =
-        this.updates?.observe(SESSION_UPDATES, id, (piece) => this.onPiece(epoch, id, piece)) ??
-        (() => undefined);
+      const stop = this.updates
+        ? observeSourceItem(this.updates, SESSION_UPDATES, id, {
+            onOpen: () => undefined,
+            onRestart: () => this.onRestart(epoch, id),
+            onPiece: (piece) => this.onPiece(epoch, piece),
+          })
+        : () => undefined;
       onCleanup(() => {
         stop();
         if (this.epoch === epoch) this.epoch += 1;
@@ -138,18 +142,24 @@ export class DcfHarnessAgentsRunConversationComponent {
     return agenticStatusKey(status);
   }
 
-  /** One piece (or the lack of one) of the conversation item; what arrives while reading waits. */
-  private onPiece(epoch: number, id: string, piece: unknown): void {
+  /** One piece of the conversation item; what arrives while reading waits. */
+  private onPiece(epoch: number, piece: unknown): void {
     if (epoch !== this.epoch) return;
     if (this.reading) {
       this.waiting.push(piece);
       return;
     }
-    if (piece === undefined || piece === null) {
-      void this.readSession(epoch, id);
+    this.applyPiece(epoch, piece);
+  }
+
+  /** The source of the conversation restarted: read the whole log again. */
+  private onRestart(epoch: number, id: string): void {
+    if (epoch !== this.epoch) return;
+    if (this.reading) {
+      this.again = true;
       return;
     }
-    this.applyPiece(epoch, piece);
+    void this.readSession(epoch, id);
   }
 
   /** Adds one durable event of the conversation, once; the pieces of text are passed over. */
@@ -195,13 +205,7 @@ export class DcfHarnessAgentsRunConversationComponent {
     this.waiting = [];
     let again = this.again;
     this.again = false;
-    for (const piece of pending) {
-      if (piece === undefined || piece === null) {
-        again = true;
-        continue;
-      }
-      this.applyPiece(epoch, piece);
-    }
+    for (const piece of pending) this.applyPiece(epoch, piece);
     if (again) await this.readSession(epoch, id);
   }
 }

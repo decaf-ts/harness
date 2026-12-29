@@ -2130,6 +2130,48 @@ describe('HarnessBoardPage', () => {
     expect(checks).toContain('first line');
   });
 
+  it('draws the alert and Retry when a refresh fails over what was read', async () => {
+    const task = taskView({ id: 'r1', title: 'Refresh', status: 'in_review', revision: 1 });
+    api.board.mockReturnValue(of(viewFor(task)));
+    api.taskEvidence.mockReturnValue(
+      of({ checks: [], verdicts: [], change: { stat: '1 file', files: ['a.ts'], patch: 'diff --git a/a.ts b/a.ts' } })
+    );
+    api.taskThread.mockReturnValue(
+      of({
+        rows: [
+          {
+            id: 'row-1',
+            taskId: 'r1',
+            kind: 'message' as const,
+            author: 'person',
+            text: 'Started',
+            createdAt: 1700000000000,
+          },
+        ],
+        more: false,
+      })
+    );
+    const fixture = mount();
+    fixture.componentInstance.selectedId.set(task.id);
+    await flushBoard(fixture);
+    let root = harnessRoot(fixture);
+    expect(root.querySelector('[data-testid="board-drawer-error"]')).toBeNull();
+    expect(normalizeText(root.querySelector('[data-testid="board-drawer-change"]')?.textContent)).toContain(
+      'diff --git a/a.ts b/a.ts'
+    );
+    api.taskEvidence.mockReturnValue(throwError(() => ({ status: 500, error: 'failed again' })));
+    api.board.mockReturnValue(of(viewFor(taskView({ id: 'r1', title: 'Refresh', status: 'in_review', revision: 2 }))));
+    fixture.componentInstance.reload();
+    await flushBoard(fixture);
+    root = harnessRoot(fixture);
+    expect(root.querySelector('[data-testid="board-drawer-error"]')).not.toBeNull();
+    expect(root.querySelector('[data-testid="board-drawer-retry"]')).not.toBeNull();
+    const change = root.querySelector('[data-testid="board-drawer-change"]') as HTMLElement;
+    expect(normalizeText(change.textContent)).not.toContain('diff --git a/a.ts b/a.ts');
+    const activity = root.querySelector('[data-testid="board-drawer-activity"]') as HTMLElement;
+    expect(normalizeText(activity.textContent)).not.toContain('Started');
+  });
+
   it('asks for changes with a text, and refuses an empty one', () => {
     const task = taskView({
       id: 'a1',

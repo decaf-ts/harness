@@ -447,11 +447,6 @@ export class HarnessBoardPage implements IDecafComponent {
     sessionId: this.conversationSessionId() ?? undefined,
   }));
 
-  /** Cancel is offered in every open status. */
-  readonly canCancel = computed(() => {
-    const task = this.selectedTask();
-    return Boolean(task && task.status !== "done" && task.status !== "cancelled");
-  });
   /** Checks file of the folder shown in the checks window, when there is one. */
   readonly checksFile = computed(() => this.checksView()?.file ?? null);
 

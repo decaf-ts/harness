@@ -485,7 +485,7 @@
             </div>
             @if (drawer.reading() && !drawer.evidence()) {
               <ngx-decaf-spinner name="crescent" color="primary"></ngx-decaf-spinner>
-            } @else if (drawer.failed() && !drawer.evidence()) {
+            } @else if (drawer.failed()) {
               <ngx-decaf-alert
                 color="danger"
                 [closable]="false"
@@ -598,6 +598,25 @@
             </div>
             @if (drawer.reading() && !drawer.rows().length) {
               <ngx-decaf-spinner name="crescent" color="primary"></ngx-decaf-spinner>
+            } @else if (drawer.failed()) {
+              <ngx-decaf-alert
+                color="danger"
+                [closable]="false"
+                [animated]="false"
+                [translatable]="false"
+                [message]="drawer.failed()!"
+                data-testid="board-drawer-error"
+              >
+                <ngx-decaf-button
+                  type="button"
+                  fill="outline"
+                  size="small"
+                  data-testid="board-drawer-retry"
+                  (clickEvent)="drawer.retry()"
+                >
+                  {{ 'settings.retry' | translate }}
+                </ngx-decaf-button>
+              </ngx-decaf-alert>
             } @else if (drawer.rows().length) {
               @if (drawer.more()) {
                 <ngx-decaf-button

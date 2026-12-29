@@ -456,6 +456,7 @@
         "open": "Open conversation"
       },
       "conversation": {
+        "title": "Conversation",
         "of": "Conversation of {name}",
         "empty": "No messages yet.",
         "loading": "Loading conversation…"

@@ -106,7 +106,6 @@ and observes the `Board` item `all`.
 | `menuOpen`, `changesOpen`, `changesText`, `changesBusy`, `messageText` | signals | State of the actions menu, the "What has to change?" window and the message to the agent. |
 | `conversationOpen`, `conversationSessionId` | signals | State of the read-only conversation window of the slot `orchestration.conversation`. |
 | `conversations`, `conversationEntry`, `conversationType`, `conversationInputs` | Computed | Entries of the slot `orchestration.conversation`, the one whose plugin is on, its loaded component and `{ sessionId }`. |
-| `canCancel` | Computed | Whether Cancel is offered (every status but `done` and `cancelled`). |
 | `checksFile` | Computed | The checks file state of the view (`null` when there is none). |
 | `checksSetup` | Computed | Setup command of the window: the file's, else the stored one. |
 | `checksSetupMinutes` | Computed | Minutes of the setup shown in the window (default 30). |
