@@ -32,8 +32,8 @@ One slice is delivered, reviewed and merged, and then the next one starts, in th
 | 10 | `teams` | 5B | a person stops an agent | `workdocs/ai/specs/features/teams/IMPLEMENTER-PROMPT-5B.md` | Slice 5W is approved and merged in your base. `workdocs/ai/reports/TEAMS-CODE-MAP.md` is there. | done |
 | 11 | `teams` | 6 | the conversation with the lead, on the page | `workdocs/ai/specs/features/teams/IMPLEMENTER-PROMPT-6.md` | Slices 4C and 5W are approved and merged in your base. | done |
 | 12 | `teams` | 7 | the section "Orchestrations" in the side menu of the Workspace | `workdocs/ai/specs/features/teams/IMPLEMENTER-PROMPT-7.md` | Slice 6 is approved and merged in your base. | done |
-| 13 | `teams` | 8 | a folder for each code task, and the merge up the tree | `workdocs/ai/specs/features/teams/IMPLEMENTER-PROMPT-8.md` | Slice 5B is approved and merged in your base. | at work |
-| 14 | `teams` | 9 | the checks: setup before the work, verification after it | `workdocs/ai/specs/features/teams/IMPLEMENTER-PROMPT-9.md` | Slices 6 and 8 are approved and merged in your base. | to do |
+| 13 | `teams` | 8 | a folder for each code task, and the merge up the tree | `workdocs/ai/specs/features/teams/IMPLEMENTER-PROMPT-8.md` | Slice 5B is approved and merged in your base. | done |
+| 14 | `teams` | 9 | the checks: setup before the work, verification after it | `workdocs/ai/specs/features/teams/IMPLEMENTER-PROMPT-9.md` | Slices 6 and 8 are approved and merged in your base. | at work |
 | 15 | `teams` | 10 | the reviewer | `workdocs/ai/specs/features/teams/IMPLEMENTER-PROMPT-10.md` | Slice 9 is approved and merged in your base. | to do |
 | 16 | `teams` | 11 | the person decides | `workdocs/ai/specs/features/teams/IMPLEMENTER-PROMPT-11.md` | Slices 4C and 10 are approved and merged in your base. | to do |
 | 17 | `teams` | 12 | a question belongs to the task | `workdocs/ai/specs/features/teams/IMPLEMENTER-PROMPT-12.md` | Slice 11 is approved and merged in your base. | to do |
