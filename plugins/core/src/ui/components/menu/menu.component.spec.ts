@@ -195,6 +195,19 @@ describe('DcfHarnessMenuComponent', () => {
     anchor.remove();
   });
 
+  it('gives both boxes the shadow of the kit', async () => {
+    for (const box of [harnessMenuTheme.panel, harnessMenuTheme.submenu]) {
+      expect(box.split(/\s+/)).toContain('shadow-lg');
+      expect(box).not.toContain('box-shadow');
+    }
+    await create({ items });
+    await key('open', 'ArrowDown');
+    await key('with', 'ArrowRight');
+    const submenu: HTMLElement = fixture.nativeElement.querySelector('[data-testid="harness-menu-submenu"]');
+    expect(submenu.classList.contains('shadow-lg')).toBe(true);
+    expect(submenu.getAttribute('class')).not.toContain('box-shadow');
+  });
+
   it('subtracts the origin of the fixed containing block from the marker', async () => {
     const wrapper = document.body.appendChild(document.createElement('div'));
     wrapper.style.transform = 'translate(240px, 0px)';
