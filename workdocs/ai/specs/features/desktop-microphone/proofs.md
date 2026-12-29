@@ -1,9 +1,9 @@
 # desktop-microphone proofs
 
-**HEAD**: 75d4d87b1
-**Tree**: dirty - workdocs/ai/specs/features/desktop-microphone/REPORT.md, workdocs/ai/specs/features/desktop-microphone/screens.md
+**HEAD**: f32ea8677
+**Tree**: clean
 **Shell**: /bin/sh
-**Result**: 54 pass, 2 fail
+**Result**: 56 pass, 0 fail
 
 | Check | Proof | Result |
 | --- | --- | --- |
@@ -38,7 +38,7 @@
 | C29 | `run orb / ✓ no usable engine opens no microphone` | pass |
 | C30 | `run rust / orb::tests::visible_by_display_and_phase ... ok` | pass |
 | C31 | `run mic / ok - the orb follows the life of the server` | pass |
-| C32 | `browser - open /desktop/panel in a window of 324 by 454 with the dark theme, close the voice row, save capture` | **not judged** (screens.md) |
+| C32 | `browser - open /desktop/panel in a window of 324 by 454 with the dark theme, close the voice row, save capture` | pass |
 | C33 | `run mic / ok - the panel opens at the row of the item` | pass |
 | C34 | `run panel / ✓ panel.component.spec.ts saves each control of the voice row` | pass |
 | C35 | `run mic / ok - hide lasts until the next start` | pass |
@@ -49,7 +49,7 @@
 | C39 | `run mic / ok - the panel hides on blur and Escape` | pass |
 | C40 | `run panel / ✓ panel.component.spec.ts opens with the plugin off` | pass |
 | C41 | `run rust / tray::tests::nine_items_in_two_languages ... ok` | pass |
-| C42 | `browser - open the tray menu of the installed app, save the same picture as captures/app-menu.running.png and ` | **not judged** (screens.md) |
+| C42 | `browser - open the tray menu of the installed app, save the same picture as captures/app-menu.running.png and ` | pass |
 | C43 | `run mic / ok - the tray never records` | pass |
 | C44 | `run mic / ok - the close items and the settings agree` | pass |
 | C45 | `run mic / ok - logs and restart of the server` | pass |
@@ -80,7 +80,7 @@ running 0 tests
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
    Compiling decaf-harness v0.5.3 (/home/demerson/development/pdm/harness/.claude/worktrees/desktop-microphone/desktop/src-tauri)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 9.35s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.37s
      Running unittests src/lib.rs (desktop/src-tauri/target/debug/build/decaf-harness/90458ba722e1aa02/out/decaf_harness_lib-90458ba722e1aa02)
      Running unittests src/main.rs (desktop/src-tauri/target/debug/build/decaf-harness/68d6daf6aaa2c19c/out/decaf_harness-68d6daf6aaa2c19c)
    Doc-tests decaf_harness_lib
@@ -109,21 +109,21 @@ ok - restart and quit leave nothing behind
 `Run orb` - exit 0
 
 ```
-  ✓   5 desktop/tests/orb.spec.ts:454:3 › microphone orb page › sends raw samples at 16 kHz (550ms)
+  ✓   5 desktop/tests/orb.spec.ts:454:3 › microphone orb page › sends raw samples at 16 kHz (583ms)
   ✓   6 desktop/tests/orb.spec.ts:481:3 › microphone orb page › a missing microphone falls back to the default (3.1s)
-  ✓   7 desktop/tests/orb.spec.ts:500:3 › microphone orb page › every end says what happened (9.1s)
-  ✓   8 desktop/tests/orb.spec.ts:575:3 › microphone orb page › no usable engine opens no microphone (200ms)
-  ✓   9 desktop/tests/splash.spec.ts:371:1 › card in two languages on the dark palette (230ms)
-  ✓  10 desktop/tests/splash.spec.ts:553:1 › progress only when preparing (190ms)
-  ✓  11 desktop/tests/splash.spec.ts:603:1 › details open and close (163ms)
-  ✓  12 desktop/tests/splash.spec.ts:632:1 › log follows, stops and is bounded (299ms)
-  ✓  13 desktop/tests/splash.spec.ts:685:1 › failure state and its buttons (197ms)
-  ✓  14 desktop/tests/splash.spec.ts:772:1 › the log box takes keyboard focus, the toggle says its state and a rejected retry enables again (205ms)
+  ✓   7 desktop/tests/orb.spec.ts:500:3 › microphone orb page › every end says what happened (9.2s)
+  ✓   8 desktop/tests/orb.spec.ts:575:3 › microphone orb page › no usable engine opens no microphone (201ms)
+  ✓   9 desktop/tests/splash.spec.ts:371:1 › card in two languages on the dark palette (240ms)
+  ✓  10 desktop/tests/splash.spec.ts:553:1 › progress only when preparing (189ms)
+  ✓  11 desktop/tests/splash.spec.ts:603:1 › details open and close (162ms)
+  ✓  12 desktop/tests/splash.spec.ts:632:1 › log follows, stops and is bounded (279ms)
+  ✓  13 desktop/tests/splash.spec.ts:685:1 › failure state and its buttons (201ms)
+  ✓  14 desktop/tests/splash.spec.ts:772:1 › the log box takes keyboard focus, the toggle says its state and a rejected retry enables again (188ms)
   ✓  15 desktop/tests/splash.spec.ts:801:1 › glow has no hard edge under the card top (876ms)
 contrast [{"name":15.77,"status":7.14,"details-toggle":7.14,"close-window":6.84},{"status-failure":7.4,"details-toggle-failure":7.05,"retry":13.17,"close-app":15.64,"close-window-failure":6.83,"log-heading":5.6,"copy":5.6,"log-line":12.65,"log-line-error":6.05},{"name":15.77,"status":7.14,"details-toggle":7.14,"close-window":6.84},{"status-failure":7.4,"details-toggle-failure":7.05,"retry":13.17,"close-app":15.64,"close-window-failure":6.83,"log-heading":5.6,"copy":5.6,"log-line":12.65,"log-line-error":6.05}]
-  ✓  16 desktop/tests/splash.spec.ts:857:1 › keyboard, contrast and motion (864ms)
+  ✓  16 desktop/tests/splash.spec.ts:857:1 › keyboard, contrast and motion (901ms)
 
-  16 passed (18.6s)
+  16 passed (18.8s)
 ```
 
 `Run settings` - exit 0
@@ -131,19 +131,19 @@ contrast [{"name":15.77,"status":7.14,"details-toggle":7.14,"close-window":6.84}
 ```
  ✓ |main| tests/unit/desktop/pack.test.ts > desktop pack > C1b carries the runtime files plugins name in their manifest files 2ms
  ✓ |main| tests/unit/desktop/pack.test.ts > desktop pack > the pack lock installs the versions of the root lock 6ms
- ✓ |main| tests/unit/desktop/pack.test.ts > desktop pack > C3 every import has an owner in the pack 223ms
- ✓ |main| tests/unit/desktop/pack.test.ts > desktop pack > C4 refuses a lock that does not match 543ms
- ✓ |main| tests/unit/desktop/pack.test.ts > desktop pack > C16 one owner of the page and of the api prefix 14ms
- ✓ |main| tests/unit/desktop/pack.test.ts > desktop pack > C53 bubblewrap is the pinned one and brings its source 193ms
- ✓ |main| tests/unit/desktop/pack.test.ts > desktop pack > carried copy is used 222ms
- ✓ |main| tests/unit/desktop/pack.test.ts > desktop pack > an unlisted difference from the registry is refused 191ms
- ✓ |main| tests/unit/desktop/pack.test.ts > desktop pack > the check of our packages compares against the pack lock, not the root lock 211ms
- ✓ |main| tests/unit/desktop/pack.test.ts > desktop pack > a carried entry equal to the registry is refused as no longer needed 208ms
+ ✓ |main| tests/unit/desktop/pack.test.ts > desktop pack > C3 every import has an owner in the pack 243ms
+ ✓ |main| tests/unit/desktop/pack.test.ts > desktop pack > C4 refuses a lock that does not match 602ms
+ ✓ |main| tests/unit/desktop/pack.test.ts > desktop pack > C16 one owner of the page and of the api prefix 13ms
+ ✓ |main| tests/unit/desktop/pack.test.ts > desktop pack > C53 bubblewrap is the pinned one and brings its source 236ms
+ ✓ |main| tests/unit/desktop/pack.test.ts > desktop pack > carried copy is used 248ms
+ ✓ |main| tests/unit/desktop/pack.test.ts > desktop pack > an unlisted difference from the registry is refused 213ms
+ ✓ |main| tests/unit/desktop/pack.test.ts > desktop pack > the check of our packages compares against the pack lock, not the root lock 222ms
+ ✓ |main| tests/unit/desktop/pack.test.ts > desktop pack > a carried entry equal to the registry is refused as no longer needed 221ms
 
  Test Files  4 passed (4)
       Tests  52 passed (52)
-   Start at  00:52:14
-   Duration  6.13s (transform 223ms, setup 54ms, import 896ms, tests 6.64s, environment 0ms)
+   Start at  00:57:03
+   Duration  6.40s (transform 265ms, setup 45ms, import 1.00s, tests 6.95s, environment 0ms)
 ```
 
 `Run panel` - exit 0
@@ -197,7 +197,7 @@ ok - no new system package
 ```
 ok - first start with npm offline shows the npm network error
 ok - real app renders a generated visual and a PDF preview
-desktop/scripts/smoke-linux.sh: line 611: 480007 Killed                  "${prefix[@]}" XDG_DATA_HOME="$env/data" XDG_CONFIG_HOME="$env/config" XDG_CACHE_HOME="$env/cache" XDG_STATE_HOME="$env/state" HOME="$env/home" DECAF_HARNESS_RESOURCES="$resources" FIXTURE_STATE="$env/fixture-state.txt" "${vars[@]}" "$BIN" "${args[@]}" > "$out" 2> "$err"
+desktop/scripts/smoke-linux.sh: line 611: 587608 Killed                  "${prefix[@]}" XDG_DATA_HOME="$env/data" XDG_CONFIG_HOME="$env/config" XDG_CACHE_HOME="$env/cache" XDG_STATE_HOME="$env/state" HOME="$env/home" DECAF_HARNESS_RESOURCES="$resources" FIXTURE_STATE="$env/fixture-state.txt" "${vars[@]}" "$BIN" "${args[@]}" > "$out" 2> "$err"
 ok - real server stops a signal-ignoring terminal program on close, SIGTERM and SIGKILL
 ok - main window at the port of the server
 ok - one instance, with and without a session bus
@@ -220,6 +220,6 @@ RUN  v4.1.12 /home/demerson/development/pdm/harness/.claude/worktrees/desktop-mi
 
  Test Files  3 passed (3)
       Tests  128 passed (128)
-   Start at  00:58:09
-   Duration  2.72s (transform 306ms, setup 37ms, import 869ms, tests 2.42s, environment 0ms)
+   Start at  01:02:59
+   Duration  2.67s (transform 279ms, setup 41ms, import 823ms, tests 2.38s, environment 0ms)
 ```
