@@ -336,6 +336,20 @@ export function describeError(error: unknown): string {
  * @function asHarnessError
  * @category Errors
  */
+export function asHarnessError(
+  error: unknown,
+  message: string,
+  name: string = "HarnessError"
+): BaseError {
+  try {
+    if (error instanceof BaseError) return error;
+  } catch {
+    // Hostile thrown values fall through to the safe description path.
+  }
+  const detail = describeError(error);
+  return new HarnessError(`${message}: ${detail}`, name);
+}
+
 /**
  * @description Error (402) raised when a budget cap stops a model call
  * @summary Thrown before a provider call when the company, the project, the
@@ -352,18 +366,4 @@ export class BudgetReachedError extends HarnessError {
   constructor(msg: string | Error | unknown) {
     super(msg, "BudgetReachedError", 402);
   }
-}
-
-export function asHarnessError(
-  error: unknown,
-  message: string,
-  name: string = "HarnessError"
-): BaseError {
-  try {
-    if (error instanceof BaseError) return error;
-  } catch {
-    // Hostile thrown values fall through to the safe description path.
-  }
-  const detail = describeError(error);
-  return new HarnessError(`${message}: ${detail}`, name);
 }

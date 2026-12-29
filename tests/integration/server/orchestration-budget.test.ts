@@ -280,7 +280,6 @@ describe("budget caps on the real server", () => {
   });
 
   it("with no cap an ordinary conversation makes the same calls as before", async () => {
-    await companyBudget(100_000);
     const sessionId = await newConversation("Plain talk");
     requests.length = 0;
     const before = await costRows();

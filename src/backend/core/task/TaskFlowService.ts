@@ -2760,13 +2760,13 @@ export class TaskFlowService extends Service {
 
   /**
    * @description Try a blocked or reviewed task again
-   * @summary Only from `blocked` or `in_review` with no holder; resets the attempts and starts it, or
+   * @summary Only from `blocked` or `in_review` with no holder, or from `todo` waiting on a budget cap; resets the attempts and starts it, or
    * runs the checks again when the task waits for the person to approve its checks file.
    * @param {string} taskId - the task.
    * @param {TaskOrder} order - who asks.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @returns {Promise<TaskView>} the task settled in progress, or blocked when the program failed to start it.
-   * @throws {TaskTransitionError} (409) when the task is not blocked or in review, or has a holder.
+   * @throws {TaskTransitionError} (409) when the task is not blocked, in review or a budget-waiting todo, has a holder, or its cap is still reached.
    * @category Tasks
    * @memberOf module:harness/core/task
    */
