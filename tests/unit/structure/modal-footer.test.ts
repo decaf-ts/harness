@@ -18,7 +18,7 @@ const SELF_ARRANGED: Readonly<Record<string, string>> = {
 };
 
 /** Attributes that make the footer arrange itself. */
-const CLASS_ATTRIBUTE = /^(class|\[class\]|\[ngClass\]|\[className\])$/;
+const CLASS_ATTRIBUTE = /^(class|\[class\]|\[ngClass\]|\[className\]|class\.[\w-]+|\[class\.[\w-]+\])$/;
 
 /** An opening tag, quoted values kept whole, so `>` inside a value does not end it. */
 const OPENING_TAG = /<[a-zA-Z][\w:-]*((?:"[^"]*"|'[^']*'|[^>"'])*)>/g;

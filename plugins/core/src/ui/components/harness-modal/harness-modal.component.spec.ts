@@ -476,14 +476,14 @@ describe('DcfHarnessModalComponent', () => {
       expect(byTestId(fixture, 'modal-footer')?.textContent?.trim()).toBe('footer');
     });
 
-    it('[C16] aligns the footer to the end and makes a class-less footer div transparent', () => {
+    it('[C16] puts the footer classes on the row and projects a class-less div inside it', () => {
       const fixture = render(SlotsHostComponent);
       const footer = byTestId(fixture, 'modal-footer')!;
       expect(theme.footer).toContain('justify-end');
       expectClasses(footer, 'justify-end');
-      expect(theme.footer).toContain('[&>div[dcfmodalfooter]:not([class])]:contents');
       const projected = byTestId(fixture, 'foot')!;
       expect(projected.parentElement).toBe(footer);
+      expect(projected.getAttributeNames()).toContain('dcfmodalfooter');
       expect(projected.getAttribute('class')).toBeNull();
       expect(projected.textContent?.trim()).toBe('footer');
     });
