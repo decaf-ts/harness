@@ -7,6 +7,7 @@
  */
 
 import { signal } from '@angular/core';
+import type { HarnessSession } from './workspace-api';
 
 /** What the worktree choice of a new conversation looks like for a workspace. */
 export interface NewSessionIsolationInfo {
@@ -61,4 +62,36 @@ export function registerNewSessionIsolation(
  */
 export function currentNewSessionIsolation(): NewSessionIsolationProvider | null {
   return provider();
+}
+
+/** What a page gives to create the conversation of its first message, instead of an ordinary one. */
+export type NewSessionCreator = (input: {
+  sessionId: string;
+  title?: string;
+  workspaceId?: string;
+}) => Promise<HarnessSession>;
+
+const creator = signal<NewSessionCreator | null>(null);
+
+/**
+ * @description Registers the page creator that replaces the ordinary creation of a first conversation
+ * @param {NewSessionCreator} next - function creating the conversation of a first message.
+ * @returns {() => void} disposer that restores the previous creator.
+ * @function registerNewSessionCreator
+ */
+export function registerNewSessionCreator(next: NewSessionCreator): () => void {
+  const previous = creator();
+  creator.set(next);
+  return () => {
+    if (creator() === next) creator.set(previous);
+  };
+}
+
+/**
+ * @description Current creator of the first conversation of a page, if one is registered
+ * @returns {NewSessionCreator | null} the registered creator, or `null`.
+ * @function currentNewSessionCreator
+ */
+export function currentNewSessionCreator(): NewSessionCreator | null {
+  return creator();
 }

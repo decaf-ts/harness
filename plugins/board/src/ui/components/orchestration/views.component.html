@@ -1,7 +1,35 @@
 <div [class]="theme.root + ' ' + className()">
+  @if (orchestration.approval.prompt(); as prompt) {
+    <ngx-decaf-harness-approval-question
+      [prompt]="prompt"
+      testId="orchestration-approval"
+      (submitEvent)="orchestration.approval.submit($event)"
+      (cancelEvent)="orchestration.cancel()"
+    ></ngx-decaf-harness-approval-question>
+  }
+  @if (orchestration.teamsRead() && !orchestration.teamsFailed() && !orchestration.teams().length) {
+    <ngx-decaf-harness-settings-card>
+      <ngx-decaf-harness-settings-empty
+        icon="sitemap"
+        title="harness.board.lead.noTeam"
+        data-testid="orchestration-no-team"
+      />
+      <div [class]="theme.actions">
+        <ngx-decaf-button
+          type="button"
+          color="primary"
+          size="small"
+          label="harness.board.lead.createTeam"
+          data-testid="orchestration-create-team"
+          (clickEvent)="openAgentsSettings()"
+        ></ngx-decaf-button>
+      </div>
+    </ngx-decaf-harness-settings-card>
+  }
   <ng-template #boardView>
     <ngx-decaf-harness-board-page
       [workspaceId]="workspaceId()"
+      [sessionId]="sessionId()"
       [selectedTaskId]="selectedTaskId()"
     ></ngx-decaf-harness-board-page>
   </ng-template>

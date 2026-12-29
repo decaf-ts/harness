@@ -436,4 +436,25 @@ describe("TaskService workspaces, listeners and needs over a RAM adapter (integr
     listed = await tasks.list({ parentId: waiting.parentId });
     expect(listed.find((task) => task.id === waiting.id)?.openNeeds).toBe(1);
   });
+
+  it("the filter of a conversation takes its main tasks and all below", async () => {
+    const { tasks } = unit;
+    const main = await tasks.create({ title: "Main of the conversation" });
+    const child = await tasks.create({ title: "Child", parentId: main.id });
+    const grandchild = await tasks.create({ title: "Grandchild", parentId: child.id });
+    await tasks.settle(main.id, { sessionId: "conv-1" });
+
+    const otherMain = await tasks.create({ title: "Main of another conversation" });
+    const otherChild = await tasks.create({ title: "Child of the other", parentId: otherMain.id });
+    await tasks.settle(otherMain.id, { sessionId: "conv-2" });
+
+    const free = await tasks.create({ title: "Task without a conversation" });
+
+    const listed = await tasks.list({ sessionId: "conv-1" });
+    expect(listed.map((task) => task.id).sort()).toEqual(
+      [main.id, child.id, grandchild.id].sort()
+    );
+    expect(listed.map((task) => task.id)).not.toContain(otherChild.id);
+    expect(listed.map((task) => task.id)).not.toContain(free.id);
+  });
 });

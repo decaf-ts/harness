@@ -129,6 +129,8 @@ export type HarnessApiMethod =
   | 'deleteIntegration'
   | 'effectiveIntegration'
   | 'agents'
+  | 'agentsSettings'
+  | 'createOrchestration'
   | 'workflows'
   | 'workflow'
   | 'createWorkflow'
@@ -1120,6 +1122,16 @@ export function createHarnessApi<S = HarnessApiStub>(
       )
     ),
     agents: spy(() => of([])),
+    agentsSettings: spy(() => of({ worktrees: true })),
+    createOrchestration: spy((body: { sessionId?: string; workspaceId?: string; teamId?: string; worktrees?: boolean }) =>
+      of(
+        sessionSummary({
+          sessionId: body?.sessionId ?? 'orchestration-1',
+          ...(body?.workspaceId ? { workspaceId: body.workspaceId } : {}),
+          ...(body?.teamId ? { orchestration: { teamId: body.teamId, worktrees: body.worktrees === true } } : {}),
+        })
+      )
+    ),
     workflows: spy(() => of([])),
     workflow: spy(() => of(workflowView({ id: 'wf-1', name: 'Workflow' }))),
     createWorkflow: spy(() => of(workflowView({ id: 'wf-1', name: 'Workflow' }))),

@@ -14,6 +14,7 @@ import { HARNESS_WORKSPACE_NOTICES } from '@decaf-ts/harness-core/ui/common';
 import { HARNESS_SESSION_FOLLOWER } from '@decaf-ts/harness-core/ui/common';
 import { HARNESS_PROVIDERS_API } from '@decaf-ts/harness-core/ui/common';
 import { registerNewSessionIsolation } from '@decaf-ts/harness-core/ui/common';
+import { registerNewSessionCreator } from '@decaf-ts/harness-core/ui/common';
 import { DcfHarnessComposerInsertService } from '@decaf-ts/harness-core/ui/common';
 import { WorkspaceService } from './workspace.service';
 import { DcfHarnessPanesService } from './panes.service';
@@ -446,6 +447,29 @@ describe('DcfHarnessConversationService fork and rewind', () => {
     }
   });
 
+  it('the mode of the preferences is not sent for an orchestration', async () => {
+    const chat = TestBed.inject(HARNESS_CHAT_ENGINE) as unknown as { send: ReturnType<typeof vi.fn> };
+    chat.send = vi.fn().mockResolvedValue(undefined);
+    api.selectSessionPermission.mockImplementation(async (_id: string, mode: string) => ({ mode, enforced: true }));
+    const dispose = registerNewSessionCreator(
+      async (input) => ({ sessionId: input.sessionId }) as never
+    );
+    try {
+      service.setNewSessionMode('agent');
+      await service.newSession();
+      TestBed.tick();
+      await service.sendMessage('first');
+      expect(api.selectSessionPermission).not.toHaveBeenCalled();
+
+      await service.newSession();
+      service.selectApprovalMode('auto');
+      await service.sendMessage('chosen by hand');
+      expect(api.selectSessionPermission).toHaveBeenLastCalledWith(service.activeSessionId(), 'auto');
+    } finally {
+      dispose();
+    }
+  });
+
   it('C35 leaves the first message in the present workspace when the worktree choice is off', async () => {
     api.listWorkspaces.mockResolvedValue([{ workspaceId: 'ws-1', title: 'one', path: '/w' }]);
     const chat = TestBed.inject(HARNESS_CHAT_ENGINE) as unknown as { send: ReturnType<typeof vi.fn> };
@@ -525,6 +549,26 @@ describe('DcfHarnessConversationService fork and rewind', () => {
       return { chat, sent, dispose: registerNewSessionIsolation(provider as never) };
     };
     const ready = () => vi.waitFor(() => expect(service.newSessionIsolationAvailable()).toBe(true));
+
+    it('a provider that answers the same workspace moves nothing and sends once', async () => {
+      const provider = {
+        inspect: vi.fn(async () => ({ available: true, defaultEnabled: true })),
+        isolate: vi.fn(async () => 'ws-1'),
+      };
+      const { sent, dispose } = setup(provider);
+      try {
+        await service.newSession();
+        TestBed.tick();
+        await ready();
+        expect(service.newSessionIsolate()).toBe(true);
+        await service.sendMessage('first');
+        expect(provider.isolate).toHaveBeenCalledWith('ws-1');
+        expect(sent).toEqual([['first', 'ws-1', service.activeSessionId()]]);
+        expect(service.activeWorkspaceId()).toBe('ws-1');
+      } finally {
+        dispose();
+      }
+    });
 
     it('creates one worktree when two sends race while the choice is read', async () => {
       const info = deferred<{ available: boolean; defaultEnabled: boolean }>();

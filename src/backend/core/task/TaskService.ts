@@ -533,6 +533,7 @@ export class TaskService extends Service {
    * @param {string} [filter.workspaceId] - restrict to one workspace.
    * @param {string} [filter.parentId] - restrict to one parent task.
    * @param {string} [filter.source] - restrict to one task source.
+   * @param {string} [filter.sessionId] - restrict to the main tasks of one conversation and all tasks below them.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @returns {Promise<TaskView[]>} matching tasks ordered by board order.
    */
@@ -543,6 +544,7 @@ export class TaskService extends Service {
       workspaceId?: string;
       parentId?: string;
       source?: string;
+      sessionId?: string;
     } = {},
     ...args: MaybeContextualArg<any>
   ): Promise<TaskView[]> {
@@ -562,6 +564,24 @@ export class TaskService extends Service {
         (openNeeds.get(dependency.taskId) ?? 0) + 1
       );
     }
+    let scoped: Set<string> | null = null;
+    if (filter.sessionId) {
+      scoped = new Set(
+        rows
+          .filter((row) => !row.parentId && row.sessionId === filter.sessionId)
+          .map((row) => row.id)
+      );
+      let grew = true;
+      while (grew) {
+        grew = false;
+        for (const row of rows) {
+          if (!scoped.has(row.id) && row.parentId && scoped.has(row.parentId)) {
+            scoped.add(row.id);
+            grew = true;
+          }
+        }
+      }
+    }
     return rows
       .filter((row) => {
         if (filter.status && row.status !== filter.status) return false;
@@ -570,6 +590,7 @@ export class TaskService extends Service {
           return false;
         if (filter.parentId && row.parentId !== filter.parentId) return false;
         if (filter.source && row.source !== filter.source) return false;
+        if (scoped && !scoped.has(row.id)) return false;
         return true;
       })
       .sort((left, right) => {
@@ -1884,7 +1905,7 @@ export class TaskService extends Service {
    * @returns {Promise<BoardColumnView[]>} the board columns.
    */
   async columns(
-    filter: { projectId?: string; workspaceId?: string } = {},
+    filter: { projectId?: string; workspaceId?: string; sessionId?: string } = {},
     ...args: MaybeContextualArg<any>
   ): Promise<BoardColumnView[]> {
     const tasks = await this.list(filter, ...args);

@@ -19,6 +19,7 @@ import {
   HARNESS_SESSION_FOLLOWER,
   HARNESS_WORKSPACE_API,
   currentNewSessionIsolation,
+  currentNewSessionCreator,
   durableEventFromFrame,
   mergeTurnEvent,
   newSessionIsolationProvider,
@@ -1699,7 +1700,7 @@ export class DcfHarnessConversationService {
         (this.activeSessionId() ?? this.chat.sessionId ?? null) !== conversation ||
         (expected !== null && conversation !== expected);
       if (left()) throw this.conversationChanged();
-      if (conversation && this.drafts.takeUntouched(conversation) && this.newSessionMode) {
+      if (conversation && this.drafts.takeUntouched(conversation) && this.newSessionMode && !currentNewSessionCreator()) {
         this.selectApprovalMode(this.newSessionMode);
       }
       // Only a pending write delays the message.
@@ -1854,6 +1855,8 @@ export class DcfHarnessConversationService {
       provider = currentNewSessionIsolation();
       if (!provider) return ready();
       created = await provider.isolate(workspaceId);
+      // The page keeps the conversation where it is and only takes note of the choice.
+      if (created === workspaceId) return ready();
       if (
         !open() ||
         this.activeWorkspaceId() !== workspaceId ||

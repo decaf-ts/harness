@@ -71,6 +71,7 @@ import type {
   WorkspaceView,
 } from './types';
 import type { HarnessCostRow } from './cost-types';
+import type { HarnessSession } from '../workspace/workspace-api';
 import type {
   HarnessMemoryApplyRequest,
   HarnessMemoryDiscoveryLink,
@@ -159,15 +160,17 @@ export class HarnessUiApi {
   }
 
   /**
-   * @description Read the aggregate board, optionally scoped to one project or one workspace.
+   * @description Read the aggregate board, optionally scoped to one project, one workspace or one conversation.
    * @param {string} [projectId] - project scope; omitted or empty leaves the board unscoped.
    * @param {string} [workspaceId] - workspace scope; omitted or empty leaves the board unscoped.
+   * @param {string} [sessionId] - conversation scope: its main tasks and everything below them.
    * @return {Observable<BoardView>} the board columns and sources.
    * @method
    */
-  board(projectId?: string | null, workspaceId?: string | null): Observable<BoardView> {
+  board(projectId?: string | null, workspaceId?: string | null, sessionId?: string | null): Observable<BoardView> {
     let params = withParam(new HttpParams(), 'projectId', projectId);
     params = withParam(params, 'workspaceId', workspaceId);
+    params = withParam(params, 'sessionId', sessionId);
     return this.http.get<BoardView>(this.url('/board'), { params });
   }
 
@@ -1013,6 +1016,30 @@ export class HarnessUiApi {
    */
   agents(): Observable<AgentProfileView[]> {
     return this.http.get<AgentProfileView[]>(this.url('/agents'));
+  }
+
+  /**
+   * @description Read the agents plugin settings.
+   * @return {Observable<{ worktrees?: boolean }>} the settings row; `worktrees` is the default of a team.
+   * @method
+   */
+  agentsSettings(): Observable<{ worktrees?: boolean }> {
+    return this.http.get<{ worktrees?: boolean }>(this.url('/agents/settings'));
+  }
+
+  /**
+   * @description Open the conversation of the lead of a team, or answer the one in use.
+   * @param {{ sessionId?: string; workspaceId: string; teamId: string; worktrees?: boolean; title?: string }} body - session, workspace, team and choices.
+   * @param {HarnessApprovalHeaders} [approval] - human approval headers for a wide lead.
+   * @return {Observable<HarnessSession>} the orchestration conversation.
+   * @method
+   */
+  createOrchestration(
+    body: { sessionId?: string; workspaceId: string; teamId: string; worktrees?: boolean; title?: string },
+    approval?: HarnessApprovalHeaders
+  ): Observable<HarnessSession> {
+    const options = this.approvalOptions(approval);
+    return this.http.post<HarnessSession>(this.url('/orchestrations'), body, options);
   }
 
   /**

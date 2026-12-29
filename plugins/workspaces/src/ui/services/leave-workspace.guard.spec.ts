@@ -33,4 +33,26 @@ describe('leaveWorkspaceGuard', () => {
     expect(await router.navigateByUrl('/settings')).toBe(true);
     harness.fixture.destroy();
   });
+
+  it('asks before going to the orchestration page of the same workspace', async () => {
+    const activeWorkspaceId = signal('a');
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          { path: 'workspace/:workspaceId', component: TestPageComponent, canDeactivate: [leaveWorkspaceGuard], runGuardsAndResolvers: 'paramsChange' },
+          { path: 'orchestration/:workspaceId', component: TestPageComponent },
+        ]),
+        { provide: DcfHarnessPanesService, useValue: { firstWorkspaceId: activeWorkspaceId } },
+      ],
+    });
+    const router = TestBed.inject(Router);
+    const harness = await import('@angular/router/testing').then((m) => m.RouterTestingHarness.create('/workspace/a'));
+    const dispose = registerRightPanelLeaveGuard(async () => false);
+    expect(await router.navigateByUrl('/orchestration/a')).toBe(false);
+    expect(router.url).toBe('/workspace/a');
+    dispose();
+    expect(await router.navigateByUrl('/orchestration/a')).toBe(true);
+    harness.fixture.destroy();
+  });
 });

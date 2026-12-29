@@ -445,7 +445,7 @@ Hard rules (from the library contract):
 - **Library components first.** Use `@decaf-ts/for-angular` components before
   any native element or hand-built markup; a missing capability is a
   workaround plus a ticket, not a fork.
-- **Split view.** The Workspace page draws one or two conversation panes through `DcfHarnessWorkspacesPanesComponent` (`plugins/workspaces/src/ui/components/panes`). The address carries `split` and `splitWorkspace`; `DcfHarnessPanesService` owns focus, address and rest, and the focused pane owns the outside readers.
+- **Split view.** The Workspace page draws one or two conversation panes through `DcfHarnessWorkspacesPanesComponent` (`plugins/workspaces/src/ui/components/panes`). The address carries `split` and `splitWorkspace`; `DcfHarnessPanesService` owns focus, address and rest, and the focused pane owns the outside readers. The same panes serve the orchestration page (`/orchestration/<workspaceId>`).
 - **A plugin owns its UI.** A new component of a plugin's capability lives in
   `plugins/<id>/src/ui/components/<name>/` and is imported as
   `@decaf-ts/harness-<id>/ui`; `ui/` imports `../shared`, never `../backend`.

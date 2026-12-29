@@ -104,6 +104,11 @@ workspace index loads for the restored text.
 
 ## Footer
 
+The same chat is served on the `/orchestration/<workspaceId>` address: the pane service writes
+`/orchestration` there (keeping the `view` query parameter and dropping `task`), `workspaceOfUrl`
+reads both paths, and the conversation of the lead is the same object as in the Workspace. Between
+`/workspace` and `/orchestration` the leave guard still asks about unsaved files.
+
 Below the composer one 24 px row with 12 px top margin shows muted 13 px text and 14 px Tabler
 icons: folder icon + the active workspace `title`, and, when `WorkspaceService.branch()` has one,
 git-branch icon + the current branch, with a 20 px gap between the items. The branch label is

@@ -46,15 +46,16 @@ export class BoardController {
   constructor(private readonly context: DecafRequestContext) {}
 
   /**
-   * @description Aggregate board view for the optional project and workspace.
+   * @description Aggregate board view for the optional project, workspace or conversation.
    */
   @Get("board")
   async view(
     @Query("projectId") projectId?: string,
-    @Query("workspaceId") workspaceId?: string
+    @Query("workspaceId") workspaceId?: string,
+    @Query("sessionId") sessionId?: string
   ) {
     return boardWithApprovals(
-      await board().view({ projectId, workspaceId }, this.context)
+      await board().view({ projectId, workspaceId, sessionId }, this.context)
     );
   }
 

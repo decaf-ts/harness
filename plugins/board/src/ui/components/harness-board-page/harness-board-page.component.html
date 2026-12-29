@@ -3,7 +3,7 @@
     <h1 [class]="theme.title" data-testid="board-title">
       {{ 'harness.board.title' | translate }}
     </h1>
-    @if (scopeKnown()) {
+    @if (scopeVisible()) {
       <ngx-decaf-select
         [for]="fieldId('scope')"
         [name]="'scope'"

@@ -43,6 +43,10 @@ export interface HarnessSession {
   origin?: string;
   /** Task/graph subtree root when the session was opened from a graph. */
   rootTaskId?: string;
+  /** Team whose lead this conversation is, when it is an orchestration. */
+  orchestration?: { teamId: string; worktrees: boolean };
+  /** Task the conversation belongs to, when it is a task conversation. */
+  taskId?: string;
   /** Session-specific settings; absent when the session has none. */
   settings?: Record<string, unknown>;
   /** Whether a turn runs now; only `GET /sessions/:id` tells it. */

@@ -676,7 +676,7 @@ export class WorkspaceService implements HarnessWorkspacePage {
 
   private isWorkspaceUrl(url: string): boolean {
     const path = url.split(/[?#]/)[0];
-    return /^\/workspace\/[^/]+\/?$/.test(path);
+    return /^\/(?:workspace|orchestration)\/[^/]+\/?$/.test(path);
   }
 
   private syncFromRoute(): void {

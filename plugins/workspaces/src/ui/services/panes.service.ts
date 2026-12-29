@@ -594,12 +594,18 @@ export class DcfHarnessPanesService {
     const { workspaceId, ...rest } = this.selectionOfPanes();
     if (!workspaceId) return;
     const current = this.page().routeSelection();
+    const url = String(this.router.currentNavigation()?.finalUrl ?? this.router.url);
+    const page = /^\/orchestration(?:[/?#]|$)/.test(url) ? '/orchestration' : '/workspace';
+    const view = page === '/orchestration' ? new URL(url, 'http://harness.local').searchParams.get('view') : null;
     const names = ['sessionId', 'split', 'splitWorkspace'] as const;
     const here = current.workspaceId === workspaceId && names.every((name) => (current[name] ?? null) === rest[name]);
     // A navigation still running would leave this address when it ends: go over it.
     if (here && !this.router.currentNavigation()) return;
-    await this.router.navigate(['/workspace', workspaceId], {
-      queryParams: Object.fromEntries(names.flatMap((name) => (rest[name] ? [[name, rest[name]]] : []))),
+    const queryParams: Record<string, string> = {};
+    for (const name of names) if (rest[name]) queryParams[name] = rest[name]!;
+    if (view) queryParams['view'] = view;
+    await this.router.navigate([page, workspaceId], {
+      queryParams,
       ...(here ? { onSameUrlNavigation: 'reload' as const } : {}),
     });
   }

@@ -3,8 +3,21 @@
     "board": {
       "scope": {
         "label": "Tarefas de",
+        "conversation": "Esta orquestração",
         "workspace": "Este workspace",
         "project": "Projeto inteiro"
+      },
+      "topbar": {
+        "title": "Orquestração",
+        "team": "Equipe",
+        "teamPlaceholder": "Escolha uma equipe",
+        "chooseTeam": "Escolha uma equipe antes de enviar.",
+        "new": "Nova orquestração",
+        "openWorkspace": "Abrir no Workspace"
+      },
+      "lead": {
+        "noTeam": "Ainda não há equipes. Uma equipe tem um líder e os agentes abaixo dele.",
+        "createTeam": "Criar uma equipe"
       },
       "filter": {
         "agent": "Agente",

@@ -516,7 +516,7 @@ describe('HarnessBoardPage', () => {
     const fixture = mount({ workspaceId: 'workspace-1' });
     const root = harnessRoot(fixture);
 
-    expect(api.board).toHaveBeenCalledWith(null, 'workspace-1');
+    expect(api.board).toHaveBeenCalledWith(null, 'workspace-1', null);
     expect(root.querySelector('[data-testid="board-scope"]')).not.toBeNull();
     expect(drawerOptionLabels(fixture, root, 'board-scope')).toEqual([
       'harness.board.scope.workspace',
@@ -526,7 +526,7 @@ describe('HarnessBoardPage', () => {
     pickDrawerOption(fixture, root, 'board-scope', 'harness.board.scope.project');
     fixture.detectChanges();
 
-    expect(api.board).toHaveBeenLastCalledWith('project-1', null);
+    expect(api.board).toHaveBeenLastCalledWith('project-1', null, null);
 
     api.board.mockReturnValue(of(boardView([])));
     TestBed.resetTestingModule();
@@ -592,6 +592,40 @@ describe('HarnessBoardPage', () => {
     expect(second.componentInstance.tasks().map((task) => task.id)).toEqual(['t2']);
   });
 
+  it('offers the conversation and the workspace with no project', () => {
+    api.board.mockReturnValue(of(boardView([])));
+
+    const fixture = mount({ workspaceId: 'workspace-1', sessionId: 'session-1' });
+    const root = harnessRoot(fixture);
+
+    expect(api.board).toHaveBeenLastCalledWith(null, null, 'session-1');
+    expect(fixture.componentInstance.scope()).toBe('conversation');
+    expect(root.querySelector('[data-testid="board-scope"]')).not.toBeNull();
+    expect(drawerOptionLabels(fixture, root, 'board-scope')).toEqual([
+      'harness.board.scope.conversation',
+      'harness.board.scope.workspace',
+    ]);
+  });
+
+  it('an ordinary conversation in the address leaves the scope of the workspace', () => {
+    const withProject = taskView({
+      id: 't1',
+      title: 'Project task',
+      status: 'todo',
+      projectId: 'project-1',
+    });
+    api.board.mockReturnValue(of(viewFor(withProject)));
+
+    const fixture = mount({ workspaceId: 'workspace-1', sessionId: 'session-1' });
+    expect(fixture.componentInstance.scope()).toBe('conversation');
+
+    fixture.componentRef.setInput('sessionId', null);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.scope()).toBe('workspace');
+    expect(api.board).toHaveBeenLastCalledWith(null, 'workspace-1', null);
+  });
+
   it('offers the scope when only the second task has a project', () => {
     const noProject = taskView({ id: 't1', title: 'No project', status: 'todo' });
     const withProject = taskView({
@@ -624,7 +658,7 @@ describe('HarnessBoardPage', () => {
 
     pickDrawerOption(fixture, root, 'board-scope', 'harness.board.scope.project');
     fixture.detectChanges();
-    expect(api.board).toHaveBeenLastCalledWith('project-1', null);
+    expect(api.board).toHaveBeenLastCalledWith('project-1', null, null);
 
     const pending = new Subject<BoardView>();
     api.board.mockReturnValue(pending.asObservable());
@@ -633,7 +667,7 @@ describe('HarnessBoardPage', () => {
     fixture.detectChanges();
 
     expect(api.board).toHaveBeenCalledTimes(1);
-    expect(api.board).toHaveBeenLastCalledWith(null, 'workspace-2');
+    expect(api.board).toHaveBeenLastCalledWith(null, 'workspace-2', null);
     expect(fixture.componentInstance.scope()).toBe('workspace');
     expect(fixture.componentInstance.knownProjectId()).toBeNull();
     pending.next(viewFor(taskView({ id: 't2', title: 'Other', status: 'todo' })));

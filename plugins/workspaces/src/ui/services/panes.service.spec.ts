@@ -110,4 +110,40 @@ describe('DcfHarnessPanesService', () => {
     panes.setRoom(true);
     expect(panes.conversationAt(0).activeSessionId()).toBe('one');
   });
+
+  it('on the orchestration page the address stays there, with its view', async () => {
+    const panes = TestBed.inject(DcfHarnessPanesService);
+    const router = TestBed.inject(Router);
+    Object.defineProperty(router, 'url', {
+      value: '/orchestration/ws-1?view=board&task=t-1',
+      configurable: true,
+    });
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const conversation = panes.focused();
+    const pane = panes.focusedInjector().get(HARNESS_PANE);
+    conversation.activeWorkspaceId.set('ws-1');
+    conversation.activeSessionId.set('s1');
+    await pane.goTo('ws-1', 's1');
+    expect(navigate).toHaveBeenCalledWith(['/orchestration', 'ws-1'], {
+      queryParams: { sessionId: 's1', view: 'board' },
+    });
+  });
+
+  it('on the Workspace page nothing changed', async () => {
+    const panes = TestBed.inject(DcfHarnessPanesService);
+    const router = TestBed.inject(Router);
+    Object.defineProperty(router, 'url', {
+      value: '/workspace/ws-1?view=board&task=t-1',
+      configurable: true,
+    });
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const conversation = panes.focused();
+    const pane = panes.focusedInjector().get(HARNESS_PANE);
+    conversation.activeWorkspaceId.set('ws-1');
+    conversation.activeSessionId.set('s1');
+    await pane.goTo('ws-1', 's1');
+    expect(navigate).toHaveBeenCalledWith(['/workspace', 'ws-1'], {
+      queryParams: { sessionId: 's1' },
+    });
+  });
 });

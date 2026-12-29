@@ -1,0 +1,32 @@
+/**
+ * @module harness-board/ui/handlers/orchestration-team
+ * @description The team selector of the orchestration page, off while an orchestration is open.
+ */
+import { effect } from "@angular/core";
+import { DcfSelectComponent, NgxEventHandler } from "@decaf-ts/for-angular";
+import { bindSettingsFilter } from "@decaf-ts/harness-core/ui";
+import type { DcfHarnessBoardOrchestrationService } from "../services/orchestration.service";
+
+/**
+ * @description Handler of the team selector
+ * @class OrchestrationTeamHandler
+ * @extends NgxEventHandler
+ */
+export class OrchestrationTeamHandler extends NgxEventHandler {
+  static state?: DcfHarnessBoardOrchestrationService;
+
+  override async render(component: unknown): Promise<void> {
+    const state = OrchestrationTeamHandler.state;
+    if (!state || !(component instanceof DcfSelectComponent)) return;
+    bindSettingsFilter(component, () => ({
+      scope: {
+        options: state.teams,
+        value: state.team,
+        pick: (id) => state.pickTeam(id),
+      },
+    }));
+    // The select takes no writable `disabled`: its input is written through the reference of the render session.
+    const ref = component.session()?.componentRefs.find(({ instance }) => instance === component);
+    effect(() => ref?.setInput("disabled", state.open() !== null), { injector: state.injector });
+  }
+}

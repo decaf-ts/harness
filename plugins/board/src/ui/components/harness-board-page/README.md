@@ -32,6 +32,7 @@ their own live roles.
 <ngx-decaf-harness-board-page
   [projectId]="projectId()"     <!-- string | null; default null; intake and workflow catalog scope -->
   [workspaceId]="workspaceId()" <!-- string | null; default null; workspace scope of the board -->
+  [sessionId]="sessionId()"     <!-- string | null; default null; conversation scope when set -->
   [selectedTaskId]="task()"     <!-- string | null; default null; opens the drawer of that card -->
   [className]="extra"           <!-- appended to the root slot -->
   [enableDarkMode]="true"       <!-- follows NgxMediaService.isDarkModeSignal() when true -->
@@ -46,11 +47,12 @@ and observes the `Board` item `all`.
 | --- | --- | --- |
 | `projectId` | `null` | Input; scopes the intake and the workflow catalog requests; the board reads it only when its scope is `project`. |
 | `workspaceId` | `null` | Input; workspace the board reads when its scope is `workspace`. |
+| `sessionId` | `null` | Input; orchestration conversation the board reads when its scope is `conversation`; a new value sets that scope, and `null` returns it to `workspace`. |
 | `selectedTaskId` | `null` | Input; task whose drawer opens when set. |
-| `scope` | `"workspace"` | Signal; `workspace` sends only `workspaceId` to `board()`, `project` sends only the project of the tasks shown (`knownProjectId`). |
+| `scope` | `"workspace"` | Signal; `conversation` sends only `sessionId`, `workspace` sends only `workspaceId`, `project` sends only the project of the tasks shown (`knownProjectId`). |
 | `agentFilter` | `""` | Signal; agent filter of the bar, browser only: `""` all, `none` the cards without an agent, else a profile id; never sent to the server. |
 | `sourceFilter` | `""` | Signal; source filter of the bar, browser only: `""` all, else a source id; never sent to the server. |
-| `knownProjectId` | `null` | Signal; while the scope is `workspace`, the project of the first task shown that has one (`null` when none does), reset to `null` when `workspaceId` changes; the scope select is drawn only when it is known. |
+| `knownProjectId` | `null` | Signal; while the scope is `workspace` or `conversation`, the project of the first task shown that has one (`null` when none does), reset to `null` when `workspaceId` changes. |
 | `creating` | `false` | Signal; whether the new-task window (`ngx-decaf-harness-board-new-task`) is open. |
 | `loading` | `false` | Signal; board request in flight. |
 | `error` | `null` | Signal; board load failure (renders the error state with retry). |
@@ -81,8 +83,8 @@ and observes the `Board` item `all`.
 | `nextActions` | Computed | Drawer actions of the selected status: move to `todo`/`in_review`, `retry` on `blocked`, `approve` on `in_review`. |
 | `canCancel` | Computed | Whether Cancel is offered (every status but `done` and `cancelled`). |
 | `agentSelectOptions` | Computed | Drawer agent select options: `chooseAgent` placeholder plus each agent profile. |
-| `scopeOptions` | Computed | Scope select options: `workspace` and `project`, by their `harness.board.scope.*` keys. |
-| `scopeKnown` | Computed | Whether the scope select is offered (`knownProjectId` is set). |
+| `scopeOptions` | Computed | Scope select options: `conversation` when `sessionId` is set, `workspace` always and `project` when `knownProjectId` is known, by their `harness.board.scope.*` keys. |
+| `scopeVisible` | Computed | Whether the scope select is offered (two options or more). |
 | `workflowSelectOptions` | Computed | Drawer workflow select options: `chooseWorkflow` placeholder plus each workflow. |
 | `uid` | Generated | `dcf-harness-board-page-<random>` instance id. |
 | `locale` | `''` | Shared `IDecafComponent` locale model. |
@@ -102,7 +104,7 @@ Public methods: `columnTitle`, `columnTitleFor`, `shortId`, `initials`, `priorit
 
 ## Data flow
 
-All reads and writes go through `HarnessUiApi`: `board(projectId, workspaceId)` (the scope picks
+All reads and writes go through `HarnessUiApi`: `board(projectId, workspaceId, sessionId)` (the scope picks
 which one is sent), `aiCostRows()`, `agents()`, `workflows(projectId)` for the reads, and
 `createTask`, `transitionTask`, `startTask`, `approveTask`, `retryTask`, `cancelTask`, `routeTask`, `unrouteTask`, `boardIntake` for the writes. Moving a task to `in_progress` (by drag or
 button) asks `startTask` with the same approval question as `submitRoute`; `in_review` asks
@@ -132,7 +134,7 @@ when neither exists it sets `routeError` to `harness.board.route.noWorkspace`.
 ## i18n keys
 
 `harness.board.*` and `harness.common.*` are resolved through `DcfTranslatePipe` /
-`TranslateService.instant`. The new keys (`harness.board.scope.*`, `harness.board.card.needs`,
+`TranslateService.instant`. The new keys (`harness.board.scope.*` (`conversation` included), `harness.board.topbar.*`, `harness.board.lead.*`, `harness.board.card.needs`,
 `harness.board.route.noWorkspace`, `harness.board.view.board`, `harness.board.filter.*`,
 `harness.board.budget.priceUnknown`, `harness.board.waiting.*`, `harness.board.action.*`,
 `harness.board.cancel.question`) live in `plugins/board/src/ui/i18n`; the older `harness.board.*`

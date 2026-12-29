@@ -952,6 +952,11 @@
         "default": "null",
         "required": false
       },
+      "sessionId": {
+        "type": "string | null",
+        "default": "null",
+        "required": false
+      },
       "uid": {
         "type": "string",
         "default": "`dcf-harness-board-page-${generateRandomValue()}`",

@@ -61,6 +61,10 @@
   `HarnessSessionFollower` (`src/frontend/src/app/transport/session.follower.ts`): the application binds it to `HARNESS_SESSION_FOLLOWER` of `@decaf-ts/harness-core/ui/common`
   (`plugins/core/src/ui/workspace/session-follower.ts`), which `WorkspaceService` and the chat transport use; it reads `GET /sessions/:id/history?after=<last seq>`
   and hands each durable event once and each text piece once.
+- `plugins/core/src/ui/workspace/workspace-new-session.registry.ts`: the two registrations a page uses for the first
+  conversation: `registerNewSessionIsolation`/`currentNewSessionIsolation` (the worktree choice; a provider replaces the one
+  before and the disposer puts it back) and `registerNewSessionCreator`/`currentNewSessionCreator` (a page creates the
+  conversation instead of `HarnessApiClient.ensureSession` calling `POST /sessions`; an orchestration page registers it).
 - `plugins/core/src/ui/connection/WebSocketDispatcher.ts` is the one file that creates a WebSocket; no plugin or screen opens one itself
   (`tests/unit/structure/persistent-connections.test.ts`). What arrives by itself goes through `HARNESS_UPDATES` and a source of
   `harness-update-sources`.

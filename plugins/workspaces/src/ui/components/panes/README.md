@@ -17,5 +17,8 @@ wrapper is `display: contents`, or two side by side with a heading for each and 
   that stays takes the keyboard.
 - Choosing Split view on the conversation open in the only pane moves it to the second pane with the focus, keeping its
   unsent text, and opens a new conversation of the same workspace in the first; with two panes it only takes the focus.
+- The same panes serve the orchestration page (`/orchestration/<workspaceId>`): the one writer of the address keeps the
+  page on screen (`/orchestration`, with its `view` query parameter, never `task`) and the conversation object is the same
+  as the Workspace one.
 
 Specs: `one-pane.spec.ts` and `panes.component.spec.ts`, over the real services, chats, router and page stack of `testing.ts`.

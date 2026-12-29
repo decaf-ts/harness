@@ -474,7 +474,7 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
 
 /** Workspace id of a `/workspace/<id>` address, or `null`. */
 function workspaceOfUrl(url: string): string | null {
-  const id = /^\/workspace\/([^/?#]+)/.exec(url)?.[1];
+  const id = /^\/(?:workspace|orchestration)\/([^/?#]+)/.exec(url)?.[1];
   return id ? decodeURIComponent(id) : null;
 }
 

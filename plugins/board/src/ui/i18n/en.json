@@ -3,8 +3,21 @@
     "board": {
       "scope": {
         "label": "Tasks of",
+        "conversation": "This orchestration",
         "workspace": "This workspace",
         "project": "Whole project"
+      },
+      "topbar": {
+        "title": "Orchestration",
+        "team": "Team",
+        "teamPlaceholder": "Choose a team",
+        "chooseTeam": "Choose a team before you send.",
+        "new": "New orchestration",
+        "openWorkspace": "Open in the Workspace"
+      },
+      "lead": {
+        "noTeam": "There is no team yet. A team has a lead and the agents under it.",
+        "createTeam": "Create a team"
       },
       "filter": {
         "agent": "Agent",

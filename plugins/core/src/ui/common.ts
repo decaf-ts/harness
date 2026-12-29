@@ -264,6 +264,8 @@ export type {
 } from "./workspace/workspace-api";
 export { currentNewSessionIsolation, newSessionIsolationProvider, registerNewSessionIsolation } from "./workspace/workspace-new-session.registry";
 export type { NewSessionIsolationInfo, NewSessionIsolationProvider } from "./workspace/workspace-new-session.registry";
+export { currentNewSessionCreator, registerNewSessionCreator } from "./workspace/workspace-new-session.registry";
+export type { NewSessionCreator } from "./workspace/workspace-new-session.registry";
 export { HARNESS_WORKSPACE_NOTICES } from "./workspace/workspace-notices";
 export type { WorkspaceNotices } from "./workspace/workspace-notices";
 export { HARNESS_WORKSPACE_PAGE } from "./workspace/workspace-page";

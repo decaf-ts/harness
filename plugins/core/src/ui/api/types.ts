@@ -1665,6 +1665,10 @@ export interface SessionSummary {
   updatedAt: number | string;
   parentSessionId?: string;
   origin?: string;
+  /** Team whose lead this conversation is, when it is an orchestration. */
+  orchestration?: { teamId: string; worktrees: boolean };
+  /** Task the conversation belongs to, when it is a task conversation. */
+  taskId?: string;
 }
 
 /**

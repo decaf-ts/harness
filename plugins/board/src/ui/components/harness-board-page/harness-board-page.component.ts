@@ -205,6 +205,8 @@ export class HarnessBoardPage implements IDecafComponent {
   readonly projectId = input<string | null>(null);
   /** Workspace the board reads when its scope is `workspace`. */
   readonly workspaceId = input<string | null>(null);
+  /** Conversation the board reads when it is this orchestration's; `null` leaves its scope on the workspace. */
+  readonly sessionId = input<string | null>(null);
   /** Task whose drawer is open when the board mounts or the address names it. */
   readonly selectedTaskId = input<string | null>(null);
 
@@ -215,8 +217,8 @@ export class HarnessBoardPage implements IDecafComponent {
   readonly view = signal<BoardView | null>(null);
   readonly selectedId = signal<string | null>(null);
   readonly costRows = signal<readonly HarnessCostRow[]>([]);
-  /** Whether the board shows the tasks of the workspace or of its whole project. */
-  readonly scope = signal<"workspace" | "project">("workspace");
+  /** Whether the board shows the tasks of an orchestration, of the workspace or of its whole project. */
+  readonly scope = signal<"conversation" | "workspace" | "project">("workspace");
   /** Project of the tasks shown, kept when found so the project scope can read them; follows the first task with a project while the scope is `workspace`. */
   readonly knownProjectId = signal<string | null>(null);
   /** Whether the new-task window is open. */
@@ -244,6 +246,7 @@ export class HarnessBoardPage implements IDecafComponent {
   private lastRoutedSelectionId: string | null = null;
   private request = 0;
   private lastWorkspaceId: string | null | undefined = undefined;
+  private lastSessionId: string | null | undefined = null;
 
   readonly sources = computed<readonly BoardSourceDescriptor[]>(
     () => this.view()?.sources ?? []
@@ -367,14 +370,15 @@ export class HarnessBoardPage implements IDecafComponent {
     ]
   );
 
-  /** Options of the scope select: the tasks of this workspace or of its whole project. */
+  /** Options of the scope select: the orchestration when there is one, the workspace and, when known, its whole project. */
   readonly scopeOptions = computed<{ value: string; text: string }[]>(() => [
+    ...(this.sessionId() ? [{ value: "conversation", text: "harness.board.scope.conversation" }] : []),
     { value: "workspace", text: "harness.board.scope.workspace" },
-    { value: "project", text: "harness.board.scope.project" },
+    ...(this.knownProjectId() ? [{ value: "project", text: "harness.board.scope.project" }] : []),
   ]);
 
-  /** The scope select is drawn only when the tasks shown name a project. */
-  readonly scopeKnown = computed(() => this.knownProjectId() !== null);
+  /** The scope select is drawn with two options or more. */
+  readonly scopeVisible = computed(() => this.scopeOptions().length >= 2);
 
   /** Options of the drawer workflow select: the placeholder entry plus one per workflow. */
   readonly workflowSelectOptions = computed<{ value: string; text: string }[]>(
@@ -418,6 +422,15 @@ export class HarnessBoardPage implements IDecafComponent {
         }
         this.load();
         this.loadRoutingCatalogs(projectId ?? undefined);
+      });
+    });
+    effect(() => {
+      const sessionId = this.sessionId();
+      untracked(() => {
+        if (sessionId === this.lastSessionId) return;
+        this.lastSessionId = sessionId;
+        this.scope.set(sessionId ? "conversation" : "workspace");
+        this.load();
       });
     });
     effect(() => {
@@ -830,7 +843,10 @@ export class HarnessBoardPage implements IDecafComponent {
    * @return {void}
    */
   onScopePick(value: unknown): void {
-    this.scope.set(this.valueOf(value) === "project" ? "project" : "workspace");
+    const picked = this.valueOf(value);
+    this.scope.set(
+      picked === "project" ? "project" : picked === "conversation" ? "conversation" : "workspace"
+    );
     this.load();
   }
 
@@ -875,14 +891,15 @@ export class HarnessBoardPage implements IDecafComponent {
     const scope = this.scope();
     const projectId = scope === "project" ? this.knownProjectId() : null;
     const workspaceId = scope === "workspace" ? this.workspaceId() : null;
+    const sessionId = scope === "conversation" ? this.sessionId() : null;
     this.api
-      .board(projectId, workspaceId)
+      .board(projectId, workspaceId, sessionId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (view) => {
           if (request !== this.request) return;
           this.view.set(view);
-          if (scope === "workspace") {
+          if (scope === "workspace" || scope === "conversation") {
             const first = view.columns
               .flatMap((column) => column.tasks)
               .find((task) => task.projectId);

@@ -462,6 +462,34 @@ describe('WorkspaceService lists, route and removed workspaces', () => {
     expect(navigateByUrl).not.toHaveBeenCalled();
   });
 
+  it('reads the conversation of an orchestration address and does not rest', async () => {
+    build('ws-1', null);
+    const router = TestBed.inject(Router);
+    Object.defineProperty(router, 'url', {
+      value: '/orchestration/ws-1?sessionId=orchestration-1',
+      configurable: true,
+    });
+    const inner = page as unknown as { isWorkspaceUrl(url: string): boolean; applyRouteSelection(): Promise<void> };
+    expect(inner.isWorkspaceUrl('/orchestration/ws-1?sessionId=orchestration-1')).toBe(true);
+    vi.spyOn(page, 'routeSelection').mockReturnValue({
+      workspaceId: 'ws-1',
+      sessionId: 'orchestration-1',
+      split: null,
+      splitWorkspace: null,
+    });
+
+    await inner.applyRouteSelection();
+
+    const panes = TestBed.inject(DcfHarnessPanesService);
+    expect(panes.onPage()).toBe(true);
+    expect(panes.paneInfos()[0]).toMatchObject({
+      workspaceId: 'ws-1',
+      sessionId: 'orchestration-1',
+      hasObjects: true,
+    });
+    expect(service.activeSessionId()).toBe('orchestration-1');
+  });
+
   it('leaves an empty successful route selection on the page instead of treating it as removed', async () => {
     build('ws-1', 'source');
     api.listWorkspaces.mockResolvedValueOnce([]);

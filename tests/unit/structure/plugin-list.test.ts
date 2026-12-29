@@ -43,8 +43,8 @@ const GENUI_ENGINES_CONTRACT =
 /** The application binds the tokens and the service of the chat, and the two transports take their contracts. */
 const CHAT_CONTRACT = /^import (type )?\{[^}]*\} from ["']@decaf-ts\/harness-chat\/(shared|ui\/shell)["'];$/gm;
 
-/** The Workspace page mounts the screen of the workspaces plugin, its side menu host, its top bar host and the bottom part. */
-const WORKSPACE_PAGE_CONTRACT = /^import \{ (DcfHarnessWorkspacesInfoComponent, DcfHarnessWorkspacesPanesComponent|DcfHarnessWorkspacesSidebarComponent|DcfHarnessWorkspacesBottomComponent, HarnessWorkspaceTopbarHostComponent) \} from ["']@decaf-ts\/harness-workspaces\/ui["'];$/gm;
+/** The Workspace page mounts the screen of the workspaces plugin, its side menu host, its top bar host and the bottom part; the Orchestration page mounts its panes. */
+const WORKSPACE_PAGE_CONTRACT = /^import \{ (DcfHarnessWorkspacesInfoComponent, DcfHarnessWorkspacesPanesComponent|DcfHarnessWorkspacesPanesComponent|DcfHarnessWorkspacesSidebarComponent|DcfHarnessWorkspacesBottomComponent, HarnessWorkspaceTopbarHostComponent) \} from ["']@decaf-ts\/harness-workspaces\/ui["'];$/gm;
 
 /** The shell and the Settings menu draw the actions of the Workspace side menu, light enough for the first load. */
 const WORKSPACES_MENU_CONTRACT = /^import \{ DcfHarnessWorkspacesActionsComponent \} from ["']@decaf-ts\/harness-workspaces\/ui\/menu["'];$/gm;
@@ -55,8 +55,8 @@ const CORE_CONTRACT = /^(import|export) (type )?\{[^}]*\} from ["']@decaf-ts\/ha
 /** The Usage page draws the layout of the usage plugin. */
 const USAGE_CONTRACT = /^import \{ UsageLayoutModel \} from ["']@decaf-ts\/harness-usage\/ui["'];$/gm;
 
-/** The Orchestration page mounts the views of the board plugin. */
-const BOARD_CONTRACT = /^import \{ DcfHarnessBoardViewsComponent \} from ["']@decaf-ts\/harness-board\/ui["'];$/gm;
+/** The Orchestration page mounts the views of the board plugin and its bar. */
+const BOARD_CONTRACT = /^import \{ (DcfHarnessBoardViewsComponent|OrchestrationBarModel)(, (DcfHarnessBoardViewsComponent|OrchestrationBarModel))? \} from ["']@decaf-ts\/harness-board\/ui["'];$/gm;
 
 /** The Team run page mounts the run screen of the agents plugin. */
 const AGENTS_TEAM_RUN_CONTRACT = /^import \{ DcfHarnessAgentsRunComponent \} from ["']@decaf-ts\/harness-agents\/ui["'];$/gm;

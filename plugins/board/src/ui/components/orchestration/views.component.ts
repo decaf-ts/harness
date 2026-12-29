@@ -3,7 +3,8 @@
  * @description Views of the orchestration page; the board is the only one in this slice.
  * @summary The views are drawn with `ngx-decaf-tab`; with one view the strip of tabs is not drawn
  * and the board fills the host. The workspace and the task of the address are read at start and
- * again at each navigation.
+ * again at each navigation. Above the views it asks for the credential of a wide lead and says
+ * when there is no team to work with the lead.
  */
 import { NgTemplateOutlet } from "@angular/common";
 import {
@@ -19,9 +20,16 @@ import {
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { NavigationEnd, Router } from "@angular/router";
 import { filter } from "rxjs";
-import { DcfTabComponent, Dynamic, generateRandomValue } from "@decaf-ts/for-angular";
+import { DcfButtonComponent, DcfTabComponent, Dynamic, generateRandomValue } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
+import { HARNESS_WORKSPACE_PAGE } from "@decaf-ts/harness-core/ui/common";
+import {
+  DcfHarnessApprovalQuestionComponent,
+  DcfHarnessSettingsCardComponent,
+  DcfHarnessSettingsEmptyComponent,
+} from "@decaf-ts/harness-core/ui";
 import { orchestrationAddress } from "../../helpers/address";
+import { DcfHarnessBoardOrchestrationService } from "../../services/orchestration.service";
 import { HarnessBoardPage } from "../harness-board-page/harness-board-page.component";
 import { harnessBoardViewsTheme, type IHarnessBoardViewsTheme } from "./theme";
 
@@ -39,7 +47,15 @@ interface OrchestrationView {
 @Component({
   selector: "ngx-decaf-harness-board-views",
   standalone: true,
-  imports: [HarnessBoardPage, DcfTabComponent, NgTemplateOutlet],
+  imports: [
+    HarnessBoardPage,
+    DcfButtonComponent,
+    DcfTabComponent,
+    DcfHarnessApprovalQuestionComponent,
+    DcfHarnessSettingsCardComponent,
+    DcfHarnessSettingsEmptyComponent,
+    NgTemplateOutlet,
+  ],
   templateUrl: "./views.component.html",
   styleUrl: "./views.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -49,6 +65,9 @@ export class DcfHarnessBoardViewsComponent implements IDecafComponent {
   readonly theme: IHarnessBoardViewsTheme = harnessBoardViewsTheme;
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly page = inject(HARNESS_WORKSPACE_PAGE, { optional: true });
+  /** The state of the orchestration page, which holds the creator and isolation registrations while open. */
+  protected readonly orchestration = inject(DcfHarnessBoardOrchestrationService);
 
   /** Caller-provided classes. */
   readonly className = input("");
@@ -75,8 +94,17 @@ export class DcfHarnessBoardViewsComponent implements IDecafComponent {
   readonly workspaceId = computed(() => this.address().workspaceId);
   /** Task of the address, whose drawer the board opens. */
   readonly selectedTaskId = computed(() => this.address().task);
+  /** Conversation of the address when it is an orchestration; the board is filtered by it. */
+  protected readonly sessionId = computed<string | null>(() => {
+    const id = this.address().sessionId;
+    if (!id) return null;
+    const session = this.page?.sessions().find((entry) => entry.sessionId === id);
+    return session?.orchestration ? id : null;
+  });
 
   constructor() {
+    this.orchestration.enter();
+    this.destroyRef.onDestroy(() => this.orchestration.leave());
     this.router.events
       .pipe(
         filter((event) => event instanceof NavigationEnd),
@@ -87,5 +115,10 @@ export class DcfHarnessBoardViewsComponent implements IDecafComponent {
           orchestrationAddress((event as NavigationEnd).urlAfterRedirects)
         )
       );
+  }
+
+  /** Leads to the teams of Settings > Agents. */
+  protected openAgentsSettings(): void {
+    void this.router.navigate(["/settings/agents"]);
   }
 }

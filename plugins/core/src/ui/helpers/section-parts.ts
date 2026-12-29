@@ -47,9 +47,9 @@ export const harnessSettingsHeading = {
 /** What the line of the filter reads and writes. */
 export interface HarnessSettingsFilter {
   /** Takes what was typed in the search. */
-  search(text: string): void;
+  search?(text: string): void;
   /** Translated text of a description, by the name of its position. */
-  text(position: string): string;
+  text?(position: string): string;
   /** The scope selector, where the section has one. */
   readonly scope?: {
     readonly options: Signal<{ value: string; text: string }[]>;
@@ -87,11 +87,11 @@ export function bindSettingsFilter(component: unknown, filterOf: (injector: Inje
       { injector }
     );
   } else if (component instanceof DcfInputFieldComponent) {
-    component.inputEvent.subscribe((event) => filter.search(valueOf(event)));
+    component.inputEvent.subscribe((event) => filter.search?.(valueOf(event)));
   } else if (component instanceof DcfCardDescriptionComponent) {
     const refs = (component.session() as unknown as { componentRefs: readonly ComponentRef<unknown>[] }).componentRefs;
     const ref = refs.find(({ instance }) => instance === component);
-    effect(() => ref?.setInput("content", filter.text(component.name())), { injector });
+    effect(() => ref?.setInput("content", filter.text?.(component.name()) ?? ""), { injector });
   }
 }
 

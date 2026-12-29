@@ -48,6 +48,7 @@ import type {
 } from "@decaf-ts/harness/shared";
 import type { AtFileSettings, AtFileSettingsUpdate } from "@decaf-ts/harness-files/ui";
 import { generalSettingsValues } from "@decaf-ts/harness-core/ui";
+import { currentNewSessionCreator } from "@decaf-ts/harness-core/ui/common";
 import { DcfHarnessNoticesService } from "@decaf-ts/harness-core/ui/shell";
 import type { GeneralSettingsValues } from "@decaf-ts/harness-core/ui";
 import { workspaceSettingsValues } from "@decaf-ts/harness-workspaces/ui";
@@ -76,6 +77,10 @@ export interface HarnessSession {
   workspaceId?: string;
   /** Task/graph subtree root when the session was opened from a graph. */
   rootTaskId?: string;
+  /** Team whose lead this conversation is, when it is an orchestration. */
+  orchestration?: { teamId: string; worktrees: boolean };
+  /** Task the conversation belongs to, when it is a task conversation. */
+  taskId?: string;
   /** Session-specific settings; absent when the session has none. */
   settings?: Record<string, unknown>;
 }
@@ -1508,7 +1513,7 @@ export class HarnessApiClient {
       }
     }
     try {
-      return await this.createSession({
+      return await (currentNewSessionCreator() ?? ((input) => this.createSession(input)))({
         sessionId,
         ...(title ? { title } : {}),
         ...(workspaceId ? { workspaceId } : {}),

@@ -1,0 +1,311 @@
+/**
+ * @module harness-board/ui/services/orchestration
+ * @description State of the orchestration page: the open lead conversation, the team and the first message.
+ * @summary Reads the open conversation through `HARNESS_WORKSPACE_PAGE`; while the page is mounted it
+ * registers the creator of a first conversation (`registerNewSessionCreator`) and the isolation provider
+ * (`registerNewSessionIsolation`) that keeps the conversation in its workspace and notes the worktree box.
+ * A wide lead answered with `401` asks for the credential through its own owner; the message stays open
+ * until the retry settles it or the question is cancelled or the page is left.
+ */
+import { Injector, Injectable, computed, inject, signal } from "@angular/core";
+import { Router } from "@angular/router";
+import { TranslateService } from "@ngx-translate/core";
+import { firstValueFrom } from "rxjs";
+import {
+  DcfHarnessApprovalService,
+  HARNESS_WORKSPACE_PAGE,
+  HarnessUiApi,
+  currentNewSessionIsolation,
+  harnessErrorMessage,
+  registerNewSessionCreator,
+  registerNewSessionIsolation,
+} from "@decaf-ts/harness-core/ui/common";
+import type { HarnessApprovalOwner, HarnessSession } from "@decaf-ts/harness-core/ui/common";
+import { HarnessError } from "@decaf-ts/harness/shared";
+import { OrchestrationHeadingHandler } from "../handlers/orchestration-heading.handler";
+import { OrchestrationTeamHandler } from "../handlers/orchestration-team.handler";
+
+/** One option of the team selector. */
+export interface OrchestrationTeamOption {
+  readonly value: string;
+  readonly text: string;
+}
+
+/** Storage key of the last team chosen for a workspace. */
+const TEAM_KEY = "dcf-harness-orchestration-team:";
+
+/** HTTP status of a refusal, from a harness error or an HTTP failure. */
+function statusOf(error: unknown): number {
+  const candidate = error as { status?: unknown; code?: unknown } | null;
+  const value = typeof candidate?.status === "number" ? candidate.status : candidate?.code;
+  return typeof value === "number" ? value : 500;
+}
+
+/**
+ * @description State of the orchestration page
+ * @summary In the root injector, as the handlers of the bar read it by the injector of its select; `enter`
+ * holds the two registrations and `leave` takes both back.
+ * @class DcfHarnessBoardOrchestrationService
+ * @category Harness UI
+ */
+@Injectable({ providedIn: "root" })
+export class DcfHarnessBoardOrchestrationService {
+  private readonly api = inject(HarnessUiApi);
+  private readonly router = inject(Router);
+  private readonly translate = inject(TranslateService);
+  private readonly page = inject(HARNESS_WORKSPACE_PAGE, { optional: true });
+  /** Injector used by the handlers to bind their effects to the state. */
+  readonly injector = inject(Injector);
+  /** The approval question of a wide lead of this page. */
+  readonly approval: HarnessApprovalOwner = inject(DcfHarnessApprovalService).owner();
+
+  /** Team options read from the hierarchies of the agents. */
+  readonly teams = signal<OrchestrationTeamOption[]>([]);
+  /** Whether the teams were answered once. */
+  readonly teamsRead = signal(false);
+  /** Whether the last reading of the teams failed. */
+  readonly teamsFailed = signal(false);
+
+  private readonly picked = signal<string | null>(null);
+  private readonly pickedFor = signal<string | null>(null);
+  private disposeCreator?: () => void;
+  private disposeIsolation?: () => void;
+  private pendingReject: (() => void) | null = null;
+  /** Whether the worktree box was on for the request on its way. */
+  private isolated = false;
+  private teamsTurn = 0;
+
+  constructor() {
+    this.pickedFor.set(this.page?.activeWorkspaceId() ?? null);
+  }
+
+  /** The open conversation when it is an orchestration; else `null`. */
+  readonly open = computed<HarnessSession | null>(() => {
+    const page = this.page;
+    if (!page) return null;
+    const id = page.activeSessionId();
+    if (!id) return null;
+    const session = page.sessions().find((entry) => entry.sessionId === id);
+    return session?.orchestration ? session : null;
+  });
+
+  /** The team of the open orchestration, else the last choice of this workspace. */
+  readonly team = computed<string>(() => {
+    const open = this.open();
+    if (open?.orchestration) return open.orchestration.teamId;
+    const workspaceId = this.page?.activeWorkspaceId() ?? null;
+    if (this.pickedFor() === workspaceId && this.picked() !== null) return this.picked()!;
+    return this.readChoice(workspaceId);
+  });
+
+  /**
+   * @description Keeps the team chosen for the next orchestration of this workspace
+   * @summary Does nothing while an orchestration is open: its team cannot change.
+   * @param {string} id - team id chosen.
+   * @return {void}
+   */
+  pickTeam(id: string): void {
+    if (this.open()) return;
+    const workspaceId = this.page?.activeWorkspaceId() ?? null;
+    this.pickedFor.set(workspaceId);
+    this.picked.set(id);
+    if (!workspaceId) return;
+    try {
+      localStorage.setItem(`${TEAM_KEY}${workspaceId}`, id);
+    } catch {
+      // Storage may be unavailable; the choice stays in memory.
+    }
+  }
+
+  /** Opens the conversation of the open orchestration in the Workspace page. */
+  openWorkspace(): void {
+    const open = this.open();
+    if (!open) return;
+    const workspaceId = open.workspaceId ?? this.page?.activeWorkspaceId() ?? "";
+    if (!workspaceId) return;
+    void this.router.navigate(["/workspace", workspaceId], { queryParams: { sessionId: open.sessionId } });
+  }
+
+  /** Starts a new conversation in the window of the lead of a team. */
+  newOrchestration(): void {
+    void this.page?.newSession();
+  }
+
+  /**
+   * @description Starts the page: reads the teams and registers the creator and the isolation provider
+   * @summary Called when the views of the page are made.
+   * @return {void}
+   */
+  enter(): void {
+    if (this.disposeCreator) return;
+    void this.loadTeams();
+    OrchestrationHeadingHandler.state = this;
+    OrchestrationTeamHandler.state = this;
+    this.disposeCreator = registerNewSessionCreator((input) => this.create(input));
+    const wrapped = currentNewSessionIsolation();
+    this.disposeIsolation = registerNewSessionIsolation({
+      inspect: async (workspaceId) => {
+        this.isolated = false;
+        const info = wrapped ? await wrapped.inspect(workspaceId) : null;
+        return {
+          available: info?.available ?? false,
+          defaultEnabled: await this.defaultWorktrees(),
+        };
+      },
+      isolate: async (workspaceId) => {
+        this.isolated = true;
+        return workspaceId;
+      },
+    });
+  }
+
+  /**
+   * @description Leaves the page: takes both registrations back and settles the open question
+   * @summary Called when the views of the page are destroyed. A message still waiting for the
+   * credential is refused.
+   * @return {void}
+   */
+  leave(): void {
+    this.disposeIsolation?.();
+    this.disposeIsolation = undefined;
+    this.disposeCreator?.();
+    this.disposeCreator = undefined;
+    this.isolated = false;
+    OrchestrationHeadingHandler.state = undefined;
+    OrchestrationTeamHandler.state = undefined;
+    this.approval.release();
+    this.rejectPending();
+  }
+
+  /** Closes the approval question and refuses the message that waited for its credential. */
+  cancel(): void {
+    this.approval.cancel();
+    this.rejectPending();
+  }
+
+  /** Refuses the message that waited for the credential with the error that first asked for it. */
+  private rejectPending(): void {
+    const reject = this.pendingReject;
+    this.pendingReject = null;
+    this.isolated = false;
+    reject?.();
+  }
+
+  /** Reads the teams of the agents plugin. */
+  private async loadTeams(): Promise<void> {
+    const turn = ++this.teamsTurn;
+    this.teamsRead.set(false);
+    this.teamsFailed.set(false);
+    try {
+      const list = await firstValueFrom(this.api.hierarchies());
+      if (turn !== this.teamsTurn) return;
+      this.teams.set((list ?? []).map(({ id, name }) => ({ value: id, text: name })));
+    } catch {
+      if (turn !== this.teamsTurn) return;
+      this.teams.set([]);
+      this.teamsFailed.set(true);
+    } finally {
+      if (turn === this.teamsTurn) this.teamsRead.set(true);
+    }
+  }
+
+  /** The worktree default of the agents settings, `true` when it cannot be read. */
+  private async defaultWorktrees(): Promise<boolean> {
+    try {
+      const settings = await firstValueFrom(this.api.agentsSettings());
+      return typeof settings?.worktrees === "boolean" ? settings.worktrees : true;
+    } catch {
+      return true;
+    }
+  }
+
+  /** The team kept for a workspace. */
+  private readChoice(workspaceId: string | null): string {
+    if (!workspaceId) return "";
+    try {
+      return localStorage.getItem(`${TEAM_KEY}${workspaceId}`) ?? "";
+    } catch {
+      return "";
+    }
+  }
+
+  /** Creates the conversation of the first message with the team and the worktree box. */
+  private create(input: { sessionId: string; title?: string; workspaceId?: string }): Promise<HarnessSession> {
+    const teamId = this.team();
+    if (!teamId) {
+      return Promise.reject(
+        new HarnessError(
+          this.translate.instant("harness.board.topbar.chooseTeam") as string,
+          "OrchestrationTeamRequiredError",
+          400
+        )
+      );
+    }
+    const workspaceId = input.workspaceId ?? this.page?.activeWorkspaceId() ?? "";
+    const body = {
+      sessionId: input.sessionId,
+      workspaceId,
+      teamId,
+      worktrees: this.isolated,
+      ...(input.title ? { title: input.title } : {}),
+    };
+    return new Promise<HarnessSession>((resolve, reject) => {
+      this.send(body, { resolve, reject });
+    });
+  }
+
+  /** Sends the orchestration creation and asks for the credential on a `401`. */
+  private send(
+    body: {
+      sessionId: string;
+      workspaceId: string;
+      teamId: string;
+      worktrees: boolean;
+      title?: string;
+    },
+    settle: { resolve: (session: HarnessSession) => void; reject: (error: HarnessError) => void }
+  ): void {
+    const headers = this.approval.headers();
+    const request =
+      headers.pin || headers.token
+        ? this.api.createOrchestration(body, headers)
+        : this.api.createOrchestration(body);
+    firstValueFrom(request).then(
+      (session) => {
+        this.isolated = false;
+        this.pendingReject = null;
+        void this.page?.refresh();
+        settle.resolve(session);
+      },
+      async (error: unknown) => {
+        const failure = this.failureOf(error);
+        if (failure.code !== 401) {
+          this.isolated = false;
+          settle.reject(failure);
+          return;
+        }
+        const asked = await this.approval.request(
+          error,
+          () => firstValueFrom(this.api.approvalAccess()),
+          () => {
+            this.pendingReject = null;
+            this.send(body, settle);
+          }
+        );
+        if (asked) this.pendingReject = () => settle.reject(failure);
+        else {
+          this.isolated = false;
+          settle.reject(failure);
+        }
+      }
+    );
+  }
+
+  /** The refusal as a harness error, with its readable text and its status. */
+  private failureOf(error: unknown): HarnessError {
+    if (error instanceof HarnessError && typeof error.code === "number") {
+      return new HarnessError(harnessErrorMessage(error), error.name, error.code);
+    }
+    return new HarnessError(harnessErrorMessage(error), "OrchestrationError", statusOf(error));
+  }
+}
