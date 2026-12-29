@@ -7,8 +7,11 @@
  * palette follows {@link NgxMediaService}. Every read and write goes through {@link HarnessUiApi};
  * the server owns transition validation, so a rejected move is surfaced as an alert and the board
  * reloads. It follows the `Board` update item and reads the board again when a task changes, and
- * opens the new-task window for a task created by hand.
+ * opens the new-task window for a task created by hand. The drawer reads the thread by page and
+ * the evidence through {@link DcfHarnessBoardTaskService}, and opens the read-only conversation
+ * another plugin gives to the slot `orchestration.conversation`.
  */
+import { NgComponentOutlet } from "@angular/common";
 import {
   ChangeDetectionStrategy,
   Component,
@@ -32,10 +35,12 @@ import {
   DcfAlertComponent,
   DcfBadgeComponent,
   DcfButtonComponent,
+  DcfIconComponent,
   DcfLabelComponent,
   DcfProgressComponent,
   DcfSelectComponent,
   DcfSpinnerComponent,
+  DcfTextAreaComponent,
   DcfTranslatePipe,
   Dynamic,
   NgxMediaService,
@@ -49,25 +54,54 @@ import {
   type TaskMoveEvent,
   type TaskMoveRejectedEvent,
 } from "@decaf-ts/for-angular/kanban";
-import { DcfHarnessApprovalService, HarnessUiApi } from "@decaf-ts/harness-core/ui/common";
+import {
+  DcfHarnessApprovalService,
+  HarnessUiApi,
+  componentOf,
+  requestComponent,
+} from "@decaf-ts/harness-core/ui/common";
 import {
   DcfHarnessApprovalQuestionComponent,
   DcfHarnessChatCodeBlockComponent,
+  DcfHarnessMenuComponent,
   DcfHarnessSettingsCardComponent,
   DcfHarnessSettingsEmptyComponent,
+  type IHarnessMenuItem,
 } from "@decaf-ts/harness-core/ui";
+import { DcfHarnessMarkdownComponent } from "@decaf-ts/harness-core/ui/markdown";
 import {
   DcfHarnessModalComponent,
   HARNESS_PAGE_UPDATES,
   harnessErrorMessage,
   summarizeCostRows,
 } from "@decaf-ts/harness-core/ui/common";
-import type { HarnessCostRow, HarnessCostTotals } from "@decaf-ts/harness-core/ui/common";
-import type { BoardSourceDescriptor, BoardView, ChecksView, HarnessApprovalHeaders, TaskPriority, TaskRouteView, TaskStatus, TaskView, WorkflowView, WorkspaceCheck } from "@decaf-ts/harness-core/ui/common";
+import type {
+  HarnessCostRow,
+  HarnessCostTotals,
+  TaskFinished,
+  TaskMessageView,
+} from "@decaf-ts/harness-core/ui/common";
+import type {
+  BoardSourceDescriptor,
+  BoardView,
+  ChecksView,
+  HarnessApprovalHeaders,
+  TaskPriority,
+  TaskRouteView,
+  TaskStatus,
+  TaskView,
+  WorkflowView,
+  WorkspaceCheck,
+} from "@decaf-ts/harness-core/ui/common";
 import { BOARD_UPDATES } from "@decaf-ts/harness/shared";
 import type { AgentProfileView } from "@decaf-ts/harness/shared";
 import { DcfHarnessBoardNewTaskComponent } from "../new-task/new-task.component";
 import { HARNESS_BOARD_CONFIRM } from "../../helpers/confirm";
+import { shortId, relativeTime } from "../../helpers/format";
+import { taskReason } from "../../helpers/reason";
+import { taskActions, type TaskAction } from "../../helpers/actions";
+import { conversationEntries } from "../../services/conversation.registry";
+import { DcfHarnessBoardTaskService } from "../../services/task.service";
 import type { IHarnessBoardPageTheme } from "./theme";
 import { harnessBoardPageTheme } from "./theme";
 
@@ -76,12 +110,6 @@ interface TransitionAction {
   readonly name: string;
   readonly labelKey: string;
   readonly status?: TaskStatus;
-}
-
-interface BoardActivity {
-  readonly at: number;
-  readonly text: string;
-  readonly tone: "done" | "run";
 }
 
 interface SubtaskProgress {
@@ -97,62 +125,35 @@ interface TaskCost {
   readonly currency: string;
 }
 
+/** Legacy board actions a card with no team keeps, by the status it had. */
 const NEXT_ACTIONS: Partial<Record<TaskStatus, TransitionAction[]>> = {
   backlog: [
-    {
-      kind: "move",
-      name: "todo",
-      status: "todo",
-      labelKey: "harness.board.action.start",
-    },
+    { kind: "move", name: "todo", status: "todo", labelKey: "harness.board.action.start" },
   ],
   todo: [
-    {
-      kind: "move",
-      name: "in_progress",
-      status: "in_progress",
-      labelKey: "harness.board.action.run",
-    },
-  ],
-  blocked: [
-    {
-      kind: "retry",
-      name: "retry",
-      labelKey: "harness.board.action.retry",
-    },
+    { kind: "move", name: "in_progress", status: "in_progress", labelKey: "harness.board.action.run" },
   ],
   in_progress: [
-    {
-      kind: "move",
-      name: "in_review",
-      status: "in_review",
-      labelKey: "harness.board.action.review",
-    },
-  ],
-  in_review: [
-    {
-      kind: "approve",
-      name: "approve",
-      labelKey: "harness.board.action.approve",
-    },
+    { kind: "move", name: "in_review", status: "in_review", labelKey: "harness.board.action.toReview" },
   ],
 };
+
+/** Most files listed in the summary of a finished task. */
+const SUMMARY_FILES_SHOWN = 20;
 
 /**
  * @description Harness board page (`ngx-decaf-harness-board-page`).
  * @summary Standalone kanban page for the harness task board. Renders a page
  * toolbar (scope, sources intake, new task), the workspace- or project-scoped
  * columns, and a right-hand task drawer with the assigned agent, description,
- * status transition actions, activity and budget. All reads and writes go
- * through {@link HarnessUiApi}; the server owns transition validation, so a
- * rejected move is surfaced as an alert and the board reloads. It follows the
- * `Board` update item through `HARNESS_PAGE_UPDATES` and reads the board again
- * when a task changes, keeping the columns already on screen. Column titles
- * follow the Stage-2 proposal (Intake → Planned → In progress → Review →
- * Blocked → Done) while the underlying status ids remain the P1 board-contract
- * values. Every visual class comes from {@link harnessBoardPageTheme}, the
- * component implements {@link IDecafComponent}, and the host palette follows
- * {@link NgxMediaService}.
+ * criteria, the change, the evidence, the thread by page, the budget, the
+ * message to the agent and its actions. All reads and writes go through
+ * {@link HarnessUiApi}; the server owns transition validation, so a rejected
+ * move is surfaced as an alert and the board reloads. It follows the `Board`
+ * update item through `HARNESS_PAGE_UPDATES` and reads the board again when a
+ * task changes, keeping the columns already on screen. Every visual class comes
+ * from {@link harnessBoardPageTheme}, the component implements
+ * {@link IDecafComponent}, and the host palette follows {@link NgxMediaService}.
  * @class HarnessBoardPage
  * @category Harness UI
  */
@@ -161,6 +162,7 @@ const NEXT_ACTIONS: Partial<Record<TaskStatus, TransitionAction[]>> = {
   selector: "ngx-decaf-harness-board-page",
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [DcfHarnessBoardTaskService],
   imports: [
     DcfAlertComponent,
     DcfBadgeComponent,
@@ -168,16 +170,21 @@ const NEXT_ACTIONS: Partial<Record<TaskStatus, TransitionAction[]>> = {
     DcfHarnessApprovalQuestionComponent,
     DcfHarnessBoardNewTaskComponent,
     DcfHarnessChatCodeBlockComponent,
+    DcfHarnessMarkdownComponent,
+    DcfHarnessMenuComponent,
     DcfHarnessModalComponent,
     DcfHarnessSettingsCardComponent,
     DcfHarnessSettingsEmptyComponent,
+    DcfIconComponent,
     DcfKanbanBoardComponent,
     DcfKanbanCardDirective,
     DcfLabelComponent,
     DcfProgressComponent,
     DcfSelectComponent,
     DcfSpinnerComponent,
+    DcfTextAreaComponent,
     DcfTranslatePipe,
+    NgComponentOutlet,
   ],
   templateUrl: "./harness-board-page.component.html",
   styleUrl: "./harness-board-page.component.scss",
@@ -196,6 +203,9 @@ export class HarnessBoardPage implements IDecafComponent {
   private readonly translate = inject(TranslateService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute, { optional: true });
+
+  /** Thread and evidence of the open task. */
+  protected readonly drawer = inject(DcfHarnessBoardTaskService);
 
   /** Caller-provided classes joined to the root slot. */
   readonly className = input("");
@@ -245,6 +255,20 @@ export class HarnessBoardPage implements IDecafComponent {
   readonly agentFilter = signal("");
   /** Source filter of the bar: `""` all, else a source id. */
   readonly sourceFilter = signal("");
+  /** Whether the actions menu of the drawer is open. */
+  readonly menuOpen = signal(false);
+  /** Whether the "What has to change?" window is open. */
+  readonly changesOpen = signal(false);
+  /** Text of the "What has to change?" window. */
+  readonly changesText = signal("");
+  /** Whether the request for changes is in flight. */
+  readonly changesBusy = signal(false);
+  /** Message to the agent being written. */
+  readonly messageText = signal("");
+  /** Whether the read-only conversation window is open. */
+  readonly conversationOpen = signal(false);
+  /** Conversation shown in the window. */
+  readonly conversationSessionId = signal<string | null>(null);
 
   /** Agent profiles offered by the task drawer's assignee picker. */
   readonly agentProfiles = signal<readonly AgentProfileView[]>([]);
@@ -366,10 +390,62 @@ export class HarnessBoardPage implements IDecafComponent {
     () => this.tasks().find((task) => task.id === this.selectedId()) ?? null
   );
 
+  /** Legacy board actions of the card that has no team. */
   readonly nextActions = computed<readonly TransitionAction[]>(() => {
     const task = this.selectedTask();
     return task ? (NEXT_ACTIONS[task.status] ?? []) : [];
   });
+
+  /** The main action and the menu rows of the open card. */
+  readonly actions = computed(() => {
+    const task = this.selectedTask();
+    if (!task) return { menu: [] as TaskAction[], main: undefined as TaskAction | undefined };
+    const own = task.teamId ? [] : this.nextActions().map((action) => action.name);
+    return taskActions(task, own);
+  });
+
+  /** Rows of the actions menu: the card's actions and, for a card with no team, chat and clear; cancel last. */
+  readonly menuItems = computed<readonly IHarnessMenuItem[]>(() => {
+    const task = this.selectedTask();
+    if (!task) return [];
+    const entry = (action: TaskAction): IHarnessMenuItem => ({
+      id: `action-${action.name}`,
+      label: action.labelKey,
+      ...(action.danger ? { danger: true } : {}),
+      ...(action.separatorBefore ? { separatorBefore: true } : {}),
+    });
+    const rows = this.actions().menu;
+    const others = rows.filter((action) => action.name !== "cancel");
+    const cancel = rows.filter((action) => action.name === "cancel");
+    const items: IHarnessMenuItem[] = others.map(entry);
+    if (!task.teamId) {
+      items.push({ id: "route-chat", label: "harness.board.drawer.chat" });
+    }
+    if (task.agentProfileId || task.workflowId) {
+      items.push({ id: "route-clear", label: "harness.board.drawer.clearRoute" });
+    }
+    items.push(...cancel.map(entry));
+    return items;
+  });
+
+  /** Registered conversation screens of the slot `orchestration.conversation`. */
+  protected readonly conversations = conversationEntries;
+
+  /** The first conversation screen another plugin gives, when it is on. */
+  protected readonly conversationEntry = computed(() =>
+    this.conversations().find((entry) => Boolean(entry.injector))
+  );
+
+  /** The loaded component of the conversation screen, when it is on. */
+  protected readonly conversationType = computed(() => {
+    const entry = this.conversationEntry();
+    return entry ? componentOf(entry) : undefined;
+  });
+
+  /** Inputs given to the conversation screen. */
+  protected readonly conversationInputs = computed(() => ({
+    sessionId: this.conversationSessionId() ?? undefined,
+  }));
 
   /** Cancel is offered in every open status. */
   readonly canCancel = computed(() => {
@@ -407,7 +483,6 @@ export class HarnessBoardPage implements IDecafComponent {
     const file = this.checksFile();
     return !file || Boolean(file.error);
   });
-
 
   /** Options of the drawer agent select: the placeholder entry plus one per agent profile. */
   readonly agentSelectOptions = computed<{ value: string; text: string }[]>(
@@ -504,6 +579,15 @@ export class HarnessBoardPage implements IDecafComponent {
       this.routingWorkflowId.set(task?.workflowId ?? "");
       this.routeStatus.set(null);
       this.routeError.set(null);
+      this.menuOpen.set(false);
+      this.messageText.set("");
+    });
+    effect(() => {
+      this.drawer.open(this.selectedTask());
+    });
+    effect(() => {
+      const entry = this.conversationEntry();
+      if (entry) requestComponent(entry);
     });
     effect(() => {
       const enabled = this.enableDarkMode();
@@ -540,6 +624,11 @@ export class HarnessBoardPage implements IDecafComponent {
         ? (value as { value?: unknown }).value
         : value;
     return raw === null || raw === undefined ? "" : String(raw);
+  }
+
+  /** Reads the text of a text-area event. */
+  protected textOf(value: unknown): string {
+    return this.valueOf(value);
   }
 
   /**
@@ -611,7 +700,7 @@ export class HarnessBoardPage implements IDecafComponent {
   }
 
   shortId(id: string): string {
-    return id.length > 8 ? id.slice(0, 8) : id;
+    return shortId(id);
   }
 
   /** Two-letter avatar initials for an agent/workflow/assignee label. */
@@ -662,18 +751,14 @@ export class HarnessBoardPage implements IDecafComponent {
     return `${updated} · ${children} ${this.translate.instant("harness.board.card.subtasks")}`;
   }
 
+  /** The one line under the card that says why it is where it is. */
+  reasonText(task: TaskView): string {
+    const reason = taskReason(task);
+    return reason ? this.translate.instant(reason.key, reason.params) : "";
+  }
+
   relativeTime(value: number): string {
-    if (!Number.isFinite(value)) return "—";
-    const delta = Math.max(0, Date.now() - value);
-    const minutes = Math.floor(delta / 60000);
-    if (minutes < 1) return this.translate.instant("harness.board.time.now");
-    if (minutes < 60)
-      return `${minutes}${this.translate.instant("harness.board.time.minutes")}`;
-    const hours = Math.floor(minutes / 60);
-    if (hours < 24)
-      return `${hours}${this.translate.instant("harness.board.time.hours")}`;
-    const days = Math.floor(hours / 24);
-    return `${days}${this.translate.instant("harness.board.time.days")}`;
+    return relativeTime(value, this.translate);
   }
 
   formatTime(value: number): string {
@@ -752,6 +837,131 @@ export class HarnessBoardPage implements IDecafComponent {
     return task ? this.childTasks(task) : [];
   }
 
+  /** The agent of the task above the open one, when there is one. */
+  underName(task: TaskView): string | undefined {
+    if (!task.parentId) return undefined;
+    const parent = this.tasks().find((candidate) => candidate.id === task.parentId);
+    return parent ? this.routeLabel(parent) : undefined;
+  }
+
+  /** Whether the drawer offers to give the card to an agent or a workflow. */
+  routeSectionVisible(task: TaskView): boolean {
+    return (
+      !task.teamId &&
+      !this.isRunning(task) &&
+      task.status !== "done" &&
+      task.status !== "cancelled"
+    );
+  }
+
+  /** Whether the drawer offers the message to the agent. */
+  messageVisible(task: TaskView): boolean {
+    return (
+      Boolean(task.agentProfileId) &&
+      task.status !== "done" &&
+      task.status !== "cancelled"
+    );
+  }
+
+  /** Help text of the message to the agent: the held note when the agent is stopped and messages wait. */
+  messageHelp(task: TaskView): string {
+    const held = task.held ?? 0;
+    if (task.stoppedBy === "person" && held > 0) {
+      return this.translate.instant("harness.board.drawer.messageHeld", { n: held });
+    }
+    return this.translate.instant("harness.board.drawer.messageHelp");
+  }
+
+  /** Whether the Open conversation button shows: the task has a conversation, and a run needs the window. */
+  conversationButtonVisible(task: TaskView): boolean {
+    if (!task.sessionId) return false;
+    return task.runId ? Boolean(this.conversationEntry()) : true;
+  }
+
+  /** Label of an author of the thread: the person, the program, or the name of its agent. */
+  authorLabel(author: string): string {
+    if (author === "person") {
+      return this.translate.instant("harness.board.author.person");
+    }
+    if (author === "program") {
+      return this.translate.instant("harness.board.author.program");
+    }
+    const profile = this.agentProfiles().find((candidate) => candidate.id === author);
+    return profile?.name ?? author;
+  }
+
+  /** Review conversation of a verdict row, when its facts name one. */
+  reviewSession(row: TaskMessageView): string | undefined {
+    if (row.kind !== "verdict") return undefined;
+    const session = row.facts?.["sessionId"];
+    return typeof session === "string" && session ? session : undefined;
+  }
+
+  /** Badge colour of a check result. */
+  resultColor(result: string): "success" | "error" | "warning" | "light" {
+    if (result === "pass" || result === "approve") return "success";
+    if (result === "fail" || result === "timeout") return "error";
+    if (result === "changes") return "warning";
+    return "light";
+  }
+
+  /** Badge colour of a verdict. */
+  verdictColor(verdict: string): "success" | "error" | "warning" | "light" {
+    if (verdict === "approve") return "success";
+    if (verdict === "changes") return "warning";
+    if (verdict === "fail" || verdict === "timeout") return "error";
+    return "light";
+  }
+
+  /** Whether a failed check draws its last lines. */
+  failedCheck(check: { result: string; tail?: string }): boolean {
+    return (
+      (check.result === "fail" || check.result === "timeout") &&
+      Boolean(check.tail)
+    );
+  }
+
+  /** Text of one verdict badge. */
+  verdictLabel(verdict: { verdict: string; round: number }): string {
+    const key = `harness.board.verdict.${verdict.verdict}`;
+    const translated = this.translate.instant(key);
+    const label = translated && translated !== key ? translated : verdict.verdict;
+    return verdict.round > 0 ? `${label} · ${verdict.round}` : label;
+  }
+
+  /** Summary line of a finished task: files, commits, lines added and removed. */
+  summaryText(finished: TaskFinished): string {
+    const added = finished.files.reduce(
+      (sum, file) => sum + (file.added ?? 0),
+      0
+    );
+    const removed = finished.files.reduce(
+      (sum, file) => sum + (file.removed ?? 0),
+      0
+    );
+    return this.translate.instant("harness.board.drawer.summary", {
+      files: finished.files.length,
+      commits: finished.commits,
+      added,
+      removed,
+    });
+  }
+
+  /** Files of a finished task shown in the drawer. */
+  summaryFiles(finished: TaskFinished): TaskFinished["files"] {
+    return finished.files.slice(0, SUMMARY_FILES_SHOWN);
+  }
+
+  /** Whether more files of the summary exist than are listed. */
+  summaryMore(finished: TaskFinished): boolean {
+    return Boolean(finished.filesTruncated) || finished.files.length > SUMMARY_FILES_SHOWN;
+  }
+
+  /** Whether the change of a task is too large for its patch to be shown. */
+  changeTooLarge(change: { stat?: string; patch?: string; files: string[] }): boolean {
+    return Boolean(change.stat) && !change.patch && change.files.length > 0;
+  }
+
   /** Cost rows rolled up for a single task. */
   private taskCost(task: TaskView): TaskCost | null {
     const rows = this.costRows().filter((row) => this.rowForTask(row, task));
@@ -827,36 +1037,6 @@ export class HarnessBoardPage implements IDecafComponent {
   private compactTokens(value: number): string {
     if (value >= 1000) return `${(value / 1000).toFixed(1)}k`;
     return String(value);
-  }
-
-  activityFor(task: TaskView): readonly BoardActivity[] {
-    const entries: BoardActivity[] = [
-      {
-        at: task.createdAt,
-        text: this.translate.instant("harness.board.activity.created"),
-        tone: "done",
-      },
-    ];
-    if (task.agentProfileId || task.workflowId) {
-      entries.push({
-        at: task.updatedAt,
-        text: `${this.translate.instant("harness.board.activity.routed")} ${this.routeLabel(task)}`,
-        tone: "run",
-      });
-    }
-    entries.push({
-      at: task.updatedAt,
-      text: `${this.translate.instant("harness.board.activity.status")}: ${this.statusLabel(task)}`,
-      tone: task.status === "done" ? "done" : "run",
-    });
-    for (const child of this.childTasks(task)) {
-      entries.push({
-        at: child.updatedAt,
-        text: `${child.title} — ${this.statusLabel(child)}`,
-        tone: child.status === "done" ? "done" : "run",
-      });
-    }
-    return entries.sort((a, b) => a.at - b.at).slice(-6);
   }
 
   /**
@@ -1133,10 +1313,48 @@ export class HarnessBoardPage implements IDecafComponent {
     });
   }
 
+  /**
+   * @description Opens the conversation of a task
+   * @summary With a run the conversation has a hidden workspace and no page, so
+   * the drawer opens the read-only window; without one it goes to the Workspace.
+   * @param {TaskView} task - the task.
+   * @return {void}
+   */
+  openConversation(task: TaskView): void {
+    if (!task.sessionId) return;
+    if (task.runId) {
+      this.openWindow(task.sessionId);
+      return;
+    }
+    this.openSession(task);
+  }
+
   /** Navigate to the conversation already linked to a task. */
   openSession(task: TaskView): void {
     if (!task.sessionId) return;
     this.openInWorkspace(task, task.sessionId);
+  }
+
+  /**
+   * @description Opens the read-only conversation window of a review
+   * @param {string} sessionId - conversation of the review.
+   * @return {void}
+   */
+  openReview(sessionId: string): void {
+    if (!sessionId) return;
+    this.openWindow(sessionId);
+  }
+
+  /** Opens the read-only conversation window for a conversation. */
+  private openWindow(sessionId: string): void {
+    this.conversationSessionId.set(sessionId);
+    this.conversationOpen.set(true);
+  }
+
+  /** Closes the read-only conversation window. */
+  closeConversation(): void {
+    this.conversationOpen.set(false);
+    this.conversationSessionId.set(null);
   }
 
   /** Opens a conversation of a task in the Workspace page; false when the task names no workspace. */
@@ -1320,10 +1538,10 @@ export class HarnessBoardPage implements IDecafComponent {
   /**
    * @description Run the drawer action chosen for a task.
    * @param {TaskView} task - the task.
-   * @param {TransitionAction} action - the action to run.
+   * @param {TaskAction | TransitionAction} action - the action to run.
    * @return {void}
    */
-  runAction(task: TaskView, action: TransitionAction): void {
+  runAction(task: TaskView, action: TaskAction | TransitionAction): void {
     if (action.kind === "approve") {
       this.writeTask(() => this.api.approveTask(task.id));
       return;
@@ -1332,7 +1550,116 @@ export class HarnessBoardPage implements IDecafComponent {
       this.requestRetry(task);
       return;
     }
+    if (action.kind === "stop") {
+      this.writeTask(() => this.api.stopTask(task.id));
+      return;
+    }
+    if (action.kind === "review") {
+      this.requestWithApproval(task, (approval) =>
+        approval ? this.api.reviewTask(task.id, approval) : this.api.reviewTask(task.id)
+      );
+      return;
+    }
+    if (action.kind === "changes") {
+      this.openChanges();
+      return;
+    }
+    if (action.kind === "cancel") {
+      void this.askCancel(task);
+      return;
+    }
     if (action.status) this.transition(task, action.status);
+  }
+
+  /**
+   * @description Run a row chosen in the actions menu
+   * @param {IHarnessMenuItem} item - the chosen row.
+   * @return {void}
+   */
+  onMenuSelect(item: IHarnessMenuItem): void {
+    const task = this.selectedTask();
+    if (!task) return;
+    if (item.id === "route-chat") {
+      this.chatAboutTask(task);
+      return;
+    }
+    if (item.id === "route-clear") {
+      this.clearRoute(task);
+      return;
+    }
+    if (item.id.startsWith("action-")) {
+      const name = item.id.slice("action-".length);
+      const action = this.actions().menu.find((entry) => entry.name === name);
+      if (action) this.runAction(task, action);
+    }
+  }
+
+  /** Opens the "What has to change?" window. */
+  openChanges(): void {
+    this.changesText.set("");
+    this.changesOpen.set(true);
+  }
+
+  /** Closes the "What has to change?" window. */
+  closeChanges(): void {
+    if (this.changesBusy()) return;
+    this.changesOpen.set(false);
+    this.changesText.set("");
+  }
+
+  /** Sends the text asked as changes of the open task. */
+  sendChanges(): void {
+    const task = this.selectedTask();
+    const text = this.changesText().trim();
+    if (!task || !text || this.changesBusy()) return;
+    this.changesBusy.set(true);
+    this.actionError.set(null);
+    const approval = this.approval.headers();
+    const request =
+      approval.pin || approval.token
+        ? this.api.requestTaskChanges(task.id, text, approval)
+        : this.api.requestTaskChanges(task.id, text);
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.changesBusy.set(false);
+        this.changesOpen.set(false);
+        this.changesText.set("");
+        this.reload();
+      },
+      error: (error: unknown) => {
+        this.changesBusy.set(false);
+        this.actionError.set(harnessErrorMessage(error));
+        this.reload();
+        void this.approval.request(
+          error,
+          () => firstValueFrom(this.api.approvalAccess()),
+          () => this.sendChanges()
+        );
+      },
+    });
+  }
+
+  /** Sends the written message to the agent of the open task. */
+  sendMessage(task: TaskView): void {
+    const text = this.messageText().trim();
+    if (!text || this.busy()) return;
+    this.busy.set(true);
+    this.actionError.set(null);
+    this.api
+      .messageTask(task.id, text)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.busy.set(false);
+          this.messageText.set("");
+          this.reload();
+        },
+        error: (error: unknown) => {
+          this.busy.set(false);
+          this.actionError.set(harnessErrorMessage(error));
+          this.reload();
+        },
+      });
   }
 
   /**

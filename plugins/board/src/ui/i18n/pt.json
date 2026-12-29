@@ -65,7 +65,16 @@
       "action": {
         "approve": "Aprovar",
         "retry": "Tentar de novo",
-        "cancel": "Cancelar tarefa"
+        "cancel": "Cancelar tarefa",
+        "send": "Enviar",
+        "changes": "Pedir mudanças",
+        "conversation": "Abrir conversa",
+        "more": "Mais ações",
+        "stop": "Parar o agente",
+        "review": "Revisar de novo",
+        "toReview": "Enviar para revisão",
+        "start": "Iniciar",
+        "run": "Executar"
       },
       "cancel": {
         "question": "Cancelar esta tarefa? O agente para, e as tarefas abertas abaixo dela também são canceladas."
@@ -78,6 +87,43 @@
         "setup": "Antes do trabalho (até {n} min)",
         "check": "{name} (até {n} min)",
         "failed": "Não foi possível ler as verificações: {reason}"
+      },
+      "drawer": {
+        "acceptance": "Como saber que está feito",
+        "change": "O que mudou",
+        "noChange": "Nenhum arquivo mudou.",
+        "changeTooLarge": "A mudança é grande demais para mostrar aqui. Arquivos:",
+        "evidence": "Verificações e revisões",
+        "thread": "Atividade",
+        "message": "Mensagem para o agente",
+        "messageHelp": "O agente lê quando o turno dele terminar.",
+        "under": "abaixo de {name}",
+        "earlier": "Mostrar anteriores",
+        "openReview": "Ver esta revisão",
+        "messageHeld": "O agente está parado. Ao enviar, ele continua: lê isto primeiro e depois as {n} mensagens que esperavam.",
+        "summary": "{files} arquivos, {commits} commits, +{added} -{removed}",
+        "summaryMore": "Só os primeiros {n} arquivos estão na lista.",
+        "summaryNone": "Esta tarefa terminou antes de existirem os resumos."
+      },
+      "changes": {
+        "title": "O que tem de mudar?"
+      },
+      "author": {
+        "person": "Você",
+        "program": "Programa"
+      },
+      "reason": {
+        "held": "Parada por você. {n} mensagens esperam você escrever.",
+        "stoppedPerson": "Parada por você. Continua quando você escrever.",
+        "stoppedAgent": "Parada pelo líder.",
+        "why": "{why}",
+        "approvedRound": "Aprovada na rodada {n}.",
+        "done": "Concluída e incorporada."
+      },
+      "verdict": {
+        "approve": "Aprovada",
+        "changes": "Mudanças pedidas",
+        "failed": "Falhou"
       }
     }
   }

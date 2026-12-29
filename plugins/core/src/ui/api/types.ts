@@ -165,8 +165,83 @@ export interface TaskMessageView {
   text: string;
   question?: TaskQuestion;
   /** Facts of a check, a merge or a verdict. */
-  facts?: Record<string, string | number | boolean>;
+  facts?: Record<string, string | number | boolean | string[]>;
   createdAt: number;
+}
+
+/**
+ * @description One page of the thread of a task
+ * @summary The newest rows, oldest first, and whether older rows exist before them.
+ * @interface TaskThreadPage
+ * @category Harness UI
+ * @memberOf module:harness-core/ui/api
+ */
+export interface TaskThreadPage {
+  rows: TaskMessageView[];
+  more: boolean;
+}
+
+/**
+ * @description One check result in the evidence of a task
+ * @interface TaskEvidenceCheck
+ * @category Harness UI
+ * @memberOf module:harness-core/ui/api
+ */
+export interface TaskEvidenceCheck {
+  name: string;
+  result: string;
+  seconds: number;
+  /** Last lines of a failed check. */
+  tail?: string;
+}
+
+/**
+ * @description One verdict of the reviewer in the evidence of a task
+ * @interface TaskEvidenceVerdict
+ * @category Harness UI
+ * @memberOf module:harness-core/ui/api
+ */
+export interface TaskEvidenceVerdict {
+  id: string;
+  author: string;
+  verdict: string;
+  round: number;
+  text: string;
+  sessionId?: string;
+  createdAt: number;
+}
+
+/**
+ * @description What a finished task changed, stored before its merge or deliver
+ * @interface TaskFinished
+ * @category Harness UI
+ * @memberOf module:harness-core/ui/api
+ */
+export interface TaskFinished {
+  at: number;
+  into: string;
+  base: string;
+  commit?: string;
+  commits: number;
+  files: { path: string; added?: number; removed?: number }[];
+  filesTruncated?: true;
+  checks: { name: string; result: string }[];
+  rounds: number;
+  verdict?: { by: string; text: string };
+  report?: string;
+}
+
+/**
+ * @description What a card shows as evidence: checks, verdicts, the change and the summary
+ * @interface TaskEvidence
+ * @category Harness UI
+ * @memberOf module:harness-core/ui/api
+ */
+export interface TaskEvidence {
+  checks: TaskEvidenceCheck[];
+  verdicts: TaskEvidenceVerdict[];
+  change?: { stat?: string; files: string[]; patch?: string };
+  finished?: TaskFinished;
 }
 
 /**
@@ -268,6 +343,10 @@ export interface TaskView {
   stoppedBy?: 'person' | 'agent';
   /** How many messages wait for the agent of a task with `stoppedBy: "person"`. */
   held?: number;
+  /** What a finished task changed, stored before its merge or deliver (one task view only). */
+  finished?: TaskFinished;
+  /** Whether the task has a stored `finished` summary (board rows carry only this). */
+  hasSummary?: boolean;
 }
 
 /**

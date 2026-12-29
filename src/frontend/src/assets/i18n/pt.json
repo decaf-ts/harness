@@ -1818,7 +1818,22 @@
         "costSoFar": "Custo até agora",
         "rounds": "Rodadas de revisão: {n}",
         "budgetCap": "Limite de orçamento",
-        "noBudget": "não configurado"
+        "noBudget": "não configurado",
+        "acceptance": "Como saber que está feito",
+        "change": "O que mudou",
+        "noChange": "Nenhum arquivo mudou.",
+        "changeTooLarge": "A mudança é grande demais para mostrar aqui. Arquivos:",
+        "evidence": "Verificações e revisões",
+        "thread": "Atividade",
+        "message": "Mensagem para o agente",
+        "messageHelp": "O agente lê quando o turno dele terminar.",
+        "under": "abaixo de {name}",
+        "earlier": "Mostrar anteriores",
+        "openReview": "Ver esta revisão",
+        "messageHeld": "O agente está parado. Ao enviar, ele continua: lê isto primeiro e depois as {n} mensagens que esperavam.",
+        "summary": "{files} arquivos, {commits} commits, +{added} -{removed}",
+        "summaryMore": "Só os primeiros {n} arquivos estão na lista.",
+        "summaryNone": "Esta tarefa terminou antes de existirem os resumos."
       },
       "route": {
         "agentDone": "Encaminhado para {name} — {status}",
@@ -1852,9 +1867,18 @@
       "action": {
         "done": "Marcar como concluída",
         "resume": "Retomar",
-        "review": "Enviar para revisão",
+        "review": "Revisar de novo",
         "run": "Executar",
-        "start": "Iniciar"
+        "start": "Iniciar",
+        "send": "Enviar",
+        "changes": "Pedir mudanças",
+        "conversation": "Abrir conversa",
+        "more": "Mais ações",
+        "stop": "Parar o agente",
+        "toReview": "Enviar para revisão",
+        "retry": "Tentar de novo",
+        "approve": "Aprovar",
+        "cancel": "Cancelar tarefa"
       },
       "empty": "Ainda não há tarefas neste quadro.",
       "intake": "Importar de",
@@ -1871,7 +1895,27 @@
         "in_review": "Em revisão",
         "todo": "A fazer"
       },
-      "title": "Quadro"
+      "title": "Quadro",
+      "changes": {
+        "title": "O que tem de mudar?"
+      },
+      "author": {
+        "person": "Você",
+        "program": "Programa"
+      },
+      "reason": {
+        "held": "Parada por você. {n} mensagens esperam você escrever.",
+        "stoppedPerson": "Parada por você. Continua quando você escrever.",
+        "stoppedAgent": "Parada pelo líder.",
+        "why": "{why}",
+        "approvedRound": "Aprovada na rodada {n}.",
+        "done": "Concluída e incorporada."
+      },
+      "verdict": {
+        "approve": "Aprovada",
+        "changes": "Mudanças pedidas",
+        "failed": "Falhou"
+      }
     },
     "projects": {
       "workspace": {

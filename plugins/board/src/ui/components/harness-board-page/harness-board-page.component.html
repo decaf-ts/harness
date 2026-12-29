@@ -200,6 +200,16 @@
               </div>
               <span [class]="theme.cardTitle" data-slot="card-title">{{ $any(task).title }}</span>
               <div [class]="theme.cardMeta" data-slot="card-meta">{{ cardMeta($any(task)) }}</div>
+              @if (reasonText($any(task)); as reason) {
+                <div
+                  [class]="theme.cardMeta"
+                  data-slot="card-meta"
+                  data-testid="board-card-reason"
+                  [attr.title]="reason"
+                >
+                  {{ reason }}
+                </div>
+              }
               @if (subtaskProgress($any(task)); as progress) {
                 <div [class]="theme.subs" data-testid="board-card-progress">
                   <ngx-decaf-progress
@@ -246,55 +256,38 @@
           [attr.aria-label]="'harness.board.selection' | translate"
         >
           <div [class]="theme.drawerHead">
-            <span [class]="theme.cardId">
+            <span [class]="theme.cardId" data-slot="drawer-id">
               {{ task.externalId || shortId(task.id) }}
             </span>
-            <span [class]="toneClass(theme.priorityTone, task.priority) || theme.priority" [attr.data-priority]="task.priority">
-              {{ priorityCode(task.priority) }}
-            </span>
-            @if (isRunning(task)) {
-              <span [class]="theme.pillRun">
-                {{ 'harness.board.card.running' | translate }}
-              </span>
-            }
+            <ngx-decaf-badge
+              size="small"
+              fill="light"
+              [color]="priorityColor(task.priority)"
+              [attr.data-priority]="task.priority"
+              [content]="priorityCode(task.priority)"
+            ></ngx-decaf-badge>
+            <ngx-decaf-badge
+              size="small"
+              fill="light"
+              [color]="statusColor(task)"
+              data-testid="board-drawer-state"
+              [content]="statusLabel(task)"
+            ></ngx-decaf-badge>
             <span [class]="theme.spacer"></span>
             <ngx-decaf-button
               type="button"
-              [unstyled]="true"
-              [className]="theme.drawerClose"
+              fill="clear"
+              color="default"
+              size="small"
               data-testid="board-drawer-close"
-              (clickEvent)="selectedId.set(null)"
               [ariaLabel]="'harness.common.close'"
+              (clickEvent)="selectedId.set(null)"
             >
-              ×
+              <ngx-decaf-icon name="x" [size]="16" aria-hidden="true"></ngx-decaf-icon>
             </ngx-decaf-button>
           </div>
-          <h2 [class]="theme.drawerTitle">{{ task.title }}</h2>
-          @if (waitingKey(task)) {
-            <div [class]="theme.drawerSection" data-testid="board-drawer-waiting">
-              <ngx-decaf-badge
-                color="warning"
-                size="small"
-                [content]="waitingText(task)"
-              ></ngx-decaf-badge>
-              @if (task.waiting?.why) {
-                <p [class]="theme.drawerText">{{ task.waiting?.why }}</p>
-              }
-              @if (task.waiting?.on === 'checks' && task.waiting?.who === 'person') {
-                <ngx-decaf-button
-                  type="button"
-                  fill="outline"
-                  size="small"
-                  [className]="theme.waiting"
-                  data-testid="board-approve-checks"
-                  (clickEvent)="openChecks(task)"
-                >
-                  {{ 'harness.board.checks.review' | translate }}
-                </ngx-decaf-button>
-              }
-            </div>
-          }
-          <p [class]="theme.drawerMeta">
+          <h2 [class]="theme.drawerTitle" data-testid="board-drawer-title">{{ task.title }}</h2>
+          <p [class]="theme.drawerMeta" data-testid="board-drawer-meta">
             <span>{{ 'harness.board.status.' + task.status | translate }}</span>
             @if (task.parentId) {
               <span [class]="theme.dotSep">·</span>
@@ -315,6 +308,55 @@
             }
           </p>
 
+          @if (waitingKey(task) || reasonText(task)) {
+            <div [class]="theme.drawerSection" data-testid="board-drawer-waiting">
+              @if (waitingKey(task)) {
+                <ngx-decaf-badge
+                  color="warning"
+                  size="small"
+                  [content]="waitingText(task)"
+                ></ngx-decaf-badge>
+              }
+              @if (reasonText(task); as why) {
+                <p [class]="theme.drawerText">{{ why }}</p>
+              }
+              @if (task.waiting?.on === 'checks' && task.waiting?.who === 'person') {
+                <ngx-decaf-button
+                  type="button"
+                  fill="outline"
+                  size="small"
+                  [className]="theme.waiting"
+                  data-testid="board-approve-checks"
+                  (clickEvent)="openChecks(task)"
+                >
+                  {{ 'harness.board.checks.review' | translate }}
+                </ngx-decaf-button>
+              }
+            </div>
+          }
+
+          <div [class]="theme.drawerSection" data-testid="board-drawer-description">
+            <div [class]="theme.fieldLabel">
+              {{ 'harness.board.drawer.description' | translate }}
+            </div>
+            <p [class]="theme.drawerText">
+              {{ task.description || ('harness.board.drawer.noDescription' | translate) }}
+            </p>
+          </div>
+
+          @if (task.acceptance?.length) {
+            <div [class]="theme.drawerSection" data-testid="board-drawer-acceptance">
+              <div [class]="theme.fieldLabel">
+                {{ 'harness.board.drawer.acceptance' | translate }}
+              </div>
+              <ul [class]="theme.drawerText">
+                @for (item of task.acceptance; track $index) {
+                  <li>{{ item }}</li>
+                }
+              </ul>
+            </div>
+          }
+
           <div [class]="theme.drawerSection">
             <div [class]="theme.fieldLabel">
               {{ 'harness.board.drawer.assignee' | translate }}
@@ -324,6 +366,9 @@
                 {{ routeLabel(task).slice(0, 2).toUpperCase() }}
               </span>
               <span [class]="theme.assigneeName">{{ routeLabel(task) }}</span>
+              @if (underName(task); as above) {
+                <span [class]="theme.under">{{ 'harness.board.drawer.under' | translate: { name: above } }}</span>
+              }
               @if (routeKind(task); as kind) {
                 <span
                   [class]="compose(theme.routeChip, toneClass(theme.routeTone, kind))"
@@ -333,8 +378,77 @@
                   {{ 'harness.board.drawer.route.' + kind | translate }}
                 </span>
               }
+              @if (isRunning(task)) {
+                <ngx-decaf-badge
+                  size="small"
+                  fill="light"
+                  color="primary"
+                  data-testid="board-drawer-live"
+                  [content]="'harness.board.card.running' | translate"
+                ></ngx-decaf-badge>
+              }
             </div>
           </div>
+
+          @if (routeSectionVisible(task)) {
+            <div [class]="theme.drawerSection">
+              <ngx-decaf-label
+                [for]="fieldId('agent')"
+                [label]="'harness.board.drawer.agent'"
+                [className]="theme.fieldLabel"
+              ></ngx-decaf-label>
+              <ngx-decaf-select
+                [for]="fieldId('agent')"
+                [name]="'agent'"
+                [className]="theme.select"
+                data-testid="board-drawer-agent-select"
+                [options]="agentSelectOptions()"
+                [value]="routingAgentId()"
+                [placeholder]="'harness.board.drawer.agent'"
+                [disabled]="routeBusy()"
+                (changeEvent)="onAgentPick($event)"
+              ></ngx-decaf-select>
+              <ngx-decaf-button
+                type="button"
+                fill="outline"
+                size="small"
+                data-testid="board-route-agent"
+                [disabled]="!routingAgentId() || routeBusy()"
+                (clickEvent)="routeWithAgent(task)"
+              >
+                {{ 'harness.board.drawer.runAgent' | translate }}
+              </ngx-decaf-button>
+            </div>
+
+            <div [class]="theme.drawerSection">
+              <ngx-decaf-label
+                [for]="fieldId('workflow')"
+                [label]="'harness.board.drawer.workflow'"
+                [className]="theme.fieldLabel"
+              ></ngx-decaf-label>
+              <ngx-decaf-select
+                [for]="fieldId('workflow')"
+                [name]="'workflow'"
+                [className]="theme.select"
+                data-testid="board-drawer-workflow-select"
+                [options]="workflowSelectOptions()"
+                [value]="routingWorkflowId()"
+                [placeholder]="'harness.board.drawer.workflow'"
+                [disabled]="routeBusy()"
+                (changeEvent)="onWorkflowPick($event)"
+              ></ngx-decaf-select>
+              <ngx-decaf-button
+                type="button"
+                fill="outline"
+                size="small"
+                data-testid="board-route-workflow"
+                [disabled]="!routingWorkflowId() || routeBusy()"
+                (clickEvent)="routeWithWorkflow(task)"
+              >
+                {{ 'harness.board.drawer.runWorkflow' | translate }}
+              </ngx-decaf-button>
+            </div>
+          }
 
           @if (drawerChildren().length) {
             <div [class]="theme.drawerSection" data-testid="board-drawer-graph">
@@ -365,19 +479,169 @@
             </div>
           }
 
-          @if (activityFor(task).length) {
-            <div [class]="theme.drawerSection" data-testid="board-drawer-activity">
-              <div [class]="theme.fieldLabel">
-                {{ 'harness.board.drawer.activity' | translate }}
+          <div [class]="theme.drawerSection" data-testid="board-drawer-change">
+            <div [class]="theme.fieldLabel">
+              {{ 'harness.board.drawer.change' | translate }}
+            </div>
+            @if (drawer.reading() && !drawer.evidence()) {
+              <ngx-decaf-spinner name="crescent" color="primary"></ngx-decaf-spinner>
+            } @else if (drawer.failed() && !drawer.evidence()) {
+              <ngx-decaf-alert
+                color="danger"
+                [closable]="false"
+                [animated]="false"
+                [translatable]="false"
+                [message]="drawer.failed()!"
+                data-testid="board-drawer-error"
+              >
+                <ngx-decaf-button
+                  type="button"
+                  fill="outline"
+                  size="small"
+                  data-testid="board-drawer-retry"
+                  (clickEvent)="drawer.retry()"
+                >
+                  {{ 'settings.retry' | translate }}
+                </ngx-decaf-button>
+              </ngx-decaf-alert>
+            } @else if (drawer.evidence(); as evidence) {
+              @if (evidence.finished; as finished) {
+                <p [class]="theme.drawerText" data-testid="board-summary">
+                  {{ summaryText(finished) }}
+                </p>
+                @if (finished.files.length) {
+                  <ul [class]="theme.files" data-testid="board-summary-files">
+                    @for (file of summaryFiles(finished); track file.path) {
+                      <li>
+                        <span [class]="theme.mono">{{ file.path }}</span>
+                        @if (file.added !== undefined || file.removed !== undefined) {
+                          <span> +{{ file.added ?? 0 }} -{{ file.removed ?? 0 }}</span>
+                        }
+                      </li>
+                    }
+                  </ul>
+                }
+                @if (summaryMore(finished)) {
+                  <p [class]="theme.drawerText">
+                    {{ 'harness.board.drawer.summaryMore' | translate: { n: 20 } }}
+                  </p>
+                }
+              } @else if (evidence.change?.patch) {
+                <ngx-decaf-harness-chat-code-block
+                  [code]="evidence.change?.patch ?? ''"
+                  language="diff"
+                  [filename]="'harness.board.drawer.change' | translate"
+                  [wrapToggle]="true"
+                  data-testid="board-drawer-patch"
+                ></ngx-decaf-harness-chat-code-block>
+              } @else if (evidence.change?.files?.length) {
+                @if (changeTooLarge(evidence.change!)) {
+                  <p [class]="theme.drawerText">
+                    {{ 'harness.board.drawer.changeTooLarge' | translate }}
+                  </p>
+                }
+                <ul [class]="theme.files" data-testid="board-summary-files">
+                  @for (file of evidence.change?.files ?? []; track file) {
+                    <li [class]="theme.mono">{{ file }}</li>
+                  }
+                </ul>
+              } @else if (task.status === 'done') {
+                <p [class]="theme.drawerText" data-testid="board-summary-none">
+                  {{ 'harness.board.drawer.summaryNone' | translate }}
+                </p>
+              } @else {
+                <p [class]="theme.drawerText" data-testid="board-summary-none">
+                  {{ 'harness.board.drawer.noChange' | translate }}
+                </p>
+              }
+            }
+          </div>
+
+          <div [class]="theme.drawerSection" data-testid="board-drawer-evidence">
+            <div [class]="theme.fieldLabel">
+              {{ 'harness.board.drawer.evidence' | translate }}
+            </div>
+            @if (drawer.evidence(); as evidence) {
+              <div [class]="theme.badgeRow">
+                @for (check of evidence.checks; track $index) {
+                  <ngx-decaf-badge
+                    size="small"
+                    fill="light"
+                    [color]="resultColor(check.result)"
+                    [content]="check.name + ': ' + check.result"
+                  ></ngx-decaf-badge>
+                  @if (failedCheck(check)) {
+                    <ngx-decaf-harness-chat-code-block
+                      [code]="check.tail ?? ''"
+                      language="text"
+                      [wrapToggle]="true"
+                    ></ngx-decaf-harness-chat-code-block>
+                  }
+                }
+                @for (verdict of evidence.verdicts; track verdict.id) {
+                  <ngx-decaf-badge
+                    size="small"
+                    fill="light"
+                    [color]="verdictColor(verdict.verdict)"
+                    [content]="verdictLabel(verdict)"
+                  ></ngx-decaf-badge>
+                }
               </div>
+            } @else if (drawer.reading()) {
+              <ngx-decaf-spinner name="crescent" color="primary"></ngx-decaf-spinner>
+            }
+          </div>
+
+          <div [class]="theme.drawerSection" data-testid="board-drawer-activity">
+            <div [class]="theme.fieldLabel">
+              {{ 'harness.board.drawer.thread' | translate }}
+            </div>
+            @if (drawer.reading() && !drawer.rows().length) {
+              <ngx-decaf-spinner name="crescent" color="primary"></ngx-decaf-spinner>
+            } @else if (drawer.rows().length) {
+              @if (drawer.more()) {
+                <ngx-decaf-button
+                  type="button"
+                  fill="clear"
+                  size="small"
+                  data-testid="board-thread-earlier"
+                  (clickEvent)="drawer.earlier()"
+                >
+                  {{ 'harness.board.drawer.earlier' | translate }}
+                </ngx-decaf-button>
+              }
               <ol [class]="theme.timeline">
-                @for (entry of activityFor(task); track $index) {
-                  <li [class]="compose(theme.tl, toneClass(theme.tlTone, entry.tone))" [attr.data-tone]="entry.tone">
-                    <b [class]="theme.tlTime">{{ formatTime(entry.at) }}</b> {{ entry.text }}
+                @for (row of drawer.rows(); track row.id) {
+                  <li [class]="theme.tl" [attr.data-kind]="row.kind">
+                    <b [class]="theme.tlTime">{{ formatTime(row.createdAt) }}</b>
+                    <span [class]="theme.tlAuthor">{{ authorLabel(row.author) }}</span>
+                    <ngx-decaf-harness-markdown [text]="row.text"></ngx-decaf-harness-markdown>
+                    @if (reviewSession(row); as sessionId) {
+                      <ngx-decaf-button
+                        type="button"
+                        fill="clear"
+                        size="small"
+                        [attr.data-testid]="'board-thread-review-' + row.id"
+                        (clickEvent)="openReview(sessionId)"
+                      >
+                        {{ 'harness.board.drawer.openReview' | translate }}
+                      </ngx-decaf-button>
+                    }
                   </li>
                 }
               </ol>
-            </div>
+            }
+          </div>
+
+          @if (routeStatus()) {
+            <p [class]="theme.routeStatus" role="status" aria-live="polite" data-testid="board-route-status">
+              {{ routeStatus() }}
+            </p>
+          }
+          @if (routeError()) {
+            <p [class]="theme.routeError" role="alert" aria-live="assertive" data-testid="board-route-error">
+              {{ routeError() }}
+            </p>
           }
 
           <div [class]="theme.drawerSection" data-testid="board-drawer-cost">
@@ -405,167 +669,85 @@
             </div>
           </div>
 
-          <div [class]="theme.drawerSection">
-            <ngx-decaf-label
-              [for]="fieldId('agent')"
-              [label]="'harness.board.drawer.agent'"
-              [className]="theme.fieldLabel"
-            ></ngx-decaf-label>
-            <ngx-decaf-select
-              [for]="fieldId('agent')"
-              [name]="'agent'"
-              [className]="theme.select"
-              data-testid="board-drawer-agent-select"
-              [options]="agentSelectOptions()"
-              [value]="routingAgentId()"
-              [placeholder]="'harness.board.drawer.agent'"
-              [disabled]="routeBusy()"
-              (changeEvent)="onAgentPick($event)"
-            ></ngx-decaf-select>
-            <ngx-decaf-button
-              type="button"
-              [unstyled]="true"
-              [className]="theme.actionPrimary"
-              data-testid="board-route-agent"
-              [disabled]="!routingAgentId() || routeBusy()"
-              (clickEvent)="routeWithAgent(task)"
-            >
-              {{ 'harness.board.drawer.runAgent' | translate }}
-            </ngx-decaf-button>
-          </div>
-
-          <div [class]="theme.drawerSection">
-            <ngx-decaf-label
-              [for]="fieldId('workflow')"
-              [label]="'harness.board.drawer.workflow'"
-              [className]="theme.fieldLabel"
-            ></ngx-decaf-label>
-            <ngx-decaf-select
-              [for]="fieldId('workflow')"
-              [name]="'workflow'"
-              [className]="theme.select"
-              data-testid="board-drawer-workflow-select"
-              [options]="workflowSelectOptions()"
-              [value]="routingWorkflowId()"
-              [placeholder]="'harness.board.drawer.workflow'"
-              [disabled]="routeBusy()"
-              (changeEvent)="onWorkflowPick($event)"
-            ></ngx-decaf-select>
-            <ngx-decaf-button
-              type="button"
-              [unstyled]="true"
-              [className]="theme.actionPrimary"
-              data-testid="board-route-workflow"
-              [disabled]="!routingWorkflowId() || routeBusy()"
-              (clickEvent)="routeWithWorkflow(task)"
-            >
-              {{ 'harness.board.drawer.runWorkflow' | translate }}
-            </ngx-decaf-button>
-          </div>
-
-          <div [class]="theme.drawerSection">
-            <div [class]="theme.fieldLabel">
-              {{ 'harness.board.drawer.conversation' | translate }}
-            </div>
-            <div [class]="theme.routeActions">
-              <ngx-decaf-button
-                type="button"
-                [unstyled]="true"
-                [className]="theme.action"
-                data-testid="board-route-chat"
-                [disabled]="routeBusy()"
-                (clickEvent)="chatAboutTask(task)"
-              >
-                {{ 'harness.board.drawer.chat' | translate }}
-              </ngx-decaf-button>
-              @if (task.sessionId) {
+          @if (messageVisible(task)) {
+            <div [class]="theme.drawerSection" data-testid="board-message">
+              <ngx-decaf-label
+                [for]="fieldId('message')"
+                [label]="'harness.board.drawer.message'"
+                [className]="theme.fieldLabel"
+              ></ngx-decaf-label>
+              <ngx-decaf-text-area
+                [rows]="2"
+                [for]="fieldId('message')"
+                [name]="'message'"
+                [className]="theme.textarea"
+                data-testid="board-message-input"
+                [value]="messageText()"
+                (inputEvent)="messageText.set(textOf($event))"
+              ></ngx-decaf-text-area>
+              <p [class]="theme.drawerText">{{ messageHelp(task) }}</p>
+              <div [class]="theme.rowEnd">
                 <ngx-decaf-button
                   type="button"
-                  [unstyled]="true"
-                  [className]="theme.actionGhost"
-                  data-testid="board-open-session"
-                  (clickEvent)="openSession(task)"
+                  color="primary"
+                  size="small"
+                  data-testid="board-message-send"
+                  [disabled]="busy() || !messageText().trim()"
+                  (clickEvent)="sendMessage(task)"
                 >
-                  {{ 'harness.board.drawer.openSession' | translate }}
+                  {{ 'harness.board.action.send' | translate }}
                 </ngx-decaf-button>
-              }
-              @if (task.agentProfileId || task.workflowId) {
-                <ngx-decaf-button
-                  type="button"
-                  [unstyled]="true"
-                  [className]="theme.actionGhost"
-                  data-testid="board-route-clear"
-                  [disabled]="routeBusy()"
-                  (clickEvent)="clearRoute(task)"
-                >
-                  {{ 'harness.board.drawer.clearRoute' | translate }}
-                </ngx-decaf-button>
-              }
+              </div>
             </div>
-          </div>
-
-          @if (routeStatus()) {
-            <p [class]="theme.routeStatus" role="status" aria-live="polite" data-testid="board-route-status">
-              {{ routeStatus() }}
-            </p>
           }
-          @if (routeError()) {
-            <p [class]="theme.routeError" role="alert" aria-live="assertive" data-testid="board-route-error">
-              {{ routeError() }}
-            </p>
-          }
-
-          <div [class]="theme.drawerSection">
-            <div [class]="theme.fieldLabel">
-              {{ 'harness.board.drawer.description' | translate }}
-            </div>
-            <p [class]="theme.drawerText">
-              {{ task.description || ('harness.board.drawer.noDescription' | translate) }}
-            </p>
-          </div>
-
-          <div [class]="theme.drawerSection">
-            <div [class]="theme.fieldLabel">
-              {{ 'harness.board.drawer.budget' | translate }}
-            </div>
-            <div [class]="theme.budgetRow">
-              <span>{{ 'harness.board.drawer.budget' | translate }}</span>
-              <span [class]="theme.mono">—</span>
-            </div>
-          </div>
 
           <div [class]="theme.drawerActions">
-            @if (canCancel()) {
+            <span #moreAnchor>
               <ngx-decaf-button
                 type="button"
-                [unstyled]="true"
-                [className]="theme.actionGhost"
-                data-testid="board-action-cancel"
-                [disabled]="busy()"
-                (clickEvent)="askCancel(task)"
+                fill="clear"
+                color="default"
+                size="small"
+                data-testid="board-actions-more"
+                [ariaLabel]="'harness.board.action.more'"
+                [ariaHasPopup]="'menu'"
+                [ariaExpanded]="menuOpen()"
+                (clickEvent)="menuOpen.set(!menuOpen())"
               >
-                {{ 'harness.board.action.cancel' | translate }}
+                <ngx-decaf-icon name="dots" [size]="16" aria-hidden="true"></ngx-decaf-icon>
+              </ngx-decaf-button>
+            </span>
+            <ngx-decaf-harness-menu
+              [open]="menuOpen()"
+              [anchor]="moreAnchor"
+              label="harness.board.action.more"
+              testId="board"
+              panelTestId="board-actions-menu"
+              [items]="menuItems()"
+              (selectEvent)="onMenuSelect($event)"
+              (closeEvent)="menuOpen.set(false)"
+            />
+            @if (conversationButtonVisible(task)) {
+              <ngx-decaf-button
+                type="button"
+                fill="outline"
+                size="small"
+                data-testid="board-open-session"
+                (clickEvent)="openConversation(task)"
+              >
+                {{ 'harness.board.action.conversation' | translate }}
               </ngx-decaf-button>
             }
-            <ngx-decaf-button
-              type="button"
-              [unstyled]="true"
-              [className]="theme.actionGhost"
-              data-testid="board-drawer-dismiss"
-              (clickEvent)="selectedId.set(null)"
-            >
-              {{ 'harness.common.close' | translate }}
-            </ngx-decaf-button>
-            @for (action of nextActions(); track action.name) {
+            @if (actions().main; as main) {
               <ngx-decaf-button
                 type="button"
-                [unstyled]="true"
-                [className]="theme.actionPrimary"
-                [attr.data-testid]="'board-action-' + action.name"
+                color="primary"
+                size="small"
+                [attr.data-testid]="'board-action-' + main.name"
                 [disabled]="busy()"
-                (clickEvent)="runAction(task, action)"
+                (clickEvent)="runAction(task, main)"
               >
-                {{ action.labelKey | translate }}
+                {{ main.labelKey | translate }}
               </ngx-decaf-button>
             }
           </div>
@@ -580,6 +762,70 @@
     [agents]="agentProfiles()"
     (createdEvent)="onCreated()"
   ></ngx-decaf-harness-board-new-task>
+
+  <ngx-decaf-harness-modal
+    [(open)]="changesOpen"
+    [title]="'harness.board.changes.title' | translate"
+    (closeEvent)="closeChanges()"
+    data-testid="board-changes"
+  >
+    <div [class]="theme.formCol">
+      <ngx-decaf-label
+        [for]="fieldId('changes')"
+        [label]="'harness.board.changes.title'"
+        [className]="theme.fieldLabel"
+      ></ngx-decaf-label>
+      <ngx-decaf-text-area
+        [rows]="4"
+        [for]="fieldId('changes')"
+        [name]="'changes'"
+        [className]="theme.textarea"
+        data-testid="board-changes-text"
+        [value]="changesText()"
+        (inputEvent)="changesText.set(textOf($event))"
+      ></ngx-decaf-text-area>
+    </div>
+    <div dcfModalFooter>
+      <ngx-decaf-button
+        type="button"
+        fill="outline"
+        size="small"
+        data-testid="board-changes-cancel"
+        [disabled]="changesBusy()"
+        (clickEvent)="closeChanges()"
+      >
+        {{ "harness.common.cancel" | translate }}
+      </ngx-decaf-button>
+      <ngx-decaf-button
+        type="button"
+        color="primary"
+        size="small"
+        data-testid="board-changes-send"
+        [disabled]="changesBusy() || !changesText().trim()"
+        (clickEvent)="sendChanges()"
+      >
+        {{ "harness.board.action.send" | translate }}
+      </ngx-decaf-button>
+    </div>
+  </ngx-decaf-harness-modal>
+
+  <ngx-decaf-harness-modal
+    [(open)]="conversationOpen"
+    [title]="'harness.board.action.conversation' | translate"
+    size="large"
+    (closeEvent)="closeConversation()"
+    data-testid="board-conversation"
+  >
+    @if (conversationType(); as type) {
+      <ng-container
+        [ngComponentOutlet]="type"
+        [ngComponentOutletInputs]="conversationInputs()"
+        [ngComponentOutletEnvironmentInjector]="conversationEntry()?.injector"
+      ></ng-container>
+    } @else if (conversationEntry()) {
+      <ngx-decaf-spinner name="crescent" color="primary"></ngx-decaf-spinner>
+    }
+  </ngx-decaf-harness-modal>
 
   <ngx-decaf-harness-modal
     [(open)]="checksOpen"

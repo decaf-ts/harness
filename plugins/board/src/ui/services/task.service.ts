@@ -1,0 +1,168 @@
+/**
+ * @module harness-board/ui/services/task.service
+ * @description What the drawer reads of the open task: its thread by page and its evidence.
+ * @summary Created with the board page. It reads the newest page of the thread and the evidence
+ * when a task opens and again when the `revision` (or, from slice 13B, the `noteAt`) of the
+ * open task changes, keeping the older pages already read; `earlier()` reads the page before;
+ * `retry()` reads again. An answer that comes for a task that is no longer the open one is
+ * thrown away.
+ */
+import { DestroyRef, Injectable, inject, signal } from "@angular/core";
+import { firstValueFrom } from "rxjs";
+import {
+  HarnessUiApi,
+  harnessErrorMessage,
+} from "@decaf-ts/harness-core/ui/common";
+import type {
+  TaskEvidence,
+  TaskMessageView,
+  TaskView,
+} from "@decaf-ts/harness-core/ui/common";
+
+/** How many rows one page of the thread asks for. */
+const PAGE_LIMIT = 50;
+
+/**
+ * @description State of the thread and the evidence of the open task
+ * @class DcfHarnessBoardTaskService
+ * @category Harness UI
+ */
+@Injectable()
+export class DcfHarnessBoardTaskService {
+  private readonly api = inject(HarnessUiApi);
+  private readonly destroyRef = inject(DestroyRef);
+
+  /** Rows of the thread loaded so far, oldest first. */
+  readonly rows = signal<readonly TaskMessageView[]>([]);
+  /** Whether older rows exist before the loaded ones. */
+  readonly more = signal(false);
+  /** Evidence of the open task, or `null` before it is read. */
+  readonly evidence = signal<TaskEvidence | null>(null);
+  /** Whether the thread or the evidence is being read. */
+  readonly reading = signal(false);
+  /** Why the last reading failed, or `null`. */
+  readonly failed = signal<string | null>(null);
+
+  private current: TaskView | null = null;
+  private openId: string | null = null;
+  private request = 0;
+  private lastRevision: number | undefined;
+  private lastNoteAt: unknown;
+  private destroyed = false;
+
+  constructor() {
+    this.destroyRef.onDestroy(() => {
+      this.destroyed = true;
+      this.request += 1;
+    });
+  }
+
+  /**
+   * @description Opens a task in the drawer, or reads it again when it changed
+   * @summary A new task clears what was read and reads the newest page and
+   * the evidence; the same task reads again when its `revision` or its
+   * `noteAt` changed, keeping the older pages already read; `null` closes it.
+   * @param {TaskView | null} task - the open task, or `null`.
+   * @return {void}
+   */
+  open(task: TaskView | null): void {
+    if (!task) {
+      this.current = null;
+      this.openId = null;
+      this.request += 1;
+      this.rows.set([]);
+      this.more.set(false);
+      this.evidence.set(null);
+      this.reading.set(false);
+      this.failed.set(null);
+      this.lastRevision = undefined;
+      this.lastNoteAt = undefined;
+      return;
+    }
+    const noteAt = (task as unknown as { noteAt?: unknown }).noteAt;
+    if (task.id !== this.openId) {
+      this.current = task;
+      this.openId = task.id;
+      this.rows.set([]);
+      this.more.set(false);
+      this.evidence.set(null);
+      this.failed.set(null);
+      this.lastRevision = task.revision;
+      this.lastNoteAt = noteAt;
+      void this.read();
+      return;
+    }
+    this.current = task;
+    if (task.revision !== this.lastRevision || noteAt !== this.lastNoteAt) {
+      this.lastRevision = task.revision;
+      this.lastNoteAt = noteAt;
+      void this.read();
+    }
+  }
+
+  /**
+   * @description Reads the page before the loaded rows
+   * @return {void}
+   */
+  earlier(): void {
+    const id = this.openId;
+    const first = this.rows()[0];
+    if (!id || !first || !this.more() || this.reading()) return;
+    this.reading.set(true);
+    this.failed.set(null);
+    const ticket = ++this.request;
+    const before = first.id;
+    void firstValueFrom(this.api.taskThread(id, { before, limit: PAGE_LIMIT }))
+      .then((page) => {
+        if (this.destroyed || ticket !== this.request || this.openId !== id) return;
+        const current = [...this.rows()];
+        const seen = new Set(current.map((row) => row.id));
+        const older = page.rows.filter((row) => !seen.has(row.id));
+        this.rows.set([...older, ...current]);
+        this.more.set(page.more);
+        this.reading.set(false);
+      })
+      .catch((error: unknown) => {
+        if (this.destroyed || ticket !== this.request || this.openId !== id) return;
+        this.reading.set(false);
+        this.failed.set(harnessErrorMessage(error));
+      });
+  }
+
+  /**
+   * @description Reads the newest page of the thread and the evidence again
+   * @return {void}
+   */
+  retry(): void {
+    if (!this.openId) return;
+    void this.read();
+  }
+
+  private async read(): Promise<void> {
+    const id = this.openId;
+    const task = this.current;
+    if (!id || !task) return;
+    const ticket = ++this.request;
+    this.reading.set(true);
+    this.failed.set(null);
+    try {
+      const [page, evidence] = await Promise.all([
+        firstValueFrom(this.api.taskThread(id, { limit: PAGE_LIMIT })),
+        firstValueFrom(this.api.taskEvidence(id)),
+      ]);
+      if (this.destroyed || ticket !== this.request || this.openId !== id) return;
+      const existing = this.rows();
+      const latestIds = new Set(page.rows.map((row) => row.id));
+      const older = existing.filter((row) => !latestIds.has(row.id));
+      const keptMore = older.length > 0 && existing.length > page.rows.length;
+      this.rows.set([...older, ...page.rows]);
+      this.more.set(keptMore ? this.more() : page.more);
+      this.evidence.set(evidence);
+      this.reading.set(false);
+    } catch (error: unknown) {
+      if (this.destroyed || ticket !== this.request || this.openId !== id) return;
+      this.reading.set(false);
+      this.failed.set(harnessErrorMessage(error));
+    }
+  }
+}

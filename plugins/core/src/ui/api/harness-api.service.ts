@@ -40,8 +40,10 @@ import type {
   SessionSummary,
   TaskGraphEdge,
   ChecksView,
+  TaskEvidence,
   TaskGraphView,
   TaskMessageView,
+  TaskThreadPage,
   TaskRouteCurrentView,
   TaskRouteView,
   TaskStatus,
@@ -412,13 +414,69 @@ export class HarnessUiApi {
   }
 
   /**
-   * @description Read the thread of a task, oldest first.
+   * @description Read one page of the thread of a task, oldest first
    * @param {string} id - the task id.
-   * @return {Observable<TaskMessageView[]>} the rows said about the task.
+   * @param {{ before?: string; limit?: number }} [page] - the row to read before and how many rows.
+   * @return {Observable<TaskThreadPage>} the rows of the page and whether older rows exist.
    * @method
    */
-  taskThread(id: string): Observable<TaskMessageView[]> {
-    return this.http.get<TaskMessageView[]>(this.url(`/tasks/${encodeURIComponent(id)}/thread`));
+  taskThread(id: string, page: { before?: string; limit?: number } = {}): Observable<TaskThreadPage> {
+    let params = new HttpParams();
+    params = withParam(params, 'before', page.before);
+    params = withParam(params, 'limit', page.limit === undefined ? undefined : String(page.limit));
+    return this.http.get<TaskThreadPage>(this.url(`/tasks/${encodeURIComponent(id)}/thread`), { params });
+  }
+
+  /**
+   * @description Read the evidence of a task: checks, verdicts, the change and the summary.
+   * @param {string} id - the task id.
+   * @return {Observable<TaskEvidence>} the evidence of the task.
+   * @method
+   */
+  taskEvidence(id: string): Observable<TaskEvidence> {
+    return this.http.get<TaskEvidence>(this.url(`/tasks/${encodeURIComponent(id)}/evidence`));
+  }
+
+  /**
+   * @description Ask for changes on a task; the text reaches its agent in the same conversation.
+   * @param {string} id - the task id.
+   * @param {string} text - what has to change.
+   * @param {HarnessApprovalHeaders} [approval] - human approval headers.
+   * @return {Observable<TaskView>} the task after the request.
+   * @method
+   */
+  requestTaskChanges(id: string, text: string, approval?: HarnessApprovalHeaders): Observable<TaskView> {
+    return this.http.post<TaskView>(
+      this.url(`/tasks/${encodeURIComponent(id)}/request-changes`),
+      { text },
+      this.approvalOptions(approval)
+    );
+  }
+
+  /**
+   * @description Add one message of the person to the thread of a task.
+   * @param {string} id - the task id.
+   * @param {string} text - the message.
+   * @return {Observable<TaskMessageView>} the stored row.
+   * @method
+   */
+  messageTask(id: string, text: string): Observable<TaskMessageView> {
+    return this.http.post<TaskMessageView>(this.url(`/tasks/${encodeURIComponent(id)}/message`), { text });
+  }
+
+  /**
+   * @description Ask the reviewer of a task to review its present change again.
+   * @param {string} id - the task id.
+   * @param {HarnessApprovalHeaders} [approval] - human approval headers.
+   * @return {Observable<TaskView>} the task in review under the new review.
+   * @method
+   */
+  reviewTask(id: string, approval?: HarnessApprovalHeaders): Observable<TaskView> {
+    return this.http.post<TaskView>(
+      this.url(`/tasks/${encodeURIComponent(id)}/review`),
+      {},
+      this.approvalOptions(approval)
+    );
   }
 
   setTaskDependencies(id: string, dependsOnTaskIds: string[]): Observable<TaskView[]> {

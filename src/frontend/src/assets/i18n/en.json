@@ -1818,7 +1818,22 @@
         "costSoFar": "Cost so far",
         "rounds": "Review rounds: {n}",
         "budgetCap": "Budget cap",
-        "noBudget": "not configured"
+        "noBudget": "not configured",
+        "acceptance": "How to know that it is done",
+        "change": "What changed",
+        "noChange": "No file changed.",
+        "changeTooLarge": "The change is too large to show here. Files:",
+        "evidence": "Checks and reviews",
+        "thread": "Activity",
+        "message": "Message to the agent",
+        "messageHelp": "The agent reads it when its turn ends.",
+        "under": "under {name}",
+        "earlier": "Show earlier",
+        "openReview": "See this review",
+        "messageHeld": "The agent is stopped. When you send, it goes on: it reads this first, and then the {n} messages that waited.",
+        "summary": "{files} files, {commits} commits, +{added} -{removed}",
+        "summaryMore": "Only the first {n} files are listed.",
+        "summaryNone": "This task ended before the summaries existed."
       },
       "route": {
         "agentDone": "Routed to {name} — {status}",
@@ -1852,9 +1867,18 @@
       "action": {
         "done": "Mark done",
         "resume": "Resume",
-        "review": "Send to review",
+        "review": "Review again",
         "run": "Run",
-        "start": "Start"
+        "start": "Start",
+        "send": "Send",
+        "changes": "Ask for changes",
+        "conversation": "Open conversation",
+        "more": "More actions",
+        "stop": "Stop the agent",
+        "toReview": "Send to review",
+        "retry": "Try again",
+        "approve": "Approve",
+        "cancel": "Cancel task"
       },
       "empty": "No tasks on this board yet.",
       "intake": "Intake from",
@@ -1871,7 +1895,27 @@
         "in_review": "In review",
         "todo": "To do"
       },
-      "title": "Board"
+      "title": "Board",
+      "changes": {
+        "title": "What has to change?"
+      },
+      "author": {
+        "person": "You",
+        "program": "Program"
+      },
+      "reason": {
+        "held": "Stopped by you. {n} messages wait until you write.",
+        "stoppedPerson": "Stopped by you. It goes on when you write.",
+        "stoppedAgent": "Stopped by the lead.",
+        "why": "{why}",
+        "approvedRound": "Approved in round {n}.",
+        "done": "Done and merged."
+      },
+      "verdict": {
+        "approve": "Approved",
+        "changes": "Changes requested",
+        "failed": "Failed"
+      }
     },
     "projects": {
       "workspace": {

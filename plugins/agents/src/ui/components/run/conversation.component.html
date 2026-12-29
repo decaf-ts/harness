@@ -11,16 +11,16 @@
       aria-live="polite"
       aria-relevant="additions"
     >
-      @if (loading()) {
+      @if (busy()) {
         <p [class]="conversationTheme.empty" role="status" aria-live="polite">
           {{ "agents.run.conversation.loading" | translate }}
         </p>
-      } @else if (!transcript().length) {
+      } @else if (!entries().length) {
         <p [class]="conversationTheme.empty" role="status" aria-live="polite" data-testid="agentic-transcript-empty">
           {{ "agents.run.conversation.empty" | translate }}
         </p>
       }
-      @for (entry of transcript(); track entry.id) {
+      @for (entry of entries(); track entry.id) {
         @switch (entry.kind) {
           @case ("message") {
             <article [class]="conversationTheme.message" [attr.data-role]="entry.role" data-testid="agentic-message">

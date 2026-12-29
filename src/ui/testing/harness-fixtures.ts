@@ -79,6 +79,7 @@ export type HarnessApiMethod =
   | 'startTask'
   | 'cancelTask'
   | 'retryTask'
+  | 'stopTask'
   | 'approveTask'
   | 'taskChecks'
   | 'approveTaskChecks'
@@ -89,6 +90,10 @@ export type HarnessApiMethod =
   | 'decomposeTask'
   | 'taskDependencies'
   | 'taskThread'
+  | 'taskEvidence'
+  | 'requestTaskChanges'
+  | 'messageTask'
+  | 'reviewTask'
   | 'setTaskDependencies'
   | 'graph'
   | 'validateGraph'
@@ -1017,6 +1022,7 @@ export function createHarnessApi<S = HarnessApiStub>(
     startTask: spy(() => of(taskView({ id: 'started', title: 'Started', status: 'in_progress' }))),
     cancelTask: spy(() => of(taskView({ id: 'cancelled', title: 'Cancelled', status: 'cancelled' }))),
     retryTask: spy(() => of(taskView({ id: 'retried', title: 'Retried', status: 'in_progress' }))),
+    stopTask: spy(() => of(taskView({ id: 'stopped', title: 'Stopped', status: 'blocked' }))),
     approveTask: spy(() => of(taskView({ id: 'approved', title: 'Approved', status: 'done' }))),
     taskChecks: spy(() =>
       of({
@@ -1047,7 +1053,20 @@ export function createHarnessApi<S = HarnessApiStub>(
     unrouteTask: spy(() => of(taskView({ id: 'task-1', title: 'Task', status: 'todo' }))),
     decomposeTask: spy(() => of([])),
     taskDependencies: spy(() => of([])),
-    taskThread: spy(() => of([])),
+    taskThread: spy(() => of({ rows: [], more: false })),
+    taskEvidence: spy(() => of({ checks: [], verdicts: [] })),
+    requestTaskChanges: spy(() => of(taskView({ id: 'changes', title: 'Changes asked', status: 'in_progress' }))),
+    messageTask: spy(() =>
+      of({
+        id: 'message-1',
+        taskId: 'task-1',
+        kind: 'message',
+        author: 'person',
+        text: 'hello',
+        createdAt: NOW,
+      })
+    ),
+    reviewTask: spy(() => of(taskView({ id: 'reviewed', title: 'Review again', status: 'in_review' }))),
     setTaskDependencies: spy(() => of([])),
     graph: spy(() => of(graphView())),
     validateGraph: spy(() => of(cycle)),

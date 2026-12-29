@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ElementRef, isSignal, signal } from '@angular/core';
+import { Component, ElementRef, EnvironmentInjector, input, isSignal, signal } from '@angular/core';
 import type { WritableSignal } from '@angular/core';
 import type { Mock } from 'vitest';
 import { Router } from '@angular/router';
@@ -7,11 +7,13 @@ import { TranslateService } from '@ngx-translate/core';
 import { Subject, of, throwError } from 'rxjs';
 
 import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
+import { panel } from '@decaf-ts/ui-decorators/plugin';
+import { registerPanelSlots, registerPluginPanels } from '@decaf-ts/harness-core/ui/shell';
 import { HARNESS_PAGE_UPDATES } from '@decaf-ts/harness-core/ui/common';
 import type { HarnessPageUpdates } from '@decaf-ts/harness-core/ui/common';
 import { BOARD_UPDATES } from '@decaf-ts/harness/shared';
 import { HarnessBoardPage } from './harness-board-page.component';
-import type { BoardView, ChecksView, TaskView } from '@decaf-ts/harness-core/ui/common';
+import type { BoardView, ChecksView, TaskEvidence, TaskMessageView, TaskView } from '@decaf-ts/harness-core/ui/common';
 import type { HarnessCostRow } from '@decaf-ts/harness-core/ui/common';
 import { agentProfileView, boardColumn, boardView, taskRouteView, taskView, workflowView } from '@harness/testing/harness-fixtures';
 import {
@@ -24,7 +26,30 @@ import {
   normalizeText,
 } from '@harness/testing/harness-ui-testing';
 import { HARNESS_BOARD_CONFIRM } from '../../helpers/confirm';
+import { BOARD_SLOTS } from '../../slots';
 import { harnessBoardPageTheme } from './theme';
+
+
+@Component({
+  selector: 'test-task-conversation',
+  standalone: true,
+  template: `<p data-testid="test-conversation-session">{{ sessionId() }}</p>`,
+})
+class TestTaskConversationComponent {
+  readonly sessionId = input<string | undefined>(undefined);
+}
+
+@panel({
+  id: 'test.conversation',
+  pluginId: 'agents',
+  slot: 'orchestration.conversation',
+  title: 'test',
+  order: 1,
+  component: 'TestTaskConversationComponent',
+})
+class TestTaskConversationPanel {
+  static readonly components = { TestTaskConversationComponent: async () => TestTaskConversationComponent };
+}
 
 function runTask(status: TaskView['status']): TaskView {
   return taskView({ id: 't1', title: 'Ship the board', status });
@@ -285,7 +310,7 @@ describe('HarnessBoardPage', () => {
     fixture.componentInstance.selectedId.set('t1');
     fixture.detectChanges();
 
-    const review = buttonByText(fixture, 'harness.board.action.review');
+    const review = buttonByText(fixture, 'harness.board.action.toReview');
     review?.click();
     fixture.detectChanges();
 
@@ -296,7 +321,12 @@ describe('HarnessBoardPage', () => {
 
   it('runs review -> done through transitionTask and approveTask and reloads the board between steps', () => {
     const run = runTask('in_progress');
-    const review = runTask('in_review');
+    const review = taskView({
+      id: 't1',
+      title: 'Ship the board',
+      status: 'in_review',
+      waiting: { on: 'person', who: 'person', why: 'Ready for approval' },
+    });
     const done = runTask('done');
     api.board
       .mockReturnValueOnce(of(viewFor(run)))
@@ -311,7 +341,7 @@ describe('HarnessBoardPage', () => {
     fixture.componentInstance.selectedId.set('t1');
     fixture.detectChanges();
 
-    const reviewButton = buttonByText(fixture, 'harness.board.action.review');
+    const reviewButton = buttonByText(fixture, 'harness.board.action.toReview');
     expect(reviewButton).not.toBeNull();
     reviewButton?.click();
     fixture.detectChanges();
@@ -412,7 +442,12 @@ describe('HarnessBoardPage', () => {
     fixture.componentInstance.selectedId.set('t1');
     fixture.detectChanges();
 
-    const button = () => harnessRoot(fixture).querySelector('[data-testid="board-action-cancel"]') as HTMLButtonElement | null;
+    const button = () => {
+      const root = harnessRoot(fixture);
+      openActionsMenu(root);
+      fixture.detectChanges();
+      return root.querySelector('[data-testid="board-action-cancel"]') as HTMLButtonElement | null;
+    };
     confirmBoard.mockResolvedValue(false);
     button()?.click();
     await fixture.whenStable();
@@ -721,7 +756,9 @@ describe('HarnessBoardPage', () => {
 
     const { fixture, root } = mountRoutedTask({ workspaceId: 'workspace-9' });
 
-    drawerButton(root, 'board-route-chat')!.click();
+    openActionsMenu(root);
+    fixture.detectChanges();
+    menuRow(root, 'board-route-chat')!.click();
     fixture.detectChanges();
 
     expect(navigate).toHaveBeenCalledWith(['/workspace', 'workspace-9'], {
@@ -810,7 +847,6 @@ describe('HarnessBoardPage', () => {
     const assignee = root.querySelector('[data-testid="board-drawer-assignee"]');
     expect(normalizeText(assignee?.textContent)).toContain('mara');
     expect(root.querySelector('[data-testid="board-drawer-close"]')).not.toBeNull();
-    expect(root.querySelector('[data-testid="board-drawer-dismiss"]')).not.toBeNull();
     expect(root.querySelector('[data-testid="board-action-in_review"]')).not.toBeNull();
   });
 
@@ -862,7 +898,16 @@ describe('HarnessBoardPage', () => {
       of(
         boardView(
           cases.map(([status]) =>
-            boardColumn(status, [status], [taskView({ id: `task-${status}`, title: status, status })])
+            boardColumn(status, [status], [
+              taskView({
+                id: `task-${status}`,
+                title: status,
+                status,
+                ...(status === 'in_review'
+                  ? { waiting: { on: 'person' as const, who: 'person', why: 'Ready for approval' } }
+                  : {}),
+              }),
+            ])
           )
         )
       )
@@ -890,6 +935,14 @@ describe('HarnessBoardPage', () => {
     fixture.componentInstance.selectedId.set(task.id);
     fixture.detectChanges();
     return { task, fixture, root: harnessRoot(fixture) };
+  }
+
+  function openActionsMenu(root: HTMLElement): void {
+    (root.querySelector('[data-testid="board-actions-more"] button') as HTMLButtonElement | null)?.click();
+  }
+
+  function menuRow(root: HTMLElement, testId: string): HTMLButtonElement | null {
+    return root.querySelector(`[data-testid="${testId}"]`) as HTMLButtonElement | null;
   }
 
   function drawerButton(root: HTMLElement, testId: string): HTMLButtonElement | null {
@@ -1200,7 +1253,9 @@ describe('HarnessBoardPage', () => {
 
     const { task, fixture, root } = mountRoutedTask({ workspaceId: 'workspace-9' });
 
-    drawerButton(root, 'board-route-chat')!.click();
+    openActionsMenu(root);
+    fixture.detectChanges();
+    menuRow(root, 'board-route-chat')!.click();
     fixture.detectChanges();
 
     expect(api.routeTask).toHaveBeenCalledWith(task.id, {
@@ -1232,7 +1287,9 @@ describe('HarnessBoardPage', () => {
       agentProfileId: 'agent-1',
     });
 
-    const clear = drawerButton(root, 'board-route-clear');
+    openActionsMenu(root);
+    fixture.detectChanges();
+    const clear = menuRow(root, 'board-route-clear');
     expect(clear).not.toBeNull();
     clear!.click();
     fixture.detectChanges();
@@ -1666,8 +1723,27 @@ describe('HarnessBoardPage', () => {
     await expectNoAxeViolations(harnessRoot(fixture));
   });
 
-  it('renders every scalar theme slot through the rendered DOM', () => {
+  it('renders every scalar theme slot through the rendered DOM', async () => {
+    api.taskThread.mockReturnValue(
+      of({
+        rows: [
+          {
+            id: 'row-1',
+            taskId: 'task-run',
+            kind: 'message' as const,
+            author: 'person',
+            text: 'Started',
+            createdAt: 1700000000000,
+          },
+        ],
+        more: false,
+      })
+    );
     const fixture = mountRich();
+    await fixture.whenStable();
+    await Promise.resolve();
+    await Promise.resolve();
+    fixture.detectChanges();
     const theme = harnessBoardPageTheme;
 
     for (const slot of [
@@ -1692,10 +1768,8 @@ describe('HarnessBoardPage', () => {
       theme.cardFoot,
       theme.avatarSm,
       theme.cardAssignee,
-      theme.pillRun,
       theme.drawer,
       theme.drawerHead,
-      theme.drawerClose,
       theme.drawerTitle,
       theme.drawerMeta,
       theme.dotSep,
@@ -1714,24 +1788,18 @@ describe('HarnessBoardPage', () => {
       theme.cost,
       theme.costRow,
       theme.costValue,
-      theme.select,
-      theme.routeActions,
       theme.routeStatus,
       theme.routeError,
       theme.drawerText,
-      theme.budgetRow,
       theme.mono,
       theme.drawerActions,
-      theme.action,
-      theme.actionPrimary,
-      theme.actionGhost,
     ]) {
       expectSlotRendered(fixture, slot);
     }
 
     fixture.componentInstance.selectedId.set('task-todo');
     fixture.detectChanges();
-    expectSlotRendered(fixture, theme.priority);
+    expectSlotRendered(fixture, theme.select);
 
     fixture.componentInstance.agentFilter.set('none');
     fixture.componentInstance.sourceFilter.set('github');
@@ -1743,30 +1811,23 @@ describe('HarnessBoardPage', () => {
     const theme = harnessBoardPageTheme;
 
     const rich = mountRich();
-    expectSlotRendered(rich, theme.priorityTone.critical);
     expectSlotRendered(rich, theme.routeTone.agent);
     expectSlotRendered(rich, theme.nodeTone.done);
     expectSlotRendered(rich, theme.nodeTone.in_progress);
     expectSlotRendered(rich, theme.nodeIcon.done);
     expectSlotRendered(rich, theme.nodeIcon.in_progress);
-    expectSlotRendered(rich, theme.tlTone.done);
-    expectSlotRendered(rich, theme.tlTone.run);
 
     // A tone must replace the neutral base colours, never stack over them: equal specificity
     // leaves the winner to the compiled Tailwind order and the neutral base wins (B1).
-    expectToneExclusive(rich, theme.priorityTone.critical, theme.priority);
     expectToneExclusive(rich, theme.nodeTone.done, theme.graphNode);
     expectToneExclusive(rich, theme.nodeTone.in_progress, theme.graphNode);
     expectToneExclusive(rich, theme.nodeIcon.done, theme.graphIcon);
     expectToneExclusive(rich, theme.nodeIcon.in_progress, theme.graphIcon);
     rich.componentInstance.selectedId.set('task-done');
     rich.detectChanges();
-    expectSlotRendered(rich, theme.priorityTone.high);
-    expectToneExclusive(rich, theme.priorityTone.high, theme.priority);
 
     // The composed bases are stripped of the family their tones paint.
     expect(colourTokens(theme.routeChip)).toEqual([]);
-    expect(theme.tl.split(/\s+/).filter((token) => token.includes('before:bg-'))).toEqual([]);
 
     const workflowTask = taskView({ id: 'task-wf', title: 'Workflow task', status: 'todo', workflowId: 'wf-1' });
     api.board.mockReturnValue(of(boardView([boardColumn('todo', ['todo'], [workflowTask])])));
@@ -1948,5 +2009,451 @@ describe('HarnessBoardPage', () => {
     expect(normalizeText(alert?.textContent)).toContain('reason=The file is a link');
     expect(root.querySelector('[data-testid="board-checks-approve"]')).toBeNull();
     expect(root.querySelector('[data-testid="board-checks-cancel"]')).not.toBeNull();
+  });
+
+  it('shows each action only when it applies', () => {
+    const waiting = { on: 'person' as const, who: 'person', why: 'Ready for approval' };
+    const cases: Array<{ name: string; task: TaskView; main: string | null; menu: string[] }> = [
+      {
+        name: 'review held',
+        task: taskView({ id: 'a1', title: 'Held', status: 'in_review', holder: 'agentic-1', waiting }),
+        main: null,
+        menu: ['board-route-chat', 'board-action-cancel'],
+      },
+      {
+        name: 'waiting for an answer',
+        task: taskView({
+          id: 'a2',
+          title: 'Asking',
+          status: 'in_review',
+          waiting: { on: 'person', who: 'person', why: 'Ready', messageId: 'q1' },
+        }),
+        main: null,
+        menu: ['board-route-chat', 'board-action-cancel'],
+      },
+      {
+        name: 'approve with no team',
+        task: taskView({ id: 'a3', title: 'Approve', status: 'in_review', waiting }),
+        main: 'board-action-approve',
+        menu: ['board-action-changes', 'board-route-chat', 'board-action-cancel'],
+      },
+      {
+        name: 'approve of a code task of a team',
+        task: taskView({ id: 'a4', title: 'Code', status: 'in_review', kind: 'code', teamId: 'team-1', waiting }),
+        main: 'board-action-approve',
+        menu: ['board-action-changes', 'board-action-review', 'board-action-cancel'],
+      },
+      {
+        name: 'blocked',
+        task: taskView({ id: 'a5', title: 'Blocked', status: 'blocked' }),
+        main: 'board-action-retry',
+        menu: ['board-route-chat', 'board-action-cancel'],
+      },
+      {
+        name: 'folder of the person',
+        task: taskView({
+          id: 'a6',
+          title: 'Folder',
+          status: 'todo',
+          waiting: { on: 'folder', who: 'person', why: 'The folder is gone' },
+        }),
+        main: 'board-action-retry',
+        menu: ['board-action-in_progress', 'board-route-chat', 'board-action-cancel'],
+      },
+      {
+        name: 'running agent',
+        task: taskView({ id: 'a7', title: 'Running', status: 'in_progress', holder: 'flow-1' }),
+        main: 'board-action-in_review',
+        menu: ['board-action-stop', 'board-route-chat', 'board-action-cancel'],
+      },
+      {
+        name: 'todo with no team',
+        task: taskView({ id: 'a8', title: 'Todo', status: 'todo' }),
+        main: 'board-action-in_progress',
+        menu: ['board-route-chat', 'board-action-cancel'],
+      },
+      {
+        name: 'done',
+        task: taskView({ id: 'a9', title: 'Done', status: 'done' }),
+        main: null,
+        menu: ['board-route-chat'],
+      },
+    ];
+    for (const entry of cases) {
+      api.board.mockReturnValue(of(viewFor(entry.task)));
+      const fixture = mount();
+      fixture.componentInstance.selectedId.set(entry.task.id);
+      fixture.detectChanges();
+      const root = harnessRoot(fixture);
+      const main = root.querySelector('[data-testid^="board-action-"]');
+      expect(main?.getAttribute('data-testid') ?? null, entry.name).toBe(entry.main);
+      if (!entry.menu.length) continue;
+      openActionsMenu(root);
+      fixture.detectChanges();
+      const rows = Array.from(
+        root.querySelectorAll('[data-testid="board-actions-menu"] [role="menuitem"]'),
+        (row) => row.getAttribute('data-testid')
+      );
+      expect(rows, entry.name).toEqual(entry.menu);
+      fixture.destroy();
+    }
+  });
+
+  it('shows the criteria, the change and a failed check with its lines', async () => {
+    const task = taskView({
+      id: 'a1',
+      title: 'Evidence',
+      status: 'in_review',
+      kind: 'code',
+      acceptance: ['It builds', 'It tests'],
+      waiting: { on: 'person', who: 'person', why: 'Ready for approval' },
+    });
+    api.board.mockReturnValue(of(viewFor(task)));
+    const evidence: TaskEvidence = {
+      checks: [{ name: 'tests', result: 'fail', seconds: 3, tail: 'first line\nsecond line' }],
+      verdicts: [],
+      change: { stat: '1 file changed', files: ['a.ts'], patch: 'diff --git a/a.ts b/a.ts' },
+    };
+    api.taskEvidence.mockReturnValue(of(evidence));
+    const fixture = mount();
+    fixture.componentInstance.selectedId.set(task.id);
+    await flushBoard(fixture);
+    const root = harnessRoot(fixture);
+    const criteria = normalizeText(root.querySelector('[data-testid="board-drawer-acceptance"]')?.textContent);
+    expect(criteria).toContain('harness.board.drawer.acceptance');
+    expect(criteria).toContain('It builds');
+    expect(criteria).toContain('It tests');
+    const change = normalizeText(root.querySelector('[data-testid="board-drawer-change"]')?.textContent);
+    expect(change).toContain('diff --git a/a.ts b/a.ts');
+    const checks = normalizeText(root.querySelector('[data-testid="board-drawer-evidence"]')?.textContent);
+    expect(checks).toContain('tests: fail');
+    expect(checks).toContain('first line');
+  });
+
+  it('asks for changes with a text, and refuses an empty one', () => {
+    const task = taskView({
+      id: 'a1',
+      title: 'Changes',
+      status: 'in_review',
+      waiting: { on: 'person', who: 'person', why: 'Ready for approval' },
+    });
+    api.board.mockReturnValue(of(viewFor(task)));
+    api.requestTaskChanges.mockReturnValue(of(taskView({ id: 'a1', title: 'Changes', status: 'in_progress' })));
+    const fixture = mount();
+    fixture.componentInstance.selectedId.set(task.id);
+    fixture.detectChanges();
+    const root = harnessRoot(fixture);
+    openActionsMenu(root);
+    fixture.detectChanges();
+    menuRow(root, 'board-action-changes')!.click();
+    fixture.detectChanges();
+    expect(root.querySelector('[data-testid="board-changes"]')).not.toBeNull();
+    const send = () => root.querySelector('[data-testid="board-changes-send"] button') as HTMLButtonElement | null;
+    expect(send()?.disabled).toBe(true);
+    fixture.componentInstance.sendChanges();
+    expect(api.requestTaskChanges).not.toHaveBeenCalled();
+    fixture.componentInstance['changesText'].set('Add the test');
+    fixture.detectChanges();
+    expect(send()?.disabled).toBe(false);
+    send()!.click();
+    fixture.detectChanges();
+    expect(api.requestTaskChanges).toHaveBeenCalledWith('a1', 'Add the test');
+    expect(fixture.componentInstance.changesOpen()).toBe(false);
+  });
+
+  it('the actions are at the right', () => {
+    const task = taskView({
+      id: 'a1',
+      title: 'Actions',
+      status: 'in_review',
+      sessionId: 'session-1',
+      waiting: { on: 'person', who: 'person', why: 'Ready for approval' },
+    });
+    api.board.mockReturnValue(of(viewFor(task)));
+    const fixture = mount();
+    fixture.componentInstance.selectedId.set(task.id);
+    fixture.detectChanges();
+    const root = harnessRoot(fixture);
+    const main = root.querySelector('[data-testid="board-action-approve"]') as HTMLElement;
+    const row = main.closest(`.${'justify-end'}`) as HTMLElement | null;
+    expect(row).not.toBeNull();
+    const ids = Array.from(row!.querySelectorAll('[data-testid]'), (element) =>
+      element.getAttribute('data-testid')
+    );
+    expect(ids.indexOf('board-actions-more')).toBeLessThan(ids.indexOf('board-open-session'));
+    expect(ids.indexOf('board-open-session')).toBeLessThan(ids.indexOf('board-action-approve'));
+    expect(row!.lastElementChild?.getAttribute('data-testid')).toBe('board-action-approve');
+  });
+
+  it('a finished task shows what changed', async () => {
+    const done = taskView({ id: 'a1', title: 'Done', status: 'done', hasSummary: true });
+    api.board.mockReturnValue(of(viewFor(done)));
+    api.taskEvidence.mockReturnValue(
+      of({
+        checks: [],
+        verdicts: [],
+        finished: {
+          at: 1700000000000,
+          into: 'main',
+          base: 'c0',
+          commits: 2,
+          files: [{ path: 'a.ts', added: 3, removed: 1 }],
+          checks: [],
+          rounds: 1,
+        },
+      })
+    );
+    const fixture = mount();
+    fixture.componentInstance.selectedId.set(done.id);
+    await flushBoard(fixture);
+    const root = harnessRoot(fixture);
+    expect(normalizeText(root.querySelector('[data-testid="board-summary"]')?.textContent)).toContain(
+      'harness.board.drawer.summary'
+    );
+    expect(normalizeText(root.querySelector('[data-testid="board-summary-files"]')?.textContent)).toContain('a.ts');
+    expect(root.querySelector('[data-testid="board-message"]')).toBeNull();
+    fixture.destroy();
+
+    const old = taskView({ id: 'a2', title: 'Old', status: 'done' });
+    api.board.mockReturnValue(of(viewFor(old)));
+    api.taskEvidence.mockReturnValue(of({ checks: [], verdicts: [] }));
+    const second = mount();
+    second.componentInstance.selectedId.set(old.id);
+    await flushBoard(second);
+    const secondRoot = harnessRoot(second);
+    expect(normalizeText(secondRoot.querySelector('[data-testid="board-summary-none"]')?.textContent)).toContain(
+      'harness.board.drawer.summaryNone'
+    );
+  });
+
+  it('stops an agent and says what waits', () => {
+    const running = taskView({ id: 'a1', title: 'Running', status: 'in_progress', holder: 'flow-1' });
+    api.board.mockReturnValue(of(viewFor(running)));
+    api.stopTask.mockReturnValue(of(taskView({ id: 'a1', title: 'Running', status: 'blocked' })));
+    const first = mount();
+    first.componentInstance.selectedId.set(running.id);
+    first.detectChanges();
+    const firstRoot = harnessRoot(first);
+    openActionsMenu(firstRoot);
+    first.detectChanges();
+    menuRow(firstRoot, 'board-action-stop')!.click();
+    first.detectChanges();
+    expect(api.stopTask).toHaveBeenCalledWith('a1');
+    first.destroy();
+
+    const stopped = taskView({
+      id: 'a2',
+      title: 'Stopped',
+      status: 'blocked',
+      stoppedBy: 'person',
+      held: 2,
+      agentProfileId: 'agent-1',
+      waiting: { on: 'person', who: 'person', why: 'Stopped by the person' },
+    });
+    api.board.mockReturnValue(of(viewFor(stopped)));
+    const second = mount();
+    second.componentInstance.selectedId.set(stopped.id);
+    second.detectChanges();
+    const secondRoot = harnessRoot(second);
+    expect(normalizeText(secondRoot.querySelector('[data-testid="board-card-reason"]')?.textContent)).toContain(
+      'harness.board.reason.held'
+    );
+    expect(normalizeText(secondRoot.querySelector('[data-testid="board-card-reason"]')?.textContent)).toContain('n=2');
+    expect(normalizeText(secondRoot.querySelector('[data-testid="board-message"]')?.textContent)).toContain(
+      'harness.board.drawer.messageHeld'
+    );
+  });
+
+  it('opens the conversation of a review', async () => {
+    const removeSlots = registerPanelSlots(BOARD_SLOTS);
+    const removePanels = registerPluginPanels(
+      [TestTaskConversationPanel],
+      TestBed.inject(EnvironmentInjector)
+    );
+    try {
+      const task = taskView({
+        id: 'a1',
+        title: 'Reviewed',
+        status: 'in_review',
+        sessionId: 'run-1',
+        runId: 'run-1',
+        waiting: { on: 'person', who: 'person', why: 'Ready for approval' },
+      });
+      api.board.mockReturnValue(of(viewFor(task)));
+      const rows: TaskMessageView[] = [
+        {
+          id: 'v1',
+          taskId: 'a1',
+          kind: 'verdict',
+          author: 'reviewer-1',
+          text: 'VERDICT: APPROVE',
+          facts: { verdict: 'approve', round: 1, sessionId: 'review-session-9' },
+          createdAt: 1700000000000,
+        },
+      ];
+      api.taskThread.mockReturnValue(of({ rows, more: false }));
+      const fixture = mount();
+      fixture.componentInstance.selectedId.set(task.id);
+      await flushBoard(fixture);
+      const root = harnessRoot(fixture);
+      (root.querySelector('[data-testid="board-open-session"]') as HTMLElement).click();
+      fixture.detectChanges();
+      await vi.waitFor(async () => {
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(
+          normalizeText(root.querySelector('[data-testid="test-conversation-session"]')?.textContent)
+        ).toBe('run-1');
+      });
+      fixture.componentInstance.closeConversation();
+      fixture.detectChanges();
+      (root.querySelector('[data-testid="board-thread-review-v1"]') as HTMLElement).click();
+      fixture.detectChanges();
+      await vi.waitFor(async () => {
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(
+          normalizeText(root.querySelector('[data-testid="test-conversation-session"]')?.textContent)
+        ).toBe('review-session-9');
+      });
+    } finally {
+      removePanels();
+      removeSlots();
+    }
+  });
+
+  it('the drawer has the parts of its map in order', async () => {
+    const order = (root: HTMLElement, names: string[]): string[] => {
+      const drawer = root.querySelector('[data-testid="board-drawer"]') as HTMLElement;
+      const all = Array.from(drawer.querySelectorAll('[data-testid]'), (element) =>
+        element.getAttribute('data-testid') ?? ''
+      );
+      return names.filter((name) => all.includes(name)).sort((left, right) => all.indexOf(left) - all.indexOf(right));
+    };
+    const names = [
+      'board-drawer-title',
+      'board-drawer-meta',
+      'board-drawer-waiting',
+      'board-drawer-description',
+      'board-drawer-acceptance',
+      'board-drawer-assignee',
+      'board-drawer-graph',
+      'board-drawer-change',
+      'board-drawer-evidence',
+      'board-drawer-activity',
+      'board-drawer-cost',
+      'board-message',
+      'board-actions-more',
+      'board-open-session',
+      'board-action-in_review',
+      'board-action-approve',
+    ];
+    const running = taskView({
+      id: 'p1',
+      title: 'Parent',
+      status: 'in_progress',
+      kind: 'code',
+      holder: 'flow-1',
+      description: 'Do it',
+      acceptance: ['Done when it builds'],
+      agentProfileId: 'agent-1',
+      sessionId: 'session-run',
+    });
+    const child = taskView({ id: 'c1', title: 'Child', status: 'todo', parentId: 'p1' });
+    api.board.mockReturnValue(of(boardView([boardColumn('in_progress', ['in_progress'], [running, child])])));
+    const first = mount();
+    first.componentInstance.selectedId.set('p1');
+    await flushBoard(first);
+    const firstOrder = order(harnessRoot(first), names);
+    expect(firstOrder).toContain('board-drawer-title');
+    expect(firstOrder.indexOf('board-drawer-title')).toBeLessThan(firstOrder.indexOf('board-drawer-meta'));
+    expect(firstOrder.indexOf('board-drawer-meta')).toBeLessThan(firstOrder.indexOf('board-drawer-description'));
+    expect(firstOrder.indexOf('board-drawer-description')).toBeLessThan(firstOrder.indexOf('board-drawer-acceptance'));
+    expect(firstOrder.indexOf('board-drawer-acceptance')).toBeLessThan(firstOrder.indexOf('board-drawer-assignee'));
+    expect(firstOrder.indexOf('board-drawer-assignee')).toBeLessThan(firstOrder.indexOf('board-drawer-graph'));
+    expect(firstOrder.indexOf('board-drawer-graph')).toBeLessThan(firstOrder.indexOf('board-drawer-change'));
+    expect(firstOrder.indexOf('board-drawer-change')).toBeLessThan(firstOrder.indexOf('board-drawer-evidence'));
+    expect(firstOrder.indexOf('board-drawer-evidence')).toBeLessThan(firstOrder.indexOf('board-drawer-activity'));
+    expect(firstOrder.indexOf('board-drawer-activity')).toBeLessThan(firstOrder.indexOf('board-drawer-cost'));
+    expect(firstOrder.indexOf('board-drawer-cost')).toBeLessThan(firstOrder.indexOf('board-message'));
+    expect(firstOrder.indexOf('board-message')).toBeLessThan(firstOrder.indexOf('board-actions-more'));
+    expect(firstOrder.indexOf('board-open-session')).toBeLessThan(firstOrder.indexOf('board-action-in_review'));
+    first.destroy();
+
+    const review = taskView({
+      id: 'p2',
+      title: 'Review',
+      status: 'in_review',
+      description: 'Do it',
+      waiting: { on: 'person', who: 'person', why: 'Ready for approval' },
+    });
+    api.board.mockReturnValue(of(viewFor(review)));
+    const second = mount();
+    second.componentInstance.selectedId.set('p2');
+    await flushBoard(second);
+    const reviewOrder = order(harnessRoot(second), names);
+    expect(reviewOrder.indexOf('board-drawer-meta')).toBeLessThan(reviewOrder.indexOf('board-drawer-waiting'));
+    expect(reviewOrder.indexOf('board-drawer-waiting')).toBeLessThan(reviewOrder.indexOf('board-drawer-description'));
+    expect(reviewOrder.indexOf('board-drawer-cost')).toBeLessThan(reviewOrder.indexOf('board-actions-more'));
+    expect(reviewOrder.indexOf('board-actions-more')).toBeLessThan(reviewOrder.indexOf('board-action-approve'));
+    second.destroy();
+
+    const done = taskView({ id: 'p3', title: 'Done', status: 'done', hasSummary: true });
+    api.board.mockReturnValue(of(viewFor(done)));
+    const third = mount();
+    third.componentInstance.selectedId.set('p3');
+    await flushBoard(third);
+    const doneOrder = order(harnessRoot(third), names);
+    expect(doneOrder).not.toContain('board-message');
+    expect(doneOrder.indexOf('board-drawer-change')).toBeLessThan(doneOrder.indexOf('board-drawer-cost'));
+  });
+
+  it('an answer for a task that was closed is thrown away', async () => {
+    const first = taskView({ id: 'a1', title: 'First', status: 'todo' });
+    const second = taskView({ id: 'a2', title: 'Second', status: 'todo' });
+    api.board.mockReturnValue(of(boardView([boardColumn('todo', ['todo'], [first, second])])));
+    const late = new Subject<{ rows: TaskMessageView[]; more: boolean }>();
+    api.taskThread.mockImplementation((id: string) =>
+      id === 'a1'
+        ? late.asObservable()
+        : of({
+            rows: [
+              {
+                id: 'b1',
+                taskId: 'a2',
+                kind: 'message' as const,
+                author: 'person',
+                text: 'Row of the second',
+                createdAt: 1700000000000,
+              },
+            ],
+            more: false,
+          })
+    );
+    api.taskEvidence.mockReturnValue(of({ checks: [], verdicts: [] }));
+    const fixture = mount();
+    fixture.componentInstance.selectedId.set('a1');
+    fixture.detectChanges();
+    await Promise.resolve();
+    fixture.componentInstance.selectedId.set('a2');
+    await flushBoard(fixture);
+    late.next({
+      rows: [
+        {
+          id: 'x1',
+          taskId: 'a1',
+          kind: 'message',
+          author: 'person',
+          text: 'Row of the first',
+          createdAt: 1700000000000,
+        },
+      ],
+      more: false,
+    });
+    late.complete();
+    await flushBoard(fixture);
+    const text = normalizeText(harnessRoot(fixture).querySelector('[data-testid="board-drawer-activity"]')?.textContent);
+    expect(text).toContain('Row of the second');
+    expect(text).not.toContain('Row of the first');
   });
 });

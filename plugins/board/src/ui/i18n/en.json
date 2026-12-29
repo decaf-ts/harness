@@ -65,7 +65,16 @@
       "action": {
         "approve": "Approve",
         "retry": "Try again",
-        "cancel": "Cancel task"
+        "cancel": "Cancel task",
+        "send": "Send",
+        "changes": "Ask for changes",
+        "conversation": "Open conversation",
+        "more": "More actions",
+        "stop": "Stop the agent",
+        "review": "Review again",
+        "toReview": "Send to review",
+        "start": "Start",
+        "run": "Run"
       },
       "cancel": {
         "question": "Cancel this task? Its agent stops, and the open tasks below it are cancelled too."
@@ -78,6 +87,43 @@
         "setup": "Before the work ({n} min at most)",
         "check": "{name} ({n} min at most)",
         "failed": "The checks could not be read: {reason}"
+      },
+      "drawer": {
+        "acceptance": "How to know that it is done",
+        "change": "What changed",
+        "noChange": "No file changed.",
+        "changeTooLarge": "The change is too large to show here. Files:",
+        "evidence": "Checks and reviews",
+        "thread": "Activity",
+        "message": "Message to the agent",
+        "messageHelp": "The agent reads it when its turn ends.",
+        "under": "under {name}",
+        "earlier": "Show earlier",
+        "openReview": "See this review",
+        "messageHeld": "The agent is stopped. When you send, it goes on: it reads this first, and then the {n} messages that waited.",
+        "summary": "{files} files, {commits} commits, +{added} -{removed}",
+        "summaryMore": "Only the first {n} files are listed.",
+        "summaryNone": "This task ended before the summaries existed."
+      },
+      "changes": {
+        "title": "What has to change?"
+      },
+      "author": {
+        "person": "You",
+        "program": "Program"
+      },
+      "reason": {
+        "held": "Stopped by you. {n} messages wait until you write.",
+        "stoppedPerson": "Stopped by you. It goes on when you write.",
+        "stoppedAgent": "Stopped by the lead.",
+        "why": "{why}",
+        "approvedRound": "Approved in round {n}.",
+        "done": "Done and merged."
+      },
+      "verdict": {
+        "approve": "Approved",
+        "changes": "Changes requested",
+        "failed": "Failed"
       }
     }
   }
