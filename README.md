@@ -122,11 +122,14 @@ To install the dependencies only, use `npm ci` or `npm install`, or `npm run do-
 The desktop app for Linux opens Decaf Harness in its own window, with no repository, Node or terminal installed on the computer. One `.deb` installs the program and a small opening window; the first start downloads the pinned Node (`desktop/runtime.json`), checks its SHA-256, copies the packed server and installs its packages from the lock.
 
 ```bash
+npm run desktop:release    # runs build, build:plugins, build:client, desktop:pack and desktop:deb in order; prints the .deb path
 npm run desktop:pack       # compiled server, plugins, built page and pinned Bubblewrap -> desktop/pack
 node desktop/scripts/check-clean-start.mjs   # proves the packed server starts alone, repository and home hidden
 npm run desktop:deb        # builds decaf-harness_<version>_amd64.deb
 sudo apt install ./decaf-harness_<version>_amd64.deb
 ```
+
+`desktop:release` (`bin/desktop-release.mjs`) calls the steps above one by one and stops at the first failure, naming the step. It installs nothing: a missing command (`cargo`, `dpkg-deb`, `tar`) or missing `node_modules` is reported before the first step runs.
 
 A successful `desktop:deb` ends with the light clean of `desktop/` (`desktop/pack`, the staging, extraction and smoke folders and `desktop/splash/dist` go; the installer and the download cache stay). A failed build leaves everything to look at. `npm run clean` removes those plus the heavy outputs (the Rust `target/`, `desktop/.cache`, Angular caches), moving finished installers found under `target/*/bundle` into `desktop/` before removing `target/`; `npm run clean -- --dry-run` only lists them with sizes.
 
