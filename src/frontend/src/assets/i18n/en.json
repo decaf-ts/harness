@@ -2561,8 +2561,7 @@
       "disabled": "Disabled"
     },
     "menu": {
-      "general": "General",
-      "shortcuts": "Keyboard shortcuts"
+      "general": "General"
     },
     "workspace": {
       "defaultEditor": {
@@ -3006,60 +3005,6 @@
   "desktop": {
     "isolation": {
       "refused": "Commands are refused in the confined modes: the isolation program cannot create its namespace. Load the AppArmor rule (sudo apparmor_parser -r /etc/apparmor.d/decaf-harness-bwrap), or reinstall decaf-harness to create it, then restart the app."
-    }
-  },
-  "shortcuts": {
-    "search": "Search by name, or press the keys",
-    "change": "Change",
-    "recording": "Press the keys…",
-    "cancel": "Esc cancels",
-    "restore": "Restore",
-    "restoreAll": "Restore all",
-    "fixed": "Fixed",
-    "browserOnly": "Changes are kept in this browser only.",
-    "conflict": "Already used by {name}",
-    "empty": "No shortcut matches the search.",
-    "groups": {
-      "general": "General",
-      "workspace": "Workspace",
-      "files": "Files",
-      "chat": "Conversation",
-      "terminal": "Terminal",
-      "voice": "Voice"
-    },
-    "actions": {
-      "filesOpen": "Open Files",
-      "workspaceSearch": "Search conversations",
-      "workspaceNewConversation": "New conversation",
-      "workspaceClosePane": "Close the split pane",
-      "voiceDictate": "Start or stop dictation",
-      "chatStop": "Stop the turn",
-      "chatSend": "Send message",
-      "chatNewline": "New line",
-      "chatAlternateSend": "Send the other way while busy",
-      "menuOpen": "Open the conversation menu",
-      "menuNewWindow": "New window",
-      "menuPin": "Pin conversation",
-      "menuUnread": "Mark as unread",
-      "menuRename": "Rename conversation",
-      "menuFork": "Fork conversation",
-      "menuExport": "Export conversation",
-      "menuArchive": "Archive conversation",
-      "menuDelete": "Delete conversation",
-      "expandPanel": "Expand the side panel"
-    },
-    "invalid": "That key cannot be used here.",
-    "issues": {
-      "reserved": "That key is reserved by the browser or the system.",
-      "unsupportedBrowser": "The browser does not allow that key.",
-      "modifierRequired": "Press a modifier key with the key.",
-      "unsupportedKey": "That key cannot be used here."
-    },
-    "errors": {
-      "stale": "The shortcuts changed in another window. Try again.",
-      "writeFailed": "The shortcuts could not be saved.",
-      "unreadable": "The saved shortcuts could not be read.",
-      "notReady": "The shortcuts are not ready yet. Try again."
     }
   }
 }

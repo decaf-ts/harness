@@ -14,7 +14,7 @@ import {
   type HarnessShortcutRow,
   type HarnessShortcuts,
 } from "../../common";
-import en from "../../../../../../src/frontend/src/assets/i18n/en.json";
+import en from "../../i18n/en.json";
 import { DcfHarnessShortcutsComponent } from "./shortcuts.component";
 import { ShortcutsHeadingHandler } from "../../handlers/shortcuts-heading.handler";
 

@@ -207,7 +207,7 @@ describe.each(["en", "pt"])("our texts: %s", (language) => {
   });
 });
 
-/** The core is on every screen: its texts are in the catalogue of the application, which no switch of a plugin takes away. */
+/** The core is on every screen: its texts are registered by the always-on core plugin under those of the application. */
 const CORE = "plugins/core/src/ui";
 const coreKeys = [
   ...new Set(
@@ -220,13 +220,13 @@ const coreKeys = [
 ].sort();
 
 describe.each(["en", "pt"])("texts of the settings parts of the core: %s", (language) => {
-  const application = JSON.parse(readFileSync(`src/frontend/src/assets/i18n/${language}.json`, "utf8"));
+  const texts = catalogue(language);
 
   it("finds the keys, the ones of the row of the plugin and of a failure among them", () => {
     expect(coreKeys).toEqual(expect.arrayContaining(["settings.active.label", "settings.failure.save", "settings.retry"]));
   });
 
-  it.each(coreKeys)("has %s in the application", (key) => {
-    expect(isText(key.split(".").reduce((node, part) => node?.[part], application))).toBe(true);
+  it.each(coreKeys)("has %s in the catalogue the screen reads", (key) => {
+    expect(isText(texts.get(key))).toBe(true);
   });
 });

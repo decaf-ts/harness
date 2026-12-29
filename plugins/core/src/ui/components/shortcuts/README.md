@@ -23,4 +23,7 @@ through `HARNESS_SHORTCUTS` (`@decaf-ts/harness-core/ui/common`), the one regist
 Test ids: `shortcuts-list`, `shortcuts-search`, `shortcuts-group-<index>`, `shortcuts-row`, `shortcuts-keys`,
 `shortcuts-change`, `shortcuts-restore`, `shortcuts-fixed`, `shortcuts-recording`, `shortcuts-row-error`,
 `shortcuts-page-error`, `shortcuts-browser-only`, `shortcuts-empty`.
-Spec: `shortcuts.component.spec.ts`.
+Spec: `shortcuts.component.spec.ts`, `layout/ShortcutsLayoutModel.spec.ts`.
+
+Texts: `plugins/core/src/ui/i18n/en.json` and `pt.json` (`shortcuts.*` and `settings.menu.shortcuts`), registered by the
+core plugin (`CorePlugin.texts`).

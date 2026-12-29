@@ -6,7 +6,6 @@ import { signal } from "@angular/core";
 import { TestBed, type ComponentFixture } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
 import { DcfRendererComponent, I18nParser } from "@decaf-ts/for-angular";
-import { en } from "@harness/testing/catalogs";
 import { TranslateService, provideTranslateParser, provideTranslateService } from "@ngx-translate/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -16,6 +15,7 @@ import {
   type HarnessShortcuts,
 } from "../common";
 import { harnessSettingsListActionClass } from "../helpers/section-parts";
+import en from "../i18n/en.json";
 import { ShortcutsLayoutModel } from "./ShortcutsLayoutModel";
 
 let fixture: ComponentFixture<DcfRendererComponent>;
