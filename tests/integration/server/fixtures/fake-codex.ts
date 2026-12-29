@@ -9,6 +9,18 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 
+/** One step of a scripted turn of the fake program. */
+export type FakeCodexStep =
+  | { notify: [string, Record<string, unknown>] }
+  | {
+      request: { id: number | string; method: string; params: Record<string, unknown> };
+      wait?: boolean;
+    }
+  | { complete: "completed" | "failed" | "interrupted"; error?: { message: string } }
+  | { exit: number }
+  | { hang: true }
+  | { sleep: number };
+
 /** What the fake program answers. */
 export interface FakeCodexState {
   version?: string;
@@ -28,6 +40,20 @@ export interface FakeCodexState {
   modelError?: { code: number; message: string };
   /** JSON-RPC error of `account/rateLimits/read`. */
   usageError?: { code: number; message: string };
+  /** JSON-RPC error of `thread/start`. */
+  threadStartError?: { code: number; message: string };
+  /** JSON-RPC error of `thread/resume`; a text for an error of `no rollout`. */
+  resumeError?: string | { code: number; message: string };
+  /** JSON-RPC error of `turn/start`. */
+  turnStartError?: { code: number; message: string };
+  /** Steps of every turn that has no script of its own. */
+  turnScript?: FakeCodexStep[];
+  /** Steps of each turn, in order, across processes of the program. */
+  turns?: FakeCodexStep[][];
+  /** `turn/interrupt` is ignored and the turn is never over by itself. */
+  ignoreInterrupt?: boolean;
+  /** Starts a child process that survives the program unless its group is ended. */
+  spawnChild?: boolean;
   /** Never answers and never ends by itself. */
   stall?: boolean;
   /** Starts a child and never answers nor ends by itself. */
@@ -139,6 +165,8 @@ export function installFakeCodex(folder: string, first: FakeCodexState = {}): Fa
     forget: () => {
       rmSync(log, { force: true });
       rmSync(input, { force: true });
+      rmSync(join(folder, "fake-thread-counter"), { force: true });
+      rmSync(join(folder, "fake-turn-counter"), { force: true });
     },
   };
   fake.set(first);

@@ -390,10 +390,22 @@ describe("the Codex program, its login, its models and its quota", () => {
     const status = await service.status("codex");
     const view = await service.update("codex", { on: true });
     const quota = await service.quota.read("codex", { refresh: true });
+    const cwd = join(bench!.root, "workspace");
+    mkdirSync(cwd, { recursive: true });
+    const turn = new CodexDriver().turn({
+      config: await service.config("codex"),
+      cwd,
+      prompt: "hello",
+      conversation: "s-1",
+    });
+    const chunks = [];
+    for await (const chunk of turn) chunks.push(chunk);
+    expect(chunks.length).toBeGreaterThan(0);
     const everything = JSON.stringify([
       status,
       view,
       quota,
+      chunks,
       bench!.log,
       fake.calls(),
       fake.received(),
