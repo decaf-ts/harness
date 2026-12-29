@@ -648,7 +648,7 @@ describe('HarnessWorkspaceSessionsList', () => {
       expect(clicks).toEqual([{ workspaceId: 'ws-1' }]);
     });
 
-    it('places the Orchestrations section between the pinned and the ordinary ones', () => {
+    it('the section is between the pinned and the ordinary ones', () => {
       api.sessions.mockReturnValue(
         of([
           ...SESSIONS,
