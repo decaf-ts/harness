@@ -53,6 +53,11 @@ describe("voice settings service", () => {
       noiseSuppression: false,
       autoGainControl: true,
       normalize: true,
+      desktopDisplay: "floating",
+      desktopOpacity: 0.9,
+      desktopAlwaysOnTop: true,
+      desktopX: null,
+      desktopY: null,
     });
     const saved = await service.update({
       enabled: true,

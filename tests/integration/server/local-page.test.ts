@@ -7,7 +7,7 @@
  */
 import "reflect-metadata";
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { request as httpRequest } from "node:http";
 import { createServer as createTcpServer, connect } from "node:net";
 import { tmpdir } from "node:os";
@@ -460,6 +460,65 @@ describe("local page", () => {
     } finally {
       await a.stop();
       await b.stop();
+    }
+  });
+
+  it("the desktop pages do nothing outside the app", async () => {
+    const server = await startLocal();
+    try {
+      // The main page carries no orb page and the desktop panel route is a
+      // route of the page, not a second document.
+      const panelRoute = await call(server.port, "/desktop/panel");
+      expect(panelRoute.status).toBe(200);
+      expect(panelRoute.text).toContain("globalThis.HARNESS_DESKTOP = true");
+      expect(panelRoute.text).not.toContain("orb.html");
+
+      // The orb page opened without the Tauri bridge opens no microphone and
+      // calls no command when clicked or pressed.
+      const orbPage = await call(server.port, "/desktop/orb.html");
+      expect(orbPage.status).toBe(200);
+      expect(String(orbPage.headers["content-type"] ?? "")).toContain("text/html");
+      const { JSDOM } = await import("jsdom");
+      let asked = 0;
+      const dom = new JSDOM(orbPage.text, {
+        runScripts: "dangerously",
+        beforeParse(window: { navigator: Navigator }) {
+          Object.defineProperty(window.navigator, "mediaDevices", {
+            configurable: true,
+            value: {
+              getUserMedia: async () => {
+                asked += 1;
+                throw new Error("no microphone");
+              },
+              enumerateDevices: async () => [],
+            },
+          });
+        },
+      });
+      try {
+        await new Promise((done) => setTimeout(done, 40));
+        const orb = dom.window.document.querySelector('[data-testid="orb"]') as HTMLElement | null;
+        expect(orb).not.toBeNull();
+        orb!.dispatchEvent(new dom.window.MouseEvent("mousedown", { bubbles: true, button: 0 }));
+        dom.window.dispatchEvent(new dom.window.MouseEvent("mouseup", { bubbles: true, button: 0 }));
+        await new Promise((done) => setTimeout(done, 30));
+        expect(asked).toBe(0);
+        expect(orb!.getAttribute("data-phase")).toBe("idle");
+      } finally {
+        dom.window.close();
+      }
+
+      // The main application bundle holds no call to the orb-only commands.
+      const root = resolve(__dirname, "../../../build/client/browser");
+      const bundle = readdirSync(root, { recursive: true, encoding: "utf8" })
+        .filter((file) => file.endsWith(".js"))
+        .map((file) => readFileSync(join(root, file), "utf8"))
+        .join("\n");
+      for (const command of ["orb_drag_start", "orb_drag_end", "orb_resize", "orb_phase", "dictation_deliver"]) {
+        expect(bundle).not.toContain(command);
+      }
+    } finally {
+      await server.stop();
     }
   });
 });

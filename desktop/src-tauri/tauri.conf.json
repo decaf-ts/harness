@@ -14,7 +14,9 @@
       "csp": null,
       "capabilities": [
         "splash",
-        "main"
+        "main",
+        "orb",
+        "panel"
       ]
     }
   },

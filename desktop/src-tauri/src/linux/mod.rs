@@ -9,4 +9,5 @@ pub mod environment;
 pub mod file;
 pub mod folders;
 pub mod process;
+pub mod session;
 pub mod space;

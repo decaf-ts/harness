@@ -9,7 +9,7 @@
  * Bubblewrap, the pinned `bwrap` and the rule file, and install scripts that do
  * nothing but the rule.
  *
- * Prints `ok - package` and exits 0, or `not ok - package: <reason>` and exits 1.
+ * Prints `ok - no new system package` and exits 0, or `not ok - no new system package: <reason>` and exits 1.
  * Usage: `node desktop/scripts/check-deb.mjs` (after `npm run desktop:deb`).
  */
 import { spawnSync } from "node:child_process";
@@ -230,6 +230,10 @@ function main() {
     const packInfo = JSON.parse(readFileSync(pack, "utf8"));
     if (typeof packInfo.id !== "string" || packInfo.id.length !== 64) fail("pack.json has no content id");
     if (packInfo.version !== version) fail(`pack.json version is ${packInfo.version}`);
+    const orbPage = join(data, "usr/lib/decaf-harness/pack/client/desktop/orb.html");
+    if (!existsSync(orbPage) || statSync(orbPage).size === 0) {
+      fail("the pack does not carry desktop/orb.html");
+    }
 
     // Licence and sources of Bubblewrap.
     const habitLicense = join(data, "usr/share/doc/decaf-harness/copyright");
@@ -256,7 +260,7 @@ function main() {
       fail("missing THIRD_PARTY_NOTICES.md");
     }
     const noticesText = readFileSync(notices, "utf8");
-    for (const crate of ["tauri", "reqwest", "zbus", "webkit2gtk"]) {
+    for (const crate of ["tauri", "reqwest", "zbus", "webkit2gtk", "global-hotkey", "arboard", "enigo", "x11rb"]) {
       if (!new RegExp(`^- ${crate} \\d`, "m").test(noticesText)) {
         fail(`THIRD_PARTY_NOTICES.md has no entry for ${crate}`);
       }
@@ -316,7 +320,7 @@ function main() {
   } finally {
     run("npx", ["--no-install", "rimraf", tmp], { stdio: "ignore" });
   }
-  process.stdout.write("ok - package\n");
+  process.stdout.write("ok - no new system package\n");
 }
 
 try {
@@ -324,6 +328,6 @@ try {
   process.exit(0);
 } catch (error) {
   const reason = error instanceof CheckError ? error.message : (error?.stack ?? String(error));
-  process.stdout.write(`not ok - package: ${reason}\n`);
+  process.stdout.write(`not ok - no new system package: ${reason}\n`);
   process.exit(1);
 }

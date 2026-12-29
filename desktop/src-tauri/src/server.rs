@@ -1,8 +1,8 @@
 //! Life of the harness server (door 3, criteria 22, 24, 44, C48).
 //!
 //! Standard output carries one JSON object per line: `ready` with the port the
-//! server bound and `settings` with the two desktop choices. Everything else is
-//! log (standard error). The server starts with `start.mjs`, its standard input
+//! server bound, `settings` with the two desktop choices and `voice` with the
+//! voice settings and plugin state. Everything else is log (standard error). The server starts with `start.mjs`, its standard input
 //! stays open, and the end of that input means close.
 //!
 //! The server is never sent a death signal: when the shell ends, however it
@@ -16,6 +16,7 @@
 //! ends by itself reports `Ended`.
 
 use crate::linux::process::inherit_fds;
+use crate::orb::{DisplayMode, VoiceConfig};
 use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader};
@@ -28,7 +29,7 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 /// A line the shell reads on standard output (door 3).
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(tag = "event", rename_all = "lowercase")]
 pub enum ShellLine {
     /// Server bound `port`.
@@ -45,6 +46,27 @@ pub enum ShellLine {
         #[serde(rename = "startWithComputer")]
         start_with_computer: bool,
     },
+    /// The voice settings and whether the plugin is on (door 2).
+    Voice {
+        /// Whether the voice plugin is on.
+        enabled: bool,
+        /// Key that starts and ends a dictation.
+        shortcut: String,
+        /// `toggle` or `hold`.
+        #[serde(rename = "shortcutMode")]
+        shortcut_mode: String,
+        /// Display of the orb.
+        display: DisplayMode,
+        /// Opacity of the orb, 0.2 to 1.
+        opacity: f64,
+        /// Whether the orb stays above other windows.
+        #[serde(rename = "alwaysOnTop")]
+        always_on_top: bool,
+        /// Stored horizontal place; `null` is no place.
+        x: Option<f64>,
+        /// Stored vertical place; `null` is no place.
+        y: Option<f64>,
+    },
 }
 
 /// Parses one line of standard output; `None` when it is not a shell line.
@@ -53,7 +75,7 @@ pub fn parse_line(line: &str) -> Option<ShellLine> {
 }
 
 /// What the shell hears from the server process.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum ServerEvent {
     /// The server is up on this port.
     Ready(u16),
@@ -64,6 +86,8 @@ pub enum ServerEvent {
         /// Start with the computer.
         start_with_computer: bool,
     },
+    /// The voice settings and plugin state.
+    Voice(VoiceConfig),
     /// One line of standard error.
     Stderr(String),
     /// A line of standard output that is not a shell line.
@@ -228,6 +252,25 @@ pub fn start(spec: &ServerSpec, sink: EventSink) -> std::io::Result<ServerHandle
                                     close_to_tray,
                                     start_with_computer,
                                 }),
+                                Some(ShellLine::Voice {
+                                    enabled,
+                                    shortcut,
+                                    shortcut_mode,
+                                    display,
+                                    opacity,
+                                    always_on_top,
+                                    x,
+                                    y,
+                                }) => sink(ServerEvent::Voice(VoiceConfig {
+                                    enabled,
+                                    shortcut,
+                                    shortcut_mode,
+                                    display,
+                                    opacity,
+                                    always_on_top,
+                                    x,
+                                    y,
+                                })),
                                 None => {
                                     if !line.trim().is_empty() {
                                         sink(ServerEvent::Stdout(line));
@@ -509,6 +552,48 @@ mod tests {
         let end = collect(&rx, 1, Duration::from_secs(3));
         assert_eq!(end, vec![ServerEvent::Ended { code: Some(0) }]);
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn reads_the_voice_line() {
+        let line = r#"{"event":"voice","enabled":true,"shortcut":"F8","shortcutMode":"toggle","display":"floating","opacity":0.9,"alwaysOnTop":true,"x":null,"y":null}"#;
+        assert_eq!(
+            parse_line(line),
+            Some(ShellLine::Voice {
+                enabled: true,
+                shortcut: "F8".to_string(),
+                shortcut_mode: "toggle".to_string(),
+                display: DisplayMode::Floating,
+                opacity: 0.9,
+                always_on_top: true,
+                x: None,
+                y: None,
+            })
+        );
+        let moved = r#"{"event":"voice","enabled":false,"shortcut":"F9","shortcutMode":"hold","display":"docked","opacity":0.5,"alwaysOnTop":false,"x":120,"y":80}"#;
+        assert_eq!(
+            parse_line(moved),
+            Some(ShellLine::Voice {
+                enabled: false,
+                shortcut: "F9".to_string(),
+                shortcut_mode: "hold".to_string(),
+                display: DisplayMode::Docked,
+                opacity: 0.5,
+                always_on_top: false,
+                x: Some(120.0),
+                y: Some(80.0),
+            })
+        );
+        // A wrong type is ignored instead of replacing good values with defaults.
+        assert_eq!(
+            parse_line(r#"{"event":"voice","enabled":true,"shortcut":"F8","shortcutMode":"toggle","display":"floating","opacity":"half","alwaysOnTop":true,"x":null,"y":null}"#),
+            None
+        );
+        assert_eq!(
+            parse_line(r#"{"event":"voice","enabled":true,"shortcut":"F8","shortcutMode":"toggle","display":"sideways","opacity":0.9,"alwaysOnTop":true,"x":null,"y":null}"#),
+            None
+        );
+        assert_eq!(parse_line("not json"), None);
     }
 
     #[test]

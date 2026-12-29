@@ -42,6 +42,11 @@
                 "glob": "*.svg",
                 "input": "node_modules/@decaf-ts/for-angular/assets/images",
                 "output": "assets/images"
+              },
+              {
+                "glob": "orb.html",
+                "input": "src/assets/desktop",
+                "output": "desktop"
               }
             ],
             "outputPath": "../../dist/client2",
@@ -190,6 +195,11 @@
                 "glob": "*.svg",
                 "input": "node_modules/@decaf-ts/for-angular/assets/images",
                 "output": "assets/images"
+              },
+              {
+                "glob": "orb.html",
+                "input": "src/assets/desktop",
+                "output": "desktop"
               }
             ],
             "outputPath": "../../dist/client2-test",
