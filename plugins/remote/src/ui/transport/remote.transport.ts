@@ -165,6 +165,7 @@ export class RemoteClient implements RemoteTransport {
       try {
         const parsed = (await response.json()) as { message?: unknown; error?: unknown };
         if (typeof parsed?.message === "string" && parsed.message.length) message = parsed.message;
+        else if (typeof parsed?.error === "string" && parsed.error.length) message = parsed.error;
         if (typeof parsed?.error === "string" && parsed.error.length) errorName = parsed.error;
       } catch {
         // keep the status message

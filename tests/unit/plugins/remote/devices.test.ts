@@ -360,6 +360,21 @@ describe("RemoteCodesService", () => {
     expect(await service.views()).toHaveLength(1);
   });
 
+  it("C31b verifyEntryPin checks the entry PIN and turns it off after ten wrong tries", async () => {
+    const { codes, secrets } = codesService(service);
+    const pin = "4821";
+    await codes.setPin(pin);
+    await expect(codes.verifyEntryPin("0000")).rejects.toMatchObject({ code: 401 });
+    await expect(codes.verifyEntryPin(pin)).resolves.toBeUndefined();
+    await expect(codes.verifyEntryPin("1111")).rejects.toMatchObject({ code: 401 });
+    for (let index = 0; index < 9; index += 1) {
+      await expect(codes.verifyEntryPin("0000")).rejects.toMatchObject({ code: 401 });
+    }
+    expect(await codes.pinEnabled()).toBe(false);
+    expect(secrets.values.has("remote.entry-pin")).toBe(false);
+    await expect(codes.verifyEntryPin(pin)).rejects.toMatchObject({ code: 401 });
+  });
+
   it("C34 limits wrong tries by confirmed address; a right code still enters and is spent without a lookup", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(T0);

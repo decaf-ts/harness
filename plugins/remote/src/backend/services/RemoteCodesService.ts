@@ -415,6 +415,43 @@ export class RemoteCodesService extends Service {
   }
 
   /**
+   * @description Check the entry PIN of the owner routes before a code of entry is made
+   * @summary Uses the wrong-try count and the turn-off rule of the entry PIN: a try is
+   * counted and stored before the PIN is compared, one try at a time, and a store that
+   * refuses the write refuses the try without comparing. Ten wrong tries in a row from
+   * everybody turn the PIN off; a right PIN sets the count back to 0. The plain PIN is
+   * never logged or returned.
+   * @param {unknown} pin - the entry PIN the person typed.
+   * @param {...MaybeContextualArg<any>} args trailing decaf contextual arguments.
+   * @return {Promise<void>} resolves when the PIN is right.
+   * @throws {RemoteUnauthorizedError} 401 when the PIN is not valid.
+   * @method
+   */
+  async verifyEntryPin(pin: unknown, ...args: MaybeContextualArg<any>): Promise<void> {
+    const generation = this.pinGeneration;
+    return this.serializedPinTry(async () => {
+      const refuse = (): never => {
+        throw new RemoteUnauthorizedError("The entry PIN is not valid");
+      };
+      const stored = await this.readPin(...args);
+      if (!stored) return refuse();
+      const counted = await this.countPinTry(...args);
+      if (!counted.ok) return refuse();
+      if (counted.count > PIN_MAX_WRONGS) {
+        await this.turnOffPin(generation, args);
+        return refuse();
+      }
+      const valid = await this.verifyPin(pin, stored);
+      if (!valid) {
+        if (counted.count >= PIN_MAX_WRONGS) await this.turnOffPin(generation, args);
+        return refuse();
+      }
+      if (generation !== this.pinGeneration || this.pinDisabled) return refuse();
+      await this.resetPinWrongCount(...args).catch(() => undefined);
+    });
+  }
+
+  /**
    * @description Enter by the chosen entry PIN
    * @param {unknown} pin - the PIN the phone sent.
    * @param {RemoteEntryContext} context - label, way, host and how it entered.

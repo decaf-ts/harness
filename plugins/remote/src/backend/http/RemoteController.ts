@@ -15,10 +15,12 @@ import { Service } from "@decaf-ts/core";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
 import {
   APPROVAL_ACCESS_SERVICE_KEY,
+  APPROVAL_PIN_HEADER,
   remoteVisitorOf,
   type ApprovalAccessHeaders,
 } from "@decaf-ts/harness-plugin-sdk/shared";
 import type { RemoteQrView, RemoteSignInView, RemoteState } from "../../shared/contracts.js";
+import { RemoteEntryPinRequiredError } from "../../shared/errors.js";
 import type { RemoteSettings } from "../../shared/models/RemoteSettings.js";
 import { RemoteService } from "../services/RemoteService.js";
 
@@ -32,6 +34,12 @@ interface HeaderWriter {
 
 async function requireApproval(headers?: ApprovalAccessHeaders): Promise<void> {
   await (Service.get<any>(APPROVAL_ACCESS_SERVICE_KEY) as ApprovalAccessLike).verify(headers ?? {});
+}
+
+function headerOf(headers: ApprovalAccessHeaders | undefined, name: string): string | undefined {
+  const value = headers?.[name];
+  const text = (Array.isArray(value) ? value.join(",") : (value ?? "")).trim();
+  return text.length ? text : undefined;
 }
 
 /**
@@ -103,7 +111,37 @@ export class RemoteController {
     return this.shown(this.service().stop(this.context), headers);
   }
 
-  /** Shows one new code of entry and its link to the sign-in page; never a secret in state. */
+  /**
+   * Whether the confirmation PIN of Settings > General is on.
+   * The workspaces plugin keeps it; an absent owner means it is off.
+   */
+  private async confirmationPinOn(): Promise<boolean> {
+    try {
+      const settings = Service.get<any>("harness-workspace-settings");
+      return (await settings?.pinEnabled?.(this.context)) === true;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * The entry PIN gate of the owner route: when the confirmation PIN is off and the
+   * entry PIN of Remote control is on, the printed PIN is checked (and counted) before
+   * a code is made. With both on, only the confirmation PIN is asked.
+   */
+  private async requireEntryPin(headers?: ApprovalAccessHeaders): Promise<void> {
+    if (await this.confirmationPinOn()) return;
+    if (!(await this.service().entryPinEnabled(this.context))) return;
+    const pin = headerOf(headers, APPROVAL_PIN_HEADER);
+    if (!pin) throw new RemoteEntryPinRequiredError();
+    await this.service().verifyEntryPin(pin, this.context);
+  }
+
+  /**
+   * Shows one new code of entry and its link to the sign-in page; never a secret in state.
+   * With the confirmation PIN off and the entry PIN on, the entry PIN is checked first,
+   * with the wrong-try limit of the entry PIN, and no code is made when it fails.
+   */
   @Post("qr")
   @HttpCode(200)
   async showQr(
@@ -111,6 +149,7 @@ export class RemoteController {
     @Res({ passthrough: true }) response?: HeaderWriter
   ): Promise<RemoteQrView> {
     await requireApproval(headers);
+    await this.requireEntryPin(headers);
     response?.setHeader("cache-control", "no-store");
     return this.service().showQr(this.context);
   }

@@ -222,6 +222,29 @@ describe("DcfHarnessRemoteSectionComponent", () => {
     await until(() => expect(root.querySelector('[data-testid="remote-pin-dialog"]')).toBeNull());
   });
 
+  it("asks the entry PIN for the QR code when the server answers 401 and shows it after the PIN", async () => {
+    const { fixture, root, transport, until } = build();
+    await until(() => expect(root.querySelector('[data-testid="remote-show-qr"]')).not.toBeNull());
+    transport.showQr.mockRejectedValueOnce({
+      status: 401,
+      message: "The entry PIN is required",
+      errorName: "RemoteEntryPinRequiredError",
+    });
+    (root.querySelector<HTMLElement>('[data-testid="remote-show-qr"] button') ?? root.querySelector<HTMLElement>('[data-testid="remote-show-qr"]'))!.click();
+    await until(() => expect(root.querySelector('[data-testid="remote-pin-dialog"]')).not.toBeNull());
+    const input = root.querySelector<HTMLInputElement>('[data-testid="remote-pin-pin"] input')!;
+    input.value = "4821";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    fixture.detectChanges();
+    (root.querySelector<HTMLElement>('[data-testid="remote-pin-submit"] button') ?? root.querySelector<HTMLElement>('[data-testid="remote-pin-submit"]'))!.click();
+    await until(() => expect(transport.showQr).toHaveBeenLastCalledWith("4821"));
+    await until(() => {
+      fixture.detectChanges();
+      expect(root.querySelector('[data-testid="remote-qr-drawing"]')).not.toBeNull();
+    });
+    await until(() => expect(root.querySelector('[data-testid="remote-pin-dialog"]')).toBeNull());
+  });
+
   it("refreshes when the Remote update source changes and saves every setting control on change", async () => {
     let changed: (() => void) | undefined;
     const updates = {

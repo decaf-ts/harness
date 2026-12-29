@@ -594,6 +594,35 @@ export class RemoteService extends Service {
   }
 
   /**
+   * @description Whether the entry PIN is on
+   * @param {...MaybeContextualArg<any>} args trailing decaf contextual arguments.
+   * @return {Promise<boolean>} true while the entry PIN is on.
+   * @method
+   */
+  entryPinEnabled(...args: MaybeContextualArg<any>): Promise<boolean> {
+    return this.codes().pinEnabled(...args);
+  }
+
+  /**
+   * @description Check the entry PIN before a code of entry is made
+   * @summary Uses the wrong-try count and the turn-off rule of the entry PIN; when the
+   * wrong tries turn the PIN off, the pages are told. The PIN is never logged.
+   * @param {unknown} pin - the entry PIN the person typed.
+   * @param {...MaybeContextualArg<any>} args trailing decaf contextual arguments.
+   * @return {Promise<void>} resolves when the PIN is right.
+   * @throws {RemoteUnauthorizedError} 401 when the PIN is not valid.
+   * @method
+   */
+  async verifyEntryPin(pin: unknown, ...args: MaybeContextualArg<any>): Promise<void> {
+    try {
+      await this.codes().verifyEntryPin(pin, ...args);
+    } catch (error: unknown) {
+      if (await this.codes().pinTurnedOff(...args).catch(() => false)) this.notifyChanged();
+      throw error;
+    }
+  }
+
+  /**
    * @description Make one new code of entry and its sign-in link
    * @summary Only while remote control is on. A new code ends any code before;
    * the link carries the code only in its fragment and is returned once.

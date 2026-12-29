@@ -1858,6 +1858,67 @@ describe.skipIf(!HAS_CLIENT)("remote control on the server", () => {
       await mainJson("PUT", "/remote/pin", { on: false });
     }
   });
+  it("C32b the owner QR route asks the entry PIN only while the confirmation PIN is off", async () => {
+    if ((await state()).status !== "on") await startDeviceBoot();
+    const entryPin = "9753";
+    await mainJson("PUT", "/workspace-settings/pin", { enabled: false, currentPin: PIN });
+    await mainJson("PUT", "/remote/pin", { on: false });
+    await mainFetch("DELETE", "/remote/qr");
+
+    // No PIN on: the request makes the code at once.
+    const free = await mainFetch("POST", "/remote/qr");
+    expect(free.status, free.text).toBe(200);
+    expect(String(free.body.link)).toContain("/sign-in#code=");
+    expect((await state()).qrExpiresAt).toBe(free.body.expiresAt);
+    expect((await mainFetch("DELETE", "/remote/qr")).status).toBe(200);
+
+    expect((await mainFetch("PUT", "/remote/pin", { on: true, pin: entryPin })).status).toBe(200);
+    try {
+      // Entry PIN on: the request without it makes no code and says what is missing.
+      const missing = await mainFetch("POST", "/remote/qr");
+      expect(missing.status, missing.text).toBe(401);
+      expect(String(missing.body?.error ?? missing.text)).toMatch(/entry.?pin/i);
+      expect((await state()).qrExpiresAt).toBeNull();
+
+      const wrong = await mainFetch("POST", "/remote/qr", {}, { "x-harness-approval-pin": "0000" });
+      expect(wrong.status, wrong.text).toBe(401);
+      expect(String(wrong.body?.error ?? wrong.text)).toContain("The entry PIN is not valid");
+      expect((await state()).qrExpiresAt).toBeNull();
+
+      const right = await mainFetch("POST", "/remote/qr", {}, { "x-harness-approval-pin": entryPin });
+      expect(right.status, right.text).toBe(200);
+      expect((await state()).qrExpiresAt).toBe(right.body.expiresAt);
+      expect((await mainFetch("DELETE", "/remote/qr")).status).toBe(200);
+
+      // Ten wrong tries turn the entry PIN off; then the request needs no PIN.
+      for (let attempt = 0; attempt < 10; attempt += 1) {
+        const refused = await mainFetch("POST", "/remote/qr", {}, { "x-harness-approval-pin": "0000" });
+        expect(refused.status, refused.text).toBe(401);
+      }
+      const turnedOff = await state();
+      expect(turnedOff.pin).toBe(false);
+      expect(turnedOff.pinTurnedOff).toBe(true);
+      const open = await mainFetch("POST", "/remote/qr");
+      expect(open.status, open.text).toBe(200);
+      expect(String(open.body.link)).toContain("/sign-in#code=");
+      await mainFetch("DELETE", "/remote/qr");
+
+      // Both PINs on: only the confirmation PIN is asked; the entry PIN is not.
+      expect((await mainFetch("PUT", "/remote/pin", { on: true, pin: entryPin })).status).toBe(200);
+      expect((await mainFetch("PUT", "/workspace-settings/pin", { pin: PIN, enabled: true, currentPin: PIN })).status).toBe(200);
+      const noConfirmation = await mainFetch("POST", "/remote/qr");
+      expect(noConfirmation.status, noConfirmation.text).toBe(401);
+      const onlyConfirmation = await mainFetch("POST", "/remote/qr", {}, PIN_HEADER);
+      expect(onlyConfirmation.status, onlyConfirmation.text).toBe(200);
+      await mainFetch("DELETE", "/remote/qr");
+    } finally {
+      await mainFetch("PUT", "/workspace-settings/pin", { enabled: false, currentPin: PIN });
+      await mainFetch("PUT", "/remote/pin", { on: true, pin: entryPin });
+      await mainFetch("PUT", "/remote/pin", { on: false });
+      await mainFetch("DELETE", "/remote/qr");
+    }
+  });
+
   it("C37 cloudflared is asked first: state has version, source and size; nothing asked before yes; cancel and wrong hash leave no file", async () => {
     if ((await state()).status === "on") await mainJson("POST", "/remote/stop");
     await mainJson("PUT", "/remote/settings", { way: "cloudflare", tunnel: "named", hostname: "box.example.com", restore: false });
