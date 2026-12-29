@@ -1898,9 +1898,10 @@ export class TaskService extends Service {
 
   /**
    * @description Group tasks into the canonical board columns.
-   * @param {object} [filter] - optional project and workspace scope.
+   * @param {object} [filter] - optional project, workspace and conversation scope.
    * @param {string} [filter.projectId] - restrict the board to one project.
    * @param {string} [filter.workspaceId] - restrict the board to one workspace.
+   * @param {string} [filter.sessionId] - restrict the board to the main tasks of one conversation and all tasks below them.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @returns {Promise<BoardColumnView[]>} the board columns.
    */
