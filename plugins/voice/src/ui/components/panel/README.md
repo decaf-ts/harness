@@ -11,9 +11,9 @@ opens near the top right of the main monitor.
 - The switch turns the voice plugin on and off (`POST /plugins/voice/enable|disable`).
 - While the plugin is on it shows the engine in use, or the reason of `fallback`, and the
   microphone list (labels obtained after a short permission probe).
-- Every control saves at once through `PUT /voice/settings`: microphone, shortcut, display
-  (`floating`/`docked`), opacity and always-on-top. A refused save shows the message and
-  puts the control back at the stored value.
+- Every control saves through `PUT /voice/settings`: the microphone, display
+  (`floating`/`docked`), opacity and always-on-top save at once, the shortcut on its Save
+  button. A refused save shows the message and puts the control back at the stored value.
 - "Show"/"Hide" call the shell command `orb_show`; the choice lasts until the next start of
   the app. A taken global key shows its sentence from `voice_state`.
 - Row "Voice capture" (`open=voice`) and "Settings" (`open=settings`) open their row; the

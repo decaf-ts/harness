@@ -1,6 +1,7 @@
-//! Close-to-tray rules (criteria 34, 35 and C43).
+//! Tray rules: the nine items and their labels (criterion 34, C41) and
+//! close-to-tray (criteria 34, 35 and C43).
 //!
-//! The same table decides what closing the window does and whether a start
+//! The close table decides what closing the window does and whether a start
 //! with `--hidden` stays in the tray: hide only when close to tray is on and
 //! the desktop shows tray icons; every other pair ends the app (or shows the
 //! window at start).

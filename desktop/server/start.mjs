@@ -4,8 +4,8 @@
  * server build, opens the local page on the first free port of 17480 to 17489
  * and prints one `ready` line with the port it really bound.
  *
- * Standard output carries only the JSON lines the shell reads (`ready` and
- * `settings`); log output goes to standard error. A failed read of the desktop
+ * Standard output carries only the JSON lines the shell reads (`ready`,
+ * `settings` and `voice`); log output goes to standard error. A failed read of the desktop
  * settings is logged and sends no `settings` line, so the shell keeps the
  * start-with-computer state of the person. The end of standard input means
  * close: the process sends itself `SIGTERM`, which `closeOnSignal` turns into

@@ -1,8 +1,8 @@
 //! Life of the harness server (door 3, criteria 22, 24, 44, C48).
 //!
 //! Standard output carries one JSON object per line: `ready` with the port the
-//! server bound and `settings` with the two desktop choices. Everything else is
-//! log (standard error). The server starts with `start.mjs`, its standard input
+//! server bound, `settings` with the two desktop choices and `voice` with the
+//! voice settings and plugin state. Everything else is log (standard error). The server starts with `start.mjs`, its standard input
 //! stays open, and the end of that input means close.
 //!
 //! The server is never sent a death signal: when the shell ends, however it
