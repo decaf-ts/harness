@@ -1,14 +1,19 @@
 # summary
 
-`DcfHarnessUsageSummaryComponent` (`ngx-decaf-harness-usage-summary`): the totals of each currency and one line for each call. It
-only draws. Inputs: `rows`, `loading`, `error`, `catalog`, `usageWidgets`, `theme`, `className`, `uid`.
+`DcfHarnessUsageSummaryComponent` (`ngx-decaf-harness-usage-summary`): the widgets the plugins registered and one line for each
+call. It only draws. Inputs: `rows`, `loading`, `error`, `catalog`, `usageWidgets`, `theme`, `className`, `uid`. Output:
+`retryEvent`, when Retry is pressed in the card of the calls.
 
-- While `loading`, a spinner with its text; with `error`, an alert; with neither and no call, an empty state in a live region.
+- Two settings cards: the widgets (`harness.ai.usage.widgets`), only with widgets, as badges; and the calls
+  (`harness.ai.usage.calls`), with the badge `usage-summary-calls`, then the table of the first 50 calls. Show more
+  (`usage-summary-more`) draws 50 more while there are calls left.
+- While `loading` or with `error`, the card of the calls draws the spinner or the alert with Retry; with neither and no call,
+  an empty state in a live region (`data-slot="empty"`, `role="status"`).
 - The names of the usage widgets of `catalog` and `usageWidgets` show as badges.
-- No title of its own: the page or the tab has it.
+- No title of its own: the page or the layout above has it.
 
-Native elements, and why: `table`, because `ngx-decaf-table` takes a model and a repository and draws no plain rows; `ul`, `dl`
-and `p` for lists and text.
+Native elements, and why: `table`, because `ngx-decaf-table` takes a model and a repository and draws no plain rows; `ul`
+for lists.
 
 **Do not regress:** `ngx-decaf-empty-state` draws its `title` as a heading of level one: give it `subtitle`.
 

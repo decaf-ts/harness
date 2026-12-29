@@ -9417,6 +9417,9 @@
       },
       "refreshingChange": {
         "type": "boolean"
+      },
+      "retryEvent": {
+        "type": "void"
       }
     },
     "internal": true
@@ -9534,6 +9537,9 @@
       },
       "refreshingChange": {
         "type": "boolean"
+      },
+      "retryEvent": {
+        "type": "void"
       }
     },
     "internal": true

@@ -1,21 +1,18 @@
 /**
  * @module harness-usage/ui/components/attribution
  * @description What the calls cost, by project, model, task and agent.
- * @summary Numbers, the spend in time, the spend of each project by day, the tree of tasks and agents, the table of
- * projects and models, and the export. The budget, its guardrails and the limits of the providers show only when they
- * are given. It only draws: the calls come by input, and the sums are functions of `helpers/`.
+ * @summary The overview card with the numbers, the spend in time, the spend of each project by day, the tree of tasks
+ * and agents, and the table of projects and models, each in a settings card. The budget, its guardrails and the limits
+ * of the providers show only when they are given. It only draws: the calls come by input, and the sums are functions of
+ * `helpers/`.
  */
 import { NgClass, NgTemplateOutlet } from "@angular/common";
-import { ChangeDetectionStrategy, Component, computed, inject, input, model, signal } from "@angular/core";
+import { ChangeDetectionStrategy, Component, computed, inject, input, model, output, signal } from "@angular/core";
 import { toSignal } from "@angular/core/rxjs-interop";
 import { TranslateService } from "@ngx-translate/core";
 import {
-  DcfAlertComponent,
   DcfBadgeComponent,
   DcfButtonComponent,
-  DcfCardComponent,
-  DcfCardDescriptionComponent,
-  DcfCardTitleComponent,
   DcfProgressComponent,
   DcfTranslatePipe,
   Dynamic,
@@ -41,11 +38,10 @@ import {
 } from "../../helpers/attribution";
 import type { BreakdownRow } from "../../helpers/attribution";
 import { spendCharts, type SpendScope } from "../../helpers/charts";
-import { downloadUsage } from "../../helpers/export";
 import { formatCount, formatMoney } from "../../helpers/format";
 import { followTheme } from "../../helpers/theme";
 import { harnessUsageAttributionTheme, type IHarnessUsageAttributionTheme } from "./theme";
-import { DcfHarnessSettingsEmptyComponent } from "@decaf-ts/harness-core/ui";
+import { DcfHarnessSettingsCardComponent, DcfHarnessSettingsEmptyComponent } from "@decaf-ts/harness-core/ui";
 
 /** What a provider allows and what was used of it, in `unit`. */
 export interface HarnessProviderLimit {
@@ -82,7 +78,7 @@ const DAILY_BUDGET = "harness.ai.usage.dailyBudget";
  * @category Harness UI
  * @example
  * ```html
- * <ngx-decaf-harness-usage-attribution [rows]="rows()" [error]="error()" />
+ * <ngx-decaf-harness-usage-attribution [rows]="rows()" [error]="error()" (retryEvent)="load()" />
  * ```
  */
 @Dynamic()
@@ -90,15 +86,12 @@ const DAILY_BUDGET = "harness.ai.usage.dailyBudget";
   selector: "ngx-decaf-harness-usage-attribution",
   standalone: true,
   imports: [
+    DcfHarnessSettingsCardComponent,
     DcfHarnessSettingsEmptyComponent,
-    DcfAlertComponent,
     DcfApexBarChartComponent,
     DcfApexLineChartComponent,
     DcfBadgeComponent,
     DcfButtonComponent,
-    DcfCardComponent,
-    DcfCardDescriptionComponent,
-    DcfCardTitleComponent,
     DcfProgressComponent,
     DcfTranslatePipe,
     NgClass,
@@ -137,6 +130,8 @@ export class DcfHarnessUsageAttributionComponent implements IDecafComponent {
   readonly providerLimits = input<readonly HarnessProviderLimit[]>([]);
   /** Guardrails of the budget; without them they are not drawn. */
   readonly guardrails = input<HarnessBudgetGuardrails | null>(null);
+  /** Retry was pressed in the card of the overview. */
+  readonly retryEvent = output<void>();
 
   protected readonly count = formatCount;
   protected readonly money = formatMoney;
@@ -232,14 +227,5 @@ export class DcfHarnessUsageAttributionComponent implements IDecafComponent {
   /** Whole percent of a ratio, never over 100. */
   protected percent(used: number, limit: number): number {
     return limit ? Math.min(100, Math.round((used / limit) * 100)) : 0;
-  }
-
-  /**
-   * @description Downloads the calls on screen
-   * @param {"csv"|"json"} format - format of the file.
-   * @return {void}
-   */
-  protected handleExport(format: "csv" | "json"): void {
-    downloadUsage(this.rows(), format);
   }
 }

@@ -3,9 +3,10 @@
     "ai": {
       "usage": {
         "title": "Usage and cost",
-        "subtitle": "Token usage and spend attributed by provider, model, project, task and agent.",
+        "subtitle": "Tokens and spend of the last 92 days, by provider, model, project, task and agent.",
+        "overview": "Overview",
+        "showMore": "Show more",
         "calls": "Calls",
-        "loading": "Loading usage…",
         "error": "Could not load usage records.",
         "empty": "No usage records yet.",
         "widgets": "Usage widgets",
@@ -22,7 +23,6 @@
         "outputTokens": "Output tokens",
         "cost": "Cost",
         "priceUnknown": "Price unknown",
-        "costSubtitle": "Spend, tokens and calls attributed by project, model and provider.",
         "total": "Total",
         "tokens": "Tokens",
         "cacheSavings": "Cache tokens",
@@ -67,7 +67,6 @@
         "on": "On",
         "off": "Off",
         "export": "Export",
-        "exportHint": "Download the attributed usage rows",
         "exportCsv": "Export CSV",
         "exportJson": "Export JSON",
         "tab": "Usage",

@@ -1,18 +1,15 @@
 /**
  * @module harness-usage/ui/components/summary
- * @description The calls and what they cost in each currency.
- * @summary Totals of each currency, the widgets the plugins registered and one line for each call. It only draws:
- * the calls come by input. It has no title: the page or the section that shows it has one.
+ * @description The widgets the plugins registered and one line for each call.
+ * @summary Two settings cards: the widgets, when there are any, and the calls with the table of 50 rows and its
+ * Show more button. It only draws: the calls come by input. It has no title: the page or the section that shows it
+ * has one.
  */
 import { NgClass } from "@angular/common";
-import { ChangeDetectionStrategy, Component, computed, input, model } from "@angular/core";
+import { ChangeDetectionStrategy, Component, computed, input, model, output, signal } from "@angular/core";
 import {
-  DcfAlertComponent,
   DcfBadgeComponent,
-  DcfCardComponent,
-  DcfCardDescriptionComponent,
-  DcfCardTitleComponent,
-  DcfSpinnerComponent,
+  DcfButtonComponent,
   DcfTranslatePipe,
   Dynamic,
   generateRandomValue,
@@ -21,15 +18,14 @@ import {
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import {
   collectUsageWidgets,
-  summarizeCostRows,
   type HarnessContributionCatalogLike,
   type HarnessCostRow,
   type HarnessUsageWidget,
 } from "@decaf-ts/harness-core/ui/common";
+import { DcfHarnessSettingsCardComponent, DcfHarnessSettingsEmptyComponent } from "@decaf-ts/harness-core/ui";
 import { formatCount, formatMoney, formatTimestamp } from "../../helpers/format";
 import { followTheme } from "../../helpers/theme";
 import { harnessUsageSummaryTheme, type IHarnessUsageSummaryTheme } from "./theme";
-import { DcfHarnessSettingsEmptyComponent } from "@decaf-ts/harness-core/ui";
 
 /**
  * @description Usage summary (`ngx-decaf-harness-usage-summary`)
@@ -37,7 +33,7 @@ import { DcfHarnessSettingsEmptyComponent } from "@decaf-ts/harness-core/ui";
  * @category Harness UI
  * @example
  * ```html
- * <ngx-decaf-harness-usage-summary [rows]="rows()" [loading]="loading()" [error]="error()" />
+ * <ngx-decaf-harness-usage-summary [rows]="rows()" [loading]="loading()" [error]="error()" (retryEvent)="load()" />
  * ```
  */
 @Dynamic()
@@ -45,13 +41,10 @@ import { DcfHarnessSettingsEmptyComponent } from "@decaf-ts/harness-core/ui";
   selector: "ngx-decaf-harness-usage-summary",
   standalone: true,
   imports: [
+    DcfHarnessSettingsCardComponent,
     DcfHarnessSettingsEmptyComponent,
-    DcfAlertComponent,
     DcfBadgeComponent,
-    DcfCardComponent,
-    DcfCardDescriptionComponent,
-    DcfCardTitleComponent,
-    DcfSpinnerComponent,
+    DcfButtonComponent,
     DcfTranslatePipe,
     NgClass,
   ],
@@ -86,9 +79,12 @@ export class DcfHarnessUsageSummaryComponent implements IDecafComponent {
   readonly loading = input(false);
   /** Why the calls could not be read. */
   readonly error = input<string | null>(null);
+  /** Retry was pressed in the card of the calls. */
+  readonly retryEvent = output<void>();
 
-  protected readonly totals = computed(() => summarizeCostRows(this.rows()));
   protected readonly widgets = computed(() => collectUsageWidgets(this.catalog(), this.usageWidgets()));
+  /** Calls drawn before Show more is pressed; each press draws 50 more. */
+  protected readonly limit = signal(50);
 
   protected readonly count = formatCount;
   protected readonly money = formatMoney;

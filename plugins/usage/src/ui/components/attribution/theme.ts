@@ -8,17 +8,14 @@ import type { IProgressPaletteEntry } from "@decaf-ts/for-angular";
  * @description Class slots of the cost attribution
  * @interface IHarnessUsageAttributionTheme
  * @property {string} root - the column.
- * @property {string} header - the text, the export and the number of calls.
- * @property {string} intro - the text.
- * @property {string} actions - the export and the number of calls.
- * @property {string} tiles - the numbers over the charts.
+ * @property {string} cardBody - the body of a settings card.
+ * @property {string} cardHead - the extra parts at the top of a settings card.
+ * @property {string} tiles - the numbers of the overview.
  * @property {string} tileLabel - the name of a number.
  * @property {string} tileValue - the number.
  * @property {string} tileNote - the line under it.
  * @property {string} trends - the chart in time beside the breakdowns.
  * @property {string} side - the column of the breakdowns.
- * @property {string} cardHead - the first line of a card.
- * @property {string} cardTitle - the title of a card.
  * @property {string} group - buttons side by side.
  * @property {string} muted - a secondary text.
  * @property {string} list - rows one under the other.
@@ -43,17 +40,14 @@ import type { IProgressPaletteEntry } from "@decaf-ts/for-angular";
  */
 export interface IHarnessUsageAttributionTheme {
   readonly root: string;
-  readonly header: string;
-  readonly intro: string;
-  readonly actions: string;
+  readonly cardBody: string;
+  readonly cardHead: string;
   readonly tiles: string;
   readonly tileLabel: string;
   readonly tileValue: string;
   readonly tileNote: string;
   readonly trends: string;
   readonly side: string;
-  readonly cardHead: string;
-  readonly cardTitle: string;
   readonly group: string;
   readonly muted: string;
   readonly list: string;
@@ -85,18 +79,15 @@ const NORMAL = "bg-primary-500 dark:bg-primary-400";
 
 /** @const harnessUsageAttributionTheme @type {IHarnessUsageAttributionTheme} */
 export const harnessUsageAttributionTheme = {
-  root: "flex min-w-0 flex-col gap-4 text-sm text-[var(--dcf-harness-fg)]",
-  header: "flex flex-wrap items-start justify-between gap-3",
-  intro: "max-w-prose text-sm",
-  actions: "flex flex-wrap items-center gap-2",
-  tiles: "grid auto-rows-fr grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-3",
+  root: "flex min-w-0 flex-col gap-6 text-sm text-[var(--dcf-harness-fg)]",
+  cardBody: "flex min-w-0 flex-col gap-3 px-6 py-4",
+  cardHead: "flex flex-wrap items-center justify-end gap-2",
+  tiles: "grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-x-6 gap-y-5",
   tileLabel: "m-0 text-xs font-medium text-[var(--dcf-harness-fg-muted)]",
   tileValue: "m-0 mt-1 text-xl font-bold tabular-nums",
   tileNote: "m-0 mt-0.5 text-xs text-[var(--dcf-harness-fg-muted)]",
-  trends: "grid grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] items-start gap-4 max-lg:grid-cols-1",
-  side: "flex min-w-0 flex-col gap-4",
-  cardHead: "mb-3 flex flex-wrap items-center justify-between gap-2",
-  cardTitle: "m-0! text-sm!",
+  trends: "grid grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] items-start gap-6 max-lg:grid-cols-1",
+  side: "flex min-w-0 flex-col gap-6",
   group: "flex flex-wrap items-center gap-1",
   muted: "text-xs text-[var(--dcf-harness-fg-muted)]",
   list: "m-0 flex list-none flex-col gap-2 p-0",

@@ -14,5 +14,5 @@ export interface IHarnessUsageScreensTheme {
 
 /** @const harnessUsageScreensTheme @type {IHarnessUsageScreensTheme} */
 export const harnessUsageScreensTheme = {
-  root: "flex min-w-0 flex-col gap-8",
+  root: "flex min-w-0 flex-col gap-6",
 } as const satisfies IHarnessUsageScreensTheme;
