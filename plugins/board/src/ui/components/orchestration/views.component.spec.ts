@@ -1,29 +1,63 @@
 import { provideRouter, Router } from '@angular/router';
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
+import { signal, type WritableSignal } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { Subject, of } from 'rxjs';
 import { vi } from 'vitest';
-import { HARNESS_PAGE_UPDATES } from '@decaf-ts/harness-core/ui/common';
-import { NgxMediaService } from '@decaf-ts/for-angular';
+import { DcfRendererComponent, NgxMediaService } from '@decaf-ts/for-angular';
+import { HARNESS_PAGE_UPDATES, HARNESS_WORKSPACE_PAGE } from '@decaf-ts/harness-core/ui/common';
+import type { HarnessSession, HarnessWorkspacePage } from '@decaf-ts/harness-core/ui/common';
 import { boardColumn, boardView, createFakeHarnessApi, harnessTestProviders, taskView } from '@harness/testing/harness-ui-testing';
+import { OrchestrationTeamModel } from '../../layout/OrchestrationBarModel';
 import { DcfHarnessBoardOrchestrationService } from '../../services/orchestration.service';
 import { DcfHarnessBoardViewsComponent } from './views.component';
 import { HarnessBoardPage } from '../harness-board-page/harness-board-page.component';
 import { orchestrationAddress } from '../../helpers/address';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+@Component({
+  selector: 'test-team-line',
+  standalone: true,
+  imports: [DcfRendererComponent],
+  template: '<ngx-decaf-renderer [model]="layout" />',
+})
+class TeamLineHostComponent {
+  readonly layout = new OrchestrationTeamModel();
+}
+
 describe('DcfHarnessBoardViewsComponent', () => {
   let api: ReturnType<typeof createFakeHarnessApi>;
-  const mounted: ComponentFixture<DcfHarnessBoardViewsComponent>[] = [];
+  let page: HarnessWorkspacePage;
+  let pageSessions: WritableSignal<HarnessSession[]>;
+  let pageActiveSession: WritableSignal<string | null>;
+  const mounted: ComponentFixture<unknown>[] = [];
 
   beforeEach(() => {
     api = createFakeHarnessApi();
+    pageSessions = signal<HarnessSession[]>([]);
+    pageActiveSession = signal<string | null>(null);
+    page = {
+      workspaces: signal([]),
+      sessions: pageSessions,
+      activeWorkspaceId: signal<string | null>('ws-42'),
+      activeSessionId: pageActiveSession,
+      draftSessionId: signal<string | null>(null),
+      newSessionIsolationAvailable: signal(false),
+      newSessionIsolate: signal(false),
+      newSessionIsolating: signal(false),
+      setNewSessionIsolate: () => undefined,
+      refresh: async () => undefined,
+      selectWorkspace: async () => undefined,
+      newSession: async () => undefined,
+    };
     TestBed.configureTestingModule({
       imports: [DcfHarnessBoardViewsComponent],
       providers: [
         provideRouter([{ path: 'orchestration/:workspaceId', component: DcfHarnessBoardViewsComponent }]),
         ...harnessTestProviders(api),
+        { provide: HARNESS_WORKSPACE_PAGE, useValue: page },
         {
           provide: NgxMediaService,
           useValue: { isDarkModeSignal: () => false, toggleClass: () => undefined },
@@ -204,5 +238,37 @@ describe('DcfHarnessBoardViewsComponent', () => {
       seen.push(orchestrationAddress(router.url).task!);
     }
     expect(seen).toEqual(['q-a', 'q-b', 'approval', 'blocked']);
+  });
+
+  it('the line of the team has the model of the lead', async () => {
+    pageActiveSession.set('lead-1');
+    pageSessions.set([
+      {
+        sessionId: 'lead-1',
+        title: 'Lead',
+        orchestration: { teamId: 'team-1', worktrees: true },
+      } as HarnessSession,
+    ]);
+    api.board.mockReturnValue(
+      of({
+        ...boardView([]),
+        lead: {
+          model: { provider: 'provider-a', model: 'gpt-5' },
+          agentModel: { provider: 'mock', model: 'mock-model' },
+        },
+      })
+    );
+    await mountAt('/orchestration/ws-42?sessionId=lead-1');
+    const service = TestBed.inject(DcfHarnessBoardOrchestrationService);
+    await vi.waitFor(() => expect(service.lead()?.model?.model).toBe('gpt-5'));
+    const line = TestBed.createComponent(TeamLineHostComponent);
+    mounted.push(line);
+    await vi.waitFor(async () => {
+      line.detectChanges();
+      await line.whenStable();
+      expect(line.nativeElement.textContent).toContain('harness.board.drawer.modelDiffers');
+    });
+    expect(line.nativeElement.textContent).toContain('gpt-5');
+    expect(line.nativeElement.textContent).toContain('mock-model');
   });
 });

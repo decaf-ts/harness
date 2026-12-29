@@ -38,7 +38,11 @@
         "needs": "espera por {n}",
         "activity": "Última atividade {time}",
         "attempt": "Tentativa {n} de 3",
-        "reserve": "Modelo reserva: {model}"
+        "reserve": "Modelo reserva: {model}",
+        "tool": "{tool} em execução há {n} min",
+        "silent": "Sem atividade há {n} min",
+        "note": "{time}: {text}",
+        "model": "Em {model}"
       },
       "route": {
         "noWorkspace": "Esta tarefa não tem workspace, por isso a conversa não pode ser aberta."
@@ -108,7 +112,10 @@
         "messageHeld": "O agente está parado. Ao enviar, ele continua: lê isto primeiro e depois as {n} mensagens que esperavam.",
         "summary": "{files} arquivos, {commits} commits, +{added} -{removed}",
         "summaryMore": "Só os primeiros {n} arquivos estão na lista.",
-        "summaryNone": "Esta tarefa terminou antes de existirem os resumos."
+        "summaryNone": "Esta tarefa terminou antes de existirem os resumos.",
+        "model": "Modelo: {model}",
+        "modelDiffers": "Modelo: {model} (o do agente é {agent})",
+        "note": "Nota"
       },
       "changes": {
         "title": "O que tem de mudar?"

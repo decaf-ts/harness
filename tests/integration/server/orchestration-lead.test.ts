@@ -32,6 +32,8 @@ import type { TaskService } from "../../../src/backend/core/task/TaskService";
 import type { ToolRegistry } from "../../../src/backend/core/tools/ToolRegistry";
 import type { WorkspaceRegistry } from "../../../src/backend/core/workspace/WorkspaceRegistry";
 import { DEVICE_ROUTES } from "../../../src/shared/remote/device-routes";
+import { BOARD_UPDATES, CONNECTION_TYPE } from "../../../src/shared/updates";
+import { ConnectionAdapter } from "../../../plugins/core/src/ui/connection/ConnectionAdapter";
 import { DEFAULT_ENABLED_PLUGINS } from "../../../src/backend/core/config";
 import type { HarnessServer } from "../../../src/backend/server/bootstrap";
 import { OrchestrationsController } from "../../../src/backend/server/controllers/orchestrations.controller";
@@ -1611,6 +1613,58 @@ describe("the lead of a team on the real server", () => {
       expect(existsSync(join(folder, "ok.txt"))).toBe(true);
     } finally {
       dispose();
+    }
+  });
+
+  it("a note reaches the page that follows the board, with no call of the model", async () => {
+    const teamId = await newTeam("Notes Team");
+    const session = await openLead(teamId);
+    const task = await tasks.create({
+      title: "Note reaches the board",
+      status: "in_progress",
+      kind: "work",
+      agentProfileId: worker.id,
+      workspaceId,
+    });
+    const agentSession = await sessions.createSession({
+      sessionId: `agentic-${randomUUID()}`,
+      title: "Worker run",
+      model: "mock-model",
+      agentProfileId: worker.id,
+      taskId: task.id,
+      workspaceId,
+    });
+    await tasks.settle(task.id, {
+      sessionId: agentSession.sessionId,
+      requesterSessionId: session.sessionId,
+      teamId,
+    });
+    expect(mock.pendingResponses).toBe(0);
+    const adapter = new ConnectionAdapter(CONNECTION_TYPE.SSE, {
+      baseUrl,
+      token: () => TOKEN,
+    });
+    let times = 0;
+    const stop = adapter.item(BOARD_UPDATES, "all", () => {
+      times += 1;
+    });
+    try {
+      await waitFor(async () => times, (count) => count >= 1, 10_000, 20);
+      const before = times;
+      const result = await flow.note(agentSession.sessionId, {
+        did: "Ran the build",
+        next: "Run the tests",
+      });
+      expect(result).toEqual({ noted: true });
+      await waitFor(async () => times, (count) => count > before, 10_000, 20);
+      expect(mock.pendingResponses).toBe(0);
+      const read = await call("GET", `/tasks/${task.id}`);
+      expect(read.status, read.text).toBe(200);
+      expect(read.body.note?.text).toBe("Ran the build\nNext: Run the tests");
+      expect(read.body.noteAt).toBe(read.body.note?.at);
+      expect(read.body.note?.at).toBeGreaterThan(0);
+    } finally {
+      stop();
     }
   });
 

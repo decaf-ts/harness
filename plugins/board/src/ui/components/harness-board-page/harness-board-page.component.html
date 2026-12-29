@@ -199,7 +199,20 @@
                 }
               </div>
               <span [class]="theme.cardTitle" data-slot="card-title">{{ $any(task).title }}</span>
-              <div [class]="theme.cardMeta" data-slot="card-meta">{{ cardMeta($any(task)) }}</div>
+              <span
+                [class]="theme.cardMeta"
+                data-slot="card-meta"
+                [attr.data-activity]="activityKind($any(task))"
+              >{{ cardMeta($any(task)) }}</span>
+              @if (noteVisible($any(task))) {
+                @if (noteText($any(task)); as note) {
+                  <span
+                    [class]="theme.cardMeta"
+                    data-testid="board-card-note"
+                    [attr.title]="noteTitle($any(task))"
+                  >{{ note }}</span>
+                }
+              }
               @if (reasonText($any(task)); as reason) {
                 <div
                   [class]="theme.cardMeta"
@@ -224,6 +237,15 @@
                   {{ initials(routeLabel($any(task))) }}
                 </span>
                 <span [class]="theme.cardAssignee" data-slot="card-assignee">{{ routeLabel($any(task)) }}</span>
+                @if (cardModelText($any(task)); as model) {
+                  <ngx-decaf-badge
+                    color="light"
+                    fill="light"
+                    size="small"
+                    data-testid="board-card-model"
+                    [content]="model"
+                  ></ngx-decaf-badge>
+                }
                 <span [class]="theme.spacer"></span>
                 @if ($any(task).openNeeds > 0) {
                   <ngx-decaf-badge
@@ -444,6 +466,12 @@
                 ></ngx-decaf-badge>
               }
             </div>
+            @if (modelText(task); as modelLine) {
+              <span [class]="theme.mono" data-testid="board-drawer-model">{{ modelLine }}</span>
+            }
+            @if (nowText(task); as now) {
+              <p [class]="theme.drawerText" data-testid="board-drawer-now">{{ now }}</p>
+            }
           </div>
 
           @if (routeSectionVisible(task)) {
@@ -690,6 +718,14 @@
                   <li [class]="theme.tl" [attr.data-kind]="row.kind">
                     <b [class]="theme.tlTime">{{ formatTime(row.createdAt) }}</b>
                     <span [class]="theme.tlAuthor">{{ authorLabel(row.author) }}</span>
+                    @if (row.kind === 'note') {
+                      <ngx-decaf-badge
+                        color="light"
+                        fill="light"
+                        size="small"
+                        [content]="'harness.board.drawer.note' | translate"
+                      ></ngx-decaf-badge>
+                    }
                     <ngx-decaf-harness-markdown [text]="row.text"></ngx-decaf-harness-markdown>
                     @if (reviewSession(row); as sessionId) {
                       <ngx-decaf-button
@@ -891,6 +927,9 @@
     (closeEvent)="closeConversation()"
     data-testid="board-conversation"
   >
+    @if (conversationModelText(); as modelLine) {
+      <p [class]="theme.drawerText" data-testid="board-conversation-model">{{ modelLine }}</p>
+    }
     @if (conversationType(); as type) {
       <ng-container
         [ngComponentOutlet]="type"

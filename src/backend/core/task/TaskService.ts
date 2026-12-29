@@ -113,6 +113,8 @@ export interface TaskSettlePatch {
   requesterSessionId?: string | null;
   teamId?: string | null;
   notice?: "due" | "sent" | null;
+  /** Time of the newest note told to the lead; `null` clears it. */
+  notesToldAt?: number | null;
   /** Who stopped the agent last; `null` clears it once it starts again. */
   stoppedBy?: "person" | "agent" | null;
   worktrees?: boolean | null;
@@ -396,6 +398,16 @@ export class TaskService extends Service {
         // A listener that throws never breaks the write.
       }
     }
+  }
+
+  /**
+   * @description Tell the listeners of `onChange` that the view changed, writing nothing.
+   * @summary Used when only memory changed (a note, the activity of a run, the
+   * model in use) and the page must read the board again.
+   * @returns {void}
+   */
+  announce(): void {
+    this.notify();
   }
 
   private tasks(): ModelService<Task> {
@@ -1501,6 +1513,12 @@ export class TaskService extends Service {
           : patch.worktrees === null
             ? undefined
             : patch.worktrees;
+      const notesToldAt =
+        patch.notesToldAt === undefined
+          ? current.notesToldAt
+          : patch.notesToldAt === null
+            ? undefined
+            : countValue(patch.notesToldAt, "notesToldAt");
       if (worktrees !== undefined && typeof worktrees !== "boolean") {
         throw new TaskError("worktrees must be a boolean");
       }
@@ -1570,6 +1588,7 @@ export class TaskService extends Service {
         ),
         teamId: clearedValue(current.teamId, teamId),
         notice: clearedValue(current.notice, notice),
+        notesToldAt: clearedValue(current.notesToldAt, notesToldAt),
         stoppedBy: clearedValue(current.stoppedBy, stoppedBy),
         worktrees: clearedValue(current.worktrees, worktrees),
         worktree: clearedValue(current.worktree, worktree),
@@ -2118,6 +2137,9 @@ export class TaskService extends Service {
         : {}),
       ...(row.notice !== undefined && row.notice !== null
         ? { notice: row.notice }
+        : {}),
+      ...(row.notesToldAt !== undefined && row.notesToldAt !== null
+        ? { notesToldAt: row.notesToldAt }
         : {}),
       ...(row.stoppedBy !== undefined && row.stoppedBy !== null
         ? { stoppedBy: row.stoppedBy }

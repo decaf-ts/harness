@@ -220,7 +220,8 @@ Static: `board-page`, `board-title`, `board-new-task`, `board-agent-filter`,
 `board-message-send`, `board-actions-more`, `board-actions-menu`, `board-changes`,
 `board-changes-text`, `board-changes-send`, `board-conversation`, `board-question`,
 `board-question-answer`, `board-question-text`, `board-question-send`,
-`board-question-follow`.
+`board-question-follow`, `board-card-note`, `board-card-model`, `board-drawer-model`,
+`board-drawer-now`, `board-conversation-model`.
 
 Dynamic: `board-intake-<sourceId>`, `board-card-<taskId>`, `board-action-<name>` (main and menu
 rows: `todo`, `in_progress`, `in_review`, `approve`, `retry`, `stop`, `changes`, `review`,
@@ -263,12 +264,16 @@ selectors of the story plays and the demo page spec.
   2026-12-16). The spec asserts the exclusivity through `expectToneExclusive`. `priority`,
   The dead pill and action slots were removed when the drawer took the kit buttons; the route
   chip keeps its colour only through `routeTone`.
-- **Card meta and reserve.** A card whose task carries `lastActivityAt` shows the
-  last activity (`harness.board.card.activity`) in place of "updated"; with
+- **Card meta and reserve.** A card whose task carries `activity` shows the command
+  (`harness.board.card.tool`), silence (`harness.board.card.silent`) or the last activity
+  (`harness.board.card.activity`); one without `activity` but with `lastActivityAt` keeps the
+  last activity in place of "updated"; with
   `attempts` above 0 of a task not ended it adds `harness.board.card.attempt`
   (`n = attempts + 1`, at most 3); with `reserve` it shows the reserve model badge
   (`board-card-reserve`, `harness.board.card.reserve`) before the cost. None of the
-  three is stored: the server fills them from memory.
+  three is stored: the server fills them from memory. The note, the note age and the
+  model are in `TaskView.note`/`noteAt`/`model`/`agentModel`, also from memory and the last
+  request header.
 - **Palette only.** No off-palette hex and no `color-mix` literal; every colour class
   carries its `dark:` counterpart in `theme.ts`. Fill-based primary buttons keep
   `text-white` in light and `dark:text-gray-950` in dark, because the dark primary token is

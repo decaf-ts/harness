@@ -2685,4 +2685,164 @@ describe('HarnessBoardPage', () => {
     expect(normalizeText(endedMeta?.textContent)).not.toContain('harness.board.card.attempt');
     second.destroy();
   });
+
+  it('shows the last note and its age', () => {
+    const at = Date.now() - 5 * 60_000;
+    const running = taskView({
+      id: 't1',
+      title: 'Ship the board',
+      status: 'in_progress',
+      note: { text: 'Ran the suite\nNext: fix the test', at },
+      noteAt: at,
+    });
+    api.board.mockReturnValue(of(viewFor(running)));
+    const fixture = mount();
+    const note = harnessRoot(fixture).querySelector('[data-testid="board-card-note"]');
+    expect(note).not.toBeNull();
+    expect(note!.tagName).toBe('SPAN');
+    expect(normalizeText(note!.textContent)).toContain('harness.board.card.note');
+    expect(normalizeText(note!.textContent)).toContain('Ran the suite Next: fix the test');
+    expect(normalizeText(note!.textContent)).toContain('time=');
+    expect(note!.getAttribute('title')).toBe('Ran the suite\nNext: fix the test');
+    fixture.destroy();
+
+    const done = taskView({
+      id: 't2',
+      title: 'Done',
+      status: 'done',
+      note: { text: 'Old note', at },
+      noteAt: at,
+    });
+    api.board.mockReturnValue(of(viewFor(done)));
+    const second = mount();
+    expect(harnessRoot(second).querySelector('[data-testid="board-card-note"]')).toBeNull();
+    second.destroy();
+  });
+
+  it('says silent and says the command', async () => {
+    const now = Date.now();
+    const silent = taskView({
+      id: 't1',
+      title: 'Quiet',
+      status: 'in_progress',
+      lastActivityAt: now - 12 * 60_000,
+      activity: { state: 'silent', since: now - 12 * 60_000 },
+    });
+    const tool = taskView({
+      id: 't2',
+      title: 'Busy',
+      status: 'in_progress',
+      lastActivityAt: now,
+      activity: { state: 'tool', tool: 'shell', since: now - 7 * 60_000 },
+    });
+    api.board.mockReturnValue(
+      of(boardView([boardColumn('in_progress', ['in_progress'], [silent, tool])]))
+    );
+    const fixture = mount();
+    const root = harnessRoot(fixture);
+    const silentMeta = root.querySelector('[data-testid="board-card-t1"] [data-slot="card-meta"]');
+    expect(silentMeta?.getAttribute('data-activity')).toBe('silent');
+    expect(normalizeText(silentMeta?.textContent)).toContain('harness.board.card.silent');
+    expect(normalizeText(silentMeta?.textContent)).toContain('12');
+    const toolMeta = root.querySelector('[data-testid="board-card-t2"] [data-slot="card-meta"]');
+    expect(toolMeta?.getAttribute('data-activity')).toBe('tool');
+    expect(normalizeText(toolMeta?.textContent)).toContain('harness.board.card.tool');
+    expect(normalizeText(toolMeta?.textContent)).toContain('shell');
+    expect(normalizeText(toolMeta?.textContent)).toContain('7');
+    fixture.componentInstance.selectedId.set('t2');
+    await flushBoard(fixture);
+    const nowText = harnessRoot(fixture).querySelector('[data-testid="board-drawer-now"]');
+    expect(nowText?.tagName).toBe('P');
+    expect(normalizeText(nowText?.textContent)).toContain('harness.board.card.tool');
+    expect(normalizeText(nowText?.textContent)).toContain('shell');
+    fixture.destroy();
+  });
+
+  it('the note, the activity and the model are in their places', async () => {
+    const at = Date.now() - 3 * 60_000;
+    const task = taskView({
+      id: 't1',
+      title: 'Ship the board',
+      status: 'in_progress',
+      agentProfileId: 'agent-1',
+      note: { text: 'Ran the suite', at },
+      noteAt: at,
+      lastActivityAt: Date.now(),
+      activity: { state: 'tool', tool: 'shell', since: Date.now() - 4 * 60_000 },
+      model: { provider: 'provider-a', model: 'gpt-5' },
+      agentModel: { provider: 'mock', model: 'mock-model' },
+    });
+    api.board.mockReturnValue(of(viewFor(task)));
+    api.taskThread.mockReturnValue(
+      of({
+        rows: [
+          {
+            id: 'n1',
+            taskId: 't1',
+            kind: 'note',
+            author: 'agent-1',
+            text: 'Ran the suite',
+            createdAt: at,
+          } as TaskMessageView,
+        ],
+        more: false,
+      })
+    );
+    const fixture = mount();
+    fixture.componentInstance.selectedId.set('t1');
+    await flushBoard(fixture);
+    const root = harnessRoot(fixture);
+    const card = root.querySelector('[data-testid="board-card-t1"]') as HTMLElement;
+    const meta = card.querySelector('[data-slot="card-meta"]')!;
+    const note = card.querySelector('[data-testid="board-card-note"]')!;
+    const model = card.querySelector('[data-testid="board-card-model"]')!;
+    expect(meta.getAttribute('data-activity')).toBe('tool');
+    expect(note.tagName).toBe('SPAN');
+    expect(model.tagName).toBe('NGX-DECAF-BADGE');
+    expect(normalizeText(model.textContent)).toContain('harness.board.card.model');
+    expect(normalizeText(model.textContent)).toContain('gpt-5');
+    expect(
+      meta.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    const assignee = card.querySelector('[data-slot="card-assignee"]')!;
+    expect(
+      assignee.compareDocumentPosition(model) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+
+    const drawer = root.querySelector('[data-testid="board-drawer"]') as HTMLElement;
+    const assigneeBox = drawer.querySelector('[data-testid="board-drawer-assignee"]')!;
+    const drawerModel = drawer.querySelector('[data-testid="board-drawer-model"]')!;
+    const drawerNow = drawer.querySelector('[data-testid="board-drawer-now"]')!;
+    const activity = drawer.querySelector('[data-testid="board-drawer-activity"]')!;
+    expect(drawerModel.tagName).toBe('SPAN');
+    expect(normalizeText(drawerModel.textContent)).toContain('harness.board.drawer.modelDiffers');
+    expect(normalizeText(drawerModel.textContent)).toContain('gpt-5');
+    expect(normalizeText(drawerModel.textContent)).toContain('mock-model');
+    expect(drawerNow.tagName).toBe('P');
+    expect(normalizeText(drawerNow.textContent)).toContain('harness.board.card.tool');
+    expect(normalizeText(drawerNow.textContent)).toContain('shell');
+    expect(normalizeText(drawerNow.textContent)).toContain('harness.board.card.note');
+    expect(
+      assigneeBox.compareDocumentPosition(drawerModel) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(
+      drawerModel.compareDocumentPosition(drawerNow) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(
+      drawerNow.compareDocumentPosition(activity) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    const noteRow = activity.querySelector('li[data-kind="note"]')!;
+    expect(noteRow).not.toBeNull();
+    expect(normalizeText(noteRow.textContent)).toContain('harness.board.drawer.note');
+
+    fixture.componentInstance.conversationOpen.set(true);
+    await flushBoard(fixture);
+    const conversationModel = harnessRoot(fixture).querySelector(
+      '[data-testid="board-conversation-model"]'
+    );
+    expect(conversationModel?.tagName).toBe('P');
+    expect(normalizeText(conversationModel?.textContent)).toContain('harness.board.drawer.modelDiffers');
+    expect(normalizeText(conversationModel?.textContent)).toContain('gpt-5');
+    fixture.destroy();
+  });
 });

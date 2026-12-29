@@ -22,6 +22,7 @@ import {
   registerNewSessionIsolation,
 } from "@decaf-ts/harness-core/ui/common";
 import type {
+  BoardView,
   HarnessApprovalOwner,
   HarnessSession,
   TaskView,
@@ -76,6 +77,8 @@ export class DcfHarnessBoardOrchestrationService {
   readonly teamsFailed = signal(false);
   /** Every task of the board that waits for the person: questions first, then the rest, in column order. */
   readonly waitingTasks = signal<readonly TaskView[]>([]);
+  /** The model of the lead that really runs, read with the board of the open orchestration. */
+  readonly lead = signal<BoardView["lead"] | undefined>(undefined);
 
   private readonly picked = signal<string | null>(null);
   private readonly pickedFor = signal<string | null>(null);
@@ -151,6 +154,27 @@ export class DcfHarnessBoardOrchestrationService {
     return count > 0
       ? String(this.translate.instant("harness.board.topbar.waiting", { n: count }))
       : String(this.translate.instant("harness.board.topbar.waitingNone"));
+  }
+
+  /** Text of the model line of the team: empty with no orchestration open or no model known. */
+  leadModelText(): string {
+    if (!this.open()) return "";
+    const lead = this.lead();
+    const model = lead?.model;
+    if (!model) return "";
+    const agent = lead?.agentModel;
+    return agent
+      ? String(
+          this.translate.instant("harness.board.drawer.modelDiffers", {
+            model: model.model,
+            agent: agent.model,
+          })
+        )
+      : String(
+          this.translate.instant("harness.board.drawer.model", {
+            model: model.model,
+          })
+        );
   }
 
   /**
@@ -230,6 +254,7 @@ export class DcfHarnessBoardOrchestrationService {
     this.disposeWaiting = undefined;
     this.waitingTurn += 1;
     this.waitingTasks.set([]);
+    this.lead.set(undefined);
     this.disposeCreator?.();
     this.disposeCreator = undefined;
     this.isolated = false;
@@ -270,6 +295,7 @@ export class DcfHarnessBoardOrchestrationService {
       const asked = waiting.filter((task) => Boolean(task.waiting?.messageId));
       const others = waiting.filter((task) => !task.waiting?.messageId);
       this.waitingTasks.set([...asked, ...others]);
+      this.lead.set(view?.lead ?? undefined);
     } catch {
       // A failed read keeps the count already shown.
     }

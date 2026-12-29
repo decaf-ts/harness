@@ -5,6 +5,7 @@
  * surfaces. The status vocabulary is the gate journey
  * `todo -> in_progress -> in_review -> done`.
  */
+import type { TaskActivity } from "../../../shared/tasks/activity";
 
 /**
  * @description Every task status the board/task engine understands.
@@ -110,10 +111,10 @@ export interface TaskWorktree {
 
 /**
  * @description Kinds of rows kept in the thread of a task.
- * @typedef {('report'|'question'|'answer'|'message'|'verdict'|'check'|'merge'|'status'|'warning')} TaskMessageKind
+ * @typedef {('report'|'question'|'answer'|'message'|'verdict'|'check'|'merge'|'status'|'warning'|'note')} TaskMessageKind
  */
 export type TaskMessageKind =
-  | "report" | "question" | "answer" | "message" | "verdict" | "check" | "merge" | "status" | "warning";
+  | "report" | "question" | "answer" | "message" | "verdict" | "check" | "merge" | "status" | "warning" | "note";
 
 /**
  * @description Every kind of row the thread of a task accepts.
@@ -129,6 +130,7 @@ export const TASK_MESSAGE_KINDS: readonly TaskMessageKind[] = [
   "merge",
   "status",
   "warning",
+  "note",
 ];
 
 /**
@@ -377,6 +379,18 @@ export interface TaskView {
   lastActivityAt?: number;
   /** Reserve provider and model the turn of the task is on now, in memory (not stored). */
   reserve?: { provider: string; model: string };
+  /** What the task shows now: it works, a tool of it runs, or it is silent (not stored). */
+  activity?: TaskActivity;
+  /** Last note of the agent of the task and its time (not stored). */
+  note?: { text: string; at: number };
+  /** Time of the last note, the same as `note.at` (not stored). */
+  noteAt?: number;
+  /** Provider and model that really ran the last request of the task (not stored). */
+  model?: { provider: string; model: string };
+  /** The model of the agent of the task, only when it differs from `model` (not stored). */
+  agentModel?: { provider: string; model: string };
+  /** Time of the newest note already told to the lead (door 1, on the main task). */
+  notesToldAt?: number;
   /** What a finished task changed, stored before its merge or deliver (one task view only). */
   finished?: TaskFinished;
   /** Whether the task has a stored `finished` summary (board rows carry only this). */
@@ -481,6 +495,11 @@ export interface BoardSourceDescriptor {
 export interface BoardView {
   columns: BoardColumnView[];
   sources: BoardSourceDescriptor[];
+  /** Model that really runs in the lead conversation, only when the board reads one. */
+  lead?: {
+    model?: { provider: string; model: string };
+    agentModel?: { provider: string; model: string };
+  };
 }
 
 /**

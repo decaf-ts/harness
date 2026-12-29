@@ -45,11 +45,19 @@ const answers = {
  * `stall`, the program never answers the start of the Agent SDK: it stays starting.
  */
 function answer() {
-  const { session = "fake-session", text = "one", hang } = state.turn ?? {};
+  const { session = "fake-session", text = "one", thinking, hang } = state.turn ?? {};
   const say = (value) => console.log(JSON.stringify({ ...value, session_id: session }));
   say({ type: "system", subtype: "init" });
   const delta = { type: "text_delta", text };
   say({ type: "stream_event", parent_tool_use_id: null, event: { type: "content_block_delta", index: 0, delta } });
+  if (thinking) {
+    const thinkingDelta = { type: "thinking_delta", thinking };
+    say({
+      type: "stream_event",
+      parent_tool_use_id: null,
+      event: { type: "content_block_delta", index: 1, delta: thinkingDelta },
+    });
+  }
   if (hang) {
     const child = spawn("sleep", ["300"], { stdio: "ignore" }).pid;
     appendFileSync(join(__dirname, "fake-calls.jsonl"), `${JSON.stringify({ ...call, child })}\n`);

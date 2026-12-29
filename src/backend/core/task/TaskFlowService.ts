@@ -9,6 +9,7 @@ import {
   type AgentsSettingsChoices,
   type TeamPosition,
 } from "../../../shared/agents";
+import { activityState, type TaskActivity } from "../../../shared/tasks/activity";
 import type { Session } from "../../../shared/session/models";
 import type { SessionEvent } from "../../../shared/session/models";
 import type { AgentLoopService } from "../agent/AgentLoopService";
@@ -20,6 +21,7 @@ import {
 } from "../agentic/events";
 import type { AgenticRunView } from "../agentic/types";
 import { LLM_FALLBACK_EVENT_TYPE } from "../ai/routing/LlmRoutingService";
+import { LLM_STREAM_CHANNEL } from "../llm/LlmService";
 import { withHarnessContext } from "../context";
 import { runWithDeviceOrigin } from "../context/device-origin";
 import {
@@ -69,6 +71,8 @@ import {
   cutRowId,
   cutText,
   lastTurnStart,
+  leadCheckMessageId,
+  leadCheckText,
   messageText,
   startLeadTurn,
   stoppedLine,
@@ -260,6 +264,42 @@ interface ActivityEntry {
   lead: boolean;
   /** Run id to cancel when stuck (absent for a lead conversation). */
   runId?: string;
+  /** Last note of the task, kept in memory. */
+  note?: { text: string; at: number };
+  /** Provider and model of the last request of the conversation. */
+  model?: { provider: string; model: string };
+  /** Last activity text shown to the page, for the check to know what changed. */
+  shown?: string;
+  /** Whether the provider of the turn runs its own tools (a CLI). */
+  ownTools?: boolean;
+  /** Text of the present line of an own-tools provider not closed yet. */
+  line?: string;
+  /** A whole NOTE line of an own-tools provider, waiting for what comes after it. */
+  pendingNote?: string;
+}
+
+/**
+ * @description What an agent tells about its task with `task_note`
+ * @interface TaskNoteInput
+ * @category Tasks
+ */
+export interface TaskNoteInput {
+  /** What it did. */
+  did: string;
+  /** What comes next. */
+  next?: string;
+  /** Whether it changed its way. */
+  changed?: string;
+}
+
+/**
+ * @description Answer of {@link TaskFlowService.note}
+ * @interface TaskNoteResult
+ * @category Tasks
+ */
+export interface TaskNoteResult {
+  noted: boolean;
+  why?: string;
 }
 
 /**
@@ -430,6 +470,22 @@ export class TaskFlowService extends Service {
   private readonly stalledEndTimers = new Map<string, ReturnType<typeof setTimeout>>();
   /** The contextual arguments of the last `initialize`, for timers. */
   private flowArgs: MaybeContextualArg<any>[] = [];
+  /** The one check timer of all the running tasks. */
+  private checkTimer?: ReturnType<typeof setTimeout>;
+  /** Set while the flow itself announces a view change, so it does not treat it as a write. */
+  private announcing = false;
+  /** One check timer for each lead, by the conversation of the lead. */
+  private readonly leadChecks = new Map<
+    string,
+    { timer: ReturnType<typeof setTimeout>; taskId: string }
+  >();
+  /** Last note of each task, in memory. */
+  private readonly notes = new Map<string, { text: string; at: number }>();
+  /** Model of the last request of each conversation, in memory. */
+  private readonly models = new Map<
+    string,
+    { provider: string; model: string } | undefined
+  >();
 
   /** A new holder of a task, kept so this start knows what it holds. */
   private newHolder(): string {
@@ -447,7 +503,11 @@ export class TaskFlowService extends Service {
    * @category Tasks
    */
   configure(values: TaskFlowSettings): void {
+    const previous = this.flowSettings.checkMinutes;
     this.flowSettings = { ...values };
+    if (Number(values.checkMinutes) !== Number(previous) && this.deps) {
+      this.armCheckTimer();
+    }
   }
 
   /**
@@ -2322,6 +2382,8 @@ export class TaskFlowService extends Service {
     this.checkAborts.clear();
     this.givenHolders.clear();
     this.clearActivity();
+    this.notes.clear();
+    this.models.clear();
     this.stalled.clear();
     this.followStopped = false;
     if (this.followTimer) {
@@ -2395,6 +2457,18 @@ export class TaskFlowService extends Service {
                 event.type,
                 event.payload ?? {}
               );
+              if (event.type === "request/header") {
+                const sessionId = event.sessionId;
+                this.follow(
+                  runWithDeviceOrigin(false, () =>
+                    this.onRequestHeader(
+                      sessionId,
+                      event.payload ?? {},
+                      ...args
+                    )
+                  )
+                );
+              }
               if (event.type === "turn/start") {
                 const sessionId = event.sessionId;
                 this.follow(
@@ -2411,6 +2485,17 @@ export class TaskFlowService extends Service {
                 this.onSessionEvent(sessionId, event.payload ?? {}, ...args)
               )
             );
+          },
+          ...args
+        ),
+        bus.register<{
+          sessionId?: string;
+          chunk?: { type?: string; text?: string };
+        }>(
+          LLM_STREAM_CHANNEL,
+          "emit",
+          (frame) => {
+            if (frame?.sessionId) this.onStreamChunk(frame.sessionId, frame.chunk);
           },
           ...args
         ),
@@ -2435,6 +2520,16 @@ export class TaskFlowService extends Service {
       );
     }
     log.info("Initialized task flow");
+    if (typeof deps.tasks.onChange === "function") {
+      stops.push(
+        deps.tasks.onChange(() => {
+          if (this.followStopped || this.announcing) return;
+          this.follow(
+            runWithDeviceOrigin(false, () => this.armLeadChecks(...args))
+          );
+        })
+      );
+    }
     this.follow(this.armFollow(...args));
     return () => {
       this.followStopped = true;
@@ -7759,7 +7854,7 @@ export class TaskFlowService extends Service {
       },
       ...args
     );
-    let present = true;
+    let present: boolean;
     try {
       present = await delivery!.present(worktree);
     } catch {
@@ -7946,6 +8041,8 @@ export class TaskFlowService extends Service {
     if (this.deps.sessions.isClosing?.()) return;
     await this.recoverLeads(...args);
     if (this.deps.sessions.isClosing?.()) return;
+    await this.armLeadChecks(...args);
+    if (this.deps.sessions.isClosing?.()) return;
     await this.recoverWakes(...args);
     if (this.deps.sessions.isClosing?.()) return;
     await this.recoverNext(...args);
@@ -7970,6 +8067,7 @@ export class TaskFlowService extends Service {
     if (!entry) return;
     const now = Date.now();
     if (tool && typeof tool.id === "string") {
+      this.flushPendingNote(sessionId, entry);
       if (tool.done) entry.tools.delete(tool.id);
       else if (!entry.tools.has(tool.id)) {
         entry.tools.set(tool.id, {
@@ -7985,23 +8083,122 @@ export class TaskFlowService extends Service {
   }
 
   /**
+   * @description Keep a short note of the agent of a task in its thread
+   * @summary The one place with the rules: the conversation is one of a task
+   * `in_progress`, a text of 500 characters at most, and one each 2 minutes for
+   * the task. It ends nothing, wakes nobody and gives no notice.
+   * @param {string} sessionId - the conversation of the task.
+   * @param {TaskNoteInput} input - what the agent did, what comes next and whether it changed its way.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<TaskNoteResult>} whether the note was kept, and why not.
+   * @category Tasks
+   */
+  async note(
+    sessionId: string,
+    input: TaskNoteInput,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskNoteResult> {
+    await this.logCtx(args, "note", true);
+    const id = String(sessionId ?? "");
+    if (!id) {
+      return { noted: false, why: "no task in progress in this conversation" };
+    }
+    const session = await this.sessionOf(id, ...args);
+    if (!session?.taskId || session.orchestration) {
+      return { noted: false, why: "no task in progress in this conversation" };
+    }
+    const task = await this.deps.tasks
+      .get(session.taskId, ...args)
+      .catch(() => undefined);
+    if (!task || task.sessionId !== id || task.status !== "in_progress") {
+      return { noted: false, why: "no task in progress in this conversation" };
+    }
+    if (await this.isReview(id, ...args).catch(() => false)) {
+      return { noted: false, why: "no task in progress in this conversation" };
+    }
+    const did = typeof input?.did === "string" ? input.did.trim() : "";
+    const next = typeof input?.next === "string" ? input.next.trim() : "";
+    const changed =
+      typeof input?.changed === "string" ? input.changed.trim() : "";
+    if (!did) return { noted: false, why: "did is required" };
+    if (did.length + next.length + changed.length > 500) {
+      return { noted: false, why: "too long: 500 characters at most" };
+    }
+    const now = Date.now();
+    const last = this.notes.get(task.id)?.at ?? this.activity.get(id)?.note?.at;
+    if (last !== undefined && now - last < 120_000) {
+      const seconds = Math.max(1, Math.ceil((now - last) / 1000));
+      return {
+        noted: false,
+        why: `the last note is ${seconds} seconds old: one each 2 minutes`,
+      };
+    }
+    const lines = [did];
+    if (next) lines.push(`Next: ${next}`);
+    if (changed) lines.push(`Changed: ${changed}`);
+    const text = lines.join("\n");
+    const author = task.agentProfileId ?? session.agentProfileId ?? "program";
+    await this.deps.tasks.say(
+      { taskId: task.id, kind: "note", author, text },
+      ...args
+    );
+    const note = { text, at: now };
+    this.notes.set(task.id, note);
+    const entry = this.activity.get(id);
+    if (entry && entry.taskId === task.id) entry.note = { ...note };
+    this.announceTasks();
+    return { noted: true };
+  }
+
+  /**
+   * @description The provider and model that really ran the last request of a conversation
+   * @summary From memory, filled at each `request/header` of a conversation with
+   * a `taskId` or an `orchestration`. On a miss it reads the log once and keeps
+   * what it found, nothing included.
+   * @param {string} sessionId - the conversation.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<{ provider: string; model: string } | undefined>} the provider and model, when known.
+   * @category Tasks
+   */
+  async modelOf(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<{ provider: string; model: string } | undefined> {
+    await this.logCtx(args, "modelOf", true);
+    const id = String(sessionId ?? "");
+    if (!id) return undefined;
+    if (this.models.has(id)) return this.models.get(id);
+    const history = await this.historyOf(id, ...args);
+    const found = modelFromHistory(history);
+    this.models.set(id, found);
+    const entry = this.activity.get(id);
+    if (entry && found) entry.model = { ...found };
+    return found;
+  }
+
+  /**
    * @description When a task last moved and whether its turn is on a reserve model
    * @summary Read from the memory of the runs watched now, never stored.
    * @param {string} taskId - the task.
-   * @returns {{ lastActivityAt?: number; reserve?: { provider: string; model: string } }} its last activity and reserve model, when known.
+   * @returns {{ lastActivityAt?: number; reserve?: { provider: string; model: string }; activity?: TaskActivity; note?: { text: string; at: number }; model?: { provider: string; model: string } }} its last activity, reserve model, activity, note and model, when known.
    * @category Tasks
    */
   activityOf(taskId: string): {
     lastActivityAt?: number;
     reserve?: { provider: string; model: string };
+    activity?: TaskActivity;
+    note?: { text: string; at: number };
+    model?: { provider: string; model: string };
   } {
     let lastActivityAt: number | undefined;
     let reserve: { provider: string; model: string } | undefined;
+    let chosen: ActivityEntry | undefined;
     for (const entry of this.activity.values()) {
       if (entry.taskId !== taskId) continue;
       if (lastActivityAt === undefined || entry.lastActivityAt > lastActivityAt) {
         lastActivityAt = entry.lastActivityAt;
         reserve = entry.reserve ? { ...entry.reserve } : undefined;
+        chosen = entry;
       } else if (
         entry.lastActivityAt === lastActivityAt &&
         !reserve &&
@@ -8010,9 +8207,28 @@ export class TaskFlowService extends Service {
         reserve = { ...entry.reserve };
       }
     }
+    const note = chosen?.note ?? this.notes.get(taskId);
+    let activity: TaskActivity | undefined;
+    if (chosen) {
+      const now = Date.now();
+      const minutes = this.checkMinutes();
+      activity = activityState({
+        now,
+        lastActivityAt: chosen.lastActivityAt,
+        silentAfterMs: minutes > 0 ? minutes * 60_000 : Number.POSITIVE_INFINITY,
+        tools: [...chosen.tools.values()].map((tool) => ({
+          name: tool.name,
+          since: tool.since,
+        })),
+      });
+    }
+    const model = chosen?.model;
     return {
       ...(lastActivityAt !== undefined ? { lastActivityAt } : {}),
       ...(reserve ? { reserve } : {}),
+      ...(activity ? { activity } : {}),
+      ...(note ? { note: { ...note } } : {}),
+      ...(model ? { model: { ...model } } : {}),
     };
   }
 
@@ -8020,6 +8236,374 @@ export class TaskFlowService extends Service {
   private stallMinutes(): number {
     const value = Number(this.flowSettings.stallMinutes);
     return Number.isFinite(value) && value > 0 ? value : 0;
+  }
+
+  /** The minutes of the check setting, or 0 when the timer is off. */
+  private checkMinutes(): number {
+    const value = Number(this.flowSettings.checkMinutes);
+    return Number.isFinite(value) && value > 0 ? value : 0;
+  }
+
+  /** Tells the listeners of the task store that the view changed, writing nothing. */
+  private announceTasks(): void {
+    if (this.announcing) return;
+    this.announcing = true;
+    try {
+      this.deps.tasks.announce?.();
+    } catch {
+      // A listener that throws never breaks the flow.
+    } finally {
+      this.announcing = false;
+    }
+  }
+
+  /** Whether the provider of a conversation runs its own tools (a CLI). */
+  private providerOwnTools(provider: unknown): boolean {
+    if (typeof provider !== "string" || !provider) return false;
+    try {
+      const llm = Service.get<any>("harness-llm") as
+        | {
+            providerDescriptor?: (id: string) =>
+              | { ownTools?: boolean }
+              | undefined;
+          }
+        | undefined;
+      return llm?.providerDescriptor?.(provider)?.ownTools === true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Arms the one check timer of all the running tasks, or clears it. */
+  private armCheckTimer(): void {
+    if (this.checkTimer) {
+      clearTimeout(this.checkTimer);
+      this.checkTimer = undefined;
+    }
+    if (this.followStopped) return;
+    const minutes = this.checkMinutes();
+    if (!(minutes > 0) || this.activity.size === 0) return;
+    const timer = setTimeout(() => {
+      if (this.checkTimer === timer) this.checkTimer = undefined;
+      this.follow(
+        runWithDeviceOrigin(false, () => this.runActivityCheck(...this.flowArgs))
+      );
+    }, minutes * 60_000);
+    timer.unref?.();
+    this.checkTimer = timer;
+  }
+
+  /** The one check of the running tasks: reads memory only and announces what changed. */
+  private async runActivityCheck(
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    void args;
+    if (this.followStopped) return;
+    if (this.activity.size === 0) {
+      this.checkTimer = undefined;
+      return;
+    }
+    const now = Date.now();
+    const minutes = this.checkMinutes();
+    const silentAfterMs = minutes > 0 ? minutes * 60_000 : Number.POSITIVE_INFINITY;
+    let changed = false;
+    for (const [sessionId, entry] of this.activity) {
+      const pieces = this.piecesOf(sessionId);
+      if (pieces !== entry.pieces) {
+        entry.pieces = pieces;
+        entry.lastActivityAt = now;
+        entry.toolArms = 0;
+        this.armTimer(sessionId, entry);
+      }
+      const activity = activityState({
+        now,
+        lastActivityAt: entry.lastActivityAt,
+        silentAfterMs,
+        tools: [...entry.tools.values()].map((tool) => ({
+          name: tool.name,
+          since: tool.since,
+        })),
+      });
+      const age = Math.max(0, Math.floor((now - activity.since) / 60_000));
+      const shown = `${activity.state}|${activity.since}|${activity.tool ?? ""}|${age}`;
+      if (shown !== entry.shown) {
+        entry.shown = shown;
+        changed = true;
+      }
+    }
+    if (changed) this.announceTasks();
+    if (this.activity.size > 0) this.armCheckTimer();
+  }
+
+  /** Reads the style of the provider and the last note of the task into a new entry, once. */
+  private async hydrateEntry(
+    sessionId: string,
+    taskId: string,
+    entry: ActivityEntry,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const known = this.notes.get(taskId);
+    if (known) {
+      if (this.activity.get(sessionId) === entry) entry.note = { ...known };
+    } else {
+      const thread = await this.threadOf(taskId, ...args);
+      const row = [...thread].reverse().find((item) => item.kind === "note");
+      if (row) {
+        const note = { text: row.text, at: row.createdAt };
+        this.notes.set(taskId, note);
+        if (this.activity.get(sessionId) === entry) entry.note = { ...note };
+      }
+    }
+    if (entry.ownTools === undefined) {
+      const session = await this.sessionOf(sessionId, ...args).catch(
+        () => undefined
+      );
+      entry.ownTools = this.providerOwnTools(session?.provider);
+    }
+  }
+
+  /** Reads one text piece of a streamed turn for the NOTE line of an own-tools provider. */
+  private onStreamChunk(
+    sessionId: string,
+    chunk?: { type?: string; text?: string }
+  ): void {
+    const entry = this.activity.get(sessionId);
+    if (!entry || !chunk || typeof chunk.type !== "string") return;
+    if (chunk.type === "reasoning-delta") {
+      this.flushPendingNote(sessionId, entry);
+      return;
+    }
+    if (chunk.type !== "text-delta" || typeof chunk.text !== "string") return;
+    if (!entry.ownTools || entry.lead) return;
+    if (entry.runId && this.reviews.has(entry.runId)) return;
+    entry.line = (entry.line ?? "") + chunk.text;
+    let index: number;
+    while ((index = entry.line.indexOf("\n")) >= 0) {
+      const raw = entry.line.slice(0, index);
+      entry.line = entry.line.slice(index + 1);
+      const line = raw.trim();
+      if (!line.startsWith("NOTE:")) continue;
+      const text = line.slice("NOTE:".length).trim();
+      if (text.length > 0) entry.pendingNote = text;
+    }
+  }
+
+  /** Keeps a NOTE line that a non-text thing followed in the same turn. */
+  private flushPendingNote(sessionId: string, entry: ActivityEntry): void {
+    const text = entry.pendingNote;
+    if (!text) return;
+    entry.pendingNote = undefined;
+    if (entry.lead) return;
+    this.follow(
+      runWithDeviceOrigin(false, async () => {
+        try {
+          await this.note(sessionId, { did: text }, ...this.flowArgs);
+        } catch {
+          // A note that cannot be kept never breaks the turn.
+        }
+      })
+    );
+  }
+
+  /** Records the model of a `request/header` of a task or orchestration conversation. */
+  private async onRequestHeader(
+    sessionId: string,
+    payload: Record<string, any>,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const header = payload?.header as
+      | { provider?: unknown; model?: unknown }
+      | undefined;
+    if (
+      typeof header?.provider !== "string" ||
+      typeof header?.model !== "string"
+    ) {
+      return;
+    }
+    const model = { provider: header.provider, model: header.model };
+    const entry = this.activity.get(sessionId);
+    if (entry) entry.model = { ...model };
+    let qualifies = Boolean(entry);
+    if (!qualifies) {
+      const session = await this.sessionOf(sessionId, ...args).catch(
+        () => undefined
+      );
+      qualifies = Boolean(session?.taskId || session?.orchestration);
+    }
+    if (!qualifies) return;
+    const previous = this.models.get(sessionId);
+    const changed =
+      !previous ||
+      previous.provider !== model.provider ||
+      previous.model !== model.model;
+    this.models.set(sessionId, model);
+    if (changed) this.announceTasks();
+  }
+
+  /** The minutes of the check of the lead of a team, or 0 when it is off. */
+  private leadCheckMinutesOf(rules: TeamRules | undefined): number {
+    const value = Number(rules?.leadCheckMinutes);
+    return Number.isFinite(value) && value > 0 ? value : 0;
+  }
+
+  /** Arms the check of each lead whose open main task has a subtask in progress. */
+  private async armLeadChecks(...args: MaybeContextualArg<any>): Promise<void> {
+    if (this.followStopped) return;
+    let tasks: TaskView[];
+    try {
+      tasks = await this.deps.tasks.list({}, ...args);
+    } catch {
+      return;
+    }
+    for (const main of tasks) {
+      if (main.parentId || !main.sessionId) continue;
+      if (main.status !== "in_progress") continue;
+      if (this.leadChecks.has(main.sessionId)) continue;
+      const below = descendantsOf(tasks, main.id);
+      if (!below.some((task) => task.status === "in_progress")) continue;
+      const rules = await this.rulesFor(main, ...args).catch(() => undefined);
+      const minutes = this.leadCheckMinutesOf(rules);
+      if (!minutes) continue;
+      if (!(await this.isLeadMain(main, ...args))) continue;
+      this.armLeadCheckTimer(main.sessionId, main.id, minutes);
+    }
+  }
+
+  /** Arms the one check timer of a lead conversation. */
+  private armLeadCheckTimer(
+    leadSession: string,
+    mainId: string,
+    minutes: number
+  ): void {
+    const existing = this.leadChecks.get(leadSession);
+    if (existing) clearTimeout(existing.timer);
+    if (this.followStopped || !(minutes > 0)) {
+      this.leadChecks.delete(leadSession);
+      return;
+    }
+    const timer = setTimeout(() => {
+      if (this.leadChecks.get(leadSession)?.timer === timer) {
+        this.leadChecks.delete(leadSession);
+      }
+      this.follow(
+        runWithDeviceOrigin(false, () =>
+          this.runLeadCheck(leadSession, mainId, ...this.flowArgs)
+        )
+      );
+    }, minutes * 60_000);
+    timer.unref?.();
+    this.leadChecks.set(leadSession, { timer, taskId: mainId });
+  }
+
+  /** The check of one lead fired: deliver what is new, or arm again, or stop. */
+  private async runLeadCheck(
+    leadSession: string,
+    mainId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    if (this.followStopped) return;
+    let tasks: TaskView[];
+    try {
+      tasks = await this.deps.tasks.list({}, ...args);
+    } catch {
+      return;
+    }
+    const main = tasks.find((task) => task.id === mainId);
+    if (!main || main.status === "done" || main.status === "cancelled") return;
+    const rules = await this.rulesFor(main, ...args).catch(() => undefined);
+    const minutes = this.leadCheckMinutesOf(rules);
+    if (!minutes) return;
+    const below = descendantsOf(tasks, main.id);
+    const open = below.filter(
+      (task) => task.status !== "done" && task.status !== "cancelled"
+    );
+    if (open.length === 0) return;
+    const due =
+      main.notice === "due" || below.some((task) => task.notice === "due");
+    if (this.deps.sessions.isTurnRunning?.(leadSession) || due) {
+      this.armLeadCheckTimer(leadSession, mainId, minutes);
+      return;
+    }
+    const toldAt = main.notesToldAt ?? 0;
+    const fresh: Array<{
+      task: TaskView;
+      note: { text: string; at: number };
+    }> = [];
+    for (const task of below) {
+      const note = this.notes.get(task.id);
+      if (note && note.at > toldAt) fresh.push({ task, note });
+    }
+    fresh.sort((left, right) => left.note.at - right.note.at);
+    if (fresh.length === 0) {
+      this.armLeadCheckTimer(leadSession, mainId, minutes);
+      return;
+    }
+    await this.deliverLeadCheck(leadSession, mainId, fresh, ...args);
+    this.armLeadCheckTimer(leadSession, mainId, minutes);
+  }
+
+  /** Stores the notice of the check of a lead in the queue of the wake of its conversation. */
+  private async deliverLeadCheck(
+    leadSession: string,
+    mainId: string,
+    fresh: ReadonlyArray<{ task: TaskView; note: { text: string; at: number } }>,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const newestAt = fresh[fresh.length - 1].note.at;
+    const id = leadCheckMessageId(mainId, newestAt);
+    await this.serial(this.wakeQueues, leadSession, () =>
+      runWithDeviceOrigin(false, async () => {
+        const history = await this.historyOf(leadSession, ...args);
+        const already = history.some(
+          (event) =>
+            event.type === "user/message" && event.payload?.id === id
+        );
+        if (!already) {
+          const text = leadCheckText(
+            fresh.map((entry) => ({
+              id: entry.task.id,
+              title: entry.task.title,
+              text: entry.note.text,
+              at: entry.note.at,
+            })),
+            Date.now()
+          );
+          await startLeadTurn(
+            this.deps,
+            leadSession,
+            text,
+            id,
+            { kind: "task", taskId: mainId },
+            {
+              inputGuard: async () => {
+                const current = await this.deps.tasks
+                  .get(mainId, ...args)
+                  .catch(() => undefined);
+                return current?.status === "in_progress";
+              },
+              onCommitted: () =>
+                this.settleNotesTold(mainId, newestAt, ...args),
+            },
+            ...args
+          );
+          return;
+        }
+        await this.settleNotesTold(mainId, newestAt, ...args);
+      })
+    );
+  }
+
+  /** Records the time of the newest note told to the lead, on the main task. */
+  private async settleNotesTold(
+    mainId: string,
+    at: number,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    try {
+      await this.deps.tasks.settle(mainId, { notesToldAt: at }, ...args);
+    } catch (error: unknown) {
+      if (!(error instanceof TaskTransitionError)) throw error;
+    }
   }
 
   /** Pieces of text written so far by the running step of a conversation. */
@@ -8053,6 +8637,12 @@ export class TaskFlowService extends Service {
     };
     this.activity.set(sessionId, entry);
     this.armTimer(sessionId, entry);
+    this.armCheckTimer();
+    this.follow(
+      runWithDeviceOrigin(false, () =>
+        this.hydrateEntry(sessionId, taskId, entry, ...this.flowArgs)
+      ).catch(() => undefined)
+    );
   }
 
   /** Watches a turn of a lead conversation with an open main task. */
@@ -8083,6 +8673,7 @@ export class TaskFlowService extends Service {
     };
     this.activity.set(sessionId, entry);
     this.armTimer(sessionId, entry);
+    this.armCheckTimer();
   }
 
   /** Stops watching a conversation and clears its timer. */
@@ -8091,6 +8682,10 @@ export class TaskFlowService extends Service {
     if (!entry) return;
     if (entry.timer) clearTimeout(entry.timer);
     this.activity.delete(sessionId);
+    if (this.activity.size === 0 && this.checkTimer) {
+      clearTimeout(this.checkTimer);
+      this.checkTimer = undefined;
+    }
   }
 
   /** Clears every activity timer and the stall timers. */
@@ -8099,6 +8694,12 @@ export class TaskFlowService extends Service {
       if (entry.timer) clearTimeout(entry.timer);
     }
     this.activity.clear();
+    if (this.checkTimer) {
+      clearTimeout(this.checkTimer);
+      this.checkTimer = undefined;
+    }
+    for (const check of this.leadChecks.values()) clearTimeout(check.timer);
+    this.leadChecks.clear();
     for (const timer of this.stalledEndTimers.values()) clearTimeout(timer);
     this.stalledEndTimers.clear();
   }
@@ -8140,6 +8741,19 @@ export class TaskFlowService extends Service {
     if (type === "turn/start") {
       entry.reserve = undefined;
       entry.tools.clear();
+      entry.line = undefined;
+      entry.pendingNote = undefined;
+    } else if (type === "request/header") {
+      const header = payload?.header as
+        | { provider?: unknown; model?: unknown }
+        | undefined;
+      if (
+        typeof header?.provider === "string" &&
+        typeof header?.model === "string"
+      ) {
+        entry.model = { provider: header.provider, model: header.model };
+        entry.ownTools = this.providerOwnTools(header.provider);
+      }
     } else if (type === LLM_FALLBACK_EVENT_TYPE) {
       const to = payload?.to as
         | { provider?: unknown; model?: unknown }
@@ -9553,6 +10167,26 @@ function lastRunBoundaryTs(
       event.type === AGENTIC_RUN_CONTINUE_EVENT
     ) {
       return event.ts;
+    }
+  }
+  return undefined;
+}
+
+/** Provider and model of the last `request/header` of a conversation log. */
+function modelFromHistory(
+  history: readonly SessionEvent[]
+): { provider: string; model: string } | undefined {
+  for (let index = history.length - 1; index >= 0; index -= 1) {
+    const event = history[index];
+    if (event.type !== "request/header") continue;
+    const header = event.payload?.header as
+      | { provider?: unknown; model?: unknown }
+      | undefined;
+    if (
+      typeof header?.provider === "string" &&
+      typeof header?.model === "string"
+    ) {
+      return { provider: header.provider, model: header.model };
     }
   }
   return undefined;

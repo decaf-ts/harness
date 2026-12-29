@@ -797,13 +797,32 @@ export class HarnessBoardPage implements IDecafComponent {
   }
 
   cardMeta(task: TaskView): string {
-    const parts = [
-      task.lastActivityAt !== undefined
-        ? this.translate.instant("harness.board.card.activity", {
-            time: this.relativeTime(task.lastActivityAt),
-          })
-        : `${this.translate.instant("harness.board.card.updated")} ${this.relativeTime(task.updatedAt)}`,
-    ];
+    const activity = task.activity;
+    let line: string;
+    if (activity?.state === "tool") {
+      line = String(
+        this.translate.instant("harness.board.card.tool", {
+          tool: activity.tool ?? "",
+          n: this.activityMinutes(activity.since),
+        })
+      );
+    } else if (activity?.state === "silent") {
+      line = String(
+        this.translate.instant("harness.board.card.silent", {
+          n: this.activityMinutes(activity.since),
+        })
+      );
+    } else {
+      line =
+        task.lastActivityAt !== undefined
+          ? String(
+              this.translate.instant("harness.board.card.activity", {
+                time: this.relativeTime(task.lastActivityAt),
+              })
+            )
+          : `${this.translate.instant("harness.board.card.updated")} ${this.relativeTime(task.updatedAt)}`;
+    }
+    const parts = [line];
     const attempts = task.attempts ?? 0;
     if (
       attempts > 0 &&
@@ -822,6 +841,113 @@ export class HarnessBoardPage implements IDecafComponent {
         `${children} ${this.translate.instant("harness.board.card.subtasks")}`
       );
     }
+    return parts.join(" · ");
+  }
+
+  /** The state word of the activity of a task, for the card line; null when none. */
+  activityKind(task: TaskView): "active" | "tool" | "silent" | null {
+    return task.activity?.state ?? null;
+  }
+
+  /** Whole minutes from a time, at least one. */
+  private activityMinutes(since: number): number {
+    return Math.max(1, Math.floor((Date.now() - since) / 60_000));
+  }
+
+  /** Whether the note line shows on the card: only while the task runs. */
+  noteVisible(task: TaskView): boolean {
+    return Boolean(task.note) && task.status === "in_progress";
+  }
+
+  /** The last note and its age, in one line, for the card and the drawer. */
+  noteText(task: TaskView): string {
+    const note = task.note;
+    if (!note) return "";
+    const text = note.text.replace(/\s+/g, " ").trim();
+    return String(
+      this.translate.instant("harness.board.card.note", {
+        time: this.relativeTime(note.at),
+        text,
+      })
+    );
+  }
+
+  /** Whole text of the last note, for the title of the card line. */
+  noteTitle(task: TaskView): string {
+    return task.note?.text ?? "";
+  }
+
+  /** The model of the card badge, when it is not the one of the agent and no reserve shows. */
+  cardModelText(task: TaskView): string {
+    const model = task.model;
+    const agent = task.agentModel;
+    if (!model || !agent || task.reserve) return "";
+    if (model.provider === agent.provider && model.model === agent.model) {
+      return "";
+    }
+    return String(
+      this.translate.instant("harness.board.card.model", {
+        model: model.model,
+      })
+    );
+  }
+
+  /** The model line of the drawer and of the conversation window. */
+  modelText(task: TaskView): string {
+    const model = task.model;
+    if (!model) return "";
+    const agent = task.agentModel;
+    const differs =
+      Boolean(agent) &&
+      (agent!.provider !== model.provider || agent!.model !== model.model);
+    return String(
+      this.translate.instant(
+        differs ? "harness.board.drawer.modelDiffers" : "harness.board.drawer.model",
+        {
+          model: model.model,
+          ...(differs ? { agent: agent!.model } : {}),
+        }
+      )
+    );
+  }
+
+  /** The model line of the conversation window, for the selected task. */
+  conversationModelText(): string {
+    const task = this.selectedTask();
+    return task ? this.modelText(task) : "";
+  }
+
+  /** What the task does now and its last note with its age, for the drawer. */
+  nowText(task: TaskView): string {
+    const parts: string[] = [];
+    const activity = task.activity;
+    if (activity?.state === "tool") {
+      parts.push(
+        String(
+          this.translate.instant("harness.board.card.tool", {
+            tool: activity.tool ?? "",
+            n: this.activityMinutes(activity.since),
+          })
+        )
+      );
+    } else if (activity?.state === "silent") {
+      parts.push(
+        String(
+          this.translate.instant("harness.board.card.silent", {
+            n: this.activityMinutes(activity.since),
+          })
+        )
+      );
+    } else if (activity?.state === "active") {
+      parts.push(
+        String(
+          this.translate.instant("harness.board.card.activity", {
+            time: this.relativeTime(task.lastActivityAt ?? activity.since),
+          })
+        )
+      );
+    }
+    if (task.note) parts.push(this.noteText(task));
     return parts.join(" · ");
   }
 

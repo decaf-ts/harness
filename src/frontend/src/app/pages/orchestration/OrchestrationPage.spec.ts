@@ -49,6 +49,7 @@ describe("OrchestrationPage", () => {
     const drawn = nodes.filter((node) =>
       [
         "ngx-decaf-card-title",
+        "ngx-decaf-card-description",
         "ngx-decaf-button",
         "ngx-decaf-select",
         "ngx-decaf-harness-workspaces-panes",
@@ -60,6 +61,7 @@ describe("OrchestrationPage", () => {
       "ngx-decaf-button",
       "ngx-decaf-button",
       "ngx-decaf-select",
+      "ngx-decaf-card-description",
       "ngx-decaf-button",
       "ngx-decaf-harness-workspaces-panes",
       "ngx-decaf-harness-board-views",
@@ -82,10 +84,12 @@ describe("OrchestrationPage", () => {
     expect(team?.tag).toBe("ngx-decaf-section");
     expect(team?.children?.map((child) => child.tag)).toEqual([
       "ngx-decaf-select",
+      "ngx-decaf-card-description",
       "ngx-decaf-button",
     ]);
     expect(team?.children?.[0].props["placeholder"]).toBe("harness.board.topbar.teamPlaceholder");
-    expect(team?.children?.[1].props["label"]).toBe("harness.board.topbar.waitingNone");
+    expect(team?.children?.[1].props["col"]).toBe(1);
+    expect(team?.children?.[2].props["label"]).toBe("harness.board.topbar.waitingNone");
     expect(page.children?.[1]?.children?.map((child) => child.tag)).toEqual([
       "ngx-decaf-harness-workspaces-panes",
       "ngx-decaf-harness-board-views",

@@ -40,5 +40,12 @@ the strip of tabs is not drawn; with more views the views are drawn with `ngx-de
 - Has no inputs or outputs of its own beyond the `IDecafComponent` surface. The
   `DcfHarnessBoardOrchestrationService` unit expectations in `views.component.spec.ts` boot the
   real router for `openNextWaiting()`.
+- The bar also has the model line of the team (`OrchestrationTeamModel.main`, a
+  `ngx-decaf-card-description` handled by `OrchestrationTeamHandler` with `bindSettingsFilter`,
+  `text(position)` answering `service.leadModelText()`): `DcfHarnessBoardOrchestrationService`
+  keeps `lead` from `BoardView.lead` while the page lives (cleared on `leave()`), and the line
+  reads `harness.board.drawer.modelDiffers` with the lead model and the agent model when they
+  differ, else `harness.board.drawer.model` with the model in use; nothing while no lead
+  model is known or the team panel is closed.
 
 Spec: `views.component.spec.ts`, `../../services/orchestration.service.spec.ts`.

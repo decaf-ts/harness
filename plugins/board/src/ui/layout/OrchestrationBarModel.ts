@@ -59,6 +59,10 @@ export class OrchestrationTeamModel extends Model {
   @uionrender(() => OrchestrationTeamHandler)
   left!: string;
 
+  @uielement("ngx-decaf-card-description", { content: "", col: 1 })
+  @uionrender(() => OrchestrationTeamHandler)
+  main!: string;
+
   @uielement("ngx-decaf-button", {
     ...harnessSettingsHeading.secondary,
     label: "harness.board.topbar.waitingNone",

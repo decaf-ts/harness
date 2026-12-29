@@ -38,7 +38,11 @@
         "needs": "waits for {n}",
         "activity": "Last activity {time}",
         "attempt": "Try {n} of 3",
-        "reserve": "Reserve model: {model}"
+        "reserve": "Reserve model: {model}",
+        "tool": "{tool} running for {n} min",
+        "silent": "No activity for {n} min",
+        "note": "{time}: {text}",
+        "model": "On {model}"
       },
       "route": {
         "noWorkspace": "This task has no workspace, so its conversation cannot be opened."
@@ -108,7 +112,10 @@
         "messageHeld": "The agent is stopped. When you send, it goes on: it reads this first, and then the {n} messages that waited.",
         "summary": "{files} files, {commits} commits, +{added} -{removed}",
         "summaryMore": "Only the first {n} files are listed.",
-        "summaryNone": "This task ended before the summaries existed."
+        "summaryNone": "This task ended before the summaries existed.",
+        "model": "Model: {model}",
+        "modelDiffers": "Model: {model} (the agent has {agent})",
+        "note": "Note"
       },
       "changes": {
         "title": "What has to change?"

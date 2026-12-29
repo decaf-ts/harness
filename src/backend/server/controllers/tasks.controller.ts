@@ -150,7 +150,7 @@ export class TaskController {
       },
       this.context
     );
-    return Promise.all(listed.map(withApprovalWaiting));
+    return Promise.all(listed.map((task) => withApprovalWaiting(task)));
   }
 
   /**
@@ -171,7 +171,9 @@ export class TaskController {
    */
   @Get(":id")
   async get(@Param("id") id: string) {
-    return withApprovalWaiting(await tasks().get(id, this.context));
+    return withApprovalWaiting(await tasks().get(id, this.context), {
+      ended: true,
+    });
   }
 
   /**
@@ -400,7 +402,9 @@ export class TaskController {
   @Post(":id/decompose")
   async decompose(@Param("id") id: string, @Body() body: DecomposeRequest) {
     return Promise.all(
-      (await tasks().decompose(id, body, this.context)).map(withApprovalWaiting)
+      (await tasks().decompose(id, body, this.context)).map((task) =>
+        withApprovalWaiting(task)
+      )
     );
   }
 
@@ -613,7 +617,7 @@ export class TaskController {
           body?.dependsOnTaskIds ?? [],
           this.context
         )
-      ).map(withApprovalWaiting)
+      ).map((task) => withApprovalWaiting(task))
     );
   }
 }

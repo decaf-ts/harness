@@ -201,4 +201,53 @@ describe("a conversation a CLI keeps open, in the built server", () => {
     expect(call.env.CLAUDE_CONFIG_DIR).toBe(folder);
     expect(JSON.stringify(await events(session))).not.toContain(TOKEN);
   });
+
+  it("C51 a line NOTE of the program is kept while it works", async () => {
+    await start();
+    const agent = await postJson<{ id: string }>(`${server!.url}/agents`, {
+      name: "CLI Worker",
+      persona: "Works with the program.",
+      provider: "claude-cli",
+      model: "large",
+    });
+    expect(agent.status).toBe(201);
+    const task = await postJson<{ id: string }>(`${server!.url}/tasks`, {
+      title: "CLI task",
+      status: "todo",
+      kind: "work",
+      agentProfileId: agent.body.id,
+      workspaceId,
+    });
+    expect(task.status).toBe(201);
+    fake.forget();
+    fake.set({
+      turn: {
+        session: "native-note",
+        text: "NOTE: Ran the suite\n",
+        thinking: "Now the next step",
+        hang: true,
+      },
+    });
+    const started = await postJson(
+      `${server!.url}/tasks/${task.body.id}/start`,
+      {}
+    );
+    expect(started.status, started.text).toBe(201);
+    await waitFor(
+      async () => {
+        const read = await request<{ note?: { text: string; at: number }; status: string }>(
+          `${server!.url}/tasks/${task.body.id}`
+        );
+        return read.body;
+      },
+      (task) => task.note?.text === "Ran the suite" && task.status === "in_progress",
+      30000
+    );
+    const view = await request<{ note?: { text: string; at: number }; noteAt?: number; status: string }>(
+      `${server!.url}/tasks/${task.body.id}`
+    );
+    expect(view.body.status).toBe("in_progress");
+    expect(view.body.note?.text).toBe("Ran the suite");
+    expect(view.body.noteAt).toBe(view.body.note?.at);
+  });
 });

@@ -29,6 +29,7 @@ export const TASK_CANCEL_TOOL_NAME = "task_cancel";
 export const TASK_STOP_TOOL_NAME = "task_stop";
 export const TASK_ASK_TOOL_NAME = "task_ask";
 export const TASK_ANSWER_TOOL_NAME = "task_answer";
+export const TASK_NOTE_TOOL_NAME = "task_note";
 
 const LIMITED_DEVICE_REFUSAL =
   "A device with limited access cannot divide or change the work of a team.";
@@ -168,6 +169,17 @@ const ANSWER_PARAMETERS: JsonSchema = {
     taskId: { type: "string" },
     questionId: { type: "string" },
     answer: { type: "string" },
+  },
+};
+
+const NOTE_PARAMETERS: JsonSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["did"],
+  properties: {
+    did: { type: "string" },
+    next: { type: "string" },
+    changed: { type: "string" },
   },
 };
 
@@ -678,11 +690,52 @@ export class TaskAnswerTool extends Tool {
 }
 
 /**
+ * @description Leave a short note on the task of the caller
+ * @class TaskNoteTool
+ * @extends Tool
+ * @category Tools
+ */
+export class TaskNoteTool extends Tool {
+  readonly name = TASK_NOTE_TOOL_NAME;
+  readonly description =
+    "Leave a short note on your task: what you did, what comes next, and whether you changed your way. Call it together with your next action, never alone. It ends nothing and nobody is woken.";
+  readonly parameters = NOTE_PARAMETERS;
+
+  constructor(private readonly deps: TaskToolDependencies) {
+    super();
+  }
+
+  async execute(
+    args: Record<string, any>,
+    context: ToolExecutionContext,
+    ...ctxArgs: MaybeContextualArg<any>[]
+  ): Promise<ToolOutput> {
+    try {
+      const result = await this.deps.flow().note(
+        context.sessionId,
+        {
+          did: args?.did,
+          ...(args?.next !== undefined ? { next: args.next } : {}),
+          ...(args?.changed !== undefined ? { changed: args.changed } : {}),
+        },
+        ...ctxArgs
+      );
+      return ok(result);
+    } catch (error: unknown) {
+      return ok({
+        noted: false,
+        why: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+}
+
+/**
  * @description Register the team task tools on a registry
  * @summary Registers `task_plan`, `task_list`, `task_read`, `task_message`,
- * `task_cancel`, `task_stop`, `task_ask` and `task_answer`. None asks for
- * approval; the listener of a team turn is the one that offers them, and each
- * tool checks who calls it.
+ * `task_cancel`, `task_stop`, `task_ask`, `task_answer` and `task_note`. None
+ * asks for approval; the listener of a team turn is the one that offers them,
+ * and each tool checks who calls it.
  * @param {ToolRegistry} registry - the tool registry.
  * @param {TaskToolDependencies} deps - the flow, task store and session log.
  * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
@@ -704,6 +757,7 @@ export function registerTaskTools(
     new TaskStopTool(deps),
     new TaskAskTool(deps),
     new TaskAnswerTool(deps),
+    new TaskNoteTool(deps),
   ];
   const disposers = tools.map((tool) => registry.register(tool, ...args));
   let disposed = false;

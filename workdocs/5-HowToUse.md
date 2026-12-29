@@ -476,6 +476,13 @@ curl 'http://127.0.0.1:PORT/board?projectId=PROJECT_ID'
 The `jira` and `github` sources exist only while
 `@decaf-ts/harness-board-jira` and `@decaf-ts/harness-board-github` are enabled.
 
+### Teams: notes, activity and the model in use
+
+- A team agent leaves a note with `task_note` (`did`, `next?`, `changed?`; 500 characters, one each 2 minutes) or a line `NOTE: <text>` of its stream when its program has no tool; it is a `note` row on the thread with no wake.
+- The program checks the running tasks every `checkMinutes` (default 5) from memory, with no model: a card shows the tool it runs, silent after the interval, or its last activity; silence stops nothing (`stallMinutes` is the stopping setting).
+- A team with `leadCheckMinutes` (5 to 240, off by default) wakes its lead with a `task-check-<taskId>-<newestNoteAt>` message listing the new notes since `Task.notesToldAt` when it has open tasks, is idle and has no due notice.
+- `GET /tasks/:id`, the board and the orchestration bar show the model in use (last `request/header` of the conversation) and the model of the agent when it differs.
+
 ### Transport security
 
 CORS is disabled by default (`origin: false`): no `Access-Control-Allow-Origin` and no credentials header are emitted. A fixed allowlist can be set with `HARNESS__CORS__ORIGINS`; reflection is never used. Every request first passes a Host-header guard: a loopback name with the actual listening port is accepted only when the peer address is itself loopback (a remote client sending `Host: localhost` gets `403`), which closes the DNS-rebinding gap. Otherwise the hostname must equal the configured host or the server's own local interface address, so a configured bind and a non-wildcard local address are accepted. Mutating methods (`POST`, `PUT`, `PATCH`, `DELETE`) additionally require a present `Origin` to match a `HARNESS__CORS__ORIGINS` entry or the same-origin Host, and any supplied `Content-Type` to be JSON; form-encoded and text bodies are rejected (`415`). Origin-less tooling such as `curl` keeps working.

@@ -40,6 +40,7 @@ function baseInput(
     rules: "The rules of the team.",
     under: [],
     protectedBranches: "main, master",
+    notes: "tool",
     values: { team: "Team", title: "Task", workspace: "Workspace" },
     ...overrides,
   };
@@ -102,6 +103,29 @@ describe("teamText", () => {
     const withBranches = teamText(baseInput("worker"));
     expect(withBranches).toContain(
       "- Never commit to, merge into, reset or push these branches: main, master."
+    );
+  });
+
+  it("the line of the notes is the one of its program", () => {
+    const tool = teamText(baseInput("worker", { notes: "tool" }));
+    expect(tool).toContain(
+      "- At each important step (a part is done, you change your way, a long command is about to start) leave a note with task_note, together with your next action: what you did, what comes next, what changed. One or two sentences, at most one each two minutes."
+    );
+    const line = teamText(baseInput("middle", { notes: "line" }));
+    expect(line).toContain(
+      "- At each important step (a part is done, you change your way, a long command is about to start) write, beside your next action, one line that begins with NOTE: and says what you did, what comes next and what changed. One or two sentences, at most one each two minutes."
+    );
+    expect(line).not.toContain("task_note");
+    expect(tool).not.toContain("begins with NOTE:");
+    const branches = line.indexOf("- Never commit to");
+    const note = line.indexOf("- At each important step");
+    expect(branches).toBeGreaterThanOrEqual(0);
+    expect(note).toBeGreaterThan(branches);
+    expect(teamText(baseInput("lead", { notes: "tool" }))).not.toContain(
+      "At each important step"
+    );
+    expect(teamText(baseInput("reviewer", { notes: "line" }))).not.toContain(
+      "At each important step"
     );
   });
 });

@@ -424,6 +424,22 @@ describe("TaskFlowService activity and stall (fake clock)", () => {
     expect(runs.cancels()).toHaveLength(1);
   });
 
+  it("a long command is not a stall, and one that never ends is", async () => {
+    flow.configure({ stallMinutes: 20 } as any);
+    const { runId } = await createRunning("Long command");
+    bus.emit("session/event", {
+      sessionId: runId,
+      type: "tool/call",
+      payload: { call: { id: "c-long", name: "shell" } },
+    });
+    await vi.advanceTimersByTimeAsync(70 * 60_000);
+    await flush();
+    expect(runs.cancels()).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    await flush();
+    expect(runs.cancels()).toHaveLength(1);
+  });
+
   it("a review with no activity starts again", async () => {
     const created = await unit.tasks.create({
       title: "Review task",

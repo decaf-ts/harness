@@ -3,12 +3,16 @@
  * @description The team selector of the orchestration page, off while an orchestration is open.
  */
 import { effect, type Injector } from "@angular/core";
-import { DcfSelectComponent, NgxEventHandler } from "@decaf-ts/for-angular";
+import {
+  DcfCardDescriptionComponent,
+  DcfSelectComponent,
+  NgxEventHandler,
+} from "@decaf-ts/for-angular";
 import { bindSettingsFilter } from "@decaf-ts/harness-core/ui";
 import type { DcfHarnessBoardOrchestrationService } from "../services/orchestration.service";
 
 /**
- * @description Handler of the team selector
+ * @description Handler of the team selector and the model line of the lead
  * @class OrchestrationTeamHandler
  * @extends NgxEventHandler
  */
@@ -17,7 +21,14 @@ export class OrchestrationTeamHandler extends NgxEventHandler {
 
   override async render(component: unknown): Promise<void> {
     const state = OrchestrationTeamHandler.state;
-    if (!state || !(component instanceof DcfSelectComponent)) return;
+    if (!state) return;
+    if (component instanceof DcfCardDescriptionComponent) {
+      bindSettingsFilter(component, () => ({
+        text: (position) => (position === "main" ? state.leadModelText() : ""),
+      }));
+      return;
+    }
+    if (!(component instanceof DcfSelectComponent)) return;
     let injector: Injector | undefined;
     bindSettingsFilter(component, (partInjector) => {
       injector = partInjector;

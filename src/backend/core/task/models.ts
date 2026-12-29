@@ -150,6 +150,10 @@ export class Task extends Model {
   @prop()
   notice?: "due" | "sent";
 
+  /** Time of the newest note already told to the lead, on the main task. */
+  @prop()
+  notesToldAt?: number;
+
   /** Who stopped the agent last, while nothing started it again. */
   @prop()
   stoppedBy?: "person" | "agent";

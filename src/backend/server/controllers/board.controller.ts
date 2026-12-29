@@ -4,23 +4,60 @@ import { DecafRequestContext } from "@decaf-ts/for-nest";
 import { Service } from "@decaf-ts/core";
 import { BoardService } from "../../core/board/BoardService";
 import { BoardSourceRegistry } from "../../core/board/BoardSourceRegistry";
+import type { SessionLogService } from "../../core/session/SessionLogService";
 import { TaskService } from "../../core/task/TaskService";
 import type { BoardView } from "../../core/task/types";
-import { withApprovalWaiting } from "./approval-waiting";
+import {
+  agentModelOf,
+  modelOfSession,
+  withApprovalWaiting,
+} from "./approval-waiting";
 
 function board(): BoardService {
   return Service.get<BoardService>("harness-board");
 }
 
-async function boardWithApprovals(view: BoardView): Promise<BoardView> {
+async function boardWithApprovals(
+  view: BoardView,
+  sessionId?: string,
+  context?: DecafRequestContext
+): Promise<BoardView> {
+  const columns = await Promise.all(
+    view.columns.map(async (column) => ({
+      ...column,
+      tasks: await Promise.all(
+        column.tasks.map((task) => withApprovalWaiting(task))
+      ),
+    }))
+  );
+  if (!sessionId) return { ...view, columns };
+  const model = await modelOfSession(sessionId);
+  if (!model) return { ...view, columns };
+  let agentProfileId: string | undefined;
+  try {
+    const session = await Service.get<SessionLogService>(
+      "harness-sessions"
+    ).getSession(sessionId, context);
+    agentProfileId = session?.agentProfileId;
+  } catch {
+    agentProfileId = undefined;
+  }
+  if (!agentProfileId) {
+    for (const column of view.columns) {
+      for (const task of column.tasks) {
+        if (!task.parentId && task.sessionId === sessionId) {
+          agentProfileId = task.agentProfileId;
+        }
+      }
+    }
+  }
+  const agentModel = agentProfileId
+    ? await agentModelOf(agentProfileId, model)
+    : undefined;
   return {
     ...view,
-    columns: await Promise.all(
-      view.columns.map(async (column) => ({
-        ...column,
-        tasks: await Promise.all(column.tasks.map(withApprovalWaiting)),
-      }))
-    ),
+    columns,
+    lead: { model, ...(agentModel ? { agentModel } : {}) },
   };
 }
 
@@ -55,7 +92,9 @@ export class BoardController {
     @Query("sessionId") sessionId?: string
   ) {
     return boardWithApprovals(
-      await board().view({ projectId, workspaceId, sessionId }, this.context)
+      await board().view({ projectId, workspaceId, sessionId }, this.context),
+      sessionId,
+      this.context
     );
   }
 

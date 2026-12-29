@@ -211,6 +211,62 @@ export function waitingRows(
   return waiting;
 }
 
+/** One note told to the lead by the check of the team. */
+export interface LeadCheckNote {
+  /** Task id. */
+  id: string;
+  /** Task title. */
+  title: string;
+  /** Note text. */
+  text: string;
+  /** Time of the note. */
+  at: number;
+}
+
+/**
+ * @description Id of the notice of the check of a lead
+ * @summary `task-check-` + the id of the main task + the time of the newest note.
+ * @param {string} mainTaskId - the main task of the lead.
+ * @param {number} newestNoteAt - time of the newest note told.
+ * @returns {string} the message id.
+ * @function leadCheckMessageId
+ * @category Tasks
+ */
+export function leadCheckMessageId(
+  mainTaskId: string,
+  newestNoteAt: number
+): string {
+  return `task-check-${mainTaskId}-${newestNoteAt}`;
+}
+
+/**
+ * @description Text of the notice of the check of a lead
+ * @summary One line for each task with its note in one line (300 characters at
+ * most) and how many minutes ago it was, then the fixed closing lines.
+ * @param {readonly LeadCheckNote[]} notes - new notes, oldest first.
+ * @param {number} now - the time the notice is written.
+ * @returns {string} the text.
+ * @function leadCheckText
+ * @category Tasks
+ */
+export function leadCheckText(
+  notes: readonly LeadCheckNote[],
+  now: number
+): string {
+  const lines = [
+    "Progress, asked for by your team. Nothing ended and nothing waits for you.",
+  ];
+  for (const note of notes) {
+    const oneLine = note.text.replace(/\s+/g, " ").trim().slice(0, 300);
+    const minutes = Math.max(1, Math.floor((now - note.at) / 60_000));
+    lines.push(`- ${note.title} [${note.id}]: ${oneLine} (${minutes} min ago)`);
+  }
+  lines.push(
+    "End your turn, unless a note shows that the work goes the wrong way: then use task_message."
+  );
+  return lines.join("\n");
+}
+
 /**
  * @description One line of a wake for a task the person stopped
  * @param {TaskView} task - the stopped task.

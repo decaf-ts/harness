@@ -71,6 +71,14 @@ function tryService<T>(key: string): T | undefined {
   }
 }
 
+function ownTools(provider: string | undefined): boolean {
+  if (!provider) return false;
+  const llm = tryService<{
+    providerDescriptor?: (id: string) => { ownTools?: boolean } | undefined;
+  }>("harness-llm");
+  return llm?.providerDescriptor?.(provider)?.ownTools === true;
+}
+
 function copyDefinition(
   tools: ToolRegistry,
   name: string,
@@ -201,6 +209,8 @@ export function registerTeamTurn(
         if (task) {
           const askDefinition = copyDefinition(deps.tools, "task_ask", ...args);
           if (askDefinition) filtered.push(askDefinition);
+          const noteDefinition = copyDefinition(deps.tools, "task_note", ...args);
+          if (noteDefinition) filtered.push(noteDefinition);
         }
         const workspaceId = session.workspaceId ?? task?.workspaceId;
         const workspaceTitle = workspaceId
@@ -221,6 +231,7 @@ export function registerTeamTurn(
           phases: [],
           under: [],
           protectedBranches: settings.protectedBranches,
+          notes: ownTools(session.provider) ? "line" : "tool",
           values: {
             ...(task?.title ? { title: task.title } : {}),
             ...(workspaceTitle ? { workspace: workspaceTitle } : {}),
@@ -376,6 +387,7 @@ export function registerTeamTurn(
         rules: rules.rules,
         under: review ? [] : underLabels,
         protectedBranches: settings.protectedBranches,
+        notes: ownTools(session.provider) ? "line" : "tool",
         values: {
           team: teamName,
           ...(title ? { title } : {}),
@@ -398,6 +410,10 @@ export function registerTeamTurn(
         }
         const askDefinition = copyDefinition(deps.tools, "task_ask", ...args);
         if (askDefinition) nextTools.push(askDefinition);
+        if (session.taskId) {
+          const noteDefinition = copyDefinition(deps.tools, "task_note", ...args);
+          if (noteDefinition) nextTools.push(noteDefinition);
+        }
         if (underIds.length > 0 || settings.talk === "team") {
           const answerDefinition = copyDefinition(
             deps.tools,

@@ -24,7 +24,7 @@ export interface FakeClaudeState {
    * How it answers a message; with `hang`, it starts a child and never ends the answer; with
    * `stall`, it never answers the start of the Agent SDK either.
    */
-  turn?: { session?: string; text?: string; hang?: boolean; stall?: boolean };
+  turn?: { session?: string; text?: string; thinking?: string; hang?: boolean; stall?: boolean };
 }
 
 /** One start of the fake program. */

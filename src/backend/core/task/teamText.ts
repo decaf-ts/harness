@@ -22,6 +22,8 @@ export interface TeamTextInput {
   /** Agents under it, as "<call name> (<model>): <description>". */
   under: string[];
   protectedBranches: string;
+  /** How the agent leaves a note: with the tool, or with a line of its text. */
+  notes: "tool" | "line";
   values: { team?: string; title?: string; workspace?: string; baseBranch?: string };
 }
 
@@ -49,6 +51,10 @@ const FIXED_WOKEN =
   "- When you are woken you receive one line for each task. Open a report with task_read only when the line is not enough. Then add tasks, or say what was done, how it was verified and what is left.";
 const FIXED_STOPPED =
   "- An agent that the person stopped waits for the person. What you tell it is kept until then. Do not cancel it for being stopped.";
+const FIXED_NOTE_TOOL =
+  "- At each important step (a part is done, you change your way, a long command is about to start) leave a note with task_note, together with your next action: what you did, what comes next, what changed. One or two sentences, at most one each two minutes.";
+const FIXED_NOTE_LINE =
+  "- At each important step (a part is done, you change your way, a long command is about to start) write, beside your next action, one line that begins with NOTE: and says what you did, what comes next and what changed. One or two sentences, at most one each two minutes.";
 
 function fillText(
   text: string,
@@ -88,6 +94,9 @@ function fixedLines(input: TeamTextInput): string[] {
     lines.push(
       `- Never commit to, merge into, reset or push these branches: ${branches}.`
     );
+  }
+  if (input.position === "middle" || input.position === "worker") {
+    lines.push(input.notes === "line" ? FIXED_NOTE_LINE : FIXED_NOTE_TOOL);
   }
   return lines;
 }
