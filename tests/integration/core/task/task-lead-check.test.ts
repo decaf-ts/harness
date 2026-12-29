@@ -454,6 +454,29 @@ describe("TaskFlowService check of the lead (fake clock)", () => {
     expect(last.content).not.toContain("due note");
   });
 
+  it("a turn that starts while the wake is queued is not queued again", async () => {
+    rules.leadCheckMinutes = 5;
+    const one = await setup("busy");
+    await flow.note(one.subSession, { did: "busy note" });
+    await flush();
+    let checks = 0;
+    const original = sessions.isTurnRunning;
+    sessions.isTurnRunning = (id: string) => {
+      if (id === one.leadSession) {
+        checks += 1;
+        return checks > 1;
+      }
+      return original(id);
+    };
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    await flush();
+    expect(turnsOf(one.leadSession)).toHaveLength(0);
+    sessions.isTurnRunning = original;
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    await flush();
+    expect(turnsOf(one.leadSession)).toHaveLength(1);
+  });
+
   it("ends with the last open task", async () => {
     rules.leadCheckMinutes = 5;
     const setupOne = await setup("end");

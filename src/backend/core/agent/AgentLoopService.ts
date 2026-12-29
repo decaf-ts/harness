@@ -27,6 +27,7 @@ import {
 } from "../prompt/SystemPromptService";
 import { LlmSelector } from "../llm/LlmSelector";
 import { MockLlmService } from "../llm/MockLlmService";
+import { providerOwnTools } from "../llm/providerOwnTools";
 import { TokenMeterService } from "../llm/TokenMeterService";
 import type { AttachmentService } from "../attachment/AttachmentService";
 import {
@@ -991,7 +992,7 @@ export class AgentLoopService extends Service {
     if (
       agentRuntime &&
       narrowedAgent &&
-      this.providerOwnTools(llm, primary.provider)
+      providerOwnTools(llm, primary.provider)
     ) {
       throw new HarnessError(
         `Agent "${agentRuntime.agentId}" cannot run on provider "${primary.provider}": that program runs its own tools, and the agent chose a list of tools or skills that cannot be handed to it`,
@@ -1028,7 +1029,7 @@ export class AgentLoopService extends Service {
     const skipSelection =
       agentRuntime && narrowedAgent
         ? (selection: LlmSelection): string | undefined =>
-            this.providerOwnTools(llm, selection.provider)
+            providerOwnTools(llm, selection.provider)
               ? `Skipped reserve "${selection.provider}/${selection.model}": that program runs its own tools, and the agent chose a list of tools or skills that cannot be handed to it`
               : undefined
         : undefined;
@@ -1993,16 +1994,6 @@ export class AgentLoopService extends Service {
       onChunk,
       ...args
     );
-  }
-
-  /** Whether a provider runs its own tools, so a list of the turn cannot reach it. */
-  private providerOwnTools(llm: LlmServiceLike, provider: string): boolean {
-    const descriptor = llm as unknown as {
-      providerDescriptor?: (id: string) =>
-        | { ownTools?: boolean }
-        | undefined;
-    };
-    return descriptor.providerDescriptor?.(provider)?.ownTools === true;
   }
 
   /**

@@ -359,6 +359,57 @@ describe("TaskFlowService notes, checks and model in memory (fake clock)", () =>
     expect(await notesOf(task.id)).toHaveLength(2);
   });
 
+  it("two notes at once keep only one", async () => {
+    const { task, sessionId } = await createRunning("Race note task");
+    const results = await Promise.all([
+      flow.note(sessionId, { did: "first at once" }),
+      flow.note(sessionId, { did: "second at once" }),
+    ]);
+    expect(results.filter((result) => result.noted)).toHaveLength(1);
+    const refused = results.find((result) => !result.noted)!;
+    expect(refused.why).toContain("one each 2 minutes");
+    expect(await notesOf(task.id)).toHaveLength(1);
+  });
+
+  it("a new run does not move the check of all", async () => {
+    flow.configure({ stallMinutes: 1000, checkMinutes: 5 } as any);
+    await createRunning("Check first");
+    await vi.advanceTimersByTimeAsync(4 * 60_000);
+    await flush();
+    await createRunning("Check second");
+    await flush();
+    const announce = vi.spyOn(unit.tasks, "announce");
+    const list = vi.spyOn(unit.tasks, "list");
+    await vi.advanceTimersByTimeAsync(60_000);
+    await flush();
+    expect(announce).toHaveBeenCalled();
+    expect(list).not.toHaveBeenCalled();
+    announce.mockRestore();
+    list.mockRestore();
+  });
+
+  it("a conversation outside a task reads its session once for a header", async () => {
+    await sessions.createSession({
+      sessionId: "plain-1",
+      title: "Plain",
+      model: "plain-model",
+    });
+    const getSession = vi.spyOn(sessions, "getSession");
+    const header = {
+      sessionId: "plain-1",
+      type: "request/header",
+      payload: { header: { provider: "provider-a", model: "plain-model" } },
+    };
+    bus.emit("session/event", header);
+    await flush();
+    bus.emit("session/event", header);
+    await flush();
+    expect(
+      getSession.mock.calls.filter((call) => call[0] === "plain-1")
+    ).toHaveLength(1);
+    getSession.mockRestore();
+  });
+
   it("a line NOTE is a note where there is no tool", async () => {
     Injectables.register(
       {

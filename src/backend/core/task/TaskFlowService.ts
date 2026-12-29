@@ -22,6 +22,7 @@ import {
 import type { AgenticRunView } from "../agentic/types";
 import { LLM_FALLBACK_EVENT_TYPE } from "../ai/routing/LlmRoutingService";
 import { LLM_STREAM_CHANNEL } from "../llm/LlmService";
+import { coreProviderOwnTools } from "../llm/providerOwnTools";
 import { withHarnessContext } from "../context";
 import { runWithDeviceOrigin } from "../context/device-origin";
 import {
@@ -486,6 +487,8 @@ export class TaskFlowService extends Service {
     string,
     { provider: string; model: string } | undefined
   >();
+  /** Conversations already known not to be of a task or an orchestration, in memory. */
+  private readonly plainHeaders = new Set<string>();
 
   /** A new holder of a task, kept so this start knows what it holds. */
   private newHolder(): string {
@@ -498,6 +501,7 @@ export class TaskFlowService extends Service {
    * @description Replace the settings the flow reads
    * @summary Pushed by the agents plugin settings service at the start and after
    * every save; the values come with the defaults of the choices already applied.
+   * A new `checkMinutes` clears and re-arms the check timer at once.
    * @param {TaskFlowSettings} values - the effective settings.
    * @returns {void}
    * @category Tasks
@@ -506,7 +510,7 @@ export class TaskFlowService extends Service {
     const previous = this.flowSettings.checkMinutes;
     this.flowSettings = { ...values };
     if (Number(values.checkMinutes) !== Number(previous) && this.deps) {
-      this.armCheckTimer();
+      this.armCheckTimer(true);
     }
   }
 
@@ -2384,6 +2388,7 @@ export class TaskFlowService extends Service {
     this.clearActivity();
     this.notes.clear();
     this.models.clear();
+    this.plainHeaders.clear();
     this.stalled.clear();
     this.followStopped = false;
     if (this.followTimer) {
@@ -8107,47 +8112,51 @@ export class TaskFlowService extends Service {
     if (!session?.taskId || session.orchestration) {
       return { noted: false, why: "no task in progress in this conversation" };
     }
-    const task = await this.deps.tasks
-      .get(session.taskId, ...args)
-      .catch(() => undefined);
-    if (!task || task.sessionId !== id || task.status !== "in_progress") {
-      return { noted: false, why: "no task in progress in this conversation" };
-    }
-    if (await this.isReview(id, ...args).catch(() => false)) {
-      return { noted: false, why: "no task in progress in this conversation" };
-    }
-    const did = typeof input?.did === "string" ? input.did.trim() : "";
-    const next = typeof input?.next === "string" ? input.next.trim() : "";
-    const changed =
-      typeof input?.changed === "string" ? input.changed.trim() : "";
-    if (!did) return { noted: false, why: "did is required" };
-    if (did.length + next.length + changed.length > 500) {
-      return { noted: false, why: "too long: 500 characters at most" };
-    }
-    const now = Date.now();
-    const last = this.notes.get(task.id)?.at ?? this.activity.get(id)?.note?.at;
-    if (last !== undefined && now - last < 120_000) {
-      const seconds = Math.max(1, Math.ceil((now - last) / 1000));
-      return {
-        noted: false,
-        why: `the last note is ${seconds} seconds old: one each 2 minutes`,
-      };
-    }
-    const lines = [did];
-    if (next) lines.push(`Next: ${next}`);
-    if (changed) lines.push(`Changed: ${changed}`);
-    const text = lines.join("\n");
-    const author = task.agentProfileId ?? session.agentProfileId ?? "program";
-    await this.deps.tasks.say(
-      { taskId: task.id, kind: "note", author, text },
-      ...args
-    );
-    const note = { text, at: now };
-    this.notes.set(task.id, note);
-    const entry = this.activity.get(id);
-    if (entry && entry.taskId === task.id) entry.note = { ...note };
-    this.announceTasks();
-    return { noted: true };
+    const taskId = String(session.taskId);
+    return this.enqueueTask(taskId, async () => {
+      const task = await this.deps.tasks
+        .get(taskId, ...args)
+        .catch(() => undefined);
+      if (!task || task.sessionId !== id || task.status !== "in_progress") {
+        return { noted: false, why: "no task in progress in this conversation" };
+      }
+      if (await this.isReview(id, ...args).catch(() => false)) {
+        return { noted: false, why: "no task in progress in this conversation" };
+      }
+      const did = typeof input?.did === "string" ? input.did.trim() : "";
+      const next = typeof input?.next === "string" ? input.next.trim() : "";
+      const changed =
+        typeof input?.changed === "string" ? input.changed.trim() : "";
+      if (!did) return { noted: false, why: "did is required" };
+      if (did.length + next.length + changed.length > 500) {
+        return { noted: false, why: "too long: 500 characters at most" };
+      }
+      const now = Date.now();
+      const last =
+        this.notes.get(task.id)?.at ?? this.activity.get(id)?.note?.at;
+      if (last !== undefined && now - last < 120_000) {
+        const seconds = Math.max(1, Math.ceil((now - last) / 1000));
+        return {
+          noted: false,
+          why: `the last note is ${seconds} seconds old: one each 2 minutes`,
+        };
+      }
+      const lines = [did];
+      if (next) lines.push(`Next: ${next}`);
+      if (changed) lines.push(`Changed: ${changed}`);
+      const text = lines.join("\n");
+      const author = task.agentProfileId ?? session.agentProfileId ?? "program";
+      await this.deps.tasks.say(
+        { taskId: task.id, kind: "note", author, text },
+        ...args
+      );
+      const note = { text, at: now };
+      this.notes.set(task.id, note);
+      const entry = this.activity.get(id);
+      if (entry && entry.taskId === task.id) entry.note = { ...note };
+      this.announceTasks();
+      return { noted: true };
+    });
   }
 
   /**
@@ -8257,26 +8266,10 @@ export class TaskFlowService extends Service {
     }
   }
 
-  /** Whether the provider of a conversation runs its own tools (a CLI). */
-  private providerOwnTools(provider: unknown): boolean {
-    if (typeof provider !== "string" || !provider) return false;
-    try {
-      const llm = Service.get<any>("harness-llm") as
-        | {
-            providerDescriptor?: (id: string) =>
-              | { ownTools?: boolean }
-              | undefined;
-          }
-        | undefined;
-      return llm?.providerDescriptor?.(provider)?.ownTools === true;
-    } catch {
-      return false;
-    }
-  }
-
   /** Arms the one check timer of all the running tasks, or clears it. */
-  private armCheckTimer(): void {
+  private armCheckTimer(reset = false): void {
     if (this.checkTimer) {
+      if (!reset) return;
       clearTimeout(this.checkTimer);
       this.checkTimer = undefined;
     }
@@ -8358,7 +8351,7 @@ export class TaskFlowService extends Service {
       const session = await this.sessionOf(sessionId, ...args).catch(
         () => undefined
       );
-      entry.ownTools = this.providerOwnTools(session?.provider);
+      entry.ownTools = coreProviderOwnTools(session?.provider);
     }
   }
 
@@ -8424,13 +8417,21 @@ export class TaskFlowService extends Service {
     const entry = this.activity.get(sessionId);
     if (entry) entry.model = { ...model };
     let qualifies = Boolean(entry);
-    if (!qualifies) {
+    if (!qualifies && !this.plainHeaders.has(sessionId)) {
       const session = await this.sessionOf(sessionId, ...args).catch(
         () => undefined
       );
       qualifies = Boolean(session?.taskId || session?.orchestration);
+      if (!qualifies) {
+        if (this.plainHeaders.size >= 256) {
+          const oldest = this.plainHeaders.values().next().value;
+          if (oldest !== undefined) this.plainHeaders.delete(oldest);
+        }
+        this.plainHeaders.add(sessionId);
+      }
     }
     if (!qualifies) return;
+    this.plainHeaders.delete(sessionId);
     const previous = this.models.get(sessionId);
     const changed =
       !previous ||
@@ -8553,6 +8554,7 @@ export class TaskFlowService extends Service {
     const id = leadCheckMessageId(mainId, newestAt);
     await this.serial(this.wakeQueues, leadSession, () =>
       runWithDeviceOrigin(false, async () => {
+        if (this.deps.sessions.isTurnRunning?.(leadSession)) return;
         const history = await this.historyOf(leadSession, ...args);
         const already = history.some(
           (event) =>
@@ -8752,7 +8754,7 @@ export class TaskFlowService extends Service {
         typeof header?.model === "string"
       ) {
         entry.model = { provider: header.provider, model: header.model };
-        entry.ownTools = this.providerOwnTools(header.provider);
+        entry.ownTools = coreProviderOwnTools(header.provider);
       }
     } else if (type === LLM_FALLBACK_EVENT_TYPE) {
       const to = payload?.to as

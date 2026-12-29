@@ -1,4 +1,5 @@
 import { Service, type MaybeContextualArg } from "@decaf-ts/core";
+import { coreProviderOwnTools } from "../llm/providerOwnTools";
 import { Logging } from "@decaf-ts/logging";
 import { HarnessError, SessionNotFoundError } from "../../../shared/errors";
 import { agentCallNames, type TeamPhaseName, type TeamPosition } from "../../../shared/agents";
@@ -69,14 +70,6 @@ function tryService<T>(key: string): T | undefined {
   } catch {
     return undefined;
   }
-}
-
-function ownTools(provider: string | undefined): boolean {
-  if (!provider) return false;
-  const llm = tryService<{
-    providerDescriptor?: (id: string) => { ownTools?: boolean } | undefined;
-  }>("harness-llm");
-  return llm?.providerDescriptor?.(provider)?.ownTools === true;
 }
 
 function copyDefinition(
@@ -231,7 +224,7 @@ export function registerTeamTurn(
           phases: [],
           under: [],
           protectedBranches: settings.protectedBranches,
-          notes: ownTools(session.provider) ? "line" : "tool",
+          notes: coreProviderOwnTools(session.provider) ? "line" : "tool",
           values: {
             ...(task?.title ? { title: task.title } : {}),
             ...(workspaceTitle ? { workspace: workspaceTitle } : {}),
@@ -387,7 +380,7 @@ export function registerTeamTurn(
         rules: rules.rules,
         under: review ? [] : underLabels,
         protectedBranches: settings.protectedBranches,
-        notes: ownTools(session.provider) ? "line" : "tool",
+        notes: coreProviderOwnTools(session.provider) ? "line" : "tool",
         values: {
           team: teamName,
           ...(title ? { title } : {}),
