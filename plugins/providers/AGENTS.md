@@ -84,10 +84,10 @@
   requests and the gate answers.
 - `computer.ts` keeps the profile folder's links to the owner home (`config.toml`, `AGENTS.md`, `skills`, `plugins`,
   `prompts`, `rules`, only when not isolated; isolated removes only those links), reads `config.toml` for the trusted
-  folders without ever writing it, and builds the isolation overrides: disabled home MCP servers, enabled settings
-  servers, no hooks, plugins, apps or notify, `model_provider: "openai"`, `project_doc_max_bytes: 0` when project
-  instructions are left out, and `untrusted` for a folder the config does not trust. The driver is not registered in
-  `drivers.ts` yet.
+  folders without ever writing it, and builds the isolation overrides: disabled home MCP servers, the settings
+  servers enabled for a conversation only (a request without a conversation has no MCP server), no hooks, plugins,
+  apps or notify, `model_provider: "openai"`, `project_doc_max_bytes: 0` when project instructions are left out,
+  and `untrusted` for a folder the config does not trust. The driver is not registered in `drivers.ts` yet.
 - Every process starts through `CliProcesses` (`config.processes`), in a group of its own. It ends with the CLI, the plugin
   and the server, with what it started. Its log never has an argument, a variable or a line of output.
 - When a conversation is deleted for good, `CliConversations` ends its processes and removes its `CliSession` link rows on
