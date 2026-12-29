@@ -91,7 +91,7 @@ export const harnessMenuTheme = {
   // Where the menu opens from: it takes no click, the box inside it does.
   mark: "pointer-events-none fixed z-50 m-0 border-0 bg-transparent p-0",
   panel:
-    "pointer-events-auto absolute top-full z-50 mt-1 flex max-h-[calc(100dvh-1rem)] w-64 max-w-[calc(100vw-1rem)] flex-col gap-0.5 overflow-x-hidden overflow-y-auto overscroll-contain rounded-[10px] border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-color-bg-elevated)] p-1.5 text-[length:calc(var(--dcf-font-size)*13/14)] shadow-lg",
+    "pointer-events-auto absolute top-full z-50 mt-1 flex max-h-[min(20rem,calc(100dvh-1rem))] w-64 max-w-[calc(100vw-1rem)] flex-col gap-0.5 overflow-x-hidden overflow-y-auto overscroll-contain rounded-[10px] border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-color-bg-elevated)] p-1.5 text-[length:calc(var(--dcf-font-size)*13/14)] shadow-lg",
   submenu:
     "fixed z-50 flex max-h-[calc(100dvh-0.5rem)] w-64 max-w-[calc(100vw-0.5rem)] flex-col gap-0.5 overflow-x-hidden overflow-y-auto overscroll-contain rounded-[10px] border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-color-bg-elevated)] p-1.5 shadow-lg",
   side: "inset-auto m-0 text-[length:calc(var(--dcf-font-size)*13/14)]",
@@ -112,6 +112,6 @@ export const harnessMenuTheme = {
   divider: "my-1 h-px shrink-0 bg-[var(--dcf-harness-color-border)]",
   search:
     "mb-1 h-8 w-full shrink-0 rounded-md border-0 bg-[var(--dcf-harness-interactive-hover)] px-2 text-[var(--dcf-harness-fg)] outline-hidden placeholder:text-[var(--dcf-harness-fg-muted)] focus:ring-2 focus:ring-[var(--dcf-harness-color-brand-primary)]/20",
-  list: "flex flex-col gap-0.5",
-  empty: "m-0 px-2 py-1.5 text-[var(--dcf-harness-fg-muted)]",
+  list: "flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain",
+  empty: "m-0 shrink-0 px-2 py-1.5 text-[var(--dcf-harness-fg-muted)]",
 } as const satisfies IHarnessMenuTheme;

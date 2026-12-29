@@ -90,7 +90,7 @@ export class DcfHarnessMenuComponent implements IDecafComponent {
   /** Whether the menu is shown; the caller closes it on `closeEvent`. */
   readonly open = input(false);
   readonly items = input.required<readonly IHarnessMenuItem[]>();
-  /** Translation key of the name of the menu. */
+  /** Translation key of the name of the menu; also the placeholder of the search field. */
   readonly label = input.required<string>();
   /** Values of the translation of `label` (and of the search placeholder). */
   readonly labelParams = input<Readonly<Record<string, string>> | undefined>(undefined);
@@ -103,7 +103,10 @@ export class DcfHarnessMenuComponent implements IDecafComponent {
    * panel. It takes no focus when it opens (the pointer may open it): the caller moves it for the keys.
    */
   readonly beside = input(false);
-  /** A field on top filters the rows; the menu is then a list with search. */
+  /**
+   * A field on top filters the rows; the menu is then a list with search. The box caps at 20rem (320 px)
+   * and only the rows scroll under the fixed field. The checked row starts as the pointed row, in view.
+   */
   readonly searchable = input(false);
   /** Starts the `data-testid` of the box and of each row. */
   readonly testId = input("harness-menu");
@@ -403,6 +406,11 @@ export class DcfHarnessMenuComponent implements IDecafComponent {
     event.preventDefault();
     event.stopPropagation();
     // The focus stays in the field: the list follows the pointed row by hand.
+    this.scrollActiveIntoView();
+  }
+
+  /** Keeps the row the field points at inside the scrolling list. */
+  private scrollActiveIntoView(): void {
     this.host.nativeElement
       .querySelector(`[id="${this.uid()}-option-${this.active()}"]`)
       ?.scrollIntoView?.({ block: "nearest" });
@@ -426,14 +434,19 @@ export class DcfHarnessMenuComponent implements IDecafComponent {
   private handleOpened(): void {
     this.path.set([]);
     this.query.set("");
-    this.active.set(0);
+    // A searchable selector opens on the row it marks, so that row is in view.
+    const checked = this.searchable() ? this.items().findIndex((item) => item.checked) : -1;
+    this.active.set(checked >= 0 ? checked : 0);
     const anchor = this.anchor();
     this.returnTo = anchor
       ? (anchor.querySelector<HTMLElement>("button") ?? anchor)
       : (document.activeElement as HTMLElement | null);
     if (this.beside()) return;
     // After the dropdown gave the focus to what it could find.
-    setTimeout(() => (this.searchField()?.nativeElement ?? this.buttons(0)[0])?.focus());
+    setTimeout(() => {
+      (this.searchField()?.nativeElement ?? this.buttons(0)[0])?.focus();
+      this.scrollActiveIntoView();
+    });
   }
 
   private close(): void {

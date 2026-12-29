@@ -32,7 +32,7 @@ const items: IHarnessMenuItem[] = [
 |:--|:--|
 | `open` | whether it is shown; the caller sets it back on `closeEvent` |
 | `items` | rows: `id` (unique in the menu), `label`, `literal`, `icon` (name or image address), `title` (tooltip), `danger`, `separatorBefore`, `disabled`, `checked`, `children`, `action`, `key` (one letter) |
-| `label` | text key of the name of the menu; also the placeholder of the search field |
+| `label` | text key of the name of the menu; also the placeholder of the search field, so it must read well as a filter name |
 | `labelParams` | values of the translation of `label` |
 | `point` | opens at a point (right click) |
 | `anchor` | else opens under this trigger |
@@ -49,6 +49,14 @@ Shift+F10 or the ContextMenu key (`null` for any other key).
 
 ## Behaviour
 
+- The first box is capped at 20rem (320 px) and never grows past the space the window leaves; when the layout
+  clamps it, it scrolls its own content.
+- A searchable menu puts a field on top of a listbox: the box is a flex column, only the list shrinks and
+  scrolls, and the field stays in view on top also when the overlay clamps the box in a short window. The field
+  takes the focus on opening and filters the rows without regard to case (on the translated label); an empty
+  result shows `harness.menu.empty` with `role="status"`. The checked row starts as the pointed row and is
+  scrolled into view. Arrows, Home, End, Enter and Escape work from the field, and closing gives the focus back
+  to the trigger. The placeholder is the translation of `label`.
 - A row with `children` opens a box beside it: on the right, else on the left; with room for neither it goes
   under the row, over the first menu. The first menu stays. It opens on hover, click, ArrowRight or Enter.
   Crossing other rows closes it only after 250 ms, so the pointer can go to the box.
