@@ -30,7 +30,9 @@ their own live roles. When the drawer shows a task waiting on its checks file
 (`ngx-decaf-harness-modal` with `ngx-decaf-harness-chat-code-block` rows) that
 shows the setup and the checks of `.harness/checks.json` before approving them.
 A waiting badge whose `waiting.who` is `person` says `harness.board.waiting.person`
-whatever `waiting.on` is.
+whatever `waiting.on` is. The cost block of the drawer adds the review rounds
+(`data-testid="board-drawer-rounds"`, text `harness.board.drawer.rounds`,
+`theme.costRow`) only when `task.rounds` is above 0.
 
 ## Consumer API
 
@@ -165,7 +167,7 @@ Static: `board-page`, `board-title`, `board-new-task`, `board-agent-filter`,
 `board-alert`, `board-retry`, `board-error`, `board-columns`,
 `board-card-progress`, `board-card-cost`, `board-drawer`, `board-drawer-close`, `board-drawer-assignee`,
 `board-drawer-route-kind`, `board-drawer-graph`, `board-drawer-activity`,
-`board-drawer-cost`, `board-drawer-agent-select`, `board-route-agent`,
+`board-drawer-cost`, `board-drawer-rounds`, `board-drawer-agent-select`, `board-route-agent`,
 `board-drawer-workflow-select`, `board-route-workflow`, `board-route-chat`,
 `board-open-session`, `board-route-clear`, `board-route-status`, `board-route-error`,
 `board-drawer-dismiss`, `board-scope`, `board-card-needs`, `board-card-waiting`,

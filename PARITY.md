@@ -1749,3 +1749,49 @@ groups to it through the slots `workspace.info.group` and `workspace.info.enviro
   `TaskController`; all refuse a limited device `403`, the writes ask `personCheck(headers)`.
 - **Upstream:** the behavior follows the S9 code-map rules and the slice 9 prompt; no code was copied from a third
   party.
+
+## Teams: the reviewer
+
+- **Added (door 8):** `src/backend/core/task/review.ts` (`reviewPrompt`: criteria of the task and of
+  the team, the last 20,000 characters of the report with `The report was cut: this is its end.` when
+  cut, the checks, the change whole up to 64 KiB inside a `diff` fence longer than any backtick run
+  of the patch or as the list of files with its `stat` and
+  `The change is too large to include. Read it with: git diff <since> -- <file>`, then the fixed
+  lines asking for `VERDICT: APPROVE` / `VERDICT: CHANGES - <reason>`); `readVerdict` in
+  `statusLine.ts` (the same last-line reading as `readStatusLine`); `reviewGuard.ts`
+  (`reviewVerdict`, `REVIEW_DENIED_TEXT`: reading tools and `shell` only with no
+  `sandbox_permissions`, no `; & | < > \` $(` nor line break, a bare program (`git diff|show|log|status|blame`,
+  `ls`, `cat`, `rg`) and none of the writing/abbreviated arguments; every other tool denied).
+- **Added (flow):** `TaskFlowService.settleReady` asks the reviewer after the checks pass (or at once
+  for a task of kind `work`): none or no team → `reviewed`; an empty change or a code change whose
+  `delivery.snapshot` equals the last non-failed `changes` verdict's `facts.content` → `blocked`
+  waiting for the person ('No change was made' / 'Nothing changed since the last review') with a
+  notice to a requester; else `startReview` starts a `role: "review"` run in the folder of the task
+  with a new conversation each round (the task keeps its `runId` and `sessionId`, the review run id
+  is the holder), `waiting.on = "reviewer"`, and `AgenticRunService` selects the `read-only` preset
+  before the first turn and keeps `role` in the view and start event; `ended` routes a `role:
+  "review"` view whose runId is the holder to `finishReview`; `readsOnly`/`isReview` answer by the
+  conversation id from the persisted start event; the `verdict` row carries
+  `facts: { verdict, round, since, content?, head?, sessionId }` (approve/changes) or
+  `{ verdict: "failed", round }` (failed/stopped); `approve` → `reviewed` (attempts 0; subtask with
+  requester and `approveSubtasks: "reviewer"` approved by the program, also with no reviewer; main
+  task only with `approveMain: "reviewer"` and a reviewer that approved); `changes` counts the round
+  after telling the findings (with messages that waited, id `task-message-<verdict row id>`), up to
+  `rules.reviewRounds` (0 goes to the person at once; `Infinity` has no cap), past it waits for the
+  person 'The review ended after <n> rounds: <reason>'; a missing verdict is asked once, then a
+  failed review; a failed review (error, missing twice or a throwing `runs.start`) writes a `failed`
+  row and starts another without counting a round, three failed verdict rows in a row wait for the
+  person 'The review failed 3 times'; a cancelled review the flow did not cancel waits for the
+  person 'The review was stopped' with no new review; `cancel` cancels the review holder;
+  `approveNow` by the program of a code task with a folder of its own whose last non-failed verdict
+  is `approve` compares `delivery.head` and `delivery.snapshot` with `facts.head` (newest `status`
+  row `facts: { head }` after the verdict wins) and `facts.content`: a change writes the `status`
+  row 'The branch changed after the review' `facts: { step: "moved" }` and runs `finished` again
+  once, a second one waits for the person 'The branch changed twice after the review'; a person's
+  approval passes; the conflict bring-in during approval writes the new `status` row
+  `facts: { head }`; `teamTurn` gives a review the reviewer text and phase skills and no
+  `task_*`/`subagent_*`/`team_*` tool; the base bundle's `approvalPolicy` applies `reviewVerdict`
+  for a conversation that `readsOnly`; the board drawer draws `board-drawer-rounds` above 0 rounds
+  (`harness.board.drawer.rounds` in en and pt).
+- **Upstream:** the behavior follows the S10 code-map rules and the slice 10 prompt; no code was
+  copied from a third party.

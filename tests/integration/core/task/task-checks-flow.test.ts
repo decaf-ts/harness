@@ -623,7 +623,9 @@ describe("TaskFlowService with the checks (fake checks)", () => {
       storedChecks([{ name: "types", run: "npx tsc --noEmit", minutes: 10 }]);
     await finishRun("run-1");
     expect(checks.runCalls).toHaveLength(0);
-    expect((await unit.tasks.get(code.id)).status).toBe("in_review");
+    const unchanged = await unit.tasks.get(code.id);
+    expect(unchanged.status).toBe("blocked");
+    expect(unchanged.waiting?.why).toBe("No change was made");
 
     const work = await unit.tasks.create({
       title: "Writing task",

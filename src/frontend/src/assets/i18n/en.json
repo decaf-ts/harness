@@ -1816,6 +1816,7 @@
         "graph": "Decomposed task graph",
         "tokensInOut": "Tokens in / out",
         "costSoFar": "Cost so far",
+        "rounds": "Review rounds: {n}",
         "budgetCap": "Budget cap",
         "noBudget": "not configured"
       },

@@ -1,6 +1,7 @@
 /**
  * @module harness/core/task/statusLine
- * @description What the last line of a report says about the end of the work.
+ * @description What the last line of a report says about the end of the work, and
+ * what the last line of a review says about its verdict.
  */
 
 /**
@@ -15,8 +16,23 @@ export type TaskEnding =
   | { status: "blocked" | "question"; reason: string; report: string }
   | { status: "missing"; report: string };
 
+/**
+ * @description What a review decided, read from the last line of its text.
+ * @summary `approve` carries the text; `changes` carries the reason in one sentence and
+ * the text; `missing` means no verdict line was found.
+ * @typedef {object} ReviewVerdict
+ * @category Tasks
+ */
+export type ReviewVerdict =
+  | { verdict: "approve"; text: string }
+  | { verdict: "changes"; reason: string; text: string }
+  | { verdict: "missing"; text: string };
+
 const STATUS_LINE =
   /^[\s*_`]*STATUS[\s*_`]*:[\s*_`]*(DONE|BLOCKED|QUESTION)[\s*_`]*(?:[-–—:]\s*([\s\S]*))?$/i;
+
+const VERDICT_LINE =
+  /^[\s*_`]*VERDICT[\s*_`]*:[\s*_`]*(APPROVE|CHANGES)[\s*_`]*(?:[-–—:]\s*([\s\S]*))?$/i;
 
 /**
  * Whether a trimmed line carries only marks of the document: empty, a code fence with or
@@ -26,6 +42,27 @@ function isMarkOnly(line: string): boolean {
   if (!line) return true;
   if (/^(?:`{3,}|~{3,})\s*[\w#+.-]*$/.test(line)) return true;
   return /^[\s*_`>~=-]+$/.test(line);
+}
+
+/**
+ * The last line of a text that is not only marks, trimmed; `undefined` when there is none.
+ */
+function lastContentLine(text: string): string | undefined {
+  const lines = text.split(/\r?\n/);
+  for (let index = lines.length - 1; index >= 0; index -= 1) {
+    const trimmed = lines[index].trim();
+    if (isMarkOnly(trimmed)) continue;
+    return trimmed;
+  }
+  return undefined;
+}
+
+/** The last content line with the marks at both ends and around the label taken away. */
+function cleanLabelLine(raw: string): string {
+  return raw
+    .replace(/^[\s*_`>]+/, "")
+    .replace(/[\s*_`>]+$/, "")
+    .trim();
 }
 
 /**
@@ -43,24 +80,37 @@ function isMarkOnly(line: string): boolean {
  */
 export function readStatusLine(text: string): TaskEnding {
   const report = typeof text === "string" ? text : "";
-  const lines = report.split(/\r?\n/);
-  let raw: string | undefined;
-  for (let index = lines.length - 1; index >= 0; index -= 1) {
-    const trimmed = lines[index].trim();
-    if (isMarkOnly(trimmed)) continue;
-    raw = trimmed;
-    break;
-  }
+  const raw = lastContentLine(report);
   if (!raw) return { status: "missing", report };
-  const cleaned = raw
-    .replace(/^[\s*_`>]+/, "")
-    .replace(/[\s*_`>]+$/, "")
-    .trim();
-  const match = STATUS_LINE.exec(cleaned);
+  const match = STATUS_LINE.exec(cleanLabelLine(raw));
   if (!match) return { status: "missing", report };
   const kind = match[1].toUpperCase();
   if (kind === "DONE") return { status: "done", report };
   const reason = (match[2] ?? "").trim();
   if (!reason) return { status: "missing", report };
   return { status: kind === "BLOCKED" ? "blocked" : "question", reason, report };
+}
+
+/**
+ * @description Read the verdict a review declares on its last line that is not only marks.
+ * @summary The same reading of the last line as {@link readStatusLine}: the marks at both
+ * ends and around `VERDICT:` and the word are taken away, marks inside the reason stay. It is
+ * matched against `VERDICT: APPROVE` and `VERDICT: CHANGES - <reason>`. `CHANGES` with no
+ * reason reads as `missing`.
+ * @param {string} text - the whole review text.
+ * @returns {ReviewVerdict} the verdict, with the whole text as its text.
+ * @function readVerdict
+ * @category Tasks
+ */
+export function readVerdict(text: string): ReviewVerdict {
+  const whole = typeof text === "string" ? text : "";
+  const raw = lastContentLine(whole);
+  if (!raw) return { verdict: "missing", text: whole };
+  const match = VERDICT_LINE.exec(cleanLabelLine(raw));
+  if (!match) return { verdict: "missing", text: whole };
+  const kind = match[1].toUpperCase();
+  if (kind === "APPROVE") return { verdict: "approve", text: whole };
+  const reason = (match[2] ?? "").trim();
+  if (!reason) return { verdict: "missing", text: whole };
+  return { verdict: "changes", reason, text: whole };
 }

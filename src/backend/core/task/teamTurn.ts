@@ -92,7 +92,11 @@ function copyDefinition(
  * task without its team, and never reads the rules of a team. A conversation of a
  * team loses `subagent_*`, `team_*` and `agent_delegate_*`, receives the `task_*`
  * definitions (`task_plan` only when agents are under it), hears the text of its
- * position and can load the skills its phases name. A team that is gone leaves no
+ * position and can load the skills its phases name. A conversation of a review
+ * receives the text of the reviewer (its instructions, the `review` phase, its
+ * place and the rules of the team), the skills of that phase and none of the
+ * `task_*`, `subagent_*` or `team_*` tools; a review of a card with no team
+ * receives none of that text. A team that is gone leaves no
  * text and no `task_*` tool.
  * @param {EventBus} bus - the event bus.
  * @param {TeamTurnDependencies} deps - sessions, flow, hierarchies, profiles and tools.
@@ -168,6 +172,7 @@ export function registerTeamTurn(
         ? allTasks.find((entry) => entry.id === session.taskId)
         : undefined;
       const settings = flow.settings();
+      const review = await flow.isReview(payload.sessionId, ...args);
 
       if (!session.orchestration && !task?.teamId) {
         const filtered = tools.filter(
@@ -175,6 +180,21 @@ export function registerTeamTurn(
             !hasPrefix(tool.name, REMOVED_PREFIXES) &&
             !tool.name.startsWith("task_")
         );
+        if (review) {
+          const sections = payload.assembly.sections.filter(
+            (section) => section.name !== TEAM_SECTION
+          );
+          const system = renderPrompt({
+            sections,
+            contexts: payload.assembly.contexts,
+            variables: payload.assembly.variables,
+            tools: filtered,
+          });
+          return next({
+            ...payload,
+            assembly: { ...payload.assembly, sections, tools: filtered, system },
+          });
+        }
         const workspaceId = session.workspaceId ?? task?.workspaceId;
         const workspaceTitle = workspaceId
           ? (
@@ -249,13 +269,17 @@ export function registerTeamTurn(
 
       const callerAgentId = session.orchestration
         ? rules.leadAgentId
-        : task?.agentProfileId ?? "";
+        : review
+          ? session.agentProfileId ?? ""
+          : task?.agentProfileId ?? "";
       const position: TeamPosition = session.orchestration
         ? "lead"
-        : (() => {
-            const found = rules.positionOf(callerAgentId);
-            return found === "lead" ? "middle" : found;
-          })();
+        : review
+          ? "reviewer"
+          : (() => {
+              const found = rules.positionOf(callerAgentId);
+              return found === "lead" ? "middle" : found;
+            })();
       const profiles = await profilesService.list(...args);
       const callNames = agentCallNames(profiles);
       const underIds = rules.under(callerAgentId);
@@ -343,7 +367,7 @@ export function registerTeamTurn(
         phases,
         place: rules.instructionsOf(callerAgentId),
         rules: rules.rules,
-        under: underLabels,
+        under: review ? [] : underLabels,
         protectedBranches: settings.protectedBranches,
         values: {
           team: teamName,
@@ -360,11 +384,13 @@ export function registerTeamTurn(
           !hasPrefix(tool.name, REMOVED_PREFIXES) &&
           !tool.name.startsWith("task_")
       );
-      for (const name of TASK_TOOL_NAMES) {
-        const definition = copyDefinition(deps.tools, name, ...args);
-        if (definition) nextTools.push(definition);
+      if (!review) {
+        for (const name of TASK_TOOL_NAMES) {
+          const definition = copyDefinition(deps.tools, name, ...args);
+          if (definition) nextTools.push(definition);
+        }
       }
-      if (underIds.length > 0) {
+      if (!review && underIds.length > 0) {
         const definition = copyDefinition(deps.tools, "task_plan", ...args);
         if (definition) {
           const agentProperty = (

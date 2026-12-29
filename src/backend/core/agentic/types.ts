@@ -117,6 +117,8 @@ export interface AgenticRunRequest {
   parentSessionId?: string;
   /** Text of the place of the agent in its team. */
   placeInstructions?: string;
+  /** What the run does for its task: work (`work`, the default) or review it (`review`, reads only). */
+  role?: "work" | "review";
 }
 
 /**
@@ -189,6 +191,8 @@ export interface AgenticRunView {
   taskId?: string;
   /** 1 for the start, plus 1 for each `agentic/run-continue`. */
   turn: number;
+  /** What the run does for its task: work (`work`, absent reads as it) or review it (`review`). */
+  role?: "work" | "review";
 }
 
 /**

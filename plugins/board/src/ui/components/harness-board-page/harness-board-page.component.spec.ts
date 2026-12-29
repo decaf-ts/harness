@@ -814,6 +814,26 @@ describe('HarnessBoardPage', () => {
     expect(root.querySelector('[data-testid="board-action-in_review"]')).not.toBeNull();
   });
 
+  it('shows the review rounds in the drawer only above zero', () => {
+    const none = taskView({ id: 'task-none', title: 'None', status: 'in_review', rounds: 0 });
+    api.board.mockReturnValue(of(boardView([boardColumn('in_review', ['in_review'], [none])])));
+    const first = mount();
+    first.componentInstance.selectedId.set(none.id);
+    first.detectChanges();
+    expect(harnessRoot(first).querySelector('[data-testid="board-drawer-rounds"]')).toBeNull();
+
+    const reviewed = taskView({ id: 'task-rounds', title: 'Reviewed', status: 'in_review', rounds: 2 });
+    api.board.mockReturnValue(of(boardView([boardColumn('in_review', ['in_review'], [reviewed])])));
+    const second = mount();
+    second.componentInstance.selectedId.set(reviewed.id);
+    second.detectChanges();
+    const root = harnessRoot(second);
+    const rounds = root.querySelector('[data-testid="board-drawer-rounds"]');
+    expect(rounds).not.toBeNull();
+    expect(normalizeText(rounds?.textContent)).toContain('harness.board.drawer.rounds n=2');
+    expect(root.querySelector('[data-testid="board-drawer-cost"]')?.contains(rounds ?? null)).toBe(true);
+  });
+
   it('renders an em dash for a non-finite updatedAt instead of a NaN relative time', () => {
     const task = taskView({ id: 'task-stale', title: 'Broken clock', status: 'todo', updatedAt: Number.NaN });
     api.board.mockReturnValue(of(boardView([boardColumn('todo', ['todo'], [task])])));

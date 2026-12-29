@@ -256,6 +256,8 @@ interface RunState {
   };
   /** Task the run works on, when it belongs to one. */
   taskId?: string;
+  /** What the run does for its task: work (`work`, absent reads as it) or review it (`review`). */
+  role?: "work" | "review";
   /** 1 for the start, plus 1 for each `agentic/run-continue`. */
   turn: number;
   /** Last text of the root agent. */
@@ -593,6 +595,12 @@ export class AgenticRunService extends Service {
       taskId ? MAX_TASK_PROMPT_CHARS : MAX_PROMPT_CHARS
     );
     const parentSessionId = optionalText(request?.parentSessionId);
+    const role =
+      request?.role === "review"
+        ? ("review" as const)
+        : request?.role === "work"
+          ? ("work" as const)
+          : undefined;
     const hierarchy = taskId
       ? undefined
       : await this.loadHierarchy(
@@ -700,6 +708,7 @@ export class AgenticRunService extends Service {
           }
         : {}),
       ...(taskId ? { taskId } : {}),
+      ...(role ? { role } : {}),
       turn: 1,
       credentialScope,
       budget,
@@ -719,6 +728,12 @@ export class AgenticRunService extends Service {
     };
     this.active.set(runId, state);
 
+    if (role === "review") {
+      await Service.get<PermissionPresetService>(
+        "harness-permissions"
+      ).select(rootSessionId, "read-only", ...args);
+    }
+
     try {
       await this.sessions.append(
         rootSessionId,
@@ -733,6 +748,7 @@ export class AgenticRunService extends Service {
             ? { hierarchyId: hierarchy.hierarchyId, hierarchyName: hierarchy.resolved.name }
             : {}),
           ...(taskId ? { taskId } : {}),
+          ...(role ? { role } : {}),
           ...(credentialScope ? { credentialScope } : {}),
           session: rootMeta,
           startedAt: now,
@@ -883,6 +899,12 @@ export class AgenticRunService extends Service {
             }
           : undefined);
       const previousContent = optionalText(lastEnd?.payload?.content);
+      const role =
+        start.payload?.role === "review"
+          ? ("review" as const)
+          : start.payload?.role === "work"
+            ? ("work" as const)
+            : undefined;
       let resolveCompletion!: () => void;
       const completion = new Promise<void>((resolve) => {
         resolveCompletion = resolve;
@@ -905,6 +927,7 @@ export class AgenticRunService extends Service {
           },
         },
         taskId,
+        ...(role ? { role } : {}),
         turn: 1 + continues,
         ...(previousContent !== undefined ? { content: previousContent } : {}),
         credentialScope,
@@ -1959,6 +1982,7 @@ export class AgenticRunService extends Service {
       error: state.error,
       ...(state.content !== undefined ? { content: state.content } : {}),
       ...(state.taskId ? { taskId: state.taskId } : {}),
+      ...(state.role ? { role: state.role } : {}),
       turn: state.turn,
     };
   }
@@ -2068,6 +2092,12 @@ export class AgenticRunService extends Service {
       events[events.length - 1]?.event.ts ??
       createdAt;
     const taskId = optionalText(start.payload?.taskId);
+    const role =
+      start.payload?.role === "review"
+        ? ("review" as const)
+        : start.payload?.role === "work"
+          ? ("work" as const)
+          : undefined;
     const content = optionalText(lastEnd?.payload?.content);
     const turn =
       1 +
@@ -2090,6 +2120,7 @@ export class AgenticRunService extends Service {
         error: optionalText(end?.payload?.error),
         ...(content !== undefined ? { content } : {}),
         ...(taskId ? { taskId } : {}),
+        ...(role ? { role } : {}),
         turn,
       },
       sessions: [...meta.values()].sort(compareSessionMeta),

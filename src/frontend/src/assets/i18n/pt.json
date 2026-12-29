@@ -1816,6 +1816,7 @@
         "graph": "Grafo de tarefas decompostas",
         "tokensInOut": "Tokens entrada / saída",
         "costSoFar": "Custo até agora",
+        "rounds": "Rodadas de revisão: {n}",
         "budgetCap": "Limite de orçamento",
         "noBudget": "não configurado"
       },

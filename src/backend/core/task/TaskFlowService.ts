@@ -39,7 +39,8 @@ import type { ToolExecutionContext } from "../tools/Tool";
 import { TaskCycleError, TaskError, TaskTransitionError } from "./errors";
 import { descendantsOf, findCycle } from "./graph";
 import type { TaskPlanInput, TaskService } from "./TaskService";
-import { readStatusLine } from "./statusLine";
+import { readStatusLine, readVerdict } from "./statusLine";
+import { reviewPrompt } from "./review";
 import type {
   TaskFinished,
   TaskMessageView,
@@ -93,6 +94,16 @@ const PRIORITY_ORDER: Record<TaskPriority, number> = {
 
 /** What telling one text to the agent or the lead of a task did. */
 type TellOutcome = "delivered" | "held" | "none";
+
+/** What one review run read when it began, kept until its verdict arrives. */
+interface PendingReview {
+  reviewer: string;
+  round: number;
+  since: string;
+  content?: string;
+  head?: string;
+  missingAsked?: boolean;
+}
 
 /** Who a row of the thread waited for, in the text that releases a stopped agent. */
 const WAITED_LABELS: Readonly<Record<string, string>> = {
@@ -288,6 +299,8 @@ export class TaskFlowService extends Service {
   private choosing: Promise<void> = Promise.resolve();
   private readonly missingAsked = new Set<string>();
   private readonly cancelledByFlow = new Set<string>();
+  /** The reviews running now, by the id of their run. */
+  private readonly reviews = new Map<string, PendingReview>();
   private readonly pendingWakes = new Map<
     string,
     { requester: string; tasks: Array<{ id: string; revision: number }> }
@@ -451,6 +464,51 @@ export class TaskFlowService extends Service {
         ...args
       );
     });
+  }
+
+  /**
+   * @description Whether a conversation may only read
+   * @summary The one question the tool guard asks: today a review conversation
+   * reads and changes nothing; another kind of conversation that only reads may
+   * join it later.
+   * @param {string} sessionId - the conversation.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<boolean>} true when the conversation only reads.
+   * @category Tasks
+   */
+  async readsOnly(
+    sessionId: string | undefined,
+    ...args: MaybeContextualArg<any>
+  ): Promise<boolean> {
+    await this.logCtx(args, "readsOnly", true);
+    return this.isReview(sessionId, ...args);
+  }
+
+  /**
+   * @description Whether a conversation is that of a review of a task
+   * @summary True for a conversation with `taskId` whose run (the id of a run is
+   * the id of its conversation) carries `role: "review"`; read from the start
+   * event of the run, so it holds after a restart.
+   * @param {string} sessionId - the conversation.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<boolean>} true when the conversation is a review.
+   * @category Tasks
+   */
+  async isReview(
+    sessionId: string | undefined,
+    ...args: MaybeContextualArg<any>
+  ): Promise<boolean> {
+    await this.logCtx(args, "isReview", true);
+    const id = String(sessionId ?? "");
+    if (!id) return false;
+    const session = await this.sessionOf(id, ...args);
+    if (!session?.taskId) return false;
+    try {
+      const view = await this.deps.runs.get(id, ...args);
+      return view?.role === "review";
+    } catch {
+      return false;
+    }
   }
 
   /**
@@ -1123,9 +1181,12 @@ export class TaskFlowService extends Service {
           });
         if (!task?.teamId || !this.deps.hierarchies) return [];
         rules = await this.deps.hierarchies.rulesOf(task.teamId, ...args);
-        const found: TeamPosition = task.agentProfileId
-          ? rules.positionOf(task.agentProfileId)
-          : "worker";
+        const review = await this.isReview(sessionId, ...args);
+        const found: TeamPosition = review
+          ? "reviewer"
+          : task.agentProfileId
+            ? rules.positionOf(task.agentProfileId)
+            : "worker";
         position = found === "lead" ? "middle" : found;
       } else {
         return [];
@@ -1250,6 +1311,7 @@ export class TaskFlowService extends Service {
     this.deps = deps;
     this.missingAsked.clear();
     this.cancelledByFlow.clear();
+    this.reviews.clear();
     this.pendingWakes.clear();
     this.checkAborts.clear();
     const stops: Array<() => void> = [];
@@ -2743,6 +2805,10 @@ export class TaskFlowService extends Service {
   ): Promise<void> {
     const taskId = view.taskId;
     if (!taskId) return;
+    if (view.role === "review") {
+      await this.finishReview(view, ...args);
+      return;
+    }
     const byFlow =
       view.status === "cancelled"
         ? this.cancelledByFlow.delete(view.runId)
@@ -3114,15 +3180,183 @@ export class TaskFlowService extends Service {
     await this.settleReady(reloaded, summaryPatch, ...args);
   }
 
-  /** Settles a finished task in review waiting for the person and applies the reviewer rule. */
+  /**
+   * Settles a finished task after its checks passed: asks the reviewer of its
+   * agent, when the team has one and there is a change to review, or applies
+   * the approval rule when there is no reviewer, no change, or the change is
+   * the one the last review already asked to change.
+   */
   private async settleReady(
     task: TaskView,
+    summaryPatch: { finished?: TaskFinished } = {},
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const fresh =
+      (await this.deps.tasks.get(task.id, ...args).catch(() => undefined)) ??
+      task;
+    if (fresh.status === "done" || fresh.status === "cancelled") return;
+    let rules: TeamRules | undefined;
+    if (fresh.teamId && this.deps.hierarchies) {
+      rules = await this.rulesFor(fresh, ...args);
+      if (!rules) {
+        await this.lostTeam(fresh.id, ...args);
+        return;
+      }
+    }
+    const isMain = !fresh.parentId;
+    const reviewerId = rules
+      ? rules.reviewerOf(
+          isMain ? rules.leadAgentId : fresh.agentProfileId ?? ""
+        )
+      : undefined;
+    const info = await this.reviewInfo(fresh, ...args);
+    if (info.noReview) {
+      await this.settleNoChange(
+        fresh,
+        info.noReview === "no-change"
+          ? "No change was made"
+          : "Nothing changed since the last review",
+        summaryPatch,
+        ...args
+      );
+      return;
+    }
+    if (!rules || !reviewerId) {
+      await this.reviewed(fresh, rules, false, summaryPatch, ...args);
+      return;
+    }
+    await this.startReview(
+      fresh,
+      rules,
+      reviewerId,
+      info,
+      summaryPatch,
+      ...args
+    );
+  }
+
+  /**
+   * What a review reads when it begins: the change since the base, its content
+   * id and head (only for a folder of its own), or that there is nothing new
+   * to review.
+   * @private
+   */
+  private async reviewInfo(
+    task: TaskView,
+    ...args: MaybeContextualArg<any>
+  ): Promise<{
+    change: TaskChange;
+    since: string;
+    content?: string;
+    head?: string;
+    noReview?: "no-change" | "same-change";
+  }> {
+    const empty: TaskChange = {
+      patch: "",
+      stat: "",
+      files: [],
+      empty: true,
+      bytes: 0,
+    };
+    const delivery = this.delivery;
+    const since = task.worktree?.baseCommit ?? "";
+    if (task.kind !== "code" || !delivery) return { change: empty, since };
+    const folder = await this.checksFolder(task, ...args);
+    if (!folder || !since) return { change: empty, since };
+    let change: TaskChange;
+    try {
+      change = await delivery.changes(folder, since);
+    } catch {
+      return { change: empty, since };
+    }
+    if (change.empty) return { change, since, noReview: "no-change" };
+    let content: string | undefined;
+    try {
+      content = await delivery.snapshot(folder);
+    } catch {
+      content = undefined;
+    }
+    const thread = await this.deps.tasks
+      .thread(task.id, ...args)
+      .catch(() => []);
+    const lastVerdict = [...thread]
+      .reverse()
+      .find(
+        (row) => row.kind === "verdict" && row.facts?.verdict !== "failed"
+      );
+    if (
+      lastVerdict?.facts?.verdict === "changes" &&
+      content !== undefined &&
+      lastVerdict.facts?.content === content
+    ) {
+      return { change, since, content, noReview: "same-change" };
+    }
+    let head: string | undefined;
+    if (this.hasOwnFolder(task) && task.worktree) {
+      try {
+        head = await delivery.head(task.worktree);
+      } catch {
+        head = undefined;
+      }
+    }
+    return {
+      change,
+      since,
+      ...(content !== undefined ? { content } : {}),
+      ...(head !== undefined ? { head } : {}),
+    };
+  }
+
+  /** Settles a finished task that waits for the person for a change that was not made. */
+  private async settleNoChange(
+    task: TaskView,
+    why: string,
     summaryPatch: { finished?: TaskFinished } = {},
     ...args: MaybeContextualArg<any>
   ): Promise<void> {
     try {
       await this.deps.tasks.settle(
         task.id,
+        {
+          status: "blocked",
+          holder: null,
+          waiting: { on: "person", who: "person", why },
+          attempts: 0,
+          ...(task.requesterSessionId ? { notice: "due" as const } : {}),
+          ...(summaryPatch.finished !== undefined
+            ? { finished: summaryPatch.finished }
+            : {}),
+        },
+        ...args
+      );
+    } catch (error: unknown) {
+      if (error instanceof TaskTransitionError) return;
+      throw error;
+    }
+  }
+
+  /**
+   * Settles a task the approval rule lets through as the program, and applies
+   * the rule: a subtask with a requester and `approveSubtasks: "reviewer"`
+   * is approved at once (also with no reviewer); the main task is approved
+   * only with `approveMain: "reviewer"` and a reviewer that approved; every
+   * other task waits for the person.
+   * @private
+   */
+  private async reviewed(
+    task: TaskView,
+    rules: TeamRules | undefined,
+    reviewerApproved: boolean,
+    summaryPatch: { finished?: TaskFinished } = {},
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const fresh =
+      (await this.deps.tasks.get(task.id, ...args).catch(() => undefined)) ??
+      task;
+    if (fresh.status === "done" || fresh.status === "cancelled") return;
+    try {
+      await this.deps.tasks.settle(
+        fresh.id,
         {
           status: "in_review",
           holder: null,
@@ -3142,23 +3376,568 @@ export class TaskFlowService extends Service {
       if (error instanceof TaskTransitionError) return;
       throw error;
     }
-    if (!task.requesterSessionId) return;
-    const rules = await this.rulesFor(task, ...args);
-    if (rules?.approveSubtasks === "reviewer") {
+    const isMain = !fresh.parentId;
+    const approvedByProgram = isMain
+      ? Boolean(rules?.approveMain === "reviewer" && reviewerApproved)
+      : Boolean(
+          fresh.requesterSessionId && rules?.approveSubtasks === "reviewer"
+        );
+    if (!approvedByProgram) return;
+    try {
+      await this.approveNow(fresh.id, { by: "program" }, ...args);
+      void this.follow(this.next(...args));
+    } catch (error: unknown) {
+      if (!(error instanceof TaskTransitionError)) throw error;
+    }
+  }
+
+  /**
+   * Starts the reviewer of a task in a conversation of its own that only reads:
+   * the task waits on the reviewer with the review run as holder, and its agent
+   * keeps its own run and conversation.
+   * @private
+   */
+  private async startReview(
+    task: TaskView,
+    rules: TeamRules,
+    reviewerId: string,
+    info: {
+      change: TaskChange;
+      since: string;
+      content?: string;
+      head?: string;
+    },
+    summaryPatch: { finished?: TaskFinished } = {},
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const round = (task.rounds ?? 0) + 1;
+    const thread = await this.deps.tasks
+      .thread(task.id, ...args)
+      .catch(() => []);
+    const lastReport = thread
+      .map((row) => row.kind)
+      .lastIndexOf("report");
+    const report =
+      lastReport >= 0 ? thread[lastReport].text : "";
+    const checks: CheckResult[] = thread
+      .slice(lastReport + 1)
+      .filter((row) => row.kind === "check")
+      .map((row) => ({
+        name: String(row.facts?.name ?? "check"),
+        result:
+          row.facts?.result === "pass" ||
+          row.facts?.result === "timeout"
+            ? row.facts.result
+            : "fail",
+        seconds: Number(row.facts?.seconds ?? 0),
+        tail: row.text,
+      }));
+    const prompt = reviewPrompt({
+      task,
+      teamCriteria: rules.reviewCriteria,
+      report,
+      checks,
+      change: info.change,
+      since: info.since,
+      round,
+    });
+    const runWorkspaceId = task.worktree?.workspaceId ?? task.workspaceId;
+    let view: AgenticRunView;
+    try {
+      view = await this.deps.runs.start(
+        {
+          taskId: task.id,
+          rootAgentId: reviewerId,
+          prompt,
+          label: `Review: ${task.title}`,
+          ...(runWorkspaceId ? { workspaceId: runWorkspaceId } : {}),
+          ...(task.workspaceId
+            ? { scopeWorkspaceId: task.workspaceId }
+            : {}),
+          ...(task.requesterSessionId
+            ? { parentSessionId: task.requesterSessionId }
+            : {}),
+          ...(task.projectId ? { projectId: task.projectId } : {}),
+          role: "review",
+        },
+        ...args
+      );
+    } catch (error: unknown) {
+      await this.reviewFailed(task, rules, reviewerId, round, error, ...args);
+      return;
+    }
+    this.reviews.set(view.runId, {
+      reviewer: reviewerId,
+      round,
+      since: info.since,
+      ...(info.content !== undefined ? { content: info.content } : {}),
+      ...(info.head !== undefined ? { head: info.head } : {}),
+    });
+    try {
+      await this.deps.tasks.settle(
+        task.id,
+        {
+          status: "in_review",
+          holder: view.runId,
+          waiting: {
+            on: "reviewer",
+            who: reviewerId,
+            why: `Review, round ${round}`,
+          },
+          ...(summaryPatch.finished !== undefined
+            ? { finished: summaryPatch.finished }
+            : {}),
+        },
+        ...args
+      );
+    } catch (error: unknown) {
+      if (error instanceof TaskTransitionError) {
+        this.reviews.delete(view.runId);
+        await this.cancelRun(view.runId, undefined, ...args);
+        return;
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * The end of one review run: approves, sends the findings back, asks once for
+   * a missing verdict, or records a failed or stopped review.
+   * @private
+   */
+  private async finishReview(
+    view: AgenticRunView,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const taskId = view.taskId!;
+    const byFlow =
+      view.status === "cancelled"
+        ? this.cancelledByFlow.delete(view.runId)
+        : false;
+    const task = await this.deps.tasks
+      .get(taskId, ...args)
+      .catch(() => undefined);
+    const record = this.reviews.get(view.runId);
+    if (!task || task.holder !== view.runId) {
+      this.reviews.delete(view.runId);
+      return;
+    }
+    if (byFlow) {
+      this.reviews.delete(view.runId);
+      return;
+    }
+    const reviewer = record?.reviewer ?? view.rootAgentId;
+    const round = record?.round ?? (task.rounds ?? 0) + 1;
+    const since = record?.since ?? task.worktree?.baseCommit ?? "";
+    let rules: TeamRules | undefined;
+    if (task.teamId && this.deps.hierarchies) {
+      rules = await this.rulesFor(task, ...args);
+      if (!rules) {
+        this.reviews.delete(view.runId);
+        await this.lostTeam(taskId, ...args);
+        return;
+      }
+    }
+    const content = view.content ?? "";
+    const facts = {
+      round,
+      since,
+      sessionId: view.runId,
+      ...(record?.content !== undefined ? { content: record.content } : {}),
+      ...(record?.head !== undefined ? { head: record.head } : {}),
+    };
+    if (view.status === "done") {
+      const verdict = readVerdict(content);
+      if (verdict.verdict === "approve") {
+        this.reviews.delete(view.runId);
+        await this.sayVerdict(task, reviewer, content, {
+          ...facts,
+          verdict: "approve",
+        }, ...args);
+        await this.reviewed(task, rules, true, {}, ...args);
+        return;
+      }
+      if (verdict.verdict === "changes") {
+        this.reviews.delete(view.runId);
+        const row = await this.sayVerdict(task, reviewer, content, {
+          ...facts,
+          verdict: "changes",
+        }, ...args);
+        await this.reviewChanges(
+          task,
+          rules,
+          verdict.reason,
+          verdict.text,
+          row,
+          round,
+          ...args
+        );
+        return;
+      }
+      if (record && !record.missingAsked) {
+        record.missingAsked = true;
+        try {
+          await this.deps.runs.continueRun(
+            view.runId,
+            {
+              prompt:
+                "Your review has no verdict. Repeat only the last line.",
+              messageId: `task-${randomUUID()}`,
+              source: { kind: "task", taskId },
+            },
+            ...args
+          );
+          return;
+        } catch {
+          // A review that cannot continue counts as a failed one.
+        }
+      }
+      this.reviews.delete(view.runId);
+      if (rules) {
+        await this.reviewFailed(
+          task,
+          rules,
+          reviewer,
+          round,
+          new TaskError("The review has no verdict"),
+          ...args
+        );
+      }
+      return;
+    }
+    if (view.status === "cancelled") {
+      this.reviews.delete(view.runId);
+      await this.sayVerdict(
+        task,
+        reviewer,
+        "The review was stopped",
+        { verdict: "failed", round },
+        ...args
+      );
       try {
-        await this.approveNow(task.id, { by: "program" }, ...args);
-        void this.follow(this.next(...args));
+        await this.deps.tasks.settle(
+          taskId,
+          {
+            status: "in_review",
+            holder: null,
+            waiting: {
+              on: "person",
+              who: "person",
+              why: "The review was stopped",
+            },
+          },
+          ...args
+        );
       } catch (error: unknown) {
         if (!(error instanceof TaskTransitionError)) throw error;
       }
+      return;
     }
+    this.reviews.delete(view.runId);
+    if (rules) {
+      await this.reviewFailed(
+        task,
+        rules,
+        reviewer,
+        round,
+        new TaskError(view.error ?? "The review stopped"),
+        ...args
+      );
+    }
+  }
+
+  /** Stores one `verdict` row of the thread, authored by the reviewer. */
+  private async sayVerdict(
+    task: TaskView,
+    author: string,
+    text: string,
+    facts: Record<string, string | number | boolean | string[]>,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskMessageView> {
+    return this.deps.tasks.say(
+      { taskId: task.id, kind: "verdict", author, text, facts },
+      ...args
+    );
+  }
+
+  /**
+   * Takes the verdict that asked for changes: sends the findings back to the
+   * agent (or to the lead of a main task) up to the limit of rounds, then waits
+   * for the person.
+   * @private
+   */
+  private async reviewChanges(
+    task: TaskView,
+    rules: TeamRules | undefined,
+    reason: string,
+    text: string,
+    row: TaskMessageView,
+    round: number,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const max = rules?.reviewRounds ?? 0;
+    if (round > max) {
+      const delivered = round - 1;
+      try {
+        await this.deps.tasks.settle(
+          task.id,
+          {
+            rounds: delivered,
+            holder: null,
+            waiting: {
+              on: "person",
+              who: "person",
+              why: `The review ended after ${delivered} rounds: ${reason}`,
+            },
+          },
+          ...args
+        );
+      } catch (error: unknown) {
+        if (!(error instanceof TaskTransitionError)) throw error;
+      }
+      return;
+    }
+    const header = Number.isFinite(max)
+      ? `The reviewer asks for changes (round ${round} of ${max}):`
+      : `The reviewer asks for changes (round ${round}):`;
+    const waiting = await this.waitingMessages(task, ...args);
+    const parts = waiting.map((entry) => entry.text);
+    parts.push(`${header}\n\n${text}`);
+    const outcome = await this.tellNow(
+      task.id,
+      parts.join("\n\n"),
+      `task-message-${row.id}`,
+      {},
+      ...args
+    );
+    try {
+      if (outcome === "delivered") {
+        await this.deps.tasks.settle(task.id, { rounds: round }, ...args);
+      } else {
+        await this.deps.tasks.settle(
+          task.id,
+          {
+            rounds: round,
+            holder: null,
+            ...(outcome === "held"
+              ? {}
+              : {
+                  waiting: {
+                    on: "person" as const,
+                    who: "person",
+                    why: `The reviewer asks for changes: ${reason}`,
+                  },
+                }),
+          },
+          ...args
+        );
+      }
+    } catch (error: unknown) {
+      if (!(error instanceof TaskTransitionError)) throw error;
+    }
+  }
+
+  /**
+   * Records a review that failed: a `failed` verdict row, another review at
+   * once, and after three in a row the person decides.
+   * @private
+   */
+  private async reviewFailed(
+    task: TaskView,
+    rules: TeamRules,
+    reviewer: string,
+    round: number,
+    error: unknown,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const reason = error instanceof Error ? error.message : String(error);
+    await this.sayVerdict(
+      task,
+      reviewer,
+      reason,
+      { verdict: "failed", round },
+      ...args
+    );
+    const thread = await this.deps.tasks
+      .thread(task.id, ...args)
+      .catch(() => []);
+    let streak = 0;
+    for (let index = thread.length - 1; index >= 0; index -= 1) {
+      const row = thread[index];
+      if (row.kind !== "verdict") continue;
+      if (row.facts?.verdict === "failed") streak += 1;
+      else break;
+    }
+    if (streak >= MAX_FAILURES) {
+      try {
+        await this.deps.tasks.settle(
+          task.id,
+          {
+            status: "in_review",
+            holder: null,
+            waiting: {
+              on: "person",
+              who: "person",
+              why: `The review failed ${MAX_FAILURES} times`,
+            },
+          },
+          ...args
+        );
+      } catch (error: unknown) {
+        if (!(error instanceof TaskTransitionError)) throw error;
+      }
+      return;
+    }
+    try {
+      await this.deps.tasks.settle(
+        task.id,
+        {
+          status: "in_review",
+          holder: null,
+          waiting: {
+            on: "reviewer",
+            who: reviewer,
+            why: `Review, round ${round}`,
+          },
+        },
+        ...args
+      );
+    } catch (error: unknown) {
+      if (error instanceof TaskTransitionError) return;
+      throw error;
+    }
+    const fresh = await this.deps.tasks
+      .get(task.id, ...args)
+      .catch(() => undefined);
+    if (!fresh) return;
+    const info = await this.reviewInfo(fresh, ...args);
+    await this.startReview(fresh, rules, reviewer, info, {}, ...args);
+  }
+
+  /**
+   * Refuses to merge a code task with a folder of its own whose branch or
+   * content moved after the approving review: re-runs the checks and the review
+   * once, then waits for the person. Returns `undefined` when the approval may
+   * go on. An approval by the person always passes.
+   * @private
+   */
+  private async approveAfterReviewCheck(
+    task: TaskView,
+    order: TaskOrder,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView | undefined> {
+    if (
+      task.kind !== "code" ||
+      !this.hasOwnFolder(task) ||
+      order.by === "person"
+    ) {
+      return undefined;
+    }
+    const delivery = this.delivery;
+    if (!delivery || !task.worktree) return undefined;
+    const thread = await this.deps.tasks
+      .thread(task.id, ...args)
+      .catch(() => []);
+    let verdictIndex = -1;
+    for (let index = thread.length - 1; index >= 0; index -= 1) {
+      const row = thread[index];
+      if (row.kind === "verdict" && row.facts?.verdict !== "failed") {
+        verdictIndex = index;
+        break;
+      }
+    }
+    if (verdictIndex < 0) return undefined;
+    const verdict = thread[verdictIndex];
+    if (verdict.facts?.verdict !== "approve") return undefined;
+    let currentHead: string;
+    let currentContent: string;
+    try {
+      currentHead = await delivery.head(task.worktree);
+      currentContent = await delivery.snapshot(task.worktree.path);
+    } catch {
+      return undefined;
+    }
+    let reviewedHead =
+      typeof verdict.facts?.head === "string" ? verdict.facts.head : undefined;
+    for (let index = verdictIndex + 1; index < thread.length; index += 1) {
+      const row = thread[index];
+      if (row.kind === "status" && typeof row.facts?.head === "string") {
+        reviewedHead = row.facts.head;
+      }
+    }
+    const reviewedContent =
+      typeof verdict.facts?.content === "string"
+        ? verdict.facts.content
+        : undefined;
+    const headMoved =
+      reviewedHead !== undefined && currentHead !== reviewedHead;
+    const contentMoved =
+      reviewedContent !== undefined && currentContent !== reviewedContent;
+    if (!headMoved && !contentMoved) return undefined;
+    let lastReport = -1;
+    thread.forEach((row, index) => {
+      if (row.kind === "report") lastReport = index;
+    });
+    const already = thread.some(
+      (row, index) =>
+        index > lastReport &&
+        row.kind === "status" &&
+        row.facts?.step === "moved"
+    );
+    if (already) {
+      try {
+        await this.deps.tasks.settle(
+          task.id,
+          {
+            waiting: {
+              on: "person",
+              who: "person",
+              why: "The branch changed twice after the review",
+            },
+          },
+          ...args
+        );
+      } catch (error: unknown) {
+        if (!(error instanceof TaskTransitionError)) throw error;
+      }
+      return this.deps.tasks.get(task.id, ...args);
+    }
+    await this.deps.tasks.say(
+      {
+        taskId: task.id,
+        kind: "status",
+        author: "program",
+        text: "The branch changed after the review",
+        facts: { step: "moved" },
+      },
+      ...args
+    );
+    const report =
+      [...thread].reverse().find((row) => row.kind === "report")?.text ?? "";
+    try {
+      await this.deps.tasks.settle(
+        task.id,
+        { status: "in_progress", holder: null, waiting: null },
+        ...args
+      );
+    } catch (error: unknown) {
+      if (error instanceof TaskTransitionError) {
+        return this.deps.tasks.get(task.id, ...args);
+      }
+      throw error;
+    }
+    const fresh = await this.deps.tasks.get(task.id, ...args);
+    await this.finished(fresh, report, {}, ...args);
+    return this.deps.tasks.get(task.id, ...args);
   }
 
   /** Whether a holder of a task is the program checking or reviewing its folder. */
   private programHolder(holder: string | undefined): boolean {
     return Boolean(
       holder &&
-        (holder.startsWith("checks-") || holder.startsWith("review-"))
+        (holder.startsWith("checks-") ||
+          holder.startsWith("review-") ||
+          holder.startsWith("agentic-"))
     );
   }
 
@@ -4856,6 +5635,15 @@ export class TaskFlowService extends Service {
     if (task.status === "cancelled") return task;
     this.abortChecks(taskId);
     if (
+      task.holder &&
+      task.holder !== task.runId &&
+      (this.reviews.has(task.holder) ||
+        task.holder.startsWith("agentic-"))
+    ) {
+      await this.cancelRun(task.holder, order.reason, ...args);
+      this.reviews.delete(task.holder);
+    }
+    if (
       task.sessionId &&
       typeof this.deps.sessions.cancelRunningTurns === "function" &&
       (await this.isLeadMain(task, ...args))
@@ -5045,6 +5833,8 @@ export class TaskFlowService extends Service {
       );
     }
     await this.deps.tasks.assertCompletable(taskId, ...args);
+    const moved = await this.approveAfterReviewCheck(task, order, ...args);
+    if (moved) return moved;
     if (task.runId) {
       await this.cancelRun(task.runId, undefined, ...args);
     }
@@ -5192,6 +5982,21 @@ export class TaskFlowService extends Service {
         leaveConflict: true,
       });
       if (brought.ok) {
+        try {
+          const head = await delivery.head(worktree);
+          await this.deps.tasks.say(
+            {
+              taskId: task.id,
+              kind: "status",
+              author: "program",
+              text: "The base branch was brought into the branch of the task.",
+              facts: { head },
+            },
+            ...args
+          );
+        } catch {
+          // The approved head is a record of the merge; the merge goes on without it.
+        }
         result = await delivery.merge({
           path: receivingPath,
           into,

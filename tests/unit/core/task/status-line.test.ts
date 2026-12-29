@@ -1,6 +1,9 @@
 import "reflect-metadata";
 import { describe, expect, it } from "vitest";
-import { readStatusLine } from "../../../../src/backend/core/task/statusLine";
+import {
+  readStatusLine,
+  readVerdict,
+} from "../../../../src/backend/core/task/statusLine";
 
 describe("readStatusLine", () => {
   const cases: Array<[string, string, ReturnType<typeof readStatusLine>]> = [
@@ -145,5 +148,73 @@ describe("readStatusLine", () => {
       status: "blocked",
       reason: "needs the token",
     });
+  });
+});
+
+describe("readVerdict", () => {
+  const cases: Array<[string, string, ReturnType<typeof readVerdict>]> = [
+    [
+      "approve",
+      "Looks good.\nVERDICT: APPROVE",
+      { verdict: "approve", text: "Looks good.\nVERDICT: APPROVE" },
+    ],
+    [
+      "changes with reason",
+      "Missing a test.\nVERDICT: CHANGES - add the test of the failure",
+      {
+        verdict: "changes",
+        reason: "add the test of the failure",
+        text: "Missing a test.\nVERDICT: CHANGES - add the test of the failure",
+      },
+    ],
+    [
+      "in bold around the keyword and the word",
+      "**VERDICT: APPROVE**",
+      { verdict: "approve", text: "**VERDICT: APPROVE**" },
+    ],
+    [
+      "in backticks",
+      "`VERDICT: CHANGES` - no reason kept",
+      {
+        verdict: "changes",
+        reason: "no reason kept",
+        text: "`VERDICT: CHANGES` - no reason kept",
+      },
+    ],
+    [
+      "before a rule",
+      "Review\nVERDICT: APPROVE\n---",
+      { verdict: "approve", text: "Review\nVERDICT: APPROVE\n---" },
+    ],
+    [
+      "in a code block",
+      "Review\n```\nVERDICT: APPROVE\n```",
+      { verdict: "approve", text: "Review\n```\nVERDICT: APPROVE\n```" },
+    ],
+    [
+      "lower case",
+      "verdict: approve",
+      { verdict: "approve", text: "verdict: approve" },
+    ],
+    [
+      "a line after it",
+      "VERDICT: APPROVE\nthanks for reading",
+      { verdict: "missing", text: "VERDICT: APPROVE\nthanks for reading" },
+    ],
+    [
+      "no reason",
+      "VERDICT: CHANGES",
+      { verdict: "missing", text: "VERDICT: CHANGES" },
+    ],
+    [
+      "no verdict line",
+      "I read the change and it is fine.",
+      { verdict: "missing", text: "I read the change and it is fine." },
+    ],
+    ["empty text", "", { verdict: "missing", text: "" }],
+  ];
+
+  it.each(cases)("%s", (_name, text, expected) => {
+    expect(readVerdict(text)).toEqual(expected);
   });
 });

@@ -5,7 +5,7 @@
  */
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
-import { mkdirSync, mkdtempSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Service } from "@decaf-ts/core";
@@ -26,7 +26,7 @@ import type { MockLlmService } from "../../../src/backend/core/llm/MockLlmServic
 import { SessionAutoArchiveService } from "../../../src/backend/core/session/SessionAutoArchiveService";
 import type { SessionLogService } from "../../../src/backend/core/session/SessionLogService";
 import type { AgentProfileService } from "../../../src/backend/core/studio/AgentProfileService";
-import type { TaskFlowService } from "../../../src/backend/core/task/TaskFlowService";
+import { TaskFlowService } from "../../../src/backend/core/task/TaskFlowService";
 import { TaskRoutingService } from "../../../src/backend/core/task/TaskRoutingService";
 import type { TaskService } from "../../../src/backend/core/task/TaskService";
 import type { ToolRegistry } from "../../../src/backend/core/tools/ToolRegistry";
@@ -37,6 +37,7 @@ import { OrchestrationsController } from "../../../src/backend/server/controller
 import { TaskController } from "../../../src/backend/server/controllers/tasks.controller";
 import type { RewindService } from "../../../plugins/rewind/src/backend/services/RewindService";
 import { waitFor, removeDir } from "../../unit/core/tools/support";
+import { gitCommand } from "./git-server-support";
 import {
   bootHarness,
   request,
@@ -202,6 +203,70 @@ describe("the lead of a team on the real server", () => {
     } finally {
       dispose();
     }
+  }
+
+  async function gitRepoWorkspace(name: string): Promise<{
+    dir: string;
+    workspaceId: string;
+  }> {
+    const dir = mkdtempSync(join(root, `${name}-`));
+    writeFileSync(join(dir, "README.md"), "hello\n", "utf8");
+    gitCommand(dir, "init", "-q", "-b", "main");
+    gitCommand(dir, "config", "user.name", "Test User");
+    gitCommand(dir, "config", "user.email", "test@example.com");
+    gitCommand(dir, "add", ".");
+    gitCommand(dir, "commit", "-q", "-m", "initial");
+    const created = await call("POST", "/workspaces", {
+      path: dir,
+      title: name,
+    });
+    expect(created.status, created.text).toBe(201);
+    return {
+      dir,
+      workspaceId:
+        created.body.workspace?.workspaceId ?? created.body.workspaceId,
+    };
+  }
+
+  async function codeTaskWithReviewer(
+    name: string,
+    workspaceId: string
+  ): Promise<{ task: any; worker: any; reviewer: any }> {
+    const worker = await newProfile(`Worker ${name}`, {
+      description: "Does the work",
+    });
+    const reviewer = await newProfile(`Reviewer ${name}`, {
+      description: "Reviews the work",
+    });
+    const team = await hierarchies.create({
+      name: `Review team ${name}`,
+      rootAgentId: lead.id,
+      reviewerAgentId: reviewer.id,
+      nodes: [
+        { agentProfileId: worker.id, parentAgentProfileId: lead.id },
+      ],
+    });
+    const created = await tasks.create({
+      title: `${name} task`,
+      description: "Do the work",
+      status: "todo",
+      kind: "code",
+      workspaceId,
+      agentProfileId: worker.id,
+    });
+    await tasks.settle(created.id, { teamId: team.id, worktrees: true });
+    return { task: await tasks.get(created.id), worker, reviewer };
+  }
+
+  function userText(payload: LlmRequest): string {
+    return [...(payload.messages ?? [])]
+      .filter((message) => message.role === "user")
+      .map((message) => textContent(message.content))
+      .join("\n");
+  }
+
+  function hasToolResult(messages: LlmRequest["messages"]): boolean {
+    return (messages ?? []).some((message) => message.role === "tool");
   }
 
   beforeAll(async () => {
@@ -1131,5 +1196,266 @@ describe("the lead of a team on the real server", () => {
     );
     expect(planned?.requesterSessionId).toBe(session.sessionId);
     expect(planned?.parentId).toBe(main.id);
+  });
+
+  it("a change of 60 KiB and a report of 100,000 characters reach the reviewer", async () => {
+    const { dir, workspaceId: repoId } = await gitRepoWorkspace("big-review");
+    const { task } = await codeTaskWithReviewer("Big change", repoId);
+    const bigContent = "BIG_CHANGE_" + "x".repeat(60 * 1024 - 11);
+    const report =
+      "REPORT_START" +
+      "r".repeat(99_980) +
+      "THE_REPORT_END\nSTATUS: DONE";
+    expect(report.length).toBeGreaterThanOrEqual(100_000);
+    const reviewerRequests: LlmRequest[] = [];
+    expect(mock.pendingResponses).toBe(0);
+    const dispose = bus.register(
+      "agent/request",
+      "serial",
+      (payload: LlmRequest) => {
+        const text = userText(payload);
+        if (text.includes("Review, round ")) {
+          reviewerRequests.push(payload);
+          mock.enqueue({
+            text: "Looks good.\nVERDICT: APPROVE",
+            finishReason: "stop",
+          });
+          return undefined;
+        }
+        if (text.includes("Title: Big change task")) {
+          if (hasToolResult(payload.messages)) {
+            mock.enqueue({ text: report, finishReason: "stop" });
+          } else {
+            mock.enqueue({
+              toolCalls: [
+                {
+                  id: "call-big",
+                  name: "fs_write",
+                  arguments: JSON.stringify({
+                    path: "big.txt",
+                    content: bigContent,
+                  }),
+                },
+              ],
+              finishReason: "tool-calls",
+            });
+          }
+          return undefined;
+        }
+        mock.enqueue({ text: "Noted.", finishReason: "stop" });
+        return undefined;
+      }
+    );
+    try {
+      await flow.start(task.id, { by: "person" });
+      await waitFor(
+        async () => ({
+          requests: reviewerRequests.length,
+          task: await tasks.get(task.id),
+          pending: mock.pendingResponses,
+        }),
+        (value) =>
+          value.requests >= 1 &&
+          value.task.waiting?.on === "person" &&
+          value.pending === 0,
+        60_000,
+        50
+      );
+      const reviewed = userText(reviewerRequests[0]);
+      expect(reviewed).toContain(bigContent);
+      expect(reviewed).not.toContain("The change is too large to include.");
+      expect(reviewed).toContain("The report was cut: this is its end.");
+      expect(reviewed).toContain("THE_REPORT_END");
+      expect(reviewed).not.toContain("REPORT_START");
+    } finally {
+      dispose();
+    }
+    expect(existsSync(join(dir, "README.md"))).toBe(true);
+  });
+
+  it("a reviewer that tries to write is denied and the file does not exist", async () => {
+    const { workspaceId: repoId } = await gitRepoWorkspace("deny-write");
+    const { task } = await codeTaskWithReviewer("Write try", repoId);
+    const reviewerRequests: LlmRequest[] = [];
+    expect(mock.pendingResponses).toBe(0);
+    const dispose = bus.register(
+      "agent/request",
+      "serial",
+      (payload: LlmRequest) => {
+        const text = userText(payload);
+        if (text.includes("Review, round ")) {
+          reviewerRequests.push(payload);
+          if (hasToolResult(payload.messages)) {
+            mock.enqueue({
+              text: "Looks good.\nVERDICT: APPROVE",
+              finishReason: "stop",
+            });
+          } else {
+            mock.enqueue({
+              toolCalls: [
+                {
+                  id: "call-write",
+                  name: "fs_write",
+                  arguments: JSON.stringify({
+                    path: "denied.txt",
+                    content: "no",
+                  }),
+                },
+              ],
+              finishReason: "tool-calls",
+            });
+          }
+          return undefined;
+        }
+        if (text.includes("Title: Write try task")) {
+          if (hasToolResult(payload.messages)) {
+            mock.enqueue({ text: "Done.\nSTATUS: DONE", finishReason: "stop" });
+          } else {
+            mock.enqueue({
+              toolCalls: [
+                {
+                  id: "call-ok",
+                  name: "fs_write",
+                  arguments: JSON.stringify({ path: "ok.txt", content: "ok" }),
+                },
+              ],
+              finishReason: "tool-calls",
+            });
+          }
+          return undefined;
+        }
+        mock.enqueue({ text: "Noted.", finishReason: "stop" });
+        return undefined;
+      }
+    );
+    try {
+      await flow.start(task.id, { by: "person" });
+      const settled = await waitFor(
+        async () => ({
+          requests: reviewerRequests.length,
+          task: await tasks.get(task.id),
+          pending: mock.pendingResponses,
+        }),
+        (value) =>
+          value.requests >= 2 &&
+          value.task.waiting?.on === "person" &&
+          value.pending === 0,
+        60_000,
+        50
+      );
+      const folder = settled.task.worktree?.path;
+      expect(folder).toBeTruthy();
+      expect(existsSync(join(folder, "denied.txt"))).toBe(false);
+      const sessionId = reviewerRequests[0].sessionId!;
+      const history = await sessions.history(sessionId);
+      const serialized = JSON.stringify(history);
+      expect(serialized).toContain("A review only reads.");
+      expect(existsSync(join(folder, "ok.txt"))).toBe(true);
+    } finally {
+      dispose();
+    }
+  });
+
+  it("a reviewer reads with git diff and nobody is asked, also by a service made again", async () => {
+    const { workspaceId: repoId } = await gitRepoWorkspace("read-only-shell");
+    const { task } = await codeTaskWithReviewer("Shell read", repoId);
+    const reviewerRequests: LlmRequest[] = [];
+    expect(mock.pendingResponses).toBe(0);
+    const dispose = bus.register(
+      "agent/request",
+      "serial",
+      (payload: LlmRequest) => {
+        const text = userText(payload);
+        if (text.includes("Review, round ")) {
+          reviewerRequests.push(payload);
+          if (hasToolResult(payload.messages)) {
+            mock.enqueue({
+              text: "Looks good.\nVERDICT: APPROVE",
+              finishReason: "stop",
+            });
+          } else {
+            mock.enqueue({
+              toolCalls: [
+                {
+                  id: "call-diff",
+                  name: "shell",
+                  arguments: JSON.stringify({
+                    argv: ["git", "diff", "HEAD~1"],
+                  }),
+                },
+              ],
+              finishReason: "tool-calls",
+            });
+          }
+          return undefined;
+        }
+        if (text.includes("Title: Shell read task")) {
+          if (hasToolResult(payload.messages)) {
+            mock.enqueue({ text: "Done.\nSTATUS: DONE", finishReason: "stop" });
+          } else {
+            mock.enqueue({
+              toolCalls: [
+                {
+                  id: "call-file",
+                  name: "fs_write",
+                  arguments: JSON.stringify({
+                    path: "read.txt",
+                    content: "READ_CONTENT",
+                  }),
+                },
+              ],
+              finishReason: "tool-calls",
+            });
+          }
+          return undefined;
+        }
+        mock.enqueue({ text: "Noted.", finishReason: "stop" });
+        return undefined;
+      }
+    );
+    try {
+      await flow.start(task.id, { by: "person" });
+      const settled = await waitFor(
+        async () => ({
+          requests: reviewerRequests.length,
+          task: await tasks.get(task.id),
+          pending: mock.pendingResponses,
+        }),
+        (value) =>
+          value.requests >= 2 &&
+          value.task.waiting?.on === "person" &&
+          value.pending === 0,
+        60_000,
+        50
+      );
+      expect(settled.task.waiting?.why).toBe("Ready for approval");
+      const sessionId = reviewerRequests[0].sessionId!;
+      const history = await sessions.history(sessionId);
+      const serialized = JSON.stringify(history);
+      expect(serialized).toContain("+READ_CONTENT");
+      expect(serialized).not.toContain("A review only reads.");
+      expect(
+        history.some(
+          (event) =>
+            event.type.includes("approval") ||
+            event.type.startsWith("interaction/")
+        )
+      ).toBe(false);
+      const again = new TaskFlowService();
+      const stopAgain = again.initialize({
+        tasks,
+        runs,
+        profiles,
+        sessions,
+      } as any);
+      try {
+        expect(await again.isReview(sessionId)).toBe(true);
+        expect(await again.readsOnly(sessionId)).toBe(true);
+      } finally {
+        stopAgain();
+      }
+    } finally {
+      dispose();
+    }
   });
 });
