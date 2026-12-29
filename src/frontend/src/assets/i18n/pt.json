@@ -678,9 +678,13 @@
         "pickWorkspace": "Selecione um workspace"
       },
       "decisions": {
+        "answered": "Respondida",
+        "approve": "Aprovar \"{label}\"",
         "chosen": "Escolhido",
         "discuss": "Discutir",
         "empty": "Sem decisões para esta sessão.",
+        "needed": "Decisão necessária",
+        "pending": "Esperando",
         "recommended": "recomendado",
         "title": "Decisões"
       }

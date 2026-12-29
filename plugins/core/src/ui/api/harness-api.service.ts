@@ -454,6 +454,25 @@ export class HarnessUiApi {
   }
 
   /**
+   * @description Answer the open question of a task as the person, with an option label and/or text.
+   * @param {string} id - the task id.
+   * @param {string} messageId - the row of the question.
+   * @param {{ option?: string; text?: string }} body - the option label and/or the free answer.
+   * @return {Observable<{ answered: true }>} always true when accepted.
+   * @method
+   */
+  answerTaskQuestion(
+    id: string,
+    messageId: string,
+    body: { option?: string; text?: string }
+  ): Observable<{ answered: true }> {
+    return this.http.post<{ answered: true }>(
+      this.url(`/tasks/${encodeURIComponent(id)}/questions/${encodeURIComponent(messageId)}/answer`),
+      body
+    );
+  }
+
+  /**
    * @description Add one message of the person to the thread of a task.
    * @param {string} id - the task id.
    * @param {string} text - the message.

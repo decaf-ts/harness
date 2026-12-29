@@ -2498,4 +2498,142 @@ describe('HarnessBoardPage', () => {
     expect(text).toContain('Row of the second');
     expect(text).not.toContain('Row of the first');
   });
+
+  function questionRow(
+    taskId: string,
+    id: string,
+    question: Record<string, unknown> = {}
+  ): TaskMessageView {
+    return {
+      id,
+      taskId,
+      kind: 'question',
+      author: 'agent-1',
+      text: 'Which environment?',
+      question: {
+        to: 'person',
+        options: [
+          { label: 'Staging', consequence: 'Safe target.' },
+          { label: 'Production', consequence: 'Live traffic.' },
+        ],
+        recommendation: 'Staging',
+        ...question,
+      } as TaskMessageView['question'],
+      createdAt: 1700000000000,
+    };
+  }
+
+  function questionTask(id: string, messageId: string): TaskView {
+    return taskView({
+      id,
+      title: 'Question task',
+      status: 'in_review',
+      agentProfileId: 'agent-1',
+      waiting: {
+        on: 'person',
+        who: 'person',
+        why: 'Which environment?',
+        messageId,
+      },
+    });
+  }
+
+  it('answers with an option', async () => {
+    const task = questionTask('q-task', 'q-row');
+    api.board.mockReturnValue(of(viewFor(task)));
+    api.taskThread.mockReturnValue(of({ rows: [questionRow('q-task', 'q-row')], more: false }));
+    const fixture = mount();
+    fixture.componentInstance.selectedId.set('q-task');
+    await flushBoard(fixture);
+    const root = harnessRoot(fixture);
+    const card = root.querySelector('[data-testid="board-question"]');
+    expect(card).not.toBeNull();
+    const order = (names: string[]): string[] => {
+      const drawer = root.querySelector('[data-testid="board-drawer"]') as HTMLElement;
+      const all = Array.from(drawer.querySelectorAll('[data-testid]'), (element) =>
+        element.getAttribute('data-testid') ?? ''
+      );
+      return names.filter((name) => all.includes(name)).sort((left, right) => all.indexOf(left) - all.indexOf(right));
+    };
+    expect(order(['board-drawer-meta', 'board-question', 'board-drawer-waiting'])).toEqual([
+      'board-drawer-meta',
+      'board-question',
+      'board-drawer-waiting',
+    ]);
+    expect(api.answerTaskQuestion).not.toHaveBeenCalled();
+    const option = root.querySelector('[data-testid="chat-decision-option-q-row-1"] button') as HTMLButtonElement;
+    expect(option).not.toBeNull();
+    option.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(api.answerTaskQuestion).not.toHaveBeenCalled();
+    const approve = root.querySelector('[data-testid="chat-decision-approve-q-row"] button') as HTMLButtonElement;
+    expect(approve).not.toBeNull();
+    expect(approve.disabled).toBe(false);
+    approve.click();
+    await flushBoard(fixture);
+    expect(api.answerTaskQuestion).toHaveBeenCalledTimes(1);
+    expect(api.answerTaskQuestion).toHaveBeenCalledWith('q-task', 'q-row', { option: 'Production' });
+    expect(api.taskThread).toHaveBeenCalledTimes(2);
+  });
+
+  it('answers with a text', async () => {
+    const task = questionTask('q-task', 'q-row');
+    api.board.mockReturnValue(of(viewFor(task)));
+    const row = questionRow('q-task', 'q-row', { followAt: 1700000600000 });
+    api.taskThread.mockReturnValue(of({ rows: [row], more: false }));
+    api.answerTaskQuestion.mockReturnValueOnce(
+      throwError(() => ({ status: 409, error: 'already answered' }))
+    );
+    const fixture = mount();
+    fixture.componentInstance.selectedId.set('q-task');
+    await flushBoard(fixture);
+    const root = harnessRoot(fixture);
+    expect(root.querySelector('[data-testid="board-question-follow"]')).not.toBeNull();
+    const area = root.querySelector('[data-testid="board-question-text"] textarea') as HTMLTextAreaElement;
+    expect(area).not.toBeNull();
+    area.value = 'Use staging please';
+    area.dispatchEvent(new Event('input', { bubbles: true }));
+    await flushBoard(fixture);
+    const send = root.querySelector('[data-testid="board-question-send"] button') as HTMLButtonElement;
+    expect(send.disabled).toBe(false);
+    send.click();
+    await flushBoard(fixture);
+    expect(api.answerTaskQuestion).toHaveBeenCalledWith('q-task', 'q-row', { text: 'Use staging please' });
+    expect(root.querySelector('[data-testid="board-alert"]')).not.toBeNull();
+    expect(api.taskThread).toHaveBeenCalledTimes(2);
+
+    (root.querySelector('[data-testid="board-question-send"] button') as HTMLButtonElement).click();
+    await flushBoard(fixture);
+    expect(api.answerTaskQuestion).toHaveBeenCalledTimes(2);
+  });
+
+  it('an answered question is only read', async () => {
+    const task = questionTask('q-task', 'q-row');
+    api.board.mockReturnValue(of(viewFor(task)));
+    api.taskThread.mockReturnValue(
+      of({
+        rows: [
+          questionRow('q-task', 'q-row', {
+            answer: 'Staging',
+            answeredBy: 'person',
+          }),
+        ],
+        more: false,
+      })
+    );
+    const fixture = mount();
+    fixture.componentInstance.selectedId.set('q-task');
+    await flushBoard(fixture);
+    const root = harnessRoot(fixture);
+    expect(root.querySelector('[data-testid="board-question"]')).not.toBeNull();
+    const card = root.querySelector('[data-testid="chat-decision-q-row"]');
+    expect(card?.getAttribute('data-status')).toBe('answered');
+    expect(normalizeText(card?.textContent)).toContain('Staging');
+    expect(root.querySelector('[data-testid="chat-decision-approve-q-row"]')).toBeNull();
+    expect(root.querySelector('[data-testid="board-question-answer"]')).toBeNull();
+    expect(root.querySelector('[data-testid="board-question-text"]')).toBeNull();
+    expect(root.querySelector('[data-testid="board-question-send"]')).toBeNull();
+  });
 });

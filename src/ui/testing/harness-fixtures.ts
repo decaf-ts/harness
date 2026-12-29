@@ -93,6 +93,7 @@ export type HarnessApiMethod =
   | 'taskEvidence'
   | 'requestTaskChanges'
   | 'messageTask'
+  | 'answerTaskQuestion'
   | 'reviewTask'
   | 'setTaskDependencies'
   | 'graph'
@@ -1056,6 +1057,7 @@ export function createHarnessApi<S = HarnessApiStub>(
     taskThread: spy(() => of({ rows: [], more: false })),
     taskEvidence: spy(() => of({ checks: [], verdicts: [] })),
     requestTaskChanges: spy(() => of(taskView({ id: 'changes', title: 'Changes asked', status: 'in_progress' }))),
+    answerTaskQuestion: spy(() => of({ answered: true })),
     messageTask: spy(() =>
       of({
         id: 'message-1',

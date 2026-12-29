@@ -25,6 +25,7 @@ import {
   model,
   signal,
   untracked,
+  viewChild,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { firstValueFrom, type Observable } from "rxjs";
@@ -63,9 +64,11 @@ import {
 import {
   DcfHarnessApprovalQuestionComponent,
   DcfHarnessChatCodeBlockComponent,
+  HarnessDecisionsComponent,
   DcfHarnessMenuComponent,
   DcfHarnessSettingsCardComponent,
   DcfHarnessSettingsEmptyComponent,
+  type HarnessDecision,
   type IHarnessMenuItem,
 } from "@decaf-ts/harness-core/ui";
 import { DcfHarnessMarkdownComponent } from "@decaf-ts/harness-core/ui/markdown";
@@ -170,6 +173,7 @@ const SUMMARY_FILES_SHOWN = 20;
     DcfHarnessApprovalQuestionComponent,
     DcfHarnessBoardNewTaskComponent,
     DcfHarnessChatCodeBlockComponent,
+    HarnessDecisionsComponent,
     DcfHarnessMarkdownComponent,
     DcfHarnessMenuComponent,
     DcfHarnessModalComponent,
@@ -265,6 +269,11 @@ export class HarnessBoardPage implements IDecafComponent {
   readonly changesBusy = signal(false);
   /** Message to the agent being written. */
   readonly messageText = signal("");
+  /** Free answer to the open question being written. */
+  readonly questionText = signal("");
+  /** Whether an answer to the open question is in flight. */
+  readonly questionBusy = signal(false);
+  private readonly questionInput = viewChild<ElementRef<HTMLElement>>("questionInput");
   /** Whether the read-only conversation window is open. */
   readonly conversationOpen = signal(false);
   /** Conversation shown in the window. */
@@ -389,6 +398,52 @@ export class HarnessBoardPage implements IDecafComponent {
   readonly selectedTask = computed<TaskView | null>(
     () => this.tasks().find((task) => task.id === this.selectedId()) ?? null
   );
+
+  /** Newest question row of the open task's thread, when it has one. */
+  readonly questionRow = computed<TaskMessageView | null>(() => {
+    const rows = this.drawer.rows();
+    for (let index = rows.length - 1; index >= 0; index -= 1) {
+      const row = rows[index];
+      if (row.kind === "question" && row.question) return row;
+    }
+    return null;
+  });
+
+  /** Whether the question of the open task still waits for an answer. */
+  readonly questionOpen = computed<boolean>(() => {
+    const question = this.questionRow()?.question;
+    return Boolean(question) && question!.answer === undefined;
+  });
+
+  /** Decisions input of the question card of the drawer. */
+  readonly questionDecisions = computed<readonly HarnessDecision[]>(() => {
+    const row = this.questionRow();
+    if (!row?.question) return [];
+    const question = row.question;
+    const answered = question.answer !== undefined;
+    return [
+      {
+        id: row.id,
+        kind: "question",
+        question: row.text,
+        options: question.options ?? [],
+        ...(question.recommendation
+          ? { recommendation: question.recommendation }
+          : {}),
+        ...(answered ? { chosen: question.answer } : {}),
+        status: answered ? "answered" : "pending",
+        ...(question.answeredBy ? { decidedBy: question.answeredBy } : {}),
+        createdAt: row.createdAt,
+      },
+    ];
+  });
+
+  /** Time the recommendation of the open question is followed, when it is set. */
+  readonly questionFollowAt = computed<number | null>(() => {
+    if (!this.questionOpen()) return null;
+    const at = this.questionRow()?.question?.followAt;
+    return typeof at === "number" ? at : null;
+  });
 
   /** Legacy board actions of the card that has no team. */
   readonly nextActions = computed<readonly TransitionAction[]>(() => {
@@ -576,6 +631,8 @@ export class HarnessBoardPage implements IDecafComponent {
       this.routeError.set(null);
       this.menuOpen.set(false);
       this.messageText.set("");
+      this.questionText.set("");
+      this.questionBusy.set(false);
     });
     effect(() => {
       this.drawer.open(this.selectedTask());
@@ -856,6 +913,59 @@ export class HarnessBoardPage implements IDecafComponent {
       task.status !== "done" &&
       task.status !== "cancelled"
     );
+  }
+
+  /**
+   * @description Answer the open question with the option marked in the card.
+   * @param {{ id: string; option: string }} event - the question row and the marked option.
+   * @return {void}
+   */
+  protected answerQuestion(event: { id: string; option: string }): void {
+    this.sendAnswer(event.id, { option: event.option });
+  }
+
+  /**
+   * @description Send the free answer of the open question.
+   * @param {TaskMessageView} row - the open question row.
+   * @return {void}
+   */
+  protected sendQuestionText(row: TaskMessageView): void {
+    const text = this.questionText().trim();
+    if (!text || this.questionBusy()) return;
+    this.sendAnswer(row.id, { text });
+  }
+
+  /** Puts the cursor in the free answer field. */
+  protected discussQuestion(): void {
+    this.questionInput()?.nativeElement.querySelector("textarea")?.focus();
+  }
+
+  /** Sends an answer to the question of the open task; a refusal shows the alert and reads the thread again. */
+  private sendAnswer(
+    questionId: string,
+    body: { option?: string; text?: string }
+  ): void {
+    const task = this.selectedTask();
+    if (!task || this.questionBusy()) return;
+    this.questionBusy.set(true);
+    this.actionError.set(null);
+    this.api
+      .answerTaskQuestion(task.id, questionId, body)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.questionBusy.set(false);
+          this.questionText.set("");
+          this.reload();
+          this.drawer.retry();
+        },
+        error: (error: unknown) => {
+          this.questionBusy.set(false);
+          this.actionError.set(harnessErrorMessage(error));
+          this.drawer.retry();
+          this.reload();
+        },
+      });
   }
 
   /** Help text of the message to the agent: the held note when the agent is stopped and messages wait. */

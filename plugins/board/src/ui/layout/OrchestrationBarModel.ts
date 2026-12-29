@@ -9,6 +9,7 @@ import { harnessSettingsHeading } from "@decaf-ts/harness-core/ui";
 import { HarnessLayoutModel, uislot } from "@decaf-ts/harness-core/ui/slots";
 import { OrchestrationHeadingHandler } from "../handlers/orchestration-heading.handler";
 import { OrchestrationTeamHandler } from "../handlers/orchestration-team.handler";
+import { OrchestrationWaitingHandler } from "../handlers/orchestration-waiting.handler";
 
 /**
  * @description The title line: `top` the title, `left` Open in the Workspace and `right` New orchestration
@@ -39,7 +40,7 @@ export class OrchestrationHeadingModel extends Model {
 }
 
 /**
- * @description The team line: `left` the team selector
+ * @description The team line: `left` the team selector, `right` how many wait for the person
  * @class OrchestrationTeamModel
  * @extends Model
  */
@@ -57,6 +58,13 @@ export class OrchestrationTeamModel extends Model {
   })
   @uionrender(() => OrchestrationTeamHandler)
   left!: string;
+
+  @uielement("ngx-decaf-button", {
+    ...harnessSettingsHeading.secondary,
+    label: "harness.board.topbar.waitingNone",
+  })
+  @uion({ handleClick: () => OrchestrationWaitingHandler, render: () => OrchestrationWaitingHandler })
+  right!: string;
 }
 
 /**

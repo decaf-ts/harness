@@ -12,10 +12,12 @@ import {
   Component,
   DestroyRef,
   computed,
+  effect,
   inject,
   input,
   model,
   signal,
+  untracked,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { NavigationEnd, Router } from "@angular/router";
@@ -90,6 +92,7 @@ export class DcfHarnessBoardViewsComponent implements IDecafComponent {
   protected readonly items = computed(() => this.views().map(({ title }) => ({ title })));
   /** Index of the open view. */
   readonly activeIndex = model(0);
+  private lastAddressTask: string | null | undefined = undefined;
   /** Workspace of the address, handed to the board. */
   readonly workspaceId = computed(() => this.address().workspaceId);
   /** Task of the address, whose drawer the board opens. */
@@ -115,6 +118,15 @@ export class DcfHarnessBoardViewsComponent implements IDecafComponent {
           orchestrationAddress((event as NavigationEnd).urlAfterRedirects)
         )
       );
+    effect(() => {
+      const task = this.selectedTaskId();
+      untracked(() => {
+        if (task === this.lastAddressTask) return;
+        this.lastAddressTask = task;
+        const index = this.views().findIndex((view) => view.id === "board");
+        if (index >= 0) this.activeIndex.set(index);
+      });
+    });
   }
 
   /** Leads to the teams of Settings > Agents. */

@@ -3628,6 +3628,67 @@
     "outputs": {},
     "internal": true
   },
+  "ngx-decaf-harness-decisions": {
+    "class": "HarnessDecisionsComponent",
+    "entry": "core",
+    "file": "plugins/core/src/ui/components/decisions/harness-decisions.component.ts",
+    "inputs": {
+      "className": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "decisions": {
+        "type": "readonly HarnessDecision[]",
+        "default": "[]",
+        "required": false
+      },
+      "enableDarkMode": {
+        "type": "boolean",
+        "default": "true",
+        "required": false
+      },
+      "loading": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "locale": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "refreshing": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "theme": {
+        "type": "IHarnessDecisionsTheme",
+        "default": null,
+        "required": false
+      },
+      "uid": {
+        "type": "string",
+        "default": "`dcf-harness-decisions-${generateRandomValue()}`",
+        "required": false
+      }
+    },
+    "outputs": {
+      "choose": {
+        "type": "{ id: string; option: string }"
+      },
+      "discuss": {
+        "type": "string"
+      },
+      "localeChange": {
+        "type": "string"
+      },
+      "refreshingChange": {
+        "type": "boolean"
+      }
+    }
+  },
   "ngx-decaf-harness-eval-results-page": {
     "class": "HarnessEvalResultsPage",
     "entry": "evals",

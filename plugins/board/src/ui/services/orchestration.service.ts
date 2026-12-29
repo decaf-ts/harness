@@ -13,6 +13,7 @@ import { TranslateService } from "@ngx-translate/core";
 import { firstValueFrom } from "rxjs";
 import {
   DcfHarnessApprovalService,
+  HARNESS_PAGE_UPDATES,
   HARNESS_WORKSPACE_PAGE,
   HarnessUiApi,
   currentNewSessionIsolation,
@@ -20,10 +21,16 @@ import {
   registerNewSessionCreator,
   registerNewSessionIsolation,
 } from "@decaf-ts/harness-core/ui/common";
-import type { HarnessApprovalOwner, HarnessSession } from "@decaf-ts/harness-core/ui/common";
-import { HarnessError } from "@decaf-ts/harness/shared";
+import type {
+  HarnessApprovalOwner,
+  HarnessSession,
+  TaskView,
+} from "@decaf-ts/harness-core/ui/common";
+import { BOARD_UPDATES, HarnessError } from "@decaf-ts/harness/shared";
+import { orchestrationAddress } from "../helpers/address";
 import { OrchestrationHeadingHandler } from "../handlers/orchestration-heading.handler";
 import { OrchestrationTeamHandler } from "../handlers/orchestration-team.handler";
+import { OrchestrationWaitingHandler } from "../handlers/orchestration-waiting.handler";
 
 /** One option of the team selector. */
 export interface OrchestrationTeamOption {
@@ -54,6 +61,7 @@ export class DcfHarnessBoardOrchestrationService {
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
   private readonly page = inject(HARNESS_WORKSPACE_PAGE, { optional: true });
+  private readonly updates = inject(HARNESS_PAGE_UPDATES, { optional: true });
   private readonly approvals = inject(DcfHarnessApprovalService);
   /** Injector used by the handlers to bind their effects to the state. */
   readonly injector = inject(Injector);
@@ -66,11 +74,15 @@ export class DcfHarnessBoardOrchestrationService {
   readonly teamsRead = signal(false);
   /** Whether the last reading of the teams failed. */
   readonly teamsFailed = signal(false);
+  /** Every task of the board that waits for the person: questions first, then the rest, in column order. */
+  readonly waitingTasks = signal<readonly TaskView[]>([]);
 
   private readonly picked = signal<string | null>(null);
   private readonly pickedFor = signal<string | null>(null);
   private disposeCreator?: () => void;
   private disposeIsolation?: () => void;
+  private disposeWaiting?: () => void;
+  private waitingTurn = 0;
   private readonly cleanups: (() => void)[] = [];
   private pendingReject: (() => void) | null = null;
   /** Whether the worktree box was on for the request on its way. */
@@ -133,6 +145,32 @@ export class DcfHarnessBoardOrchestrationService {
     void this.page?.newSession();
   }
 
+  /** Text of the waiting count button, translated for the present count. */
+  waitingText(): string {
+    const count = this.waitingTasks().length;
+    return count > 0
+      ? String(this.translate.instant("harness.board.topbar.waiting", { n: count }))
+      : String(this.translate.instant("harness.board.topbar.waitingNone"));
+  }
+
+  /**
+   * @description Goes to the next task that waits for the person
+   * @summary The first click opens the first task; each next click opens the next, the address
+   * keeping its other query parameters.
+   * @return {void}
+   */
+  openNextWaiting(): void {
+    const waiting = this.waitingTasks();
+    if (!waiting.length) return;
+    const current = orchestrationAddress(this.router.url).task;
+    const index = waiting.findIndex((task) => task.id === current);
+    const next = waiting[(index + 1) % waiting.length];
+    void this.router.navigate([], {
+      queryParams: { task: next.id },
+      queryParamsHandling: "merge",
+    });
+  }
+
   /**
    * @description Starts the page: reads the teams and registers the creator and the isolation provider
    * @summary Called when the views of the page are made.
@@ -143,8 +181,13 @@ export class DcfHarnessBoardOrchestrationService {
     this.approval = this.approvals.owner();
     this.isolated = false;
     void this.loadTeams();
+    void this.loadWaiting();
     OrchestrationHeadingHandler.state = this;
     OrchestrationTeamHandler.state = this;
+    OrchestrationWaitingHandler.state = this;
+    this.disposeWaiting = this.updates?.observe(BOARD_UPDATES, "all", () => {
+      void this.loadWaiting();
+    });
     this.disposeCreator = registerNewSessionCreator((input) => this.create(input));
     const wrapped = currentNewSessionIsolation();
     this.disposeIsolation = registerNewSessionIsolation({
@@ -183,11 +226,16 @@ export class DcfHarnessBoardOrchestrationService {
     for (const cleanup of this.cleanups.splice(0).reverse()) cleanup();
     this.disposeIsolation?.();
     this.disposeIsolation = undefined;
+    this.disposeWaiting?.();
+    this.disposeWaiting = undefined;
+    this.waitingTurn += 1;
+    this.waitingTasks.set([]);
     this.disposeCreator?.();
     this.disposeCreator = undefined;
     this.isolated = false;
     OrchestrationHeadingHandler.state = undefined;
     OrchestrationTeamHandler.state = undefined;
+    OrchestrationWaitingHandler.state = undefined;
     this.approval.release();
     this.rejectPending();
   }
@@ -204,6 +252,27 @@ export class DcfHarnessBoardOrchestrationService {
     this.pendingReject = null;
     this.isolated = false;
     reject?.();
+  }
+
+  /** Reads the board with the scope of the page and keeps what waits for the person. */
+  private async loadWaiting(): Promise<void> {
+    const turn = ++this.waitingTurn;
+    const sessionId = this.open()?.sessionId ?? null;
+    const workspaceId = sessionId ? null : this.page?.activeWorkspaceId() ?? null;
+    try {
+      const view = await firstValueFrom(this.api.board(null, workspaceId, sessionId));
+      if (turn !== this.waitingTurn) return;
+      const tasks = (view?.columns ?? []).flatMap((column) => column.tasks ?? []);
+      const waiting = tasks.filter((task) => {
+        const on = task.waiting?.on;
+        return on === "person" || task.waiting?.who === "person";
+      });
+      const asked = waiting.filter((task) => Boolean(task.waiting?.messageId));
+      const others = waiting.filter((task) => !task.waiting?.messageId);
+      this.waitingTasks.set([...asked, ...others]);
+    } catch {
+      // A failed read keeps the count already shown.
+    }
   }
 
   /** Reads the teams of the agents plugin. */

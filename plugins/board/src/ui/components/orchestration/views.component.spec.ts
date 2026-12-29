@@ -7,6 +7,7 @@ import { vi } from 'vitest';
 import { HARNESS_PAGE_UPDATES } from '@decaf-ts/harness-core/ui/common';
 import { NgxMediaService } from '@decaf-ts/for-angular';
 import { boardColumn, boardView, createFakeHarnessApi, harnessTestProviders, taskView } from '@harness/testing/harness-ui-testing';
+import { DcfHarnessBoardOrchestrationService } from '../../services/orchestration.service';
 import { DcfHarnessBoardViewsComponent } from './views.component';
 import { HarnessBoardPage } from '../harness-board-page/harness-board-page.component';
 import { orchestrationAddress } from '../../helpers/address';
@@ -116,5 +117,92 @@ describe('DcfHarnessBoardViewsComponent', () => {
     expect(board.selectedTaskId()).toBe('task-9');
     expect(board.selectedId()).toBe('task-9');
     expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="board-drawer"]')).not.toBeNull();
+  });
+
+  it('counts what waits and goes from one to the next', async () => {
+    const first = taskView({
+      id: 'q-1',
+      title: 'First question',
+      status: 'in_review',
+      waiting: { on: 'person', who: 'person', why: 'Which?', messageId: 'm-1' },
+    });
+    const second = taskView({
+      id: 'q-2',
+      title: 'Second question',
+      status: 'in_review',
+      waiting: { on: 'agent', who: 'person', why: 'Which?', messageId: 'm-2' },
+    });
+    api.board.mockReturnValue(
+      of(
+        boardView([
+          boardColumn('in_review', ['in_review'], [first]),
+          boardColumn('blocked', ['blocked'], [second]),
+        ])
+      )
+    );
+    const fixture = await mountAt('/orchestration/ws-42');
+    const service = TestBed.inject(DcfHarnessBoardOrchestrationService);
+    const router = TestBed.inject(Router);
+    await vi.waitFor(() => expect(service.waitingTasks().length).toBe(2));
+    expect(service.waitingText()).toContain('2');
+    fixture.componentInstance.activeIndex.set(1);
+    service.openNextWaiting();
+    await vi.waitFor(() => expect(orchestrationAddress(router.url).task).toBe('q-1'));
+    expect(fixture.componentInstance.activeIndex()).toBe(0);
+    service.openNextWaiting();
+    await vi.waitFor(() => expect(orchestrationAddress(router.url).task).toBe('q-2'));
+  });
+
+  it('counts all that waits for the person, questions first', async () => {
+    const questionA = taskView({
+      id: 'q-a',
+      title: 'Question A',
+      status: 'in_review',
+      waiting: { on: 'person', who: 'person', why: 'Which?', messageId: 'm-a' },
+    });
+    const approval = taskView({
+      id: 'approval',
+      title: 'Approval',
+      status: 'in_review',
+      waiting: { on: 'person', who: 'person', why: 'Ready for approval' },
+    });
+    const blocked = taskView({
+      id: 'blocked',
+      title: 'Blocked',
+      status: 'blocked',
+      waiting: { on: 'external', who: 'person', why: 'Waiting for setup' },
+    });
+    const questionB = taskView({
+      id: 'q-b',
+      title: 'Question B',
+      status: 'in_review',
+      waiting: { on: 'person', who: 'person', why: 'Which?', messageId: 'm-b' },
+    });
+    api.board.mockReturnValue(
+      of(
+        boardView([
+          boardColumn('todo', ['todo'], [approval, questionA]),
+          boardColumn('blocked', ['blocked'], [blocked, questionB]),
+        ])
+      )
+    );
+    await mountAt('/orchestration/ws-42');
+    const service = TestBed.inject(DcfHarnessBoardOrchestrationService);
+    const router = TestBed.inject(Router);
+    await vi.waitFor(() => expect(service.waitingTasks().length).toBe(4));
+    expect(service.waitingTasks().map((task) => task.id)).toEqual([
+      'q-a',
+      'q-b',
+      'approval',
+      'blocked',
+    ]);
+    const seen: string[] = [];
+    for (let click = 0; click < 4; click += 1) {
+      service.openNextWaiting();
+      const expected = ['q-a', 'q-b', 'approval', 'blocked'][click];
+      await vi.waitFor(() => expect(orchestrationAddress(router.url).task).toBe(expected));
+      seen.push(orchestrationAddress(router.url).task!);
+    }
+    expect(seen).toEqual(['q-a', 'q-b', 'approval', 'blocked']);
   });
 });

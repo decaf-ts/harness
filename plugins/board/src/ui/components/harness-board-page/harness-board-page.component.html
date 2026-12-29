@@ -308,6 +308,53 @@
             }
           </p>
 
+          @if (questionRow(); as row) {
+            <ngx-decaf-harness-decisions
+              data-testid="board-question"
+              [decisions]="questionDecisions()"
+              [loading]="questionBusy()"
+              (choose)="answerQuestion($event)"
+              (discuss)="discussQuestion()"
+            ></ngx-decaf-harness-decisions>
+            @if (questionOpen()) {
+              <div [class]="theme.drawerSection" data-testid="board-question-answer">
+                <ngx-decaf-label
+                  [for]="fieldId('question')"
+                  [label]="'harness.board.question.answer'"
+                  [className]="theme.fieldLabel"
+                ></ngx-decaf-label>
+                <ngx-decaf-text-area
+                  #questionInput
+                  [rows]="2"
+                  [for]="fieldId('question')"
+                  [name]="'question'"
+                  [className]="theme.textarea"
+                  data-testid="board-question-text"
+                  [value]="questionText()"
+                  (inputEvent)="questionText.set(textOf($event))"
+                ></ngx-decaf-text-area>
+                <div [class]="theme.rowEnd">
+                  <ngx-decaf-button
+                    type="button"
+                    color="primary"
+                    size="small"
+                    data-testid="board-question-send"
+                    [disabled]="questionBusy() || !questionText().trim()"
+                    [attr.aria-busy]="questionBusy() ? 'true' : null"
+                    (clickEvent)="sendQuestionText(row)"
+                  >
+                    {{ 'harness.board.action.send' | translate }}
+                  </ngx-decaf-button>
+                </div>
+              </div>
+            }
+            @if (questionFollowAt(); as at) {
+              <p [class]="theme.drawerText" data-testid="board-question-follow">
+                {{ 'harness.board.question.follow' | translate: { time: formatTime(at) } }}
+              </p>
+            }
+          }
+
           @if (waitingKey(task) || reasonText(task)) {
             <div [class]="theme.drawerSection" data-testid="board-drawer-waiting">
               @if (waitingKey(task)) {
