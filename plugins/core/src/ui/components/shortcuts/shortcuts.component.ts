@@ -12,8 +12,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
-  OnDestroy,
-  OnInit,
   computed,
   inject,
   input,
@@ -30,12 +28,6 @@ import {
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import {
-  DcfHarnessSettingsCardComponent,
-  DcfHarnessSettingsItemComponent,
-  harnessSettingsRowTheme,
-  harnessSettingsRowsClass,
-} from "@decaf-ts/harness-core/ui";
-import {
   HARNESS_SHORTCUTS,
   type HarnessShortcutBinding,
   type HarnessShortcutEditResult,
@@ -44,6 +36,9 @@ import {
 } from "../../common";
 import { HarnessInnerAriaDirective } from "../../directives/harness-inner-aria.directive";
 import { ShortcutsHeadingHandler } from "../../handlers/shortcuts-heading.handler";
+import { DcfHarnessSettingsCardComponent } from "../settings/card/card.component";
+import { DcfHarnessSettingsItemComponent } from "../settings/item/item.component";
+import { harnessSettingsRowTheme, harnessSettingsRowsClass } from "../settings/item/theme";
 import { harnessShortcutsTheme } from "./theme";
 import type { IHarnessShortcutsTheme } from "./theme";
 
@@ -83,7 +78,7 @@ function modifiersOf(event: KeyboardEvent): readonly HarnessShortcutModifier[] {
   templateUrl: "./shortcuts.component.html",
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class DcfHarnessShortcutsComponent implements IDecafComponent, OnInit, OnDestroy {
+export class DcfHarnessShortcutsComponent implements IDecafComponent {
   /** Theme slots of the section. */
   readonly theme: IHarnessShortcutsTheme = harnessShortcutsTheme;
   /** Theme of a row of the settings list. */
@@ -145,14 +140,6 @@ export class DcfHarnessShortcutsComponent implements IDecafComponent, OnInit, On
       if (ShortcutsHeadingHandler.state === this) ShortcutsHeadingHandler.state = undefined;
       this.stopRecord();
     });
-  }
-
-  ngOnInit(): void {
-    // Nothing else to read: the rows live in the registry of the application.
-  }
-
-  ngOnDestroy(): void {
-    this.stopRecord();
   }
 
   /** Applies the name search. */

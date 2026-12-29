@@ -4,11 +4,12 @@
  * @summary `top` the title with Restore all; `main` the search and one card for each owner.
  */
 import { Model, model, type ModelArg } from "@decaf-ts/decorator-validation";
-import { uielement, uilayout, uilayoutprop, uionclick } from "@decaf-ts/ui-decorators";
+import { uielement, uilayout, uionclick } from "@decaf-ts/ui-decorators";
 import { DcfSectionComponent } from "@decaf-ts/for-angular";
 import { HarnessLayoutModel, uislot } from "@decaf-ts/harness-core/ui/slots";
 import { DcfHarnessShortcutsComponent } from "../components/shortcuts/shortcuts.component";
 import { ShortcutsHeadingHandler } from "../handlers/shortcuts-heading.handler";
+import { harnessSettingsHeading } from "../helpers/section-parts";
 
 /**
  * @description Title and Restore all button over the shortcuts
@@ -22,18 +23,11 @@ export class ShortcutsHeadingModel extends Model {
     super(args);
   }
 
-  @uielement("ngx-decaf-card-title", { content: "settings.menu.shortcuts", translatable: true, ariaLevel: "1" })
-  @uilayoutprop("expand", 1)
-  left!: string;
+  @uielement("ngx-decaf-card-title", { ...harnessSettingsHeading.title, content: "settings.menu.shortcuts" })
+  top!: string;
 
-  @uielement("ngx-decaf-button", {
-    label: "shortcuts.restoreAll",
-    type: "button",
-    fill: "outline",
-    size: "small",
-  })
+  @uielement("ngx-decaf-button", { ...harnessSettingsHeading.secondary, label: "shortcuts.restoreAll" })
   @uionclick(() => ShortcutsHeadingHandler)
-  @uilayoutprop("auto", 1)
   right!: string;
 }
 

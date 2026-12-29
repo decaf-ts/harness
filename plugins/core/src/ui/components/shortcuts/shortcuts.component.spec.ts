@@ -25,6 +25,7 @@ describe("DcfHarnessShortcutsComponent", () => {
   let reset: ReturnType<typeof vi.fn>;
   let resetAll: ReturnType<typeof vi.fn>;
   let rowFor: ReturnType<typeof vi.fn>;
+  let recording: ReturnType<typeof vi.fn>;
   let fake: HarnessShortcuts;
 
   const row = (over: Partial<HarnessShortcutRow> & { id: string }): HarnessShortcutRow => ({
@@ -49,6 +50,7 @@ describe("DcfHarnessShortcutsComponent", () => {
     reset = vi.fn(async () => ({ ok: true }));
     resetAll = vi.fn(async () => ({ ok: true }));
     rowFor = vi.fn(() => null);
+    recording = vi.fn(async () => undefined);
     fake = {
       rows: rows.asReadonly(),
       platform: signal("linux"),
@@ -60,7 +62,7 @@ describe("DcfHarnessShortcutsComponent", () => {
       keysOf: () => [],
       matches: () => false,
       rowFor,
-      recording: vi.fn(async () => undefined),
+      recording,
     } as unknown as HarnessShortcuts;
     TestBed.configureTestingModule({
       imports: [DcfHarnessShortcutsComponent],
@@ -148,6 +150,18 @@ describe("DcfHarnessShortcutsComponent", () => {
     fixture.detectChanges();
     expect(change).not.toHaveBeenCalled();
     expect(rowOf("files.open").querySelector('[data-testid="shortcuts-recording"]')).toBeNull();
+  });
+
+  it("stops recording once and leaves no listener when the page closes", () => {
+    rowOf("files.open").querySelector<HTMLElement>('[data-testid="shortcuts-change"] button')!.click();
+    fixture.detectChanges();
+    expect(recording).toHaveBeenCalledWith(true);
+    fixture.destroy();
+    expect(recording.mock.calls.filter(([active]) => active === false)).toHaveLength(1);
+    document.dispatchEvent(
+      new KeyboardEvent("keydown", { code: "KeyM", ctrlKey: true, altKey: true, bubbles: true, cancelable: true })
+    );
+    expect(change).not.toHaveBeenCalled();
   });
 
   it("refuses a conflicting key with the name of the other action and does not save it", async () => {

@@ -15,6 +15,7 @@ import {
   type HarnessShortcutRow,
   type HarnessShortcuts,
 } from "../common";
+import { harnessSettingsListActionClass } from "../helpers/section-parts";
 import { ShortcutsLayoutModel } from "./ShortcutsLayoutModel";
 
 let fixture: ComponentFixture<DcfRendererComponent>;
@@ -116,10 +117,10 @@ describe("keyboard shortcuts section of the settings", () => {
     await open();
     const title = find('[role="heading"][aria-level="1"]')!;
     const restore = all("button").find((button) => button.textContent!.trim() === "Restore all")!;
+    // The classNames written down before `harnessSettingsHeading`; equal after it, except the class that
+    // `harnessSettingsHeading.secondary` adds to hide a button behind a second tab, which this page never has.
     expect(title.closest("ngx-decaf-col")!.className).toBe("dcf-first-column dcf-width-expand@m");
     expect(restore.closest("ngx-decaf-col")!.className).toBe("dcf-width-auto@m");
-    expect(restore.className.split(/\s+/)).not.toContain(
-      "in-[section:has([role=tab][aria-selected=true]:not(:first-child))]:hidden!"
-    );
+    expect(restore.className.split(/\s+/)).toContain(harnessSettingsListActionClass);
   });
 });
