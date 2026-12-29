@@ -1,0 +1,58 @@
+/**
+ * @description The cap that stopped a task or a call
+ * @summary `cap` names the scope that reached its limit: the company, the
+ * project, the provider or the task. `name` is the title of the task, the id
+ * of the provider or of the project; it is absent for the company. `spent` and
+ * `limit` are in the unit `unit`, money in `currency` or tokens.
+ * @interface BudgetStop
+ * @category Tasks
+ */
+export interface BudgetStop {
+  cap: "company" | "project" | "provider" | "task";
+  /** Title of the task, id of the provider or of the project; absent for the company. */
+  name?: string;
+  /** What was spent and the limit, in the unit of `unit`. */
+  spent: number;
+  limit: number;
+  unit: "money" | "tokens";
+  currency?: string;
+  /** Some call of this scope had no known price. */
+  priceUnknown: boolean;
+}
+
+function amount(value: number): string {
+  const rounded = Math.round(value * 1e6) / 1e6;
+  return String(rounded);
+}
+
+/**
+ * @description One line naming the cap that was reached and its numbers
+ * @summary `task "Login" reached 1.2 of 1 USD`; `company reached 120000 of
+ * 100000 tokens`.
+ * @param {BudgetStop} stop - the cap that stopped the work.
+ * @return {string} the text naming the cap and what was spent against the limit.
+ * @function budgetText
+ * @category Tasks
+ */
+export function budgetText(stop: BudgetStop): string {
+  const unit =
+    stop.unit === "tokens" ? "tokens" : (stop.currency ?? "USD");
+  const head =
+    stop.cap === "company"
+      ? "company"
+      : `${stop.cap} "${stop.name ?? ""}"`;
+  return `${head} reached ${amount(stop.spent)} of ${amount(stop.limit)} ${unit}`;
+}
+
+/**
+ * @description The message of a refused model call or start at a cap
+ * @summary `Budget reached: <budgetText>. Raise it in the settings, or in the
+ * card of the task, and send again.`
+ * @param {BudgetStop} stop - the cap that stopped the work.
+ * @return {string} the full sentence shown to the person or sent to the agent.
+ * @function budgetReachedText
+ * @category Tasks
+ */
+export function budgetReachedText(stop: BudgetStop): string {
+  return `Budget reached: ${budgetText(stop)}. Raise it in the settings, or in the card of the task, and send again.`;
+}

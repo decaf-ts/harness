@@ -39,6 +39,7 @@ import "../core/board/BoardSourceRegistry";
 import "../core/cost/CostService";
 import "../core/eval/EvalService";
 import "../core/project/ProjectService";
+import type { ProjectService } from "../core/project/ProjectService";
 import "../core/scoping/CredentialBindingService";
 import "../core/scoping/IntegrationBindingService";
 import "../core/scoping/EffectiveBindingResolver";
@@ -58,6 +59,8 @@ import type { TaskFlowService } from "../core/task/TaskFlowService";
 import { ScheduleService } from "../core/schedule/ScheduleService";
 import type { WorkspaceRegistry } from "../core/workspace/WorkspaceRegistry";
 import "../core/task/checks/TaskChecksService";
+import { BudgetService } from "./services/BudgetService";
+import { registerBudgetGate } from "./services/BudgetGate";
 import type { TaskChecksService } from "../core/task/checks/TaskChecksService";
 import type { AgentProfileService } from "../core/studio/AgentProfileService";
 import type { AgentHierarchyService } from "../core/hierarchy/AgentHierarchyService";
@@ -2241,6 +2244,39 @@ export async function bootstrapHarnessServer(
   unwinders.push(() => detachSurface?.());
   // Pushed first, so it runs last: plugins remove their plans before the jobs are awaited.
   unwinders.push(() => installer.dispose());
+  // The gate and the cap check of a starting task go before the bundles: a turn
+  // resumed at the start may call a model early. The budget service exists once
+  // the Nest application is made.
+  let resolveBudget!: (budget: BudgetService) => void;
+  const budgetReady = new Promise<BudgetService>((resolve) => {
+    resolveBudget = resolve;
+  });
+  const budgetTasks = Service.get<TaskService>("harness-tasks");
+  const budgetProjects = Service.get<ProjectService>("harness-projects");
+  const budgetFlow = Service.get<TaskFlowService>("harness-task-flow");
+  unwinders.push(
+    registerBudgetGate(Service.get<EventBus>("harness-event-bus"), {
+      budget: budgetReady,
+      sessions,
+      tasks: budgetTasks,
+      projects: budgetProjects,
+      flow: budgetFlow,
+    })
+  );
+  unwinders.push(
+    budgetFlow.useBudget(async (task) => {
+      const budget = await budgetReady;
+      const tasks = await budgetTasks.list({});
+      const projectId =
+        task.projectId ??
+        tasks.find((entry) => entry.id === task.id)?.projectId;
+      return budget.check({
+        ...(projectId ? { projectId } : {}),
+        task,
+        tasks,
+      });
+    })
+  );
   log.info(`Mounting harness profile "${profile.name}"`, {
     bundles: profile.bundles,
   });
@@ -2680,6 +2716,7 @@ export async function bootstrapHarnessServer(
     logger: false,
     bodyParser: false,
   });
+  resolveBudget(app.get(BudgetService, { strict: false }));
   app.useGlobalGuards(new RemotePolicyGuard());
   // The one remote-access decision is applied at the door of every request: a full
   // device is the person at this computer, so every guard and local-only rule sees

@@ -5,6 +5,11 @@ import type { AgenticRunView } from "../../../../src/backend/core/agentic/types"
 import { TaskFlowService } from "../../../../src/backend/core/task/TaskFlowService";
 import { TaskRoutingService } from "../../../../src/backend/core/task/TaskRoutingService";
 import { TaskTransitionError } from "../../../../src/backend/core/task/errors";
+import {
+  budgetReachedText,
+  budgetText,
+  type BudgetStop,
+} from "../../../../src/backend/core/task/budget";
 import { bootScopingUnit, type ScopingUnit } from "../scoping/support";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -1985,4 +1990,190 @@ describe("TaskFlowService over a RAM adapter (integration)", () => {
     },
     240_000
   );
+});
+
+describe("TaskFlowService and budget stops (integration)", () => {
+  let unit: ScopingUnit;
+  let flow: TaskFlowService;
+  let runs: FakeRuns;
+  let agentId: string;
+  let stop: () => void;
+  let stopNow: BudgetStop | undefined;
+  let disposeBudget: () => void;
+
+  beforeEach(async () => {
+    unit = await bootScopingUnit("harness-task-flow-budget");
+    const profiles = Service.get<AgentProfileService>("harness-agent-profiles");
+    const agent = await profiles.create({
+      name: "Worker",
+      persona: "Works on tasks.",
+      provider: "mock",
+      model: "mock-model",
+      tools: [],
+    });
+    agentId = agent.id;
+    runs = new FakeRuns();
+    flow = new TaskFlowService();
+    stop = flow.initialize({
+      tasks: unit.tasks,
+      runs: runs as any,
+      profiles: {
+        getStored: (id: string, ...args: any[]) =>
+          (profiles.getStored as any)(id, ...args),
+        runtimeForRun: async (id: string, place?: string, ...args: any[]) =>
+          (profiles.runtimeForRun as any)(id, place, ...args),
+      } as any,
+      permissions: {
+        approveAgentStart: async (
+          mode: string | undefined,
+          approve?: () => Promise<unknown>
+        ) => {
+          if ((mode === "auto" || mode === "full") && approve) await approve();
+        },
+      },
+      sessions: { isClosing: () => false } as any,
+      checks: {
+        resolve: async () => ({
+          workspaceId: "",
+          source: "none",
+          setupMinutes: 30,
+          checks: [],
+        }),
+      } as any,
+    });
+    stopNow = undefined;
+    disposeBudget = flow.useBudget(async () => stopNow);
+  });
+
+  afterEach(async () => {
+    disposeBudget();
+    stop();
+    await unit.dispose();
+  });
+
+  async function drainFlow(): Promise<void> {
+    for (let round = 0; round < 40; round += 1) {
+      const pending = [...(flow as any).taskQueues.values()] as Promise<void>[];
+      const wakes = [...(flow as any).wakeQueues.values()] as Promise<void>[];
+      const choosing = (flow as any).choosing as Promise<void>;
+      if (!pending.length && !wakes.length) {
+        await new Promise((resolve) => setTimeout(resolve, 3));
+        if (
+          !(flow as any).taskQueues.size &&
+          !(flow as any).wakeQueues.size &&
+          (flow as any).choosing === choosing
+        ) {
+          return;
+        }
+      }
+      await Promise.all([...pending, ...wakes, choosing]);
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+  }
+
+  it("a stop by the budget counts no failure and wakes nobody", async () => {
+    const task = await unit.tasks.create({
+      title: "Login",
+      status: "todo",
+      agentProfileId: agentId,
+    });
+    await flow.start(task.id, { by: "person" });
+    await drainFlow();
+    expect(runs.starts()).toHaveLength(1);
+    const cap: BudgetStop = {
+      cap: "task",
+      name: "Login",
+      spent: 1.2,
+      limit: 1,
+      unit: "money",
+      currency: "USD",
+      priceUnknown: false,
+    };
+    const stopped = await flow.stopped(task.id, cap);
+    await drainFlow();
+    expect(stopped.status).toBe("blocked");
+    expect(stopped.waiting).toEqual({
+      on: "budget",
+      who: "person",
+      why: budgetText(cap),
+    });
+    expect(stopped.holder).toBeUndefined();
+    expect(stopped.attempts ?? 0).toBe(0);
+    const rows = await unit.tasks.wholeThread(task.id);
+    const statusRows = rows.filter((row) => row.kind === "status");
+    expect(statusRows).toHaveLength(1);
+    expect(statusRows[0]).toMatchObject({
+      author: "program",
+      text: budgetText(cap),
+    });
+    expect(statusRows[0].facts?.step).toBeUndefined();
+    expect(rows.some((row) => row.kind === "notice")).toBe(false);
+
+    runs.finish("run-1", {
+      status: "error",
+      error: budgetReachedText(cap),
+    });
+    await drainFlow();
+    expect(runs.starts()).toHaveLength(1);
+    expect(runs.continues()).toHaveLength(0);
+    expect(runs.cancels()).toHaveLength(0);
+    const after = await unit.tasks.get(task.id);
+    expect(after.status).toBe("blocked");
+    expect(after.waiting?.on).toBe("budget");
+    expect(after.attempts ?? 0).toBe(0);
+    expect(after.holder).toBeUndefined();
+  });
+
+  it("a review that was stopped goes on from the checks", async () => {
+    const task = await unit.tasks.create({
+      title: "Code review",
+      status: "todo",
+      kind: "code",
+      agentProfileId: agentId,
+    });
+    await flow.start(task.id, { by: "person" });
+    await drainFlow();
+    expect(runs.starts()).toHaveLength(1);
+    await unit.tasks.settle(task.id, {
+      status: "in_review",
+      holder: "review-1",
+      waiting: { on: "reviewer", who: "agent", why: "Reviewing" },
+    });
+    const cap: BudgetStop = {
+      cap: "company",
+      spent: 10,
+      limit: 10,
+      unit: "money",
+      currency: "USD",
+      priceUnknown: false,
+    };
+    const stopped = await flow.stopped(task.id, cap);
+    await drainFlow();
+    expect(stopped.status).toBe("blocked");
+    expect(stopped.waiting?.on).toBe("budget");
+    const rows = await unit.tasks.wholeThread(task.id);
+    const last = rows[rows.length - 1];
+    expect(last.kind).toBe("status");
+    expect(last.facts).toEqual({ step: "checks" });
+
+    stopNow = cap;
+    const refused = await rejection(flow.retry(task.id, { by: "person" }));
+    expect(refused).toBeInstanceOf(TaskTransitionError);
+    expect((refused as Error).message).toContain(budgetReachedText(cap));
+    expect((await unit.tasks.get(task.id)).status).toBe("blocked");
+
+    stopNow = undefined;
+    await flow.retry(task.id, { by: "person" });
+    await drainFlow();
+    const after = await unit.tasks.get(task.id);
+    expect(after.status).toBe("in_review");
+    expect(after.waiting).toEqual({
+      on: "person",
+      who: "person",
+      why: "Ready for approval",
+    });
+    expect(after.holder).toBeUndefined();
+    expect(runs.continues()).toHaveLength(0);
+    expect(runs.starts()).toHaveLength(1);
+  });
 });

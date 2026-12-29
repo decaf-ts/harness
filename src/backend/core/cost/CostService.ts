@@ -108,8 +108,9 @@ export interface CostTotals {
  * every message that carries usage; observation failures are captured rather
  * than propagated so cost tracking never breaks a run. Each row is also saved,
  * for {@link CostService.saved}, {@link CostService.groups}, {@link CostService.page}
- * and {@link CostService.days}; `rows` and `totals`, which the budget reads,
- * answer only what is in memory.
+ * and {@link CostService.days}; `rows` and `totals` answer only what is in
+ * memory, while {@link CostService.all} combines the stored rows with the ones
+ * of this process, once each.
  * @class CostService
  * @extends Service
  * @category Cost
@@ -125,6 +126,12 @@ export class CostService extends Service {
   private busRef?: EventBus;
   private sessionsRef?: SessionLogService;
   private readonly records: CostRow[] = [];
+  /** Every row of the process and of the store, by id, once read by `all`. */
+  private allRows?: Map<string, CostRow>;
+  /** The one reading of the store a first `all` call started, shared by its callers. */
+  private allLoading?: Promise<void>;
+  /** Whether the store was already read into `allRows`. */
+  private allRead = false;
   private readonly prices = new Map<string, LlmTokenPrice>();
   private readonly modelProvider = new Map<string, string>();
   private readonly errors: Array<{ at: number; message: string }> = [];
@@ -336,6 +343,50 @@ export class CostService extends Service {
   }
 
   /**
+   * @description Read every stored row and every row recorded by this process, once each
+   * @summary The first call makes a map of rows by id from the calls in memory and fills it
+   * with `saved("1970-01-01", "9999-12-31")`; a row recorded while the store is read is added
+   * to the same map, so nothing is lost and no row is read twice. Two first calls at the same
+   * time share one reading. With no persistence, answers the rows of the process. `clear` and
+   * `dispose` forget it.
+   * @param {...MaybeContextualArg<any>} [args] - trailing contextual arguments for `logCtx`.
+   * @return {Promise<readonly CostRow[]>} every row, once each.
+   */
+  async all(...args: MaybeContextualArg<any>): Promise<readonly CostRow[]> {
+    await this.logCtx(args, "all", true);
+    if (!this.repository) return [...this.records];
+    if (!this.allRows) {
+      const map = new Map<string, CostRow>();
+      for (const row of this.records) map.set(row.id, row);
+      this.allRows = map;
+    }
+    if (!this.allRead) {
+      if (!this.allLoading) {
+        const map = this.allRows;
+        this.allLoading = (async () => {
+          const stored = await this.saved(
+            "1970-01-01",
+            "9999-12-31",
+            undefined,
+            ...args
+          );
+          for (const row of stored) {
+            if (!map.has(row.id)) map.set(row.id, row);
+          }
+          this.allRead = true;
+        })();
+      }
+      try {
+        await this.allLoading;
+      } catch (error: unknown) {
+        this.allLoading = undefined;
+        throw error;
+      }
+    }
+    return [...this.allRows.values()];
+  }
+
+  /**
    * @description Read the saved calls of a range of local days
    * @summary Includes the calls of earlier runs of the server. Answers nothing
    * while cost tracking is off or has no persistence.
@@ -500,13 +551,16 @@ export class CostService extends Service {
   }
 
   /**
-   * @description Drop all retained cost rows and captured failures
+   * @description Drop all retained cost rows, captured failures and the combined reading of `all`
    * @summary Registered prices, provider mappings and saved rows are preserved.
    * @return {void}
    */
   clear(): void {
     this.records.length = 0;
     this.errors.length = 0;
+    this.allRows = undefined;
+    this.allLoading = undefined;
+    this.allRead = false;
   }
 
   private async ingest(event: SessionEvent): Promise<void> {
@@ -568,6 +622,7 @@ export class CostService extends Service {
 
   private push(row: CostRow): void {
     this.records.push(row);
+    if (this.allRows) this.allRows.set(row.id, row);
     if (this.records.length > this.maxRows) {
       this.records.splice(0, this.records.length - this.maxRows);
     }
@@ -612,6 +667,9 @@ export class CostService extends Service {
    */
   dispose(): Promise<void> {
     this.repository = undefined;
+    this.allRows = undefined;
+    this.allLoading = undefined;
+    this.allRead = false;
     if (this.disposer) {
       this.disposer();
       this.disposer = undefined;

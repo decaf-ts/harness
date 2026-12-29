@@ -330,6 +330,31 @@ interface StepPrePayload {
 export const TURN_STOP_DECISION_EVENT = "agent/turn-stop-decision";
 
 /**
+ * @description Payload of one {@link PROVIDER_CALL_CHANNEL} dispatch
+ * @summary Names the conversation, the agent, the turn and the provider and
+ * model about to be called.
+ * @interface ProviderCallPayload
+ * @category Agent
+ */
+export interface ProviderCallPayload {
+  sessionId: string;
+  agentId: string;
+  turnId: string;
+  provider: string;
+  model: string;
+}
+
+/**
+ * @description Event channel dispatched before each call of a provider
+ * @summary A `parallel` channel: a listener that throws stops the turn, with
+ * its message already stored and no reserve tried. The turn ends as with any
+ * failed call of a model (`turn/end` with `status: "failed"` and the error).
+ * @const PROVIDER_CALL_CHANNEL
+ * @category Agent
+ */
+export const PROVIDER_CALL_CHANNEL = "agent/provider-call";
+
+/**
  * @description Default cap on forced continuations per turn
  * @summary Used when a stop-decision listener omits `maxContinuations`.
  * @const DEFAULT_MAX_STOP_CONTINUATIONS
@@ -1361,6 +1386,21 @@ export class AgentLoopService extends Service {
           selection: LlmSelection,
           scopedRequest: LlmRequest
         ): Promise<void> => {
+          try {
+            await this.bus.dispatch<ProviderCallPayload>(
+              PROVIDER_CALL_CHANNEL,
+              {
+                sessionId,
+                agentId: agent.id,
+                turnId,
+                provider: selection.provider,
+                model: selection.model,
+              },
+              ...args
+            );
+          } catch (error: unknown) {
+            throw noFallbackError(error);
+          }
           const payload = buildRequestHeaderPayload({
             turnId,
             step,

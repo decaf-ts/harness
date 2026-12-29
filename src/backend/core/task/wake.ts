@@ -47,7 +47,7 @@ export function isStopped(task: TaskView): boolean {
  * @summary `in_progress` moves by itself (including an agent that rests until
  * its wake); `in_review` moves when the program, the checks or a reviewer is at
  * work; `todo` moves when none of its needs, followed to the end, is stopped.
- * A task the person stopped never moves by itself.
+ * A task the person stopped or that waits on the budget never moves by itself.
  * @param {TaskView} task - the subtask.
  * @param {ReadonlyMap<string, TaskView>} byId - every task by id.
  * @param {function(string): readonly string[]} needsOf - ids of the needs of a task.
@@ -63,6 +63,7 @@ export function canMoveByItself(
   visiting: Set<string> = new Set()
 ): boolean {
   if (isStopped(task) || task.stoppedBy === "person") return false;
+  if (task.waiting?.on === "budget") return false;
   if (task.status === "in_progress") return true;
   if (task.status === "in_review") {
     const on = task.waiting?.on;

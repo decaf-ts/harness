@@ -48,6 +48,7 @@ import { scrubSensitivePatterns } from "../llm/redaction";
 import type { ToolExecutionContext } from "../tools/Tool";
 import { TaskCycleError, TaskError, TaskNotFoundError, TaskTransitionError } from "./errors";
 import { descendantsOf, findCycle } from "./graph";
+import { budgetReachedText, budgetText, type BudgetStop } from "./budget";
 import type { TaskPlanInput, TaskService } from "./TaskService";
 import { readStatusLine, readVerdict } from "./statusLine";
 import { reviewPrompt } from "./review";
@@ -445,6 +446,8 @@ export class TaskFlowService extends Service {
   /** Serial queue of the folder of each workspace, for tasks that run in it. */
   private readonly folderQueues = new Map<string, Promise<void>>();
   private delivery?: TaskDelivery;
+  /** The server's check of the caps (project, company and task), given by `useBudget`. */
+  private budgetAsk?: (task: TaskView) => Promise<BudgetStop | undefined>;
   /** Abort controllers of the setup and checks running for each task. */
   private readonly checkAborts = new Map<string, AbortController>();
   private choosing: Promise<void> = Promise.resolve();
@@ -537,6 +540,131 @@ export class TaskFlowService extends Service {
     return () => {
       if (this.delivery === delivery) this.delivery = undefined;
     };
+  }
+
+  /**
+   * @description Give the flow the check of the caps before a task starts
+   * @summary The core does not know the server: `bootstrap.ts` gives the check
+   * of the project, the company and the task. The provider is not known before
+   * the run begins; the gate sees it. Without a check no task is refused by a
+   * cap.
+   * @param {function(TaskView): Promise<BudgetStop | undefined>} ask - answers the cap reached for a task, or `undefined`.
+   * @returns {function(): void} removes the check.
+   * @category Tasks
+   */
+  useBudget(
+    ask: (task: TaskView) => Promise<BudgetStop | undefined>
+  ): () => void {
+    this.budgetAsk = ask;
+    return () => {
+      if (this.budgetAsk === ask) this.budgetAsk = undefined;
+    };
+  }
+
+  /**
+   * @description Block a task whose run reached a budget cap, and wake its requester
+   * @summary Runs in the queue of the task: settles it `blocked` with
+   * `waiting.on` `budget` and stores a `status` row with the cap text. A task
+   * that ended meanwhile is left as it is. A task in review whose review was
+   * running keeps a row `facts: { step: "checks" }`, so Try again goes on from
+   * the checks and not from the agent. It gives no notice and tells nobody:
+   * only the person raises a cap. It calls `wake` on the requester all the
+   * same, since other notices that were already due may have waited only for
+   * this task.
+   * @param {string} taskId - the task.
+   * @param {BudgetStop} stop - the cap that was reached.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<TaskView>} the task after the stop.
+   * @category Tasks
+   */
+  async stopped(
+    taskId: string,
+    stop: BudgetStop,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView> {
+    await this.logCtx(args, "stopped", true);
+    const id = String(taskId ?? "");
+    const result = await this.enqueueTask(id, () =>
+      runWithDeviceOrigin(false, async () => {
+        const task = await this.deps.tasks.get(id, ...args);
+        if (task.status === "done" || task.status === "cancelled") return task;
+        const why = budgetText(stop);
+        const fromReview =
+          task.status === "in_review" && task.waiting?.on === "reviewer";
+        const settled = await this.deps.tasks.settle(
+          id,
+          {
+            status: "blocked",
+            holder: null,
+            waiting: { on: "budget", who: "person", why },
+          },
+          ...args
+        );
+        await this.deps.tasks.say(
+          {
+            taskId: id,
+            kind: "status",
+            author: "program",
+            text: why,
+            ...(fromReview ? { facts: { step: "checks" } } : {}),
+          },
+          ...args
+        );
+        return settled;
+      })
+    );
+    const requester = result.requesterSessionId;
+    if (requester) this.follow(this.wake(requester, ...args));
+    return result;
+  }
+
+  /**
+   * The cap reached for a task before it starts, or `undefined`; a failing
+   * check never stops the work.
+   */
+  private async budgetStop(
+    task: TaskView,
+    ...args: MaybeContextualArg<any>
+  ): Promise<BudgetStop | undefined> {
+    const ask = this.budgetAsk;
+    if (!ask) return undefined;
+    try {
+      return await ask(task);
+    } catch (error: unknown) {
+      const { log } = await this.logCtx(args, "budgetStop", true);
+      log.warn("The budget check failed; the task goes on", {
+        taskId: task.id,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return undefined;
+    }
+  }
+
+  /**
+   * Keeps a task in its status waiting for the person for the budget, written
+   * only when that wait is not there yet.
+   */
+  private async markBudgetWaiting(
+    task: TaskView,
+    stop: BudgetStop,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView> {
+    const why = budgetText(stop);
+    if (
+      task.waiting?.on === "budget" &&
+      task.waiting?.why === why &&
+      !task.holder
+    ) {
+      return this.deps.tasks.get(task.id, ...args);
+    }
+    return this.deps.tasks.settle(
+      task.id,
+      {
+        holder: null,
+        waiting: { on: "budget", who: "person", why },
+      },
+      ...args
+    );
   }
 
   /**
@@ -3729,6 +3857,13 @@ export class TaskFlowService extends Service {
       }
     } else {
       this.assertAgent(task);
+      const stop = await this.budgetStop(task, ...args);
+      if (stop) {
+        if (order.by === "person") {
+          throw new TaskTransitionError(budgetReachedText(stop));
+        }
+        return this.markBudgetWaiting(task, stop, ...args);
+      }
       if (force) {
         // Every check that may refuse happens before the old run is cancelled or any field cleared.
         const runtime = await this.deps.profiles.runtimeForRun(
@@ -4148,6 +4283,18 @@ export class TaskFlowService extends Service {
     }
     this.endActivity(view.runId);
     this.clearStalledTimer(view.runId);
+    if (task.status === "blocked" && task.waiting?.on === "budget") {
+      // A task stopped by a cap counts no failure and keeps the messages that waited.
+      this.stalled.delete(view.runId);
+      if (task.holder) {
+        try {
+          await this.deps.tasks.settle(taskId, { holder: null }, ...args);
+        } catch (error: unknown) {
+          if (!(error instanceof TaskTransitionError)) throw error;
+        }
+      }
+      return;
+    }
     if (view.status === "cancelled" && task.status === "blocked") {
       this.stalled.delete(view.runId);
       if (task.holder) {
@@ -4941,6 +5088,17 @@ export class TaskFlowService extends Service {
       this.stalled.delete(view.runId);
       return;
     }
+    if (task.status === "blocked" && task.waiting?.on === "budget") {
+      // A review stopped by a cap only frees the holder: no verdict, no new review.
+      this.reviews.delete(view.runId);
+      this.stalled.delete(view.runId);
+      try {
+        await this.deps.tasks.settle(taskId, { holder: null }, ...args);
+      } catch (error: unknown) {
+        if (!(error instanceof TaskTransitionError)) throw error;
+      }
+      return;
+    }
     if (byFlow && stalledMinutes === undefined) {
       this.reviews.delete(view.runId);
       this.stalled.delete(view.runId);
@@ -5506,7 +5664,9 @@ export class TaskFlowService extends Service {
     task: TaskView,
     ...args: MaybeContextualArg<any>
   ): Promise<boolean> {
-    if (task.waiting?.on !== "checks" || task.waiting?.who !== "person") {
+    const waitsChecks =
+      task.waiting?.on === "checks" && task.waiting?.who === "person";
+    if (!waitsChecks && task.waiting?.on !== "budget") {
       return false;
     }
     const thread = await this.deps.tasks
@@ -7284,8 +7444,11 @@ export class TaskFlowService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<TaskView> {
     const task = await this.deps.tasks.get(taskId, ...args);
+    const budgetTodo = task.status === "todo" && task.waiting?.on === "budget";
     if (
-      (task.status !== "blocked" && task.status !== "in_review") ||
+      (task.status !== "blocked" &&
+        task.status !== "in_review" &&
+        !budgetTodo) ||
       task.holder
     ) {
       throw new TaskTransitionError(
@@ -7293,6 +7456,10 @@ export class TaskFlowService extends Service {
       );
     }
     await this.assertNoOpenQuestion(taskId, ...args);
+    const stop = await this.budgetStop(task, ...args);
+    if (stop) {
+      throw new TaskTransitionError(budgetReachedText(stop));
+    }
     if (
       task.kind === "code" &&
       this.deps.checks &&
@@ -7309,6 +7476,7 @@ export class TaskFlowService extends Service {
       }
       const runnable = await this.deps.tasks.get(taskId, ...args);
       await this.finishedChecks(runnable, {}, {}, ...args);
+      if (budgetTodo) void this.follow(this.next(...args));
       return this.deps.tasks.get(taskId, ...args);
     }
     if (await this.isLeadMain(task, ...args)) {
@@ -7374,7 +7542,9 @@ export class TaskFlowService extends Service {
       return this.startNow(taskId, order, ...args);
     }
     await this.deps.tasks.settle(taskId, { attempts: 0 }, ...args);
-    return this.startNow(taskId, order, ...args);
+    const started = await this.startNow(taskId, order, ...args);
+    if (budgetTodo) void this.follow(this.next(...args));
+    return started;
   }
 
   /** The body of {@link TaskFlowService.requestChanges}, already in the queue of the task. */
@@ -9099,7 +9269,11 @@ export class TaskFlowService extends Service {
     ) {
       return;
     }
-    // Rule 0: stopped by a person or an agent, or a team that is gone.
+    // Rule 0: stopped by a person or an agent, a team that is gone, or a cap.
+    if (task.waiting?.on === "budget") {
+      await this.freeHolder(task, ...args);
+      return;
+    }
     if (task.stoppedBy === "person") {
       await this.freeHolder(task, ...args);
       return;
@@ -10111,6 +10285,15 @@ export class TaskFlowService extends Service {
         const usesFolder = await this.usesWorkspaceFolder(task, ...args);
         if (usesFolder && busyFolders.has(this.folderKey(task))) continue;
         const folderWait = waitsForFolderTask(task);
+        const stop = await this.budgetStop(task, ...args);
+        if (stop) {
+          try {
+            await this.markBudgetWaiting(task, stop, ...args);
+          } catch (error: unknown) {
+            if (!(error instanceof TaskTransitionError)) throw error;
+          }
+          continue;
+        }
         const from: TaskStatus[] = folderWait ? [task.status] : ["todo"];
         const holder = this.newHolder();
         try {

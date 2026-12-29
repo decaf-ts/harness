@@ -317,6 +317,12 @@ export class TaskController {
     @Headers() headers?: ApprovalAccessHeaders
   ) {
     const patch = pick<UpdateTaskRequest>(body, UPDATE_TASK_FIELDS);
+    if (
+      Object.prototype.hasOwnProperty.call(patch, "budgetUsd") ||
+      Object.prototype.hasOwnProperty.call(patch, "budgetTokens")
+    ) {
+      assertTasksComputerOnly(headers);
+    }
     const target = patch.status;
     delete patch.status;
     const current = await tasks().get(id, this.context);

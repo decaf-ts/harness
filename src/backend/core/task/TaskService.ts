@@ -302,14 +302,16 @@ function stringList(value: unknown, field: string): string[] {
   return [...(value as string[])];
 }
 
-function budgetUsd(value: unknown): number {
+function budgetUsd(value: unknown): number | undefined {
+  if (value === null) return undefined;
   if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
     throw new TaskError("budgetUsd must be a non-negative number");
   }
   return value;
 }
 
-function budgetTokens(value: unknown): number {
+function budgetTokens(value: unknown): number | undefined {
+  if (value === null) return undefined;
   if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
     throw new TaskError("budgetTokens must be a non-negative integer");
   }
@@ -1107,7 +1109,8 @@ export class TaskService extends Service {
    * @description Patch mutable task fields.
    * @summary Every supplied field replaces the stored value; an omitted field
    * keeps the current value. A supplied `projectId` is normalized and persisted,
-   * which lets board intake attribute an existing row to a project. A change
+   * which lets board intake attribute an existing row to a project. A supplied
+   * `budgetUsd` or `budgetTokens` with `null` clears that cap. A change
    * whose `expectedRevision` is not the present one is refused with 409. A
    * supplied `status` goes through the transition gate.
    * @param {string} id - task id.
@@ -1171,14 +1174,18 @@ export class TaskService extends Service {
         patch.acceptance === undefined
           ? current.acceptance
           : stringList(patch.acceptance, "acceptance"),
-      budgetUsd:
+      budgetUsd: clearedValue(
+        current.budgetUsd,
         patch.budgetUsd === undefined
           ? current.budgetUsd
-          : budgetUsd(patch.budgetUsd),
-      budgetTokens:
+          : budgetUsd(patch.budgetUsd)
+      ),
+      budgetTokens: clearedValue(
+        current.budgetTokens,
         patch.budgetTokens === undefined
           ? current.budgetTokens
-          : budgetTokens(patch.budgetTokens),
+          : budgetTokens(patch.budgetTokens)
+      ),
       revision: this.nextRevision(current),
       updatedAt: Date.now(),
     });
@@ -1401,8 +1408,9 @@ export class TaskService extends Service {
    * @description Changes fields the program owns, in the same step as an optional status.
    * @summary Obeys {@link PROGRAM_TRANSITIONS}; `expectedRevision` and
    * `expectedHolder` refuse the write when the stored task differs. `null`
-   * clears a field and `undefined` leaves it unchanged; `finished` carries or
-   * clears the summary of what a finished task changed.
+   * clears a field and `undefined` leaves it unchanged; a settle that puts a
+   * task `in_progress` always clears `waiting`; `finished` carries or clears
+   * the summary of what a finished task changed.
    * @param {string} id - task id.
    * @param {TaskSettlePatch} patch - fields the program owns.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
@@ -1557,6 +1565,9 @@ export class TaskService extends Service {
         (current.status === "blocked" || current.status === "in_review") &&
         patch.waiting === undefined
       ) {
+        waiting = undefined;
+      }
+      if (nextStatus === "in_progress" && patch.waiting === undefined) {
         waiting = undefined;
       }
       if (nextStatus === "done" || nextStatus === "cancelled") {

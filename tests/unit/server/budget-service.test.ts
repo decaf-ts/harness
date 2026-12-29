@@ -20,10 +20,17 @@ import { describe, vi, type Mock } from "vitest";
 vi.setConfig({ testTimeout: 20000, hookTimeout: 20000 });
 
 interface FakeCostRow {
+  id?: string;
   projectId?: string;
+  taskId?: string;
+  sessionId?: string;
   provider?: string;
   totalCost?: number;
   currency?: string;
+  inputTokens?: number;
+  outputTokens?: number;
+  priceKnown?: boolean;
+  createdAt?: number;
 }
 
 interface BudgetHarness {
@@ -33,20 +40,33 @@ interface BudgetHarness {
   setValues(next: Record<string, any>): void;
   setRows(next: FakeCostRow[]): void;
   setTotals(next: { totalCost: number; currency: string }): void;
+  reads: number;
 }
 
 function costSource(
   rowsRef: () => FakeCostRow[],
-  totalsRef: () => { totalCost: number; currency: string }
+  totalsRef: () => { totalCost: number; currency: string },
+  onRead?: () => void
 ): BudgetCostSource {
+  const mapped = () => {
+    if (onRead) onRead();
+    return rowsRef().map((row, index) => ({
+      id: row.id ?? `row-${index}`,
+      projectId: row.projectId,
+      taskId: row.taskId,
+      sessionId: row.sessionId,
+      provider: row.provider ?? "unknown",
+      totalCost: row.totalCost ?? 0,
+      currency: row.currency ?? "USD",
+      inputTokens: row.inputTokens ?? 0,
+      outputTokens: row.outputTokens ?? 0,
+      priceKnown: row.priceKnown ?? true,
+      createdAt: row.createdAt ?? 0,
+    })) as any;
+  };
   return {
-    rows: () =>
-      rowsRef().map((row) => ({
-        projectId: row.projectId,
-        provider: row.provider ?? "unknown",
-        totalCost: row.totalCost ?? 0,
-        currency: row.currency ?? "USD",
-      })) as any,
+    rows: mapped,
+    all: async () => mapped(),
     totals: () =>
       ({
         ...totalsRef(),
@@ -68,6 +88,7 @@ function harness(
   let values = options.values ?? {};
   let rows = options.rows ?? [];
   let totals = options.totals ?? { totalCost: 0, currency: "USD" };
+  let reads = 0;
   const withCost = options.withCost !== false;
 
   const update = vi.fn(async (patch: Record<string, any>) => {
@@ -81,7 +102,14 @@ function harness(
       update,
     },
     cost: withCost
-      ? () => costSource(() => rows, () => totals)
+      ? () =>
+          costSource(
+            () => rows,
+            () => totals,
+            () => {
+              reads += 1;
+            }
+          )
       : () => undefined,
   };
 
@@ -99,6 +127,9 @@ function harness(
     },
     setTotals(next) {
       totals = next;
+    },
+    get reads() {
+      return reads;
     },
   };
 }
@@ -556,4 +587,236 @@ describe("BudgetService unit", () => {
       await submitReport(reporter, report, { status: 200, data: hard });
     }
   );
+});
+
+function taskView(overrides: Record<string, any> & { id: string }): any {
+  return {
+    title: overrides.id,
+    createdAt: 0,
+    ...overrides,
+  };
+}
+
+describe("BudgetService.check (unit)", () => {
+  it("returns nothing and reads no row when no cap is set", async () => {
+    const unit = harness({ rows: [{ provider: "mock", totalCost: 50 }] });
+    const answer = await unit.service.check({ provider: "mock" });
+    expect(answer).toBeUndefined();
+    expect(unit.reads).toBe(0);
+  });
+
+  it("checks a task money cap one below and at the limit", async () => {
+    const task = taskView({ id: "t1", title: "Login", budgetUsd: 1 });
+    const below = harness({ rows: [{ taskId: "t1", totalCost: 0.99 }] });
+    expect(
+      await below.service.check({ task, tasks: [task] })
+    ).toBeUndefined();
+    const at = harness({ rows: [{ taskId: "t1", totalCost: 1.01 }] });
+    expect(await at.service.check({ task, tasks: [task] })).toEqual({
+      cap: "task",
+      name: "Login",
+      spent: 1.01,
+      limit: 1,
+      unit: "money",
+      currency: "USD",
+      priceUnknown: false,
+    });
+  });
+
+  it("checks a task token cap one below and at the limit", async () => {
+    const task = taskView({ id: "t1", title: "Login", budgetTokens: 100 });
+    const below = harness({
+      rows: [{ taskId: "t1", inputTokens: 60, outputTokens: 39 }],
+    });
+    expect(
+      await below.service.check({ task, tasks: [task] })
+    ).toBeUndefined();
+    const at = harness({
+      rows: [{ taskId: "t1", inputTokens: 60, outputTokens: 40 }],
+    });
+    expect(await at.service.check({ task, tasks: [task] })).toEqual({
+      cap: "task",
+      name: "Login",
+      spent: 100,
+      limit: 100,
+      unit: "tokens",
+      priceUnknown: false,
+    });
+  });
+
+  it("tokens still count when the price is unknown", async () => {
+    const task = taskView({ id: "t1", title: "Login", budgetTokens: 100 });
+    const unit = harness({
+      rows: [
+        {
+          taskId: "t1",
+          inputTokens: 100,
+          outputTokens: 0,
+          priceKnown: false,
+        },
+      ],
+    });
+    expect(await unit.service.check({ task, tasks: [task] })).toEqual({
+      cap: "task",
+      name: "Login",
+      spent: 100,
+      limit: 100,
+      unit: "tokens",
+      priceUnknown: true,
+    });
+  });
+
+  it("counts the rows of the subtree and of the lead under the task", async () => {
+    const root = taskView({
+      id: "root",
+      title: "Root",
+      sessionId: "lead",
+      budgetUsd: 10,
+    });
+    const child = taskView({ id: "child", parentId: "root" });
+    const tasks = [root, child];
+    const unit = harness({
+      rows: [
+        { sessionId: "lead", totalCost: 4 },
+        { taskId: "child", totalCost: 6 },
+      ],
+    });
+    expect(await unit.service.check({ task: root, tasks })).toEqual({
+      cap: "task",
+      name: "Root",
+      spent: 10,
+      limit: 10,
+      unit: "money",
+      currency: "USD",
+      priceUnknown: false,
+    });
+  });
+
+  it("the cap of a task above stops the one below", async () => {
+    const root = taskView({
+      id: "root",
+      title: "Root",
+      sessionId: "lead",
+      budgetUsd: 5,
+    });
+    const child = taskView({ id: "child", parentId: "root" });
+    const unit = harness({ rows: [{ taskId: "child", totalCost: 5 }] });
+    expect(
+      await unit.service.check({ task: child, tasks: [root, child] })
+    ).toEqual({
+      cap: "task",
+      name: "Root",
+      spent: 5,
+      limit: 5,
+      unit: "money",
+      currency: "USD",
+      priceUnknown: false,
+    });
+  });
+
+  it("checks a provider cap one below and at the limit, the company before the project", async () => {
+    const values = {
+      budget: budgetState({
+        company: layer({ providerCaps: { mock: 10 } }),
+        projects: {
+          "proj-1": layer({ providerCaps: { mock: 5 } }),
+        },
+      }),
+    };
+    const below = harness({
+      values,
+      rows: [{ projectId: "proj-1", provider: "mock", totalCost: 4.99 }],
+    });
+    expect(
+      await below.service.check({ projectId: "proj-1", provider: "mock" })
+    ).toBeUndefined();
+    const at = harness({
+      values,
+      rows: [{ projectId: "proj-1", provider: "mock", totalCost: 5 }],
+    });
+    expect(
+      await at.service.check({ projectId: "proj-1", provider: "mock" })
+    ).toEqual({
+      cap: "provider",
+      name: "mock",
+      spent: 5,
+      limit: 5,
+      unit: "money",
+      currency: "USD",
+      priceUnknown: false,
+    });
+    const companyAt = harness({
+      values,
+      rows: [{ projectId: "proj-1", provider: "mock", totalCost: 10 }],
+    });
+    expect(
+      await companyAt.service.check({ projectId: "proj-1", provider: "mock" })
+    ).toEqual({
+      cap: "provider",
+      name: "mock",
+      spent: 10,
+      limit: 10,
+      unit: "money",
+      currency: "USD",
+      priceUnknown: false,
+    });
+  });
+
+  it("checks a project cap and counts the row of the lead in the project of its task", async () => {
+    const task = taskView({
+      id: "t1",
+      title: "Lead",
+      sessionId: "lead",
+      projectId: "proj-1",
+    });
+    const values = {
+      budget: budgetState({
+        projects: { "proj-1": layer({ limit: 10 }) },
+      }),
+    };
+    const below = harness({
+      values,
+      rows: [{ sessionId: "lead", totalCost: 9 }],
+    });
+    expect(
+      await below.service.check({ projectId: "proj-1", task, tasks: [task] })
+    ).toBeUndefined();
+    const at = harness({
+      values,
+      rows: [{ sessionId: "lead", totalCost: 10 }],
+    });
+    expect(
+      await at.service.check({ projectId: "proj-1", task, tasks: [task] })
+    ).toEqual({
+      cap: "project",
+      name: "proj-1",
+      spent: 10,
+      limit: 10,
+      unit: "money",
+      currency: "USD",
+      priceUnknown: false,
+    });
+  });
+
+  it("checks the company cap and flags an unknown price", async () => {
+    const values = {
+      budget: budgetState({
+        company: layer({ limit: 100, hardStopThreshold: 1 }),
+      }),
+    };
+    const below = harness({ values, rows: [{ totalCost: 99 }] });
+    expect(await below.service.check({})).toBeUndefined();
+    const at = harness({
+      values,
+      rows: [{ totalCost: 100, priceKnown: false }],
+    });
+    expect(await at.service.check({})).toEqual({
+      cap: "company",
+      spent: 100,
+      limit: 100,
+      unit: "money",
+      currency: "USD",
+      priceUnknown: true,
+    });
+  });
 });

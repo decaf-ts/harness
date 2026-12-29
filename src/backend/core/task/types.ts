@@ -304,8 +304,10 @@ export interface UpdateTaskRequest {
   branch?: string;
   /** Criteria the task is done by. */
   acceptance?: string[];
-  budgetUsd?: number;
-  budgetTokens?: number;
+  /** Limit in USD; `null` clears it. */
+  budgetUsd?: number | null;
+  /** Limit in input plus output tokens; `null` clears it. */
+  budgetTokens?: number | null;
   /** Revision the caller changed from; a different present one is refused with 409. */
   expectedRevision?: number;
 }

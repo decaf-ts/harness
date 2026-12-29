@@ -1,7 +1,10 @@
 import "reflect-metadata";
+import { randomUUID } from "node:crypto";
+import { Adapter } from "@decaf-ts/core";
+import { RamAdapter } from "@decaf-ts/core/ram";
 import { Injectables } from "@decaf-ts/injectable-decorators";
 import { EventBus, SESSION_EVENT_CHANNEL } from "../../../../src/backend/core/events/EventBus";
-import type { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
 import {
   COST_ROW_EVENT_TYPE,
   CostService,
@@ -493,5 +496,106 @@ describe("CostService (unit)", () => {
     expect(() =>
       service.registerProvider({ id: "", models: [] } as never)
     ).toThrow();
+  });
+});
+
+describe("CostService.all (unit)", () => {
+  let bus: EventBus;
+  let alias: string;
+
+  async function stored(): Promise<{
+    sessions: SessionLogService;
+    service: CostService;
+  }> {
+    if (!alias) {
+      alias = `cost-all-${randomUUID()}`;
+      const adapter = new RamAdapter({ user: "harness" }, alias);
+      await adapter.initialize();
+    }
+    const sessions = {
+      append: vi.fn(async () => undefined),
+    } as unknown as SessionLogService;
+    const service = new CostService();
+    service.initialize({ bus, sessions, alias });
+    return { sessions, service };
+  }
+
+  beforeEach(() => {
+    resetSingleton("harness-cost");
+    alias = "";
+    bus = new EventBus();
+    bus.clear();
+  });
+
+  afterEach(() => {
+    bus.clear();
+    resetSingleton("harness-cost");
+    if (alias) Adapter.unregister(alias);
+  });
+
+  it("all has the stored rows and the new ones, once each", async () => {
+    const first = await stored();
+    const earlier = first.service.record({
+      provider: "mock",
+      model: "mock-model",
+      usage: { inputTokens: 1000, outputTokens: 100 },
+      pricing: { inputPerMillion: 1, outputPerMillion: 2, currency: "USD" },
+      createdAt: new Date(2026, 11, 10, 12, 0).getTime(),
+    });
+    await first.service.dispose();
+
+    const second = await stored();
+    second.service.record({
+      provider: "mock",
+      model: "mock-model",
+      usage: { inputTokens: 10, outputTokens: 1 },
+      pricing: { inputPerMillion: 1, outputPerMillion: 2, currency: "USD" },
+      createdAt: new Date(2026, 11, 11, 12, 0).getTime(),
+    });
+    const rows = await second.service.all();
+    expect(rows).toHaveLength(2);
+    expect(new Set(rows.map((row) => row.id)).size).toBe(2);
+    expect(rows.map((row) => row.id)).toContain(earlier.id);
+    await second.service.dispose();
+  });
+
+  it("a row recorded while the store is read is there", async () => {
+    const first = await stored();
+    first.service.record({
+      provider: "mock",
+      model: "mock-model",
+      usage: { inputTokens: 1000, outputTokens: 100 },
+      pricing: { inputPerMillion: 1, outputPerMillion: 2, currency: "USD" },
+      createdAt: new Date(2026, 11, 10, 12, 0).getTime(),
+    });
+    await first.service.dispose();
+
+    const second = await stored();
+    let release!: () => void;
+    const paused = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const original = second.service.saved.bind(second.service);
+    const spy = vi
+      .spyOn(second.service, "saved")
+      .mockImplementation(async (...args: any[]) => {
+        await paused;
+        return original(...(args as [any, any, any]));
+      });
+    const loading = second.service.all();
+    const during = second.service.record({
+      provider: "mock",
+      model: "mock-model",
+      usage: { inputTokens: 20, outputTokens: 2 },
+      pricing: { inputPerMillion: 1, outputPerMillion: 2, currency: "USD" },
+      createdAt: new Date(2026, 11, 11, 12, 0).getTime(),
+    });
+    release();
+    const rows = await loading;
+    spy.mockRestore();
+    expect(rows).toHaveLength(2);
+    expect(new Set(rows.map((row) => row.id)).size).toBe(2);
+    expect(rows.map((row) => row.id)).toContain(during.id);
+    await second.service.dispose();
   });
 });

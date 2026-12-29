@@ -336,6 +336,24 @@ export function describeError(error: unknown): string {
  * @function asHarnessError
  * @category Errors
  */
+/**
+ * @description Error (402) raised when a budget cap stops a model call
+ * @summary Thrown before a provider call when the company, the project, the
+ * provider or the task reached its cap; the message names the cap and what was
+ * spent against its limit.
+ * @class BudgetReachedError
+ * @category Errors
+ * @example
+ * ```ts
+ * throw new BudgetReachedError('Budget reached: task "Login" reached 1.2 of 1 USD. Raise it in the settings, or in the card of the task, and send again.');
+ * ```
+ */
+export class BudgetReachedError extends HarnessError {
+  constructor(msg: string | Error | unknown) {
+    super(msg, "BudgetReachedError", 402);
+  }
+}
+
 export function asHarnessError(
   error: unknown,
   message: string,
