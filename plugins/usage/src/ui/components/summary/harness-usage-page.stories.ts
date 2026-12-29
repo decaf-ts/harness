@@ -8,9 +8,9 @@ import { getStoryMeta } from '@harness/stories/story-meta';
 /**
  * @module stories/harness-usage-page
  * @description Storybook stories for `DcfHarnessUsageSummaryComponent` (`ngx-decaf-harness-usage-summary`).
- * @summary Covers populated cost rows with per-currency totals, catalog-provided usage widgets,
- * explicit raw usage widgets, both scenario datasets, multi-currency aggregation, loading and
- * error states, the empty state, and the closing `Dark mode` story.
+ * @summary Covers usage widgets and the calls table (catalog-provided and explicit raw widgets),
+ * both scenario datasets, multi-currency aggregation, loading and error states, the empty state,
+ * and the closing `Dark mode` story.
  */
 
 const MULTI_CURRENCY_ROWS = [

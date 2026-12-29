@@ -20,8 +20,8 @@
     [error]="error() ?? ''"
     (retryEvent)="retryEvent.emit()"
   >
-    <div [ngClass]="slots.cardBody">
-      @if (!error()) {
+    @if (!error()) {
+      <div [ngClass]="slots.cardBody">
         <div [ngClass]="slots.cardHead">
           <ngx-decaf-badge color="light" data-testid="usage-summary-calls">
             {{ count(rows().length) }} {{ "harness.ai.usage.calls" | translate }}
@@ -98,7 +98,7 @@
           <!-- `subtitle`, not `title`: the library draws its title as a heading of level one. -->
           <ngx-decaf-harness-settings-empty role="status" data-slot="empty" subtitle="harness.ai.usage.empty" [showIcon]="false" />
         }
-      }
-    </div>
+      </div>
+    }
   </ngx-decaf-harness-settings-card>
 </div>
