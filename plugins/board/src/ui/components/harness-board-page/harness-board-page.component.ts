@@ -246,7 +246,7 @@ export class HarnessBoardPage implements IDecafComponent {
   private lastRoutedSelectionId: string | null = null;
   private request = 0;
   private lastWorkspaceId: string | null | undefined = undefined;
-  private lastSessionId: string | null | undefined = null;
+  private lastSessionId: string | null | undefined = undefined;
 
   readonly sources = computed<readonly BoardSourceDescriptor[]>(
     () => this.view()?.sources ?? []
@@ -420,7 +420,8 @@ export class HarnessBoardPage implements IDecafComponent {
           this.scope.set("workspace");
           this.knownProjectId.set(null);
         }
-        this.load();
+        // On mount the session effect below owns the first load, with the scope of the address.
+        if (this.lastSessionId !== undefined) this.load();
         this.loadRoutingCatalogs(projectId ?? undefined);
       });
     });

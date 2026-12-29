@@ -607,6 +607,16 @@ describe('HarnessBoardPage', () => {
     ]);
   });
 
+  it('loads once when mounted with a conversation', () => {
+    api.board.mockReturnValue(of(boardView([])));
+
+    const fixture = mount({ workspaceId: 'workspace-1', sessionId: 'session-1' });
+
+    expect(fixture.componentInstance.scope()).toBe('conversation');
+    expect(api.board).toHaveBeenCalledTimes(1);
+    expect(api.board).toHaveBeenCalledWith(null, null, 'session-1');
+  });
+
   it('an ordinary conversation in the address leaves the scope of the workspace', () => {
     const withProject = taskView({
       id: 't1',
