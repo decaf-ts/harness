@@ -97,6 +97,7 @@ describe("hooks section of the settings", () => {
   it("filters from the search, opens the new window and picks a project", async () => {
     const send = await open();
     const search = document.querySelector<HTMLInputElement>('input[type="search"]')!;
+    expect(search.getAttribute("aria-label")).toBe("Filter hooks");
     search.value = "two";
     search.dispatchEvent(new Event("input", { bubbles: true }));
     await settle();

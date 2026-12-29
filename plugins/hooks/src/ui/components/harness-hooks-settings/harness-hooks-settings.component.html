@@ -10,7 +10,6 @@
         name="hooks-file"
         [required]="true"
         [clearInput]="false"
-        [className]="theme.input"
         data-testid="hooks-file"
         [placeholder]="'settings.hooks.manage.settingsFile'"
         [options]="fileOptions"
@@ -31,8 +30,8 @@
       <span>{{ "settings.hooks.manage.off" | translate }}</span>
       <ngx-decaf-button
         type="button"
-        [unstyled]="true"
-        [className]="theme.button"
+        fill="outline"
+        size="small"
         data-testid="hooks-turn-on"
         [disabled]="busy() !== ''"
         (clickEvent)="turnOn()"
@@ -61,8 +60,8 @@
       <div>
         <ngx-decaf-button
           type="button"
-          [unstyled]="true"
-          [className]="theme.button"
+          fill="outline"
+          size="small"
           data-testid="hooks-trust-project"
           [disabled]="busy() !== ''"
           (clickEvent)="trust()"
@@ -74,6 +73,9 @@
   }
 
   <ngx-decaf-harness-settings-card
+    [loading]="loading()"
+    [error]="failed() ? 'settings.hooks.manage.loadError' : ''"
+    (retryEvent)="load()"
     [title]="
       ((isProject()
         ? 'settings.hooks.manage.projectGroup'
@@ -83,28 +85,7 @@
       entries().length
     "
   >
-    @if (loading() || failed()) {
-      <div [class]="theme.section">
-        @if (loading()) {
-          <p [class]="theme.notice" role="status" data-testid="hooks-loading">
-            {{ "settings.hooks.loading" | translate }}
-          </p>
-        } @else if (failed()) {
-          <div [class]="theme.error" role="alert" data-testid="hooks-load-error">
-            <span>{{ "settings.hooks.manage.loadError" | translate }}</span>
-            <ngx-decaf-button
-              type="button"
-              [unstyled]="true"
-              [className]="theme.button"
-              data-testid="hooks-retry"
-              (clickEvent)="load()"
-            >
-              {{ "settings.hooks.retry" | translate }}
-            </ngx-decaf-button>
-          </div>
-        }
-      </div>
-    } @else {
+    @if (!failed()) {
       @if (entries().length) {
         <ngx-decaf-harness-settings-rows #list [rows]="entries()" data-testid="hooks-list">
           @for (row of entries() | slice: 0 : list.count(); track row.id) {
@@ -141,9 +122,14 @@
                   role="group"
                   [attr.aria-label]="row.command"
                 >
-                  <span [class]="theme.badge">{{
-                    row.dialect === "codex" ? "Codex" : "Claude Code"
-                  }}</span>
+                  <ngx-decaf-badge
+                    size="small"
+                    shape="rounded"
+                    fill="light"
+                    color="light"
+                  >
+                    {{ row.dialect === "codex" ? "Codex" : "Claude Code" }}
+                  </ngx-decaf-badge>
                   @if (busy() === "row:" + row.id) {
                     <ngx-decaf-spinner />
                   }
@@ -166,8 +152,10 @@
                   </button>
                   <ngx-decaf-button
                     type="button"
-                    [unstyled]="true"
-                    [className]="theme.iconButton"
+                    fill="outline"
+                    color="default"
+                    size="small"
+                    [className]="rowButtonClass"
                     data-testid="hooks-edit"
                     [ariaLabel]="
                       ('settings.hooks.manage.edit' | translate) +
@@ -180,8 +168,10 @@
                   </ngx-decaf-button>
                   <ngx-decaf-button
                     type="button"
-                    [unstyled]="true"
-                    [className]="theme.iconButton"
+                    fill="outline"
+                    color="default"
+                    size="small"
+                    [className]="rowButtonClass"
                     data-testid="hooks-delete"
                     [ariaLabel]="
                       ('settings.hooks.manage.delete' | translate) +
@@ -228,16 +218,23 @@
                   }
                 </p>
                 <div [class]="theme.rowControls">
-                  <span [class]="theme.badge">{{
-                    candidate.harness === "codex" ? "Codex" : "Claude Code"
-                  }}</span>
+                  <ngx-decaf-badge
+                    size="small"
+                    shape="rounded"
+                    fill="light"
+                    color="light"
+                  >
+                    {{
+                      candidate.harness === "codex" ? "Codex" : "Claude Code"
+                    }}
+                  </ngx-decaf-badge>
                   @if (busy() === candidate.candidateId) {
                     <ngx-decaf-spinner />
                   }
                   <ngx-decaf-button
                     type="button"
-                    [unstyled]="true"
-                    [className]="theme.button"
+                    fill="outline"
+                    size="small"
                     data-testid="hooks-import"
                     [ariaLabel]="
                       ('settings.hooks.manage.import' | translate) +
@@ -289,7 +286,6 @@
           name="event"
           [required]="true"
           [clearInput]="false"
-          [className]="theme.input"
           data-testid="hooks-event"
           [options]="eventOptions"
           [value]="current.event"
@@ -310,7 +306,6 @@
           autocomplete="off"
           [for]="uid() + '-matcher'"
           name="matcher"
-          [className]="theme.input"
           data-testid="hooks-matcher"
           placeholder="Bash|Read"
           [value]="current.matcher"
@@ -330,7 +325,7 @@
           [rows]="5"
           [for]="uid() + '-command'"
           name="command"
-          [className]="theme.input + ' ' + theme.textarea"
+          [className]="theme.textarea"
           data-testid="hooks-command"
           [value]="current.command"
           (inputEvent)="patchForm({ command: valueOf($event) })"
@@ -351,7 +346,6 @@
           autocomplete="off"
           [for]="uid() + '-timeout'"
           name="timeoutSec"
-          [className]="theme.input"
           data-testid="hooks-timeout-field"
           [value]="current.timeoutSec"
           (inputEvent)="
@@ -374,7 +368,6 @@
             name="dialect"
             [required]="true"
             [clearInput]="false"
-            [className]="theme.input"
             data-testid="hooks-dialect"
             [options]="dialectOptions"
             [value]="current.dialect"
@@ -416,8 +409,8 @@
   <div dcfModalFooter>
     <ngx-decaf-button
       type="button"
-      [unstyled]="true"
-      [className]="theme.button"
+      fill="outline"
+      size="small"
       data-testid="hooks-cancel"
       (clickEvent)="form.set(null)"
     >
@@ -425,8 +418,8 @@
     </ngx-decaf-button>
     <ngx-decaf-button
       type="button"
-      [unstyled]="true"
-      [className]="theme.buttonPrimary"
+      color="primary"
+      size="small"
       data-testid="hooks-save"
       [disabled]="busy() !== ''"
       (clickEvent)="submit()"
@@ -489,8 +482,8 @@
   <div dcfModalFooter>
     <ngx-decaf-button
       type="button"
-      [unstyled]="true"
-      [className]="theme.button"
+      fill="outline"
+      size="small"
       data-testid="hooks-confirm-cancel"
       (clickEvent)="pending.set(null)"
     >
@@ -498,8 +491,8 @@
     </ngx-decaf-button>
     <ngx-decaf-button
       type="button"
-      [unstyled]="true"
-      [className]="theme.buttonPrimary"
+      color="primary"
+      size="small"
       data-testid="hooks-confirm-run"
       [disabled]="!acknowledged()"
       (clickEvent)="confirm()"
@@ -526,8 +519,8 @@
   <div dcfModalFooter>
     <ngx-decaf-button
       type="button"
-      [unstyled]="true"
-      [className]="theme.button"
+      fill="outline"
+      size="small"
       data-testid="hooks-delete-cancel"
       (clickEvent)="deleting.set(null)"
     >
@@ -535,8 +528,8 @@
     </ngx-decaf-button>
     <ngx-decaf-button
       type="button"
-      [unstyled]="true"
-      [className]="theme.buttonDanger"
+      color="danger"
+      size="small"
       data-testid="hooks-delete-run"
       (clickEvent)="confirmDelete()"
     >

@@ -238,8 +238,8 @@ describe("DcfHarnessHooksSettingsComponent", () => {
     const broken = makeTransport();
     broken.entries.mockRejectedValueOnce(new Error("down"));
     const failed = await mount(broken);
-    expect(failed.q("hooks-load-error")?.textContent).toContain("Hooks could not be loaded.");
-    await failed.click(failed.q("hooks-retry"));
+    expect(failed.q("settings-card-error")?.textContent).toContain("Hooks could not be loaded.");
+    await failed.click(failed.q("settings-card-retry"));
     expect(failed.all("hooks-row")).toHaveLength(2);
 
     const off = makeTransport();
