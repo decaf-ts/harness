@@ -143,6 +143,83 @@ try {
   // sends no `settings` line, so the shell keeps its own start-with-computer state.
   console.error(`Could not read the desktop settings: ${error?.message ?? String(error)}`);
 }
+// The voice line (door 2) tells the shell whether the microphone exists
+// (the voice plugin is on) and how to show it. It is written at start, after
+// every save of VoiceSettings and whenever a plugin toggles, and never carries
+// the endpoint, a key, a transcript or audio.
+const coreService = Service;
+let lastVoiceLine = "";
+let voiceListener = undefined;
+let voiceService = undefined;
+async function readVoiceLine() {
+  let row = {};
+  let enabled = false;
+  if (coreService) {
+    try {
+      const settings = coreService.get("harness-voice-settings");
+      if (settings && typeof settings.get === "function") row = (await settings.get()) ?? {};
+      if (settings && typeof settings.addListener === "function" && voiceService !== settings) {
+        if (typeof voiceListener === "function") voiceListener();
+        voiceService = settings;
+        voiceListener = settings.addListener(() => scheduleVoiceLine());
+      }
+    } catch {
+      // The voice plugin has no service in this host: its defaults go out.
+    }
+    try {
+      const loader = coreService.get("harness-plugins");
+      if (loader && typeof loader.status === "function") {
+        const statuses = await loader.status();
+        const voice = Array.isArray(statuses)
+          ? statuses.find((entry) => entry && (entry.id === "voice" || entry.name === "@decaf-ts/harness-voice"))
+          : undefined;
+        enabled = voice?.enabled === true;
+      }
+    } catch {
+      // No plugin loader (or a failed read): the microphone stays off.
+    }
+  }
+  const x = typeof row.desktopX === "number" ? row.desktopX : null;
+  const y = typeof row.desktopY === "number" ? row.desktopY : null;
+  return {
+    event: "voice",
+    enabled,
+    shortcut: typeof row.shortcut === "string" && row.shortcut ? row.shortcut : "F8",
+    shortcutMode: row.shortcutMode === "hold" ? "hold" : "toggle",
+    display: row.desktopDisplay === "docked" ? "docked" : "floating",
+    opacity: typeof row.desktopOpacity === "number" ? row.desktopOpacity : 0.9,
+    alwaysOnTop: row.desktopAlwaysOnTop !== false,
+    x,
+    y,
+  };
+}
+let voiceQueue = Promise.resolve();
+function scheduleVoiceLine() {
+  voiceQueue = voiceQueue
+    .then(async () => {
+      const line = JSON.stringify(await readVoiceLine());
+      if (line === lastVoiceLine) return;
+      lastVoiceLine = line;
+      writeOut(`${line}\n`);
+    })
+    .catch((error) => console.error(`Could not write the voice line: ${error?.message ?? String(error)}`));
+  return voiceQueue;
+}
+await scheduleVoiceLine();
+if (coreService) {
+  try {
+    const bus = coreService.get("harness-event-bus");
+    if (bus && typeof bus.observable === "function") {
+      const subscription = bus.observable("plugin.catalog").subscribe(() => {
+        void scheduleVoiceLine();
+      });
+      // Kept for the life of the server; the bus completes it at shutdown.
+      void subscription;
+    }
+  } catch {
+    // No event bus in a reduced host: VoiceSettings saves still write their line.
+  }
+}
 // Criterion 39: the isolation line is written at start, also when no page asks.
 try {
   if (!Service) ({ Service } = await import("@decaf-ts/core"));

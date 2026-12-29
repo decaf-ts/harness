@@ -97,7 +97,20 @@ describe("desktop server entry", () => {
       .split("\n")
       .filter((line) => line.trim().length > 0)
       .map((line) => JSON.parse(line) as Record<string, unknown>);
-    expect(lines).toEqual([{ event: "ready", port: 17480 }]);
+    expect(lines).toEqual([
+      { event: "ready", port: 17480 },
+      {
+        event: "voice",
+        enabled: false,
+        shortcut: "F8",
+        shortcutMode: "toggle",
+        display: "floating",
+        opacity: 0.9,
+        alwaysOnTop: true,
+        x: null,
+        y: null,
+      },
+    ]);
     expect(stderr).toContain("Could not read the desktop settings: settings row unreadable");
     expect(stderr).toContain("isolation-asked");
   });

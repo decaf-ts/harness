@@ -43,14 +43,23 @@ const CHOICES: Readonly<Record<string, readonly string[]>> = {
   whisperModel: ["", "tiny", "base", "small", "medium", "large", "turbo"],
   gpuVariant: ["", "cuda", "vulkan"],
   shortcutMode: ["toggle", "hold"],
+  desktopDisplay: ["floating", "docked"],
 };
 /** Lowest, highest and, for some, the step of each number. */
 const RANGES: Readonly<Record<string, readonly [number, number, number?]>> = {
   silenceSeconds: [0, 30, 0.5],
   noiseGate: [0, 0.5],
   gain: [0.25, 4],
+  desktopOpacity: [0.2, 1],
 };
-const SWITCHES = ["gpuEnabled", "echoCancellation", "noiseSuppression", "autoGainControl", "normalize"];
+const SWITCHES = [
+  "gpuEnabled",
+  "echoCancellation",
+  "noiseSuppression",
+  "autoGainControl",
+  "normalize",
+  "desktopAlwaysOnTop",
+];
 /** Keys the shortcut accepts: only the function keys, so no key needed to type is taken. */
 const SHORTCUT_PATTERN = /^F(?:[1-9]|1[0-9]|2[0-4])$/u;
 const MAX_TEXT_LENGTH = 200;
@@ -64,6 +73,9 @@ function rowOf(data: VoiceSettings): VoiceSettings {
   // The constructor gives the default of a field that an older row does not have.
   const row = new VoiceSettings(data);
   if ((row.backend as string) === "auto") row.backend = DEFAULT_VOICE_SETTINGS.backend;
+  // Adapter.revert turns a stored NULL into undefined; the contract is number | null.
+  row.desktopX = row.desktopX ?? null;
+  row.desktopY = row.desktopY ?? null;
   return row;
 }
 
@@ -142,7 +154,7 @@ export class VoiceSettingsService extends Service {
     } catch (error: unknown) {
       if (!(error instanceof NotFoundError)) throw error;
       try {
-        return await this.repo().create(new VoiceSettings(), ...ctxArgs);
+        return rowOf(await this.repo().create(new VoiceSettings(), ...ctxArgs));
       } catch (failure: unknown) {
         // Another first read (the probe at boot, a status poll) may have created the row.
         if (!(failure instanceof ConflictError)) throw failure;
@@ -199,7 +211,7 @@ export class VoiceSettingsService extends Service {
       await this.deleteSecret();
     }
     const credential = await this.resolveCredentialWrite(wanted, current.credential);
-    const saved = await this.repo().update(row(credential?.stored ?? current.credential), ...ctxArgs);
+    const saved = rowOf(await this.repo().update(row(credential?.stored ?? current.credential), ...ctxArgs));
     for (const listener of this.listeners) {
       try {
         listener(saved, current);
@@ -317,6 +329,21 @@ export class VoiceSettingsService extends Service {
       }
       if (field === "keywords") {
         out.keywords = acceptsText(value, "keywords");
+        continue;
+      }
+      if (field === "desktopX" || field === "desktopY") {
+        if (value === null || value === "") {
+          out[field] = null;
+          continue;
+        }
+        if (typeof value !== "number" && typeof value !== "string") {
+          throw invalid(`${field} must be a number or null`);
+        }
+        const number = typeof value === "number" ? value : Number(String(value).trim());
+        if (!Number.isFinite(number)) {
+          throw invalid(`${field} must be a number or null`);
+        }
+        out[field] = number;
         continue;
       }
       if (field === "shortcut") {
