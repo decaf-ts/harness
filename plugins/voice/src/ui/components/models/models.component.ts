@@ -85,7 +85,10 @@ export class DcfHarnessVoiceModelsComponent {
       size: formatBytes(model.bytes),
       paramsText: model.params >= 1e9 ? `${(model.params / 1e9).toFixed(1)}B` : `${Math.round(model.params / 1e6)}M`,
       // A model is listed only under its engine, and Parakeet has one.
-      active: model.engine === "parakeet" || values?.whisperModel === model.id,
+      active:
+        model.engine === "parakeet"
+          ? values?.backend === "parakeet"
+          : values?.backend === "whisper" && values?.whisperModel === model.id,
     }));
   });
 
@@ -124,6 +127,12 @@ export class DcfHarnessVoiceModelsComponent {
     return this.act(id, () => this.transport.cancelModel(id));
   }
 
+  /** Links the copy OpenWhispr already has on this computer; the server verifies its hash. */
+  protected async importFrom(id: string): Promise<void> {
+    await this.act(id, () => this.transport.importModel(id));
+    this.store.installs.update((count) => count + 1);
+  }
+
   /** Activates a Whisper model; the Parakeet one is active while its engine is chosen. */
   protected activate(model: VoiceModelView): void {
     void this.store.save({ whisperModel: model.id as never, backend: "whisper" });
@@ -155,6 +164,8 @@ export class DcfHarnessVoiceModelsComponent {
     } catch (error: unknown) {
       this.errors.update((all) => ({ ...all, [id]: reasonOf(error) }));
     }
+    // The server makes the downloaded model active at the start of the install; read it at once.
+    await this.store.reload();
     await this.models.refresh();
     keepFocus(this.host.nativeElement.querySelector<HTMLElement>(`[data-testid="voice-model-${id}"]`));
   }

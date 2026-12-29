@@ -19,6 +19,9 @@
                 <ngx-decaf-badge color="primary">{{ "voice.models.recommended" | translate }}</ngx-decaf-badge>
               }
               @if (model.installing) {
+                @if (model.active) {
+                  <ngx-decaf-badge color="success" data-testid="voice-model-active-now">{{ "voice.models.active" | translate }}</ngx-decaf-badge>
+                }
                 <ngx-decaf-button type="button" fill="outline" size="small" data-testid="voice-model-cancel"
                   [ariaLabel]="('voice.install.cancel' | translate) + ': ' + (nameKey(model) | translate)"
                   (clickEvent)="cancel(model.id)">
@@ -40,6 +43,14 @@
                   {{ "voice.models.remove" | translate }}
                 </ngx-decaf-button>
               } @else {
+                @if (model.importable) {
+                  <ngx-decaf-button type="button" fill="outline" size="small" data-testid="voice-model-import"
+                    [ariaLabel]="('voice.models.import' | translate) + ': ' + (nameKey(model) | translate)"
+                    [attr.title]="'voice.models.importHelp' | translate"
+                    (clickEvent)="importFrom(model.id)">
+                    {{ "voice.models.import" | translate }}
+                  </ngx-decaf-button>
+                }
                 <ngx-decaf-button type="button" size="small" data-testid="voice-model-download"
                   [ariaLabel]="('voice.models.download' | translate) + ': ' + (nameKey(model) | translate)"
                   (clickEvent)="download(model.id)">
