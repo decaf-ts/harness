@@ -182,8 +182,6 @@ const shortcutMatches = vi.fn((id: string, event: KeyboardEvent) => {
 
 describe('RootShellComponent', () => {
   let menuItems: IDcfMenuItem[] = [];
-  const MENU_TITLE_SIZE = '[&_.dcf-menu-separator-heading]:[font-size:var(--text-xs)]';
-  const MENU_TITLE_SPACE = '[&_ul>li:not(:first-child)_.dcf-menu-separator-section]:mt-3';
 
   beforeEach(async () => {
     registeredShortcuts.splice(0);
@@ -1200,10 +1198,7 @@ describe('RootShellComponent', () => {
     const headings = (el: HTMLElement): HTMLElement[] =>
       [...el.querySelectorAll<HTMLElement>('.dcf-menu-separator-heading')];
 
-    const sectionsOf = (el: HTMLElement): HTMLElement[] =>
-      [...el.querySelectorAll<HTMLElement>('.dcf-menu-separator-section')];
-
-    it('gives the titles the small text step and the space above from the second one on', async () => {
+    it('draws the titles one text step below the items, with space above from the second one on', async () => {
       stubViewport(1400);
       menuItems = settingsItems();
       await TestBed.inject(Router).navigateByUrl('/settings/general');
@@ -1212,46 +1207,20 @@ describe('RootShellComponent', () => {
         fixture.detectChanges();
         expect(headings(el).length).toBe(2);
       });
-      const shellEl = el.querySelector('ngx-decaf-shell') as HTMLElement;
-      expect(classSet(shellEl.className)).toContain(MENU_TITLE_SIZE);
-      expect(classSet(shellEl.className)).toContain(MENU_TITLE_SPACE);
-      const [first, second] = sectionsOf(el);
-      expect(first.matches('li:not(:first-child) .dcf-menu-separator-section')).toBe(false);
-      expect(second.matches('li:not(:first-child) .dcf-menu-separator-section')).toBe(true);
-    });
-
-    it('gives no extra space to the first title when the search hides the groups before it', async () => {
-      stubViewport(1400);
-      menuItems = [
-        { label: 'settings.groups.tools', separator: true },
-        { label: 'Browser', url: '/settings/browser', icon: 'ti-world' },
-      ];
-      await TestBed.inject(Router).navigateByUrl('/settings/browser');
-      const { fixture, el } = create();
-      await vi.waitFor(() => {
-        fixture.detectChanges();
-        expect(headings(el).length).toBe(1);
-      });
-      const [only] = sectionsOf(el);
-      expect(only.matches('li:not(:first-child) .dcf-menu-separator-section')).toBe(false);
-    });
-
-    it('leaves a heading of another menu as the library draws it', async () => {
-      stubViewport(1400);
-      menuItems = [
-        { label: 'Group', separator: true },
-        { label: 'Page', url: '/home', icon: 'ti-home' },
-      ];
-      await TestBed.inject(Router).navigateByUrl('/home');
-      const { fixture, el } = create();
-      await vi.waitFor(() => {
-        fixture.detectChanges();
-        expect(headings(el).length).toBe(1);
-      });
-      const shellEl = el.querySelector('ngx-decaf-shell') as HTMLElement;
-      expect(classSet(shellEl.className)).not.toContain(MENU_TITLE_SIZE);
-      expect(classSet(shellEl.className)).not.toContain(MENU_TITLE_SPACE);
-      expect(classSet(headings(el)[0].className)).toContain('text-sm');
+      const [first, second] = headings(el);
+      const item = el.querySelector('.dcf-menu-leaf-link') as HTMLElement;
+      // The library title takes `text-xs`; the item takes `menu-item`, whose library utility applies `text-sm`
+      // (`--dcf-font-size`), one step above `--text-xs`.
+      expect(classSet(first.className)).toContain('text-xs');
+      expect(classSet(item.className)).toContain('menu-item');
+      // The library space variant `[li:not(:first-child)>div>&]:mt-3` sits on every title and matches only the
+      // title of a list entry that is not the first.
+      expect(classSet(first.className)).toContain('[li:not(:first-child)>div>&]:mt-3');
+      expect(first.parentElement!.matches('div')).toBe(true);
+      expect(first.parentElement!.parentElement!.matches('li:not(:first-child)')).toBe(false);
+      expect(classSet(second.className)).toContain('[li:not(:first-child)>div>&]:mt-3');
+      expect(second.parentElement!.matches('div')).toBe(true);
+      expect(second.parentElement!.parentElement!.matches('li:not(:first-child)')).toBe(true);
     });
   });
 });
