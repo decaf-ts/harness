@@ -42,6 +42,8 @@ export interface VoiceTranscriptionOptions {
   readonly load?: typeof loadVoiceModule;
   /** Whether FFmpeg is there; by default what the health list checks. */
   readonly ffmpeg?: () => Promise<boolean>;
+  /** Whether this is the desktop app, where the browser engine has no recognition. Defaults to its marker. */
+  readonly desktop?: boolean;
 }
 
 /** The names of the engines on the screen, for the message of an engine that cannot run. */
@@ -114,6 +116,8 @@ export class VoiceTranscriptionService extends Service {
   private gpuBroken = false;
   /** Why the engine left out failed; said again while it stays out. */
   private lastFailure = "";
+  /** Choices the warm child was loaded for; a change of other settings keeps it warm. */
+  private workerChoice = "";
 
   constructor() {
     super();
@@ -146,12 +150,21 @@ export class VoiceTranscriptionService extends Service {
       ffmpeg:
         options.ffmpeg ??
         (async () => Boolean(await Service.get<VoiceHealthService>("harness-voice-health").ffmpeg())),
+      desktop: options.desktop ?? process.env.DECAF_HARNESS_DESKTOP === "1",
     });
     const unlisten = settings.addListener(() => {
       this.gpuBroken = false;
       this.resolver?.changed();
-      // After the running piece, so a save never cuts a dictation.
-      void this.enqueue(async () => this.dropWorker());
+      // After the running piece, so a save never cuts a dictation. Only a change of the engine,
+      // of its model or of the acceleration restarts the warm child: a volume or position save keeps it.
+      void this.enqueue(async () => {
+        const row = await service.get().catch(() => undefined);
+        const choice = row ? `${row.backend}|${row.whisperModel}|${row.gpuEnabled}|${row.gpuVariant}` : "";
+        if (choice !== this.workerChoice) {
+          this.workerChoice = choice;
+          await this.dropWorker();
+        }
+      });
     });
     return async () => {
       unlisten();
@@ -201,10 +214,22 @@ export class VoiceTranscriptionService extends Service {
       const code = chosen === "native" ? 503 : 422;
       throw new VoiceTranscriptionError(`The engine ${ENGINE_NAMES[chosen]} is not usable: ${reason}`, code);
     }
+    const started = Date.now();
     try {
+      this.workerChoice = `${settings.backend}|${settings.whisperModel}|${settings.gpuEnabled}|${settings.gpuVariant}`;
       const result = await this.run(chosen, settings, audio, signal);
-      log.info("Transcribed a recording", { engine: chosen, device: result.device, characters: result.text.length });
-      return { ...result, engine: chosen };
+      log.info("Transcribed a recording", {
+        engine: chosen,
+        device: result.device,
+        characters: result.text.length,
+        durationMs: Date.now() - started,
+        ...(result.timing && {
+          loadMs: result.timing.loadMs,
+          inferenceMs: result.timing.inferenceMs,
+          workerReused: result.timing.reused,
+        }),
+      });
+      return { text: result.text, engine: chosen, device: result.device };
     } catch (error: unknown) {
       // A local engine that gives no answer is one that does not work here; a server stays.
       if (
@@ -232,7 +257,11 @@ export class VoiceTranscriptionService extends Service {
     settings: VoiceSettings,
     audio: Buffer,
     signal: AbortSignal
-  ): Promise<{ text: string; device: VoiceTranscription["device"] }> {
+  ): Promise<{
+    text: string;
+    device: VoiceTranscription["device"];
+    timing?: { loadMs?: number; inferenceMs: number; reused: boolean };
+  }> {
     const pieces = piecesFor(engine, audio, settings.noiseGate);
     const budget = engineTimeoutMs(audio, this.options.timeoutMs);
     if (engine === "remote") {
@@ -282,10 +311,26 @@ export class VoiceTranscriptionService extends Service {
         const language = local === "whisper" ? settings.language : "";
         const card = local === "whisper" && !this.gpuBroken ? await this.gpu?.active() : undefined;
         let device: VoiceTranscription["device"] = "cpu";
+        let first: SpeechWorker | undefined;
+        let worker: SpeechWorker | undefined;
+        let inferenceMs = 0;
+        let workerReused = false;
+        const take = async (chosen: SpeechWorker, pcm: Buffer, timeoutMs: number): Promise<string> => {
+          const user = chosen.calls > 0;
+          if (!first) {
+            first = chosen;
+            worker = chosen;
+            workerReused = user;
+          }
+          const at = Date.now();
+          const said = await chosen.transcribe(pcm, language, signal, timeoutMs);
+          inferenceMs += Date.now() - at;
+          return said;
+        };
         const text = await this.each(pieces, budget, signal, async (pcm, timeoutMs) => {
           if (card && !this.gpuBroken) {
             try {
-              const said = await this.workerFor({ ...input, ...card }).transcribe(pcm, language, signal, timeoutMs);
+              const said = await take(this.workerFor({ ...input, ...card }), pcm, timeoutMs);
               device = card.variant;
               return said;
             } catch (error: unknown) {
@@ -294,9 +339,13 @@ export class VoiceTranscriptionService extends Service {
             }
           }
           device = "cpu";
-          return this.workerFor(input).transcribe(pcm, language, signal, timeoutMs);
+          return take(this.workerFor(input), pcm, timeoutMs);
         });
-        return { text, device };
+        return {
+          text,
+          device,
+          timing: { loadMs: worker?.loadMs, inferenceMs, reused: workerReused },
+        };
       });
     } finally {
       release();

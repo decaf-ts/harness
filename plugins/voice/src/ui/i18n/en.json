@@ -25,7 +25,8 @@
       "silenceSecondsHelp": "Stops the recording after so many seconds without voice. 0 records until you click again.",
       "noiseGate": "Noise threshold (microphone level)",
       "noiseGateHelp": "Microphone level that counts as voice for the stop on silence. Raise it if a noisy room keeps the recording alive; lower it if it cuts you off.",
-      "shortcutMode": "Shortcut mode"
+      "shortcutMode": "Shortcut mode",
+      "browserUnavailable": "Browser recognition is not available in the desktop app. Choose another engine."
     },
     "mic": {
       "panel": "Microphone",
@@ -51,7 +52,8 @@
       "notIn": "Does not work in {language}",
       "usingBrowser": "{reason} Using the recognition of the browser.",
       "noActiveModel": "No Whisper model is active. Download or activate one under Models.",
-      "failed": "{engine} failed: {detail}. The next recording uses the recognition of the browser."
+      "failed": "{engine} failed: {detail}. The next recording uses the recognition of the browser.",
+      "noBrowser": "The browser does not recognise speech in the desktop app. Choose another engine."
     },
     "section": {
       "loading": "Reading the settings…",
@@ -86,11 +88,13 @@
       "level": "Input level"
     },
     "gpu": {
-      "help": "Speeds up local Whisper transcription with an NVIDIA CUDA or Vulkan GPU.",
+      "help": "Speeds up local Whisper transcription with an NVIDIA CUDA or Vulkan GPU. Parakeet always runs on the processor.",
       "cuda": "NVIDIA CUDA",
       "vulkan": "Vulkan",
       "failed": "{variant} failed: {reason}",
-      "inUse": "In use: {variant}"
+      "inUse": "In use: {variant}",
+      "remove": "Remove driver",
+      "removeConfirm": "Remove the downloaded {variant} driver pack from the disk? Turning the acceleration on again will download it again."
     },
     "install": {
       "progress": "Installing… {percent}%",
@@ -131,7 +135,9 @@
         "safe": "If the download fails, nothing is removed.",
         "keep": "Download and keep",
         "remove": "Download and remove ({size})"
-      }
+      },
+      "import": "Import from OpenWhispr",
+      "importHelp": "Uses the file already downloaded by OpenWhispr on this computer instead of downloading it again."
     },
     "health": {
       "allOk": "Everything the voice plugin needs is in place.",
@@ -184,7 +190,8 @@
       "engine": "Engine",
       "live": "Hearing now",
       "result": "Transcript",
-      "level": "Input level"
+      "level": "Input level",
+      "timeout": "The transcription gave no answer in time."
     },
     "badges": {
       "applies": "Applies to: {engines}",

@@ -20,6 +20,8 @@ export interface EngineResolverSeams {
   forOs(): Promise<boolean>;
   /** Whether FFmpeg, which for-os records with, is there. */
   ffmpeg(): Promise<boolean>;
+  /** Whether this is the desktop app, whose webview has no speech recognition. */
+  desktop?: boolean;
 }
 
 /** What the status and a transcription get. */
@@ -97,7 +99,7 @@ export class EngineResolver {
       whisper: !whisper ? "noActiveModel" : !whisperModel ? "noModel" : !whisperEngine ? "noEngine" : undefined,
       native: languageReason(settings, locale) ?? (!forOs ? "noForOs" : !ffmpeg ? "noFfmpeg" : undefined),
       remote: !settings.endpoint.trim() ? "noEndpoint" : undefined,
-      browser: undefined,
+      browser: this.seams.desktop ? "noBrowser" : undefined,
     };
     const engines = (Object.keys(reasons) as VoiceEngineId[]).map((id): VoiceEngineState => {
       const reason = reasons[id] ?? (this.skipped.has(id) ? "unavailable" : undefined);

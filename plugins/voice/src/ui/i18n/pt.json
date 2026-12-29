@@ -25,7 +25,8 @@
       "silenceSecondsHelp": "Para a gravação automaticamente depois de tantos segundos sem voz. 0 deixa gravar até você clicar de novo.",
       "noiseGate": "Limiar de ruído (nível do microfone)",
       "noiseGateHelp": "Nível do microfone que conta como voz para a parada por silêncio. Aumente se um ambiente ruidoso mantém a gravação viva; diminua se ela te corta.",
-      "shortcutMode": "Modo do atalho"
+      "shortcutMode": "Modo do atalho",
+      "browserUnavailable": "O reconhecimento do navegador não está disponível no aplicativo desktop. Escolha outro mecanismo."
     },
     "mic": {
       "panel": "Microfone",
@@ -51,7 +52,8 @@
       "notIn": "Não funciona em {language}",
       "usingBrowser": "{reason} Usando o reconhecimento do navegador.",
       "noActiveModel": "Nenhum modelo do Whisper está ativo. Baixe ou ative um em Modelos.",
-      "failed": "O {engine} falhou: {detail}. A próxima gravação usa o reconhecimento do navegador."
+      "failed": "O {engine} falhou: {detail}. A próxima gravação usa o reconhecimento do navegador.",
+      "noBrowser": "O navegador não reconhece fala no aplicativo desktop. Escolha outro mecanismo."
     },
     "section": {
       "loading": "Lendo as configurações…",
@@ -86,11 +88,13 @@
       "level": "Nível de entrada"
     },
     "gpu": {
-      "help": "Acelera a transcrição do Whisper local com GPU NVIDIA CUDA ou Vulkan.",
+      "help": "Acelera a transcrição local do Whisper com uma GPU NVIDIA CUDA ou Vulkan. O Parakeet sempre roda no processador.",
       "cuda": "NVIDIA CUDA",
       "vulkan": "Vulkan",
       "failed": "{variant} falhou: {reason}",
-      "inUse": "Em uso: {variant}"
+      "inUse": "Em uso: {variant}",
+      "remove": "Remover driver",
+      "removeConfirm": "Remover do disco o pacote do driver {variant} baixado? Ligar a aceleração novamente baixará o pacote de novo."
     },
     "install": {
       "progress": "Instalando… {percent}%",
@@ -131,7 +135,9 @@
         "safe": "Se o download falhar, nada é removido.",
         "keep": "Baixar e manter",
         "remove": "Baixar e remover ({size})"
-      }
+      },
+      "import": "Importar do OpenWhispr",
+      "importHelp": "Usa o arquivo já baixado pelo OpenWhispr neste computador em vez de baixá-lo novamente."
     },
     "health": {
       "allOk": "Tudo o que o plugin de voz precisa está no lugar.",
@@ -184,7 +190,8 @@
       "engine": "Mecanismo",
       "live": "Ouvindo agora",
       "result": "Transcrição",
-      "level": "Nível de entrada"
+      "level": "Nível de entrada",
+      "timeout": "A transcrição não respondeu a tempo."
     },
     "badges": {
       "applies": "Vale para: {engines}",

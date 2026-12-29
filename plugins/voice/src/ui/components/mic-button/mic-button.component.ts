@@ -177,6 +177,7 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
       : this.translate.instant(this.held() !== null ? "voice.mic.insertHere" : "voice.mic.idle");
     if (!status?.fallback || whole) return said;
     const reason = this.why(status.fallback);
+    if (status.fallback === "voice.engine.noBrowser") return `${said} — ${reason}`;
     return `${said} — ${this.translate.instant("voice.engine.usingBrowser", { reason })}`;
   });
 
