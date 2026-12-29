@@ -254,7 +254,7 @@ describe("TaskService store over a RAM adapter (integration)", () => {
     });
     expect(again.text).toBe("second");
 
-    const thread = await tasks.thread(created.id);
+    const thread = await tasks.wholeThread(created.id);
     expect(thread.map((row) => row.id)).toEqual(["a", "b", "c"]);
     expect(thread.map((row) => row.text)).toEqual(["first", "second", "third"]);
     expect(thread[2].question).toEqual({
@@ -308,7 +308,7 @@ describe("TaskService store over a RAM adapter (integration)", () => {
     expect(error).toBeInstanceOf(TaskTransitionError);
     expect((error as TaskTransitionError).code).toBe(409);
 
-    const row = (await tasks.thread(created.id))[0];
+    const row = (await tasks.wholeThread(created.id))[0];
     const winner = (
       fulfilled[0] as PromiseFulfilledResult<{
         question?: { answer?: string; answeredBy?: string };
@@ -342,7 +342,7 @@ describe("TaskService store over a RAM adapter (integration)", () => {
 
     expect(first.id).toBe("same-1");
     expect(second.id).toBe("same-1");
-    const thread = await tasks.thread(created.id);
+    const thread = await tasks.wholeThread(created.id);
     expect(thread).toHaveLength(1);
     expect(thread[0].id).toBe("same-1");
   });
@@ -410,7 +410,7 @@ describe("TaskService store over a RAM adapter (integration)", () => {
     });
     expect(view.title).toBe("Original title");
     expect(view.description).toBe("Updated description");
-    expect((await tasks.thread(created.id)).map((row) => row.id)).toEqual([
+    expect((await tasks.wholeThread(created.id)).map((row) => row.id)).toEqual([
       "m-1",
     ]);
   });

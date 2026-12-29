@@ -574,7 +574,7 @@ describe("TaskFlowService with the reviewer (fakes)", () => {
     expect(
       runs.starts().filter((call) => call.request?.rootAgentId === lead.id)
     ).toHaveLength(0);
-    const thread = await unit.tasks.thread(task.id);
+    const thread = await unit.tasks.wholeThread(task.id);
     const verdict = thread.find((row) => row.kind === "verdict");
     expect(verdict?.author).toBe(reviewer.id);
     expect(verdict?.facts?.verdict).toBe("approve");
@@ -599,7 +599,7 @@ describe("TaskFlowService with the reviewer (fakes)", () => {
       "The reviewer asks for changes (round 1 of 2):"
     );
     expect(String(sent[0].input?.prompt)).toContain("Needs a test.");
-    const thread = await unit.tasks.thread(task.id);
+    const thread = await unit.tasks.wholeThread(task.id);
     const verdict = thread.find((row) => row.kind === "verdict");
     expect(verdict?.facts?.verdict).toBe("changes");
     expect(verdict?.facts?.round).toBe(1);
@@ -720,7 +720,7 @@ describe("TaskFlowService with the reviewer (fakes)", () => {
     expect(
       runs.continues().filter((call) => call.runId === review.runId)
     ).toHaveLength(1);
-    const thread = await unit.tasks.thread(task.id);
+    const thread = await unit.tasks.wholeThread(task.id);
     const failed = thread.filter(
       (row) => row.kind === "verdict" && row.facts?.verdict === "failed"
     );
@@ -855,7 +855,7 @@ describe("TaskFlowService with the reviewer (fakes)", () => {
     const stored = await unit.tasks.get(task.id);
     expect(stored.runId).toBe(workRun);
     expect(stored.sessionId).toBe(workRun);
-    const thread = await unit.tasks.thread(task.id);
+    const thread = await unit.tasks.wholeThread(task.id);
     const verdict = thread.find((row) => row.kind === "verdict");
     expect(verdict?.facts).toMatchObject({
       verdict: "approve",
@@ -894,7 +894,7 @@ describe("TaskFlowService with the reviewer (fakes)", () => {
       who: "person",
       why: "The review failed 3 times",
     });
-    const thread = await unit.tasks.thread(task.id);
+    const thread = await unit.tasks.wholeThread(task.id);
     expect(
       thread.filter(
         (row) => row.kind === "verdict" && row.facts?.verdict === "failed"
@@ -940,7 +940,7 @@ describe("TaskFlowService with the reviewer (fakes)", () => {
       why: "The review was stopped",
     });
     expect(runs.reviews(task.id)).toHaveLength(1);
-    const thread = await unit.tasks.thread(task.id);
+    const thread = await unit.tasks.wholeThread(task.id);
     expect(
       thread.some(
         (row) => row.kind === "verdict" && row.facts?.verdict === "failed"
@@ -1032,7 +1032,7 @@ describe("TaskFlowService with the reviewer (fakes)", () => {
     await finishReview(first.runId!);
     await waitUntil(() => runs.reviews(task.id).length === 2);
     const second = runs.reviews(task.id)[1];
-    const thread = await unit.tasks.thread(task.id);
+    const thread = await unit.tasks.wholeThread(task.id);
     const moved = thread.find(
       (row) => row.kind === "status" && row.facts?.step === "moved"
     );
@@ -1102,7 +1102,7 @@ describe("TaskFlowService with the reviewer (fakes)", () => {
     expect(stored.status).toBe("done");
     expect(runs.reviews(task.id)).toHaveLength(1);
     expect(delivery.merges).toHaveLength(1);
-    const thread = await unit.tasks.thread(task.id);
+    const thread = await unit.tasks.wholeThread(task.id);
     const verdict = thread.find((row) => row.kind === "verdict");
     expect(verdict?.facts?.content).toBe("tree:a.txt,untracked.txt");
   });
@@ -1125,7 +1125,7 @@ describe("TaskFlowService with the reviewer (fakes)", () => {
     ).toBe(true);
     runs.finish(review.runId!, { status: "cancelled" } as Partial<AgenticRunView>);
     await drain();
-    const thread = await unit.tasks.thread(task.id);
+    const thread = await unit.tasks.wholeThread(task.id);
     expect(thread.some((row) => row.kind === "verdict")).toBe(false);
     const retried = await flow.retry(task.id, { by: "person" });
     await drain();
@@ -1222,7 +1222,7 @@ describe("TaskFlowService with the reviewer (fakes)", () => {
     };
     await startWork(task);
     await waitUntil(() => runs.reviews(task.id).length === 1);
-    const thread = await unit.tasks.thread(task.id);
+    const thread = await unit.tasks.wholeThread(task.id);
     const failed = thread.filter(
       (row) => row.kind === "verdict" && row.facts?.verdict === "failed"
     );

@@ -1680,14 +1680,54 @@ export class TaskService extends Service {
   }
 
   /**
-   * @description Read the thread of one task, oldest first.
+   * @description Read one page of the thread of a task
+   * @summary The newest `limit` rows (50 when absent, 1 to 200), older than
+   * the row `before`, answered from the oldest to the newest. `more` says
+   * whether older rows are left before the page.
+   * @param {string} taskId - task id.
+   * @param {{ before?: string; limit?: number }} [page] - the row to read before and how many rows.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<{ rows: TaskMessageView[]; more: boolean }>} the page and whether older rows exist.
+   * @throws {TaskNotFoundError} when the task is unknown.
+   * @throws {TaskError} (400) for a `limit` out of the range, or a `before` that is not a row of this task.
+   */
+  async thread(
+    taskId: string,
+    page: { before?: string; limit?: number } = {},
+    ...args: MaybeContextualArg<any>
+  ): Promise<{ rows: TaskMessageView[]; more: boolean }> {
+    const limit =
+      page?.limit === undefined || page?.limit === null ? 50 : page.limit;
+    if (
+      typeof limit !== "number" ||
+      !Number.isInteger(limit) ||
+      limit < 1 ||
+      limit > 200
+    ) {
+      throw new TaskError("limit must be between 1 and 200");
+    }
+    const all = await this.wholeThread(taskId, ...args);
+    let older = all;
+    if (page?.before !== undefined && page?.before !== null && page.before !== "") {
+      const index = all.findIndex((row) => row.id === page.before);
+      if (index < 0) {
+        throw new TaskError(`Task message "${page.before}" is not of task "${taskId}"`);
+      }
+      older = all.slice(0, index);
+    }
+    const rows = older.slice(-limit);
+    return { rows, more: older.length > rows.length };
+  }
+
+  /**
+   * @description Read the whole thread of one task, oldest first.
    * @summary Ordered by `createdAt` and then `id`.
    * @param {string} taskId - task id.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
-   * @returns {Promise<TaskMessageView[]>} the rows of the thread.
+   * @returns {Promise<TaskMessageView[]>} every row of the thread.
    * @throws {TaskNotFoundError} when the task is unknown.
    */
-  async thread(
+  async wholeThread(
     taskId: string,
     ...args: MaybeContextualArg<any>
   ): Promise<TaskMessageView[]> {

@@ -175,11 +175,36 @@ export class TaskController {
   }
 
   /**
-   * @description Read the thread of one task, oldest first.
+   * @description Read one page of the thread of one task, oldest first
+   * @summary The newest `limit` rows (50 when absent, 1 to 200), older than
+   * the row `before`; `400` for a `limit` out of the range or a `before` that
+   * is not a row of this task.
    */
   @Get(":id/thread")
-  thread(@Param("id") id: string) {
-    return tasks().thread(id, this.context);
+  thread(
+    @Param("id") id: string,
+    @Query("before") before?: string,
+    @Query("limit") limit?: string
+  ) {
+    const page: { before?: string; limit?: number } = {};
+    if (before !== undefined && before !== "") page.before = before;
+    if (limit !== undefined && limit !== "") {
+      const parsed = Number(limit);
+      if (!Number.isInteger(parsed)) {
+        throw new TaskError("limit must be between 1 and 200");
+      }
+      page.limit = parsed;
+    }
+    return tasks().thread(id, page, this.context);
+  }
+
+  /**
+   * @description Read the evidence of one task: checks, verdicts, the change and the summary.
+   * @throws {TaskNotFoundError} (404) when the task is unknown.
+   */
+  @Get(":id/evidence")
+  evidence(@Param("id") id: string) {
+    return flow().evidence(id, this.context);
   }
 
   /**
@@ -408,6 +433,54 @@ export class TaskController {
           approve: personCheck(headers),
           ...(body?.reason ? { reason: body.reason } : {}),
         },
+        this.context
+      )
+    );
+  }
+
+  /**
+   * @description Ask for changes on a task in review; the text reaches the agent in the same conversation.
+   * @throws {TaskError} (400) when the text is missing, empty or over 20000 characters.
+   * @throws {TaskTransitionError} (409) when the task cannot take changes.
+   */
+  @Post(":id/request-changes")
+  async requestChanges(
+    @Param("id") id: string,
+    @Body() body: { text?: string },
+    @Headers() headers?: ApprovalAccessHeaders
+  ) {
+    assertTasksComputerOnly(headers);
+    const text = body?.text;
+    if (
+      typeof text !== "string" ||
+      !text.trim().length ||
+      text.length > 20000
+    ) {
+      throw new TaskError("text must be between 1 and 20000 characters");
+    }
+    return withApprovalWaiting(
+      await flow().requestChanges(
+        id,
+        { by: "person", approve: personCheck(headers), text },
+        this.context
+      )
+    );
+  }
+
+  /**
+   * @description Ask the reviewer of a task to review its present change again.
+   * @throws {TaskTransitionError} (409) with no reviewer, not in review, or nothing to review.
+   */
+  @Post(":id/review")
+  async review(
+    @Param("id") id: string,
+    @Headers() headers?: ApprovalAccessHeaders
+  ) {
+    assertTasksComputerOnly(headers);
+    return withApprovalWaiting(
+      await flow().review(
+        id,
+        { by: "person", approve: personCheck(headers) },
         this.context
       )
     );

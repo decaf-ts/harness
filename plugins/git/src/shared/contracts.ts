@@ -466,6 +466,14 @@ export interface TaskDelivery {
     worktree: TaskWorktree,
     workspaceId: string
   ): Promise<{ removed: boolean; warning?: string }>;
+  /** Opens the pull request of an approved main task; given only by a delivery that can push. */
+  pullRequest?(request: {
+    workspaceId: string;
+    path: string;
+    base: string;
+    title: string;
+    description: string;
+  }): Promise<{ ok: true; url: string; number: number } | { ok: false; reason: string }>;
 }
 
 /** Wire shape of `GET .../git/suggest`. */

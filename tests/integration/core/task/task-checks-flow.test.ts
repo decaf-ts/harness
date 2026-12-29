@@ -499,7 +499,7 @@ describe("TaskFlowService with the checks (fake checks)", () => {
     const started = await unit.tasks.get(task.id);
     expect(started.status).toBe("in_progress");
     expect(started.holder?.startsWith("flow-")).toBe(true);
-    const thread = await unit.tasks.thread(task.id);
+    const thread = await unit.tasks.wholeThread(task.id);
     expect(
       thread.some(
         (row) =>
@@ -522,7 +522,7 @@ describe("TaskFlowService with the checks (fake checks)", () => {
       who: "person",
       why: "The setup of the folder failed",
     });
-    const thread = await unit.tasks.thread(task.id);
+    const thread = await unit.tasks.wholeThread(task.id);
     expect(
       thread.some(
         (row) =>
@@ -574,7 +574,7 @@ describe("TaskFlowService with the checks (fake checks)", () => {
       why: "Failed 3 times: Checks failed: types",
     });
     expect(runs.continues()).toHaveLength(2);
-    const thread = await unit.tasks.thread(task.id);
+    const thread = await unit.tasks.wholeThread(task.id);
     expect(thread.filter((row) => row.kind === "check")).toHaveLength(3);
   });
 
@@ -608,7 +608,7 @@ describe("TaskFlowService with the checks (fake checks)", () => {
       who: "person",
       why: "Ready for approval",
     });
-    const thread = await unit.tasks.thread(task.id);
+    const thread = await unit.tasks.wholeThread(task.id);
     const row = thread.find((entry) => entry.kind === "check");
     expect(row?.author).toBe("program");
     expect(row?.text).toBe("no errors");
@@ -688,7 +688,7 @@ describe("TaskFlowService with the checks (fake checks)", () => {
     expect(prompt).toContain("Also fix the docs");
     expect(prompt).toContain("These checks failed. Fix the cause, never the check.");
     expect(String(runs.continues()[0]!.input?.messageId)).toBe(
-      `task-message-${(await unit.tasks.thread(task.id)).filter((entry) => entry.kind === "check").pop()!.id}`
+      `task-message-${(await unit.tasks.wholeThread(task.id)).filter((entry) => entry.kind === "check").pop()!.id}`
     );
     expect(row.text).toBe("Also fix the docs");
     expect((await unit.tasks.get(task.id)).status).toBe("in_progress");
@@ -722,7 +722,7 @@ describe("TaskFlowService with the checks (fake checks)", () => {
     await waitUntil(() => checks.runCalls.length === 1);
     await drain();
     expect(checks.events.slice(-2)).toEqual(["setup", "checks"]);
-    const thread = await unit.tasks.thread(task.id);
+    const thread = await unit.tasks.wholeThread(task.id);
     const setupRow = thread.findIndex(
       (row) => row.kind === "check" && row.facts?.name === "setup"
     );
@@ -776,7 +776,7 @@ describe("TaskFlowService with the checks (fake checks)", () => {
     expect(forOther.file?.hash).toBe("task-hash");
     expect(forOther.file?.approved).toBe(false);
     expect(forOther.checks).toEqual([]);
-    const mainThread = await unit.tasks.thread(main.id);
+    const mainThread = await unit.tasks.wholeThread(main.id);
     expect(
       mainThread.some(
         (row) =>

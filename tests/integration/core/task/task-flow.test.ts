@@ -310,7 +310,7 @@ describe("TaskFlowService over a RAM adapter (integration)", () => {
     });
     expect(stored.holder).toBeUndefined();
     expect(stored.attempts).toBe(0);
-    const thread = await unit.tasks.thread(task.id);
+    const thread = await unit.tasks.wholeThread(task.id);
     const report = thread.find((row) => row.id === "report-run-1-1");
     expect(report?.kind).toBe("report");
     expect(report?.text).toBe("Did the work.\nSTATUS: DONE");
@@ -509,7 +509,7 @@ describe("TaskFlowService over a RAM adapter (integration)", () => {
     await drain();
     expect((await unit.tasks.get(task.id)).status).toBe("in_progress");
     expect(
-      (await unit.tasks.thread(task.id)).filter((row) => row.kind === "report")
+      (await unit.tasks.wholeThread(task.id)).filter((row) => row.kind === "report")
     ).toHaveLength(0);
 
     const review = await taskWithAgent({ title: "Turned" });
@@ -527,7 +527,7 @@ describe("TaskFlowService over a RAM adapter (integration)", () => {
     runs.deliver(stale);
     await drain();
     expect(
-      (await unit.tasks.thread(review.id)).filter((row) => row.kind === "report")
+      (await unit.tasks.wholeThread(review.id)).filter((row) => row.kind === "report")
     ).toHaveLength(1);
   });
 
@@ -541,13 +541,13 @@ describe("TaskFlowService over a RAM adapter (integration)", () => {
     await drain();
     await waitUntil(
       async () =>
-        (await unit.tasks.thread(task.id)).filter((row) => row.kind === "report")
+        (await unit.tasks.wholeThread(task.id)).filter((row) => row.kind === "report")
           .length === 1
     );
     runs.deliver(first);
     await drain();
     expect(
-      (await unit.tasks.thread(task.id)).filter((row) => row.kind === "report")
+      (await unit.tasks.wholeThread(task.id)).filter((row) => row.kind === "report")
     ).toHaveLength(1);
 
     await flow.start(task.id, { by: "person" });
@@ -560,7 +560,7 @@ describe("TaskFlowService over a RAM adapter (integration)", () => {
     runs.deliver(second);
     runs.deliver(first);
     await drain();
-    const rows = (await unit.tasks.thread(task.id)).filter(
+    const rows = (await unit.tasks.wholeThread(task.id)).filter(
       (row) => row.kind === "report"
     );
     expect(rows.map((row) => row.id)).toEqual([
@@ -674,12 +674,12 @@ describe("TaskFlowService over a RAM adapter (integration)", () => {
     await drain();
     await waitUntil(
       async () =>
-        (await unit.tasks.thread(task.id)).some((row) => row.id === "report-run-1-1")
+        (await unit.tasks.wholeThread(task.id)).some((row) => row.id === "report-run-1-1")
     );
     const stored = await unit.tasks.get(task.id);
     expect(stored.status).toBe("in_review");
     expect(stored.runId).toBe("run-1");
-    const report = (await unit.tasks.thread(task.id)).find(
+    const report = (await unit.tasks.wholeThread(task.id)).find(
       (row) => row.id === "report-run-1-1"
     );
     expect(report?.text).toContain("Finished fast.");
@@ -699,7 +699,7 @@ describe("TaskFlowService over a RAM adapter (integration)", () => {
       "This agent has a wider mode: start it yourself"
     );
     expect(blocked.holder).toBeUndefined();
-    expect((await unit.tasks.thread(backlogged.id)).some((row) => row.kind === "warning")).toBe(true);
+    expect((await unit.tasks.wholeThread(backlogged.id)).some((row) => row.kind === "warning")).toBe(true);
 
     const card = await taskWithAgent({ title: "Person card" });
     const failure = new Error("provider down");
@@ -709,7 +709,7 @@ describe("TaskFlowService over a RAM adapter (integration)", () => {
     const stored = await unit.tasks.get(card.id);
     expect(stored.status).toBe("todo");
     expect(stored.holder).toBeUndefined();
-    expect((await unit.tasks.thread(card.id)).some((row) => row.kind === "warning")).toBe(true);
+    expect((await unit.tasks.wholeThread(card.id)).some((row) => row.kind === "warning")).toBe(true);
   });
 
   it("the program does not start a card of a person whose agent is wider than the default", async () => {
@@ -878,7 +878,7 @@ describe("TaskFlowService over a RAM adapter (integration)", () => {
     expect(stored.status).toBe("done");
     expect(runs.continues()).toHaveLength(0);
     expect(
-      (await unit.tasks.thread(task.id)).some(
+      (await unit.tasks.wholeThread(task.id)).some(
         (row) => row.id === "report-run-1-1"
       )
     ).toBe(true);
@@ -895,7 +895,7 @@ describe("TaskFlowService over a RAM adapter (integration)", () => {
     const stored = await unit.tasks.get(task.id);
     expect(stored.status).toBe("in_review");
     expect(stored.holder).toBeUndefined();
-    const report = (await unit.tasks.thread(task.id)).find(
+    const report = (await unit.tasks.wholeThread(task.id)).find(
       (row) => row.id === "report-run-1-1"
     );
     expect(report?.text.length).toBeLessThanOrEqual(200_000);
@@ -1163,7 +1163,7 @@ describe("TaskFlowService over a RAM adapter (integration)", () => {
     await drain();
     expect((await unit.tasks.get(toTodo.id)).status).toBe("todo");
     expect(
-      (await unit.tasks.thread(toTodo.id)).filter((row) => row.kind === "report")
+      (await unit.tasks.wholeThread(toTodo.id)).filter((row) => row.kind === "report")
     ).toHaveLength(1);
 
     const toBlocked = await taskWithAgent({ title: "To blocked" });
@@ -1594,7 +1594,7 @@ describe("TaskFlowService over a RAM adapter (integration)", () => {
     });
     const refused = await rejection(flow.approve(task.id, { by: "person" }));
     expect(refused).toBeInstanceOf(TaskTransitionError);
-    expect((refused as Error).message).toContain("open child");
+    expect((refused as Error).message).toContain("Still open: Open child");
     expect(runs.cancels()).toHaveLength(0);
     expect(runs.active.has("run-1")).toBe(true);
     const stored = await unit.tasks.get(task.id);

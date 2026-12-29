@@ -41,7 +41,11 @@ import { descendantsOf, findCycle } from "./graph";
 import type { TaskPlanInput, TaskService } from "./TaskService";
 import { readStatusLine, readVerdict } from "./statusLine";
 import { reviewPrompt } from "./review";
+import { isProtected } from "./protectedBranches";
 import type {
+  TaskEvidence,
+  TaskEvidenceCheck,
+  TaskEvidenceVerdict,
   TaskFinished,
   TaskMessageView,
   TaskPriority,
@@ -1462,6 +1466,7 @@ export class TaskFlowService extends Service {
       if (moved.requesterSessionId) {
         void this.follow(this.wake(moved.requesterSessionId, ...args));
       }
+      await this.resumeFolderWaiters(id, ...args);
       void this.follow(this.next(...args));
     }
     return moved;
@@ -1541,8 +1546,117 @@ export class TaskFlowService extends Service {
     if (approved.requesterSessionId) {
       void this.follow(this.wake(approved.requesterSessionId, ...args));
     }
+    await this.resumeFolderWaiters(id, ...args);
     void this.follow(this.next(...args));
     return approved;
+  }
+
+  /**
+   * @description Hand the text of the person to the agent of a task
+   * @summary Only from `in_review` or `blocked` with no holder. Stores a
+   * `message` row of the person, resets the rounds and the attempts, and tells
+   * the agent in the same conversation with `The person asks for changes:` and
+   * the text; the row is told by that message, so it does not wait.
+   * @param {string} taskId - the task.
+   * @param {TaskOrder & { text: string }} order - who asks and what has to change.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<TaskView>} the task after the request.
+   * @throws {TaskTransitionError} (409) when the task is not in review nor blocked, or has a holder.
+   * @category Tasks
+   */
+  async requestChanges(
+    taskId: string,
+    order: TaskOrder & { text: string },
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView> {
+    await this.logCtx(args, "requestChanges", true);
+    const id = String(taskId ?? "");
+    const updated = await this.enqueueTask(id, () =>
+      this.requestChangesNow(id, order, ...args)
+    );
+    void this.follow(this.next(...args));
+    return updated;
+  }
+
+  /**
+   * @description Ask the reviewer of a task to review its present change again
+   * @summary Only for a code task `in_review` with no holder, of a team whose
+   * `reviewerOf` gives a reviewer. An empty change is refused. Resets the
+   * rounds and the attempts, leaves a `status` row that the person asked for
+   * another review and starts the review of the present change; the checks do
+   * not run again.
+   * @param {string} taskId - the task.
+   * @param {TaskOrder} order - who asks.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<TaskView>} the task in review under the new review.
+   * @throws {TaskTransitionError} (409) with no reviewer, not in review, or nothing to review.
+   * @category Tasks
+   */
+  async review(
+    taskId: string,
+    order: TaskOrder,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView> {
+    await this.logCtx(args, "review", true);
+    const id = String(taskId ?? "");
+    return this.enqueueTask(id, () => this.reviewNow(id, order, ...args));
+  }
+
+  /**
+   * @description What a card shows as evidence: checks, verdicts, the change and the summary
+   * @summary Made from the thread and, while the folder exists, from
+   * `delivery.changes`. When the folder is gone the files come from the last
+   * `merge` row that has them, with no `stat` and no `patch`. `finished` is
+   * the summary stored at the end of the task, when there is one.
+   * @param {string} taskId - the task.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<TaskEvidence>} the evidence of the task.
+   * @throws {TaskNotFoundError} (404) when the task is unknown.
+   * @category Tasks
+   */
+  async evidence(
+    taskId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskEvidence> {
+    await this.logCtx(args, "evidence", true);
+    const id = String(taskId ?? "");
+    const task = await this.deps.tasks.get(id, ...args);
+    const thread = await this.deps.tasks.wholeThread(id, ...args);
+    const checks: TaskEvidenceCheck[] = [];
+    for (const row of thread) {
+      if (row.kind !== "check") continue;
+      const name = row.facts?.name;
+      const result = row.facts?.result;
+      if (typeof name !== "string" || typeof result !== "string") continue;
+      checks.push({
+        name,
+        result,
+        seconds: Number(row.facts?.seconds ?? 0),
+        ...(row.text ? { tail: row.text } : {}),
+      });
+    }
+    const verdicts: TaskEvidenceVerdict[] = [];
+    for (const row of thread) {
+      if (row.kind !== "verdict") continue;
+      verdicts.push({
+        id: row.id,
+        author: row.author,
+        verdict: String(row.facts?.verdict ?? "failed"),
+        round: Number(row.facts?.round ?? 0),
+        text: row.text,
+        ...(typeof row.facts?.sessionId === "string"
+          ? { sessionId: row.facts.sessionId }
+          : {}),
+        createdAt: row.createdAt,
+      });
+    }
+    const change = await this.changeEvidence(task, thread, ...args);
+    return {
+      checks,
+      verdicts,
+      ...(change ? { change } : {}),
+      ...(task.finished ? { finished: task.finished } : {}),
+    };
   }
 
   /**
@@ -1666,9 +1780,13 @@ export class TaskFlowService extends Service {
     const tasks = await this.deps.tasks.list({}, ...args);
     for (const other of tasks) {
       if (other.id === task.id) continue;
-      if (!other.holder) continue;
       if (other.status === "done" || other.status === "cancelled") continue;
       if (this.folderKey(other) !== key) continue;
+      const inReviewCode =
+        other.status === "in_review" &&
+        other.kind === "code" &&
+        Boolean(other.worktree);
+      if (!other.holder && !inReviewCode) continue;
       if (await this.usesWorkspaceFolder(other, ...args)) return other;
     }
     return undefined;
@@ -1818,7 +1936,7 @@ export class TaskFlowService extends Service {
     }
     if (main.id === task.id) return;
     const thread = await this.deps.tasks
-      .thread(main.id, ...args)
+      .wholeThread(main.id, ...args)
       .catch(() => []);
     const pending = [...thread]
       .reverse()
@@ -1931,6 +2049,22 @@ export class TaskFlowService extends Service {
             },
             ...args
           );
+          const main = await this.mainTaskOf(task, ...args);
+          if (main && main.id !== task.id && !main.worktree) {
+            await this.deps.tasks.settle(
+              main.id,
+              {
+                worktree: {
+                  path: root,
+                  branch,
+                  base: branch,
+                  baseCommit,
+                  workspaceId: task.workspaceId ?? "",
+                },
+              },
+              ...args
+            );
+          }
         } catch (error: unknown) {
           const { log } = (
             await this.logCtx(args, "prepareCodeFolder", true)
@@ -1959,6 +2093,24 @@ export class TaskFlowService extends Service {
       return false;
     }
     return true;
+  }
+
+  /** The task at the root above a task, reading the parents by their ids. */
+  private async mainTaskOf(
+    task: TaskView,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView | undefined> {
+    let current: TaskView | undefined = task;
+    const seen = new Set<string>([task.id]);
+    while (current?.parentId) {
+      const parent: TaskView | undefined = await this.deps.tasks
+        .get(current.parentId, ...args)
+        .catch(() => undefined);
+      if (!parent || seen.has(parent.id)) break;
+      seen.add(parent.id);
+      current = parent;
+    }
+    return current && current.id !== task.id ? current : undefined;
   }
 
   /**
@@ -2053,7 +2205,7 @@ export class TaskFlowService extends Service {
     if (!delivery) throw new TaskError("Git is off, so no summary can be made");
     const summary = await delivery.summary(worktree, worktree.baseCommit);
     const thread = await this.deps.tasks
-      .thread(task.id, ...args)
+      .wholeThread(task.id, ...args)
       .catch(() => []);
     const parts = await this.summaryParts(task, thread);
     return {
@@ -2075,7 +2227,7 @@ export class TaskFlowService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<TaskFinished> {
     const thread = await this.deps.tasks
-      .thread(task.id, ...args)
+      .wholeThread(task.id, ...args)
       .catch(() => []);
     const parts = await this.summaryParts(task, thread);
     const files = change.files
@@ -2723,7 +2875,7 @@ export class TaskFlowService extends Service {
       lines.push("", "Done needs:");
       for (const need of done) {
         const thread = await this.deps.tasks
-          .thread(need.id, ...args)
+          .wholeThread(need.id, ...args)
           .catch(() => []);
         const report = [...thread]
           .reverse()
@@ -2758,7 +2910,7 @@ export class TaskFlowService extends Service {
       }
     }
     const thread = await this.deps.tasks
-      .thread(task.id, ...args)
+      .wholeThread(task.id, ...args)
       .catch(() => []);
     const history = task.sessionId
       ? await this.historyOf(task.sessionId, ...args)
@@ -2825,7 +2977,7 @@ export class TaskFlowService extends Service {
     const task = await this.deps.tasks.get(taskId, ...args);
     if (task.runId !== view.runId) return;
     const rowId = `report-${view.runId}-${view.turn}`;
-    const thread = await this.deps.tasks.thread(taskId, ...args);
+    const thread = await this.deps.tasks.wholeThread(taskId, ...args);
     if (thread.some((row) => row.id === rowId)) return;
     const current = await this.deps.runs.get(view.runId, ...args);
     if (view.turn < current.turn) return;
@@ -2942,7 +3094,7 @@ export class TaskFlowService extends Service {
   ): Promise<TaskMessageView[]> {
     if (!task.sessionId) return [];
     if (typeof this.deps.sessions.history !== "function") return [];
-    const thread = await this.deps.tasks.thread(task.id, ...args).catch(() => []);
+    const thread = await this.deps.tasks.wholeThread(task.id, ...args).catch(() => []);
     if (!thread.length) return [];
     const history = await this.historyOf(task.sessionId, ...args);
     return waitingRows(thread, storedMessageIds(history));
@@ -2955,7 +3107,7 @@ export class TaskFlowService extends Service {
   ): Promise<string | undefined> {
     if (task.runId) return undefined;
     const thread = await this.deps.tasks
-      .thread(task.id, ...args)
+      .wholeThread(task.id, ...args)
       .catch(() => []);
     const waiting = waitingRows(thread, new Set());
     if (!waiting.length) return undefined;
@@ -3286,7 +3438,7 @@ export class TaskFlowService extends Service {
       content = undefined;
     }
     const thread = await this.deps.tasks
-      .thread(task.id, ...args)
+      .wholeThread(task.id, ...args)
       .catch(() => []);
     const lastVerdict = [...thread]
       .reverse()
@@ -3421,7 +3573,7 @@ export class TaskFlowService extends Service {
   ): Promise<void> {
     const round = (task.rounds ?? 0) + 1;
     const thread = await this.deps.tasks
-      .thread(task.id, ...args)
+      .wholeThread(task.id, ...args)
       .catch(() => []);
     const lastReport = thread
       .map((row) => row.kind)
@@ -3768,7 +3920,7 @@ export class TaskFlowService extends Service {
       ...args
     );
     const thread = await this.deps.tasks
-      .thread(task.id, ...args)
+      .wholeThread(task.id, ...args)
       .catch(() => []);
     let streak = 0;
     for (let index = thread.length - 1; index >= 0; index -= 1) {
@@ -3845,7 +3997,7 @@ export class TaskFlowService extends Service {
     const delivery = this.delivery;
     if (!delivery || !task.worktree) return undefined;
     const thread = await this.deps.tasks
-      .thread(task.id, ...args)
+      .wholeThread(task.id, ...args)
       .catch(() => []);
     let verdictIndex = -1;
     for (let index = thread.length - 1; index >= 0; index -= 1) {
@@ -3982,7 +4134,7 @@ export class TaskFlowService extends Service {
       above = parent;
     }
     const thread = await this.deps.tasks
-      .thread(main.id, ...args)
+      .wholeThread(main.id, ...args)
       .catch(() => []);
     const hashes: string[] = [];
     for (const row of thread) {
@@ -4027,7 +4179,7 @@ export class TaskFlowService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<boolean> {
     const thread = await this.deps.tasks
-      .thread(task.id, ...args)
+      .wholeThread(task.id, ...args)
       .catch(() => []);
     return thread.some(
       (row) =>
@@ -4050,7 +4202,7 @@ export class TaskFlowService extends Service {
       return false;
     }
     const thread = await this.deps.tasks
-      .thread(task.id, ...args)
+      .wholeThread(task.id, ...args)
       .catch(() => []);
     let lastReport = -1;
     let lastStep = -1;
@@ -4790,7 +4942,7 @@ export class TaskFlowService extends Service {
     }
     if (main.waiting.why === "The team of this task was deleted") return;
     const thread = await this.deps.tasks
-      .thread(main.id, ...args)
+      .wholeThread(main.id, ...args)
       .catch(() => []);
     if (thread.some((row) => row.kind === "question" && !row.question?.answer)) {
       return;
@@ -5029,7 +5181,7 @@ export class TaskFlowService extends Service {
     const untold: TaskView[] = [];
     for (const task of stopped) {
       const thread = await this.deps.tasks
-        .thread(task.id, ...args)
+        .wholeThread(task.id, ...args)
         .catch(() => []);
       if (thread.some((row) => row.id === `told-${task.id}-${task.revision}`)) {
         continue;
@@ -5396,7 +5548,7 @@ export class TaskFlowService extends Service {
     const rowId = messageId.slice("task-message-".length);
     if (!rowId || rowId === taskId) return;
     try {
-      const thread = await this.deps.tasks.thread(taskId, ...args);
+      const thread = await this.deps.tasks.wholeThread(taskId, ...args);
       if (!thread.some((row) => row.id === rowId)) return;
       await this.deps.tasks.say(
         {
@@ -5851,6 +6003,175 @@ export class TaskFlowService extends Service {
     return this.startNow(taskId, order, ...args);
   }
 
+  /** The body of {@link TaskFlowService.requestChanges}, already in the queue of the task. */
+  private async requestChangesNow(
+    taskId: string,
+    order: TaskOrder & { text: string },
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView> {
+    const task = await this.deps.tasks.get(taskId, ...args);
+    if (
+      (task.status !== "in_review" && task.status !== "blocked") ||
+      task.holder
+    ) {
+      throw new TaskTransitionError(
+        `Task "${taskId}" cannot take changes from ${task.status}${task.holder ? " while it is held" : ""}`
+      );
+    }
+    const row = await this.deps.tasks.say(
+      { taskId, kind: "message", author: "person", text: order.text },
+      ...args
+    );
+    await this.deps.tasks.settle(taskId, { rounds: 0, attempts: 0 }, ...args);
+    await this.tellNow(
+      taskId,
+      `The person asks for changes:\n\n${order.text}`,
+      `task-message-${row.id}`,
+      { by: "person" },
+      ...args
+    );
+    return this.deps.tasks.get(taskId, ...args);
+  }
+
+  /** The body of {@link TaskFlowService.review}, already in the queue of the task. */
+  private async reviewNow(
+    taskId: string,
+    order: TaskOrder,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView> {
+    const task = await this.deps.tasks.get(taskId, ...args);
+    if (task.kind !== "code" || task.status !== "in_review" || task.holder) {
+      throw new TaskTransitionError("This task is not in review");
+    }
+    let rules: TeamRules | undefined;
+    if (task.teamId && this.deps.hierarchies) {
+      rules = await this.rulesFor(task, ...args);
+    }
+    if (!rules) throw new TaskTransitionError("This task has no reviewer");
+    const isMain = !task.parentId;
+    const reviewerId = rules.reviewerOf(
+      isMain ? rules.leadAgentId : task.agentProfileId ?? ""
+    );
+    if (!reviewerId) throw new TaskTransitionError("This task has no reviewer");
+    const info = await this.reviewInfo(task, ...args);
+    if (info.change.empty || info.noReview === "no-change") {
+      throw new TaskTransitionError("There is nothing to review");
+    }
+    await this.deps.tasks.settle(taskId, { rounds: 0, attempts: 0 }, ...args);
+    await this.deps.tasks.say(
+      {
+        taskId,
+        kind: "status",
+        author: order.by,
+        text: "The person asked for another review",
+      },
+      ...args
+    );
+    const fresh = await this.deps.tasks.get(taskId, ...args);
+    await this.startReview(
+      fresh,
+      rules,
+      reviewerId,
+      {
+        change: info.change,
+        since: info.since,
+        ...(info.content !== undefined ? { content: info.content } : {}),
+        ...(info.head !== undefined ? { head: info.head } : {}),
+      },
+      {},
+      ...args
+    );
+    return this.deps.tasks.get(taskId, ...args);
+  }
+
+  /** The change part of the evidence of a task: the folder when it is there, else the last `merge` row. */
+  private async changeEvidence(
+    task: TaskView,
+    thread: readonly TaskMessageView[],
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskEvidence["change"]> {
+    const delivery = this.delivery;
+    const since = task.worktree?.baseCommit ?? "";
+    if (task.kind === "code" && delivery && task.worktree && since) {
+      let there = true;
+      if (this.hasOwnFolder(task)) {
+        try {
+          there = await delivery.present(task.worktree);
+        } catch {
+          there = false;
+        }
+      }
+      const folder = there ? await this.checksFolder(task, ...args) : undefined;
+      if (folder) {
+        try {
+          const change = await delivery.changes(folder, since);
+          if (!change.empty || change.files.length) {
+            return {
+              stat: change.stat,
+              files: change.files,
+              ...(change.patch ? { patch: change.patch } : {}),
+            };
+          }
+          return undefined;
+        } catch {
+          // The folder is gone or git failed: the last merge row says what changed.
+        }
+      }
+    }
+    const merge = [...thread]
+      .reverse()
+      .find((row) => row.kind === "merge" && Array.isArray(row.facts?.files));
+    const files = merge?.facts?.files as string[] | undefined;
+    return files && files.length ? { files: [...files] } : undefined;
+  }
+
+  /** The base branch of a task: the one of its folder, or the branch checked out when it has none of its own. */
+  private async baseBranchOf(
+    task: TaskView,
+    ..._args: MaybeContextualArg<any>
+  ): Promise<string | undefined> {
+    if (task.worktree?.base) return task.worktree.base;
+    if (task.worktree?.branch) return task.worktree.branch;
+    const delivery = this.delivery;
+    if (!delivery || !task.workspaceId) return undefined;
+    try {
+      return (await delivery.available(task.workspaceId)).branch;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /**
+   * Leaves a main task waiting for the person when only a person may approve it:
+   * its base branch is protected, or the team delivers by pull request and the
+   * push is an order of the person. Answers whether it was left waiting.
+   */
+  private async waitsForPerson(
+    task: TaskView,
+    rules: TeamRules | undefined,
+    ...args: MaybeContextualArg<any>
+  ): Promise<boolean> {
+    if (task.kind !== "code") return false;
+    const base = await this.baseBranchOf(task, ...args);
+    let why: string | undefined;
+    if (base && isProtected(base, this.settings().protectedBranches)) {
+      why = `The branch ${base} is protected`;
+    } else if (rules?.delivery === "pull-request") {
+      why = "The pull request is opened by the person";
+    }
+    if (!why) return false;
+    try {
+      await this.deps.tasks.settle(
+        task.id,
+        { waiting: { on: "person", who: "person", why } },
+        ...args
+      );
+    } catch (error: unknown) {
+      if (!(error instanceof TaskTransitionError)) throw error;
+    }
+    return true;
+  }
+
   private async approveNow(
     taskId: string,
     order: TaskOrder & { note?: string },
@@ -5862,14 +6183,43 @@ export class TaskFlowService extends Service {
         `Task "${taskId}" cannot be approved from ${task.status}`
       );
     }
-    await this.deps.tasks.assertCompletable(taskId, ...args);
+    if (order.by === "person") {
+      if (task.holder) {
+        throw new TaskTransitionError("The program is still checking this task");
+      }
+      if (task.waiting?.messageId) {
+        throw new TaskTransitionError("It waits for an answer");
+      }
+    }
+    const open = (await this.deps.tasks.list({}, ...args)).filter(
+      (other) =>
+        other.parentId === taskId &&
+        other.status !== "done" &&
+        other.status !== "cancelled"
+    );
+    if (open.length) {
+      throw new TaskTransitionError(
+        `Still open: ${open.map((child) => child.title).join(", ")}`
+      );
+    }
+    let rules: TeamRules | undefined;
+    if (task.teamId && this.deps.hierarchies) {
+      rules = await this.rulesFor(task, ...args);
+    }
+    if (
+      !task.parentId &&
+      order.by !== "person" &&
+      (await this.waitsForPerson(task, rules, ...args))
+    ) {
+      return this.deps.tasks.get(taskId, ...args);
+    }
     const moved = await this.approveAfterReviewCheck(task, order, ...args);
     if (moved) return moved;
     if (task.runId) {
       await this.cancelRun(task.runId, undefined, ...args);
     }
     if (task.kind === "code" && this.hasOwnFolder(task)) {
-      return this.approveFolder(task, order, ...args);
+      return this.approveFolder(task, order, rules, ...args);
     }
     return this.finishApproval(task, order, ...args);
   }
@@ -5913,6 +6263,7 @@ export class TaskFlowService extends Service {
   private async approveFolder(
     task: TaskView,
     order: TaskOrder & { note?: string },
+    rules: TeamRules | undefined,
     ...args: MaybeContextualArg<any>
   ): Promise<TaskView> {
     const delivery = this.delivery;
@@ -5928,6 +6279,13 @@ export class TaskFlowService extends Service {
         ...args
       );
       throw new TaskTransitionError(text);
+    }
+    if (
+      !task.parentId &&
+      rules?.delivery === "pull-request" &&
+      order.by === "person"
+    ) {
+      return this.approvePullRequest(task, order, ...args);
     }
     const parent = task.parentId
       ? await this.deps.tasks
@@ -6104,6 +6462,77 @@ export class TaskFlowService extends Service {
     return this.finishApproval(task, order, ...args);
   }
 
+  /**
+   * Approves a main task whose team delivers by pull request: stores the
+   * summary, asks the delivery to open the pull request instead of merging,
+   * keeps the folder and the branch, records the address in a `merge` row and
+   * finishes the task. A refusal keeps the task in review with the reason.
+   * @private
+   */
+  private async approvePullRequest(
+    task: TaskView,
+    order: TaskOrder & { note?: string },
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView> {
+    const delivery = this.delivery;
+    const worktree = task.worktree!;
+    try {
+      const summary = await this.summarize(task, worktree, ...args);
+      await this.deps.tasks.settle(task.id, { finished: summary }, ...args);
+    } catch (error: unknown) {
+      await this.warningRow(
+        task.id,
+        `The summary of what changed was not made: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+        ...args
+      );
+    }
+    let result:
+      | { ok: true; url: string; number: number }
+      | { ok: false; reason: string };
+    if (!delivery?.pullRequest) {
+      result = { ok: false, reason: "Git is off" };
+    } else {
+      try {
+        result = await delivery.pullRequest({
+          workspaceId: task.workspaceId ?? worktree.workspaceId,
+          path: worktree.path,
+          base: worktree.base,
+          title: task.title,
+          description: task.description ?? "",
+        });
+      } catch (error: unknown) {
+        result = {
+          ok: false,
+          reason: error instanceof Error ? error.message : String(error),
+        };
+      }
+    }
+    if (!result.ok) {
+      await this.deps.tasks.settle(
+        task.id,
+        {
+          finished: null,
+          waiting: { on: "person", who: "person", why: result.reason },
+        },
+        ...args
+      );
+      throw new TaskTransitionError(result.reason);
+    }
+    await this.deps.tasks.say(
+      {
+        taskId: task.id,
+        kind: "merge",
+        author: "program",
+        text: `Pull request #${result.number}: ${result.url}`,
+        facts: { url: result.url, number: result.number },
+      },
+      ...args
+    );
+    return this.finishApproval(task, order, ...args);
+  }
+
   /** Tells the agent of a subtask that the branch of the task above has conflicts in its folder. */
   private async tellConflict(
     task: TaskView,
@@ -6259,8 +6688,12 @@ export class TaskFlowService extends Service {
       const busyFolders = new Set<string>();
       for (const task of tasks) {
         if (lostTaskIds.has(task.id)) continue;
-        if (!task.holder) continue;
         if (task.status === "done" || task.status === "cancelled") continue;
+        const inReviewCode =
+          task.status === "in_review" &&
+          task.kind === "code" &&
+          Boolean(task.worktree);
+        if (!task.holder && !inReviewCode) continue;
         if (await this.usesWorkspaceFolder(task, ...args)) {
           busyFolders.add(this.folderKey(task));
         }

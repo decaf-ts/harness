@@ -531,7 +531,7 @@ describe("TaskFlowService wake over RAM", () => {
     expect(calls).toHaveLength(1);
     expect(calls[0].content).not.toContain("SECRET_REPORT_BODY_LINE");
     expect(calls[0].content).toContain("DONE");
-    const thread = await unit.tasks.thread(task.id);
+    const thread = await unit.tasks.wholeThread(task.id);
     expect(
       thread.some(
         (row) =>
@@ -558,7 +558,7 @@ describe("TaskFlowService wake over RAM", () => {
       who: "person",
       why: "Ready for approval",
     });
-    const thread = await unit.tasks.thread(main.id);
+    const thread = await unit.tasks.wholeThread(main.id);
     const report = thread.find((row) => row.id === `report-${turnId}`);
     expect(report?.kind).toBe("report");
     expect(report?.text).toBe("All done here.");
@@ -834,7 +834,7 @@ describe("TaskFlowService wake over RAM", () => {
     const prompt = String(continues[0].input?.prompt);
     expect(prompt.split("First note")).toHaveLength(2);
     expect(prompt.split("Second note")).toHaveLength(2);
-    const rows = (await unit.tasks.thread(task.id)).filter(
+    const rows = (await unit.tasks.wholeThread(task.id)).filter(
       (row) => row.kind === "message"
     );
     expect(continues[0].input?.messageId).toBe(

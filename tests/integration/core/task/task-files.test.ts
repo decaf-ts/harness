@@ -82,7 +82,7 @@ describe("TaskService store on the filesystem adapter (integration)", () => {
         expect(view.worktree).toEqual(worktree);
         expect(view.kind).toBe("code");
 
-        const thread = await second.tasks.thread(created.id);
+        const thread = await second.tasks.wholeThread(created.id);
         expect(thread).toHaveLength(1);
         expect(thread[0]).toMatchObject({
           id: "q-1",

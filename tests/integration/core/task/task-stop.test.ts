@@ -396,7 +396,7 @@ describe("TaskFlowService stop over RAM", () => {
     expect(fresh.status).toBe("blocked");
     expect(fresh.stoppedBy).toBe("person");
     expect(await flow.heldOf(task.id)).toBe(6);
-    const thread = await unit.tasks.thread(task.id);
+    const thread = await unit.tasks.wholeThread(task.id);
     const held = thread
       .filter((row) => row.kind === "status" && row.facts?.held)
       .map((row) => row.facts!.held);
@@ -552,7 +552,7 @@ describe("TaskFlowService stop over RAM", () => {
     );
     expect(calls[0].content).toContain(`- Second one [${second}]: DONE`);
     expect(calls[0].content).toContain(`- Third one [${third}]: DONE`);
-    const stoppedThread = await unit.tasks.thread(first);
+    const stoppedThread = await unit.tasks.wholeThread(first);
     expect(
       stoppedThread.some(
         (row) => row.kind === "status" && row.facts?.told === true
@@ -715,7 +715,7 @@ describe("TaskFlowService stop over RAM", () => {
     });
     await flow.wake(session.sessionId);
     await drain(flow);
-    const thread = await unit.tasks.thread(stoppedTask.id);
+    const thread = await unit.tasks.wholeThread(stoppedTask.id);
     expect(
       thread.some(
         (row) => row.kind === "status" && row.facts?.told === true
@@ -802,7 +802,7 @@ describe("TaskFlowService stop over RAM", () => {
     expect(fresh.status).toBe("blocked");
     expect(fresh.stoppedBy).toBe("person");
     expect(fresh.waiting?.why).toBe("Stopped by the person");
-    const thread = await unit.tasks.thread(parent.id);
+    const thread = await unit.tasks.wholeThread(parent.id);
     expect(thread.some((row) => row.kind === "report")).toBe(true);
     expect(
       thread.some(

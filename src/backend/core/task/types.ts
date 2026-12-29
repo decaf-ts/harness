@@ -175,6 +175,48 @@ export interface TaskFinished {
 }
 
 /**
+ * @description One check result in the evidence of a task
+ * @interface TaskEvidenceCheck
+ * @category Tasks
+ */
+export interface TaskEvidenceCheck {
+  name: string;
+  result: string;
+  seconds: number;
+  /** Last lines of a failed check. */
+  tail?: string;
+}
+
+/**
+ * @description One verdict of the reviewer in the evidence of a task
+ * @interface TaskEvidenceVerdict
+ * @category Tasks
+ */
+export interface TaskEvidenceVerdict {
+  /** Row of the thread. */
+  id: string;
+  author: string;
+  verdict: string;
+  round: number;
+  text: string;
+  /** Review conversation, when the verdict came from one. */
+  sessionId?: string;
+  createdAt: number;
+}
+
+/**
+ * @description What a card shows as evidence: checks, verdicts, the change and the summary stored at the end
+ * @interface TaskEvidence
+ * @category Tasks
+ */
+export interface TaskEvidence {
+  checks: TaskEvidenceCheck[];
+  verdicts: TaskEvidenceVerdict[];
+  change?: { stat?: string; files: string[]; patch?: string };
+  finished?: TaskFinished;
+}
+
+/**
  * @description One row of the thread of a task.
  * @interface TaskMessageView
  */

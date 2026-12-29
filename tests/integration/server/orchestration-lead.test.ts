@@ -31,6 +31,7 @@ import { TaskRoutingService } from "../../../src/backend/core/task/TaskRoutingSe
 import type { TaskService } from "../../../src/backend/core/task/TaskService";
 import type { ToolRegistry } from "../../../src/backend/core/tools/ToolRegistry";
 import type { WorkspaceRegistry } from "../../../src/backend/core/workspace/WorkspaceRegistry";
+import { DEVICE_ROUTES } from "../../../src/shared/remote/device-routes";
 import { DEFAULT_ENABLED_PLUGINS } from "../../../src/backend/core/config";
 import type { HarnessServer } from "../../../src/backend/server/bootstrap";
 import { OrchestrationsController } from "../../../src/backend/server/controllers/orchestrations.controller";
@@ -674,6 +675,172 @@ describe("the lead of a team on the real server", () => {
     ).toEqual([]);
   });
 
+  it("the statuses of evidence, request-changes, review and the paged thread", async () => {
+    const created = await call("POST", "/tasks", {
+      title: "Status task",
+      status: "todo",
+      kind: "work",
+    });
+    expect(created.status, created.text).toBe(201);
+    const id = created.body.id;
+    await tasks.say({
+      taskId: id,
+      kind: "message",
+      author: "person",
+      text: "one",
+    });
+    await tasks.say({
+      taskId: id,
+      kind: "message",
+      author: "person",
+      text: "two",
+    });
+    const evidence = await call("GET", `/tasks/${id}/evidence`);
+    expect(evidence.status, evidence.text).toBe(200);
+    expect(evidence.body.checks).toEqual([]);
+    expect(evidence.body.verdicts).toEqual([]);
+    const page = await call("GET", `/tasks/${id}/thread?limit=1`);
+    expect(page.status, page.text).toBe(200);
+    expect(page.body.rows).toHaveLength(1);
+    expect(page.body.more).toBe(true);
+    const older = await call(
+      "GET",
+      `/tasks/${id}/thread?limit=1&before=${encodeURIComponent(page.body.rows[0].id)}`
+    );
+    expect(older.status, older.text).toBe(200);
+    expect(older.body.rows).toHaveLength(1);
+    expect(older.body.more).toBe(false);
+    const badBefore = await call("GET", `/tasks/${id}/thread?before=missing`);
+    expect(badBefore.status, badBefore.text).toBe(400);
+    const badLimit = await call("GET", `/tasks/${id}/thread?limit=0`);
+    expect(badLimit.status, badLimit.text).toBe(400);
+    const refusedChange = await call(
+      "POST",
+      `/tasks/${id}/request-changes`,
+      { text: "please" }
+    );
+    expect(refusedChange.status, refusedChange.text).toBe(409);
+    const refusedReview = await call("POST", `/tasks/${id}/review`);
+    expect(refusedReview.status, refusedReview.text).toBe(409);
+    const code = await tasks.create({
+      title: "Code in review",
+      status: "in_review",
+      kind: "code",
+      workspaceId,
+      agentProfileId: worker.id,
+    });
+    const noReviewer = await call("POST", `/tasks/${code.id}/review`);
+    expect(noReviewer.status, noReviewer.text).toBe(409);
+    expect(noReviewer.text).toContain("This task has no reviewer");
+
+    const context = new DecafRequestContext({} as any);
+    const taskController = new TaskController(
+      context,
+      server.app.get(TaskRoutingService)
+    );
+    const limited: RemoteVisitor = {
+      id: "device-1",
+      label: "Phone",
+      terminal: false,
+      access: "limited",
+    };
+    const headers = {
+      [REMOTE_VISITOR]: limited,
+    } as unknown as Record<string, string>;
+    // A limited device reads the evidence and the thread; the two actions are refused.
+    expect(
+      DEVICE_ROUTES.some(
+        (rule) =>
+          rule.method === "GET" && rule.path === "/tasks/:id/evidence"
+      )
+    ).toBe(true);
+    expect(
+      DEVICE_ROUTES.some(
+        (rule) => rule.method === "GET" && rule.path === "/tasks/:id/thread"
+      )
+    ).toBe(true);
+    expect(
+      DEVICE_ROUTES.some(
+        (rule) => rule.method === "POST" && rule.path === "/tasks/:id/review"
+      )
+    ).toBe(false);
+    expect(
+      DEVICE_ROUTES.some(
+        (rule) =>
+          rule.method === "POST" && rule.path === "/tasks/:id/request-changes"
+      )
+    ).toBe(false);
+    const refusedChanges = await rejection(
+      Promise.resolve().then(() =>
+        taskController.requestChanges(id, { text: "x" }, headers)
+      )
+    );
+    expect(refusedChanges?.code).toBe(403);
+    const refusedAgain = await rejection(
+      Promise.resolve().then(() => taskController.review(id, headers))
+    );
+    expect(refusedAgain?.code).toBe(403);
+  });
+
+  it("a message of 20,000 characters asked as a change reaches the agent", async () => {
+    const task = await tasks.create({
+      title: "Change please",
+      description: "Do the thing",
+      status: "todo",
+      kind: "work",
+      agentProfileId: worker.id,
+    });
+    const requests: LlmRequest[] = [];
+    expect(mock.pendingResponses).toBe(0);
+    const dispose = bus.register(
+      "agent/request",
+      "serial",
+      (payload: LlmRequest) => {
+        const text = userText(payload);
+        requests.push(payload);
+        if (text.includes("The person asks for changes:")) {
+          mock.enqueue({ text: "Fixed.\nSTATUS: DONE", finishReason: "stop" });
+        } else {
+          mock.enqueue({
+            text: "I need more.\nSTATUS: BLOCKED - need more",
+            finishReason: "stop",
+          });
+        }
+        return undefined;
+      }
+    );
+    try {
+      await flow.start(task.id, { by: "person" });
+      await waitFor(
+        async () => await tasks.get(task.id),
+        (stored) => stored.status === "blocked" && !stored.holder,
+        30_000,
+        30
+      );
+      const text = "c".repeat(20_000);
+      const response = await call(
+        "POST",
+        `/tasks/${task.id}/request-changes`,
+        { text }
+      );
+      expect(response.status, response.text).toBe(201);
+      await waitFor(
+        async () => await tasks.get(task.id),
+        (stored) => stored.status === "in_review",
+        30_000,
+        30
+      );
+      const sent = requests.some(
+        (request) =>
+          userText(request).includes("The person asks for changes:") &&
+          userText(request).includes(text)
+      );
+      expect(sent).toBe(true);
+    } finally {
+      dispose();
+    }
+  });
+
   it("every route of the orchestration asks who calls", async () => {
     const teamId = await newTeam("Routes Team");
     const todo = await call("POST", "/tasks", { title: "Route task" });
@@ -691,6 +858,7 @@ describe("the lead of a team on the real server", () => {
       ["PATCH", "/tasks/missing", { title: "x" }],
       ["POST", "/tasks/missing/decompose", { items: [{ title: "x" }] }],
       ["GET", "/tasks/missing/thread"],
+      ["GET", "/tasks/missing/evidence"],
       ["GET", "/tasks/missing/dependencies"],
       ["POST", "/tasks/missing/dependencies", { dependsOnTaskIds: [] }],
       ["GET", "/tasks/missing/route"],
@@ -701,6 +869,8 @@ describe("the lead of a team on the real server", () => {
       ["POST", "/tasks/missing/cancel"],
       ["POST", "/tasks/missing/retry"],
       ["POST", "/tasks/missing/approve"],
+      ["POST", "/tasks/missing/request-changes", { text: "x" }],
+      ["POST", "/tasks/missing/review"],
       ["POST", "/tasks/missing/stop", { reason: "x" }],
       ["POST", "/tasks/missing/message", { text: "hi" }],
       ["POST", "/orchestrations", { workspaceId, teamId }],
@@ -715,6 +885,7 @@ describe("the lead of a team on the real server", () => {
       ["PATCH", "/tasks/missing", { title: "x" }],
       ["POST", "/tasks/missing/decompose", { items: [{ title: "x" }] }],
       ["GET", "/tasks/missing/thread"],
+      ["GET", "/tasks/missing/evidence"],
       ["GET", "/tasks/missing/dependencies"],
       ["POST", "/tasks/missing/dependencies", { dependsOnTaskIds: [] }],
       ["GET", "/tasks/missing/route"],
@@ -725,6 +896,8 @@ describe("the lead of a team on the real server", () => {
       ["POST", "/tasks/missing/cancel"],
       ["POST", "/tasks/missing/retry"],
       ["POST", "/tasks/missing/approve"],
+      ["POST", "/tasks/missing/request-changes", { text: "x" }],
+      ["POST", "/tasks/missing/review"],
       ["POST", "/tasks/missing/stop", { reason: "x" }],
       ["POST", "/tasks/missing/message", { text: "hi" }],
       ["POST", "/orchestrations", { workspaceId, teamId: "missing-team" }],
@@ -737,6 +910,10 @@ describe("the lead of a team on the real server", () => {
 
     const wrongBodies: Array<[string, string, unknown]> = [
       ["POST", "/tasks/missing/message", { text: "" }],
+      ["POST", "/tasks/missing/request-changes", { text: "" }],
+      ["POST", "/tasks/missing/request-changes", { text: "x".repeat(20_001) }],
+      ["GET", "/tasks/missing/thread?limit=0"],
+      ["GET", "/tasks/missing/thread?limit=500"],
       ["PATCH", `/tasks/${todo.body.id}`, { priority: "bogus" }],
       ["POST", "/orchestrations", {}],
       ["POST", "/orchestrations", { workspaceId, teamId: "" }],
@@ -783,6 +960,19 @@ describe("the lead of a team on the real server", () => {
       [
         "POST /tasks/:id/approve",
         () => taskController.approve(todo.body.id, {}, headers),
+      ],
+      [
+        "POST /tasks/:id/request-changes",
+        () =>
+          taskController.requestChanges(
+            todo.body.id,
+            { text: "x" },
+            headers
+          ),
+      ],
+      [
+        "POST /tasks/:id/review",
+        () => taskController.review(todo.body.id, headers),
       ],
       [
         "POST /tasks/:id/transition",
@@ -955,7 +1145,7 @@ describe("the lead of a team on the real server", () => {
     );
     expect(cancelled.main.status).toBe("cancelled");
     expect(cancelled.child.status).toBe("cancelled");
-    const thread = await tasks.thread(main.id);
+    const thread = await tasks.wholeThread(main.id);
     expect(thread.some((row) => row.id === card.id)).toBe(true);
   });
 

@@ -280,7 +280,7 @@ export class TaskListTool extends Tool {
         if (task.status === "done" || task.status === "cancelled") continue;
         const thread = await this.deps
           .tasks()
-          .thread(task.id, ...ctxArgs)
+          .wholeThread(task.id, ...ctxArgs)
           .catch(() => []);
         const report = [...thread]
           .reverse()
@@ -358,7 +358,7 @@ export class TaskReadTool extends Tool {
         ...ctxArgs
       );
       if (!target) return refuse(NOT_UNDER_YOU);
-      const thread = await this.deps.tasks().thread(target.id, ...ctxArgs);
+      const thread = await this.deps.tasks().wholeThread(target.id, ...ctxArgs);
       const report = [...thread]
         .reverse()
         .find((row) => row.kind === "report");

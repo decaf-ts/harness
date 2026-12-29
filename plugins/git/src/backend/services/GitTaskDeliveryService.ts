@@ -62,6 +62,7 @@ import {
   resolveTarget,
 } from "../workspace-gate.js";
 import type { GitBranchService } from "./GitBranchService.js";
+import type { GitPullRequestService } from "./GitPullRequestService.js";
 
 /** Exclude line that keeps the conversations of a folder out of its commits. */
 const SESSIONS_EXCLUDE = "/.harness/sessions/";
@@ -218,6 +219,10 @@ export class GitTaskDeliveryService extends Service implements TaskDelivery {
 
   private branches(): GitBranchService {
     return Service.get<GitBranchService>("harness-git-branch");
+  }
+
+  private pullRequests(): GitPullRequestService {
+    return Service.get<GitPullRequestService>("harness-git-pull-request");
   }
 
   private async currentBranch(cwd: string): Promise<string | undefined> {
@@ -1105,5 +1110,81 @@ export class GitTaskDeliveryService extends Service implements TaskDelivery {
         ...(result.warning === undefined ? {} : { warning: result.warning }),
       };
     });
+  }
+
+  /**
+   * @description Opens the pull request of an approved main task
+   * @summary Reads where the branch of the task stands against the host for
+   * the base branch of the task and confirms the pull request with the fields
+   * the view answered. A blocking code of the view or a refusal code of the
+   * creation becomes the reason; a failure never throws.
+   * @param {{ workspaceId: string; path: string; base: string; title: string; description: string }} request - the folder, base branch and texts.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<{ ok: true; url: string; number: number } | { ok: false; reason: string }>} the created pull request or the reason it was not opened.
+   * @category Git
+   */
+  async pullRequest(
+    request: {
+      workspaceId: string;
+      path: string;
+      base: string;
+      title: string;
+      description: string;
+    },
+    ...args: MaybeContextualArg<any>
+  ): Promise<
+    { ok: true; url: string; number: number } | { ok: false; reason: string }
+  > {
+    const { log } = (await this.logCtx(args, "pullRequest", true)).for(
+      this.pullRequest
+    );
+    try {
+      const pull = this.pullRequests();
+      const view = await pull.view(
+        request.workspaceId,
+        { worktree: request.path, base: request.base },
+        ...args
+      );
+      if (view.blocked !== undefined) return { ok: false, reason: view.blocked };
+      if (
+        view.host === undefined ||
+        view.remote === undefined ||
+        view.repository === undefined ||
+        view.baseRepository === undefined ||
+        view.branch === undefined ||
+        view.base === undefined ||
+        view.head === undefined
+      ) {
+        return { ok: false, reason: "Incomplete pull request view" };
+      }
+      const created = await pull.create(
+        request.workspaceId,
+        {
+          host: view.host,
+          remote: view.remote,
+          repository: view.repository,
+          baseRepository: view.baseRepository,
+          branch: view.branch,
+          base: view.base,
+          head: view.head,
+          remoteHead: view.remoteHead ?? null,
+          title: request.title,
+          description: request.description,
+          draft: false,
+        },
+        { worktree: request.path },
+        ...args
+      );
+      if (!created.ok) return { ok: false, reason: created.code };
+      return { ok: true, url: created.url, number: created.number };
+    } catch (error: unknown) {
+      log.warn("Could not open the pull request", {
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return {
+        ok: false,
+        reason: error instanceof Error ? error.message : String(error),
+      };
+    }
   }
 }

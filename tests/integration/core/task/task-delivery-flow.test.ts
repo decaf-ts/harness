@@ -501,7 +501,7 @@ describe("TaskFlowService with the folder and merge seam (fake delivery)", () =>
     expect(String(told[0]!.input?.prompt)).toContain(
       "The merge into main has conflicts in: x.txt. Bring main into the work and solve them keeping both intentions."
     );
-    const thread = await unit.tasks.thread(main.id);
+    const thread = await unit.tasks.wholeThread(main.id);
     const bringIn = thread.find(
       (row) => row.kind === "merge" && row.facts?.bringIn === "main"
     );
@@ -567,6 +567,11 @@ describe("TaskFlowService with the folder and merge seam (fake delivery)", () =>
     expect(waiting.holder).toBeUndefined();
     expect(waiting.status).toBe("todo");
     await finishRun("run-1");
+    // The task in review keeps the folder: the next code task waits until it is approved.
+    expect((await unit.tasks.get(first.id)).status).toBe("in_review");
+    expect(runs.starts()).toHaveLength(1);
+    await flow.approve(first.id, { by: "person" });
+    await drain();
     await waitUntil(() => runs.starts().length === 2);
     await drain();
     const started = await unit.tasks.get(second.id);
@@ -577,12 +582,45 @@ describe("TaskFlowService with the folder and merge seam (fake delivery)", () =>
     expect(started.worktree?.workspaceId).toBe(workspaceId);
   });
 
+  it("with no folder, approving merges nothing, and the next code task waits until then", async () => {
+    const first = await codeTask({ title: "First", worktrees: false });
+    const second = await codeTask({ title: "Second", worktrees: false });
+    await flow.start(first.id, { by: "person" });
+    await drain();
+    await finishRun("run-1");
+    expect((await unit.tasks.get(first.id)).status).toBe("in_review");
+    await flow.start(second.id, { by: "person" });
+    await drain();
+    expect(runs.starts()).toHaveLength(1);
+    const waiting = await unit.tasks.get(second.id);
+    expect(waiting.waiting).toEqual({
+      on: "folder",
+      who: first.id,
+      why: "First is using the folder",
+    });
+    let commits = 0;
+    const originalCommitAll = delivery.commitAll.bind(delivery);
+    delivery.commitAll = async (worktree: any, message: any) => {
+      commits += 1;
+      return originalCommitAll(worktree, message);
+    };
+    await flow.approve(first.id, { by: "person" });
+    await drain();
+    expect(delivery.merges).toHaveLength(0);
+    expect(delivery.closes).toHaveLength(0);
+    expect(commits).toBe(0);
+    expect((await unit.tasks.get(first.id)).status).toBe("done");
+    await waitUntil(() => runs.starts().length === 2);
+    await drain();
+    expect((await unit.tasks.get(second.id)).status).toBe("in_progress");
+  });
+
   it("a wake and a finding wait for the folder that another task uses", async () => {
     // A finding for an agent task waits for the folder and is delivered when it ends.
     const finding = await codeTask({ title: "Finding", worktrees: false });
     await flow.start(finding.id, { by: "person" });
     await drain();
-    await finishRun("run-1");
+    await finishRun("run-1", "Blocked.\nSTATUS: BLOCKED - Need the rest");
     const holder = await codeTask({ title: "Holder", worktrees: false });
     await flow.start(holder.id, { by: "person" });
     await drain();
@@ -600,19 +638,24 @@ describe("TaskFlowService with the folder and merge seam (fake delivery)", () =>
       why: "Holder is using the folder",
     });
     await finishRun("run-2");
+    // In review the holder still keeps the folder until the person approves it.
+    await flow.approve(holder.id, { by: "person" });
+    await drain();
     await waitUntil(() => runs.continues().length === 1);
     await drain();
     expect(String(runs.continues()[0]!.input?.prompt)).toContain(
       "Please fix the border"
     );
     await finishRun("run-1");
+    await flow.approve(finding.id, { by: "person" });
+    await drain();
 
     // A wake waits for the folder too, and the end of the holder delivers it.
     const asked = await codeTask({ title: "Asker", worktrees: false });
     await flow.start(asked.id, { by: "person" });
     await drain();
     const askedStored = await unit.tasks.get(asked.id);
-    await finishRun("run-3");
+    await finishRun("run-3", "Blocked.\nSTATUS: BLOCKED - Need the rest");
     const subOfAsked = await unit.tasks.create({
       title: "Sub of asker",
       status: "todo",
@@ -642,6 +685,9 @@ describe("TaskFlowService with the folder and merge seam (fake delivery)", () =>
     });
     expect((await unit.tasks.get(subOfAsked.id)).notice).toBe("due");
     await finishRun(runs.starts().at(-1)!.runId!);
+    expect(runs.continues().length).toBe(before);
+    await flow.approve(blocker.id, { by: "person" });
+    await drain();
     await waitUntil(() => runs.continues().length === before + 1);
     await drain();
     expect(String(runs.continues().at(-1)!.input?.prompt)).toContain(
@@ -723,6 +769,9 @@ describe("TaskFlowService with the folder and merge seam (fake delivery)", () =>
     await drain();
     expect(runs.starts()).toHaveLength(1);
     await finishRun("run-1");
+    // In review the first still holds the folder; approving it frees the folder.
+    await flow.approve(first.id, { by: "person" });
+    await drain();
     await waitUntil(() => runs.starts().length === 2);
     await drain();
     expect((await unit.tasks.get(second.id)).status).toBe("in_progress");
@@ -812,7 +861,7 @@ describe("TaskFlowService with the folder and merge seam (fake delivery)", () =>
     const doneSecond = await unit.tasks.get(second.id);
     expect(doneSecond.status).toBe("done");
     expect(doneSecond.finished).toBeUndefined();
-    const warnings = (await unit.tasks.thread(second.id)).filter(
+    const warnings = (await unit.tasks.wholeThread(second.id)).filter(
       (row) =>
         row.kind === "warning" &&
         row.text.startsWith("The summary of what changed was not made:")
@@ -867,7 +916,7 @@ describe("TaskFlowService with the folder and merge seam (fake delivery)", () =>
       "What was done before, in a folder that is gone:"
     );
     expect(String(runs.starts()[1]!.request?.prompt)).toContain("Done.");
-    const warning = (await unit.tasks.thread(task.id)).find(
+    const warning = (await unit.tasks.wholeThread(task.id)).find(
       (row) =>
         row.kind === "warning" &&
         row.text === `The work done before is on the branch ${oldBranch}.`
@@ -917,7 +966,7 @@ describe("TaskFlowService with the folder and merge seam (fake delivery)", () =>
     const stored = await unit.tasks.get(task.id);
     delivery.commitQueue.push({ committed: true, movedFrom: "side" });
     await finishRun("run-1");
-    const warning = (await unit.tasks.thread(task.id)).find(
+    const warning = (await unit.tasks.wholeThread(task.id)).find(
       (row) =>
         row.kind === "warning" &&
         row.text ===
