@@ -931,6 +931,8 @@ describe("the lead of a team on the real server", () => {
       ["GET", "/tasks/missing/route"],
       ["POST", "/tasks/missing/route", { target: "chat" }],
       ["DELETE", "/tasks/missing/route"],
+      ["GET", "/tasks/missing/parents"],
+      ["POST", "/tasks/missing/parent", { parentId: null, revision: 0 }],
       ["POST", "/tasks/missing/transition", { status: "todo" }],
       ["POST", "/tasks/missing/start"],
       ["POST", "/tasks/missing/cancel"],
@@ -961,6 +963,8 @@ describe("the lead of a team on the real server", () => {
       ["GET", "/tasks/missing/route"],
       ["POST", "/tasks/missing/route", { target: "chat" }],
       ["DELETE", "/tasks/missing/route"],
+      ["GET", "/tasks/missing/parents"],
+      ["POST", "/tasks/missing/parent", { parentId: null, revision: 0 }],
       ["POST", "/tasks/missing/transition", { status: "todo" }],
       ["POST", "/tasks/missing/start"],
       ["POST", "/tasks/missing/cancel"],
@@ -992,6 +996,9 @@ describe("the lead of a team on the real server", () => {
       ["POST", `/tasks/${todo.body.id}/plan/preview`, { tasks: [] }],
       ["POST", `/tasks/${todo.body.id}/plan/preview`, { tasks: [{ title: 5 }] }],
       ["POST", `/tasks/${todo.body.id}/plan/apply`, { tasks: [] }],
+      ["POST", `/tasks/${todo.body.id}/parent`, { parentId: 5, revision: 0 }],
+      ["POST", `/tasks/${todo.body.id}/parent`, { parentId: null, revision: -1 }],
+      ["POST", `/tasks/${todo.body.id}/parent`, {}],
       ["PATCH", `/tasks/${todo.body.id}`, { priority: "bogus" }],
       ["POST", "/orchestrations", {}],
       ["POST", "/orchestrations", { workspaceId, teamId: "" }],
@@ -1084,6 +1091,19 @@ describe("the lead of a team on the real server", () => {
         () => taskController.unroute(running.body.id, headers),
       ],
       [
+        "GET /tasks/:id/parents",
+        () => taskController.parents(todo.body.id, headers),
+      ],
+      [
+        "POST /tasks/:id/parent",
+        () =>
+          taskController.moveUnder(
+            todo.body.id,
+            { parentId: null, revision: 0 },
+            headers
+          ),
+      ],
+      [
         "POST /tasks/:id/plan/preview",
         () => taskController.previewPlan(todo.body.id, { tasks: [] }, headers),
       ],
@@ -1159,6 +1179,110 @@ describe("the lead of a team on the real server", () => {
     );
     expect(bareGraph.body.nodes[0].cost).toBeUndefined();
     expect(bareGraph.body.nodes[0].treeCost).toBeUndefined();
+  });
+
+  it("GET /graph gives the projection of each branch and of the whole", async () => {
+    const cost = Service.get<any>("harness-cost");
+    cost.registerPrice("mock", "mock-model", {
+      inputPerMillion: 1_000_000,
+      outputPerMillion: 0,
+      currency: "USD",
+    });
+    const costLead = await newProfile("Cost Lead", { description: "Leads the cost" });
+    const costWorker = await newProfile("Cost Worker", { description: "Works the cost" });
+    const done = await tasks.create({
+      title: "Done before",
+      status: "done",
+      agentProfileId: costWorker.id,
+      workspaceId,
+    });
+    cost.record({
+      provider: "mock",
+      model: "mock-model",
+      taskId: done.id,
+      usage: { inputTokens: 10, outputTokens: 0 },
+    });
+    const parent = await tasks.create({
+      title: "Projection parent",
+      status: "in_progress",
+      agentProfileId: costLead.id,
+      workspaceId,
+    });
+    const child = await tasks.create({
+      title: "Projection child",
+      status: "todo",
+      agentProfileId: costWorker.id,
+      workspaceId,
+      parentId: parent.id,
+    });
+    cost.record({
+      provider: "mock",
+      model: "mock-model",
+      taskId: parent.id,
+      usage: { inputTokens: 2, outputTokens: 0 },
+    });
+    cost.record({
+      provider: "mock",
+      model: "mock-model",
+      taskId: child.id,
+      usage: { inputTokens: 3, outputTokens: 0 },
+    });
+    const graph = await call(
+      "GET",
+      `/graph?rootId=${encodeURIComponent(parent.id)}`
+    );
+    expect(graph.status, graph.text).toBe(200);
+    const parentNode = graph.body.nodes.find(
+      (node: any) => node.id === parent.id
+    );
+    const childNode = graph.body.nodes.find(
+      (node: any) => node.id === child.id
+    );
+    expect(parentNode.projection).toMatchObject({
+      known: true,
+      spent: 5,
+      left: 7,
+      currency: "USD",
+      counted: 1,
+      uncounted: 1,
+    });
+    expect(childNode.projection).toMatchObject({
+      known: true,
+      spent: 3,
+      left: 7,
+      currency: "USD",
+      counted: 1,
+      uncounted: 0,
+    });
+    expect(graph.body.projection).toMatchObject({
+      known: true,
+      spent: 5,
+      left: 7,
+      currency: "USD",
+      counted: 1,
+      uncounted: 1,
+    });
+    const moved = await tasks.create({
+      title: "Movable card",
+      status: "todo",
+      workspaceId,
+    });
+    const movableGraph = await call(
+      "GET",
+      `/graph?rootId=${encodeURIComponent(moved.id)}`
+    );
+    expect(movableGraph.status, movableGraph.text).toBe(200);
+    const movedNode = movableGraph.body.nodes.find(
+      (node: any) => node.id === moved.id
+    );
+    expect(movedNode.movable).toBe(true);
+    expect(typeof movedNode.revision).toBe("number");
+    expect(movedNode.projection).toMatchObject({
+      known: false,
+      spent: 0,
+      counted: 0,
+      uncounted: 1,
+    });
   });
 
   it("a full turn: plan, two agents work, one wake, and the main task waits for the person", async () => {

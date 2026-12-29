@@ -218,12 +218,47 @@ export interface TaskReplanResult {
   tasks: TaskView[];
 }
 
+/**
+ * @description What a change of the task above a task carries
+ * @summary `revision` must be the present revision of the task or the change
+ * is refused with `409`; `requesterSessionId` becomes the requester of the
+ * task (`null` clears it, absent leaves it).
+ * @interface SetParentOptions
+ * @category Tasks
+ */
+export interface SetParentOptions {
+  revision: number;
+  requesterSessionId?: string | null;
+}
+
+/**
+ * @description What the refusal check of a parent change reads
+ * @summary Every task and the graph edges, read inside the queue of the store
+ * after the caller asked; the task and its proposed parent are their views.
+ * @interface SetParentContext
+ * @category Tasks
+ */
+export interface SetParentContext {
+  task: TaskView;
+  parent: TaskView | null;
+  tasks: TaskView[];
+  edges: TaskGraphEdge[];
+}
+
+/**
+ * @description Reason a task cannot go under the proposed parent, or nothing
+ * @typedef {(context: SetParentContext) => string | undefined | Promise<string | undefined>} SetParentCheck
+ * @category Tasks
+ */
+export type SetParentCheck = (
+  context: SetParentContext
+) => string | undefined | Promise<string | undefined>;
+
 function nullableRoute(
   value: unknown,
   field: string,
   max: number
-): string | null | undefined {
-  if (value === undefined) return undefined;
+): string | null | undefined {  if (value === undefined) return undefined;
   if (value === null) return null;
   if (typeof value !== "string") {
     throw new TaskError(`${field} must be a string`);
@@ -1560,6 +1595,129 @@ export class TaskService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<TaskView> {
     return this.enqueue(() => this.setRouteRow(id, patch, ...args));
+  }
+
+  /**
+   * @description Change the task above a task, in one change inside the queue
+   * @summary Reads every task, the dependency rows and the revision again; an
+   * old revision is refused with `409`, and the optional check receives the
+   * fresh picture and refuses the move with `409` and its reason. The requester
+   * of the task becomes the one given (`null` clears it), the revision grows by
+   * one and the stored answer is the view of the task after the change.
+   * @param {string} id - task id.
+   * @param {string | null} parentId - the new task above, or `null` for the top.
+   * @param {SetParentOptions} options - the revision read and the new requester.
+   * @param {SetParentCheck} [check] - refusal reason for the fresh picture.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<TaskView>} the updated task.
+   * @throws {TaskNotFoundError} (404) when the task or the new parent is unknown.
+   * @throws {TaskTransitionError} (409) when the revision is old or the check refuses.
+   * @throws {TaskError} (400) when the request is malformed.
+   */
+  async setParent(
+    id: string,
+    parentId: string | null,
+    options: SetParentOptions,
+    check?: SetParentCheck,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<TaskView> {
+    return this.enqueue(async () => {
+      if (!options || typeof options !== "object") {
+        throw new TaskError("A parent change is required");
+      }
+      let nextParent: string | null = null;
+      if (parentId !== null && parentId !== undefined) {
+        const trimmed =
+          typeof parentId === "string" ? parentId.trim() : "";
+        if (!trimmed.length || trimmed.length > 120) {
+          throw new TaskError("parentId must be a task id or null");
+        }
+        nextParent = trimmed;
+      }
+      if (
+        typeof options.revision !== "number" ||
+        !Number.isInteger(options.revision)
+      ) {
+        throw new TaskError("revision must be a whole number");
+      }
+      const rows = (await this.tasks().select().execute(...args)) as Task[];
+      const current = rows.find((row) => row.id === id);
+      if (!current) {
+        throw new TaskNotFoundError(`Task "${String(id)}" was not found`);
+      }
+      const present = current.revision ?? 0;
+      if (options.revision !== present) {
+        throw new TaskTransitionError(
+          `Task "${id}" changed: revision ${options.revision} is now ${present}`
+        );
+      }
+      let parentRow: Task | undefined;
+      if (nextParent) {
+        parentRow = rows.find((row) => row.id === nextParent);
+        if (!parentRow) {
+          throw new TaskNotFoundError(
+            `Task "${nextParent}" was not found`
+          );
+        }
+      }
+      if (check) {
+        const allDeps = (await this.dependencies()
+          .select()
+          .execute(...args)) as TaskDependency[];
+        const ids = new Set(rows.map((row) => row.id));
+        const edges: TaskGraphEdge[] = [];
+        for (const row of rows) {
+          if (row.parentId && ids.has(row.parentId)) {
+            edges.push({
+              id: `decomposes:${row.parentId}->${row.id}`,
+              from: row.parentId,
+              to: row.id,
+              kind: "decomposes" as TaskEdgeKind,
+            });
+          }
+        }
+        for (const dep of allDeps) {
+          if (ids.has(dep.taskId) && ids.has(dep.dependsOnTaskId)) {
+            edges.push({
+              id: dependencyId(dep.taskId, dep.dependsOnTaskId),
+              from: dep.taskId,
+              to: dep.dependsOnTaskId,
+              kind: "depends" as TaskEdgeKind,
+            });
+          }
+        }
+        const reason = await check({
+          task: this.view(current),
+          parent: parentRow ? this.view(parentRow) : null,
+          tasks: rows.map((row) => this.view(row)),
+          edges,
+        });
+        if (reason) {
+          throw new TaskTransitionError(reason);
+        }
+      }
+      const requesterSessionId =
+        options.requesterSessionId === undefined
+          ? current.requesterSessionId
+          : options.requesterSessionId === null
+            ? undefined
+            : optionalText(
+                options.requesterSessionId,
+                "requesterSessionId",
+                120
+              );
+      const next = new Task({
+        ...current,
+        parentId: nextParent ?? (null as unknown as string),
+        requesterSessionId: clearedValue(
+          current.requesterSessionId,
+          requesterSessionId
+        ),
+        revision: this.nextRevision(current),
+        updatedAt: Date.now(),
+      });
+      return this.view(await this.write(next, ...args));
+    });
   }
 
   private async setRouteRow(

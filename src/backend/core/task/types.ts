@@ -6,9 +6,9 @@
  * `todo -> in_progress -> in_review -> done`.
  */
 import type { TaskActivity } from "../../../shared/tasks/activity";
-import type { CostLine } from "../../../shared/tasks/cost";
+import type { CostLine, CostProjection } from "../../../shared/tasks/cost";
 
-export type { CostLine };
+export type { CostLine, CostProjection };
 
 /**
  * @description Every task status the board/task engine understands.
@@ -563,6 +563,12 @@ export interface TaskGraphNode {
   openNeeds: string[];
   /** Estimate of the agent, in minutes, as it gave it. */
   estimate?: number;
+  /** About what the branch of this node costs in the end; absent outside the graph route. */
+  projection?: CostProjection;
+  /** True when the node may be moved under another task; absent outside the graph route. */
+  movable?: boolean;
+  /** Revision of the task, for a move; absent outside the graph route. */
+  revision?: number;
 }
 
 /**
@@ -586,6 +592,8 @@ export interface TaskGraphView {
   order: string[];
   /** The longest chain of needs among the tasks that did not end, in work order; empty when there is none of two or more. */
   critical: string[];
+  /** The sum of the projections of the nodes with no parent; absent outside the graph route. */
+  projection?: CostProjection;
 }
 
 /**

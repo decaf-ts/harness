@@ -201,6 +201,61 @@ export class TaskController {
   }
 
   /**
+   * @description The tasks a task may move under, and the top when it has a task above.
+   * @summary The top is `{ id: "", title: "" }` first for a card with no team that
+   * has a task above. A limited remote device is refused with `403`.
+   * @throws {TaskNotFoundError} (404) when the task is unknown.
+   */
+  @Get(":id/parents")
+  parents(
+    @Param("id") id: string,
+    @Headers() headers?: ApprovalAccessHeaders
+  ) {
+    assertTasksComputerOnly(headers);
+    return flow().parentsOf(id, this.context);
+  }
+
+  /**
+   * @description Move a task that did not begin under another task, or to the top.
+   * @summary `revision` must be the present one of the task (`409` otherwise); a
+   * refused move is `409` with its reason. A limited remote device is refused with `403`.
+   * @throws {TaskError} (400) when `parentId` or `revision` is malformed.
+   * @throws {TaskNotFoundError} (404) when the task or the new parent is unknown.
+   * @throws {TaskTransitionError} (409) when the revision is old or the move is refused.
+   */
+  @Post(":id/parent")
+  async moveUnder(
+    @Param("id") id: string,
+    @Body() body: { parentId?: unknown; revision?: unknown },
+    @Headers() headers?: ApprovalAccessHeaders
+  ) {
+    assertTasksComputerOnly(headers);
+    const parentId = body?.parentId;
+    const revision = body?.revision;
+    if (
+      parentId !== null &&
+      (typeof parentId !== "string" || !parentId.trim().length)
+    ) {
+      throw new TaskError("parentId must be a task id or null");
+    }
+    if (
+      typeof revision !== "number" ||
+      !Number.isInteger(revision) ||
+      revision < 0
+    ) {
+      throw new TaskError("revision must be a whole number");
+    }
+    return withApprovalWaiting(
+      await flow().moveUnder(
+        id,
+        parentId,
+        { by: "person", revision },
+        this.context
+      )
+    );
+  }
+
+  /**
    * @description Read the evidence of one task: checks, verdicts, the change and the summary.
    * @throws {TaskNotFoundError} (404) when the task is unknown.
    */

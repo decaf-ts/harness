@@ -48,6 +48,7 @@ import { scrubSensitivePatterns } from "../llm/redaction";
 import type { ToolExecutionContext } from "../tools/Tool";
 import { TaskCycleError, TaskError, TaskNotFoundError, TaskTransitionError } from "./errors";
 import { descendantsOf, findCycle } from "./graph";
+import { parentRefusal } from "./moveTask";
 import { budgetReachedText, budgetText, type BudgetStop } from "./budget";
 import type { TaskPlanInput, TaskPlanOwner, TaskService } from "./TaskService";
 import { diffPlan, type PlanCurrent, type PlanDiff, type PlanTask } from "./replan";
@@ -2568,6 +2569,178 @@ export class TaskFlowService extends Service {
       }
     }
     return result.tasks;
+  }
+
+  /**
+   * @description Move a task that did not begin under another task, or to the top
+   * @summary Reads the task, the new task above and the rules of the team (when it has one);
+   * stores the change through {@link TaskService.setParent}, which reads every task again,
+   * refuses an old revision and asks {@link parentRefusal} again with `409` and its reason.
+   * The requester of the task becomes the conversation of the new task above (none for a card
+   * with no team). A row `status` with `facts: { step: "parent" }` records the move; then, as
+   * `applyPlan`, a task above of kind `work` that receives a `code` one becomes `code` up to the
+   * main one, a main task that was `in_review` or `blocked` waiting for the person goes back to
+   * `in_progress` when it has no open question, `next()` runs, the requester of before is woken
+   * and the end of the main task of before is checked. No task that works is touched.
+   * @param {string} taskId - the task to move.
+   * @param {string | null} parentId - the new task above, or `null` for the top.
+   * @param {TaskOrder & { revision: number }} order - who asks and the revision read.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<TaskView>} the task after the move.
+   * @throws {TaskNotFoundError} (404) when the task or the new parent is unknown.
+   * @throws {TaskTransitionError} (409) when the revision is old or the move is refused.
+   * @category Tasks
+   */
+  async moveUnder(
+    taskId: string,
+    parentId: string | null,
+    order: TaskOrder & { revision: number },
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView> {
+    const nextParentId =
+      typeof parentId === "string" && parentId.trim().length
+        ? parentId.trim()
+        : null;
+    const task = await this.deps.tasks.get(taskId, ...args);
+    const parent = nextParentId
+      ? await this.deps.tasks.get(nextParentId, ...args)
+      : null;
+    const rules =
+      task.teamId && this.deps.hierarchies
+        ? await this.deps.hierarchies.rulesOf(task.teamId, ...args)
+        : undefined;
+    const oldMain = task.parentId
+      ? await this.mainOf(task, ...args)
+      : undefined;
+    const oldRequester = task.requesterSessionId ?? oldMain?.sessionId;
+    const moved = await this.deps.tasks.setParent(
+      taskId,
+      nextParentId,
+      {
+        revision: order?.revision,
+        requesterSessionId: task.teamId ? (parent?.sessionId ?? null) : null,
+      },
+      ({ task: fresh, parent: freshParent, tasks, edges }) =>
+        parentRefusal({
+          task: fresh,
+          parent: freshParent,
+          tasks,
+          edges,
+          under:
+            rules && freshParent
+              ? rules.under(freshParent.agentProfileId ?? "")
+              : undefined,
+        }),
+      ...args
+    );
+    await this.deps.tasks.say(
+      {
+        taskId,
+        kind: "status",
+        author: order?.by ?? "person",
+        text: parent
+          ? `Moved under "${parent.title}"`
+          : "Moved to the top",
+        facts: { step: "parent" },
+      },
+      ...args
+    );
+    if (moved.kind === "code" && parent) {
+      const all = await this.deps.tasks.list({}, ...args);
+      const byId = new Map(all.map((entry) => [entry.id, entry]));
+      const seen = new Set<string>();
+      let cursor: TaskView | undefined = byId.get(parent.id) ?? parent;
+      while (
+        cursor &&
+        !seen.has(cursor.id) &&
+        (cursor.kind ?? "work") === "work"
+      ) {
+        seen.add(cursor.id);
+        try {
+          await this.deps.tasks.settle(cursor.id, { kind: "code" }, ...args);
+        } catch (error: unknown) {
+          if (!(error instanceof TaskTransitionError)) throw error;
+        }
+        cursor = cursor.parentId ? byId.get(cursor.parentId) : undefined;
+      }
+    }
+    if (parent) {
+      const main = await this.mainOf(parent, ...args);
+      if (
+        main &&
+        (main.status === "in_review" || main.status === "blocked") &&
+        !(await this.hasOpenQuestion(main.id, ...args))
+      ) {
+        try {
+          await this.deps.tasks.settle(
+            main.id,
+            { status: "in_progress", waiting: null },
+            ...args
+          );
+        } catch (error: unknown) {
+          if (!(error instanceof TaskTransitionError)) throw error;
+        }
+      }
+    }
+    void this.follow(this.next(...args));
+    if (oldRequester) void this.follow(this.wake(oldRequester, ...args));
+    if (
+      oldMain?.sessionId &&
+      !this.deps.sessions.isTurnRunning?.(oldMain.sessionId)
+    ) {
+      const fresh = await this.deps.tasks
+        .get(oldMain.id, ...args)
+        .catch(() => undefined);
+      if (fresh?.sessionId) {
+        const all = await this.deps.tasks.list({}, ...args);
+        await this.finishMainIfEnded(fresh.sessionId, fresh, all, ...args);
+      }
+    }
+    return moved;
+  }
+
+  /**
+   * @description The tasks a task may move under, and the top when it has a task above
+   * @summary Every task that {@link parentRefusal} allows, in the order of the store,
+   * preceded by `{ id: "", title: "" }` (the top) for a card with no team that has a
+   * task above; a task of a team never moves to the top and only sees tasks of its main
+   * task after the check.
+   * @param {string} taskId - the task to move.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<{ id: string; title: string }[]>} the allowed parents; the empty id is the top.
+   * @throws {TaskNotFoundError} (404) when the task is unknown.
+   * @category Tasks
+   */
+  async parentsOf(
+    taskId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<{ id: string; title: string }[]> {
+    const task = await this.deps.tasks.get(taskId, ...args);
+    const tasks = await this.deps.tasks.list({}, ...args);
+    const graph = await this.deps.tasks.graph({}, ...args);
+    const rules =
+      task.teamId && this.deps.hierarchies
+        ? await this.deps.hierarchies.rulesOf(task.teamId, ...args)
+        : undefined;
+    const out: { id: string; title: string }[] = [];
+    if (!task.teamId && task.parentId) out.push({ id: "", title: "" });
+    for (const candidate of tasks) {
+      if (candidate.id === taskId) continue;
+      if (
+        parentRefusal({
+          task,
+          parent: candidate,
+          tasks,
+          edges: graph.edges,
+          under: rules
+            ? rules.under(candidate.agentProfileId ?? "")
+            : undefined,
+        }) === undefined
+      ) {
+        out.push({ id: candidate.id, title: candidate.title });
+      }
+    }
+    return out;
   }
 
   /**

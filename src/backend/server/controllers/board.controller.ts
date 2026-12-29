@@ -1,14 +1,23 @@
 import "reflect-metadata";
-import { Body, Controller, Get, Param, Post, Query } from "@nestjs/common";
+import { Body, Controller, Get, Headers, Param, Post, Query } from "@nestjs/common";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
 import { Service } from "@decaf-ts/core";
+import type { ApprovalAccessHeaders } from "@decaf-ts/harness-plugin-sdk/shared";
 import { BoardService } from "../../core/board/BoardService";
 import { BoardSourceRegistry } from "../../core/board/BoardSourceRegistry";
 import type { SessionLogService } from "../../core/session/SessionLogService";
 import { CostService } from "../../core/cost/CostService";
-import { rowsOfTree, sumCost, taskOfRow } from "../../core/task/cost";
+import {
+  projectCost,
+  rowsOfTree,
+  sumCost,
+  sumProjections,
+  taskOfRow,
+} from "../../core/task/cost";
+import { taskMovable } from "../../core/task/moveTask";
 import { TaskService } from "../../core/task/TaskService";
 import type { BoardView } from "../../core/task/types";
+import { requestIsLimitedDevice } from "../auth/approval-access";
 import {
   agentModelOf,
   modelOfSession,
@@ -145,14 +154,17 @@ export class BoardController {
   /**
    * @description Project the task DAG for the optional project, workspace, conversation or subtree
    * @summary Fills each node with the cost of its own calls and the cost of its branch, from the
-   * cost rows; a task that made no call has neither.
+   * cost rows (a task that made no call has neither); with the projection of its branch, its
+   * revision and whether it may be moved (`movable` is false for a limited device); with the sum
+   * of the projections of the nodes with no parent as the projection of the whole graph.
    */
   @Get("graph")
   async graph(
     @Query("projectId") projectId?: string,
     @Query("workspaceId") workspaceId?: string,
     @Query("sessionId") sessionId?: string,
-    @Query("rootId") rootId?: string
+    @Query("rootId") rootId?: string,
+    @Headers() headers?: ApprovalAccessHeaders
   ) {
     const view = await tasks().graph(
       { projectId, workspaceId, sessionId, rootId },
@@ -161,18 +173,29 @@ export class BoardController {
     const rows = await Service.get<CostService>("harness-cost").all(
       this.context
     );
-    if (!rows.length) return view;
     const all = await tasks().list({}, this.context);
+    const now = Date.now();
+    const byId = new Map(all.map((task) => [task.id, task]));
+    const limited = requestIsLimitedDevice(headers);
     const nodes = view.nodes.map((node) => {
+      const task = byId.get(node.id);
       const own = rows.filter((row) => taskOfRow(row, all) === node.id);
       const tree = rowsOfTree(node.id, rows, all);
       return {
         ...node,
         ...(own.length ? { cost: sumCost(own) } : {}),
         ...(tree.length ? { treeCost: sumCost(tree) } : {}),
+        projection: projectCost(node.id, all, rows, now),
+        revision: task?.revision ?? 0,
+        movable: Boolean(task) && !limited && taskMovable(task!, all),
       };
     });
-    return { ...view, nodes };
+    const roots = nodes.filter((node) => !node.parentId);
+    return {
+      ...view,
+      nodes,
+      projection: sumProjections(roots.map((node) => node.projection)),
+    };
   }
 
   /**
