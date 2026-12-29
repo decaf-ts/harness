@@ -8,8 +8,8 @@ import { I18nParser } from "@decaf-ts/for-angular";
 import { TranslateService, provideTranslateParser, provideTranslateService } from "@ngx-translate/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import pluginEn from "../../i18n/en.json";
-import { TEAM_PHASES, TEAM_ROLE_PHASES } from "@decaf-ts/harness/shared";
-import type { SkillCatalogEntry, TeamPhaseName, TeamPosition } from "@decaf-ts/harness/shared";
+import { TEAM_PHASES } from "@decaf-ts/harness/shared";
+import type { SkillCatalogEntry, TeamPhaseName } from "@decaf-ts/harness/shared";
 import { AGENTS_TRANSPORT } from "../../transport/agents.transport";
 import { DcfHarnessConfirmService } from "@decaf-ts/harness-core/ui/common";
 import { DcfHarnessAgentsService } from "../../services/agents.service";
@@ -504,22 +504,24 @@ describe("DcfHarnessAgentsTeamPaneComponent", () => {
     expect(rounds.disabled).toBe(false);
   });
 
-  it("the who help follows TEAM_ROLE_PHASES for the seven phases", async () => {
+  it("the who help names the audience of each of the seven phases", async () => {
     await mount();
     const state = TestBed.inject(DcfHarnessAgentsTeamsService);
-    const audience = (phase: TeamPhaseName): "lead" | "divides" | "works" | "reviews" => {
-      const heard = (Object.keys(TEAM_ROLE_PHASES) as TeamPosition[]).filter((position) =>
-        TEAM_ROLE_PHASES[position].includes(phase)
-      );
-      if (heard.includes("reviewer")) return "reviews";
-      if (heard.includes("lead")) return heard.includes("middle") ? "divides" : "lead";
-      return "works";
+    const expected: Record<TeamPhaseName, "lead" | "divides" | "works" | "reviews"> = {
+      interview: "lead",
+      plan: "divides",
+      research: "divides",
+      execute: "works",
+      verify: "works",
+      repair: "works",
+      review: "reviews",
     };
+    expect(Object.keys(expected).sort()).toEqual([...TEAM_PHASES].sort());
     for (const phase of TEAM_PHASES) {
       state.phase.set(phase);
       await settle();
       expect(byId("hierarchy-phase-who")!.textContent!.trim()).toBe(
-        pluginEn.agents.team.phases.who[audience(phase)]
+        pluginEn.agents.team.phases.who[expected[phase]]
       );
     }
   });
