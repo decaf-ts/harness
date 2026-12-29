@@ -137,8 +137,6 @@ const settle = async (): Promise<void> => {
 const byId = <T extends Element = HTMLElement>(id: string): T | null =>
   fixture.nativeElement.querySelector(`[data-testid="${id}"]`) as T | null;
 
-const rows = (): HTMLElement[] => [...fixture.nativeElement.querySelectorAll("button")] as HTMLElement[];
-
 async function mount(openRow?: "voice" | "settings"): Promise<void> {
   fixture = TestBed.createComponent(DcfHarnessVoicePanelComponent);
   fixture.detectChanges();

@@ -161,7 +161,7 @@ export class DcfHarnessVoicePanelComponent {
         ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
       });
     } catch (error: unknown) {
-      throw new Error(`The voice server did not answer: ${error instanceof Error ? error.message : String(error)}`);
+      throw new Error(`The voice server did not answer: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
     }
     const answer: unknown = await response.json().catch(() => undefined);
     if (!response.ok) {
