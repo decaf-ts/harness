@@ -160,8 +160,64 @@ describe('DcfHarnessProjectsReplanComponent', () => {
     expect(byId(root, 'replan-apply')).not.toBeNull();
   });
 
-  it('the two pages have their parts in order', async () => {
-    api.previewTaskPlan.mockReturnValue(of(DIFF));
+  it('keeps the fields of the lead proposal that the window does not edit', async () => {
+    const plan: PlanTask[] = [
+      {
+        id: 't1',
+        title: 'Lead task',
+        agentProfileId: 'a1',
+        description: 'From the lead',
+        priority: 'high',
+        estimateMinutes: 40,
+        needs: [],
+      },
+    ];
+    api.taskThread.mockReturnValue(
+      of({
+        rows: [
+          {
+            id: 'row-1',
+            taskId: 'main',
+            kind: 'status',
+            author: 'lead',
+            text: '- Lead task (a1)',
+            facts: { plan: JSON.stringify(plan) },
+            createdAt: 1,
+          },
+        ],
+        more: false,
+      })
+    );
+    api.previewTaskPlan.mockReturnValue(
+      of({
+        add: [],
+        change: [
+          {
+            id: 't1',
+            title: 'Lead task',
+            before: { priority: 'medium' },
+            after: { priority: 'high' },
+          },
+        ],
+        cancel: [],
+        keep: [],
+        token: 'tok-3',
+      })
+    );
+    const root = mount();
+    await settle();
+    buttonOf(root, 'replan-difference').click();
+    await settle();
+    expect(api.previewTaskPlan).toHaveBeenCalledWith('main', [plan[0]]);
+    const changed = normalizeText(byId(root, 'replan-changed')?.textContent);
+    expect(changed).toContain('medium');
+    expect(changed).toContain('high');
+    buttonOf(root, 'replan-apply').click();
+    await settle();
+    expect(api.applyTaskPlan).toHaveBeenCalledWith('main', [plan[0]], 'tok-3');
+  });
+
+  it('the two pages have their parts in order', async () => {    api.previewTaskPlan.mockReturnValue(of(DIFF));
     const root = mount();
     await settle();
     expect(ordered(root, ['replan-task-0', 'replan-kept', 'replan-add', 'replan-cancel', 'replan-difference'])).toEqual([

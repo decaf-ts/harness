@@ -33,7 +33,10 @@ Class `DcfHarnessProjectsReplanComponent`, exported from
   title: title (`ngx-decaf-input`), agent (`ngx-decaf-select`), what has to be
   done (`ngx-decaf-text-area`), starts after (`ngx-decaf-multi-select` with the
   other titles and the kept ones) and Remove (`ngx-decaf-button fill="clear"
-  size="small"`, at the right). Then the kept titles under "Not changed", and
+  size="small"`, at the right). The fields the window does not edit (`priority`,
+  `estimateMinutes`, `acceptance`, `writes`, `kind`) stay on the row and travel
+  untouched from the proposal or the present task into the sent `PlanTask[]`.
+  Then the kept titles under "Not changed", and
   "Add task" (`fill="outline" size="small"`). Footer (`dcfModalFooter`, no
   class): Cancel, "See the difference" (`color="primary"`).
 - **Difference.** "See the difference" calls `HarnessUiApi.previewTaskPlan(task.id,
@@ -70,13 +73,17 @@ All copy comes from `harness.projects.graph.*` in
   tasks whatever the proposal says.
 - A changed row always sends `needs` (possibly empty) so clearing the needs is
   possible; an absent description keeps what it was.
+- A field of the proposal the window does not edit must stay in the sent
+  `PlanTask`: `diffPlan` skips an absent field, so dropping it would hide the
+  change from the difference and lose it at Apply.
 - The footer container carries no class: the modal draws the right-aligned row.
 
 ## Spec
 
 `replan.component.spec.ts`: shows the difference before applying, a conflict asks
-to look again and keeps what was written, opens with the plan of the lead, and the
-two pages have their parts in order. Run:
+to look again and keeps what was written, opens with the plan of the lead, keeps
+the fields of the proposal that the window does not edit, and the two pages have
+their parts in order. Run:
 
 ```bash
 npm run test:frontend -- '../../../plugins/projects/src/ui/components/replan/replan.component.spec.ts'

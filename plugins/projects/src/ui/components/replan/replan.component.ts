@@ -58,6 +58,8 @@ interface ReplanRow {
   readonly agentProfileId: string;
   readonly description: string;
   readonly needs: (string | number)[];
+  /** Fields the window does not edit, kept as the plan or the present task gave them. */
+  readonly extras: Omit<PlanTask, "id" | "title" | "agentProfileId" | "description" | "needs">;
 }
 
 /** What the block shows of a change, one line for each field that differs. */
@@ -214,7 +216,7 @@ export class DcfHarnessProjectsReplanComponent implements IDecafComponent {
   protected handleAdd(): void {
     this.rows.update((rows) => [
       ...rows,
-      { key: this.nextKey++, title: "", agentProfileId: "", description: "", needs: [] },
+      { key: this.nextKey++, title: "", agentProfileId: "", description: "", needs: [], extras: {} },
     ]);
   }
 
@@ -374,19 +376,22 @@ function statusOf(error: unknown): number | undefined {
 }
 
 function rowOfTask(task: PlanTask, key: number): ReplanRow {
+  const { id, title, agentProfileId, description, needs, ...extras } = task;
   return {
     key,
-    ...(task.id ? { id: task.id } : {}),
-    title: task.title ?? "",
-    agentProfileId: task.agentProfileId ?? "",
-    description: task.description ?? "",
-    needs: [...(task.needs ?? [])],
+    ...(id ? { id } : {}),
+    title: title ?? "",
+    agentProfileId: agentProfileId ?? "",
+    description: description ?? "",
+    needs: [...(needs ?? [])],
+    extras,
   };
 }
 
 function planTaskOfRow(row: ReplanRow): PlanTask {
   const description = row.description.trim();
   return {
+    ...row.extras,
     ...(row.id ? { id: row.id } : {}),
     title: row.title.trim(),
     ...(row.agentProfileId ? { agentProfileId: row.agentProfileId } : {}),
