@@ -51,13 +51,17 @@ export interface AgentApprovalHeaders {
 
 /**
  * @description The part of a team a screen reads to know where an agent stands
- * @summary Matches the hierarchy views of `GET /hierarchies`; the screens read only the name and
- * the places.
+ * @summary Matches the hierarchy views of `GET /hierarchies`; the screens read the name, the
+ * places and who reviews the team or a place.
  * @interface AgentTeamView
  * @category Plugins
  */
 export interface AgentTeamView {
   readonly id: string;
   readonly name?: string;
-  readonly nodes?: ReadonlyArray<{ readonly agentProfileId?: string }>;
+  readonly reviewerAgentId?: string;
+  readonly nodes?: ReadonlyArray<{
+    readonly agentProfileId?: string;
+    readonly reviewerAgentId?: string;
+  }>;
 }

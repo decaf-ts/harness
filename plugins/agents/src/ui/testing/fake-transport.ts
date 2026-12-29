@@ -319,8 +319,12 @@ export function fakeAgentsTransport(
       return write(id, body);
     }),
     remove: vi.fn(async (id: string) => {
-      const using = (await teamsSpy()).filter((team: AgentTeamView) =>
-        (team.nodes ?? []).some((node) => node.agentProfileId === id)
+      const using = (await teamsSpy()).filter(
+        (team: AgentTeamView) =>
+          team.reviewerAgentId === id ||
+          (team.nodes ?? []).some(
+            (node) => node.agentProfileId === id || node.reviewerAgentId === id
+          )
       );
       if (using.length) {
         const names = using.map((team: AgentTeamView) => team.name?.trim() || team.id).join(", ");

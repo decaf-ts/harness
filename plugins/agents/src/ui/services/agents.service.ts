@@ -474,17 +474,25 @@ export class DcfHarnessAgentsService {
   }
 
   /**
-   * @description Names of the teams an agent is in
-   * @summary Read from the team views; a team with no name is said by its id.
+   * @description Names of the teams an agent is in or reviews
+   * @summary Read from the team views: a place, the team's reviewer or the reviewer of one of
+   * its places uses the agent, as `AgentProfileService.remove` refuses. A team with no name is
+   * said by its id.
    * @param {string} id - the agent.
-   * @return {Promise<readonly string[]>} the names of the teams, empty when in none.
+   * @return {Promise<readonly string[]>} the names of the teams, empty when none uses it.
    * @method
    */
   async teamsOf(id: string): Promise<readonly string[]> {
     try {
       const teams = await this.transport.teams();
       return teams
-        .filter((team) => (team.nodes ?? []).some((node) => node.agentProfileId === id))
+        .filter(
+          (team) =>
+            team.reviewerAgentId === id ||
+            (team.nodes ?? []).some(
+              (node) => node.agentProfileId === id || node.reviewerAgentId === id
+            )
+        )
         .map((team) => team.name?.trim() || team.id);
     } catch {
       return [];

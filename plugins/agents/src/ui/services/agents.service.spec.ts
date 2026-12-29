@@ -120,4 +120,28 @@ describe('DcfHarnessAgentsService', () => {
     expect(service.saveOf('a1').field).toBe('role');
     expect(service.saveOf('a1').error).toBe('Role must be at most 80 characters.');
   });
+
+  it('teamsOf names the team an agent reviews as the team or as a place', async () => {
+    const transport = fakeAgentsTransport(
+      [agent('r1', 'Reviewer'), agent('p1', 'Place reviewer'), agent('w1', 'Worker')],
+      {
+        teams: [
+          { id: 't1', name: 'Team reviewer team', reviewerAgentId: 'r1', nodes: [{ agentProfileId: 'w1' }] },
+          { id: 't2', name: 'Place reviewer team', nodes: [{ agentProfileId: 'w1', reviewerAgentId: 'p1' }] },
+          { id: 't3', nodes: [{ agentProfileId: 'w1' }] },
+        ],
+      }
+    );
+    TestBed.configureTestingModule({
+      providers: [provideTranslateService(), { provide: AGENTS_TRANSPORT, useValue: transport }],
+    });
+    const service = TestBed.inject(DcfHarnessAgentsService);
+    expect(await service.teamsOf('r1')).toEqual(['Team reviewer team']);
+    expect(await service.teamsOf('p1')).toEqual(['Place reviewer team']);
+    expect(await service.teamsOf('w1')).toEqual(['Team reviewer team', 'Place reviewer team', 't3']);
+    expect(await service.teamsOf('other')).toEqual([]);
+    // The fake refuses a deletion the same way the server does.
+    expect(await service.remove('r1')).toBe(false);
+    expect(service.actionErrorOf('r1')).toContain('Team reviewer team');
+  });
 });
