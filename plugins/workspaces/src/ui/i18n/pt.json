@@ -140,6 +140,7 @@
         "renameTitle": "Renomear workspace",
         "renameLabel": "Nome",
         "renameAction": "Renomear",
+        "loading": "Carregando workspaces…",
         "loadError": "Não foi possível ler os workspaces.",
         "empty": "Ainda não há workspaces.",
         "noResults": "Nenhum workspace corresponde à busca."

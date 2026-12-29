@@ -1,15 +1,16 @@
 /**
  * @module harness-workspaces/ui/components/projects
  * @description The Projects section of the settings: the registered workspaces.
- * @summary Lists the registered workspaces with their name, folder, branch, numbers of
- * conversations and last activity; searches by name or folder; orders by name or last activity;
- * and gives each row a menu with Open, New conversation, Rename, Open in, Copy path and Remove
- * from the list. The New workspace button of the heading opens the dialog that already exists.
- * The numbers come from the baseline of the workspace registry (`sessionIds` and
+ * @summary Lists the registered workspaces in a settings card, each row a settings item named by the title with the
+ * folder as help text and the branch, conversation numbers and last activity under it, and a menu with Open,
+ * New conversation, Rename, Open in, Copy path and Remove from the list. The title, the New workspace button and the
+ * filter line (count, order and search) live in the `ProjectsLayoutModel`; the heading opens the dialog that already
+ * exists. The numbers come from the baseline of the workspace registry (`sessionIds` and
  * `archivedSessionIds`); no route asks them row by row.
  */
-import { ChangeDetectionStrategy, Component, DestroyRef, EnvironmentInjector, OnInit, computed, inject, input, model, signal } from "@angular/core";
-import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import { SlicePipe } from "@angular/common";
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, EnvironmentInjector, OnInit, afterEveryRender, computed, inject, input, model, signal } from "@angular/core";
+import { takeUntilDestroyed, toSignal } from "@angular/core/rxjs-interop";
 import { Router } from "@angular/router";
 import { TranslateService } from "@ngx-translate/core";
 import {
@@ -17,8 +18,6 @@ import {
   DcfIconComponent,
   DcfInputFieldComponent,
   DcfLabelComponent,
-  DcfSelectComponent,
-  DcfSpinnerComponent,
   DcfTranslatePipe,
   Dynamic,
   generateRandomValue,
@@ -29,13 +28,18 @@ import type { IDecafComponent } from "@decaf-ts/for-angular";
 import {
   HARNESS_UI_API_BASE,
   HARNESS_UI_API_TOKEN,
-  HarnessInnerAriaDirective,
   HarnessUiApi,
   harnessErrorMessage,
   isPluginActive,
   type WorkspaceView,
 } from "@decaf-ts/harness-core/ui/common";
-import { DcfHarnessSettingsEmptyComponent } from "@decaf-ts/harness-core/ui";
+import {
+  DcfHarnessSettingsCardComponent,
+  DcfHarnessSettingsEmptyComponent,
+  DcfHarnessSettingsItemComponent,
+  DcfHarnessSettingsRowsComponent,
+  harnessSettingsRowTheme,
+} from "@decaf-ts/harness-core/ui";
 import { DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
 import { DcfHarnessMenuComponent, type IHarnessMenuItem } from "@decaf-ts/harness-core/ui/menu";
 import { OpenInAppClient, formatLaunchFailure, kindFallbackIcon, orderMenuApps } from "@decaf-ts/harness-open-in-app/ui/shell";
@@ -44,6 +48,7 @@ import { catchError, forkJoin, of } from "rxjs";
 import type { Subscription } from "rxjs";
 import { DcfHarnessNewWorkspaceDialogComponent } from "../harness-new-workspace-dialog/harness-new-workspace-dialog.component";
 import { clearWorkspaceDrafts } from "../../helpers/workspace-draft-state";
+import { ProjectsFilterHandler } from "../../handlers/projects-filter.handler";
 import { ProjectsHeadingHandler } from "../../handlers/projects-heading.handler";
 import { workspacesProjectsTheme } from "./theme";
 import type { IHarnessWorkspacesProjectsTheme } from "./theme";
@@ -73,18 +78,19 @@ function cutPath(path: string): string {
   selector: "ngx-decaf-harness-workspaces-projects",
   standalone: true,
   imports: [
+    SlicePipe,
     DcfButtonComponent,
     DcfIconComponent,
     DcfInputFieldComponent,
     DcfLabelComponent,
-    DcfSelectComponent,
-    DcfSpinnerComponent,
     DcfTranslatePipe,
+    DcfHarnessSettingsCardComponent,
     DcfHarnessSettingsEmptyComponent,
+    DcfHarnessSettingsItemComponent,
+    DcfHarnessSettingsRowsComponent,
     DcfHarnessModalComponent,
     DcfHarnessMenuComponent,
     DcfHarnessNewWorkspaceDialogComponent,
-    HarnessInnerAriaDirective,
   ],
   templateUrl: "./projects.component.html",
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -108,8 +114,10 @@ export class DcfHarnessWorkspacesProjectsComponent implements IDecafComponent, O
   protected readonly branches = signal<Readonly<Record<string, string | null>>>({});
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
-  protected readonly search = signal("");
-  protected readonly sort = signal<ProjectsSort>("activity");
+  /** Search term over name or folder; written by the filter line of the layout. */
+  readonly search = signal("");
+  /** Order of the list; written by the order select of the filter line. */
+  readonly sort = signal<ProjectsSort>("activity");
   protected readonly menuFor = signal<string | null>(null);
   protected readonly openInApps = signal<readonly IOpenInEntry[]>([]);
   protected readonly createOpen = signal(false);
@@ -118,14 +126,17 @@ export class DcfHarnessWorkspacesProjectsComponent implements IDecafComponent, O
   protected readonly renameValue = signal("");
   protected readonly renameError = signal<string | null>(null);
   protected readonly renameBusy = signal(false);
+  /** Theme of a row of the list: text on the left, controls on the right. */
+  protected readonly rowTheme = harnessSettingsRowTheme;
 
-  protected readonly sortOptions = [
+  /** Options of the order select, with their translation keys. */
+  readonly sortOptions = [
     { value: "activity", text: "harness.workspaces.projects.sortActivity" },
     { value: "name", text: "harness.workspaces.projects.sortName" },
   ];
 
-  /** Sections in their order, filtered by the search. */
-  protected readonly visible = computed<WorkspaceView[]>(() => {
+  /** Workspaces in their order, filtered by the search. */
+  readonly visible = computed<WorkspaceView[]>(() => {
     const term = this.search().trim().toLowerCase();
     const list = this.workspaces().filter(
       (ws) => !term || `${ws.title} ${ws.path}`.toLowerCase().includes(term)
@@ -138,6 +149,7 @@ export class DcfHarnessWorkspacesProjectsComponent implements IDecafComponent, O
     });
   });
 
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly api = inject(HarnessUiApi);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
@@ -151,8 +163,18 @@ export class DcfHarnessWorkspacesProjectsComponent implements IDecafComponent, O
 
   constructor() {
     ProjectsHeadingHandler.state = this;
+    ProjectsFilterHandler.list.set(this);
+    // The search field is drawn by the layout, outside this card: the library input does not take an
+    // accessible name from the model, so it is named here, in the language of the moment.
+    const searchLabel = toSignal(this.translate.stream("harness.workspaces.projects.search"), { initialValue: "" });
+    afterEveryRender(() => {
+      const host = this.host.nativeElement;
+      const section: ParentNode = host.closest("ngx-decaf-section") ?? host.ownerDocument;
+      section.querySelector<HTMLInputElement>('input[type="search"]')?.setAttribute("aria-label", searchLabel());
+    });
     this.destroyRef.onDestroy(() => {
       if (ProjectsHeadingHandler.state === this) ProjectsHeadingHandler.state = undefined;
+      ProjectsFilterHandler.list.update((list) => (list === this ? undefined : list));
       this.loadingSubscription?.unsubscribe();
     });
   }
@@ -239,14 +261,8 @@ export class DcfHarnessWorkspacesProjectsComponent implements IDecafComponent, O
       .catch(() => undefined);
   }
 
-  /** Applies the search term. */
-  protected onSearch(event: unknown): void {
-    this.search.set(String((event as { value?: unknown } | null)?.value ?? ""));
-  }
-
-  /** Applies the chosen order. */
-  protected onSort(event: unknown): void {
-    const value = (event as { value?: unknown } | null)?.value;
+  /** Applies the chosen order; anything else keeps the present one. */
+  setSort(value: string): void {
     if (value === "name" || value === "activity") this.sort.set(value);
   }
 
