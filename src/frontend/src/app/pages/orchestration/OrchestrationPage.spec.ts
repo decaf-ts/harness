@@ -44,7 +44,8 @@ describe("OrchestrationPage", () => {
   });
 
   it("draws the parts of its map in order", () => {
-    const nodes = flatten(tree());
+    const page = tree();
+    const nodes = flatten(page);
     const drawn = nodes.filter((node) =>
       [
         "ngx-decaf-card-title",
@@ -62,9 +63,27 @@ describe("OrchestrationPage", () => {
       "ngx-decaf-harness-workspaces-panes",
       "ngx-decaf-harness-board-views",
     ]);
-    expect(drawn[0].props["content"]).toBe("harness.board.topbar.title");
-    expect(drawn[1].props["label"]).toBe("harness.board.topbar.openWorkspace");
-    expect(drawn[2].props["label"]).toBe("harness.board.topbar.new");
-    expect(drawn[3].props["placeholder"]).toBe("harness.board.topbar.teamPlaceholder");
+    // Each part sits inside the bar section named by the map: the heading line, then the team line.
+    const bar = page.children?.[0];
+    expect(bar?.tag).toBe("ngx-decaf-section");
+    const [heading, team] = bar?.children ?? [];
+    expect(heading?.tag).toBe("ngx-decaf-section");
+    expect(heading?.children?.map((child) => child.tag)).toEqual([
+      "ngx-decaf-card-title",
+      "ngx-decaf-button",
+      "ngx-decaf-button",
+    ]);
+    expect(heading?.children?.map((child) => child.props["content"] ?? child.props["label"])).toEqual([
+      "harness.board.topbar.title",
+      "harness.board.topbar.openWorkspace",
+      "harness.board.topbar.new",
+    ]);
+    expect(team?.tag).toBe("ngx-decaf-section");
+    expect(team?.children?.map((child) => child.tag)).toEqual(["ngx-decaf-select"]);
+    expect(team?.children?.[0].props["placeholder"]).toBe("harness.board.topbar.teamPlaceholder");
+    expect(page.children?.[1]?.children?.map((child) => child.tag)).toEqual([
+      "ngx-decaf-harness-workspaces-panes",
+      "ngx-decaf-harness-board-views",
+    ]);
   });
 });
