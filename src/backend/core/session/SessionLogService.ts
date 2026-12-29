@@ -682,6 +682,47 @@ export class SessionLogService extends Service {
     return idle.map(({ sessionId }) => sessionId);
   }
 
+  /**
+   * @description Whether one conversation has nothing newer than a moment, read again now
+   * @summary The rule of {@link SessionLogService.idleSessions} for one conversation: its row is older than the
+   * moment, its status is active and no event of it is at or after the moment.
+   * @param {string} sessionId - the session.
+   * @param {number} before - the moment, in milliseconds.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {Promise<boolean>} whether it is idle before the moment.
+   * @method
+   * @memberOf SessionLogService
+   */
+  async isIdleBefore(
+    sessionId: string,
+    before: number,
+    ...args: MaybeContextualArg<any>
+  ): Promise<boolean> {
+    const { log } = (await this.logCtx(args, "isIdleBefore", true)).for(this.isIdleBefore);
+    this.assertSessionId(sessionId);
+    await this.ensureReady();
+    const rows = (await this.sessions!.select()
+      .where(
+        Condition.attr<Session>("sessionId")
+          .eq(sessionId)
+          .and(Condition.attr<Session>("updatedAt").lt(new Date(before)))
+          .and(Condition.attr<Session>("status").eq("active"))
+      )
+      .limit(1)
+      .execute(...args)) as Session[];
+    if (!rows.length) return false;
+    const recent = (await this.events!.select(["sessionId"])
+      .where(
+        Condition.attr<SessionEvent>("sessionId")
+          .eq(sessionId)
+          .and(Condition.attr<SessionEvent>("ts").gte(before))
+      )
+      .limit(1)
+      .execute(...args)) as Pick<SessionEvent, "sessionId">[];
+    log.debug(`${sessionId} ${recent.length ? "is not" : "is"} idle before ${before}`);
+    return recent.length === 0;
+  }
+
   /** Reads the row, joins the patch and stores it; only for a task of the session queue. */
   private async writeSession(
     sessionId: string,

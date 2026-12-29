@@ -12,9 +12,10 @@ import { bootHarness, request, resetHarnessProcessState, serverUrl } from "./ser
 import { removeDir } from "../../unit/core/tools/support";
 import type { HarnessServer } from "../../../src/backend/server/bootstrap";
 import type { SessionAutoArchiveService } from "../../../src/backend/core/session/SessionAutoArchiveService";
-import type { SessionLogService } from "../../../src/backend/core/session/SessionLogService";
+import { SessionLogService } from "../../../src/backend/core/session/SessionLogService";
 import type { UpdateSourceService } from "../../../src/backend/core/updates/UpdateSourceService";
 import type { WorkspaceRegistry } from "../../../src/backend/core/workspace/WorkspaceRegistry";
+import { SchedulerLease } from "../../../src/backend/core/schedule/schedulerLease";
 import { Session, SessionEvent } from "../../../src/shared/session/models";
 import { SESSION_UPDATES } from "../../../src/shared/session/info";
 import { updateTopic } from "../../../src/shared/updates";
@@ -129,6 +130,60 @@ describe("harness server integration: auto-archive", () => {
     expect(await auto().archiveOld()).toEqual([]);
     const { updatedAt } = await Service.get<SessionLogService>("harness-sessions").getSession("old");
     expect(Date.now() - +new Date(updatedAt)).toBeLessThan(60_000);
+  });
+
+  it("leaves one restored or written to between the reading and its turn", async () => {
+    await talk("raced-restore", 20, 20);
+    await talk("raced-write", 20, 20);
+    const idle = SessionLogService.prototype.idleSessions;
+    vi.spyOn(SessionLogService.prototype, "idleSessions").mockImplementationOnce(async function (
+      this: SessionLogService,
+      before,
+      ...args
+    ) {
+      const ids = await idle.call(this, before, ...args);
+      await this.touchSession("raced-restore");
+      await this.append("raced-write", "user/message", { content: "again" });
+      return ids;
+    });
+    expect(await auto().archiveOld()).toEqual([]);
+    expect(await archived()).toEqual(["old-empty", "on-screen"]);
+  });
+
+  it("waits for a check that is taking the lease and leaves no lease file", async () => {
+    const acquire = SchedulerLease.prototype.acquire;
+    let go!: () => void;
+    const held = new Promise<void>((resolve) => (go = resolve));
+    const spy = vi.spyOn(SchedulerLease.prototype, "acquire").mockImplementation(async function (this: SchedulerLease) {
+      await held;
+      return acquire.call(this);
+    });
+    const stop = auto().start({ directory: data, firstMs: 5, intervalMs: 20 });
+    await vi.waitFor(() => expect(spy).toHaveBeenCalled());
+    let stopped = false;
+    const stopping = stop().then(() => {
+      stopped = true;
+    });
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      expect(stopped).toBe(false);
+    } finally {
+      go();
+      await stopping;
+      spy.mockRestore();
+    }
+    expect(readdirSync(data).filter((name) => name.startsWith("auto-archive-lease-"))).toEqual([]);
+  });
+
+  it("takes no lease file while the setting is off", async () => {
+    await settings().save({ autoArchive: false });
+    const policy = vi.spyOn(settings(), "autoArchivePolicy");
+    const stop = auto().start({ directory: data, firstMs: 5, intervalMs: 20 });
+    await vi.waitFor(() => expect(policy).toHaveBeenCalled());
+    expect(readdirSync(data).filter((name) => name.startsWith("auto-archive-lease-"))).toEqual([]);
+    await stop();
+    policy.mockRestore();
+    await settings().save({ autoArchive: true });
   });
 
   it("checks by itself, again after a failure, with one owner for the data root, until it stops", async () => {

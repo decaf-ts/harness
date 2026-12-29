@@ -681,6 +681,8 @@ export class WorkspaceRegistry extends Service {
    * returns `409` when active without `stopActivity`, or stops and returns the
    * current archive set when `stopActivity` is true). Otherwise an
    * already-archived session is a no-op that returns the current archive set.
+   * With {@link WorkspaceArchiveOptions.unlessPinned} a pinned session is left as
+   * it is and the current archive set is returned.
    * Archive follow-up is then admitted on `workspace/session-archived`.
    * @param {string} sessionId - the session to archive.
    * @param {WorkspaceArchiveOptions | MaybeContextualArg} [optionsOrArg] -
@@ -774,8 +776,10 @@ export class WorkspaceRegistry extends Service {
   /**
    * @description Archive a session only when nobody uses it, for a rule that runs by itself
    * @summary A pinned one stays, and one with a turn, a question, an approval, a job, a subagent or a schedule.
-   * Nothing is stopped for it.
+   * Nothing is stopped for it. With {@link before}, the row and the events are asked again: a conversation
+   * restored or written to since the rule read them is left as it is.
    * @param {string} sessionId - the session.
+   * @param {number} [before] - the moment the rule counts the old conversations from, in milliseconds.
    * @param {...MaybeContextualArg} args - trailing contextual arguments.
    * @return {Promise<boolean>} whether it was archived now.
    * @method
@@ -783,9 +787,14 @@ export class WorkspaceRegistry extends Service {
    */
   async archiveUnusedSession(
     sessionId: string,
+    before?: number,
     ...args: MaybeContextualArg<any>
   ): Promise<boolean> {
     if (await this.isSessionArchived(sessionId, ...args)) return false;
+    if (before !== undefined) {
+      const idle = await this.deps.sessions?.isIdleBefore?.(sessionId, before, ...args);
+      if (idle === false) return false;
+    }
     const { running, waiting } = await this.liveState(sessionId, ...args);
     if (running || waiting) return false;
     try {

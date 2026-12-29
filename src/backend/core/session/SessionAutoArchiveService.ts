@@ -46,7 +46,7 @@ export interface AutoArchiveOptions {
 export class SessionAutoArchiveService extends Service {
   private timer?: ReturnType<typeof setTimeout>;
   private lease?: SchedulerLease;
-  private running?: Promise<string[]>;
+  private running?: Promise<unknown>;
   private stopped = false;
 
   constructor() {
@@ -86,16 +86,27 @@ export class SessionAutoArchiveService extends Service {
   }
 
   /** One check of the timer: only the owner of the data root works, and a failure waits for the next one. */
-  private async check(...args: MaybeContextualArg<any>): Promise<void> {
+  private check(...args: MaybeContextualArg<any>): Promise<void> {
+    const running = this.runCheck(...args);
+    this.running = running;
+    return running.finally(() => {
+      if (this.running === running) this.running = undefined;
+    });
+  }
+
+  private async runCheck(...args: MaybeContextualArg<any>): Promise<void> {
     const { log } = (await this.logCtx(args, "check", true)).for(this.check);
     try {
+      const policy = await Service.get<AutoArchiveSettings & Service>("harness-workspace-settings").autoArchivePolicy();
+      if (!policy.enabled) return;
       if (this.lease && !(await this.lease.acquire())) return;
-      this.running = this.archiveOld(Date.now(), ...args);
-      await this.running;
+      if (this.stopped) {
+        await this.lease?.release().catch(() => undefined);
+        return;
+      }
+      await this.archiveOld(Date.now(), ...args);
     } catch (error: unknown) {
       log.warn(`The check of old conversations failed: ${describeError(error)}`);
-    } finally {
-      this.running = undefined;
     }
   }
 
@@ -112,11 +123,12 @@ export class SessionAutoArchiveService extends Service {
     const registry = Service.get<WorkspaceRegistry>("harness-workspace-registry");
     const updates = Service.get<UpdateSourceService>("harness-update-sources");
     const archived: string[] = [];
-    for (const sessionId of await Service.get<SessionLogService>("harness-sessions").idleSessions(now - days * DAY_MS, ...args)) {
+    const before = now - days * DAY_MS;
+    for (const sessionId of await Service.get<SessionLogService>("harness-sessions").idleSessions(before, ...args)) {
       if (this.stopped) break;
       if (updates.followed(SESSION_UPDATES).includes(sessionId)) continue;
       try {
-        if (await registry.archiveUnusedSession(sessionId, ...args)) archived.push(sessionId);
+        if (await registry.archiveUnusedSession(sessionId, before, ...args)) archived.push(sessionId);
       } catch (error: unknown) {
         log.warn(`Could not archive the old conversation "${sessionId}": ${describeError(error)}`);
       }

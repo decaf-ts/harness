@@ -450,7 +450,9 @@ export interface WorkspaceRegistryDependencies {
     SessionLogService,
     "getSession" | "isTurnRunning" | "cancelRunningTurns"
   > &
-    Partial<Pick<SessionLogService, "updateSessionStatus" | "touchSession">>;
+    Partial<
+      Pick<SessionLogService, "updateSessionStatus" | "touchSession" | "isIdleBefore">
+    >;
 }
 
 /**
