@@ -45,7 +45,7 @@
               },
               {
                 "glob": "orb.html",
-                "input": "src/assets/desktop",
+                "input": "node_modules/@decaf-ts/harness-voice/src/desktop",
                 "output": "desktop"
               }
             ],
@@ -198,7 +198,7 @@
               },
               {
                 "glob": "orb.html",
-                "input": "src/assets/desktop",
+                "input": "node_modules/@decaf-ts/harness-voice/src/desktop",
                 "output": "desktop"
               }
             ],

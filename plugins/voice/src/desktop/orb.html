@@ -28,12 +28,15 @@
       animation: orb-pop 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
     }
     #orb-root.transcribing { border-color: rgba(59, 130, 246, 0.5); }
-    #orb-root.result { width: 170px; border-color: rgba(34, 197, 94, 0.5); }
+    #orb-root.done { border-color: rgba(34, 197, 94, 0.6); }
+    #orb-root.result { width: 140px; border-color: rgba(34, 197, 94, 0.5); }
     #orb-root.error { width: 180px; border-color: rgba(239, 68, 68, 0.6); }
     .icon-wrap { position: relative; width: 24px; height: 24px; flex: none; }
     .icon-wrap > * { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); transition: opacity 0.18s ease; }
     .icon-mic { width: 20px; height: 20px; fill: none; stroke: #f1f1f1; stroke-width: 2;
       stroke-linecap: round; stroke-linejoin: round; opacity: 1; }
+    .icon-check { width: 20px; height: 20px; fill: none; stroke: #22c55e; stroke-width: 2.4;
+      stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
     .wave-svg { position: absolute; left: 11px; top: 50%; transform: translateY(-50%);
       width: 112px; height: 24px; overflow: visible; opacity: 0; }
     .wave-svg line { stroke: #f1f1f1; stroke-width: 2.5; stroke-linecap: round; }
@@ -51,6 +54,9 @@
     #orb-root.recording .wave-svg { opacity: 1; }
     #orb-root.transcribing .icon-mic { opacity: 0; }
     #orb-root.transcribing .spinner { opacity: 1; }
+    #orb-root.done .icon-mic { opacity: 0; }
+    #orb-root.done .spinner { opacity: 0; }
+    #orb-root.done .icon-check { opacity: 1; }
   </style>
 </head>
 <body>
@@ -64,6 +70,9 @@
         <path d="M12 17l0 4" />
       </svg>
       <div class="spinner"></div>
+      <svg class="icon-check" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M5 12.5l4.5 4.5L19 7.5" />
+      </svg>
     </div>
     <span class="status-text" id="status-label" role="status"></span>
   </div>
@@ -86,7 +95,7 @@
       const LANG = LOCALE.toLowerCase().startsWith("pt") ? "pt" : "en";
       const TEXT = {
         en: {
-          pasted: "Pasted", copied: "Copied", nothing: "Nothing heard",
+          copied: "Copied", nothing: "Nothing heard", timeout: "No answer in time",
           denied: "Microphone access denied", missing: "Microphone not available",
           failed: "Delivery failed", noBackend: "No recognition engine available",
           reasonPrefix: "Cannot record: ",
@@ -99,10 +108,11 @@
             "voice.engine.noFfmpeg": "FFmpeg is not installed.",
             "voice.engine.noLanguage": "for-os does not recognise the language.",
             "voice.engine.noActiveModel": "No Whisper model is active.",
+            "voice.engine.noBrowser": "Browser recognition is not available in the desktop app.",
           },
         },
         pt: {
-          pasted: "Colado", copied: "Copiado", nothing: "Nada ouvido",
+          copied: "Copiado", nothing: "Nada ouvido", timeout: "Sem resposta a tempo",
           denied: "Acesso ao microfone negado", missing: "Microfone indisponível",
           failed: "Falha ao colar", noBackend: "Nenhum mecanismo de reconhecimento disponível",
           reasonPrefix: "Não é possível gravar: ",
@@ -115,6 +125,7 @@
             "voice.engine.noFfmpeg": "FFmpeg não está instalado.",
             "voice.engine.noLanguage": "O for-os não reconhece o idioma.",
             "voice.engine.noActiveModel": "Nenhum modelo Whisper está ativo.",
+            "voice.engine.noBrowser": "O reconhecimento do navegador não está disponível no aplicativo desktop.",
           },
         },
       }[LANG];
@@ -169,11 +180,16 @@
         invoke("orb_phase", { phase: next }).catch(() => {});
       }
 
+      let lastWidth = 44;
       function setPillState(state, text, width) {
         orbRoot.className = state;
         orbRoot.style.width = "";
         statusLabel.textContent = text || "";
-        invoke("orb_resize", { width: width || 44, height: 44 }).catch(() => {});
+        const next = width || 44;
+        if (next !== lastWidth) {
+          lastWidth = next;
+          invoke("orb_resize", { width: next, height: 44 }).catch(() => {});
+        }
       }
 
       function resetToIdle() {
@@ -184,6 +200,19 @@
         releaseCapture();
         setPillState("", "", 44);
         reportPhase("idle");
+      }
+
+      function showDone() {
+        clearTimeout(noticeTimer);
+        clearTimers();
+        stopWave();
+        releaseCapture();
+        // Success is a check inside the same 44 px orb: no label, no resize, so it does not jump.
+        setPillState("done", "", 44);
+        reportPhase("notice");
+        noticeTimer = setTimeout(() => {
+          if (phase === "notice") resetToIdle();
+        }, 1200);
       }
 
       function showNotice(kind, text, width) {
@@ -440,11 +469,23 @@
           const samples = buildPcm16(sampleRate);
           const bytes = new Uint8Array(samples.buffer, samples.byteOffset, samples.byteLength);
           const locale = encodeURIComponent(LOCALE);
-          const response = await fetch(`/api/voice/transcriptions?locale=${locale}`, {
-            method: "POST",
-            headers: { "content-type": "application/octet-stream" },
-            body: bytes,
-          });
+          const abort = new AbortController();
+          const limitMs = Math.max(120000, Math.ceil((samples.length / 16) * 2)) + 30000;
+          const limit = setTimeout(() => abort.abort(), limitMs);
+          let response;
+          try {
+            response = await fetch(`/api/voice/transcriptions?locale=${locale}`, {
+              method: "POST",
+              headers: { "content-type": "application/octet-stream" },
+              body: bytes,
+              signal: abort.signal,
+            });
+          } catch (error) {
+            if (abort.signal.aborted) throw new Error(TEXT.timeout);
+            throw error;
+          } finally {
+            clearTimeout(limit);
+          }
           if (turn !== generation) return;
           if (!response.ok) {
             const body = await response.json().catch(() => ({}));
@@ -459,9 +500,9 @@
           const delivered = await invoke("dictation_deliver", { text });
           if (turn !== generation) return;
           if (delivered && delivered.pasted) {
-            showNotice("result", TEXT.pasted, 170);
+            showDone();
           } else if (delivered && delivered.clipboard) {
-            showNotice("result", TEXT.copied, 170);
+            showNotice("result", TEXT.copied, 140);
           } else {
             showNotice("error", (delivered && delivered.reason) || TEXT.failed, 180);
           }

@@ -157,12 +157,6 @@
   },
   {
     "rule": "native-element",
-    "file": "plugins/voice/src/ui/components/acceleration/acceleration.component.html",
-    "name": "button",
-    "count": 1
-  },
-  {
-    "rule": "native-element",
     "file": "plugins/voice/src/ui/components/capture-test/capture-test.component.html",
     "name": "label",
     "count": 1

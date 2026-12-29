@@ -5,15 +5,16 @@
   </header>
   <main [class]="theme.rows">
     <section [class]="theme.row">
-      <button type="button" [class]="theme.rowHead + ' ' + (openRow() === 'voice' ? theme.rowHeadOpen : '')"
-        [attr.aria-expanded]="openRow() === 'voice'" data-testid="panel-row-voice" (click)="toggleRow('voice')">
+      <ngx-decaf-button type="button" [unstyled]="true"
+        [className]="theme.rowHead + ' ' + (openRow() === 'voice' ? theme.rowHeadOpen : '')"
+        [ariaExpanded]="openRow() === 'voice'" data-testid="panel-row-voice" (clickEvent)="toggleRow('voice')">
         <ngx-decaf-icon name="microphone" [size]="16" [class]="theme.rowIcon" aria-hidden="true" />
         <span [class]="theme.rowLabel">{{ "voice.panel.voice" | translate }}</span>
         <span [class]="theme.rowDot + ' ' + (pluginOn() ? theme.rowDotOn : theme.rowDotOff)" aria-hidden="true"></span>
         <span [class]="theme.rowStatus">{{ (pluginOn() ? "voice.panel.active" : "voice.panel.off") | translate }}</span>
         <ngx-decaf-icon name="chevron-right" [size]="14"
           [class]="theme.rowChevron + ' ' + (openRow() === 'voice' ? theme.rowChevronOpen : '')" aria-hidden="true" />
-      </button>
+      </ngx-decaf-button>
       @if (openRow() === "voice") {
         <div [class]="theme.rowBody" data-testid="panel-voice-controls">
           <div [class]="theme.controls">
@@ -26,33 +27,34 @@
               <div [class]="theme.control">
                 <span [class]="theme.controlLabel">{{ "voice.panel.orb" | translate }}</span>
                 <div class="flex items-center gap-1" role="group" [attr.aria-label]="'voice.panel.orb' | translate">
-                  <button type="button" data-testid="panel-orb-show" [attr.aria-pressed]="!orbHidden()"
-                    [class]="!orbHidden() ? theme.segmentActive : theme.segment" (click)="setOrbVisible(true)">
+                  <ngx-decaf-button type="button" [unstyled]="true" data-testid="panel-orb-show" [ariaPressed]="!orbHidden()"
+                    [className]="!orbHidden() ? theme.segmentActive : theme.segment" (clickEvent)="setOrbVisible(true)">
                     {{ "voice.panel.show" | translate }}
-                  </button>
-                  <button type="button" data-testid="panel-orb-hide" [attr.aria-pressed]="orbHidden()"
-                    [class]="orbHidden() ? theme.segmentActive : theme.segment" (click)="setOrbVisible(false)">
+                  </ngx-decaf-button>
+                  <ngx-decaf-button type="button" [unstyled]="true" data-testid="panel-orb-hide" [ariaPressed]="orbHidden()"
+                    [className]="orbHidden() ? theme.segmentActive : theme.segment" (clickEvent)="setOrbVisible(false)">
                     {{ "voice.panel.hide" | translate }}
-                  </button>
+                  </ngx-decaf-button>
                 </div>
               </div>
               <div class="flex flex-col gap-1">
                 <div [class]="theme.control">
                   <span [class]="theme.controlLabel">{{ "voice.panel.mic" | translate }}</span>
-                  <button type="button" [class]="theme.selectButton" data-testid="panel-mic-button"
-                    aria-haspopup="listbox" [attr.aria-expanded]="micsOpen()" (click)="toggleMics()">
+                  <ngx-decaf-button type="button" [unstyled]="true" [className]="theme.selectButton" data-testid="panel-mic-button"
+                    ariaHasPopup="listbox" [ariaExpanded]="micsOpen()" (clickEvent)="toggleMics()">
                     {{ micLabel() }}
-                  </button>
+                  </ngx-decaf-button>
                 </div>
                 @if (micsOpen()) {
                   <div role="listbox" [class]="theme.list" data-testid="panel-mic-list"
                     [attr.aria-label]="'voice.panel.mic' | translate">
                     @for (option of micOptions(); track option.value) {
-                      <button type="button" role="option" [attr.aria-selected]="option.value === (settings()?.device ?? '')"
-                        [class]="theme.option + ' ' + (option.value === (settings()?.device ?? '') ? theme.optionActive : '')"
-                        [attr.data-testid]="'panel-mic-option-' + $index" (click)="chooseMic(option.value)">
+                      <ngx-decaf-button type="button" [unstyled]="true" role="option"
+                        [attr.aria-selected]="option.value === (settings()?.device ?? '')"
+                        [className]="theme.option + ' ' + (option.value === (settings()?.device ?? '') ? theme.optionActive : '')"
+                        [attr.data-testid]="'panel-mic-option-' + $index" (clickEvent)="chooseMic(option.value)">
                         {{ option.label }}
-                      </button>
+                      </ngx-decaf-button>
                     }
                   </div>
                 }
@@ -83,31 +85,32 @@
       }
     </section>
     <section [class]="theme.row">
-      <button type="button" [class]="theme.rowHead + ' ' + (openRow() === 'settings' ? theme.rowHeadOpen : '')"
-        [attr.aria-expanded]="openRow() === 'settings'" data-testid="panel-row-settings" (click)="toggleRow('settings')">
+      <ngx-decaf-button type="button" [unstyled]="true"
+        [className]="theme.rowHead + ' ' + (openRow() === 'settings' ? theme.rowHeadOpen : '')"
+        [ariaExpanded]="openRow() === 'settings'" data-testid="panel-row-settings" (clickEvent)="toggleRow('settings')">
         <ngx-decaf-icon name="settings" [size]="16" [class]="theme.rowIcon" aria-hidden="true" />
         <span [class]="theme.rowLabel">{{ "voice.panel.settings" | translate }}</span>
         <ngx-decaf-icon name="chevron-right" [size]="14"
           [class]="theme.rowChevron + ' ' + (openRow() === 'settings' ? theme.rowChevronOpen : '')" aria-hidden="true" />
-      </button>
+      </ngx-decaf-button>
       @if (openRow() === "settings") {
         <div [class]="theme.rowBody" data-testid="panel-settings-controls">
           <div [class]="theme.controls">
             <div [class]="theme.control">
               <span [class]="theme.controlLabel">{{ "voice.panel.display" | translate }}</span>
               <div class="flex items-center gap-1" role="group" [attr.aria-label]="'voice.panel.display' | translate">
-                <button type="button" data-testid="panel-display-floating"
-                  [attr.aria-pressed]="settings()?.desktopDisplay === 'floating'"
-                  [class]="settings()?.desktopDisplay === 'floating' ? theme.segmentActive : theme.segment"
-                  (click)="setDisplay('floating')">
+                <ngx-decaf-button type="button" [unstyled]="true" data-testid="panel-display-floating"
+                  [ariaPressed]="settings()?.desktopDisplay === 'floating'"
+                  [className]="settings()?.desktopDisplay === 'floating' ? theme.segmentActive : theme.segment"
+                  (clickEvent)="setDisplay('floating')">
                   {{ "voice.panel.modeFloating" | translate }}
-                </button>
-                <button type="button" data-testid="panel-display-docked"
-                  [attr.aria-pressed]="settings()?.desktopDisplay === 'docked'"
-                  [class]="settings()?.desktopDisplay === 'docked' ? theme.segmentActive : theme.segment"
-                  (click)="setDisplay('docked')">
+                </ngx-decaf-button>
+                <ngx-decaf-button type="button" [unstyled]="true" data-testid="panel-display-docked"
+                  [ariaPressed]="settings()?.desktopDisplay === 'docked'"
+                  [className]="settings()?.desktopDisplay === 'docked' ? theme.segmentActive : theme.segment"
+                  (clickEvent)="setDisplay('docked')">
                   {{ "voice.panel.modeDocked" | translate }}
-                </button>
+                </ngx-decaf-button>
               </div>
             </div>
             <div [class]="theme.control">
