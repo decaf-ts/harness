@@ -16,7 +16,6 @@ export interface IHarnessHooksSettingsTheme {
   readonly root: string;
   readonly section: string;
   readonly scope: string;
-  readonly actions: string;
   readonly button: string;
   readonly buttonPrimary: string;
   readonly buttonDanger: string;
@@ -67,7 +66,6 @@ export const harnessHooksSettingsTheme = {
   root: "dcf-harness-hooks-settings flex min-w-0 flex-col gap-6 text-gray-900 dark:text-white",
   section: "flex flex-col gap-3 px-6 py-4",
   scope: "w-full sm:w-52",
-  actions: "flex flex-wrap items-center gap-2",
   button: `${button} ${neutral}`,
   buttonPrimary: `${button} border-primary-500 bg-primary-500 text-white hover:bg-primary-600 dark:border-primary-400`,
   buttonDanger: `${button} border-error-600 bg-error-600 text-white hover:bg-error-700 dark:border-error-500`,

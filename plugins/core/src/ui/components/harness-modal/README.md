@@ -40,7 +40,7 @@ caller owns the content and the `open` state. Exported from `@decaf-ts/harness-c
 | `closeLabel`, `expandLabel`, `collapseLabel` | input | Replace the translated button labels, as given. |
 | `closeOnEscape` | input, `true` | Whether Escape closes the modal. `false` keeps it open on Escape (close button and mask click still close). |
 | `closeEvent` | output | Once per user exit (close button, Escape, mask click). Not emitted when the caller sets `open` to `false` or destroys the modal. |
-| `[dcfModalTitleIcon]`, `[dcfModalActions]`, `[dcfModalFooter]` | slot | Plain attributes, nothing to import. |
+| `[dcfModalTitleIcon]`, `[dcfModalActions]`, `[dcfModalFooter]` | slot | Plain attributes, nothing to import. A `div` in `[dcfModalFooter]` with no class is transparent (`contents`): its buttons are the footer row's items, aligned to the end. |
 | `[data-modal-autofocus]` | attribute | Marks the element focused on open; on a kit host its inner control is focused. |
 | `uid`, `locale`, `refreshing`, `enableDarkMode` | `IDecafComponent` | Standard surface; the host toggles the dark palette class from `NgxMediaService`. |
 
@@ -114,7 +114,8 @@ janela, diálogo, modal, caixa de diálogo, dialog, large popup, modal with a fo
 <ngx-decaf-harness-modal [(open)]="open" [title]="'settings.title' | translate" size="large" (closeEvent)="onClosed()">
   <ngx-decaf-harness-modal-section>...</ngx-decaf-harness-modal-section>
   <div dcfModalFooter>
-    <ngx-decaf-button (clickEvent)="save()">Save</ngx-decaf-button>
+    <ngx-decaf-button fill="outline" (clickEvent)="close()">Cancel</ngx-decaf-button>
+    <ngx-decaf-button color="primary" (clickEvent)="save()">Save</ngx-decaf-button>
   </div>
 </ngx-decaf-harness-modal>
 ```
@@ -127,6 +128,9 @@ janela, diálogo, modal, caixa de diálogo, dialog, large popup, modal with a fo
   outer one closes.
 - An open `ngx-decaf-select` closes the modal on Escape unless the caller handles the key.
 - A resize drag sets both width and height, and a drag ends if the handle leaves the DOM.
+- A class on the `<div dcfModalFooter>` footer turns it into an ordinary box that must arrange its
+  own buttons. Leave it with no class: the modal aligns the buttons to the end. Cancel goes first,
+  the action last; a destructive action is `color="danger"` and last too.
 
 ## Accessibility
 

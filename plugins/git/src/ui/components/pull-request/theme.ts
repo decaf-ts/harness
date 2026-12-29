@@ -18,7 +18,6 @@ export interface IHarnessGitPullRequestTheme {
   readonly hint: string;
   readonly error: string;
   readonly notice: string;
-  readonly actionsRow: string;
   readonly blocked: string;
   readonly command: string;
   readonly commandText: string;
@@ -45,7 +44,6 @@ export const harnessGitPullRequestTheme = {
   error: "m-0 text-sm text-[var(--dcf-harness-color-text-danger)]",
   notice:
     "m-0 rounded-md bg-[var(--dcf-harness-interactive-hover)] px-2 py-1.5 text-sm text-[var(--dcf-harness-fg)]",
-  actionsRow: "flex flex-wrap items-center justify-end gap-2",
   blocked: "flex flex-col gap-2",
   command: "flex flex-wrap items-center gap-2",
   commandText:

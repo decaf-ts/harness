@@ -62,4 +62,5 @@ When something can be lost:
 ## Large panel
 
 `<ngx-decaf-harness-modal [(open)]="open" [title]="..." size="large">` with the content projected.
-It is not for a yes or no question.
+It is not for a yes or no question. Its buttons go in `<div dcfModalFooter>` with no class, Cancel first:
+the modal aligns them to the end.

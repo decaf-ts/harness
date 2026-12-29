@@ -15,7 +15,6 @@
  * @property {string} id - its name.
  * @property {string} success - a text of what worked.
  * @property {string} error - a text of what failed.
- * @property {string} footer - the buttons of the window.
  * @property {string} summary - the line that opens the advanced fields.
  */
 export interface IHarnessProvidersModelsTheme {
@@ -28,7 +27,6 @@ export interface IHarnessProvidersModelsTheme {
   readonly id: string;
   readonly success: string;
   readonly error: string;
-  readonly footer: string;
   readonly summary: string;
 }
 
@@ -43,7 +41,6 @@ export const harnessProvidersModelsTheme = {
   id: "min-w-0 flex-1 truncate font-mono text-[length:calc(var(--dcf-font-size)*13/14)]",
   success: "m-0 pb-1 text-xs text-[var(--dcf-harness-color-text-success)]",
   error: "m-0 pb-1 text-xs break-words text-[var(--dcf-harness-color-text-danger)]",
-  footer: "flex w-full flex-wrap items-center justify-end gap-2",
   summary: "cursor-pointer py-2 text-sm text-[var(--dcf-harness-fg)]",
 } as const satisfies IHarnessProvidersModelsTheme;
 

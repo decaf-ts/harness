@@ -21,7 +21,6 @@ export interface IHarnessGitBranchTheme {
   readonly field: string;
   readonly label: string;
   readonly error: string;
-  readonly actionsRow: string;
   readonly graphBody: string;
   readonly graphEmpty: string;
   readonly graphFooter: string;
@@ -39,7 +38,6 @@ export interface IHarnessGitBranchTheme {
   readonly popover: string;
   readonly managerLosses: string;
   readonly warning: string;
-  readonly footer: string;
   readonly empty: string;
   readonly divider: string;
   readonly list: string;
@@ -70,7 +68,6 @@ export const harnessGitBranchTheme = {
   field: 'flex flex-col gap-1.5',
   label: 'text-xs font-medium text-[var(--dcf-harness-fg)]',
   error: 'm-0 text-sm text-[var(--dcf-harness-color-text-danger)]',
-  actionsRow: 'flex items-center justify-end gap-2',
   graphBody: 'flex min-h-0 flex-col overflow-y-auto',
   graphEmpty: 'p-4 text-center text-sm text-[var(--dcf-harness-fg-muted)]',
   graphFooter: 'flex w-full items-center justify-center',
@@ -90,7 +87,6 @@ export const harnessGitBranchTheme = {
     'absolute bottom-full left-0 z-40 mb-1 flex w-80 max-w-[90vw] flex-col gap-1 rounded-[10px] border border-[var(--dcf-harness-color-border-overlay)] bg-[var(--dcf-harness-color-bg-elevated)] p-1.5 text-[length:calc(var(--dcf-font-size)*13/14)] text-[var(--dcf-harness-fg)] [box-shadow:var(--dcf-harness-shadow-popover)]',
   managerLosses: 'm-0 list-disc pl-4',
   warning: 'm-0 text-sm text-[var(--dcf-harness-fg-muted)]',
-  footer: 'flex w-full items-center justify-end gap-2',
   empty:
     'p-2 text-center text-xs text-[var(--dcf-harness-fg-muted)]',
   divider:

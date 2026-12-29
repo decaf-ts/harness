@@ -45,7 +45,8 @@ export type HarnessModalSize =
  * @property {string} controls - Header controls row.
  * @property {string} iconButton - Square box of the built-in icon-only buttons.
  * @property {string} body - Scrolling body region; the negative margins leave room for focus rings.
- * @property {string} footer - Footer row, aligned to the start.
+ * @property {string} footer - Footer row, aligned to the end. A `div` projected with no class of its own
+ * disappears (`contents`), so its buttons are the items of this row; one with a class arranges itself.
  * @property {string} resizeHandle - Pointer and keyboard target of the resize in the bottom end
  * corner; its inset focus ring follows the dialog corner, which would clip an outer one.
  * @interface IHarnessModalTheme
@@ -116,7 +117,8 @@ export const harnessModalTheme = {
   controls: 'flex shrink-0 items-center gap-1',
   iconButton: 'aspect-square px-0!',
   body: '-mx-5 -my-1 min-h-0 flex-1 overflow-auto px-5 py-1',
-  footer: 'flex shrink-0 flex-wrap items-center justify-start gap-2',
+  footer:
+    'flex shrink-0 flex-wrap items-center justify-end gap-2 [&>div[dcfmodalfooter]:not([class])]:contents',
   resizeHandle:
     'absolute right-0 bottom-0 flex size-6 cursor-nwse-resize touch-none items-center justify-center rounded-tl-md rounded-br-xl text-[var(--dcf-harness-fg-muted)] select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--dcf-harness-fg)] [&>*]:rotate-90',
 } as const satisfies IHarnessModalTheme;
