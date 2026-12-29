@@ -55,8 +55,13 @@ component drops its own card, radius, background and animation through the `them
 takes. Each box overlaps the one below it (or the composer card when the new-conversation strip is
 hidden) by its negative bottom margin, which its empty bottom padding absorbs, so stacked boxes have
 no gap and only the lowest touches the composer card; the card stays in front with its own corners.
-Boxes scroll inside vertically only, never horizontally, keep their action buttons at the right and
-let the text wrap whole. The `@` or `/` box does not re-animate while the person types to filter it.
+Card boxes (`theme.dockBox`: question, approval, PIN or credential form, goal bar) give 16 px at the
+sides and 12 px at the top to clear the 20 px corners; list boxes (`theme.dockBoxList`: `@` picker,
+`/` commands, command popup) give a smaller comfortable 12 px at the sides and 8 px at the top; both
+keep 12 px of empty bottom padding above the composer line (`pb` is the 20 px radius plus 12 px).
+The new-conversation strip keeps its present height and look. Boxes scroll inside vertically only,
+never horizontally, keep their action buttons at the right and let the text wrap whole. The `@` or
+`/` box does not re-animate while the person types to filter it.
 
 ## Goal strip
 

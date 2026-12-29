@@ -224,7 +224,7 @@
     <div [class]="theme.composerStack">
       <div [class]="theme.dockStack" data-testid="workspace-composer-dock">
         @if (atFile.atFileEnabled() && atFile.atQuery() !== null) {
-          <div [class]="theme.dockBox" [animate.enter]="theme.dockEnter" [animate.leave]="theme.dockLeave">
+          <div [class]="theme.dockBoxList" [animate.enter]="theme.dockEnter" [animate.leave]="theme.dockLeave">
             <ngx-decaf-harness-chat-at-file-picker
               [theme]="atFilePickerTheme"
               [candidates]="atFile.atCandidates()"
@@ -239,7 +239,7 @@
           </div>
         }
         @if (slash.commandMenuOpen()) {
-          <div [class]="theme.dockBox" [animate.enter]="theme.dockEnter" [animate.leave]="theme.dockLeave">
+          <div [class]="theme.dockBoxList" [animate.enter]="theme.dockEnter" [animate.leave]="theme.dockLeave">
             <ngx-decaf-harness-chat-slash-commands
               [theme]="slashCommandsTheme"
               [commands]="slash.menuCommands()"
@@ -251,7 +251,7 @@
           </div>
         }
         @if (slash.commandPopup(); as popup) {
-          <div [class]="theme.dockBox" [animate.enter]="theme.dockEnter" [animate.leave]="theme.dockLeave">
+          <div [class]="theme.dockBoxList" [animate.enter]="theme.dockEnter" [animate.leave]="theme.dockLeave">
             <ngx-decaf-harness-chat-command-popup-select
               [theme]="commandPopupTheme"
               [options]="slash.popupOptions()"

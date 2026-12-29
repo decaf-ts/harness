@@ -398,7 +398,13 @@ While a turn runs the composer stays editable: Enter and Send do what the "Send 
   the PIN or credential form and the goal bar) goes through the one dock box of the chat (`dockBox`
   and its enter/leave in `plugins/chat/src/ui/components/chat/theme.ts`): the same surface, width,
   side inset, rounded top corners, straight bottom and composer-radius overlap as the new-conversation
-  strip, with no card of its own inside and no gap. Two at once stack, each overlapping the one below
+  strip, with no card of its own inside and no gap. Card-like boxes (question, approval with its
+  escalation warning, PIN or credential form and goal bar) take 16 px side padding and 12 px top
+  padding to clear the 20 px corners; list boxes (the `@` picker, `/` menu and command popup) take
+  a smaller comfortable padding of 12 px at the sides and 8 px at the top. Both keep 12 px of empty
+  bottom padding visible above the composer line once the 20 px radius is tucked behind the card
+  (32 px bottom padding); the new-conversation strip keeps its present 12 px/4 px padding and 4 px
+  above the line. Two at once stack, each overlapping the one below
   by the composer radius, so only the lowest touches the composer card and the card stays in front
   with its own corners; the overlap covers empty bottom padding only. A box rises from behind the
   composer with a 200 ms ease-out move and fade (`dcf-dock-rise`), leaves with a 100 ms fade when it

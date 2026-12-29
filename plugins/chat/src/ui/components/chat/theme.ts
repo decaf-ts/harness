@@ -40,6 +40,7 @@ export interface IHarnessWorkspaceChatTheme {
   readonly queuedBubble: string;
   readonly dockStack: string;
   readonly dockBox: string;
+  readonly dockBoxList: string;
   readonly dockEnter: string;
   readonly dockLeave: string;
   readonly dockScroll: string;
@@ -89,11 +90,29 @@ export interface IHarnessWorkspaceChatTheme {
 
 /**
  * Surface of the dock above the composer, shared by the workspace-row strip and every box that
- * opens above the composer: rounded top corners of the composer, straight bottom, the same side
- * inset, and enough bottom padding for the composer radius it tucks behind.
+ * opens above the composer: rounded top corners of the composer, straight bottom, the surface of
+ * the existing tokens, with no border and no shadow.
  */
 const composerDockSurface =
-  'relative min-w-0 rounded-[var(--dcf-harness-radius-chat-composer)_var(--dcf-harness-radius-chat-composer)_0_0] bg-[var(--dcf-harness-bg-2)] px-3 pt-[var(--dcf-harness-alias-space-1)] pb-[calc(var(--dcf-harness-radius-chat-composer)+var(--dcf-harness-alias-space-1))] dark:bg-[color-mix(in_oklch,var(--dcf-harness-bg-2)_35%,var(--dcf-harness-bg)_65%)]';
+  'relative min-w-0 rounded-[var(--dcf-harness-radius-chat-composer)_var(--dcf-harness-radius-chat-composer)_0_0] bg-[var(--dcf-harness-bg-2)] dark:bg-[color-mix(in_oklch,var(--dcf-harness-bg-2)_35%,var(--dcf-harness-bg)_65%)]';
+
+/** Padding of the new-conversation strip: its present height and look, overlapped by the composer radius. */
+const composerStripPadding =
+  'px-3 pt-[var(--dcf-harness-alias-space-1)] pb-[calc(var(--dcf-harness-radius-chat-composer)+var(--dcf-harness-alias-space-1))]';
+
+/**
+ * Padding of a card-like dock box: 16px at the sides and 12px at the top clear the 20px corners, and
+ * 12px stay visible above the composer line once the radius is tucked behind it.
+ */
+const composerBoxPadding =
+  'px-4 pt-3 pb-[calc(var(--dcf-harness-radius-chat-composer)+12px)]';
+
+/**
+ * Padding of a list dock box (the `@` picker, `/` commands and command popup): comfortable but
+ * smaller than a card, with the same 12px visible above the composer line once the radius is tucked.
+ */
+const composerListPadding =
+  'px-3 pt-2 pb-[calc(var(--dcf-harness-radius-chat-composer)+12px)]';
 
 export const harnessWorkspaceChatTheme = {
   // gap-2 and the composer's pt-2 leave 16px between the conversation and the box.
@@ -122,7 +141,8 @@ export const harnessWorkspaceChatTheme = {
   // Boxes above the composer, stacked: each one rises from behind the composer and overlaps the one
   // below it (or the composer card) by the composer radius, which its empty bottom padding absorbs.
   dockStack: 'flex min-w-0 w-full flex-col',
-  dockBox: `${composerDockSurface} -mb-[var(--dcf-harness-radius-chat-composer)]`,
+  dockBox: `${composerDockSurface} ${composerBoxPadding} -mb-[var(--dcf-harness-radius-chat-composer)]`,
+  dockBoxList: `${composerDockSurface} ${composerListPadding} -mb-[var(--dcf-harness-radius-chat-composer)]`,
   dockEnter: 'animate-[dcf-dock-rise_200ms_ease-out_both] motion-reduce:animate-none',
   dockLeave: 'animate-[dcf-fade-out_100ms_ease-out_both] motion-reduce:animate-none',
   dockScroll: 'max-h-[60dvh] min-w-0 overflow-x-hidden overflow-y-auto',
@@ -174,7 +194,7 @@ export const harnessWorkspaceChatTheme = {
   composer: '@container flex w-full shrink-0 flex-col items-center gap-2 px-4 pb-1 pt-2',
   composerSettled: 'animate-[dcf-chat-composer-settle_180ms_ease-out_both] motion-reduce:animate-none',
   composerStack: 'relative mx-auto w-full min-w-0 max-w-[var(--dcf-chat-width,768px)]',
-  composerStrip: composerDockSurface,
+  composerStrip: `${composerDockSurface} ${composerStripPadding}`,
   composerCardWrap: 'relative z-10',
   composerCardOverlap: '-mt-[var(--dcf-harness-radius-chat-composer)]',
   composerCard: 'mx-auto w-full min-w-0 max-w-[var(--dcf-chat-width,768px)]',
