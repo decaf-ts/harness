@@ -26,5 +26,11 @@ Contracts:
 - Discard, revert and cherry-pick ask with `presentModalConfirm`.
 - A repository is sent only when the user picked one of `status.repositories`; `status.root` only
   resolves paths.
+- The repository selector is the library `ngx-decaf-select`. Above six repositories its panel starts with a
+  search field, focused on open, that filters without regard to case, says when nothing matches, takes arrows,
+  Enter and Escape and gives the focus back. Its `theme` input (`harnessGitRepositorySelectTheme`) caps the
+  panel at 20rem (320 px) or the space left on screen, scrolls only the rows under the fixed field and cuts a
+  long name with an ellipsis. Choosing a repository reloads the checkout; the row is drawn again and the focus
+  returns to the selector when the choice lost it.
 
 Spec: `changes.component.spec.ts`.

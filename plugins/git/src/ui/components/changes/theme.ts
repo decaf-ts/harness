@@ -96,6 +96,22 @@ export const harnessGitTabTheme = {
   panel: "min-w-0 text-[var(--dcf-harness-fg)]",
 } satisfies NonNullable<ReturnType<DcfTabComponent["theme"]>>;
 
+/**
+ * Overrides of the library select for the repository selector of the Changes tab. Its dropdown
+ * caps at 20rem (320 px) or what the window leaves, so it fits the narrow side panel instead of
+ * growing to the viewport; only the rows scroll under the fixed filter field, and a long
+ * repository name is cut with an ellipsis.
+ * ponytail: the slots repeat the library select strings because mergeTheme replaces a slot whole;
+ * drop the copies when the override is no longer needed.
+ */
+export const harnessGitRepositorySelectTheme = {
+  dropdown:
+    "absolute left-0 z-40 w-max min-w-full max-w-[min(20rem,calc(100vw-1rem))] bg-white rounded-lg shadow-lg border border-gray-200 top-full dark:bg-gray-900 dark:border-gray-700 forced-colors:border-[CanvasText]",
+  list: "flex max-h-[min(20rem,calc(100dvh-8rem))] flex-col overflow-y-auto py-1",
+  option:
+    "min-h-(--dcf-control-height) w-full cursor-pointer px-3 py-2 text-sm hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors flex items-center justify-between [&>span]:min-w-0 [&>span]:truncate",
+} as const;
+
 /** Small button in the header of a band: the preset with less side padding and the header text size. */
 export const harnessGitHeaderButtonTheme = {
   size: {

@@ -4,6 +4,7 @@
  */
 import { NgStyle, NgTemplateOutlet } from "@angular/common";
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -51,7 +52,12 @@ import { GIT_TRANSPORT, type GitSessionEvent, type GitTarget, type IGitTransport
 import { DcfHarnessGitCommitRowsComponent } from "../commit-rows/commit-rows.component";
 import { DcfHarnessGitDiffComponent } from "../diff/diff.component";
 import { DcfHarnessGitSessionComponent } from "../session/session.component";
-import { harnessGitChangesTheme, harnessGitHeaderButtonTheme, harnessGitTabTheme } from "./theme";
+import {
+  harnessGitChangesTheme,
+  harnessGitHeaderButtonTheme,
+  harnessGitRepositorySelectTheme,
+  harnessGitTabTheme,
+} from "./theme";
 import type { IHarnessGitChangesTheme } from "./theme";
 
 const STATUS_MS = 2000;
@@ -157,6 +163,7 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
   readonly theme: IHarnessGitChangesTheme = harnessGitChangesTheme;
   protected readonly tabTheme = harnessGitTabTheme;
   protected readonly headerButton = harnessGitHeaderButtonTheme;
+  protected readonly repositorySelectTheme = harnessGitRepositorySelectTheme;
   protected readonly tabs = [{ title: "harness.git.changes" }, { title: "harness.git.history" }];
 
   readonly workspaceId = input<string | undefined>(undefined);
@@ -395,14 +402,26 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
     void this.load();
   }
 
-  protected chooseRepo(event: unknown): void {
+  protected async chooseRepo(event: unknown): Promise<void> {
     const repo = valueOf(event);
     if (!repo || repo === (this.repo() ?? this.status()?.repositories[0])) return;
     this.chosenByUser = false;
     this.clearCheckout();
     this.worktree.set(undefined);
     this.repo.set(repo);
-    void this.refresh();
+    await this.refresh();
+    // The row is drawn again while the checkout loads: the selector gives the focus back once
+    // the new one is on screen, and only when the choice lost it.
+    afterNextRender(
+      () => {
+        const root = this.element.nativeElement;
+        const doc = root.ownerDocument;
+        const active = doc.activeElement as HTMLElement | null;
+        if (active && active !== doc.body && active !== doc.documentElement && active.isConnected) return;
+        root.querySelector<HTMLElement>('[data-testid="git-repository"] [role="combobox"]')?.focus();
+      },
+      { injector: this.injector }
+    );
   }
 
   protected async chooseBranch(event: unknown): Promise<void> {

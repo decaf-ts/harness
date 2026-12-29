@@ -32,7 +32,7 @@
       }
       <div [class]="theme.row">
         @if (repoOptions().length > 1) {
-          <ngx-decaf-select [class]="theme.grow" name="git-repository" [placeholder]="'harness.git.repository'" [options]="repoOptions()" [value]="repo() ?? repoOptions()[0].value" [translatable]="false" [disabled]="busy()" [required]="true" [clearInput]="false" data-testid="git-repository" (changeEvent)="chooseRepo($event)" />
+          <ngx-decaf-select [class]="theme.grow" name="git-repository" [theme]="repositorySelectTheme" [placeholder]="'harness.git.repository'" [options]="repoOptions()" [value]="repo() ?? repoOptions()[0].value" [translatable]="false" [disabled]="busy()" [required]="true" [clearInput]="false" data-testid="git-repository" (changeEvent)="chooseRepo($event)" />
         }
         <ngx-decaf-select [class]="theme.grow" name="git-branch" [placeholder]="'harness.git.branch'" [options]="branchOptions()" [value]="status()?.branch ?? ''" [translatable]="false" [controlled]="true" [disabled]="busy() || !repository()" [required]="true" [clearInput]="false" data-testid="git-branch" (changeEvent)="chooseBranch($event)" />
       </div>

@@ -67,7 +67,126 @@ describe("DcfHarnessGitChangesComponent", () => {
     }).compileComponents();
   });
 
-  afterEach(() => fixture.destroy());
+  afterEach(() => {
+    fixture.destroy();
+    document.body.replaceChildren();
+  });
+
+  const REPOSITORIES = [
+    "/w/with-ai",
+    "/w/web-page",
+    "/w/weaver",
+    "/w/utils",
+    "/w/for-typeorm",
+    "/w/for-react-native",
+    "/w/alpha",
+    "/w/an-extraordinarily-long-repository-name-that-is-cut",
+  ];
+  const openRepositories = async (): Promise<{
+    select: HTMLElement;
+    trigger: HTMLElement;
+    field: HTMLInputElement;
+    listbox: HTMLElement;
+    rows: () => HTMLElement[];
+  }> => {
+    transport = fakeTransport({ ...FAKE_STATUS, repositories: REPOSITORIES });
+    await mount();
+    document.body.appendChild(root());
+    const select = one("git-repository");
+    const trigger = select.querySelector<HTMLElement>('[role="combobox"]')!;
+    trigger.click();
+    await until(() => expect(select.querySelector('[role="listbox"]')).toBeTruthy());
+    const field = select.querySelector<HTMLInputElement>("input")!;
+    const listbox = select.querySelector<HTMLElement>('[role="listbox"]')!;
+    return {
+      select,
+      trigger,
+      field,
+      listbox,
+      rows: () => Array.from(listbox.querySelectorAll<HTMLElement>('[role="option"]')),
+    };
+  };
+  const settle = async (): Promise<void> => {
+    for (let turn = 0; turn < 8; turn += 1) {
+      fixture.detectChanges();
+      await new Promise((resolve) => setTimeout(resolve));
+    }
+    fixture.detectChanges();
+  };
+
+  it("the repository selector filters above six repositories in a bounded panel", async () => {
+    const { select, trigger, field, listbox, rows } = await openRepositories();
+    await until(() => expect(document.activeElement).toBe(field));
+    expect(field.getAttribute("aria-label")).toBe("component.select.search");
+    expect(trigger.querySelector("span")!.className).toContain("truncate");
+    expect(listbox.contains(field)).toBe(false);
+    expect(field.compareDocumentPosition(listbox) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const dropdown = listbox.parentElement!;
+    expect(dropdown.className).toContain("max-w-[min(20rem,calc(100vw-1rem))]");
+    expect(listbox.className).toContain("max-h-[min(20rem,calc(100dvh-8rem))]");
+    expect(listbox.className).toContain("overflow-y-auto");
+    const options = rows();
+    expect(options).toHaveLength(REPOSITORIES.length);
+    expect(options[0].className).toContain("[&>span]:truncate");
+    expect(options[0].getAttribute("aria-selected")).toBe("true");
+    expect(options[0].querySelector("ngx-decaf-icon")).toBeTruthy();
+    expect(options[1].getAttribute("aria-selected")).toBe("false");
+    expect(options[1].querySelector("ngx-decaf-icon")).toBeNull();
+    expect(select.querySelector('[role="listbox"] [role="option"]')).toBeTruthy();
+  });
+
+  it("filters the repositories without regard to case, says when none matches, and picks by pointer", async () => {
+    const { select, field, rows } = await openRepositories();
+    const type = async (text: string): Promise<void> => {
+      field.value = text;
+      field.dispatchEvent(new Event("input"));
+      await settle();
+    };
+    await type("WEAV");
+    expect(rows().map((row) => row.textContent?.trim())).toEqual(["weaver"]);
+    await type("FOR");
+    expect(rows().map((row) => row.textContent?.trim())).toEqual(["for-typeorm", "for-react-native"]);
+    await type("does-not-exist");
+    expect(rows()).toEqual([]);
+    expect(select.querySelector('[role="status"]')?.textContent).toContain("component.select.no_results");
+    await type("weaver");
+    rows()[0].click();
+    await settle();
+    const chosen = one("git-repository");
+    await until(() => expect(one("git-repository").querySelector('[role="listbox"]')).toBeNull());
+    expect(chosen.querySelector('[role="combobox"]')?.textContent).toContain("weaver");
+    expect(document.activeElement).toBe(chosen.querySelector('[role="combobox"]'));
+    await until(() => expect(transport.status).toHaveBeenLastCalledWith("w1", { repo: "/w/weaver", worktree: "/w" }));
+  });
+
+  it("moves through the repositories, picks with the keyboard, and Escape gives the focus back", async () => {
+    const { field } = await openRepositories();
+    expect(field.getAttribute("aria-activedescendant")).toMatch(/-option-0$/);
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    fixture.detectChanges();
+    expect(field.getAttribute("aria-activedescendant")).toMatch(/-option-1$/);
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    await settle();
+    const chosen = one("git-repository");
+    await until(() => expect(one("git-repository").querySelector('[role="listbox"]')).toBeNull());
+    expect(chosen.querySelector('[role="combobox"]')?.textContent).toContain("web-page");
+    expect(document.activeElement).toBe(chosen.querySelector('[role="combobox"]'));
+    await until(() => expect(transport.status).toHaveBeenLastCalledWith("w1", { repo: "/w/web-page", worktree: "/w" }));
+    chosen.querySelector<HTMLElement>('[role="combobox"]')!.click();
+    await settle();
+    await until(() => expect(one("git-repository").querySelector('[role="listbox"]')).toBeTruthy());
+    const again = one("git-repository").querySelector<HTMLInputElement>("input")!;
+    await until(() => expect(document.activeElement).toBe(again));
+    again.value = "for";
+    again.dispatchEvent(new Event("input"));
+    await settle();
+    expect(one("git-repository").querySelectorAll('[role="option"]')).toHaveLength(2);
+    again.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await settle();
+    await until(() => expect(one("git-repository").querySelector('[role="listbox"]')).toBeNull());
+    expect(document.activeElement).toBe(one("git-repository").querySelector('[role="combobox"]'));
+    expect(transport.status).not.toHaveBeenCalledWith("w1", { repo: "/w/for-typeorm", worktree: "/w" });
+  });
 
   it("C27 the git lens draws status in bands and folders", async () => {
     await mount();
