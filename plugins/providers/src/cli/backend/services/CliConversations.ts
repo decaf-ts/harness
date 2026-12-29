@@ -146,7 +146,7 @@ export class CliConversations {
           `${label} cannot leave project instructions out of this turn`
         );
       }
-      const { prompt, history, system, lastAnswer, summary } = splitMessages(
+      const { prompt, images, history, system, lastAnswer, summary } = splitMessages(
         request.messages,
         request.system
       );
@@ -159,6 +159,7 @@ export class CliConversations {
         cwd,
         prompt,
         signal,
+        ...(images?.length ? { images } : {}),
         ...(history ? { history } : {}),
         ...(request.model ? { model: request.model } : {}),
         ...(effort && effort !== "off" ? { effort } : {}),

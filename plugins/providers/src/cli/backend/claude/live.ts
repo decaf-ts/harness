@@ -19,6 +19,7 @@ import type {
   CliChunk,
   CliConfig,
   CliConversation,
+  CliImage,
   CliQuestion,
   CliRequest,
 } from "../CliDriver";
@@ -199,12 +200,29 @@ class Input implements AsyncIterable<SDKUserMessage> {
   private over = false;
   private wake: () => void = () => undefined;
 
-  push(content: string): void {
-    this.waiting.push({
-      type: "user",
-      message: { role: "user", content },
-      parent_tool_use_id: null,
-    });
+  push(content: string, images: CliImage[] = []): void {
+    const message: SDKUserMessage =
+      images.length === 0
+        ? {
+            type: "user",
+            message: { role: "user", content },
+            parent_tool_use_id: null,
+          }
+        : {
+            type: "user",
+            message: {
+              role: "user",
+              content: [
+                ...(content ? [{ type: "text" as const, text: content }] : []),
+                ...images.map(({ mediaType, data }) => ({
+                  type: "image" as const,
+                  source: { type: "base64" as const, media_type: mediaType, data },
+                })),
+              ],
+            },
+            parent_tool_use_id: null,
+          };
+    this.waiting.push(message);
     this.wake();
   }
 
@@ -246,7 +264,8 @@ async function leave(config: CliConfig, child: ChildProcess, reason: string): Pr
  * level, the permission mode and the session to resume are fixed from then on. The `gate`, the
  * `forbids`, the `askUser` and the signal are the ones of the message being answered; a tool asked
  * after it ended is decided as for it. `AskUserQuestion` reaches the person through `askUser` in
- * every approval mode and its wait does not count against the time limit. When the mode of the chat
+ * every approval mode and its wait does not count against the time limit. The newest message's
+ * images travel as base64 image blocks after its text. When the mode of the chat
  * gets narrower while a message is answered, the program is put in the narrower one and the process
  * ends after the answer. A stop or the time limit of a message ends the process.
  * @class ClaudeProcess
@@ -312,7 +331,7 @@ export class ClaudeProcess implements CliConversation {
     request: CliRequest,
     last: boolean
   ): AsyncGenerator<CliChunk, ClaudeFailure | undefined> {
-    const { config, signal, conversation, prompt, history, resume } = request;
+    const { config, signal, conversation, prompt, history, resume, images } = request;
     const answering: Answering = {
       request,
       shown: false,
@@ -365,7 +384,10 @@ export class ClaudeProcess implements CliConversation {
       const first = !this.asked;
       if (answering.stopped === undefined && first) await this.start(answering);
       if (answering.stopped === undefined && this.messages) {
-        this.input.push(first && history && !resume ? `${history}\n\n${prompt}` : prompt);
+        this.input.push(
+          first && history && !resume ? `${history}\n\n${prompt}` : prompt,
+          images
+        );
         if (last) this.input.end();
         // Not a `for await`: leaving one would close the stream, which the next message reads.
         for (;;) {

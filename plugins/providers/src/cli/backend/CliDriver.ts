@@ -61,6 +61,12 @@ export type CliAskUser = (
   signal?: AbortSignal
 ) => Promise<CliAnswers | undefined>;
 
+/** One image of a message, base64 encoded, as the program takes it. */
+export interface CliImage {
+  mediaType: string;
+  data: string;
+}
+
 /** One tool the CLI wants to run. */
 export interface CliToolCall {
   id: string;
@@ -112,6 +118,8 @@ export interface CliRequest {
   currentPermission?: () => Promise<CliPermission>;
   /** Decides each tool; a driver without it allows none. */
   gate?: (call: CliToolCall) => Promise<CliVerdict>;
+  /** Images of the new message of the user, base64 encoded, in message order. */
+  images?: CliImage[];
   /** Asks the person the questions of the CLI; absent when nobody can answer. */
   askUser?: CliAskUser;
   /**
@@ -180,6 +188,8 @@ export interface CliDriver {
    * is `false`. A driver that does not declare `true` has the turn refused instead of loading them.
    */
   readonly honorsProjectInstructions?: boolean;
+  /** Whether its models read images; `false` when absent. */
+  readonly vision?: boolean;
   /** One message answered by a process of its own. */
   turn(request: CliRequest): AsyncIterable<CliChunk>;
   /**

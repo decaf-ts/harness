@@ -396,4 +396,68 @@ describe("Claude Code questions, images and task progress", () => {
     expect(verdicts[0]).toEqual({ behavior: "deny", message: NOT_ANSWERED });
     expect(said(parts)).toEqual(["one"]);
   });
+
+  it("[C8] sends the images of the newest message as base64 blocks", async () => {
+    await open();
+    scripts = [answers()];
+    const content = [
+      { type: "text", text: "look at these" },
+      { type: "image_url", image_url: { url: "data:image/png;base64,AAAA" } },
+      { type: "image_url", image_url: { url: "data:image/jpeg;base64,BBBB" } },
+    ];
+    await send({ ...first("s-image"), messages: [user(content)] });
+    expect(started).toHaveLength(1);
+    expect(started[0].contents).toEqual([
+      [
+        { type: "text", text: "look at these" },
+        { type: "image", source: { type: "base64", media_type: "image/png", data: "AAAA" } },
+        { type: "image", source: { type: "base64", media_type: "image/jpeg", data: "BBBB" } },
+      ],
+    ]);
+  });
+
+  it("[C10] refuses an image that is not a base64 data URL", async () => {
+    await open();
+    const url = "https://example.test/cat.png";
+    const content = [
+      { type: "text", text: "look" },
+      { type: "image_url", image_url: { url } },
+    ];
+    await expect(
+      send({ ...first("s-bad-image"), messages: [user(content)] })
+    ).rejects.toMatchObject({
+      code: 502,
+      message: expect.stringContaining(url),
+    });
+    expect(started).toEqual([]);
+    expect(bench!.service.processes.size).toBe(0);
+  });
+
+  it("[C11] leaves earlier images out of the history", async () => {
+    await open();
+    scripts = [answers()];
+    const earlier = {
+      id: "u-earlier",
+      role: "user" as const,
+      content: [
+        { type: "text", text: "earlier" },
+        { type: "image_url", image_url: { url: "data:image/png;base64,U0VDUkVU" } },
+      ],
+    };
+    await send({
+      ...first("s-history"),
+      messages: [
+        earlier as never,
+        { id: "a-1", role: "assistant", content: "one" },
+        user("again"),
+      ],
+    });
+    expect(started).toHaveLength(1);
+    const content = started[0].contents[0];
+    expect(typeof content).toBe("string");
+    expect(content as string).toContain("[user]\nearlier");
+    expect(content as string).toContain("again");
+    expect(JSON.stringify(started[0].contents)).not.toContain("U0VDUkVU");
+    expect(JSON.stringify(started[0].contents)).not.toContain("data:image");
+  });
 });
