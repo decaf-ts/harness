@@ -1401,6 +1401,36 @@ export class GitTaskDeliveryService extends Service implements TaskDelivery {
   }
 
   /**
+   * @description The main checkout of the repository of a linked folder
+   * @summary The first checkout `listedWorktrees` lists, only when `path` is
+   * itself one of the others of that list; `undefined` for the main checkout, a
+   * folder inside it and a folder with no repository.
+   * @param {string} path - the folder to check.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<string | undefined>} the main checkout, or undefined.
+   * @category Git
+   */
+  async mainFolder(
+    path: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<string | undefined> {
+    await this.logCtx(args, "mainFolder", true);
+    let listed;
+    try {
+      listed = await listedWorktrees(this._gitRunner, path);
+    } catch {
+      return undefined;
+    }
+    if (listed.length < 2) return undefined;
+    const identity = pathIdentity(path);
+    const linked = listed
+      .slice(1)
+      .some((entry) => pathIdentity(entry.path) === identity);
+    if (!linked) return undefined;
+    return listed[0]?.path;
+  }
+
+  /**
    * @description Fetches a branch of the remote and merges it into the folder
    * @summary In the queue of the repository: the folder must be on `branch`;
    * the remote is the push remote of the branch, else `origin`, for `branch`,

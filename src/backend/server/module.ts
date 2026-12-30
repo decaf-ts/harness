@@ -40,7 +40,7 @@ import { LastUsedModel } from "./models/LastUsedModel";
 import { Attachment } from "../core/attachment/models";
 import { Secret, SecretPepper } from "@decaf-ts/integrations/secrets";
 import { Task, TaskDependency, TaskMessage } from "../core/task/models";
-import { WorkspaceChecks } from "../core/task/checks/models";
+import { WorkspaceCheckRun, WorkspaceChecks } from "../core/task/checks/models";
 import { Project } from "../core/project/models";
 import {
   CredentialBinding,
@@ -154,6 +154,7 @@ export const HARNESS_SERVER_MODELS = [
   TaskDependency,
   TaskMessage,
   WorkspaceChecks,
+  WorkspaceCheckRun,
   Project,
   CredentialBinding,
   IntegrationBinding,
@@ -315,6 +316,7 @@ export function resolveHarnessControllerExposure(
     TaskDependency: false,
     TaskMessage: false,
     WorkspaceChecks: false,
+    WorkspaceCheckRun: false,
     Project: false,
     AgentProfile: false,
     AgentProfileVersion: false,

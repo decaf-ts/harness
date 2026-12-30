@@ -115,6 +115,7 @@ const NO_CONVERSATION: Readonly<Record<string, string>> = {
   WorkflowRoleConfiguration: "workflow role routes, not a conversation",
   WorkflowVersion: "published workflow snapshot, not a conversation",
   WorkspaceChecks: "the checks of a workspace, not a conversation",
+  WorkspaceCheckRun: "a run of the checks of a workspace, not of a conversation",
   WorkspaceSettings: "plugin settings row, not a conversation",
 };
 

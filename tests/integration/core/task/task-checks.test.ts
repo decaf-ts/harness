@@ -186,7 +186,8 @@ describe("TaskChecksService", () => {
           minutes: 1,
         },
       ],
-      context
+      context,
+      { workspaceId }
     );
     expect(results.map((result) => result.name)).toEqual([
       "fails",
@@ -226,7 +227,8 @@ describe("TaskChecksService", () => {
           minutes: 1,
         },
       ],
-      context
+      context,
+      { workspaceId }
     );
     expect(results[0]!.result).toBe("timeout");
     const pid = Number((await readFile(pidFile, "utf8")).trim());
@@ -308,7 +310,7 @@ describe("TaskChecksService", () => {
     await writeFile(join(root, "package.json"), "{}", "utf8");
     await writeFile(join(root, "package-lock.json"), "{}", "utf8");
     const personView = await service.resolve(workspaceId, root);
-    const inPerson = await service.setup(personView, root, context);
+    const inPerson = await service.setup(personView, root, context, { workspaceId });
     expect(inPerson).toBeUndefined();
     expect(calls).toHaveLength(0);
 
@@ -316,7 +318,7 @@ describe("TaskChecksService", () => {
     await writeFile(join(taskFolder, "package.json"), "{}", "utf8");
     await writeFile(join(taskFolder, "yarn.lock"), "", "utf8");
     await writeFile(join(taskFolder, "pnpm-lock.yaml"), "", "utf8");
-    const result = await service.setup(personView, taskFolder, context);
+    const result = await service.setup(personView, taskFolder, context, { workspaceId });
     expect(result?.result).toBe("pass");
     expect(result?.name).toBe("setup");
     expect(calls[0]!.argv).toEqual([
@@ -330,7 +332,7 @@ describe("TaskChecksService", () => {
     await writeFile(join(npmFolder, "package.json"), "{}", "utf8");
     await writeFile(join(npmFolder, "package-lock.json"), "{}", "utf8");
     calls.length = 0;
-    await service.setup(personView, npmFolder, context);
+    await service.setup(personView, npmFolder, context, { workspaceId });
     expect(calls[0]!.argv).toEqual(["bash", "-lc", "npm ci"]);
     await removeDir(npmFolder);
   });
@@ -345,7 +347,8 @@ describe("TaskChecksService", () => {
     const results = await service.run(
       root,
       [{ name: "long", run: "echo long", minutes: 15 }],
-      context
+      context,
+      { workspaceId }
     );
     expect(results[0]!.result).toBe("pass");
     expect(calls[0]!.timeoutMs).toBe(15 * 60_000);
@@ -353,7 +356,8 @@ describe("TaskChecksService", () => {
     const none = await service.run(
       root,
       [{ name: "none", run: "echo none", minutes: 1 }],
-      context
+      context,
+      { workspaceId }
     );
     expect(none[0]!.result).toBe("fail");
     expect(none[0]!.tail).toContain("subprocess");
@@ -369,7 +373,8 @@ describe("TaskChecksService", () => {
     const results = await service.run(
       root,
       [{ name: "confined", run: "echo hi", minutes: 1 }],
-      context
+      context,
+      { workspaceId }
     );
     expect(results[0]!.result).toBe("fail");
     expect(results[0]!.tail.toLowerCase()).toContain("sandbox");

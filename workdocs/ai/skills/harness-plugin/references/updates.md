@@ -95,6 +95,8 @@ ctx.effect(updates.register(new FolderUpdateSource(watch, ctx.context)));
 
 Examples: `plugins/git/src/backend/updates/GitWorkspaceSource.ts` is the smallest, a state of a workspace
 (`check` resolves the workspace, `open` starts the poll shared by every page, the item is the workspace id);
+`src/backend/server/updates/WorkspaceChecksSource.ts` is one of the core server, registered in `bootstrap.ts`, whose
+item is the workspace id and whose changes are announced by the checks service;
 `plugins/files/src/backend/updates/FolderUpdateSource.ts` is one with a text item;
 `plugins/files/src/backend/updates/FilesExtraSource.ts` sends a piece on each change of an install job.
 

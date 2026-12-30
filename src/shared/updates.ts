@@ -59,6 +59,9 @@ export const AGENTIC_RUN_UPDATES = "AgenticRun";
 /** Update item of the board; the item is always `all`. A page reads its own filter again. */
 export const BOARD_UPDATES = "Board";
 
+/** Update item of the checks of a workspace; the item is the workspace id. */
+export const WORKSPACE_CHECKS_UPDATES = "WorkspaceChecks";
+
 /**
  * @description Limits of the updates entry
  * @summary `retryMinMs` doubles up to `retryMaxMs` between two connections of a page.

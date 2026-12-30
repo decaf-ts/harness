@@ -34,7 +34,8 @@ commit-message suggestions and the sandboxed preview address, plus the opt-in
 - `src/backend/services/GitTaskDeliveryService.ts` (`harness-git-task-delivery`) gives the core task flow its
   `TaskDelivery` seam through `useDelivery` (guarded by `try` in `bundle.ts`): `open` (via `GitBranchService.addWorktree`,
   registering the folder with the whole `taskId`, copying the ignored files `.worktreeinclude` names, without ever
-  following a link or naming them in a log), `present`, `head`, `summary` (at most 100 files), `available`, `start`,
+  following a link or naming them in a log), `present`, `head`, `summary` (at most 100 files), `available`,
+  `mainFolder` (the folder of the primary worktree when the path is a linked worktree git lists, else `undefined`), `start`,
   `commitAll` (conflict marks refused; work committed on another branch or with no branch brought to the task branch
   when it comes after it, diverged work refused with both names; reflog work left behind found), `snapshot` (a
   temporary `GIT_INDEX_FILE`; `/.harness/sessions/` is added to `info/exclude` before it and `open`), `changes` (the

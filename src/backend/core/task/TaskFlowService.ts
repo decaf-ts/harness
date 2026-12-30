@@ -360,7 +360,10 @@ export interface TaskFlowDependencies {
   /** The event bus, for the listeners of the wake, when wired. */
   bus?: EventBus;
   /** The checks of a workspace: setup before the work, verification after it, when wired. */
-  checks?: Pick<TaskChecksService, "resolve" | "setup" | "run" | "approveFile">;
+  checks?: Pick<
+    TaskChecksService,
+    "resolve" | "setup" | "run" | "approveFile" | "useMainFolder"
+  >;
   /** The answers that wait for a person, so a run waiting for one is not a stall, when wired. */
   interactions?: Pick<InteractionService, "answerable">;
   /** The workspaces of the conversations, to skip archived leads after a restart, when wired. */
@@ -607,6 +610,8 @@ export class TaskFlowService extends Service {
   /** Serial queue of the folder of each workspace, for tasks that run in it. */
   private readonly folderQueues = new Map<string, Promise<void>>();
   private delivery?: TaskDelivery;
+  /** Stops the main-folder finder given to the checks for the current delivery. */
+  private stopMainFolder?: () => void;
   /** The server's check of the caps (project, company and task), given by `useBudget`. */
   private budgetAsk?: (task: TaskView) => Promise<BudgetStop | undefined>;
   /** Abort controllers of the setup and checks running for each task. */
@@ -848,9 +853,26 @@ export class TaskFlowService extends Service {
    */
   useDelivery(delivery: TaskDelivery): () => void {
     this.delivery = delivery;
+    this.wireChecksMainFolder();
     return () => {
-      if (this.delivery === delivery) this.delivery = undefined;
+      if (this.delivery === delivery) {
+        this.delivery = undefined;
+        this.stopMainFolder?.();
+        this.stopMainFolder = undefined;
+      }
     };
+  }
+
+  /** Gives the checks the delivery's way to find the main copy of a repository. */
+  private wireChecksMainFolder(): void {
+    this.stopMainFolder?.();
+    this.stopMainFolder = undefined;
+    const checks = this.deps?.checks;
+    const delivery = this.delivery;
+    if (!checks || typeof checks.useMainFolder !== "function") return;
+    if (!delivery?.mainFolder) return;
+    const find = delivery.mainFolder.bind(delivery);
+    this.stopMainFolder = checks.useMainFolder((folder) => find(folder));
   }
 
   /**
@@ -1010,7 +1032,13 @@ export class TaskFlowService extends Service {
     const folder = await this.checksFolder(task, ...args);
     const checks = this.deps.checks;
     if (!checks || !folder) {
-      return { workspaceId, source: "none", setupMinutes: 30, checks: [] };
+      return {
+        workspaceId,
+        ownerWorkspaceId: workspaceId,
+        source: "none",
+        setupMinutes: 30,
+        checks: [],
+      };
     }
     return checks.resolve(
       workspaceId,
@@ -3451,6 +3479,7 @@ export class TaskFlowService extends Service {
   ): () => void {
     const { log } = this.logCtx(withHarnessContext(args), this.initialize);
     this.deps = deps;
+    this.wireChecksMainFolder();
     this.flowArgs = args;
     this.missingAsked.clear();
     this.cancelledByFlow.clear();
@@ -7054,7 +7083,13 @@ export class TaskFlowService extends Service {
   ): Promise<void> {
     let result: CheckResult | undefined;
     try {
-      result = await this.deps.checks!.setup(view, folder, context, ...args);
+      result = await this.deps.checks!.setup(
+        view,
+        folder,
+        context,
+        { workspaceId: view.workspaceId, taskId },
+        ...args
+      );
     } catch (error: unknown) {
       const reason = error instanceof Error ? error.message : String(error);
       result = {
@@ -7104,6 +7139,9 @@ export class TaskFlowService extends Service {
             name: "setup",
             result: result.result,
             seconds: result.seconds,
+            ...(typeof (result as unknown as { runId?: unknown }).runId === "string"
+              ? { run: (result as unknown as { runId: string }).runId }
+              : {}),
           },
         },
         ...args
@@ -7362,6 +7400,7 @@ export class TaskFlowService extends Service {
       this.runChecksJob(
         task.id,
         holder,
+        settled.workspaceId ?? "",
         view.checks,
         folder,
         context,
@@ -7376,6 +7415,7 @@ export class TaskFlowService extends Service {
   private async runChecksJob(
     taskId: string,
     holder: string,
+    workspaceId: string,
     list: ChecksView["checks"],
     folder: string,
     context: ToolExecutionContext,
@@ -7385,7 +7425,13 @@ export class TaskFlowService extends Service {
   ): Promise<void> {
     let results: CheckResult[];
     try {
-      results = await this.deps.checks!.run(folder, list, context, ...args);
+      results = await this.deps.checks!.run(
+        folder,
+        list,
+        context,
+        { workspaceId, taskId },
+        ...args
+      );
     } catch (error: unknown) {
       const reason = error instanceof Error ? error.message : String(error);
       results = list.map((check) => ({
@@ -7431,6 +7477,9 @@ export class TaskFlowService extends Service {
             name: result.name,
             result: result.result,
             seconds: result.seconds,
+            ...(typeof (result as unknown as { runId?: unknown }).runId === "string"
+              ? { run: (result as unknown as { runId: string }).runId }
+              : {}),
           },
         },
         ...args

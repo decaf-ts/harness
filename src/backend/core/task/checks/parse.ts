@@ -14,8 +14,8 @@ const DEFAULT_MINUTES = 10;
 const MAX_SETUP_MINUTES = 120;
 const DEFAULT_SETUP_MINUTES = 30;
 
-const STORED_FIELDS = ["setup", "setupMinutes", "checks"] as const;
-const FILE_FIELDS = ["version", ...STORED_FIELDS] as const;
+const STORED_FIELDS = ["setup", "setupMinutes", "checks", "updatedAt"] as const;
+const FILE_FIELDS = ["version", "setup", "setupMinutes", "checks"] as const;
 const CHECK_FIELDS = ["name", "run", "minutes"] as const;
 
 /**
@@ -117,8 +117,10 @@ function commandText(
  * @description Validate the checks of a workspace or its `.harness/checks.json` file
  * @summary At most 10 checks; each name matches `CHECK_NAME_PATTERN` and is
  * unique; `run` and `setup` have 1 to 2,000 characters; `minutes` is 1 to 60
- * (10 when absent) and `setupMinutes` 1 to 120 (30 when absent). An unknown
- * key, or a version other than 1 in a file, is refused; the error names the field.
+ * (10 when absent) and `setupMinutes` 1 to 120 (30 when absent). A stored body
+ * may also carry `updatedAt` (the stored row it was read at); a file may not.
+ * An unknown key, or a version other than 1 in a file, is refused; the error
+ * names the field.
  * @param {unknown} value - the parsed JSON object.
  * @param {{ file?: boolean }} [options] - `file` requires `version: 1` and refuses
  * the stored fields' version key when false.

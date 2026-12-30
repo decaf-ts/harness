@@ -2217,9 +2217,15 @@ kept in the thread of the main task. Without a file the stored checks of the wor
 a folder with a `package.json` beside a lock file installs by `pnpm install --frozen-lockfile`, `yarn install
 --frozen-lockfile` or `npm ci`, in that order; the setup never runs in the folder of the person. Each check runs
 in the folder of the task, confined as a command of its conversation; a failure or timeout sends the check name and
-its last 20 lines (each cut at 500 characters) back to the agent, three times at most. Routes: `GET`/`PUT
-/workspaces/:id/checks`, `POST /workspaces/:id/checks/approve-file`, `GET /tasks/:id/checks` and `POST
-/tasks/:id/checks/approve`.
+its last 20 lines (each cut at 500 characters) back to the agent, three times at most. Each run (of a task or of a
+person) also keeps a row with its result, duration and printed log (stdout then stderr, secrets scrubbed, the last
+65,536 characters, marked `cut` when cut); the newest 20 runs of each check name and place stay. A person runs the
+checks of a workspace by route, stops them, and reads the last result of each check, one page of the history and the
+log of one run. A linked worktree without stored checks uses the stored checks of the main copy of its repository;
+approving a changed file there gives the copy its own row and leaves the main one approved. Routes: `GET`/`PUT
+/workspaces/:id/checks`, `POST /workspaces/:id/checks/approve-file`, `POST /workspaces/:id/checks/run`, `POST
+/workspaces/:id/checks/stop`, `GET /workspaces/:id/checks/last`, `GET /workspaces/:id/checks/runs`, `GET
+/workspaces/:id/checks/runs/:runId/log`, `GET /tasks/:id/checks` and `POST /tasks/:id/checks/approve`.
 
 ## Extending the harness
 
