@@ -186,18 +186,18 @@ The rule is `workdocs/ai/specs/features/teams/SCREENS.md`; it holds here whole. 
 
 ## What this spec takes from the teams spec
 
-Its slices start after the last one of `workdocs/ai/specs/features/pull-request-follow/plan.md`, which starts after the last one of `workdocs/ai/specs/features/teams/plan.md`. They use, of teams, `TaskDelivery` (8), `TaskChecksService` with its model, routes and window of approval (9), the drawer and its evidence (11), and `ownsData` (13).
+Slice 1 starts when slices 20 of the teams spec and 1 of `pull-request-follow` are approved and in your base (`src/backend/core/task/delivery.ts` carries the pull-request methods); each later slice starts when its own start condition holds in its base. They use, of teams, `TaskDelivery` (8), `TaskChecksService` with its model, routes and window of approval (9), the drawer and its evidence (11), and `ownsData` (13).
 
 ## Slices
 
 | # | Slice | Depends on | May run with | Prompt |
 | --- | --- | --- | --- | --- |
-| 1 | every run is kept, and a person can run them | `pull-request-follow` 4 | - | `IMPLEMENTER-PROMPT-1.md` |
+| 1 | every run is kept, and a person can run them | teams 20, `pull-request-follow` 1 | - | `IMPLEMENTER-PROMPT-1.md` |
 | 2 | the suggestion and the file | 1 | - | `IMPLEMENTER-PROMPT-2.md` |
 | 3 | the page of settings | 2 | - | `IMPLEMENTER-PROMPT-3.md` |
 | 4 | the tab, and the log in the card | 3 | - | `IMPLEMENTER-PROMPT-4.md` |
 
-One slice is delivered, reviewed and merged, and then the next one starts, in this order. Each one leaves the product working: after 1 and 2 the routes are there and nothing changes on the screen; 3 and 4 show them.
+Each slice starts when its own start condition holds in its base, and otherwise in the order of this table: up to three may run at the same time when none needs another. Each one leaves the product working: after 1 and 2 the routes are there and nothing changes on the screen; 3 and 4 show them.
 
 ## Skills
 

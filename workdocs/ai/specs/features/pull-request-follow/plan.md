@@ -232,18 +232,18 @@ The rule is `workdocs/ai/specs/features/teams/SCREENS.md`; it holds here whole. 
 
 ## What this spec takes from the teams spec
 
-Its slices start after the last one of `workdocs/ai/specs/features/teams/plan.md`. They use `TaskDelivery` with `head` and the stored summary (8), the checks (9), the reviewer and `reviewed` (10), `pullRequest`, `requestChanges` and the drawer (11), the wake and `tell` (5W), `recover` and `ownsData` (13), `afterMerge` and `removeFolder` (16B), and leave the stop of a person as it is (5B).
+Slice 1 starts when slice 16B of the teams spec is approved and in your base (`close` takes its third argument), and it may run while slices 18, 18B and 20 of teams run; each later slice starts when its own start condition holds in its base. They use `TaskDelivery` with `head` and the stored summary (8), the checks (9), the reviewer and `reviewed` (10), `pullRequest`, `requestChanges` and the drawer (11), the wake and `tell` (5W), `recover` and `ownsData` (13), `afterMerge` and `removeFolder` (16B), and leave the stop of a person as it is (5B).
 
 ## Slices
 
 | # | Slice | Depends on | May run with | Prompt |
 | --- | --- | --- | --- | --- |
-| 1 | the git plugin reads and updates | teams 20 | - | `IMPLEMENTER-PROMPT-1.md` |
+| 1 | the git plugin reads and updates | teams 16B | teams 18, 18B, 20 | `IMPLEMENTER-PROMPT-1.md` |
 | 2 | the task lives until the merge | 1 | - | `IMPLEMENTER-PROMPT-2.md` |
 | 3 | what the site says goes back | 2 | - | `IMPLEMENTER-PROMPT-3.md` |
 | 4 | the routes and the board | 3 | - | `IMPLEMENTER-PROMPT-4.md` |
 
-One slice is delivered, reviewed and merged, and then the next one starts, in this order. Each one leaves the product working: after 1 nothing changes for who uses it; after 2 the task ends at the merge, and the person can approve what waits for him; after 3 the corrections go by themselves; 4 shows the pull request itself.
+Each slice starts when its own start condition holds in its base, and otherwise in the order of this table: up to three may run at the same time when none needs another. Each one leaves the product working: after 1 nothing changes for who uses it; after 2 the task ends at the merge, and the person can approve what waits for him; after 3 the corrections go by themselves; 4 shows the pull request itself.
 
 ## Skills
 

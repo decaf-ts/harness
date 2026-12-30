@@ -266,11 +266,11 @@ None - no source binds by capture: `SCREENS.md` settles the regions, and each pr
 
 ## Slices
 
-The specs go one after the other, in this order: `teams`, `pull-request-follow`, `workspace-checks-screen`, `projects-page`, `usage-budgets`, `agents-talk`, `board-columns`, `workflow-triggers`. The slices here start after slice 4 of `workspace-checks-screen`, one after the other: each touches the files of the one before.
+Slice 1 starts when slice 20 of the teams spec is approved and in your base; each later slice starts when its own start condition holds in its base, and otherwise in the order of this table: up to three may run at the same time when none needs another. The slices here touch the files of the one before.
 
 | # | Slice | Depends on | May run with | Prompt |
 | --- | --- | --- | --- | --- |
-| 1 | folders of a project, and its calls | `workspace-checks-screen` 4 | - | `IMPLEMENTER-PROMPT-1.md` |
+| 1 | folders of a project, and its calls | teams 20 | - | `IMPLEMENTER-PROMPT-1.md` |
 | 2 | pause, archive, who did it | 1 | - | `IMPLEMENTER-PROMPT-2.md` |
 | 3 | the numbers | 2 | - | `IMPLEMENTER-PROMPT-3.md` |
 | 4 | the page Projects | 3 | - | `IMPLEMENTER-PROMPT-4.md` |
