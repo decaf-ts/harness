@@ -37,3 +37,15 @@ is. The four specs pass unchanged; no assertion was altered.
   passes, both `tsc` programs clean, eslint clean on the touched file, structure tests (124 tests) pass.
 
 STATUS: DONE
+
+## Review
+
+Verdict: APPROVED
+
+- Scope: `git diff master..HEAD` is commit `76459578b` — one code file (`plugins/core/src/ui/workspace/composer-insert.service.ts`) and this file moved from `workdocs/ai/artifacts/` to `.history/`. Working tree clean.
+- Root cause: agreed. `ff5c98e07` changed `openFile` to always forward `target` (`this.fileOpener?.(path, target)`), so plain opens reached the registered opener as `(path, undefined)`. The fix restores `this.fileOpener?.(path)` when `target === undefined` and keeps `(path, target)` otherwise. The service, not the specs, was the wrong side: no `*.spec.ts` was touched, no assertion removed or weakened.
+- Callers verified: `reference-text.component.ts:148`, `at-file.controller.ts:281`, `message.component.ts:543` (with and without line numbers) and the opener registered in `plugins/files/src/ui/services/chat.service.ts:37` all work with and without `target`.
+- Gates rerun: chat spec set -> 49 files, 864 tests passed; `plugins/files/src/ui/services/chat.service.spec.ts` + `plugins/core/src/ui/mentions/utils.spec.ts` -> 2 files, 33 tests passed; `npx tsc -p tsconfig.json --noEmit` clean; `cd src/frontend && npx tsc -p tsconfig.app.json --noEmit` clean; eslint on the touched file clean; `npx vitest run tests/unit/structure` -> 604 passed, 4 failed, identical to the pre-existing failures (chat-split C35, terminal-plugin-structure 2, ui-skill 1).
+- Documentation: the JSDoc of `openFile` already states the new call contract; no fix needed.
+- Sensitive data: none in the diff or in this file.
+- Token report: not available.
