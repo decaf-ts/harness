@@ -211,6 +211,7 @@ export class Task extends Model {
   createdAt!: number;
 
   @prop()
+  @column()
   updatedAt!: number;
 }
 

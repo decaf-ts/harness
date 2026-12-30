@@ -285,6 +285,7 @@ export class ProjectService extends Service {
         name: text(request.name, "name", 160),
         key,
         description: optionalText(request.description, "description", 5000),
+        billingCode: optionalText(request.billingCode, "billingCode", 60),
         workspaceId,
         workspaceIds: workspaceIds.length ? workspaceIds : undefined,
         defaultBranch: optionalText(request.defaultBranch, "defaultBranch", 240),
@@ -336,6 +337,10 @@ export class ProjectService extends Service {
           patch.description === undefined
             ? current.description
             : optionalText(patch.description, "description", 5000),
+        billingCode:
+          patch.billingCode === undefined
+            ? current.billingCode
+            : optionalText(patch.billingCode, "billingCode", 60),
         workspaceId,
         workspaceIds: others.length ? others : undefined,
         defaultBranch:
@@ -858,6 +863,7 @@ export class ProjectService extends Service {
       name: row.name,
       key: row.key,
       description: row.description,
+      billingCode: row.billingCode,
       workspaceId: row.workspaceId,
       workspaceIds,
       defaultBranch: row.defaultBranch,

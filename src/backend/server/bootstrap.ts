@@ -2631,7 +2631,10 @@ export async function bootstrapHarnessServer(
     )
   );
   const unregisterProjectSource = updateSources.register(
-    new ProjectSource(Service.get<ProjectService>("harness-projects"))
+    new ProjectSource(
+      Service.get<ProjectService>("harness-projects"),
+      Service.get<TaskChecksService>("harness-task-checks")
+    )
   );
   const taskFlow = Service.get<TaskFlowService>("harness-task-flow");
   const workflows = Service.get<WorkflowService>("harness-workflows");

@@ -9,6 +9,7 @@ import {
   Patch,
   Post,
   Put,
+  Query,
 } from "@nestjs/common";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
 import { Service } from "@decaf-ts/core";
@@ -26,6 +27,12 @@ import {
   type ProjectPauseResult,
   type ProjectResumeResult,
 } from "../services/ProjectActionsService";
+import { ProjectOverviewService } from "../services/ProjectOverviewService";
+import type {
+  ProjectDetail,
+  ProjectTaskRow,
+  ProjectsOverview,
+} from "../../../shared/projects";
 
 function projects(): ProjectService {
   return Service.get<ProjectService>("harness-projects");
@@ -42,7 +49,8 @@ function projects(): ProjectService {
 export class ProjectController {
   constructor(
     private readonly context: DecafRequestContext,
-    private readonly actions: ProjectActionsService
+    private readonly actions: ProjectActionsService,
+    private readonly overviewService: ProjectOverviewService
   ) {}
 
   /**
@@ -66,11 +74,59 @@ export class ProjectController {
   }
 
   /**
+   * @description Read the totals and the line of each project
+   * @param {string} [days] - table period: `7`, `30`, or absent for the month.
+   * @param {string} [agentId] - agent profile of the table period.
+   * @return {Promise<ProjectsOverview>} the totals and the project lines.
+   * @method
+   */
+  @Get("overview")
+  overview(
+    @Query("days") days?: string,
+    @Query("agentId") agentId?: string
+  ): Promise<ProjectsOverview> {
+    return this.overviewService.overview({ days, agentId }, this.context);
+  }
+
+  /**
+   * @description Read one page of the tasks of all projects
+   * @param {string} view - `open` or `attention`.
+   * @param {string} [projectId] - only the tasks of this project.
+   * @param {string} [page] - page number from 1.
+   * @param {string} [limit] - rows per page from 1 to 100; 50 when absent.
+   * @return {Promise<{ rows: ProjectTaskRow[]; total: number }>} the rows of the page and the total.
+   * @method
+   */
+  @Get("tasks")
+  tasks(
+    @Query("view") view?: string,
+    @Query("projectId") projectId?: string,
+    @Query("page") page?: string,
+    @Query("limit") limit?: string
+  ): Promise<{ rows: ProjectTaskRow[]; total: number }> {
+    return this.overviewService.taskPage(
+      { view, projectId, page, limit },
+      this.context
+    );
+  }
+
+  /**
    * @description Read one project.
    */
   @Get(":id")
   get(@Param("id") id: string) {
     return projects().get(id, this.context);
+  }
+
+  /**
+   * @description Read one project with its folders, last tasks, last conversations and integrations
+   * @param {string} id - the project id.
+   * @return {Promise<ProjectDetail>} the project detail; `404` when unknown.
+   * @method
+   */
+  @Get(":id/overview")
+  detail(@Param("id") id: string): Promise<ProjectDetail> {
+    return this.overviewService.detail(id, this.context);
   }
 
   /**

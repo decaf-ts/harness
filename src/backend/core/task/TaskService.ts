@@ -1,7 +1,10 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import {
+  Condition,
   ModelService,
+  OrderDirection,
+  PagingError,
   Repository,
   Service,
   service,
@@ -849,6 +852,50 @@ export class TaskService extends Service {
       .map((row) =>
         this.view(row, openNeeds.get(row.id) ?? 0, { finished: false })
       );
+  }
+
+  /**
+   * @description Read one page of tasks of the given statuses, the last changed first
+   * @summary Ordered by `updatedAt` descending, then `id` ascending, so a page
+   * never repeats or skips a task; the rows of the kind `list` are left out.
+   * A page after the last one has no rows and the same total.
+   * @param {{ statuses: readonly TaskStatus[]; projectId?: string }} filter - statuses to include and optional project.
+   * @param {number} page - page number from 1.
+   * @param {number} limit - rows per page from 1 to 100.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<{ rows: TaskView[]; total: number }>} this page's tasks and how many match the filter.
+   */
+  async page(
+    filter: { statuses: readonly TaskStatus[]; projectId?: string },
+    page: number,
+    limit: number,
+    ...args: MaybeContextualArg<any>
+  ): Promise<{ rows: TaskView[]; total: number }> {
+    const { log, ctxArgs } = await this.logCtx(args, "page", true);
+    const statuses = Condition.attr<Task>("status").in([
+      ...(filter?.statuses ?? []),
+    ]);
+    const where = filter?.projectId
+      ? statuses.and(Condition.attr<Task>("projectId").eq(filter.projectId))
+      : statuses;
+    const repository = this.tasks().repo.override({
+      forcePrepareSimpleQueries: false,
+      forcePrepareComplexQueries: false,
+    });
+    const pager = await repository
+      .select()
+      .where(where.and(Condition.attr<Task>("kind").dif("list")))
+      .orderBy("updatedAt", OrderDirection.DSC)
+      .thenBy("id", OrderDirection.ASC)
+      .paginate(limit, ...ctxArgs);
+    let rows: Task[] = [];
+    try {
+      rows = (await pager.page(page, ...ctxArgs)) as Task[];
+    } catch (error: unknown) {
+      if (!(error instanceof PagingError)) throw error;
+    }
+    log.debug(`Read ${rows.length} of ${pager.count} task(s)`);
+    return { rows: rows.map((row) => this.view(row)), total: pager.count ?? 0 };
   }
 
   /**

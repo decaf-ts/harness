@@ -479,7 +479,7 @@ describe("project actions on the real server", () => {
       string,
       string
     >;
-    const controller = new ProjectController(undefined as any, actions);
+    const controller = new ProjectController(undefined as any, actions, undefined as any);
     const changeController = new ChangesController(undefined as any);
     const refused = [
       () =>

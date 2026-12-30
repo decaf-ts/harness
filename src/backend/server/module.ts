@@ -104,12 +104,19 @@ import { BrandingService } from "./services/BrandingService";
 import { RunnerService } from "./services/RunnerService";
 import { BudgetService } from "./services/BudgetService";
 import { ProjectActionsService } from "./services/ProjectActionsService";
+import { ProjectOverviewService } from "./services/ProjectOverviewService";
 import { SkillsApiService } from "./services/SkillsApiService";
 import { CommandDispatcherService } from "./services/CommandDispatcherService";
 import { COMMAND_SOURCE_SERVICE, type CommandSource } from "./services/commandSource";
 import { SessionExportService } from "./services/SessionExportService";
 import { TaskRoutingService } from "../core/task/TaskRoutingService";
 import type { SessionLogService } from "../core/session/SessionLogService";
+import type { ProjectService } from "../core/project/ProjectService";
+import type { IntegrationBindingService } from "../core/scoping/IntegrationBindingService";
+import type { AgentProfileService } from "../core/studio/AgentProfileService";
+import type { TaskChecksService } from "../core/task/checks/TaskChecksService";
+import type { TaskService } from "../core/task/TaskService";
+import type { WorkspaceRegistry } from "../core/workspace/WorkspaceRegistry";
 import type { HarnessRegistry } from "../core/registry/HarnessRegistry";
 import type { AttachmentService } from "../core/attachment/AttachmentService";
 import type { CostService } from "../core/cost/CostService";
@@ -418,6 +425,27 @@ export function createHarnessServerModule(
         inject: [SettingsService],
       },
       {
+        provide: ProjectOverviewService,
+        useFactory: (budget: BudgetService) =>
+          new ProjectOverviewService({
+            projects: requireService<ProjectService>("harness-projects", "project"),
+            tasks: requireService<TaskService>("harness-tasks", "task"),
+            checks: requireService<TaskChecksService>("harness-task-checks", "task checks"),
+            workspaces: requireService<WorkspaceRegistry>(
+              "harness-workspace-registry",
+              "workspace registry"
+            ),
+            budget,
+            cost: () => tryService<CostService>("harness-cost"),
+            profiles: tryService<AgentProfileService>("harness-agent-profiles"),
+            sessions: tryService<SessionLogService>("harness-sessions"),
+            integrations: tryService<IntegrationBindingService>(
+              "harness-integration-bindings"
+            ),
+          }),
+        inject: [BudgetService],
+      },
+      {
         provide: ProjectActionsService,
         useFactory: () =>
           new ProjectActionsService({
@@ -483,6 +511,7 @@ export function createHarnessServerModule(
       RunnerService,
       BudgetService,
       ProjectActionsService,
+      ProjectOverviewService,
       SkillsApiService,
       SseBridgeService,
       PluginLoaderService,

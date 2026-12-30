@@ -6,10 +6,33 @@
  * Task/board/project/workspace contracts come first; workflow and agent
  * profile contracts follow with their palette and validation metadata.
  */
-import type { CostLine, CostProjection, TaskActivity, TeamPhases } from "@decaf-ts/harness/shared";
+import type {
+  CostLine,
+  CostProjection,
+  ProjectDetail,
+  ProjectHealth,
+  ProjectHealthReason,
+  ProjectLine,
+  ProjectMoney,
+  ProjectTaskNeed,
+  ProjectTaskRow,
+  ProjectsOverview,
+  TaskActivity,
+  TeamPhases,
+} from "@decaf-ts/harness/shared";
 import type { HarnessCostRow } from "./cost-types";
 
 export type { CostLine, CostProjection };
+export type {
+  ProjectDetail,
+  ProjectHealth,
+  ProjectHealthReason,
+  ProjectLine,
+  ProjectMoney,
+  ProjectTaskNeed,
+  ProjectTaskRow,
+  ProjectsOverview,
+};
 
 /**
  * @description Ordered list of every task status used by the harness board.
@@ -771,6 +794,7 @@ export interface ProjectView {
   name: string;
   key: string;
   description?: string;
+  billingCode?: string;
   workspaceId?: string;
   /** Every folder of the project: the main one first, then the others, none twice. */
   workspaceIds: string[];
@@ -795,6 +819,7 @@ export interface CreateProjectRequest {
   name: string;
   key: string;
   description?: string;
+  billingCode?: string;
   workspaceId?: string;
   workspaceIds?: string[];
   defaultBranch?: string;
@@ -812,6 +837,7 @@ export interface UpdateProjectRequest {
   name?: string;
   key?: string;
   description?: string;
+  billingCode?: string;
   workspaceId?: string;
   defaultBranch?: string;
   visibility?: ProjectVisibility;

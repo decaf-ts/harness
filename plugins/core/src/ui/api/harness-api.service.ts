@@ -34,7 +34,10 @@ import type {
   OrchestrationUsage,
   PlanDiff,
   PlanTask,
+  ProjectDetail,
+  ProjectTaskRow,
   ProjectView,
+  ProjectsOverview,
   ReorderAgentHierarchyRequest,
   ResolvedAgentHierarchy,
   RouteTaskRequest,
@@ -613,6 +616,53 @@ export class HarnessUiApi {
 
   project(id: string): Observable<ProjectView> {
     return this.http.get<ProjectView>(this.url(`/projects/${encodeURIComponent(id)}`));
+  }
+
+  /**
+   * @description Read the projects overview
+   * @summary Calls `GET /projects/overview`. `days` and `agentId` change only the table period of each line.
+   * @param {{ days?: number; agentId?: string }} [filter] - table period (`7`, `30`, absent for the month) and agent profile.
+   * @return {Observable<ProjectsOverview>} the totals and one line for each project.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  projectsOverview(filter: { days?: number; agentId?: string } = {}): Observable<ProjectsOverview> {
+    let params = withParam(new HttpParams(), 'days', filter.days === undefined ? undefined : String(filter.days));
+    params = withParam(params, 'agentId', filter.agentId);
+    return this.http.get<ProjectsOverview>(this.url('/projects/overview'), { params });
+  }
+
+  /**
+   * @description Read one page of the tasks of all projects
+   * @summary Calls `GET /projects/tasks` with the view, optional project, page and limit.
+   * @param {{ view: string; projectId?: string; page?: number; limit?: number }} query - `view` is `open` or `attention`.
+   * @return {Observable<{ rows: ProjectTaskRow[]; total: number }>} the rows of the page and the total of the filter.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  projectTasks(query: {
+    view: string;
+    projectId?: string;
+    page?: number;
+    limit?: number;
+  }): Observable<{ rows: ProjectTaskRow[]; total: number }> {
+    let params = withParam(new HttpParams(), 'view', query.view);
+    params = withParam(params, 'projectId', query.projectId);
+    params = withParam(params, 'page', query.page === undefined ? undefined : String(query.page));
+    params = withParam(params, 'limit', query.limit === undefined ? undefined : String(query.limit));
+    return this.http.get<{ rows: ProjectTaskRow[]; total: number }>(this.url('/projects/tasks'), { params });
+  }
+
+  /**
+   * @description Read one project with its folders, last tasks, last conversations and integrations
+   * @summary Calls `GET /projects/:id/overview`.
+   * @param {string} id - the project id.
+   * @return {Observable<ProjectDetail>} the project detail.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  projectDetail(id: string): Observable<ProjectDetail> {
+    return this.http.get<ProjectDetail>(this.url(`/projects/${encodeURIComponent(id)}/overview`));
   }
 
   createProject(body: CreateProjectRequest): Observable<ProjectView> {

@@ -29,7 +29,10 @@ import type {
   EffectiveCredentialBinding,
   EffectiveIntegrationBinding,
   IntegrationBindingView,
+  ProjectDetail,
+  ProjectLine,
   ProjectView,
+  ProjectsOverview,
   ResolvedAgentHierarchy,
   ResolvedAgentHierarchyNode,
   SessionDeleteValue,
@@ -109,6 +112,9 @@ export type HarnessApiMethod =
   | 'project'
   | 'createProject'
   | 'updateProject'
+  | 'projectsOverview'
+  | 'projectTasks'
+  | 'projectDetail'
   | 'assignProjectWorkspace'
   | 'clearProjectWorkspace'
   | 'workspaceProjects'
@@ -337,6 +343,54 @@ export function projectView(overrides: Partial<ProjectView> & { id: string; name
     visibility: 'team',
     createdAt: NOW,
     updatedAt: NOW,
+    ...overrides,
+  };
+}
+
+/**
+ * @description a fake {@link ProjectLine} for tests and stories.
+ * @summary Merges `overrides` onto a healthy project with no folder and no number;
+ * `id`, `name` and `key` default to a placeholder project.
+ * @param {Partial<ProjectLine>} [overrides] Field overrides.
+ * @return {ProjectLine} The assembled project line.
+ * @function projectLine
+ */
+export function projectLine(overrides: Partial<ProjectLine> = {}): ProjectLine {
+  return {
+    id: 'p1',
+    name: 'Project',
+    key: 'PRJ',
+    pinned: false,
+    folders: 0,
+    openTasks: 0,
+    running: 0,
+    blocked: 0,
+    waiting: 0,
+    failedChecks: 0,
+    agents: [],
+    spend: [],
+    priceUnknown: false,
+    health: 'healthy',
+    reasons: [],
+    ...overrides,
+  };
+}
+
+/**
+ * @description a fake {@link ProjectDetail} for tests and stories.
+ * @summary Merges `overrides` onto {@link projectLine} with empty folders, tasks,
+ * conversations and integrations.
+ * @param {Partial<ProjectDetail>} [overrides] Field overrides.
+ * @return {ProjectDetail} The assembled project detail.
+ * @function projectDetail
+ */
+export function projectDetail(overrides: Partial<ProjectDetail> = {}): ProjectDetail {
+  return {
+    ...projectLine(overrides),
+    folderList: [],
+    tasks: [],
+    conversations: [],
+    integrations: [],
     ...overrides,
   };
 }
@@ -1111,6 +1165,26 @@ export function createHarnessApi<S = HarnessApiStub>(
     project: spy(() => of(projectView({ id: 'p1', name: 'Project', key: 'PRJ' }))),
     createProject: spy(() => of(projectView({ id: 'p1', name: 'Project', key: 'PRJ' }))),
     updateProject: spy(() => of(projectView({ id: 'p1', name: 'Project', key: 'PRJ' }))),
+    projectsOverview: spy(() =>
+      of({
+        totals: {
+          active: 0,
+          paused: 0,
+          archived: 0,
+          openTasks: 0,
+          running: 0,
+          blocked: 0,
+          attention: 0,
+          spend: [],
+          priceUnknown: false,
+          budgetLeft: [],
+          budgeted: 0,
+        },
+        projects: [],
+      } satisfies ProjectsOverview)
+    ),
+    projectTasks: spy(() => of({ rows: [], total: 0 })),
+    projectDetail: spy((id: string) => of(projectDetail({ id }))),
     workspaces: spy(() => of([])),
     workspaceBaseline: spy(() =>
       (apiRef.base!.workspaces as unknown as () => Observable<WorkspaceView[]>)().pipe(
