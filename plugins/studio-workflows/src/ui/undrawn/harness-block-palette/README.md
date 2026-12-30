@@ -19,7 +19,7 @@ from the `ariaLabel` input, so the inner native button owns the name.
 
 ```html
 <ngx-decaf-harness-block-palette
-  (add)="addBlock($event)"          <!-- BlockKind; the hosting canvas inserts the block -->
+  (add)="addBlock($event)"          <!-- BlockKind; the caller inserts the block -->
   [className]="extra"               <!-- appended to the root slot -->
   [enableDarkMode]="true"           <!-- follows NgxMediaService.isDarkModeSignal() when true -->
 ></ngx-decaf-harness-block-palette>
@@ -84,9 +84,9 @@ translated `Add block <label>` name.
   `HarnessCommandPaletteComponent` (a different component, row 89, which keeps them). This
   component's hooks are now the `block-palette*` testids; do not reintroduce `.harness-palette__*`
   selectors for it.
-- The palette is styled to stay sticky and scroll within the workflow editor's left column; the
-  sticky rule lives in the hosting canvas (`harness-workflow-canvas.component.ts`), never here.
-  The `:host` block in the `.scss` only sets `display: block` and `min-width: 12rem`.
+- No screen draws this palette today and no host styles it; the canvas adds blocks from its
+  `+ node` menu instead. The `:host` block in the `.scss` only sets `display: block` and
+  `min-width: 12rem`.
 - No off-palette hex, `color-mix` literal, `--dcf-alias-*` fallback or `Canvas`/`Highlight`
   keyword. Colours are palette Tailwind utilities with `dark:` counterparts; muted text is
   `text-gray-500 dark:text-gray-400`.

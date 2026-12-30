@@ -1,8 +1,8 @@
 /**
  * @module harness-ui/workflow/harness-workflow-canvas/harness-workflow-canvas.component.spec
  * @summary Unit and contract coverage for {@link HarnessWorkflowCanvas}: the auto-selection order
- * with its localStorage guards, the meta/cap and mix derivations, the toolbar/palette node
- * gestures, the document mutations, validation, save/publish, the run lifecycle with its stream,
+ * with its localStorage guards, the meta/cap and mix derivations, the `+ node` menu gestures,
+ * the document mutations, validation, save/publish, the run lifecycle with its stream,
  * gate and history replay, the formatters, the `theme.ts` slots, the `IDecafComponent` surface and
  * the dark palette reaction.
  */
@@ -11,6 +11,7 @@ import type { WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import type { ParamMap } from '@angular/router';
+import { TranslateService } from '@ngx-translate/core';
 import { Subject, of, throwError } from 'rxjs';
 import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
 import { HarnessWorkflowCanvas } from './harness-workflow-canvas.component';
@@ -30,6 +31,7 @@ import {
   buttonByText,
   componentStyles,
   createFakeHarnessApi,
+  createTranslateStub,
   expectNoAxeViolations,
   harnessRoot,
   harnessTestProviders,
@@ -133,6 +135,8 @@ function mediaProvider(): { provide: unknown; useValue: unknown } {
 describe('HarnessWorkflowCanvas', () => {
   let api: ReturnType<typeof createFakeHarnessApi>;
   let confirmRestore: ReturnType<typeof vi.fn>;
+  let translate: ReturnType<typeof createTranslateStub>;
+  let languages: Subject<{ lang: string }>;
   let updates: {
     observed: Array<{ name: string; id: string; changed: (data?: unknown) => void }>;
     stop: ReturnType<typeof vi.fn>;
@@ -151,6 +155,8 @@ describe('HarnessWorkflowCanvas', () => {
     window.localStorage.removeItem(LAST_WORKFLOW_KEY);
     api = createFakeHarnessApi();
     confirmRestore = vi.fn().mockResolvedValue(true);
+    languages = new Subject<{ lang: string }>();
+    translate = { ...createTranslateStub(), onLangChange: languages.asObservable() };
     updates = {
       observed: [],
       stop: vi.fn(),
@@ -164,6 +170,7 @@ describe('HarnessWorkflowCanvas', () => {
       providers: [
         mediaProvider(),
         ...harnessTestProviders(api),
+        { provide: TranslateService, useValue: translate },
         confirmProvider(),
         { provide: HARNESS_PAGE_UPDATES, useValue: updates },
       ],
@@ -1715,8 +1722,8 @@ describe('HarnessWorkflowCanvas', () => {
       of({
         triggers: [],
         waitingRuns: [
-          { runId: 'run-oldest', workflowId: 'wf-2', name: 'Second flow', since: 100 },
           { runId: 'run-newer', workflowId: 'wf-1', name: 'Release gate', since: 200 },
+          { runId: 'run-oldest', workflowId: 'wf-2', name: 'Second flow', since: 100 },
         ],
       })
     );
@@ -1751,6 +1758,33 @@ describe('HarnessWorkflowCanvas', () => {
     expect(byTestId(fixture, 'workflow-run-detail')?.dataset['status']).toBe('awaiting_human');
     expect(normalizeText(byTestId(fixture, 'workflow-run-pending')?.textContent)).toContain('human');
     expect(root.querySelector('[data-testid="workflow-run-resume-approve"]')).not.toBeNull();
+  });
+
+  it('relabels the versions menu when the language changes', async () => {
+    const flow = workflowBody();
+    api.workflows.mockReturnValue(of([flow]));
+    api.workflowVersions.mockReturnValue(
+      of([
+        workflowVersion({ id: 'wf-1:v1', workflowId: 'wf-1', revision: 1, document: flow.document }),
+        workflowVersion({ id: 'wf-1:v2', workflowId: 'wf-1', revision: 2, document: flow.document }),
+      ])
+    );
+    let language = 'en';
+    translate.instant.mockImplementation((key: string, params?: Record<string, unknown>) =>
+      params ? `${language}:${key}:${String(params['n'])}` : `${language}:${key}`
+    );
+    const fixture = mount();
+    await settleFixture(fixture);
+    const button = byTestId(fixture, 'workflow-versions-button')!.querySelector('button') as HTMLButtonElement;
+    button.click();
+    fixture.detectChanges();
+    const label = (): string => normalizeText(versionsMenuItem(fixture, '2')?.textContent);
+    expect(label()).toContain('en:harness.workflow.versions.row:2');
+
+    language = 'pt';
+    languages.next({ lang: 'pt' });
+    fixture.detectChanges();
+    expect(label()).toContain('pt:harness.workflow.versions.row:2');
   });
 
   it('restores a version, asking when something would be lost', async () => {

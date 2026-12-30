@@ -1279,11 +1279,7 @@
       },
       "title": "Workflows",
       "toolbar": {
-        "addBlock": "Add block",
-        "addLabel": "Block to add",
-        "hint": "Add a block here or from the palette, then select any block to edit it in the inspector.",
-        "noSelection": "No block selected",
-        "selectLabel": "Select block"
+        "addBlock": "Add block"
       },
       "cause": {
         "github": "By GitHub",

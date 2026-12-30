@@ -70,7 +70,7 @@ export type LogEntryEventKey = 'run-end' | 'cancel';
  * @property {string} list - Workflow chip row.
  * @property {string} chip - Workflow chip surface.
  * @property {string} chipActive - Workflow chip surface for the selected workflow.
- * @property {string} chipMeta - Chip revision/badge meta line.
+ * @property {string} chipMeta - Trigger-kind meta line of a workflow chip.
  * @property {string} body - List/canvas/inspector grid, stacked below `md` with the list first.
  * @property {string} canvas - Centre editor column.
  * @property {string} field - Name field column.

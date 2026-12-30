@@ -1,10 +1,17 @@
 /**
  * @module harness-ui/workflow/harness-workflow-canvas/harness-workflow-canvas.component
- * @description Workflow editor canvas (`ngx-decaf-harness-workflow-canvas`).
- * @summary Loads workflows and agent profiles, edits a `WorkflowDocument`
- * through the palette, inspector, and edge controls, and drives
- * validate/save/publish/run/resume against the workflow API. Renders through
- * the external template and the `harnessWorkflowCanvasTheme` slots of
+ * @description Workflow editor page (`ngx-decaf-harness-workflow-canvas`).
+ * @summary Loads workflows, agent profiles, workflow triggers and published
+ * versions, edits a `WorkflowDocument` through the `+ node` menu, the
+ * inspector and the edge controls, and drives
+ * validate/save/publish/run/resume against the workflow API. The page is three
+ * columns (left list, triggers and runs; centre canvas; right inspector): the
+ * left side holds the name filter, the workflow chips with their trigger kind
+ * and the paged run list; the bar over the canvas holds the meta line, the
+ * runs waiting for the person and the add-block menu; the header holds the
+ * versions menu and the actions. The block palette lives under
+ * `plugins/studio-workflows/src/ui/undrawn` and no screen draws it. Renders
+ * through the external template and the `harnessWorkflowCanvasTheme` slots of
  * `theme.ts`; every visual class comes from the theme, the host palette follows
  * {@link NgxMediaService}, and the component implements `IDecafComponent` and
  * carries `@Dynamic()`.
@@ -99,19 +106,25 @@ import { harnessWorkflowCanvasTheme } from "./theme";
 const LAST_WORKFLOW_KEY = "decaf.harness.workflow.last";
 
 /**
- * @description Workflow editor canvas (`ngx-decaf-harness-workflow-canvas`).
- * @summary Loads workflows and agent profiles, edits a {@link WorkflowDocument}
- * through the palette, inspector, and edge controls, and drives
- * validate/save/publish/run/resume against the workflow API. Derives the live
- * {@link BlockMix} for the header badge.
+ * @description Workflow editor page (`ngx-decaf-harness-workflow-canvas`).
+ * @summary Loads workflows, agent profiles, triggers and versions, edits a
+ * {@link WorkflowDocument} through the `+ node` menu, the inspector and the
+ * edge controls, and drives validate/save/publish/run/resume against the
+ * workflow API. Derives the live {@link BlockMix} for the header badge.
  *
- * The canvas toolbar offers a block-kind dropdown plus an "Add block" button
- * and a "Select block" dropdown that mirrors the click selection on the stage;
- * the selected stage node exposes `aria-pressed` and a selected badge. The page
- * host scrolls vertically so the taller editor (toolbar, scrollable stage with
- * its legend and scroll hint, edges, run panel) stays reachable inside the app
- * shell. On load the canvas auto-selects the route-requested workflow, else the
- * last workflow remembered in local storage, else the first saved workflow.
+ * The page is three columns on `md` and up (left side with the filter, the
+ * workflow chips and the paged runs; centre canvas with the bar; right
+ * inspector), stacked below `md`. The bar over the canvas holds the meta line,
+ * the held button (runs waiting for the person; a click opens the oldest) and
+ * the `+ node` menu over `BLOCK_PALETTE`. The block palette lives under
+ * `undrawn/` and is not drawn here. The runs and versions are read through
+ * `workflowRunsPage` and `workflowVersions`; the triggers at start and on each
+ * `WORKFLOWS_UPDATES` (`all`). The selected stage node exposes `aria-pressed`
+ * and a selected badge. The page host scrolls vertically so the taller editor
+ * (bar, scrollable stage with its legend and scroll hint, edges, run panel)
+ * stays reachable inside the app shell. On load the canvas auto-selects the
+ * route-requested workflow, else the last workflow remembered in local
+ * storage, else the first saved workflow.
  *
  * Every visual class comes from {@link harnessWorkflowCanvasTheme}; the host
  * palette follows {@link NgxMediaService} through `enableDarkMode`. The
@@ -169,6 +182,17 @@ export class HarnessWorkflowCanvas
   );
 
   constructor() {
+    const bumpLanguage = (): void =>
+      this.langVersion.update((value) => value + 1);
+    for (const event of [
+      this.translate?.onLangChange,
+      this.translate?.onDefaultLangChange,
+      this.translate?.onTranslationChange,
+    ]) {
+      event
+        ?.pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe(bumpLanguage);
+    }
     effect(() => {
       const enabled = this.enableDarkMode();
       const isDark = enabled && this.mediaService.isDarkModeSignal();
@@ -237,8 +261,11 @@ export class HarnessWorkflowCanvas
   readonly versionsParams = computed(() => ({
     n: String(this.selected()?.publishedRevision ?? 0),
   }));
+  /** Bumped when the active language or the translation catalogue changes. */
+  private readonly langVersion = signal(0);
   /** Rows of the versions menu: newest first, the published revision checked. */
   readonly versionItems = computed<readonly IHarnessMenuItem[]>(() => {
+    this.langVersion();
     const present = this.selected()?.publishedRevision;
     return this.sortedVersions().map((version) => ({
       id: String(version.revision),
@@ -1579,7 +1606,7 @@ export class HarnessWorkflowCanvas
 /**
  * @description Deep-clone a workflow document through JSON serialization.
  * @summary Keeps the edited document isolated from the persisted workflow view
- * so inspector and toolbar edits do not mutate the selected row in place.
+ * so inspector and canvas edits do not mutate the selected row in place.
  * @param {WorkflowDocument} document - the document to clone.
  * @return {WorkflowDocument} an independent copy.
  * @function clone

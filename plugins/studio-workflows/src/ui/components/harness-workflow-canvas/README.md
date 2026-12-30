@@ -73,7 +73,8 @@ it created a workflow. An address of no workflow resets the editor and shows
   `cause.<kind>`.
 - The versions button shows `versions.never`, `versions.published` or `versions.draft` (draft
   differs from the newest published document). Its menu (`versions.menu`) lists the published
-  versions newest first (`versions.row`), the published revision checked. Choosing one asks
+  versions newest first (`versions.row`), the published revision checked. Row labels are rebuilt
+  when the active language or catalogue changes (`onLangChange`/`onDefaultLangChange`/`onTranslationChange`). Choosing one asks
   through `HARNESS_WORKFLOW_CONFIRM` (`presentModalConfirm`, `versions.question`) when the draft is
   unsaved or differs from the newest published version, calls `restoreWorkflowVersion`, reads the
   workflow again and reports `versions.restored`.

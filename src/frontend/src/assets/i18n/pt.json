@@ -1279,11 +1279,7 @@
       },
       "title": "Fluxos de trabalho",
       "toolbar": {
-        "addBlock": "Adicionar bloco",
-        "addLabel": "Bloco a adicionar",
-        "hint": "Adicione um bloco aqui ou a partir da paleta e selecione qualquer bloco para o editar no inspetor.",
-        "noSelection": "Nenhum bloco selecionado",
-        "selectLabel": "Selecionar bloco"
+        "addBlock": "Adicionar bloco"
       },
       "cause": {
         "github": "Pelo GitHub",
