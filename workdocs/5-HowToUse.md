@@ -585,6 +585,47 @@ sequenceDiagram
     TR-->>-UI: AI-SDK-compatible envelopes
 ```
 
+## Projects
+
+A project groups folders (workspaces), conversations, board tasks, keys, integrations, a monthly
+budget and defaults under one owner (`@decaf-ts/harness-projects`, on by default; route `/projects`).
+
+- **Folders.** `workspaceId` is the main folder and `workspaceIds` the others. A folder belongs to
+  one project: `POST /projects/:id/workspaces` refuses a folder of another project with `409`
+  naming it unless `move` is given, and `DELETE /projects/:id/workspaces/:workspaceId` takes it
+  out (the next folder becomes the main one). A conversation's calls are stored with the project
+  of their folder (`ProjectService.projectOf`).
+- **Pause, archive and restore.** `POST /projects/:id/{pause,resume,archive,restore}` run through
+  `ProjectActionsService`. A paused or archived project starts nothing (`ProjectService.stopped`
+  is asked before a turn, a task, an agentic run or a workflow starts); a message in one of its
+  conversations is refused with `409`. Pause with `stop: true` moves its running tasks back to `todo`
+  and stops running conversations and workflows started by hand; resume starts the tasks the pause
+  stopped. Every change is kept in `harness_changes` (`GET /changes?subject=project|budget`).
+- **Numbers.** `GET /projects/overview` answers the month totals and one line per project (folders,
+  open/running/blocked/waiting tasks, agents, last run, spend by currency, budget, health and its
+  reasons); `GET /projects/tasks?view=&projectId=&page=&limit=` pages all tasks; and
+  `GET /projects/:id/overview` answers one project with its folders, last tasks and conversations
+  and integrations. The page adds nothing up in the browser.
+- **Settings of a project.** Name, key, description, branch, billing code, folders, the defaults of
+  its new conversations (`defaults: { provider, model, approvalMode }`), its keys, integrations
+  and budget live at `/projects/:projectId?view=settings`; the defaults apply only to a conversation
+  that has no message yet.
+- **Page.** `/projects` draws the sidebar (search, Pinned, All, optional Archived, Views), the four
+  month tiles, cards, the activity table (period and agent filter), the inspector and the New
+  project window; `/projects?view=tasks|attention` lists tasks of all projects; one project lives
+  at `/projects/:projectId` (`view=overview|tasks|settings`).
+- **Many at once and export.** On `/projects`, "Select" turns every card into a checkbox; the chosen
+  cards (only those the search still shows) can be paused (with or without stopping what runs),
+  resumed or archived in one action from the actions menu. The program repeats the single-project
+  routes one after the other, keeps each failure as `<name> (<reason>)` in one alert and leaves the
+  rest done; a resume that needs the PIN or credential asks once. "Export" downloads
+  `harness-projects-<YYYY-MM>.csv` for the projects the search shows: columns `name`, `key`,
+  `billingCode`, `state`, `folders`, `openTasks`, `running`, `blocked`, `spend`, `currency`,
+  `priceUnknown`, `budget`, one line per currency, `0` and an empty currency with no spend, and a
+  cell a spreadsheet would run as a formula is prefixed with an apostrophe.
+- **Not there:** people as members with roles, deleting a project for good (archive hides it and
+  keeps everything), and a theme for each project.
+
 ## Running the client
 
 The client (`src/frontend`, UI libraries in `src/ui`) talks to the harness server over REST and the updates entry (SSE or WebSocket); a conversation is followed through the `Session` item, reading `GET /sessions/:id/history?after=<last seq>` on each change and folding each durable event once and each text piece once. Its API base URL is resolved by `resolveHarnessApiBase`: the `globalThis.HARNESS_API_BASE_URL` global wins, then the generated frontend environment (`Environment.api`, written by `bin/patch-env.mjs` from the selected `.env.*` file), then the loopback default `http://127.0.0.1:3080`. If the server runs with `HARNESS__AUTH__TOKEN`, define `globalThis.HARNESS_API_TOKEN` with the same value — `harnessApiBaseInterceptor` attaches `Authorization: Bearer` to requests targeting the harness base, and SSE requests always pass the session's `sessionId`.
