@@ -1900,3 +1900,6 @@ groups to it through the slots `workspace.info.group` and `workspace.info.enviro
 
 - **Added (projects-page slice 1):** `Project.workspaceIds`/`ProjectView.workspaceIds`, `ProjectService.addWorkspace`/`removeWorkspace`/`holds`/`projectOf`/`onChange` (`mergeForUpdate: false` on writes), `mainCheckoutOf` (`project/mainCheckout.ts`), `POST /projects/:id/workspaces`, `DELETE /projects/:id/workspaces/:workspaceId`, client `addProjectWorkspace`/`removeProjectWorkspace`, `CostService.ingest` asks `projectOf` of the conversation's folder; `TaskService`/`BoardService`/`IntegrationBindingService`/`BudgetGate` ask `projectOf`/`holds`.
 - **Upstream:** the behavior follows the slice 1 prompt of spec `projects-page`; no code was copied from a third party.
+
+- **Added (workspace-checks-screen slice 1):** every check run keeps a row in harness_workspace_check_runs (result, seconds, scrubbed 65,536-char log, cut; newest 20 per name and place; setup named setup), with recovery, workspace-removal stop and deletion, person run/stop/last/page/log routes (limited device reads; writes and run/stop ask personCheck), main-copy ownership through TaskDelivery.mainFolder and the WorkspaceChecks update item.
+- **Upstream:** the behavior follows the slice 1 prompt of spec `workspace-checks-screen`; no code was copied from a third party.
