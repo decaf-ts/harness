@@ -133,6 +133,9 @@
         @if (item.key) {
           <span [class]="resolvedTheme().key" aria-hidden="true">{{ item.key }}</span>
         }
+        @if (item.hint) {
+          <span [class]="resolvedTheme().hint" [attr.data-testid]="testId() + '-' + item.id + '-hint'">{{ item.hint }}</span>
+        }
         @if (item.children) {
           <span [class]="resolvedTheme().trail" aria-hidden="true">
             <ngx-decaf-icon name="chevron-right" [size]="14" />

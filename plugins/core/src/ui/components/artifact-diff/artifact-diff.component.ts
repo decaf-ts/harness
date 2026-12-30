@@ -13,6 +13,7 @@ import {
   inject,
   input,
   model,
+  output,
   untracked,
 } from "@angular/core";
 import {
@@ -49,6 +50,23 @@ export interface GitDiffRow {
 export interface ArtifactDiffLineContext {
   readonly $implicit: GitDiffLine;
   readonly side: "previous" | "current";
+}
+
+/** The line whose `+` action was pressed. */
+export interface ArtifactDiffLineAction {
+  /** Key of the line in this diff (`<side>:<number>`). */
+  readonly key: string;
+  readonly side: "previous" | "current";
+  readonly line: GitDiffLine;
+}
+
+/** What `lineFooter` draws under the line whose action is active. */
+export interface ArtifactDiffLineFooterContext {
+  readonly $implicit: GitDiffLine;
+  readonly side: "previous" | "current";
+  readonly key: string;
+  /** Closes the footer under this line. */
+  readonly close: () => void;
 }
 
 interface DiffOperation {
@@ -219,6 +237,20 @@ export class DcfHarnessGitArtifactDiffComponent implements IDecafComponent {
   readonly lineTemplate = input<TemplateRef<ArtifactDiffLineContext>>();
   /** Draws a header with the added and removed line counts, and a notice instead of the lines of two equal texts. */
   readonly showHeader = input(false);
+  /** Two columns: previous at the left, current at the right, filler rows where one side has none. */
+  readonly sideBySide = input(false);
+  /** Wraps long lines; off lets the file scroll sideways. */
+  readonly wrap = input(true);
+  /** Draws a 3 px bar at the left of added and removed lines. */
+  readonly gutterBar = input(false);
+  /** Accessible name and tooltip of the round `+` shown on the hovered or focused line. */
+  readonly lineAction = input<string | undefined>(undefined);
+  /** Drawn under the line whose action was pressed; gets the line, its side, its key and `close`. */
+  readonly lineFooter = input<TemplateRef<ArtifactDiffLineFooterContext> | undefined>(undefined);
+  /** Key (`<side>:<number>`) of the line whose footer is open, or `null`. */
+  readonly activeLine = model<string | null>(null);
+  /** The line action was pressed. */
+  readonly lineActionEvent = output<ArtifactDiffLineAction>();
 
   readonly className = input("");
   readonly uid = input(`dcf-harness-git-artifact-diff-${generateRandomValue()}`);
@@ -254,5 +286,69 @@ export class DcfHarnessGitArtifactDiffComponent implements IDecafComponent {
       const dark = this.enableDarkMode() && this.mediaService.isDarkModeSignal();
       untracked(() => this.mediaService.toggleClass(this.host, AngularEngineKeys.DARK_PALETTE_CLASS, dark));
     });
+  }
+
+  /** Key of one side of a line in this diff. */
+  protected lineKey(side: "previous" | "current", number: number): string {
+    return `${side}:${number}`;
+  }
+
+  /** Opens the footer of that line, or closes it when it is the open one. */
+  protected toggleLine(side: "previous" | "current", line: GitDiffLine): void {
+    const key = this.lineKey(side, line.number);
+    const next = this.activeLine() === key ? null : key;
+    this.activeLine.set(next);
+    if (next) this.lineActionEvent.emit({ key, side, line });
+  }
+
+  protected readonly closeFooter = (): void => {
+    this.activeLine.set(null);
+  };
+
+  /** Line kind drawn on one side of a row. */
+  protected cellKind(row: GitDiffRow, side: "previous" | "current"): "equal" | "added" | "removed" {
+    if (row.kind === "equal") return "equal";
+    return side === "previous" ? "removed" : "added";
+  }
+
+  /** Classes of an inline line. */
+  protected lineClass(kind: "equal" | "added" | "removed"): string {
+    const t = this.slots();
+    return [
+      t.line,
+      this.lineAction() ? t.lineColsAction : t.lineCols,
+      this.wrap() ? t.lineWrap : t.lineNoWrap,
+      this.gutterBar() && kind !== "equal" ? (kind === "added" ? t.barAdded : t.barRemoved) : "",
+      t.lineState[kind],
+    ]
+      .filter(Boolean)
+      .join(" ");
+  }
+
+  /** Classes of one cell of a side-by-side row. */
+  protected cellClass(kind: "equal" | "added" | "removed"): string {
+    const t = this.slots();
+    return [
+      t.cell,
+      this.lineAction() ? t.cellColsAction : t.cellCols,
+      this.wrap() ? t.lineWrap : t.lineNoWrap,
+      this.gutterBar() && kind !== "equal" ? (kind === "added" ? t.barAdded : t.barRemoved) : "",
+      t.lineState[kind],
+    ]
+      .filter(Boolean)
+      .join(" ");
+  }
+
+  /** The line of this row whose footer is open. */
+  protected footerOf(row: GitDiffRow): { side: "previous" | "current"; line: GitDiffLine; key: string } | null {
+    const active = this.activeLine();
+    if (!active) return null;
+    if (row.previous && this.lineKey("previous", row.previous.number) === active) {
+      return { side: "previous", line: row.previous, key: active };
+    }
+    if (row.current && this.lineKey("current", row.current.number) === active) {
+      return { side: "current", line: row.current, key: active };
+    }
+    return null;
   }
 }

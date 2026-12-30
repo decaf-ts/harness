@@ -8,9 +8,11 @@ import type { DcfHarnessChatComposerComponent } from "../components/composer/com
 import type { HarnessChatHost } from "../components/chat/host";
 
 /**
- * @description Lends the caret of the chat on screen and writes each published text once
- * @summary A page kept behind lends nothing and takes no text. The text waits for a busy composer and
- * for the draft being shown in the same render, so it never replaces one. Call it in an injection context.
+ * @description Lends the caret and the sender of the chat on screen and writes each published text once
+ * @summary A page kept behind lends nothing, takes no text and sends none. The text waits for a busy
+ * composer and for the draft being shown in the same render, so it never replaces one. The submitter
+ * sends through the host of the chat on screen, queued while a turn runs, leaving the draft alone.
+ * Call it in an injection context.
  * @param {Function} host - host of the chat.
  * @param {Function} composer - its composer, once drawn.
  * @return {void}
@@ -25,9 +27,15 @@ export function followInsertions(
   effect((onCleanup) => {
     const target = composer();
     if (!target || !host().isOpen()) return;
-    onCleanup(
-      inserts.registerCaret(() => ({ sessionId: host().sessionId() ?? "", ...target.insertionPoint() }))
-    );
+    const stopCaret = inserts.registerCaret(() => ({
+      sessionId: host().sessionId() ?? "",
+      ...target.insertionPoint(),
+    }));
+    const stopSubmit = inserts.registerSubmit((text) => host().sendMessage(text));
+    onCleanup(() => {
+      stopCaret();
+      stopSubmit();
+    });
   });
   effect(() => {
     const request = inserts.request();

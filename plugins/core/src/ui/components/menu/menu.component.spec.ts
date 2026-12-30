@@ -66,6 +66,20 @@ describe('DcfHarnessMenuComponent', () => {
     expect(document.activeElement).toBe(row('with'));
   });
 
+  it('[GP-C9] draws a row hint muted at the row end and leaves rows without one bare', async () => {
+    const hinted: IHarnessMenuItem[] = [
+      { id: 'goto', label: 'Go to file', literal: true, hint: 'Ctrl+P' },
+      { id: 'plain', label: 'Plain', literal: true },
+    ];
+    await create({ items: hinted });
+    const hint: HTMLElement = fixture.nativeElement.querySelector('[data-testid="harness-menu-goto-hint"]');
+    expect(hint).not.toBeNull();
+    expect(hint.textContent!.trim()).toBe('Ctrl+P');
+    expect(hint.classList.contains('text-[var(--dcf-harness-fg-muted)]')).toBe(true);
+    expect(row('goto').lastElementChild).toBe(hint);
+    expect(fixture.nativeElement.querySelector('[data-testid="harness-menu-plain-hint"]')).toBeNull();
+  });
+
   it('tells the row and the second action; only a row closes it', async () => {
     await create();
     const chosen: string[] = [];
