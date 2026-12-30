@@ -297,12 +297,19 @@ export class SubagentSpawnTool extends Tool {
             "\n"
           )}`
         : "You may call a registered agent by passing agent with its call name.";
-    const consult = this.canConsult()
+    const consulting = this.canConsult();
+    const baseDescription = consulting
+      ? base.description.replace(
+          "The call blocks until the child turn finishes and returns the child result, including the child session id for later message/interrupt calls.",
+          "Without an agent the call blocks until the child turn finishes and returns the child result; the child session id returns for later message/interrupt calls either way."
+        )
+      : base.description;
+    const consult = consulting
       ? "With agent the call answers at once, and the answer of the agent arrives by itself later: end your turn, or go on with other work."
       : "";
     return {
       ...base,
-      description: `${base.description}\n\n${roster}${consult ? `\n\n${consult}` : ""}`,
+      description: `${baseDescription}\n\n${roster}${consult ? `\n\n${consult}` : ""}`,
       parameters: {
         ...base.parameters,
         properties: {

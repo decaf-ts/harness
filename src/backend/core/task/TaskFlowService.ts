@@ -868,15 +868,17 @@ export class TaskFlowService extends Service {
   }
 
   /**
-   * @description Block a task whose run reached a budget cap, and wake its requester
-   * @summary Runs in the queue of the task: settles it `blocked` with
-   * `waiting.on` `budget` and stores a `status` row with the cap text. A task
-   * that ended meanwhile is left as it is. A task in review whose review was
-   * running keeps a row `facts: { step: "checks" }`, so Try again goes on from
-   * the checks and not from the agent. It gives no notice and tells nobody:
-   * only the person raises a cap. It calls `wake` on the requester all the
-   * same, since other notices that were already due may have waited only for
-   * this task.
+   * @description Block a task whose run reached a budget cap, or end a consult with it, and wake its requester
+   * @summary Runs in the queue of the task: a card settles `blocked` with
+   * `waiting.on` `budget` and stores a `status` row with the cap text; a
+   * consult is not blocked: it ends through `consultEnded` as `done` with
+   * `The agent stopped: <budgetText>` as its report and a `due` notice, which
+   * wakes the conversation that asked. A task that ended meanwhile is left as
+   * it is. A task in review whose review was running keeps a row
+   * `facts: { step: "checks" }`, so Try again goes on from the checks and not
+   * from the agent. A card gives no notice and tells nobody: only the person
+   * raises a cap; it calls `wake` on the requester all the same, since other
+   * notices that were already due may have waited only for this task.
    * @param {string} taskId - the task.
    * @param {BudgetStop} stop - the cap that was reached.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.

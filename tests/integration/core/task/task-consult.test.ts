@@ -1,8 +1,10 @@
 import "reflect-metadata";
 import { Service } from "@decaf-ts/core";
+import { PROVIDER_CALL_CHANNEL } from "../../../../src/backend/core/agent/AgentLoopService";
 import { EventBus } from "../../../../src/backend/core/events/EventBus";
 import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
 import { SESSION_LIVE_CHANNEL } from "../../../../src/backend/core/session/liveState";
+import { SubagentError } from "../../../../src/backend/core/subagent/errors";
 import type { SubagentService } from "../../../../src/backend/core/subagent/SubagentService";
 import type {
   SubagentRunResult,
@@ -10,6 +12,11 @@ import type {
 } from "../../../../src/backend/core/subagent/types";
 import type { AgentCallService } from "../../../../src/backend/core/studio/AgentCallService";
 import { AgentProfileService } from "../../../../src/backend/core/studio/AgentProfileService";
+import {
+  budgetReachedText,
+  budgetText,
+  type BudgetStop,
+} from "../../../../src/backend/core/task/budget";
 import type { TaskFlowDependencies } from "../../../../src/backend/core/task/TaskFlowService";
 import { TaskFlowService } from "../../../../src/backend/core/task/TaskFlowService";
 import {
@@ -22,6 +29,8 @@ import {
 } from "../../../../src/backend/core/task/wake";
 import { SubagentSpawnTool } from "../../../../src/backend/core/tools/builtin/subagent.delegate.tool";
 import { TaskReadTool } from "../../../../src/backend/core/tools/builtin/task.tools";
+import { registerBudgetGate } from "../../../../src/backend/server/services/BudgetGate";
+import { BudgetReachedError } from "../../../../src/shared/errors";
 import { bootScopingUnit, type ScopingUnit } from "../scoping/support";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -587,7 +596,17 @@ describe("TaskFlowService consult over RAM", () => {
 
   it("a consult stopped by a cap answers with the text of the cap and wakes who asked", async () => {
     const asked = await ask();
-    const stopped = await flow.stopped(asked.taskId, {
+    await sessions.createSession({
+      sessionId: asked.childSessionId,
+      parentSessionId: requesterId,
+      origin: "subagent",
+      title: "Reviewer",
+      model: "mock-model",
+      status: "active",
+    });
+    const child = await sessions.getSession(asked.childSessionId);
+    expect(child.taskId).toBeUndefined();
+    const stop: BudgetStop = {
       cap: "task",
       name: "Look",
       spent: 1.2,
@@ -595,11 +614,42 @@ describe("TaskFlowService consult over RAM", () => {
       unit: "money",
       currency: "USD",
       priceUnknown: false,
+    };
+    const disposeGate = registerBudgetGate(bus, {
+      budget: Promise.resolve({ check: async () => stop }),
+      sessions,
+      tasks: unit.tasks,
+      projects: unit.projects,
+      flow,
     });
-    expect(stopped.status).toBe("done");
+    let gateError: unknown;
+    try {
+      await bus.dispatch(PROVIDER_CALL_CHANNEL, {
+        sessionId: asked.childSessionId,
+        agentId: agent.id,
+        turnId: "turn-1",
+        provider: "pbravo",
+        model: "pbravo-model",
+      });
+    } catch (error: unknown) {
+      gateError = error;
+    } finally {
+      disposeGate();
+    }
+    expect(gateError).toBeInstanceOf(BudgetReachedError);
+    const whileUnwinding = await unit.tasks.get(asked.taskId);
+    expect(whileUnwinding.status).toBe("done");
+    consults.fail(
+      0,
+      new SubagentError(
+        `Subagent child "${asked.childSessionId}" failed: ${budgetReachedText(stop)}`,
+        "CHILD_FAILED"
+      )
+    );
     await drain(flow);
-    const expected =
-      'The agent stopped: task "Look" reached 1.2 of 1 USD';
+    const expected = `The agent stopped: ${budgetText(stop)}`;
+    const settled = await unit.tasks.get(asked.taskId);
+    expect(settled.status).toBe("done");
     const thread = await unit.tasks.wholeThread(asked.taskId);
     const report = [...thread].reverse().find((row) => row.kind === "report");
     expect(report?.text).toBe(expected);
@@ -608,6 +658,37 @@ describe("TaskFlowService consult over RAM", () => {
     expect(wakes[0].content).toContain(
       `- Reviewer [${asked.taskId}]:\n${expected}`
     );
+  });
+
+  it("the definition of a consulting spawn tool does not say the call always blocks", () => {
+    const agentCalls = {
+      list: () => [
+        {
+          callName: "reviewer",
+          name: "Reviewer",
+          description: "Reviews the work",
+          agentProfileId: agent.id,
+        },
+      ],
+      resolve: async () => undefined,
+    };
+    const consults = () =>
+      ({ canConsult: () => true }) as unknown as Pick<
+        TaskFlowService,
+        "consult" | "canConsult"
+      >;
+    const tool = new SubagentSpawnTool(
+      {} as unknown as SubagentService,
+      agentCalls as unknown as AgentCallService,
+      consults
+    );
+    const description = String(tool.definition().description ?? "");
+    expect(description).toContain("Delegate one task");
+    expect(description).toContain("- reviewer:");
+    expect(description).toContain(
+      "With agent the call answers at once, and the answer of the agent arrives by itself later: end your turn, or go on with other work."
+    );
+    expect(description).not.toContain("The call blocks until");
   });
 
   it("with nobody listening the tool waits, as before", async () => {
