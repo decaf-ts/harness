@@ -205,12 +205,6 @@ function errorOutput(error: unknown): {
   };
 }
 
-/** Output captured by a timeout error, when it carries one. */
-function timeoutOutput(error: unknown): string {
-  const output = errorOutput(error);
-  return combineOutput(output.stdout, output.stderr);
-}
-
 function combineOutput(stdout: string, stderr: string): string {
   return [stdout, stderr].filter((part) => part.length > 0).join("\n");
 }
@@ -1044,6 +1038,11 @@ export class TaskChecksService extends Service {
   ): Promise<{ stopped: number }> {
     await this.logCtx(args, "stop", true);
     await this.workspaceRoot(workspaceId);
+    return this.abortActive(workspaceId);
+  }
+
+  /** Stops what runs in a workspace without asking the registry whether it still exists. */
+  private abortActive(workspaceId: string): { stopped: number } {
     const active = this.active.get(workspaceId);
     if (!active) return { stopped: 0 };
     if (active.stopped) return { stopped: 0 };
@@ -1343,7 +1342,7 @@ export class TaskChecksService extends Service {
         return failed(
           "timeout",
           "timeout",
-          timeoutOutput(error) || messageOf(error),
+          printedOutput(output.stdout, output.stderr) || messageOf(error),
           output.truncated
         );
       }
@@ -1405,7 +1404,7 @@ export class TaskChecksService extends Service {
   private async removeWorkspace(workspaceId: string): Promise<void> {
     const args: MaybeContextualArg<any>[] = [];
     try {
-      await this.stop(workspaceId);
+      this.abortActive(workspaceId);
     } catch (error: unknown) {
       await this.warn(args, "Could not stop the checks of a removed workspace", error);
     }

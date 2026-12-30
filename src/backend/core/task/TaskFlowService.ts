@@ -844,9 +844,11 @@ export class TaskFlowService extends Service {
 
   /**
    * @description Give the flow the folder, branch and merge seam of code tasks
-   * @summary One delivery at a time: a new one replaces the previous. The
-   * disposer puts back `undefined` when it is still the current one; without a
-   * delivery a code task that has a folder of its own waits for the person.
+   * @summary One delivery at a time: a new one replaces the previous; it also
+   * gives `delivery.mainFolder` to the checks through `checks.useMainFolder`,
+   * and the disposer stops that finder. The disposer puts back `undefined` when
+   * it is still the current one; without a delivery a code task that has a
+   * folder of its own waits for the person.
    * @param {TaskDelivery} delivery - the seam given by a plugin (the git plugin).
    * @returns {function(): void} stops using this delivery.
    * @category Tasks

@@ -3,7 +3,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ModelService, Repository, Service } from "@decaf-ts/core";
 import { Injectables } from "@decaf-ts/injectable-decorators";
-import { ProcessManager } from "@decaf-ts/integrations";
+import { ProcessManager, ProcessTimeoutError } from "@decaf-ts/integrations";
 import { EventBus } from "../../../../src/backend/core/events/EventBus";
 import { TaskChecksService } from "../../../../src/backend/core/task/checks/TaskChecksService";
 import {
@@ -380,14 +380,14 @@ describe("TaskChecksService runs", () => {
   });
 
   it("the pages: newest first, the total, a page after the last one", async () => {
-    const checks = Array.from({ length: 11 }, (_, index) => ({
+    const checks = Array.from({ length: 25 }, (_, index) => ({
       name: `c${String(index + 1).padStart(2, "0")}`,
       run: "sleep 0.005",
       minutes: 1,
     }));
     await service.run(root, checks, context, { workspaceId });
     const first = await service.page(workspaceId, {});
-    expect(first.total).toBe(11);
+    expect(first.total).toBe(25);
     expect(first.rows).toHaveLength(10);
     expect(first.rows.every((row) => !("log" in row))).toBe(true);
     for (let index = 0; index < first.rows.length - 1; index += 1) {
@@ -396,10 +396,13 @@ describe("TaskChecksService runs", () => {
       expect(current.startedAt).toBeGreaterThanOrEqual(next.startedAt);
     }
     const second = await service.page(workspaceId, { page: 2 });
-    expect(second.total).toBe(11);
-    expect(second.rows).toHaveLength(1);
-    const after = await service.page(workspaceId, { page: 9 });
-    expect(after).toEqual({ rows: [], total: 11 });
+    expect(second.total).toBe(25);
+    expect(second.rows).toHaveLength(10);
+    const third = await service.page(workspaceId, { page: 3 });
+    expect(third.total).toBe(25);
+    expect(third.rows).toHaveLength(5);
+    const after = await service.page(workspaceId, { page: 4 });
+    expect(after).toEqual({ rows: [], total: 25 });
     for (const query of [
       { page: "x" },
       { page: 0 },
@@ -486,6 +489,100 @@ describe("TaskChecksService runs", () => {
       10
     );
     stop();
+  });
+
+  it("a workspace that leaves stops the command that runs there", async () => {
+    const gone = await unit.newWorkspace("Leaving with a run");
+    const goneRoot = await unit.registry.requireRoot(gone);
+    await service.save(gone, {
+      checks: [
+        {
+          name: "slow",
+          run: "echo started > started.txt; sleep 0.8; echo finished > finished.txt",
+          minutes: 1,
+        },
+      ],
+    });
+    const changed: string[] = [];
+    const stopWatch = service.onChange((id) => changed.push(id));
+    const started = await service.runNow(gone, undefined);
+    expect(started).toEqual({ names: ["slow"] });
+    await waitFor(
+      async () => readFile(join(goneRoot, "started.txt"), "utf8").catch(() => ""),
+      (text: string) => text.includes("started"),
+      5_000,
+      20
+    );
+    const bus = Service.get<EventBus>("harness-event-bus");
+    expect(await unit.registry.delete(gone)).toBe(true);
+    await bus.dispatch(WORKSPACE_REGISTRY_CHANNEL, {
+      type: "remove",
+      workspaceId: gone,
+    });
+    await waitFor(
+      async () => changed.includes(gone),
+      (found: boolean) => found,
+      5_000,
+      10
+    );
+    await waitFor(
+      async () => {
+        const rows = await ModelService.forModel<
+          WorkspaceCheckRun,
+          ModelService<WorkspaceCheckRun>
+        >(WorkspaceCheckRun).findBy("workspaceId", gone);
+        return rows.length;
+      },
+      (count: number) => count === 0,
+      5_000,
+      20
+    );
+    await sleep(1_200);
+    expect(
+      await readFile(join(goneRoot, "finished.txt"), "utf8").catch(() => "")
+    ).toBe("");
+    stopWatch();
+  });
+
+  it("a timeout keeps stdout and stderr after a blank line", async () => {
+    const timeout = new ProcessTimeoutError({
+      processId: "token",
+      owner: "checks-session",
+      argv: ["bash", "-lc", "echo out; echo err >&2"],
+      cwd: root,
+      timeoutMs: 120,
+      exitCode: null,
+      signal: "SIGTERM",
+      output: {
+        stdout: "out",
+        stderr: "err\n",
+        stdoutTruncated: false,
+        stderrTruncated: false,
+        stdoutTotalBytes: 3,
+        stderrTotalBytes: 4,
+        stdoutRetainedBytes: 3,
+        stderrRetainedBytes: 4,
+      },
+    });
+    const subprocess = new SubprocessService({
+      runner: {
+        run: async () => {
+          throw timeout;
+        },
+      },
+      timeoutMs: 7_200_000,
+      sandbox: passThroughResolver("workspace-write", root),
+    });
+    service.useSubprocess(subprocess);
+    const [result] = await service.run(
+      root,
+      [{ name: "slow", run: "echo out; echo err >&2; sleep 5", minutes: 1 }],
+      context,
+      { workspaceId }
+    );
+    expect(result!.result).toBe("timeout");
+    const log = await service.runLog(workspaceId, result!.runId);
+    expect(log).toEqual({ log: "out\n\nerr\n", cut: false });
   });
 
   it("a copy of the repository uses the checks of the main one, and its own when it has them", async () => {

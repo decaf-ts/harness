@@ -13,6 +13,7 @@ import { Service } from "@decaf-ts/core";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
 import {
   REMOTE_VISITOR,
+  withRemoteVisitor,
   type RemoteVisitor,
 } from "@decaf-ts/harness-plugin-sdk/shared";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -369,8 +370,15 @@ describe("the runs of the checks over the routes", () => {
       { auth: false }
     );
     expect(unauthLast.status, unauthLast.text).toBe(401);
-    const lastMissing = await call("GET", "/workspaces/nope/checks/last");
-    expect(lastMissing.status, lastMissing.text).toBe(404);
+    for (const [method, path] of [
+      ["GET", "/workspaces/nope/checks"],
+      ["GET", "/workspaces/nope/checks/last"],
+      ["GET", "/workspaces/nope/checks/runs"],
+      ["GET", "/workspaces/nope/checks/runs/nope/log"],
+    ] as const) {
+      const missing = await call(method, path);
+      expect(missing.status, `${method} ${path}: ${missing.text}`).toBe(404);
+    }
     await waitFor(
       async () => (await call("GET", `/workspaces/${id}/checks/runs`)).body?.rows?.length,
       (length: number) => typeof length === "number" && length >= 1,
@@ -442,6 +450,15 @@ describe("the runs of the checks over the routes", () => {
       }
       expect(refused, "the route refused the limited device").toBeDefined();
       expect(refused.code).toBe(403);
+    }
+    const injectLimited = (request: { headers: Record<string | symbol, unknown> }) =>
+      withRemoteVisitor(request.headers, limited);
+    server.app.getHttpServer().prependListener("request", injectLimited);
+    try {
+      const refusedHttp = await call("POST", `/workspaces/${id}/checks/run`, {});
+      expect(refusedHttp.status, refusedHttp.text).toBe(403);
+    } finally {
+      server.app.getHttpServer().removeListener("request", injectLimited);
     }
     for (const [method, path] of [
       ["GET", `/workspaces/${id}/checks`],
