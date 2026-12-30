@@ -163,6 +163,7 @@ design; update it with every token or menu change.
     settings. A talk (kind `talk`, `TaskFlowService.talk`) is a request of one conversation to an agent, off every
     board, graph and count, run in the work conversation of the pair, ended with a reason and never waiting for a person;
     stop, archive, delete of who asked or a rewind cancels its talks silent; cancelling a card cancels the talks below it.
+    An agent whose `AgentProfile.askCode` allows it (absent: on when it leads others in a team, else off) asks for code with `task_code` from its main conversation or a talk; `TaskFlowService.askCode` makes a Teams code card (subtask of the open card above or main task); who asked rests and is woken once; Stop quiets its open cards until the person writes again; deleting the asking conversation leaves the card running.
 
 ## Upstream reference
 
