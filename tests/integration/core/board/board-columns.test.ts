@@ -516,6 +516,23 @@ describe("board columns over a RAM adapter (integration)", () => {
       source: null,
     });
     expect(cleared.sourceId).toBeUndefined();
+    await columns.change("todo", { projectId: "project-a", source: "local" });
+    const clearedEmpty = await columns.change("todo", {
+      projectId: "project-a",
+      source: "",
+    });
+    expect(clearedEmpty.sourceId).toBeUndefined();
+
+    const sourcedOwn = await columns.create({
+      projectId: "project-a",
+      title: "Sourced",
+      status: "done",
+      source: "local",
+    });
+    expect(sourcedOwn).toMatchObject({
+      sourceId: "local",
+      origin: "person",
+    });
 
     const visibleA = (await columns.list(scopeA)).map((c) => c.id);
     const ordered = await columns.order({
