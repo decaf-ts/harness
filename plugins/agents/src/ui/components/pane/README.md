@@ -4,8 +4,12 @@
 placed in the Agents tab through the `part` input.
 
 - `part="header"`: initials, name, the state of publication in words, Publish (off when there is
-  nothing to publish), the menu with Delete, the delete question, and the approval question when a
-  wide approval mode asks for the PIN or the configured credential.
+  nothing to publish), the menu with Talk, Versions and Delete, the delete question, and the approval
+  question when a wide approval mode asks for the PIN or the configured credential. Talk opens the
+  agent's main conversation in the workspace of the page (`HARNESS_WORKSPACE_PAGE`, the active one else
+  the first): `POST /agent-conversations` and a move to `/workspace/<workspaceId>?sessionId=<id>`; a
+  `401` opens the approval question and repeats the request after the secret, another failure shows in
+  `agents-action-error`, and with no workspace Talk is off.
 - `part="body"`: the cards Identity, Model, Instructions, What it may use and Behaviour. Each field
   saves by itself: a choice at once, a text when it is left or on Enter. The model card holds the
   provider and model pair (`ngx-decaf-harness-agents-route`), the effort of that model and the
@@ -25,7 +29,7 @@ Test ids: `agents-pane-body`, `agents-pane-header`, `agents-name-input`, `agents
 `agents-approval-select`, `agents-use-memory`, `agents-project-instructions`,
 `agents-instructions-folder`, `agents-instructions-file`,
 `agents-reply-select`, `agents-effort-select`, `agents-max-tokens-input`, `agents-state`,
-`agents-publish`, `agents-menu`, `agents-save-error`, `agents-save-retry`, `agents-action-error`,
+`agents-publish`, `agents-menu`, `agents-talk`, `agents-save-error`, `agents-save-retry`, `agents-action-error`,
 `agents-field-error-<field>`.
 
 Spec: `pane.component.spec.ts`. Stories: `harness-agent-editor.stories.ts` (the moved name is kept

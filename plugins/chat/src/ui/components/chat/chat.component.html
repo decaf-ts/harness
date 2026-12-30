@@ -449,7 +449,7 @@
           [fastMode]="host().fastMode()"
           [autoCompact]="host().autoCompact()"
           [favorites]="host().favorites()"
-          [disabled]="running()"
+          [disabled]="running() || host().modelSeat?.() === 'agent'"
           (modelChange)="handleModelChange($event)"
           (providerPickEvent)="host().selectProvider($event)"
           (effortChange)="handleEffortChange($event)"

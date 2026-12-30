@@ -23,7 +23,7 @@ import { HARNESS_UI_API_BASE, HARNESS_WORKSPACE_NOTICES, HarnessPreferencesServi
 import { DcfHarnessWorkspacesListComponent } from './list.component';
 import { registerWorkspaceSidebarViewEntry } from './view.registry';
 import type { SessionSummary, WorkspaceView } from '@decaf-ts/harness-core/ui/common';
-import { createHarnessApi, sessionSummary, workspaceView } from '@harness/testing/harness-fixtures';
+import { agentConversationRow, createHarnessApi, sessionSummary, workspaceView } from '@harness/testing/harness-fixtures';
 import type { HarnessApiMethod } from '@harness/testing/harness-fixtures';
 import { stubInView } from '@harness/testing/in-view';
 import { harnessWorkspacesListTheme } from './theme';
@@ -1532,6 +1532,23 @@ describe('HarnessWorkspaceSessionsList', () => {
       typeSearch(unreadSearch, 'unread');
       await answered(unreadSearch, 'sessions-list-search-results');
 
+      api.workspaces.mockReturnValue(of([workspaceView({ workspaceId: 'ws-agents', title: 'Agents', sessionIds: ['agent-main-1'] })]));
+      api.sessions.mockReturnValue(
+        of([
+          sessionSummary({
+            sessionId: 'agent-main-1',
+            title: 'Agent main',
+            workspaceId: 'ws-agents',
+            agentMain: true,
+            agentProfileId: 'a1',
+          }),
+        ])
+      );
+      api.agentConversations.mockReturnValue(of([agentConversationRow({ agentId: 'a1', name: 'Reviewer' })]));
+      const agentsSection = mount({ workspaceId: 'ws-agents' });
+      agentsSection.detectChanges();
+      api.agentConversations.mockReturnValue(of([]));
+
       const elements = elementsOf([
         main,
         rowMenu,
@@ -1545,6 +1562,7 @@ describe('HarnessWorkspaceSessionsList', () => {
         empty,
         unreadTheme,
         unreadSearch,
+        agentsSection,
       ]);
       const componentThemes = [
         harnessWorkspacesRowTheme,
@@ -2542,5 +2560,166 @@ describe('conversation marks, rename and delete', () => {
     await settle(fixture);
     await settle(fixture);
     expect(activeTestId()).toBe('sessions-list-search-input');
+  });
+});
+
+
+describe('agents in the side menu', () => {
+  const AGENTS_NOW = Date.now();
+  const agentMain = (sessionId: string, overrides: Partial<SessionSummary> = {}) =>
+    sessionSummary({
+      sessionId,
+      title: 'Agent conversation',
+      workspaceId: 'ws-1',
+      updatedAt: AGENTS_NOW,
+      agentMain: true,
+      agentProfileId: 'a1',
+      ...overrides,
+    });
+  const pinned = sessionSummary({ sessionId: 'p1', title: 'Pinned', workspaceId: 'ws-1', updatedAt: AGENTS_NOW - 1000 });
+  const ordinary = sessionSummary({ sessionId: 'ord-1', title: 'Ordinary', workspaceId: 'ws-1', updatedAt: AGENTS_NOW - 2000 });
+  const orchestration = sessionSummary({
+    sessionId: 'orch-1',
+    title: 'Orchestration',
+    workspaceId: 'ws-1',
+    updatedAt: AGENTS_NOW - 3000,
+    orchestration: { teamId: 'team-1', worktrees: false },
+  });
+  const main = agentMain('main-1');
+  let api: Record<HarnessApiMethod, Mock>;
+  let notices: { emit: (notice: Record<string, unknown>) => void };
+
+  beforeEach(() => {
+    const noticeListeners = new Set<(notice: Record<string, unknown>) => void>();
+    notices = {
+      emit: (notice) => {
+        for (const listener of [...noticeListeners]) listener(notice);
+      },
+    };
+    api = createFakeHarnessApi({
+      workspaces: vi.fn(() =>
+        of([
+          workspaceView({
+            workspaceId: 'ws-1',
+            title: 'Angular',
+            sessionIds: ['p1', 'ord-1', 'main-1', 'orch-1'],
+          }),
+        ])
+      ),
+      sessionsPage: vi.fn(() =>
+        of({
+          rows: [ordinary],
+          total: 1,
+          pinned: [pinned],
+          orchestrations: [orchestration],
+          agents: [main],
+        })
+      ),
+      workspaceBaseline: vi.fn(() =>
+        of({
+          items: [
+            workspaceView({
+              workspaceId: 'ws-1',
+              title: 'Angular',
+              sessionIds: ['p1', 'ord-1', 'main-1', 'orch-1'],
+            }),
+          ],
+          workspaceIds: ['ws-1'],
+          archivedSessionIds: [],
+          pinnedSessionIds: ['p1'],
+          unreadSessionIds: [],
+        })
+      ),
+      agentConversations: vi.fn(() => of([agentConversationRow({ agentId: 'a1', name: 'Reviewer', role: 'Code review' })])),
+      session: vi.fn((id: string) =>
+        of(
+          id === 'main-new'
+            ? agentMain('main-new', { title: 'New agent main', agentProfileId: 'a2' })
+            : sessionSummary({ sessionId: id, workspaceId: 'ws-1' })
+        )
+      ),
+    });
+    TestBed.configureTestingModule({
+      imports: [DcfHarnessWorkspacesListComponent],
+      providers: [
+        ...testProviders(api),
+        mediaProvider(),
+        {
+          provide: HARNESS_WORKSPACE_NOTICES,
+          useValue: {
+            onNotice: (listener: (notice: Record<string, unknown>) => void) => {
+              noticeListeners.add(listener);
+              return () => void noticeListeners.delete(listener);
+            },
+            onConnected: () => () => undefined,
+          },
+        },
+      ],
+    });
+  });
+
+  afterEach(() => {
+    TestBed.resetTestingModule();
+  });
+
+  const mount = (inputs: Record<string, unknown> = {}) =>
+    mountHarness(DcfHarnessWorkspacesListComponent, { workspaceId: 'ws-1', ...inputs });
+
+  const settle = async (fixture: ComponentFixture<DcfHarnessWorkspacesListComponent>): Promise<void> => {
+    fixture.detectChanges();
+    await new Promise((resolve) => setTimeout(resolve));
+    fixture.detectChanges();
+  };
+
+  const rowIn = (
+    fixture: ComponentFixture<DcfHarnessWorkspacesListComponent>,
+    container: string,
+    sessionId: string
+  ): HTMLElement | null =>
+    byTestId(fixture, container)?.querySelector<HTMLElement>(`[data-testid="sessions-list-session-${sessionId}"]`) ?? null;
+
+  it('the agents are between the pinned and the orchestrations', () => {
+    const fixture = mount();
+    const order = Array.from(
+      harnessRoot(fixture).querySelectorAll(
+        '[data-testid="sessions-list-pinned-toggle"], [data-testid="sessions-list-agents-toggle"], [data-testid="sessions-list-orchestrations-toggle"], [data-testid="sessions-list-sessions-toggle"]'
+      )
+    ).map((element) => element.getAttribute('data-testid'));
+    expect(order).toEqual([
+      'sessions-list-pinned-toggle',
+      'sessions-list-agents-toggle',
+      'sessions-list-orchestrations-toggle',
+      'sessions-list-sessions-toggle',
+    ]);
+    expect(rowIn(fixture, 'sessions-list-agents-list', 'main-1')).not.toBeNull();
+    expect(rowIn(fixture, 'sessions-list-sessions', 'main-1')).toBeNull();
+    expect(rowIn(fixture, 'sessions-list-pinned-list', 'p1')).not.toBeNull();
+    expect(rowIn(fixture, 'sessions-list-orchestrations-list', 'orch-1')).not.toBeNull();
+    expect(rowIn(fixture, 'sessions-list-agents-list', 'main-1')?.textContent).toContain('Reviewer');
+  });
+
+  it('a main conversation of the first page is in the section and the count of the others does not change', async () => {
+    const fixture = mount();
+    expect(rowIn(fixture, 'sessions-list-agents-list', 'main-1')).not.toBeNull();
+    expect(rowsOf(fixture, 'sessions-list-sessions')).toHaveLength(1);
+
+    notices.emit({ type: 'session-created', sessionId: 'main-new', workspaceId: 'ws-1' });
+    await settle(fixture);
+    expect(rowIn(fixture, 'sessions-list-agents-list', 'main-new')).not.toBeNull();
+    expect(rowsOf(fixture, 'sessions-list-sessions')).toHaveLength(1);
+
+    api.session.mockReturnValue(
+      of(agentMain('main-new', { title: 'Renamed agent', agentProfileId: 'a2' }))
+    );
+    notices.emit({ type: 'session-title', sessionId: 'main-new', workspaceId: 'ws-1' });
+    await settle(fixture);
+    expect(rowIn(fixture, 'sessions-list-agents-list', 'main-new')?.textContent).toContain('Renamed agent');
+    expect(rowsOf(fixture, 'sessions-list-sessions')).toHaveLength(1);
+
+    notices.emit({ type: 'session-removed', sessionId: 'main-new' });
+    fixture.detectChanges();
+    expect(rowIn(fixture, 'sessions-list-agents-list', 'main-new')).toBeNull();
+    expect(rowIn(fixture, 'sessions-list-agents-list', 'main-1')).not.toBeNull();
+    expect(rowsOf(fixture, 'sessions-list-sessions')).toHaveLength(1);
   });
 });

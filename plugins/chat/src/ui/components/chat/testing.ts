@@ -28,6 +28,7 @@ export function fakeHost(fn: typeof Vi.fn) {
     catalogScope: signal<string | null>(null),
     models: signal<any[]>([]),
     selectedModel: signal<any>(null),
+    modelSeat: signal<'choose' | 'agent'>('choose'),
     selectedEffort: signal<string | null>(null),
     fastMode: signal(false),
     autoCompact: signal<'auto' | '200k' | '1m'>('auto'),

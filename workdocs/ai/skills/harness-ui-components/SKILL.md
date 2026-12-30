@@ -98,6 +98,8 @@ Example of what a plugin owns: the chat. `plugins/chat` holds every element of t
 
 Every screen lives in the plugin that owns it (`plugins/<id>/src/ui`, `@decaf-ts/harness-<id>/ui`) or in the shared core plugin (`plugins/core/src/ui`: `@decaf-ts/harness-core/ui/common`, `@decaf-ts/harness-core/ui`, and slots in `plugins/core/src/ui/slots` / `@decaf-ts/harness-core/ui/slots`; styles in `plugins/core/src/ui/styles`). `src/ui` holds only what belongs to no plugin: the Storybook mock app (`stories/`, `@harness/stories/*`) and test support (`testing/`, `@harness/testing/*`). Never import through `@decaf-ts/for-angular/...` library entries. Do not add a new capability to `src/ui`, and a new root entry needs the owner's word.
 
+- Side menu of the Workspace: every section is `ngx-decaf-harness-workspaces-pinned` (Pinned, Agents with `agents`, Orchestrations) or `ngx-decaf-harness-workspaces-conversations` (Sessions), owned by `plugins/workspaces/src/ui/components`; a new section reuses one of them instead of a new component.
+
 ## Styling
 
 - Tailwind utilities only, in `theme.ts` or the template. No BEM or semantic class names, no `styles:` metadata, no `style` attributes, no hex/rgb.

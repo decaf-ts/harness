@@ -1926,6 +1926,8 @@ export interface SessionSummary {
   taskId?: string;
   /** Whether this is the one main conversation of an agent in its workspace. */
   agentMain?: boolean;
+  /** Agent profile whose main conversation this is, when one owns it. */
+  agentProfileId?: string;
   /** Whether a turn of the conversation is running now. */
   running?: boolean;
 }

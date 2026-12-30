@@ -432,6 +432,45 @@ describe('harness-session-list.model', () => {
     });
   });
 
+  describe('agents', () => {
+    const agentSession = (sessionId: string, overrides: Partial<IHarnessSessionListSession> = {}) =>
+      session(sessionId, {
+        workspaceId: 'ws-a',
+        updatedAt: NOW,
+        agentMain: true,
+        agentProfileId: 'agent-1',
+        ...overrides,
+      });
+    const derive = (sessions: IHarnessSessionListSession[], pinnedSessionIds: string[] = []) =>
+      deriveGroups({ workspaces: [workspace('ws-a')], workspaceId: 'ws-a', sessions, pinnedSessionIds })[0];
+
+    it('a main conversation is only in its section', () => {
+      const ordinary = derive([agentSession('main')]);
+      expect(ordinary.agentRows.map((row) => row.sessionId)).toEqual(['main']);
+      expect(ordinary.unpinnedRows).toEqual([]);
+
+      const pinned = derive([agentSession('main')], ['main']);
+      expect(pinned.pinnedRows.map((row) => row.sessionId)).toEqual(['main']);
+      expect(pinned.agentRows).toEqual([]);
+
+      const open = derive([agentSession('open', { workspaceId: 'ws-a' })]);
+      expect(open.agentRows.map((row) => row.sessionId)).toEqual(['open']);
+      expect(open.unpinnedRows).toEqual([]);
+
+      const fork = derive([
+        agentSession('main'),
+        session('fork', {
+          workspaceId: 'ws-a',
+          origin: 'fork',
+          parentSessionId: 'main',
+          updatedAt: NOW - 1000,
+        }),
+      ]);
+      expect(fork.agentRows.map((row) => row.sessionId)).toEqual(['main']);
+      expect(fork.unpinnedRows.map((row) => [row.sessionId, row.agentId])).toEqual([['fork', undefined]]);
+    });
+  });
+
   describe('fork nesting', () => {
     const fork = (id: string, parentSessionId: string, updatedAt = NOW): IHarnessSessionListSession =>
       session(id, { parentSessionId, origin: 'fork', workspaceId: 'ws', updatedAt });

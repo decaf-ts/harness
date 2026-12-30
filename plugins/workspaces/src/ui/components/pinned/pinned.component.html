@@ -1,8 +1,8 @@
 @let group = sessionGroup();
 @let foldedState = folded() ?? store.foldedPinned();
 @let sectionRows = rows() ?? group.pinnedRows;
-@if (!hideEmpty() || sectionRows.length) {
-  <div [class]="theme.sectionHeader">
+@if (!hideEmpty() || sectionRows.length || (agents() && (store.agents().length || store.agentsError()))) {
+  <div [class]="agents() ? theme.sectionHeaderAgents : theme.sectionHeader">
     <ngx-decaf-button
       type="button"
       [unstyled]="true"
@@ -17,11 +17,58 @@
       </span>
       <span [class]="theme.sectionTitle">{{ titleKey() | translate }}</span>
     </ngx-decaf-button>
+    @if (agents()) {
+      <span #agentsMenuAnchor>
+        <ngx-decaf-button
+          type="button"
+          [unstyled]="true"
+          [className]="theme.iconButtonCompact"
+          [ariaLabel]="'harness.sessionsList.agents.talk' | translate"
+          [ariaHasPopup]="'menu'"
+          [ariaExpanded]="agentsMenuOpen()"
+          data-testid="sessions-list-agents-add"
+          (clickEvent)="handleToggleAgentsMenu()"
+        >
+          <ngx-decaf-icon name="message-circle-plus" [size]="16" aria-hidden="true" />
+        </ngx-decaf-button>
+        <ngx-decaf-harness-menu
+          [open]="agentsMenuOpen()"
+          [anchor]="agentsMenuAnchor"
+          [searchable]="true"
+          label="harness.sessionsList.agents.choose"
+          [items]="store.agentItems()"
+          testId="sessions-list-agents-menu"
+          (selectEvent)="store.talkTo($event.id)"
+          (closeEvent)="closeAgentsMenu()"
+        />
+      </span>
+    }
   </div>
+  @if (agents()) {
+    @if (store.agentsApprovalPrompt(); as prompt) {
+      <ngx-decaf-harness-approval-question
+        [prompt]="prompt"
+        testId="sessions-list-agents-approval"
+        (submitEvent)="store.submitAgentsApproval($event)"
+        (cancelEvent)="store.cancelAgentsApproval()"
+      />
+    }
+    @if (store.agentsError(); as message) {
+      <ngx-decaf-alert
+        data-testid="sessions-list-agents-error"
+        color="danger"
+        [closable]="false"
+        [animated]="false"
+        [translatable]="false"
+        [message]="('harness.sessionsList.agents.error' | translate) + ' ' + message"
+        [buttons]="agentsRetryButtons()"
+      ></ngx-decaf-alert>
+    }
+  }
   @if (!foldedState) {
-    @if (!sectionRows.length) {
+    @if (!sectionRows.length && !(agents() && store.agentsError())) {
       <p [class]="theme.emptySection" role="status" aria-live="polite" [attr.data-testid]="testId() + '-empty'">
-        {{ 'harness.sessionsList.pinned.empty' | translate }}
+        {{ (agents() ? 'harness.sessionsList.agents.empty' : 'harness.sessionsList.pinned.empty') | translate }}
       </p>
     } @else {
       <div
@@ -29,10 +76,22 @@
         [attr.aria-label]="titleKey() | translate"
         [attr.data-testid]="testId() + '-list'"
       >
-        @for (row of sectionRows; track row.sessionId) {
+        @for (row of visibleRows(); track row.sessionId) {
           <ngx-decaf-harness-workspaces-row [sessionRow]="row" />
         }
       </div>
+      @if (hasMoreAgents()) {
+        <ngx-decaf-button
+          type="button"
+          [unstyled]="true"
+          [class]="theme.hostFull"
+          [className]="theme.overflowButton"
+          data-testid="sessions-list-agents-more"
+          (clickEvent)="showMoreAgents()"
+        >
+          {{ 'harness.sessionsList.sessions.more' | translate }}
+        </ngx-decaf-button>
+      }
     }
   }
 }

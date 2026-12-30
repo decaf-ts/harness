@@ -519,6 +519,29 @@ export class DcfHarnessAgentsService {
     this.approval()?.cancel();
   }
 
+  /**
+   * @description Read the approval headers of the mounted agents screen
+   * @summary The PIN goes with one call; the configured credential stays for the screen.
+   * @return {AgentApprovalHeaders} the headers for the next request.
+   * @method
+   */
+  approvalHeaders(): AgentApprovalHeaders {
+    return this.headers();
+  }
+
+  /**
+   * @description Ask for the approval secret of a wide action after a refusal
+   * @summary Opens the shared question only for a `401` that names a secret; the answer repeats the
+   * refused action once. A cancelled question leaves the action as it was.
+   * @param {unknown} error - the refusal of the server.
+   * @param {function(): void} retry - repeats the refused action.
+   * @return {Promise<boolean>} true when the question was shown.
+   * @method
+   */
+  requestApproval(error: unknown, retry: () => void): Promise<boolean> {
+    return this.needsApproval(error, retry);
+  }
+
   /** Opens the approval flow for the mounted agents screen: its question and credential belong to that screen. */
   activateApproval(): void {
     if (!this.approval()) this.approval.set(this.approvalService.owner());

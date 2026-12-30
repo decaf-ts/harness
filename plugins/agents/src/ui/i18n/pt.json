@@ -192,7 +192,8 @@
         "options": {
           "under": "Só os agentes abaixo dele",
           "team": "Qualquer um da equipe"
-        }
+        },
+        "action": "Falar"
       },
       "checkMinutes": {
         "label": "Minutos entre duas verificações",

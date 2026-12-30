@@ -22,15 +22,17 @@ in all of them.
   delete or by a 404 on delete).
 - Methods used by its host: `refresh()`, `focusSearch()`, `handleToggleSearch()`, `handleArchiveSession(row)`,
   `dismissArchiveDialog()`; of its store, `sessionOf(id)`: a row as the list or the search read it.
-- Signals exposed: `workspaces`, `sessions`, `loading`, `error`, `groups`, `allRows`, `archivedSessionIds`,
+- Signals exposed: `workspaces`, `sessions`, `loading`, `error`, `groups`, `allRows`, `agents`, `agentsError`,
+  `agentsApprovalPrompt`, `agentItems`, `archivedSessionIds`,
   `archiveDialog`, `archiveBusy`, `archiveError`, `renameDialog`, `renameBusy`, `renameError`, `deleteDialog`,
   `deleteBusy`, `deleteError`, `canDeleteConversations`.
 
 ## How it reads
 
-The first 10 conversations of the workspace, the pinned and the orchestration ones apart, and never an archived one:
-`GET /sessions/page`. Orchestrations come apart with page 1 only and with no search, never in `rows` nor in `total`; a
-search gives them in `rows`. With more than
+The first 10 conversations of the workspace, the pinned, orchestration and agent main ones apart, and never an archived one:
+`GET /sessions/page`. Orchestrations, pinned and the main conversations of agents (`agents`) come apart with page 1 only and with no search, never in `rows` nor in `total`; a
+search gives them in `rows`. The agents of the workspace are read with `GET /agent-conversations` and followed through
+the `AgentConversations` updates item of the workspace; a failure keeps the rows and shows `agentsError` with Retry. With more than
 10, "Show more" reads the next ones and from there the scroll asks, 60 at a time. That lasts while the page is open and is not
 stored. A conversation created, renamed, archived or deleted, here or in another tab, changes the rows at once, and 300 ms later
 what is on screen is read again in one request: without it the next page skips or repeats a row.
@@ -51,8 +53,13 @@ what is on screen is read again in one request: without it the next page skips o
   `handleToggleSearch()`, which leaves the tree first, opens the box and asks for the focus on that gesture (the box
   never takes the focus when it is created again after an error).
 - `ngx-decaf-harness-workspaces-pinned`: the Fixadas section of one workspace.
+- `ngx-decaf-harness-workspaces-pinned` (bound again): the Agents section of one workspace, between the pinned and
+  the orchestrations, from `group.agentRows`, folded by `store.foldedAgents()`, drawn only when there is an agent
+  row, an answer or an error (`testId="sessions-list-agents"`, `agents` on). It holds the talk menu
+  (`sessions-list-agents-add`, `sessions-list-agents-menu`), the approval question, the failure alert and the
+  five-row cut; each row's title is the agent name and its mark says what the agent does.
 - `ngx-decaf-harness-workspaces-pinned` (bound again): the Orchestrations section of one workspace, between the
-  pinned and the ordinary ones, from `group.orchestrationRows`, folded by `store.foldedOrchestrations()`, absent
+  agents and the ordinary ones, from `group.orchestrationRows`, folded by `store.foldedOrchestrations()`, absent
   when there is none (`testId="sessions-list-orchestrations"`, `hideEmpty` on).
 - `ngx-decaf-harness-workspaces-conversations`: the Sessões section of one workspace (the ordinary
   `group.unpinnedRows`), or the rows of one group.

@@ -2297,11 +2297,21 @@
       },
       "section": {
         "pinned": "Pinned",
+        "agents": "Agents",
         "orchestrations": "Orchestrations",
         "sessions": "Sessions"
       },
       "pinned": {
         "empty": "No pinned sessions yet"
+      },
+      "agents": {
+        "talk": "Talk to an agent",
+        "choose": "Choose an agent",
+        "empty": "No conversation with an agent yet",
+        "error": "The agents could not be read.",
+        "works": "Working",
+        "waits": "Waiting",
+        "rests": "Resting"
       },
       "sessions": {
         "empty": "No Historic Yet",

@@ -13,7 +13,12 @@ import { combineLatest, map, of, take } from 'rxjs';
 import type { Observable } from 'rxjs';
 
 import { DELEGATED_SESSION_ORIGINS } from '@decaf-ts/harness/shared';
-import type { AgentProfileVersionView, AgentProfileView, AgentTestBenchResult } from '@decaf-ts/harness/shared';
+import type {
+  AgentConversationRow,
+  AgentProfileVersionView,
+  AgentProfileView,
+  AgentTestBenchResult,
+} from '@decaf-ts/harness/shared';
 import type {
   AgentHierarchyNodeView,
   AgentHierarchyView,
@@ -146,6 +151,8 @@ export type HarnessApiMethod =
   | 'effectiveIntegration'
   | 'agents'
   | 'agentsSettings'
+  | 'agentConversations'
+  | 'openAgentConversation'
   | 'createOrchestration'
   | 'workflows'
   | 'workflow'
@@ -385,6 +392,24 @@ export function sessionSummary(overrides: Partial<SessionSummary> & { sessionId:
  * @return {WorkspaceActivityView} The assembled activity payload.
  * @function workspaceActivity
  */
+/**
+ * @description a fake {@link AgentConversationRow} for tests and stories.
+ * @summary Defaults the call name and name to the agent id and the state to `rests`.
+ * @param {Partial<AgentConversationRow> & { agentId: string }} overrides Field overrides; `agentId` is required.
+ * @return {AgentConversationRow} The assembled agent row.
+ * @function agentConversationRow
+ */
+export function agentConversationRow(
+  overrides: Partial<AgentConversationRow> & { agentId: string }
+): AgentConversationRow {
+  return {
+    callName: overrides.agentId,
+    name: overrides.agentId,
+    state: 'rests',
+    ...overrides,
+  };
+}
+
 export function workspaceActivity(overrides: Partial<WorkspaceActivityView> = {}): WorkspaceActivityView {
   return { ...overrides };
 }
@@ -1202,6 +1227,17 @@ export function createHarnessApi<S = HarnessApiStub>(
     ),
     agents: spy(() => of([])),
     agentsSettings: spy(() => of({ worktrees: true })),
+    agentConversations: spy(() => of([])),
+    openAgentConversation: spy((body: { agentId?: string; workspaceId?: string }) =>
+      of(
+        sessionSummary({
+          sessionId: body?.agentId ? `agent-main-${body.agentId}` : 'agent-main-1',
+          ...(body?.workspaceId ? { workspaceId: body.workspaceId } : {}),
+          agentMain: true,
+          ...(body?.agentId ? { agentProfileId: body.agentId } : {}),
+        })
+      )
+    ),
     createOrchestration: spy((body: { sessionId?: string; workspaceId?: string; teamId?: string; worktrees?: boolean }) =>
       of(
         sessionSummary({

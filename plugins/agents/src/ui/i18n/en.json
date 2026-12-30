@@ -192,7 +192,8 @@
         "options": {
           "under": "Only the agents under it",
           "team": "Anyone of its team"
-        }
+        },
+        "action": "Talk"
       },
       "checkMinutes": {
         "label": "Minutes between two checks",

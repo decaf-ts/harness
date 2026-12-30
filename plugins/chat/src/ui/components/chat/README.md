@@ -16,6 +16,7 @@ application provides with `provideHarnessChat`.
 | `loadFileSettings` | `null` keeps the `@` search closed |
 | `loadFileIndex` | the files of a session, or of the default place without an id |
 | `openProviders` | the link of the missing-provider message and of the model selector |
+| `modelSeat` (optional) | `"agent"` disables the model selector while the open conversation has an agent profile; absent or `"choose"` leaves it as before |
 | `goal` | the open conversation's goal with its activation, or `null` |
 | `editGoal`, `pauseGoal`, `resumeGoal`, `clearGoal` | the goal strip's verbs; each rejects with the server reason on failure |
 | `draftChanged` (optional) | called on every user or composer change of the open draft (including cleared/sent as empty), so the page can keep its text across reloads |

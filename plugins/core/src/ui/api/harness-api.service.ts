@@ -1,7 +1,7 @@
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable, InjectionToken, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import type { AgentProfileView, ArchivedGroup, SessionListPage, SessionPage, SessionPageFilter } from '@decaf-ts/harness/shared';
+import type { AgentConversationRow, AgentProfileView, ArchivedGroup, SessionListPage, SessionPage, SessionPageFilter } from '@decaf-ts/harness/shared';
 import type { HarnessApprovalAccess, HarnessApprovalHeaders } from '../approval/approval.types';
 import type {
   AddAgentHierarchyNodeRequest,
@@ -1255,6 +1255,33 @@ export class HarnessUiApi {
    */
   agentsSettings(): Observable<{ worktrees?: boolean; taskNotices?: boolean }> {
     return this.http.get<{ worktrees?: boolean; taskNotices?: boolean }>(this.url('/agents/settings'));
+  }
+
+  /**
+   * @description Read every agent of the library with what it does now in one workspace
+   * @summary Calls `GET /agent-conversations`; each row carries the agent's state and its main conversation, when one exists.
+   * @param {string} workspaceId - workspace asked about.
+   * @return {Observable<AgentConversationRow[]>} one row for each agent, by name and then by id.
+   * @method
+   */
+  agentConversations(workspaceId: string): Observable<AgentConversationRow[]> {
+    const params = withParam(new HttpParams(), 'workspaceId', workspaceId);
+    return this.http.get<AgentConversationRow[]>(this.url('/agent-conversations'), { params });
+  }
+
+  /**
+   * @description Open the main conversation of an agent in a workspace, or answer the one that exists
+   * @param {{ agentId: string; workspaceId: string }} body - the agent and the workspace.
+   * @param {HarnessApprovalHeaders} [approval] - human approval headers for a wide agent.
+   * @return {Observable<HarnessSession>} the main conversation.
+   * @method
+   */
+  openAgentConversation(
+    body: { agentId: string; workspaceId: string },
+    approval?: HarnessApprovalHeaders
+  ): Observable<HarnessSession> {
+    const options = this.approvalOptions(approval);
+    return this.http.post<HarnessSession>(this.url('/agent-conversations'), body, options);
   }
 
   /**

@@ -63,7 +63,7 @@ function configure(page: PageStub, shortcuts?: Partial<HarnessShortcuts>): void 
     providers: [
       provideRouter([]),
       { provide: WorkspaceService, useValue: page },
-      { provide: HarnessUiApi, useValue: { workspaces: () => of([]), sessionsPage } },
+      { provide: HarnessUiApi, useValue: { workspaces: () => of([]), sessionsPage, agentConversations: () => of([]) } },
       ...(shortcuts ? [{ provide: HARNESS_SHORTCUTS, useValue: shortcuts }] : []),
       {
         provide: NgxMediaService,
