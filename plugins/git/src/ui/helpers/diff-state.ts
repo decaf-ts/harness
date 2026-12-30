@@ -84,8 +84,17 @@ export class DcfHarnessGitDiffStateStore {
     return known;
   }
 
-  /** Drops every state of the panel. */
+  /**
+   * Drops the kept state of one file, so its next mount reads and starts fresh. The state is
+   * emptied in place, not removed, to keep the identity of the signals a mounted diff reads.
+   */
+  drop(path: string): void {
+    const known = this.states.get(path);
+    if (known) resetDiffState(known);
+  }
+
+  /** Drops every kept state of the panel, emptying each one in place. */
   clear(): void {
-    this.states.clear();
+    for (const state of this.states.values()) resetDiffState(state);
   }
 }

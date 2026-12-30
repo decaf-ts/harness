@@ -37,8 +37,10 @@ Layout and behavior:
   screen. An expanded diff is created and read only while its row is in the window, but its loaded
   patch, folds, show-all-rows, open comment range and typed drafts live in the panel's
   `DcfHarnessGitDiffStateStore` (`helpers/diff-state.ts`), so a row that scrolls back keeps them
-  and reads no diff again while its reload key is unchanged. The open file comment box and its
-  typed text are kept by the panel the same way. When the focused row leaves the window, focus goes
+  and reads no diff again while its reload key is unchanged. The kept state of a path is dropped
+  when the path leaves the file list, and every kept state is dropped when the checked-out branch
+  or HEAD changes (the reload key also carries that identity); the open file comment box and its
+  typed text are kept by the panel the same way and closed with them. When the focused row leaves the window, focus goes
   to the diff scroll container instead of the page body. Expansion, viewed marks, find counts,
   selection, Go to file and Find work over the full file list: `scrollToPath` moves the window to
   the target row before focusing it.
@@ -67,7 +69,7 @@ Layout and behavior:
   comment box under that row for the whole file ("File {path}", no line) with the same Send and
   pencil actions: Send submits `` `path`: text `` and the pencil adds a row named by the path to
   the chip. One file box is open at a time, keeps its typed text while its row is out of the
-  window; switching filter, checkout or a file that leaves the filter closes it.
+  window; switching filter, commit view, checkout or a file that leaves the filter closes it.
 - Commit dialog (`ngx-decaf-harness-git-commit-dialog`): branch/totals, message with Generate,
   Include unstaged with file list when off, Commit/Commit and push/Push with busy lock and push
   failure kept. The typed message survives closes and persists until a commit or checkout change.

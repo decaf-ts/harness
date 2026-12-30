@@ -35,6 +35,8 @@ Contracts:
   one store per Changes panel, keyed by file and reload key): the loaded patch, folds, show-all-rows,
   open line comment with its range and its typed text come back unchanged when the row scrolls out
   of the window and enters it again, with no second diff read while the reload key is the same.
+  Nothing stale is kept: the panel drops a path's state when it leaves the file list and drops all
+  state on a branch or HEAD change, and the reload key includes the checkout identity.
 - Source files start open; tests, documents and generated files closed.
 - An empty asked side shows the other; an untracked file shows as added; a fold whose sides cannot
   be read says so.

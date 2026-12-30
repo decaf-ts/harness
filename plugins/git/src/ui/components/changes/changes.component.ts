@@ -194,6 +194,7 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
   private pendingReveal: { path: string; focus: boolean } | undefined;
   private lastExpanded: ReadonlySet<string> = new Set();
   private rowFocused = false;
+  private checkoutKey = "";
 
   protected readonly status = signal<GitStatusResult | undefined>(undefined);
   protected readonly loading = signal(false);
@@ -670,6 +671,8 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
   }
 
   private syncFiles(files: readonly GitPanelFile[], key: string, large: boolean): void {
+    const present = new Set(files.map((file) => file.path));
+    for (const path of this.knownPaths) if (!present.has(path)) this.dropFileState(path);
     if (key !== this.lastViewKey) {
       this.lastViewKey = key;
       this.knownPaths = new Set();
@@ -687,9 +690,7 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
       }
       this.expanded.set(current);
     }
-    this.knownPaths = new Set(files.map((file) => file.path));
-    const commented = this.fileComment();
-    if (commented !== undefined && !files.some((file) => file.path === commented)) this.closeFileComment();
+    this.knownPaths = present;
     this.lastLarge = large;
     this.pruneViewed(files);
     this.save();
@@ -843,6 +844,7 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
       commit ?? "",
       this.repo() ?? "",
       this.worktree() ?? "",
+      this.checkoutIdentity(this.status(), this.worktrees()),
       options.diffSideBySide && !this.narrow640() ? "split" : "inline",
       options.diffWrap ? "wrap" : "nowrap",
       options.diffHideWhitespace ? "ws" : "",
@@ -927,6 +929,38 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
     if (!active || active === doc.body || !active.isConnected) {
       this.diffScrollEl()?.nativeElement.focus({ preventScroll: true });
     }
+  }
+
+  /** Forgets everything kept for a file that left the list, so its return starts fresh. */
+  private dropFileState(path: string): void {
+    this.diffStates.drop(path);
+    this.embeddedCache.delete(path);
+    const heights = this.rowHeights();
+    if (heights.has(path)) {
+      const next = new Map(heights);
+      next.delete(path);
+      this.rowHeights.set(next);
+    }
+    if (this.fileComment() === path) this.closeFileComment();
+  }
+
+  /** Identity of the checked-out branch and HEAD; a change drops every kept diff state. */
+  private checkoutIdentity(status: GitStatusResult | undefined, worktrees = this.worktrees()): string {
+    const current = worktrees.find((entry) => entry.current);
+    return `${status?.branch ?? ""}|${current?.branch ?? ""}|${current?.head ?? ""}`;
+  }
+
+  private noteCheckout(status: GitStatusResult | undefined, worktrees = this.worktrees()): void {
+    const key = this.checkoutIdentity(status, worktrees);
+    if (this.checkoutKey && key !== this.checkoutKey) this.dropCheckout();
+    this.checkoutKey = key;
+  }
+
+  private dropCheckout(): void {
+    this.diffStates.clear();
+    this.embeddedCache.clear();
+    this.rowHeights.set(new Map());
+    this.closeFileComment();
   }
 
   protected pickFileFromList(path: string): void {
@@ -1273,6 +1307,8 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
 
   protected pickUncommitted(): void {
     this.viewGeneration += 1;
+    this.closeFileComment();
+    this.diffStates.clear();
     this.commitView.set(undefined);
     this.filter.set("uncommitted");
     this.save();
@@ -1282,6 +1318,8 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
     const workspaceId = this.workspaceId();
     if (!workspaceId) return;
     this.viewGeneration += 1;
+    this.closeFileComment();
+    this.diffStates.clear();
     this.commitView.set({ hash: entry.hash, hashFull: entry.hashFull, subject: entry.subject });
     this.filter.set("commit");
     const generation = this.viewGeneration;
@@ -1442,6 +1480,7 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
       const changed = JSON.stringify(status) !== JSON.stringify(before);
       if (changed) {
         this.status.set(status);
+        this.noteCheckout(status);
         if (before?.branch !== status.branch) await this.load(true);
         else if (this.filter() === "branch" || this.filter() === "uncommitted") await this.loadBranchChanges();
       }
@@ -1465,6 +1504,7 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
       const status = await this.api().status(workspaceId, this.target());
       if (generation !== this.generation) return;
       this.status.set(status);
+      this.noteCheckout(status);
       this.failure.set(undefined);
       if (!status.isRepo) return;
       const target = this.target();
@@ -1479,6 +1519,7 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
         this.worktrees.set(worktrees.worktrees);
         const current = worktrees.worktrees.find((entry) => entry.current)?.path;
         if (this.worktree() === undefined && current) this.worktree.set(current);
+        this.noteCheckout(status, this.worktrees());
       }
       this.branchesView.set(branches?.branches ?? []);
       if (changes) this.branchChanges.set(changes);
@@ -1711,6 +1752,7 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
     this.rowHeights.set(new Map());
     this.diffScrollTop.set(0);
     this.lastExpanded = new Set();
+    this.checkoutKey = "";
     this.events.set([]);
     this.cursor = -1;
     this.operationsCursor?.();
@@ -1767,6 +1809,7 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
     this.rowHeights.set(new Map());
     this.diffScrollTop.set(0);
     this.lastExpanded = new Set();
+    this.checkoutKey = "";
   }
 
   private target(): GitTarget {

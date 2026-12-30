@@ -79,6 +79,18 @@ describe("DcfHarnessGitChangesComponent with many files", () => {
     field.dispatchEvent(new Event("input", { bubbles: true }));
     fixture!.detectChanges();
   };
+  const scopePress = (scope: HTMLElement, id: string, shiftKey = false) => {
+    const host = scope.querySelector<HTMLElement>(`[data-testid="${id}"]`)!;
+    (host.querySelector("button") ?? host).dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, shiftKey }));
+    fixture!.detectChanges();
+  };
+  const scopeFill = (scope: HTMLElement, text: string) => {
+    const field = scope.querySelector<HTMLTextAreaElement>("textarea")!;
+    field.value = text;
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    fixture!.detectChanges();
+  };
+  const readsOf = (path: string) => transport.diff.mock.calls.filter((call) => call[1] === path).length;
 
   async function mount(
     status: GitStatusResult,
@@ -304,6 +316,153 @@ describe("DcfHarnessGitChangesComponent with many files", () => {
     expect(block1().querySelector('[data-testid="git-diff-expand"]')).toBeNull();
     expect(block1().querySelectorAll('[data-slot="line"]').length).toBe(rowsBefore);
     expect(document.activeElement).toBe(scroll);
+  });
+
+  it("[GP-V6] a branch checkout in All branch changes reads the new diff and drops kept state and drafts", async () => {
+    let branch = "branchA";
+    const patchOf = (side: string) =>
+      [
+        "diff --git a/src/a.ts b/src/a.ts",
+        "--- a/src/a.ts",
+        "+++ b/src/a.ts",
+        "@@ -1 +1 @@",
+        `-${side}old`,
+        `+${side}new`,
+      ].join("\n");
+    const entries = [{ path: "src/a.ts", xy: " M", unstaged: { additions: 1, deletions: 1 } }];
+    const currentStatus = (): GitStatusResult => ({
+      isRepo: true,
+      branch,
+      upstream: "origin/main",
+      ahead: 0,
+      behind: 0,
+      root: "/w",
+      repositories: ["/w"],
+      truncated: false,
+      entries: entries.map((entry) => ({ ...entry })),
+    });
+    await mount(currentStatus(), {
+      setup: (value) => {
+        value.status.mockImplementation(async () => currentStatus());
+        value.branchChanges.mockImplementation(async () => ({
+          base: { name: "main", hash: "base000" },
+          entries: [{ path: "src/a.ts", letter: "M", counts: { additions: 1, deletions: 1 } }],
+          truncated: false,
+          commitCount: 1,
+        }));
+        value.branches.mockImplementation(async () => ({
+          root: "/w",
+          branch,
+          branches: [
+            { name: "branchA", current: branch === "branchA" },
+            { name: "branchB", current: branch === "branchB" },
+          ],
+          dirtyFiles: 1,
+          untrackedFiles: 0,
+          conflicts: 0,
+          operationInProgress: false,
+        }));
+        value.worktrees.mockImplementation(async () => ({
+          root: "/w",
+          worktrees: [
+            {
+              path: "/w",
+              branch,
+              head: branch === "branchA" ? "headA" : "headB",
+              main: true,
+              current: true,
+              changes: 1,
+            },
+          ],
+        }));
+        value.diff.mockImplementation((async (_workspaceId: string, path?: string) =>
+          path === "src/a.ts" ? { diff: patchOf(branch === "branchA" ? "branchA" : "branchB") } : { diff: FAKE_PATCH }) as never);
+        value.switchBranch.mockImplementation((async (_workspaceId: string, name: string) => {
+          branch = name;
+          return { ok: true, branch: name };
+        }) as never);
+      },
+    });
+    await until(() => expect(one("git-filter-select")).toBeTruthy());
+    press("git-filter-select");
+    await until(() => expect(one("git-filter-menu-branch")).toBeTruthy());
+    press("git-filter-menu-branch");
+    await until(() => expect(one("git-changes")?.getAttribute("data-filter")).toBe("branch"));
+    const blockA = () => block("src/a.ts")!;
+    await until(() => expect(blockA()?.textContent).toContain("branchAold"));
+
+    await until(() => expect(blockA()?.querySelector('[data-testid="artifact-diff-action-current-1"]')).toBeTruthy());
+    scopePress(blockA(), "artifact-diff-action-current-1");
+    await until(() => expect(blockA()?.querySelector('[data-testid="git-comment-box"]')).toBeTruthy());
+    scopeFill(blockA().querySelector<HTMLElement>('[data-testid="git-comment-box"]')!, "draft from branch A");
+    scopePress(blockA(), "git-file-comment");
+    await until(() => expect(blockA()?.querySelector('[data-testid="git-file-comment-box"]')).toBeTruthy());
+    scopeFill(blockA().querySelector<HTMLElement>('[data-testid="git-file-comment-box"]')!, "file draft from branch A");
+    const before = readsOf("src/a.ts");
+
+    press("git-branch-select");
+    await until(() => expect(one("git-branch-menu-branchB")).toBeTruthy());
+    press("git-branch-menu-branchB");
+    await until(() => expect(transport.switchBranch).toHaveBeenCalled());
+    await until(() => expect(block("src/a.ts")?.textContent).toContain("branchBold"));
+    expect(blockA().textContent).not.toContain("branchAold");
+    expect(readsOf("src/a.ts")).toBeGreaterThan(before);
+    expect(blockA().querySelector('[data-testid="git-comment-box"]')).toBeNull();
+    expect(blockA().querySelector('[data-testid="git-file-comment-box"]')).toBeNull();
+  });
+
+  it("[GP-V7] a file that leaves the list and returns reads its new diff and drops the kept draft", async () => {
+    let present = true;
+    let phase = 1;
+    const entries = [{ path: "src/file0.ts", xy: " M", unstaged: { additions: 1, deletions: 0 } }];
+    const currentStatus = (): GitStatusResult => ({
+      isRepo: true,
+      branch: "main",
+      upstream: "origin/main",
+      ahead: 0,
+      behind: 0,
+      root: "/w",
+      repositories: ["/w"],
+      truncated: false,
+      entries: present ? entries.map((entry) => ({ ...entry })) : [],
+    });
+    const patchOf = (side: string) =>
+      [
+        "diff --git a/src/file0.ts b/src/file0.ts",
+        "--- a/src/file0.ts",
+        "+++ b/src/file0.ts",
+        "@@ -1 +1 @@",
+        `-${side}old`,
+        `+${side}new`,
+      ].join("\n");
+    await mount(currentStatus(), {
+      setup: (value) => {
+        value.status.mockImplementation(async () => currentStatus());
+        value.diff.mockImplementation((async (_workspaceId: string, path?: string) =>
+          path === "src/file0.ts" ? { diff: patchOf(phase === 1 ? "first" : "second") } : { diff: FAKE_PATCH }) as never);
+      },
+    });
+    const block0 = () => block("src/file0.ts")!;
+    await until(() => expect(block0()?.textContent).toContain("firstold"));
+    await until(() => expect(block0()?.querySelector('[data-testid="artifact-diff-action-current-1"]')).toBeTruthy());
+    scopePress(block0(), "artifact-diff-action-current-1");
+    await until(() => expect(block0()?.querySelector('[data-testid="git-comment-box"]')).toBeTruthy());
+    scopeFill(block0().querySelector<HTMLElement>('[data-testid="git-comment-box"]')!, "draft on first change");
+    const before = readsOf("src/file0.ts");
+
+    present = false;
+    await (fixture!.componentInstance as unknown as { pollStatus(): Promise<void> }).pollStatus();
+    await settle();
+    await until(() => expect(block("src/file0.ts")).toBeNull());
+
+    phase = 2;
+    present = true;
+    await (fixture!.componentInstance as unknown as { pollStatus(): Promise<void> }).pollStatus();
+    await settle();
+    await until(() => expect(block("src/file0.ts")?.textContent).toContain("secondold"));
+    expect(block0().textContent).not.toContain("firstold");
+    expect(readsOf("src/file0.ts")).toBeGreaterThan(before);
+    expect(block0().querySelector('[data-testid="git-comment-box"]')).toBeNull();
   });
 
   it("[GP-V4] the commit dialog lists 100 files at first and the commits list one server page", async () => {
