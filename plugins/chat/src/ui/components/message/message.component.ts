@@ -31,7 +31,7 @@ import {
   type GenuiRenderContext,
   type GenuiSpec,
 } from '@decaf-ts/harness-genui/ui';
-import { resolveWorkspaceFileLink } from '@decaf-ts/harness-genui/shared/file-link';
+import { resolveWorkspaceFileLink } from '@decaf-ts/harness/shared';
 import type {
   AgentChatAttachment,
   AgentChatAttachmentPart,

@@ -28,3 +28,4 @@ export * from "./home";
 export * from "./skills";
 export * from "./agents";
 export * from "./externals";
+export * from "./file-link";

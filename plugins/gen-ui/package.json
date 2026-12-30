@@ -65,18 +65,7 @@
       },
       "default": "./lib/esm/shared/index.js"
     },
-    "./package.json": "./package.json",
-    "./shared/file-link": {
-      "import": {
-        "types": "./lib/types/shared/index.d.mts",
-        "default": "./lib/esm/shared/index.js"
-      },
-      "require": {
-        "types": "./lib/types/shared/index.d.cts",
-        "default": "./lib/cjs/shared/index.cjs"
-      },
-      "default": "./lib/esm/shared/index.js"
-    }
+    "./package.json": "./package.json"
   },
   "files": [
     "lib",

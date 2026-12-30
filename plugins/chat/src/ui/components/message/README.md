@@ -151,8 +151,8 @@ each pane provides in the split view, so a click resolves against the workspace 
 An absolute path outside the workspace, or a relative path that climbs above it, is refused with a warning
 toast (`harness.chat.fileLink.outsideWorkspace`) and never navigates. `http(s)`, `mailto` and `#fragment` links
 keep their native behavior. While the files plugin is off, a workspace file link prevents navigation and opens
-nothing. The message only asks `resolveWorkspaceFileLink` of `@decaf-ts/harness-genui/shared/file-link`, the
-one owner of the file-link rule; the Markdown component itself knows nothing of chat, workspaces or panels.
+nothing. The message only asks `resolveWorkspaceFileLink` of `@decaf-ts/harness/shared`, the
+one owner of the file-link rule (`@decaf-ts/harness-plugin-sdk/utils`, re-exported by `@decaf-ts/harness/shared` and by gen-ui for its guard); the Markdown component itself knows nothing of chat, workspaces or panels.
 
 
 ## Workspace turn layout

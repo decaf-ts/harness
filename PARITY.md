@@ -1646,7 +1646,7 @@ groups to it through the slots `workspace.info.group` and `workspace.info.enviro
 - **Added:** no address on screen while streaming that the finished text does not have, an address that ends at full-width punctuation, a long paragraph read in
   parts, YAML front matter left out of the file preview, open syntax drawn as closed and the fade of the new text while streaming, the limits of depth, markers and images of a hostile source,
   `isSafeMarkdownHref` on the decoded address of every link and image, and the optional `linkHandler` on a pressed link (click or Enter; `true` stops the browser).
-- **File links:** the chat message resolves workspace file links through `resolveWorkspaceFileLink` of `@decaf-ts/harness/shared` (one parser, extending `parseFileLink` with trailing `:line`, `:line:column` and `#L` ranges; gen-ui re-exports it for its guard) and opens the file in the Files tab at its line; paths outside the workspace warn and never navigate.
+- **File links:** the chat message resolves workspace file links through `resolveWorkspaceFileLink` re-exported by `@decaf-ts/harness/shared` from the one parser in `@decaf-ts/harness-plugin-sdk/utils` (extending `parseFileLink` with trailing `:line`, `:line:column` and `#L` ranges; gen-ui re-exports it for its guard, because a plugin build resolves the SDK and not the harness) and opens the file in the Files tab at its line; paths outside the workspace warn and never navigate.
 
 ## Chat plugin
 
