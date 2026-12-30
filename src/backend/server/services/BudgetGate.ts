@@ -1,6 +1,6 @@
 import type { MaybeContextualArg } from "@decaf-ts/core";
 import { Logging } from "@decaf-ts/logging";
-import type { EventBus } from "../../core/events/EventBus";
+import type { EventBus, EventHandler } from "../../core/events/EventBus";
 import { SESSION_EVENT_CHANNEL } from "../../core/events/EventBus";
 import {
   PROVIDER_CALL_CHANNEL,
@@ -227,10 +227,10 @@ export function registerBudgetGate(
     throw new BudgetReachedError(budgetReachedText(stop));
   };
 
-  const routeHandler = async (
-    payload: ProviderRoutePayload,
-    next: (value?: ProviderRoutePayload) => unknown
-  ): Promise<ProviderRoutePayload> => {
+  const routeHandler: EventHandler<ProviderRoutePayload> = async (
+    payload,
+    next
+  ) => {
     let use: { provider: string; model: string } | undefined;
     try {
       if (
@@ -307,9 +307,7 @@ export function registerBudgetGate(
         error: error instanceof Error ? error.message : String(error),
       });
     }
-    return (
-      use ? await next({ ...payload, use }) : await next()
-    ) as ProviderRoutePayload;
+    return use ? await next({ ...payload, use }) : await next();
   };
 
   const stopTurnEnd = bus.register<SessionEvent>(
@@ -331,7 +329,7 @@ export function registerBudgetGate(
   const stopRoute = bus.register(
     PROVIDER_ROUTE_CHANNEL,
     "waterfall",
-    routeHandler as never,
+    routeHandler,
     ...args
   );
   return () => {

@@ -547,6 +547,18 @@ describe("budget limits on the real server", () => {
     expect(
       history.filter((event) => event.type === "assistant/message").length
     ).toBeGreaterThanOrEqual(2);
+    const beforeAgain = modelCallCount();
+    const again = send(sessionId, "again", undefined, false);
+    const [approvalAgain] = await waitFor(
+      () => pendingApprovals(sessionId),
+      (rows) => rows.length === 1,
+      60_000,
+      50
+    );
+    expect(modelCallCount()).toBe(beforeAgain);
+    const deniedAgain = await answerApproval(approvalAgain.id, false);
+    expect(deniedAgain.status, deniedAgain.text).toBe(201);
+    expect(await again).toContain("Budget reached: company reached");
   });
 
   it("denied, it stops as a limit that stops", async () => {

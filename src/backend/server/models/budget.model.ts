@@ -18,7 +18,7 @@ export interface BudgetLayer {
   agentCaps?: Record<string, number>;
   /** Limit of one run, in `currency`. */
   perRun?: number;
-  /** Limit of a task with no cap of its own, in `currency`. */
+  /** Limit of a task with no cap of its own, in USD. */
   perTask?: number;
   /** What reaching a limit does; absent means `stop`. */
   onCap?: BudgetOnCap;
