@@ -10,13 +10,18 @@ on by default).
   (`readers/`). The package entry exports only the bundle: it imports the rest on a server, so that a host
   without one never loads Nest.
 - `src/ui/` holds the screens and their host (`components/`); it never imports `../backend`. `screens` draws the tabs
-  Overview and Budgets and the window that changes a limit; `attribution` and `summary` only draw. The settings
-  section `usage` (`sections` of `plugin.ts`, layout `layout/SettingsLayoutModel.ts`) draws the same screens as the page
-  `/usage`; the layout passes `routed: true` and only the path `/usage` reads and writes the address (helpers/
-  `address.ts`), the settings keep the open tab in memory. The providers settings has no usage tab today.
-- The names of projects, tasks and agents come from core `GET /ai/cost/names` (`CostReportService`); budgets and
-  alerts from `HarnessUiApi.budgets`/`updateBudget`/`changes`; provider accounts through `UsageAccountTransport`
-  (`transport/account.client.ts`, `USAGE_ACCOUNT_TRANSPORT` root factory) whose `accounts()` reads `GET /usage/accounts`.
+  Overview, Conversations, Agents, Budgets and Statement and the window that changes a limit; `attribution` and `summary`
+  only draw. The settings section `usage` (`sections` of `plugin.ts`, layout `layout/SettingsLayoutModel.ts`) draws the same
+  screens as the page `/usage`; the layout passes `routed: true` and only the path `/usage` reads and writes the address
+  (helpers/`address.ts`), the settings keep the open tab in memory.
+- The names of projects, tasks and agents come from core `GET /ai/cost/names` (`CostReportService`); the reports of the
+  tabs from `HarnessCostClient` (`transport/cost-client.ts`: `sessions`, `agents`, `statement`, `page` with a `sessionId`);
+  budgets and alerts from `HarnessUiApi.budgets`/`updateBudget`/`changes`; provider accounts through
+  `UsageAccountTransport` (`transport/account.client.ts`, `USAGE_ACCOUNT_TRANSPORT` root factory) whose `accounts()`
+  reads `GET /usage/accounts`.
+- `plugin.ts` listens to the budget notices of `DcfHarnessNoticesService` while the plugin is on and shows one toast per
+  alert (`warn` for `warning`, `error` for `hard-stop`) with the texts `harness.ai.usage.alert.*`; when the plugin goes off
+  with `/usage` open it leaves for Home.
 - `src/ui/components/account/` (`ngx-decaf-harness-usage-account`) and its `@panel` in `src/ui/panels.ts` give the
   session info box its Account group (`workspace.info.group`), for the provider of the conversation: plan, balance or
   quotas with their renewal and age, from `GET /usage/accounts/:id` and never with `refresh`. Known quota names

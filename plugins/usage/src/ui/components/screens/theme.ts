@@ -24,7 +24,6 @@
  * @property {string} capRow - one limit of a provider or an agent in the window.
  * @property {string} capAdd - adding a provider or agent limit.
  * @property {string} capSelect - width of the select that adds a limit.
- * @property {string} actions - buttons of the footer of the window.
  */
 export interface IHarnessUsageScreensTheme {
   readonly root: string;
@@ -45,7 +44,6 @@ export interface IHarnessUsageScreensTheme {
   readonly capRow: string;
   readonly capAdd: string;
   readonly capSelect: string;
-  readonly actions: string;
 }
 
 const FOCUS =
@@ -71,5 +69,4 @@ export const harnessUsageScreensTheme = {
   capRow: "grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2",
   capAdd: "flex flex-wrap items-end gap-2",
   capSelect: "min-w-48",
-  actions: "flex flex-wrap items-center justify-end gap-2",
 } as const satisfies IHarnessUsageScreensTheme;

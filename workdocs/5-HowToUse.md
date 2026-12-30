@@ -2143,10 +2143,11 @@ amount greater than zero that replaces the whole list, `onCap` `stop` or `ask`,
 `cheaperAtAlert` a boolean), persists it, and returns the recomputed view. A
 body with a field other
 than `scope`, `projectId`, `limit` and `currency` may leave out `limit` and
-`currency`, which keep the stored values. The Usage screen's
-**Budgets & caps** editor writes through this route and re-populates from the
+`currency`, which keep the stored values. The Usage screen's **Budgets** tab
+and its **Change** window write through this route and re-populate from the
 response; the budget meter, thresholds, and provider limits on the page read
-`GET /ai/budget`, not a fixture or hard-coded value. A cap that is reached now
+`GET /ai/budgets` (the installation and project layers and the alerts), not a
+fixture or hard-coded value. A cap that is reached now
 stops the work before the next model call: the agent loop dispatches
 `agent/provider-call` before each provider call, `BudgetGate` asks
 `BudgetService.check` for the task (its own caps, then `perTask`), the run
@@ -2214,6 +2215,62 @@ also a notice (`BudgetNotice { type: "budget"; scope; name; limit; state; ask }`
 stream of the tab; the usage plugin shows it as a toast while it is on (`warn` for `warning`,
 `error` for `hard-stop`, texts `harness.ai.usage.alert.*`).
 
+### Usage and budgets
+
+Usage (`/usage`, and the Usage section of the settings) draws five tabs: **Overview** (calls, names, budgets and provider
+accounts; period 7, 14, 30 or 92 days and provider filter; budget line; provider limits; tree by project, task and
+agent), **Conversations** (cost of each conversation, most expensive first, by page, and the calls of an opened one),
+**Agents** (calls, tokens, cost, finished tasks, cost of each finished task, tries again and what they cost, with the
+monthly cap of the agent), **Budgets** (every limit of the installation or of a project, projects at alert first, and
+the changes of `GET /changes`) and **Statement** (one month by project and currency, with billing code and totals).
+The **Change** window sends `PUT /ai/budget` with only the changed fields; an alert over the tabs names the worst limit
+at alert or reached, and the usage plugin also shows one toast per alert while it is on. The composer footer and the
+card drawer of a task read `GET /ai/cost/estimate`: about what the next message costs, or what is left of the task graph
+from the mean cost of finished tasks of the same agents.
+
+A limit is of the present local month, in the currency of its layer; there are six scopes:
+
+| Limit | Scope | Counts |
+| --- | --- | --- |
+| installation (`scope=company`) | every call | its `limit` of the month and its `daily` of the present local day; every `providerCaps` entry |
+| project (`scope=project&projectId=P`) | the calls of the project | its `limit` of the month and its `daily` of the local day; every `providerCaps` entry of the project layer |
+| provider (`providerCaps[id]`) | the calls of that provider | the present local month |
+| agent (`agentCaps[id]`) | the calls of that agent profile id | the present local month; the project cap counts the project's calls, the installation cap counts all |
+| task (`budgetUsd`/`budgetTokens`, or `perTask` when the task has neither) | the task, every task below it and its whole life | money in USD or input plus output tokens; the nearest task in the chain wins, money before tokens |
+| run (`perRun`) | one run (one message and all done to answer it, or one run of an agent or workflow) | the calls of that run, whatever their day |
+
+`perRun`, `perTask`, `onCap`, `askAbove` and `cheaperAtAlert` come from the project layer when it sets them, else from
+the installation layer.
+
+What happens at each: at the warning threshold (default 80%) the limit is `warning`; `BudgetWatch` tells each open page
+once (remembered in `BudgetLayer.alerted`, told again only in another month or day or after the limit changed) and, with
+`cheaperAtAlert` on, an agent uses its first reserve model that costs less in the same currency and whose provider gives
+no stop. At the end (the month limit at 100%; `daily`, provider and agent caps at `hardStopThreshold`, 100% by default;
+task and run caps at their limit) no further call is made in a conversation, a task or a workflow block. With
+`onCap: "stop"` (default) the task settles blocked waiting for the person and the call fails with `BudgetReachedError`
+naming the cap; raising the limit and pressing Retry goes on in the same conversation. With `onCap: "ask"` the person is
+asked in the conversation (`budget_continue`, "Go on over the limit until the end of this turn"); allowed, the turn goes
+on until its end; denied, unavailable or from a limited device it stops as above; a stop of the person ends the question
+and the turn without blocking the task. A cap written on the task itself never asks, and a workflow block that calls a
+model directly stops even when the layer asks (there is no conversation to ask in). A consult of a called agent ends
+`done` with `The agent stopped: <budgetText>`. With `askAbove` in the effective layer and an estimate of the next call
+above it in the same currency, `BudgetGate` asks before the call ("This request may cost about $…"); allowed, the turn
+goes on until it ends, denied stops the task with that reason, aborting makes no call. When a limit is raised, or a new
+local month or day begins (one timer at local midnight), tasks in `todo` waiting for the budget are tried again by
+priority then age; a `blocked` task stays. Each change stores who (`person` or `device:<label>`), when, and the fields'
+before and after in `harness_changes`; pages are told through the update item `Budget`.
+
+Order in which the limits are asked before a call (`BudgetService.check`): the task of the call and then the tasks above
+it (nearest first: its own money cap, then its tokens, then `perTask`), the run, the agent (project cap before the
+installation cap), the provider (installation cap before the project cap), the project layer (month then daily) and the
+installation layer (month then daily). The first cap reached is the one named.
+
+What is not counted: calls outside the present local month or day (a run cap is not cut by the day or month); calls in
+another currency than the layer's (named in `uncounted`, never added to the amount of the limit); the unknown price of a
+call with no full known price (counted in `callsWithoutPrice`; the amount it reports is still added); calls of another
+scope; a row with no project takes the project of its task; a task's money cap counts only USD rows. With
+`HARNESS__AI__COST=false` nothing is counted, so no limit holds.
+
 ### Evals and prompt evaluation
 
 The eval plane is a core service (`src/backend/core/eval/EvalService.ts`, service key
@@ -2261,8 +2318,8 @@ Providers, Runners, and Usage are composable plugins
 providers plugin (`plugins/providers/src/ui`), the runners screen to the runners
 plugin (`plugins/runners/src/ui`), and their pre-merge host routes are not mounted
 in the merged `AppRoutes`; the usage screens belong to the plugin
-(`plugins/usage/src/ui`) and show at `/usage` and in the Usage tab of Settings,
-Providers. The `/providers`, `/runners`, and `/ai/cost|budget` APIs remain.
+(`plugins/usage/src/ui`) and show at `/usage` and in the Usage section of
+Settings. The `/providers`, `/runners`, and `/ai/cost|budget` APIs remain.
 Providers and Usage are on by default. Enable
 them through the allowlist or patch overlay:
 
