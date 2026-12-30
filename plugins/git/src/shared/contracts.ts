@@ -568,6 +568,8 @@ export interface TaskDelivery {
     | { ok: true; head: string; pushed: boolean }
     | { ok: false; reason: "behind" | "ended" | "refused"; detail: string }
   >;
+  /** The main checkout of the repository of a linked folder; absent for a main one, a folder inside it and no repository. */
+  mainFolder?(path: string): Promise<string | undefined>;
   /** Fetches a branch of the remote and merges it into the folder. */
   bring?(request: {
     path: string;

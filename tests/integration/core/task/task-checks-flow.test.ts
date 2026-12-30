@@ -615,6 +615,38 @@ describe("TaskFlowService with the checks (fake checks)", () => {
     expect(row?.facts).toEqual({ name: "types", result: "pass", seconds: 1 });
   });
 
+  it("the thread of a check has the id of its run", async () => {
+    const task = await codeTask();
+    checks.setupQueue.push({
+      ...passResult("setup", "installed"),
+      runId: "setup-run",
+    } as CheckResult);
+    await startTask(task);
+    let thread = await unit.tasks.wholeThread(task.id);
+    expect(
+      thread.find(
+        (row) => row.kind === "check" && row.facts?.name === "setup"
+      )?.facts
+    ).toMatchObject({ name: "setup", result: "pass", run: "setup-run" });
+    checks.resolveImpl = () =>
+      storedChecks([{ name: "types", run: "npx tsc --noEmit", minutes: 10 }]);
+    checks.runQueue.push([
+      { ...passResult("types", "no errors"), runId: "check-run" } as CheckResult,
+    ]);
+    await finishRun("run-1");
+    thread = await unit.tasks.wholeThread(task.id);
+    expect(
+      thread.find(
+        (row) => row.kind === "check" && row.facts?.name === "types"
+      )?.facts
+    ).toEqual({
+      name: "types",
+      result: "pass",
+      seconds: 1,
+      run: "check-run",
+    });
+  });
+
   it("a task with no change and a task that is not code run none", async () => {
     delivery.changedFiles = [];
     const code = await codeTask();

@@ -106,6 +106,10 @@ export const DEVICE_ROUTES: readonly DeviceRouteRule[] = [
   r("GET", "/workspaces/:id/branch", "read workspace branch"),
   r("GET", "/workspaces/:id/projects", "list workspace projects"),
   r("GET", "/workspaces/:id/status", "read workspace status"),
+  r("GET", "/workspaces/:id/checks", "read the checks of a workspace"),
+  r("GET", "/workspaces/:id/checks/last", "read the last results of the checks"),
+  r("GET", "/workspaces/:id/checks/runs", "read the runs of the checks"),
+  r("GET", "/workspaces/:id/checks/runs/:runId/log", "read what a check printed"),
   r("POST", "/workspaces/:id/index", "refresh the workspace index"),
   r("POST", "/workspaces/:id/sessions", "attach a conversation to a workspace"),
   r("DELETE", "/workspaces/:id/sessions/:sessionId", "detach a conversation from a workspace"),
@@ -352,6 +356,7 @@ export const DEVICE_UPDATE_SOURCES: ReadonlySet<string> = new Set([
   "Recovery",
   "Board",
   "AgentConversations",
+  "WorkspaceChecks",
 ]);
 
 /**

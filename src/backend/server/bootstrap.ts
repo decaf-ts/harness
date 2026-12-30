@@ -213,6 +213,7 @@ import { WebSocketUpdates } from "./updates/WebSocketUpdates";
 import { AgenticRunSource, WorkflowRunSource } from "./updates/RunSources";
 import { BoardSource } from "./updates/BoardSource";
 import { AgentConversationSource } from "./updates/AgentConversationSource";
+import { WorkspaceChecksSource } from "./updates/WorkspaceChecksSource";
 import { NoticeSource } from "./updates/NoticeSource";
 import { SessionSource } from "./updates/SessionSource";
 import type { AgenticRunService } from "../core/agentic/AgenticRunService";
@@ -2618,6 +2619,12 @@ export async function bootstrapHarnessServer(
       Service.get<WorkspaceRegistry>("harness-workspace-registry")
     )
   );
+  const unregisterWorkspaceChecksSource = updateSources.register(
+    new WorkspaceChecksSource(
+      Service.get<TaskChecksService>("harness-task-checks"),
+      Service.get<WorkspaceRegistry>("harness-workspace-registry")
+    )
+  );
   const taskFlow = Service.get<TaskFlowService>("harness-task-flow");
   const workflows = Service.get<WorkflowService>("harness-workflows");
   const taskProfiles = Service.get<AgentProfileService>(
@@ -2693,6 +2700,19 @@ export async function bootstrapHarnessServer(
     }
     if (recoveryStopped) return;
     await workflows.recover();
+    if (recoveryStopped) return;
+    try {
+      await Service.get<TaskChecksService>("harness-task-checks").recover();
+    } catch (error: unknown) {
+      log.error(
+        "Failed to recover the checks after the start",
+        asHarnessError(
+          error,
+          "Failed to recover the checks after the start",
+          "TaskRecoveryError"
+        )
+      );
+    }
     if (recoveryStopped) return;
     await taskFlow.recover();
   };
@@ -3069,6 +3089,7 @@ export async function bootstrapHarnessServer(
       unregisterAgenticRunSource();
       unregisterBoardSource();
       unregisterAgentConversationSource();
+      unregisterWorkspaceChecksSource();
       stopTeamInUse();
       stopTeamSkills();
       stopAutoArchiveKeep();
