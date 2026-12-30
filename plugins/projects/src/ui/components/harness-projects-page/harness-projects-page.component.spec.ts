@@ -1039,6 +1039,244 @@ describe('HarnessProjectsPage', () => {
     expect(taskRows(fixture)).toHaveLength(100);
   });
 
+  function choose(fixture: ComponentFixture<HarnessProjectsPage>, id: string): void {
+    const host = byTestId(fixture, `project-select-${id}`);
+    const input = host?.querySelector<HTMLInputElement>('input');
+    expect(input, `checkbox of ${id}`).not.toBeNull();
+    input!.click();
+    fixture.detectChanges();
+  }
+
+  it('pauses the chosen ones and names the one that failed', async () => {
+    api.projectsOverview.mockReturnValue(
+      of(overview([{ ...ALPHA, running: 1 }, { ...BETA, running: 2 }]))
+    );
+    api.pauseProject.mockImplementation((id: string) =>
+      id === 'p1'
+        ? of({ project: {}, stopped: { tasks: [], workflows: [], conversations: [] } })
+        : throwError(() => ({ status: 500, error: 'cannot pause' }))
+    );
+    const fixture = mount();
+
+    click(fixture, 'projects-select-toggle');
+    choose(fixture, 'p1');
+    choose(fixture, 'p2');
+    expect(normalizeText(byTestId(fixture, 'projects-bulk-count')?.textContent)).toContain('count=2');
+
+    click(fixture, 'projects-bulk-actions');
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-testid="projects-bulk-menu-pause"]')).not.toBeNull()
+    );
+    (document.querySelector('[data-testid="projects-bulk-menu-pause"]') as HTMLElement).click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.pauseOpen()).toBe(true);
+    expect(normalizeText(byTestId(fixture, 'projects-pause')?.textContent)).toContain(
+      'harness.projects.bulk.pauseTitle count=2'
+    );
+    expect(normalizeText(byTestId(fixture, 'projects-pause-text')?.textContent)).toContain('count=3');
+    click(fixture, 'projects-pause-confirm');
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(byTestId(fixture, 'projects-bulk-error')).not.toBeNull();
+    });
+    expect(api.pauseProject.mock.calls.map((call) => call[0])).toEqual(['p1', 'p2']);
+    const message = normalizeText(byTestId(fixture, 'projects-bulk-error')?.textContent);
+    expect(message).toContain('harness.projects.bulk.failed');
+    expect(message).toContain('Beta');
+    expect(message).toContain('cannot pause');
+  });
+
+  it('a search leaves out what it hides', async () => {
+    api.projectsOverview.mockReturnValue(of(overview([ALPHA, BETA])));
+    api.pauseProject.mockReturnValue(
+      of({ project: {}, stopped: { tasks: [], workflows: [], conversations: [] } })
+    );
+    const fixture = mount();
+
+    click(fixture, 'projects-select-toggle');
+    choose(fixture, 'p1');
+    choose(fixture, 'p2');
+    expect(normalizeText(byTestId(fixture, 'projects-bulk-count')?.textContent)).toContain('count=2');
+
+    fixture.componentInstance.onSearch('Beta');
+    fixture.detectChanges();
+    expect(normalizeText(byTestId(fixture, 'projects-bulk-count')?.textContent)).toContain('count=1');
+    expect(byTestId(fixture, 'project-select-p1')).toBeNull();
+    expect(byTestId(fixture, 'project-select-p2')).not.toBeNull();
+
+    click(fixture, 'projects-bulk-actions');
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-testid="projects-bulk-menu-pause"]')).not.toBeNull()
+    );
+    (document.querySelector('[data-testid="projects-bulk-menu-pause"]') as HTMLElement).click();
+    fixture.detectChanges();
+    click(fixture, 'projects-pause-confirm');
+    await vi.waitFor(() => expect(api.pauseProject).toHaveBeenCalledWith('p2'));
+    expect(api.pauseProject).not.toHaveBeenCalledWith('p1');
+  });
+
+  it('Escape leaves the selection', () => {
+    api.projectsOverview.mockReturnValue(of(overview([ALPHA, BETA])));
+    const fixture = mount();
+
+    click(fixture, 'projects-select-toggle');
+    choose(fixture, 'p1');
+    expect(byTestId(fixture, 'project-select-p1')).not.toBeNull();
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.selecting()).toBe(false);
+    expect(byTestId(fixture, 'project-select-p1')).toBeNull();
+    expect(byTestId(fixture, 'projects-bulk')).toBeNull();
+
+    click(fixture, 'projects-select-toggle');
+    choose(fixture, 'p2');
+    click(fixture, 'projects-select-toggle');
+    expect(fixture.componentInstance.selecting()).toBe(false);
+    expect(byTestId(fixture, 'projects-bulk')).toBeNull();
+  });
+
+  it('resumes the chosen ones and asks the PIN once', async () => {
+    const first = { ...ALPHA, pausedAt: 1_699_000_000_000, health: 'paused' as const };
+    const second = { ...BETA, pausedAt: 1_699_000_000_000, health: 'paused' as const };
+    api.projectsOverview.mockReturnValue(of(overview([first, second])));
+    api.resumeProject
+      .mockReturnValueOnce(throwError(() => ({ status: 401, error: 'A PIN is required' })))
+      .mockReturnValue(of({ project: {}, started: [], failed: [] }));
+    api.approvalAccess.mockReturnValue(of({ secret: 'pin', pinLength: 4 }));
+    const fixture = mount();
+
+    click(fixture, 'projects-select-toggle');
+    choose(fixture, 'p1');
+    choose(fixture, 'p2');
+    click(fixture, 'projects-bulk-actions');
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-testid="projects-bulk-menu-resume"]')).not.toBeNull()
+    );
+    (document.querySelector('[data-testid="projects-bulk-menu-resume"]') as HTMLElement).click();
+    await vi.waitFor(() => expect(byTestId(fixture, 'projects-approval')).not.toBeNull());
+
+    const owner = (fixture.componentInstance as unknown as {
+      approval: { submit(value: string): void };
+    }).approval;
+    owner.submit('1234');
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(api.resumeProject).toHaveBeenCalledTimes(3);
+    });
+    expect(api.resumeProject).toHaveBeenNthCalledWith(2, 'p1', { pin: '1234' });
+    expect(api.resumeProject).toHaveBeenNthCalledWith(3, 'p2', { pin: '1234' });
+    expect(byTestId(fixture, 'projects-bulk-error')).toBeNull();
+  });
+
+  it('cancelling the PIN prompt leaves the bulk idle and the rest untouched', async () => {
+    const first = { ...ALPHA, pausedAt: 1_699_000_000_000, health: 'paused' as const };
+    const second = { ...BETA, pausedAt: 1_699_000_000_000, health: 'paused' as const };
+    api.projectsOverview.mockReturnValue(of(overview([first, second])));
+    api.resumeProject.mockReturnValue(throwError(() => ({ status: 401, error: 'A PIN is required' })));
+    api.approvalAccess.mockReturnValue(of({ secret: 'pin', pinLength: 4 }));
+    const fixture = mount();
+
+    click(fixture, 'projects-select-toggle');
+    choose(fixture, 'p1');
+    choose(fixture, 'p2');
+    click(fixture, 'projects-bulk-actions');
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-testid="projects-bulk-menu-resume"]')).not.toBeNull()
+    );
+    (document.querySelector('[data-testid="projects-bulk-menu-resume"]') as HTMLElement).click();
+    await vi.waitFor(() => expect(byTestId(fixture, 'projects-approval')).not.toBeNull());
+
+    click(fixture, 'projects-approval-cancel');
+    fixture.detectChanges();
+    expect(byTestId(fixture, 'projects-approval')).toBeNull();
+    expect(fixture.componentInstance.bulkWorking()).toBe(false);
+    expect(api.resumeProject).toHaveBeenCalledTimes(1);
+    expect(api.resumeProject).toHaveBeenCalledWith('p1');
+    click(fixture, 'projects-bulk-actions');
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-testid="projects-bulk-menu-pause"]')).not.toBeNull()
+    );
+  });
+
+  it('archives the chosen ones and names the one that failed', async () => {
+    api.projectsOverview.mockReturnValue(of(overview([ALPHA, BETA])));
+    api.archiveProject.mockImplementation((id: string) =>
+      id === 'p1'
+        ? of({ project: {}, stopped: { tasks: [], workflows: [], conversations: [] } })
+        : throwError(() => ({ status: 500, error: 'cannot archive' }))
+    );
+    const fixture = mount();
+
+    click(fixture, 'projects-select-toggle');
+    choose(fixture, 'p1');
+    choose(fixture, 'p2');
+    click(fixture, 'projects-bulk-actions');
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-testid="projects-bulk-menu-archive"]')).not.toBeNull()
+    );
+    (document.querySelector('[data-testid="projects-bulk-menu-archive"]') as HTMLElement).click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.bulkArchiveOpen()).toBe(true);
+    expect(normalizeText(byTestId(fixture, 'projects-bulk-archive')?.textContent)).toContain(
+      'harness.projects.bulk.archiveTitle count=2'
+    );
+    click(fixture, 'projects-bulk-archive-confirm');
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(byTestId(fixture, 'projects-bulk-error')).not.toBeNull();
+    });
+    expect(api.archiveProject.mock.calls.map((call) => call[0])).toEqual(['p1', 'p2']);
+    const message = normalizeText(byTestId(fixture, 'projects-bulk-error')?.textContent);
+    expect(message).toContain('Beta');
+    expect(message).toContain('cannot archive');
+  });
+
+  it('exports what is shown', async () => {
+    api.projectsOverview.mockReturnValue(of(overview([ALPHA, BETA])));
+    const fixture = mount();
+    fixture.componentInstance.onSearch('Beta');
+    fixture.detectChanges();
+
+    let blob: Blob | null = null;
+    let filename = '';
+    const createObjectURL = vi.fn((value: Blob | MediaSource) => {
+      blob = value as Blob;
+      return 'blob:projects';
+    });
+    const revokeObjectURL = vi.fn();
+    const createDescriptor = Object.getOwnPropertyDescriptor(URL, 'createObjectURL');
+    const revokeDescriptor = Object.getOwnPropertyDescriptor(URL, 'revokeObjectURL');
+    Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: createObjectURL });
+    Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: revokeObjectURL });
+    const clickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(function (this: HTMLAnchorElement) {
+        filename = this.download;
+      });
+    try {
+      click(fixture, 'projects-export');
+      expect(createObjectURL).toHaveBeenCalled();
+      expect(filename).toMatch(/^harness-projects-\d{4}-\d{2}\.csv$/);
+      const text = await blob!.text();
+      expect(text.split('\r\n')[0]).toBe(
+        'name,key,billingCode,state,folders,openTasks,running,blocked,spend,currency,priceUnknown,budget'
+      );
+      expect(text).toContain('Beta');
+      expect(text).not.toContain('Alpha');
+    } finally {
+      clickSpy.mockRestore();
+      if (createDescriptor) Object.defineProperty(URL, 'createObjectURL', createDescriptor);
+      else Reflect.deleteProperty(URL, 'createObjectURL');
+      if (revokeDescriptor) Object.defineProperty(URL, 'revokeObjectURL', revokeDescriptor);
+      else Reflect.deleteProperty(URL, 'revokeObjectURL');
+    }
+  });
+
   it('no accessibility violation in each view', async () => {
     const views: Array<[string, (api: ReturnType<typeof createFakeHarnessApi>) => void]> = [
       [
@@ -1095,5 +1333,11 @@ describe('HarnessProjectsPage', () => {
       const { fixture } = configureWithRouter(url, setup);
       await expectNoAxeViolations(harnessRoot(fixture));
     }
+    const selecting = configureWithRouter('/projects', (api) => {
+      api.projectsOverview.mockReturnValue(of(overview([ALPHA])));
+    });
+    click(selecting.fixture, 'projects-select-toggle');
+    choose(selecting.fixture, 'p1');
+    await expectNoAxeViolations(harnessRoot(selecting.fixture));
   });
 });

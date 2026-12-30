@@ -53,6 +53,18 @@
       },
       "month": "Gasto deste mês",
       "priceUnknown": "preço desconhecido em algumas chamadas",
+      "export": "Exportar",
+      "bulk": {
+        "select": "Selecionar",
+        "done": "Concluir",
+        "one": "Selecionar {name}",
+        "count": "{count} selecionados",
+        "actions": "Ações",
+        "resume": "Retomar",
+        "pauseTitle": "Pausar {count} projetos",
+        "archiveTitle": "Arquivar {count} projetos",
+        "failed": "Não feito: {names}"
+      },
       "restore": "Restaurar",
       "more": "Mostrar mais",
       "moreFailed": "Não foi possível ler mais: {reason}",

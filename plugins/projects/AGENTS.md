@@ -13,16 +13,19 @@ projects data, bindings and graph engine stay in the core and their services. It
 - `src/ui/`: `plugin.ts` (`ProjectsPlugin`, with `texts` from `i18n/` and `panels`),
   `panels.ts` (`ProjectsOrchestrationGraphPanel`, slot `orchestration.view`), `shell.ts`
   (`@decaf-ts/harness-projects/ui/shell`) and `public-api.ts` (`@decaf-ts/harness-projects/ui`).
-- `src/ui/components/`: `harness-projects-page` (portfolio, task lists, one project with overview,
-  tasks and `view=settings`, inspector with Keys and Defaults rows), `harness-project-settings`
-  (the cards About, Folders, New conversations, Keys, Integrations, Budget, Work of this project
-  and Changes of one project, through the settings kit), `harness-workspace-picker`,
-  `harness-integrations`, `graph-canvas` and `replan`, each with its template, styles, theme, spec
-  and README where the folder holds a component or page.
+- `src/ui/components/`: `harness-projects-page` (portfolio, card selection with the bulk Pause,
+  Resume and Archive menu and the `harness-projects-<YYYY-MM>.csv` export, task lists, one project
+  with overview, tasks and `view=settings`, inspector with Keys and Defaults rows),
+  `harness-project-settings` (the cards About, Folders, New conversations, Keys, Integrations,
+  Budget, Work of this project and Changes of one project, through the settings kit),
+  `harness-workspace-picker`, `harness-integrations`, `graph-canvas` and `replan`, each with its
+  template, styles, theme, spec and README where the folder holds a component or page.
 - `src/ui/services/orchestration-graph.service.ts` (`DcfHarnessProjectsOrchestrationGraphService`):
   the data and actions of the graph view (graph read, board updates, profiles, "Run now" with the
   approval owner, "Open the task", the fill of "Plan again"); `src/ui/helpers/export.ts`: Mermaid
-  and JSON export; `src/ui/helpers/address.ts` (`projectsAddress` of `/projects/<id>?view=&project=`;
+  and JSON export of the graph and `projectsCsv`/`downloadProjectsCsv` of the projects (formula
+  protection and RFC 4180 quoting written there, no link to another plugin);
+  `src/ui/helpers/address.ts` (`projectsAddress` of `/projects/<id>?view=&project=`;
   the shape of `orchestrationAddress`); `src/ui/helpers/format.ts` (`formatMoney` and `ago`);
   `src/ui/i18n/{en,pt}.json`: `harness.projects.graph.*` and the page texts (`harness.projects.*`).
 

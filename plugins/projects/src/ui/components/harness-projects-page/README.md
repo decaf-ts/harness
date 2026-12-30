@@ -17,8 +17,14 @@ Folders, Last tasks, Last conversations, Integrations, or `ngx-decaf-harness-pro
 (chips, agents, monthly budget, Keys row leading to the settings, Defaults row, pause switch or
 Restore, pin switch, Open project overview). One `#centreTable` template holds the only native
 `<table>` and draws the activity, task list and last task rows. Two windows live in the same
-component: New project and the Pause confirmation, the latter in one `#pauseDialog` template shared
-with the project settings; a resume refused with `401` shows the shared approval question. Styling comes from `harnessProjectsPageTheme`
+component: New project, the Pause confirmation (the latter in one `#pauseDialog` template shared
+with the project settings, also used by the bulk pause) and the Archive confirmation of the bulk
+actions; a resume refused with `401` shows the shared approval question, asked once for a bulk
+resume, and closing that question leaves the projects not yet resumed untouched and the bulk idle. On the portfolio the title line toggles a selection of the cards and exports the projects
+the search shows as CSV (`harness-projects-<YYYY-MM>.csv`); while selecting, the bulk bar over the
+cards counts the chosen projects and opens a menu with Pause, Resume and Archive, which run one
+project after the other through the single-project routes and keep a failure alert naming the
+projects not done and why. Styling comes from `harnessProjectsPageTheme`
 (`theme.ts`); the component implements `IDecafComponent`, carries `@Dynamic()` and OnPush, and
 follows the media service's dark palette. Every project identity colour is one of the five palette
 tones of `theme.markTones`, chosen by a stable project-name hash.
@@ -45,6 +51,13 @@ No inputs beyond the shared `IDecafComponent` surface and no outputs.
 | `period` / `agentFilter` | `''` | Public signals; table period (`7`, `30`, empty for month) and agent id. |
 | `loading` / `error` / `saving` / `formError` / `keyError` | `false` / `null` | Public page and window state. |
 | `createOpen` / `pauseOpen` / `pauseTarget` | `false` / `false` / `null` | Window state. |
+| `pauseBatch` | `[]` | Projects paused together from the bulk menu; empty for the single switch. |
+| `selecting` | `false` | Public signal; whether the cards show their selection boxes and the bulk bar is drawn. |
+| `bulkSelected` | empty set | Public signal; ids of the chosen cards. The chosen ones are the projects the search still shows. |
+| `bulkMenuOpen` / `bulkWorking` | `false` | Public signals; the actions menu over the cards and a bulk action in flight. |
+| `bulkArchiveOpen` / `bulkArchiveTargets` | `false` / `[]` | Archive window state of the bulk menu. |
+| `bulkError` | `null` | Failure alert of a bulk action: the projects not done, with their reasons. |
+| `chosenProjects` / `exportLines` | computed | Chosen cards shown by the search and the projects the search shows, which Export writes. |
 | `address` | `projectsAddress('/projects')` | Parsed address; re-read at each `NavigationEnd`. |
 | `screen` | computed | `projectsScreen(address())`: `portfolio`, `tasks`, `attention`, `overview`, `project-tasks` or `project-settings`. |
 | `detail` / `detailLoading` / `detailError` / `detailUnknown` | `null` / `false` | One-project reading (`projectDetail(id)`); a `404` sets `detailUnknown`. |
@@ -64,6 +77,9 @@ The public helpers `load`, `loadActivity`, `loadDetail`, `retryDetail`, `loadTas
 `detailBudgetLeft`, `detailBudgetNote`, `folderTitle`, `setShowArchived`, `setPeriod`,
 `setAgent`, `openCreate`, `closeCreate`, `cancelCreate`, `removeFolder`, `addDiskFolder`, `create`,
 `askPause`, `cancelPause`, `confirmPause`, `resume`, `restore`, `handlePauseToggle`, `handlePinToggle`,
+`toggleSelecting`, `leaveSelection`, `isChosen`, `selectId`, `toggleChosen`, `toggleBulkMenu`,
+`bulkMenuItems`, `runBulkAction`, `askBulkPause`, `exportProjects`, `askBulkArchive`,
+`cancelBulkArchive`, `confirmBulkArchive`, `resumeChosen`,
 `money`, `amount`, `budgetText`, `budgetPercent`, `agoText`, `healthTone`, `healthLabel`, `healthLine`,
 `initials`, `projectMarkTone`, `cardNameId` and the `form`, `pickerControl`, `diskPath` members are
 part of the template and test surface. The page takes no route input; it reads the router URL
@@ -88,6 +104,24 @@ failed filtered read keeps the rows on screen and shows the failure in the actio
   their reasons in the resume alert;
 - `updateProject(id, { pinned })` - the pin switch;
 - `restoreProject(id)` - archived projects.
+
+Bulk actions (`runBulkAction`, over the chosen cards the search still shows):
+
+- **Pause** opens the shared `#pauseDialog` with the title `bulk.pauseTitle` and the sum of the
+  chosen projects' running tasks; the footer offers "Pause and stop what runs" while that sum is
+  above zero. Confirm repeats `pauseProject(id, true | undefined)` one project after the other.
+- **Resume** repeats `resumeProject(id, headers)` one project after the other; a `401` asks through
+  `DcfHarnessApprovalService` once and the retry carries the same PIN or credential for the rest.
+- **Archive** opens the bulk Archive window (`bulk.archiveTitle`, `archive.text` and the running
+  and blocked count) and repeats `archiveProject(id)` one project after the other.
+- Failures are collected as `<name> (<reason>)` and shown in one `ngx-decaf-alert`
+  (`bulk.failed`), while the projects that succeeded stay done; the overview is read again once at
+  the end.
+- `toggleSelecting()` enters the selection and "Done" or Escape (with no window open) leaves it,
+  dropping the chosen ids and closing the menu. Changing the search hides the cards it filters out,
+  so `chosenProjects()` leaves them out too.
+- `exportProjects()` downloads `projectsCsv(exportLines())` as `harness-projects-<YYYY-MM>.csv`
+  through `downloadProjectsCsv`; Export is disabled with no project line.
 
 A refused action keeps the page and shows the mapped `harnessErrorMessage` in the alert.
 
@@ -121,6 +155,12 @@ Addresses (`projectsAddress(router.url)`, re-read on each `NavigationEnd`):
 | --- | --- |
 | `harness-projects-page` | Root section (`aria-busy`). |
 | `projects-header`, `projects-new` | Header row, month subtitle and create action. |
+| `projects-select-toggle`, `projects-export` | Selection toggle (`ariaPressed`) and CSV export button, on the portfolio only. |
+| `projects-bulk`, `projects-bulk-count`, `projects-bulk-actions` | Bulk bar over the cards, its count and its actions menu button. |
+| `projects-bulk-menu-<pause\|resume\|archive>` | Rows of the actions menu (`ngx-decaf-harness-menu`, testId `projects-bulk-menu`). |
+| `project-select-<id>` | Selection checkbox of a card while selecting, in place of the state badge. |
+| `projects-bulk-error` | Failure alert of a bulk action. |
+| `projects-bulk-archive` | Bulk Archive window, `projects-bulk-archive-text`, `-running`, `-cancel` and `-confirm`. |
 | `projects-project-field`, `projects-project-select`, `projects-view-group`, `projects-tab-overview`, `projects-tab-tasks`, `projects-tab-settings` | One-project title line and view group. |
 | `projects-views`, `projects-view-portfolio`, `projects-view-spend`, `projects-view-tasks`, `projects-view-attention`, `projects-attention-count` | Sidebar Views section, its four rows (spend only while `usage` is active) and attention count. |
 | `projects-tasks-card`, `projects-tasks-head`, `projects-tasks-total`, `projects-tasks-empty`, `projects-tasks-more`, `projects-tasks-more-error` | Task list card, title, total badge, empty text, Show more and its failure text. |
@@ -163,7 +203,7 @@ semantic `<table>` inside a labelled focusable region, and windows go through
 ## i18n key groups
 
 Every rendered string is a key in `plugins/projects/src/ui/i18n/{en,pt}.json` under
-`harness.projects.*` (`month`, `priceUnknown`, `restore`, `more`, `moreFailed`, `sidebar.*`, `view.*`,
+`harness.projects.*` (`month`, `priceUnknown`, `export`, `bulk.*`, `restore`, `more`, `moreFailed`, `sidebar.*`, `view.*`,
 `tile.*`, `card.*`, `health.*`, `reason.*`, `activity.*`, `table.*`, `tasks.*`, `attention.none`,
 `detail.*`, `inspector.*`, `folder.*`, `pause.*`, `resume.failed`, `settings.*`, `archive.*`,
 `changes.*`) plus the
@@ -227,5 +267,8 @@ and the board refresh limit, the one-project overview cards and their empty text
 and detail failure, the view group and project select keeping the view, the New project window with
 registered and disk folders, the key conflict, the pause window, the resume approval question, the
 activity filters, the month-versus-filtered readings, the stale-answer guard, loading/failure/empty/
-no-result states, axe in light and dark, and the `IDecafComponent` surface with the dark palette
-reaction. `helpers/address.spec.ts` proves the two forms of address and an unknown view.
+no-result states, the bulk selection, search filtering, Escape, the bulk pause, resume with one
+PIN prompt and archive failures, the CSV export, axe in light and dark (also while selecting), and
+the `IDecafComponent` surface with the dark palette reaction. `helpers/address.spec.ts` proves the
+two forms of address and an unknown view; `helpers/export.spec.ts` proves the projects CSV: one
+line for each currency, formula protection and quoting of quotes, commas and line breaks.

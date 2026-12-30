@@ -59,6 +59,28 @@
           </ngx-decaf-button>
         </div>
       }
+      @if (screen() === 'portfolio') {
+        <ngx-decaf-button
+          type="button"
+          fill="outline"
+          size="small"
+          [ariaPressed]="selecting()"
+          data-testid="projects-select-toggle"
+          (clickEvent)="toggleSelecting()"
+        >
+          {{ (selecting() ? 'harness.projects.bulk.done' : 'harness.projects.bulk.select') | translate }}
+        </ngx-decaf-button>
+        <ngx-decaf-button
+          type="button"
+          fill="outline"
+          size="small"
+          data-testid="projects-export"
+          [disabled]="!exportLines().length"
+          (clickEvent)="exportProjects()"
+        >
+          {{ 'harness.projects.export' | translate }}
+        </ngx-decaf-button>
+      }
       <ngx-decaf-button
         type="button"
         color="primary"
@@ -91,6 +113,17 @@
       [translatable]="false"
       [message]="message"
       (closeEvent)="resumeError.set(null)"
+    ></ngx-decaf-alert>
+  }
+  @if (bulkError(); as message) {
+    <ngx-decaf-alert
+      data-testid="projects-bulk-error"
+      color="danger"
+      [closable]="true"
+      [animated]="false"
+      [translatable]="false"
+      [message]="message"
+      (closeEvent)="bulkError.set(null)"
     ></ngx-decaf-alert>
   }
 
@@ -331,6 +364,37 @@
             </div>
           </ngx-decaf-harness-settings-card>
 
+          @if (selecting()) {
+            <div [class]="theme.activityHead" data-testid="projects-bulk">
+              <p [class]="theme.muted" data-testid="projects-bulk-count">
+                {{ 'harness.projects.bulk.count' | translate: { count: chosenProjects().length } }}
+              </p>
+              <span #bulkAnchor [class]="theme.bulkActions">
+                <ngx-decaf-button
+                  type="button"
+                  fill="outline"
+                  size="small"
+                  data-testid="projects-bulk-actions"
+                  [disabled]="!chosenProjects().length || bulkWorking()"
+                  [ariaExpanded]="bulkMenuOpen()"
+                  [ariaHasPopup]="'menu'"
+                  (clickEvent)="toggleBulkMenu()"
+                >
+                  {{ 'harness.projects.bulk.actions' | translate }}
+                </ngx-decaf-button>
+                <ngx-decaf-harness-menu
+                  [open]="bulkMenuOpen()"
+                  [anchor]="bulkAnchor"
+                  [label]="'harness.projects.bulk.actions' | translate"
+                  [items]="bulkMenuItems()"
+                  testId="projects-bulk-menu"
+                  (selectEvent)="runBulkAction($event)"
+                  (closeEvent)="bulkMenuOpen.set(false)"
+                ></ngx-decaf-harness-menu>
+              </span>
+            </div>
+          }
+
           @if (!cardProjects().length) {
             @if (search().trim()) {
               <ngx-decaf-harness-settings-card data-testid="projects-no-result">
@@ -378,15 +442,28 @@
                         project.folder ?? ''
                       }}</span>
                     </div>
-                    @if (cardBadgeKey(project); as badgeKey) {
-                      <ngx-decaf-badge
-                        size="small"
-                        shape="rounded"
-                        fill="light"
-                        [color]="cardBadgeColor(project)"
-                        [attr.data-testid]="'project-card-state-' + project.id"
-                        >{{ badgeKey | translate }}</ngx-decaf-badge
-                      >
+                    @if (selecting()) {
+                      <span [class]="theme.selectControl">
+                        <ngx-decaf-checkbox
+                          [for]="selectId(project)"
+                          [name]="'project-select-' + project.id"
+                          [label]="'harness.projects.bulk.one' | translate: { name: project.name }"
+                          [checked]="isChosen(project)"
+                          [attr.data-testid]="'project-select-' + project.id"
+                          (changeEvent)="toggleChosen(project, $event)"
+                        ></ngx-decaf-checkbox>
+                      </span>
+                    } @else {
+                      @if (cardBadgeKey(project); as badgeKey) {
+                        <ngx-decaf-badge
+                          size="small"
+                          shape="rounded"
+                          fill="light"
+                          [color]="cardBadgeColor(project)"
+                          [attr.data-testid]="'project-card-state-' + project.id"
+                          >{{ badgeKey | translate }}</ngx-decaf-badge
+                        >
+                      }
                     }
                   </div>
                   <div [class]="theme.kpis">
@@ -1054,17 +1131,19 @@
     <ngx-decaf-harness-modal
       [(open)]="pauseOpen"
       [title]="
-        'harness.projects.pause.title' | translate: { name: pauseTarget()?.name ?? '' }
+        pauseBatch().length
+          ? ('harness.projects.bulk.pauseTitle' | translate: { count: pauseBatch().length })
+          : ('harness.projects.pause.title' | translate: { name: pauseTarget()?.name ?? '' })
       "
       size="small"
       data-testid="projects-pause"
       (closeEvent)="cancelPause()"
     >
-      @if (pauseOpen() && pauseTarget(); as project) {
+      @if (pauseOpen() && (pauseBatch().length || pauseTarget())) {
         <ngx-decaf-harness-modal-section>
           <p data-testid="projects-pause-text">
             {{
-              'harness.projects.pause.text' | translate: { count: project.running }
+              'harness.projects.pause.text' | translate: { count: pauseRunning() }
             }}
           </p>
           <p [class]="theme.muted" data-testid="projects-pause-workflow">
@@ -1072,7 +1151,7 @@
           </p>
         </ngx-decaf-harness-modal-section>
       }
-      @if (pauseOpen() && pauseTarget(); as project) {
+      @if (pauseOpen() && (pauseBatch().length || pauseTarget())) {
         <div dcfModalFooter>
           <ngx-decaf-button
             type="button"
@@ -1084,7 +1163,7 @@
           >
             {{ 'harness.common.cancel' | translate }}
           </ngx-decaf-button>
-          @if (project.running > 0) {
+          @if (pauseRunning() > 0) {
             <ngx-decaf-button
               type="button"
               color="danger"
@@ -1112,12 +1191,59 @@
   </ng-template>
   <ng-container [ngTemplateOutlet]="pauseDialog"></ng-container>
 
+  <ngx-decaf-harness-modal
+    [(open)]="bulkArchiveOpen"
+    [title]="'harness.projects.bulk.archiveTitle' | translate: { count: bulkArchiveTargets().length }"
+    size="small"
+    data-testid="projects-bulk-archive"
+    (closeEvent)="cancelBulkArchive()"
+  >
+    @if (bulkArchiveOpen() && bulkArchiveTargets().length) {
+      <ngx-decaf-harness-modal-section>
+        <p data-testid="projects-bulk-archive-text">
+          {{ 'harness.projects.archive.text' | translate }}
+        </p>
+        <p [class]="theme.muted" data-testid="projects-bulk-archive-running">
+          {{
+            'harness.projects.tile.openNote'
+              | translate
+                : { running: bulkArchiveRunning(), blocked: bulkArchiveBlocked() }
+          }}
+        </p>
+      </ngx-decaf-harness-modal-section>
+    }
+    @if (bulkArchiveOpen() && bulkArchiveTargets().length) {
+      <div dcfModalFooter>
+        <ngx-decaf-button
+          type="button"
+          fill="outline"
+          size="small"
+          data-testid="projects-bulk-archive-cancel"
+          [disabled]="bulkWorking()"
+          (clickEvent)="cancelBulkArchive()"
+        >
+          {{ 'harness.common.cancel' | translate }}
+        </ngx-decaf-button>
+        <ngx-decaf-button
+          type="button"
+          color="danger"
+          size="small"
+          data-testid="projects-bulk-archive-confirm"
+          [disabled]="bulkWorking()"
+          (clickEvent)="confirmBulkArchive()"
+        >
+          {{ 'harness.projects.archive.action' | translate }}
+        </ngx-decaf-button>
+      </div>
+    }
+  </ngx-decaf-harness-modal>
+
   @if (approval.prompt(); as prompt) {
     <ngx-decaf-harness-approval-question
       [prompt]="prompt"
       testId="projects-approval"
       (submitEvent)="approval.submit($event)"
-      (cancelEvent)="approval.cancel()"
+      (cancelEvent)="cancelApproval()"
     ></ngx-decaf-harness-approval-question>
   }
 

@@ -101,6 +101,8 @@ export interface IHarnessProjectsPageTheme {
   readonly fieldError: string;
   readonly folderList: string;
   readonly folderRow: string;
+  readonly bulkActions: string;
+  readonly selectControl: string;
 }
 
 const FOCUS =
@@ -218,4 +220,6 @@ export const harnessProjectsPageTheme = {
   folderList: 'm-0 flex list-none flex-col gap-1 p-0',
   folderRow:
     'flex items-center justify-between gap-2 rounded-md border border-[var(--dcf-harness-color-border)] px-2 py-1 text-xs',
+  bulkActions: 'inline-flex',
+  selectControl: 'relative z-10',
 } as const satisfies IHarnessProjectsPageTheme;

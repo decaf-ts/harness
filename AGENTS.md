@@ -107,6 +107,10 @@ design; update it with every token or menu change.
     configured credential and PIN questions. A change of the choice holds at once for open
     connections too. The entry itself is unchanged: nothing without an admitted device gets in,
     and admission, codes, limits, revocation, expiry and the address shown stay as they are.
+    A paused or archived project starts nothing: `ProjectService.stopped` is the one answer every
+    start asks, and `ProjectActionsService` pauses (with or without stopping what runs) and
+    resumes it; a pause leaves the work that runs to its review and a task stopped by the pause
+    starts again on resume.
 
 16. First-run onboarding: the route `/onboarding` (no menu, no header) draws the core window
     (`plugins/core/src/ui/components/onboarding`), which mounts the library `ngx-decaf-crud-wizard`
@@ -315,8 +319,8 @@ src/
       agent/     Agent model + turn/step loop
       skills/    skill registry, filesystem provider, catalog publisher and /name invocation
       schedule/  persisted schedules that survive a restart; one scheduler per data root (lease file)
-      project/   the projects and their folders (`ProjectService`); a project holds `pinned`, a pause (`pausedAt`, `stoppedTaskIds`) and an archive (`archivedAt`); `stopped` is the one answer on whether work may start there, enforced through `projectAdmission` before any turn without a task, and by the task flow, agentic runs, workflows and messages
-      changes/   `ChangeLogService` (`harness_changes`): who (`person` or `device:<label>`), when and which fields of a project or budget changed; records on create, update, pause, resume, archive and restore and dispatches `change/recorded`
+      project/   the projects and their folders (`ProjectService`); a folder is of one project (`projectOf`, `holds`, main `workspaceId` plus `workspaceIds`); a project holds `pinned`, a pause (`pausedAt`, `stoppedTaskIds`), an archive (`archivedAt`), `defaults` and `billingCode`; `stopped` is the one answer on whether work may start there (a paused or archived project starts nothing), enforced through `projectAdmission` before any turn without a task, and by the task flow, agentic runs, workflows and messages
+      changes/   `ChangeLogService` (`harness_changes`): who (`person` or `device:<label>`), when and which fields of a project or budget changed; records on create, update, pause, resume, archive and restore (each project of a bulk action too) and dispatches `change/recorded`
       config.ts  owns the environment shape and the harness home/persistence path rules; `resolveHarnessHome()` returns the folder resolved at start by `core/home`
     plugins/     plugin manifest types (v2), loader v2 entry scan, built-in bundles, contribution catalog
     server/      for-nest module, controllers, SSE bridge (the session stream route and the bridge behind it; the page follows a conversation through the `Session` item of the updates entry), the one entry for what arrives by itself (the updates entry; the old live channel is gone)
@@ -362,7 +366,7 @@ plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated
   modlens/     @liustack/modlens capability port: modlens_read_image vision bridge, provider failover, SSRF-guarded remote images, agent-CLI isolation, skill
   office/      standalone backend-only Office document tools: sandboxed render/convert/recalculate, absent-safe
   open-in-app/   open-in-app: discovers installed editors, terminals and file managers, serves their icons and launches them in a workspace folder, and owns its split button of the Workspace top bar (`plugins/open-in-app/src/ui`, `@decaf-ts/harness-open-in-app/ui`); another thing from the host surface open-in-app (`src/backend/server/host/open-in-app/`)
-  projects/    projects page (`/projects`, `projectsGuard`), its workspace picker, integrations bindings panel, the task graph canvas and the view Graph of the orchestration page (`orchestration.view`) with the window "Plan again"
+  projects/    projects page (`/projects`, `projectsGuard`, `/projects/:projectId`) with its project settings, workspace picker, integrations bindings panel, card selection with bulk Pause/Resume/Archive (it repeats the single-project routes one after the other, names what failed and leaves the rest done) and the `harness-projects-<YYYY-MM>.csv` export, the task graph canvas and the view Graph of the orchestration page (`orchestration.view`) with the window "Plan again". Not there: people as members with roles, deleting a project for good, and a theme for each project
   remote/      remote control of this computer from another device: `RemoteSettings`, `RemoteDevice`,
                the entry listener, the Tailscale way and the Cloudflare tunnel (named or temporary; off by default)
   providers/   the user's AI providers: `CustomProvider` rows with their models, the adapters of the four API formats, model listing and test, the CLIs installed on this computer (`src/cli`, `/cli` routes, the tab CLIs; a Claude CLI conversation receives the team tools `task_*` and the `skill` of phases as `mcp__harness_team__*`, the name `harness_team` reserved, and a reviewer is decided by `TaskFlowService.reviewDenial`), the default provider step of the first-run onboarding window (`providers.onboarding`, `src/ui/components/onboarding`), and the settings layout (`plugins/providers/src/ui`, `@decaf-ts/harness-providers/ui`)
