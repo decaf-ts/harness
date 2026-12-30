@@ -246,6 +246,7 @@ export class FakePullDelivery implements TaskDelivery {
   closes: Array<Record<string, any>> = [];
   updates: Array<Record<string, any>> = [];
   brings: Array<Record<string, any>> = [];
+  logs: Array<{ ref: TaskPullRequest; job: string }> = [];
   pullRequests: Array<Record<string, any>> = [];
   states: Array<TaskPullRequest> = [];
   headValue = "head-1";
@@ -281,6 +282,10 @@ export class FakePullDelivery implements TaskDelivery {
     this.brings.push({ ...request });
     return { ok: true, changed: false };
   };
+  logImpl: (
+    ref: TaskPullRequest,
+    job: string
+  ) => Promise<string | undefined> = async () => undefined;
   private counter = 0;
 
   async present(): Promise<boolean> {
@@ -363,6 +368,14 @@ export class FakePullDelivery implements TaskDelivery {
 
   async updatePullRequest(request: Record<string, any>) {
     return this.updateImpl(request);
+  }
+
+  async pullRequestLog(
+    ref: TaskPullRequest,
+    job: string
+  ): Promise<string | undefined> {
+    this.logs.push({ ref, job });
+    return this.logImpl(ref, job);
   }
 
   async bring(request: Record<string, any>) {
