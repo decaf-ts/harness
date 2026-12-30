@@ -1956,9 +1956,10 @@ export class HarnessApiClient {
    * Read the installed plugin statuses, sharing one in-flight request.
    *
    * Optional-plugin surfaces probe this before calling their own routes so a
-   * disabled plugin never produces an orphan request (D-P6-A/B). The cache only
-   * spans the in-flight request (concurrent page probes share it) and clears as
-   * soon as it settles, so a later navigation sees enable/disable changes.
+   * disabled plugin never produces an orphan request (D-P6-A/B). The answer is
+   * held by the page's read cache (`READ_ITEM.Plugins`, shared with
+   * `DcfHarnessNoticesService`) until a plugin toggle, a connection resync or a
+   * reload drops it, so a later navigation makes no request.
    */
   async pluginStatuses(): Promise<HarnessPluginStatus[]> {
     if (this.notices) {
