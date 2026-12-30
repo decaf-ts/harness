@@ -103,6 +103,19 @@ describe("agent rules in the profile, versions, test bench and workflow", () => 
     expect((await unit.agents.runtimeOf("old-row", 1)).rules).toEqual({ declined: [], selected: [] });
   });
 
+  it("keeps only what differs from the default when a rule id repeats in both lists", async () => {
+    const created = await unit.agents.create({
+      name: "Reviewer",
+      persona: "You review.",
+      rules: { declined: ["mine"], selected: ["mine", "other"] },
+    });
+    expect(created.rules).toEqual({ declined: [], selected: ["other"] });
+    const updated = await unit.agents.update(created.id, {
+      rules: { declined: ["x"], selected: ["x"] },
+    });
+    expect(updated.rules).toEqual({ declined: [], selected: [] });
+  });
+
   it("refuses a malformed rule choice", async () => {
     const created = await unit.agents.create({ name: "Reviewer", persona: "You review." });
     for (const rules of ["x", [], { declined: "a" }, { selected: [1] }, { unknown: [] }]) {

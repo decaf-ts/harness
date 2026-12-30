@@ -19,6 +19,7 @@ import {
   AGENT_TOOLS_MODES,
   AgentProfile,
   agentCallName,
+  agentRuleChoiceOf,
   agentCallNames,
   agentOutputLimit,
   agentOutputTokensCeiling,
@@ -260,7 +261,10 @@ function parseAgentRuleChoice(value: unknown): AgentRuleChoice {
       `rules.${field}`,
       AGENT_PROFILE_LIMITS.rules.max
     );
-  return { declined: list("declined"), selected: list("selected") };
+  return agentRuleChoiceOf({
+    declined: list("declined"),
+    selected: list("selected"),
+  });
 }
 
 function resolvePair(

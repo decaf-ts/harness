@@ -425,7 +425,8 @@ function ruleIdList(value: unknown): string[] {
 /**
  * @description Read what an older or stored agent holds as its rule choice
  * @summary Any absent, malformed or foreign value reads as the defaults; ids are trimmed and
- * deduplicated. Never mutates its input.
+ * deduplicated; an id in both lists is a contradiction and is dropped from both so the choice
+ * keeps only what differs from the default. Never mutates its input.
  * @param {unknown} value - the stored `rules` field of an agent or snapshot.
  * @return {AgentRuleChoice} the normalized choice.
  * @function agentRuleChoiceOf
@@ -436,16 +437,20 @@ export function agentRuleChoiceOf(value: unknown): AgentRuleChoice {
     return { declined: [], selected: [] };
   }
   const record = value as Record<string, unknown>;
+  const declined = ruleIdList(record["declined"]);
+  const selected = ruleIdList(record["selected"]);
+  const both = new Set(declined.filter((id) => selected.includes(id)));
   return {
-    declined: ruleIdList(record["declined"]),
-    selected: ruleIdList(record["selected"]),
+    declined: declined.filter((id) => !both.has(id)),
+    selected: selected.filter((id) => !both.has(id)),
   };
 }
 
 /**
  * @description Whether a rule holds for an agent with the given choice
  * @summary An off rule never holds. A Global rule holds unless the agent declined it; a
- * rule that is not Global holds only when the agent selected it.
+ * rule that is not Global holds only when the agent selected it. An id present in both lists
+ * counts as neither (the default).
  * @param {AgentRuleSnapshot} rule - the rule.
  * @param {AgentRuleChoice} [choice] - the choice of the agent; none means the defaults.
  * @return {boolean} true when the rule enters the prompt of that agent.
@@ -459,7 +464,9 @@ export function isAgentRuleActive(
   if (!rule || rule.on !== true) return false;
   const declined = choice?.declined ?? [];
   const selected = choice?.selected ?? [];
-  return rule.global ? !declined.includes(rule.id) : selected.includes(rule.id);
+  const refused = declined.includes(rule.id) && !selected.includes(rule.id);
+  const taken = selected.includes(rule.id) && !declined.includes(rule.id);
+  return rule.global ? !refused : taken;
 }
 
 /**

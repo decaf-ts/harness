@@ -64,9 +64,11 @@ export function chosenRulesSize(
 
 /**
  * @description Change the choice of an agent for one rule
- * @summary A Global rule goes into `declined` when refused and leaves it when taken again; a
- * rule that is not Global goes into `selected` when taken and leaves it when refused. The
- * other list is left as it was; ids of deleted rules are kept untouched.
+ * @summary The rule id is dropped from both lists before applying the new value, so a Global
+ * flag change never leaves the id in both lists and only what differs from the default is
+ * stored: a Global rule goes into `declined` when refused and nowhere when taken; a rule that
+ * is not Global goes into `selected` when taken and nowhere when refused. Other ids are kept
+ * untouched, including ids of deleted rules.
  * @param {AgentRuleChoice} [choice] - the choice the agent stores now.
  * @param {AgentRuleSnapshot} rule - the rule that changed.
  * @param {boolean} active - whether the rule must hold for the agent now.
@@ -78,20 +80,11 @@ export function toggleAgentRule(
   rule: AgentRuleSnapshot,
   active: boolean
 ): AgentRuleChoice {
-  const declined = [...(choice?.declined ?? [])];
-  const selected = [...(choice?.selected ?? [])];
-  const add = (list: string[], id: string): void => {
-    if (!list.includes(id)) list.push(id);
-  };
-  const drop = (list: string[], id: string): string[] => list.filter((entry) => entry !== id);
+  const without = (list: readonly string[]): string[] => list.filter((entry) => entry !== rule.id);
+  const declined = without(choice?.declined ?? []);
+  const selected = without(choice?.selected ?? []);
   if (rule.global) {
-    if (active) return { declined: drop(declined, rule.id), selected };
-    add(declined, rule.id);
-    return { declined, selected };
+    return active ? { declined, selected } : { declined: [...declined, rule.id], selected };
   }
-  if (active) {
-    add(selected, rule.id);
-    return { declined, selected };
-  }
-  return { declined, selected: drop(selected, rule.id) };
+  return active ? { declined, selected: [...selected, rule.id] } : { declined, selected };
 }

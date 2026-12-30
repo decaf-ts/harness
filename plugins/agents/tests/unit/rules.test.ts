@@ -114,7 +114,7 @@ describe("AgentsRulesService", () => {
     ["text is too long", { name: "ok", text: "a".repeat(AGENT_RULES_LIMITS.text.max + 1) }],
     ["text is not text", { name: "ok", text: 4 }],
     ["field is unknown", { name: "ok", text: "ok", on: false }],
-    ["on is not a boolean", { name: "ok", text: "ok", global: "yes" }],
+    ["global is not accepted when creating", { name: "ok", text: "ok", global: "yes" }],
   ])("refuses a rule when %s", async (_name, body) => {
     const service = fresh();
     const before = await service.list();
