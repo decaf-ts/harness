@@ -531,7 +531,7 @@ describe("agents plugin slice 1c: the callers", () => {
       "pbravo/pbravo-model",
     ]);
     const runtime = await ctx.profiles.runtimeOf(child.id);
-    expect(calls[0].system).toBe(runtime.systemPrompt);
+    expect(calls[0].system).toContain(runtime.persona);
     expect(calls[0].system).toContain("CHILD_PERSONA");
     expect(calls[0].system).toContain("CHILD_HANDOFF");
     const workflowRow = Service.get<any>("harness-cost")

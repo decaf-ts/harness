@@ -32,6 +32,12 @@ function workflows(): WorkflowService {
   return Service.get<WorkflowService>("harness-workflows");
 }
 
+/** Whether the document of a workflow has an `agent` block, which runs tools. */
+async function hasAgentBlock(id: string, context: DecafRequestContext): Promise<boolean> {
+  const workflow = await workflows().get(id, context);
+  return (workflow.document?.nodes ?? []).some((node) => node.kind === "agent");
+}
+
 /**
  * @description REST surface for the workflow editor and engine.
  * @summary Mounted at `/workflows`. Exposes workflow CRUD, validation,
@@ -145,15 +151,22 @@ export class WorkflowController {
    * @description Resume a run paused at a human gate.
    * @param {string} runId - the run id.
    * @param {ResumeWorkflowRunRequest} body - the gate decision.
+   * @param {ApprovalAccessHeaders} [headers] - headers of the request.
    * @return {Promise<WorkflowRunView>} the updated run.
+   * @throws {HarnessError} `403` for a limited remote device when the workflow has an `agent` block.
    * @method
    * @memberOf WorkflowController
    */
   @Post("runs/:runId/resume")
-  resume(
+  async resume(
     @Param("runId") runId: string,
-    @Body() body: ResumeWorkflowRunRequest
+    @Body() body: ResumeWorkflowRunRequest,
+    @Headers() headers?: ApprovalAccessHeaders
   ) {
+    const run = await workflows().getRun(runId, this.context);
+    if (await hasAgentBlock(run.workflowId, this.context)) {
+      assertComputerOnly(headers);
+    }
     return workflows().resume(runId, body, {}, this.context);
   }
 
@@ -272,15 +285,19 @@ export class WorkflowController {
    * @param {ApprovalAccessHeaders} [headers] - human credential for an agent with a wide mode.
    * @return {Promise<WorkflowRunView>} the resulting run.
    * @throws {HarnessError} `401` when the mode of an agent asks for a credential that was not sent.
+   * @throws {HarnessError} `403` for a limited remote device when the workflow has an `agent` block.
    * @method
    * @memberOf WorkflowController
    */
   @Post(":id/run")
-  run(
+  async run(
     @Param("id") id: string,
     @Body() body: RunWorkflowRequest,
     @Headers() headers?: ApprovalAccessHeaders
   ) {
+    if (await hasAgentBlock(id, this.context)) {
+      assertComputerOnly(headers);
+    }
     return workflows().run(
       id,
       body ?? {},

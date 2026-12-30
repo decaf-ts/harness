@@ -1,4 +1,5 @@
 import type { LlmServiceLike } from "../agent/AgentLoopService";
+import { MAX_TASK_PROMPT_CHARS } from "../agentic/AgenticRunService";
 import type { LlmSelection } from "../ai/models";
 import { agentOutputLimit, type AgentApprovalMode } from "../../../shared/agents";
 import type {
@@ -94,6 +95,8 @@ export interface WorkflowAgentSelection {
   maxTokens?: number;
   /** Approval mode of the agent, for the check of a start by a person. */
   approvalMode?: AgentApprovalMode;
+  /** Version of the agent the run kept; absent is the present one. */
+  revision?: number;
 }
 
 /**
@@ -185,6 +188,18 @@ export interface WorkflowExecutorOptions {
   cost?: WorkflowCostSink;
   commands?: Map<string, WorkflowCommandHandler>;
   resolveAgent?: (id: string) => WorkflowAgentSelection | undefined;
+  /**
+   * @description Runs an `agent` block as a full agent conversation with its tools.
+   * @summary Used for a block of kind `agent` with a resolved agent and no model
+   * of its own; every other block stays one model call.
+   */
+  runAgent?: (request: {
+    agent: WorkflowAgentSelection;
+    blockId: string;
+    prompt: string;
+    signal?: AbortSignal;
+    onChunk: LlmChunkHandler;
+  }) => Promise<{ output: string; usage: LlmUsage; costs: WorkflowCostRowLike[] }>;
   emit?: (type: string, payload: Record<string, any>) => void;
   /**
    * @description Decisions keyed by gate node id from a prior run.
@@ -679,7 +694,38 @@ export async function executeWorkflow(
             : kind === "agent" && agent?.persona
               ? agent.persona
               : interpolate(node.prompt, variables, input, lastOutput);
-        if (options.llm) {
+        if (kind === "agent" && agent && !node.model && options.runAgent) {
+          const template = node.prompt ?? "";
+          const hasReference = /\{\{\s*(?:input|last|lastOutput)\s*\}\}/.test(
+            template
+          );
+          const interpolated = interpolate(template, variables, input, lastOutput);
+          let prompt = hasReference
+            ? interpolated
+            : interpolated
+              ? `${interpolated}\n\n${lastOutput ?? input}`
+              : `${lastOutput ?? input}`;
+          if (!prompt.trim()) prompt = "Do your work.";
+          // The whole keeps its last 400,000 characters, the limit of a task request.
+          if (prompt.length > MAX_TASK_PROMPT_CHARS) {
+            prompt = prompt.slice(-MAX_TASK_PROMPT_CHARS);
+          }
+          const onChunk: LlmChunkHandler = (chunk) => {
+            if (chunk.type === "text-delta") {
+              emit(WORKFLOW_CHUNK_EVENT, { nodeId, text: chunk.text });
+            }
+          };
+          const result = await options.runAgent({
+            agent,
+            blockId: node.id,
+            prompt,
+            ...(options.signal ? { signal: options.signal } : {}),
+            onChunk,
+          });
+          usage = result.usage;
+          for (const row of result.costs) addCost(cost, row);
+          output = result.output || lastOutput;
+        } else if (options.llm) {
           const onChunk: LlmChunkHandler = (chunk) => {
             if (chunk.type === "text-delta") {
               emit(WORKFLOW_CHUNK_EVENT, { nodeId, text: chunk.text });

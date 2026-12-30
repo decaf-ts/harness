@@ -60,6 +60,8 @@ export class AgentDelegateTool extends Tool {
   readonly name: string;
   readonly description: string;
   readonly parameters: JsonSchema;
+  /** Several delegations in one message run at the same time. */
+  override readonly runsAlongside = true;
 
   /**
    * @param {string} name - the tool name exposed to the orchestrator.
@@ -84,6 +86,7 @@ export class AgentDelegateTool extends Tool {
       .join("; ");
     this.description =
       "Delegate one self-contained task to a named child agent. The child runs with its own instructions, tools and model, and returns its answer. " +
+      "Several calls in one message run at the same time. " +
       `Available child agents: ${roster}.`;
     this.parameters = {
       type: "object",
