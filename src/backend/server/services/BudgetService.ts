@@ -171,7 +171,20 @@ function budgetSnapshot(layer: BudgetLayer): Record<string, unknown> {
   return snapshot;
 }
 
-/** Only the fields whose value changed between two layer snapshots. */
+/** JSON with the keys of every object in sorted order, for comparing maps by key. */
+function canonicalJson(value: unknown): string {
+  return JSON.stringify(value, (_key, item: unknown) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return item;
+    const record = item as Record<string, unknown>;
+    return Object.fromEntries(
+      Object.keys(record)
+        .sort()
+        .map((key) => [key, record[key]])
+    );
+  });
+}
+
+/** Only the fields whose value changed between two layer snapshots, maps compared per key. */
 function changedBudgetFields(
   before: Record<string, unknown>,
   after: Record<string, unknown>
@@ -182,7 +195,7 @@ function changedBudgetFields(
   const oldValues: Record<string, unknown> = {};
   const newValues: Record<string, unknown> = {};
   for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
-    if (JSON.stringify(before[key]) === JSON.stringify(after[key])) continue;
+    if (canonicalJson(before[key]) === canonicalJson(after[key])) continue;
     if (before[key] !== undefined) oldValues[key] = before[key];
     if (after[key] !== undefined) newValues[key] = after[key];
   }
@@ -276,7 +289,8 @@ export class BudgetService {
    * @description Store a budget layer, record who changed what and announce the change
    * @summary Validates and stores the layer one update at a time, dropping
    * `alerted` keys whose limit changed; then records a `budget` change row with
-   * only the fields that changed, dispatched `budget/changed` on the bus. A
+   * only the fields that changed, dispatched `budget/changed` on the bus. An
+   * update that changes no field writes no change row and announces nothing. A
    * failure of the change log is logged and the update still answers its view.
    * @param {unknown} input - the validated update body.
    * @param {string} [by] - who asks: `person` or `device:<label>`.
@@ -298,7 +312,7 @@ export class BudgetService {
     }
     const body = input as BudgetUpdateInput;
     const target = resolveBudgetScope(body);
-    await this.exclusive(async () => {
+    const changed = await this.exclusive(async () => {
       const document = await this.deps.settings.get(context as any);
       const state = parseBudgetState(document?.values?.budget);
       const existing =
@@ -324,6 +338,7 @@ export class BudgetService {
         budgetSnapshot(existing),
         budgetSnapshot(layer)
       );
+      if (diff.before === undefined && diff.after === undefined) return false;
       try {
         const changes = this.deps.changes?.();
         if (changes) {
@@ -348,22 +363,25 @@ export class BudgetService {
           error: error instanceof Error ? error.message : String(error),
         });
       }
+      return true;
     });
-    try {
-      await this.deps.bus?.()?.dispatch(
-        BUDGET_CHANGED_CHANNEL,
-        {
+    if (changed) {
+      try {
+        await this.deps.bus?.()?.dispatch(
+          BUDGET_CHANGED_CHANNEL,
+          {
+            scope: target.scope,
+            ...(target.projectId ? { projectId: target.projectId } : {}),
+          },
+          context as any
+        );
+      } catch (error: unknown) {
+        log.warn("Could not announce the budget change", {
           scope: target.scope,
-          ...(target.projectId ? { projectId: target.projectId } : {}),
-        },
-        context as any
-      );
-    } catch (error: unknown) {
-      log.warn("Could not announce the budget change", {
-        scope: target.scope,
-        projectId: target.projectId,
-        error: error instanceof Error ? error.message : String(error),
-      });
+          projectId: target.projectId,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
     }
     return this.get(
       { scope: target.scope, projectId: target.projectId ?? undefined },

@@ -261,7 +261,8 @@ export class SseBridgeService extends Service {
    * @description The live notices of the application
    * @summary Emits only short {@link HarnessNotice} frames (the plugin catalogue
    * changed, a session was created, removed, changed its title or goal, started or
-   * stopped running or waiting for the person, a workspace was removed) and never the
+   * stopped running or waiting for the person, a workspace was removed, a budget
+   * limit reached its alert or its end) and never the
    * data behind them. What a session does is read again after each change, whole and
    * with its order, by the same reading `GET /workspaces` answers with. The updates
    * source for notices gives them to the pages that observe its item `all`.

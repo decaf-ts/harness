@@ -102,8 +102,8 @@ export function sessionLiveNotice(state: SessionLiveState): HarnessNotice {
 
 /**
  * @description Map one server channel payload onto a short notice
- * @summary Plugin catalogue changes, session row changes, title and goal changes, activation changes
- * and a removed workspace. What a session does now is read, not mapped: see
+ * @summary Plugin catalogue changes, session row changes, title and goal changes, activation changes,
+ * a removed workspace and budget alerts. What a session does now is read, not mapped: see
  * {@link sessionLiveNotice}. Anything else produces no notice.
  * @param {string} channel - the bus channel name.
  * @param {unknown} data - the dispatched payload.

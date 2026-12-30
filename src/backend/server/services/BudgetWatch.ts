@@ -83,8 +83,9 @@ function whyOf(error: unknown): string {
  * start the tasks that waited in `todo` for the budget, by priority and then by
  * age, through `flow.retry(id, { by: "program" })`; a still-reached
  * `TaskTransitionError` is left. One `setTimeout` to the next local midnight
- * (`unref`) dispatches `budget/changed` and calls {@link resumeWaiting}, armed
- * again each time. A failure is logged and never touches a call.
+ * (`unref`) dispatches `budget/changed` (which looks at every layer again and
+ * starts the waiting tasks), armed again each time. A failure is logged and
+ * never touches a call.
  * @class BudgetWatch
  * @category Budget
  */
@@ -222,11 +223,6 @@ export class BudgetWatch {
             );
           } catch (error: unknown) {
             warn("Could not announce the new day", error);
-          }
-          try {
-            await this.resumeWaiting(...args);
-          } catch (error: unknown) {
-            warn("Could not start the tasks that waited for the budget", error);
           }
           armMidnight();
         })();
