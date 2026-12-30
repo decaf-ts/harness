@@ -1399,8 +1399,23 @@ export class TaskFlowService extends Service {
     agentId: string,
     ...args: MaybeContextualArg<any>
   ): Promise<void> {
-    await this.logCtx(args, "agentResumed", true);
     const id = String(agentId ?? "");
+    if (!id) return;
+    await this.logCtx(args, "agentResumed", true);
+    await this.releaseUponResume(id, true, ...args);
+  }
+
+  /**
+   * Starts again what waited for the agent of {@link agentResumed}; `runNext`
+   * runs the choosing queue after it, skipped when `recover` runs it once for
+   * every agent.
+   * @private
+   */
+  private async releaseUponResume(
+    id: string,
+    runNext: boolean,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
     if (!id) return;
     if (await this.heldByPause(id, ...args)) return;
     const tasks = await this.deps.tasks.list({}, ...args);
@@ -1579,7 +1594,7 @@ export class TaskFlowService extends Service {
         );
       });
     }
-    await this.next(...args);
+    if (runNext) await this.next(...args);
     const freshTasks = await this.deps.tasks.list({}, ...args);
     const requesters = new Set<string>();
     for (const task of freshTasks) {
@@ -11541,7 +11556,8 @@ export class TaskFlowService extends Service {
     const listed = await this.deps.tasks.list({}, ...args);
     const agentIds = new Set<string>();
     for (const task of listed) {
-      if (task.agentProfileId) agentIds.add(task.agentProfileId);
+      const open = task.status !== "done" && task.status !== "cancelled";
+      if (open && task.agentProfileId) agentIds.add(task.agentProfileId);
       if (task.waiting?.on === "paused" && typeof task.waiting.who === "string") {
         agentIds.add(task.waiting.who);
       }
@@ -11550,7 +11566,7 @@ export class TaskFlowService extends Service {
       if (this.deps.sessions.isClosing?.()) return;
       try {
         if (!(await this.heldByPause(agentId, ...args))) {
-          await this.agentResumed(agentId, ...args);
+          await this.releaseUponResume(agentId, false, ...args);
         }
       } catch (error: unknown) {
         log.warn("Could not release what waited for an agent after a start", {
@@ -11559,6 +11575,8 @@ export class TaskFlowService extends Service {
         });
       }
     }
+    if (this.deps.sessions.isClosing?.()) return;
+    await this.next(...args);
   }
 
   /**

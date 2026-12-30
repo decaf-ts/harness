@@ -9,7 +9,7 @@ import { TaskFlowService } from "../../../../src/backend/core/task/TaskFlowServi
 import { TaskTransitionError } from "../../../../src/backend/core/task/errors";
 import { waitingRows } from "../../../../src/backend/core/task/wake";
 import { bootScopingUnit, type ScopingUnit } from "../scoping/support";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 interface RunCall {
   kind: "start" | "continue" | "cancel";
@@ -1047,6 +1047,28 @@ describe("TaskFlowService pause (door 2) over RAM", () => {
     ]);
     await drain(flow);
     expect(runs.reviews(task.id)).toHaveLength(2);
+  });
+
+  it("recover releases only agents of open tasks and runs the choosing queue once", async () => {
+    await createTask({
+      title: "Old done",
+      status: "done",
+      agentProfileId: reviewer.id,
+    });
+    await createTask({
+      title: "Waits for person",
+      status: "in_review",
+      agentProfileId: worker.id,
+      waiting: { on: "person", who: "person", why: "Asked" },
+    });
+    const held = vi.spyOn(flow as any, "heldByPause");
+    const next = vi.spyOn(flow as any, "next");
+    await flow.recover();
+    await drain(flow);
+    expect([...new Set(held.mock.calls.map((call) => call[0]))]).toEqual([
+      worker.id,
+    ]);
+    expect(next).toHaveBeenCalledTimes(2);
   });
 
   it("a question routed to a paused agent stays with it and is not redirected", async () => {
