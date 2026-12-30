@@ -26,6 +26,7 @@ import {
 import { RouterLink } from "@angular/router";
 import {
   DcfAlertComponent,
+  DcfBadgeComponent,
   DcfButtonComponent,
   DcfCheckboxComponent,
   DcfIconComponent,
@@ -47,14 +48,17 @@ import {
   DcfHarnessTextEditorComponent,
 } from "@decaf-ts/harness-core/ui";
 import type { IHarnessMenuItem, IHarnessSettingsItemTheme } from "@decaf-ts/harness-core/ui";
-import { AGENT_PROFILE_LIMITS } from "@decaf-ts/harness/shared";
+import { AGENT_PROFILE_LIMITS, isAgentRuleActive, type AgentRuleSnapshot } from "@decaf-ts/harness/shared";
+import type { AgentRuleView } from "../../../shared/contracts.js";
 import type { AgentProfileView } from "@decaf-ts/harness/shared";
 import type { UpdateAgentProfileRequest } from "@decaf-ts/harness/shared";
 import { TranslateService } from "@ngx-translate/core";
 import { retryAlertButtons } from "../../helpers/actions";
 import { initialsOf, textOf } from "../../helpers/values";
+import { chosenRulesSize, toggleAgentRule } from "../../helpers/rules";
 import { followTheme } from "../../helpers/theme";
 import { DcfHarnessAgentsService, type AgentWindowKind } from "../../services/agents.service";
+import { DcfHarnessAgentsRulesService } from "../../services/rules.service";
 import { DcfHarnessAgentsBenchComponent } from "../bench/bench.component";
 import { DcfHarnessAgentsNotesComponent } from "../notes/notes.component";
 import { DcfHarnessAgentsPickerComponent } from "../picker/picker.component";
@@ -62,6 +66,7 @@ import { DcfHarnessAgentsReservesComponent } from "../reserves/reserves.componen
 import { DcfHarnessAgentsRouteComponent, type AgentPair } from "../route/route.component";
 import { DcfHarnessAgentsVersionsComponent } from "../versions/versions.component";
 import { harnessAgentsPaneTheme, type IHarnessAgentsPaneTheme } from "./theme";
+import { HarnessInnerAriaDirective } from "@decaf-ts/harness-core/ui/common";
 
 /** A row of the agent menu, with what it does. */
 interface MenuItem extends IHarnessMenuItem {
@@ -97,6 +102,7 @@ type PaneField =
   standalone: true,
   imports: [
     DcfAlertComponent,
+    DcfBadgeComponent,
     DcfButtonComponent,
     DcfCheckboxComponent,
     DcfHarnessAgentsBenchComponent,
@@ -117,6 +123,7 @@ type PaneField =
     DcfSpinnerComponent,
     DcfTextAreaComponent,
     DcfTranslatePipe,
+    HarnessInnerAriaDirective,
     RouterLink,
   ],
   templateUrl: "./pane.component.html",
@@ -144,6 +151,7 @@ export class DcfHarnessAgentsPaneComponent implements IDecafComponent, OnInit, O
   readonly enableDarkMode = input(true);
 
   protected readonly state = inject(DcfHarnessAgentsService);
+  protected readonly rulesState = inject(DcfHarnessAgentsRulesService);
   private readonly translate = inject(TranslateService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly personaEditor = viewChild(DcfHarnessTextEditorComponent);
@@ -252,6 +260,13 @@ export class DcfHarnessAgentsPaneComponent implements IDecafComponent, OnInit, O
     return this.translate.instant("agents.tools.all");
   });
 
+  /** The rules that are on, listed in the agent editor with a checkbox each. */
+  protected readonly rulesOn = computed<readonly AgentRuleView[]>(() =>
+    this.rulesState.rules().filter((rule) => rule.on)
+  );
+  /** Size of the rules ticked for the agent on screen. */
+  protected readonly rulesSize = computed(() => chosenRulesSize(this.rulesState.rules(), this.agent()?.rules));
+
   /** What is chosen now as skills. */
   protected readonly skillsSummary = computed(() => {
     const agent = this.agent();
@@ -299,6 +314,7 @@ export class DcfHarnessAgentsPaneComponent implements IDecafComponent, OnInit, O
     effect(() => {
       void this.state.loadModels();
       void this.state.ensureLoaded();
+      void this.rulesState.ensureLoaded();
     });
     // The instructions draft follows the agent on screen and a stored change (a restore), never
     // another field save or the echo of the save of the text being typed.
@@ -450,6 +466,19 @@ export class DcfHarnessAgentsPaneComponent implements IDecafComponent, OnInit, O
     const agent = this.agent();
     if (!agent) return;
     this.state.patch(agent.id, { provider: pair.provider, model: pair.model });
+  }
+
+  /** Whether a rule holds for the agent on screen. */
+  protected ruleChecked(rule: AgentRuleSnapshot): boolean {
+    return isAgentRuleActive(rule, this.agent()?.rules);
+  }
+
+  /** Saves the choice of the agent for one rule; stores only what differs from the default. */
+  protected toggleRule(rule: AgentRuleSnapshot, event: unknown): void {
+    const agent = this.agent();
+    if (!agent) return;
+    const next = toggleAgentRule(agent.rules, rule, textOf(event) === "true");
+    this.patchField("rules", next);
   }
 
   /** Saves a switch of the agent. */

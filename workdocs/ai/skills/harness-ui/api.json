@@ -447,6 +447,114 @@
     },
     "internal": true
   },
+  "ngx-decaf-harness-agents-rule-editor": {
+    "class": "DcfHarnessAgentsRuleEditorComponent",
+    "entry": "agents",
+    "file": "plugins/agents/src/ui/components/rule-editor/rule-editor.component.ts",
+    "inputs": {
+      "__theme": "Partial<IHarnessAgentsRuleEditorTheme>",
+      "__uid": "`dcf-harness-agents-rule-editor-${generateRandomValue()}`",
+      "className": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "enableDarkMode": {
+        "type": "boolean",
+        "default": "true",
+        "required": false
+      },
+      "locale": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "open": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "refreshing": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "rule": {
+        "type": "AgentRuleView | undefined",
+        "default": "undefined",
+        "required": false
+      },
+      "theme": {
+        "type": "Partial<IHarnessAgentsRuleEditorTheme>",
+        "default": null,
+        "required": false
+      },
+      "uid": {
+        "type": "string",
+        "default": "`dcf-harness-agents-rule-editor-${generateRandomValue()}`",
+        "required": false
+      }
+    },
+    "outputs": {
+      "localeChange": {
+        "type": "string"
+      },
+      "refreshingChange": {
+        "type": "boolean"
+      },
+      "closed": {
+        "type": "void"
+      }
+    },
+    "internal": true
+  },
+  "ngx-decaf-harness-agents-rules": {
+    "class": "DcfHarnessAgentsRulesComponent",
+    "entry": "agents",
+    "file": "plugins/agents/src/ui/components/rules/rules.component.ts",
+    "inputs": {
+      "__theme": "Partial<typeof harnessAgentsRulesTheme>",
+      "className": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "enableDarkMode": {
+        "type": "boolean",
+        "default": "true",
+        "required": false
+      },
+      "locale": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "refreshing": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "theme": {
+        "type": "Partial<typeof harnessAgentsRulesTheme>",
+        "default": null,
+        "required": false
+      },
+      "uid": {
+        "type": "string",
+        "default": "`dcf-harness-agents-rules-${generateRandomValue()}`",
+        "required": false
+      }
+    },
+    "outputs": {
+      "localeChange": {
+        "type": "string"
+      },
+      "refreshingChange": {
+        "type": "boolean"
+      }
+    },
+    "internal": true
+  },
   "ngx-decaf-harness-agents-run": {
     "class": "DcfHarnessAgentsRunComponent",
     "entry": "agents",
@@ -6906,7 +7014,7 @@
       },
       "datasetLabel": {
         "type": "string",
-        "default": "\"—\"",
+        "default": "\"\u2014\"",
         "required": false
       },
       "entryLabel": {
@@ -6921,7 +7029,7 @@
       },
       "gradersLabel": {
         "type": "string",
-        "default": "\"—\"",
+        "default": "\"\u2014\"",
         "required": false
       },
       "modelIds": {

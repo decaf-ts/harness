@@ -9,6 +9,7 @@ import { DcfRendererComponent, I18nParser, NgxRenderingEngine } from "@decaf-ts/
 import { HARNESS_PROVIDERS_API } from "@decaf-ts/harness-core/ui/common";
 import { HarnessError } from "@decaf-ts/harness/shared";
 import type { AgentProfileView } from "@decaf-ts/harness/shared";
+import { AGENT_ASK_USER_RULE_ID, AGENT_ASK_USER_RULE_TEXT } from "@decaf-ts/harness/shared";
 import { TranslateService, provideTranslateParser, provideTranslateService } from "@ngx-translate/core";
 import { en as appEn } from "@harness/testing/catalogs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -100,10 +101,13 @@ async function pick(testId: string, text: string): Promise<void> {
   await settle();
 }
 
-async function mount(initial: AgentProfileView[] = [agent("a", "Alpha"), agent("b", "Beta")]): Promise<void> {
+async function mount(
+  initial: AgentProfileView[] = [agent("a", "Alpha"), agent("b", "Beta")],
+  options: { rules?: { id: string; name: string; text: string; on: boolean; global: boolean; builtin: boolean }[] } = {}
+): Promise<void> {
   rows = initial.map((entry) => ({ ...entry }));
   const teams: { id: string; name?: string; nodes?: { agentProfileId?: string }[] }[] = [];
-  transport = fakeAgentsTransport(rows, { teams });
+  transport = fakeAgentsTransport(rows, { teams, ...options });
   listTeams = (next) => teams.splice(0, teams.length, ...next);
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
@@ -407,6 +411,54 @@ describe("the agent pane", () => {
     expect(editorText("agents-persona-input")).toBe("Same text");
     await leaveEditorField("agents-persona-input");
     expect(transport["update"]).not.toHaveBeenCalledWith("b", expect.objectContaining({ persona: expect.stringContaining("Edited in A") }), {});
+  });
+
+  it("lists the rules that are on, ticks each by the agent choice and saves only what differs from the Global default", async () => {
+    const long = "Keep a long answer focused and short. ".repeat(4).trim();
+    await mount([agent("a", "Alpha", { rules: { declined: [AGENT_ASK_USER_RULE_ID], selected: ["r2", "gone"] } })], {
+      rules: [
+        { id: "r2", name: "Short answers", text: long, on: true, global: false, builtin: false },
+        { id: "r3", name: "Off rule", text: "Off text.", on: false, global: true, builtin: false },
+      ],
+    });
+    const state = TestBed.inject(DcfHarnessAgentsService);
+    await until(() => expect(state.selectedId()).toBe("a"));
+    await until(() => expect(byId("agents-section-rules")!.querySelectorAll('[data-testid="agents-agent-rule"]').length).toBe(2));
+    const section = byId("agents-section-rules")!;
+    // Only the rules that are on are listed; the off one is not.
+    expect(section.textContent).toContain("Short answers");
+    expect(section.textContent).not.toContain("Off rule");
+    // The built-in rule carries the Global mark and is unticked because the agent declined it.
+    const builtIn = section.querySelector<HTMLElement>(`[data-testid="agents-agent-rule"][data-rule="${AGENT_ASK_USER_RULE_ID}"]`)!;
+    expect(builtIn.querySelector<HTMLInputElement>("input")!.checked).toBe(false);
+    expect(section.querySelectorAll('[data-testid="agents-rule-global-mark"]').length).toBe(1);
+    // The non-Global rule is ticked because the agent selected it; the deleted id is ignored.
+    const picked = section.querySelector<HTMLElement>('[data-testid="agents-agent-rule"][data-rule="r2"]')!;
+    expect(picked.querySelector<HTMLInputElement>("input")!.checked).toBe(true);
+    const size = byId("agents-rules-size")!.textContent!;
+    expect(size).toContain(String(long.length));
+    expect(size).not.toContain("Off text");
+
+    // Unticking a Global rule stores the refusal and leaves the other choice alone.
+    transport["update"].mockClear();
+    builtIn.querySelector<HTMLInputElement>("input")!.click();
+    await settle();
+    await until(() =>
+      expect(transport["update"]).toHaveBeenCalledWith("a", { rules: { declined: [], selected: ["r2", "gone"] } }, {})
+    );
+    // Ticking twice returns to the default, which stores nothing for that rule.
+    builtIn.querySelector<HTMLInputElement>("input")!.click();
+    await settle();
+    await until(() =>
+      expect(transport["update"]).toHaveBeenLastCalledWith("a", { rules: { declined: [AGENT_ASK_USER_RULE_ID], selected: ["r2", "gone"] } }, {})
+    );
+    // Turning off the selected non-Global rule removes it from the selection.
+    picked.querySelector<HTMLInputElement>("input")!.click();
+    await settle();
+    await until(() =>
+      expect(transport["update"]).toHaveBeenLastCalledWith("a", { rules: { declined: [AGENT_ASK_USER_RULE_ID], selected: ["gone"] } }, {})
+    );
+    expect(AGENT_ASK_USER_RULE_TEXT.length).toBeGreaterThan(0);
   });
 
   it("B14 refuses a too-long role in the language of the page, with the limit, and keeps the text", async () => {

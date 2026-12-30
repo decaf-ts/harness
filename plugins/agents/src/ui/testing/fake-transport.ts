@@ -10,25 +10,33 @@
 import { vi } from "vitest";
 import {
   AGENT_APPROVAL_MODES,
+  AGENT_ASK_USER_RULE_ID,
+  AGENT_ASK_USER_RULE_NAME,
+  AGENT_ASK_USER_RULE_TEXT,
   AGENT_PROFILE_LIMITS,
   AGENT_REPLY_STYLES,
+  AGENT_RULES_LIMITS,
   AGENT_TOOLS_MODES,
   DEFAULT_AGENTS_SETTINGS,
   HarnessError,
-  acceptsAgentSetting,
-  agentsSettingRule,
+  acceptsAgentsSettingField,
+  agentsSettingFieldRule,
   effectiveAgentsSettings,
   type AgentProfileSnapshot,
   type AgentProfileVersionView,
   type AgentProfileView,
   type AgentTestBenchResult,
-  type AgentsSettingField,
   type AgentsSettingsValues,
   type CreateAgentProfileRequest,
   type SkillCatalogEntry,
   type UpdateAgentProfileRequest,
 } from "@decaf-ts/harness/shared";
-import type { AgentApprovalAccess, AgentTeamView, AgentToolView } from "../../shared/contracts.js";
+import type {
+  AgentApprovalAccess,
+  AgentRuleView,
+  AgentTeamView,
+  AgentToolView,
+} from "../../shared/contracts.js";
 
 /** What a spec may set up before the screen runs. */
 export interface FakeAgentsOptions {
@@ -37,6 +45,7 @@ export interface FakeAgentsOptions {
   readonly tools?: readonly AgentToolView[];
   readonly skills?: readonly SkillCatalogEntry[];
   readonly teams?: AgentTeamView[];
+  readonly rules?: readonly AgentRuleView[];
   readonly approvalAccess?: AgentApprovalAccess;
   readonly newId?: string;
 }
@@ -65,6 +74,7 @@ const PATCH_FIELDS = new Set([
   "memory",
   "handoff",
   "settings",
+  "rules",
 ]);
 
 const CREATE_FIELDS = new Set([...PATCH_FIELDS]);
@@ -149,6 +159,17 @@ function parseStringList(value: unknown, field: string, max: number): string[] {
   return out;
 }
 
+function parseRulesChoice(value: unknown): { declined: string[]; selected: string[] } {
+  if (!value || typeof value !== "object" || Array.isArray(value)) refuse("rules must be an object");
+  const record = value as Record<string, unknown>;
+  for (const key of Object.keys(record)) {
+    if (key !== "declined" && key !== "selected") refuse(`rules.${key} is not a recognized field`);
+  }
+  const list = (field: "declined" | "selected"): string[] =>
+    parseStringList(record[field], `rules.${field}`, AGENT_PROFILE_LIMITS.rules.max);
+  return { declined: list("declined"), selected: list("selected") };
+}
+
 function resolvePair(
   body: Record<string, unknown>,
   providerKey: string,
@@ -194,6 +215,7 @@ function snapshotOf(row: AgentProfileView): AgentProfileSnapshot {
     memory: row.memory,
     handoff: row.handoff,
     settings: row.settings,
+    rules: row.rules,
   };
 }
 
@@ -218,6 +240,17 @@ export function fakeAgentsTransport(
   let settings: AgentsSettingsValues = effectiveAgentsSettings(options.settings ?? DEFAULT_AGENTS_SETTINGS);
   const versions = [...(options.versions ?? [])];
   const teams = options.teams ?? [];
+  const rules: AgentRuleView[] = [...(options.rules ?? [])];
+  if (!rules.some((rule) => rule.id === AGENT_ASK_USER_RULE_ID)) {
+    rules.unshift({
+      id: AGENT_ASK_USER_RULE_ID,
+      name: AGENT_ASK_USER_RULE_NAME,
+      text: AGENT_ASK_USER_RULE_TEXT,
+      on: true,
+      global: true,
+      builtin: true,
+    });
+  }
   const newId = options.newId ?? "new-agent";
   const write = (id: string, patch: UpdateAgentProfileRequest, create = false): AgentProfileView => {
     for (const key of Object.keys(patch as Record<string, unknown>)) {
@@ -294,6 +327,7 @@ export function fakeAgentsTransport(
       handoff: has("handoff")
         ? optionalText(patch.handoff, "handoff", AGENT_PROFILE_LIMITS.handoff.max)
         : current.handoff,
+      rules: has("rules") ? parseRulesChoice(patch.rules) : current.rules,
       revision: create ? 0 : (current.revision ?? 0) + 1,
       createdAt: create ? 1 : current.createdAt,
       updatedAt: create ? 1 : 2,
@@ -391,15 +425,70 @@ export function fakeAgentsTransport(
             throw new HarnessError(`Unknown field "${field}"`, "BadRequestError", 400);
           continue;
         }
-        if (!acceptsAgentSetting(field as AgentsSettingField, value))
+        if (!acceptsAgentsSettingField(field, value))
           throw new HarnessError(
-            `${field} ${agentsSettingRule(field as AgentsSettingField)}`,
+            `${field} ${agentsSettingFieldRule(field)}`,
             "BadRequestError",
             400
           );
       }
       settings = effectiveAgentsSettings({ ...settings, ...patch });
       return { ...settings };
+    }),
+    rules: vi.fn(async () => rules.map((rule) => ({ ...rule }))),
+    createRule: vi.fn(async (body: { name: string; text: string }) => {
+      const name = requiredText(body?.name, "name", AGENT_RULES_LIMITS.name.max);
+      const text = requiredText(body?.text, "text", AGENT_RULES_LIMITS.text.max);
+      if (rules.length >= AGENT_RULES_LIMITS.count)
+        throw new HarnessError(`At most ${AGENT_RULES_LIMITS.count} rules may be stored`, "BadRequestError", 400);
+      const rule: AgentRuleView = {
+        id: `rule-${rules.length + 1}`,
+        name,
+        text,
+        on: true,
+        global: false,
+        builtin: false,
+      };
+      rules.push(rule);
+      return { ...rule };
+    }),
+    updateRule: vi.fn(async (id: string, body: Record<string, unknown>) => {
+      const index = rules.findIndex((rule) => rule.id === id);
+      if (index < 0) throw new HarnessError(`Rule "${id}" was not found`, "NotFoundError", 404);
+      const current = rules[index];
+      const next: AgentRuleView = {
+        ...current,
+        name: Object.prototype.hasOwnProperty.call(body, "name")
+          ? requiredText(body["name"], "name", AGENT_RULES_LIMITS.name.max)
+          : current.name,
+        text: Object.prototype.hasOwnProperty.call(body, "text")
+          ? requiredText(body["text"], "text", AGENT_RULES_LIMITS.text.max)
+          : current.text,
+        on: Object.prototype.hasOwnProperty.call(body, "on")
+          ? parseBoolean(body["on"], "on")
+          : current.on,
+        global: Object.prototype.hasOwnProperty.call(body, "global")
+          ? parseBoolean(body["global"], "global")
+          : current.global,
+      };
+      rules[index] = next;
+      return { ...next };
+    }),
+    deleteRule: vi.fn(async (id: string) => {
+      if (id === AGENT_ASK_USER_RULE_ID)
+        throw new HarnessError("The built-in rule cannot be deleted", "BadRequestError", 400);
+      const index = rules.findIndex((rule) => rule.id === id);
+      if (index < 0) throw new HarnessError(`Rule "${id}" was not found`, "NotFoundError", 404);
+      rules.splice(index, 1);
+      return { id, removed: true };
+    }),
+    restoreRule: vi.fn(async (id: string) => {
+      if (id !== AGENT_ASK_USER_RULE_ID)
+        throw new HarnessError("Only the built-in rule has a default text", "BadRequestError", 400);
+      const index = rules.findIndex((rule) => rule.id === id);
+      const next: AgentRuleView = { ...rules[index], text: AGENT_ASK_USER_RULE_TEXT };
+      rules[index] = next;
+      return { ...next };
     }),
     approvalAccess: vi.fn(async () => options.approvalAccess ?? { secret: null }),
   };

@@ -37,7 +37,7 @@ const AGENT: AgentProfileView = {
 type Mode = 'ok' | 'never' | 'error';
 let behaviour: { mode: Mode; noAgents: boolean } = { mode: 'ok', noAgents: false };
 
-const SETTINGS = { id: 'agents', maxDepth: 1, maxChildren: 6, maxSteps: 4, maxTokens: 24000, maxOutputTokens: 1024, testCalls: 30, testSpend: 5 };
+const SETTINGS = { id: 'agents', maxDepth: 1, maxChildren: 6, maxSteps: 4, maxTokens: 24000, maxOutputTokens: 1024, testCalls: 30, testSpend: 5, questionCardOnQuestion: true };
 
 const transport: AgentsTransport = {
   ...teamRunTransportStubs,
@@ -67,6 +67,11 @@ const transport: AgentsTransport = {
   teams: async () => [],
   settings: async () => SETTINGS,
   saveSettings: async () => SETTINGS,
+  rules: async () => [{ id: 'ask-user', name: 'Ask with the question card', text: 'Ask with the question card.', on: true, global: true, builtin: true }],
+  createRule: async () => { throw new globalThis.Error('not used'); },
+  updateRule: async () => { throw new globalThis.Error('not used'); },
+  deleteRule: async () => { throw new globalThis.Error('not used'); },
+  restoreRule: async () => { throw new globalThis.Error('not used'); },
   approvalAccess: async () => ({ secret: null }),
 };
 

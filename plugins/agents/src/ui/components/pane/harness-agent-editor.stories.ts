@@ -52,8 +52,13 @@ function transport(): AgentsTransport {
     tools: async () => [],
   skills: async () => [],
     teams: async () => [],
-    settings: async () => ({ id: 'agents', maxDepth: 1, maxChildren: 6, maxSteps: 4, maxTokens: 24000, maxOutputTokens: 1024, testCalls: 30, testSpend: 5 }),
-    saveSettings: async () => ({ id: 'agents', maxDepth: 1, maxChildren: 6, maxSteps: 4, maxTokens: 24000, maxOutputTokens: 1024, testCalls: 30, testSpend: 5 }),
+    settings: async () => ({ id: 'agents', maxDepth: 1, maxChildren: 6, maxSteps: 4, maxTokens: 24000, maxOutputTokens: 1024, testCalls: 30, testSpend: 5, questionCardOnQuestion: true }),
+    saveSettings: async () => ({ id: 'agents', maxDepth: 1, maxChildren: 6, maxSteps: 4, maxTokens: 24000, maxOutputTokens: 1024, testCalls: 30, testSpend: 5, questionCardOnQuestion: true }),
+    rules: async () => [{ id: 'ask-user', name: 'Ask with the question card', text: 'Ask with the question card.', on: true, global: true, builtin: true }],
+    createRule: async () => { throw new globalThis.Error('not used'); },
+    updateRule: async () => { throw new globalThis.Error('not used'); },
+    deleteRule: async () => { throw new globalThis.Error('not used'); },
+    restoreRule: async () => { throw new globalThis.Error('not used'); },
     approvalAccess: async () => ({ secret: null }),
   };
 }
