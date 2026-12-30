@@ -140,6 +140,20 @@ The exported `formatMessageTimestamp` helper and the public `formatTimestamp(val
 format timestamps as `HH:MM` (today), `Yesterday · HH:MM` (yesterday), a localized date and time
 (older), or nothing for missing/unparsable values, using `component.agent.message.yesterday`.
 
+## Markdown file links
+
+Assistant Markdown rendered through `ngx-decaf-harness-markdown` passes `[linkHandler]="handleMarkdownLink"`.
+A link to a file of the conversation's workspace opens it in the Files tab of the right panel, as an `@path`
+mention does, and goes to its line when the link names one: an absolute path inside the workspace, a relative
+path (`src/a.ts`, `./src/a.ts`), with `:12`, `:12:5` (column ignored) or `#L12`, `#L12-L20`; spaces and accents,
+including percent-encoded addresses, are decoded. The workspace root comes from `HARNESS_WORKSPACE_PAGE`, which
+each pane provides in the split view, so a click resolves against the workspace of the pane where it happened.
+An absolute path outside the workspace, or a relative path that climbs above it, is refused with a warning
+toast (`harness.chat.fileLink.outsideWorkspace`) and never navigates. `http(s)`, `mailto` and `#fragment` links
+keep their native behavior. While the files plugin is off, a workspace file link prevents navigation and opens
+nothing. The message only asks `resolveWorkspaceFileLink` of `@decaf-ts/harness-genui/shared/file-link`, the
+one owner of the file-link rule; the Markdown component itself knows nothing of chat, workspaces or panels.
+
 
 ## Workspace turn layout
 

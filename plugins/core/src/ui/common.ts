@@ -222,7 +222,7 @@ export { DEFAULT_THEME_MODE, ThemeModeService } from "./theme/theme-mode.service
 export type { ThemeMode } from "./theme/theme-mode.service";
 export { PALETTE_ATTRIBUTE, PALETTE_STORAGE_KEY, ThemePaletteService, buildPaletteStylesheet } from "./theme/theme-palette.service";
 export { DcfHarnessComposerInsertService } from "./workspace/composer-insert.service";
-export type { ComposerInsertRequest, ComposerInsertionPoint, ComposerReference } from "./workspace/composer-insert.service";
+export type { ComposerFileTarget, ComposerInsertRequest, ComposerInsertionPoint, ComposerReference } from "./workspace/composer-insert.service";
 export { registerWorkspaceComposerMicEntry, workspaceComposerMicEntry, workspaceComposerMicExpanded } from "./workspace/composer-mic.registry";
 export type { WorkspaceComposerMicEntry } from "./workspace/composer-mic.registry";
 export { GenuiActionEvents } from "./workspace/genui-action-events";

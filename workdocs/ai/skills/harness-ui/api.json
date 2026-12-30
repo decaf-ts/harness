@@ -6151,6 +6151,11 @@
         "default": "null",
         "required": false
       },
+      "linkHandler": {
+        "type": "MarkdownLinkHandler | null",
+        "default": "null",
+        "required": false
+      },
       "locale": {
         "type": "string",
         "default": "''",

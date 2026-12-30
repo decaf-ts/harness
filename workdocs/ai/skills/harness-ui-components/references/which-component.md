@@ -33,7 +33,7 @@ and `theme.ts` to see what it already does before saying that it does not serve.
 | Confirm or alert | `presentModalConfirm` / `presentModalAlert` of the library |
 | Button, input, select, badge, tabs, search bar, empty state, progress, toast, upload | the library ones |
 | Settings page | skill `harness-settings` |
-| Markdown, code block | `ngx-decaf-harness-markdown` (`@decaf-ts/harness-core/ui/markdown`), `ngx-decaf-harness-chat-code-block` |
+| Markdown, code block | `ngx-decaf-harness-markdown` (`@decaf-ts/harness-core/ui/markdown`; optional `linkHandler(url)` returns `true` when it took a pressed link), `ngx-decaf-harness-chat-code-block` |
 | Diff | `plugins/core/src/ui/components/artifact-diff` (inline) |
 | Mermaid | `genui-mermaid` |
 | Code editor, terminal | `ngx-decaf-code-editor`, the library terminal emulator |

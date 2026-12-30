@@ -19,7 +19,7 @@
       @case ('strong') {<strong [class]="t.strong"><ng-container [ngTemplateOutlet]="nodesTpl" [ngTemplateOutletContext]="{ $implicit: node.children }"></ng-container></strong>}
       @case ('emphasis') {<em [class]="t.em"><ng-container [ngTemplateOutlet]="nodesTpl" [ngTemplateOutletContext]="{ $implicit: node.children }"></ng-container></em>}
       @case ('delete') {<del [class]="t.del"><ng-container [ngTemplateOutlet]="nodesTpl" [ngTemplateOutletContext]="{ $implicit: node.children }"></ng-container></del>}
-      @case ('link') {<a [class]="t.link" [href]="node.url" [attr.title]="node.title || null" [attr.target]="isExternal(node.url) ? '_blank' : null" [attr.rel]="isExternal(node.url) ? 'noopener noreferrer' : null"><ng-container [ngTemplateOutlet]="nodesTpl" [ngTemplateOutletContext]="{ $implicit: node.children }"></ng-container></a>}
+      @case ('link') {<a [class]="t.link" [href]="node.url" [attr.title]="node.title || null" [attr.target]="isExternal(node.url) ? '_blank' : null" [attr.rel]="isExternal(node.url) ? 'noopener noreferrer' : null" (click)="handleLinkPress($event, node.url)" (keydown.enter)="handleLinkPress($event, node.url)"><ng-container [ngTemplateOutlet]="nodesTpl" [ngTemplateOutletContext]="{ $implicit: node.children }"></ng-container></a>}
       @case ('image') {
         @if (imageTemplate(); as image) {
           <ng-container [ngTemplateOutlet]="image" [ngTemplateOutletContext]="{ $implicit: node }"></ng-container>
