@@ -27,6 +27,10 @@ export interface BoardColumnDefinition {
   /** Project it belongs to; absent is all. */
   projectId?: string;
   hidden?: boolean;
+  /** Revision of the row of this scope; 0 when the scope has no row. */
+  revision?: number;
+  /** True when no column holds its status any more and this base one answers visible. */
+  forced?: boolean;
 }
 
 /**

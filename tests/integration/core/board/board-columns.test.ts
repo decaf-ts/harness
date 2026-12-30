@@ -4,6 +4,7 @@ import type { BoardColumnService } from "../../../../src/backend/core/board/Boar
 import type { BoardColumnDefinition } from "../../../../src/backend/core/board/columns";
 import type { AgentProfileService } from "../../../../src/backend/core/studio/AgentProfileService";
 import { TaskFlowService } from "../../../../src/backend/core/task/TaskFlowService";
+import { TASK_STATUSES } from "../../../../src/backend/core/task/types";
 import { bootScopingUnit, type ScopingUnit } from "../scoping/support";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -76,6 +77,17 @@ const REVIEW: BoardColumnDefinition = {
   origin: "plugin",
   pluginId: "acme",
 };
+
+async function failure(
+  run: () => Promise<unknown>
+): Promise<{ code: number; message: string }> {
+  try {
+    await run();
+  } catch (error: any) {
+    return { code: error?.code, message: String(error?.message ?? error) };
+  }
+  throw new Error("Expected the operation to fail");
+}
 
 function contributionOf(column: BoardColumnDefinition): Record<string, unknown> {
   return {
@@ -452,5 +464,269 @@ describe("board columns over a RAM adapter (integration)", () => {
         .filter((column) => column.tasks.some((card) => card.id === task.id))
         .map((column) => column.id)
     ).toEqual(["acme:wip"]);
+  });
+  it("a column belongs to one project or to all", async () => {
+    const onlyA = await columns.create({
+      projectId: "project-a",
+      title: "A only",
+      status: "todo",
+    });
+    const every = await columns.create({ title: "Everywhere", status: "blocked" });
+
+    const idsA = (await columns.all({ projectId: "project-a" })).map((c) => c.id);
+    const idsB = (await columns.all({ projectId: "project-b" })).map((c) => c.id);
+    const idsAll = (await columns.all({})).map((c) => c.id);
+
+    expect(idsA).toContain(onlyA.id);
+    expect(idsA).toContain(every.id);
+    expect(idsB).not.toContain(onlyA.id);
+    expect(idsB).toContain(every.id);
+    expect(idsAll).not.toContain(onlyA.id);
+    expect(idsAll).toContain(every.id);
+  });
+
+  it("changes over any column hold for its scope and can be undone", async () => {
+    contributed.push(contributionOf(REVIEW));
+    const scopeA = { projectId: "project-a" };
+    const scopeB = { projectId: "project-b" };
+
+    const renamed = await columns.change("todo", {
+      projectId: "project-a",
+      title: "  Queue  ",
+    });
+    expect(renamed).toMatchObject({ id: "todo", title: "Queue", revision: 1 });
+    expect((await columns.find("todo", scopeA)).title).toBe("Queue");
+    expect((await columns.find("todo", scopeB)).title).toBe("To Do");
+
+    const hidden = await columns.change(REVIEW.id, {
+      projectId: "project-a",
+      hidden: true,
+    });
+    expect(hidden.hidden).toBe(true);
+    expect((await columns.list(scopeA)).map((c) => c.id)).not.toContain(REVIEW.id);
+    expect((await columns.list(scopeB)).map((c) => c.id)).toContain(REVIEW.id);
+
+    const sourced = await columns.change("todo", {
+      projectId: "project-a",
+      source: "local",
+    });
+    expect(sourced.sourceId).toBe("local");
+    const cleared = await columns.change("todo", {
+      projectId: "project-a",
+      source: null,
+    });
+    expect(cleared.sourceId).toBeUndefined();
+
+    const visibleA = (await columns.list(scopeA)).map((c) => c.id);
+    const ordered = await columns.order({
+      projectId: "project-a",
+      ids: ["done", ...visibleA.filter((id) => id !== "done")],
+    });
+    expect(ordered[0]).toMatchObject({ id: "done", order: 10 });
+    expect((await columns.find("done", scopeB)).order).toBe(60);
+
+    const own = await columns.create({
+      projectId: "project-a",
+      title: "Mine",
+      status: "blocked",
+    });
+    const changedOwn = await columns.change(own.id, {
+      projectId: "project-a",
+      title: "Mine 2",
+      source: "local",
+    });
+    expect(changedOwn).toMatchObject({
+      id: own.id,
+      title: "Mine 2",
+      sourceId: "local",
+      origin: "person",
+    });
+
+    expect(await columns.remove("todo", scopeA)).toEqual({
+      id: "todo",
+      reset: true,
+    });
+    expect((await columns.find("todo", scopeA)).title).toBe("To Do");
+    expect(await columns.remove(REVIEW.id, scopeA)).toEqual({
+      id: REVIEW.id,
+      reset: true,
+    });
+    expect((await columns.list(scopeA)).map((c) => c.id)).toContain(REVIEW.id);
+    expect(await columns.remove(own.id, scopeA)).toEqual({
+      id: own.id,
+      reset: false,
+    });
+    expect((await columns.all(scopeA)).map((c) => c.id)).not.toContain(own.id);
+  });
+
+  it("the last visible column of a status stays", async () => {
+    for (const status of TASK_STATUSES) {
+      const scope = { projectId: `last-${status}` };
+      if (status === "cancelled") {
+        const own = await columns.create({
+          projectId: scope.projectId,
+          title: "Dropped",
+          status: "cancelled",
+        });
+        const hidden = await columns.change(own.id, {
+          projectId: scope.projectId,
+          hidden: true,
+        });
+        expect(hidden.hidden).toBe(true);
+        expect(
+          await columns.remove(own.id, scope)
+        ).toEqual({ id: own.id, reset: false });
+        continue;
+      }
+      const refused = await failure(() =>
+        columns.change(status, { projectId: scope.projectId, hidden: true })
+      );
+      expect(refused.code).toBe(409);
+      expect(refused.message).toContain(
+        `Something must hold the cards that are "${status}"`
+      );
+    }
+  });
+
+  it("deleting a column keeps its cards", async () => {
+    const own = await columns.create({
+      title: "Working",
+      status: "in_progress",
+    });
+    const taskIds: string[] = [];
+    for (let index = 0; index < 3; index += 1) {
+      const task = await unit.tasks.create({
+        title: `Card ${index}`,
+        status: "in_progress",
+        agentProfileId: agentId,
+      });
+      await flow.move(task.id, "in_progress", {
+        by: "person",
+        column: {
+          id: own.id,
+          status: own.status,
+          title: own.title,
+          origin: own.origin,
+        },
+      });
+      taskIds.push(task.id);
+    }
+    const before = await unit.board.view({});
+    expect(before.columns.find((c) => c.id === own.id)?.total).toBe(3);
+
+    expect(await columns.remove(own.id, {})).toEqual({
+      id: own.id,
+      reset: false,
+    });
+
+    const after = await unit.board.view({});
+    expect(after.columns.find((c) => c.id === own.id)).toBeUndefined();
+    expect(after.columns.find((c) => c.id === "in_progress")?.total).toBe(3);
+    const stored = (await unit.tasks.list({})).filter((task) =>
+      taskIds.includes(task.id)
+    );
+    expect(stored).toHaveLength(3);
+  });
+
+  it("the row of the project wins over the one of all", async () => {
+    await columns.change("todo", { title: "All queue", source: "local" });
+    await columns.change("todo", { projectId: "project-a", title: "A queue" });
+
+    const inA = await columns.find("todo", { projectId: "project-a" });
+    const inB = await columns.find("todo", { projectId: "project-b" });
+    expect(inA).toMatchObject({
+      title: "A queue",
+      sourceId: "local",
+      revision: 1,
+    });
+    expect(inB).toMatchObject({
+      title: "All queue",
+      sourceId: "local",
+      revision: 0,
+    });
+
+    const visibleA = (await columns.list({ projectId: "project-a" })).map(
+      (c) => c.id
+    );
+    await columns.order({
+      projectId: "project-a",
+      ids: ["todo", ...visibleA.filter((id) => id !== "todo")],
+    });
+    expect((await columns.find("todo", { projectId: "project-a" })).order).toBe(10);
+    expect((await columns.find("todo", { projectId: "project-b" })).order).toBe(20);
+  });
+
+  it("two creations at once are both kept", async () => {
+    const [first, second] = await Promise.all([
+      columns.create({ title: "One", status: "todo" }),
+      columns.create({ title: "Two", status: "todo" }),
+    ]);
+    expect(first.id).not.toBe(second.id);
+    const found = (await columns.list({}))
+      .filter((c) => c.id === first.id || c.id === second.id)
+      .sort((left, right) => left.order - right.order);
+    expect(found.map((c) => c.id)).toEqual([first.id, second.id]);
+    expect(found.map((c) => c.order)).toEqual([70, 80]);
+  });
+
+  it("with the plugin of the only visible column off, the base one comes back with its cards, and hides again when the plugin returns", async () => {
+    const planned: BoardColumnDefinition = {
+      id: "acme:planned",
+      title: "Planned",
+      status: "todo",
+      order: 15,
+      origin: "plugin",
+      pluginId: "acme",
+    };
+    contributed.push(contributionOf(planned));
+    await columns.change("todo", { hidden: true });
+    const card = await unit.tasks.create({ title: "Card", status: "todo" });
+
+    let view = await unit.board.view({});
+    expect(view.columns.find((c) => c.id === "acme:planned")?.total).toBe(1);
+
+    contributed.splice(0);
+    columns.changed();
+    const list = await columns.list({});
+    expect(list.find((c) => c.id === "todo")).toMatchObject({
+      id: "todo",
+      forced: true,
+    });
+    view = await unit.board.view({});
+    expect(view.columns.find((c) => c.id === "todo")?.total).toBe(1);
+    expect(view.columns.find((c) => c.id === "acme:planned")).toBeUndefined();
+
+    contributed.push(contributionOf(planned));
+    columns.changed();
+    const again = await columns.list({});
+    expect(again.find((c) => c.id === "todo")).toBeUndefined();
+    view = await unit.board.view({});
+    expect(view.columns.find((c) => c.id === "todo")).toBeUndefined();
+    expect(view.columns.find((c) => c.id === "acme:planned")?.total).toBe(1);
+    expect((await unit.tasks.get(card.id)).status).toBe("todo");
+  });
+
+  it("a row over a column of a plugin that is off waits for it", async () => {
+    contributed.push(contributionOf(REVIEW));
+    await columns.change(REVIEW.id, {
+      title: "QA hand",
+      hidden: true,
+      expectedRevision: 0,
+    });
+
+    contributed.splice(0);
+    columns.changed();
+    expect((await columns.all({})).some((c) => c.id === REVIEW.id)).toBe(false);
+    expect((await columns.list({})).some((c) => c.id === REVIEW.id)).toBe(false);
+
+    contributed.push(contributionOf(REVIEW));
+    columns.changed();
+    const qa = (await columns.all({})).find((c) => c.id === REVIEW.id);
+    expect(qa).toMatchObject({
+      title: "QA hand",
+      hidden: true,
+      revision: 1,
+    });
+    expect((await columns.list({})).some((c) => c.id === REVIEW.id)).toBe(false);
   });
 });
