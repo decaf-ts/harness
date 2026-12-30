@@ -341,6 +341,26 @@ describe("a task given to a workflow", () => {
     );
   });
 
+  it("moving a gated task to todo cancels its run", async () => {
+    const task = await workflowTask();
+    await startTask(task);
+    workflows.finish("wf-run-1", {
+      status: "awaiting_human",
+      pendingNodeId: "gate",
+    });
+    await until(async () => (await statusOf(task.id)).status === "in_review");
+    const moved = await flow.move(task.id, "todo", { by: "person" });
+    expect(moved.status).toBe("todo");
+    expect(moved.holder).toBeUndefined();
+    expect(
+      workflows.calls
+        .filter((call) => call.kind === "cancel")
+        .map((call) => call.runId)
+    ).toContain("wf-run-1");
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect((await statusOf(task.id)).status).toBe("todo");
+  });
+
   it("cancelling the task cancels the run", async () => {
     const task = await workflowTask();
     await startTask(task);

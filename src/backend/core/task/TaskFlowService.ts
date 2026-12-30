@@ -3474,8 +3474,9 @@ export class TaskFlowService extends Service {
   /**
    * @description Move a task through the flow
    * @summary To `in_progress` starts it, `done` from `in_review` approves it, `cancelled` cancels it;
-   * leaving `in_progress` by hand to `todo` or `blocked` cancels its run first, and to `in_review`
-   * lets the end of the run store only its report; any other move goes through the task store.
+   * leaving `in_progress` by hand to `todo` or `blocked`, or a workflow task at a gate in
+   * `in_review` to `todo` or `blocked`, cancels its run first, and to `in_review` lets the end
+   * of the run store only its report; any other move goes through the task store.
    * @param {string} taskId - the task.
    * @param {TaskStatus} status - the target status.
    * @param {TaskOrder} order - who asks.
@@ -7800,7 +7801,7 @@ export class TaskFlowService extends Service {
       }
       if (task.workflowId && !task.agentProfileId) {
         try {
-          await this.startWorkflowNow(
+          const started = await this.startWorkflowNow(
             taskId,
             {
               by: order.by ?? "person",
@@ -7810,7 +7811,9 @@ export class TaskFlowService extends Service {
             undefined,
             ...args
           );
-          return "delivered";
+          return started.runId && started.status === "in_progress"
+            ? "delivered"
+            : "none";
         } catch {
           return "none";
         }
@@ -8274,7 +8277,10 @@ export class TaskFlowService extends Service {
       return this.cancelNow(taskId, order, {}, ...args);
     }
     if (task.status === "in_review" && task.holder && status !== "done") {
-      if (await this.stopReviewHolder(task, undefined, ...args)) {
+      if (task.workflowId && !task.agentProfileId && task.runId) {
+        await this.stopRun(task, undefined, ...args);
+        await this.deps.tasks.release(taskId, task.holder, ...args);
+      } else if (await this.stopReviewHolder(task, undefined, ...args)) {
         await this.deps.tasks.release(taskId, task.holder, ...args);
       }
     }
