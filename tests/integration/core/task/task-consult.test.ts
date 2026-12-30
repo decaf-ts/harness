@@ -390,8 +390,8 @@ describe("TaskFlowService consult over RAM", () => {
     expect(task.sessionId).toBe(asked.childSessionId);
     expect(task.requesterSessionId).toBe(requesterId);
     expect(await unit.tasks.list({})).toEqual([]);
-    const columns = await unit.tasks.columns({});
-    expect(columns.flatMap((column) => column.tasks)).toEqual([]);
+    const columns = await unit.board.view({});
+    expect(columns.columns.flatMap((column) => column.tasks)).toEqual([]);
     const graph = await unit.tasks.graph({});
     expect(graph.nodes.find((node) => node.id === asked.taskId)).toBeUndefined();
     expect(graph.edges).toEqual([]);

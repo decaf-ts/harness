@@ -98,9 +98,6 @@ describe("team tasks kept as tasks of the kind list", () => {
     expect(rowB.revision).toBe(second.revision);
 
     expect(await tasks.list()).toEqual([]);
-    expect((await tasks.columns()).flatMap((column) => column.tasks)).toEqual(
-      []
-    );
     expect(await tasks.graph()).toMatchObject({
       nodes: [],
       edges: [],

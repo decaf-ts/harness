@@ -318,9 +318,6 @@ describe("TaskService workspaces, listeners and needs over a RAM adapter (integr
     const graph = await tasks.graph({ workspaceId: firstWorkspace });
     expect(graph.nodes.map((node) => node.id)).toEqual([first.id]);
 
-    const columns = await tasks.columns({ workspaceId: firstWorkspace });
-    expect(columns.flatMap((column) => column.tasks).map((task) => task.id)).toEqual([first.id]);
-
     const view = await board.view({ workspaceId: firstWorkspace });
     expect(view.columns.flatMap((column) => column.tasks).map((task) => task.id)).toEqual([first.id]);
     expect(second.id).not.toBe(first.id);

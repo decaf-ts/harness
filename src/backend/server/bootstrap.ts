@@ -35,6 +35,8 @@ import "../core/tools/ApprovalBrokerService";
 import "../core/tools/builtin/index";
 import "../core/ai/routing/LlmRoutingService";
 import "../core/board/BoardService";
+import "../core/board/BoardColumnService";
+import type { BoardColumnService } from "../core/board/BoardColumnService";
 import "../core/board/BoardSourceRegistry";
 import "../core/cost/CostService";
 import "../core/eval/EvalService";
@@ -172,7 +174,11 @@ import {
   isWebhookIngressRequest,
   type PluginHttpAuth,
 } from "../plugins/PluginHttpRegistry";
-import { ContributionRegistry } from "../plugins/contributions/ContributionRegistry";
+import {
+  ContributionRegistry,
+  PLUGIN_CATALOG_CHANNEL,
+  type ContributionCatalogChange,
+} from "../plugins/contributions/ContributionRegistry";
 import {
   BUILTIN_PROFILES,
   includesWebSurface,
@@ -2661,8 +2667,9 @@ export async function bootstrapHarnessServer(
       context
     )
   );
+  const columns = Service.get<BoardColumnService>("harness-board-columns");
   const unregisterBoardSource = updateSources.register(
-    new BoardSource(Service.get<TaskService>("harness-tasks"), sse)
+    new BoardSource(Service.get<TaskService>("harness-tasks"), sse, columns)
   );
   const unregisterAgentConversationSource = updateSources.register(
     new AgentConversationSource(
@@ -2718,6 +2725,24 @@ export async function bootstrapHarnessServer(
   );
   const taskHierarchies = Service.get<AgentHierarchyService>(
     "harness-agent-hierarchies"
+  );
+  const stopColumns = columns.useContributed(() =>
+    contributions.contributionsOfKind("boardColumn")
+  );
+  const stopColumnCatalog = bus.register<ContributionCatalogChange>(
+    PLUGIN_CATALOG_CHANNEL,
+    "emit",
+    (change) => {
+      const ids = change?.ids;
+      const keys = [
+        ...(ids?.added ?? []),
+        ...(ids?.updated ?? []),
+        ...(ids?.removed ?? []),
+      ];
+      if (keys.some((key) => key.includes(":boardColumn:"))) {
+        columns.changed();
+      }
+    }
   );
   const stopTaskFlow = taskFlow.initialize({
     tasks: Service.get<TaskService>("harness-tasks"),
@@ -3213,6 +3238,8 @@ export async function bootstrapHarnessServer(
       stopAutoArchiveKeep();
       stopPullRequestFollow();
       stopTaskFlow();
+      stopColumnCatalog();
+      stopColumns();
       updateSources.stop();
       while (coreSeamCleanups.length) {
         try {

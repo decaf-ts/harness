@@ -24,7 +24,12 @@ and can be turned off. Layout and rules: skills `harness-plugin` and `harness-ui
   application route `/orchestration/:workspaceId` mounts `DcfHarnessBoardViewsComponent` through
   `OrchestrationPage`; no plugin imports another.
 - The board follows the `Board` update item (id `all`) through `HARNESS_PAGE_UPDATES`, with the
-  source in `src/backend/server/updates/BoardSource.ts`.
+  source in `src/backend/server/updates/BoardSource.ts`; the source also announces a change of the
+  columns (`BoardColumnService.onChange`).
+- The `boardColumn` contributions of this bundle keep the ids of the base statuses, so each one
+  announces a base column and `BoardColumnService` passes it over with no warning. A plugin that
+  gives the board a column of its own uses `{ kind: "boardColumn", id, title, order, accepts, sourceId? }`;
+  its id becomes `<pluginId>:<id>`.
 - Do not import host internals. The UI uses `@decaf-ts/harness-core/ui/shell`,
   `@decaf-ts/harness-core/ui/common`, `@decaf-ts/harness/shared` and `@decaf-ts/for-angular`.
 - Failures are `BaseError` subclasses; never a raw `Error`, never `console.*`.

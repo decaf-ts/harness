@@ -365,6 +365,8 @@ export interface TaskView {
   order: number;
   createdAt: number;
   updatedAt: number;
+  /** Column of the board the card is drawn in, when one was chosen. */
+  columnId?: string;
   /** What the task asks for. */
   kind: TaskKind;
   /** Increases by one on every change of the task. */
@@ -494,12 +496,17 @@ export interface TaskRouteView {
 
 /**
  * @description A board column and the tasks it contains.
+ * @summary A column holds exactly one status; `statuses` keeps the one-element
+ * list for the callers that still read it.
  * @interface BoardColumnView
  */
 export interface BoardColumnView {
   id: string;
   title: string;
+  status: TaskStatus;
   statuses: TaskStatus[];
+  origin: "core" | "plugin" | "person";
+  total: number;
   tasks: TaskView[];
 }
 
