@@ -302,7 +302,14 @@ export class DcfHarnessGitArtifactDiffComponent implements IDecafComponent {
   }
 
   protected readonly closeFooter = (): void => {
+    const key = this.activeLine();
     this.activeLine.set(null);
+    if (!key) return;
+    const [side, number] = key.split(":");
+    const button = this.host.nativeElement.querySelector<HTMLButtonElement>(
+      `[data-testid="artifact-diff-action-${side}-${number}"]`
+    );
+    queueMicrotask(() => button?.focus());
   };
 
   /** Line kind drawn on one side of a row. */

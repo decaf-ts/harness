@@ -1,0 +1,79 @@
+@let t = theme;
+<div
+  [class]="t.root + ' ' + (viewed() ? t.rootViewed : '') + ' ' + (active() ? t.rootActive : '')"
+  data-testid="git-file-row"
+  [attr.data-path]="file().path"
+  [attr.data-letter]="file().letter"
+  [attr.data-viewed]="viewed() || null"
+  (contextmenu)="openContext($event)"
+  (keydown.shift.f10)="openContext($event)"
+>
+  <button
+    type="button"
+    data-testid="git-file-toggle"
+    [class]="t.chevron"
+    [attr.aria-expanded]="open()"
+    [attr.aria-label]="title()"
+    (click)="toggle.emit()"
+  >
+    <ngx-decaf-icon [name]="open() ? 'chevron-down' : 'chevron-right'" [size]="13" aria-hidden="true" />
+  </button>
+  <button type="button" data-testid="git-file-name" [class]="t.nameButton" [attr.title]="title()" (click)="toggle.emit()">
+    <span [class]="t.icon"><ngx-decaf-icon [name]="iconOf(file().path)" [size]="13" aria-hidden="true" /></span>
+    <span [class]="t.name + ' ' + nameClass()">{{ name() }}</span>
+    @if (folder()) {
+      <span [class]="t.folder">{{ folder() }}</span>
+    }
+    <span [class]="t.meta">
+      @if (file().letter && file().letter !== 'M') {
+        <span [class]="t.letter + ' ' + letterClass()" data-testid="git-file-letter">{{ file().letter }}</span>
+      }
+      @if (binary()) {
+        <span data-testid="git-file-binary">{{ 'harness.git.diff.binaryLabel' | translate }}</span>
+      } @else if (counts(); as counts) {
+        <span [class]="t.counts" data-testid="git-file-counts">
+          @if (counts.additions) {
+            <span [class]="t.addedCount">+{{ counts.additions.toLocaleString() }}</span>
+          }
+          @if (counts.deletions) {
+            <span [class]="t.removedCount">−{{ counts.deletions.toLocaleString() }}</span>
+          }
+        </span>
+      }
+    </span>
+  </button>
+  <button
+    type="button"
+    data-testid="git-file-viewed"
+    [class]="t.action + ' ' + (viewed() ? t.actionPressed : '')"
+    [attr.aria-pressed]="viewed()"
+    [attr.aria-label]="'harness.git.fileMenu.markViewed' | translate"
+    [attr.title]="'harness.git.fileMenu.markViewed' | translate"
+    (click)="viewedChange.emit(!viewed())"
+  >
+    <span [class]="t.viewedDot" aria-hidden="true"></span>
+  </button>
+  @if (canOpen()) {
+    <button
+      type="button"
+      data-testid="git-file-open"
+      [class]="t.action"
+      [disabled]="deleted()"
+      [attr.aria-label]="'harness.git.fileMenu.openFile' | translate"
+      [attr.title]="'harness.git.fileMenu.openFile' | translate"
+      (click)="openFile.emit()"
+    >
+      <ngx-decaf-icon name="arrow-up-right" [size]="13" aria-hidden="true" />
+    </button>
+  }
+  <button
+    type="button"
+    data-testid="git-file-menu"
+    [class]="t.action"
+    [attr.aria-label]="'harness.git.menu.label' | translate"
+    [attr.title]="'harness.git.menu.label' | translate"
+    (click)="menuRequest.emit({ x: $event.clientX, y: $event.clientY })"
+  >
+    <ngx-decaf-icon name="dots-vertical" [size]="14" aria-hidden="true" />
+  </button>
+</div>

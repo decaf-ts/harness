@@ -1,0 +1,41 @@
+@let t = theme;
+<div [class]="t.box" data-testid="git-comment-box">
+  <span [class]="t.label" data-testid="git-comment-label">
+    {{ (removed() ? 'harness.git.comment.lineRemoved' : 'harness.git.comment.line') | translate: { n: line() } }}
+  </span>
+  <textarea
+    #field
+    data-testid="git-comment-text"
+    [class]="t.field"
+    rows="2"
+    [value]="text()"
+    [placeholder]="'harness.git.comment.placeholder' | translate"
+    [attr.aria-label]="'harness.git.comment.placeholder' | translate"
+    (input)="text.set(value($event))"
+    (keydown)="keydown($event)"
+  ></textarea>
+  <div [class]="t.actions">
+    <button
+      type="button"
+      data-testid="git-comment-next"
+      [class]="t.action"
+      [disabled]="!text().trim()"
+      [attr.aria-label]="'harness.git.comment.next' | translate"
+      [attr.title]="'harness.git.comment.next' | translate"
+      (click)="add()"
+    >
+      <ngx-decaf-icon name="pencil-line" [size]="14" aria-hidden="true" />
+    </button>
+    <button
+      type="button"
+      data-testid="git-comment-send"
+      [class]="t.action"
+      [disabled]="!text().trim() || sendDisabled()"
+      [attr.aria-label]="'harness.git.comment.send' | translate"
+      [attr.title]="(sendDisabled() ? 'harness.git.comment.noChat' : 'harness.git.comment.send') | translate"
+      (click)="send()"
+    >
+      <ngx-decaf-icon name="arrow-up" [size]="14" aria-hidden="true" />
+    </button>
+  </div>
+</div>

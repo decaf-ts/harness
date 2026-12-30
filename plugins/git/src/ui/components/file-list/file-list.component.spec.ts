@@ -1,0 +1,113 @@
+import { TestBed, type ComponentFixture } from "@angular/core/testing";
+import { provideTranslateParser, provideTranslateService, TranslateService } from "@ngx-translate/core";
+import { I18nParser } from "@decaf-ts/for-angular";
+import en from "../../i18n/en.json";
+import type { GitPanelFile } from "../../helpers/git-panel";
+import { DcfHarnessGitFileListComponent } from "./file-list.component";
+
+const FILES: GitPanelFile[] = [
+  { path: "src/a.ts", letter: "A", counts: { additions: 1, deletions: 1 }, signature: "A:1:1" },
+  { path: "src/b.ts", letter: "", counts: { additions: 2, deletions: 0 }, signature: ":2:0" },
+];
+
+const COMMITS = [
+  {
+    hash: "abc1234",
+    hashFull: "abc1234def",
+    subject: "first commit",
+    author: "someone",
+    date: new Date(Date.now() - 60_000).toISOString(),
+    refs: "HEAD -> main, tag: v1",
+  },
+];
+
+describe("DcfHarnessGitFileListComponent", () => {
+  let fixture: ComponentFixture<DcfHarnessGitFileListComponent>;
+  const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const all = (testid: string) => Array.from(root().querySelectorAll<HTMLElement>(`[data-testid="${testid}"]`));
+  const one = (testid: string) => all(testid)[0];
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [DcfHarnessGitFileListComponent],
+      providers: [provideTranslateService({ parser: provideTranslateParser(I18nParser) })],
+    }).compileComponents();
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation("en", en);
+    translate.setDefaultLang("en");
+    translate.use("en");
+  });
+
+  afterEach(() => fixture?.destroy());
+
+  it("[GP-C25] the file list shows files and Commits and pressing a file emits it", () => {
+    const picked: string[] = [];
+    const commits: string[] = [];
+    fixture = TestBed.createComponent(DcfHarnessGitFileListComponent);
+    fixture.componentInstance.pickFile.subscribe((path) => picked.push(path));
+    fixture.componentInstance.pickCommit.subscribe((entry) => commits.push(entry.hash));
+    fixture.componentRef.setInput("files", FILES);
+    fixture.componentRef.setInput("commits", COMMITS);
+    fixture.componentRef.setInput("commitCount", 3);
+    fixture.detectChanges();
+    expect(all("git-file-list-row")).toHaveLength(2);
+    expect(one("git-file-list-row")?.textContent).toContain("a.ts");
+    expect(one("git-file-list-row")?.textContent).toContain("+1");
+    expect(all("git-commits")).toHaveLength(1);
+    expect(one("git-commits-count")?.textContent?.trim()).toBe("3");
+    expect(one("git-commits-all")).toBeTruthy();
+    expect(one("git-commits-uncommitted")).toBeTruthy();
+    expect(all("git-list-commit")).toHaveLength(1);
+    expect(one("git-list-commit")?.textContent).toContain("first commit");
+    expect(one("git-list-commit")?.textContent).toContain("abc1234");
+    expect(one("git-list-commit")?.textContent).toContain("someone");
+    expect(one("git-list-commit")?.textContent).toContain("main");
+    expect(one("git-list-commit")?.textContent).toContain("v1");
+    all("git-file-list-row")[1].querySelector("button")!.click();
+    one("git-list-commit")!.click();
+    fixture.detectChanges();
+    expect(picked).toEqual(["src/b.ts"]);
+    expect(commits).toEqual(["abc1234"]);
+  });
+
+  it("[GP-C26] commits rows mark the choice, open their menu and load more", () => {
+    const more: number[] = [];
+    const menus: string[] = [];
+    fixture = TestBed.createComponent(DcfHarnessGitFileListComponent);
+    fixture.componentInstance.commitMenu.subscribe((event) => menus.push(event.commit.hashFull));
+    fixture.componentInstance.loadMore.subscribe(() => more.push(1));
+    fixture.componentRef.setInput("files", FILES);
+    fixture.componentRef.setInput("commits", COMMITS);
+    fixture.componentRef.setInput("commitCount", 3);
+    fixture.componentRef.setInput("hasMoreCommits", true);
+    fixture.componentRef.setInput("commitSelection", "branch");
+    fixture.detectChanges();
+    expect(one("git-commits-all")?.className).toContain("bg-");
+    const commit = one("git-list-commit")!;
+    commit.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, clientX: 4, clientY: 5 }));
+    fixture.detectChanges();
+    expect(menus).toEqual(["abc1234def"]);
+    one("git-commits-more")!.click();
+    fixture.detectChanges();
+    expect(more).toHaveLength(1);
+    fixture.componentRef.setInput("commitSelection", "commit:abc1234def");
+    fixture.detectChanges();
+    expect(one("git-list-commit")?.className).toContain("bg-");
+    fixture.componentRef.setInput("tree", true);
+    fixture.detectChanges();
+    expect(root().textContent).toContain("src");
+  });
+
+  it("shows the empty text and its staged link", () => {
+    const links: number[] = [];
+    fixture = TestBed.createComponent(DcfHarnessGitFileListComponent);
+    fixture.componentInstance.emptyLinkClick.subscribe(() => links.push(1));
+    fixture.componentRef.setInput("files", []);
+    fixture.componentRef.setInput("emptyText", "No unstaged changes");
+    fixture.componentRef.setInput("emptyLink", "2 staged files");
+    fixture.detectChanges();
+    expect(one("git-list-empty")?.textContent).toContain("No unstaged changes");
+    one("git-list-empty-link")!.click();
+    expect(links).toEqual([1]);
+  });
+});

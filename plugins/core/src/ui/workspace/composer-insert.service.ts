@@ -172,6 +172,14 @@ export class DcfHarnessComposerInsertService {
   }
 
   /**
+   * Whether a chat on screen can take a submitted message.
+   * @returns {boolean} true while a chat on screen is registered.
+   */
+  canSubmit(): boolean {
+    return !!this.submitter;
+  }
+
+  /**
    * Sends text as a message through the chat on screen, queued while it runs, leaving the composer
    * draft alone.
    * @param {string} text - Text of the message.
