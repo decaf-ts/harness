@@ -15,6 +15,9 @@ import type { MockLlmService } from "../../../../src/backend/core/llm/MockLlmSer
 import type { LlmRequest } from "../../../../src/backend/core/llm/LlmService";
 import type { AgentProfileView } from "../../../../src/backend/core/studio/types";
 import type { WorkflowService } from "../../../../src/backend/core/workflow/WorkflowService";
+import { AGENTIC_RUN_START_EVENT } from "../../../../src/backend/core/agentic/events";
+import { LLM_FALLBACK_EVENT_TYPE } from "../../../../src/backend/core/ai/routing/LlmRoutingService";
+import { WORKFLOW_CHUNK_EVENT } from "../../../../src/backend/core/workflow/events";
 import type { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
 import type { ToolRegistry } from "../../../../src/backend/core/tools/ToolRegistry";
 import {
@@ -66,6 +69,27 @@ class RecordingTool extends Tool {
     _context: ToolExecutionContext
   ): Promise<ToolOutput> {
     this.calls += 1;
+    return { content: `${this.name} ran` };
+  }
+}
+
+class FallbackTool extends Tool {
+  readonly description = "A test tool that runs the test's callback";
+  readonly parameters = { type: "object", properties: {} };
+  readonly requiresApproval = false;
+
+  constructor(
+    readonly name: string,
+    private readonly onCall: (context: ToolExecutionContext) => Promise<void>
+  ) {
+    super();
+  }
+
+  async execute(
+    _args: Record<string, any>,
+    context: ToolExecutionContext
+  ): Promise<ToolOutput> {
+    await this.onCall(context);
     return { content: `${this.name} ran` };
   }
 }
@@ -414,5 +438,209 @@ describe("workflow agent block", () => {
     expect((resumeRefused as { code?: number } | undefined)?.code).toBe(403);
     const stored = await workflows.getRun(paused.id);
     expect(stored.status).toBe("awaiting_human");
+  });
+
+  it("a limited device does not run a published revision with an agent block", async () => {
+    const agent = await createAgent({
+      name: "Block published agent",
+      persona: "BLOCK_PUBLISHED_PERSONA",
+      provider: "mock",
+      model: "mock-model",
+    });
+    const document = oneAgentWorkflow(agent.id);
+    const workflowId = await createWorkflow(
+      "Published block workflow",
+      document.nodes,
+      document.edges
+    );
+    const published = await workflows.publish(workflowId);
+    await workflows.update(workflowId, {
+      document: {
+        nodes: [
+          { id: "trigger", kind: "trigger" },
+          { id: "notify", kind: "notify", message: "{{last}}" },
+        ],
+        edges: [{ from: "trigger", to: "notify" }],
+        entry: "trigger",
+      },
+    });
+    const limited: RemoteVisitor = {
+      id: "device-published",
+      label: "Phone",
+      terminal: false,
+      access: "limited",
+    };
+    const headers = { [REMOTE_VISITOR]: limited } as unknown as Record<string, string>;
+    const controller = new WorkflowController(new DecafRequestContext({} as any));
+    const refused = await controller
+      .run(workflowId, { input: "go", revision: published.revision }, headers)
+      .then(() => undefined)
+      .catch((error: unknown) => error);
+    expect((refused as { code?: number } | undefined)?.code).toBe(403);
+    expect(await workflows.listRuns(workflowId)).toHaveLength(0);
+  });
+
+  it("a limited device does not resume a run whose draft lost the agent block", async () => {
+    const agent = await createAgent({
+      name: "Block resume agent",
+      persona: "BLOCK_RESUME_PERSONA",
+      provider: "mock",
+      model: "mock-model",
+    });
+    const gatedId = await createWorkflow(
+      "Resume block workflow",
+      [
+        { id: "trigger", kind: "trigger" },
+        { id: "gate", kind: "human", options: ["approve", "reject"] },
+        { id: "agent", kind: "agent", agentId: agent.id, prompt: "Work" },
+        { id: "notify", kind: "notify", message: "{{last}}" },
+      ],
+      [
+        { from: "trigger", to: "gate" },
+        { from: "gate", to: "agent" },
+        { from: "agent", to: "notify" },
+      ]
+    );
+    const paused = await workflows.run(gatedId, { input: "go" });
+    expect(paused.status).toBe("awaiting_human");
+    await workflows.update(gatedId, {
+      document: {
+        nodes: [
+          { id: "trigger", kind: "trigger" },
+          { id: "notify", kind: "notify", message: "{{last}}" },
+        ],
+        edges: [{ from: "trigger", to: "notify" }],
+        entry: "trigger",
+      },
+    });
+    const limited: RemoteVisitor = {
+      id: "device-resume",
+      label: "Phone",
+      terminal: false,
+      access: "limited",
+    };
+    const headers = { [REMOTE_VISITOR]: limited } as unknown as Record<string, string>;
+    const controller = new WorkflowController(new DecafRequestContext({} as any));
+    const refused = await controller
+      .resume(paused.id, { decision: "approve" }, headers)
+      .then(() => undefined)
+      .catch((error: unknown) => error);
+    expect((refused as { code?: number } | undefined)?.code).toBe(403);
+    const stored = await workflows.getRun(paused.id);
+    expect(stored.status).toBe("awaiting_human");
+  });
+
+  it("a fallback restarts only the block of its own run", async () => {
+    let starts = 0;
+    let releaseStarts!: () => void;
+    const bothStarts = new Promise<void>((resolve) => (releaseStarts = resolve));
+    let toolCalls = 0;
+    let releaseTools!: () => void;
+    const bothTools = new Promise<void>((resolve) => (releaseTools = resolve));
+    const runOfSession = new Map<string, string>();
+    let targetRunId: string | undefined;
+    const originalAppend = sessions.append.bind(sessions);
+    sessions.append = (async (
+      sessionId: string,
+      type: string,
+      payload: Record<string, any> = {},
+      ...rest: any[]
+    ) => {
+      if (type === AGENTIC_RUN_START_EVENT) {
+        starts += 1;
+        const blockRunId = payload?.block?.runId as string | undefined;
+        if (blockRunId) {
+          runOfSession.set(sessionId, blockRunId);
+          targetRunId ??= blockRunId;
+        }
+        if (starts === 2) releaseStarts();
+        await bothStarts;
+      }
+      return originalAppend(sessionId, type, payload, ...rest);
+    }) as typeof sessions.append;
+    const tool = new FallbackTool("block_fallback_tool", async (context) => {
+      toolCalls += 1;
+      if (toolCalls === 2) releaseTools();
+      await bothTools;
+      if (runOfSession.get(context.sessionId) === targetRunId) {
+        await originalAppend(context.sessionId, LLM_FALLBACK_EVENT_TYPE, {
+          to: { provider: "mock", model: "mock-model" },
+        });
+      }
+    });
+    const disposeTool = tools.register(tool);
+    try {
+      const agent = await createAgent({
+        name: "Block fallback agent",
+        persona: "BLOCK_FALLBACK_PERSONA",
+        provider: "mock",
+        model: "mock-model",
+        toolsMode: "only",
+        tools: [tool.name],
+      });
+      const workflow = (blockId: string) => ({
+        nodes: [
+          { id: "trigger", kind: "trigger" },
+          { id: blockId, kind: "agent", agentId: agent.id, prompt: "Same work" },
+          { id: "notify", kind: "notify", message: "{{last}}" },
+        ],
+        edges: [
+          { from: "trigger", to: blockId },
+          { from: blockId, to: "notify" },
+        ],
+      });
+      const first = workflow("agentA");
+      const second = workflow("agentB");
+      const workflowA = await createWorkflow(
+        "Fallback block A",
+        first.nodes,
+        first.edges
+      );
+      const workflowB = await createWorkflow(
+        "Fallback block B",
+        second.nodes,
+        second.edges
+      );
+      for (let index = 0; index < 2; index += 1) {
+        mock.enqueue({
+          text: "working",
+          toolCalls: [
+            { id: `call-fallback-${index}`, name: tool.name, arguments: "{}" },
+          ],
+          finishReason: "tool-calls",
+        });
+      }
+      for (let index = 0; index < 2; index += 1) {
+        mock.enqueue({ text: "done", finishReason: "stop" });
+      }
+      const runs = await Promise.all([
+        workflows.run(workflowA, {}),
+        workflows.run(workflowB, {}),
+      ]);
+      for (const ran of runs) {
+        expect(ran.status, JSON.stringify(ran)).toBe("succeeded");
+      }
+      const restartsOf = async (workflowId: string): Promise<number> => {
+        const [ran] = await workflows.listRuns(workflowId);
+        const events = await workflows.listRunEvents(ran.id);
+        return events.filter(
+          (event) =>
+            event.type === WORKFLOW_CHUNK_EVENT &&
+            (event.payload as { restart?: boolean })?.restart === true
+        ).length;
+      };
+      const owner = (await workflows.listRuns(workflowA)).some(
+        (ran) => ran.id === targetRunId
+      )
+        ? workflowA
+        : workflowB;
+      const other = owner === workflowA ? workflowB : workflowA;
+      expect(targetRunId).toBeTruthy();
+      expect(await restartsOf(owner)).toBe(1);
+      expect(await restartsOf(other)).toBe(0);
+    } finally {
+      sessions.append = originalAppend as typeof sessions.append;
+      disposeTool();
+    }
   });
 });

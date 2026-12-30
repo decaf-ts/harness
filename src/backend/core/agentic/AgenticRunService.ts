@@ -578,7 +578,12 @@ export class AgenticRunService extends Service {
    * scope leaves the process-wide default-org credential in effect. The root
    * session and start event are written before execution; with `wait` the call
    * returns after the run finishes, otherwise it returns immediately with a
-   * running view.
+   * running view. A `block` request (`{ runId, blockId }` of a workflow block)
+   * runs like a task: no hierarchy, no child agents, the wider task prompt
+   * limit, the conversation stores the block as `origin: "agentic"`, the start
+   * event carries the same `block` for correlation, and the run follows the
+   * request's `agentRevision` (when given), `route` and `signal`, forwarding
+   * `onChunk` to the root turn.
    * @param {AgenticRunRequest} request - the root agent, prompt, budget, and
    * optional hierarchy id.
    * @param {...MaybeContextualArg<any>} args - contextual arguments.
@@ -800,6 +805,7 @@ export class AgenticRunService extends Service {
             ? { hierarchyId: hierarchy.hierarchyId, hierarchyName: hierarchy.resolved.name }
             : {}),
           ...(taskId ? { taskId } : {}),
+          ...(block ? { block } : {}),
           ...(role ? { role } : {}),
           ...(credentialScope ? { credentialScope } : {}),
           session: rootMeta,

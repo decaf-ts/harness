@@ -32,10 +32,9 @@ function workflows(): WorkflowService {
   return Service.get<WorkflowService>("harness-workflows");
 }
 
-/** Whether the document of a workflow has an `agent` block, which runs tools. */
-async function hasAgentBlock(id: string, context: DecafRequestContext): Promise<boolean> {
-  const workflow = await workflows().get(id, context);
-  return (workflow.document?.nodes ?? []).some((node) => node.kind === "agent");
+/** Whether a document has an `agent` block, which runs tools. */
+function documentHasAgentBlock(document?: WorkflowDocument): boolean {
+  return (document?.nodes ?? []).some((node) => node.kind === "agent");
 }
 
 /**
@@ -163,8 +162,7 @@ export class WorkflowController {
     @Body() body: ResumeWorkflowRunRequest,
     @Headers() headers?: ApprovalAccessHeaders
   ) {
-    const run = await workflows().getRun(runId, this.context);
-    if (await hasAgentBlock(run.workflowId, this.context)) {
+    if (await workflows().runHasAgentBlock(runId, this.context)) {
       assertComputerOnly(headers);
     }
     return workflows().resume(runId, body, {}, this.context);
@@ -295,7 +293,12 @@ export class WorkflowController {
     @Body() body: RunWorkflowRequest,
     @Headers() headers?: ApprovalAccessHeaders
   ) {
-    if (await hasAgentBlock(id, this.context)) {
+    const document = await workflows().documentForRun(
+      id,
+      body?.revision,
+      this.context
+    );
+    if (documentHasAgentBlock(document)) {
       assertComputerOnly(headers);
     }
     return workflows().run(

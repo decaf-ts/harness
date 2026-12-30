@@ -988,6 +988,44 @@ export class WorkflowService extends Service {
   }
 
   /**
+   * @description Resolve the document a run of a workflow would execute.
+   * @summary Applies the same source rule as {@link run}: a number is that
+   * published version, `"published"` the latest published one, and absent the
+   * draft. Callers that must inspect what will run use this, never the draft
+   * alone.
+   * @param {string} id - the workflow id.
+   * @param {number|string} [revision] - the version asked for.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<WorkflowDocument>} the document that would execute.
+   * @category Workflow
+   */
+  async documentForRun(
+    id: string,
+    revision?: number | "published",
+    ...args: MaybeContextualArg<any>
+  ): Promise<WorkflowDocument> {
+    const workflow = await this.row(id, ...args);
+    return (await this.sourceOf(id, workflow, revision, ...args)).document;
+  }
+
+  /**
+   * @description Whether the document stored on a run has an `agent` block.
+   * @summary `resume` executes the document stored on the run, not the current
+   * draft of its workflow.
+   * @param {string} runId - the run id.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<boolean>} true when the stored document has an `agent` block.
+   * @category Workflow
+   */
+  async runHasAgentBlock(
+    runId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<boolean> {
+    const run = await this.runRow(runId, ...args);
+    return (run.document?.nodes ?? []).some((node) => node.kind === "agent");
+  }
+
+  /**
    * @description List runs of a workflow, newest first.
    * @param {string} workflowId - the workflow id.
    * @param {...MaybeContextualArg<any>} args - contextual arguments.
@@ -1915,7 +1953,6 @@ export class WorkflowService extends Service {
               (entry) => entry.id === blockRequest.blockId
             );
             const label = `${workflowName}: ${node?.label ?? blockRequest.blockId}`;
-            const wantedPrompt = blockRequest.prompt.trim();
             let conversation: string | undefined;
             let textSent = false;
             const disposeEvents = bus?.register<SessionEvent>(
@@ -1926,8 +1963,8 @@ export class WorkflowService extends Service {
                 if (
                   !conversation &&
                   event.type === AGENTIC_RUN_START_EVENT &&
-                  event.payload?.rootAgentId === agentId &&
-                  String(event.payload?.prompt ?? "").trim() === wantedPrompt
+                  event.payload?.block?.runId === run.id &&
+                  event.payload?.block?.blockId === blockRequest.blockId
                 ) {
                   conversation = event.sessionId;
                   return;
