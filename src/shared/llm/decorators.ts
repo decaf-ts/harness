@@ -270,6 +270,7 @@ export function llmProvider(options: LlmProviderOptions): ClassDecorator {
     ...(options.baseUrl ? { baseUrl: options.baseUrl } : {}),
     ...(typeof options.order === "number" ? { order: options.order } : {}),
     ...(options.ownTools === true ? { ownTools: true } : {}),
+    ...(options.hostTools === true ? { hostTools: true } : {}),
     ...(options.settings ? { settings: normalizeSettings(options.settings) } : {}),
   };
 

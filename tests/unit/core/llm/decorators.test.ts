@@ -47,9 +47,21 @@ const fixtureContribution: LlmProviderContribution = {
 
 llmProvider(fixtureContribution)(FixtureProvider);
 
+class HostToolsProvider {}
+
+llmProvider({ id: "host-tools", models: ["m"], hostTools: true })(
+  HostToolsProvider
+);
+
 describe("@llmProvider decorator metadata", () => {
   it("exports the contribution kind literal", () => {
     expect(LLM_PROVIDER_CONTRIBUTION_KIND).toBe("llm-provider");
+  });
+
+  it("forwards hostTools to the contribution", () => {
+    const [contribution] = collectLlmProviderContributions(HostToolsProvider);
+
+    expect(contribution.hostTools).toBe(true);
   });
 
   it("stores a well-formed contribution bound to the decorated constructor", () => {
