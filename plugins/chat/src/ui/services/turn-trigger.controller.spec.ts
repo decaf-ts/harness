@@ -73,4 +73,24 @@ describe("DcfHarnessChatTurnTriggerController", () => {
       expect(dictionary.message.trigger["task"]).toBe(expected);
     }
   });
+
+  it("names the answer of an agent", () => {
+    expect(triggerTitleKey("consult")).toBe("message.trigger.consult");
+    expect(triggerIcon("consult")).toBe("sitemap");
+    const controller = new DcfHarnessChatTurnTriggerController();
+    expect(controller.titleKey("consult")).toBe("message.trigger.consult");
+    expect(controller.icon("consult")).toBe("sitemap");
+    for (const [language, expected] of [
+      ["en", "Answer of an agent"],
+      ["pt", "Resposta de um agente"],
+    ] as const) {
+      const dictionary = JSON.parse(
+        readFileSync(
+          resolve(process.cwd(), `src/assets/i18n/${language}.json`),
+          "utf8"
+        )
+      ) as { message: { trigger: Record<string, string> } };
+      expect(dictionary.message.trigger["consult"]).toBe(expected);
+    }
+  });
 });
