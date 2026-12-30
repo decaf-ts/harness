@@ -239,3 +239,25 @@ Gates at fix head `2d1dc1565`:
 - Evidence logs masked: LAN IPv4 in `evidence/after-proofs.log` replaced with `<redacted: ipv4>`; proof log rebuilt with fix-round proofs.
 
 FIX1: DONE
+
+
+## Fix round 2
+
+Layout-only fix of the kit-host classes and the graph dialog footer:
+- file-list: folder and file buttons put `block min-w-0 flex-1` on the `ngx-decaf-button` host; the three commit rows put `block! w-full shrink-0` on the host, so rows grow and subjects truncate.
+- file-row: name button host is `block min-w-0 flex-1`; chevron host is `inline-flex size-5 shrink-0`; viewed, open and menu hosts are `inline-flex size-6 shrink-0`.
+- diff: embedded fold text host is `block min-w-0 flex-1`; fold-arrow hosts are `inline-flex size-5 shrink-0`.
+- commit-dialog: branch host carries `inline-flex h-7 min-w-0 max-w-[14rem] shrink`; generate host carries `absolute right-1 top-1 inline-flex size-7` (positioning moved off `theme.generate`); the three action hosts carry `block! w-full shrink-0`.
+- header and find-bar: header hosts carry their fixed sizes/shrink/branch flex constraints; find-bar buttons carry `inline-flex size-6 shrink-0` (input host already had `min-w-0 flex-1`).
+- comment-box, graph and artifact-diff: action/fixed controls carry their sizes and `shrink-0` on the hosts (`inline-flex size-6 shrink-0`, refresh `inline-flex size-7 shrink-0`, copy `inline-flex shrink-0`, line action `inline-flex size-4 shrink-0 self-start`).
+- branch graph dialog: the `dcfModalFooter` div is rendered only inside `@if (graphHasMore())`, so the modal draws no empty footer when there is nothing more to load; `modal-footer.test.ts` still passes; branch README and spec updated (`[GP-F2]` covers both footer present and absent).
+- Specs assert the host layout classes for every corrected control, including `.classList`/class-string checks.
+
+Gates at fix head `c672ec632`:
+- `npx tsc -p tsconfig.json --noEmit`: exit 0
+- `cd src/frontend && npx tsc -p tsconfig.app.json --noEmit`: exit 0
+- `npm run lint`: exit 0 (0 errors, 41 pre-existing warnings)
+- `npx vitest run tests/unit/structure`: 43 files passed, 2 pre-existing failures only (`chat-split.test.ts`, `terminal-plugin-structure.test.ts`); 605 passed, 3 failed (all allowed pre-existing); `modal-footer.test.ts` and `ui-skill.test.ts` pass
+- `Run ui` (checks.md): 28 files, 195 tests passed; exit 0; `[GP-C9]`..`[GP-C46]` and `[GP-F1]`..`[GP-F7]` present
+
+FIX2: DONE
