@@ -104,7 +104,10 @@ export default defineConfig({
         // Built outputs under `lib/esm` load natively, as the plugin entries
         // that import them do; one module instance keeps their class
         // identity and Decaf metadata shared with the plugin loader.
+        // @ionic/angular ships extensionless relative ESM imports that Node 24
+        // rejects when externalized, so let Vite resolve it.
         external: [/[\\/]lib[\\/]esm[\\/]/],
+        inline: [/@ionic\/angular/, /@decaf-ts\/for-angular/],
       },
     },
     setupFiles: ["tests/support/vitest.setup.ts"],

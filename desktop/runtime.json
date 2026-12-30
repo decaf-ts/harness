@@ -35,12 +35,8 @@
   },
   "carried": [
     {
-      "name": "@decaf-ts/for-nest",
-      "reason": "node_modules carries runtime controller routing (RuntimeControllerInvoker) not yet in the published 1.2.0 tarball"
-    },
-    {
       "name": "@decaf-ts/integrations",
-      "reason": "node_modules carries the embedded-IPv6 link-local address fix (web/allowlist.js) not yet in the published 1.8.1 tarball"
+      "reason": "node_modules carries the embedded-IPv6 link-local address fix (web/allowlist.js) not yet in the published 1.8.2-1 tarball"
     }
   ]
 }

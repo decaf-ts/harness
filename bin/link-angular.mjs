@@ -169,10 +169,26 @@ function linkPackage(target, source) {
   return true;
 }
 
+function ensureFrontendNodeModulesLink() {
+  const frontendDir = path.join(harnessRoot, "src", "frontend");
+  if (!fs.existsSync(frontendDir)) return;
+  const target = path.join(frontendDir, "node_modules");
+  const existing = fs.lstatSync(target, { throwIfNoEntry: false });
+  if (existing && !existing.isSymbolicLink()) return;
+  const expected = path.relative(frontendDir, nodeModules);
+  if (existing?.isSymbolicLink()) {
+    if (safeRealpath(target) === safeRealpath(nodeModules)) return;
+    fs.unlinkSync(target);
+  }
+  fs.symlinkSync(expected, target, "dir");
+  log(`linked ${path.relative(harnessRoot, target)} -> ${expected}`);
+}
+
 function main() {
   if (!fs.existsSync(nodeModules) || !fs.existsSync(angularDir)) {
     return;
   }
+  ensureFrontendNodeModulesLink();
   const farm = farmInfo();
   const repoRoot = farm.repoRoot ?? siblingRepoRoot();
   if (!repoRoot) {

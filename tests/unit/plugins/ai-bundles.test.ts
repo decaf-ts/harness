@@ -463,7 +463,14 @@ describe("AI plugin bundles (unit)", () => {
       try {
         let failure: unknown;
         try {
-          mount(new LlmSelector());
+          mount({
+            providers: () => [
+              {
+                id: "deepseek",
+                models: LLM_MODEL_CATALOG.map((model) => model.id),
+              },
+            ],
+          } as unknown as LlmSelector);
         } catch (error) {
           failure = error;
         }
