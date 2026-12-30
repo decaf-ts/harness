@@ -7,6 +7,7 @@
  */
 import "reflect-metadata";
 import { mkdirSync, mkdtempSync } from "node:fs";
+import { request as httpRequest } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Service } from "@decaf-ts/core";
@@ -120,6 +121,44 @@ describe("agent conversations on the real server", () => {
       ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
     });
   };
+
+  const freshGet = (
+    path: string
+  ): Promise<{ status: number; body: any; text: string }> =>
+    new Promise((resolve, reject) => {
+      const url = new URL(`${baseUrl}${path}`);
+      const req = httpRequest(
+        {
+          hostname: url.hostname,
+          port: url.port,
+          path: `${url.pathname}${url.search}`,
+          method: "GET",
+          agent: false,
+          headers: {
+            authorization: `Bearer ${TOKEN}`,
+            connection: "close",
+          },
+        },
+        (res) => {
+          let text = "";
+          res.setEncoding("utf8");
+          res.on("data", (chunk: string) => {
+            text += chunk;
+          });
+          res.on("end", () => {
+            let body: unknown;
+            try {
+              body = text.length ? JSON.parse(text) : undefined;
+            } catch {
+              body = text;
+            }
+            resolve({ status: res.statusCode ?? 0, body, text });
+          });
+        }
+      );
+      req.on("error", reject);
+      req.end();
+    });
 
   const newProfile = async (
     name: string,
@@ -607,8 +646,7 @@ describe("agent conversations on the real server", () => {
       "listSessions"
     );
     try {
-      const listed = await call(
-        "GET",
+      const listed = await freshGet(
         `/agent-conversations?workspaceId=${workspaceId}`
       );
       expect(listed.status, listed.text).toBe(200);
