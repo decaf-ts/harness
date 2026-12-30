@@ -10,13 +10,23 @@
 import { ElementRef, isSignal, signal } from '@angular/core';
 import type { WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Router } from '@angular/router';
+import { NavigationEnd, Router } from '@angular/router';
+import type { Event as RouterEvent } from '@angular/router';
 import { Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
-import { HARNESS_PAGE_UPDATES, type HarnessPageUpdates } from '@decaf-ts/harness-core/ui/common';
-import type { ProjectLine, ProjectsOverview } from '@decaf-ts/harness/shared';
+import {
+  HARNESS_PAGE_UPDATES,
+  setActivePlugins,
+  type HarnessPageUpdates,
+} from '@decaf-ts/harness-core/ui/common';
+import type {
+  ProjectDetail,
+  ProjectLine,
+  ProjectTaskRow,
+  ProjectsOverview,
+} from '@decaf-ts/harness/shared';
 import { HarnessProjectsPage } from './harness-projects-page.component';
 import {
   createFakeHarnessApi,
@@ -25,6 +35,7 @@ import {
   harnessTestProviders,
   mountHarness,
   normalizeText,
+  projectDetail,
   projectLine,
   workspaceView,
 } from '@harness/testing/harness-ui-testing';
@@ -71,6 +82,56 @@ const BETA = line({
   health: 'attention',
   reasons: ['blocked'],
 });
+
+function task(overrides: Partial<ProjectTaskRow> & { id: string }): ProjectTaskRow {
+  return {
+    title: `Task ${overrides.id}`,
+    status: 'todo',
+    priority: 'medium',
+    updatedAt: 1_699_999_880_000,
+    ...overrides,
+  };
+}
+
+function detailOf(overrides: Partial<ProjectDetail> = {}): ProjectDetail {
+  return projectDetail({
+    ...ALPHA,
+    branch: 'main',
+    waiting: 1,
+    folderList: [
+      { id: 'ws-1', title: 'Harness', path: '/work/harness', main: true, missing: false },
+      { id: 'ws-2', title: 'Careers', path: '/work/careers', main: false, missing: false },
+    ],
+    tasks: [
+      task({
+        id: 't1',
+        title: 'Ship it',
+        status: 'in_progress',
+        projectId: 'p1',
+        projectName: 'Alpha',
+        folderId: 'ws-1',
+        agent: 'Mara',
+      }),
+    ],
+    conversations: [
+      {
+        id: 's1',
+        title: 'Fix the build',
+        folderId: 'ws-1',
+        updatedAt: 1_699_999_800_000,
+        running: false,
+      },
+    ],
+    integrations: [{ provider: 'github' }],
+    ...overrides,
+  });
+}
+
+interface ITestRouter {
+  url: string;
+  events: Subject<RouterEvent>;
+  readonly navigateByUrl: ReturnType<typeof vi.fn>;
+}
 
 function overview(projects: ProjectLine[], totals: Partial<ProjectsOverview['totals']> = {}): ProjectsOverview {
   const paused = projects.filter((entry) => entry.pausedAt !== undefined).length;
@@ -133,11 +194,61 @@ describe('HarnessProjectsPage', () => {
   });
 
   afterEach(() => {
+    setActivePlugins(null);
     TestBed.resetTestingModule();
   });
 
   function mount(inputs: Record<string, unknown> = {}): ComponentFixture<HarnessProjectsPage> {
     return mountHarness(HarnessProjectsPage, inputs);
+  }
+
+  function configureWithRouter(
+    url: string,
+    setup?: (fake: ReturnType<typeof createFakeHarnessApi>) => void
+  ): {
+    fixture: ComponentFixture<HarnessProjectsPage>;
+    fake: ReturnType<typeof createFakeHarnessApi>;
+    router: ITestRouter;
+  } {
+    TestBed.resetTestingModule();
+    observed = [];
+    const fake = createFakeHarnessApi();
+    setup?.(fake);
+    const events = new Subject<RouterEvent>();
+    const router: ITestRouter = { url, events, navigateByUrl: vi.fn(async () => true) };
+    const routerUpdates: HarnessPageUpdates = {
+      observe: vi.fn((name: string, id: string, changed: (data?: unknown) => void) => {
+        observed.push({ name, id, changed });
+        return vi.fn();
+      }),
+    } as unknown as HarnessPageUpdates;
+    TestBed.configureTestingModule({
+      imports: [HarnessProjectsPage],
+      providers: [
+        ...harnessTestProviders(fake),
+        mediaProvider(),
+        { provide: HARNESS_PAGE_UPDATES, useValue: routerUpdates },
+        { provide: Router, useValue: router },
+      ],
+    });
+    const fixture = mountHarness(HarnessProjectsPage);
+    return { fixture, fake, router };
+  }
+
+  function navigateTo(
+    fixture: ComponentFixture<HarnessProjectsPage>,
+    router: ITestRouter,
+    url: string
+  ): void {
+    router.url = url;
+    router.events.next(new NavigationEnd(1, url, url));
+    fixture.detectChanges();
+  }
+
+  function taskRows(fixture: ComponentFixture<HarnessProjectsPage>): HTMLElement[] {
+    return Array.from(
+      harnessRoot(fixture).querySelectorAll<HTMLElement>('[data-testid^="projects-task-row-"]')
+    );
   }
 
   function byTestId<T extends HTMLElement = HTMLElement>(
@@ -602,5 +713,306 @@ describe('HarnessProjectsPage', () => {
     mounted.componentRef.setInput('enableDarkMode', false);
     mounted.detectChanges();
     expect(root.classList.contains(AngularEngineKeys.DARK_PALETTE_CLASS)).toBe(false);
+  });
+
+  it('the views lead to their address and the present one is marked', () => {
+    const { fixture, router } = configureWithRouter('/projects', (fake) => {
+      fake.projectsOverview.mockReturnValue(of(overview([ALPHA, BETA], { attention: 2 })));
+    });
+
+    expect(
+      byTestId(fixture, 'projects-view-portfolio')?.querySelector('button')?.getAttribute('aria-current')
+    ).toBe('true');
+    expect(normalizeText(byTestId(fixture, 'projects-attention-count')?.textContent)).toBe('2');
+    expect(normalizeText(byTestId(fixture, 'projects-view-spend')?.textContent)).toContain(
+      'harness.projects.sidebar.spend'
+    );
+
+    click(fixture, 'projects-view-tasks');
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/projects?view=tasks');
+    click(fixture, 'projects-view-attention');
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/projects?view=attention');
+    click(fixture, 'projects-view-portfolio');
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/projects');
+    click(fixture, 'projects-view-spend');
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/usage');
+
+    navigateTo(fixture, router, '/projects?view=tasks');
+    expect(
+      byTestId(fixture, 'projects-view-tasks')?.querySelector('button')?.getAttribute('aria-current')
+    ).toBe('true');
+    expect(
+      byTestId(fixture, 'projects-view-portfolio')?.querySelector('button')?.getAttribute('aria-current')
+    ).toBeNull();
+  });
+
+  it('without the usage plugin its row is not there', () => {
+    setActivePlugins(['projects', 'board']);
+    const { fixture } = configureWithRouter('/projects', (fake) => {
+      fake.projectsOverview.mockReturnValue(of(overview([ALPHA])));
+    });
+
+    expect(byTestId(fixture, 'projects-view-spend')).toBeNull();
+    expect(byTestId(fixture, 'projects-view-portfolio')).not.toBeNull();
+    expect(byTestId(fixture, 'projects-view-tasks')).not.toBeNull();
+    expect(byTestId(fixture, 'projects-view-attention')).not.toBeNull();
+  });
+
+  it('lists 50, then 50 more, none repeated, and keeps the rows when the next page fails', () => {
+    const first = Array.from({ length: 50 }, (_, index) =>
+      task({ id: `t${index + 1}`, title: `Task ${index + 1}` })
+    );
+    const second = Array.from({ length: 50 }, (_, index) =>
+      task({ id: `t${index + 51}`, title: `Task ${index + 51}` })
+    );
+    const overlapping = [first[49], ...second];
+    const { fixture, fake } = configureWithRouter('/projects?view=tasks', (api) => {
+      api.projectsOverview.mockReturnValue(of(overview([ALPHA])));
+      api.projectTasks
+        .mockReturnValueOnce(of({ rows: first, total: 150 }))
+        .mockReturnValueOnce(throwError(() => ({ status: 500, error: 'boom' })))
+        .mockReturnValueOnce(of({ rows: overlapping, total: 150 }));
+    });
+
+    expect(fake.projectTasks).toHaveBeenNthCalledWith(1, { view: 'open', page: 1, limit: 50 });
+    expect(taskRows(fixture)).toHaveLength(50);
+    expect(normalizeText(byTestId(fixture, 'projects-tasks-total')?.textContent)).toBe('150');
+
+    click(fixture, 'projects-tasks-more');
+    expect(taskRows(fixture)).toHaveLength(50);
+    expect(normalizeText(byTestId(fixture, 'projects-tasks-more-error')?.textContent)).toContain(
+      'harness.projects.moreFailed'
+    );
+    expect(normalizeText(byTestId(fixture, 'projects-tasks-more-error')?.textContent)).toContain(
+      'reason=boom'
+    );
+
+    click(fixture, 'projects-tasks-more');
+    const ids = taskRows(fixture).map((row) => row.getAttribute('data-testid'));
+    expect(ids).toHaveLength(100);
+    expect(new Set(ids).size).toBe(100);
+    expect(byTestId(fixture, 'projects-tasks-more-error')).toBeNull();
+    expect(fake.projectTasks).toHaveBeenNthCalledWith(2, { view: 'open', page: 2, limit: 50 });
+    expect(fake.projectTasks).toHaveBeenNthCalledWith(3, { view: 'open', page: 2, limit: 50 });
+  });
+
+  it('a task opens its card in the page of orchestration, and one with no folder says why not', () => {
+    setActivePlugins(['projects', 'board', 'usage']);
+    const openable = task({
+      id: 't1',
+      title: 'Ship it',
+      status: 'in_progress',
+      projectId: 'p1',
+      projectName: 'Alpha',
+      folderId: 'ws-1',
+      agent: 'Mara',
+    });
+    const loose = task({ id: 't2', title: 'Loose end', folderId: undefined });
+    const { fixture, router } = configureWithRouter('/projects?view=tasks', (api) => {
+      api.projectsOverview.mockReturnValue(of(overview([ALPHA])));
+      api.projectTasks.mockReturnValue(of({ rows: [openable, loose], total: 2 }));
+    });
+
+    const title = byTestId(fixture, 'projects-task-title-t1');
+    const button = title?.matches('button') ? title : title?.querySelector('button');
+    expect(button).not.toBeNull();
+    (button as HTMLElement).click();
+    fixture.detectChanges();
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/orchestration/ws-1?task=t1');
+
+    expect(byTestId(fixture, 'projects-task-title-t2')?.tagName).toBe('SPAN');
+    expect(normalizeText(byTestId(fixture, 'projects-task-no-folder-t2')?.textContent)).toContain(
+      'harness.projects.tasks.noFolder'
+    );
+  });
+
+  it('one project shows tiles, folders, tasks and conversations in order', () => {
+    const { fixture, fake } = configureWithRouter('/projects/p1', (api) => {
+      api.projectsOverview.mockReturnValue(of(overview([ALPHA, BETA])));
+      api.projectDetail.mockReturnValue(of(detailOf()));
+    });
+
+    expect(fake.projectDetail).toHaveBeenCalledWith('p1');
+    const tiles = byTestId(fixture, 'projects-detail-tiles');
+    const folders = byTestId(fixture, 'projects-detail-folders');
+    const tasks = byTestId(fixture, 'projects-detail-tasks');
+    const conversations = byTestId(fixture, 'projects-detail-conversations');
+    const integrations = byTestId(fixture, 'projects-detail-integrations');
+    const order = [tiles!, folders!, tasks!, conversations!, integrations!];
+    for (const element of order) expect(element).not.toBeNull();
+    for (let index = 1; index < order.length; index += 1) {
+      expect(
+        order[index - 1].compareDocumentPosition(order[index]) & Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+    }
+    expect(normalizeText(byTestId(fixture, 'project-tile-waiting')?.textContent)).toContain(
+      'harness.projects.tile.waiting'
+    );
+    expect(normalizeText(byTestId(fixture, 'project-tile-waiting')?.textContent)).toContain('1');
+    expect(normalizeText(byTestId(fixture, 'projects-detail-folders')?.textContent)).toContain(
+      'Harness'
+    );
+    expect(normalizeText(byTestId(fixture, 'projects-detail-folders')?.textContent)).toContain(
+      '/work/harness'
+    );
+    expect(normalizeText(byTestId(fixture, 'projects-detail-folders')?.textContent)).toContain(
+      'harness.projects.detail.main'
+    );
+    expect(normalizeText(byTestId(fixture, 'projects-detail-tasks')?.textContent)).toContain(
+      'Ship it'
+    );
+    expect(normalizeText(byTestId(fixture, 'projects-detail-conversations')?.textContent)).toContain(
+      'Fix the build'
+    );
+    expect(normalizeText(byTestId(fixture, 'project-integration-github')?.textContent)).toBe(
+      'github'
+    );
+    expect(byTestId(fixture, 'projects-inspector-open')).toBeNull();
+  });
+
+  it('a folder that is gone says so', () => {
+    const { fixture } = configureWithRouter('/projects/p1', (api) => {
+      api.projectsOverview.mockReturnValue(of(overview([ALPHA])));
+      api.projectDetail.mockReturnValue(
+        of(
+          detailOf({
+            folderList: [
+              { id: 'ws-1', title: 'Harness', path: '/work/harness', main: true, missing: false },
+              { id: 'ws-2', title: 'Gone folder', path: '/work/gone', main: false, missing: true },
+            ],
+          })
+        )
+      );
+    });
+
+    expect(normalizeText(byTestId(fixture, 'project-folder-gone-ws-2')?.textContent)).toContain(
+      'harness.projects.detail.gone'
+    );
+  });
+
+  it('changing the project keeps the view', () => {
+    const { fixture, router, fake } = configureWithRouter('/projects/p1?view=tasks', (api) => {
+      api.projectsOverview.mockReturnValue(of(overview([ALPHA, BETA])));
+      api.projectDetail.mockReturnValue(of(detailOf()));
+      api.projectTasks.mockReturnValue(of({ rows: [], total: 0 }));
+    });
+
+    click(fixture, 'project-nav-p2');
+    expect(router.navigateByUrl).toHaveBeenLastCalledWith('/projects/p2?view=tasks');
+    fixture.componentInstance.setProject({ value: 'p2' });
+    expect(router.navigateByUrl).toHaveBeenLastCalledWith('/projects/p2?view=tasks');
+    fixture.componentInstance.selectProjectView('overview');
+    expect(router.navigateByUrl).toHaveBeenLastCalledWith('/projects/p1');
+
+    navigateTo(fixture, router, '/projects/p1');
+    click(fixture, 'project-nav-p2');
+    expect(router.navigateByUrl).toHaveBeenLastCalledWith('/projects/p2');
+
+    navigateTo(fixture, router, '/projects/p1?view=tasks');
+    expect(fake.projectDetail).toHaveBeenCalledWith('p1');
+    fixture.componentInstance.setProject({ value: 'p2' });
+    expect(router.navigateByUrl).toHaveBeenLastCalledWith('/projects/p2?view=tasks');
+  });
+
+  it('an unknown project says so and leads back', () => {
+    const { fixture, router } = configureWithRouter('/projects/missing', (api) => {
+      api.projectsOverview.mockReturnValue(of(overview([ALPHA])));
+      api.projectDetail.mockReturnValue(
+        throwError(() => ({ status: 404, error: 'Project "missing" was not found' }))
+      );
+    });
+
+    expect(byTestId(fixture, 'projects-inspector')).toBeNull();
+    expect(normalizeText(byTestId(fixture, 'projects-detail-unknown')?.textContent)).toContain(
+      'harness.projects.detail.unknown'
+    );
+    click(fixture, 'projects-detail-back');
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/projects');
+  });
+
+  it('a change of the board reads again what is on screen in one request', () => {
+    const page = (offset: number): ProjectTaskRow[] =>
+      Array.from({ length: 50 }, (_, index) =>
+        task({ id: `t${offset + index + 1}`, title: `Task ${offset + index + 1}` })
+      );
+    const { fixture, fake } = configureWithRouter('/projects?view=tasks', (api) => {
+      api.projectsOverview.mockReturnValue(of(overview([ALPHA])));
+      api.projectTasks
+        .mockReturnValueOnce(of({ rows: page(0), total: 200 }))
+        .mockReturnValueOnce(of({ rows: page(50), total: 200 }))
+        .mockReturnValueOnce(of({ rows: page(100), total: 200 }))
+        .mockReturnValue(of({ rows: [...page(0), ...page(50)], total: 200 }));
+    });
+
+    click(fixture, 'projects-tasks-more');
+    click(fixture, 'projects-tasks-more');
+    expect(taskRows(fixture)).toHaveLength(150);
+    const before = fake.projectTasks.mock.calls.length;
+    const board = observed.find((entry) => entry.name === 'Board')?.changed;
+    expect(board).toBeTruthy();
+    board!();
+    fixture.detectChanges();
+
+    expect(fake.projectTasks.mock.calls.length).toBe(before + 1);
+    expect(fake.projectTasks).toHaveBeenLastCalledWith({ view: 'open', page: 1, limit: 100 });
+    expect(taskRows(fixture)).toHaveLength(100);
+  });
+
+  it('no accessibility violation in each view', async () => {
+    const views: Array<[string, (api: ReturnType<typeof createFakeHarnessApi>) => void]> = [
+      [
+        '/projects',
+        (api) => api.projectsOverview.mockReturnValue(of(overview([ALPHA, BETA], { attention: 1 }))),
+      ],
+      [
+        '/projects?view=tasks',
+        (api) => {
+          api.projectsOverview.mockReturnValue(of(overview([ALPHA])));
+          api.projectTasks.mockReturnValue(
+            of({ rows: [task({ id: 't1', title: 'Ship it', folderId: 'ws-1' })], total: 1 })
+          );
+        },
+      ],
+      [
+        '/projects?view=attention',
+        (api) => {
+          api.projectsOverview.mockReturnValue(of(overview([BETA], { attention: 1 })));
+          api.projectTasks.mockReturnValue(
+            of({
+              rows: [task({ id: 't1', title: 'Blocked', status: 'blocked', folderId: 'ws-1' })],
+              total: 1,
+            })
+          );
+        },
+      ],
+      [
+        '/projects/p1',
+        (api) => {
+          api.projectsOverview.mockReturnValue(of(overview([ALPHA])));
+          api.projectDetail.mockReturnValue(of(detailOf()));
+        },
+      ],
+      [
+        '/projects/p1?view=tasks',
+        (api) => {
+          api.projectsOverview.mockReturnValue(of(overview([ALPHA])));
+          api.projectDetail.mockReturnValue(of(detailOf()));
+          api.projectTasks.mockReturnValue(
+            of({ rows: [task({ id: 't1', title: 'Ship it', folderId: 'ws-1' })], total: 1 })
+          );
+        },
+      ],
+      [
+        '/projects/missing',
+        (api) => {
+          api.projectsOverview.mockReturnValue(of(overview([ALPHA])));
+          api.projectDetail.mockReturnValue(throwError(() => ({ status: 404, error: 'missing' })));
+        },
+      ],
+    ];
+    for (const [url, setup] of views) {
+      const { fixture } = configureWithRouter(url, setup);
+      await expectNoAxeViolations(harnessRoot(fixture));
+    }
   });
 });

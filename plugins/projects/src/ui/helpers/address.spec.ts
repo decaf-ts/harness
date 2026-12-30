@@ -3,7 +3,7 @@
  * @description Table of the parts read from a projects page address.
  */
 import { describe, expect, it } from 'vitest';
-import { projectsAddress } from './address';
+import { projectsAddress, projectsScreen } from './address';
 
 describe('projectsAddress', () => {
   it.each([
@@ -18,5 +18,23 @@ describe('projectsAddress', () => {
     ['', { projectId: null, view: null, project: null }],
   ])('%s -> %o', (url, expected) => {
     expect(projectsAddress(url)).toEqual(expected);
+  });
+});
+
+describe('projectsScreen', () => {
+  it.each([
+    ['/projects', 'portfolio'],
+    ['/projects?view=tasks', 'tasks'],
+    ['/projects?view=attention&project=p1', 'attention'],
+    ['/projects/p1', 'overview'],
+    ['/projects/p1?view=overview', 'overview'],
+    ['/projects/p1?view=tasks', 'project-tasks'],
+  ])('the form of %s is %s', (url, expected) => {
+    expect(projectsScreen(projectsAddress(url))).toBe(expected);
+  });
+
+  it('an unknown view is the default of its form', () => {
+    expect(projectsScreen(projectsAddress('/projects?view=settings'))).toBe('portfolio');
+    expect(projectsScreen(projectsAddress('/projects/p1?view=attention'))).toBe('overview');
   });
 });
