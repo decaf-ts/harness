@@ -322,7 +322,7 @@ src/
                  (`updates/`, `/updates`: a screen is told when an item changed, or receives one piece of it, by SSE or WebSocket as the
                  `connection` general setting says; a plugin gives its own type or connection to the constructor of `HarnessPlugin`; the page side is
                  `plugins/core/src/ui/connection`; `UpdatesDoor` is the one upgrade door of `/updates`, with the Host and Origin rules, the Node
-                 check and `503` while stopping), command dispatcher, feedback and SessionExportService, bootstrap; `GET /changes` reads the recorded changes by subject and page, `POST /projects/:id/{pause,resume,archive,restore}` runs the project actions (`ProjectActionsService`)
+                 check and `503` while stopping), command dispatcher, feedback and SessionExportService, bootstrap; `GET /changes` reads the recorded changes by subject and page, `POST /projects/:id/{pause,resume,archive,restore}` runs the project actions (`ProjectActionsService`); `GET /projects/overview`, `GET /projects/tasks` and `GET /projects/:id/overview` are added up by `ProjectOverviewService`
     acp/         ACP JSON-RPC server/client over the SDK runtime
     sdk/         SDK JSON-RPC protocol, server runtime and client
     cli/         `harness` command line (`bin.ts` is the executable entry)
