@@ -58,6 +58,7 @@ import {
 } from "./executor";
 import type { AgentProfileService } from "../studio/AgentProfileService";
 import type { PermissionPresetService } from "../interaction/PermissionPresetService";
+import { PERMISSION_MODE_PRESETS } from "../interaction/types";
 import { validateWorkflowDocument } from "./validation";
 import type {
   BlockMix,
@@ -389,6 +390,10 @@ export class WorkflowService extends Service {
   >();
   private readonly eventWrites = new Map<string, Promise<void>>();
   private readonly eventHistory = new Map<string, WorkflowRunEventView[]>();
+  private readonly publishedListeners = new Set<
+    (id: string, by: { limited: boolean }) => void
+  >();
+  private readonly removedListeners = new Set<(id: string) => void>();
   /** The one lock owner of this service, made at its first run. */
   private lockOwner?: LockOwner;
 
@@ -603,6 +608,8 @@ export class WorkflowService extends Service {
 
   /**
    * @description Delete a workflow.
+   * @summary Cancels each run of it still going and tells the listeners of
+   * {@link WorkflowService.onRemoved} after the write.
    * @param {string} id - the workflow id.
    * @param {...MaybeContextualArg<any>} args - contextual arguments.
    * @returns {Promise<void>} resolves when removed.
@@ -610,7 +617,14 @@ export class WorkflowService extends Service {
    */
   async remove(id: string, ...args: MaybeContextualArg<any>): Promise<void> {
     await this.row(id, ...args);
+    const going = ((await this.runs().select().execute(...args)) as WorkflowRun[]).filter(
+      (run) => run.workflowId === id && !TERMINAL_STATUSES.has(run.status)
+    );
     await this.workflows().delete(id, ...args);
+    for (const run of going) {
+      await this.cancelRun(run.id, "Workflow removed", ...args);
+    }
+    this.notifyRemoved(id);
   }
 
   /**
@@ -644,14 +658,18 @@ export class WorkflowService extends Service {
   /**
    * @description Publish the current document as a new immutable version.
    * @summary Validates the document, creates a {@link WorkflowVersion}, and
-   * stamps `publishedRevision`/`contentHash` on the workflow.
+   * stamps `publishedRevision`/`contentHash` on the workflow. Tells the
+   * listeners of {@link WorkflowService.onPublished} after the write, with
+   * whether a limited device asked.
    * @param {string} id - the workflow id.
+   * @param {object} [by] - who publishes; `limited` is true for a limited remote device.
    * @param {...MaybeContextualArg<any>} args - contextual arguments.
    * @returns {Promise<WorkflowVersionView>} the published version.
    * @category Workflow
    */
   async publish(
     id: string,
+    by: { limited: boolean } = { limited: false },
     ...args: MaybeContextualArg<any>
   ): Promise<WorkflowVersionView> {
     const current = await this.row(id, ...args);
@@ -684,6 +702,7 @@ export class WorkflowService extends Service {
       updatedAt: now,
     });
     await this.workflows().update(next, ...args);
+    this.notifyPublished(id, { limited: by?.limited === true });
     return this.versionView(version);
   }
 
@@ -1401,6 +1420,109 @@ export class WorkflowService extends Service {
     const active = this.activeRuns.get(key);
     if (active) await active.done;
     return this.getRun(key, ...args);
+  }
+
+  /**
+   * @description Listen to every new published version of a workflow
+   * @summary Calls `listener` after the write, with the workflow id and whether
+   * a limited remote device published it. The call is wrapped so a listener
+   * that throws never breaks the publish.
+   * @param {function(string, { limited: boolean }): void} listener - called after each publish.
+   * @returns {function(): void} stops listening.
+   * @category Workflow
+   */
+  onPublished(listener: (id: string, by: { limited: boolean }) => void): () => void {
+    this.publishedListeners.add(listener);
+    return () => {
+      this.publishedListeners.delete(listener);
+    };
+  }
+
+  /**
+   * @description Listen to every removed workflow
+   * @summary Calls `listener` after the workflow row is gone and its runs
+   * still going were cancelled. The call is wrapped so a listener that throws
+   * never breaks the removal.
+   * @param {function(string): void} listener - called with the workflow id.
+   * @returns {function(): void} stops listening.
+   * @category Workflow
+   */
+  onRemoved(listener: (id: string) => void): () => void {
+    this.removedListeners.add(listener);
+    return () => {
+      this.removedListeners.delete(listener);
+    };
+  }
+
+  private notifyPublished(id: string, by: { limited: boolean }): void {
+    for (const listener of [...this.publishedListeners]) {
+      try {
+        listener(id, by);
+      } catch {
+        // A listener never breaks a publish.
+      }
+    }
+  }
+
+  private notifyRemoved(id: string): void {
+    for (const listener of [...this.removedListeners]) {
+      try {
+        listener(id);
+      } catch {
+        // A listener never breaks a removal.
+      }
+    }
+  }
+
+  /**
+   * @description What starting a document of a workflow asks of a person
+   * @summary The list accepted when a trigger is turned on: `command` when
+   * the document has a command block, and `<agent id>:<mode>` of each agent
+   * whose mode is wider than the default, in document order. An empty list
+   * asks nothing.
+   * @param {string} id - the workflow id.
+   * @param {number|string} [revision] - the published version checked, or `"published"` for the latest one; absent checks the draft.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<string[]>} what the document needs a person to accept now.
+   * @throws {WorkflowValidationError} when the workflow document is invalid.
+   * @throws {WorkflowRunError} when `"published"` is asked and nothing is published.
+   * @category Workflow
+   */
+  async startNeeds(
+    id: string,
+    revision?: number | "published",
+    ...args: MaybeContextualArg<any>
+  ): Promise<string[]> {
+    const workflow = await this.row(id, ...args);
+    const source = await this.sourceOf(id, workflow, revision, ...args);
+    const validation = validateWorkflowDocument(source.document);
+    if (!validation.valid) {
+      throw new WorkflowValidationError(
+        `Workflow "${id}" is invalid and cannot run`,
+        validation.issues
+      );
+    }
+    const needs: string[] = [];
+    if ((source.document.nodes ?? []).some((node) => node.kind === "command")) {
+      needs.push("command");
+    }
+    const agents = await this.agentsOfDocument(
+      source.document,
+      undefined,
+      ...args
+    ).catch((error: unknown) => {
+      if (error instanceof HarnessError && error.code === 404) return undefined;
+      throw error;
+    });
+    const presets = Service.get<PermissionPresetService>("harness-permissions");
+    for (const [agentId, agent] of Object.entries(agents ?? {})) {
+      const mode = agent.approvalMode;
+      if (!mode) continue;
+      if (presets.widerThanDefault(PERMISSION_MODE_PRESETS[mode])) {
+        needs.push(`${agentId}:${mode}`);
+      }
+    }
+    return needs;
   }
 
   /**
