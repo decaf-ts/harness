@@ -192,7 +192,13 @@ export function registerTeamTurn(
         .talkReachOf(sessionId, incoming ? { incoming } : {}, ...args)
         .catch((error: unknown) => {
           reachByTurn.delete(key);
-          throw error;
+          log.warn(
+            "The agents this conversation may ask could not be read; it asks nobody",
+            {
+              error: error instanceof Error ? error.message : String(error),
+            }
+          );
+          return [];
         });
       reachByTurn.set(key, pending);
       if (reachByTurn.size > 64) {
@@ -201,6 +207,17 @@ export function registerTeamTurn(
       }
     }
     return pending;
+  };
+
+  const profilesOf = async () => {
+    try {
+      return await serviceOf(deps.profiles).list(...args);
+    } catch (error: unknown) {
+      log.warn("The agents of the library could not be read", {
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return [];
+    }
   };
 
   const warnMissingSkill = (
@@ -233,7 +250,7 @@ export function registerTeamTurn(
         });
       }
       if (!session.orchestration && !session.taskId && session.agentMain) {
-        const profiles = await serviceOf(deps.profiles).list(...args);
+        const profiles = await profilesOf();
         const callNames = agentCallNames(profiles);
         const reach = await reachOf(
           flow,
@@ -342,7 +359,7 @@ export function registerTeamTurn(
             },
           });
         }
-        const profiles = await serviceOf(deps.profiles).list(...args);
+        const profiles = await profilesOf();
         const callNames = agentCallNames(profiles);
         const reach = await reachOf(
           flow,
@@ -499,7 +516,6 @@ export function registerTeamTurn(
       }
 
       const hierarchies = serviceOf(deps.hierarchies);
-      const profilesService = serviceOf(deps.profiles);
       const teamId = (session.orchestration?.teamId ?? task?.teamId) as string;
       let rules: TeamRules;
       try {
@@ -530,7 +546,7 @@ export function registerTeamTurn(
               const found = rules.positionOf(callerAgentId);
               return found === "lead" ? "middle" : found;
             })();
-      const profiles = await profilesService.list(...args);
+      const profiles = await profilesOf();
       const callNames = agentCallNames(profiles);
       const reach = review
         ? []

@@ -1040,7 +1040,7 @@ export class TaskFlowService extends Service {
         `${labelOf(agentId)} waits for you: the result returns to it by itself.`
       );
     }
-    const reach = await this.talkReachOf(sessionId, {}, ...args);
+    const reach = await this.talkReachNow(sessionId, {}, waiting, ...args);
     if (!reach.includes(agentId)) {
       throw new TaskTransitionError(
         reach.length
@@ -1121,9 +1121,20 @@ export class TaskFlowService extends Service {
     options: { incoming?: LlmMessage } = {},
     ...args: MaybeContextualArg<any>
   ): Promise<string[]> {
-    const { log } = await this.logCtx(args, "talkReachOf", true);
     const id = String(sessionId ?? "");
     if (!id) return [];
+    const waiting = await this.talkWaitingOf(id, ...args);
+    return this.talkReachNow(id, options, waiting, ...args);
+  }
+
+  /** The body of {@link TaskFlowService.talkReachOf} once the waiting agents are known. */
+  private async talkReachNow(
+    id: string,
+    options: { incoming?: LlmMessage },
+    waiting: string[],
+    ...args: MaybeContextualArg<any>
+  ): Promise<string[]> {
+    const { log } = await this.logCtx(args, "talkReachOf", true);
     const session = await this.sessionOf(id, ...args);
     const agentId = String(session?.agentProfileId ?? "");
     if (!session || !agentId) return [];
@@ -1190,21 +1201,35 @@ export class TaskFlowService extends Service {
       if (incoming && (kind === undefined || kind === "user")) {
         text = messageText(incoming);
       } else {
-        const history = await this.deps.sessions
-          .history(id, ...args)
-          .catch(() => [] as SessionEvent[]);
-        for (let index = history.length - 1; index >= 0; index -= 1) {
-          const event = history[index];
-          if (event?.type !== "user/message") continue;
-          const payload = event.payload as { source?: unknown } | undefined;
-          const eventSource = payload?.source;
+        const isPerson = (payload: unknown): boolean => {
+          const eventSource = (payload as { source?: unknown } | undefined)
+            ?.source;
           const eventKind =
             eventSource && typeof eventSource === "object"
               ? (eventSource as { kind?: unknown }).kind
               : undefined;
-          if (eventKind !== undefined && eventKind !== "user") continue;
-          text = messageText(payload);
-          break;
+          return eventKind === undefined || eventKind === "user";
+        };
+        const last =
+          typeof this.deps.sessions.lastUserMessage === "function"
+            ? await this.deps.sessions
+                .lastUserMessage(id, ...args)
+                .catch(() => undefined)
+            : undefined;
+        if (last && isPerson(last.payload)) {
+          text = messageText(last.payload as { source?: unknown });
+        } else {
+          const history = await this.deps.sessions
+            .history(id, ...args)
+            .catch(() => [] as SessionEvent[]);
+          for (let index = history.length - 1; index >= 0; index -= 1) {
+            const event = history[index];
+            if (event?.type !== "user/message") continue;
+            const payload = event.payload as { source?: unknown } | undefined;
+            if (!isPerson(payload)) continue;
+            text = messageText(payload);
+            break;
+          }
         }
       }
       if (text) {
@@ -1225,7 +1250,6 @@ export class TaskFlowService extends Service {
       }
     }
 
-    const waiting = await this.talkWaitingOf(id, ...args);
     return talkReach({
       agentId,
       talk,
