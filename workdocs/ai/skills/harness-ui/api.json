@@ -6413,6 +6413,11 @@
         "default": "\"\"",
         "required": false
       },
+      "closeDisabled": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
       "closeLabel": {
         "type": "string | undefined",
         "default": "undefined",

@@ -149,6 +149,7 @@ names the dialog and meaningful text in the content and footer.
 | --- | --- | --- | --- |
 | `backdropBlur` | `boolean` | `true` | no |
 | `className` | `string` | `""` | no |
+| `closeDisabled` | `boolean` | `false` | no |
 | `closeLabel` | `string \| undefined` | `undefined` | no |
 | `closeOnEscape` | `boolean` | `true` | no |
 | `collapseLabel` | `string \| undefined` | `undefined` | no |

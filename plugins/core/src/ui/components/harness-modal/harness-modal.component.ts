@@ -81,7 +81,7 @@ const FOCUSABLE =
  * The overlay is a `popover="manual"` element in the top layer, so no ancestor clips it. Opening
  * moves focus to `[data-modal-autofocus]` or to the dialog; closing returns it. The close button,
  * Escape (unless {@link closeOnEscape} is `false`) and a mask click close the modal and emit
- * {@link closeEvent}. With several modals open only
+ * {@link closeEvent}; with {@link closeDisabled} set they leave it open. With several modals open only
  * the one opened last reacts to Escape and keeps Tab inside. An `ion-modal` presented meanwhile
  * (the library confirmation) is shown above it and gets Tab and Escape until it is dismissed. The width follows the {@link size}
  * preset; the user can maximise the dialog ({@link fullscreenToggle}) and drag it to another size
@@ -178,6 +178,13 @@ export class DcfHarnessModalComponent
    * Escape must leave open (the close control and a press on the mask still close it).
    */
   readonly closeOnEscape = input(true);
+  /**
+   * Whether the user may exit the modal (close button, Escape, mask click). Defaults to `true`;
+   * `false` disables the close button and ignores Escape and a mask click, so a caller keeps the
+   * dialog open while its action runs. The caller still closes it by setting {@link open} to
+   * `false`.
+   */
+  readonly closeDisabled = input(false);
 
   /** Label of the fullscreen toggle while windowed, used as given instead of `harness.modal.expand`. */
   readonly expandLabel = input<string | undefined>(undefined);
@@ -409,7 +416,7 @@ export class DcfHarnessModalComponent
    * @method
    */
   handleClose(): void {
-    if (!this.open()) return;
+    if (!this.open() || this.closeDisabled()) return;
     this.open.set(false);
     this.closeEvent.emit();
   }
@@ -619,7 +626,7 @@ export class DcfHarnessModalComponent
     if (!isTopModalLayer(this.layer) || this.foreignModals.size) return;
     if (event.key === "Tab") this.wrapFocus(event);
     if (event.key === "Escape") {
-      if (!this.closeOnEscape()) return;
+      if (!this.closeOnEscape() || this.closeDisabled()) return;
       event.preventDefault();
       this.handleClose();
     }

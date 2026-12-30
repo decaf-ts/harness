@@ -265,6 +265,17 @@ describe('DcfHarnessModalComponent', () => {
       expect(closed()).toBe(1);
     });
 
+    it('[C3] ignores the close button, Escape and the mask when closeDisabled is on', () => {
+      const { fixture, closed } = mount({ closeDisabled: true });
+      innerButton(fixture, 'modal-close').click();
+      press('Escape');
+      overlayOf(fixture).click();
+      fixture.detectChanges();
+      expect(fixture.componentInstance.open()).toBe(true);
+      expect(closed()).toBe(0);
+      expect(dialogOf(fixture)).not.toBeNull();
+    });
+
     it('[C5] closes only the modal opened last on each Escape', () => {
       const fixture = render(StackHostComponent);
       // Opened in reverse DOM order, so the order of opening decides and not the order in the page.

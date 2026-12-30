@@ -78,6 +78,7 @@
                 [className]="theme.iconButton"
                 [ariaLabel]="closeLabel() || ('harness.modal.close' | translate)"
                 data-testid="modal-close"
+                [disabled]="closeDisabled()"
                 (clickEvent)="handleClose()"
               >
                 <ngx-decaf-icon name="x" size="small" aria-hidden="true" />

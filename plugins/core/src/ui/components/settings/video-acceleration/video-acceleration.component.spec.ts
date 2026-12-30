@@ -123,6 +123,36 @@ describe("DcfHarnessSettingsVideoAccelerationComponent", () => {
     expect(root.querySelector('[data-testid="video-acceleration-error"]')).toBeNull();
   });
 
+  it("ignores close, mask and Escape while the save runs and keeps the confirmation open", async () => {
+    let finishSave: (() => void) | undefined;
+    saveGeneral.mockImplementationOnce(
+      (values) =>
+        new Promise((resolve) => {
+          finishSave = () => resolve({ ...generalSettingsValues(), ...values });
+        })
+    );
+    toggle().click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    clickIn("video-acceleration-confirm-save");
+    fixture.detectChanges();
+    root.querySelector<HTMLButtonElement>('[data-testid="modal-close"] button')!.click();
+    root.querySelector<HTMLElement>('[role="presentation"]')!.click();
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(dialog()).not.toBeNull();
+    expect(saveGeneral).toHaveBeenCalledTimes(1);
+    expect(invoke).not.toHaveBeenCalled();
+    finishSave?.();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(invoke).toHaveBeenCalledWith("restart_app_at", { path: "/" });
+    });
+  });
+
   it("a failed save reverts the switch, shows the reason and does not restart", async () => {
     saveGeneral.mockRejectedValueOnce(new Error("videoAcceleration refused"));
     toggle().click();

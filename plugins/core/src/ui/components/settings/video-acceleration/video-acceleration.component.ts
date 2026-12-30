@@ -144,10 +144,14 @@ export class DcfHarnessSettingsVideoAccelerationComponent implements IDecafCompo
     this.asking.set(true);
   }
 
-  /** A close of the modal from the user puts the switch back and saves nothing. */
+  /**
+   * A close of the modal from the user puts the switch back and saves nothing; while the save or
+   * the restart command runs the close is ignored and the modal stays open.
+   */
   protected handleOpenChange(open: boolean): void {
+    if (!open && this.busy()) return;
     this.asking.set(open);
-    if (!open && !this.busy()) this.revert();
+    if (!open) this.revert();
   }
 
   /** Cancel button of the confirmation. */

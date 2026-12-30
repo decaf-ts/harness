@@ -684,6 +684,10 @@ fn restart_instance(app: &AppHandle) {
         if let Some(mut server) = handle {
             server.shutdown(QUIT_GRACE);
         }
+        // Every relaunch of the app goes through here: drop the value the
+        // shell wrote for WebKit so the new process starts from the person's
+        // environment and a stored "on" applies.
+        crate::video::clear_self_set();
         app_exit.restart();
     });
 }
