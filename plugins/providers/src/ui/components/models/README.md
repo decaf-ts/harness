@@ -12,7 +12,8 @@ default, "Fetch" asks the program, a help line says so and each row shows its re
   One Save reads both. Delete is in the window, with confirmation; the last model can be deleted.
 - A row has its name, the "Default" badge, context window and vision tags, and the buttons default (a star,
   `aria-pressed`), test, edit and delete, then the switch. With more than 8 models there is a search.
-- The rows are in the infinite list of the settings (`ngx-decaf-harness-settings-rows`).
+- The rows are in the infinite list of the settings (`ngx-decaf-harness-settings-rows`) with a page of 12: 12 rows
+  are drawn at first and scrolling adds 12 more.
 - The default is the one of the whole application (`PUT /providers/default`), one provider and one model. Only a model that is
   on, of a provider that is on, can be it. The server clears it when that model is deleted or turned off, so it is read
   again after every save.

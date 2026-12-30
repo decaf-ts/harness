@@ -37,6 +37,19 @@ class BoxHostComponent {
 
 @Component({
   imports: [DcfHarnessSettingsRowsComponent, SlicePipe],
+  template: `<ngx-decaf-harness-settings-rows #list [rows]="rows()" [pageSize]="12">
+    @for (row of rows() | slice: 0 : list.count(); track row.id) {
+      <div role="listitem"><button type="button">{{ row.id }} {{ row.on }}</button></div>
+    }
+  </ngx-decaf-harness-settings-rows>`,
+})
+class PageSizeHostComponent {
+  readonly rows = signal(rowsOf(30));
+  readonly list = viewChild.required(DcfHarnessSettingsRowsComponent);
+}
+
+@Component({
+  imports: [DcfHarnessSettingsRowsComponent, SlicePipe],
   template: `<ngx-decaf-harness-settings-rows #list [rows]="rows()" [total]="total()" [moreError]="error()" (moreEvent)="asked.push(rows().length)">
     @for (row of rows() | slice: 0 : list.count(); track row.id) {
       <div role="listitem">{{ row.id }}</div>
@@ -51,7 +64,7 @@ class PagedHostComponent {
   readonly list = viewChild.required(DcfHarnessSettingsRowsComponent);
 }
 
-type Host = HostComponent | BoxHostComponent | PagedHostComponent;
+type Host = HostComponent | BoxHostComponent | PageSizeHostComponent | PagedHostComponent;
 
 describe("DcfHarnessSettingsRowsComponent", () => {
   let fixture: ComponentFixture<Host>;
@@ -85,7 +98,7 @@ describe("DcfHarnessSettingsRowsComponent", () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     target.dispatchEvent(new Event("scroll"));
   };
-  const mount = (host: typeof HostComponent | typeof BoxHostComponent | typeof PagedHostComponent): void => {
+  const mount = (host: typeof HostComponent | typeof BoxHostComponent | typeof PageSizeHostComponent | typeof PagedHostComponent): void => {
     TestBed.configureTestingModule({
       imports: [host],
       providers: [provideTranslateService(), provideRouter([])],
@@ -141,6 +154,15 @@ describe("DcfHarnessSettingsRowsComponent", () => {
     expect(drawn()).toHaveLength(120);
     expect(drawn()[60].textContent).toContain("60 true");
     expect(document.activeElement).toBe(button);
+  });
+
+  it("draws the page size given, and adds that many on each scroll", async () => {
+    mount(PageSizeHostComponent);
+    await until(12);
+    await scroll();
+    await until(24);
+    await scroll();
+    await until(30);
   });
 
   it("draws a short list whole, restarts on other rows and can draw all of them", async () => {

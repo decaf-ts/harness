@@ -41,8 +41,9 @@ import type { IHarnessSettingsRowsTheme } from "./theme";
 import { harnessSettingsRowsTheme } from "./theme";
 
 /**
- * Rows of one page, on screen and of the server. The library loads the next page only on a scroll, so the first one has
- * to be taller than the window: 60 rows of the lowest kind (37px) pass the 2160px of a 4K screen.
+ * Default rows of one page, on screen and of the server. The library loads the next page only on a scroll, so the
+ * first one has to be taller than the window: 60 rows of the lowest kind (37px) pass the 2160px of a 4K screen.
+ * A caller that fixes a smaller `pageSize` relies on the content above the list to keep the page scrollable.
  * ponytail: a taller window would need the list to load until it overflows.
  */
 export const HARNESS_SETTINGS_ROWS_PAGE = 60;
@@ -84,6 +85,8 @@ export class DcfHarnessSettingsRowsComponent implements IDecafComponent {
   });
   /** The rows, drawn or not: every one there is, or the first ones of `total`. */
   readonly rows = input.required<readonly object[]>();
+  /** How many rows are drawn at first and added on each scroll; defaults to `HARNESS_SETTINGS_ROWS_PAGE` (60). */
+  readonly pageSize = input<number>(HARNESS_SETTINGS_ROWS_PAGE);
   /** How many rows the server has, for a list read by page. Without it `rows` are all of them. */
   readonly total = input<number>();
   /** Why the next page could not be read; drawn after the rows, with Retry. */
@@ -95,7 +98,6 @@ export class DcfHarnessSettingsRowsComponent implements IDecafComponent {
     const rows = [...this.rows()] as Record<string, unknown>[];
     return [...rows, ...Array.from({ length: Math.max(0, (this.total() ?? 0) - rows.length) }, () => ({}))];
   });
-  protected readonly limit = HARNESS_SETTINGS_ROWS_PAGE;
   /** Whether the list is going back to its first page: until then what it counts is of the rows before. */
   private readonly restarting = signal(false);
   /** Whether the scroll passed the rows there are and the server has more. */

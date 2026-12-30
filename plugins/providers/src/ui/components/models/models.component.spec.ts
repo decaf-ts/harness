@@ -116,6 +116,16 @@ describe('DcfHarnessProvidersModelsComponent', () => {
     await until(() => expect(ids()).toEqual(['m8']));
   });
 
+  it('draws a page of 12 models at first', async () => {
+    const models = Array.from({ length: 100 }, (_, index) => ({ id: `m${index}` }));
+    rows = [provider('many', models)];
+    setup();
+    await mount();
+    await until(() => expect(ids()).toHaveLength(12));
+    expect(ids()[0]).toBe('m0');
+    expect(ids().at(-1)).toBe('m11');
+  });
+
   it('C64 refuses what the window cannot save', async () => {
     setup();
     await mount();

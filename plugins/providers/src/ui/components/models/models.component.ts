@@ -72,6 +72,9 @@ const ADVANCED = ["vision", "reasoningEfforts", "reasoningParameters"];
 /** From this length on, the list has a search field. */
 const SEARCH_FROM = 8;
 
+/** Rows drawn at first and added on each scroll. */
+const PAGE_SIZE = 12;
+
 /** A context window as people read it: 1M, 500K. */
 function sizeOf(tokens: number): string {
   if (tokens >= 1_000_000) return `${Math.round(tokens / 100_000) / 10}M`;
@@ -138,6 +141,7 @@ export class DcfHarnessProvidersModelsComponent implements IDecafComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly draftId = DRAFT_PROVIDER;
   protected readonly sizeOf = sizeOf;
+  protected readonly pageSize = PAGE_SIZE;
 
   protected readonly models = computed(() => {
     const provider = this.state.current();

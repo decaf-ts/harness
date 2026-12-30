@@ -42,7 +42,7 @@
 
   @if (rows().length) {
     <ngx-decaf-card size="blank">
-    <ngx-decaf-harness-settings-rows #list [rows]="rows()">
+    <ngx-decaf-harness-settings-rows #list [rows]="rows()" [pageSize]="pageSize">
       @for (row of rows() | slice: 0 : list.count(); track row.model.id) {
         @let model = row.model;
         @let test = state.modelTests()[testKey(model)];

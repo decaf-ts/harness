@@ -8751,6 +8751,11 @@
         "default": "null",
         "required": false
       },
+      "pageSize": {
+        "type": "number",
+        "default": "HARNESS_SETTINGS_ROWS_PAGE",
+        "required": false
+      },
       "refreshing": {
         "type": "boolean",
         "default": "false",
