@@ -5,6 +5,7 @@ import { TaskFlowService } from "../../../../src/backend/core/task/TaskFlowServi
 import type { TaskView } from "../../../../src/backend/core/task/types";
 import { TaskTransitionError } from "../../../../src/backend/core/task/errors";
 import type {
+  WorkflowRunCause,
   WorkflowRunStatus,
   WorkflowRunView,
 } from "../../../../src/backend/core/workflow/types";
@@ -38,17 +39,27 @@ class FakeWorkflows {
     workflowId?: string;
     runId?: string;
     request?: Record<string, any>;
+    cause?: WorkflowRunCause;
     reason?: string;
   }> = [];
   counter = 0;
+  publishedRevision: number | undefined = undefined;
   emitDuringRun:
     | ((view: WorkflowRunView, taskId?: string) => void)
     | undefined;
 
+  async get(workflowId: string) {
+    return {
+      id: workflowId,
+      name: workflowId,
+      publishedRevision: this.publishedRevision,
+    };
+  }
+
   async run(
     workflowId: string,
     request: Record<string, any> = {},
-    overrides: { approve?: () => Promise<unknown> } = {}
+    overrides: { approve?: () => Promise<unknown>; cause?: WorkflowRunCause } = {}
   ) {
     if (overrides.approve) await overrides.approve();
     const runId = `wf-run-${++this.counter}`;
@@ -64,7 +75,13 @@ class FakeWorkflows {
     this.runs.set(runId, view);
     this.taskIds.set(runId, taskId);
     this.active.add(runId);
-    this.calls.push({ kind: "run", workflowId, runId, request });
+    this.calls.push({
+      kind: "run",
+      workflowId,
+      runId,
+      request,
+      ...(overrides.cause ? { cause: overrides.cause } : {}),
+    });
     const hook = this.emitDuringRun;
     if (hook) {
       this.emitDuringRun = undefined;
@@ -253,6 +270,15 @@ describe("a task given to a workflow", () => {
   afterEach(async () => {
     stop();
     await unit.dispose();
+  });
+
+  it("a run started by a task says so and runs the published version", async () => {
+    workflows.publishedRevision = 3;
+    const task = await workflowTask("Fix the build");
+    await startTask(task);
+    const call = workflows.calls.find((entry) => entry.kind === "run");
+    expect(call?.request?.revision).toBe("published");
+    expect(call?.cause).toEqual({ kind: "task", text: "Fix the build" });
   });
 
   it("done goes to review with its output", async () => {
