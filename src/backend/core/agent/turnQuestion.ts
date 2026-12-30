@@ -11,10 +11,12 @@ import { ASK_USER_TOOL_NAME } from "../interaction/tools";
 
 const FENCE = /^\s*(```|~~~)/;
 const QUOTE = /^\s*>/;
+const INDENTED_CODE = /^(?: {4}|\t)/;
 const LIST_MARKER = /^\s*(?:[-*+]|\d+[.)])\s+/;
 const TRAILING_CLOSERS = /[*_~"'”’)\]}]+$/u;
 const QUESTION_MARK = /[?？]/u;
-const URL = /(?:https?:\/\/|www\.)[^\s<>()]+/giu;
+const URL =
+  /(?:https?:\/\/|www\.)[^\s<>()]+|(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[^\s<>()]*)?/giu;
 const INLINE_CODE = /`[^`]*`/gu;
 const SENTENCE_BOUNDARY = /[.!?。！？]["'”’)*_~]*\s+/gu;
 
@@ -106,6 +108,10 @@ function blocksOf(text: string): Block[] {
       push("quote", line);
       continue;
     }
+    if (INDENTED_CODE.test(line) && !LIST_MARKER.test(line)) {
+      push("code", line);
+      continue;
+    }
     push("text", line);
   }
   return blocks;
@@ -127,9 +133,10 @@ function lastSentence(text: string): string {
 
 /**
  * @description The question sentence a model ended its answer with, if any
- * @summary Only the last non-empty paragraph counts, and only its last line
- * (which may be the last list item). A `?` or `？` ends a question unless it is
- * inside a fenced code block, inline code, a quotation line or a URL. The last
+ * @summary Only the last non-empty paragraph counts, joined across soft-wrapped
+ * lines, or only its last list item when the paragraph ends with one. A `?` or
+ * `？` ends a question unless it is inside a fenced or indented code block,
+ * inline code, a quotation line or a URL (with or without scheme). The last
  * sentence after a statement ("Done? Only if you say so.") is not a question.
  * @param {string} text - the answer text of the model.
  * @return {string | undefined} the question sentence, trimmed of list markers,
@@ -141,13 +148,18 @@ export function questionOf(text: string): string | undefined {
   if (typeof text !== "string" || text.length === 0) return undefined;
   const block = blocksOf(text).at(-1);
   if (!block || block.kind !== "text") return undefined;
-  const line = [...block.lines].reverse().find((entry) => entry.trim().length > 0);
-  if (!line) return undefined;
-  const detected = trimTrailingClosers(plainForDetection(line).trim());
+  const lines = block.lines.filter((line) => line.trim().length > 0);
+  if (lines.length === 0) return undefined;
+  let lastItem = -1;
+  for (let index = 0; index < lines.length; index += 1) {
+    if (LIST_MARKER.test(lines[index])) lastItem = index;
+  }
+  const segment = lastItem >= 0 ? lines.slice(lastItem) : lines;
+  const joined = segment.map((line) => line.trim()).join(" ");
+  const detected = trimTrailingClosers(plainForDetection(joined).trim());
   if (detected.length === 0) return undefined;
   if (!QUESTION_MARK.test(detected.at(-1)!)) return undefined;
-  const cleaned = line
-    .trim()
+  const cleaned = joined
     .replace(LIST_MARKER, "")
     .replace(/^[*_~]+/, "")
     .trim();

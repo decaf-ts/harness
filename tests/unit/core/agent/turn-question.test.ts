@@ -77,6 +77,26 @@ describe("questionOf", () => {
       text: "Do you want to continue?\n\nI wait for you.",
       expected: undefined,
     },
+    {
+      name: "question inside an indented code block",
+      text: "Example:\n\n    const ok = done?",
+      expected: undefined,
+    },
+    {
+      name: "question mark inside a bare domain URL",
+      text: "See example.com/help?",
+      expected: undefined,
+    },
+    {
+      name: "soft-wrapped question in one paragraph",
+      text: "Do you want\nme to continue?",
+      expected: "Do you want me to continue?",
+    },
+    {
+      name: "soft-wrapped question in the last list item",
+      text: "Choose:\n\n- Red\n- Do you want\n  me to continue?",
+      expected: "Do you want me to continue?",
+    },
   ];
 
   for (const { name, text, expected } of cases) {

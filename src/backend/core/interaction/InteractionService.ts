@@ -705,18 +705,6 @@ export class InteractionService extends Service {
   }
 
   /**
-   * @description Ask the user and wait for the answers
-   * @param {string} sessionId - session that asks.
-   * @param {Array<InteractionQuestion>} questions - the questions, in order.
-   * @param {InteractionWaitOptions} [options] - wait limit and abort signal.
-   * @param {...MaybeContextualArg} args - optional decaf context arguments.
-   * @returns {Promise<InteractionQuestionResult>} the ordered answers.
-   * @throws {InteractionDelegatedError} when a sub-agent asks.
-   * @throws {InteractionValidationError} when the questions are malformed.
-   * @throws {QuestionUnavailableError} when no attached surface can answer.
-   * @throws {InteractionCancelledError} when the question ends without an answer.
-   */
-  /**
    * @description Whether a question of this session can reach a person
    * @summary Reuses the checks of {@link askQuestions}: an attached surface must
    * be able to answer and the session must not be a live delegated child.
@@ -748,6 +736,18 @@ export class InteractionService extends Service {
     }
   }
 
+  /**
+   * @description Ask the user and wait for the answers
+   * @param {string} sessionId - session that asks.
+   * @param {Array<InteractionQuestion>} questions - the questions, in order.
+   * @param {InteractionWaitOptions} [options] - wait limit and abort signal.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @returns {Promise<InteractionQuestionResult>} the ordered answers.
+   * @throws {InteractionDelegatedError} when a sub-agent asks.
+   * @throws {InteractionValidationError} when the questions are malformed.
+   * @throws {QuestionUnavailableError} when no attached surface can answer.
+   * @throws {InteractionCancelledError} when the question ends without an answer.
+   */
   async askQuestions(
     sessionId: string,
     questions: InteractionQuestion[],
