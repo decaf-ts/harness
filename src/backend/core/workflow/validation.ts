@@ -1,4 +1,6 @@
 import { findCycle, topologicalOrder } from "../task/graph";
+import { normalizeTiming } from "../schedule/recurrence";
+import type { ScheduleTiming } from "../schedule/types";
 import {
   BLOCK_KINDS,
   type BlockKind,
@@ -74,9 +76,18 @@ function triggerText(
   return undefined;
 }
 
-function triggerProblemOf(trigger: unknown): string | undefined {
+interface TriggerProblem {
+  code: "trigger.fields" | "trigger.timing";
+  message: string;
+}
+
+function triggerFieldsProblem(message: string): TriggerProblem {
+  return { code: "trigger.fields", message };
+}
+
+function triggerProblemOf(trigger: unknown): TriggerProblem | undefined {
   if (!trigger || typeof trigger !== "object" || Array.isArray(trigger)) {
-    return "the trigger must be an object";
+    return triggerFieldsProblem("the trigger must be an object");
   }
   const raw = trigger as Record<string, unknown>;
   const kind = raw.kind;
@@ -84,38 +95,47 @@ function triggerProblemOf(trigger: unknown): string | undefined {
   if (kind === "schedule") {
     const timing = raw.timing;
     if (!timing || typeof timing !== "object" || Array.isArray(timing)) {
-      return "timing is required";
+      return triggerFieldsProblem("timing is required");
+    }
+    try {
+      normalizeTiming(timing as ScheduleTiming, Date.now());
+    } catch (error: unknown) {
+      return {
+        code: "trigger.timing",
+        message: error instanceof Error ? error.message : String(error),
+      };
     }
     return undefined;
   }
   if (kind === "task") {
     if (!["created", "moved", "approved"].includes(String(raw.event))) {
-      return "event must be created, moved or approved";
+      return triggerFieldsProblem("event must be created, moved or approved");
     }
     for (const field of ["columnId", "source", "label"]) {
       const problem = triggerText(raw[field], field, false);
-      if (problem) return problem;
+      if (problem) return triggerFieldsProblem(problem);
     }
     return undefined;
   }
   if (kind === "ticket") {
     const source = triggerText(raw.source, "source", true);
-    if (source) return source;
+    if (source) return triggerFieldsProblem(source);
     if (!["new", "moved"].includes(String(raw.event))) {
-      return "event must be new or moved";
+      return triggerFieldsProblem("event must be new or moved");
     }
-    return triggerText(raw.status, "status", false);
+    const status = triggerText(raw.status, "status", false);
+    return status ? triggerFieldsProblem(status) : undefined;
   }
   if (kind === "github") {
     const event = triggerText(raw.event, "event", true);
-    if (event) return event;
+    if (event) return triggerFieldsProblem(event);
     for (const field of ["action", "repository", "branch"]) {
       const problem = triggerText(raw[field], field, false);
-      if (problem) return problem;
+      if (problem) return triggerFieldsProblem(problem);
     }
     return undefined;
   }
-  return `unknown trigger kind "${String(kind)}"`;
+  return triggerFieldsProblem(`unknown trigger kind "${String(kind)}"`);
 }
 
 function validateTriggerFields(
@@ -138,9 +158,11 @@ function validateTriggerFields(
     const problem = triggerProblemOf(trigger);
     if (problem) {
       issues.push(
-        issue("trigger.fields", `Block "${node.id}" has an invalid trigger: ${problem}`, {
-          nodeId: node.id,
-        })
+        issue(
+          problem.code,
+          `Block "${node.id}" has an invalid trigger: ${problem.message}`,
+          { nodeId: node.id }
+        )
       );
     }
   }

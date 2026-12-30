@@ -111,6 +111,24 @@ abstract class ScheduleTool extends Tool {
     super();
   }
 
+  /**
+   * Read a schedule for the model; a workflow schedule is invisible here and
+   * answers as if it did not exist.
+   */
+  protected async visibleSchedule(
+    id: string,
+    ...ctxArgs: MaybeContextualArg<any>[]
+  ): Promise<ScheduleView> {
+    const view = await this.schedules.get(id, ...ctxArgs);
+    if (view.target.kind === "workflow") {
+      throw new ScheduleError(
+        `schedule "${id}" not found`,
+        "SCHEDULE_NOT_FOUND"
+      );
+    }
+    return view;
+  }
+
   protected async run(body: () => Promise<ToolOutput>): Promise<ToolOutput> {
     try {
       return await body();
@@ -247,7 +265,7 @@ export class ScheduleViewTool extends ScheduleTool {
         );
       }
       return renderSchedule(
-        await this.schedules.get(args.schedule_id, ...ctxArgs)
+        await this.visibleSchedule(args.schedule_id, ...ctxArgs)
       );
     });
   }
@@ -299,6 +317,7 @@ export class ScheduleEditTool extends ScheduleTool {
         );
       }
       const id = args.schedule_id;
+      await this.visibleSchedule(id, ...ctxArgs);
       if (action === "delete") {
         await this.schedules.delete(id, ...ctxArgs);
         return {

@@ -70,7 +70,7 @@ export type ScheduleKind = ScheduleTiming["kind"];
 export type ScheduleStatus = "active" | "paused" | "ended";
 
 /** Where a delivered instruction lands. */
-export type ScheduleTargetKind = "session" | "new_once" | "new";
+export type ScheduleTargetKind = "session" | "new_once" | "new" | "workflow";
 
 /** Deliver into one existing session. */
 export interface SessionTarget {
@@ -88,8 +88,18 @@ export interface NewTarget {
   kind: "new";
 }
 
+/** Start a workflow; the triggers own the schedule rows of this kind. */
+export interface WorkflowTarget {
+  kind: "workflow";
+  workflowId: string;
+}
+
 /** Every supported delivery destination. */
-export type ScheduleTarget = SessionTarget | NewOnceTarget | NewTarget;
+export type ScheduleTarget =
+  | SessionTarget
+  | NewOnceTarget
+  | NewTarget
+  | WorkflowTarget;
 
 /** Input accepted by {@link ScheduleService.create}. */
 export interface CreateScheduleRequest {
@@ -226,6 +236,22 @@ export interface ScheduleServiceDependencies {
    * an archived session is refused before any message or turn is stored.
    */
   isArchived?: (sessionId: string) => boolean | Promise<boolean>;
+  /**
+   * Runner of a schedule whose target is a workflow. Set by
+   * {@link ScheduleService.useWorkflows} once the triggers are initialized; a
+   * missing runner leaves the occurrence due (`SCHEDULE_NOT_READY`).
+   */
+  workflows?: ScheduleWorkflowRunner;
+}
+
+/** Starts the workflow of a due schedule occurrence. */
+export interface ScheduleWorkflowRunner {
+  /** Deliver one due occurrence to its workflow. */
+  due(input: {
+    workflowId: string;
+    scheduleId: string;
+    occurrenceAt: number;
+  }): Promise<void>;
 }
 
 /** Minimal agent-loop surface used to start a scheduled turn. */

@@ -15,12 +15,21 @@ import { ConflictError, NotFoundError } from "@decaf-ts/db-decorators";
 import "../interaction/PermissionPresetService";
 import { ProjectPausedError } from "../project/errors";
 import type { ProjectService } from "../project/ProjectService";
+import { normalizeTiming } from "../schedule/recurrence";
+import { ScheduleService } from "../schedule/ScheduleService";
+import { ScheduleError } from "../schedule/errors";
+import type {
+  EditScheduleRequest,
+  ScheduleTiming,
+  ScheduleView,
+} from "../schedule/types";
 import { HarnessError } from "../../../shared/errors";
 import { WorkflowError, WorkflowRunError } from "./errors";
 import { WorkflowTriggerEvent, WorkflowTriggerRow } from "./models";
 import { matches, triggerOf, type WorkflowEvent, type WorkflowTrigger } from "./triggers";
 import type {
   WorkflowDocument,
+  WorkflowRunCause,
   WorkflowTriggerOverview,
   WorkflowTriggerView,
   WorkflowWaitingRunView,
@@ -79,6 +88,8 @@ const INPUT_HEADER =
 export interface WorkflowTriggerDependencies {
   workflows: WorkflowService;
   projects?: Pick<ProjectService, "stopped" | "onChange">;
+  /** The schedules owner; `ScheduleService.current` when absent. */
+  schedules?: () => ScheduleService;
   now?: () => number;
 }
 
@@ -112,6 +123,59 @@ function triggerEventId(workflowId: string, eventId: string): string {
     .update(`${workflowId}:${eventId}`)
     .digest("hex");
   return `trg-${digest.slice(0, 32)}`;
+}
+
+/** The id of the schedule row a workflow trigger by time owns. */
+function scheduleRowId(workflowId: string): string {
+  return `workflow-${workflowId}`;
+}
+
+/** Whether the timing of the document differs from the one the schedule row holds. */
+function timingDiffers(
+  timing: ScheduleTiming,
+  current: ScheduleTiming,
+  now: number
+): boolean {
+  let next: ScheduleTiming;
+  try {
+    next = normalizeTiming(timing, now);
+  } catch {
+    return true;
+  }
+  if (next.kind !== current.kind) return true;
+  switch (next.kind) {
+    case "at":
+      return current.kind !== "at" || next.at !== current.at;
+    case "every":
+      return (
+        current.kind !== "every" ||
+        next.everySeconds !== current.everySeconds ||
+        ((timing as { startAt?: unknown }).startAt !== undefined &&
+          next.startAt !== current.startAt)
+      );
+    case "daily":
+      return (
+        current.kind !== "daily" ||
+        next.time !== current.time ||
+        next.timeZone !== current.timeZone
+      );
+    case "weekly":
+      return (
+        current.kind !== "weekly" ||
+        next.time !== current.time ||
+        next.timeZone !== current.timeZone ||
+        next.weekdays.length !== current.weekdays.length ||
+        next.weekdays.some((day, index) => day !== current.weekdays[index])
+      );
+    case "cron":
+      return (
+        current.kind !== "cron" ||
+        next.expression !== current.expression ||
+        next.timeZone !== current.timeZone
+      );
+    default:
+      return true;
+  }
 }
 
 /** A text value kept as it is; anything else that is allowed left out. */
@@ -309,7 +373,7 @@ export class WorkflowTriggerService extends Service {
       workflows.onRunState((run) => {
         if (!run.cause?.eventId || run.status === "running") return;
         void this.enqueue(run.workflowId, () =>
-          this.take(run.workflowId, ...args)
+          this.afterRun(run.workflowId, run.cause?.kind, ...args)
         ).catch(() => undefined);
       })
     );
@@ -322,6 +386,7 @@ export class WorkflowTriggerService extends Service {
     }
     this.disposers = subscriptions;
     void this.reconcileAll(...args).catch(() => undefined);
+    void this.followSchedules(...args).catch(() => undefined);
     return () => this.dispose();
   }
 
@@ -476,6 +541,10 @@ export class WorkflowTriggerService extends Service {
           }
         : {}),
     };
+    const schedule = await this.scheduleOf(workflowId, ...args);
+    if (schedule?.nextRunAt !== undefined) {
+      view.nextAt = schedule.nextRunAt;
+    }
     if (view.on) {
       const note = await this.noteFor(trigger, workflow.projectId, ...args);
       if (note) view.note = note;
@@ -522,6 +591,42 @@ export class WorkflowTriggerService extends Service {
     }
     waitingRuns.sort((left, right) => left.since - right.since);
     return { triggers, waitingRuns: waitingRuns.slice(0, WAITING_RUNS_MAX) };
+  }
+
+  /**
+   * @description Receive one due occurrence of a workflow's schedule
+   * @summary Called by `ScheduleService` through `useWorkflows`: fires the
+   * event `schedule:<scheduleId>:<occurrenceAt>` with the time as data. Before
+   * {@link WorkflowTriggerService.initialize}, after its stop, or while nobody
+   * holds the surface, it throws `SCHEDULE_NOT_READY` so the occurrence stays
+   * due until the workflows plugin is back.
+   * @param {object} input - the workflow, its schedule row and the occurrence instant.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<void>} resolves when the event was handled.
+   * @throws {ScheduleError} `SCHEDULE_NOT_READY` while no one holds the surface.
+   * @category Workflow
+   */
+  async due(
+    input: { workflowId: string; scheduleId: string; occurrenceAt: number },
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    if (!this.initialized || this.surface === 0) {
+      throw new ScheduleError(
+        "The workflows plugin is turned off",
+        "SCHEDULE_NOT_READY"
+      );
+    }
+    const at = new Date(input.occurrenceAt).toISOString();
+    await this.fire(
+      {
+        id: `schedule:${input.scheduleId}:${input.occurrenceAt}`,
+        kind: "schedule",
+        workflowId: input.workflowId,
+        text: `It is time: ${at}`,
+        data: { at },
+      },
+      ...args
+    );
   }
 
   /**
@@ -616,6 +721,7 @@ export class WorkflowTriggerService extends Service {
         }
         this.notify(workflowId);
       }
+      await this.followSchedule(workflowId, ...args);
       return this.view(workflowId, ...args);
     });
   }
@@ -656,8 +762,11 @@ export class WorkflowTriggerService extends Service {
   /**
    * @description Hold the surface of the page the triggers serve
    * @summary While nobody holds it, `fire` does nothing, `take` starts
-   * nothing and `view` says the workflows plugin is turned off. Taking it
-   * again asks for the waiting events.
+   * nothing, no schedule is created, edited or resumed (an off or paused
+   * trigger still pauses its row; a removed workflow or a trigger not by time
+   * still deletes it) and `view` says the workflows plugin is turned off.
+   * Taking it again asks for the waiting events and reconciles the schedules
+   * of the triggers that are on.
    * @returns {function(): void} releases the hold.
    * @category Workflow
    */
@@ -665,6 +774,7 @@ export class WorkflowTriggerService extends Service {
     this.surface += 1;
     if (this.surface === 1 && this.initialized) {
       void this.start().catch(() => undefined);
+      void this.followSchedules().catch(() => undefined);
     }
     let released = false;
     return () => {
@@ -919,6 +1029,7 @@ export class WorkflowTriggerService extends Service {
         ...args
       );
       this.notify(workflowId);
+      await this.followSchedule(workflowId, ...args);
       await this.prune(workflowId, now, ...args);
       return;
     }
@@ -1035,6 +1146,7 @@ export class WorkflowTriggerService extends Service {
         ...args
       );
       this.notify(workflowId);
+      await this.followSchedule(workflowId, ...args);
       return;
     }
     for (;;) {
@@ -1161,6 +1273,16 @@ export class WorkflowTriggerService extends Service {
     by: { limited: boolean } | undefined,
     ...args: MaybeContextualArg<any>
   ): Promise<WorkflowTriggerRow | undefined> {
+    const result = await this.reconcilePublishedRow(workflowId, by, ...args);
+    await this.followSchedule(workflowId, ...args);
+    return result;
+  }
+
+  private async reconcilePublishedRow(
+    workflowId: string,
+    by: { limited: boolean } | undefined,
+    ...args: MaybeContextualArg<any>
+  ): Promise<WorkflowTriggerRow | undefined> {
     const row = await this.row(workflowId, ...args);
     if (!row || !row.on) return row;
     const workflows = this.workflows();
@@ -1226,6 +1348,186 @@ export class WorkflowTriggerService extends Service {
     }
     const row = await this.row(workflowId, ...args);
     if (row) await this.rows().delete(workflowId, ...args);
+    await this.followSchedule(workflowId, ...args);
     this.notify(workflowId);
+  }
+
+  /**
+   * Ends a one-instant schedule trigger after its run and takes the next
+   * waiting events of the workflow. Runs inside the queue of its workflow.
+   */
+  private async afterRun(
+    workflowId: string,
+    causeKind: WorkflowRunCause["kind"] | undefined,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    if (causeKind === "schedule") {
+      await this.turnOffOneInstant(workflowId, ...args);
+    }
+    await this.take(workflowId, ...args);
+  }
+
+  /** Turns off a trigger whose published schedule is one instant that just ran. */
+  private async turnOffOneInstant(
+    workflowId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const row = await this.row(workflowId, ...args);
+    if (!row || !row.on || row.paused) return;
+    const workflow = await this.workflows()
+      .get(workflowId, ...args)
+      .catch((error: unknown) => {
+        if (error instanceof HarnessError && error.code === 404) return undefined;
+        throw error;
+      });
+    if (!workflow) return;
+    const revision = row.revision ?? workflow.publishedRevision;
+    if (revision === undefined) return;
+    const document = await this.publishedDocument(workflowId, revision, ...args);
+    if (!document) return;
+    const trigger = triggerOf(document);
+    if (trigger.kind !== "schedule" || trigger.timing.kind !== "at") return;
+    await this.turnOff(row, this.now(), ...args);
+  }
+
+  /** The schedules owner, or undefined while none is bound. */
+  private schedules(): ScheduleService | undefined {
+    try {
+      const provider = this.deps?.schedules ?? ScheduleService.current;
+      return provider();
+    } catch (error: unknown) {
+      if (
+        error instanceof ScheduleError &&
+        error.reason === "SCHEDULE_NOT_READY"
+      ) {
+        return undefined;
+      }
+      throw error;
+    }
+  }
+
+  private async scheduleOf(
+    workflowId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<ScheduleView | undefined> {
+    const schedules = this.schedules();
+    if (!schedules) return undefined;
+    try {
+      return await schedules.get(scheduleRowId(workflowId), ...args);
+    } catch (error: unknown) {
+      if (
+        error instanceof ScheduleError &&
+        error.reason === "SCHEDULE_NOT_FOUND"
+      ) {
+        return undefined;
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Asks `followSchedule` for every stored trigger row; each row gets the state
+   * that rule gives it for the current plugin and trigger state.
+   */
+  private async followSchedules(
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    if (!this.initialized) return;
+    const rows = await this.allRows(...args);
+    for (const row of rows) {
+      try {
+        await this.enqueue(row.id, () => this.followSchedule(row.id, ...args));
+      } catch {
+        // One failing trigger never stops the others from being reconciled.
+      }
+    }
+  }
+
+  /**
+   * The one owner of the schedule row `workflow-<workflowId>`: created, edited
+   * or resumed while the plugin is on and the trigger is on by time; while the
+   * plugin is off an active row of such a trigger is left as it is (create,
+   * edit and resume wait for the plugin); an off or paused trigger pauses an
+   * active row; a missing workflow or a trigger not by time deletes the row.
+   * Runs inside the queue of its workflow.
+   */
+  private async followSchedule(
+    workflowId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const schedules = this.schedules();
+    if (!schedules) return;
+    const rowId = scheduleRowId(workflowId);
+    let current: ScheduleView | undefined;
+    try {
+      current = await schedules.get(rowId, ...args);
+    } catch (error: unknown) {
+      if (
+        !(error instanceof ScheduleError && error.reason === "SCHEDULE_NOT_FOUND")
+      ) {
+        throw error;
+      }
+    }
+    const row = await this.row(workflowId, ...args);
+    const workflow = await this.workflows()
+      .get(workflowId, ...args)
+      .catch((error: unknown) => {
+        if (error instanceof HarnessError && error.code === 404) return undefined;
+        throw error;
+      });
+    let trigger: WorkflowTrigger | undefined;
+    if (workflow) {
+      let document = workflow.document;
+      if (workflow.publishedRevision !== undefined) {
+        document =
+          (await this.publishedDocument(
+            workflowId,
+            workflow.publishedRevision,
+            ...args
+          )) ?? workflow.document;
+      }
+      trigger = triggerOf(document);
+    }
+    const byTime = trigger?.kind === "schedule" ? trigger : undefined;
+    if (!workflow || !byTime) {
+      if (current) await schedules.delete(rowId, ...args);
+      return;
+    }
+    if (!row?.on || row.paused) {
+      if (current?.status === "active") {
+        await schedules.pause(rowId, ...args);
+      }
+      return;
+    }
+    if (!this.initialized || this.surface === 0) return;
+    const text = workflow.name.trim().slice(0, 120).trim();
+    const request = {
+      id: rowId,
+      title: text,
+      prompt: text,
+      timing: byTime.timing,
+      target: { kind: "workflow" as const, workflowId },
+    };
+    if (!current) {
+      await schedules.create(request, ...args);
+      return;
+    }
+    if (current.status === "ended") {
+      await schedules.delete(rowId, ...args);
+      await schedules.create(request, ...args);
+      return;
+    }
+    const patch: EditScheduleRequest = {};
+    if (timingDiffers(byTime.timing, current.timing, this.now())) {
+      patch.timing = byTime.timing;
+    }
+    if (current.title !== text) patch.title = text;
+    if (current.prompt !== text) patch.prompt = text;
+    if (Object.keys(patch).length > 0) {
+      await schedules.edit(rowId, patch, ...args);
+    }
+    if (current.status === "paused") {
+      await schedules.resume(rowId, ...args);
+    }
   }
 }

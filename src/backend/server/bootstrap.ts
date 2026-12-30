@@ -2703,6 +2703,13 @@ export async function bootstrapHarnessServer(
     {
       workflows,
       projects: Service.get<ProjectService>("harness-projects"),
+      schedules: () => ScheduleService.current(),
+    },
+    context
+  );
+  const stopWorkflowSchedule = ScheduleService.current().useWorkflows(
+    {
+      due: (input) => workflowTriggers.due(input, context),
     },
     context
   );
@@ -3190,6 +3197,7 @@ export async function bootstrapHarnessServer(
       unregisterProjectSource();
       unregisterBudgetSource();
       unregisterWorkflowsSource();
+      stopWorkflowSchedule();
       stopWorkflowTriggers();
       stopTeamInUse();
       stopTeamSkills();
