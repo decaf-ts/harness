@@ -1071,6 +1071,29 @@ describe("TaskFlowService pause (door 2) over RAM", () => {
     expect(next).toHaveBeenCalledTimes(2);
   });
 
+  it("a pause that cannot be read logs a warning and lets the start go on", async () => {
+    await profiles.pause(worker.id, "rest");
+    (profiles as any).pausedOf = async () => {
+      throw new Error("pause store down");
+    };
+    const logCtx = vi.spyOn(flow as any, "logCtx");
+    try {
+      const task = await createTask({
+        title: "Ready",
+        status: "todo",
+        agentProfileId: worker.id,
+      });
+      await flow.start(task.id, { by: "person" });
+      await drain(flow);
+    } finally {
+      delete (profiles as any).pausedOf;
+    }
+    expect(
+      logCtx.mock.calls.some((call) => call[1] === "heldByPause")
+    ).toBe(true);
+    expect(runs.starts()).toHaveLength(1);
+  });
+
   it("a question routed to a paused agent stays with it and is not redirected", async () => {
     await profiles.pause(worker.id, "rest");
     const sessionId = await leadSession();

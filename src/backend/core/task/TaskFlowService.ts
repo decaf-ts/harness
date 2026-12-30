@@ -5337,7 +5337,14 @@ export class TaskFlowService extends Service {
         typeof pausedOf === "function"
           ? await pausedOf.call(this.deps.profiles, agentId, ...args)
           : (await this.deps.profiles.getStored(agentId, ...args))?.paused;
-    } catch {
+    } catch (error: unknown) {
+      const { log } = (await this.logCtx(args, "heldByPause", true)).for(
+        this.heldByPause
+      );
+      log.warn("Could not read the pause of an agent; the work goes on", {
+        agentId,
+        error: error instanceof Error ? error.message : String(error),
+      });
       return undefined;
     }
     if (!pause) return undefined;
