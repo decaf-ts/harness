@@ -52,6 +52,13 @@ import type {
   TaskRouteView,
   TaskStatus,
   TaskView,
+  CheckRunLog,
+  CheckRunView,
+  CheckRunsPage,
+  ChecksRunAnswer,
+  ChecksStopAnswer,
+  ChecksSuggestion,
+  WorkspaceChecksSaveRequest,
   UpdateAgentHierarchyNodeRequest,
   UpdateAgentHierarchyRequest,
   UpdateCredentialBindingRequest,
@@ -426,6 +433,158 @@ export class HarnessUiApi {
       this.url(`/tasks/${encodeURIComponent(id)}/checks/approve`),
       { hash },
       this.approvalOptions(approval)
+    );
+  }
+
+  /**
+   * @description Read the checks of a workspace and the state of its checks file.
+   * @param {string} id - the workspace id.
+   * @return {Observable<ChecksView>} what runs in its folder and its file state.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  workspaceChecks(id: string): Observable<ChecksView> {
+    return this.http.get<ChecksView>(this.url(`/workspaces/${encodeURIComponent(id)}/checks`));
+  }
+
+  /**
+   * @description Save the stored checks of a workspace.
+   * @param {string} id - the workspace id.
+   * @param {WorkspaceChecksSaveRequest} body - the checks, setup and the row time it was read at.
+   * @param {HarnessApprovalHeaders} [approval] - human approval headers.
+   * @return {Observable<ChecksView>} the new view of the workspace.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  saveWorkspaceChecks(
+    id: string,
+    body: WorkspaceChecksSaveRequest,
+    approval?: HarnessApprovalHeaders
+  ): Observable<ChecksView> {
+    return this.http.put<ChecksView>(
+      this.url(`/workspaces/${encodeURIComponent(id)}/checks`),
+      body,
+      this.approvalOptions(approval)
+    );
+  }
+
+  /**
+   * @description Approve the checks file of a workspace by its SHA-256.
+   * @param {string} id - the workspace id.
+   * @param {string} hash - SHA-256 of the file the screen showed.
+   * @param {HarnessApprovalHeaders} [approval] - human approval headers.
+   * @return {Observable<ChecksView>} the new view of the workspace.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  approveWorkspaceChecks(id: string, hash: string, approval?: HarnessApprovalHeaders): Observable<ChecksView> {
+    return this.http.post<ChecksView>(
+      this.url(`/workspaces/${encodeURIComponent(id)}/checks/approve-file`),
+      { hash },
+      this.approvalOptions(approval)
+    );
+  }
+
+  /**
+   * @description Suggest the checks of the folder of a workspace without storing anything.
+   * @param {string} id - the workspace id.
+   * @return {Observable<ChecksSuggestion>} the setup, its minutes and the suggested checks.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  suggestWorkspaceChecks(id: string): Observable<ChecksSuggestion> {
+    return this.http.get<ChecksSuggestion>(this.url(`/workspaces/${encodeURIComponent(id)}/checks/suggest`));
+  }
+
+  /**
+   * @description Write `.harness/checks.json` from the stored checks and approve it.
+   * @param {string} id - the workspace id.
+   * @param {HarnessApprovalHeaders} [approval] - human approval headers.
+   * @return {Observable<ChecksView>} the new view of the workspace.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  writeWorkspaceChecks(id: string, approval?: HarnessApprovalHeaders): Observable<ChecksView> {
+    return this.http.post<ChecksView>(
+      this.url(`/workspaces/${encodeURIComponent(id)}/checks/file`),
+      {},
+      this.approvalOptions(approval)
+    );
+  }
+
+  /**
+   * @description Run the checks of a workspace for a person, all or the named ones.
+   * @param {string} id - the workspace id.
+   * @param {readonly string[]} [names] - the checks to run; absent runs all of them.
+   * @param {HarnessApprovalHeaders} [approval] - human approval headers.
+   * @return {Observable<ChecksRunAnswer>} the names that will run.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  runWorkspaceChecks(
+    id: string,
+    names?: readonly string[],
+    approval?: HarnessApprovalHeaders
+  ): Observable<ChecksRunAnswer> {
+    return this.http.post<ChecksRunAnswer>(
+      this.url(`/workspaces/${encodeURIComponent(id)}/checks/run`),
+      names ? { names: [...names] } : {},
+      this.approvalOptions(approval)
+    );
+  }
+
+  /**
+   * @description Stop the checks a person is running in a workspace.
+   * @param {string} id - the workspace id.
+   * @return {Observable<ChecksStopAnswer>} how many were stopped.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  stopWorkspaceChecks(id: string): Observable<ChecksStopAnswer> {
+    return this.http.post<ChecksStopAnswer>(this.url(`/workspaces/${encodeURIComponent(id)}/checks/stop`), {});
+  }
+
+  /**
+   * @description Read the newest run of each check of a workspace, without its log.
+   * @param {string} id - the workspace id.
+   * @return {Observable<CheckRunView[]>} the runs in the order of the checks.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  lastWorkspaceChecks(id: string): Observable<CheckRunView[]> {
+    return this.http.get<CheckRunView[]>(this.url(`/workspaces/${encodeURIComponent(id)}/checks/last`));
+  }
+
+  /**
+   * @description Read one page of the runs of a workspace, newest first, without the log.
+   * @param {string} id - the workspace id.
+   * @param {{ page?: number; limit?: number; taskId?: string }} [query] - the page, rows of a page and optional task filter.
+   * @return {Observable<CheckRunsPage>} the rows of the page and the total.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  workspaceCheckRuns(
+    id: string,
+    query: { page?: number; limit?: number; taskId?: string } = {}
+  ): Observable<CheckRunsPage> {
+    let params = new HttpParams();
+    params = withParam(params, 'page', query.page === undefined ? undefined : String(query.page));
+    params = withParam(params, 'limit', query.limit === undefined ? undefined : String(query.limit));
+    params = withParam(params, 'taskId', query.taskId);
+    return this.http.get<CheckRunsPage>(this.url(`/workspaces/${encodeURIComponent(id)}/checks/runs`), { params });
+  }
+
+  /**
+   * @description Read what one run of a workspace printed, as it was kept.
+   * @param {string} id - the workspace id.
+   * @param {string} runId - the run id.
+   * @return {Observable<CheckRunLog>} the log and whether its beginning was cut.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  workspaceCheckLog(id: string, runId: string): Observable<CheckRunLog> {
+    return this.http.get<CheckRunLog>(
+      this.url(`/workspaces/${encodeURIComponent(id)}/checks/runs/${encodeURIComponent(runId)}/log`)
     );
   }
 
