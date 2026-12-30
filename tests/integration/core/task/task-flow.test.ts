@@ -432,6 +432,22 @@ describe("TaskFlowService over a RAM adapter (integration)", () => {
     expect(runs.continues()).toHaveLength(2);
   });
 
+  it("a try after a failure stores its calls with the number of the try", async () => {
+    const task = await taskWithAgent({ title: "Count tries" });
+    await flow.start(task.id, { by: "person" });
+    expect(runs.starts()).toHaveLength(1);
+    expect(runs.starts()[0].request.attempt).toBe(1);
+    runs.finish("run-1", { status: "error", error: "boom" });
+    await drain();
+    expect(runs.continues()).toHaveLength(1);
+    expect(runs.continues()[0].input.attempt).toBe(2);
+    runs.finish("run-1", { status: "error", error: "boom" });
+    await drain();
+    expect(runs.continues()).toHaveLength(2);
+    expect(runs.continues()[1].input.attempt).toBe(3);
+    expect((await unit.tasks.get(task.id)).attempts).toBe(2);
+  });
+
   it("starts what waited when the last need is done, by priority and age, three at a time", async () => {
     const done = await unit.tasks.create({ title: "Done need", status: "done" });
     const older = await asChild(

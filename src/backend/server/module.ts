@@ -452,6 +452,8 @@ export function createHarnessServerModule(
             tasks: () => tryService<TaskService>("harness-tasks"),
             profiles: () =>
               tryService<AgentProfileService>("harness-agent-profiles"),
+            sessions: () =>
+              tryService<SessionLogService>("harness-sessions"),
           }),
         inject: [],
       },

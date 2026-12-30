@@ -37,12 +37,59 @@ interface NamesAnswer {
   agents: Record<string, string>;
 }
 
+interface SpendAnswer {
+  amount: number;
+  currency: string;
+}
+
+interface SessionLine {
+  sessionId: string;
+  title?: string;
+  deleted: boolean;
+  workspaceId?: string;
+  projectId?: string;
+  calls: number;
+  inputTokens: number;
+  outputTokens: number;
+  spend: SpendAnswer[];
+  priceUnknown: boolean;
+  lastAt: number;
+}
+
+interface SessionsPage {
+  rows: SessionLine[];
+  total: number;
+}
+
+interface AgentLine {
+  agentId?: string;
+  name?: string;
+  calls: number;
+  inputTokens: number;
+  outputTokens: number;
+  spend: SpendAnswer[];
+  priceUnknown: boolean;
+  finishedTasks: number;
+  costPerFinished?: SpendAnswer;
+  retries: number;
+  retrySpend: SpendAnswer[];
+}
+
 const DAY = new Date(2026, 5, 10, 0, 0, 0);
 const RANGE = `from=${localDay(DAY.getTime())}&to=${localDay(DAY.getTime())}`;
+const DAY2 = new Date(2026, 5, 12, 0, 0, 0);
+const RANGE2 = `from=${localDay(DAY2.getTime())}&to=${localDay(DAY2.getTime())}`;
+const DAY3 = new Date(2026, 5, 13, 0, 0, 0);
+const RANGE3 = `from=${localDay(DAY3.getTime())}&to=${localDay(DAY3.getTime())}`;
 
 describe("harness server integration: the names of the cost reports", () => {
   let server: HarnessServer;
   let baseUrl = "";
+  let projectId = "";
+  let profileId = "";
+  let reviewerId = "";
+  let aliveId = "";
+  let goneId = "";
   const headers = { "content-type": "application/json", authorization: `Bearer ${TOKEN}` };
 
   async function boot(): Promise<void> {
@@ -133,6 +180,106 @@ describe("harness server integration: the names of the cost reports", () => {
         createdAt: otherDay,
       })
     );
+    projectId = project.id;
+    profileId = profile.id;
+    const reviewer = await profiles.create({
+      name: "Reviewer",
+      description: "Reviewer description",
+      persona: "REVIEWER_PERSONA",
+      provider: "mock",
+      model: "mock-model",
+      tools: [],
+    });
+    reviewerId = reviewer.id;
+    const doneOne = await tasks.create({ title: "Ship report", status: "done", projectId: project.id });
+    const doneTwo = await tasks.create({ title: "Check numbers", status: "done", projectId: project.id });
+    const open = await tasks.create({ title: "Open task", status: "in_progress", projectId: project.id });
+    const sessions = Service.get<SessionLogService>("harness-sessions");
+    const alive = await sessions.createSession({
+      title: "Order the report",
+      workspaceId: "ws-1",
+      model: "mock-model",
+    });
+    const gone = await sessions.createSession({ title: "Gone talk", model: "mock-model" });
+    aliveId = alive.sessionId;
+    goneId = gone.sessionId;
+    await sessions.deleteSession(gone.sessionId);
+    const at2 = new Date(2026, 5, 12, 12, 0, 0).getTime();
+    const day2 = (id: string, fields: Record<string, unknown>) =>
+      repo.create(
+        new CostRow({
+          id,
+          provider: "mock",
+          model: "mock-model",
+          inputTokens: 100,
+          outputTokens: 10,
+          cacheReadTokens: 0,
+          cacheWriteTokens: 0,
+          inputCost: 0,
+          outputCost: 0,
+          cacheReadCost: 0,
+          cacheWriteCost: 0,
+          reasoningCost: 0,
+          totalCost: 0.5,
+          currency: "USD",
+          priceKnown: true,
+          createdAt: at2,
+          ...fields,
+        })
+      );
+    await day2("a1", { taskId: doneOne.id, agentId: profile.id, totalCost: 2 });
+    await day2("a2", { taskId: doneOne.id, agentId: profile.id, attempt: 2, totalCost: 1.5 });
+    await day2("a3", { taskId: doneOne.id, agentId: profile.id, attempt: 2, totalCost: 0.5 });
+    await day2("a4", { taskId: doneTwo.id, agentId: profile.id, attempt: 1, totalCost: 1 });
+    await day2("a5", { taskId: doneTwo.id, agentId: profile.id, attempt: 3, totalCost: 1 });
+    await day2("a6", { taskId: open.id, agentId: profile.id, totalCost: 4 });
+    await day2("sa1", {
+      sessionId: alive.sessionId,
+      projectId: project.id,
+      agentId: profile.id,
+      totalCost: 3,
+    });
+    await day2("sa2", {
+      sessionId: alive.sessionId,
+      projectId: project.id,
+      agentId: profile.id,
+      totalCost: 0.25,
+      createdAt: at2 + 2000,
+    });
+    await day2("sd1", { sessionId: gone.sessionId, agentId: profile.id, totalCost: 5 });
+    await day2("b1", { taskId: doneOne.id, agentId: reviewer.id, totalCost: 1 });
+    await day2("b2", { taskId: doneTwo.id, agentId: reviewer.id, totalCost: 2, currency: "EUR" });
+    await day2("r-other", {
+      sessionId: "s-other",
+      projectId: "project-other",
+      agentId: reviewer.id,
+      totalCost: 1,
+    });
+    await day2("n1", { projectId: project.id, totalCost: 0.5 });
+    const at3 = new Date(2026, 5, 13, 12, 0, 0).getTime();
+    for (let index = 0; index < 300; index++) {
+      await repo.create(
+        new CostRow({
+          id: `bulk-${index}`,
+          sessionId: `bulk-session-${index}`,
+          provider: "mock",
+          model: "mock-model",
+          inputTokens: 10,
+          outputTokens: 1,
+          cacheReadTokens: 0,
+          cacheWriteTokens: 0,
+          inputCost: 0,
+          outputCost: 0,
+          cacheReadCost: 0,
+          cacheWriteCost: 0,
+          reasoningCost: 0,
+          totalCost: index + 1,
+          currency: "USD",
+          priceKnown: true,
+          createdAt: at3 + index,
+        })
+      );
+    }
   });
 
   afterAll(async () => {
@@ -162,5 +309,122 @@ describe("harness server integration: the names of the cost reports", () => {
       expect([query, (await call("GET", `/ai/cost/names?${query}`)).status]).toEqual([query, 400]);
     }
     expect((await call("GET", `/ai/cost/names?${RANGE}`, "")).status).toBe(401);
+  });
+
+  it("300 conversations come by page, the most expensive first, none repeated", async () => {
+    const all: SessionLine[] = [];
+    for (let page = 1; page <= 6; page++) {
+      const answer = await read<SessionsPage>(`/ai/cost/sessions?${RANGE3}&page=${page}`);
+      expect(answer.total).toBe(300);
+      expect(answer.rows).toHaveLength(50);
+      all.push(...answer.rows);
+    }
+    expect(new Set(all.map((line) => line.sessionId)).size).toBe(300);
+    expect(all.map((line) => line.sessionId)).toEqual(
+      Array.from({ length: 300 }, (_, index) => `bulk-session-${299 - index}`)
+    );
+    expect(all[0].spend).toEqual([{ amount: 300, currency: "USD" }]);
+    expect(all.every((line) => line.deleted)).toBe(true);
+    expect(await read<SessionsPage>(`/ai/cost/sessions?${RANGE3}&page=7`)).toEqual({
+      rows: [],
+      total: 300,
+    });
+    const hundred = await read<SessionsPage>(`/ai/cost/sessions?${RANGE3}&limit=100&page=3`);
+    expect(hundred.rows).toHaveLength(100);
+    expect(hundred.total).toBe(300);
+    for (const query of [
+      `from=2026-06-13&to=2026-06-12`,
+      `from=2026-06-13&to=2026-06-13&limit=101`,
+      `from=2026-06-13&to=2026-06-13&page=0`,
+    ]) {
+      expect([query, (await call("GET", `/ai/cost/sessions?${query}`)).status]).toEqual([query, 400]);
+    }
+  });
+
+  it("a deleted conversation keeps its line", async () => {
+    const page = await read<SessionsPage>(`/ai/cost/sessions?${RANGE2}`);
+    expect(page.total).toBe(3);
+    expect(page.rows.map((line) => line.sessionId)).toEqual([goneId, aliveId, "s-other"]);
+    const gone = page.rows[0];
+    expect(gone.deleted).toBe(true);
+    expect(gone.title).toBeUndefined();
+    expect(gone.workspaceId).toBeUndefined();
+    expect(gone.calls).toBe(1);
+    expect(gone.spend).toEqual([{ amount: 5, currency: "USD" }]);
+    const alive = page.rows[1];
+    expect(alive).toEqual({
+      sessionId: aliveId,
+      title: "Order the report",
+      deleted: false,
+      workspaceId: "ws-1",
+      projectId,
+      calls: 2,
+      inputTokens: 200,
+      outputTokens: 20,
+      spend: [{ amount: 3.25, currency: "USD" }],
+      priceUnknown: false,
+      lastAt: new Date(2026, 5, 12, 12, 0, 0).getTime() + 2000,
+    });
+    expect(page.rows[2]).toMatchObject({ sessionId: "s-other", deleted: true, projectId: "project-other" });
+    const filtered = await read<SessionsPage>(`/ai/cost/sessions?${RANGE2}&projectId=${projectId}`);
+    expect(filtered.total).toBe(1);
+    expect(filtered.rows.map((line) => line.sessionId)).toEqual([aliveId]);
+  });
+
+  it("the calls of one conversation by page", async () => {
+    const first = await read<{ rows: Array<{ id: string; sessionId?: string }>; total: number }>(
+      `/ai/cost/page?${RANGE2}&sessionId=${aliveId}&limit=1&page=1`
+    );
+    const second = await read<{ rows: Array<{ id: string; sessionId?: string }>; total: number }>(
+      `/ai/cost/page?${RANGE2}&sessionId=${aliveId}&limit=1&page=2`
+    );
+    expect(first.total).toBe(2);
+    expect(second.total).toBe(2);
+    expect([first.rows[0].id, second.rows[0].id].sort()).toEqual(["sa1", "sa2"]);
+    expect([first.rows[0].sessionId, second.rows[0].sessionId]).toEqual([aliveId, aliveId]);
+    const none = await read<{ rows: unknown[]; total: number }>(
+      `/ai/cost/page?${RANGE2}&sessionId=no-such-session`
+    );
+    expect(none).toEqual({ rows: [], total: 0 });
+  });
+
+  it("an agent has finished tasks, the cost of each and what trying again cost", async () => {
+    const answer = await read<{ agents: AgentLine[] }>(`/ai/cost/agents?${RANGE2}`);
+    expect(answer.agents.map((line) => line.agentId)).toEqual([profileId, reviewerId, undefined]);
+    expect(answer.agents[0]).toEqual({
+      agentId: profileId,
+      name: "Architect",
+      calls: 9,
+      inputTokens: 900,
+      outputTokens: 90,
+      spend: [{ amount: 18.25, currency: "USD" }],
+      priceUnknown: false,
+      finishedTasks: 2,
+      costPerFinished: { amount: 5, currency: "USD" },
+      retries: 2,
+      retrySpend: [{ amount: 3, currency: "USD" }],
+    });
+    expect(answer.agents[2]).toEqual({
+      calls: 1,
+      inputTokens: 100,
+      outputTokens: 10,
+      spend: [{ amount: 0.5, currency: "USD" }],
+      priceUnknown: false,
+      finishedTasks: 0,
+      retries: 0,
+      retrySpend: [],
+    });
+    expect((await call("GET", `/ai/cost/agents?from=2026-06-13&to=2026-06-12`)).status).toBe(400);
+  });
+
+  it("two currencies give no cost of each", async () => {
+    const answer = await read<{ agents: AgentLine[] }>(`/ai/cost/agents?${RANGE2}`);
+    const reviewer = answer.agents.find((line) => line.agentId === reviewerId)!;
+    expect(reviewer.spend).toEqual([
+      { amount: 2, currency: "EUR" },
+      { amount: 2, currency: "USD" },
+    ]);
+    expect(reviewer.finishedTasks).toBe(2);
+    expect(reviewer.costPerFinished).toBeUndefined();
   });
 });

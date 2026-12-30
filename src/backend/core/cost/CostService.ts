@@ -304,6 +304,7 @@ export class CostService extends Service {
       sessionId: input.sessionId,
       stepId: input.stepId,
       blockId: input.blockId,
+      ...(typeof input.attempt === "number" && input.attempt > 1 ? { attempt: input.attempt } : {}),
       provider: input.provider,
       model: input.model,
       inputTokens: input.usage.inputTokens ?? 0,
@@ -454,6 +455,7 @@ export class CostService extends Service {
    * @param {unknown} to - last day, included, `YYYY-MM-DD`.
    * @param {unknown} [page] - page number from 1; 1 when absent.
    * @param {unknown} [limit] - calls per page from 1 to 600; 50 when absent.
+   * @param {string} [sessionId] - when set, only the calls of this session.
    * @param {...MaybeContextualArg} [args] - trailing contextual arguments for `logCtx`.
    * @return {Promise<{ rows: CostRow[], total: number }>} this page's calls and how many the range has.
    * A page after the last one has no rows and the same total.
@@ -464,6 +466,7 @@ export class CostService extends Service {
     to: unknown,
     page?: unknown,
     limit?: unknown,
+    sessionId?: string,
     ...args: MaybeContextualArg<any>
   ): Promise<{ rows: CostRow[]; total: number }> {
     const range = dayRange(from, to);
@@ -481,9 +484,13 @@ export class CostService extends Service {
     const { log, ctxArgs } = await this.logCtx(args, "page", true);
     await this.flush();
     const createdAt = () => Condition.attr<CostRow>("createdAt");
+    const inRange = createdAt().gte(range.start).and(createdAt().lt(range.end));
+    const where = sessionId
+      ? inRange.and(Condition.attr<CostRow>("sessionId").eq(sessionId))
+      : inRange;
     const pager = await repository
       .select()
-      .where(createdAt().gte(range.start).and(createdAt().lt(range.end)))
+      .where(where)
       .orderBy("createdAt", OrderDirection.DSC)
       // Two calls of the same moment keep one order, or a page could repeat a row.
       .thenBy("id", OrderDirection.ASC)
@@ -629,6 +636,8 @@ export class CostService extends Service {
           typeof payload.taskId === "string" ? payload.taskId : undefined,
         blockId:
           typeof payload.blockId === "string" ? payload.blockId : undefined,
+        attempt:
+          typeof payload.attempt === "number" ? payload.attempt : undefined,
       };
       this.record(input);
     } catch (error) {

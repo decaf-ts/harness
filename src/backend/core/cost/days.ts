@@ -130,6 +130,11 @@ export interface CostGroup
   readonly calls: number;
   readonly cacheReadTokens: number;
   readonly cacheWriteTokens: number;
+  /**
+   * Money the cache saved on the calls of the group, in the currency of the group.
+   * Only calls whose price snapshot has both the input and the cache-read rate count, never under 0.
+   */
+  readonly cacheSaved: number;
   /** Moment of the last call of the group: the day the screens put it in. */
   readonly createdAt: number;
 }
@@ -147,9 +152,21 @@ interface CostGroupAccumulator {
   outputTokens: number;
   cacheReadTokens: number;
   cacheWriteTokens: number;
+  cacheSaved: number;
   totalCost: number;
   calls: number;
   createdAt: number;
+}
+
+/** Money the cache saved on one call, from its price snapshot; 0 when a rate is missing. */
+function cacheSavedOf(row: CostRow): number {
+  const snapshot = row.priceSnapshot;
+  if (!snapshot) return 0;
+  const input = snapshot["inputPerMillion"];
+  const cacheRead = snapshot["cacheReadPerMillion"];
+  if (typeof input !== "number" || typeof cacheRead !== "number") return 0;
+  if (!Number.isFinite(input) || !Number.isFinite(cacheRead)) return 0;
+  return Math.max(0, ((row.cacheReadTokens ?? 0) * (input - cacheRead)) / 1_000_000);
 }
 
 /**
@@ -183,6 +200,7 @@ export function foldGroups(rows: CostRow[]): CostGroup[] {
       current.outputTokens += row.outputTokens;
       current.cacheReadTokens += row.cacheReadTokens ?? 0;
       current.cacheWriteTokens += row.cacheWriteTokens ?? 0;
+      current.cacheSaved += cacheSavedOf(row);
       current.totalCost += row.totalCost;
       current.createdAt = Math.max(current.createdAt, row.createdAt);
     } else {
@@ -198,6 +216,7 @@ export function foldGroups(rows: CostRow[]): CostGroup[] {
         outputTokens: row.outputTokens,
         cacheReadTokens: row.cacheReadTokens ?? 0,
         cacheWriteTokens: row.cacheWriteTokens ?? 0,
+        cacheSaved: cacheSavedOf(row),
         totalCost: row.totalCost,
         calls: 1,
         createdAt: row.createdAt,

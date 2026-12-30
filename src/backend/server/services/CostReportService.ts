@@ -2,9 +2,11 @@ import "reflect-metadata";
 import type { MaybeContextualArg } from "@decaf-ts/core";
 import { Logging } from "@decaf-ts/logging";
 import { HarnessError } from "../../../shared/errors";
+import type { CostRow } from "../../core/cost/CostRow";
 import type { CostService } from "../../core/cost/CostService";
 import { dayRange } from "../../core/cost/days";
 import type { ProjectService } from "../../core/project/ProjectService";
+import type { SessionLogService } from "../../core/session/SessionLogService";
 import type { AgentProfileService } from "../../core/studio/AgentProfileService";
 import type { TaskService } from "../../core/task/TaskService";
 import { TASK_KINDS } from "../../core/task/types";
@@ -30,16 +32,117 @@ export interface CostReportNames {
   agents: Record<string, string>;
 }
 
+/** Amount of money in one currency. */
+export interface CostReportSpend {
+  amount: number;
+  currency: string;
+}
+
+/** One conversation of a range of days, with what it cost. */
+export interface CostReportSessionLine {
+  sessionId: string;
+  title?: string;
+  deleted: boolean;
+  workspaceId?: string;
+  projectId?: string;
+  calls: number;
+  inputTokens: number;
+  outputTokens: number;
+  spend: CostReportSpend[];
+  priceUnknown: boolean;
+  /** Moment of its last call. */
+  lastAt: number;
+}
+
+/** One page of conversations and how many the range has. */
+export interface CostReportSessionsPage {
+  rows: CostReportSessionLine[];
+  total: number;
+}
+
+/** One agent of a range of days, with what it cost and what trying again cost. */
+export interface CostReportAgentLine {
+  agentId?: string;
+  name?: string;
+  calls: number;
+  inputTokens: number;
+  outputTokens: number;
+  spend: CostReportSpend[];
+  priceUnknown: boolean;
+  /** Tasks `done` that have a call of that agent in those days. */
+  finishedTasks: number;
+  /** Spend of the agent in tasks over its finished tasks; only with one currency and one finished task or more. */
+  costPerFinished?: CostReportSpend;
+  /** Different pairs of task and try above 1. */
+  retries: number;
+  /** Spend of the calls with a try above 1. */
+  retrySpend: CostReportSpend[];
+}
+
+/** Answer of the agents report. */
+export interface CostReportAgents {
+  agents: CostReportAgentLine[];
+}
+
+/** Query of the conversations report. */
+export interface CostReportSessionsQuery {
+  from?: unknown;
+  to?: unknown;
+  projectId?: unknown;
+  page?: unknown;
+  limit?: unknown;
+}
+
+/** Query of the agents report. */
+export interface CostReportRangeQuery {
+  from?: unknown;
+  to?: unknown;
+}
+
+/** Most conversations one page holds. */
+const SESSIONS_PAGE_MAX = 100;
+
+/** Conversations one page holds when `limit` is absent. */
+const SESSIONS_PAGE_SIZE = 50;
+
 /** Collaborators of {@link CostReportService}. */
 export interface CostReportDependencies {
-  cost?: () => Pick<CostService, "groups"> | undefined;
+  cost?: () => Pick<CostService, "groups" | "saved"> | undefined;
   projects?: () => Pick<ProjectService, "list"> | undefined;
   tasks?: () => Pick<TaskService, "list"> | undefined;
   profiles?: () => Pick<AgentProfileService, "list"> | undefined;
+  sessions?: () => Pick<SessionLogService, "getSession"> | undefined;
 }
 
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
+
+/** A whole number from a query value, between 1 and `max`. */
+function pageNumber(value: unknown, name: string, max: number, absent: number): number {
+  if (value === undefined || value === null || value === "") return absent;
+  const number = Number(value);
+  if (Number.isInteger(number) && number >= 1 && number <= max) return number;
+  throw new HarnessError(`"${name}" must be a whole number from 1 to ${max}`, "ValidationError", 400);
+}
+
+/** Sums of money by currency, sorted by currency. */
+function spendByCurrency(rows: readonly CostRow[]): CostReportSpend[] {
+  const totals = new Map<string, number>();
+  for (const row of rows) {
+    totals.set(row.currency, (totals.get(row.currency) ?? 0) + row.totalCost);
+  }
+  return [...totals.entries()]
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([currency, amount]) => ({ amount, currency }));
+}
+
+function invalidDays(): HarnessError {
+  return new HarnessError(
+    "`from` and `to` must be real days as YYYY-MM-DD, and `from` cannot be after `to`",
+    "ValidationError",
+    400
+  );
+}
 
 /**
  * @description Reads with the calls, for the screens: the names of the ids the calls hold
@@ -134,7 +237,196 @@ export class CostReportService {
     return { projects, tasks, agents };
   }
 
-  private cost(): Pick<CostService, "groups"> | undefined {
+  /**
+   * @description Conversations of a range of local days with what each one cost, the most expensive first
+   * @summary One line for each conversation with a stored call that has a `sessionId` in those days;
+   * `projectId` keeps the calls of one project. The most expensive first by the first amount,
+   * then the last used, then the id; the page is cut after the sum. Only the conversations
+   * of the page are read for their title and workspace; one with no row is `deleted`.
+   * @param {CostReportSessionsQuery} query - days (`from`, `to`), optional `projectId`, `page` and `limit`.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<CostReportSessionsPage>} the page of conversations and how many the range has.
+   * @throws {HarnessError} (400) when a day is missing or not real, `from` is after `to`, or `page` or `limit` is not a whole number in range.
+   * @category Cost
+   */
+  async sessions(
+    query: CostReportSessionsQuery,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<CostReportSessionsPage> {
+    const from = query?.from;
+    const to = query?.to;
+    if (!dayRange(from, to)) throw invalidDays();
+    const projectId =
+      typeof query?.projectId === "string" && query.projectId.trim() ? query.projectId.trim() : undefined;
+    const page = pageNumber(query?.page, "page", Number.MAX_SAFE_INTEGER, 1);
+    const limit = pageNumber(query?.limit, "limit", SESSIONS_PAGE_MAX, SESSIONS_PAGE_SIZE);
+    const service = this.cost();
+    const rows = service ? await service.saved(from, to, undefined, ...args) : [];
+    const bySession = new Map<
+      string,
+      { rows: CostRow[]; projectId?: string }
+    >();
+    for (const row of rows) {
+      if (!row.sessionId) continue;
+      if (projectId && row.projectId !== projectId) continue;
+      const entry = bySession.get(row.sessionId) ?? { rows: [] };
+      entry.rows.push(row);
+      if (!entry.projectId && row.projectId) entry.projectId = row.projectId;
+      bySession.set(row.sessionId, entry);
+    }
+    const sorted = [...bySession.entries()]
+      .map(([sessionId, entry]) => {
+        const spend = spendByCurrency(entry.rows);
+        return {
+          sessionId,
+          entry,
+          spend,
+          lastAt: entry.rows.reduce((latest, row) => Math.max(latest, row.createdAt), 0),
+        };
+      })
+      .sort((left, right) => {
+        const amount = (right.spend[0]?.amount ?? 0) - (left.spend[0]?.amount ?? 0);
+        if (amount !== 0) return amount;
+        if (right.lastAt !== left.lastAt) return right.lastAt - left.lastAt;
+        return left.sessionId.localeCompare(right.sessionId);
+      });
+    const total = sorted.length;
+    const pageEntries = sorted.slice((page - 1) * limit, page * limit);
+    const lines: CostReportSessionLine[] = [];
+    for (const { sessionId, entry, spend, lastAt } of pageEntries) {
+      let session:
+        | { title?: string; workspaceId?: string; projectId?: string }
+        | undefined;
+      try {
+        const sessions = this.deps.sessions?.();
+        session = sessions ? await sessions.getSession(sessionId, ...args) : undefined;
+      } catch {
+        // A conversation deleted for good still has its calls: the line stays, marked deleted.
+      }
+      const title = typeof session?.title === "string" && session.title.trim() ? session.title : undefined;
+      const workspaceId =
+        typeof session?.workspaceId === "string" && session.workspaceId
+          ? session.workspaceId
+          : undefined;
+      const lineProject = entry.projectId ?? session?.projectId;
+      lines.push({
+        sessionId,
+        ...(title ? { title } : {}),
+        deleted: !session,
+        ...(workspaceId ? { workspaceId } : {}),
+        ...(lineProject ? { projectId: lineProject } : {}),
+        calls: entry.rows.length,
+        inputTokens: entry.rows.reduce((sum, row) => sum + (row.inputTokens ?? 0), 0),
+        outputTokens: entry.rows.reduce((sum, row) => sum + (row.outputTokens ?? 0), 0),
+        spend,
+        priceUnknown: entry.rows.some((row) => row.priceKnown === false),
+        lastAt,
+      });
+    }
+    return { rows: lines, total };
+  }
+
+  /**
+   * @description Agents of a range of local days with what each one cost, its finished tasks and what trying again cost
+   * @summary One line for each `agentId`; calls with no agent are one line with no `agentId`.
+   * `finishedTasks` counts the tasks `done` that have a call of that agent in those days;
+   * `costPerFinished` is the spend of the agent in tasks, the ones that did not end included,
+   * over its finished tasks, only with one currency and one finished task or more;
+   * `retries` counts different pairs of task and try above 1 and `retrySpend` is what those calls cost.
+   * @param {CostReportRangeQuery} query - days (`from`, `to`).
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<CostReportAgentLine[]>} one line for each agent, the most expensive first.
+   * @throws {HarnessError} (400) when a day is missing or not real, or `from` is after `to`.
+   * @category Cost
+   */
+  async agents(
+    query: CostReportRangeQuery,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<CostReportAgentLine[]> {
+    const from = query?.from;
+    const to = query?.to;
+    if (!dayRange(from, to)) throw invalidDays();
+    const service = this.cost();
+    const rows = service ? await service.saved(from, to, undefined, ...args) : [];
+    const byAgent = new Map<string, CostRow[]>();
+    for (const row of rows) {
+      const key = row.agentId ?? "";
+      const list = byAgent.get(key);
+      if (list) list.push(row);
+      else byAgent.set(key, [row]);
+    }
+    if (!byAgent.size) return [];
+    const taskIds = new Set<string>();
+    for (const row of rows) if (row.taskId) taskIds.add(row.taskId);
+    const doneTasks = new Set<string>();
+    if (taskIds.size) {
+      try {
+        const tasks = this.deps.tasks?.();
+        const views = tasks ? await tasks.list({ kinds: TASK_KINDS }, ...args) : [];
+        for (const view of views) {
+          if (view.status === "done" && taskIds.has(view.id)) doneTasks.add(view.id);
+        }
+      } catch (error: unknown) {
+        log.warn("Could not read the task states of the cost report", {
+          error: messageOf(error),
+        });
+      }
+    }
+    const names = new Map<string, string>();
+    if ([...byAgent.keys()].some((key) => key)) {
+      try {
+        const profiles = this.deps.profiles?.();
+        const views = profiles ? await profiles.list(...args) : [];
+        for (const view of views) names.set(view.id, view.name);
+      } catch (error: unknown) {
+        log.warn("Could not read the agent names of the cost report", {
+          error: messageOf(error),
+        });
+      }
+    }
+    const lines: CostReportAgentLine[] = [...byAgent.entries()].map(([agentId, calls]) => {
+      const spend = spendByCurrency(calls);
+      const finishedSet = new Set<string>();
+      const retryPairs = new Set<string>();
+      const retryRows: CostRow[] = [];
+      for (const row of calls) {
+        if (row.taskId && doneTasks.has(row.taskId)) finishedSet.add(row.taskId);
+        if (typeof row.attempt === "number" && row.attempt > 1) {
+          retryRows.push(row);
+          if (row.taskId) retryPairs.add(`${row.taskId}::${row.attempt}`);
+        }
+      }
+      const finishedTasks = finishedSet.size;
+      const taskSpend = calls
+        .filter((row) => row.taskId)
+        .reduce((sum, row) => sum + row.totalCost, 0);
+      const costPerFinished =
+        spend.length === 1 && finishedTasks >= 1
+          ? { amount: taskSpend / finishedTasks, currency: spend[0].currency }
+          : undefined;
+      const name = agentId ? names.get(agentId) : undefined;
+      return {
+        ...(agentId ? { agentId } : {}),
+        ...(name ? { name } : {}),
+        calls: calls.length,
+        inputTokens: calls.reduce((sum, row) => sum + (row.inputTokens ?? 0), 0),
+        outputTokens: calls.reduce((sum, row) => sum + (row.outputTokens ?? 0), 0),
+        spend,
+        priceUnknown: calls.some((row) => row.priceKnown === false),
+        finishedTasks,
+        ...(costPerFinished ? { costPerFinished } : {}),
+        retries: retryPairs.size,
+        retrySpend: spendByCurrency(retryRows),
+      };
+    });
+    return lines.sort((left, right) => {
+      const amount = (right.spend[0]?.amount ?? 0) - (left.spend[0]?.amount ?? 0);
+      if (amount !== 0) return amount;
+      return (left.agentId ?? "\uffff").localeCompare(right.agentId ?? "\uffff");
+    });
+  }
+
+  private cost(): Pick<CostService, "groups" | "saved"> | undefined {
     try {
       return this.deps.cost?.();
     } catch {

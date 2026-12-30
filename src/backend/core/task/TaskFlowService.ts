@@ -5936,6 +5936,7 @@ export class TaskFlowService extends Service {
         started = await this.deps.runs.start(
           {
             taskId,
+            attempt: (fresh.attempts ?? 0) + 1,
             rootAgentId: fresh.agentProfileId!,
             prompt,
             ...(messageId ? { messageId } : {}),
@@ -5959,6 +5960,7 @@ export class TaskFlowService extends Service {
             prompt,
             messageId: messageId ?? `task-${randomUUID()}`,
             source: { kind: "task", taskId },
+            attempt: (fresh.attempts ?? 0) + 1,
           },
           ...args
         );
@@ -6964,6 +6966,7 @@ export class TaskFlowService extends Service {
       view = await this.deps.runs.start(
         {
           taskId: task.id,
+          attempt: (task.attempts ?? 0) + 1,
           rootAgentId: reviewerId,
           prompt,
           label: `Review: ${task.title}`,
@@ -7171,6 +7174,7 @@ export class TaskFlowService extends Service {
                 "Your review has no verdict. Repeat only the last line.",
               messageId: `task-${randomUUID()}`,
               source: { kind: "task", taskId },
+              attempt: (task.attempts ?? 0) + 1,
             },
             ...args
           );
@@ -8869,6 +8873,7 @@ export class TaskFlowService extends Service {
           prompt: text,
           messageId: id,
           source: { kind: "task", taskId: above.id },
+          attempt: (above.attempts ?? 0) + 1,
         },
         ...args
       );
@@ -9252,6 +9257,7 @@ export class TaskFlowService extends Service {
           prompt: text,
           messageId,
           source: { kind: "task", taskId: task.id },
+          attempt: (task.attempts ?? 0) + 1,
         },
         ...args
       );
@@ -9488,6 +9494,7 @@ export class TaskFlowService extends Service {
           prompt,
           messageId,
           source: { kind: "task", taskId: task.id },
+          attempt: (fresh.attempts ?? 0) + 1,
         },
         ...args
       );
@@ -13415,6 +13422,7 @@ export class TaskFlowService extends Service {
             prompt: cut.text,
             messageId: cut.id,
             source: { kind: "task", taskId: task.id },
+            attempt: (task.attempts ?? 0) + 1,
           },
           ...args
         );
