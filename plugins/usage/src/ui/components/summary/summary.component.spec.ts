@@ -551,4 +551,12 @@ describe('DcfHarnessUsageSummaryComponent', () => {
     expect(empty).not.toBeNull();
     expect(flat(empty)).toBe(texts.statement.none);
   });
+
+  it('names the chosen month in the title while the statement loads', () => {
+    const month = monthOf(new Date());
+    const fixture = mount({ kind: 'statement', month, statement: null, loading: true });
+    expect(flat(root(fixture).querySelector('[data-testid="settings-card-title"]'))).toBe(
+      `${texts.statement.title.replace('{month}', monthLabel(month, 'en'))} · ${texts.statement.untilToday}`
+    );
+  });
 });

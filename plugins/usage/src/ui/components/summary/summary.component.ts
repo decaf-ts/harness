@@ -111,6 +111,8 @@ export class DcfHarnessUsageSummaryComponent implements IDecafComponent {
   readonly lines = input<readonly (HarnessCostSessionLine | HarnessCostAgentLine)[]>([]);
   /** The statement of a month drawn when the kind is `statement`: the lines and the total of each currency. */
   readonly statement = input<HarnessCostStatement | null>(null);
+  /** The month chosen for the statement (`YYYY-MM`); the card title names it while its lines are still loading. */
+  readonly month = input<string>("");
   /** Limit of the month of each agent, by its id, drawn under its name in the agents table. */
   readonly agentLimits = input<Readonly<Record<string, HarnessAgentLimit>>>({});
   /** The calls drawn: the first page, and each next one read after Show more. */
@@ -178,7 +180,7 @@ export class DcfHarnessUsageSummaryComponent implements IDecafComponent {
     const kind = this.kind();
     if (kind === "statement") {
       this.language();
-      const month = this.statement()?.month ?? "";
+      const month = this.month() || this.statement()?.month || "";
       const label = month ? monthLabel(month, this.translate.currentLang || undefined) : "";
       const open = month && month === monthOf(new Date()) ? ` · ${this.translate.instant("harness.ai.usage.statement.untilToday")}` : "";
       return this.translate.instant("harness.ai.usage.statement.title", { month: label }) + open;

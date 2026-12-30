@@ -1,7 +1,7 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { Router, RouterOutlet, provideRouter } from '@angular/router';
-import { getNgxToast } from '@decaf-ts/for-angular';
+import { getNgxToast, type DcfButtonComponent } from '@decaf-ts/for-angular';
 import {
   HARNESS_PAGE_UPDATES,
   HarnessUiApi,
@@ -26,6 +26,7 @@ import type {
   HarnessCostStatement,
 } from '../../transport/cost-client';
 import { USAGE_ACCOUNT_TRANSPORT } from '../../transport/account.client';
+import { UsageHeadingHandler } from '../../handlers/heading.handler';
 import type { UsageAccount } from '../../../shared/accounts';
 import { DcfHarnessUsageScreensComponent } from './screens.component';
 
@@ -149,6 +150,8 @@ describe('DcfHarnessUsageScreensComponent', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+    UsageHeadingHandler.screens.set([]);
+    UsageHeadingHandler.buttons.set([]);
     document.body.replaceChildren();
   });
 
@@ -1007,6 +1010,8 @@ describe('DcfHarnessUsageScreensComponent', () => {
     };
     const statementMock = vi.fn(async () => statement);
     const client = clientOf({ statement: statementMock });
+    const button = { disabled: signal(false) } as unknown as DcfButtonComponent;
+    UsageHeadingHandler.buttons.set([button]);
     const { fixture, root, until } = mount({ client });
     await until(() => expect(byTestId(root, 'usage-cost-row-p1-openai-gpt-4o')).not.toBeNull());
     const files: Blob[] = [];
@@ -1020,7 +1025,9 @@ describe('DcfHarnessUsageScreensComponent', () => {
     tab(root, texts.view.statement)!.click();
     await until(() => expect(statementMock).toHaveBeenCalledWith(month));
     await until(() => expect(byTestId(root, 'usage-summary-statement')).not.toBeNull());
+    await until(() => expect(byTestId(root, 'usage-statement-total-USD')).not.toBeNull());
     fixture.detectChanges();
+    expect(button.disabled()).toBe(false);
     const screen = fixture.componentInstance;
 
     screen.exportRows('csv');
@@ -1035,5 +1042,22 @@ describe('DcfHarnessUsageScreensComponent', () => {
       `harness-statement-${month}.csv`,
       `harness-statement-${month}.json`,
     ]);
+  });
+
+  it('turns the heading export off for an empty statement', async () => {
+    const month = monthOf(new Date());
+    const statementMock = vi.fn(async (): Promise<HarnessCostStatement> => ({ month, lines: [], totals: [] }));
+    const client = clientOf({ statement: statementMock });
+    const button = { disabled: signal(false) } as unknown as DcfButtonComponent;
+    UsageHeadingHandler.buttons.set([button]);
+    const { fixture, root, until } = mount({ client });
+    await until(() => expect(byTestId(root, 'usage-cost-row-p1-openai-gpt-4o')).not.toBeNull());
+    tab(root, texts.view.statement)!.click();
+    await until(() => expect(statementMock).toHaveBeenCalledWith(month));
+    await until(() =>
+      expect(byTestId(root, 'usage-summary-statement')?.querySelector('[data-slot="empty"]')).not.toBeNull()
+    );
+    fixture.detectChanges();
+    expect(button.disabled()).toBe(true);
   });
 });

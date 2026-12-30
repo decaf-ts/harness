@@ -10013,6 +10013,11 @@
         "default": "\"\"",
         "required": false
       },
+      "month": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
       "moreError": {
         "type": "string | null",
         "default": "null",

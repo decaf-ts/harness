@@ -145,6 +145,7 @@
             <ngx-decaf-harness-usage-summary
               kind="statement"
               [statement]="statement()"
+              [month]="statementMonth()"
               [loading]="statementLoading()"
               [error]="statementFailed() ? 'harness.ai.usage.error' : null"
               (retryEvent)="retryStatement()"
