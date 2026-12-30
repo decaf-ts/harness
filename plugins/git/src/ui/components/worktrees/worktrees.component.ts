@@ -50,6 +50,7 @@ import {
   harnessErrorMessage,
   isPluginActive,
   type SessionSummary,
+  type TaskView,
   type WorkspaceView,
 } from "@decaf-ts/harness-core/ui/common";
 import {
@@ -81,7 +82,9 @@ interface IWorktreeRow {
   readonly worktree: GitWorktree;
   readonly registered?: WorkspaceView;
   readonly conversation?: SessionSummary;
-  readonly maker: "conversation" | "agent" | "person" | "unknown";
+  readonly maker: "conversation" | "agent" | "person" | "task" | "unknown";
+  /** Whether the task that owns the folder is still open, or its tasks could not be read. */
+  readonly taskOpen: boolean;
   readonly lastUse?: string | number;
   readonly running: boolean;
 }
@@ -280,9 +283,10 @@ export class DcfHarnessGitWorktreesComponent implements IDecafComponent, OnInit 
   }
 
   private async fetch(): Promise<IWorktreesRead> {
-    const [baselineResult, sessionsResult] = await Promise.allSettled([
+    const [baselineResult, sessionsResult, tasksResult] = await Promise.allSettled([
       firstValueFrom(this.api.workspaceBaseline()),
       firstValueFrom(this.api.sessions()),
+      firstValueFrom(this.api.tasks()),
     ]);
     if (baselineResult.status === "rejected" && sessionsResult.status === "rejected") {
       throw baselineResult.reason;
@@ -290,6 +294,7 @@ export class DcfHarnessGitWorktreesComponent implements IDecafComponent, OnInit 
     const workspaces = baselineResult.status === "fulfilled" ? (baselineResult.value?.items ?? []) : [];
     const sessions = sessionsResult.status === "fulfilled" ? (sessionsResult.value ?? []) : [];
     const sessionsKnown = sessionsResult.status === "fulfilled";
+    const tasks = tasksResult.status === "fulfilled" ? (tasksResult.value ?? []) : undefined;
     const seen = new Set<string>();
     const results = await Promise.allSettled(
       workspaces.map(async (workspace) => {
@@ -330,7 +335,7 @@ export class DcfHarnessGitWorktreesComponent implements IDecafComponent, OnInit 
         const key = pathKey(worktree.path);
         if (seen.has(key)) continue;
         seen.add(key);
-        group.rows.push(this.rowOf(owner, worktree, workspaces, sessions, sessionsKnown));
+        group.rows.push(this.rowOf(owner, worktree, workspaces, sessions, sessionsKnown, tasks));
       }
     }
     return {
@@ -344,8 +349,10 @@ export class DcfHarnessGitWorktreesComponent implements IDecafComponent, OnInit 
     worktree: GitWorktree,
     workspaces: readonly WorkspaceView[],
     sessions: readonly SessionSummary[],
-    sessionsKnown: boolean
+    sessionsKnown: boolean,
+    tasks: readonly TaskView[] | undefined
   ): IWorktreeRow {
+    const taskOpen = this.isTaskOpen(worktree.taskId, tasks);
     const registered = workspaces.find((workspace) => pathKey(workspace.path) === pathKey(worktree.path));
     const bound = registered
       ? sessions
@@ -357,13 +364,15 @@ export class DcfHarnessGitWorktreesComponent implements IDecafComponent, OnInit 
     const running = activeSessions.some(
       (entry) => entry.running === true || entry.state === "running" || entry.state === "waiting"
     );
-    const maker: IWorktreeRow["maker"] = !sessionsKnown
-      ? "unknown"
-      : conversation
-        ? "conversation"
-        : registered?.title?.startsWith("wt:")
-          ? "agent"
-          : "person";
+    const maker: IWorktreeRow["maker"] = taskOpen
+      ? "task"
+      : !sessionsKnown
+        ? "unknown"
+        : conversation
+          ? "conversation"
+          : registered?.title?.startsWith("wt:")
+            ? "agent"
+            : "person";
     const lastUse = conversation?.updatedAt ?? registered?.updatedAt ?? undefined;
     return {
       workspaceId: owner.workspaceId,
@@ -371,9 +380,18 @@ export class DcfHarnessGitWorktreesComponent implements IDecafComponent, OnInit 
       registered,
       conversation,
       maker,
+      taskOpen,
       lastUse,
       running,
     };
+  }
+
+  /** Whether the task of a folder is not done nor cancelled; unreadable tasks count as open. */
+  private isTaskOpen(taskId: string | undefined, tasks: readonly TaskView[] | undefined): boolean {
+    if (!taskId) return false;
+    if (!tasks) return true;
+    const task = tasks.find((entry) => entry.id === taskId);
+    return Boolean(task && task.status !== "done" && task.status !== "cancelled");
   }
 
   private loadOpenInApps(): void {
@@ -396,9 +414,9 @@ export class DcfHarnessGitWorktreesComponent implements IDecafComponent, OnInit 
       .catch(() => undefined);
   }
 
-  /** Whether a worktree may be removed: a linked checkout under the worktrees folder. */
+  /** Whether a worktree may be removed: a linked checkout under the worktrees folder, not of an open task. */
   protected removable(row: IWorktreeRow): boolean {
-    return !row.worktree.main && row.worktree.managed !== false;
+    return !row.worktree.main && row.worktree.managed !== false && !row.taskOpen;
   }
 
   /** A worktree with no change, no commit of its own, no conversation and removable; unknown is never unused. */
@@ -431,6 +449,7 @@ export class DcfHarnessGitWorktreesComponent implements IDecafComponent, OnInit 
   protected makerText(row: IWorktreeRow): string {
     if (row.maker === "conversation") return "harness.git.worktrees.madeByConversation";
     if (row.maker === "agent") return "harness.git.worktrees.madeByAgent";
+    if (row.maker === "task") return "harness.git.worktrees.madeByTask";
     if (row.maker === "unknown") return "harness.git.worktrees.makerUnknown";
     return "harness.git.worktrees.madeByPerson";
   }

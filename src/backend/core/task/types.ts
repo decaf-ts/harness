@@ -7,6 +7,7 @@
  */
 import type { TaskActivity } from "../../../shared/tasks/activity";
 import type { CostLine, CostProjection } from "../../../shared/tasks/cost";
+import type { TaskPullRequest } from "./delivery";
 
 export type { CostLine, CostProjection };
 
@@ -376,6 +377,8 @@ export interface TaskView {
   /** What was kept of its folder and branch after the merge. */
   folderKept?: "folder" | "branch";
   worktree?: TaskWorktree;
+  /** Pull request that delivers the task, kept after it opens. */
+  pullRequest?: TaskPullRequest;
   attempts?: number;
   rounds?: number;
   budgetUsd?: number;

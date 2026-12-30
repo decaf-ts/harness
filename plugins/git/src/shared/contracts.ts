@@ -322,6 +322,8 @@ export interface GitWorktree {
    * conversation is unused. Absent when git could not read it.
    */
   ownCommits?: number;
+  /** Task of the board that owns this folder, when its workspace record names one. */
+  taskId?: string;
 }
 
 /** Wire shape of `GET .../git/worktrees`. */

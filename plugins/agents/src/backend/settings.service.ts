@@ -215,6 +215,7 @@ export class AgentsSettingsService extends Service {
         afterMerge: effective.afterMerge,
         taskNotices: effective.taskNotices,
         talk: effective.talk,
+        followPullRequests: effective.followPullRequests,
         protectedBranches: effective.protectedBranches,
         leadInstructions: effective.leadInstructions,
         workerInstructions: effective.workerInstructions,
@@ -222,6 +223,7 @@ export class AgentsSettingsService extends Service {
         maxChildren: effective.maxChildren,
         stallMinutes: effective.stallMinutes,
         checkMinutes: effective.checkMinutes,
+        pullRequestSeconds: effective.pullRequestSeconds,
       });
     }
   }

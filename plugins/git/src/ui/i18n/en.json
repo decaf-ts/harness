@@ -355,6 +355,7 @@
         "changes": "{count} uncommitted",
         "madeByConversation": "From conversation “{title}”",
         "madeByAgent": "Made by the agent tool",
+        "madeByTask": "Made for a task of the board",
         "madeByPerson": "Made by a person",
         "lastUse": "Last used {date}",
         "neverUsed": "Not used yet",

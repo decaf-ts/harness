@@ -12,7 +12,7 @@ import { of, throwError } from "rxjs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Mock } from "vitest";
 import { HarnessUiApi } from "@decaf-ts/harness-core/ui/common";
-import { createHarnessApi, workspaceView } from "@harness/testing/harness-fixtures";
+import { createHarnessApi, taskView, workspaceView } from "@harness/testing/harness-fixtures";
 import type { HarnessApiMethod } from "@harness/testing/harness-fixtures";
 import en from "../../i18n/en.json";
 
@@ -179,6 +179,64 @@ describe("DcfHarnessGitWorktreesComponent", () => {
         "harness.git.worktrees.madeByAgent",
       ])
     );
+  });
+
+  const TASK_FOLDER = "/work/alpha/.harness/worktrees/task";
+  const taskFolderSetup = (status: "in_progress" | "done" | "cancelled"): void => {
+    api.workspaceBaseline.mockReturnValue(
+      of({
+        items: [
+          workspaceView({ workspaceId: "main", title: "Alpha", path: "/work/alpha" }),
+          workspaceView({ workspaceId: "task-ws", title: "Task folder", path: TASK_FOLDER }),
+        ],
+        workspaceIds: ["main", "task-ws"],
+        archivedSessionIds: [],
+        pinnedSessionIds: [],
+        unreadSessionIds: [],
+      })
+    );
+    api.sessions.mockReturnValue(of([]));
+    api.tasks.mockReturnValue(of([taskView({ id: "task-1", title: "Task", status })]));
+    transport["worktrees"] = vi.fn(async () => ({
+      root: "/work/alpha",
+      worktrees: [mainEntry("/work/alpha"), worktree(TASK_FOLDER, { taskId: "task-1" })],
+    }));
+    fixture.componentInstance.ngOnInit();
+    fixture.detectChanges();
+  };
+
+  it("the folder of an open task is never unused and has no Remove", async () => {
+    taskFolderSetup("in_progress");
+    await vi.waitFor(() => expect(all("worktrees-row")).toHaveLength(1));
+    const row = rowByPath(TASK_FOLDER);
+    expect(row.querySelector('[data-testid="worktrees-maker"]')?.textContent).toContain(
+      "harness.git.worktrees.madeByTask"
+    );
+    expect(instance().canRemoveUnused()).toBe(false);
+    await toggleMenu(row);
+    expect(menuItem(row, "copy")).not.toBeNull();
+    expect(menuItem(row, "remove")).toBeNull();
+    api.tasks.mockReturnValue(throwError(() => new Error("tasks unavailable")));
+    fixture.componentInstance.ngOnInit();
+    fixture.detectChanges();
+    await vi.waitFor(() =>
+      expect(byTestId("worktrees-row")?.querySelector('[data-testid="worktrees-maker"]')?.textContent).toContain(
+        "harness.git.worktrees.madeByTask"
+      )
+    );
+    expect(instance().canRemoveUnused()).toBe(false);
+  });
+
+  it("the folder of an ended task is as any other", async () => {
+    taskFolderSetup("done");
+    await vi.waitFor(() => expect(all("worktrees-row")).toHaveLength(1));
+    const row = rowByPath(TASK_FOLDER);
+    expect(row.querySelector('[data-testid="worktrees-maker"]')?.textContent).toContain(
+      "harness.git.worktrees.madeByPerson"
+    );
+    expect(instance().canRemoveUnused()).toBe(true);
+    await toggleMenu(row);
+    expect(menuItem(row, "remove")).not.toBeNull();
   });
 
   it("opens the conversation that made the worktree from the row menu, disabled when there is none", async () => {

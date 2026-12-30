@@ -98,6 +98,30 @@ export async function resolveWorkspaceRoot(workspaceId: string): Promise<string>
 }
 
 /**
+ * @description Task that owns a registered folder, when its workspace record names one
+ * @param {string} path - folder of the checkout.
+ * @return {Promise<string | undefined>} the task id, or `undefined` when the folder has none.
+ * @function resolveWorkspaceTaskId
+ */
+export async function resolveWorkspaceTaskId(
+  path: string
+): Promise<string | undefined> {
+  try {
+    const registry = Service.get("harness-workspace-registry") as unknown as {
+      resolveByPath(
+        path: string
+      ): Promise<{ taskId?: string } | undefined>;
+    };
+    const view = await registry.resolveByPath(path);
+    return typeof view?.taskId === "string" && view.taskId
+      ? view.taskId
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * @description Platform-aware identity of an absolute path
  * @param {string} path - path to normalize.
  * @return {string} path without trailing separators.

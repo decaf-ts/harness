@@ -16,7 +16,7 @@ import {
  * @summary One row with the limits of a team run (`maxDepth`, `maxChildren`, `maxSteps`,
  * `maxTokens`, `maxOutputTokens`), the defaults of every team (`worktrees`, `afterMerge`,
  * `tasksAtOnce`, `reviewRounds`, `talk`, `checkMinutes`, `stallMinutes`,
- * `protectedBranches`, `taskNotices`), the
+ * `protectedBranches`, `taskNotices`, `followPullRequests`, `pullRequestSeconds`), the
  * instructions of the lead, of an agent on a task and of the reviewer, and the limits of
  * the test bench (`testCalls`, `testSpend`). The service checks every bound on its own; no
  * generated route may write the row.
@@ -236,6 +236,42 @@ export class AgentsSettings extends Model {
     switcher: true,
   })
   taskNotices!: boolean;
+
+  /** What to do when a check fails or somebody comments on a pull request. */
+  @required()
+  @prop()
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "agents.settings.followPullRequests.label",
+    helperText: "agents.settings.followPullRequests.help",
+    type: "select",
+    startEmpty: false,
+    options: [
+      {
+        value: "fix",
+        text: "agents.settings.followPullRequests.options.fix",
+      },
+      {
+        value: "ask",
+        text: "agents.settings.followPullRequests.options.ask",
+      },
+      {
+        value: "off",
+        text: "agents.settings.followPullRequests.options.off",
+      },
+    ],
+  })
+  followPullRequests!: "fix" | "ask" | "off";
+
+  /** Seconds between two looks at a pull request of a task. */
+  @required()
+  @prop()
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "agents.settings.pullRequestSeconds.label",
+    helperText: "agents.settings.pullRequestSeconds.help",
+    type: "number",
+    theme: { required: "hidden" },
+  })
+  pullRequestSeconds!: number;
 
   /** The instructions of the lead of a team; blank reads as the default text. */
   @prop()

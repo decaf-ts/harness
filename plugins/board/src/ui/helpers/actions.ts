@@ -71,7 +71,9 @@ function legacyAction(name: string): TaskAction | undefined {
 /**
  * @description The actions of a card: the main button and the rows of its menu
  * @summary Approve is the main button on a task in review with no holder that
- * waits for the person and has no open question. Try again is the main button
+ * waits for the person, with `on` `person` or `external`, and has no open
+ * question; it never applies to one waiting for a pull request or for the
+ * program. Try again is the main button
  * on a blocked task or one waiting for the folder of the person, when Approve
  * does not apply. When neither applies the first of the legacy actions (`own`)
  * is the main button and the rest go to the menu. The menu also carries Stop
@@ -88,11 +90,21 @@ export function taskActions(
   task: TaskView,
   own: readonly string[]
 ): TaskActions {
+  const waitsForPerson =
+    (task.waiting?.on === "person" &&
+      task.waiting?.who !== "pull-request" &&
+      task.waiting?.who !== "program") ||
+    (task.waiting?.on === "external" && task.waiting?.who === "person");
   const canApprove =
     task.status === "in_review" &&
     !task.holder &&
-    task.waiting?.on === "person" &&
+    waitsForPerson &&
     !task.waiting?.messageId;
+  const canChanges =
+    canApprove ||
+    (task.status === "in_review" &&
+      !task.holder &&
+      task.waiting?.who === "pull-request");
   const canRetry =
     task.status === "blocked" ||
     (task.status === "todo" && task.waiting?.on === "budget") ||
@@ -141,7 +153,7 @@ export function taskActions(
       labelKey: "harness.board.action.stop",
     });
   }
-  if (canApprove) {
+  if (canChanges) {
     menu.push({
       name: "changes",
       kind: "changes",

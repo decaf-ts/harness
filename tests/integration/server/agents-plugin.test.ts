@@ -47,6 +47,8 @@ const DEFAULTS = {
   talk: "under",
   protectedBranches: "main, master",
   taskNotices: false,
+  followPullRequests: "fix",
+  pullRequestSeconds: 30,
   leadInstructions: DEFAULT_LEAD_INSTRUCTIONS,
   workerInstructions: DEFAULT_WORKER_INSTRUCTIONS,
   reviewerInstructions: DEFAULT_REVIEWER_INSTRUCTIONS,
@@ -530,6 +532,8 @@ describe("harness server integration: the agents plugin", () => {
         talk: "under",
         stallMinutes: 20,
         protectedBranches: "main, master",
+        followPullRequests: "fix",
+        pullRequestSeconds: 30,
       });
     } finally {
       await close(server);
@@ -543,12 +547,16 @@ describe("harness server integration: the agents plugin", () => {
         worktrees: false,
         talk: "team",
         protectedBranches: "main",
+        followPullRequests: "ask",
+        pullRequestSeconds: 45,
       });
       expect(saved.status, saved.text).toBe(200);
       expect(saved.body).toMatchObject({
         worktrees: false,
         talk: "team",
         protectedBranches: "main",
+        followPullRequests: "ask",
+        pullRequestSeconds: 45,
       });
       const kept = await call(base, "GET", "/agents/settings");
       expect(kept.status, kept.text).toBe(200);
@@ -556,17 +564,22 @@ describe("harness server integration: the agents plugin", () => {
         worktrees: false,
         talk: "team",
         protectedBranches: "main",
+        followPullRequests: "ask",
+        pullRequestSeconds: 45,
       });
 
       const refused: Array<[string, unknown]> = [
         ["worktrees", "yes"],
         ["afterMerge", "both"],
         ["taskNotices", "yes"],
+        ["followPullRequests", "always"],
         ["talk", "everyone"],
         ["protectedBranches", "x".repeat(501)],
         ["tasksAtOnce", 13],
         ["reviewRounds", 6],
         ["stallMinutes", 0],
+        ["pullRequestSeconds", 14],
+        ["pullRequestSeconds", 3601],
       ];
       for (const [field, value] of refused) {
         const answer = await call(base, "PUT", "/agents/settings", { [field]: value });
@@ -582,6 +595,8 @@ describe("harness server integration: the agents plugin", () => {
         tasksAtOnce: 3,
         reviewRounds: 2,
         stallMinutes: 20,
+        followPullRequests: "ask",
+        pullRequestSeconds: 45,
       });
     } finally {
       await close(server);

@@ -83,6 +83,7 @@ import {
   toWorkspacePath,
   type GitTarget,
   type GitTargetOptions,
+  resolveWorkspaceTaskId,
 } from "../workspace-gate.js";
 import { isManagedWorktreeOf, repoWorktreesDir } from "../worktree-home.js";
 import { isValidWorktreesPath } from "../../shared/settings.js";
@@ -1103,6 +1104,8 @@ export class GitRepositoryService extends Service {
                   result.exitCode === 0 ? Number(result.stdout.trim()) || 0 : undefined
                 )
                 .catch(() => undefined);
+        const taskId =
+          index > 0 ? await resolveWorkspaceTaskId(entry.path) : undefined;
         return {
           managed:
             index > 0 &&
@@ -1115,6 +1118,7 @@ export class GitRepositoryService extends Service {
           current: pathIdentity(entry.path) === currentRoot,
           ...(changes === undefined ? {} : { changes }),
           ...(ownCommits === undefined ? {} : { ownCommits }),
+          ...(taskId === undefined ? {} : { taskId }),
         };
       })
     );

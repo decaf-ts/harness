@@ -195,6 +195,7 @@ export interface TaskFlowServiceLike {
     afterMerge: "remove" | "keep-branch" | "keep";
     taskNotices: boolean;
     talk: "under" | "team";
+    followPullRequests: "fix" | "ask" | "off";
     protectedBranches: string;
     leadInstructions: string;
     workerInstructions: string;
@@ -202,5 +203,6 @@ export interface TaskFlowServiceLike {
     maxChildren: number;
     stallMinutes: number;
     checkMinutes: number;
+    pullRequestSeconds: number;
   }): void;
 }

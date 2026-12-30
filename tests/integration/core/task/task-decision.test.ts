@@ -234,7 +234,7 @@ class FakeDelivery implements TaskDelivery {
     { ok: true; url: string; number: number } | { ok: false; reason: string }
   > = async (request) => {
     this.pullRequests.push({ ...request });
-    return { ok: true, url: "https://example.invalid/pr/7", number: 7 };
+    return { ok: true, url: "https://example.invalid/o/r/pull/7", number: 7 };
   };
 
   async present(): Promise<boolean> {
@@ -727,8 +727,14 @@ describe("TaskFlowService with the person deciding (fakes)", () => {
     const approved = await flow.approve(main.id, { by: "person" });
     await drain();
     const stored = await unit.tasks.get(main.id);
-    expect(approved.status).toBe("done");
-    expect(stored.status).toBe("done");
+    expect(approved.status).toBe("in_review");
+    expect(stored.status).toBe("in_review");
+    expect(stored.pullRequest).toEqual({
+      host: "example.invalid",
+      repository: "o/r",
+      number: 7,
+      url: "https://example.invalid/o/r/pull/7",
+    });
     expect(stored.worktree).toEqual(before.worktree);
     expect(stored.branch).toEqual(before.branch);
     expect(delivery.merges).toHaveLength(0);
@@ -742,7 +748,7 @@ describe("TaskFlowService with the person deciding (fakes)", () => {
     const thread = await unit.tasks.wholeThread(main.id);
     const row = [...thread].reverse().find((entry) => entry.kind === "merge");
     expect(row?.facts).toMatchObject({
-      url: "https://example.invalid/pr/7",
+      url: "https://example.invalid/o/r/pull/7",
       number: 7,
     });
   });

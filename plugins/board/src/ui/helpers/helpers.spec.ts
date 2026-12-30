@@ -59,6 +59,24 @@ describe("the actions of a card", () => {
     expect(taskActions(other, []).main).toBeUndefined();
   });
 
+  it("approves a task that waits for the person outside and asks for changes on one that waits for its pull request", () => {
+    const external = card("in_review", {
+      waiting: { on: "external", who: "person", why: "Merged, and the folder has work" },
+    });
+    expect(taskActions(external, []).main?.name).toBe("approve");
+    const pullRequest = card("in_review", {
+      waiting: { on: "external", who: "pull-request", why: "Pull request #1 is open" },
+    });
+    const prActions = taskActions(pullRequest, []);
+    expect(prActions.main).toBeUndefined();
+    expect(prActions.menu.map((action) => action.name)).toEqual(["changes", "cancel"]);
+    const program = card("in_review", {
+      waiting: { on: "external", who: "program", why: "Sending the work" },
+    });
+    expect(taskActions(program, []).main).toBeUndefined();
+    expect(taskActions(program, []).menu.map((action) => action.name)).toEqual(["cancel"]);
+  });
+
   it("tries a blocked card again, and one waiting for the folder of the person", () => {
     expect(taskActions(card("blocked"), []).main).toMatchObject({
       name: "retry",
