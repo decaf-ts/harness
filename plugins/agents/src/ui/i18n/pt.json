@@ -166,7 +166,7 @@
       "questionCard": {
         "title": "Cartão de pergunta",
         "label": "Abrir o cartão de pergunta quando uma resposta termina com uma pergunta",
-        "help": "Quando uma resposta termina com uma pergunta e dá para perguntar à pessoa, o harness pergunta pelo cartão de pergunta."
+        "help": "Quando uma resposta termina com uma pergunta e dá para perguntar à pessoa, a pergunta é feita pelo cartão de pergunta."
       }
     },
     "limits": {
@@ -204,7 +204,7 @@
       },
       "questionCardOnQuestion": {
         "label": "Abrir o cartão de pergunta quando uma resposta termina com uma pergunta",
-        "help": "Quando uma resposta termina com uma pergunta, o harness pergunta pelo cartão de pergunta."
+        "help": "Quando uma resposta termina com uma pergunta, a pergunta é feita pelo cartão de pergunta."
       }
     },
     "use": {

@@ -166,7 +166,7 @@
       "questionCard": {
         "title": "Question card",
         "label": "Open the question card when an answer ends with a question",
-        "help": "When an answer ends with a question and asking the person is offered, the harness asks it with the question card."
+        "help": "When an answer ends with a question and asking the person is offered, the question is asked with the question card."
       }
     },
     "limits": {
@@ -204,7 +204,7 @@
       },
       "questionCardOnQuestion": {
         "label": "Open the question card when an answer ends with a question",
-        "help": "When an answer ends with a question, the harness asks it with the question card."
+        "help": "When an answer ends with a question, the question is asked with the question card."
       }
     },
     "use": {

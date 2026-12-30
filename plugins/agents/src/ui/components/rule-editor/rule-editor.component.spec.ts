@@ -118,6 +118,12 @@ describe("DcfHarnessAgentsRuleEditorComponent", () => {
     expect(TestBed.inject(DcfHarnessAgentsRulesService).actionError()).toContain("Name is taken.");
   });
 
+  it("puts the focus in the first field when it opens", async () => {
+    await mount();
+    const name = byId("agents-rule-name")!.querySelector<HTMLInputElement>("input")!;
+    await until(() => expect(document.activeElement).toBe(name));
+  });
+
   it("closes on Cancel without saving", async () => {
     const transport = await mount();
     type("agents-rule-name", "Mine");
