@@ -61,6 +61,9 @@ import {
   harnessErrorMessage,
   isPluginActive,
 } from "@decaf-ts/harness-core/ui/common";
+import type { HarnessApprovalHeaders } from "@decaf-ts/harness-core/ui/common";
+import { DcfHarnessMenuComponent } from "@decaf-ts/harness-core/ui/menu";
+import type { IHarnessMenuItem } from "@decaf-ts/harness-core/ui/menu";
 import {
   DcfHarnessFolderFieldComponent,
   DcfHarnessSettingsCardComponent,
@@ -84,6 +87,7 @@ import { HarnessProjectSettings } from "../harness-project-settings/harness-proj
 import { projectsAddress, projectsScreen } from "../../helpers/address";
 import type { ProjectsAddressParts } from "../../helpers/address";
 import { ago, formatMoney } from "../../helpers/format";
+import { downloadProjectsCsv } from "../../helpers/export";
 import type { IHarnessProjectsPageTheme, ProjectHealthTone } from "./theme";
 import { harnessProjectsPageTheme } from "./theme";
 
@@ -145,6 +149,7 @@ const TASK_PAGE_MAX = 100;
     DcfHarnessFolderFieldComponent,
     DcfHarnessModalComponent,
     DcfHarnessModalSectionComponent,
+    DcfHarnessMenuComponent,
     DcfHarnessSettingsCardComponent,
     DcfHarnessSettingsEmptyComponent,
     HarnessInnerAriaDirective,
@@ -201,6 +206,21 @@ export class HarnessProjectsPage implements IDecafComponent {
   readonly pausing = signal(false);
   readonly pauseOpen = signal(false);
   readonly pauseTarget = signal<ProjectLine | null>(null);
+  /** Projects paused together from the bulk menu; empty for the switch of one project. */
+  readonly pauseBatch = signal<ProjectLine[]>([]);
+  /** Whether the cards show their selection boxes and the bulk bar is drawn. */
+  readonly selecting = signal(false);
+  /** Ids of the chosen projects of the cards. */
+  readonly bulkSelected = signal<ReadonlySet<string>>(new Set());
+  /** Whether the actions menu over the cards is open. */
+  readonly bulkMenuOpen = signal(false);
+  /** Projects of the Archive window of the bulk menu. */
+  readonly bulkArchiveTargets = signal<ProjectLine[]>([]);
+  readonly bulkArchiveOpen = signal(false);
+  /** Whether a bulk action runs over its chosen projects. */
+  readonly bulkWorking = signal(false);
+  /** Failure of a bulk action: the projects not done, with their reasons. */
+  readonly bulkError = signal<string | null>(null);
   readonly createOpen = signal(false);
   readonly saving = signal(false);
   readonly formError = signal<string | null>(null);
@@ -241,6 +261,12 @@ export class HarnessProjectsPage implements IDecafComponent {
   });
 
   private keyEdited = false;
+  /** Leaves the selection on Escape when no window is open. */
+  private readonly onWindowKeyDown = (event: KeyboardEvent): void => {
+    if (event.key !== "Escape" || !this.selecting()) return;
+    if (this.pauseOpen() || this.createOpen() || this.bulkArchiveOpen() || this.approval.prompt()) return;
+    this.leaveSelection();
+  };
   private overviewSeq = 0;
   private activitySeq = 0;
   private detailSeq = 0;
@@ -281,6 +307,26 @@ export class HarnessProjectsPage implements IDecafComponent {
   );
   /** Projects shown in the activity table. */
   readonly tableProjects = computed(() => this.applySearch(this.tableLines()));
+  /** Projects of the search, which Export writes to the file. */
+  readonly exportLines = computed(() => this.searched());
+  /** Chosen projects that the search still shows on the cards. */
+  readonly chosenProjects = computed(() =>
+    this.cardProjects().filter((line) => this.bulkSelected().has(line.id))
+  );
+  /** Tasks at work of the projects paused together, or of the one project of the switch. */
+  readonly pauseRunning = computed(() =>
+    this.pauseBatch().length
+      ? this.pauseBatch().reduce((sum, line) => sum + line.running, 0)
+      : (this.pauseTarget()?.running ?? 0)
+  );
+  /** Tasks at work of the projects the Archive window will archive. */
+  readonly bulkArchiveRunning = computed(() =>
+    this.bulkArchiveTargets().reduce((sum, line) => sum + line.running, 0)
+  );
+  /** Blocked tasks of the projects the Archive window will archive. */
+  readonly bulkArchiveBlocked = computed(() =>
+    this.bulkArchiveTargets().reduce((sum, line) => sum + line.blocked, 0)
+  );
   /** Chosen project, falling back to the first line; a project of the path is never replaced. */
   readonly selectedProject = computed<ProjectLine | null>(() => {
     const lines = this.lines();
@@ -390,6 +436,8 @@ export class HarnessProjectsPage implements IDecafComponent {
       );
     });
     this.destroyRef.onDestroy(() => this.approval.release());
+    window.addEventListener("keydown", this.onWindowKeyDown);
+    this.destroyRef.onDestroy(() => window.removeEventListener("keydown", this.onWindowKeyDown));
     const initial = projectsAddress(this.routerOrNull()?.url ?? "/projects");
     this.address.set(initial);
     this.syncSelection(initial);
@@ -1053,6 +1101,251 @@ export class HarnessProjectsPage implements IDecafComponent {
     this.loadActivity();
   }
 
+  /** Enters or leaves the selection of the cards. */
+  toggleSelecting(): void {
+    if (this.selecting()) this.leaveSelection();
+    else {
+      this.selecting.set(true);
+      this.bulkError.set(null);
+    }
+  }
+
+  /** Leaves the selection, dropping the chosen projects and closing its menu. */
+  leaveSelection(): void {
+    this.selecting.set(false);
+    this.bulkSelected.set(new Set());
+    this.bulkMenuOpen.set(false);
+  }
+
+  /**
+   * @description Whether a project card is chosen
+   * @param {ProjectLine} project - the project of the card.
+   * @return {boolean} true when its box is checked.
+   * @method
+   */
+  isChosen(project: ProjectLine): boolean {
+    return this.bulkSelected().has(project.id);
+  }
+
+  /**
+   * @description Uid-derived id of the selection box of a project card
+   * @param {ProjectLine} project - the project of the card.
+   * @return {string} the control id.
+   * @method
+   */
+  selectId(project: ProjectLine): string {
+    return `${this.uid()}-select-${project.id}`;
+  }
+
+  /**
+   * @description Checks or unchecks a project card in the selection
+   * @param {ProjectLine} project - the project of the card.
+   * @param {unknown} event - the checkbox change event.
+   * @return {void}
+   * @method
+   */
+  toggleChosen(project: ProjectLine, event: unknown): void {
+    const on = this.isChecked(event);
+    this.bulkSelected.update((current) => {
+      const next = new Set(current);
+      if (on) next.add(project.id);
+      else next.delete(project.id);
+      return next;
+    });
+    this.bulkError.set(null);
+  }
+
+  /** Opens or closes the actions menu over the cards. */
+  toggleBulkMenu(): void {
+    if (!this.chosenProjects().length || this.bulkWorking()) return;
+    this.bulkMenuOpen.update((open) => !open);
+  }
+
+  /**
+   * @description Rows of the actions menu over the cards
+   * @return {readonly IHarnessMenuItem[]} Pause, Resume and Archive.
+   * @method
+   */
+  bulkMenuItems(): readonly IHarnessMenuItem[] {
+    return [
+      { id: "pause", icon: "player-pause", label: "harness.projects.pause.confirm" },
+      { id: "resume", icon: "player-play", label: "harness.projects.bulk.resume" },
+      {
+        id: "archive",
+        icon: "archive",
+        label: "harness.projects.archive.action",
+        danger: true,
+        separatorBefore: true,
+      },
+    ];
+  }
+
+  /**
+   * @description Runs the action chosen in the menu over the cards
+   * @param {IHarnessMenuItem} item - the chosen row.
+   * @return {void}
+   * @method
+   */
+  runBulkAction(item: IHarnessMenuItem): void {
+    this.bulkMenuOpen.set(false);
+    if (!this.chosenProjects().length) return;
+    if (item.id === "pause") this.askBulkPause();
+    else if (item.id === "resume") this.resumeChosen();
+    else if (item.id === "archive") this.askBulkArchive();
+  }
+
+  /** Opens the pause window for the chosen projects. */
+  askBulkPause(): void {
+    const projects = this.chosenProjects();
+    if (!projects.length) return;
+    this.pauseTarget.set(null);
+    this.pauseBatch.set(projects);
+    this.pauseFromSettings = false;
+    this.pauseOpen.set(true);
+  }
+
+  /** Downloads the projects the search shows as CSV. */
+  exportProjects(): void {
+    if (!this.exportLines().length) return;
+    downloadProjectsCsv(this.exportLines());
+  }
+
+  /**
+   * @description Opens the Archive window for the chosen projects
+   * @return {void}
+   * @method
+   */
+  askBulkArchive(): void {
+    const projects = this.chosenProjects();
+    if (!projects.length) return;
+    this.bulkError.set(null);
+    this.bulkArchiveTargets.set(projects);
+    this.bulkArchiveOpen.set(true);
+  }
+
+  /** Closes the Archive window of the bulk menu without acting. */
+  cancelBulkArchive(): void {
+    if (this.bulkWorking()) return;
+    this.bulkArchiveOpen.set(false);
+    this.bulkArchiveTargets.set([]);
+  }
+
+  /** Archives the projects of the Archive window, one after the other. */
+  confirmBulkArchive(): void {
+    const projects = this.bulkArchiveTargets();
+    if (!projects.length || this.bulkWorking()) return;
+    this.bulkWorking.set(true);
+    this.bulkError.set(null);
+    this.runBulkArchive(projects, []);
+  }
+
+  /**
+   * @description Resumes the chosen projects, asking once for the approval when a `401` asks for it
+   * @return {void}
+   * @method
+   */
+  resumeChosen(): void {
+    const projects = this.chosenProjects();
+    if (!projects.length || this.bulkWorking()) return;
+    this.bulkWorking.set(true);
+    this.bulkError.set(null);
+    this.runBulkResume(projects, []);
+  }
+
+  private runBulkPause(projects: readonly ProjectLine[], stop: boolean, failures: string[]): void {
+    if (!projects.length) {
+      this.pausing.set(false);
+      this.pauseOpen.set(false);
+      this.pauseTarget.set(null);
+      this.pauseBatch.set([]);
+      this.pauseFromSettings = false;
+      this.finishBulk(failures);
+      return;
+    }
+    const [project, ...rest] = projects;
+    const request = stop
+      ? this.api.pauseProject(project.id, true)
+      : this.api.pauseProject(project.id);
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => this.runBulkPause(rest, stop, failures),
+      error: (error: unknown) => {
+        failures.push(`${project.name} (${harnessErrorMessage(error)})`);
+        this.runBulkPause(rest, stop, failures);
+      },
+    });
+  }
+
+  private runBulkArchive(projects: readonly ProjectLine[], failures: string[]): void {
+    if (!projects.length) {
+      this.bulkArchiveOpen.set(false);
+      this.bulkArchiveTargets.set([]);
+      this.finishBulk(failures);
+      return;
+    }
+    const [project, ...rest] = projects;
+    this.api
+      .archiveProject(project.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => this.runBulkArchive(rest, failures),
+        error: (error: unknown) => {
+          failures.push(`${project.name} (${harnessErrorMessage(error)})`);
+          this.runBulkArchive(rest, failures);
+        },
+      });
+  }
+
+  private runBulkResume(
+    projects: readonly ProjectLine[],
+    failures: string[],
+    carried?: HarnessApprovalHeaders
+  ): void {
+    if (!projects.length) {
+      this.finishBulk(failures);
+      return;
+    }
+    const [project, ...rest] = projects;
+    const headers = carried ?? this.approval.headers();
+    const request =
+      headers.pin || headers.token
+        ? this.api.resumeProject(project.id, headers)
+        : this.api.resumeProject(project.id);
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (result) => {
+        if (result.failed.length) {
+          const reason = result.failed
+            .map((failure) => `${failure.taskId} (${failure.why})`)
+            .join(", ");
+          failures.push(`${project.name} (${reason})`);
+        }
+        this.runBulkResume(rest, failures, headers);
+      },
+      error: (error: unknown) => {
+        void this.approval
+          .request(
+            error,
+            () => firstValueFrom(this.api.approvalAccess()),
+            () => this.runBulkResume(projects, failures)
+          )
+          .then((asked) => {
+            if (asked) return;
+            failures.push(`${project.name} (${harnessErrorMessage(error)})`);
+            this.runBulkResume(rest, failures, headers);
+          });
+      },
+    });
+  }
+
+  private finishBulk(failures: readonly string[]): void {
+    this.bulkWorking.set(false);
+    this.bulkError.set(
+      failures.length
+        ? this.translate.instant("harness.projects.bulk.failed", { names: failures.join(", ") })
+        : null
+    );
+    this.load();
+  }
+
   /** Opens the new-project window with a blank form and reads the registered workspaces. */
   openCreate(): void {
     this.keyEdited = false;
@@ -1183,6 +1476,7 @@ export class HarnessProjectsPage implements IDecafComponent {
    */
   askPause(project: ProjectLine, fromSettings = false): void {
     this.pauseTarget.set(project);
+    this.pauseBatch.set([]);
     this.pauseOpen.set(true);
     this.pauseFromSettings = fromSettings;
     if (fromSettings) this.settingsWorkError.set(null);
@@ -1190,18 +1484,29 @@ export class HarnessProjectsPage implements IDecafComponent {
 
   /** Closes the pause confirmation window without acting. */
   cancelPause(): void {
+    if (this.pausing()) return;
     this.pauseOpen.set(false);
     this.pauseTarget.set(null);
+    this.pauseBatch.set([]);
     this.pauseFromSettings = false;
   }
 
   /**
-   * @description Pauses the project of the window, with or without stopping what runs.
+   * @description Pauses the project of the window, or the projects of the bulk menu, with or without stopping what runs.
    * @param {boolean} stop - whether to stop the tasks and runs at work.
    * @return {void}
    * @method
    */
   confirmPause(stop: boolean): void {
+    const batch = this.pauseBatch();
+    if (batch.length) {
+      if (this.pausing()) return;
+      this.pausing.set(true);
+      this.bulkWorking.set(true);
+      this.bulkError.set(null);
+      this.runBulkPause(batch, stop, []);
+      return;
+    }
     const project = this.pauseTarget();
     if (!project || this.pausing()) return;
     const fromSettings = this.pauseFromSettings;
@@ -1216,6 +1521,7 @@ export class HarnessProjectsPage implements IDecafComponent {
         this.pausing.set(false);
         this.pauseOpen.set(false);
         this.pauseTarget.set(null);
+        this.pauseBatch.set([]);
         this.pauseFromSettings = false;
         this.load();
       },
@@ -1223,6 +1529,7 @@ export class HarnessProjectsPage implements IDecafComponent {
         this.pausing.set(false);
         this.pauseOpen.set(false);
         this.pauseTarget.set(null);
+        this.pauseBatch.set([]);
         this.pauseFromSettings = false;
         const message = harnessErrorMessage(error);
         if (fromSettings) this.settingsWorkError.set(message);

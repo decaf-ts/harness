@@ -1,8 +1,112 @@
 /**
  * @module harness-projects/ui/helpers/export
- * @description The task graph as a Mermaid diagram or a JSON file.
+ * @description The task graph as a Mermaid diagram or a JSON file, and the projects of the month as CSV.
  */
 import type { TaskGraphView } from "@decaf-ts/harness-core/ui/common";
+import type { ProjectLine } from "@decaf-ts/harness/shared";
+
+/** Columns of the projects CSV, in a fixed order. */
+const PROJECT_COLUMNS = [
+  "name",
+  "key",
+  "billingCode",
+  "state",
+  "folders",
+  "openTasks",
+  "running",
+  "blocked",
+  "spend",
+  "currency",
+  "priceUnknown",
+  "budget",
+] as const;
+
+/** A cell a spreadsheet would run as a formula (OWASP "CSV Injection"). */
+const FORMULA = /^\s*[=+\-@\t\r]/;
+
+/**
+ * @description One value as a CSV cell for the projects export
+ * @summary An apostrophe before a formula makes it text; then the cell is quoted as RFC 4180 says.
+ * @param {unknown} value - the value of the cell.
+ * @return {string} the CSV cell.
+ * @function projectCell
+ */
+function projectCell(value: unknown): string {
+  if (value === undefined || value === null) return "";
+  const raw = String(value);
+  const text = FORMULA.test(raw) ? `'${raw}` : raw;
+  return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+/**
+ * @description State of a project as its CSV row names it
+ * @param {ProjectLine} line - the project line.
+ * @return {("active" | "paused" | "archived")} archived first, then paused, else active.
+ * @function projectState
+ */
+function projectState(line: ProjectLine): "active" | "paused" | "archived" {
+  if (line.archivedAt !== undefined) return "archived";
+  if (line.pausedAt !== undefined) return "paused";
+  return "active";
+}
+
+/**
+ * @description The projects of the month as CSV, one line for each currency of a project
+ * @summary Columns: `name`, `key`, `billingCode`, `state`, `folders`, `openTasks`, `running`,
+ * `blocked`, `spend`, `currency`, `priceUnknown` and `budget`. A project with no spend has one line
+ * with `0` and no currency; `budget` is its monthly limit when it has one. A cell a spreadsheet
+ * would run as a formula is prefixed with an apostrophe.
+ * @param {readonly ProjectLine[]} lines - the projects to write.
+ * @return {string} the CSV text, with its header, lines separated by CRLF.
+ * @function projectsCsv
+ */
+export function projectsCsv(lines: readonly ProjectLine[]): string {
+  const rows: string[] = [PROJECT_COLUMNS.join(",")];
+  for (const line of lines) {
+    const state = projectState(line);
+    const spend = line.spend.length ? line.spend : [{ amount: 0, currency: "" }];
+    for (const money of spend) {
+      rows.push(
+        [
+          line.name,
+          line.key,
+          line.billingCode ?? "",
+          state,
+          line.folders,
+          line.openTasks,
+          line.running,
+          line.blocked,
+          money.amount,
+          money.currency,
+          line.priceUnknown,
+          line.budget?.limit ?? "",
+        ]
+          .map((value) => projectCell(value))
+          .join(",")
+      );
+    }
+  }
+  return rows.join("\r\n");
+}
+
+/**
+ * @description Downloads the projects as `harness-projects-<YYYY-MM>.csv`
+ * @summary Uses a temporary anchor and a revoked object URL, as the usage export does.
+ * @param {readonly ProjectLine[]} lines - the projects to write.
+ * @return {void}
+ * @function downloadProjectsCsv
+ */
+export function downloadProjectsCsv(lines: readonly ProjectLine[]): void {
+  const content = projectsCsv(lines);
+  const url = URL.createObjectURL(new Blob([content], { type: "text/csv;charset=utf-8" }));
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = `harness-projects-${new Date().toISOString().slice(0, 7)}.csv`;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+}
 
 /**
  * @description Escapes a task title for a Mermaid label

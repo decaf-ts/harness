@@ -53,6 +53,18 @@
       },
       "month": "Spend of this month",
       "priceUnknown": "price not known for some calls",
+      "export": "Export",
+      "bulk": {
+        "select": "Select",
+        "done": "Done",
+        "one": "Select {name}",
+        "count": "{count} selected",
+        "actions": "Actions",
+        "resume": "Resume",
+        "pauseTitle": "Pause {count} projects",
+        "archiveTitle": "Archive {count} projects",
+        "failed": "Not done: {names}"
+      },
       "restore": "Restore",
       "more": "Show more",
       "moreFailed": "Could not read more: {reason}",

@@ -22,8 +22,12 @@ data stays queryable even when the plugin is disabled.
   folder. One project has an address of its own, `/projects/:projectId` (`view=overview`, the
   default, or `view=tasks`): the title line switches project and view, the overview shows the
   tiles, folders, last tasks, last conversations and integrations, and an unknown project says so
-  and leads to the list. The routes live in the shell; the plugin is off, the guard sends the
-  person to Home.
+  and leads to the list. On the portfolio the person selects cards and pauses, resumes or archives
+  them in one action (the program repeats the single-project routes one after the other and names
+  what failed), and exports the projects the search shows as `harness-projects-<YYYY-MM>.csv`
+  (columns `name`, `key`, `billingCode`, `state`, `folders`, `openTasks`, `running`, `blocked`,
+  `spend`, `currency`, `priceUnknown`, `budget`, one line for each currency, formulas protected).
+  The routes live in the shell; the plugin is off, the guard sends the person to Home.
 - **View Graph** — on the orchestration page, through the slot `orchestration.view`
   (panel `projects.orchestration-graph`, id in the address `?view=projects.orchestration-graph`):
   the task graph with what each task waits for, the critical path, cost of a task and of its
