@@ -10868,6 +10868,11 @@
         "type": "boolean",
         "default": "false",
         "required": false
+      },
+      "agents": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
       }
     },
     "outputs": {
