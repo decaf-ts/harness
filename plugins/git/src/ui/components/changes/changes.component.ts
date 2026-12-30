@@ -2,10 +2,12 @@
  * @module harness-git/ui/components/changes
  * @description The Changes panel of the right side: one header, filters, file list, diffs, commits and dialogs.
  * @summary Reads the status each two seconds while on screen, lists the files of the chosen filter,
- * reads the diff of a file only when its row is open, keeps viewed marks and view options, commits and
- * pushes from the commit dialog, opens the graph dialog and the session history.
+ * reads the diff of a file only when its row is open, draws only the rows around the scroll viewport,
+ * keeps viewed marks and view options, commits and pushes from the commit dialog, opens the graph
+ * dialog and the session history.
  */
 import {
+  afterEveryRender,
   ChangeDetectionStrategy,
   Component,
   ElementRef,
@@ -16,6 +18,7 @@ import {
   computed,
   effect,
   untracked,
+  viewChild,
   type OnDestroy,
   type OnInit,
 } from "@angular/core";
@@ -65,6 +68,7 @@ import { contentBefore, fileOperations, type GitFileOp } from "../../helpers/ses
 import { gitSessionBadge } from "../../helpers/session-count";
 import { gitFailureText } from "../../helpers/error-copy";
 import { startsOpenPath } from "../../helpers/diff-view";
+import { rowOffset, VirtualRowObserver, windowRange } from "../../helpers/virtual-list";
 import { launchOpenInApp, loadOpenInApps, openInAppIcon } from "../../helpers/open-in-app";
 import { GitClient } from "../../transport/git.client";
 import { GIT_HOST } from "../../transport/git-host";
@@ -86,6 +90,10 @@ const GRAPH_PAGE = 100;
 const GRAPH_MAX = 1000;
 const EVENTS_CAP = 4000;
 const PANE_HEIGHT = 300;
+const COLLAPSED_ROW_HEIGHT = 33;
+const EXPANDED_ROW_HEIGHT = 400;
+const FALLBACK_VIEWPORT = 1200;
+const DIFF_OVERSCAN = 160;
 
 interface MenuItem extends IHarnessMenuItem {
   readonly run?: () => void;
@@ -157,6 +165,21 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
   protected readonly drawerOpen = signal(false);
   protected readonly narrow640 = signal(false);
   protected readonly narrow480 = signal(false);
+  protected readonly diffScrollTop = signal(0);
+  private readonly diffViewport = signal(0);
+  private readonly rowHeights = signal<ReadonlyMap<string, number>>(new Map());
+  private readonly diffScrollEl = viewChild<ElementRef<HTMLElement>>("diffScroll");
+  private readonly rowObserver = new VirtualRowObserver({
+    height: (key, height) => {
+      const current = this.rowHeights();
+      if (current.get(key) === height) return;
+      this.rowHeights.set(new Map(current).set(key, height));
+    },
+    viewport: (height) => {
+      if (height && height !== this.diffViewport()) this.diffViewport.set(height);
+    },
+  });
+  private pendingReveal: { path: string; focus: boolean } | undefined;
 
   protected readonly status = signal<GitStatusResult | undefined>(undefined);
   protected readonly loading = signal(false);
@@ -265,6 +288,23 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
     }
   });
 
+  private readonly estimateDiffRow = (path: string): number =>
+    this.expanded().has(path) ? EXPANDED_ROW_HEIGHT : COLLAPSED_ROW_HEIGHT;
+
+  protected readonly diffWindow = computed(() =>
+    windowRange(
+      this.files().map((file) => file.path),
+      this.rowHeights(),
+      this.estimateDiffRow,
+      this.diffScrollTop(),
+      this.diffViewport() || FALLBACK_VIEWPORT,
+      DIFF_OVERSCAN
+    )
+  );
+  protected readonly visibleFiles = computed(() => {
+    const window = this.diffWindow();
+    return this.files().slice(window.start, window.end);
+  });
   protected readonly largeDiff = computed(() => isLargeDiff(this.files()));
   protected readonly allOpen = computed(() => {
     const files = this.files();
@@ -558,6 +598,10 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
     effect(() => {
       if (this.savedFileListOpen()) untracked(() => this.drawerOpen.set(true));
     });
+    afterEveryRender(() => {
+      this.rowObserver.sync(this.diffScrollEl()?.nativeElement);
+      this.revealPending();
+    });
   }
 
   ngOnInit(): void {
@@ -584,6 +628,7 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.timers.forEach(clearInterval);
     this.observer?.disconnect();
+    this.rowObserver.disconnect();
     this.element.nativeElement.ownerDocument.defaultView?.removeEventListener("keydown", this.onKeydown, true);
   }
 
@@ -777,15 +822,37 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
     paths.add(path);
     this.expanded.set(paths);
     this.activePath.set(path);
-    queueMicrotask(() => {
-      const root = this.element.nativeElement;
-      const block = root.querySelector<HTMLElement>(`[data-testid="git-diff-file"][data-path="${cssEscape(path)}"]`);
-      block?.scrollIntoView?.({ block: "start" });
-      if (focus) {
-        const name = block?.querySelector<HTMLElement>('[data-testid="git-file-name"]');
-        (name?.querySelector<HTMLElement>("button") ?? name)?.focus();
-      }
-    });
+    const keys = this.files().map((file) => file.path);
+    const index = keys.indexOf(path);
+    if (index >= 0) {
+      const top = rowOffset(keys, this.rowHeights(), this.estimateDiffRow, index);
+      const container = this.diffScrollEl()?.nativeElement;
+      if (container) container.scrollTop = top;
+      this.diffScrollTop.set(top);
+    }
+    this.pendingReveal = { path, focus };
+    queueMicrotask(() => this.revealPending());
+  }
+
+  protected onDiffScroll(event: Event): void {
+    const target = event.target as HTMLElement;
+    this.diffScrollTop.set(target.scrollTop);
+    if (target.clientHeight) this.diffViewport.set(target.clientHeight);
+  }
+
+  private revealPending(): void {
+    const pending = this.pendingReveal;
+    if (!pending) return;
+    const block = this.element.nativeElement.querySelector<HTMLElement>(
+      `[data-testid="git-diff-file"][data-path="${cssEscape(pending.path)}"]`
+    );
+    if (!block) return;
+    this.pendingReveal = undefined;
+    block.scrollIntoView?.({ block: "start" });
+    if (pending.focus) {
+      const name = block.querySelector<HTMLElement>('[data-testid="git-file-name"]');
+      (name?.querySelector<HTMLElement>("button") ?? name)?.focus();
+    }
   }
 
   protected pickFileFromList(path: string): void {

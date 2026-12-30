@@ -156,13 +156,16 @@
         } @else if (!files().length) {
           <p [class]="t.empty" data-testid="git-diff-empty">{{ emptyText() }}</p>
         } @else {
-          <div [class]="t.diffScroll" data-testid="git-diff-scroll">
-            @for (file of files(); track file.path) {
+          <div #diffScroll [class]="t.diffScroll" data-testid="git-diff-scroll" (scroll)="onDiffScroll($event)">
+            @let scrollWindow = diffWindow();
+            <div [style.height.px]="scrollWindow.top" aria-hidden="true" data-testid="git-diff-spacer-top"></div>
+            @for (file of visibleFiles(); track file.path) {
               <div
                 [class]="t.fileBlock"
                 data-testid="git-diff-file"
                 [attr.data-path]="file.path"
                 [attr.data-expanded]="isExpanded(file.path) ? 'true' : null"
+                [attr.data-virtual-key]="file.path"
               >
                 <ngx-decaf-harness-git-file-row
                   [file]="file"
@@ -203,6 +206,7 @@
                 }
               </div>
             }
+            <div [style.height.px]="scrollWindow.bottom" aria-hidden="true" data-testid="git-diff-spacer-bottom"></div>
           </div>
         }
       </div>

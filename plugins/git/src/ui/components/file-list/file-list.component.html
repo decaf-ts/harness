@@ -1,6 +1,6 @@
 @let t = theme;
 <div [class]="t.root" data-testid="git-file-list">
-  <div [class]="t.section" role="list">
+  <div #filesSection [class]="t.section" role="list" (scroll)="onFilesScroll($event)">
     <div [class]="t.heading">
       <span>{{ 'harness.git.changes' | translate }}</span>
     </div>
@@ -16,9 +16,11 @@
         }
       </p>
     }
-    @for (row of rows(); track row.key) {
+    @let filesView = filesWindow();
+    <div [style.height.px]="filesView.top" aria-hidden="true"></div>
+    @for (row of visibleRows(); track row.key) {
       @if (row.kind === 'folder') {
-        <div [class]="t.folder" role="listitem">
+        <div [class]="t.folder" role="listitem" [attr.data-virtual-key]="row.key">
           <ngx-decaf-button
             class="block min-w-0 flex-1"
             type="button"
@@ -39,6 +41,7 @@
           role="listitem"
           data-testid="git-file-list-row"
           [attr.data-path]="file.path"
+          [attr.data-virtual-key]="row.key"
           (contextmenu)="openFileMenu($event, file)"
           (keydown.shift.f10)="openFileMenu($event, file)"
         >
@@ -72,6 +75,7 @@
         </div>
       }
     }
+    <div [style.height.px]="filesView.bottom" aria-hidden="true"></div>
   </div>
 
   <div [class]="t.commits" data-testid="git-commits">
@@ -91,7 +95,7 @@
       <span [class]="t.count" data-testid="git-commits-count">{{ commitCount().toLocaleString() }}</span>
     </div>
     @if (commitsOpen()) {
-      <div [class]="t.section">
+      <div #commitsSection [class]="t.section" (scroll)="onCommitsScroll($event)">
         <ngx-decaf-button
           class="block! w-full shrink-0"
           type="button"
@@ -114,8 +118,11 @@
         >
           <span [class]="t.commitSubject">{{ 'harness.git.list.uncommitted' | translate }}</span>
         </ngx-decaf-button>
-        @for (row of commitRows(); track row.entry.hashFull) {
+        @let commitsView = commitsWindow();
+        <div [style.height.px]="commitsView.top" aria-hidden="true"></div>
+        @for (row of visibleCommits(); track row.entry.hashFull) {
           <ngx-decaf-button
+            [attr.data-virtual-key]="'commit:' + row.entry.hashFull"
             class="block! w-full shrink-0"
             type="button"
             [unstyled]="true"
@@ -140,6 +147,7 @@
             </span>
           </ngx-decaf-button>
         }
+        <div [style.height.px]="commitsView.bottom" aria-hidden="true"></div>
         @if (hasMoreCommits()) {
           <ngx-decaf-button type="button" [unstyled]="true" data-testid="git-commits-more" [className]="t.more" [disabled]="loadingMore()" (clickEvent)="loadMore.emit()">
             {{ 'harness.git.list.loadMore' | translate }}

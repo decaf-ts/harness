@@ -2,7 +2,18 @@
  * @module harness-git/ui/components/file-list
  * @description The file list column of the Changes panel, with the Commits section below it.
  */
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from "@angular/core";
+import {
+  afterEveryRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  ElementRef,
+  input,
+  output,
+  signal,
+  viewChild,
+  type OnDestroy,
+} from "@angular/core";
 import { TranslatePipe } from "@ngx-translate/core";
 import { DcfButtonComponent, DcfIconComponent, Dynamic } from "@decaf-ts/for-angular";
 import type { IHarnessMenuPoint } from "@decaf-ts/harness-core/ui";
@@ -10,7 +21,13 @@ import { harnessMenuPoint } from "@decaf-ts/harness-core/ui";
 import type { GitLogEntry } from "../../../shared/index";
 import { numericCounts, type GitPanelFile } from "../../helpers/git-panel";
 import { gitAge } from "../../helpers/time";
+import { VirtualRowObserver, windowRange } from "../../helpers/virtual-list";
 import { harnessGitFileListTheme, type IHarnessGitFileListTheme } from "./theme";
+
+const FILE_ROW_HEIGHT = 28;
+const COMMIT_ROW_HEIGHT = 40;
+const FALLBACK_VIEWPORT = 1200;
+const OVERSCAN = 160;
 
 /** One row of the flat or grouped list: a folder or a file. */
 interface ListRow {
@@ -25,8 +42,8 @@ interface ListRow {
 
 /**
  * @description File list column of the Changes panel (`ngx-decaf-harness-git-file-list`)
- * @summary Lists the files of the filter (flat or grouped by folder) and the Commits section;
- * emits the picked file or commit and the menu asked.
+ * @summary Lists the files of the filter (flat or grouped by folder) and the Commits section,
+ * drawing only the rows around each scroll viewport; emits the picked file or commit and the menu asked.
  * @class DcfHarnessGitFileListComponent
  */
 @Dynamic()
@@ -38,7 +55,7 @@ interface ListRow {
   styleUrl: "./file-list.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class DcfHarnessGitFileListComponent {
+export class DcfHarnessGitFileListComponent implements OnDestroy {
   /** Class slots. */
   readonly theme: IHarnessGitFileListTheme = harnessGitFileListTheme;
   readonly files = input<readonly GitPanelFile[]>([]);
@@ -69,6 +86,46 @@ export class DcfHarnessGitFileListComponent {
   readonly emptyLinkClick = output<void>();
 
   private readonly folded = signal<ReadonlySet<string>>(new Set());
+  protected readonly filesScrollTop = signal(0);
+  private readonly filesViewport = signal(0);
+  private readonly rowHeights = signal<ReadonlyMap<string, number>>(new Map());
+  protected readonly commitsScrollTop = signal(0);
+  private readonly commitsViewport = signal(0);
+  private readonly commitHeights = signal<ReadonlyMap<string, number>>(new Map());
+  private readonly filesSection = viewChild<ElementRef<HTMLElement>>("filesSection");
+  private readonly commitsSection = viewChild<ElementRef<HTMLElement>>("commitsSection");
+  private readonly filesObserver = new VirtualRowObserver({
+    height: (key, height) => {
+      const current = this.rowHeights();
+      if (current.get(key) === height) return;
+      this.rowHeights.set(new Map(current).set(key, height));
+    },
+    viewport: (height) => {
+      if (height && height !== this.filesViewport()) this.filesViewport.set(height);
+    },
+  });
+  private readonly commitsObserver = new VirtualRowObserver({
+    height: (key, height) => {
+      const current = this.commitHeights();
+      if (current.get(key) === height) return;
+      this.commitHeights.set(new Map(current).set(key, height));
+    },
+    viewport: (height) => {
+      if (height && height !== this.commitsViewport()) this.commitsViewport.set(height);
+    },
+  });
+
+  constructor() {
+    afterEveryRender(() => {
+      this.filesObserver.sync(this.filesSection()?.nativeElement);
+      this.commitsObserver.sync(this.commitsSection()?.nativeElement);
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.filesObserver.disconnect();
+    this.commitsObserver.disconnect();
+  }
 
   protected readonly rows = computed<ListRow[]>(() => {
     const files = this.files();
@@ -125,6 +182,47 @@ export class DcfHarnessGitFileListComponent {
       ],
     }))
   );
+
+  protected readonly filesWindow = computed(() =>
+    windowRange(
+      this.rows().map((row) => row.key),
+      this.rowHeights(),
+      FILE_ROW_HEIGHT,
+      this.filesScrollTop(),
+      this.filesViewport() || FALLBACK_VIEWPORT,
+      OVERSCAN
+    )
+  );
+  protected readonly visibleRows = computed(() => {
+    const window = this.filesWindow();
+    return this.rows().slice(window.start, window.end);
+  });
+  protected readonly commitsWindow = computed(() =>
+    windowRange(
+      this.commitRows().map((row) => `commit:${row.entry.hashFull}`),
+      this.commitHeights(),
+      COMMIT_ROW_HEIGHT,
+      this.commitsScrollTop(),
+      this.commitsViewport() || FALLBACK_VIEWPORT,
+      OVERSCAN
+    )
+  );
+  protected readonly visibleCommits = computed(() => {
+    const window = this.commitsWindow();
+    return this.commitRows().slice(window.start, window.end);
+  });
+
+  protected onFilesScroll(event: Event): void {
+    const target = event.target as HTMLElement;
+    this.filesScrollTop.set(target.scrollTop);
+    if (target.clientHeight) this.filesViewport.set(target.clientHeight);
+  }
+
+  protected onCommitsScroll(event: Event): void {
+    const target = event.target as HTMLElement;
+    this.commitsScrollTop.set(target.scrollTop);
+    if (target.clientHeight) this.commitsViewport.set(target.clientHeight);
+  }
 
   protected toggleFolder(key: string): void {
     this.folded.update((keys) => {

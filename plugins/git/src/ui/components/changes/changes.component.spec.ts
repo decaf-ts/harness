@@ -289,7 +289,8 @@ describe("DcfHarnessGitChangesComponent", () => {
     });
     await mount({ transport: fakeTransport(many(101)) });
     expect(one("git-large-diff")).toBeTruthy();
-    expect(blocks()).toHaveLength(101);
+    expect(blocks().length).toBeGreaterThan(0);
+    expect(blocks().length).toBeLessThan(101);
     expect(blocks().every((file) => !file.hasAttribute("data-expanded"))).toBe(true);
     await openPanel();
     expect(one("git-panel-menu-expand-all")?.hasAttribute("disabled")).toBe(true);

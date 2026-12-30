@@ -28,7 +28,8 @@ commit-message suggestions and the sandboxed preview address, plus the opt-in
   routes answer codes only, never the text of git or `gh`, and store nothing.
 - `src/ui/` holds the Angular screens (branch selector with its dialogs,
   worktree toggle for a new conversation, Changes panel, diff preview) and the transport.
-  The Changes panel (`components/changes/`) is the redesigned git panel: header (`components/header/`),
+  The Changes panel (`components/changes/`) is the redesigned git panel (its diff list and the file
+  list column draw only the rows around the viewport, through `helpers/virtual-list.ts`): header (`components/header/`),
   file list and commits (`components/file-list/`), file rows (`components/file-row/`), embedded diff with
   folds and line comments (`components/diff/`, `components/comment-box/`), find bar (`components/find-bar/`),
   commit dialog (`components/commit-dialog/`) and Git Graph (`components/graph/`, also read-only in the

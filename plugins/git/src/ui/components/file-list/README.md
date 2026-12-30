@@ -23,5 +23,8 @@ Commits section under it.
 
 Rows show type icon, name, status letter and counts; commit rows show subject, then `hash · author · age`
 with ref chips (`HEAD` highlighted). Context menus and the outline/focus rings follow the theme.
+Both scroll sections are windowed (`helpers/virtual-list.ts`): only the rows around the viewport
+are drawn with spacer divs, row heights are measured as they render, and the estimates are 28 px
+(file/folder row) and 40 px (commit row).
 
 Spec: `file-list.component.spec.ts`.

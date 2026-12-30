@@ -31,6 +31,11 @@ Layout and behavior:
   status change, at most 500), open file, file menu and inline embedded diff
   (`ngx-decaf-harness-git-diff`). A diff is read only when its file is expanded; source files start
   open, more than 100 files or 5000 changed lines show Large diff and collapse all rows.
+- Windowed rows (`helpers/virtual-list.ts`): only the file blocks around the scroll viewport are
+  drawn, with spacer divs for the rest; measured row heights replace the estimates (33 px collapsed,
+  400 px expanded) as rows render. An expanded diff is therefore created and read only while its
+  row is in the window. Expansion, viewed marks, find counts, selection, Go to file and Find work
+  over the full file list: `scrollToPath` moves the window to the target row before focusing it.
 - View options (side-by-side, wrap, hide whitespace, file list open/position, folder tree) apply at
   once and persist through `POST /view-options`; a failed save keeps the choice on screen.
 - Panel menu: Go to file (`Ctrl+P`), Show file list (`Ctrl+Shift+Y`), File position submenu, Find
@@ -74,4 +79,5 @@ Gotchas:
 - Open-in-app is an optional peer: discovery uses `/open-in-app/apps`; a missing plugin (404/failed
   fetch) leaves Open in and Show in file manager out of the menu with no error.
 
-Spec: `changes.component.spec.ts`; pure filter/view rules are in `helpers/git-panel.ts`.
+Spec: `changes.component.spec.ts`, `changes-large.component.spec.ts` (window bounds, visible diff
+reads and reaching rows outside the window); pure filter/view rules are in `helpers/git-panel.ts`.
