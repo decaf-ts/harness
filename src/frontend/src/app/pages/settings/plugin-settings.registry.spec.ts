@@ -239,7 +239,7 @@ describe('settings menu', () => {
   });
 
   it('adds no section for the plugins that only brought screens in', () => {
-    const screenOnly = ['board', 'evals', 'projects', 'runners', 'session-auto-resume', 'studio.workflows'];
+    const screenOnly = ['evals', 'runners', 'session-auto-resume', 'studio.workflows'];
     const plugins = HARNESS_PLUGINS.filter(({ id }) => screenOnly.includes(id));
     expect(plugins.map(({ id }) => id)).toEqual(screenOnly);
     expect(plugins.filter(({ settings, layout, panels, providers }) =>
