@@ -4,7 +4,7 @@
  */
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from "@angular/core";
 import { TranslatePipe } from "@ngx-translate/core";
-import { DcfIconComponent, Dynamic } from "@decaf-ts/for-angular";
+import { DcfButtonComponent, DcfIconComponent, Dynamic } from "@decaf-ts/for-angular";
 import type { IHarnessMenuPoint } from "@decaf-ts/harness-core/ui";
 import { harnessMenuPoint } from "@decaf-ts/harness-core/ui";
 import type { GitLogEntry } from "../../../shared/index";
@@ -33,7 +33,7 @@ interface ListRow {
 @Component({
   selector: "ngx-decaf-harness-git-file-list",
   standalone: true,
-  imports: [TranslatePipe, DcfIconComponent],
+  imports: [TranslatePipe, DcfButtonComponent, DcfIconComponent],
   templateUrl: "./file-list.component.html",
   styleUrl: "./file-list.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -55,10 +55,11 @@ export class DcfHarnessGitFileListComponent {
   readonly emptyText = input("");
   readonly emptyLink = input<string | undefined>(undefined);
   readonly commitsOpen = input(true);
+  /** True when there is no base branch: All changes is disabled. */
+  readonly allChangesDisabled = input(false);
 
   readonly pickFile = output<string>();
   readonly fileMenu = output<{ readonly file: GitPanelFile; readonly point: IHarnessMenuPoint }>();
-  readonly expandFolder = output<string>();
   readonly commitsToggle = output<boolean>();
   readonly pickAllChanges = output<void>();
   readonly pickUncommitted = output<void>();
@@ -131,7 +132,6 @@ export class DcfHarnessGitFileListComponent {
       if (!next.delete(key)) next.add(key);
       return next;
     });
-    this.expandFolder.emit(key);
   }
 
   protected sums(file: GitPanelFile): { additions: number; deletions: number } | undefined {

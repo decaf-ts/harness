@@ -34,7 +34,7 @@ describe("DcfHarnessGitFindBarComponent", () => {
     fixture.componentRef.setInput("openedOnly", true);
     fixture.detectChanges();
     await fixture.whenStable();
-    const input = one("git-find-input") as HTMLInputElement;
+    const input = one("git-find-input")!.querySelector("input") as HTMLInputElement;
     expect(input.value).toBe("needle");
     expect(input.placeholder).toBe("Find in changes");
     expect(one("git-find-count")?.textContent?.trim()).toBe("2 of 3");
@@ -60,7 +60,18 @@ describe("DcfHarnessGitFindBarComponent", () => {
   it("disables the steps while there is no match", () => {
     fixture = TestBed.createComponent(DcfHarnessGitFindBarComponent);
     fixture.detectChanges();
-    expect(one("git-find-next")!.hasAttribute("disabled")).toBe(true);
+    expect(one("git-find-next")!.querySelector("button")!.hasAttribute("disabled")).toBe(true);
     expect(one("git-find-count")?.textContent?.trim()).toBe("0 of 0");
+  });
+
+  it("[GP-F1] draws its field and buttons with the kit controls", () => {
+    fixture = TestBed.createComponent(DcfHarnessGitFindBarComponent);
+    fixture.detectChanges();
+    expect(one("git-find-input")?.tagName.toLowerCase()).toBe("ngx-decaf-input");
+    expect(one("git-find-input")?.querySelector("input")).toBeTruthy();
+    for (const id of ["git-find-prev", "git-find-next", "git-find-close"]) {
+      expect(one(id)?.tagName.toLowerCase()).toBe("ngx-decaf-button");
+      expect(one(id)?.querySelector("button")).toBeTruthy();
+    }
   });
 });

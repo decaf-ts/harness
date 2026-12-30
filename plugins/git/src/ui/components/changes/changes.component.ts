@@ -154,7 +154,7 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
   protected readonly activePath = signal<string | undefined>(undefined);
   protected readonly fileListWidth = signal(240);
   protected readonly previewHeight = signal(PANE_HEIGHT);
-  protected readonly drawerOpen = signal(true);
+  protected readonly drawerOpen = signal(false);
   protected readonly narrow640 = signal(false);
   protected readonly narrow480 = signal(false);
 
@@ -188,6 +188,7 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
 
   protected readonly commitOpen = signal(false);
   protected readonly commitMessage = signal("");
+  protected readonly commitsOpen = signal(true);
   protected readonly commitDialogFiles = computed(() => uncommittedFiles(this.status()));
 
   // find
@@ -309,6 +310,7 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
     const staged = stagedFiles(this.status()).length;
     return staged > 0 ? this.translate.instant("harness.git.list.stagedLink", { n: staged }) : undefined;
   });
+  protected readonly savedFileListOpen = computed(() => this.view().fileListOpen);
   protected readonly commitAiEnabled = computed(() => this.suggestInfo()?.enabled === true);
   protected readonly stagedPaths = computed(() =>
     (this.status()?.entries ?? []).filter(isStagedEntry).map((entry) => entry.path)
@@ -318,11 +320,8 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
     if (!op) return undefined;
     return { kind: "op" as const, op, prior: contentBefore(this.operations(), op) };
   });
-  protected readonly showToolbar = computed(() => this.repository());
-
   protected readonly panelItems = computed<MenuItem[]>(() => {
     const view = this.view();
-    const noBase = this.translate.instant("harness.git.filter.noBase");
     const positionLabel = this.translate.instant(`harness.git.menu.position${view.fileListPosition === "auto" ? "Auto" : view.fileListPosition === "left" ? "Left" : "Right"}`);
     const unstagedEmpty = unstagedFiles(this.status()).length === 0;
     const stagedEmpty = stagedFiles(this.status()).length === 0;
@@ -336,9 +335,6 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
       { id: "hide-secrets", label: "harness.git.menu.hideSecrets", checked: this.hideSecrets() },
       { id: "git-settings", label: "harness.git.menu.gitSettings" },
     ];
-    if (!this.base()) {
-      void noBase;
-    }
     return [
       { id: "go-to-file", label: "harness.git.menu.goToFile", hint: "Ctrl+P" },
       {
@@ -540,13 +536,6 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
     return undefined;
   }
 
-  protected iconOf(path: string): string {
-    if (/\.(md|txt|rst)$/i.test(path)) return "file-text";
-    return /\.(ts|tsx|js|jsx|json|html|css|scss|py|go|rs|java|php|sh|yml|yaml)$/i.test(path)
-      ? "file-code"
-      : "file";
-  }
-
   private firstReset = true;
 
   constructor() {
@@ -567,8 +556,7 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
       untracked(() => this.syncFiles(files, key, large));
     });
     effect(() => {
-      const view = this.view();
-      if (view.fileListOpen) untracked(() => this.drawerOpen.set(true));
+      if (this.savedFileListOpen()) untracked(() => this.drawerOpen.set(true));
     });
   }
 
@@ -784,10 +772,6 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
     return op ? { kind: "op", op, prior: contentBefore(this.operations(), op) } : undefined;
   }
 
-  protected asOpTarget(file: GitPanelFile): { kind: "op"; op: GitFileOp; prior: string | undefined } | undefined {
-    return this.opFor(file);
-  }
-
   protected scrollToPath(path: string, focus = false): void {
     const paths = new Set(this.expanded());
     paths.add(path);
@@ -798,7 +782,8 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
       const block = root.querySelector<HTMLElement>(`[data-testid="git-diff-file"][data-path="${cssEscape(path)}"]`);
       block?.scrollIntoView?.({ block: "start" });
       if (focus) {
-        block?.querySelector<HTMLElement>('[data-testid="git-file-name"]')?.focus();
+        const name = block?.querySelector<HTMLElement>('[data-testid="git-file-name"]');
+        (name?.querySelector<HTMLElement>("button") ?? name)?.focus();
       }
     });
   }
@@ -819,7 +804,7 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
   }
 
   protected listVisible(): boolean {
-    return this.view().fileListOpen && (!this.narrow480() || this.drawerOpen());
+    return this.narrow480() ? this.drawerOpen() : this.view().fileListOpen;
   }
 
   protected openPanelMenu(anchor: HTMLElement | null): void {
@@ -1033,8 +1018,9 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
   private sectionsOf(patch: string): Map<string, string> {
     const sections = new Map<string, string>();
     for (const part of patch.split(/(?=^diff --git )/m)) {
-      const match = /^\+\+\+ b\/(.+)$/m.exec(part);
-      const path = match?.[1] ?? "";
+      const next = /^\+\+\+ b\/(.+)$/m.exec(part)?.[1];
+      const previous = /^--- a\/(.+)$/m.exec(part)?.[1];
+      const path = next ?? previous ?? "";
       if (path) sections.set(path, (sections.get(path) ?? "") + part);
     }
     return sections;
@@ -1625,6 +1611,7 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
     this.expanded.set(new Set());
     this.knownPaths = new Set();
     this.lastViewKey = "";
+    this.commitMessage.set("");
   }
 
   private target(): GitTarget {

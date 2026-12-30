@@ -269,6 +269,22 @@ describe("DcfHarnessGitDiffComponent embedded", () => {
     expect(fold.textContent).toContain("unchanged lines");
   });
 
+  it("[GP-F1] draws the embedded fold controls with the kit button", async () => {
+    const transport = fakeTransport();
+    transport.diff.mockResolvedValue({ diff: patch });
+    const { root, until } = await setup(transport);
+    await until(() => expect(root.querySelector('[data-testid="git-fold"]')).toBeTruthy());
+    const fold = Array.from(root.querySelectorAll<HTMLElement>('[data-testid="git-fold"]')).find(
+      (element) => element.querySelector('[data-testid="git-fold-up"]') && element.querySelector('[data-testid="git-fold-down"]')
+    )!;
+    for (const id of ["git-fold-up", "git-fold-text", "git-fold-down"]) {
+      const control = fold.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+      expect(control).toBeTruthy();
+      expect(control?.tagName.toLowerCase()).toBe("ngx-decaf-button");
+      expect(control?.querySelector("button")).toBeTruthy();
+    }
+  });
+
   it("[GP-C24] a fold arrow reveals 20 lines on its side and its text reveals all", async () => {
     const lines = Array.from({ length: 80 }, (_value, index) => `line${index + 1}`);
     const transport = fakeTransport();
@@ -305,12 +321,12 @@ describe("DcfHarnessGitDiffComponent embedded", () => {
     expect(box.textContent).toContain("Line 21");
     expect(box.querySelector('[data-testid="git-comment-next"]')).toBeTruthy();
     expect(box.querySelector('[data-testid="git-comment-send"]')).toBeTruthy();
-    const field = box.querySelector<HTMLTextAreaElement>('[data-testid="git-comment-text"]')!;
+    const field = box.querySelector<HTMLTextAreaElement>('[data-testid="git-comment-text"] textarea')!;
     field.focus();
     field.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
     fixture.detectChanges();
     await until(() => expect(root.querySelector('[data-testid="git-comment-box"]')).toBeNull());
-    await until(() => expect(document.activeElement).toBe(action));
+    await until(() => expect(document.activeElement).toBe(action.querySelector("button")));
   });
 
   it("[GP-C41] Send submits the path, line and text and the pencil adds a removable comment chip", async () => {
@@ -328,7 +344,7 @@ describe("DcfHarnessGitDiffComponent embedded", () => {
     (root.querySelector('[data-testid="artifact-diff-action-current-21"]') as HTMLElement).click();
     fixture.detectChanges();
     await until(() => expect(root.querySelector('[data-testid="git-comment-text"]')).toBeTruthy());
-    let field = root.querySelector<HTMLTextAreaElement>('[data-testid="git-comment-text"]')!;
+    let field = root.querySelector<HTMLTextAreaElement>('[data-testid="git-comment-text"] textarea')!;
     field.value = "fix me";
     field.dispatchEvent(new Event("input", { bubbles: true }));
     fixture.detectChanges();
@@ -342,7 +358,7 @@ describe("DcfHarnessGitDiffComponent embedded", () => {
     (root.querySelector('[data-testid="artifact-diff-action-current-21"]') as HTMLElement).click();
     fixture.detectChanges();
     await until(() => expect(root.querySelector('[data-testid="git-comment-text"]')).toBeTruthy());
-    field = root.querySelector<HTMLTextAreaElement>('[data-testid="git-comment-text"]')!;
+    field = root.querySelector<HTMLTextAreaElement>('[data-testid="git-comment-text"] textarea')!;
     field.value = "next message";
     field.dispatchEvent(new Event("input", { bubbles: true }));
     fixture.detectChanges();

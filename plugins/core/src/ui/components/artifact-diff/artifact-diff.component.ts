@@ -18,6 +18,7 @@ import {
 } from "@angular/core";
 import {
   AngularEngineKeys,
+  DcfButtonComponent,
   DcfIconComponent,
   Dynamic,
   NgxMediaService,
@@ -210,7 +211,7 @@ export function diffArtifactText(
 @Component({
   selector: "ngx-decaf-harness-git-artifact-diff",
   standalone: true,
-  imports: [NgTemplateOutlet, TranslatePipe, DcfHarnessSettingsEmptyComponent, DcfIconComponent],
+  imports: [NgTemplateOutlet, TranslatePipe, DcfButtonComponent, DcfHarnessSettingsEmptyComponent, DcfIconComponent],
   templateUrl: "./artifact-diff.component.html",
   styleUrl: "./artifact-diff.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -306,9 +307,10 @@ export class DcfHarnessGitArtifactDiffComponent implements IDecafComponent {
     this.activeLine.set(null);
     if (!key) return;
     const [side, number] = key.split(":");
-    const button = this.host.nativeElement.querySelector<HTMLButtonElement>(
+    const host = this.host.nativeElement.querySelector<HTMLElement>(
       `[data-testid="artifact-diff-action-${side}-${number}"]`
     );
+    const button = host?.querySelector<HTMLElement>("button, a") ?? host;
     queueMicrotask(() => button?.focus());
   };
 

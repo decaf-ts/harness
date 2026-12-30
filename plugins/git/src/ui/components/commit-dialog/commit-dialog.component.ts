@@ -5,6 +5,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, model, output, signal } from "@angular/core";
 import { TranslatePipe, TranslateService } from "@ngx-translate/core";
 import {
+  DcfButtonComponent,
   DcfCheckboxComponent,
   DcfIconComponent,
   DcfTextAreaComponent,
@@ -33,7 +34,7 @@ type Action = "commit" | "commitPush" | "push";
 @Component({
   selector: "ngx-decaf-harness-git-commit-dialog",
   standalone: true,
-  imports: [TranslatePipe, DcfCheckboxComponent, DcfIconComponent, DcfTextAreaComponent, DcfHarnessModalComponent, DcfHarnessMenuComponent],
+  imports: [TranslatePipe, DcfButtonComponent, DcfCheckboxComponent, DcfIconComponent, DcfTextAreaComponent, DcfHarnessModalComponent, DcfHarnessMenuComponent],
   templateUrl: "./commit-dialog.component.html",
   styleUrl: "./commit-dialog.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,

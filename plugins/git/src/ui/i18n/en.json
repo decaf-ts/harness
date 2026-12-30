@@ -46,7 +46,7 @@
       "selector": {
         "search": "Search branches",
         "empty": "No matching branches",
-        "detached": "Detached HEAD",
+        "detached": "HEAD",
         "dirty": "Uncommitted changes: {count} files",
         "create": "Create and switch to new branch…",
         "graph": "Git Graph",

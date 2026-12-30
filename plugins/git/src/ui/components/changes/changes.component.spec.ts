@@ -774,7 +774,7 @@ describe("DcfHarnessGitChangesComponent", () => {
     expect(one("git-go-to-file-menu")).toBeUndefined();
 
     const select = one("git-filter-select")!;
-    select.focus();
+    select.querySelector<HTMLElement>("button")!.focus();
     const go = new KeyboardEvent("keydown", { key: "p", ctrlKey: true, bubbles: true, cancelable: true });
     select.dispatchEvent(go);
     fixture!.detectChanges();
@@ -809,7 +809,9 @@ describe("DcfHarnessGitChangesComponent", () => {
     option.click();
     fixture!.detectChanges();
     await until(() => expect(block("new.txt")?.hasAttribute("data-expanded")).toBe(true));
-    await until(() => expect(document.activeElement).toBe(block("new.txt")?.querySelector('[data-testid="git-file-name"]')));
+    await until(() =>
+      expect(document.activeElement).toBe(block("new.txt")?.querySelector('[data-testid="git-file-name"] button'))
+    );
   });
 
   it("[GP-C45] below 640 px side by side draws inline and Automatic stacks; below 480 px the list is an overlay and Commit is icon only", async () => {
@@ -842,5 +844,123 @@ describe("DcfHarnessGitChangesComponent", () => {
       (span) => span.textContent?.trim() === "Commit"
     );
     expect(label?.className).toContain("@max-[480px]:sr-only");
+  });
+
+  it("[GP-F3] at 390 px the file-list toggle opens the overlay drawer from the default closed view", async () => {
+    await mount();
+    (fixture!.componentInstance as unknown as Internal).measure(390);
+    fixture!.detectChanges();
+    await settle();
+    expect(one("git-file-list-pane")).toBeUndefined();
+    press("git-file-list-toggle");
+    fixture!.detectChanges();
+    await until(() => expect(one("git-file-list-pane")).toBeTruthy());
+    expect(one("git-file-list-pane")!.className).toContain("@max-[480px]:absolute");
+  });
+
+  it("[GP-F4] the Commits heading collapses and opens the commits section", async () => {
+    await mount();
+    press("git-file-list-toggle");
+    await until(() => expect(all("git-list-commit")).toHaveLength(1));
+    const heading = () => one("git-commits-toggle")!;
+    const button = () => heading().querySelector("button") ?? heading();
+    expect(button().getAttribute("aria-expanded")).toBe("true");
+    press("git-commits-toggle");
+    await until(() => expect(all("git-list-commit")).toHaveLength(0));
+    expect(button().getAttribute("aria-expanded")).toBe("false");
+    press("git-commits-toggle");
+    await until(() => expect(all("git-list-commit")).toHaveLength(1));
+  });
+
+  it("[GP-F5] clears the typed commit message when another checkout is chosen", async () => {
+    const extra = fakeTransport({ ...FAKE_STATUS, repositories: ["/w", "/w/repo-b"] });
+    extra.worktrees.mockResolvedValue({
+      root: "/w",
+      worktrees: [
+        { path: "/w", branch: "main", head: "a", main: true, current: true, changes: 3 },
+        { path: "/w/wt", branch: "wt/x", head: "b", main: false, current: false, changes: 1 },
+      ],
+    });
+    const choose = async (testid: string, text: string) => {
+      const select = one(testid)!;
+      select.querySelector<HTMLElement>('[role="combobox"]')?.click();
+      fixture!.detectChanges();
+      await until(() => expect(select.querySelector('[role="listbox"]')).toBeTruthy());
+      Array.from(select.querySelectorAll<HTMLElement>('[role="option"]'))
+        .find((row) => row.textContent?.trim().includes(text))
+        ?.click();
+      fixture!.detectChanges();
+      await settle();
+    };
+    await mount({ transport: extra });
+    await until(() => expect(one("git-worktree-select")).toBeTruthy());
+    press("git-commit-button");
+    await until(() => expect(one("git-commit-body")).toBeTruthy());
+    type(one("git-commit-message"), "typed before checkout switch");
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    fixture!.detectChanges();
+    await until(() => expect(one("git-commit-body")).toBeUndefined());
+    await choose("git-worktree-select", "wt/x");
+    await until(() => expect(extra.status).toHaveBeenLastCalledWith("w1", { repo: undefined, worktree: "/w/wt" }));
+    press("git-commit-button");
+    await until(() => expect(one("git-commit-body")).toBeTruthy());
+    expect((one("git-commit-message")!.querySelector("textarea") as HTMLTextAreaElement).value).toBe("");
+  });
+
+  it("[GP-F6] Find counts the removed lines of a deleted file", async () => {
+    const status: GitStatusResult = {
+      ...FAKE_STATUS,
+      entries: [
+        ...FAKE_STATUS.entries,
+        { path: "gone.ts", xy: " D", unstaged: { additions: 0, deletions: 1 } },
+      ],
+    };
+    const whole = [
+      "diff --git a/gone.ts b/gone.ts",
+      "--- a/gone.ts",
+      "+++ /dev/null",
+      "@@ -1 +0,0 @@",
+      "-needle in deleted",
+    ].join("\n");
+    transport = fakeTransport(status);
+    transport.diff.mockImplementation(async (_workspaceId: string, path?: string) => ({
+      diff: path ? FAKE_PATCH : whole,
+    }));
+    await mount({ transport });
+    await openPanel();
+    press("git-panel-menu-find");
+    await until(() => expect(one("git-find-bar")).toBeTruthy());
+    type(one("git-find-input"), "needle");
+    await until(() => expect(one("git-find-count")?.textContent?.trim()).toBe("1 of 1"));
+  });
+
+  it("[GP-NOTE-allChanges] disables All changes while there is no base branch", async () => {
+    const noBase = fakeTransport();
+    noBase.branchChanges.mockResolvedValue({ base: null, entries: [], truncated: false, commitCount: 0 });
+    await mount({ transport: noBase });
+    press("git-file-list-toggle");
+    await until(() => expect(one("git-commits-all")).toBeTruthy());
+    const button = one("git-commits-all")!.querySelector("button") ?? one("git-commits-all")!;
+    expect(button.hasAttribute("disabled")).toBe(true);
+    press("git-commits-all");
+    await settle();
+    expect(one("git-changes")!.getAttribute("data-filter")).toBe("unstaged");
+  });
+
+  it("[GP-NOTE-binary] a binary file of a commit shows the binary label", async () => {
+    const diff = [
+      "diff --git a/img.png b/img.png",
+      "new file mode 100644",
+      "Binary files /dev/null and b/img.png differ",
+    ].join("\n");
+    transport.commitDiff.mockResolvedValue({ diff });
+    await mount();
+    press("git-file-list-toggle");
+    await until(() => expect(all("git-list-commit")).toHaveLength(1));
+    press("git-list-commit");
+    await until(() => expect(block("img.png")).toBeTruthy());
+    await until(() =>
+      expect(block("img.png")?.querySelector('[data-testid="git-file-binary"]')?.textContent).toContain("binary")
+    );
   });
 });

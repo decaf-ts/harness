@@ -197,9 +197,21 @@
         [loading]="graphLoading() && !graphLoaded()"
         [loadingMore]="graphLoading() && graphLoaded()"
         [error]="graphError()"
-        [hasMore]="graphHasMore()"
-        (more)="loadGraph(graphEntries().length + 100)"
       />
+    </div>
+    <div dcfModalFooter [class]="theme.graphFooter">
+      @if (graphHasMore()) {
+        <ngx-decaf-button
+          type="button"
+          color="default"
+          fill="outline"
+          [disabled]="graphLoading() && graphLoaded()"
+          data-testid="git-graph-more"
+          (clickEvent)="loadGraph(graphEntries().length + 100)"
+        >
+          {{ 'harness.git.selector.graphDialog.loadMore' | translate }}
+        </ngx-decaf-button>
+      }
     </div>
   </ngx-decaf-harness-modal>
 }

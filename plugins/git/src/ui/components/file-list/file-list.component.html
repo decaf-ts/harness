@@ -12,18 +12,25 @@
       <p [class]="t.empty" data-testid="git-list-empty">
         {{ emptyText() }}
         @if (emptyLink(); as link) {
-          <button type="button" [class]="t.more" data-testid="git-list-empty-link" (click)="emptyLinkClick.emit()">{{ link }}</button>
+          <ngx-decaf-button type="button" [unstyled]="true" [className]="t.more" data-testid="git-list-empty-link" (clickEvent)="emptyLinkClick.emit()">{{ link }}</ngx-decaf-button>
         }
       </p>
     }
     @for (row of rows(); track row.key) {
       @if (row.kind === 'folder') {
         <div [class]="t.folder" role="listitem">
-          <button type="button" [class]="t.folderButton" [attr.aria-expanded]="row.open" (click)="toggleFolder(row.key)">
+          <ngx-decaf-button
+            type="button"
+            [unstyled]="true"
+            [className]="t.folderButton"
+            [ariaExpanded]="row.open"
+            [attr.aria-expanded]="row.open"
+            (clickEvent)="toggleFolder(row.key)"
+          >
             <ngx-decaf-icon [name]="row.open ? 'chevron-down' : 'chevron-right'" [size]="12" aria-hidden="true" />
             <ngx-decaf-icon name="folder" [size]="13" aria-hidden="true" />
             <span [class]="t.name">{{ row.name }}</span>
-          </button>
+          </ngx-decaf-button>
         </div>
       } @else if (row.file; as file) {
         <div
@@ -34,7 +41,14 @@
           (contextmenu)="openFileMenu($event, file)"
           (keydown.shift.f10)="openFileMenu($event, file)"
         >
-          <button type="button" [class]="t.rowButton" [attr.title]="fileTitle(file)" (click)="pickFile.emit(file.path)">
+          <ngx-decaf-button
+            type="button"
+            [unstyled]="true"
+            data-testid="git-file-list-file"
+            [className]="t.rowButton"
+            [title]="fileTitle(file)"
+            (clickEvent)="pickFile.emit(file.path)"
+          >
             <ngx-decaf-icon [name]="file.letter === 'D' ? 'trash' : 'file'" [size]="12" aria-hidden="true" />
             <span [class]="t.name">{{ row.name }}</span>
             <span [class]="t.meta">
@@ -52,7 +66,7 @@
                 }
               }
             </span>
-          </button>
+          </ngx-decaf-button>
         </div>
       }
     }
@@ -60,40 +74,53 @@
 
   <div [class]="t.commits" data-testid="git-commits">
     <div [class]="t.heading">
-      <button type="button" [class]="t.headingButton" [attr.aria-expanded]="commitsOpen()" data-testid="git-commits-toggle" (click)="commitsToggle.emit(!commitsOpen())">
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="t.headingButton"
+        [ariaExpanded]="commitsOpen()"
+        [attr.aria-expanded]="commitsOpen()"
+        data-testid="git-commits-toggle"
+        (clickEvent)="commitsToggle.emit(!commitsOpen())"
+      >
         <ngx-decaf-icon [name]="commitsOpen() ? 'chevron-down' : 'chevron-right'" [size]="11" aria-hidden="true" />
         <span>{{ 'harness.git.list.commits' | translate }}</span>
-      </button>
+      </ngx-decaf-button>
       <span [class]="t.count" data-testid="git-commits-count">{{ commitCount().toLocaleString() }}</span>
     </div>
     @if (commitsOpen()) {
       <div [class]="t.section">
-        <button
+        <ngx-decaf-button
           type="button"
+          [unstyled]="true"
           data-testid="git-commits-all"
-          [class]="t.commitRow + ' ' + (commitSelection() === 'branch' ? t.commitRowActive : '')"
-          (click)="pickAllChanges.emit()"
+          [className]="t.commitRow + ' ' + (commitSelection() === 'branch' ? t.commitRowActive : '')"
+          [disabled]="allChangesDisabled()"
+          [title]="allChangesDisabled() ? ('harness.git.filter.noBase' | translate) : ''"
+          (clickEvent)="pickAllChanges.emit()"
         >
           <span [class]="t.commitSubject">{{ 'harness.git.list.allChanges' | translate }}</span>
-        </button>
-        <button
+        </ngx-decaf-button>
+        <ngx-decaf-button
           type="button"
+          [unstyled]="true"
           data-testid="git-commits-uncommitted"
-          [class]="t.commitRow + ' ' + (commitSelection() === 'uncommitted' ? t.commitRowActive : '')"
-          (click)="pickUncommitted.emit()"
+          [className]="t.commitRow + ' ' + (commitSelection() === 'uncommitted' ? t.commitRowActive : '')"
+          (clickEvent)="pickUncommitted.emit()"
         >
           <span [class]="t.commitSubject">{{ 'harness.git.list.uncommitted' | translate }}</span>
-        </button>
+        </ngx-decaf-button>
         @for (row of commitRows(); track row.entry.hashFull) {
-          <button
+          <ngx-decaf-button
             type="button"
+            [unstyled]="true"
             data-testid="git-list-commit"
-            [class]="t.commitRow + ' ' + (commitActive(row.entry) ? t.commitRowActive : '')"
+            [className]="t.commitRow + ' ' + (commitActive(row.entry) ? t.commitRowActive : '')"
             [attr.data-hash]="row.entry.hashFull"
-            [attr.title]="row.entry.subject"
+            [title]="row.entry.subject"
             (contextmenu)="openCommitMenu($event, row.entry)"
             (keydown.shift.f10)="openCommitMenu($event, row.entry)"
-            (click)="pickCommit.emit(row.entry)"
+            (clickEvent)="pickCommit.emit(row.entry)"
           >
             <span [class]="t.commitSubject">{{ row.entry.subject }}</span>
             <span [class]="t.commitMeta">
@@ -106,12 +133,12 @@
                 <span [class]="t.ref + (ref === 'HEAD' || ref === 'HEAD ->' ? ' ' + t.refCurrent : '')">{{ ref }}</span>
               }
             </span>
-          </button>
+          </ngx-decaf-button>
         }
         @if (hasMoreCommits()) {
-          <button type="button" data-testid="git-commits-more" [class]="t.more" [disabled]="loadingMore()" (click)="loadMore.emit()">
+          <ngx-decaf-button type="button" [unstyled]="true" data-testid="git-commits-more" [className]="t.more" [disabled]="loadingMore()" (clickEvent)="loadMore.emit()">
             {{ 'harness.git.list.loadMore' | translate }}
-          </button>
+          </ngx-decaf-button>
         }
       </div>
     }

@@ -7,6 +7,7 @@
 export interface IHarnessGitGraphTheme {
   readonly root: string;
   readonly toolbar: string;
+  readonly refresh: string;
   readonly tableWrap: string;
   readonly table: string;
   readonly head: string;
@@ -39,6 +40,8 @@ export interface IHarnessGitGraphTheme {
 export const harnessGitGraphTheme = {
   root: "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden text-xs text-[var(--dcf-harness-fg)]",
   toolbar: "flex min-h-9 shrink-0 items-center gap-2 border-b border-[var(--dcf-harness-color-border)] px-2 py-1",
+  refresh:
+    "inline-flex size-7 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-[var(--dcf-harness-fg-muted)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--dcf-harness-color-brand-primary)]",
   tableWrap: "min-h-0 flex-1 overflow-auto overscroll-contain",
   table: "w-full min-w-0 border-collapse text-left text-xs",
   head: "sticky top-0 z-10 bg-[var(--dcf-harness-bg-elevated)] text-[length:calc(var(--dcf-font-size)*10/14)] uppercase text-[var(--dcf-harness-fg-muted)]",

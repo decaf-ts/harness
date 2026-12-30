@@ -47,7 +47,7 @@ describe("DcfHarnessGitHeaderComponent", () => {
 
   it("[GP-C13] header controls appear in the order file list, graph, branch, filter, Commit and more", async () => {
     await mount();
-    const order = Array.from(root().querySelectorAll<HTMLElement>("[data-testid='git-header'] button")).map((button) =>
+    const order = Array.from(root().querySelectorAll<HTMLElement>("[data-testid='git-header'] ngx-decaf-button")).map((button) =>
       button.getAttribute("data-testid")
     );
     expect(order).toEqual([
@@ -118,5 +118,26 @@ describe("DcfHarnessGitHeaderComponent", () => {
     one("git-filter-menu-staged").click();
     fixture.detectChanges();
     expect(chosen).toEqual(["staged"]);
+  });
+
+  it("[GP-F1] draws its controls with the kit button", async () => {
+    await mount();
+    for (const id of [
+      "git-file-list-toggle",
+      "git-graph-button",
+      "git-branch-select",
+      "git-filter-select",
+      "git-commit-button",
+      "git-more-button",
+    ]) {
+      const control = one(id);
+      expect(control?.tagName.toLowerCase()).toBe("ngx-decaf-button");
+      expect(control?.querySelector("button")).toBeTruthy();
+    }
+  });
+
+  it("labels a detached HEAD as HEAD", async () => {
+    await mount({ branch: "HEAD", base: null });
+    expect(one("git-branch-name")?.textContent?.trim()).toBe("HEAD");
   });
 });

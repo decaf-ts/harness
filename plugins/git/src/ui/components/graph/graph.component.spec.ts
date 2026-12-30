@@ -201,4 +201,27 @@ describe("DcfHarnessGitGraphComponent", () => {
     mount({ entries: [] });
     expect(root().textContent).toContain("No commits");
   });
+
+  it("[GP-F1] draws its toolbar and detail actions with the kit button", () => {
+    mount({ toolbar: true, hasMore: true });
+    expect(one("git-graph-refresh")?.tagName.toLowerCase()).toBe("ngx-decaf-button");
+    expect(one("git-graph-more")?.tagName.toLowerCase()).toBe("ngx-decaf-button");
+    all("git-graph-row")[0].click();
+    fixture.detectChanges();
+    expect(one("git-graph-copy-hash")?.tagName.toLowerCase()).toBe("ngx-decaf-button");
+  });
+
+  it("[GP-F7] a row is reachable by keyboard, opens its details and offers its menu", () => {
+    mount({ actions: true });
+    const row = all("git-graph-row")[0];
+    expect(row.getAttribute("tabindex")).toBe("0");
+    row.focus();
+    expect(document.activeElement).toBe(row);
+    row.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+    expect(one("git-graph-details")).toBeTruthy();
+    row.dispatchEvent(new KeyboardEvent("keydown", { key: "F10", shiftKey: true, bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+    expect(one("git-graph-menu-view-diff")).toBeTruthy();
+  });
 });

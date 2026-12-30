@@ -2,9 +2,9 @@
  * @module harness-git/ui/components/comment-box
  * @description Box drawn under a diff line to tell the agent what to change.
  */
-import { afterNextRender, ChangeDetectionStrategy, Component, ElementRef, inject, input, output, signal, viewChild } from "@angular/core";
+import { afterNextRender, ChangeDetectionStrategy, Component, ElementRef, inject, input, output, signal } from "@angular/core";
 import { TranslatePipe } from "@ngx-translate/core";
-import { DcfIconComponent, Dynamic } from "@decaf-ts/for-angular";
+import { DcfButtonComponent, DcfIconComponent, DcfTextAreaComponent, Dynamic } from "@decaf-ts/for-angular";
 import { harnessGitCommentBoxTheme, type IHarnessGitCommentBoxTheme } from "./theme";
 
 /**
@@ -17,7 +17,7 @@ import { harnessGitCommentBoxTheme, type IHarnessGitCommentBoxTheme } from "./th
 @Component({
   selector: "ngx-decaf-harness-git-comment-box",
   standalone: true,
-  imports: [TranslatePipe, DcfIconComponent],
+  imports: [TranslatePipe, DcfButtonComponent, DcfIconComponent, DcfTextAreaComponent],
   templateUrl: "./comment-box.component.html",
   styleUrl: "./comment-box.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -40,18 +40,10 @@ export class DcfHarnessGitCommentBoxComponent {
   readonly closeEvent = output<void>();
 
   protected readonly text = signal("");
-  private readonly field = viewChild<ElementRef<HTMLTextAreaElement>>("field");
 
   constructor() {
-    afterNextRender(() => this.field()?.nativeElement.focus());
+    afterNextRender(() => this.host.nativeElement.querySelector("textarea")?.focus());
   }
-
-  protected readonly value = (event: Event): string => (event.target as HTMLTextAreaElement).value;
-
-  protected readonly sendTitle = (): string => {
-    if (this.sendDisabled()) return "harness.git.comment.noChat";
-    return this.text().trim() ? "harness.git.comment.send" : "harness.git.comment.send";
-  };
 
   protected send(): void {
     const text = this.text().trim();

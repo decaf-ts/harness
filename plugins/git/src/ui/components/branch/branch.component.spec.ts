@@ -616,5 +616,30 @@ describe("DcfHarnessGitBranchComponent", () => {
     host.destroy();
   });
 
-});
 
+  it("[GP-F2] draws the graph Load more action in the dialog footer, outside the graph body", async () => {
+    transport.graph.mockResolvedValue({
+      root: "/w",
+      branch: "main",
+      entries: [
+        {
+          hash: "abc1234",
+          hashFull: "abc1234def",
+          parents: [],
+          subject: "first commit",
+          message: "",
+          author: "someone",
+          authorTime: 1000,
+          refs: ["HEAD -> main"],
+        },
+      ],
+      hasMore: true,
+    });
+    await mount();
+    press("git-branch-trigger");
+    press("git-branch-graph");
+    await until(() => expect(one("git-graph-dialog")).toBeTruthy());
+    await until(() => expect(one("git-graph-more")).toBeTruthy());
+    expect(one("git-graph-more").closest('[data-testid="git-graph-body"]')).toBeNull();
+  });
+});

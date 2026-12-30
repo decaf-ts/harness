@@ -283,4 +283,20 @@ describe("DcfHarnessGitArtifactDiffComponent options", () => {
     expect(html.querySelector('[data-slot="line-footer"]')).toBeNull();
     expect(fixture.componentInstance.active()).toBeNull();
   });
+
+  it("[GP-F1] draws the line action with the kit button and keeps its name and tooltip", () => {
+    const fixture = mountOptions();
+    fixture.componentInstance.action.set("Add comment");
+    fixture.detectChanges();
+    const html = root(fixture);
+    const actions = [...html.querySelectorAll<HTMLElement>('[data-slot="line-action"]')];
+    expect(actions.length).toBe(4);
+    for (const action of actions) {
+      expect(action.tagName.toLowerCase()).toBe("ngx-decaf-button");
+      const button = action.querySelector("button");
+      expect(button).toBeTruthy();
+      expect(button?.getAttribute("aria-label")).toBe("Add comment");
+      expect(action.getAttribute("title")).toBe("Add comment");
+    }
+  });
 });

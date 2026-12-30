@@ -60,7 +60,7 @@ export const harnessGitFileListTheme = {
   removedCount: "text-[var(--dcf-harness-color-text-danger)]",
   commits: "flex max-h-[45%] min-h-0 shrink-0 flex-col overflow-hidden border-t border-[var(--dcf-harness-color-border)]",
   commitRow:
-    "flex min-h-8 w-full min-w-0 shrink-0 cursor-pointer flex-col items-start gap-0 border-0 bg-transparent px-2 py-1 text-left text-xs text-[var(--dcf-harness-fg)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-color-brand-primary)]",
+    "flex min-h-8 w-full min-w-0 shrink-0 cursor-pointer flex-col items-start gap-0 border-0 bg-transparent px-2 py-1 text-left text-xs text-[var(--dcf-harness-fg)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-color-brand-primary)] disabled:cursor-not-allowed disabled:opacity-50",
   commitRowActive: "bg-[var(--dcf-harness-interactive-hover)]",
   commitSubject: "w-full truncate",
   commitMeta: "flex w-full min-w-0 items-center gap-1 overflow-hidden whitespace-nowrap font-mono text-[length:calc(var(--dcf-font-size)*10/14)] text-[var(--dcf-harness-fg-muted)]",

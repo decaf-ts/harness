@@ -27,6 +27,11 @@ describe("DcfHarnessGitCommitDialogComponent", () => {
   const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const all = (testid: string) => Array.from(root().querySelectorAll<HTMLElement>(`[data-testid="${testid}"]`));
   const one = (testid: string) => all(testid)[0];
+  const disabled = (testid: string): boolean => {
+    const host = one(testid);
+    const control = host?.querySelector<HTMLButtonElement>("button") ?? (host as HTMLButtonElement | undefined);
+    return !!control?.disabled;
+  };
   const until = (assert: () => void) =>
     vi.waitFor(() => {
       fixture.detectChanges();
@@ -170,7 +175,7 @@ describe("DcfHarnessGitCommitDialogComponent", () => {
     expect(one("git-commit-error")?.textContent).toContain("Committed. Push failed: The remote or a hook refused the push.");
     expect(opened.includes(false)).toBe(false);
     expect(done).toEqual([]);
-    expect(one("git-commit-push")!.hasAttribute("disabled")).toBe(false);
+    expect(disabled("git-commit-push")).toBe(false);
     expect(one("git-commit-message")!.querySelector("textarea")!.value).toBe("");
     transport.push.mockResolvedValueOnce({ ok: true });
     one("git-commit-push")!.click();
@@ -187,14 +192,14 @@ describe("DcfHarnessGitCommitDialogComponent", () => {
 
   it("[GP-C32] disables Commit while the message is empty, Generate writes the text and a failure leaves it empty", async () => {
     await mount();
-    expect(one("git-commit-action")!.hasAttribute("disabled")).toBe(true);
-    expect(one("git-commit-and-push")!.hasAttribute("disabled")).toBe(true);
-    expect(one("git-commit-push")!.hasAttribute("disabled")).toBe(false);
+    expect(disabled("git-commit-action")).toBe(true);
+    expect(disabled("git-commit-and-push")).toBe(true);
+    expect(disabled("git-commit-push")).toBe(false);
     one("git-commit-generate")!.click();
     await until(() => expect((one("git-commit-message")!.querySelector("textarea") as HTMLTextAreaElement).value).toBe("suggested"));
     expect(transport.suggest).toHaveBeenCalledWith("w1", { repo: undefined, worktree: undefined }, { includeUnstaged: true });
     expect(transport.commit).not.toHaveBeenCalled();
-    expect(one("git-commit-action")!.hasAttribute("disabled")).toBe(false);
+    expect(disabled("git-commit-action")).toBe(false);
     fixture.componentRef.setInput("message", "");
     fixture.detectChanges();
     transport.suggest.mockRejectedValueOnce(new Error("provider down"));
@@ -219,9 +224,9 @@ describe("DcfHarnessGitCommitDialogComponent", () => {
     one("git-commit-action")!.click();
     await until(() => expect(transport.commit).toHaveBeenCalled());
     fixture.detectChanges();
-    expect(one("git-commit-action")!.hasAttribute("disabled")).toBe(true);
-    expect(one("git-commit-and-push")!.hasAttribute("disabled")).toBe(true);
-    expect(one("git-commit-push")!.hasAttribute("disabled")).toBe(true);
+    expect(disabled("git-commit-action")).toBe(true);
+    expect(disabled("git-commit-and-push")).toBe(true);
+    expect(disabled("git-commit-push")).toBe(true);
     expect(one("git-commit-message")!.querySelector("textarea")!.hasAttribute("disabled")).toBe(true);
     const dialog = root().querySelector<HTMLElement>("[role='dialog']") ?? root();
     dialog.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
@@ -233,11 +238,19 @@ describe("DcfHarnessGitCommitDialogComponent", () => {
 
   it("disables Push with the reason when the push state is blocked", async () => {
     await mount({ pushState: { branch: "HEAD", blocked: "detached" } });
-    expect(one("git-commit-push")!.hasAttribute("disabled")).toBe(true);
+    expect(disabled("git-commit-push")).toBe(true);
     expect(one("git-commit-push")!.getAttribute("title")).toBe("Detached head");
     await mount({ pushState: { branch: "main", blocked: "no-remote" } });
     expect(one("git-commit-push")!.getAttribute("title")).toBe("No remote");
     await mount({ pushState: { branch: "main", remote: "origin", upstream: "origin/main", ahead: 0 } });
-    expect(one("git-commit-push")!.hasAttribute("disabled")).toBe(true);
+    expect(disabled("git-commit-push")).toBe(true);
+  });
+
+  it("[GP-F1] draws its actions with the kit button", async () => {
+    await mount();
+    for (const id of ["git-commit-branch", "git-commit-generate", "git-commit-action", "git-commit-and-push", "git-commit-push"]) {
+      expect(one(id)?.tagName.toLowerCase()).toBe("ngx-decaf-button");
+      expect(one(id)?.querySelector("button")).toBeTruthy();
+    }
   });
 });

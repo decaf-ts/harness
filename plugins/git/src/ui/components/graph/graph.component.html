@@ -12,16 +12,18 @@
         [placeholder]="'harness.git.graph.filter' | translate"
         (changeEvent)="handleFilter($event)"
       ></ngx-decaf-select>
-      <button
+      <ngx-decaf-button
         type="button"
+        [unstyled]="true"
         data-testid="git-graph-refresh"
-        class="inline-flex size-7 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-[var(--dcf-harness-fg-muted)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--dcf-harness-color-brand-primary)]"
+        [className]="t.refresh"
+        [ariaLabel]="'harness.git.graph.refresh' | translate"
         [attr.aria-label]="'harness.git.graph.refresh' | translate"
-        [attr.title]="'harness.git.graph.refresh' | translate"
-        (click)="refresh.emit()"
+        [title]="'harness.git.graph.refresh' | translate"
+        (clickEvent)="refresh.emit()"
       >
         <ngx-decaf-icon name="refresh" [size]="14" aria-hidden="true" />
-      </button>
+      </ngx-decaf-button>
     </div>
   }
   <div [class]="t.tableWrap" data-testid="git-graph-scroll">
@@ -46,13 +48,15 @@
           @for (row of rows(); track row.entry.hashFull) {
             <tr
               data-testid="git-graph-row"
+              tabindex="0"
               [attr.data-hash]="row.entry.hashFull"
               [attr.data-head]="row.head ? 'true' : null"
               [attr.data-selected]="expanded() === row.entry.hashFull ? 'true' : null"
+              [attr.aria-label]="row.entry.subject"
               [class]="t.row + ' ' + (row.head ? t.rowHead : '') + ' ' + (expanded() === row.entry.hashFull ? t.rowSelected : '')"
               (click)="pickRow(row.entry)"
               (contextmenu)="openMenu($event, row.entry)"
-              (keydown.shift.f10)="openMenu($event, row.entry)"
+              (keydown)="rowKeydown($event, row.entry)"
             >
               <td [class]="t.graphCell">
                 <svg
@@ -85,9 +89,16 @@
         </tbody>
       </table>
       @if (hasMore() && !maxReached()) {
-        <button type="button" [class]="t.more" data-testid="git-graph-more" [disabled]="loadingMore()" (click)="more.emit()">
+        <ngx-decaf-button
+          type="button"
+          [unstyled]="true"
+          [className]="t.more"
+          data-testid="git-graph-more"
+          [disabled]="loadingMore()"
+          (clickEvent)="more.emit()"
+        >
           {{ 'harness.git.selector.graphDialog.loadMore' | translate }}
-        </button>
+        </ngx-decaf-button>
       }
     }
   </div>
@@ -102,9 +113,15 @@
       <p class="my-1 flex items-center gap-2">
         <span [class]="t.detailLabel">{{ 'harness.git.graph.columnCommit' | translate }}:</span>
         <code [class]="t.detailValue" data-testid="git-graph-details-hash">{{ entry.hashFull }}</code>
-        <button type="button" [class]="t.copy" data-testid="git-graph-copy-hash" (click)="copyDetails()">
+        <ngx-decaf-button
+          type="button"
+          [unstyled]="true"
+          [className]="t.copy"
+          data-testid="git-graph-copy-hash"
+          (clickEvent)="copyDetails()"
+        >
           {{ 'harness.git.graph.copyHash' | translate }}
-        </button>
+        </ngx-decaf-button>
       </p>
       <p [class]="t.message">{{ entry.message || entry.subject }}</p>
     </div>

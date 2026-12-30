@@ -2,9 +2,9 @@
  * @module harness-git/ui/components/find-bar
  * @description Find in changes bar over the diff list.
  */
-import { afterNextRender, ChangeDetectionStrategy, Component, ElementRef, inject, input, model, output, viewChild } from "@angular/core";
+import { afterNextRender, ChangeDetectionStrategy, Component, ElementRef, inject, input, model, output } from "@angular/core";
 import { TranslatePipe } from "@ngx-translate/core";
-import { DcfIconComponent, Dynamic } from "@decaf-ts/for-angular";
+import { DcfButtonComponent, DcfIconComponent, DcfInputFieldComponent, Dynamic } from "@decaf-ts/for-angular";
 import { harnessGitFindBarTheme, type IHarnessGitFindBarTheme } from "./theme";
 
 /**
@@ -16,7 +16,7 @@ import { harnessGitFindBarTheme, type IHarnessGitFindBarTheme } from "./theme";
 @Component({
   selector: "ngx-decaf-harness-git-find-bar",
   standalone: true,
-  imports: [TranslatePipe, DcfIconComponent],
+  imports: [TranslatePipe, DcfButtonComponent, DcfIconComponent, DcfInputFieldComponent],
   templateUrl: "./find-bar.component.html",
   styleUrl: "./find-bar.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -32,13 +32,9 @@ export class DcfHarnessGitFindBarComponent {
   readonly step = output<1 | -1>();
   readonly closeEvent = output<void>();
 
-  private readonly field = viewChild<ElementRef<HTMLInputElement>>("field");
-
   constructor() {
-    afterNextRender(() => this.field()?.nativeElement.focus());
+    afterNextRender(() => this.host.nativeElement.querySelector("input")?.focus());
   }
-
-  protected readonly value = (event: Event): string => (event.target as HTMLInputElement).value;
 
   protected keydown(event: KeyboardEvent): void {
     if (event.key === "Escape") {

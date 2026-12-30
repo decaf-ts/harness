@@ -60,7 +60,7 @@ describe("DcfHarnessGitFileRowComponent", () => {
     expect(one("git-file-name")?.querySelector("ngx-decaf-icon")).toBeTruthy();
     expect(one("git-file-letter")?.textContent?.trim()).toBe("A");
     expect(one("git-file-name")?.querySelector("ngx-decaf-icon")).toBeTruthy();
-    expect(one("git-file-name")?.className).toBeTruthy();
+    expect(one("git-file-name")?.querySelector("button")?.className).toBeTruthy();
     expect(one("git-file-letter")?.className).toContain("text-[var(--dcf-harness-color-text-success)]");
     expect(one("git-file-counts")?.textContent).toContain("+46");
     expect(one("git-file-counts")?.textContent).toContain("−2");
@@ -86,9 +86,17 @@ describe("DcfHarnessGitFileRowComponent", () => {
     mount(FILE, { canOpen: false });
     expect(one("git-file-open")).toBeNull();
     mount({ path: "old.ts", letter: "D", signature: "D:1:0", counts: { binary: true }, binary: true }, { canOpen: true });
-    expect(one("git-file-open")!.hasAttribute("disabled")).toBe(true);
+    expect(one("git-file-open")!.querySelector("button")!.hasAttribute("disabled")).toBe(true);
     expect(one("git-file-binary")?.textContent).toContain("binary");
     expect(one("git-file-name")?.querySelector("ngx-decaf-icon")).toBeTruthy();
     expect(one("git-file-viewed")).toBeTruthy();
+  });
+
+  it("[GP-F1] draws its controls with the kit button", () => {
+    mount(FILE, { canOpen: true });
+    for (const id of ["git-file-toggle", "git-file-name", "git-file-viewed", "git-file-open", "git-file-menu"]) {
+      expect(one(id)?.tagName.toLowerCase()).toBe("ngx-decaf-button");
+      expect(one(id)?.querySelector("button")).toBeTruthy();
+    }
   });
 });

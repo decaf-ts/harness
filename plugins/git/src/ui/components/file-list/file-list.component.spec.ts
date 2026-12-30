@@ -26,6 +26,7 @@ describe("DcfHarnessGitFileListComponent", () => {
   const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const all = (testid: string) => Array.from(root().querySelectorAll<HTMLElement>(`[data-testid="${testid}"]`));
   const one = (testid: string) => all(testid)[0];
+  const button = (testid: string) => one(testid)?.querySelector<HTMLElement>("button") ?? one(testid);
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -82,7 +83,7 @@ describe("DcfHarnessGitFileListComponent", () => {
     fixture.componentRef.setInput("hasMoreCommits", true);
     fixture.componentRef.setInput("commitSelection", "branch");
     fixture.detectChanges();
-    expect(one("git-commits-all")?.className).toContain("bg-");
+    expect(button("git-commits-all")?.className).toContain("bg-");
     const commit = one("git-list-commit")!;
     commit.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, clientX: 4, clientY: 5 }));
     fixture.detectChanges();
@@ -92,7 +93,7 @@ describe("DcfHarnessGitFileListComponent", () => {
     expect(more).toHaveLength(1);
     fixture.componentRef.setInput("commitSelection", "commit:abc1234def");
     fixture.detectChanges();
-    expect(one("git-list-commit")?.className).toContain("bg-");
+    expect(button("git-list-commit")?.className).toContain("bg-");
     fixture.componentRef.setInput("tree", true);
     fixture.detectChanges();
     expect(root().textContent).toContain("src");
@@ -109,5 +110,24 @@ describe("DcfHarnessGitFileListComponent", () => {
     expect(one("git-list-empty")?.textContent).toContain("No unstaged changes");
     one("git-list-empty-link")!.click();
     expect(links).toEqual([1]);
+  });
+
+  it("[GP-F1] draws its controls with the kit button", () => {
+    fixture = TestBed.createComponent(DcfHarnessGitFileListComponent);
+    fixture.componentRef.setInput("files", FILES);
+    fixture.componentRef.setInput("commits", COMMITS);
+    fixture.componentRef.setInput("hasMoreCommits", true);
+    fixture.componentRef.setInput("tree", true);
+    fixture.detectChanges();
+    for (const id of ["git-commits-toggle", "git-commits-all", "git-commits-uncommitted", "git-list-commit", "git-commits-more"]) {
+      expect(one(id)?.tagName.toLowerCase()).toBe("ngx-decaf-button");
+      expect(one(id)?.querySelector("button")).toBeTruthy();
+    }
+    expect(one("git-file-list-row")?.querySelector("ngx-decaf-button")).toBeTruthy();
+    fixture.componentRef.setInput("files", []);
+    fixture.componentRef.setInput("emptyText", "No unstaged changes");
+    fixture.componentRef.setInput("emptyLink", "2 staged files");
+    fixture.detectChanges();
+    expect(one("git-list-empty-link")?.tagName.toLowerCase()).toBe("ngx-decaf-button");
   });
 });

@@ -12,13 +12,16 @@
   <div [class]="t.body" data-testid="git-commit-body" (keydown)="handleKey($event)">
     <h2 class="sr-only">{{ 'harness.git.commitDialog.title' | translate }}</h2>
     <div [class]="t.top">
-      <button
+      <ngx-decaf-button
         type="button"
+        [unstyled]="true"
         data-testid="git-commit-branch"
-        [class]="t.branch"
-        aria-haspopup="menu"
+        [className]="t.branch"
+        [ariaHasPopup]="'menu'"
+        [ariaExpanded]="branchOpen()"
+        [attr.aria-haspopup]="'menu'"
         [attr.aria-expanded]="branchOpen()"
-        (click)="openBranch($event)"
+        (clickEvent)="openBranch($event)"
       >
         @if (base(); as baseBranch) {
           @if (baseBranch.name !== branch()) {
@@ -28,7 +31,7 @@
         }
         <span [class]="t.branchCurrent">{{ branchLabel() }}</span>
         <ngx-decaf-icon name="chevron-down" [size]="11" aria-hidden="true" />
-      </button>
+      </ngx-decaf-button>
       <span [class]="t.totals" data-testid="git-commit-totals">
         <span [class]="t.added">+{{ totals().additions.toLocaleString() }}</span>
         <span [class]="t.removed">−{{ totals().deletions.toLocaleString() }}</span>
@@ -47,18 +50,20 @@
         (inputEvent)="message.set($any($event).value ?? $event)"
       ></ngx-decaf-text-area>
       @if (commitAiEnabled()) {
-        <button
+        <ngx-decaf-button
           type="button"
+          [unstyled]="true"
           data-testid="git-commit-generate"
-          [class]="t.generate + (suggesting() ? ' ' + t.actionRunning : '')"
+          [className]="t.generate + (suggesting() ? ' ' + t.actionRunning : '')"
           [disabled]="busy() !== null || suggesting()"
+          [ariaLabel]="'harness.git.commitDialog.generate' | translate"
           [attr.aria-busy]="suggesting()"
           [attr.aria-label]="'harness.git.commitDialog.generate' | translate"
-          [attr.title]="'harness.git.commitDialog.generate' | translate"
-          (click)="generate()"
+          [title]="'harness.git.commitDialog.generate' | translate"
+          (clickEvent)="generate()"
         >
           <ngx-decaf-icon name="sparkles" [size]="15" aria-hidden="true" />
-        </button>
+        </ngx-decaf-button>
       }
     </div>
 
@@ -110,38 +115,41 @@
     }
 
     <div [class]="t.divider"></div>
-    <button
+    <ngx-decaf-button
       type="button"
+      [unstyled]="true"
       data-testid="git-commit-action"
-      [class]="t.action + (busy() === 'commit' ? ' ' + t.actionRunning : '')"
+      [className]="t.action + (busy() === 'commit' ? ' ' + t.actionRunning : '')"
       [disabled]="commitDisabled()"
       [attr.aria-busy]="busy() === 'commit'"
-      (click)="run('commit')"
+      (clickEvent)="run('commit')"
     >
       <span>{{ 'harness.git.commitDialog.commit' | translate }}</span>
       <span [class]="t.hint">Ctrl+⏎</span>
-    </button>
-    <button
+    </ngx-decaf-button>
+    <ngx-decaf-button
       type="button"
+      [unstyled]="true"
       data-testid="git-commit-and-push"
-      [class]="t.action + (busy() === 'commitPush' ? ' ' + t.actionRunning : '')"
+      [className]="t.action + (busy() === 'commitPush' ? ' ' + t.actionRunning : '')"
       [disabled]="commitPushDisabled()"
       [attr.aria-busy]="busy() === 'commitPush'"
-      (click)="run('commitPush')"
+      (clickEvent)="run('commitPush')"
     >
       <span>{{ 'harness.git.commitDialog.commitAndPush' | translate }}</span>
-    </button>
-    <button
+    </ngx-decaf-button>
+    <ngx-decaf-button
       type="button"
+      [unstyled]="true"
       data-testid="git-commit-push"
-      [class]="t.action + (busy() === 'push' ? ' ' + t.actionRunning : '')"
+      [className]="t.action + (busy() === 'push' ? ' ' + t.actionRunning : '')"
       [disabled]="pushDisabled()"
-      [attr.title]="pushTitle() ?? ''"
+      [title]="pushTitle() ?? ''"
       [attr.aria-busy]="busy() === 'push'"
-      (click)="run('push')"
+      (clickEvent)="run('push')"
     >
       <span>{{ 'harness.git.commitDialog.push' | translate }}</span>
-    </button>
+    </ngx-decaf-button>
   </div>
 </ngx-decaf-harness-modal>
 

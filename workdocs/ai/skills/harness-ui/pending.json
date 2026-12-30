@@ -99,7 +99,7 @@
     "rule": "native-element",
     "file": "plugins/git/src/ui/components/changes/changes.component.html",
     "name": "button",
-    "count": 4
+    "count": 1
   },
   {
     "rule": "native-element",

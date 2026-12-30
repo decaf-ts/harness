@@ -46,7 +46,7 @@
       "selector": {
         "search": "Buscar branches",
         "empty": "Nenhuma branch correspondente",
-        "detached": "HEAD desanexado",
+        "detached": "HEAD",
         "dirty": "Alterações não confirmadas: {count} arquivos",
         "create": "Criar e alternar para nova branch…",
         "graph": "Gráfico Git",

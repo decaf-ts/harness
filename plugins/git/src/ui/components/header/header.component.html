@@ -1,34 +1,42 @@
 <div [class]="theme.root" data-testid="git-header">
   <div [class]="theme.left">
-    <button
+    <ngx-decaf-button
       type="button"
+      [unstyled]="true"
       data-testid="git-file-list-toggle"
-      [class]="theme.iconButton + ' ' + (fileListOpen() ? theme.iconButtonPressed : '')"
+      [className]="theme.iconButton + (fileListOpen() ? ' ' + theme.iconButtonPressed : '')"
+      [ariaPressed]="fileListOpen()"
+      [ariaLabel]="'harness.git.header.showFileList' | translate"
       [attr.aria-pressed]="fileListOpen()"
       [attr.aria-label]="'harness.git.header.showFileList' | translate"
-      [attr.title]="'harness.git.header.showFileList' | translate"
-      (click)="toggleFileList.emit()"
+      [title]="'harness.git.header.showFileList' | translate"
+      (clickEvent)="toggleFileList.emit()"
     >
       <ngx-decaf-icon name="file-diff" [size]="15" aria-hidden="true" />
-    </button>
-    <button
+    </ngx-decaf-button>
+    <ngx-decaf-button
       type="button"
+      [unstyled]="true"
       data-testid="git-graph-button"
-      [class]="theme.iconButton"
+      [className]="theme.iconButton"
+      [ariaLabel]="'harness.git.selector.graph' | translate"
       [attr.aria-label]="'harness.git.selector.graph' | translate"
-      [attr.title]="'harness.git.selector.graph' | translate"
-      (click)="openGraph.emit()"
+      [title]="'harness.git.selector.graph' | translate"
+      (clickEvent)="openGraph.emit()"
     >
       <ngx-decaf-icon name="git-branch" [size]="15" aria-hidden="true" />
-    </button>
-    <button
+    </ngx-decaf-button>
+    <ngx-decaf-button
       type="button"
+      [unstyled]="true"
       data-testid="git-branch-select"
-      [class]="theme.branch"
-      aria-haspopup="menu"
+      [className]="theme.branch"
+      [ariaHasPopup]="'menu'"
+      [ariaExpanded]="branchOpen()"
+      [attr.aria-haspopup]="'menu'"
       [attr.aria-expanded]="branchOpen()"
-      [attr.title]="upstream() ?? branchLabel()"
-      (click)="openBranch($event)"
+      [title]="upstream() ?? branchLabel()"
+      (clickEvent)="openBranch($event)"
     >
       @if (baseLabel(); as base) {
         <span [class]="theme.base" data-testid="git-branch-base">{{ base }}</span>
@@ -39,44 +47,51 @@
         <span [class]="theme.ahead">{{ counts }}</span>
       }
       <ngx-decaf-icon name="chevron-down" [size]="11" aria-hidden="true" />
-    </button>
-    <button
+    </ngx-decaf-button>
+    <ngx-decaf-button
       type="button"
+      [unstyled]="true"
       data-testid="git-filter-select"
-      [class]="theme.filter"
-      aria-haspopup="menu"
+      [className]="theme.filter"
+      [ariaHasPopup]="'menu'"
+      [ariaExpanded]="filterOpen()"
+      [attr.aria-haspopup]="'menu'"
       [attr.aria-expanded]="filterOpen()"
-      (click)="openFilter($event)"
+      (clickEvent)="openFilter($event)"
     >
       <span data-testid="git-filter-label">{{ filterLabel() }}</span>
       <ngx-decaf-icon name="chevron-down" [size]="11" aria-hidden="true" />
-    </button>
+    </ngx-decaf-button>
     @if (large()) {
       <span [class]="theme.chip" data-testid="git-large-diff">{{ 'harness.git.header.large' | translate }}</span>
     }
   </div>
   <div [class]="theme.right">
-    <button
+    <ngx-decaf-button
       type="button"
+      [unstyled]="true"
       data-testid="git-commit-button"
-      [class]="theme.commit"
+      [className]="theme.commit"
       [disabled]="commitDisabled()"
-      (click)="openCommit.emit()"
+      (clickEvent)="openCommit.emit()"
     >
       <ngx-decaf-icon name="check" [size]="13" aria-hidden="true" />
       <span [class]="theme.commitLabel">{{ 'harness.git.header.commit' | translate }}</span>
-    </button>
-    <button
+    </ngx-decaf-button>
+    <ngx-decaf-button
       type="button"
+      [unstyled]="true"
       data-testid="git-more-button"
-      [class]="theme.more"
-      aria-haspopup="menu"
+      [className]="theme.more"
+      [ariaHasPopup]="'menu'"
+      [ariaLabel]="'harness.git.menu.moreSettings' | translate"
+      [attr.aria-haspopup]="'menu'"
       [attr.aria-label]="'harness.git.menu.moreSettings' | translate"
-      [attr.title]="'harness.git.menu.moreSettings' | translate"
-      (click)="openMore.emit($any($event.currentTarget))"
+      [title]="'harness.git.menu.moreSettings' | translate"
+      (clickEvent)="openMore.emit($any($event.currentTarget))"
     >
       <ngx-decaf-icon name="dots-vertical" [size]="16" aria-hidden="true" />
-    </button>
+    </ngx-decaf-button>
   </div>
 </div>
 

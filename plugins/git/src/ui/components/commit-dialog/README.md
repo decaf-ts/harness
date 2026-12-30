@@ -11,7 +11,7 @@
 | `stagedPaths` | input | paths staged in the index |
 | `commitAiEnabled` | input | draws Generate (spelling sparkles) |
 | `pushState` | input | branch, remote, upstream, ahead and `blocked` (`detached` or `no-remote`) |
-| `message` | model | commit message kept by the panel across opens and checkouts |
+| `message` | model | commit message kept by the panel across opens until a commit or a checkout change |
 | `openChange` | output | open/close request; ignored while busy |
 | `chooseBranch` | output | branch chosen in the dialog selector |
 | `committed` | output | a commit succeeded; the panel refreshes status and push state |

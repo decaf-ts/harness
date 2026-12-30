@@ -21,8 +21,9 @@ Behavior:
 - Each row draws the lane SVG, ref chips (`HEAD` current highlighted with the brand colour, tags
   in amber), truncated subject with full title, locale date `MM/DD, hh:mm`, author and short hash.
   Date and Author hide below 560 px.
-- Pressing a row toggles details under the table: subject, author, date, parents, full hash,
-  message and copy hash. Context menu or `Shift+F10` on a row opens the menu only when `actions`
+- Each row is reachable by Tab (`tabindex="0"`), named by its subject; Enter or Space toggles
+  its details under the table: subject, author, date, parents, full hash, message and copy hash.
+  Context menu, `Shift+F10` or the ContextMenu key on a row opens the menu only when `actions`
   is true; the menu copies short/full hash and subject itself.
 - The parent keeps the menu entry across `closeEvent` (the shared menu closes before it emits
   `selectEvent`, so graph remembers the last menu context).

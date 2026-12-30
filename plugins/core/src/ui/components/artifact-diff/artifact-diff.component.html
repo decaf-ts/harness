@@ -140,17 +140,20 @@
 
 <ng-template #actionTpl let-line let-side="side">
   @if (lineAction(); as label) {
-    <button
+    <ngx-decaf-button
       type="button"
+      [unstyled]="true"
       data-slot="line-action"
-      [class]="slots().action + (activeLine() === lineKey(side, line.number) ? ' ' + slots().actionActive : '')"
+      [className]="slots().action + (activeLine() === lineKey(side, line.number) ? ' ' + slots().actionActive : '')"
+      [ariaLabel]="label"
+      [ariaExpanded]="activeLine() === lineKey(side, line.number)"
       [attr.aria-label]="label"
-      [attr.title]="label"
+      [title]="label"
       [attr.aria-expanded]="activeLine() === lineKey(side, line.number)"
       [attr.data-testid]="'artifact-diff-action-' + side + '-' + line.number"
-      (click)="toggleLine(side, line)"
+      (clickEvent)="toggleLine(side, line)"
     >
       <span aria-hidden="true">+</span>
-    </button>
+    </ngx-decaf-button>
   }
 </ng-template>

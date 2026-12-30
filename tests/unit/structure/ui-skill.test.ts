@@ -40,7 +40,7 @@ const PENDING: ReadonlyArray<{ rule: string; file: string; name: string; count: 
 
 /** Ceiling of pending cases per rule: it may only go down; more cases fail, fewer ask to lower it. */
 const CEILINGS: Readonly<Record<string, number>> = {
-  "native-element": 107,
+  "native-element": 104,
   "unknown-tag": 6,
 };
 

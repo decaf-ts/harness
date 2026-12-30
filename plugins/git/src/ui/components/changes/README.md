@@ -13,16 +13,19 @@ commit and graph dialogs, and session history.
 Layout and behavior:
 
 - Header (`ngx-decaf-harness-git-header`): file-list toggle, graph, branch, filter, Large diff chip,
-  Commit and more. Below 640 px side-by-side diffs draw inline and Automatic file position stacks;
-  below 480 px the file list becomes an overlay drawer and Commit is icon only.
+  Commit and more; a detached HEAD is labelled `HEAD`. Below 640 px side-by-side diffs draw inline
+  and Automatic file position stacks; below 480 px the file list becomes an overlay drawer and
+  Commit is icon only.
 - Filters: Unstaged (default, untracked included), Staged, All branch changes (merge-base to
   worktree, disabled without a base), Last turn (writes and edits of file tools after the last
   `turn/start`), plus Uncommitted and a single commit from the Commits section. Each filter reads
   the files it owns through `helpers/git-panel.ts`.
-- File list: flat or grouped by folder (`fileTree`), shows counts and the Commits section (All
-  changes, Uncommitted changes, branch commits newest first, Load more adds 20, context menu
-  copies, views in a tab, reverts and cherry-picks after confirmation). Its width resizes 180–360 px
-  and is saved; position may be Left, Right or Automatic.
+- File list: flat or grouped by folder (`fileTree`), shows counts and the collapsible Commits
+  section (All changes disabled with its reason without a base, Uncommitted changes, branch commits
+  newest first, Load more adds 20, context menu copies, views in a tab, reverts and cherry-picks
+  after confirmation). Its width resizes 180–360 px and is saved; position may be Left, Right or
+  Automatic. Below 480 px the file list is an overlay drawer toggled from the header, opened by the
+  toggle and closed by choosing a file, Escape or the toggle.
 - Diff list: one scroll, each file row (`ngx-decaf-harness-git-file-row`) with viewed mark (viewed
   files collapse and dim; marks are keyed by repo/worktree/filter/path and drop when counts or
   status change, at most 500), open file, file menu and inline embedded diff

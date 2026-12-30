@@ -4,7 +4,7 @@
  */
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from "@angular/core";
 import { TranslatePipe, TranslateService } from "@ngx-translate/core";
-import { DcfIconComponent, DcfSelectComponent, Dynamic } from "@decaf-ts/for-angular";
+import { DcfButtonComponent, DcfIconComponent, DcfSelectComponent, Dynamic } from "@decaf-ts/for-angular";
 import { DcfHarnessMenuComponent } from "@decaf-ts/harness-core/ui";
 import type { IHarnessMenuPoint, IHarnessMenuItem } from "@decaf-ts/harness-core/ui";
 import { harnessMenuPoint } from "@decaf-ts/harness-core/ui";
@@ -40,7 +40,7 @@ type Menu = { readonly entry: GitGraphEntry; readonly point: IHarnessMenuPoint }
 @Component({
   selector: "ngx-decaf-harness-git-graph",
   standalone: true,
-  imports: [TranslatePipe, DcfIconComponent, DcfSelectComponent, DcfHarnessMenuComponent],
+  imports: [TranslatePipe, DcfButtonComponent, DcfIconComponent, DcfSelectComponent, DcfHarnessMenuComponent],
   templateUrl: "./graph.component.html",
   styleUrl: "./graph.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -134,6 +134,17 @@ export class DcfHarnessGitGraphComponent {
   protected pickRow(entry: GitGraphEntry): void {
     this.expanded.update((current) => (current === entry.hashFull ? null : entry.hashFull));
     this.pick.emit(entry);
+  }
+
+  protected rowKeydown(event: KeyboardEvent, entry: GitGraphEntry): void {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      this.pickRow(entry);
+      return;
+    }
+    if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
+      this.openMenu(event, entry);
+    }
   }
 
   protected openMenu(event: Event, entry: GitGraphEntry): void {

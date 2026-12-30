@@ -132,17 +132,41 @@
               @let meta = foldMetaOf(item.segment);
               <div [class]="theme.foldRow" data-testid="git-fold">
                 @if (meta.up) {
-                  <button type="button" [class]="theme.foldArrow" data-testid="git-fold-up" [attr.aria-label]="'harness.git.diff.foldArrowUp' | translate" [attr.title]="'harness.git.diff.foldArrowUp' | translate" (click)="revealFold(file.file, file.key, item.segment, 'up')">
+                  <ngx-decaf-button
+                    type="button"
+                    [unstyled]="true"
+                    [className]="theme.foldArrow"
+                    data-testid="git-fold-up"
+                    [ariaLabel]="'harness.git.diff.foldArrowUp' | translate"
+                    [attr.aria-label]="'harness.git.diff.foldArrowUp' | translate"
+                    [title]="'harness.git.diff.foldArrowUp' | translate"
+                    (clickEvent)="revealFold(file.file, file.key, item.segment, 'up')"
+                  >
                     <ngx-decaf-icon name="chevron-up" [size]="12" aria-hidden="true" />
-                  </button>
+                  </ngx-decaf-button>
                 }
-                <button type="button" [class]="theme.fold + ' flex-1'" data-testid="git-fold-text" (click)="revealFold(file.file, file.key, item.segment, 'all')">
+                <ngx-decaf-button
+                  type="button"
+                  [unstyled]="true"
+                  [className]="theme.fold + ' flex-1'"
+                  data-testid="git-fold-text"
+                  (clickEvent)="revealFold(file.file, file.key, item.segment, 'all')"
+                >
                   {{ 'harness.git.diff.unchanged' | translate: { count: item.segment.count } }}@if (meta.header) {<span [class]="theme.foldHeader">{{ meta.header }}</span>}
-                </button>
+                </ngx-decaf-button>
                 @if (meta.down) {
-                  <button type="button" [class]="theme.foldArrow" data-testid="git-fold-down" [attr.aria-label]="'harness.git.diff.foldArrowDown' | translate" [attr.title]="'harness.git.diff.foldArrowDown' | translate" (click)="revealFold(file.file, file.key, item.segment, 'down')">
+                  <ngx-decaf-button
+                    type="button"
+                    [unstyled]="true"
+                    [className]="theme.foldArrow"
+                    data-testid="git-fold-down"
+                    [ariaLabel]="'harness.git.diff.foldArrowDown' | translate"
+                    [attr.aria-label]="'harness.git.diff.foldArrowDown' | translate"
+                    [title]="'harness.git.diff.foldArrowDown' | translate"
+                    (clickEvent)="revealFold(file.file, file.key, item.segment, 'down')"
+                  >
                     <ngx-decaf-icon name="chevron-down" [size]="12" aria-hidden="true" />
-                  </button>
+                  </ngx-decaf-button>
                 }
               </div>
             } @else {

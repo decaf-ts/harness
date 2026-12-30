@@ -167,7 +167,11 @@ export function commitFiles(diff: string): GitPanelFile[] {
       path,
       ...(from !== path && from !== "/dev/null" ? { from } : {}),
       letter,
-      ...(file.binary || added || removed ? { counts: { additions: added, deletions: removed } } : {}),
+      ...(file.binary
+        ? { counts: { binary: true } }
+        : added || removed
+          ? { counts: { additions: added, deletions: removed } }
+          : {}),
       binary: file.binary,
       signature: `${letter}:${added}:${removed}`,
     };

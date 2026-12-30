@@ -39,16 +39,16 @@ describe("DcfHarnessGitCommentBoxComponent", () => {
     fixture.detectChanges();
     await fixture.whenStable();
     expect(one("git-comment-label")?.textContent?.trim()).toBe("Line 13");
-    const field = one("git-comment-text") as HTMLTextAreaElement;
+    const field = one("git-comment-text")!.querySelector("textarea") as HTMLTextAreaElement;
     expect(field.placeholder).toBe("Tell the agent what to change");
     expect(document.activeElement).toBe(field);
-    expect(one("git-comment-next")!.hasAttribute("disabled")).toBe(true);
-    expect(one("git-comment-send")!.hasAttribute("disabled")).toBe(true);
+    expect(one("git-comment-next")!.querySelector("button")!.hasAttribute("disabled")).toBe(true);
+    expect(one("git-comment-send")!.querySelector("button")!.hasAttribute("disabled")).toBe(true);
     field.value = "rename this";
     field.dispatchEvent(new Event("input", { bubbles: true }));
     fixture.detectChanges();
-    expect(one("git-comment-next")!.hasAttribute("disabled")).toBe(false);
-    expect(one("git-comment-send")!.hasAttribute("disabled")).toBe(false);
+    expect(one("git-comment-next")!.querySelector("button")!.hasAttribute("disabled")).toBe(false);
+    expect(one("git-comment-send")!.querySelector("button")!.hasAttribute("disabled")).toBe(false);
     field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", shiftKey: true, bubbles: true }));
     fixture.detectChanges();
     expect(sent).toEqual([]);
@@ -58,7 +58,7 @@ describe("DcfHarnessGitCommentBoxComponent", () => {
     field.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     fixture.detectChanges();
     expect(closed).toBe(1);
-    expect((one("git-comment-text") as HTMLTextAreaElement).value).toBe("");
+    expect((one("git-comment-text")!.querySelector("textarea") as HTMLTextAreaElement).value).toBe("");
   });
 
   it("[GP-C41] emits the text with pencil, labels removed lines and blocks send without a chat", () => {
@@ -70,16 +70,26 @@ describe("DcfHarnessGitCommentBoxComponent", () => {
     fixture.componentRef.setInput("sendDisabled", true);
     fixture.detectChanges();
     expect(one("git-comment-label")?.textContent?.trim()).toBe("Line 4 (removed)");
-    const field = one("git-comment-text") as HTMLTextAreaElement;
+    const field = one("git-comment-text")!.querySelector("textarea") as HTMLTextAreaElement;
     field.value = "keep this line";
     field.dispatchEvent(new Event("input", { bubbles: true }));
     fixture.detectChanges();
-    expect(one("git-comment-send")!.hasAttribute("disabled")).toBe(true);
+    expect(one("git-comment-send")!.querySelector("button")!.hasAttribute("disabled")).toBe(true);
     expect(one("git-comment-send")!.getAttribute("title")).toBe("No conversation on screen");
     one("git-comment-next")!.click();
     fixture.detectChanges();
     expect(added).toEqual(["keep this line"]);
     mount({ sendDisabled: false });
     expect(one("git-comment-label")?.textContent?.trim()).toBe("Line 13");
+  });
+
+  it("[GP-F1] draws its field and buttons with the kit controls", () => {
+    mount();
+    expect(one("git-comment-text")?.tagName.toLowerCase()).toBe("ngx-decaf-text-area");
+    expect(one("git-comment-text")?.querySelector("textarea")).toBeTruthy();
+    for (const id of ["git-comment-next", "git-comment-send"]) {
+      expect(one(id)?.tagName.toLowerCase()).toBe("ngx-decaf-button");
+      expect(one(id)?.querySelector("button")).toBeTruthy();
+    }
   });
 });

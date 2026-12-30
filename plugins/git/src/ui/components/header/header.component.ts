@@ -4,7 +4,7 @@
  */
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from "@angular/core";
 import { TranslatePipe, TranslateService } from "@ngx-translate/core";
-import { DcfIconComponent, Dynamic } from "@decaf-ts/for-angular";
+import { DcfButtonComponent, DcfIconComponent, Dynamic } from "@decaf-ts/for-angular";
 import { DcfHarnessMenuComponent } from "@decaf-ts/harness-core/ui";
 import type { IHarnessMenuItem } from "@decaf-ts/harness-core/ui";
 import type { GitBranchRow } from "../../../shared/index";
@@ -21,7 +21,7 @@ import { harnessGitHeaderTheme, type IHarnessGitHeaderTheme } from "./theme";
 @Component({
   selector: "ngx-decaf-harness-git-header",
   standalone: true,
-  imports: [TranslatePipe, DcfIconComponent, DcfHarnessMenuComponent],
+  imports: [TranslatePipe, DcfButtonComponent, DcfIconComponent, DcfHarnessMenuComponent],
   templateUrl: "./header.component.html",
   styleUrl: "./header.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
