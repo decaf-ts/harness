@@ -361,6 +361,48 @@ describe("a task given to a workflow", () => {
     expect((await statusOf(task.id)).status).toBe("blocked");
   });
 
+  it("refusing a gated task move to todo changes nothing", async () => {
+    const task = await workflowTask();
+    const started = await startTask(task);
+    workflows.finish("wf-run-1", {
+      status: "awaiting_human",
+      pendingNodeId: "gate",
+    });
+    await until(async () => (await statusOf(task.id)).status === "in_review");
+    const error = await flow
+      .move(task.id, "todo", { by: "person" })
+      .then(() => undefined)
+      .catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(TaskTransitionError);
+    expect((error as Error).message).toContain(
+      "cannot move from in_review to todo"
+    );
+    const after = await statusOf(task.id);
+    expect(after.status).toBe("in_review");
+    expect(after.holder).toBe(started.holder);
+    expect(workflows.isActive("wf-run-1")).toBe(true);
+    expect(
+      workflows.calls.filter((call) => call.kind === "cancel")
+    ).toHaveLength(0);
+  });
+
+  it("moving a gated task to in_review changes nothing", async () => {
+    const task = await workflowTask();
+    const started = await startTask(task);
+    workflows.finish("wf-run-1", {
+      status: "awaiting_human",
+      pendingNodeId: "gate",
+    });
+    await until(async () => (await statusOf(task.id)).status === "in_review");
+    const same = await flow.move(task.id, "in_review", { by: "person" });
+    expect(same.status).toBe("in_review");
+    expect(same.holder).toBe(started.holder);
+    expect(workflows.isActive("wf-run-1")).toBe(true);
+    expect(
+      workflows.calls.filter((call) => call.kind === "cancel")
+    ).toHaveLength(0);
+  });
+
   it("cancelling the task cancels the run", async () => {
     const task = await workflowTask();
     await startTask(task);
