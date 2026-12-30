@@ -75,6 +75,14 @@ export class WorkspacesPlugin extends HarnessPlugin {
   ];
   override readonly sections = [
     {
+      key: "checks",
+      title: "settings.menu.checks",
+      icon: "ti-checklist",
+      order: 55,
+      group: "agents" as const,
+      layout: () => import("./layout/ChecksLayoutModel").then((m) => m.ChecksLayoutModel),
+    },
+    {
       key: "projects",
       title: "settings.menu.projects",
       icon: "ti-folders",

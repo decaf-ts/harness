@@ -93,6 +93,16 @@ export type HarnessApiMethod =
   | 'approveTask'
   | 'taskChecks'
   | 'approveTaskChecks'
+  | 'workspaceChecks'
+  | 'saveWorkspaceChecks'
+  | 'approveWorkspaceChecks'
+  | 'suggestWorkspaceChecks'
+  | 'writeWorkspaceChecks'
+  | 'runWorkspaceChecks'
+  | 'stopWorkspaceChecks'
+  | 'lastWorkspaceChecks'
+  | 'workspaceCheckRuns'
+  | 'workspaceCheckLog'
   | 'removeTaskFolder'
   | 'taskRoute'
   | 'routeTask'
@@ -1141,6 +1151,44 @@ export function createHarnessApi<S = HarnessApiStub>(
     approveTaskChecks: spy(() =>
       of(taskView({ id: 'checks-approved', title: 'Checks approved', status: 'in_progress' }))
     ),
+    workspaceChecks: spy(() =>
+      of({
+        workspaceId: '',
+        source: 'none',
+        setupMinutes: 30,
+        checks: [],
+      } satisfies ChecksView)
+    ),
+    saveWorkspaceChecks: spy(() =>
+      of({
+        workspaceId: '',
+        source: 'stored',
+        setupMinutes: 30,
+        checks: [],
+      } satisfies ChecksView)
+    ),
+    approveWorkspaceChecks: spy(() =>
+      of({
+        workspaceId: '',
+        source: 'file',
+        setupMinutes: 30,
+        checks: [],
+      } satisfies ChecksView)
+    ),
+    suggestWorkspaceChecks: spy(() => of({ setupMinutes: 30, checks: [] })),
+    writeWorkspaceChecks: spy(() =>
+      of({
+        workspaceId: '',
+        source: 'file',
+        setupMinutes: 30,
+        checks: [],
+      } satisfies ChecksView)
+    ),
+    runWorkspaceChecks: spy(() => of({ names: [] })),
+    stopWorkspaceChecks: spy(() => of({ stopped: 0 })),
+    lastWorkspaceChecks: spy(() => of([])),
+    workspaceCheckRuns: spy(() => of({ rows: [], total: 0 })),
+    workspaceCheckLog: spy(() => of({ log: '', cut: false })),
     removeTaskFolder: spy(() =>
       of(taskView({ id: 'folder-removed', title: 'Folder removed', status: 'done' }))
     ),

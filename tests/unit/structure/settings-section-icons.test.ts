@@ -13,6 +13,7 @@ describe("settings sections", () => {
       ["plugins/usage/src/ui/plugin.ts", 'key: "usage"'],
       ["plugins/git/src/ui/plugin.ts", 'key: "worktrees"'],
       ["plugins/workspaces/src/ui/plugin.ts", 'key: "archived"'],
+      ["plugins/workspaces/src/ui/plugin.ts", 'key: "checks"'],
     ]) {
       const source = read(file);
       const start = source.indexOf(key);

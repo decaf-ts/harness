@@ -79,6 +79,15 @@
   the list's focus helper gives the focus after a row moves or leaves only when it was lost (`body` or a removed
   element), never out of an open window or a field; and it marks an opened conversation as read (a refusal is
   silent). `src/frontend` mounts the sidebar from `@decaf-ts/harness-workspaces/ui`.
+- Settings > Checks: section `checks` of the plugin (`src/ui/plugin.ts`, group `agents`, order 55, icon `ti-checklist`),
+  layout `src/ui/layout/ChecksLayoutModel.ts` (title, Suggest and Add buttons, workspace select and count) with
+  `src/ui/handlers/checks-section.handler.ts` (`bindSettingsFilter`, `ChecksSectionHandler.list` static). The list is
+  `plugins/workspaces/src/ui/components/checks/` (`DcfHarnessWorkspacesChecksComponent`, read its README): every stored
+  check with its last result and run time, the setup row, the `.harness/checks.json` row (write, approve, changed
+  meanwhile), the suggest/edit windows through modals, Run all, Stop, the log preview and the approval question on a
+  `401`. With file rules the rows are read-only and Suggest and Add are off; the board drawer keeps the approval of a
+  file a task changed. It reads the workspace checks routes of `HarnessUiApi` (`plugins/core/src/ui/api`) and follows
+  the item `WorkspaceChecks` of the updates entry.
 - Settings > Archived conversations: `services/archived.store.ts` extends the store of the side menu and changes only what is read
   (the first read is in `connect()`); `services/session-pages.ts` is the one way a list of conversations is read by page here: 10,
   "Show more", then the scroll (`[harnessInView]` of the core). `deleteConversations` is drawn there and not in the

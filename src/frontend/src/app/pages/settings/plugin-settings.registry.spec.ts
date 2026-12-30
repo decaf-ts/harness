@@ -264,7 +264,7 @@ describe('settings menu', () => {
     expect(entries.find(({ key }) => key === 'git')).toMatchObject({ plugin: 'git', label: 'Git', model: GitSettings, group: 'tools' });
     expect(entries.map(({ key }) => key)).toEqual([
       'general', 'shortcuts', 'voice', 'remote',
-      'providers', 'agents', 'skills', 'commands', 'hooks', 'memory', 'workflow', 'modlens',
+      'providers', 'agents', 'skills', 'commands', 'hooks', 'checks', 'memory', 'workflow', 'modlens',
       'browser', 'terminal', 'git', 'genui',
       'usage', 'projects', 'worktrees', 'archived',
     ]);
