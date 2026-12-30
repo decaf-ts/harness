@@ -1089,10 +1089,12 @@ export class SessionLogService extends Service {
   /**
    * @description Read the last user message of a session from its stored log
    * @summary Queries only the tail of the log for the event of type `user/message`
-   * with the highest `seq`, without loading the rest of the history.
+   * with the highest `seq`, without loading the rest of the history. Loads the
+   * rows another process appended to the fs store before the query.
    * @param {string} sessionId - the session to read.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @return {Promise<SessionEvent | undefined>} the last user message, or `undefined`.
+   * @throws {SessionNotFoundError} when no session row exists.
    * @method
    * @memberOf SessionLogService
    */
@@ -1104,6 +1106,8 @@ export class SessionLogService extends Service {
     await this.ensureReady();
     const pending = this.queues.get(sessionId);
     if (pending) await pending;
+    await this.requireSession(sessionId, ...args);
+    await this.loadForeignEvents(sessionId);
     const rows = (await this.events!
       .select()
       .where(

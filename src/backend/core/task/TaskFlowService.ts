@@ -1417,7 +1417,6 @@ export class TaskFlowService extends Service {
     runNext: boolean,
     ...args: MaybeContextualArg<any>
   ): Promise<void> {
-    if (!id) return;
     if (await this.heldByPause(id, ...args)) return;
     const tasks = await this.deps.tasks.list({}, ...args);
     const waiting = tasks.filter(
