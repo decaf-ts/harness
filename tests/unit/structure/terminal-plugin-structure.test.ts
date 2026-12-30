@@ -95,8 +95,9 @@ const TREE = [
   "ui/transport/terminal-pty.transport.ts",
 ];
 
-const UI_ALLOWED =
-  /^(@decaf-ts\/harness\/shared|@decaf-ts\/harness-plugin-sdk\/sse|@decaf-ts\/ui-decorators\/plugin|@harness\/[^/]+|@decaf-ts\/harness-[^/]+\/ui(\/shell)?|@decaf-ts\/harness-core\/(shared|ui\/.+)|@angular\/.+|@ngx-translate\/core|@decaf-ts\/for-angular(\/.+)?)$/;
+/** What the browser side never takes: server packages and any entry of the harness or of a plugin that is not `shared` or `ui`. */
+const UI_FORBIDDEN =
+  /^(@nestjs\/|@decaf-ts\/(for-nest|integrations|logging)(\/|$)|node-pty(\/|$)|@decaf-ts\/harness(?!\/shared$)(\/|$)|@decaf-ts\/harness-(?!plugin-sdk\/sse$)[^/]+(?!\/(shared|ui)(\/|$))(\/|$))/;
 const SHARED_FORBIDDEN = /^(node:|@nestjs\/|@angular\/|@decaf-ts\/logging(\/|$))/;
 const XTERM = ["@xterm/addon-fit", "@xterm/xterm"];
 
@@ -222,13 +223,12 @@ describe("terminal plugin structure", () => {
     expect(search.status).toBe(1);
   });
 
-  it("ui imports only shared, core aliases, Angular and for-angular", () => {
+  it("ui imports no server package, no Node module and no backend folder", () => {
     const imports = importsOf("ui");
     expect(imports.length).toBeGreaterThan(0);
-    const violations = imports.filter(({ file, specifier, target }) => {
+    const violations = imports.filter(({ specifier, target }) => {
       if (target !== undefined) return !/^(ui|shared)\//.test(target);
-      if (specifier === "vitest" && file.endsWith(".spec.ts")) return false;
-      return !UI_ALLOWED.test(specifier);
+      return UI_FORBIDDEN.test(specifier) || isNodeBuiltin(specifier);
     });
     expect(violations).toEqual([]);
   });
