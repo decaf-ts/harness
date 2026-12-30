@@ -4,7 +4,7 @@ import type { TeamRules } from "../hierarchy/types";
  * @description Who is allowed to ask whom in a task of a team
  * @summary The person is always allowed. Who gave the work is always allowed. An agent
  * under the caller is always allowed. Anyone else of the team is allowed only when the
- * `talk` setting is `"team"`.
+ * `talk` setting is `"team"` or `"any"` (a task question does not reach outside its team).
  * @interface TalkFrom
  * @category Tasks
  */
@@ -30,10 +30,10 @@ export interface TalkDecision {
 /**
  * @description Whether one caller may ask one target
  * @summary The person, always; who gave the work, always; an agent under the caller, always;
- * any member of the team only with `talk: "team"`. Without team rules only the person and who
- * gave the work are allowed.
+ * any member of the team only with `talk: "team"` or `"any"`. Without team rules only the
+ * person and who gave the work are allowed.
  * @param {Pick<TeamRules, "under" | "members"> | undefined} rules - the rules of the team, when there is one.
- * @param {"under" | "team"} talk - the setting of who an agent may talk to.
+ * @param {"under" | "team" | "any"} talk - the setting of who an agent may talk to; `"any"` counts as `"team"` here.
  * @param {TalkFrom} from - who asks and who gave the work.
  * @param {string} to - `person` or an agent profile id.
  * @returns {TalkDecision} whether `to` is allowed and every allowed target.
@@ -42,7 +42,7 @@ export interface TalkDecision {
  */
 export function mayTalk(
   rules: Pick<TeamRules, "under" | "members"> | undefined,
-  talk: "under" | "team",
+  talk: "under" | "team" | "any",
   from: TalkFrom,
   to: string
 ): TalkDecision {
@@ -54,9 +54,63 @@ export function mayTalk(
   add(from.requesterAgentId);
   if (rules) {
     for (const id of rules.under(from.agentId)) add(id);
-    if (talk === "team") {
+    if (talk === "team" || talk === "any") {
       for (const id of rules.members()) add(id);
     }
   }
   return { allowed: Boolean(to) && targets.includes(to), targets };
+}
+
+/**
+ * @description What {@link talkReach} reads to decide whom an agent may ask
+ * @interface TalkReachInput
+ * @category Tasks
+ */
+export interface TalkReachInput {
+  /** Agent that asks. */
+  agentId: string;
+  /** Setting of the agents. */
+  talk: "under" | "team" | "any";
+  /** Every agent of the library, in the order of the list; read only when `talk` is `any`. */
+  all: readonly string[];
+  /** Rules of each team where the agent has a place; for a task of a team, only that team. */
+  teams: readonly TeamRules[];
+  /** Agents the person named in his last message of this conversation. */
+  named: readonly string[];
+  /** Agents that wait, at any distance, for the answer of this one. */
+  waiting: readonly string[];
+}
+
+/**
+ * @description Ids of the agents an agent may ask with `task_talk`
+ * @summary In the order of the teams and of their trees, then the named ones; each once.
+ * `under` gives the agents under it in each team; `team` every member of each team;
+ * `any` the members of each team and then every other agent of the library. The asker
+ * itself and the agents that wait for its answer are left out.
+ * @param {TalkReachInput} input - the agent, the setting, the teams and the names and waits of the conversation.
+ * @returns {string[]} the agent profile ids it may ask, each once.
+ * @function talkReach
+ * @category Tasks
+ */
+export function talkReach(input: TalkReachInput): string[] {
+  const reach: string[] = [];
+  const waiting = new Set(input.waiting);
+  const add = (id: string): void => {
+    if (!id || id === input.agentId || waiting.has(id) || reach.includes(id)) {
+      return;
+    }
+    reach.push(id);
+  };
+  for (const rules of input.teams) {
+    if (input.talk === "under") {
+      for (const id of rules.under(input.agentId)) add(id);
+    } else {
+      for (const id of rules.members()) add(id);
+    }
+  }
+  if (input.talk === "any") {
+    for (const id of input.all) add(id);
+  }
+  for (const id of input.named) add(id);
+  return reach;
 }

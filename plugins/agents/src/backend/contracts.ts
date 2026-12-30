@@ -196,7 +196,7 @@ export interface TaskFlowServiceLike {
     worktrees: boolean;
     afterMerge: "remove" | "keep-branch" | "keep";
     taskNotices: boolean;
-    talk: "under" | "team";
+    talk: "under" | "team" | "any";
     followPullRequests: "fix" | "ask" | "off";
     protectedBranches: string;
     leadInstructions: string;

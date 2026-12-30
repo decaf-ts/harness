@@ -603,6 +603,32 @@ describe("harness server integration: the agents plugin", () => {
     }
   });
 
+  it("talk takes any agent, and refuses another word", async () => {
+    const { server, base } = await boot();
+    try {
+      const saved = await call(base, "PUT", "/agents/settings", {
+        talk: "any",
+      });
+      expect(saved.status, saved.text).toBe(200);
+      expect(saved.body.talk).toBe("any");
+      const kept = await call(base, "GET", "/agents/settings");
+      expect(kept.status, kept.text).toBe(200);
+      expect(kept.body.talk).toBe("any");
+      for (const word of ["everyone", "all", ""]) {
+        const answer = await call(base, "PUT", "/agents/settings", {
+          talk: word,
+        });
+        expect(answer.status, `${word}: ${answer.text}`).toBe(400);
+        expect(answer.text).toContain("talk");
+      }
+      const after = await call(base, "GET", "/agents/settings");
+      expect(after.status, after.text).toBe(200);
+      expect(after.body.talk).toBe("any");
+    } finally {
+      await close(server);
+    }
+  });
+
   it("the new defaults reach the teams with no restart", async () => {
     const { server, base } = await boot();
     try {

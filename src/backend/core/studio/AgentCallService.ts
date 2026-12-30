@@ -307,6 +307,15 @@ export class AgentCallService extends Service {
         ? `agent-call-${userMessageId}-${entry.agentProfileId}`
         : `agent-call-${randomUUID()}`;
       if (userMessageId && existing.has(messageId)) continue;
+      const content =
+        session.agentMain || session.orchestration
+          ? `The person named the agent "${entry.name}" (@agent:${entry.callName}). ` +
+            `Ask it with task_talk, with agent "${entry.callName}" and all it needs to know. ` +
+            "After its answer, answer the person."
+          : `The person named the agent "${entry.name}" (@agent:${entry.callName}). ` +
+            `Give this work to that agent by calling subagent_spawn with agent "${entry.callName}" ` +
+            "and a prompt that carries the person's request. " +
+            "After the tool returns the agent's result, answer the person with it.";
       await sessions.append(
         sessionId,
         "developer/message",
@@ -314,11 +323,7 @@ export class AgentCallService extends Service {
           message: {
             id: messageId,
             role: "user",
-            content:
-              `The person named the agent "${entry.name}" (@agent:${entry.callName}). ` +
-              `Give this work to that agent by calling subagent_spawn with agent "${entry.callName}" ` +
-              "and a prompt that carries the person's request. " +
-              "After the tool returns the agent's result, answer the person with it.",
+            content,
           },
           source: {
             kind: "agent",

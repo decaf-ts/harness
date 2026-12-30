@@ -30,6 +30,7 @@ export const TASK_STOP_TOOL_NAME = "task_stop";
 export const TASK_ASK_TOOL_NAME = "task_ask";
 export const TASK_ANSWER_TOOL_NAME = "task_answer";
 export const TASK_NOTE_TOOL_NAME = "task_note";
+export const TASK_TALK_TOOL_NAME = "task_talk";
 
 const LIMITED_DEVICE_REFUSAL =
   "A device with limited access cannot divide or change the work of a team.";
@@ -186,6 +187,17 @@ const NOTE_PARAMETERS: JsonSchema = {
     did: { type: "string" },
     next: { type: "string" },
     changed: { type: "string" },
+  },
+};
+
+const TALK_PARAMETERS: JsonSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["agent", "message"],
+  properties: {
+    agent: { type: "string" },
+    message: { type: "string", minLength: 1, maxLength: 20_000 },
+    mode: { type: "string", enum: ["talk", "consult"] },
   },
 };
 
@@ -795,11 +807,75 @@ export class TaskNoteTool extends Tool {
 }
 
 /**
+ * @description Ask another agent with `task_talk`
+ * @class TaskTalkTool
+ * @extends Tool
+ * @category Tools
+ */
+export class TaskTalkTool extends Tool {
+  readonly name = TASK_TALK_TOOL_NAME;
+  readonly description =
+    "Ask another agent. `talk`: it works with its own tools and answers you. `consult`: it only answers, from what it knows or can read. It sees only your message, so give all it needs. You are woken once, when everyone you asked has answered. Do not ask for its state in a loop, and do not ask again what you already asked. Agents you ask with `talk` work in your folder: never let two of them, or you and one of them, change the same files at the same time.";
+  readonly parameters = TALK_PARAMETERS;
+
+  constructor(private readonly deps: TaskToolDependencies) {
+    super();
+  }
+
+  async execute(
+    args: Record<string, any>,
+    context: ToolExecutionContext,
+    ...ctxArgs: MaybeContextualArg<any>[]
+  ): Promise<ToolOutput> {
+    try {
+      if (currentRequestIsLimitedDevice()) {
+        return refuse(LIMITED_DEVICE_REFUSAL);
+      }
+      const agent = typeof args?.agent === "string" ? args.agent.trim() : "";
+      if (!agent) return refuse("agent must be a non-empty string");
+      const mode = args?.mode === undefined ? "talk" : args.mode;
+      if (mode !== "talk" && mode !== "consult") {
+        return refuse("mode must be talk or consult");
+      }
+      const message = typeof args?.message === "string" ? args.message : "";
+      const callNames = await callNamesOf(...ctxArgs);
+      let agentProfileId = agent;
+      for (const [id, callName] of callNames) {
+        if (callName === agent) {
+          agentProfileId = id;
+          break;
+        }
+      }
+      const asked = await this.deps
+        .flow()
+        .talk(
+          { sessionId: context.sessionId },
+          {
+            agentProfileId,
+            text: message,
+            ...(mode === "consult" ? { answerOnly: true } : {}),
+          },
+          ...ctxArgs
+        );
+      return ok({
+        asked: callNames.get(agentProfileId) ?? agent,
+        taskId: asked.taskId,
+        note: asked.existing
+          ? "You already asked this. The answer arrives by itself."
+          : "The answer arrives by itself. End your turn, or go on with what does not need it.",
+      });
+    } catch (error: unknown) {
+      return refuse(error);
+    }
+  }
+}
+
+/**
  * @description Register the team task tools on a registry
  * @summary Registers `task_plan`, `task_list`, `task_read`, `task_message`,
- * `task_cancel`, `task_stop`, `task_ask`, `task_answer` and `task_note`. None
- * asks for approval; the listener of a team turn is the one that offers them,
- * and each tool checks who calls it.
+ * `task_cancel`, `task_stop`, `task_ask`, `task_answer`, `task_note` and
+ * `task_talk`. None asks for approval; the listener of a team turn is the one
+ * that offers them, and each tool checks who calls it.
  * @param {ToolRegistry} registry - the tool registry.
  * @param {TaskToolDependencies} deps - the flow, task store and session log.
  * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
@@ -822,6 +898,7 @@ export function registerTaskTools(
     new TaskAskTool(deps),
     new TaskAnswerTool(deps),
     new TaskNoteTool(deps),
+    new TaskTalkTool(deps),
   ];
   const disposers = tools.map((tool) => registry.register(tool, ...args));
   let disposed = false;

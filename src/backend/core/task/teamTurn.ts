@@ -3,7 +3,7 @@ import { coreProviderHostTools, coreProviderOwnTools } from "../llm/providerOwnT
 import { Logging } from "@decaf-ts/logging";
 import { HarnessError, SessionNotFoundError } from "../../../shared/errors";
 import { agentCallNames, type TeamPhaseName, type TeamPosition } from "../../../shared/agents";
-import type { Session } from "../../../shared/session/models";
+import type { LlmMessage, Session } from "../../../shared/session/models";
 import type { EventBus, NextHandler } from "../events/EventBus";
 import type { AgentHierarchyService } from "../hierarchy/AgentHierarchyService";
 import type { TeamRules } from "../hierarchy/types";
@@ -17,7 +17,8 @@ import type { AgentProfileService } from "../studio/AgentProfileService";
 import type { ToolRegistry } from "../tools/ToolRegistry";
 import type { TaskService } from "./TaskService";
 import type { TaskFlowService } from "./TaskFlowService";
-import { teamText } from "./teamText";
+import { TASK_KINDS } from "./types";
+import { talkText, teamText } from "./teamText";
 
 const log = Logging.for("HarnessTeamTurn");
 
@@ -34,6 +35,8 @@ interface TeamStepPayload {
   request?: { agentInstructions?: string } & Record<string, any>;
   sessionId?: string;
   turnId?: string;
+  step?: number;
+  input?: LlmMessage;
   [key: string]: any;
 }
 
@@ -86,6 +89,35 @@ function copyDefinition(
   };
 }
 
+/** The `task_talk` definition with the agents this turn may ask as its enum and description. */
+function talkDefinition(
+  tools: ToolRegistry,
+  reach: readonly string[],
+  callNames: ReadonlyMap<string, string>,
+  profiles: ReadonlyArray<{ id: string; description?: string }>,
+  ...args: MaybeContextualArg<any>
+): PromptAssembly["tools"][number] | undefined {
+  if (reach.length === 0) return undefined;
+  const definition = copyDefinition(tools, "task_talk", ...args);
+  if (!definition) return undefined;
+  const agentProperty = (
+    definition.parameters as {
+      properties?: { agent?: Record<string, unknown> };
+    }
+  )?.properties?.agent;
+  if (agentProperty && typeof agentProperty === "object") {
+    agentProperty.enum = reach.map((id) => callNames.get(id) ?? id);
+  }
+  const byId = new Map(profiles.map((profile) => [profile.id, profile]));
+  const labels = reach.map((id) => {
+    const callName = callNames.get(id) ?? id;
+    const description = byId.get(id)?.description ?? "";
+    return `${callName}: ${description}`;
+  });
+  definition.description = `${definition.description}\n\nAgents you may ask: ${labels.join("; ")}`;
+  return definition;
+}
+
 /**
  * @description Listen to `agent/pre-step` and shape the turn of a team
  * @summary A conversation of no team loses every `task_*` tool, except
@@ -100,8 +132,14 @@ function copyDefinition(
  * `task_*`, `subagent_*` or `team_*` tools; a review of a card with no team
  * receives none of that text. A card with no team receives `task_ask` and asks
  * the person only. A team conversation receives `task_ask` and, when
- * `task_plan` is offered or `talk` is `team`, `task_answer`. A team that is
- * gone leaves no text and no `task_*` tool.
+ * `task_plan` is offered or `talk` is `team` or `any`, `task_answer`; it also
+ * receives `task_talk` when somebody may be asked, with the fixed line and the
+ * agents it may ask. A main conversation of an agent receives `task_talk`,
+ * `task_list`, `task_read` and `task_cancel` and the main text when somebody may
+ * be asked, and loses every `task_*` otherwise. A talk receives four of them and
+ * its text when somebody may be asked, and no `task_*` at all when `answerOnly`;
+ * `task_talk` carries the agents this turn may ask as its enum and description.
+ * A team that is gone leaves no text and no `task_*` tool.
  * @param {EventBus} bus - the event bus.
  * @param {TeamTurnDependencies} deps - sessions, flow, hierarchies, profiles and tools.
  * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
@@ -116,6 +154,7 @@ export function registerTeamTurn(
   ...args: MaybeContextualArg<any>
 ): () => void {
   const sessionByTurn = new Map<string, Promise<Session | undefined>>();
+  const reachByTurn = new Map<string, Promise<string[]>>();
   const warnedSkills = new Set<string>();
 
   const sessionOf = (
@@ -135,6 +174,30 @@ export function registerTeamTurn(
       if (sessionByTurn.size > 64) {
         const oldest = sessionByTurn.keys().next().value;
         if (oldest !== undefined) sessionByTurn.delete(oldest);
+      }
+    }
+    return pending;
+  };
+
+  const reachOf = (
+    flow: TaskFlowService,
+    sessionId: string,
+    turnId: string | undefined,
+    incoming: LlmMessage | undefined
+  ): Promise<string[]> => {
+    const key = turnId ?? sessionId;
+    let pending = reachByTurn.get(key);
+    if (!pending) {
+      pending = flow
+        .talkReachOf(sessionId, incoming ? { incoming } : {}, ...args)
+        .catch((error: unknown) => {
+          reachByTurn.delete(key);
+          throw error;
+        });
+      reachByTurn.set(key, pending);
+      if (reachByTurn.size > 64) {
+        const oldest = reachByTurn.keys().next().value;
+        if (oldest !== undefined) reachByTurn.delete(oldest);
       }
     }
     return pending;
@@ -169,6 +232,67 @@ export function registerTeamTurn(
           assembly: { ...payload.assembly, tools: filtered },
         });
       }
+      if (!session.orchestration && !session.taskId && session.agentMain) {
+        const profiles = await serviceOf(deps.profiles).list(...args);
+        const callNames = agentCallNames(profiles);
+        const reach = await reachOf(
+          flow,
+          payload.sessionId,
+          payload.turnId,
+          payload.input
+        );
+        const agentId = session.agentProfileId ?? "";
+        const me = profiles.find((profile) => profile.id === agentId);
+        const name = me?.name ?? agentId;
+        const nextTools = tools.filter(
+          (tool) => !tool.name.startsWith("task_")
+        );
+        if (reach.length > 0) {
+          const talk = talkDefinition(
+            deps.tools,
+            reach,
+            callNames,
+            profiles,
+            ...args
+          );
+          if (talk) nextTools.push(talk);
+          for (const toolName of ["task_list", "task_read", "task_cancel"]) {
+            const definition = copyDefinition(deps.tools, toolName, ...args);
+            if (definition) nextTools.push(definition);
+          }
+        }
+        const text = talkText({
+          kind: "main",
+          name,
+          canAsk: reach.length > 0,
+        });
+        const sections = [
+          ...payload.assembly.sections.filter(
+            (section) => section.name !== TEAM_SECTION
+          ),
+          ...(text.length > 0
+            ? [{ name: TEAM_SECTION, text, interpolate: false }]
+            : []),
+        ];
+        const system = renderPrompt({
+          sections,
+          contexts: payload.assembly.contexts,
+          variables: payload.assembly.variables,
+          tools: nextTools,
+        });
+        const existing = payload.request.agentInstructions;
+        return next({
+          ...payload,
+          assembly: { ...payload.assembly, sections, tools: nextTools, system },
+          request: {
+            ...payload.request,
+            agentInstructions:
+              existing && existing.trim().length > 0
+                ? `${existing}\n\n${text}`
+                : text,
+          },
+        });
+      }
       if (!session.orchestration && !session.taskId) {
         const filtered = tools.filter((tool) => !tool.name.startsWith("task_"));
         const scope = await flow.below(payload.sessionId, ...args);
@@ -183,12 +307,110 @@ export function registerTeamTurn(
       }
 
       const tasks = tryService<TaskService>("harness-tasks");
-      const allTasks = tasks ? await tasks.list({}, ...args) : [];
+      const allTasks = tasks
+        ? await tasks.list({ kinds: TASK_KINDS }, ...args)
+        : [];
       const task = session.taskId
         ? allTasks.find((entry) => entry.id === session.taskId)
         : undefined;
       const settings = flow.settings();
       const review = await flow.isReview(payload.sessionId, ...args);
+
+      if (task?.kind === "talk" && !review) {
+        const filtered = tools.filter(
+          (tool) =>
+            !hasPrefix(tool.name, REMOVED_PREFIXES) &&
+            !tool.name.startsWith("task_")
+        );
+        const baseSections = payload.assembly.sections.filter(
+          (section) => section.name !== TEAM_SECTION
+        );
+        if (task.answerOnly) {
+          const system = renderPrompt({
+            sections: baseSections,
+            contexts: payload.assembly.contexts,
+            variables: payload.assembly.variables,
+            tools: filtered,
+          });
+          return next({
+            ...payload,
+            assembly: {
+              ...payload.assembly,
+              sections: baseSections,
+              tools: filtered,
+              system,
+            },
+          });
+        }
+        const profiles = await serviceOf(deps.profiles).list(...args);
+        const callNames = agentCallNames(profiles);
+        const reach = await reachOf(
+          flow,
+          payload.sessionId,
+          payload.turnId,
+          payload.input
+        );
+        const nextTools = [...filtered];
+        if (reach.length > 0) {
+          const talk = talkDefinition(
+            deps.tools,
+            reach,
+            callNames,
+            profiles,
+            ...args
+          );
+          if (talk) nextTools.push(talk);
+          for (const toolName of ["task_list", "task_read", "task_cancel"]) {
+            const definition = copyDefinition(deps.tools, toolName, ...args);
+            if (definition) nextTools.push(definition);
+          }
+        }
+        const agentId = task.agentProfileId ?? session.agentProfileId ?? "";
+        const me = profiles.find((profile) => profile.id === agentId);
+        const name = me?.name ?? agentId;
+        let from: string | undefined;
+        if (task.requesterSessionId) {
+          const requester = await deps.sessions
+            .getSession(task.requesterSessionId, ...args)
+            .catch(() => undefined);
+          if (requester?.agentProfileId) {
+            const requesterProfile = profiles.find(
+              (profile) => profile.id === requester.agentProfileId
+            );
+            from = requesterProfile?.name ?? requester.agentProfileId;
+          }
+        }
+        const text = talkText({
+          kind: "talk",
+          name,
+          ...(from ? { from } : {}),
+          canAsk: reach.length > 0,
+        });
+        const sections = [
+          ...baseSections,
+          ...(text.length > 0
+            ? [{ name: TEAM_SECTION, text, interpolate: false }]
+            : []),
+        ];
+        const system = renderPrompt({
+          sections,
+          contexts: payload.assembly.contexts,
+          variables: payload.assembly.variables,
+          tools: nextTools,
+        });
+        const existing = payload.request.agentInstructions;
+        return next({
+          ...payload,
+          assembly: { ...payload.assembly, sections, tools: nextTools, system },
+          request: {
+            ...payload.request,
+            agentInstructions:
+              existing && existing.trim().length > 0
+                ? `${existing}\n\n${text}`
+                : text,
+          },
+        });
+      }
 
       if (!session.orchestration && !task?.teamId) {
         const filtered = tools.filter(
@@ -310,6 +532,14 @@ export function registerTeamTurn(
             })();
       const profiles = await profilesService.list(...args);
       const callNames = agentCallNames(profiles);
+      const reach = review
+        ? []
+        : await reachOf(
+            flow,
+            payload.sessionId,
+            payload.turnId,
+            payload.input
+          );
       const underIds = rules.under(callerAgentId);
       const underCallNames = underIds.map((id) => callNames.get(id) ?? id);
       const underLabels = underIds.map((id) => {
@@ -402,6 +632,7 @@ export function registerTeamTurn(
           !coreProviderHostTools(session.provider)
             ? "line"
             : "tool",
+        canAsk: !review && reach.length > 0,
         values: {
           team: teamName,
           ...(title ? { title } : {}),
@@ -422,13 +653,25 @@ export function registerTeamTurn(
           const definition = copyDefinition(deps.tools, name, ...args);
           if (definition) nextTools.push(definition);
         }
+        const talk = talkDefinition(
+          deps.tools,
+          reach,
+          callNames,
+          profiles,
+          ...args
+        );
+        if (talk) nextTools.push(talk);
         const askDefinition = copyDefinition(deps.tools, "task_ask", ...args);
         if (askDefinition) nextTools.push(askDefinition);
         if (session.taskId) {
           const noteDefinition = copyDefinition(deps.tools, "task_note", ...args);
           if (noteDefinition) nextTools.push(noteDefinition);
         }
-        if (underIds.length > 0 || settings.talk === "team") {
+        if (
+          underIds.length > 0 ||
+          settings.talk === "team" ||
+          settings.talk === "any"
+        ) {
           const answerDefinition = copyDefinition(
             deps.tools,
             "task_answer",

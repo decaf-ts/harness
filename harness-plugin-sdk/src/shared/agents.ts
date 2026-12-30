@@ -245,7 +245,7 @@ export const AGENTS_SETTINGS_CHOICES = {
   worktrees: { kind: "switch", fallback: true },
   afterMerge: { kind: "option", values: ["remove", "keep-branch", "keep"], fallback: "remove" },
   taskNotices: { kind: "switch", fallback: false },
-  talk: { kind: "option", values: ["under", "team"], fallback: "under" },
+  talk: { kind: "option", values: ["under", "team", "any"], fallback: "under" },
   followPullRequests: { kind: "option", values: ["fix", "ask", "off"], fallback: "fix" },
   protectedBranches: { kind: "text", max: 500, fallback: "main, master" },
   leadInstructions: { kind: "template", max: 20_000, fallback: DEFAULT_LEAD_INSTRUCTIONS },
@@ -268,7 +268,7 @@ export interface AgentsSettingsChoices {
   worktrees: boolean;
   afterMerge: "remove" | "keep-branch" | "keep";
   taskNotices: boolean;
-  talk: "under" | "team";
+  talk: "under" | "team" | "any";
   followPullRequests: "fix" | "ask" | "off";
   protectedBranches: string;
   leadInstructions: string;
@@ -345,7 +345,7 @@ export function effectiveAgentsChoices(
     ? (stored.taskNotices as boolean)
     : AGENTS_SETTINGS_CHOICES.taskNotices.fallback;
   const talk = acceptsAgentChoice("talk", stored.talk)
-    ? (stored.talk as "under" | "team")
+    ? (stored.talk as "under" | "team" | "any")
     : AGENTS_SETTINGS_CHOICES.talk.fallback;
   const followPullRequests = acceptsAgentChoice(
     "followPullRequests",

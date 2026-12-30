@@ -7,12 +7,13 @@ import {
   agentPausedText,
   effectiveAgentSetting,
   effectiveAgentsChoices,
+  scanAgentCalls,
   type AgentsSettingsChoices,
   type AgentPause,
   type TeamPosition,
 } from "../../../shared/agents";
 import { activityState, type TaskActivity } from "../../../shared/tasks/activity";
-import type { Session } from "../../../shared/session/models";
+import type { LlmMessage, Session } from "../../../shared/session/models";
 import type { SessionEvent } from "../../../shared/session/models";
 import type { AgentLoopService } from "../agent/AgentLoopService";
 import type { AgenticRunService } from "../agentic/AgenticRunService";
@@ -45,6 +46,7 @@ import type {
   SubagentRunResult,
   SubagentStartRequest,
 } from "../subagent/types";
+import type { AgentCallService } from "../studio/AgentCallService";
 import type { AgentProfileService } from "../studio/AgentProfileService";
 import { WORKSPACE_SESSION_DELETED_CHANNEL } from "../workspace/WorkspaceRegistry";
 import type { WorkspaceRegistry } from "../workspace/WorkspaceRegistry";
@@ -90,7 +92,7 @@ import { readStatusLine, readVerdict } from "./statusLine";
 import { reviewPrompt } from "./review";
 import { reviewVerdict } from "./reviewGuard";
 import { isProtected } from "./protectedBranches";
-import { mayTalk } from "./talk";
+import { mayTalk, talkReach } from "./talk";
 import type {
   TaskEvidence,
   TaskEvidenceCheck,
@@ -406,7 +408,7 @@ export interface TaskFlowDependencies {
   >;
   sessions: SessionLogService;
   /** The teams a task belongs to, when wired. */
-  hierarchies?: Pick<AgentHierarchyService, "rulesOf" | "defaults">;
+  hierarchies?: Pick<AgentHierarchyService, "rulesOf" | "defaults" | "list">;
   /** The owner of the human check of a wide agent, when wired. */
   permissions?: Pick<PermissionPresetService, "approveAgentStart">;
   /** The agent loop, for the wake and `tell` of a lead conversation and its live text, when wired. */
@@ -1026,6 +1028,26 @@ export class TaskFlowService extends Service {
       );
       if (stop) throw new TaskTransitionError(projectPausedText(stop));
     }
+    const profilesNow =
+      typeof this.deps.profiles.list === "function"
+        ? await this.deps.profiles.list(...args)
+        : [];
+    const callNamesNow = agentCallNames(profilesNow);
+    const labelOf = (id: string): string => callNamesNow.get(id) ?? id;
+    const waiting = await this.talkWaitingOf(sessionId, ...args);
+    if (agentId === session.agentProfileId || waiting.includes(agentId)) {
+      throw new TaskTransitionError(
+        `${labelOf(agentId)} waits for you: the result returns to it by itself.`
+      );
+    }
+    const reach = await this.talkReachOf(sessionId, {}, ...args);
+    if (!reach.includes(agentId)) {
+      throw new TaskTransitionError(
+        reach.length
+          ? `You may ask: ${reach.map(labelOf).join(", ")}.`
+          : "There is nobody you may ask. The person can name an agent with @."
+      );
+    }
     const answerOnly = request?.answerOnly === true;
     const talks = await this.deps.tasks.list({ kinds: ["talk"] }, ...args);
     const existing = talks.find(
@@ -1076,6 +1098,181 @@ export class TaskFlowService extends Service {
     );
     void this.follow(this.next(...args));
     return { taskId: created.id, existing: false };
+  }
+
+  /**
+   * @description Gather whom an agent may ask from its conversation
+   * @summary The agent is the `agentProfileId` of the conversation; a conversation with
+   * none asks nobody. A conversation of a task of a team or an orchestration reads only that
+   * team; any other reads every team where the agent has a place. In a main conversation
+   * and in the one of a lead the agents the person named with `@agent:` in the last message
+   * of the person are added, taken from `incoming` when it is the message of the person
+   * (`agent/pre-step` hands it before the message is stored), else from the last
+   * `user/message` of the person in the log. The agents that wait for this one, at any
+   * distance up the chain of those who asked, are left out.
+   * @param {string} sessionId - the conversation that asks.
+   * @param {{ incoming?: LlmMessage }} [options] - the message of the person entering the turn, when known.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<string[]>} the agent profile ids it may ask, each once.
+   * @category Tasks
+   */
+  async talkReachOf(
+    sessionId: string,
+    options: { incoming?: LlmMessage } = {},
+    ...args: MaybeContextualArg<any>
+  ): Promise<string[]> {
+    const { log } = await this.logCtx(args, "talkReachOf", true);
+    const id = String(sessionId ?? "");
+    if (!id) return [];
+    const session = await this.sessionOf(id, ...args);
+    const agentId = String(session?.agentProfileId ?? "");
+    if (!session || !agentId) return [];
+    const teams: TeamRules[] = [];
+    const readRules = async (
+      teamId: string
+    ): Promise<TeamRules | undefined> => {
+      const hierarchies = this.deps.hierarchies;
+      if (!hierarchies || typeof hierarchies.rulesOf !== "function") {
+        return undefined;
+      }
+      try {
+        return await hierarchies.rulesOf(teamId, ...args);
+      } catch (error: unknown) {
+        log.warn(`The team "${teamId}" could not be read`, {
+          error: error instanceof Error ? error.message : String(error),
+        });
+        return undefined;
+      }
+    };
+    const task = session.taskId
+      ? await this.deps.tasks
+          .get(session.taskId, ...args)
+          .catch(() => undefined)
+      : undefined;
+    const fixedTeamId = task?.teamId ?? session.orchestration?.teamId;
+    if (fixedTeamId) {
+      const rules = await readRules(fixedTeamId);
+      if (rules) teams.push(rules);
+    } else {
+      const hierarchies = this.deps.hierarchies;
+      let listed: Array<{ id: string }> = [];
+      if (hierarchies && typeof hierarchies.list === "function") {
+        try {
+          listed = await hierarchies.list({}, ...args);
+        } catch (error: unknown) {
+          log.warn("The teams could not be listed", {
+            error: error instanceof Error ? error.message : String(error),
+          });
+        }
+      }
+      for (const view of listed) {
+        const rules = await readRules(view.id);
+        if (rules && rules.members().includes(agentId)) teams.push(rules);
+      }
+    }
+
+    const talk = this.settings().talk;
+    const profiles =
+      talk === "any" && typeof this.deps.profiles.list === "function"
+        ? await this.deps.profiles.list(...args)
+        : [];
+    const all = talk === "any" ? profiles.map((profile) => profile.id) : [];
+
+    const named: string[] = [];
+    if (session.agentMain || session.orchestration) {
+      let text = "";
+      const incoming = options?.incoming;
+      const source = (incoming as { source?: unknown } | undefined)?.source;
+      const kind =
+        source && typeof source === "object"
+          ? (source as { kind?: unknown }).kind
+          : undefined;
+      if (incoming && (kind === undefined || kind === "user")) {
+        text = messageText(incoming);
+      } else {
+        const history = await this.deps.sessions
+          .history(id, ...args)
+          .catch(() => [] as SessionEvent[]);
+        for (let index = history.length - 1; index >= 0; index -= 1) {
+          const event = history[index];
+          if (event?.type !== "user/message") continue;
+          const payload = event.payload as { source?: unknown } | undefined;
+          const eventSource = payload?.source;
+          const eventKind =
+            eventSource && typeof eventSource === "object"
+              ? (eventSource as { kind?: unknown }).kind
+              : undefined;
+          if (eventKind !== undefined && eventKind !== "user") continue;
+          text = messageText(payload);
+          break;
+        }
+      }
+      if (text) {
+        let calls: AgentCallService | undefined;
+        try {
+          calls = Service.get<AgentCallService>("harness-agent-calls");
+        } catch {
+          calls = undefined;
+        }
+        if (calls && typeof calls.resolve === "function") {
+          for (const call of scanAgentCalls(text)) {
+            const entry = await calls
+              .resolve(call.callName, ...args)
+              .catch(() => undefined);
+            if (entry?.agentProfileId) named.push(entry.agentProfileId);
+          }
+        }
+      }
+    }
+
+    const waiting = await this.talkWaitingOf(id, ...args);
+    return talkReach({
+      agentId,
+      talk,
+      all,
+      teams,
+      named,
+      waiting,
+    });
+  }
+
+  /**
+   * @description The agents that wait, at any distance, for the answer of one conversation
+   * @summary Climbs from the conversation by the task of each conversation (`Session.taskId`),
+   * the conversation that asked for that task (`requesterSessionId`) and the agent of that
+   * conversation, at most 32 steps; a conversation seen twice ends the walk.
+   * @param {string} sessionId - the conversation that answers.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<string[]>} the agent profile ids waiting for it, each once.
+   * @category Tasks
+   */
+  private async talkWaitingOf(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<string[]> {
+    const waiting: string[] = [];
+    const seen = new Set<string>();
+    let current = await this.sessionOf(sessionId, ...args);
+    for (let step = 0; current && step < 32; step += 1) {
+      if (seen.has(current.sessionId)) break;
+      seen.add(current.sessionId);
+      if (!current.taskId) break;
+      const task = await this.deps.tasks
+        .get(current.taskId, ...args)
+        .catch(() => undefined);
+      const requesterId = task?.requesterSessionId;
+      if (!requesterId || seen.has(requesterId)) break;
+      const requester = await this.sessionOf(requesterId, ...args);
+      if (!requester) break;
+      if (
+        requester.agentProfileId &&
+        !waiting.includes(requester.agentProfileId)
+      ) {
+        waiting.push(requester.agentProfileId);
+      }
+      current = requester;
+    }
+    return waiting;
   }
 
   /** Whether the flow knows the conversation as archived; a missing seam or a failure reads as not archived. */
@@ -2995,8 +3192,9 @@ export class TaskFlowService extends Service {
    * @summary For a conversation with `orchestration`, its open main task (a task
    * with no parent whose `sessionId` is this one); for the conversation of a task,
    * that task. The tasks below it follow `parentId` at any depth. A task of no
-   * team answers no task below it. A conversation with no task answers the
-   * consults that asked from it.
+   * team answers no task below it. A conversation with no task of its own answers
+   * the tasks that asked from it (`requesterSessionId`) and everything below them,
+   * so a main conversation reads, cancels and lists what it asked.
    * @param {string} sessionId - the conversation.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @returns {Promise<TaskBelow>} the caller task and the tasks strictly below it.
@@ -3041,15 +3239,14 @@ export class TaskFlowService extends Service {
       }
     }
     if (!caller && !session.orchestration && !session.taskId) {
-      const asked = await this.deps.tasks.list(
-        { kinds: ["consult", "talk"] },
-        ...args
-      );
-      return {
-        below: asked.filter(
-          (task) => task.requesterSessionId === sessionId
-        ),
-      };
+      const roots = tasks.filter((task) => task.requesterSessionId === sessionId);
+      if (roots.length === 0) return { below: [] };
+      const ids = new Set<string>();
+      for (const root of roots) {
+        ids.add(root.id);
+        for (const item of descendantsOf(tasks, root.id)) ids.add(item.id);
+      }
+      return { below: tasks.filter((task) => ids.has(task.id)) };
     }
     if (!caller) return { below: [] };
     return { task: caller, below: this.belowOf(caller, tasks, sessionId) };
