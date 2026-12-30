@@ -25,6 +25,7 @@ const CATEGORIES: readonly AuditCategory[] = [
   "skills",
   "prompt",
   "goal",
+  "change",
   "other",
 ];
 const MAX_LIMIT = 1_000;

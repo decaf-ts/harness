@@ -11,7 +11,10 @@ written once by the projection service and are never updated or deleted by the
 plugin, so the trail stays append-only. The plugin listens to the shared event
 bus and derives entries from session turns, interactions, workflow runs, team
 task changes, plugin catalog changes, workspace registry changes, AI fallbacks,
-permission presets, skill changes, system-prompt changes, and goal changes.
+permission presets, skill changes, system-prompt changes, goal changes, and
+project and budget changes (`change/recorded`, category `change`, action
+`<subject>/<action>`, details with the field names of `before` and `after` and
+never their values).
 
 ## What it contributes
 

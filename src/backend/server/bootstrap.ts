@@ -40,6 +40,7 @@ import "../core/cost/CostService";
 import "../core/eval/EvalService";
 import "../core/project/ProjectService";
 import type { ProjectService } from "../core/project/ProjectService";
+import "../core/changes/ChangeLogService";
 import "../core/scoping/CredentialBindingService";
 import "../core/scoping/IntegrationBindingService";
 import "../core/scoping/EffectiveBindingResolver";
@@ -62,6 +63,7 @@ import { ScheduleService } from "../core/schedule/ScheduleService";
 import type { WorkspaceRegistry } from "../core/workspace/WorkspaceRegistry";
 import "../core/task/checks/TaskChecksService";
 import { BudgetService } from "./services/BudgetService";
+import { ProjectActionsService } from "./services/ProjectActionsService";
 import { registerBudgetGate } from "./services/BudgetGate";
 import type { TaskChecksService } from "../core/task/checks/TaskChecksService";
 import type { AgentProfileService } from "../core/studio/AgentProfileService";
@@ -216,6 +218,7 @@ import { AgenticRunSource, WorkflowRunSource } from "./updates/RunSources";
 import { BoardSource } from "./updates/BoardSource";
 import { AgentConversationSource } from "./updates/AgentConversationSource";
 import { WorkspaceChecksSource } from "./updates/WorkspaceChecksSource";
+import { ProjectSource } from "./updates/ProjectSource";
 import { NoticeSource } from "./updates/NoticeSource";
 import { SessionSource } from "./updates/SessionSource";
 import type { AgenticRunService } from "../core/agentic/AgenticRunService";
@@ -2627,6 +2630,9 @@ export async function bootstrapHarnessServer(
       Service.get<WorkspaceRegistry>("harness-workspace-registry")
     )
   );
+  const unregisterProjectSource = updateSources.register(
+    new ProjectSource(Service.get<ProjectService>("harness-projects"))
+  );
   const taskFlow = Service.get<TaskFlowService>("harness-task-flow");
   const workflows = Service.get<WorkflowService>("harness-workflows");
   const taskProfiles = Service.get<AgentProfileService>(
@@ -2726,6 +2732,9 @@ export async function bootstrapHarnessServer(
     await taskFlow.recover();
     if (recoveryStopped) return;
     await pullRequestFollow.begin();
+    await app
+      .get(ProjectActionsService, { strict: false })
+      .recover(context);
   };
   const stopTeamSkills = taskProfiles.useTeamSkills((sessionId, ...args) =>
     taskFlow.skillsOf(sessionId, ...args)
@@ -3101,6 +3110,7 @@ export async function bootstrapHarnessServer(
       unregisterBoardSource();
       unregisterAgentConversationSource();
       unregisterWorkspaceChecksSource();
+      unregisterProjectSource();
       stopTeamInUse();
       stopTeamSkills();
       stopAutoArchiveKeep();

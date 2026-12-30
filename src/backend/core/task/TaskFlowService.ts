@@ -33,6 +33,8 @@ import type { AgentHierarchyService } from "../hierarchy/AgentHierarchyService";
 import type { TeamAtWork, TeamRules } from "../hierarchy/types";
 import type { InteractionService } from "../interaction/InteractionService";
 import type { PermissionPresetService } from "../interaction/PermissionPresetService";
+import { projectPausedText } from "../project/errors";
+import type { ProjectService } from "../project/ProjectService";
 import type { SessionLogService } from "../session/SessionLogService";
 import { SESSION_LIVE_CHANNEL } from "../session/liveState";
 import type { SubagentService } from "../subagent/SubagentService";
@@ -388,6 +390,8 @@ export interface TaskFlowDependencies {
   >;
   /** The agents called from an ordinary conversation, when the server can deliver their answer, when wired. */
   consults?: Pick<SubagentService, "spawn" | "cancel" | "isActive">;
+  /** The projects, to know whether a project starts nothing now, when wired. */
+  projects?: Pick<ProjectService, "stopped" | "stoppedIds">;
 }
 
 /**
@@ -1305,10 +1309,12 @@ export class TaskFlowService extends Service {
   }
 
   /**
-   * @description How many messages wait for the agent of a task the person stopped
-   * @summary Counts the waiting rows of the thread of a task `stoppedBy: "person"`
-   * (`message`, `verdict`, `check` and `answer` after the last row told, plus a
-   * row a `held` status row names); any other task answers 0.
+   * @description How many messages wait for the agent of a task
+   * @summary Counts the waiting rows of the thread (`message`, `verdict`,
+   * `check` and `answer` after the last row told, plus a row a `held` status
+   * row names) of a task the person stopped or whose project starts nothing
+   * now; a task a person or an agent stopped with `stoppedBy: "agent"` holds
+   * nothing and answers 0.
    * @param {string} taskId - the task.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @returns {Promise<number>} how many messages wait for the agent.
@@ -1324,7 +1330,7 @@ export class TaskFlowService extends Service {
     const task = await this.deps.tasks
       .get(id, ...args)
       .catch(() => undefined);
-    if (!task || task.stoppedBy !== "person") return 0;
+    if (!task || task.stoppedBy === "agent") return 0;
     return (await this.waitingMessages(task, ...args)).length;
   }
 
@@ -1391,7 +1397,9 @@ export class TaskFlowService extends Service {
   }> {
     await this.logCtx(args, "message", true);
     const id = String(taskId ?? "");
-    this.assertCard(await this.deps.tasks.get(id, ...args));
+    const current = await this.deps.tasks.get(id, ...args);
+    this.assertCard(current);
+    await this.refusedByProject(current, { by: input.author }, ...args);
     if (
       input?.author !== "person" &&
       (await this.hasOpenQuestion(id, ...args))
@@ -4625,6 +4633,9 @@ export class TaskFlowService extends Service {
         `Task "${taskId}" cannot be claimed from ${task.status}`
       );
     }
+    if (target?.kind === "agent") {
+      if (await this.refusedByProject(task, order, ...args)) return task;
+    }
     if (await this.isLeadMain(task, ...args)) {
       throw new TaskTransitionError(
         "The lead works on this task: write to it in its conversation"
@@ -4691,6 +4702,86 @@ export class TaskFlowService extends Service {
     );
   }
 
+  /**
+   * @description Whether the project of a task starts nothing now
+   * @summary Asked only for a task that is not at work: `in_progress`,
+   * `in_review` or a task whose `waiting.who` is `program` goes on. For a task
+   * in `todo`, `backlog` or `blocked` of a stopped project, an order of the
+   * person throws `409` with the text of {@link ProjectPausedError}; any other
+   * order answers `true` and the caller leaves the task as it is.
+   * @param {TaskView} task - the task.
+   * @param {{ by?: string }} order - who asks.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<boolean>} true when the caller must not write or deliver.
+   * @throws {TaskTransitionError} (409) for an order of the person.
+   * @private
+   */
+  private async refusedByProject(
+    task: TaskView,
+    order: { by?: string },
+    ...args: MaybeContextualArg<any>
+  ): Promise<boolean> {
+    if (
+      task.status === "in_progress" ||
+      task.status === "in_review" ||
+      task.waiting?.who === "program"
+    ) {
+      return false;
+    }
+    if (
+      task.status !== "todo" &&
+      task.status !== "backlog" &&
+      task.status !== "blocked"
+    ) {
+      return false;
+    }
+    if (!this.deps.projects) return false;
+    const stop = await this.deps.projects.stopped(
+      {
+        ...(task.projectId ? { projectId: task.projectId } : {}),
+        ...(task.workspaceId ? { workspaceId: task.workspaceId } : {}),
+      },
+      ...args
+    );
+    if (!stop) return false;
+    if (order?.by === "person") {
+      throw new TaskTransitionError(projectPausedText(stop));
+    }
+    return true;
+  }
+
+  /**
+   * @description Start what may start, and tell the tasks whose messages waited
+   * @summary Calls {@link next}. With a project, first tells each `blocked`
+   * task of it with no `stoppedBy` and messages waiting (`heldOf` above 0):
+   * releases it with what waited, in the order said, through the release path
+   * of a task the person stopped.
+   * @param {string} [projectId] - the project whose blocked tasks are released first.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<void>} resolves when the releases and the choosing pass end.
+   * @category Tasks
+   */
+  async startReady(
+    projectId?: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    await this.logCtx(args, "startReady", true);
+    if (projectId) {
+      const tasks = await this.deps.tasks.list({ projectId }, ...args);
+      for (const task of tasks) {
+        if (task.status !== "blocked" || task.stoppedBy) continue;
+        if ((await this.heldOf(task.id, ...args)) <= 0) continue;
+        await this.enqueueTask(task.id, async () => {
+          const fresh = await this.deps.tasks.get(task.id, ...args);
+          if (fresh.status !== "blocked" || fresh.stoppedBy) return;
+          if ((await this.waitingMessages(fresh, ...args)).length === 0) return;
+          await this.releaseStopped(fresh, undefined, undefined, ...args);
+        });
+      }
+    }
+    await this.next(...args);
+  }
+
   private async startNow(
     taskId: string,
     order: TaskOrder & { force?: boolean },
@@ -4698,6 +4789,7 @@ export class TaskFlowService extends Service {
   ): Promise<TaskView> {
     const task = await this.deps.tasks.get(taskId, ...args);
     this.assertCard(task);
+    if (await this.refusedByProject(task, order, ...args)) return task;
     await this.assertNoOpenQuestion(taskId, ...args);
     if (await this.isLeadMain(task, ...args)) {
       await this.tellNow(
@@ -8363,6 +8455,18 @@ export class TaskFlowService extends Service {
     return runWithDeviceOrigin(false, async () => {
       const task = await this.deps.tasks.get(taskId, ...args);
       if (task.status === "done" || task.status === "cancelled") return "none";
+      if (order.by !== "person") {
+        if (
+          await this.refusedByProject(
+            task,
+            { by: order.by ?? "program" },
+            ...args
+          )
+        ) {
+          await this.markHeld(taskId, messageId, order.by, ...args);
+          return "held";
+        }
+      }
       if (task.stoppedBy === "person" && order.by !== "person") {
         await this.markHeld(taskId, messageId, order.by, ...args);
         return "held";
@@ -9036,6 +9140,7 @@ export class TaskFlowService extends Service {
   ): Promise<TaskView> {
     const task = await this.deps.tasks.get(taskId, ...args);
     this.assertCard(task);
+    if (await this.refusedByProject(task, order, ...args)) return task;
     const budgetTodo = task.status === "todo" && task.waiting?.on === "budget";
     if (
       (task.status !== "blocked" &&
@@ -12958,6 +13063,9 @@ export class TaskFlowService extends Service {
   }
 
   private async nextPass(...args: MaybeContextualArg<any>): Promise<void> {
+    const stoppedProjects = this.deps.projects
+      ? await this.deps.projects.stoppedIds(...args)
+      : new Set<string>();
     const claimed = await this.choose(async () => {
       const tasks = await this.deps.tasks.list({}, ...args);
       const graph = await this.deps.tasks.graph({}, ...args);
@@ -13082,6 +13190,9 @@ export class TaskFlowService extends Service {
       const candidates = tasks
         .filter((task) => {
           if (lostTaskIds.has(task.id)) return false;
+          if (task.projectId && stoppedProjects.has(task.projectId)) {
+            return false;
+          }
           if (task.stoppedBy) return false;
           if (!task.agentProfileId && !task.workflowId) return false;
           const waitingFolder = waitsForFolderTask(task);

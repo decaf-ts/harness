@@ -65,6 +65,9 @@ export const AGENT_CONVERSATION_UPDATES = "AgentConversations";
 /** Update item of the checks of a workspace; the item is the workspace id. */
 export const WORKSPACE_CHECKS_UPDATES = "WorkspaceChecks";
 
+/** Update item of the projects list; the item is always `all`. A page reads the projects again. */
+export const PROJECT_UPDATES = "Project";
+
 /**
  * @description Limits of the updates entry
  * @summary `retryMinMs` doubles up to `retryMaxMs` between two connections of a page.

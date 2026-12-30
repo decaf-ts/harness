@@ -136,6 +136,8 @@ import { ScheduleService } from "../../core/schedule/ScheduleService";
 import { registerScheduleArchiveAdmission } from "../../core/schedule/archiveAdmission";
 import { registerSubagentArchiveAdmission } from "../../core/subagent/archiveAdmission";
 import { registerSessionArchiveAdmission } from "../../core/session/archiveAdmission";
+import { registerProjectAdmission } from "../../core/project/projectAdmission";
+import type { ProjectService } from "../../core/project/ProjectService";
 import { sessionSecrets } from "../../core/interaction/SessionSecretService";
 import {
   WORKSPACE_SESSION_ARCHIVED_CHANNEL,
@@ -1016,6 +1018,16 @@ Use this checkout when a task concerns the harness itself: its services, tools, 
       registerSessionArchiveAdmission(ctx.bus, ctx.sessions, {
         isArchived: archivedSession,
       })
+    );
+    ctx.effect(
+      registerProjectAdmission(
+        ctx.bus,
+        {
+          projects: Service.get<ProjectService>("harness-projects"),
+          sessions: ctx.sessions,
+        },
+        ctx.context
+      )
     );
     ctx.effect(
       registerSubagentTools(

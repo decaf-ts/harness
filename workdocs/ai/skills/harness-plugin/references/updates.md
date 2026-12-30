@@ -93,6 +93,11 @@ ctx.effect(updates.register(new FolderUpdateSource(watch, ctx.context)));
 - `open` is called once for all the pages that listen to one item, and returns how to stop. Its `changed` takes the piece to
   send (`changed(job)`), or none to say "read the present state".
 
+Core serves the item `Project` (`PROJECT_UPDATES` of `@decaf-ts/harness/shared`, id `all`):
+`ProjectSource` in `src/backend/server/updates/` calls `changed` with no piece when any project is
+created, updated, paused, resumed, archived, restored or has its folders changed; the page reads the
+projects by their route.
+
 Examples: `plugins/git/src/backend/updates/GitWorkspaceSource.ts` is the smallest, a state of a workspace
 (`check` resolves the workspace, `open` starts the poll shared by every page, the item is the workspace id);
 `src/backend/server/updates/WorkspaceChecksSource.ts` is one of the core server, registered in `bootstrap.ts`, whose

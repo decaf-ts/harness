@@ -58,6 +58,7 @@ import { CredentialsController } from "./controllers/credentials.controller";
 import { IntegrationsController } from "./controllers/integrations.controller";
 import { ScopingController } from "./controllers/scoping.controller";
 import { CostController } from "./controllers/cost.controller";
+import { ChangesController } from "./controllers/changes.controller";
 import { BudgetController } from "./controllers/budget.controller";
 import { RunnerController } from "./controllers/runners.controller";
 import { AgenticRunController } from "./controllers/agentic.controller";
@@ -102,6 +103,7 @@ import { SettingsService } from "./services/SettingsService";
 import { BrandingService } from "./services/BrandingService";
 import { RunnerService } from "./services/RunnerService";
 import { BudgetService } from "./services/BudgetService";
+import { ProjectActionsService } from "./services/ProjectActionsService";
 import { SkillsApiService } from "./services/SkillsApiService";
 import { CommandDispatcherService } from "./services/CommandDispatcherService";
 import { COMMAND_SOURCE_SERVICE, type CommandSource } from "./services/commandSource";
@@ -112,6 +114,7 @@ import type { HarnessRegistry } from "../core/registry/HarnessRegistry";
 import type { AttachmentService } from "../core/attachment/AttachmentService";
 import type { CostService } from "../core/cost/CostService";
 import { CostRow } from "../core/cost/CostRow";
+import { ChangeRecord } from "../core/changes/models";
 
 function tryService<T>(key: string): T | undefined {
   try {
@@ -173,6 +176,7 @@ export const HARNESS_SERVER_MODELS = [
   EvalCaseResult,
   PromptEvalRun,
   CostRow,
+  ChangeRecord,
 ] as const;
 
 /**
@@ -252,6 +256,7 @@ export function harnessControllers(includeWeb = true): Type<any>[] {
     IntegrationsController,
     ScopingController,
     CostController,
+    ChangesController,
     BudgetController,
     RunnerController,
     AgenticRunController,
@@ -329,6 +334,7 @@ export function resolveHarnessControllerExposure(
     WorkflowRun: false,
     WorkflowRunEvent: false,
     CostRow: false,
+    ChangeRecord: false,
     CreatorRequest: false,
     CreatorAuditEvent: false,
     AuditEntry: false,
@@ -411,6 +417,20 @@ export function createHarnessServerModule(
           }),
         inject: [SettingsService],
       },
+      {
+        provide: ProjectActionsService,
+        useFactory: () =>
+          new ProjectActionsService({
+            projects: requireService("harness-projects", "project"),
+            tasks: requireService("harness-tasks", "task"),
+            flow: requireService("harness-task-flow", "task flow"),
+            sessions: requireService("harness-sessions", "session log"),
+            changes: requireService("harness-changes", "change log"),
+            workflows: requireService("harness-workflows", "workflow"),
+            profiles: requireService("harness-agent-profiles", "agent profile"),
+            permissions: requireService("harness-permissions", "permissions"),
+          }),
+      },
       SkillsApiService,
       SseBridgeService,
       RemoteMethodGuard,
@@ -462,6 +482,7 @@ export function createHarnessServerModule(
       BrandingService,
       RunnerService,
       BudgetService,
+      ProjectActionsService,
       SkillsApiService,
       SseBridgeService,
       PluginLoaderService,

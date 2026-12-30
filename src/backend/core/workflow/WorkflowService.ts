@@ -22,6 +22,7 @@ import { AGENTIC_RUN_START_EVENT } from "../agentic/events";
 import { LLM_FALLBACK_EVENT_TYPE } from "../ai/routing/LlmRoutingService";
 import type { SessionEvent } from "../../../shared/session/models";
 import type { ProjectService } from "../project/ProjectService";
+import { ProjectPausedError } from "../project/errors";
 import {
   newLockOwner,
   ownerState,
@@ -755,6 +756,15 @@ export class WorkflowService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<WorkflowRunView> {
     const workflow = await this.row(id, ...args);
+    await this.assertProjectNotStopped(
+      {
+        ...(workflow.projectId ? { projectId: workflow.projectId } : {}),
+        ...(optionalText(request?.workspaceId, "workspaceId", 200)
+          ? { workspaceId: optionalText(request?.workspaceId, "workspaceId", 200) }
+          : {}),
+      },
+      ...args
+    );
     const source = await this.sourceOf(id, workflow, request.revision, ...args);
     const validation = validateWorkflowDocument(source.document);
     if (!validation.valid) {
@@ -867,6 +877,21 @@ export class WorkflowService extends Service {
     const key = optionalText(runId, "runId", 120);
     if (!key) throw new WorkflowRunNotFoundError("A run id is required");
     const observed = await this.runRow(key, ...args);
+    let workflowProject = observed.projectId;
+    if (!workflowProject) {
+      try {
+        workflowProject = (await this.row(observed.workflowId, ...args)).projectId;
+      } catch (error: unknown) {
+        if (!(error instanceof HarnessError && error.code === 404)) throw error;
+      }
+    }
+    await this.assertProjectNotStopped(
+      {
+        ...(workflowProject ? { projectId: workflowProject } : {}),
+        ...(observed.workspaceId ? { workspaceId: observed.workspaceId } : {}),
+      },
+      ...args
+    );
     const waiting =
       observed.status === "awaiting_human" || resumeLeaseExpired(observed);
     if (!waiting || !observed.pendingNodeId) {
@@ -1828,6 +1853,30 @@ export class WorkflowService extends Service {
   }
 
   /**
+   * @description Refuse to start or resume a run in a stopped project
+   * @summary Reads the project of the scope through `ProjectService.stopped`
+   * when the scope names a project or a folder; a stopped project throws
+   * {@link ProjectPausedError} before anything is written.
+   * @param {{ projectId?: string; workspaceId?: string }} scope - project or folder scope.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<void>} resolves when the scope starts work.
+   * @throws {ProjectPausedError} when the project is paused or archived.
+   * @private
+   */
+  private async assertProjectNotStopped(
+    scope: { projectId?: string; workspaceId?: string },
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    if (!scope.projectId && !scope.workspaceId) return;
+    const projects = tryService<Pick<ProjectService, "stopped">>(
+      "harness-projects"
+    );
+    if (!projects) return;
+    const stop = await projects.stopped(scope, ...args);
+    if (stop) throw new ProjectPausedError(stop);
+  }
+
+  /**
    * @description The workspace agents of a workflow run work in
    * @summary An explicit `workspaceId` wins; otherwise the workspace of the
    * project of the workflow applies when the project has one. A project that
@@ -2275,6 +2324,9 @@ export class WorkflowService extends Service {
       totalTokens: row.totalTokens ?? 0,
       currency: row.currency ?? "USD",
       cause: row.cause ?? { kind: "person" },
+      ...(state.variables && Object.keys(state.variables).length
+        ? { variables: { ...state.variables } }
+        : {}),
       ...(row.draft ? { draft: true } : {}),
       startedAt: row.startedAt,
       updatedAt: row.updatedAt,

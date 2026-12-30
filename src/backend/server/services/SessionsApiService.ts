@@ -27,6 +27,7 @@ import {
 } from "../../core/session/graphInvolvement";
 import type { GoalService } from "../../core/goal/GoalService";
 import type { ProjectService } from "../../core/project/ProjectService";
+import { ProjectPausedError } from "../../core/project/errors";
 import type { WorkspaceRegistry } from "../../core/workspace/WorkspaceRegistry";
 import type { AgentHierarchyService } from "../../core/hierarchy/AgentHierarchyService";
 import type { AgentProfileService } from "../../core/studio/AgentProfileService";
@@ -1837,6 +1838,14 @@ export class SessionsApiService extends Service {
         if (!(error instanceof AgentProfileNotFoundError)) throw error;
       }
     }
+    const stop = await this.projects().stopped(
+      {
+        ...(session.projectId ? { projectId: session.projectId } : {}),
+        ...(session.workspaceId ? { workspaceId: session.workspaceId } : {}),
+      },
+      ...args
+    );
+    if (stop && !session.taskId) throw new ProjectPausedError(stop);
     const agentOwned = Boolean(
       (session as unknown as { agentProfileId?: string }).agentProfileId
     );

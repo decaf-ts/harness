@@ -61,6 +61,23 @@ export class Project extends Model {
   @column()
   defaultBranch?: string;
 
+  /** Whether the project is pinned in the projects list. */
+  @prop()
+  pinned?: boolean;
+
+  /** When the project was paused, absent while it may start work. */
+  @prop()
+  pausedAt?: number;
+
+  /** When the project was archived, absent while it is in use. */
+  @prop()
+  archivedAt?: number;
+
+  /** Ids of the tasks the pause stopped, kept until the resume forgets them. */
+  @prop()
+  @list(() => String)
+  stoppedTaskIds?: string[];
+
   @required()
   @column()
   visibility!: ProjectVisibility;
@@ -86,6 +103,9 @@ export interface ProjectView {
   workspaceIds: string[];
   defaultBranch?: string;
   visibility: ProjectVisibility;
+  pinned?: boolean;
+  pausedAt?: number;
+  archivedAt?: number;
   createdAt: number;
   updatedAt: number;
 }
@@ -115,4 +135,5 @@ export interface UpdateProjectRequest {
   workspaceId?: string;
   defaultBranch?: string;
   visibility?: ProjectVisibility;
+  pinned?: boolean;
 }

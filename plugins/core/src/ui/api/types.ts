@@ -776,6 +776,9 @@ export interface ProjectView {
   workspaceIds: string[];
   defaultBranch?: string;
   visibility: ProjectVisibility;
+  pinned?: boolean;
+  pausedAt?: number;
+  archivedAt?: number;
   createdAt: number;
   updatedAt: number;
 }
@@ -812,6 +815,25 @@ export interface UpdateProjectRequest {
   workspaceId?: string;
   defaultBranch?: string;
   visibility?: ProjectVisibility;
+  pinned?: boolean;
+}
+
+/**
+ * @description One recorded change of a project or a budget
+ * @summary `by` is `person` or `device:<label>`, `subject` is `project` or
+ * `budget`, and `before`/`after` hold only the fields that changed.
+ * @interface ChangeRecordView
+ * @category Harness UI
+ */
+export interface ChangeRecordView {
+  id: string;
+  at: number;
+  by: string;
+  subject: string;
+  subjectId: string;
+  action: string;
+  before?: Record<string, unknown>;
+  after?: Record<string, unknown>;
 }
 
 /**
