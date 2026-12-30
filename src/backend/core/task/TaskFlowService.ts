@@ -8277,7 +8277,12 @@ export class TaskFlowService extends Service {
       return this.cancelNow(taskId, order, {}, ...args);
     }
     if (task.status === "in_review" && task.holder && status !== "done") {
-      if (task.workflowId && !task.agentProfileId && task.runId) {
+      if (
+        status === "blocked" &&
+        task.workflowId &&
+        !task.agentProfileId &&
+        task.runId
+      ) {
         await this.stopRun(task, undefined, ...args);
         await this.deps.tasks.release(taskId, task.holder, ...args);
       } else if (await this.stopReviewHolder(task, undefined, ...args)) {
