@@ -2318,7 +2318,7 @@ export class TaskFlowService extends Service {
         ...args
       )
     );
-    if (outcome === "delivered" || fromRequester) return;
+    if (outcome === "delivered" || outcome === "kept" || fromRequester) return;
     const requester = await this.requesterAgentOf(task, rules, ...args);
     const next =
       requester && requester !== row.author && requester !== target
@@ -2553,7 +2553,7 @@ export class TaskFlowService extends Service {
           { status: "in_progress", by: "program" },
           ...args
         );
-        if (outcome === "delivered") return true;
+        if (outcome === "delivered" || outcome === "kept") return true;
         continue;
       }
       await this.redirectQuestionTo(

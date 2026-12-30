@@ -997,6 +997,58 @@ describe("TaskFlowService pause (door 2) over RAM", () => {
     ).toBe(false);
   });
 
+  it("a question routed to a paused agent stays with it and is not redirected", async () => {
+    await profiles.pause(worker.id, "rest");
+    const sessionId = await leadSession();
+    const main = await createTask({
+      title: "Lead main",
+      status: "in_progress",
+      kind: "work",
+      teamId,
+      sessionId,
+      agentProfileId: lead.id,
+    });
+    const workerTask = await createTask({
+      title: "Worker task",
+      status: "in_progress",
+      teamId,
+      sessionId,
+      parentId: main.id,
+      agentProfileId: worker.id,
+      runId: "run-w",
+    });
+    await seedRun("run-w", workerTask.id, worker.id);
+    const asked = await flow.ask(sessionId, {
+      question: "Which data source?",
+      options: [{ label: "A" }],
+      to: "worker-one",
+    });
+    await drain(flow);
+    expect(asked.to).toBe(worker.id);
+    const thread = await unit.tasks.wholeThread(main.id);
+    expect(
+      thread.find((row) => row.id === asked.asked)?.question?.to
+    ).toBe(worker.id);
+    expect(
+      thread.some(
+        (row) => row.kind === "status" && row.text.includes("cannot answer")
+      )
+    ).toBe(false);
+    const fresh = await unit.tasks.get(main.id);
+    expect(fresh.waiting?.on).toBe("agent");
+    expect(fresh.waiting?.who).toBe(worker.id);
+    const workerThread = await unit.tasks.wholeThread(workerTask.id);
+    expect(
+      workerThread.some((row) => row.id === `kept-${asked.asked}-asked`)
+    ).toBe(true);
+    expect(
+      workerThread.some(
+        (row) => row.id === `held-kept-${asked.asked}-asked`
+      )
+    ).toBe(true);
+    expect(runs.continues("run-w")).toHaveLength(0);
+  });
+
   it("Start by the person is refused with the reason", async () => {
     await profiles.pause(worker.id, "rest");
     const todo = await createTask({
