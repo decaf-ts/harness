@@ -113,6 +113,10 @@ export class Schedule extends Model {
   @prop()
   targetSessionId?: string;
 
+  /** Workflow started by a `workflow` target. */
+  @prop()
+  workflowId?: string;
+
   /** Reserved Session of an unfinished `new` delivery; reused until the occurrence commits. */
   @prop()
   pendingSessionId?: string;
@@ -242,6 +246,17 @@ export function targetOf(schedule: Schedule): ScheduleTarget {
       return { kind: "new_once" };
     case "new":
       return { kind: "new" };
+    case "workflow":
+      if (
+        typeof schedule.workflowId !== "string" ||
+        schedule.workflowId.length === 0
+      ) {
+        throw new ScheduleError(
+          `schedule "${schedule.id}" is missing its workflow target`,
+          "SCHEDULE_INVALID_TARGET"
+        );
+      }
+      return { kind: "workflow", workflowId: schedule.workflowId };
     default:
       throw new ScheduleError(
         `schedule "${schedule.id}" has unknown target kind "${String(

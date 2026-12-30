@@ -49,6 +49,7 @@ import {
   type ScheduleTickResult,
   type ScheduleTiming,
   type ScheduleView,
+  type ScheduleWorkflowRunner,
 } from "./types";
 import { resolvePersistenceRoot } from "../config";
 import { asFsStore } from "../persistence/fsStore";
@@ -137,9 +138,21 @@ function normalizeTarget(
       return { kind: "new_once" };
     case "new":
       return { kind: "new" };
+    case "workflow": {
+      if (
+        typeof target.workflowId !== "string" ||
+        target.workflowId.trim().length === 0
+      ) {
+        throw new ScheduleError(
+          "a workflow target requires a non-empty workflowId",
+          "SCHEDULE_INVALID_TARGET"
+        );
+      }
+      return { kind: "workflow", workflowId: target.workflowId.trim() };
+    }
     default:
       throw new ScheduleError(
-        `target.kind must be one of session, new_once, new; received "${String(
+        `target.kind must be one of session, new_once, new, workflow; received "${String(
           (target as { kind?: unknown }).kind
         )}"`,
         "SCHEDULE_INVALID_TARGET"
@@ -209,6 +222,10 @@ function isArchivedRefusal(error: unknown): boolean {
   return (
     error instanceof ScheduleError && error.reason === "SCHEDULE_TARGET_ARCHIVED"
   );
+}
+
+function isNotReady(error: unknown): boolean {
+  return error instanceof ScheduleError && error.reason === "SCHEDULE_NOT_READY";
 }
 
 function renderScheduledMessage(
@@ -320,6 +337,28 @@ export class ScheduleService extends Service {
     return () => this.dispose();
   }
 
+  /**
+   * @description Give the schedule service the runner of workflow targets
+   * @summary Called by the server once the workflow triggers are initialized;
+   * until then an occurrence of a `workflow` target stays due.
+   * @param {ScheduleWorkflowRunner} runner - receives each due workflow occurrence.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {function(): void} removes the runner when it is still this one.
+   * @category Schedule
+   */
+  useWorkflows(
+    runner: ScheduleWorkflowRunner,
+    ...args: MaybeContextualArg<any>
+  ): () => void {
+    void args;
+    this.deps = { ...this.deps, workflows: runner };
+    return () => {
+      if (this.deps.workflows === runner) {
+        this.deps = { ...this.deps, workflows: undefined };
+      }
+    };
+  }
+
   /** Adapter alias, once persistence has been built. */
   get adapterAlias(): string | undefined {
     return this.adapter?.alias;
@@ -380,6 +419,7 @@ export class ScheduleService extends Service {
       ...(target.kind === "session"
         ? { targetSessionId: target.sessionId }
         : {}),
+      ...(target.kind === "workflow" ? { workflowId: target.workflowId } : {}),
       ...(request.createdBySessionId
         ? { createdBySessionId: request.createdBySessionId }
         : {}),
@@ -407,10 +447,19 @@ export class ScheduleService extends Service {
     return this.view(row);
   }
 
+  /**
+   * @description List schedules, optionally filtered by activity or status
+   * @summary Rows of a workflow target are left out unless `workflows` is true.
+   * @param {object} [filters] - `active`, `status`, `limit`, `offset`, and `workflows` to include workflow rows.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<ScheduleView[]>} the matching schedule views, oldest first.
+   * @category Schedule
+   */
   async list(
     filters: {
       active?: boolean;
       status?: ScheduleStatus;
+      workflows?: boolean;
       limit?: number;
       offset?: number;
     } = {},
@@ -418,6 +467,9 @@ export class ScheduleService extends Service {
   ): Promise<ScheduleView[]> {
     const rows = await this.loadAll(...args);
     let filtered = rows;
+    if (!filters.workflows) {
+      filtered = filtered.filter((row) => row.targetKind !== "workflow");
+    }
     if (filters.active !== undefined) {
       filtered = filtered.filter(
         (row) => (row.status === "active") === filters.active
@@ -484,6 +536,8 @@ export class ScheduleService extends Service {
         row.targetKind = target.kind;
         row.targetSessionId =
           target.kind === "session" ? target.sessionId : undefined;
+        row.workflowId =
+          target.kind === "workflow" ? target.workflowId : undefined;
         row.pendingSessionId = undefined;
       }
       await this.assertNotWider(row.createdBySessionId, row.targetSessionId);
@@ -701,7 +755,7 @@ export class ScheduleService extends Service {
           occurrenceAt: latest,
           message: messageOf(error),
         });
-        if (!isArchivedRefusal(error)) this.noteFailure(key);
+        if (!isArchivedRefusal(error) && !isNotReady(error)) this.noteFailure(key);
         try {
           if (record) await this.recordDeliveryFailure(row.id, latest, error, ...args);
         } finally {
@@ -774,6 +828,29 @@ export class ScheduleService extends Service {
       const now = this.now();
       const timing = timingOf(row);
       const target = targetOf(row);
+      if (target.kind === "workflow") {
+        const runner = this.deps.workflows;
+        if (!runner) {
+          throw new ScheduleError(
+            "schedule service has no workflow runner to deliver to",
+            "SCHEDULE_NOT_READY"
+          );
+        }
+        await runner.due({
+          workflowId: target.workflowId,
+          scheduleId,
+          occurrenceAt,
+        });
+        return this.commitDelivery(
+          row,
+          scheduleId,
+          occurrenceAt,
+          now,
+          `workflow:${target.workflowId}`,
+          `schedule:${scheduleId}:${occurrenceAt}`,
+          ...args
+        );
+      }
       const sessionId = await this.resolveDeliverySession(
         row,
         target,
@@ -973,7 +1050,9 @@ export class ScheduleService extends Service {
         fresh.pendingSessionId = undefined;
       }
       if (unchanged) {
-        fresh.targetSessionId = sessionId;
+        if (fresh.targetKind !== "workflow") {
+          fresh.targetSessionId = sessionId;
+        }
         if (fresh.status === "active") {
           const freshTiming = timingOf(fresh);
           if (freshTiming.kind === "at") {
@@ -1354,7 +1433,7 @@ export class ScheduleService extends Service {
   }
 
   private view(row: Schedule): ScheduleView {
-    const current = row.scheduledAt;
+    const current = row.status === "ended" ? undefined : row.scheduledAt;
     return {
       id: row.id,
       revision: row.revision,
