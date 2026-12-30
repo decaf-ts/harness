@@ -400,6 +400,8 @@ export class SettingsMenuService {
    * Loads one section, or one part of a tab, into its page-store key. A failed load is tried again only
    * there, so the others keep what was typed. A `quiet` load leaves on screen what is there until it ends; when
    * it fails, the error takes the place of the form, which says that the plugin is off.
+   * A section that belongs to a plugin waits for its status before calling `load`, so a plugin that is
+   * off is asked nothing; a section without a plugin starts its values without waiting for the statuses.
    */
   private async loadSection(
     entry: PluginSettingsEntry | undefined,

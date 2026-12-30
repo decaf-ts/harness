@@ -75,4 +75,71 @@ required: `tests/unit/plugins/core/connection.test.ts` and `tests/integration/se
 
 ## Tokens
 
-not available
+- planner: not available
+- implementer: not available
+
+## Implementer report
+
+**Code index:** not used: this was a close-out of already committed S1/S2 work; the diff, the spec and the touched files were read directly.
+
+### What was built (S1 and S2 only)
+
+S3 (read cache) and S4 (warm start behind one splash) were cut by the owner and are not built; a partial S3 stays untouched in `git stash`. No browser validation was run (no Playwright, WebKit or screenshots), as the prompt asks.
+
+- **S1 (commit `1338d6514`):** `AppRoutes` declares one parent `settings` route that draws `DcfPageComponent` with the `SettingsPage` model and two address-only children (`""` and `:plugin`), with the default `IonicRouteStrategy`. `SettingsMenuService` scrolls the settings content to the top when the section changes and keeps the position on a `#tab` change only. Tests: `settings-route.spec.ts` (C1-C6).
+- **S2 (commit `fa593795e`):**
+  - Workspace settings section (`plugins/workspaces/src/ui/helpers/settings-section.ts`): `workspaceSettings`, `aiProviders`, `providerDefault` and the installed applications read start together; fallbacks unchanged (C7, C8).
+  - `SettingsMenuService.loadSection`: a section without a plugin starts its values without waiting for plugin statuses; a section of a plugin still waits for the statuses and asks nothing while the plugin is off (C9).
+  - `RemoteService.state`, `RunnerService.snapshot` and `CliProfiles.list` start their independent reads together, same response bodies (C10).
+- **Docs and skill notes:** root `AGENTS.md` (two frontend rules: one Settings page; independent reads start together), `PARITY.md` (route row and Settings pages row), `workdocs/ai/specs/STATE.md` (AD-159), and a scope-cut note in `plan.md`. The `loadSection` JSDoc in `settings-menu.component.ts` was updated to match its new status-wait behaviour. No skill needed a change: no skill describes the old `settings/:plugin` route shape.
+
+### S2 completeness against AC 7-10
+
+- AC 7/8 -> C7/C8: `workspace section > starts its four reads together` and `keeps the fallback of each read` pass.
+- AC 9 -> C9: `SettingsMenuService load > waits for the statuses only for a plugin section` passes; the off-plugin behaviour is unchanged and covered by `main.component.spec.ts`.
+- AC 10 -> C10: `parallel reads > remote state, runner snapshot and cli profiles` passes.
+
+### Gates (at HEAD `fa593795e` plus the docs/comment edit)
+
+| Gate | Result |
+| --- | --- |
+| `npx tsc -p tsconfig.json --noEmit` | 0 errors |
+| `cd src/frontend && npx tsc -p tsconfig.app.json --noEmit` | 0 errors |
+| `npx eslint plugins/core/src plugins/workspaces/src plugins/providers/src plugins/open-in-app/src plugins/remote/src src/frontend/src/app src/backend src/shared` | 0 errors, 41 warnings (same as baseline) |
+| Run route (`test:frontend -- settings, settings-menu, main, page-slots`) | 5 files, 146 tests passed |
+| Run section (`test:frontend -- settings-section.spec.ts`) | 1 file, 2 tests passed. The second path of the `Run section` line (`plugins/providers/src/cli/ui/services/cli.service.spec.ts`) does not exist: it is C25, part of the cut S3 |
+| Run parallel (`vitest run parallel-reads.test.ts runner-service.test.ts`) | 2 files, 16 tests passed |
+| `eslint` on `settings-menu.component.ts` after the JSDoc edit | 0 errors, 0 warnings |
+
+Proofs verified passing: C7, C8, C9, C10; existing S1 proofs C1-C6. Not applicable (cut S3/S4): C11-C26, C27-C38. C39/C40 untouched by this close-out (no code change beyond a JSDoc comment).
+
+### Documented symbols
+
+- `SettingsMenuService.loadSection` (`src/frontend/src/app/components/settings-menu/settings-menu.component.ts`): JSDoc updated to state that a plugin section waits for its status before calling `load` and a non-plugin section does not wait.
+- Other changed symbols (`RemoteService.state`, `RunnerService.snapshot`, `CliProfiles.list`, `AppRoutes.settings`) kept accurate existing comments; `scrollTop` carries its own doc comment.
+
+### Flagged decisions
+
+- DECISION FLAGGED FOR REVIEW: no change to `README.md` / other docs that still describe the address set as `/settings`, `/settings/:plugin` vs updating them as well — the prompt named root `AGENTS.md`, `PARITY.md` and `STATE.md` for the Settings route; the URLs still resolve as children, so those mentions stay accurate.
+
+### Para o dono — verificação manual e como iniciar
+
+Nada foi verificado em navegador nesta etapa (sem Playwright, WebKit ou screenshots). O que conferir à mão, com o app aberto:
+
+1. **Uma só página de Settings:** abrir Settings, percorrer as seções General, Providers, Agents e Git; sair para Home/Workspace e voltar direto em Settings > Git. No DevTools, contar os elementos da página de Settings (deve continuar 1) e confirmar que a DOM não cresce a cada seção.
+2. **Endereço e histórico:** abrir direto `/settings`, `/settings/remote` e `/settings/providers#usage`; testar Voltar/Avançar do navegador. Seção desconhecida deve mostrar o estado "não encontrado".
+3. **Rolagem:** rolar a página, trocar de seção e ver o conteúdo no topo; trocar apenas de aba (`#tab`) na mesma seção e ver a posição preservada.
+4. **Menu lateral:** o menu de Settings segue presente em todas as seções e some ao sair de Settings.
+5. **Leituras em paralelo (rede do DevTools):** abrir Settings > Workspace e ver `workspace-settings`, `ai/providers`, o default do provider e `open-in-app/apps` disparados juntos, antes de qualquer resposta. Com o plugin de um provedor/CLI desligado, confirmar que a seção correspondente não é consultada.
+6. **Regressão rápida:** salvar uma configuração geral e uma de Workspace, conferir que o formulário continua montado e que os valores salvos aparecem.
+
+Como iniciar a partir deste branch (`DECAF-895-nav-performance`):
+
+```bash
+git checkout DECAF-895-nav-performance
+npm run build:plugins   # necessário se algum plugin ainda não foi compilado
+npm start               # compila o que faltar e sobe o harness em modo desenvolvimento
+# alternativa só do cliente web: npm run start:web (ng serve --port 4220)
+```
+
+STATUS: DONE

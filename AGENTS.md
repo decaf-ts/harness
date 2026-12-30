@@ -452,6 +452,8 @@ Hard rules (from the library contract):
   any native element or hand-built markup; a missing capability is a
   workaround plus a ticket, not a fork.
 - **Split view.** The Workspace page draws one or two conversation panes through `DcfHarnessWorkspacesPanesComponent` (`plugins/workspaces/src/ui/components/panes`). The address carries `split` and `splitWorkspace`; `DcfHarnessPanesService` owns focus, address and rest, and the focused pane owns the outside readers.
+- **Settings is one page.** `AppRoutes` declares one parent `settings` route that draws `DcfPageComponent` with the `SettingsPage` model and two children that only match the address (`""` and `:plugin`), under the default `IonicRouteStrategy`. Every section and every return to Settings reuses that one page; `SettingsMenuService` reads the section from the address, puts the content at the top when the section changes (not on a `#tab` change) and starts a section's reads without waiting for plugin statuses unless the section belongs to a plugin. A separate route such as the old `settings/:plugin` must not return.
+- **Independent reads start together.** Server and section reads that do not depend on each other run in one `Promise.all`: remote state, runner snapshot, CLI profiles and the Workspace settings section (`workspaceSettings`, `aiProviders`, `providerDefault`, installed applications); each keeps its own fallback.
 - **A plugin owns its UI.** A new component of a plugin's capability lives in
   `plugins/<id>/src/ui/components/<name>/` and is imported as
   `@decaf-ts/harness-<id>/ui`; `ui/` imports `../shared`, never `../backend`.

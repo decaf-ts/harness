@@ -2,6 +2,8 @@
 
 **Approved**: 2026-12-30 - user: "faz o router strategy, esse do paralelizar (ja olharia outros pontos que precisam), o cache e aquecimento do boot (isso vai exigir um splash screen no browser, pra nao dar gargalo de entrada la) (como no app desktop temos o spash do tauri, presumo nao precise nele)" (team mode: plan review waived; verification is the team reviewer's)
 
+**Scope cut (owner, 2026-12-30):** slices S3 (read cache) and S4 (warm start behind one splash) were cut by the owner and are not built. A partial S3 stays in `git stash`; all of S4 is dropped. Only S1 (one Settings page) and S2 (independent reads run together) were delivered; the S3 and S4 criteria stay below as the record of the original spec.
+
 ## Problem
 
 Each Settings section opened keeps another whole page mounted: the DOM grows from 1430 to 3261 and 3632 elements as sections are visited, with the earlier pages hidden and still alive. Each visit also reads the same data again: opening General makes 19 requests, `general-settings` five times and `workspace-settings` twice, and several of them wait for one another without needing to. Whoever uses Settings pays with a slow change of section, most of all in the desktop application. The numbers are in `workdocs/ai/reports/REPORT-30-12-2026-dmc-performance.md`.
