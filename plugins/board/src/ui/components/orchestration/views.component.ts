@@ -263,6 +263,7 @@ export class DcfHarnessBoardViewsComponent implements IDecafComponent {
     if (!workspaceId) return;
     const request = ++this.historyRequest;
     if (!this.historyRows().length) this.historyLoading.set(true);
+    this.historyMoreLoading.set(false);
     this.historyError.set(null);
     this.historyMoreError.set(null);
     this.api
@@ -351,14 +352,14 @@ export class DcfHarnessBoardViewsComponent implements IDecafComponent {
 
   private formatMoney(amount: number, currency: string): string {
     try {
-      return new Intl.NumberFormat(undefined, { style: "currency", currency }).format(amount);
+      return new Intl.NumberFormat(this.translate.currentLang || undefined, { style: "currency", currency }).format(amount);
     } catch {
       return `${amount.toFixed(2)} ${currency}`;
     }
   }
 
   private formatDate(at: number): string {
-    return new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(at));
+    return new Intl.DateTimeFormat(this.translate.currentLang || undefined, { dateStyle: "medium" }).format(new Date(at));
   }
 
   /** Leads to the teams of Settings > Agents. */

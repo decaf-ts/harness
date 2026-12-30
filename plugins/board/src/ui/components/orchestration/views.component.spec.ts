@@ -3,6 +3,7 @@ import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
 import { EnvironmentInjector, input, signal, type WritableSignal } from '@angular/core';
+import { TranslateService } from '@ngx-translate/core';
 import { By } from '@angular/platform-browser';
 import { Subject, of } from 'rxjs';
 import { vi } from 'vitest';
@@ -44,10 +45,12 @@ describe('DcfHarnessBoardViewsComponent', () => {
   let page: HarnessWorkspacePage;
   let pageSessions: WritableSignal<HarnessSession[]>;
   let pageActiveSession: WritableSignal<string | null>;
+  let updateListeners: Array<() => void>;
   const mounted: ComponentFixture<unknown>[] = [];
 
   beforeEach(() => {
     api = createFakeHarnessApi();
+    updateListeners = [];
     pageSessions = signal<HarnessSession[]>([]);
     pageActiveSession = signal<string | null>(null);
     page = {
@@ -76,7 +79,14 @@ describe('DcfHarnessBoardViewsComponent', () => {
         },
         {
           provide: HARNESS_PAGE_UPDATES,
-          useValue: { observe: () => () => undefined },
+          useValue: {
+            observe: (_name: string, _id: string, callback: () => void) => {
+              updateListeners.push(callback);
+              return () => {
+                updateListeners = updateListeners.filter((entry) => entry !== callback);
+              };
+            },
+          },
         },
       ],
     });
@@ -440,5 +450,78 @@ describe('DcfHarnessBoardViewsComponent', () => {
     fixture.detectChanges();
     rows.moreEvent.emit();
     expect(api.orchestrations).toHaveBeenCalledTimes(2);
+  });
+
+  it('a board update while the next page is read does not leave it loading', async () => {
+    api.board.mockReturnValue(of(boardView([])));
+    const first = Array.from({ length: 60 }, (_, index) => ({
+      sessionId: `s-${index}`,
+      title: `Run ${index}`,
+      createdAt: Date.UTC(2026, 0, 2) - index,
+      archived: false,
+      state: 'open' as const,
+      done: 0,
+      total: 1,
+    }));
+    const nextRow = { ...first[0], sessionId: 's-60', title: 'Last run' };
+    const pending = new Subject<{ rows: typeof first; total: number }>();
+    let pageTwoCalls = 0;
+    api.orchestrations.mockImplementation((_workspace: string, page: number) => {
+      if (page === 1) return of({ rows: first, total: 65 });
+      pageTwoCalls += 1;
+      return pageTwoCalls === 1 ? pending.asObservable() : of({ rows: [nextRow], total: 65 });
+    });
+    const fixture = await mountAt('/orchestration/ws-42?view=history');
+    const root = fixture.nativeElement as HTMLElement;
+    await vi.waitFor(() => expect(root.querySelector('[data-testid="board-history-s-0"]')).not.toBeNull());
+    fixture.detectChanges();
+    const rows = fixture.debugElement.query(By.directive(DcfHarnessSettingsRowsComponent)).componentInstance as DcfHarnessSettingsRowsComponent;
+    rows.showAll();
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(pageTwoCalls).toBe(1));
+    for (const listener of [...updateListeners]) listener();
+    pending.next({ rows: [nextRow], total: 65 });
+    pending.complete();
+    await vi.waitFor(() => expect(api.orchestrations).toHaveBeenCalledTimes(3));
+    fixture.detectChanges();
+    rows.moreEvent.emit();
+    await vi.waitFor(() => expect(pageTwoCalls).toBe(2));
+    expect(api.orchestrations).toHaveBeenLastCalledWith('ws-42', 2, 60);
+  });
+
+  it('dates and cost follow the interface language', async () => {
+    api.board.mockReturnValue(of(boardView([])));
+    const createdAt = Date.UTC(2026, 0, 2, 12);
+    api.orchestrations.mockReturnValue(
+      of({
+        rows: [
+          {
+            sessionId: 's-lang',
+            title: 'Language run',
+            teamName: 'Team A',
+            createdAt,
+            archived: false,
+            state: 'done',
+            done: 1,
+            total: 1,
+            cost: { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0, calls: 1, cost: 3.5, currency: 'USD', priceKnown: true },
+          },
+        ],
+        total: 1,
+      })
+    );
+    const defaultDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(createdAt));
+    const language = defaultDate.startsWith('2 de') ? 'en-US' : 'pt-BR';
+    const translate = TestBed.inject(TranslateService) as unknown as { currentLang?: string };
+    translate.currentLang = language;
+    const fixture = await mountAt('/orchestration/ws-42?view=history');
+    const root = fixture.nativeElement as HTMLElement;
+    await vi.waitFor(() => expect(root.querySelector('[data-testid="board-history-s-lang"]')).not.toBeNull());
+    fixture.detectChanges();
+    const text = (root.querySelector('[data-testid="board-history-s-lang"]')!.textContent ?? '').replace(/\s+/g, ' ');
+    const date = new Intl.DateTimeFormat(language, { dateStyle: 'medium' }).format(new Date(createdAt));
+    const cost = new Intl.NumberFormat(language, { style: 'currency', currency: 'USD' }).format(3.5).replace(/\s+/g, ' ');
+    expect(text).toContain(date);
+    expect(text).toContain(cost);
   });
 });

@@ -296,9 +296,6 @@
                     @if (line.perMillion !== undefined) {
                       {{ money(line.perMillion, line.currency) }}
                     } @else if (line.hasUnknownPrice) {
-                      @if (line.cost > 0) {
-                        {{ money(line.cost / line.calls, line.currency) }} ·
-                      }
                       {{ "harness.ai.usage.priceUnknown" | translate }}
                     } @else {
                       —

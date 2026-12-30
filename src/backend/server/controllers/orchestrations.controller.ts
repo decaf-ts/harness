@@ -40,9 +40,9 @@ function pick(body: unknown): CreateOrchestrationBody {
 
 /**
  * @description REST surface for the conversations of the leads of teams
- * @summary Mounted at `/orchestrations`. A limited remote device is refused;
- * a person opens the conversation of the lead and the human check of a wide
- * agent goes through `personCheck`.
+ * @summary Mounted at `/orchestrations`. A limited remote device is refused
+ * on create; it may read the list. A person opens the conversation of the lead
+ * and the human check of a wide agent goes through `personCheck`.
  * @class OrchestrationsController
  * @category Server
  */

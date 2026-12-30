@@ -14,7 +14,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, e
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { Router } from "@angular/router";
 import { DcfBadgeComponent, DcfButtonComponent, DcfTranslatePipe, Dynamic } from "@decaf-ts/for-angular";
-import type { AgentHierarchyNodeView, AgentHierarchyView, TaskView } from "@decaf-ts/harness-core/ui/common";
+import type { AgentHierarchyNodeView, AgentHierarchyView, SessionSummary, TaskView } from "@decaf-ts/harness-core/ui/common";
 import { HARNESS_PAGE_UPDATES, HarnessUiApi, harnessErrorMessage } from "@decaf-ts/harness-core/ui/common";
 import { DcfHarnessSettingsCardComponent, DcfHarnessSettingsEmptyComponent, DcfHarnessSettingsItemComponent } from "@decaf-ts/harness-core/ui";
 import { BOARD_UPDATES } from "@decaf-ts/harness/shared";
@@ -310,7 +310,7 @@ export class DcfHarnessAgentsTeamGraphComponent {
             this.viewHierarchy.set(null);
             return;
           }
-          this.readTeam(teamId, sessionId, request);
+          this.readTeam(teamId, sessionId, session, request);
         },
         error: (failure: unknown) => {
           if (request !== this.request) return;
@@ -320,9 +320,13 @@ export class DcfHarnessAgentsTeamGraphComponent {
       });
   }
 
-  private readTeam(teamId: string, sessionId: string, request: number): void {
+  private readTeam(
+    teamId: string,
+    sessionId: string,
+    session: SessionSummary | null | undefined,
+    request: number
+  ): void {
     forkJoin({
-      session: this.api.session(sessionId),
       board: this.api.board(null, null, sessionId),
       agents: this.api.agents().pipe(catchError(() => of([] as AgentProfileView[]))),
       hierarchy: this.api.hierarchy(teamId).pipe(
@@ -332,7 +336,7 @@ export class DcfHarnessAgentsTeamGraphComponent {
     })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: ({ session, board, agents, hierarchy }) => {
+        next: ({ board, agents, hierarchy }) => {
           if (request !== this.request) return;
           if ("failure" in hierarchy) {
             if (statusOf(hierarchy.failure) === NOT_FOUND) {

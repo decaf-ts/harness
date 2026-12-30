@@ -602,4 +602,20 @@ describe('DcfHarnessUsageAttributionComponent', () => {
     expect(models).toContain(money(1500, 'USD'));
     expect(models).toContain(texts.priceUnknown);
   });
+
+  it('a model with an unknown price says so in the cost for a million', () => {
+    const usage: OrchestrationUsage = {
+      rows: [
+        costRow({ id: 'm1', provider: 'openai', model: 'gpt-4o', inputTokens: 100, outputTokens: 0, totalCost: 2, calls: 1 }),
+        costRow({ id: 'm2', provider: 'openai', model: 'gpt-4o', inputTokens: 100, outputTokens: 0, totalCost: 0, priceKnown: false, calls: 1 }),
+      ],
+      tasks: [],
+      finished: 0,
+    };
+    const fixture = mount({ rows: usage.rows, orchestration: usage });
+    const row = byTestId(fixture, 'usage-orchestration-model-openai-gpt-4o')!;
+    const cells = [...row.querySelectorAll('td')].map(flat);
+    expect(cells.at(-1)).toBe(texts.priceUnknown);
+    expect(cells.at(-2)).toContain(texts.priceUnknown);
+  });
 });

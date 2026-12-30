@@ -153,6 +153,7 @@ describe("DcfHarnessAgentsTeamGraphComponent as the view Team", () => {
     mountView({ task: [running, main], running: true });
     await vi.waitFor(() => expect(line("a2")).not.toBeNull());
     fixture.detectChanges();
+    expect(api.session).toHaveBeenCalledTimes(1);
     expect(fixture.nativeElement.querySelector('[data-testid="team-view-tree"]')).not.toBeNull();
     expect(line("a1")?.textContent).toContain("Arquiteto");
     expect(line("a1")?.textContent).toContain("Working");
@@ -179,6 +180,7 @@ describe("DcfHarnessAgentsTeamGraphComponent as the view Team", () => {
     for (const callback of listeners) callback();
     await vi.waitFor(() => expect(line("a2")?.textContent).toContain("Waiting"));
     fixture.detectChanges();
+    expect(api.session).toHaveBeenCalledTimes(2);
     expect(line("a2")?.textContent).toContain("Needs a choice");
     expect(line("a1")?.textContent).toContain("Waiting");
   });
