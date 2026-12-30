@@ -177,7 +177,7 @@ describe('the places of the usage', () => {
     expect(costs()).toEqual(readUrls());
     expect(titles(page)).toEqual([en.settings.menu.usage]);
     expect(flat(rootOf(page))).toContain(en.harness.ai.usage.subtitle);
-    expect(rootOf(page).querySelectorAll('[role="tab"]')).toHaveLength(2);
+    expect(rootOf(page).querySelectorAll('[role="tab"]')).toHaveLength(4);
     expect(rootOf(page).querySelector('ngx-decaf-harness-settings-page')).toBeNull();
   });
 

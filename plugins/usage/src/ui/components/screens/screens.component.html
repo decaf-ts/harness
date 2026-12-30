@@ -83,6 +83,63 @@
               />
             }
           </div>
+        } @else if ($any(tab).key === "sessions") {
+          <div [ngClass]="resolvedTheme().root" data-testid="usage-sessions">
+            <ngx-decaf-harness-usage-summary
+              kind="sessions"
+              [lines]="sessionLines()"
+              [total]="sessionsTotal()"
+              [names]="names()"
+              [loading]="sessionsLoading()"
+              [error]="sessionsFailed() ? 'harness.ai.usage.error' : null"
+              [moreError]="sessionsMoreError()"
+              [moreLoading]="sessionsMoreLoading()"
+              (retryEvent)="retrySessions()"
+              (moreEvent)="moreSessions()"
+              (sessionEvent)="openSession($event)"
+            >
+              <div summaryHead [ngClass]="resolvedTheme().scopeField">
+                <ngx-decaf-select
+                  [for]="fieldId('sessions-project')"
+                  name="sessionsProject"
+                  data-testid="usage-sessions-project"
+                  [options]="scopeOptions()"
+                  [value]="budgetScope() ?? ''"
+                  [label]="'harness.ai.usage.budget.scope' | translate"
+                  [translatable]="false"
+                  [disableClear]="true"
+                  (changeEvent)="chooseScope($event)"
+                ></ngx-decaf-select>
+              </div>
+            </ngx-decaf-harness-usage-summary>
+            @if (openSessionId(); as openId) {
+              <ngx-decaf-harness-usage-summary
+                kind="calls"
+                data-testid="usage-sessions-calls"
+                [rows]="sessionCalls()"
+                [total]="sessionCallsTotal()"
+                [names]="names()"
+                [loading]="sessionCallsLoading()"
+                [error]="sessionCallsFailed() ? 'harness.ai.usage.error' : null"
+                [moreError]="sessionCallsMoreError()"
+                [moreLoading]="sessionCallsMoreLoading()"
+                (retryEvent)="openSession(openId)"
+                (moreEvent)="moreSessionCalls()"
+              />
+            }
+          </div>
+        } @else if ($any(tab).key === "agents") {
+          <div [ngClass]="resolvedTheme().root" data-testid="usage-agents">
+            <ngx-decaf-harness-usage-summary
+              kind="agents"
+              [lines]="agentLines()"
+              [names]="names()"
+              [agentLimits]="agentLimits()"
+              [loading]="agentsLoading()"
+              [error]="agentsFailed() ? 'harness.ai.usage.error' : null"
+              (retryEvent)="retryAgents()"
+            />
+          </div>
         } @else {
           <div [ngClass]="resolvedTheme().root" data-testid="usage-budgets">
             <ngx-decaf-harness-settings-card

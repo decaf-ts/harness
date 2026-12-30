@@ -137,6 +137,12 @@ export interface HarnessCostRow {
    * the shape of one call. Absent means one call.
    */
   calls?: number;
+  /**
+   * Money the cache saved on the calls of the group, in the currency of the row: present on a
+   * group of the server, only from the calls whose price snapshot has the input and the
+   * cache-read rate.
+   */
+  cacheSaved?: number;
 }
 
 /**
@@ -347,6 +353,7 @@ export function normalizeCostRow(value: unknown): HarnessCostRow | undefined {
   if (!provider || !model || createdAt === undefined) return undefined;
   const currency = readString(value, 'currency') ?? 'USD';
   const calls = readNumber(value, 'calls');
+  const cacheSaved = readNumber(value, 'cacheSaved');
   return {
     id: readString(value, 'id'),
     projectId: readString(value, 'projectId'),
@@ -367,6 +374,7 @@ export function normalizeCostRow(value: unknown): HarnessCostRow | undefined {
     currency: currency.toUpperCase(),
     createdAt,
     ...(calls !== undefined ? { calls } : {}),
+    ...(cacheSaved !== undefined ? { cacheSaved } : {}),
     ...(typeof value['priceKnown'] === 'boolean' ? { priceKnown: value['priceKnown'] } : {}),
     ...(readString(value, 'serviceTier') ? { serviceTier: readString(value, 'serviceTier') } : {}),
   };

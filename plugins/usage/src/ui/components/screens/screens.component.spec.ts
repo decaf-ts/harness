@@ -19,7 +19,7 @@ import { flat, setup, texts } from '../../testing/setup';
 import { usageCsv } from '../../helpers/export';
 import { dayOf, lastDays } from '../../helpers/period';
 import { USAGE_COST_CLIENT } from '../../transport/cost.client';
-import type { HarnessCostClient } from '../../transport/cost-client';
+import type { HarnessCostAgentLine, HarnessCostClient, HarnessCostSessionLine } from '../../transport/cost-client';
 import { USAGE_ACCOUNT_TRANSPORT } from '../../transport/account.client';
 import type { UsageAccount } from '../../../shared/accounts';
 import { DcfHarnessUsageScreensComponent } from './screens.component';
@@ -48,6 +48,34 @@ const rowsOf = (count: number, from = 0): HarnessCostRow[] =>
   Array.from({ length: count }, (_, index) => ({ ...ROW, id: `row-${from + index}` }));
 
 const GROUP: HarnessCostRow = { ...ROW, id: undefined, calls: 3 };
+
+const SESSION_LINE: HarnessCostSessionLine = {
+  sessionId: 's-1',
+  title: 'Order the report',
+  deleted: false,
+  workspaceId: 'ws-1',
+  projectId: 'p1',
+  calls: 3,
+  inputTokens: 100,
+  outputTokens: 20,
+  spend: [{ amount: 10, currency: 'USD' }],
+  priceUnknown: false,
+  lastAt: Date.now(),
+};
+
+const AGENT_LINE: HarnessCostAgentLine = {
+  agentId: 'a1',
+  name: 'Architect',
+  calls: 3,
+  inputTokens: 100,
+  outputTokens: 20,
+  spend: [{ amount: 10, currency: 'USD' }],
+  priceUnknown: false,
+  finishedTasks: 1,
+  costPerFinished: { amount: 10, currency: 'USD' },
+  retries: 0,
+  retrySpend: [],
+};
 
 const NAMES = {
   projects: { p1: { name: 'Apollo' } },
@@ -94,6 +122,8 @@ function clientOf(overrides: Partial<HarnessCostClient> = {}): HarnessCostClient
     page: vi.fn(async () => ({ rows: [ROW], total: 1 })),
     names: vi.fn(async () => NAMES),
     list: vi.fn(async (): Promise<HarnessCostRow[]> => [ROW]),
+    sessions: vi.fn(async () => ({ rows: [], total: 0 })),
+    agents: vi.fn(async (): Promise<HarnessCostAgentLine[]> => []),
     ...overrides,
   };
 }
@@ -243,7 +273,7 @@ describe('DcfHarnessUsageScreensComponent', () => {
     expect(root.querySelectorAll('[data-testid="usage-overview"] [data-slot="empty"]')).toHaveLength(1);
     expect(root.querySelector('[data-testid="usage-cost-empty"]')).not.toBeNull();
     expect(root.querySelector('[data-testid="usage-cost-tiles"]')).toBeNull();
-    expect(root.querySelector('ngx-decaf-harness-usage-summary')).toBeNull();
+    expect(root.querySelector('[data-testid="usage-overview"] ngx-decaf-harness-usage-summary')).toBeNull();
     const range = lastDays(92);
     expect(used.groups).toHaveBeenCalledWith(range);
     expect(used.page).toHaveBeenCalledWith(range, 1, 50);
@@ -418,6 +448,8 @@ describe('DcfHarnessUsageScreensComponent', () => {
       fixture.detectChanges();
       expect(tabs(fixture.nativeElement as HTMLElement).map(flat)).toEqual([
         texts.view.overview,
+        texts.view.sessions,
+        texts.view.agents,
         texts.view.budgets,
       ]);
     });
@@ -451,7 +483,7 @@ describe('DcfHarnessUsageScreensComponent', () => {
     await router.navigateByUrl('/usage?view=budgets');
     f.detectChanges();
     const navigate = vi.spyOn(router, 'navigate');
-    await until(() => expect(tabs(root)).toHaveLength(2));
+    await until(() => expect(tabs(root)).toHaveLength(4));
     expect(tab(root, texts.view.overview)?.getAttribute('aria-selected')).toBe('true');
     tab(root, texts.view.budgets)!.click();
     await until(() => expect(byTestId(root, 'usage-budget-limits')).not.toBeNull());
@@ -689,7 +721,7 @@ describe('DcfHarnessUsageScreensComponent', () => {
     });
     const { root, until } = mount({ client, budgets: budgetsOf({ limit: 100, spent: 0 }) });
     await until(() => expect(root.querySelector('[data-testid="usage-cost-empty"]')).not.toBeNull());
-    expect(tabs(root)).toHaveLength(2);
+    expect(tabs(root)).toHaveLength(4);
     tab(root, texts.view.budgets)!.click();
     await until(() => expect(byTestId(root, 'usage-budget-limits')).not.toBeNull());
     expect(flat(byTestId(root, 'usage-budget-month')!)).toContain(money(100));
@@ -890,5 +922,60 @@ describe('DcfHarnessUsageScreensComponent', () => {
     await until(() => expect(root.querySelector('[role="dialog"]')).not.toBeNull());
     fixture.detectChanges();
     await expectNoAxeViolations(root);
+  });
+
+  it('a tab reads when it is opened, once', async () => {
+    const sessions = vi.fn(async () => ({ rows: [SESSION_LINE], total: 1 }));
+    const agents = vi.fn(async (): Promise<HarnessCostAgentLine[]> => [AGENT_LINE]);
+    const client = clientOf({ sessions, agents });
+    const { fixture, root, until } = mount({ client, budgets: budgetsOf({ limit: 100, spent: 15 }) });
+    await until(() => expect(byTestId(root, 'usage-overview')).not.toBeNull());
+    expect(sessions).not.toHaveBeenCalled();
+    expect(agents).not.toHaveBeenCalled();
+
+    tab(root, texts.view.sessions)!.click();
+    await until(() => expect(byTestId(root, 'usage-session-row-s-1')).not.toBeNull());
+    expect(sessions).toHaveBeenCalledTimes(1);
+    expect(sessions).toHaveBeenLastCalledWith(lastDays(92), null, 1, 50);
+    expect(agents).not.toHaveBeenCalled();
+    await expectNoAxeViolations(root);
+
+    (byTestId(root, 'usage-session-toggle-s-1')!.querySelector('button') as HTMLButtonElement).click();
+    await until(() => expect(byTestId(root, 'usage-sessions-calls')).not.toBeNull());
+    expect(client.page).toHaveBeenCalledWith(lastDays(92), 1, 50, 's-1');
+
+    tab(root, texts.view.overview)!.click();
+    await until(() => expect(byTestId(root, 'usage-overview')).not.toBeNull());
+    tab(root, texts.view.sessions)!.click();
+    await until(() => expect(byTestId(root, 'usage-session-row-s-1')).not.toBeNull());
+    expect(sessions).toHaveBeenCalledTimes(1);
+
+    tab(root, texts.view.agents)!.click();
+    await until(() => expect(byTestId(root, 'usage-agent-row-a1')).not.toBeNull());
+    expect(agents).toHaveBeenCalledTimes(1);
+    expect(agents).toHaveBeenLastCalledWith(lastDays(92));
+    await expectNoAxeViolations(root);
+
+    tab(root, texts.view.overview)!.click();
+    await until(() => expect(byTestId(root, 'usage-overview')).not.toBeNull());
+    await pickSelect(fixture, root, 'usage-period', texts.period.days.replace('{days}', '7'));
+    await until(() => expect((client.groups as ReturnType<typeof vi.fn>).mock.calls.length).toBeGreaterThan(1));
+
+    tab(root, texts.view.sessions)!.click();
+    await until(() => expect(sessions).toHaveBeenCalledTimes(2));
+    expect(sessions).toHaveBeenLastCalledWith(lastDays(7), null, 1, 50);
+    tab(root, texts.view.agents)!.click();
+    await until(() => expect(agents).toHaveBeenCalledTimes(2));
+    expect(agents).toHaveBeenLastCalledWith(lastDays(7));
+  });
+
+  it('the cache tile says money', async () => {
+    const cached: HarnessCostRow = { ...GROUP, cacheSaved: 7.5, inputTokens: 100, cacheReadTokens: 100 };
+    const client = clientOf({ groups: vi.fn(async () => [cached]) });
+    const { root, until } = mount({ client });
+    await until(() => expect(byTestId(root, 'usage-cost-cache-savings')).not.toBeNull());
+    const tile = byTestId(root, 'usage-cost-cache-savings')!;
+    expect(flat(tile)).toContain(money(7.5));
+    expect(flat(tile)).toContain(texts.cacheHit.replace('{percent}', '50'));
   });
 });

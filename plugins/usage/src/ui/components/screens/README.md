@@ -1,16 +1,25 @@
 # screens
 
 `DcfHarnessUsageScreensComponent` (`ngx-decaf-harness-usage-screens`): the Usage screen with its tabs — Overview
-(attribution and summary) and Budgets (every limit of the installation or of a project, and its changes) — and the window
-that changes a limit. The page `/usage` and the settings section `/settings/usage` draw the same `UsageLayoutModel` and
-so this same component. The layout gives `routed: true`; the tabs read and write the address only when the path is
-`/usage`, and keep the open tab and project in memory in the settings.
+(attribution and summary), Conversations (the conversations of the period with what each cost), Agents (cost of each
+agent, finished tasks, cost of each and tries again) and Budgets (every limit of the installation or of a project, and
+its changes) — and the window that changes a limit. The page `/usage` and the settings section `/settings/usage` draw the
+same `UsageLayoutModel` and so this same component. The layout gives `routed: true`; the tabs read and write the address
+only when the path is `/usage`, and keep the open tab and project in memory in the settings.
 
 - Reads together `GET /ai/cost/groups?from&to` and `GET /ai/cost/page?from&to&page=1&limit=50` (the first two fail as
   one, as before), `GET /ai/cost/names?from&to` (`HarnessCostClient.names`), `GET /ai/budgets` (`HarnessUiApi.budgets`)
   and `GET /usage/accounts` (`UsageAccountTransport.accounts`, token `USAGE_ACCOUNT_TRANSPORT` provided in the root with a
   factory like `USAGE_COST_CLIENT`). A failure of the names, the budgets or the accounts leaves its part absent. The
   budgets tab shows its own failure with Retry; when the item `Budget` changes, only the budgets are read again.
+- Conversations and Agents read when their tab is opened the first time, once by key (`period|project` for conversations,
+  `period` for agents): going back to Overview and returning reads nothing again; a new period or project reads again.
+  Conversations reads `HarnessCostClient.sessions(range, project, page, 50)` (page 2 on Show more; the project select in
+  the card head calls it again when changed, `null` means all projects). A second summary below the table, `kind="calls"`
+  (`usage-sessions-calls`), shows the calls of the conversation opened by `sessionEvent`, read with
+  `HarnessCostClient.page(range, page, 50, sessionId)` (Show more reads the next page; Retry opens it again). Agents reads
+  `HarnessCostClient.agents(range)` and gives the summary the month limit of each agent from the company layer of the
+  budgets (`agentLimits`, when the cap is positive).
 - The period is `7`, `14`, `30` or `92` days (92 when absent) and the provider is chosen from those in the calls. A
   change reads the calls again; the provider filters the rows on the client. Today, month to date and the projection
   always read the day and the month of every provider: when the period is shorter than the days gone in the month,

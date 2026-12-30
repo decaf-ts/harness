@@ -491,6 +491,11 @@
         "default": "undefined",
         "required": false
       },
+      "sessionId": {
+        "type": "string | undefined",
+        "default": "undefined",
+        "required": false
+      },
       "transcript": {
         "type": "readonly AgenticTranscriptEntry[]",
         "default": "[]",
@@ -512,7 +517,7 @@
       },
       "hierarchy": {
         "type": "AgentHierarchyView | undefined",
-        "default": "undefined",
+        "default": null,
         "required": false
       },
       "selectedNodeId": {
@@ -812,50 +817,6 @@
       },
       "remove": {
         "type": "string"
-      }
-    },
-    "internal": true
-  },
-  "ngx-decaf-harness-block-palette": {
-    "class": "HarnessBlockPalette",
-    "entry": "studio-workflows",
-    "file": "plugins/studio-workflows/src/ui/components/harness-block-palette/harness-block-palette.component.ts",
-    "inputs": {
-      "className": {
-        "type": "string",
-        "default": "\"\"",
-        "required": false
-      },
-      "enableDarkMode": {
-        "type": "boolean",
-        "default": "true",
-        "required": false
-      },
-      "locale": {
-        "type": "string",
-        "default": "\"\"",
-        "required": false
-      },
-      "refreshing": {
-        "type": "boolean",
-        "default": "false",
-        "required": false
-      },
-      "uid": {
-        "type": "string",
-        "default": "`dcf-harness-block-palette-${generateRandomValue()}`",
-        "required": false
-      }
-    },
-    "outputs": {
-      "add": {
-        "type": "BlockKind"
-      },
-      "localeChange": {
-        "type": "string"
-      },
-      "refreshingChange": {
-        "type": "boolean"
       }
     },
     "internal": true
@@ -3673,11 +3634,6 @@
         "default": "false",
         "required": false
       },
-      "theme": {
-        "type": "IHarnessDecisionsTheme",
-        "default": null,
-        "required": false
-      },
       "uid": {
         "type": "string",
         "default": "`dcf-harness-decisions-${generateRandomValue()}`",
@@ -3697,7 +3653,8 @@
       "refreshingChange": {
         "type": "boolean"
       }
-    }
+    },
+    "internal": true
   },
   "ngx-decaf-harness-eval-results-page": {
     "class": "HarnessEvalResultsPage",
@@ -4319,7 +4276,7 @@
         "required": false
       },
       "inputmode": {
-        "type": "\"none\" | \"email\" | \"search\" | \"tel\" | \"text\" | \"url\" | \"numeric\" | \"decimal\"",
+        "type": "\"numeric\" | \"search\" | \"none\" | \"text\" | \"email\" | \"url\" | \"tel\" | \"decimal\"",
         "default": null,
         "required": false
       },
@@ -6135,7 +6092,7 @@
       },
       "agentNames": {
         "type": "Readonly<Record<string, string>>",
-        "default": "{}",
+        "default": null,
         "required": false
       },
       "autoSelect": {
@@ -6154,7 +6111,7 @@
         "required": false
       },
       "filter": {
-        "type": "\"all\" | \"blocked\" | \"ready\" | \"done\"",
+        "type": "GraphFilter",
         "default": "\"all\"",
         "required": false
       },
@@ -6191,6 +6148,11 @@
       "sessionId": {
         "type": "string | null | undefined",
         "default": "undefined",
+        "required": false
+      },
+      "sort": {
+        "type": "GraphSort",
+        "default": "\"order\"",
         "required": false
       },
       "uid": {
@@ -7242,7 +7204,7 @@
       },
       "datasetLabel": {
         "type": "string",
-        "default": "\"\u2014\"",
+        "default": "\"—\"",
         "required": false
       },
       "entryLabel": {
@@ -7257,7 +7219,7 @@
       },
       "gradersLabel": {
         "type": "string",
-        "default": "\"\u2014\"",
+        "default": "\"—\"",
         "required": false
       },
       "modelIds": {
@@ -8322,7 +8284,7 @@
         "required": false
       },
       "cardBody": {
-        "type": "\"default\" | \"small\" | \"blank\"",
+        "type": "\"small\" | \"default\" | \"blank\"",
         "default": null,
         "required": false
       },
@@ -8337,7 +8299,7 @@
         "required": false
       },
       "children": {
-        "type": "UIModelMetadata[] | IComponentProperties[] | FieldDefinition<void>[] | KeyValue[] | undefined",
+        "type": "KeyValue[] | UIModelMetadata[] | IComponentProperties[] | FieldDefinition<void>[] | undefined",
         "default": null,
         "required": false
       },
@@ -8882,6 +8844,11 @@
       "required": {
         "type": "boolean",
         "default": "false",
+        "required": false
+      },
+      "restoreValue": {
+        "type": "string | undefined",
+        "default": null,
         "required": false
       },
       "rows": {
@@ -9785,7 +9752,7 @@
     "inputs": {
       "agentNames": {
         "type": "Readonly<Record<string, string>>",
-        "default": "{}",
+        "default": null,
         "required": false
       },
       "budget": {
@@ -9850,7 +9817,7 @@
       },
       "projectBudgets": {
         "type": "Readonly<Record<string, number>>",
-        "default": "{}",
+        "default": null,
         "required": false
       },
       "provider": {
@@ -9982,6 +9949,11 @@
     "entry": "usage",
     "file": "plugins/usage/src/ui/components/summary/summary.component.ts",
     "inputs": {
+      "agentLimits": {
+        "type": "Readonly<Record<string, HarnessAgentLimit>>",
+        "default": null,
+        "required": false
+      },
       "catalog": {
         "type": "HarnessContributionCatalogLike | null",
         "default": "null",
@@ -10000,6 +9972,16 @@
       "error": {
         "type": "string | null",
         "default": "null",
+        "required": false
+      },
+      "kind": {
+        "type": "HarnessUsageSummaryKind",
+        "default": "\"calls\"",
+        "required": false
+      },
+      "lines": {
+        "type": "readonly (HarnessCostSessionLine | HarnessCostAgentLine)[]",
+        "default": "[]",
         "required": false
       },
       "loading": {
@@ -10070,6 +10052,9 @@
       },
       "retryEvent": {
         "type": "void"
+      },
+      "sessionEvent": {
+        "type": "string | null"
       }
     },
     "internal": true
@@ -10659,6 +10644,57 @@
     "outputs": {},
     "internal": true
   },
+  "ngx-decaf-harness-workspaces-checks": {
+    "class": "DcfHarnessWorkspacesChecksComponent",
+    "entry": "workspaces",
+    "file": "plugins/workspaces/src/ui/components/checks/checks.component.ts",
+    "inputs": {
+      "className": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "enableDarkMode": {
+        "type": "boolean",
+        "default": "true",
+        "required": false
+      },
+      "locale": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "place": {
+        "type": "ChecksPlace",
+        "default": "\"panel\"",
+        "required": false
+      },
+      "refreshing": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "uid": {
+        "type": "string",
+        "default": "`dcf-harness-workspaces-checks-${generateRandomValue()}`",
+        "required": false
+      },
+      "workspaceId": {
+        "type": "string | undefined",
+        "default": "undefined",
+        "required": false
+      }
+    },
+    "outputs": {
+      "localeChange": {
+        "type": "string"
+      },
+      "refreshingChange": {
+        "type": "boolean"
+      }
+    },
+    "internal": true
+  },
   "ngx-decaf-harness-workspaces-connectors": {
     "class": "DcfHarnessWorkspacesConnectorsComponent",
     "entry": "workspaces",
@@ -10898,19 +10934,9 @@
     "entry": "workspaces",
     "file": "plugins/workspaces/src/ui/components/pinned/pinned.component.ts",
     "inputs": {
-      "sessionGroup": {
-        "type": "IHarnessSessionGroup",
-        "default": null,
-        "required": true
-      },
-      "rows": {
-        "type": "readonly IHarnessSessionRow[] | null",
-        "default": "null",
-        "required": false
-      },
-      "titleKey": {
-        "type": "string",
-        "default": "\"harness.sessionsList.section.pinned\"",
+      "agents": {
+        "type": "boolean",
+        "default": "false",
         "required": false
       },
       "folded": {
@@ -10918,19 +10944,29 @@
         "default": "null",
         "required": false
       },
-      "testId": {
-        "type": "string",
-        "default": "\"sessions-list-pinned\"",
-        "required": false
-      },
       "hideEmpty": {
         "type": "boolean",
         "default": "false",
         "required": false
       },
-      "agents": {
-        "type": "boolean",
-        "default": "false",
+      "rows": {
+        "type": "readonly IHarnessSessionRow[] | null",
+        "default": "null",
+        "required": false
+      },
+      "sessionGroup": {
+        "type": "IHarnessSessionGroup",
+        "default": null,
+        "required": true
+      },
+      "testId": {
+        "type": "string",
+        "default": "\"sessions-list-pinned\"",
+        "required": false
+      },
+      "titleKey": {
+        "type": "string",
+        "default": "\"harness.sessionsList.section.pinned\"",
         "required": false
       }
     },

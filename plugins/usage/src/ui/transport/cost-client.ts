@@ -86,11 +86,78 @@ export interface HarnessCostNames {
 }
 
 /**
+ * @description Amount of money in one currency
+ * @interface HarnessCostSpend
+ * @memberOf module:for-angular/harness-ui/ai
+ */
+export interface HarnessCostSpend {
+  amount: number;
+  currency: string;
+}
+
+/**
+ * @description One conversation of a range with what it cost
+ * @summary `deleted` is true when the conversation row is gone; `title` and
+ * `workspaceId` are absent then. `spend` has one entry for each currency.
+ * @interface HarnessCostSessionLine
+ * @memberOf module:for-angular/harness-ui/ai
+ */
+export interface HarnessCostSessionLine {
+  sessionId: string;
+  title?: string;
+  deleted: boolean;
+  workspaceId?: string;
+  projectId?: string;
+  calls: number;
+  inputTokens: number;
+  outputTokens: number;
+  spend: HarnessCostSpend[];
+  priceUnknown: boolean;
+  lastAt: number;
+}
+
+/**
+ * @description One page of conversations and how many the range has
+ * @interface HarnessCostSessionsPage
+ * @memberOf module:for-angular/harness-ui/ai
+ */
+export interface HarnessCostSessionsPage {
+  rows: HarnessCostSessionLine[];
+  total: number;
+}
+
+/**
+ * @description One agent of a range with what it cost and what trying again cost
+ * @summary `agentId` is absent for the calls with no agent. `finishedTasks`
+ * counts the tasks `done` that have a call of the agent; `costPerFinished` is
+ * there only with one currency and one finished task or more; `retries` counts
+ * different pairs of task and try above 1.
+ * @interface HarnessCostAgentLine
+ * @memberOf module:for-angular/harness-ui/ai
+ */
+export interface HarnessCostAgentLine {
+  agentId?: string;
+  name?: string;
+  calls: number;
+  inputTokens: number;
+  outputTokens: number;
+  spend: HarnessCostSpend[];
+  priceUnknown: boolean;
+  finishedTasks: number;
+  costPerFinished?: HarnessCostSpend;
+  retries: number;
+  retrySpend: HarnessCostSpend[];
+}
+
+/**
  * @description Minimal cost-read client contract.
  * @summary `groups` gives the calls equal where the screens group them, added
  * up by the server into rows with a `calls` count; `page` gives one page of the
- * calls, the most recent first, with the total; `list` gives every call of the
- * range, for the export; `names` gives the names of the ids the calls hold.
+ * calls, the most recent first, with the total, and only one conversation when
+ * `sessionId` is given; `list` gives every call of the range, for the export;
+ * `names` gives the names of the ids the calls hold; `sessions` gives one page
+ * of conversations with what each cost, the most expensive first; `agents`
+ * gives one line for each agent with what it cost and what trying again cost.
  * Implemented by {@link createHarnessCostClient} and easy to fake in tests.
  * @interface HarnessCostClient
  * @memberOf module:for-angular/harness-ui/ai
@@ -98,8 +165,10 @@ export interface HarnessCostNames {
 export interface HarnessCostClient {
   list(query?: HarnessCostQuery): Promise<HarnessCostRow[]>;
   groups(range: HarnessCostRange): Promise<HarnessCostRow[]>;
-  page(range: HarnessCostRange, page: number, limit: number): Promise<HarnessCostPage>;
+  page(range: HarnessCostRange, page: number, limit: number, sessionId?: string): Promise<HarnessCostPage>;
   names(range: HarnessCostRange): Promise<HarnessCostNames>;
+  sessions(range: HarnessCostRange, projectId: string | null | undefined, page: number, limit: number): Promise<HarnessCostSessionsPage>;
+  agents(range: HarnessCostRange): Promise<HarnessCostAgentLine[]>;
 }
 
 /**
@@ -131,6 +200,75 @@ function appendQuery(url: string, query: object | undefined): string {
 function normalizedRows(payload: unknown, message: string): HarnessCostRow[] {
   if (!Array.isArray(payload)) throw new HarnessCostClientError(message);
   return payload.map((entry) => normalizeCostRow(entry)).filter((row): row is HarnessCostRow => row !== undefined);
+}
+
+function recordOf(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
+}
+
+function numberOf(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+}
+
+function spendOf(value: unknown): HarnessCostSpend[] {
+  if (!Array.isArray(value)) return [];
+  const entries: HarnessCostSpend[] = [];
+  for (const entry of value) {
+    if (!recordOf(entry)) continue;
+    const amount = numberOf(entry['amount']);
+    const currency = typeof entry['currency'] === 'string' && entry['currency'] ? entry['currency'] : undefined;
+    if (amount === undefined || !currency) continue;
+    entries.push({ amount, currency });
+  }
+  return entries;
+}
+
+function sessionLineOf(value: unknown): HarnessCostSessionLine | undefined {
+  if (!recordOf(value)) return undefined;
+  const sessionId = typeof value['sessionId'] === 'string' && value['sessionId'] ? value['sessionId'] : undefined;
+  const lastAt = numberOf(value['lastAt']);
+  if (!sessionId || lastAt === undefined) return undefined;
+  const title = typeof value['title'] === 'string' && value['title'] ? value['title'] : undefined;
+  const workspaceId =
+    typeof value['workspaceId'] === 'string' && value['workspaceId'] ? value['workspaceId'] : undefined;
+  const projectId = typeof value['projectId'] === 'string' && value['projectId'] ? value['projectId'] : undefined;
+  return {
+    sessionId,
+    ...(title ? { title } : {}),
+    deleted: value['deleted'] === true,
+    ...(workspaceId ? { workspaceId } : {}),
+    ...(projectId ? { projectId } : {}),
+    calls: numberOf(value['calls']) ?? 0,
+    inputTokens: numberOf(value['inputTokens']) ?? 0,
+    outputTokens: numberOf(value['outputTokens']) ?? 0,
+    spend: spendOf(value['spend']),
+    priceUnknown: value['priceUnknown'] === true,
+    lastAt,
+  };
+}
+
+function agentLineOf(value: unknown): HarnessCostAgentLine | undefined {
+  if (!recordOf(value)) return undefined;
+  const agentId = typeof value['agentId'] === 'string' && value['agentId'] ? value['agentId'] : undefined;
+  const name = typeof value['name'] === 'string' && value['name'] ? value['name'] : undefined;
+  const cost = recordOf(value['costPerFinished']) ? value['costPerFinished'] : undefined;
+  const costAmount = cost ? numberOf(cost['amount']) : undefined;
+  const costCurrency = cost && typeof cost['currency'] === 'string' && cost['currency'] ? cost['currency'] : undefined;
+  return {
+    ...(agentId ? { agentId } : {}),
+    ...(name ? { name } : {}),
+    calls: numberOf(value['calls']) ?? 0,
+    inputTokens: numberOf(value['inputTokens']) ?? 0,
+    outputTokens: numberOf(value['outputTokens']) ?? 0,
+    spend: spendOf(value['spend']),
+    priceUnknown: value['priceUnknown'] === true,
+    finishedTasks: numberOf(value['finishedTasks']) ?? 0,
+    ...(costAmount !== undefined && costCurrency
+      ? { costPerFinished: { amount: costAmount, currency: costCurrency } }
+      : {}),
+    retries: numberOf(value['retries']) ?? 0,
+    retrySpend: spendOf(value['retrySpend']),
+  };
 }
 
 /**
@@ -216,8 +354,8 @@ export function createHarnessCostClient(options: HarnessCostClientOptions): Harn
       };
       return { projects, tasks: texts(answer.tasks), agents: texts(answer.agents) };
     },
-    async page(range: HarnessCostRange, page: number, limit: number): Promise<HarnessCostPage> {
-      const payload = await getJson(appendQuery(`${baseUrl}${path}/page`, { ...range, page, limit }));
+    async page(range: HarnessCostRange, page: number, limit: number, sessionId?: string): Promise<HarnessCostPage> {
+      const payload = await getJson(appendQuery(`${baseUrl}${path}/page`, { ...range, page, limit, sessionId }));
       const answer = payload as { rows?: unknown; total?: unknown } | null;
       if (
         !answer ||
@@ -232,6 +370,42 @@ export function createHarnessCostClient(options: HarnessCostClientOptions): Harn
         rows: normalizedRows(answer.rows, 'Cost page endpoint did not return a cost row array'),
         total: answer.total,
       };
+    },
+    async sessions(
+      range: HarnessCostRange,
+      projectId: string | null | undefined,
+      page: number,
+      limit: number
+    ): Promise<HarnessCostSessionsPage> {
+      const payload = await getJson(
+        appendQuery(`${baseUrl}${path}/sessions`, { ...range, projectId: projectId ?? undefined, page, limit })
+      );
+      const answer = payload as { rows?: unknown; total?: unknown } | null;
+      if (
+        !answer ||
+        typeof answer !== 'object' ||
+        !Array.isArray(answer.rows) ||
+        typeof answer.total !== 'number' ||
+        !Number.isFinite(answer.total)
+      ) {
+        throw new HarnessCostClientError('Cost sessions endpoint did not return rows and a total');
+      }
+      return {
+        rows: answer.rows
+          .map((entry) => sessionLineOf(entry))
+          .filter((line): line is HarnessCostSessionLine => line !== undefined),
+        total: answer.total,
+      };
+    },
+    async agents(range: HarnessCostRange): Promise<HarnessCostAgentLine[]> {
+      const payload = await getJson(appendQuery(`${baseUrl}${path}/agents`, range));
+      const answer = payload as { agents?: unknown } | null;
+      if (!answer || typeof answer !== 'object' || !Array.isArray(answer.agents)) {
+        throw new HarnessCostClientError('Cost agents endpoint did not return an agents array');
+      }
+      return answer.agents
+        .map((entry) => agentLineOf(entry))
+        .filter((line): line is HarnessCostAgentLine => line !== undefined);
     },
   };
 }

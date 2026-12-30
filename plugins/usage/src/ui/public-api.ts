@@ -19,6 +19,7 @@ export type { IHarnessUsageSummaryTheme } from "./components/summary/theme";
 export { USAGE_COST_CLIENT } from "./transport/cost.client";
 export { HarnessCostClientError, createHarnessCostClient } from "./transport/cost-client";
 export type {
+  HarnessCostAgentLine,
   HarnessCostClient,
   HarnessCostClientOptions,
   HarnessCostNames,
@@ -26,4 +27,7 @@ export type {
   HarnessCostProjectName,
   HarnessCostQuery,
   HarnessCostRange,
+  HarnessCostSessionLine,
+  HarnessCostSessionsPage,
+  HarnessCostSpend,
 } from "./transport/cost-client";

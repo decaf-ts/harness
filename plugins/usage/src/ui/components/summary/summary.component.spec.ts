@@ -1,7 +1,10 @@
+import { Component, signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { Router } from '@angular/router';
 import type { HarnessContributionCatalogLike, HarnessCostRow } from '@decaf-ts/harness-core/ui/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flat, setup, texts } from '../../testing/setup';
+import type { HarnessCostAgentLine, HarnessCostSessionLine } from '../../transport/cost-client';
 import { DcfHarnessUsageSummaryComponent } from './summary.component';
 import { harnessUsageSummaryTheme } from './theme';
 
@@ -78,6 +81,93 @@ const WIDGET_CATALOG: HarnessContributionCatalogLike = {
     ],
   },
 };
+
+const SESSIONS: HarnessCostSessionLine[] = [
+  {
+    sessionId: 's-1',
+    title: 'Order the report',
+    deleted: false,
+    workspaceId: 'ws-1',
+    projectId: 'project-1',
+    calls: 3,
+    inputTokens: 1000,
+    outputTokens: 200,
+    spend: [{ amount: 1.5, currency: 'USD' }],
+    priceUnknown: false,
+    lastAt: Date.UTC(2026, 0, 2, 3, 4, 5),
+  },
+  {
+    sessionId: 's-2',
+    deleted: true,
+    calls: 1,
+    inputTokens: 10,
+    outputTokens: 5,
+    spend: [{ amount: 0.25, currency: 'USD' }],
+    priceUnknown: false,
+    lastAt: Date.UTC(2026, 0, 3, 4, 5, 6),
+  },
+  {
+    sessionId: 's-3',
+    title: 'No workspace',
+    deleted: false,
+    calls: 1,
+    inputTokens: 10,
+    outputTokens: 5,
+    spend: [{ amount: 0.5, currency: 'USD' }],
+    priceUnknown: false,
+    lastAt: Date.UTC(2026, 0, 4, 5, 6, 7),
+  },
+];
+
+const AGENTS: HarnessCostAgentLine[] = [
+  {
+    agentId: 'agent-1',
+    name: 'Architect',
+    calls: 9,
+    inputTokens: 900,
+    outputTokens: 90,
+    spend: [{ amount: 18.25, currency: 'USD' }],
+    priceUnknown: false,
+    finishedTasks: 2,
+    costPerFinished: { amount: 5, currency: 'USD' },
+    retries: 2,
+    retrySpend: [{ amount: 3, currency: 'USD' }],
+  },
+  {
+    calls: 3,
+    inputTokens: 300,
+    outputTokens: 30,
+    spend: [
+      { amount: 2, currency: 'EUR' },
+      { amount: 2, currency: 'USD' },
+    ],
+    priceUnknown: false,
+    finishedTasks: 2,
+    retries: 0,
+    retrySpend: [],
+  },
+];
+
+@Component({
+  standalone: true,
+  imports: [DcfHarnessUsageSummaryComponent],
+  template: `
+    <ngx-decaf-harness-usage-summary kind="sessions" [lines]="sessions" (sessionEvent)="open($event)" />
+    @if (opened()) {
+      <div data-testid="opened">
+        <ngx-decaf-harness-usage-summary kind="calls" [rows]="calls" />
+      </div>
+    }
+  `,
+})
+class SummaryHostComponent {
+  readonly sessions = SESSIONS;
+  readonly calls = [ROWS[0]];
+  readonly opened = signal<string | null>(null);
+  open(id: string | null): void {
+    this.opened.set(id);
+  }
+}
 
 describe('DcfHarnessUsageSummaryComponent', () => {
   beforeEach(() => setup());
@@ -259,5 +349,122 @@ describe('DcfHarnessUsageSummaryComponent', () => {
     const fixture = mount({ rows: ROWS, theme: { table: 'w-auto' } });
     expect(root(fixture).querySelector('table')!.className).toBe('w-auto');
     expect(root(fixture).querySelector('th')!.className).toContain(harnessUsageSummaryTheme.headCell.split(' ')[0]);
+    const sessions = mount({ kind: 'sessions', lines: SESSIONS, theme: { sessionName: 'w-auto' } });
+    expect(root(sessions).querySelector('[data-testid="usage-session-row-s-1"] td > div')!.className).toBe('w-auto');
+  });
+
+  it('draws conversations and agents with their columns', () => {
+    const conversations = mount({
+      kind: 'sessions',
+      lines: SESSIONS,
+      names: { projects: { 'project-1': { name: 'Apollo' } } },
+    });
+    expect(
+      Array.from(root(conversations).querySelectorAll('[data-testid="usage-summary-sessions"] thead th')).map(flat)
+    ).toEqual([
+      texts.sessions.name,
+      texts.project,
+      texts.calls,
+      texts.inputTokens,
+      texts.outputTokens,
+      texts.cost,
+      texts.sessions.last,
+    ]);
+    const first = root(conversations).querySelector('[data-testid="usage-session-row-s-1"]')!;
+    expect(Array.from(first.querySelectorAll('td')).map(flat)).toEqual([
+      'Order the report',
+      'Apollo',
+      expectedNumber(3),
+      expectedNumber(1000),
+      expectedNumber(200),
+      expectedCost(1.5, 'USD'),
+      expectedTimestamp(SESSIONS[0].lastAt),
+    ]);
+    expect(flat(root(conversations).querySelector('[data-testid="usage-summary-calls"]'))).toContain('3');
+    expect(flat(root(conversations).querySelector('[data-testid="usage-summary-calls"]'))).toContain(
+      texts.view.sessions
+    );
+
+    const agents = mount({
+      kind: 'agents',
+      lines: AGENTS,
+      agentLimits: { 'agent-1': { spent: 6, cap: 10, currency: 'USD' } },
+    });
+    expect(
+      Array.from(root(agents).querySelectorAll('[data-testid="usage-summary-agents"] thead th')).map(flat)
+    ).toEqual([
+      texts.agent,
+      texts.calls,
+      texts.inputTokens,
+      texts.outputTokens,
+      texts.cost,
+      texts.agents.finished,
+      texts.agents.perFinished,
+      texts.agents.retries,
+      texts.agents.retrySpend,
+    ]);
+    const architect = root(agents).querySelector('[data-testid="usage-agent-row-agent-1"]')!;
+    expect(Array.from(architect.querySelectorAll('td')).map(flat)).toEqual([
+      'Architect',
+      expectedNumber(9),
+      expectedNumber(900),
+      expectedNumber(90),
+      expectedCost(18.25, 'USD'),
+      expectedNumber(2),
+      expectedCost(5, 'USD'),
+      expectedNumber(2),
+      expectedCost(3, 'USD'),
+    ]);
+    expect(architect.querySelector('ngx-decaf-progress')).not.toBeNull();
+    const nobody = root(agents).querySelector('[data-testid="usage-agent-row-none"]')!;
+    expect(Array.from(nobody.querySelectorAll('td')).map(flat)).toEqual([
+      texts.agents.noAgent,
+      expectedNumber(3),
+      expectedNumber(300),
+      expectedNumber(30),
+      `${expectedCost(2, 'EUR')}, ${expectedCost(2, 'USD')}`,
+      expectedNumber(2),
+      '—',
+      expectedNumber(0),
+      '—',
+    ]);
+    expect(nobody.querySelector('ngx-decaf-progress')).toBeNull();
+  });
+
+  it('opens one conversation into its calls', () => {
+    const fixture = TestBed.createComponent(SummaryHostComponent);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const toggle = (): HTMLButtonElement =>
+      host.querySelector('[data-testid="usage-session-toggle-s-1"] button') as HTMLButtonElement;
+    expect(toggle().getAttribute('aria-expanded')).toBe('false');
+    expect(host.querySelector('[data-testid="opened"]')).toBeNull();
+
+    toggle().click();
+    fixture.detectChanges();
+    expect(toggle().getAttribute('aria-expanded')).toBe('true');
+    const opened = host.querySelector('[data-testid="opened"]')!;
+    expect(flat(opened.querySelector('thead'))).toContain(texts.createdAt);
+    expect(opened.querySelectorAll('tbody tr')).toHaveLength(1);
+    expect(flat(opened)).toContain('gpt-4o');
+
+    toggle().click();
+    fixture.detectChanges();
+    expect(toggle().getAttribute('aria-expanded')).toBe('false');
+    expect(host.querySelector('[data-testid="opened"]')).toBeNull();
+  });
+
+  it('a deleted one has no link', () => {
+    const fixture = mount({ kind: 'sessions', lines: SESSIONS });
+    expect(root(fixture).querySelector('[data-testid="usage-session-open-s-1"]')).not.toBeNull();
+    expect(root(fixture).querySelector('[data-testid="usage-session-open-s-2"]')).toBeNull();
+    expect(root(fixture).querySelector('[data-testid="usage-session-open-s-3"]')).toBeNull();
+    const deleted = root(fixture).querySelector('[data-testid="usage-session-row-s-2"]')!;
+    expect(flat(deleted)).toContain(texts.sessions.deleted);
+    expect(flat(deleted)).toContain(texts.sessions.untitled);
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    (root(fixture).querySelector('[data-testid="usage-session-open-s-1"] button') as HTMLButtonElement).click();
+    expect(navigate).toHaveBeenCalledWith(['/workspace', 'ws-1'], { queryParams: { sessionId: 's-1' } });
   });
 });
