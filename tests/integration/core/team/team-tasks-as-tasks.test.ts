@@ -3,7 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { Adapter, Repository, type Repo } from "@decaf-ts/core";
 import { RamAdapter } from "@decaf-ts/core/ram";
 import { AdapterBoundModelService } from "../../../../src/backend/core/persistence/AdapterBoundModelService";
-import { TaskTransitionError } from "../../../../src/backend/core/task/errors";
+import { TaskError, TaskTransitionError } from "../../../../src/backend/core/task/errors";
 import { TaskFlowService, type TaskFlowDependencies } from "../../../../src/backend/core/task/TaskFlowService";
 import { TaskService } from "../../../../src/backend/core/task/TaskService";
 import { TeamTask } from "../../../../src/backend/core/team/models";
@@ -357,6 +357,32 @@ describe("team tasks kept as tasks of the kind list", () => {
       "Prefixed card",
       "Team card",
     ]);
+  });
+
+  it("a plan cannot write a row of the kind list", async () => {
+    const parent = await tasks.create({ title: "Parent card" });
+    const error = await tasks
+      .plan({
+        parentId: parent.id,
+        items: [
+          {
+            key: "a",
+            title: "List child",
+            agentProfileId: "agent-1",
+            kind: "list",
+          },
+        ],
+        owner: {
+          requesterSessionId: "session-1",
+          teamId: "team-1",
+          worktrees: false,
+        },
+      })
+      .catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(TaskError);
+    expect((error as TaskError).code).toBe(400);
+    expect((error as TaskError).message).toContain("list");
+    expect(await tasks.listRows()).toEqual([]);
   });
 
   it("a row of a list is not started nor approved", async () => {

@@ -337,6 +337,9 @@ function kindValue(value: unknown, fallback: TaskKind = "work"): TaskKind {
       `kind must be one of ${TASK_KINDS.join(", ")}; received "${String(value)}"`
     );
   }
+  if (value === "list") {
+    throw new TaskError("A task of the kind list can only be written by its list");
+  }
   return value as TaskKind;
 }
 
@@ -837,9 +840,6 @@ export class TaskService extends Service {
   ): Promise<TaskView> {
     if (!request || typeof request !== "object") {
       throw new TaskError("A task create request is required");
-    }
-    if (request.kind === "list") {
-      throw new TaskError("A task of the kind list can only be written by its list");
     }
     if (request.parentId) await this.row(request.parentId, ...args);
     const workspaceId = optionalText(request.workspaceId, "workspaceId", 120);
@@ -2199,9 +2199,6 @@ export class TaskService extends Service {
           : patch.kind === null
             ? undefined
             : kindValue(patch.kind);
-      if (nextKind === "list" && current.kind !== "list") {
-        throw new TaskError("A task of the kind list can only be written by its list");
-      }
       if (nextStatus !== current.status) {
         let allowed = PROGRAM_TRANSITIONS[current.status].includes(nextStatus);
         if (current.status === "in_progress" && nextStatus === "done") {
