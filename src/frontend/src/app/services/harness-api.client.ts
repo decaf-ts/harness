@@ -9,6 +9,7 @@ import type {
   SessionRenameValue,
   WorkspaceApprovalRequest,
   WorkspaceBaselineView,
+  WorkspaceNextCallCost,
   WorkspacePinValue,
   WorkspaceSessionPermission,
   WorkspaceUnreadValue,
@@ -1167,6 +1168,19 @@ export class HarnessApiClient {
     return this.request<HarnessBudgetView>(
       "GET",
       `/ai/budget${query ? `?${query}` : ""}`,
+    );
+  }
+
+  /** Read about what the next message of a conversation may cost, for a provider and model. */
+  async nextCallCost(
+    sessionId: string,
+    provider: string,
+    model: string,
+  ): Promise<WorkspaceNextCallCost> {
+    const params = new URLSearchParams({ sessionId, provider, model });
+    return this.request<WorkspaceNextCallCost>(
+      "GET",
+      `/ai/cost/estimate?${params.toString()}`,
     );
   }
 

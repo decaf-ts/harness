@@ -1,11 +1,12 @@
 /**
  * @module harness-board/ui/services/task.service
- * @description What the drawer reads of the open task: its thread by page and its evidence.
- * @summary Created with the board page. It reads the newest page of the thread and the evidence
- * when a task opens and again when the `revision` (or, from slice 13B, the `noteAt`) of the
- * open task changes, keeping the older pages already read; `earlier()` reads the page before;
- * `retry()` reads again. An answer that comes for a task that is no longer the open one is
- * thrown away.
+ * @description What the drawer reads of the open task: its thread by page, its evidence and what is left to spend.
+ * @summary Created with the board page. It reads the newest page of the thread, the evidence and
+ * the cost projection (`taskCostLeft`) when a task opens and again when the `revision` (or, from
+ * slice 13B, the `noteAt`) of the open task changes, keeping the older pages already read;
+ * `earlier()` reads the page before; `retry()` reads again. A failure of `taskCostLeft` leaves
+ * `left` as `null` and touches nothing else. An answer that comes for a task that is no longer
+ * the open one is thrown away.
  */
 import { DestroyRef, Injectable, inject, signal } from "@angular/core";
 import { firstValueFrom } from "rxjs";
@@ -14,6 +15,7 @@ import {
   harnessErrorMessage,
 } from "@decaf-ts/harness-core/ui/common";
 import type {
+  CostProjection,
   TaskEvidence,
   TaskMessageView,
   TaskView,
@@ -41,6 +43,8 @@ export class DcfHarnessBoardTaskService {
   readonly evidence = signal<TaskEvidence | null>(null);
   /** Run of the workflow of the open task, or `null` when it has none or the read failed. */
   readonly workflowRun = signal<WorkflowRunView | null>(null);
+  /** Projection of the branch of the open task, or `null` when it was not read or the read failed. */
+  readonly left = signal<CostProjection | null>(null);
   /** Whether the thread or the evidence is being read. */
   readonly reading = signal(false);
   /** Why the last reading failed, or `null`. */
@@ -77,6 +81,7 @@ export class DcfHarnessBoardTaskService {
       this.more.set(false);
       this.evidence.set(null);
       this.workflowRun.set(null);
+      this.left.set(null);
       this.reading.set(false);
       this.failed.set(null);
       this.lastRevision = undefined;
@@ -91,6 +96,7 @@ export class DcfHarnessBoardTaskService {
       this.more.set(false);
       this.evidence.set(null);
       this.workflowRun.set(null);
+      this.left.set(null);
       this.failed.set(null);
       this.lastRevision = task.revision;
       this.lastNoteAt = noteAt;
@@ -152,12 +158,13 @@ export class DcfHarnessBoardTaskService {
     this.failed.set(null);
     try {
       const runId = task.workflowId ? task.runId : undefined;
-      const [page, evidence, workflowRun] = await Promise.all([
+      const [page, evidence, workflowRun, left] = await Promise.all([
         firstValueFrom(this.api.taskThread(id, { limit: PAGE_LIMIT })),
         firstValueFrom(this.api.taskEvidence(id)),
         runId
           ? firstValueFrom(this.api.workflowRun(runId)).catch(() => null)
           : Promise.resolve(null),
+        firstValueFrom(this.api.taskCostLeft(id)).catch(() => null),
       ]);
       if (this.destroyed || ticket !== this.request || this.openId !== id) return;
       const existing = this.rows();
@@ -168,6 +175,7 @@ export class DcfHarnessBoardTaskService {
       this.more.set(keptMore ? this.more() : page.more);
       this.evidence.set(evidence);
       this.workflowRun.set(workflowRun);
+      this.left.set(left);
       this.reading.set(false);
     } catch (error: unknown) {
       if (this.destroyed || ticket !== this.request || this.openId !== id) return;

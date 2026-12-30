@@ -66,6 +66,7 @@ import { BudgetService } from "./services/BudgetService";
 import { BudgetWatch } from "./services/BudgetWatch";
 import { ProjectActionsService } from "./services/ProjectActionsService";
 import { registerBudgetGate } from "./services/BudgetGate";
+import { CostReportService } from "./services/CostReportService";
 import type { TaskChecksService } from "../core/task/checks/TaskChecksService";
 import type { AgentProfileService } from "../core/studio/AgentProfileService";
 import type { AgentHierarchyService } from "../core/hierarchy/AgentHierarchyService";
@@ -2266,6 +2267,10 @@ export async function bootstrapHarnessServer(
   const budgetReady = new Promise<BudgetService>((resolve) => {
     resolveBudget = resolve;
   });
+  let resolveReports!: (reports: CostReportService) => void;
+  const reportsReady = new Promise<CostReportService>((resolve) => {
+    resolveReports = resolve;
+  });
   const budgetTasks = Service.get<TaskService>("harness-tasks");
   const budgetProjects = Service.get<ProjectService>("harness-projects");
   const budgetFlow = Service.get<TaskFlowService>("harness-task-flow");
@@ -2284,6 +2289,7 @@ export async function bootstrapHarnessServer(
       sessions,
       tasks: budgetTasks,
       projects: budgetProjects,
+      reports: reportsReady,
       flow: budgetFlow,
     })
   );
@@ -2865,6 +2871,7 @@ export async function bootstrapHarnessServer(
     bodyParser: false,
   });
   resolveBudget(app.get(BudgetService, { strict: false }));
+  resolveReports(app.get(CostReportService, { strict: false }));
   const budgetWatch = app.get(BudgetWatch, { strict: false });
   budgetWatch.start();
   unwinders.push(() => budgetWatch.stop());

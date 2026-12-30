@@ -918,6 +918,62 @@ describe('HarnessBoardPage', () => {
     expect(costParts.indexOf('board-drawer-rounds')).toBeLessThan(costParts.indexOf('board-budget-usd'));
   });
 
+  it('says what is left, or that it is not known', async () => {
+    const open = taskView({ id: 'task-left', title: 'Left to spend', status: 'in_progress' });
+    api.board.mockReturnValue(of(boardView([boardColumn('in_progress', ['in_progress'], [open])])));
+    api.taskCostLeft.mockReturnValueOnce(throwError(() => new Error('estimate unavailable')));
+    const failed = mount();
+    failed.componentInstance.selectedId.set('task-left');
+    failed.detectChanges();
+    await vi.waitFor(() => {
+      failed.detectChanges();
+      expect(failed.componentInstance.selectedTask()?.id).toBe('task-left');
+    });
+    expect(harnessRoot(failed).querySelector('[data-testid="board-cost-left"]')).toBeNull();
+    failed.destroy();
+
+    api.taskCostLeft.mockReturnValue(of({ known: false, spent: 0, counted: 0, uncounted: 1 }));
+    const unknown = mount();
+    unknown.componentInstance.selectedId.set('task-left');
+    unknown.detectChanges();
+    await vi.waitFor(() => {
+      unknown.detectChanges();
+      expect(
+        normalizeText(harnessRoot(unknown).querySelector('[data-testid="board-cost-left"]')?.textContent)
+      ).toContain('harness.board.budget.leftUnknown');
+    });
+    unknown.destroy();
+
+    api.taskCostLeft.mockReturnValue(
+      of({ known: true, spent: 0, left: 4, currency: 'USD', counted: 2, uncounted: 0 })
+    );
+    const known = mount();
+    known.componentInstance.selectedId.set('task-left');
+    known.detectChanges();
+    await vi.waitFor(() => {
+      known.detectChanges();
+      expect(
+        normalizeText(harnessRoot(known).querySelector('[data-testid="board-cost-left"]')?.textContent)
+      ).toContain('harness.board.budget.left');
+      expect(
+        normalizeText(harnessRoot(known).querySelector('[data-testid="board-cost-left"]')?.textContent)
+      ).toContain('4.00');
+    });
+    expect(api.taskCostLeft).toHaveBeenCalledWith('task-left');
+    known.destroy();
+
+    const done = taskView({ id: 'task-left-done', title: 'Finished', status: 'done' });
+    api.board.mockReturnValue(of(boardView([boardColumn('done', ['done'], [done])])));
+    const ended = mount();
+    ended.componentInstance.selectedId.set('task-left-done');
+    ended.detectChanges();
+    await vi.waitFor(() => {
+      ended.detectChanges();
+      expect(ended.componentInstance.selectedTask()?.id).toBe('task-left-done');
+    });
+    expect(harnessRoot(ended).querySelector('[data-testid="board-cost-left"]')).toBeNull();
+  });
+
   it('saves the limits, and an empty one removes it', async () => {
     const capped = taskView({
       id: 'task-caps',
@@ -1206,6 +1262,7 @@ describe('HarnessBoardPage', () => {
       'board-cost-spent',
       'board-cost-cap',
       'board-cost-bar',
+      'board-cost-left',
       'board-drawer-rounds',
       'board-budget-usd',
       'board-budget-tokens',

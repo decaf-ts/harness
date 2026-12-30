@@ -194,7 +194,8 @@ export class BoardController {
   /**
    * @description Project the task DAG for the optional project, workspace, conversation or subtree
    * @summary Fills each node with the cost of its own calls and the cost of its branch, from the
-   * cost rows (a task that made no call has neither); with the projection of its branch, its
+   * cost rows (a task that made no call has neither); with the projection of its branch (over every
+   * task and every stored call, whatever the scope on screen, as the card estimates it), its
    * revision and whether it may be moved (`movable` is false for a limited device); with the sum
    * of the projections of the nodes with no parent as the projection of the whole graph.
    */
@@ -213,7 +214,7 @@ export class BoardController {
     const rows = await Service.get<CostService>("harness-cost").all(
       this.context
     );
-    const all = await tasks().list({ kinds: TASK_KINDS }, this.context);
+    const all = await tasks().list({}, this.context);
     const now = Date.now();
     const byId = new Map(all.map((task) => [task.id, task]));
     const limited = requestIsLimitedDevice(headers);

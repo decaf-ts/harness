@@ -355,6 +355,7 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
     filesSearch: vi.fn(),
     costTotals: vi.fn(),
     aiBudget: vi.fn(),
+    nextCallCost: vi.fn(),
     rewindSession: vi.fn(),
     forkSession: vi.fn(),
     terminalInteractions: vi.fn(),
@@ -432,6 +433,7 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
       },
     ]);
     api.history.mockResolvedValue([]);
+    api.nextCallCost.mockResolvedValue({ known: false });
     api.isPluginEnabled.mockResolvedValue(false);
     api.filesSettings.mockResolvedValue({ enabled: false });
     api.terminalInteractions.mockResolvedValue([]);
@@ -1911,6 +1913,48 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
     page.workspaces.set([]);
     conversation.branch.set(null);
     page.noProvider.set(false);
+  });
+
+  it('says about how much the next message costs, reads again when a turn ends or the model changes, and says nothing when it is not known', async () => {
+    page.workspaces.set([{ workspaceId: 'ws-1', title: 'one', path: '/w' }]);
+    sdkMessages.set([{ id: 'user-1', role: 'user', parts: [{ type: 'text', text: 'Started' }] }]);
+    conversation.activeSessionId.set('session-1');
+    conversation.selectedModel.set({ id: 'mock-model', name: 'Mock', providerId: 'mock' });
+    api.nextCallCost.mockResolvedValue({ known: false });
+    await flushAll();
+    expect(api.nextCallCost).toHaveBeenCalledWith('session-1', 'mock', 'mock-model');
+    expect(root().querySelector('[data-testid="workspace-footer-estimate"]')).toBeNull();
+
+    api.nextCallCost.mockClear().mockResolvedValue({ known: true, amount: 0.5, currency: 'USD' });
+    chat.running.set(true);
+    await flushAll();
+    chat.running.set(false);
+    await flushAll();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(root().querySelector('[data-testid="workspace-footer-estimate"]')).not.toBeNull();
+    });
+    const estimate = root().querySelector('[data-testid="workspace-footer-estimate"]');
+    expect(estimate?.textContent).toContain('Next message: about');
+    expect(estimate?.textContent).toContain('0.50');
+    expect(api.nextCallCost).toHaveBeenCalledTimes(1);
+
+    api.nextCallCost.mockClear().mockResolvedValue({ known: true, amount: 1.25, currency: 'USD' });
+    conversation.selectedModel.set({ id: 'other-model', name: 'Other', providerId: 'mock' });
+    await flushAll();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(root().querySelector('[data-testid="workspace-footer-estimate"]')?.textContent).toContain('1.25');
+    });
+    expect(api.nextCallCost).toHaveBeenCalledWith('session-1', 'mock', 'other-model');
+
+    api.nextCallCost.mockClear().mockResolvedValue({ known: false });
+    conversation.selectedModel.set({ id: 'third-model', name: 'Third', providerId: 'mock' });
+    await flushAll();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(root().querySelector('[data-testid="workspace-footer-estimate"]')).toBeNull();
+    });
   });
 
   it('C33 the footer shows the branch seat with git on, the label with git off and nothing without a repository', async () => {

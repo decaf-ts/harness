@@ -97,6 +97,18 @@ export interface CostTotals {
   calls: number;
 }
 
+/**
+ * @description About what the next message of a conversation may cost
+ * @summary `known` is false when the model has no price or the conversation has no
+ * stored call; else `amount` and `currency` are the estimate from the server.
+ * @interface WorkspaceNextCallCost
+ */
+export interface WorkspaceNextCallCost {
+  known: boolean;
+  amount?: number;
+  currency?: string;
+}
+
 /** Scope of the effective budget view. */
 export type HarnessBudgetScope = 'company' | 'project';
 /** Budget state reported by `GET /ai/budget`. */
@@ -226,6 +238,8 @@ export interface HarnessWorkspaceApi {
   costTotals(sessionId?: string): Promise<CostTotals>;
   /** Read the effective budget/cap view. */
   aiBudget(options?: { scope?: HarnessBudgetScope; projectId?: string }): Promise<HarnessBudgetView>;
+  /** Read about what the next message of a conversation may cost, for a provider and model. */
+  nextCallCost(sessionId: string, provider: string, model: string): Promise<WorkspaceNextCallCost>;
   /** Rewind a session before one of its user messages through the rewind plugin. */
   rewindSession(
     sessionId: string,

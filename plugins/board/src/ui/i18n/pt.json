@@ -36,7 +36,9 @@
         "usd": "Limite em dólares",
         "tokens": "Limite em tokens",
         "save": "Salvar limites",
-        "help": "Conta esta tarefa e as que estão abaixo dela."
+        "help": "Conta esta tarefa e as que estão abaixo dela.",
+        "left": "Falta gastar, cerca de",
+        "leftUnknown": "Nenhuma tarefa concluída para comparar"
       },
       "card": {
         "needs": "espera por {n}",

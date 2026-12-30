@@ -81,6 +81,7 @@ import {
   summarizeCostRows,
 } from "@decaf-ts/harness-core/ui/common";
 import type {
+  CostProjection,
   HarnessCostRow,
   HarnessCostTotals,
   TaskFinished,
@@ -1327,6 +1328,11 @@ export class HarnessBoardPage implements IDecafComponent {
   taskPriceUnknown(task: TaskView): boolean {
     const cost = this.taskCost(task);
     return Boolean(cost) && !cost!.priceKnown;
+  }
+
+  /** About how much is left to spend in the branch of a task, as money in the currency of the projection. */
+  leftCostText(left: CostProjection): string {
+    return this.formatMoney(left.left ?? 0, left.currency ?? "USD");
   }
 
   /** Text of the limits of a task: dollars as money, then tokens; empty when none. */

@@ -59,7 +59,11 @@ so far (`board-cost-spent`) with the `ngx-decaf-badge` `board-price-unknown`
 when a row of the card has `priceKnown === false`, the cap (`board-cost-cap`,
 `budgetUsd` as money then `budgetTokens`, else `harness.board.drawer.noBudget`),
 the bar (`ngx-decaf-progress`, `board-cost-bar`, only with a cap: the larger
-share of money and tokens, 0 to 100), the review rounds
+share of money and tokens, 0 to 100), for a task not ended the left-to-spend row
+(`board-cost-left`, `theme.costRow`: `harness.board.budget.left` with
+`leftCostText(left)` when the `taskCostLeft` projection is known, else
+`harness.board.budget.leftUnknown`; absent while the read is null, failed or the
+task ended), the review rounds
 (`board-drawer-rounds`, text `harness.board.drawer.rounds`, only when
 `task.rounds` is above 0), then for a task not ended two `ngx-decaf-label` +
 `ngx-decaf-input` fields (`board-budget-usd`, `board-budget-tokens`,
@@ -180,7 +184,7 @@ Public methods: `columnTitle`, `columnTitleFor`, `shortId`, `initials`, `priorit
 `failedCheck`, `verdictLabel`, `summaryText`, `summaryFiles`, `summaryMore`, `changeTooLarge`,
 `costForTask`, `tokenSummary`, `needsText`, `waitingKey`, `waitingText`, `onScopePick`,
 `onAgentFilterPick`, `onSourceFilterPick`, `clearFilters`, `onCreated`, `reload`, `load`,
-`taskPriceUnknown`, `budgetCapText`, `budgetBarValue`, `taskEnded`, `saveBudget`,
+`taskPriceUnknown`, `budgetCapText`, `budgetBarValue`, `leftCostText`, `taskEnded`, `saveBudget`,
 `answerQuestion`, `sendQuestionText`, `discussQuestion`, `routeLabel`, `routeKind`, `fieldId`, `valueOf`, `onAgentPick`, `onWorkflowPick`,
 `routeWithAgent`, `routeWithWorkflow`, `chatAboutTask`, `openConversation`, `openSession`,
 `openReview`, `closeConversation`, `clearRoute`, `newTask`, `intake`, `transition`, `runAction`,
@@ -193,7 +197,7 @@ The helpers `shortId` and `relativeTime` live in `helpers/format.ts`; `taskReaso
 ## Data flow
 
 All reads and writes go through `HarnessUiApi`: `board(projectId, workspaceId, sessionId)` (the scope picks
-which one is sent), `aiCostRows()`, `agents()`, `workflows(projectId)` for the reads, and
+which one is sent), `aiCostRows()`, `agents()`, `workflows(projectId)`, `taskCostLeft(id)` for the reads, and
 `createTask`, `transitionTask`, `startTask`, `approveTask`, `retryTask`, `cancelTask`, `routeTask`, `unrouteTask`, `updateTask`, `boardIntake` for the writes, and `taskChecks(id)` / `approveTaskChecks(id, hash)` for the checks window. The checks window opens from the drawer button when a task waits on its checks file for the person; it shows the setup and each check from the file before approving (a wrong file shows `file.error` and only Cancel), reads the file once at opening, asks the shared approval question on `401`, and on `409` reads the file again keeping the reason in the alert. Moving a task to `in_progress` (by drag or
 button) asks `startTask` with the same approval question as `submitRoute`; `in_review` asks
 `approveTask`, `blocked` asks `retryTask` with the same approval question as a start, and Cancel asks `confirmBoardCancel`
@@ -207,7 +211,9 @@ drawer pickers through an effect guarded by `lastRoutedSelectionId`. The drawer 
 50 rows of the thread (`taskThread(id, { limit: 50 })`) and the evidence (`taskEvidence(id)`) when a
 task opens and again when its `revision` or `noteAt` changes, keeping the older pages already read;
 `earlier()` reads the page before (`before` = first loaded row id) and prepends it; `retry()` reads
-again; an answer for a task that is no longer open is thrown away. The actions are `stopTask`,
+again; an answer for a task that is no longer open is thrown away. Each open reads `taskCostLeft(id)`
+into the `left` signal (the same `projectCost` projection the graph shows; a failed read sets `null`
+and draws no line). The actions are `stopTask`,
 `reviewTask` and `requestTaskChanges` (both asking the shared approval question on `401`),
 `messageTask` for the message to the agent, `answerTaskQuestion(taskId, rowId, { option } | { text })`
 for the question card and the free answer (a failure sets `actionError` and reads the thread

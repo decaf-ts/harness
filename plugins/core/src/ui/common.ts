@@ -308,6 +308,7 @@ export type {
   WorkspaceApprovalAccess,
   WorkspaceApprovalRequest,
   WorkspaceApprovalSecret,
+  WorkspaceNextCallCost,
   WorkspaceSessionPermission,
   WorkspaceSummary,
 } from "./workspace/workspace-api";

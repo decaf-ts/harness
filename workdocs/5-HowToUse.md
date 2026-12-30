@@ -484,7 +484,7 @@ The `jira` and `github` sources exist only while
 - A team with `leadCheckMinutes` (5 to 240, off by default) wakes its lead with a `task-check-<taskId>-<newestNoteAt>` message listing the new notes since `Task.notesToldAt` when it has open tasks, is idle and has no due notice.
 - `GET /tasks/:id`, the board and the orchestration bar show the model in use (last `request/header` of the conversation) and the model of the agent when it differs.
 - The Graph view of an orchestration orders the nodes inside each layer by priority (`Order`: as they are done, or the most urgent first), never moving a task to another layer.
-- The Graph view shows about what the whole graph and each branch cost in the end (estimate from the mean of finished tasks of the same agent in the last 30 days, plus `partial` when some task has nothing to compare with, or that it is not known); the server computes it in `projectCost`, the canvas only formats it.
+- The Graph view shows about what the whole graph and each branch cost in the end (estimate from the mean of finished tasks of the same agent in the last 30 days, plus `partial` when some task has nothing to compare with, or that it is not known); the server computes it in `projectCost`, the canvas only formats it. The card drawer shows the same projection of a task as "Left to spend, about $…" (`board-cost-left`, or that there is no finished task to compare with) while the task is not ended.
 - A task that did not begin and has no begun task below it may be moved under another one by dragging its node (allowed targets take `data-drop`) or by "Move under..." in its panel, also by keyboard; a refused move shows the reason and the graph is read again.
 - Routes: `GET /tasks/:id/parents` (allowed parents, `{"id":"","title":""}` first for the top) and `POST /tasks/:id/parent` `{ parentId, revision }` (computer only; `409` on an old revision or a refused move with its reason).
 - A team is copied from the Copy item of its menu (`POST /hierarchies/:id/copy`): same agents, rules, criteria, phases, times, limits and places; the name is `<name> (copy)`, then `(copy 2)`, `(copy 3)`, cut to 160 characters; the original does not change and a team at work may be copied.
@@ -2052,7 +2052,21 @@ curl 'http://127.0.0.1:PORT/ai/cost?sessionId=S'                         # one s
 curl 'http://127.0.0.1:PORT/ai/cost/totals'                              # aggregate totals
 curl 'http://127.0.0.1:PORT/ai/cost?from=2026-12-01&to=2026-12-31'       # saved calls of those days
 curl 'http://127.0.0.1:PORT/ai/cost/days?from=2026-12-01&to=2026-12-31'  # tokens and cost of each day
+curl 'http://127.0.0.1:PORT/ai/cost/estimate?sessionId=S&provider=P&model=M'  # about what the next call costs
+curl 'http://127.0.0.1:PORT/ai/cost/estimate?taskId=T'                   # about what is left of the task graph
 ```
+
+`GET /ai/cost/estimate` answers one of two things and refuses `400` when neither scope is complete
+or both are sent. With `sessionId`, `provider` and `model` it answers `{ known, amount?, currency? }`
+(`CostReportService.nextCall`): the last call of the session (input, output, cache read, cache
+write) at the price registered for the chosen provider and model, output taken as the mean of the
+last ten calls of the session; cache tokens use their own rate only when the last call was the same
+provider and model and the rate is set, else they count as input. With `taskId` it answers the
+`CostProjection` of `projectCost` (`{ known, spent, left?, currency?, counted, uncounted }`), the
+same number the Graph view shows; an unknown task is `404`. The Workspace composer footer reads the
+first once a session opens, when the model changes and when a turn ends (`Next message: about
+$…`, hidden while unknown), and the board drawer reads the second when a task opens (`Left to
+spend, about $…`, hidden when the task ended).
 
 Every call is saved in `harness_cost_rows` and survives a restart. Without
 `from` and `to`, `/ai/cost`, `/ai/cost/totals` and the budget answer only what
@@ -2098,9 +2112,9 @@ limit; `daily` and provider caps use `hardStopThreshold`. `warningAt` and
 project layer; the default is the company layer. `agentCaps` maps an agent
 profile id to a monthly amount; `perRun` caps one run, `perTask` caps each
 task that carries no `budgetUsd`/`budgetTokens` (it and every task below it,
-by USD spent); `onCap` is `stop` (default) or `ask`; `askAbove` (stored,
-unused until the budget asks slice) and `cheaperAtAlert` (a boolean, default
-false) belong to the effective layer. `perRun`, `perTask`, `onCap`, `askAbove`
+by USD spent); `onCap` is `stop` (default) or `ask`; `askAbove` (a money amount
+of the layer's currency) and `cheaperAtAlert` (a boolean, default false) belong
+to the effective layer. `perRun`, `perTask`, `onCap`, `askAbove`
 and `cheaperAtAlert` come from the project layer when it sets them, else from
 the installation; `agentCaps` adds both: the project one counts the project's
 calls, the installation one counts all.
@@ -2139,7 +2153,13 @@ the conversation (`budget_continue`, "Go on over the limit until the end of
 this turn"); allowed, the turn goes on without another check; denied,
 unavailable or a limited device, it stops as above; a stop of the person ends
 the question and the turn and does not block the task. A limit that asks lets
-the task start, and its first call asks. With `cheaperAtAlert` on and the
+the task start, and its first call asks. Independently of a reached limit, with
+`askAbove` in the effective layer (the project one when it sets it, else the
+installation) and an estimate of the next call above it in the same currency,
+`BudgetGate` asks the person before the call ("This request may cost about
+$…"); allowed, the turn goes on until it ends, denied stops the task as a cap
+with that reason, and aborting the turn sends no call. `GET /ai/cost/estimate?sessionId=…` is
+what it reads. With `cheaperAtAlert` on and the
 installation, project, provider or agent limit in `warning`, the agent loop
 dispatches `agent/provider-route` and `BudgetGate` names the first reserve of
 the turn that costs no more in the same currency and whose provider gives no

@@ -86,6 +86,19 @@ export interface BudgetCheckScope {
   tasks?: readonly TaskView[];
 }
 
+/**
+ * @description The amount above which the next call asks, when a layer sets one
+ * @summary `scope` is the layer that holds it: the project layer when it sets
+ * `askAbove`, else the installation layer; `currency` is that layer's currency.
+ * @interface BudgetAskAbove
+ * @category Budget
+ */
+export interface BudgetAskAbove {
+  amount: number;
+  currency: string;
+  scope: BudgetScope;
+}
+
 export interface BudgetServiceDeps {
   settings: Pick<SettingsService, "get" | "update">;
   cost?: () => BudgetCostSource | undefined;
@@ -937,6 +950,42 @@ export class BudgetService {
       company
     );
     if (companyStop) return companyStop;
+    return undefined;
+  }
+
+  /**
+   * @description The amount above which the next call asks in a scope
+   * @summary The project layer when it sets `askAbove`, else the installation
+   * layer (as `onCap` and `perTask` do); `undefined` when neither sets one. The
+   * currency is that of the layer that holds it.
+   * @param {BudgetCheckScope} scope - the project and task of the call.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<BudgetAskAbove | undefined>} the amount and currency, or `undefined`.
+   * @category Budget
+   */
+  async askAbove(
+    scope: BudgetCheckScope,
+    ...args: MaybeContextualArg<any>
+  ): Promise<BudgetAskAbove | undefined> {
+    const projectId = scope.projectId ?? scope.task?.projectId;
+    const document = await this.deps.settings.get(...args);
+    const state = parseBudgetState(document?.values?.budget);
+    const company = state.company ?? defaultBudgetLayer();
+    const project = projectId ? state.projects[projectId] : undefined;
+    if (project?.askAbove !== undefined) {
+      return {
+        amount: project.askAbove,
+        currency: project.currency,
+        scope: "project",
+      };
+    }
+    if (company.askAbove !== undefined) {
+      return {
+        amount: company.askAbove,
+        currency: company.currency,
+        scope: "company",
+      };
+    }
     return undefined;
   }
 

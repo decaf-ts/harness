@@ -154,6 +154,12 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
   private readonly injector = inject(Injector);
   private focusAfterIsolation = false;
   private focusTimer?: ReturnType<typeof setTimeout>;
+  /** Estimate of the next message of the open conversation, or `null` when it is not known. */
+  private readonly nextCallEstimate = signal<{ amount: number; currency: string } | null>(null);
+  private estimateKey = "";
+  private estimateRunning = false;
+  private estimateFinished = 0;
+  private estimateSeq = 0;
   private readonly apiBaseUrl = inject(HARNESS_UI_API_BASE);
   private readonly apiToken = inject(HARNESS_UI_API_TOKEN, { optional: true });
   /** Whether a response is running; the approval selector waits for it. */
@@ -244,6 +250,7 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
   /**
    * Footer counters of the open session. Tokens sum the provider-reported `usage` of its
    * `assistant/message` events; a zero total means nothing was reported and is hidden.
+   * The estimate of the next message is added by {@link nextCallEstimate} when known.
    */
   protected readonly footerCounters = computed(() => {
     const turns = this.conversation.turns();
@@ -251,10 +258,19 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
       { id: "turns", icon: "brand-speedtest", value: turns.length },
       { id: "input", icon: "arrow-up", value: turns.reduce((sum, turn) => sum + turn.usage.inputTokens, 0) },
       { id: "output", icon: "arrow-down", value: turns.reduce((sum, turn) => sum + turn.usage.outputTokens, 0) },
-    ];
-    return counters
+    ]
       .filter((counter) => counter.value > 0)
       .map((counter) => ({ ...counter, label: formatTokenCount(counter.value) }));
+    const estimate = this.nextCallEstimate();
+    if (estimate) {
+      counters.push({
+        id: "estimate",
+        icon: "coin",
+        value: estimate.amount,
+        label: this.formatMoney(estimate.amount, estimate.currency),
+      });
+    }
+    return counters;
   });
 
   /** Branch-seat entry drawn in place of the footer label while its plugin is active. */
@@ -328,6 +344,40 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
         this.page.projectDefaults()?.approvalMode ?? this.preferences.general().sessionPermission;
       untracked(() => this.conversation.setNewSessionMode(mode || null));
     });
+    // The estimate of the next message is read when the model or the conversation changes and
+    // when a turn ends, never on a timer.
+    effect(() => {
+      const sessionId = this.conversation.activeSessionId();
+      const model = this.conversation.selectedModel();
+      const running = this.chat.running();
+      const finished = this.conversation
+        .turns()
+        .filter((turn) => turn.status !== "live").length;
+      const provider = model?.providerId ?? "";
+      const modelId = model?.id ?? "";
+      let ended = false;
+      if (running) {
+        this.estimateRunning = true;
+      } else {
+        if (this.estimateRunning) ended = true;
+        this.estimateRunning = false;
+        if (finished !== this.estimateFinished) ended = true;
+      }
+      this.estimateFinished = finished;
+      if (running) {
+        this.estimateSeq += 1;
+        return;
+      }
+      if (!sessionId || !provider || !modelId) {
+        this.estimateKey = "";
+        untracked(() => this.nextCallEstimate.set(null));
+        return;
+      }
+      const key = `${sessionId}|${provider}|${modelId}`;
+      if (key === this.estimateKey && !ended) return;
+      this.estimateKey = key;
+      void this.readNextCallEstimate(sessionId, provider, modelId);
+    });
     // The composer disables while the worktree is created; its text area loses focus and gets it back.
     // A page built in the meantime took nothing from the user: only a move asks it for focus, below.
     let built = false;
@@ -353,7 +403,33 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
     this.followConversation();
     this.destroyRef.onDestroy(() => {
       if (this.focusTimer) clearTimeout(this.focusTimer);
+      this.estimateSeq += 1;
     });
+  }
+
+  /** Reads the estimate of the next message of a conversation and drops an answer that is stale or for a gone page. */
+  private async readNextCallEstimate(sessionId: string, provider: string, model: string): Promise<void> {
+    const ticket = ++this.estimateSeq;
+    try {
+      const answer = await this.api.nextCallCost(sessionId, provider, model);
+      if (ticket !== this.estimateSeq) return;
+      this.nextCallEstimate.set(
+        answer?.known && typeof answer.amount === "number"
+          ? { amount: answer.amount, currency: answer.currency || "USD" }
+          : null
+      );
+    } catch {
+      if (ticket === this.estimateSeq) this.nextCallEstimate.set(null);
+    }
+  }
+
+  /** Formats an amount as money in its currency. */
+  private formatMoney(amount: number, currency: string): string {
+    try {
+      return new Intl.NumberFormat([], { style: "currency", currency: currency || "USD" }).format(amount);
+    } catch {
+      return `${amount.toFixed(2)} ${currency || "USD"}`;
+    }
   }
 
   /** Whether the focus is in a composer, this one or the one of the other pane, or nowhere: a user who works elsewhere keeps it. */
