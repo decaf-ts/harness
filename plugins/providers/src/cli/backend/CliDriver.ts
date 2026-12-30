@@ -87,10 +87,16 @@ export interface CliToolCall {
   /**
    * Set when the program did not apply the mode of the conversation itself, so the gate decides the
    * call under the mode: a write inside the workspace passes in `edits` and `auto` (the git folder
-   * asks in `edits`; in `auto` its hooks stay read only and ask, and a worktree git folder asks),
-   * and every other write goes to the person; a command is still asked about.
+   * asks in `edits`; in `auto` its hooks, `config` and `config.worktree` stay read only and ask,
+   * and a worktree git folder asks), and every other write goes to the person; a command is still
+   * asked about.
    */
   byMode?: true;
+  /**
+   * Whether approving a command runs it without isolation. Absent keeps the command question as
+   * before; `false` asks for a command without claiming isolation is removed.
+   */
+  withoutIsolation?: boolean;
   /** Aborts when the CLI no longer waits for the answer. */
   signal?: AbortSignal;
 }

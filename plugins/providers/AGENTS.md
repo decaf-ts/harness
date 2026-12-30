@@ -81,9 +81,9 @@
   thread with the history in the message. A stop sends `turn/interrupt` once and ends the process group after 5 seconds;
   the time limit pauses while a question waits. `permission.ts` maps each mode to the thread and turn settings: `ask`
   and `read-only` run `sandbox: "read-only"` with `untrusted`; `edits` uses the permission profile `harness` (extends
-  `:workspace`, protected folders read only) with `on-request`; `auto` uses the profile `harness-auto` (extends
-  `:workspace`, protected folders read only, network enabled, the workspace git folder writable and its hooks read
-  only from `git rev-parse`) with `on-request`; `full` runs `danger-full-access` with `untrusted`; every thread
+  `:workspace`, protected folders read only, hooks folder read only) with `on-request`; `auto` uses the profile
+  `harness-auto` (extends `:workspace`, protected folders read only, network enabled, the workspace git folder
+  writable and its hooks, `config` and `config.worktree` read only from `git rev-parse`) with `on-request`; `full` runs `danger-full-access` with `untrusted`; every thread
   carries `approvalsReviewer: "user"`, and a message with no permission or no gate runs `read-only` with `never`. A
   thread of `edits` or `auto` carries both profiles, and a narrower mode picks its own through the turn override. A narrower mode is read at the next approval, and at the next
   action the turn is interrupted once and continued in the same thread with the new mode. A home with `rules/*.rules`

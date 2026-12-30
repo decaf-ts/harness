@@ -250,8 +250,8 @@ The four modes of the chat hold, and `codex-cli` is offered.
     | Mode | Sandbox | `approvalPolicy` | Who decides |
     | --- | --- | --- | --- |
     | `read-only`, `ask` | `read-only` | `untrusted` | the person, each write, command and tool that is not a read |
-    | `edits` | permission profile `harness` | `on-request` | edits and commands inside the workspace pass in the sandbox; leaving the workspace, the network and `.git` reach the person |
-    | `auto` | permission profile `harness-auto` | `on-request` | the same, and the network and `.git` pass without a question; `.git/hooks` stays read only and leaving the workspace reaches the person |
+    | `edits` | permission profile `harness` | `on-request` | edits and commands inside the workspace pass in the sandbox; leaving the workspace, the network and `.git` reach the person; hooks stay read only |
+    | `auto` | permission profile `harness-auto` | `on-request` | the same, and the network and `.git` pass without a question; hooks, `.git/config` and `.git/config.worktree` stay read only and leaving the workspace reaches the person |
     | `full` | `danger-full-access` | `untrusted` | the gate, with no question |
 
 34. The profile `harness` SHALL extend `:workspace` and give each of the `protectedFolders` only `read`
@@ -322,7 +322,7 @@ Each has a default that is built.
 - **open** - Command rules of the computer (`rules/*.rules`, written by Codex when someone answers "always allow") run without asking, and the interface has no switch for them. Default: in `read-only` and "Use agent permissions" the message is refused with the way out (AC 40); in "Accept edits" and "Auto-approve" they hold, as the rules of Claude Code do today only when **not** isolated. Built this way, "Isolated" is weaker for Codex with the login of the computer, and the help text says so.
 - **open** - The global `AGENTS.md` of the computer is read also when isolated or with the project instructions off, with the login of the computer. Default: accept and say it in the help; a profile of the harness is clean.
 - **open** - In "Auto-approve", when the mode gets narrower, an action already running inside the sandbox may finish. Default: accept; it can write only in the workspace and the temporary folder.
-- **decided** (2026-12-29, owner) - In "Auto-approve" the network and `.git` run without asking, as Claude Code does; `.git/hooks` stays read only (a hook written there runs later outside the sandbox), and a commit in a worktree keeps asking because the worktree git folder is outside the workspace. "Accept edits" keeps the sandbox and asks to leave the workspace, for the network and to write in `.git`; both modes stay in the sandbox and a command that must leave it always asks.
+- **decided** (2026-12-29, owner) - In "Auto-approve" the network and `.git` run without asking, as Claude Code does; `.git/hooks` (and the hooks folder `core.hooksPath` names) stays read only in both modes and `.git/config` and `.git/config.worktree` stay read only in "Auto-approve" (a hook written there runs later outside the sandbox), and a commit in a worktree keeps asking because the worktree git folder is outside the workspace. "Accept edits" keeps the sandbox and asks to leave the workspace, for the network and to write in `.git`; both modes stay in the sandbox and a command that must leave it always asks.
 - **open** - An expired login is not told apart from a good one. Default: signed in, until Codex refuses it.
 
 ## For the owner to try

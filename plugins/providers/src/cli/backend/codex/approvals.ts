@@ -22,13 +22,16 @@ function text(value: unknown): string | undefined {
  * the input of the call, never part of its name.
  * @param {Record<string, unknown>} params - the params of `item/commandExecution/requestApproval`.
  * @param {AbortSignal} [signal] - aborts when the turn stops waiting.
+ * @param {boolean} [withoutIsolation] - whether approving runs the command without isolation;
+ * `false` keeps that claim out of the question.
  * @return {CliToolCall} the call.
  * @function commandApprovalCall
  * @category Providers
  */
 export function commandApprovalCall(
   params: Record<string, unknown>,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  withoutIsolation?: boolean
 ): CliToolCall {
   const itemId = text(params["itemId"]) ?? text(params["approvalId"]) ?? "approval";
   const command = typeof params["command"] === "string" ? params["command"] : "";
@@ -59,6 +62,7 @@ export function commandApprovalCall(
       ...(typeof params["cwd"] === "string" ? { cwd: params["cwd"] } : {}),
     },
     access: "command",
+    ...(withoutIsolation === undefined ? {} : { withoutIsolation }),
     ...(signal ? { signal } : {}),
   };
 }

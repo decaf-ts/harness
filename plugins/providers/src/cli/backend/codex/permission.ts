@@ -83,11 +83,13 @@ export function codexThreadAccess(request: CliRequest): CodexThreadAccess {
 /**
  * @description The configuration overrides that define the `harness` and `harness-auto` profiles
  * @summary Both extend `:workspace` and give each folder of `protectedFolders` only `read`; they
- * stay in the sandbox. `harness-auto` also enables the network, opens the git folder of the
- * workspace for writing when `git` says it is a plain checkout inside the workspace, and keeps
- * the hooks folder read only so a hook written there cannot run later outside the sandbox. A
- * worktree keeps its git folder closed, so its commit keeps asking. The configuration is passed
- * with the thread, never written to `config.toml`.
+ * stay in the sandbox. Both keep the hooks folder of the workspace read only (`core.hooksPath`
+ * included), so a hook written there cannot run later outside the sandbox. `harness-auto` also
+ * enables the network, opens the git folder of the workspace for writing when `git` says it is a
+ * plain checkout inside the workspace, and keeps the git `config` and `config.worktree` files read
+ * only so `core.hooksPath` cannot be redirected to a writable folder. A worktree keeps its git
+ * folder closed, so its commit keeps asking. The configuration is passed with the thread, never
+ * written to `config.toml`.
  * @param {readonly string[]} [folders] - real paths no write of the program may reach.
  * @param {WorkspaceGitFolder} [git] - the git folders of the workspace, when it is a repository.
  * @return {Record<string, unknown>} the `permissions` table with both profiles.
@@ -106,20 +108,29 @@ export function codexPermissionProfile(
       protectedFolders.push(folder);
     }
   }
-  const autoFiles: Record<string, "read" | "write"> = { ...read };
+  const harnessFiles: Record<string, "read"> = { ...read };
+  // A hook written in the hooks folder runs later outside the sandbox, in either mode, also when
+  // core.hooksPath points to a folder inside the workspace.
+  if (git) harnessFiles[git.hooks] = "read";
+  const autoFiles: Record<string, "read" | "write"> = { ...harnessFiles };
   const gitInside =
     git !== undefined &&
     git.inside &&
     !protectedFolders.some(
       (folder) => isInsideFolder(folder, git.dir) || isInsideFolder(git.dir, folder)
     );
-  if (git && gitInside) autoFiles[git.dir] = "write";
-  if (git) autoFiles[git.hooks] = "read";
+  if (git && gitInside) {
+    autoFiles[git.dir] = "write";
+    // Redirection of core.hooksPath through the git configuration would bypass the read-only
+    // hooks folder: the configuration files stay read only.
+    autoFiles[git.config] = "read";
+    autoFiles[git.configWorktree] = "read";
+  }
   return {
     permissions: {
       [CODEX_HARNESS_PROFILE]: {
         extends: ":workspace",
-        filesystem: read,
+        filesystem: harnessFiles,
       },
       [CODEX_HARNESS_AUTO_PROFILE]: {
         extends: ":workspace",

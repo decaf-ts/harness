@@ -257,12 +257,14 @@ describe("Codex approvals, questions and activity", () => {
       const start = received("thread/start").at(-1)!.params;
       return { start, config: start.config?.permissions };
     };
+    const config = join(gitDir, "config");
+    const configWorktree = join(gitDir, "config.worktree");
     const edits = await profiles("edits");
     expect(edits.start.permissions).toBe("harness");
     expect(edits.start.approvalPolicy).toBe("on-request");
     expect(edits.config?.harness).toEqual({
       extends: ":workspace",
-      filesystem: { [protectedFolder]: "read" },
+      filesystem: { [protectedFolder]: "read", [hooks]: "read" },
     });
     expect(edits.config?.["harness-auto"]).toEqual({
       extends: ":workspace",
@@ -270,6 +272,8 @@ describe("Codex approvals, questions and activity", () => {
         [protectedFolder]: "read",
         [gitDir]: "write",
         [hooks]: "read",
+        [config]: "read",
+        [configWorktree]: "read",
       },
       network: { enabled: true },
     });
@@ -288,9 +292,11 @@ describe("Codex approvals, questions and activity", () => {
     cwd = wt;
     const tree = await profiles("auto");
     expect(tree.config?.["harness-auto"].network).toEqual({ enabled: true });
-    expect(tree.config?.["harness-auto"].filesystem[realpathSync(join(main, ".git"))]).toBeUndefined();
-    expect(tree.config?.["harness-auto"].filesystem[realpathSync(join(main, ".git", "worktrees", "worktree"))]).toBeUndefined();
+    expect(tree.config?.harness.filesystem[realpathSync(join(main, ".git", "hooks"))]).toBe("read");
     expect(tree.config?.["harness-auto"].filesystem[realpathSync(join(main, ".git", "hooks"))]).toBe("read");
+    expect(
+      Object.values(tree.config?.["harness-auto"].filesystem ?? {}).filter((value) => value === "write")
+    ).toEqual([]);
   });
 
   it("[C34c] decides the actions of Accept edits and Auto-approve", async () => {
@@ -347,13 +353,25 @@ describe("Codex approvals, questions and activity", () => {
       ]);
 
       // .git: asks in Accept edits, passes in Auto-approve.
-      verdict = await write({ paths: [join(gitDir, "config")] });
+      verdict = await write({ paths: [join(gitDir, "HEAD")] });
       expect([mode, ".git", verdict.allowed, asked.length]).toEqual([
         mode,
         ".git",
         true,
         mode === "edits" ? 4 : 3,
       ]);
+
+      // .git/config and .git/config.worktree ask in both modes: hooksPath cannot be redirected.
+      for (const name of ["config", "config.worktree"]) {
+        const beforeConfig = asked.length;
+        verdict = await write({ paths: [join(gitDir, name)] });
+        expect([mode, `.git/${name}`, verdict.allowed, asked.length - beforeConfig]).toEqual([
+          mode,
+          `.git/${name}`,
+          true,
+          1,
+        ]);
+      }
 
       // .git/hooks asks in both modes.
       const before = asked.length;
@@ -429,6 +447,79 @@ describe("Codex approvals, questions and activity", () => {
       expect(seen[1]!.reason).toBe(
         `Run a command without isolation while the sandbox mode is "workspace-write": ls`
       );
+    }
+  });
+
+  it("[C34e] asks when git does not answer but the workspace has a git folder", async () => {
+    await open();
+    execFileSync("git", ["init", "-q", cwd]);
+    mkdirSync(join(cwd, "data"), { recursive: true });
+    const saved = process.env.PATH;
+    const noGit = join(bench!.root, "no-git");
+    mkdirSync(noGit, { recursive: true });
+    try {
+      process.env.PATH = noGit;
+      for (const preset of ["workspace-write", "auto"]) {
+        const asked: Array<{ name: string; reason: string }> = [];
+        const gate = realGate(() => preset, asked);
+        const verdict = await gate.gate({
+          id: "t",
+          name: "Write",
+          input: {},
+          access: "write",
+          paths: [join(cwd, ".git", "config")],
+          byMode: true,
+        });
+        expect([preset, verdict.allowed, asked.length]).toEqual([preset, true, 1]);
+        const inside = await gate.gate({
+          id: "t2",
+          name: "Write",
+          input: {},
+          access: "write",
+          paths: [join(cwd, "file.txt")],
+          byMode: true,
+        });
+        expect([preset, "fail closed", inside.allowed, asked.length]).toEqual([
+          preset,
+          "fail closed",
+          true,
+          2,
+        ]);
+      }
+    } finally {
+      process.env.PATH = saved;
+    }
+  });
+
+  it("[C35a] words a command question by the approval policy", async () => {
+    await open();
+    for (const [permission, preset, sandbox] of [
+      ["ask", "ask", "workspace-write"],
+      ["read-only", "read-only", "read-only"],
+    ] as const) {
+      const asked: Array<{ name: string; reason: string }> = [];
+      const gate = realGate(() => preset, asked);
+      fake.forget();
+      fake.set({ turnScript: [commandApproval(706, { command: "ls" }), { complete: "completed" }] });
+      await answer({ permission, gate: (call) => gate.gate(call), currentPermission: gate.permission });
+      expect(asked).toHaveLength(1);
+      expect(asked[0]!.reason).toBe(
+        `Run a command while the sandbox mode is "${sandbox}": ls`
+      );
+      expect(asked[0]!.reason).not.toContain("without isolation");
+    }
+    // Accept edits and Auto-approve ask for a sandbox retry, which runs without isolation.
+    for (const [permission, preset] of [
+      ["edits", "workspace-write"],
+      ["auto", "auto"],
+    ] as const) {
+      const asked: Array<{ name: string; reason: string }> = [];
+      const gate = realGate(() => preset, asked);
+      fake.forget();
+      fake.set({ turnScript: [commandApproval(707, { command: "ls" }), { complete: "completed" }] });
+      await answer({ permission, gate: (call) => gate.gate(call), currentPermission: gate.permission });
+      expect(asked).toHaveLength(1);
+      expect(asked[0]!.reason).toContain("without isolation");
     }
   });
 
@@ -1525,6 +1616,56 @@ describe("Codex approvals, questions and activity", () => {
     });
     expect(verdict.allowed).toBe(true);
     expect(asked).toHaveLength(1);
+  });
+
+  it("[C39d] sends a subagent approval to the gate under the narrower mode", async () => {
+    await open();
+    execFileSync("git", ["init", "-q", cwd]);
+    const asked: Array<{ name: string; reason: string }> = [];
+    const gate = realGate(() => "workspace-write", asked);
+    fake.set({
+      turnScript: [
+        {
+          notify: [
+            "item/started",
+            {
+              threadId: "sub-thread",
+              turnId: "sub-turn",
+              item: {
+                type: "fileChange",
+                id: "fc-sub",
+                changes: [
+                  { path: join(cwd, ".git", "config"), kind: { type: "add" }, diff: "" },
+                ],
+                status: "inProgress",
+              },
+            },
+          ],
+        },
+        {
+          request: {
+            id: 1501,
+            method: "item/fileChange/requestApproval",
+            params: {
+              threadId: "sub-thread",
+              turnId: "sub-turn",
+              itemId: "fc-sub",
+              startedAtMs: 0,
+            },
+          },
+          wait: true,
+        },
+        { complete: "completed" },
+      ],
+    });
+    await answer({
+      permission: "auto",
+      gate: (call) => gate.gate(call),
+      currentPermission: gate.permission,
+    });
+    expect(replyTo(1501)?.result).toEqual({ decision: "accept" });
+    expect(asked).toHaveLength(1);
+    expect(asked[0]!.reason).toContain("Write while the sandbox mode is");
   });
 
   it("[C45] keeps a subagent apart", async () => {

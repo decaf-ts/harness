@@ -1,4 +1,5 @@
-import { isAbsolute } from "node:path";
+import { existsSync } from "node:fs";
+import { isAbsolute, join } from "node:path";
 import type { LlmCore } from "@decaf-ts/harness/llm";
 import type {
   CliAnswers,
@@ -124,8 +125,10 @@ function targetsOf(call: CliToolCall): string[] {
  * marked `byMode` is decided by the gate itself under the mode: a write whose real targets are all
  * inside the workspace passes in `edits` and `auto`, and any other write is asked about once, naming
  * every real place. A write to the git folder of the workspace asks in `edits`; in `auto` it passes
- * for a plain checkout that the profile opened, while the hooks folder stays read only and asks, and
- * a worktree or a git folder outside the workspace asks as well. A doubt denies or asks, never
+ * for a plain checkout that the profile opened, while the hooks folder and the git `config` and
+ * `config.worktree` files stay read only and ask, and a worktree or a git folder outside the
+ * workspace asks as well. When git does not answer and the workspace has a `.git` entry, every
+ * byMode write asks. A doubt denies or asks, never
  * allows: a service that does not answer denies. The
  * questions of the CLI are asked through `harness-interactions` here too: `askUser` encodes each
  * answer as the program reads it (labels, then custom text, joined by ", ") and answers `undefined`
@@ -213,9 +216,14 @@ export function createCliGate(options: CliGateOptions): CliGate {
   const gitAsks = async (call: CliToolCall, mode: "edits" | "auto"): Promise<boolean> => {
     if (!core) throw new Error("the sandbox rules are not available");
     const git = await resolveWorkspaceGit(cwd).catch(() => undefined);
-    if (!git) return false;
+    // Fail closed: with a `.git` entry but no answer from git, ask about every byMode write.
+    if (!git) return existsSync(join(cwd, ".git"));
     const targets = await Promise.all(targetsOf(call).map((path) => core.realTarget(path)));
     const hooks = targets.some((target) => isInsideFolder(git.hooks, target));
+    const config = targets.some(
+      (target) =>
+        isInsideFolder(git.config, target) || isInsideFolder(git.configWorktree, target)
+    );
     const inGit = targets.some(
       (target) =>
         isInsideFolder(git.dir, target) ||
@@ -223,7 +231,7 @@ export function createCliGate(options: CliGateOptions): CliGate {
         isInsideFolder(git.entry, target)
     );
     if (mode === "edits") return hooks || inGit;
-    return hooks || (inGit && !git.inside);
+    return hooks || config || (inGit && !git.inside);
   };
 
   const ask = async (call: CliToolCall, reason: string): Promise<CliVerdict> => {
@@ -327,9 +335,10 @@ export function createCliGate(options: CliGateOptions): CliGate {
           return await ask(call, `Use the tool "${call.name}" while the sandbox mode is "${mode}"`);
         }
         const command = typeof call.input["command"] === "string" ? call.input["command"] : "";
+        const isolation = call.withoutIsolation === false ? "" : " without isolation";
         return await ask(
           call,
-          `Run a command without isolation while the sandbox mode is "${mode}"` +
+          `Run a command${isolation} while the sandbox mode is "${mode}"` +
             (command ? `: ${command.slice(0, MAX_SHOWN)}` : "")
         );
       } catch {

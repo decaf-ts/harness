@@ -247,28 +247,33 @@ Codex receives the mode only through its thread settings:
 | Mode of the chat | Sandbox | `approvalPolicy` | Who decides |
 |:--|:--|:--|:--|
 | Use agent permissions, read-only | `read-only` | `untrusted` | The person, each write, command and tool that is not a read. |
-| Accept edits | permission profile `harness` | `on-request` | Edits and commands inside the workspace run in the sandbox without a question; leaving the workspace, the network and `.git` ask the person. |
-| Auto-approve | permission profile `harness-auto` | `on-request` | The same, and the network and `.git` run without a question too; `.git/hooks` stays read only, leaving the workspace asks, and a commit in a worktree asks. |
+| Accept edits | permission profile `harness` | `on-request` | Edits and commands inside the workspace run in the sandbox without a question; leaving the workspace, the network and `.git` ask the person; the hooks folder stays read only. |
+| Auto-approve | permission profile `harness-auto` | `on-request` | The same, and the network and `.git` run without a question too; the hooks folder, `.git/config` and `.git/config.worktree` stay read only, leaving the workspace asks, and a commit in a worktree asks. |
 | Bypass permissions | `danger-full-access` | `untrusted` | The gate, with no question. |
 
-Both profiles extend `:workspace`, stay in the sandbox and give each protected folder only `read`; `harness-auto`
-also enables the network, opens the git folder of a plain checkout inside the workspace for writing (found by
-`git rev-parse`, never an outside or worktree git folder), and keeps the hooks folder read only. A thread of
-`edits` or `auto` carries both profiles, so a narrower mode picks its own through the turn override (Auto-approve
-to Accept edits included). Every thread carries `approvalsReviewer: "user"`. A command approval goes to the gate
-with host-only network requests asked as a tool, and a question says "without isolation" only for a command that
-runs without it; a patch approval names every path of its item, `move_path` included, and is decided `byMode`
-(inside the workspace in `edits` and `auto`, except `.git` in `edits`, `.git/hooks` in both, and a worktree git
-folder); a request for more permissions is answered with an empty grant; an MCP tool approval is a tool, another
-form of an MCP server is cancelled; the legacy command and patch approvals are declined; an unknown request is
-`-32601`. Decisions are `accept` or `decline`, or `cancel` when stopped. In `read-only` and `ask` each MCP server
-gets `default_tools_approval_mode: "prompt"`, and the servers of the settings get it in every mode. In `read-only`
-or `ask`, a home with a command rule file (`rules/*.rules`) refuses the message before it is sent, naming the two
-ways out: a profile of the harness, or another mode. If the mode narrows while a message is answered, the next
-approval follows the new mode; at the next action the turn is interrupted once and goes on in the same thread with
-the new mode. Action lines are `[tool] shell`, `[tool] edit <path>`, `[tool] <server>.<tool>`, `[tool] web search`,
+Both profiles extend `:workspace`, stay in the sandbox and give each protected folder only `read`; both keep the
+hooks folder (`core.hooksPath` included) read only, so a hook written there cannot run later outside the sandbox.
+`harness-auto` also enables the network, opens the git folder of a plain checkout inside the workspace for writing
+(found by `git rev-parse`, never an outside or worktree git folder), and keeps `.git/config` and
+`.git/config.worktree` read only so `core.hooksPath` cannot be redirected. A thread of `edits` or `auto` carries
+both profiles, so a narrower mode picks its own through the turn override (Auto-approve to Accept edits included).
+Every thread carries `approvalsReviewer: "user"`. A command approval goes to the gate with host-only network
+requests asked as a tool; a question says "without isolation" only for a command that runs without it (a sandbox
+retry in `edits` and `auto`), while `read-only` and `ask` ask for a command without that claim; a patch approval
+names every path of its item, `move_path` included, and is decided `byMode` (inside the workspace in `edits` and
+`auto`, except `.git` in `edits`, `.git/hooks` in both, `.git/config` and `.git/config.worktree` in `auto`, and a
+worktree git folder; when git does not answer and the workspace has a `.git` entry, every `byMode` write asks); a
+request for more permissions is answered with an empty grant; an MCP tool approval is a tool, another form of an
+MCP server is cancelled; the legacy command and patch approvals are declined; an unknown request is `-32601`.
+Decisions are `accept` or `decline`, or `cancel` when stopped. In `read-only` and `ask` each MCP server gets
+`default_tools_approval_mode: "prompt"`, and the servers of the settings get it in every mode. In `read-only` or
+`ask`, a home with a command rule file (`rules/*.rules`) refuses the message before it is sent, naming the two ways
+out: a profile of the harness, or another mode. If the mode narrows while a message is answered, the next approval
+follows the new mode; at the next action the turn is interrupted once and goes on in the same thread with the new
+mode. Action lines are `[tool] shell`, `[tool] edit <path>`, `[tool] <server>.<tool>`, `[tool] web search`,
 `[task] <text>` and `[plan] <status>: <step>`, with the same limits as the tool lines of the other CLI. A subagent
-thread adds no text or tokens to the answer; its approvals go to the same gate.
+thread adds no text or tokens to the answer; its approvals go to the same gate, and a subagent already running
+inside Codex keeps its sandbox until its turn ends.
 
 A preset of a deployment is judged by its rule, not by its name, and a default that nobody chose skips no question. The
 program loads its `defaultMode` in none. A mode that gets narrower while a message is answered holds for the next tool.

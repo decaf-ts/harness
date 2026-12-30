@@ -8,7 +8,8 @@ const GIT_TIMEOUT_MS = 3_000;
 /**
  * @description The git folders of one workspace, as `git` itself reports them
  * @summary `dir` is the git folder of the workspace, `commonDir` the folder shared by its
- * worktrees, `hooks` the hooks folder (`core.hooksPath` included) and `entry` the `.git` file or
+ * worktrees, `hooks` the hooks folder (`core.hooksPath` included), `config` and `configWorktree`
+ * the files a command could use to redirect the hooks folder, and `entry` the `.git` file or
  * folder of the repository root. `inside` is true only for a plain checkout whose git folder sits
  * in the workspace; a worktree has its `dir` and `commonDir` outside the workspace.
  * @interface WorkspaceGitFolder
@@ -21,6 +22,10 @@ export interface WorkspaceGitFolder {
   commonDir: string;
   /** Real path of `git rev-parse --git-path hooks`. */
   hooks: string;
+  /** Real path of the `config` file of the git folder. */
+  config: string;
+  /** Real path of the `config.worktree` file of the git folder. */
+  configWorktree: string;
   /** Real path of the `.git` entry of the repository root (a folder, or a file in a worktree). */
   entry: string;
   /** Whether the git folder is the common folder and sits inside the workspace. */
@@ -121,6 +126,8 @@ export async function resolveWorkspaceGit(
     gitPath(cwd, rawHooks),
     gitPath(cwd, rawTop),
   ]);
+  const config = await realPath(join(dir, "config"));
+  const configWorktree = await realPath(join(dir, "config.worktree"));
   const workspace = await realPath(cwd);
   const entry = await realPath(join(top, ".git"));
   const worktree = dir !== commonDir;
@@ -128,6 +135,8 @@ export async function resolveWorkspaceGit(
     dir,
     commonDir,
     hooks,
+    config,
+    configWorktree,
     entry,
     inside: !worktree && isInsideFolder(workspace, dir),
     worktree,

@@ -555,7 +555,10 @@ export class CodexThread {
     const active = this.active;
     const gate = active?.request.conversation ? active.request.gate : undefined;
     if (!active || !gate) return { result: { decision: "decline" } };
-    const call = commandApprovalCall(params, active.signal);
+    // `read-only` and `ask` ask before each command under `untrusted`, without promising that the
+    // isolation is removed; `edits` and `auto` under `on-request` only ask for a sandbox retry.
+    const withoutIsolation = active.mode === "edits" || active.mode === "auto";
+    const call = commandApprovalCall(params, active.signal, withoutIsolation);
     active.shown = true;
     const allowed = await gate(call).then(
       (verdict) => verdict.allowed,
