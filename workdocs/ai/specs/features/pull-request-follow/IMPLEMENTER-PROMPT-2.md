@@ -2,7 +2,7 @@
 
 You run alone: nobody answers a question. Everything is decided here. If something needed is missing or two lines of this page disagree, change nothing more and end with `STATUS: BLOCKED - <the question>`.
 
-**Start condition.** Slice 1 of this spec is approved and in your base. Otherwise reply `STATUS: BLOCKED - <what is missing>`.
+**Start condition.** Slice 1 of this spec and slice 20 of the teams spec are approved and in your base. Otherwise reply `STATUS: BLOCKED - <what is missing>`.
 
 **Goal.** A main task delivered by a pull request stays in review until the pull request is merged. The program looks at it at each interval, ends the task at the merge, and an approval sends what is new to the same pull request.
 

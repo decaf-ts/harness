@@ -2,7 +2,7 @@
 
 You run alone: nobody answers a question. Everything is written here. If something this page needs is missing, or two lines of it disagree, change nothing more and end with `STATUS: BLOCKED - <the question>`.
 
-**Start condition.** Slice 2 is approved and in your base (`workdocs/ai/reports/REPORT-projects-page-2.md`). Otherwise reply `STATUS: BLOCKED - <what is missing>`.
+**Start condition.** Slice 2 of this spec and slice 1 of `workspace-checks-screen` are approved and in your base (`TaskChecksService.last` and `onChange` exist). Otherwise reply `STATUS: BLOCKED - <what is missing>`.
 
 **Goal.** One reading gives the page every number it shows, added up by the server; another gives the tasks of all projects by page; another gives one project.
 

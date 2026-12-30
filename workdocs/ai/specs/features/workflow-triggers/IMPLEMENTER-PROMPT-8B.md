@@ -2,7 +2,7 @@
 
 You run alone: nobody answers a question. Everything is decided here. If something needed is missing or two lines of this page disagree, change nothing more and end with `STATUS: BLOCKED - <the question>`.
 
-**Start condition.** Slice 8 of this spec is approved and merged in your base, and the block `agent` runs by `runAgent` with `block` in `AgenticRunRequest` (Teams 18B). Otherwise reply `STATUS: BLOCKED - <what is missing>`.
+**Start condition.** Slices 4 and 8 of this spec are approved and merged in your base (`cardEvents.ts` and the `agent` block with `runAgent` exist). Otherwise reply `STATUS: BLOCKED - <what is missing>`.
 
 **Goal.** An agent of a workflow writes cards on the board, all or none, each once, waiting there for a person; and a workflow never starts itself by the cards it made.
 

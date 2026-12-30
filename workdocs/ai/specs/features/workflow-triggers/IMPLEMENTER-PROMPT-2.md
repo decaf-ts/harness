@@ -2,7 +2,7 @@
 
 You run alone: nobody answers a question. Everything is decided here. If something needed is missing or two lines of this page disagree, change nothing more and end with `STATUS: BLOCKED - <the question>`.
 
-**Start condition.** Slice 1 of this spec is approved and merged in your base. Otherwise reply `STATUS: BLOCKED - <what is missing>`.
+**Start condition.** Slice 1 of this spec and slice 2 of `projects-page` are approved and merged in your base (`projects.stopped` and `projects.onChange` exist). Otherwise reply `STATUS: BLOCKED - <what is missing>`.
 
 **Goal.** One service turns a trigger on and off, receives events, and starts the published workflow once for each, with room, a limit and a history.
 

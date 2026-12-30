@@ -2,7 +2,7 @@
 
 You run alone: nobody answers a question. Everything is decided here. If something needed is missing or two lines of this page disagree, change nothing more and end with `STATUS: BLOCKED - <the question>`.
 
-**Start condition.** Slice 8 of this spec is approved and merged in your base. Otherwise reply `STATUS: BLOCKED - <what is missing>`.
+**Start condition.** Slices 7B and 8 of this spec are approved and merged in your base (`openTalk` and the room routes exist). Otherwise reply `STATUS: BLOCKED - <what is missing>`.
 
 **Goal.** The person makes a room in the section "Agents", names agents with `@`, and reads who answered. The menu of the room says who is there and who answers when nobody is named.
 

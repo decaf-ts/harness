@@ -2,7 +2,7 @@
 
 You run alone: nobody answers a question. Everything is decided here. If something needed is missing or two lines of this page disagree, change nothing more and end with `STATUS: BLOCKED - <the question>`.
 
-**Start condition.** Slice 7 of this spec is approved and merged in your base. Otherwise reply `STATUS: BLOCKED - <what is missing>`.
+**Start condition.** Slice 7 of this spec, slice 4 of `board-columns` (`boardColumns`) and slice 7 of `board-columns` (`boardSourceSettings`) are approved and merged in your base. Otherwise reply `STATUS: BLOCKED - <what is missing>`.
 
 **Goal.** In the first block a person chooses how the workflow starts; in the bar he turns it on, sees the next time and why it stopped, and reads what it received.
 

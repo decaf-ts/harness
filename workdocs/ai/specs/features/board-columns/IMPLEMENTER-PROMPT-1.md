@@ -2,7 +2,7 @@
 
 You run alone: nobody answers a question. Everything is decided here. If something needed is missing or two lines of this page disagree, change nothing more and end with `STATUS: BLOCKED - <the question>`.
 
-**Start condition.** The specs `teams`, `pull-request-follow`, `workspace-checks-screen`, `projects-page`, `usage-budgets` and `agents-talk` are delivered, in this order: `workdocs/ai/reports/REPORT-agents-talk-10.md` ends with `STATUS: DONE` and its commits are in your base, and `ProjectService` has `projectOf` and `stopped`. Otherwise reply `STATUS: BLOCKED - <what is missing>`.
+**Start condition.** `ProjectService.projectOf` (`projects-page` 1) and the kind `talk` (`agents-talk` 4) are in your base; `stopped` is not needed by this slice. Otherwise reply `STATUS: BLOCKED - <what is missing>`.
 
 **Goal.** The server knows which columns a board has, those of plugins included, and in which one each card is. A drop names a column. The page of today goes on working.
 

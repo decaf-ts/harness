@@ -2,7 +2,7 @@
 
 You run alone: nobody answers a question. Everything is decided here. If something needed is missing or two lines of this page disagree, change nothing more and end with `STATUS: BLOCKED - <the question>`.
 
-**Start condition.** Slice 5 of this spec is approved and merged in your base. Otherwise reply `STATUS: BLOCKED - <what is missing>`.
+**Start condition.** Slice 1 of this spec is approved and merged in your base (`BoardService.intake`, `BoardSourceRegistry` and the board routes exist). Otherwise reply `STATUS: BLOCKED - <what is missing>`.
 
 **Goal.** The server connects Jira and GitHub, for a project or for all, with the key in the vault, says whether the connection answers, and the two providers read every page and know the form of a ticket.
 

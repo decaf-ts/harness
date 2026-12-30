@@ -2,7 +2,7 @@
 
 You run alone: nobody answers a question. Everything is decided here. If something needed is missing or two lines of this page disagree, change nothing more and end with `STATUS: BLOCKED - <the question>`.
 
-**Start condition.** The last slice of the spec `usage-budgets` (8) is approved and merged in your base, and so is everything before it: slice 20 of Teams, `pull-request-follow`, `workspace-checks-screen` and `projects-page`. In the code: `Session.orchestration` and `Session.taskId` in `src/shared/session/models.ts`; `orchestrations` in `SessionListPage`, `src/shared/session/page.ts`; `TaskFlowService.consult`; `BudgetWatch` in `src/backend/server/services`. Otherwise reply `STATUS: BLOCKED - <what is missing>`.
+**Start condition.** Slice 20 of the teams spec is approved and in your base: `Session.orchestration` and `Session.taskId` (`src/shared/session/models.ts`), `orchestrations` (`src/shared/session/page.ts`) and the `kinds` filter of `TaskService.list` are there. Otherwise reply `STATUS: BLOCKED - <what is missing>`.
 
 **Goal.** A person has one conversation with each agent in each workspace. The server finds it or makes it, says what every agent does now, and tells the pages when that changes. No screen is made here.
 

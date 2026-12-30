@@ -2,7 +2,7 @@
 
 You run alone: nobody answers a question. Everything is decided here. If something needed is missing or two lines of this page disagree, change nothing more and end with `STATUS: BLOCKED - <the question>`.
 
-**Start condition.** Slice 2 of this spec is approved and merged in your base. Otherwise reply `STATUS: BLOCKED - <what is missing>`.
+**Start condition.** Slice 1 of this spec is approved and merged in your base (`BoardColumnService` and `columns.ts` exist). Otherwise reply `STATUS: BLOCKED - <what is missing>`.
 
 **Goal.** A person has columns of his own, for one project or for all, and may rename, hide, order or give a source to any column, with nothing lost.
 
@@ -60,7 +60,7 @@ remove(columnId: string, scope: { projectId?: string }, ...args): Promise<{ id: 
 - Limits: title trimmed, 1 to 60; `source` one of `local` or a registered source id; else `400`. Each change calls `changed()` after the write.
 - Two servers on one data folder: read the table again before each change (`asFsStore(adapter)?.hydrateTable(...)`, as `ScheduleService.reloadSchedules`).
 
-**Routes**, in `board.controller.ts`, by the table "Surface" of the plan: `GET /board/columns` → `{ columns }` from `all`; `POST` → `201`; `PUT /board/columns/order` is declared before `PATCH /board/columns/:columnId`; `DELETE`. All but `GET` refuse a limited device with `403`: move `isLimitedDevice` from `tasks.controller.ts` to `src/backend/server/auth/limited-device.ts`, with `assertComputerOnly(headers)`, and use it from both. `GET /board/columns` goes in `device-routes.ts` as a reading.
+**Routes**, in `board.controller.ts`, by the table "Surface" of the plan: `GET /board/columns` → `{ columns }` from `all`; `POST` → `201`; `PUT /board/columns/order` is declared before `PATCH /board/columns/:columnId`; `DELETE`. All but `GET` refuse a limited device with `403`: use `assertComputerOnly` of `src/backend/server/auth/limited-device.ts` (`workflow-triggers` 1 already moved `isLimitedDevice` and `assertTasksComputerOnly` there and uses it from `tasks.controller.ts`). `GET /board/columns` goes in `device-routes.ts` as a reading.
 
 ## Tests first
 

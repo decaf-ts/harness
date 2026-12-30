@@ -2,7 +2,7 @@
 
 You run alone: nobody answers a question. Everything is decided here. If something needed is missing or two lines of this page disagree, change nothing more and end with `STATUS: BLOCKED - <the question>`.
 
-**Start condition.** Slice 6 of this spec is approved and merged in your base. Otherwise reply `STATUS: BLOCKED - <what is missing>`.
+**Start condition.** Slices 1 and 2 of this spec are approved and merged in your base (`workflowRunsPage`, `restoreWorkflowVersion` and the trigger overview exist). Otherwise reply `STATUS: BLOCKED - <what is missing>`.
 
 **Goal.** The page of the workflows has the arrangement of the base: list and runs at the left, canvas in the middle, block at the right; a person sees what started each run and what waits for him, brings more runs, and restores a version.
 
