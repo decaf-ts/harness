@@ -116,10 +116,10 @@ describe("the calls of the built server after a restart", () => {
     expect([written.status, JSON.stringify(written.body)]).toEqual([404, expect.stringContaining("Cannot POST")]);
   });
 
-  it("C8 the budget still counts only what is in memory", async () => {
+  it("C8 the budget counts the stored calls of the month after a restart", async () => {
     expect(before.spent).toBeGreaterThan(0);
     const { status, body } = await get("/ai/budget");
-    expect([status, body.spent]).toEqual([200, 0]);
+    expect([status, body.spent]).toEqual([200, before.spent]);
   });
 
   describe("with a token and the usage plugin turned off", () => {
