@@ -79,7 +79,6 @@ export const P9V_ROWS: P9VRow[] = [
   { id: 'PLUG-office-82', plugin: '@decaf-ts/harness-office', kind: 'tool', name: 'office_recalculate', expect: [{ surface: 'tool', id: 'office_recalculate' }] },
   { id: 'PLUG-office-83', plugin: '@decaf-ts/harness-office', kind: 'service', name: 'harness-office-kit', probe: { type: 'service', key: 'harness-office-kit' } },
   { id: 'PLUG-projects-84', plugin: '@decaf-ts/harness-projects', kind: 'page', name: 'projects (/projects)', expect: [{ surface: 'page', id: 'projects' }] },
-  { id: 'PLUG-projects-85', plugin: '@decaf-ts/harness-projects', kind: 'settingsSection', name: 'projects', expect: [{ surface: 'settingsSection', id: 'projects' }] },
   { id: 'PLUG-runners-87', plugin: '@decaf-ts/harness-runners', kind: 'page', name: 'runners (/runners)', expect: [{ surface: 'page', id: 'runners' }] },
   { id: 'PLUG-runners-88', plugin: '@decaf-ts/harness-runners', kind: 'agentRunner', name: 'native', expect: [{ surface: 'agentRunner', id: 'native' }] },
   { id: 'PLUG-runners-89', plugin: '@decaf-ts/harness-runners', kind: 'agentRunner', name: 'opencode', expect: [{ surface: 'agentRunner', id: 'opencode' }] },

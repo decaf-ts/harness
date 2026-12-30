@@ -34,9 +34,9 @@ export function contribute(
 
 /**
  * @description Projects bundle.
- * @summary Contributes the projects page and settings section. The project
- * model and `/projects` controller live in harness core, so disabling this
- * plugin only hides the screen; the project data stays queryable.
+ * @summary Contributes the projects page. The project model and `/projects`
+ * controller live in harness core, so disabling this plugin only hides the
+ * screen; the project data stays queryable.
  * @const projectsBundle
  * @type {HarnessBundle}
  * @memberOf module:harness-projects
@@ -52,14 +52,6 @@ export const projectsBundle: HarnessBundle = {
       description: "Project registry and workspace associations.",
       component: "HarnessProjectsPage",
       order: 20,
-    });
-    contribute(ctx, {
-      kind: "settingsSection",
-      id: "projects",
-      title: "Projects",
-      description: "Configure projects and their defaults.",
-      component: "HarnessProjectSettings",
-      order: 40,
     });
   },
 };

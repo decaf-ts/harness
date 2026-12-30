@@ -13,7 +13,7 @@ projects data, bindings and graph engine stay in the core and their services. It
 - `src/ui/`: `plugin.ts` (`ProjectsPlugin`, with `texts` from `i18n/` and `panels`),
   `panels.ts` (`ProjectsOrchestrationGraphPanel`, slot `orchestration.view`), `shell.ts`
   (`@decaf-ts/harness-projects/ui/shell`) and `public-api.ts` (`@decaf-ts/harness-projects/ui`).
-- `src/ui/components/`: `harness-projects-page`, `harness-project-settings`,
+- `src/ui/components/`: `harness-projects-page`,
   `harness-workspace-picker`, `harness-integrations`, `graph-canvas` and `replan`, each with its
   template, styles, theme, spec and README where the folder holds a component or page.
 - `src/ui/services/orchestration-graph.service.ts` (`DcfHarnessProjectsOrchestrationGraphService`):
@@ -25,7 +25,7 @@ projects data, bindings and graph engine stay in the core and their services. It
 
 - `src/ui` never imports `src/backend`, and `src/shared` imports neither.
 - The project and integration data, their persistence, the graph layout and the replan diff/apply
-  engine live in the core; the projects page and settings stay registered by the application, and
+  engine live in the core; the projects page stays registered by the application, and
   the slot `orchestration.view` draws the graph view on the orchestration page.
 - Do not import host internals. The UI uses `@decaf-ts/harness-core/ui/shell`,
   `@decaf-ts/harness-core/ui/common`, `@decaf-ts/harness/shared` and `@decaf-ts/for-angular`.
