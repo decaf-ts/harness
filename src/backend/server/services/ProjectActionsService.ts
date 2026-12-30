@@ -86,6 +86,7 @@ function snapshot(view: ProjectView): Record<string, unknown> {
     ["name", view.name],
     ["key", view.key],
     ["description", view.description],
+    ["billingCode", view.billingCode],
     ["workspaceId", view.workspaceId],
     ["workspaceIds", view.workspaceIds],
     ["defaultBranch", view.defaultBranch],

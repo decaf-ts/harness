@@ -46,6 +46,10 @@ export class Project extends Model {
   @prop()
   description?: string;
 
+  /** Billing code of the project, at most 60 characters; absent none. */
+  @prop()
+  billingCode?: string;
+
   /** Linked runtime workspace id, when the project has one. */
   @prop()
   @column()
@@ -98,6 +102,7 @@ export interface ProjectView {
   name: string;
   key: string;
   description?: string;
+  billingCode?: string;
   workspaceId?: string;
   /** Every folder of the project: the main one first, then the others, none twice. */
   workspaceIds: string[];
@@ -118,6 +123,7 @@ export interface CreateProjectRequest {
   name: string;
   key: string;
   description?: string;
+  billingCode?: string;
   workspaceId?: string;
   workspaceIds?: string[];
   defaultBranch?: string;
@@ -132,6 +138,7 @@ export interface UpdateProjectRequest {
   name?: string;
   key?: string;
   description?: string;
+  billingCode?: string;
   workspaceId?: string;
   defaultBranch?: string;
   visibility?: ProjectVisibility;
