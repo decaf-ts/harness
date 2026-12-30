@@ -9,7 +9,7 @@
  * {@link DcfHarnessDraftsService}; the panes and the address live in
  * {@link DcfHarnessPanesService}.
  */
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
@@ -23,13 +23,17 @@ import {
 } from '@decaf-ts/harness-core/ui/common';
 import type {
   HarnessSession,
+  ProjectView,
   WorkspaceSummary,
 } from '@decaf-ts/harness-core/ui/common';
+import { HARNESS_UPDATES } from '@decaf-ts/harness-core/ui/shell';
+import type { HarnessUpdates } from '@decaf-ts/harness-core/ui/shell';
 import type {
   AgentChatModel,
   AgentChatModelFavorite,
   AgentChatModelReasoning,
 } from '@decaf-ts/harness-chat/shared';
+import { PROJECT_UPDATES } from '@decaf-ts/harness/shared';
 import type { ILastUsedModels, IModelRoute, LlmProviderDescriptor } from '@decaf-ts/harness/shared';
 import { filter } from 'rxjs';
 import { isNotFoundError } from '../helpers/workspace-activity-model';
@@ -174,6 +178,10 @@ export class WorkspaceService implements HarnessWorkspacePage {
   readonly lastUsed = signal<ILastUsedModels>({ workspaces: {}, providers: {} });
   /** Default provider and model of the settings. */
   readonly savedDefault = signal<IModelRoute | null>(null);
+  /** Defaults of the project that holds the active folder, or `null` when none answers. */
+  readonly projectDefaults = signal<ProjectView['defaults'] | null>(null);
+  /** Request generation of the project defaults, so an older answer never replaces a newer one. */
+  private projectDefaultsSeq = 0;
   /** The page read its lists once: before that a routed session looks new. */
   private readonly listsRead = signal(false);
   /** Conversations asked to the server, whatever it answered. */
@@ -275,6 +283,38 @@ export class WorkspaceService implements HarnessWorkspacePage {
       stopNotices?.();
       stopConnected?.();
     });
+    effect(() => {
+      const workspaceId = this.activeWorkspaceId();
+      untracked(() => void this.readProjectDefaults(workspaceId));
+    });
+    const updates = ((): HarnessUpdates | null => {
+      try {
+        return inject<HarnessUpdates | null>(HARNESS_UPDATES, { optional: true });
+      } catch {
+        return null;
+      }
+    })();
+    const stopProjectUpdates = updates?.observe(PROJECT_UPDATES, 'all', () => {
+      void this.readProjectDefaults(this.activeWorkspaceId());
+    });
+    destroyRef.onDestroy(() => stopProjectUpdates?.());
+  }
+
+  /** Reads the defaults of the project that holds the active folder; a failure answers `null`. */
+  private async readProjectDefaults(workspaceId: string | null): Promise<void> {
+    const seq = ++this.projectDefaultsSeq;
+    if (!workspaceId) {
+      this.projectDefaults.set(null);
+      return;
+    }
+    try {
+      const project = await this.api.workspaceProject(workspaceId);
+      if (seq !== this.projectDefaultsSeq) return;
+      this.projectDefaults.set(project?.defaults ?? null);
+    } catch {
+      if (seq !== this.projectDefaultsSeq) return;
+      this.projectDefaults.set(null);
+    }
   }
 
   /** Loads the page data once and applies the route query params. */

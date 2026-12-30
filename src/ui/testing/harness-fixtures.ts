@@ -30,6 +30,7 @@ import type {
   BoardView,
   BudgetView,
   BudgetsView,
+  ChangeRecordView,
   ChecksView,
   CredentialBindingView,
   CycleReport,
@@ -141,6 +142,9 @@ export type HarnessApiMethod =
   | 'workspaceProjects'
   | 'assignWorkspaceProject'
   | 'unassignWorkspaceProject'
+  | 'addProjectWorkspace'
+  | 'removeProjectWorkspace'
+  | 'changes'
   | 'budgets'
   | 'updateBudget'
   | 'workspaces'
@@ -1380,6 +1384,11 @@ export function createHarnessApi<S = HarnessApiStub>(
       of(projectView({ id: 'p1', name: 'Project', key: 'PRJ', workspaceId: 'ws-1' }))
     ),
     unassignWorkspaceProject: spy(() => of(projectView({ id: 'p1', name: 'Project', key: 'PRJ' }))),
+    addProjectWorkspace: spy(() =>
+      of(projectView({ id: 'p1', name: 'Project', key: 'PRJ', workspaceId: 'ws-1' }))
+    ),
+    removeProjectWorkspace: spy(() => of(projectView({ id: 'p1', name: 'Project', key: 'PRJ' }))),
+    changes: spy(() => of({ rows: [] as ChangeRecordView[], total: 0 })),
     credentials: spy(() => of([])),
     createCredential: spy(() =>
       of(credentialBindingView({ id: 'cred-1', key: 'KEY', scopeType: 'project', scopeId: 'p1' }))

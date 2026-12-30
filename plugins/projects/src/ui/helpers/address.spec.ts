@@ -29,6 +29,7 @@ describe('projectsScreen', () => {
     ['/projects/p1', 'overview'],
     ['/projects/p1?view=overview', 'overview'],
     ['/projects/p1?view=tasks', 'project-tasks'],
+    ['/projects/p1?view=settings', 'project-settings'],
   ])('the form of %s is %s', (url, expected) => {
     expect(projectsScreen(projectsAddress(url))).toBe(expected);
   });

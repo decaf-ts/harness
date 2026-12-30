@@ -47,6 +47,16 @@
           >
             {{ 'harness.projects.view.tasks' | translate }}
           </ngx-decaf-button>
+          <ngx-decaf-button
+            type="button"
+            size="small"
+            [fill]="activeProjectView() === 'settings' ? 'solid' : 'outline'"
+            [ariaPressed]="activeProjectView() === 'settings'"
+            data-testid="projects-tab-settings"
+            (clickEvent)="selectProjectView('settings')"
+          >
+            {{ 'harness.projects.view.settings' | translate }}
+          </ngx-decaf-button>
         </div>
       }
       <ngx-decaf-button
@@ -468,6 +478,15 @@
           </ngx-decaf-harness-settings-card>
         } @else if (screen() === 'tasks' || screen() === 'attention') {
           <ng-container [ngTemplateOutlet]="taskListCard"></ng-container>
+        } @else if (screen() === 'project-settings') {
+          @if (address().projectId; as settingsProjectId) {
+            <ngx-decaf-harness-project-settings
+              [projectId]="settingsProjectId"
+              (savedEvent)="handleSettingsSaved()"
+              (pauseEvent)="askPause($event)"
+              (resumeEvent)="resume($event)"
+            ></ngx-decaf-harness-project-settings>
+          }
         } @else {
           @if (detailLoading()) {
             <ngx-decaf-harness-settings-card
@@ -760,6 +779,35 @@
               }
             </div>
 
+            <div [class]="theme.rowline" data-testid="projects-keys-row">
+              <div>
+                <div [class]="theme.rowlineLabel">
+                  {{ 'harness.projects.settings.keys' | translate }}
+                </div>
+                <div [class]="theme.rowlineDesc">
+                  {{ 'harness.projects.settings.keysHint' | translate }}
+                </div>
+              </div>
+              <ngx-decaf-button
+                type="button"
+                fill="outline"
+                size="small"
+                data-testid="projects-open-keys"
+                (clickEvent)="openProjectSettings()"
+              >
+                {{ 'harness.projects.settings.openKeys' | translate }}
+              </ngx-decaf-button>
+            </div>
+
+            <div [class]="theme.rowline" data-testid="projects-defaults-row">
+              <div>
+                <div [class]="theme.rowlineLabel">
+                  {{ 'harness.projects.settings.defaults' | translate }}
+                </div>
+                <div [class]="theme.rowlineDesc">{{ defaultsText(project) }}</div>
+              </div>
+            </div>
+
             <div [class]="theme.rowline" data-testid="projects-paused-row">
               <div>
                 <div [class]="theme.rowlineLabel">
@@ -1001,64 +1049,67 @@
     }
   </ngx-decaf-harness-modal>
 
-  <ngx-decaf-harness-modal
-    [(open)]="pauseOpen"
-    [title]="
-      'harness.projects.pause.title' | translate: { name: pauseTarget()?.name ?? '' }
-    "
-    size="small"
-    data-testid="projects-pause"
-    (closeEvent)="cancelPause()"
-  >
-    @if (pauseOpen() && pauseTarget(); as project) {
-      <ngx-decaf-harness-modal-section>
-        <p data-testid="projects-pause-text">
-          {{
-            'harness.projects.pause.text' | translate: { count: project.running }
-          }}
-        </p>
-        <p [class]="theme.muted" data-testid="projects-pause-workflow">
-          {{ 'harness.projects.pause.workflow' | translate }}
-        </p>
-      </ngx-decaf-harness-modal-section>
-    }
-    @if (pauseOpen() && pauseTarget(); as project) {
-      <div dcfModalFooter>
-        <ngx-decaf-button
-          type="button"
-          fill="outline"
-          size="small"
-          data-testid="projects-pause-cancel"
-          [disabled]="pausing()"
-          (clickEvent)="cancelPause()"
-        >
-          {{ 'harness.common.cancel' | translate }}
-        </ngx-decaf-button>
-        @if (project.running > 0) {
+  <ng-template #pauseDialog>
+    <ngx-decaf-harness-modal
+      [(open)]="pauseOpen"
+      [title]="
+        'harness.projects.pause.title' | translate: { name: pauseTarget()?.name ?? '' }
+      "
+      size="small"
+      data-testid="projects-pause"
+      (closeEvent)="cancelPause()"
+    >
+      @if (pauseOpen() && pauseTarget(); as project) {
+        <ngx-decaf-harness-modal-section>
+          <p data-testid="projects-pause-text">
+            {{
+              'harness.projects.pause.text' | translate: { count: project.running }
+            }}
+          </p>
+          <p [class]="theme.muted" data-testid="projects-pause-workflow">
+            {{ 'harness.projects.pause.workflow' | translate }}
+          </p>
+        </ngx-decaf-harness-modal-section>
+      }
+      @if (pauseOpen() && pauseTarget(); as project) {
+        <div dcfModalFooter>
           <ngx-decaf-button
             type="button"
-            color="danger"
+            fill="outline"
             size="small"
-            data-testid="projects-pause-stop"
+            data-testid="projects-pause-cancel"
             [disabled]="pausing()"
-            (clickEvent)="confirmPause(true)"
+            (clickEvent)="cancelPause()"
           >
-            {{ 'harness.projects.pause.stop' | translate }}
+            {{ 'harness.common.cancel' | translate }}
           </ngx-decaf-button>
-        }
-        <ngx-decaf-button
-          type="button"
-          color="primary"
-          size="small"
-          data-testid="projects-pause-confirm"
-          [disabled]="pausing()"
-          (clickEvent)="confirmPause(false)"
-        >
-          {{ 'harness.projects.pause.confirm' | translate }}
-        </ngx-decaf-button>
-      </div>
-    }
-  </ngx-decaf-harness-modal>
+          @if (project.running > 0) {
+            <ngx-decaf-button
+              type="button"
+              color="danger"
+              size="small"
+              data-testid="projects-pause-stop"
+              [disabled]="pausing()"
+              (clickEvent)="confirmPause(true)"
+            >
+              {{ 'harness.projects.pause.stop' | translate }}
+            </ngx-decaf-button>
+          }
+          <ngx-decaf-button
+            type="button"
+            color="primary"
+            size="small"
+            data-testid="projects-pause-confirm"
+            [disabled]="pausing()"
+            (clickEvent)="confirmPause(false)"
+          >
+            {{ 'harness.projects.pause.confirm' | translate }}
+          </ngx-decaf-button>
+        </div>
+      }
+    </ngx-decaf-harness-modal>
+  </ng-template>
+  <ng-container [ngTemplateOutlet]="pauseDialog"></ng-container>
 
   @if (approval.prompt(); as prompt) {
     <ngx-decaf-harness-approval-question

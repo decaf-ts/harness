@@ -11,9 +11,8 @@ import { createHarnessStoryApi, harnessStoryProviders } from '@harness/stories/h
 /**
  * @module stories/harness-project-settings
  * @description Storybook stories for `HarnessProjectSettings` (`ngx-decaf-harness-project-settings`).
- * @summary Covers the API-backed project settings summary with its embedded scoped credentials and
- * integrations panels, the edit panel toggle, saving through `updateProject`, the loading, error
- * and empty states, and the closing `Dark mode` story. The component exposes no inputs or outputs.
+ * @summary Covers the settings cards of one project with its scoped credentials and integrations
+ * panels, the loading, error and empty states, and the closing `Dark mode` story.
  */
 
 const meta: Meta<HarnessProjectSettings> = {
@@ -23,7 +22,7 @@ const meta: Meta<HarnessProjectSettings> = {
     [DcfThemeToggleButtonComponent],
     harnessStoryProviders(createHarnessStoryApi()),
     {
-      args: {},
+      args: { projectId: 'p1' },
     },
     'page'
   ),
@@ -37,32 +36,23 @@ export const Default: Story = {};
 export const EditPanel: Story = {
   name: 'Edit panel',
   play: async ({ canvasElement }) => {
-    const trigger = canvasElement.querySelector('[data-testid="settings-edit"] button') as HTMLButtonElement | null;
-    expect(trigger).not.toBeNull();
-    await userEvent.click(trigger as HTMLButtonElement);
-    await waitFor(() => {
-      const panel = canvasElement.querySelector('[data-testid="settings-edit-panel"]') as HTMLElement | null;
-      expect(panel?.hidden).toBe(false);
-    });
+    const name = canvasElement.querySelector('[data-testid="settings-name-input"] input') as HTMLInputElement | null;
+    expect(name).not.toBeNull();
+    expect(name?.value).toBeTruthy();
   },
 };
 
 export const Save: Story = {
   name: 'Save',
   play: async ({ canvasElement }) => {
-    const trigger = canvasElement.querySelector('[data-testid="settings-edit"] button') as HTMLButtonElement | null;
-    expect(trigger).not.toBeNull();
-    await userEvent.click(trigger as HTMLButtonElement);
-    await waitFor(() => {
-      const panel = canvasElement.querySelector('[data-testid="settings-edit-panel"]') as HTMLElement | null;
-      expect(panel?.hidden).toBe(false);
-    });
+    const name = canvasElement.querySelector('[data-testid="settings-name-input"] input') as HTMLInputElement | null;
+    expect(name).not.toBeNull();
+    await userEvent.clear(name as HTMLInputElement);
+    await userEvent.type(name as HTMLInputElement, 'Changed');
     const save = canvasElement.querySelector('[data-testid="settings-save"] button') as HTMLButtonElement | null;
     expect(save).not.toBeNull();
     await userEvent.click(save as HTMLButtonElement);
-    await waitFor(() =>
-      expect(canvasElement.querySelector('[data-testid="settings-saved"]')).not.toBeNull()
-    );
+    await waitFor(() => expect(canvasElement.querySelector('[data-testid="settings-saved"]')).not.toBeNull());
   },
 };
 
@@ -70,7 +60,7 @@ export const Loading: Story = {
   name: 'Loading',
   decorators: [
     applicationConfig({
-      providers: harnessStoryProviders(createHarnessStoryApi({ projects: () => NEVER })),
+      providers: harnessStoryProviders(createHarnessStoryApi({ projectDetail: () => NEVER })),
     }),
   ],
 };
@@ -80,7 +70,9 @@ export const Error: Story = {
   decorators: [
     applicationConfig({
       providers: harnessStoryProviders(
-        createHarnessStoryApi({ projects: () => throwError(() => new globalThis.Error('Projects unavailable.')) })
+        createHarnessStoryApi({
+          projectDetail: () => throwError(() => new globalThis.Error('Project unavailable.')),
+        })
       ),
     }),
   ],
@@ -88,6 +80,7 @@ export const Error: Story = {
 
 export const Empty: Story = {
   name: 'Empty',
+  args: { projectId: null },
   decorators: [
     applicationConfig({
       providers: harnessStoryProviders(createHarnessStoryApi({ projects: () => of([]) })),
@@ -108,7 +101,7 @@ export const DarkMode: Story = {
   ],
   render: () => ({
     template: darkModeTemplate(
-      '<ngx-decaf-harness-project-settings></ngx-decaf-harness-project-settings>',
+      '<ngx-decaf-harness-project-settings projectId="p1"></ngx-decaf-harness-project-settings>',
       'Project Settings Theme Colors'
     ).template,
   }),

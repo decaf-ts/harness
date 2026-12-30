@@ -8,6 +8,10 @@ import {
 } from "@decaf-ts/core";
 import { NotFoundError } from "@decaf-ts/db-decorators";
 import { HarnessError } from "../../../shared/errors";
+import type {
+  ProjectApprovalMode,
+  ProjectDefaults,
+} from "../../../shared/projects";
 import { TaskError } from "../task/errors";
 import type { WorkspaceRegistry } from "../workspace/WorkspaceRegistry";
 import type { WorkspaceView } from "../workspace/types";
@@ -25,6 +29,49 @@ const VISIBILITIES: readonly ProjectVisibility[] = [
   "team",
   "public",
 ];
+
+const APPROVAL_MODES: readonly ProjectApprovalMode[] = [
+  "agent",
+  "edits",
+  "auto",
+  "full",
+];
+
+function defaultsOf(value: unknown): ProjectDefaults | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== "object" || Array.isArray(value)) {
+    throw new TaskError("defaults must be an object or null");
+  }
+  const input = value as Record<string, unknown>;
+  const provider = optionalText(input.provider, "defaults.provider", 120);
+  const model = optionalText(input.model, "defaults.model", 120);
+  if (model && !provider) {
+    throw new TaskError("defaults.model requires defaults.provider");
+  }
+  const mode = input.approvalMode;
+  if (mode !== undefined && mode !== null && mode !== "") {
+    if (
+      typeof mode !== "string" ||
+      !APPROVAL_MODES.includes(mode as ProjectApprovalMode)
+    ) {
+      throw new TaskError(
+        `defaults.approvalMode must be one of ${APPROVAL_MODES.join(", ")}; received "${String(
+          mode
+        )}"`
+      );
+    }
+  }
+  const approvalMode =
+    typeof mode === "string" && mode.length
+      ? (mode as ProjectApprovalMode)
+      : undefined;
+  const result: ProjectDefaults = {
+    ...(provider ? { provider } : {}),
+    ...(model ? { model } : {}),
+    ...(approvalMode ? { approvalMode } : {}),
+  };
+  return Object.keys(result).length ? result : undefined;
+}
 
 /**
  * @description Why a project starts nothing now
@@ -347,6 +394,10 @@ export class ProjectService extends Service {
           patch.defaultBranch === undefined
             ? current.defaultBranch
             : optionalText(patch.defaultBranch, "defaultBranch", 240),
+        defaults:
+          patch.defaults === undefined
+            ? current.defaults
+            : defaultsOf(patch.defaults),
         visibility:
           patch.visibility === undefined
             ? current.visibility
@@ -867,6 +918,7 @@ export class ProjectService extends Service {
       workspaceId: row.workspaceId,
       workspaceIds,
       defaultBranch: row.defaultBranch,
+      ...(row.defaults !== undefined ? { defaults: { ...row.defaults } } : {}),
       visibility: row.visibility,
       ...(row.pinned !== undefined ? { pinned: row.pinned } : {}),
       ...(row.pausedAt !== undefined ? { pausedAt: row.pausedAt } : {}),

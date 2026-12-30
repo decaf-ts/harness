@@ -96,6 +96,23 @@ export class EffectiveBindingResolver extends Service {
       chain.push({ scopeType: "project", scopeId: projectId, organizationId });
       if (!workspaceId && project.workspaceId) workspaceId = project.workspaceId;
     }
+    if (!scope.projectId?.trim() && workspaceId) {
+      try {
+        const projectId = await this.projects().projectOf(
+          { workspaceId },
+          ...args
+        );
+        if (projectId) {
+          chain.push({
+            scopeType: "project",
+            scopeId: projectId,
+            organizationId,
+          });
+        }
+      } catch {
+        // A question that fails leaves the chain as without it.
+      }
+    }
     if (workspaceId) {
       const workspace = await this.workspaces().get(workspaceId, ...args);
       if (!workspace) {

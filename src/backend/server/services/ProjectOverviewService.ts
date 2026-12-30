@@ -605,6 +605,7 @@ export class ProjectOverviewService {
       ...(project.billingCode !== undefined
         ? { billingCode: project.billingCode }
         : {}),
+      ...(project.defaults !== undefined ? { defaults: project.defaults } : {}),
       pinned: Boolean(project.pinned),
       ...(project.pausedAt !== undefined ? { pausedAt: project.pausedAt } : {}),
       ...(project.archivedAt !== undefined

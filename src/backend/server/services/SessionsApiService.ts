@@ -1900,6 +1900,10 @@ export class SessionsApiService extends Service {
           ...(!agentOwned && reasoningEffort ? { reasoningEffort } : {}),
           ...(typed?.fastMode === true ? { fastMode: true } : {}),
         },
+        {
+          ...(session.workspaceId ? { workspaceId: session.workspaceId } : {}),
+          ...(session.projectId ? { projectId: session.projectId } : {}),
+        },
         controller,
         log,
         ctx
@@ -2322,6 +2326,7 @@ export class SessionsApiService extends Service {
       reasoningEffort?: string;
       fastMode?: boolean;
     },
+    scope: { workspaceId?: string; projectId?: string },
     controller: AbortController,
     log: { error: (message: string, error: unknown) => void },
     ctx: unknown
@@ -2365,6 +2370,8 @@ export class SessionsApiService extends Service {
             ? { reasoningEffort: selection.reasoningEffort as never }
             : {}),
           ...(selection.fastMode === true ? { fastMode: true } : {}),
+          ...(scope.workspaceId ? { workspaceId: scope.workspaceId } : {}),
+          ...(scope.projectId ? { projectId: scope.projectId } : {}),
           signal: controller.signal,
         },
         ...(ctx ? [ctx as any] : [])

@@ -4,10 +4,10 @@ import stories, {
   DarkMode,
   Default,
   EditPanel,
+  Save,
   Empty,
   Error as ErrorStory,
   Loading,
-  Save,
 } from './harness-project-settings.stories';
 
 describe('harness-project-settings.stories — Storybook contract', () => {
@@ -23,10 +23,8 @@ describe('harness-project-settings.stories — Storybook contract', () => {
     expect(DarkMode).toBeDefined();
   });
 
-  it('has no inputs to wire and keeps its interactions and API variants', () => {
-    expect(stories.args ?? {}).toEqual({});
-    expect(typeof (EditPanel as any).play).toBe('function');
-    expect(typeof (Save as any).play).toBe('function');
+  it('names the project and keeps its API variants', () => {
+    expect(stories.args ?? {}).toEqual({ projectId: 'p1' });
     expect((Loading as any).decorators).toHaveLength(1);
     expect((ErrorStory as any).decorators).toHaveLength(1);
     expect((Empty as any).decorators).toHaveLength(1);

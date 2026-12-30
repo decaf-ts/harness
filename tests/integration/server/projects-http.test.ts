@@ -35,6 +35,7 @@ interface ProjectView {
   key: string;
   workspaceId?: string;
   workspaceIds: string[];
+  defaults?: { provider?: string; model?: string; approvalMode?: string };
 }
 
 describe("harness server integration: the routes of the folders of a project", () => {
@@ -166,5 +167,52 @@ describe("harness server integration: the routes of the folders of a project", (
       ""
     );
     expect(unauthDelete.status).toBe(401);
+  });
+
+  it("stores the defaults of a project, refuses a bad pair with 400 and clears with null", async () => {
+    const main = await newWorkspace("Defaults");
+    const created = await call<ProjectView>("POST", "/projects", {
+      name: "Defaults",
+      key: "DEF",
+      workspaceId: main,
+    });
+    expect(created.status, created.text).toBe(201);
+    const project = created.body;
+
+    const saved = await call<ProjectView>("PATCH", `/projects/${project.id}`, {
+      defaults: { provider: "deepseek", model: "deepseek-chat", approvalMode: "auto" },
+    });
+    expect(saved.status, saved.text).toBe(200);
+    expect(saved.body.defaults).toEqual({
+      provider: "deepseek",
+      model: "deepseek-chat",
+      approvalMode: "auto",
+    });
+    const read = await call<ProjectView>("GET", `/projects/${project.id}`);
+    expect(read.status, read.text).toBe(200);
+    expect(read.body.defaults).toEqual(saved.body.defaults);
+
+    const whole = await call<ProjectView>("PATCH", `/projects/${project.id}`, {
+      defaults: { approvalMode: "edits" },
+    });
+    expect(whole.status, whole.text).toBe(200);
+    expect(whole.body.defaults).toEqual({ approvalMode: "edits" });
+
+    const noProvider = await call("PATCH", `/projects/${project.id}`, {
+      defaults: { model: "deepseek-chat" },
+    });
+    expect(noProvider.status, noProvider.text).toBe(400);
+    const badMode = await call("PATCH", `/projects/${project.id}`, {
+      defaults: { approvalMode: "yolo" },
+    });
+    expect(badMode.status, badMode.text).toBe(400);
+
+    const cleared = await call<ProjectView>(
+      "PATCH",
+      `/projects/${project.id}`,
+      { defaults: null }
+    );
+    expect(cleared.status, cleared.text).toBe(200);
+    expect(cleared.body.defaults).toBeUndefined();
   });
 });

@@ -80,6 +80,7 @@ import type {
 import { TranslateService } from "@ngx-translate/core";
 import { filter, firstValueFrom } from "rxjs";
 import { HarnessWorkspacePickerComponent } from "../harness-workspace-picker/harness-workspace-picker.component";
+import { HarnessProjectSettings } from "../harness-project-settings/harness-project-settings.component";
 import { projectsAddress, projectsScreen } from "../../helpers/address";
 import type { ProjectsAddressParts } from "../../helpers/address";
 import { ago, formatMoney } from "../../helpers/format";
@@ -147,6 +148,7 @@ const TASK_PAGE_MAX = 100;
     DcfHarnessSettingsCardComponent,
     DcfHarnessSettingsEmptyComponent,
     HarnessInnerAriaDirective,
+    HarnessProjectSettings,
     HarnessWorkspacePickerComponent,
     ReactiveFormsModule,
   ],
@@ -288,10 +290,13 @@ export class HarnessProjectsPage implements IDecafComponent {
   readonly screen = computed(() => projectsScreen(this.address()));
   /** Whether the address names one project. */
   readonly onProject = computed(() => this.address().projectId !== null);
-  /** View of the project of the address: `tasks` or `overview`. */
-  readonly activeProjectView = computed<"overview" | "tasks">(() =>
-    this.screen() === "project-tasks" ? "tasks" : "overview"
-  );
+  /** View of the project of the address: `overview`, `tasks` or `settings`. */
+  readonly activeProjectView = computed<"overview" | "tasks" | "settings">(() => {
+    const screen = this.screen();
+    if (screen === "project-tasks") return "tasks";
+    if (screen === "project-settings") return "settings";
+    return "overview";
+  });
   /** Key of the centre read again when the address changes it. */
   readonly centreKey = computed(() => {
     const screen = this.screen();
@@ -475,6 +480,9 @@ export class HarnessProjectsPage implements IDecafComponent {
       if (id) this.loadDetail(id);
       if (screen === "project-tasks") this.loadTasks();
       else this.clearTasks();
+    } else if (screen === "project-settings") {
+      this.clearDetail();
+      this.clearTasks();
     } else if (screen === "tasks" || screen === "attention") {
       this.clearDetail();
       this.loadTasks();
@@ -787,9 +795,9 @@ export class HarnessProjectsPage implements IDecafComponent {
     if (parts.projectId) {
       this.selectedProjectId.set(project.id);
       if (!router) return;
-      const keepTasks = this.screen() === "project-tasks";
+      const view = this.activeProjectView();
       void router.navigateByUrl(
-        `/projects/${encodeURIComponent(project.id)}${keepTasks ? "?view=tasks" : ""}`
+        `/projects/${encodeURIComponent(project.id)}${view === "overview" ? "" : `?view=${view}`}`
       );
       return;
     }
@@ -854,23 +862,23 @@ export class HarnessProjectsPage implements IDecafComponent {
     this.selectedProjectId.set(id);
     const router = this.routerOrNull();
     if (!router) return;
-    const keepTasks = this.activeProjectView() === "tasks";
+    const view = this.activeProjectView();
     void router.navigateByUrl(
-      `/projects/${encodeURIComponent(id)}${keepTasks ? "?view=tasks" : ""}`
+      `/projects/${encodeURIComponent(id)}${view === "overview" ? "" : `?view=${view}`}`
     );
   }
 
   /**
    * @description Opens a view of the project of the address.
-   * @param {("overview"|"tasks")} view - the view chosen.
+   * @param {("overview"|"tasks"|"settings")} view - the view chosen.
    * @return {void}
    * @method
    */
-  selectProjectView(view: "overview" | "tasks"): void {
+  selectProjectView(view: "overview" | "tasks" | "settings"): void {
     const id = this.address().projectId;
     if (!id || this.activeProjectView() === view) return;
     void this.routerOrNull()?.navigateByUrl(
-      `/projects/${encodeURIComponent(id)}${view === "tasks" ? "?view=tasks" : ""}`
+      `/projects/${encodeURIComponent(id)}${view === "overview" ? "" : `?view=${view}`}`
     );
   }
 
@@ -884,6 +892,35 @@ export class HarnessProjectsPage implements IDecafComponent {
   openProjectTasks(): void {
     const id = this.address().projectId;
     if (id) void this.routerOrNull()?.navigateByUrl(`/projects/${encodeURIComponent(id)}?view=tasks`);
+  }
+
+  /** Opens the settings of the chosen project, or of the project on screen. */
+  openProjectSettings(): void {
+    const id = this.address().projectId ?? this.selectedProject()?.id;
+    if (id) void this.routerOrNull()?.navigateByUrl(`/projects/${encodeURIComponent(id)}?view=settings`);
+  }
+
+  /** Reloads the overview and the project on screen after the settings saved a change. */
+  handleSettingsSaved(): void {
+    this.load();
+    const id = this.address().projectId;
+    if (id) this.loadDetail(id);
+  }
+
+  /**
+   * @description Defaults of new conversations of a project, as one line
+   * @param {ProjectLine} project - the project.
+   * @return {string} model and approval mode, or the no-default text.
+   * @method
+   */
+  defaultsText(project: ProjectLine): string {
+    const defaults = project.defaults;
+    const parts: string[] = [];
+    if (defaults?.provider && defaults.model) parts.push(`${defaults.provider} / ${defaults.model}`);
+    if (defaults?.approvalMode) {
+      parts.push(this.translate.instant(`harness.workspace.approval.mode.${defaults.approvalMode}`));
+    }
+    return parts.length ? parts.join(" · ") : this.translate.instant("harness.projects.settings.none");
   }
 
   /** Returns to the list of projects from an unknown project or a view of the left list. */

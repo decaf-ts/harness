@@ -1,729 +1,469 @@
 /**
  * @module harness-ui/projects/harness-project-settings/harness-project-settings.component.spec
- * @summary Unit and contract coverage for {@link HarnessProjectSettings}: the
- * loading/empty/error states, the read-only summary and its refresh, the single
- * edit panel (prefill, reset, focus restore), the save pipeline, the workspace
- * confirmation state machine, every `theme.ts` slot through the DOM, the
- * `IDecafComponent` surface, the dark palette reaction and WCAG A/AA.
+ * @summary Settings of one project: the cards in order, saving what changed,
+ * folders, defaults, keys, budget, archive, changes, archived state and WCAG A/AA.
  */
-import { ElementRef, isSignal, signal } from '@angular/core';
-import type { WritableSignal } from '@angular/core';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Subject, of, throwError } from 'rxjs';
+import { signal } from "@angular/core";
+import type { WritableSignal } from "@angular/core";
+import { ComponentFixture, TestBed } from "@angular/core/testing";
+import { provideRouter, Router } from "@angular/router";
+import { Subject, of, throwError } from "rxjs";
+import { vi } from "vitest";
 
-import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
-import { HarnessProjectSettings } from './harness-project-settings.component';
+
+import { setActivePlugins } from "@decaf-ts/harness-core/ui/common";
+import type { ChangeRecordView, ProjectDetail, ProjectDefaults } from "@decaf-ts/harness-core/ui/common";
+import { HARNESS_PROVIDERS_API } from "@decaf-ts/harness-core/ui/common";
 import {
-  buttonByText,
   createFakeHarnessApi,
   expectNoAxeViolations,
   harnessRoot,
   harnessTestProviders,
   mountHarness,
   normalizeText,
-} from '@harness/testing/harness-ui-testing';
-import { projectView, workspaceView } from '@harness/testing/harness-fixtures';
-import { harnessProjectSettingsTheme } from './theme';
+} from "@harness/testing/harness-ui-testing";
+import { projectDetail, projectView, workspaceView } from "@harness/testing/harness-fixtures";
+import type { HarnessProjectSettings as SettingsHost } from "./harness-project-settings.component";
+import { harnessProjectSettingsTheme } from "./theme";
 
-const PROJECTS = [
-  projectView({
-    id: 'p1',
-    name: 'Alpha',
-    key: 'ALP',
-    description: 'First project',
-    defaultBranch: 'main',
-    workspaceId: 'ws-1',
-    visibility: 'private',
-  }),
-  projectView({
-    id: 'p2',
-    name: 'Beta',
-    key: 'BET',
-    description: 'Second project',
-    visibility: 'public',
-  }),
-];
-
+const NOW = 1700000000000;
 const WORKSPACES = [
-  workspaceView({ workspaceId: 'ws-1', title: 'Main workspace', path: '/main' }),
-  workspaceView({ workspaceId: 'ws-2', title: 'Scratch workspace', path: '/scratch' }),
-  workspaceView({ workspaceId: 'ws-3', title: 'Other workspace', path: '/other' }),
+  workspaceView({ workspaceId: "ws-1", title: "Main workspace", path: "/main" }),
+  workspaceView({ workspaceId: "ws-2", title: "Scratch workspace", path: "/scratch" }),
+  workspaceView({ workspaceId: "ws-3", title: "Third workspace", path: "/third" }),
 ];
 
-function expectSlotRendered(fixture: ComponentFixture<HarnessProjectSettings>, classes: string): void {
-  const tokens = classes.split(/\s+/).filter(Boolean);
-  const rendered = Array.from(harnessRoot(fixture).querySelectorAll<HTMLElement>('*')).find((candidate) =>
-    tokens.every((token) => candidate.classList.contains(token))
-  );
-  expect(rendered, `theme slot classes: ${classes}`).toBeTruthy();
+function detail(overrides: Partial<ProjectDetail> = {}): ProjectDetail {
+  return projectDetail({
+    id: "p1",
+    name: "Alpha",
+    key: "ALP",
+    description: "First project",
+    billingCode: "B100",
+    branch: "main",
+    folders: 2,
+    defaults: { provider: "p", model: "m1", approvalMode: "edits" },
+    budget: {
+      limit: 100,
+      spent: 40,
+      left: 60,
+      currency: "USD",
+      state: "ok",
+      alertAt: 80,
+    },
+    folderList: [
+      { id: "ws-1", title: "Main workspace", path: "/main", main: true, missing: false },
+      { id: "ws-2", title: "Scratch workspace", path: "/scratch", main: false, missing: false },
+    ],
+    ...overrides,
+  });
 }
 
 let mediaDark: WritableSignal<boolean>;
+let presentModalConfirm: ReturnType<typeof vi.spyOn>;
+let AngularEngineKeys: typeof import("@decaf-ts/for-angular")["AngularEngineKeys"];
+let NgxMediaService: typeof import("@decaf-ts/for-angular")["NgxMediaService"];
 
-/** Media-service stub: records the dark signal and toggles the class on the host. */
 function mediaProvider(): { provide: unknown; useValue: unknown } {
   mediaDark = signal(false);
   return {
     provide: NgxMediaService,
     useValue: {
       isDarkModeSignal: mediaDark,
-      toggleClass: (host: ElementRef<HTMLElement> | [ElementRef<HTMLElement>], name: string, enabled: boolean) =>
-        [host].flat().forEach((ref) => ref.nativeElement.classList.toggle(name, enabled)),
+      toggleClass: (host: unknown, name: string, enabled: boolean) =>
+        [host].flat().forEach((ref) => {
+          const entry = ref as { nativeElement?: HTMLElement } | HTMLElement | null;
+          const element = (entry && "nativeElement" in entry ? entry.nativeElement : entry) as HTMLElement | null;
+          if (element?.classList) element.classList.toggle(name, enabled);
+        }),
     },
   };
 }
 
-async function tick(): Promise<void> {
-  await new Promise((resolve) => setTimeout(resolve, 0));
+function modal(answer: string) {
+  return {
+    present: vi.fn(async () => undefined),
+    onDidDismiss: vi.fn(async () => ({ role: answer })),
+  };
 }
 
-describe('HarnessProjectSettings', () => {
+describe("HarnessProjectSettings", () => {
   let api: ReturnType<typeof createFakeHarnessApi>;
+  let HarnessProjectSettings: typeof SettingsHost;
+  let providersApi: {
+    aiProviders: ReturnType<typeof vi.fn>;
+    providerDefault: ReturnType<typeof vi.fn>;
+    setProviderDefault: ReturnType<typeof vi.fn>;
+  };
+  let current: ProjectDetail;
 
-  beforeEach(() => {
+  beforeEach(async () => {
+    const forAngular = await import("@decaf-ts/for-angular");
+    ({ AngularEngineKeys, NgxMediaService } = forAngular);
+    presentModalConfirm = vi.spyOn(forAngular, "presentModalConfirm").mockResolvedValue(modal("confirm") as never);
+    ({ HarnessProjectSettings } = await import("./harness-project-settings.component"));
+    setActivePlugins(null);
+    current = detail();
     api = createFakeHarnessApi();
+    api.projectDetail.mockImplementation(() => of(current));
+    api.workspaces.mockReturnValue(of(WORKSPACES));
+    api.changes.mockReturnValue(of({ rows: [], total: 0 }));
+    providersApi = {
+      aiProviders: vi.fn(async () => [{ id: "p", models: ["m1", "m2"] }]),
+      providerDefault: vi.fn(async () => null),
+      setProviderDefault: vi.fn(async () => ({ provider: "p" })),
+    };
     TestBed.configureTestingModule({
       imports: [HarnessProjectSettings],
-      providers: [...harnessTestProviders(api), mediaProvider()],
+      providers: [
+        ...harnessTestProviders(api),
+        mediaProvider(),
+        provideRouter([]),
+        { provide: HARNESS_PROVIDERS_API, useValue: providersApi },
+      ],
     });
   });
 
   afterEach(() => {
+    presentModalConfirm?.mockRestore();
+    setActivePlugins(null);
     TestBed.resetTestingModule();
   });
 
-  function mount(): ComponentFixture<HarnessProjectSettings> {
-    return mountHarness(HarnessProjectSettings, {});
+  function mount(inputs: Record<string, unknown> = {}): ComponentFixture<SettingsHost> {
+    return mountHarness(HarnessProjectSettings, { projectId: "p1", ...inputs });
   }
 
   function byTestId<T extends Element = HTMLElement>(
-    fixture: ComponentFixture<HarnessProjectSettings>,
+    fixture: ComponentFixture<SettingsHost>,
     testId: string
   ): T | null {
     return harnessRoot(fixture).querySelector(`[data-testid="${testId}"]`);
   }
 
-  function editForm(fixture: ComponentFixture<HarnessProjectSettings>): HTMLFormElement {
-    return byTestId<HTMLFormElement>(fixture, 'settings-edit-panel') as HTMLFormElement;
+  function button(fixture: ComponentFixture<SettingsHost>, testId: string): HTMLButtonElement {
+    return byTestId<HTMLElement>(fixture, testId)!.querySelector("button") as HTMLButtonElement;
   }
 
-  function editButton(fixture: ComponentFixture<HarnessProjectSettings>): HTMLButtonElement {
-    return byTestId<HTMLElement>(fixture, 'settings-edit')!.querySelector('button') as HTMLButtonElement;
+  function input(fixture: ComponentFixture<SettingsHost>, testId: string): HTMLInputElement {
+    return byTestId<HTMLElement>(fixture, testId)!.querySelector("input") as HTMLInputElement;
   }
 
-  function projectCombobox(fixture: ComponentFixture<HarnessProjectSettings>): HTMLElement {
-    const host = byTestId(fixture, 'settings-project-select');
-    const control = host?.querySelector<HTMLElement>('[role="combobox"]') ?? null;
-    expect(control, 'project select combobox').not.toBeNull();
+  function combobox(fixture: ComponentFixture<SettingsHost>, testId: string): HTMLElement {
+    const control = byTestId(fixture, testId)?.querySelector<HTMLElement>('[role="combobox"]') ?? null;
+    expect(control, `combobox of ${testId}`).not.toBeNull();
     return control as HTMLElement;
   }
 
-  function selectProject(fixture: ComponentFixture<HarnessProjectSettings>, text: string): void {
-    projectCombobox(fixture).click();
+  function choose(
+    fixture: ComponentFixture<SettingsHost>,
+    testId: string,
+    text: string
+  ): void {
+    combobox(fixture, testId).click();
     fixture.detectChanges();
     const option = Array.from(
-      byTestId(fixture, 'settings-project-select')?.querySelectorAll<HTMLElement>('[role="option"]') ?? []
+      byTestId(fixture, testId)?.querySelectorAll<HTMLElement>('[role="option"]') ?? []
     ).find((candidate) => normalizeText(candidate.textContent) === text);
-    expect(option, `project option ${text}`).toBeTruthy();
+    expect(option, `option ${text} of ${testId}`).toBeTruthy();
     option!.click();
     fixture.detectChanges();
   }
 
-  function descriptionArea(fixture: ComponentFixture<HarnessProjectSettings>): HTMLTextAreaElement {
-    return byTestId(fixture, 'settings-description-input')!.querySelector('textarea') as HTMLTextAreaElement;
+  function type(fixture: ComponentFixture<SettingsHost>, testId: string, value: string): void {
+    const field = input(fixture, testId);
+    field.value = value;
+    field.dispatchEvent(new Event("input"));
+    fixture.detectChanges();
   }
 
-  function branchInput(fixture: ComponentFixture<HarnessProjectSettings>): HTMLInputElement {
-    return byTestId(fixture, 'settings-branch-input')!.querySelector('input') as HTMLInputElement;
+  function updateResult(defaults?: ProjectDefaults | null) {
+    return projectView({
+      id: "p1",
+      name: "Alpha",
+      key: "ALP",
+      description: "First project",
+      billingCode: "B100",
+      defaultBranch: "main",
+      defaults: defaults === null ? undefined : defaults ?? current.defaults,
+    });
   }
 
-  function visibilityCombobox(fixture: ComponentFixture<HarnessProjectSettings>): HTMLElement {
-    return byTestId(fixture, 'settings-visibility-select')!.querySelector('[role="combobox"]') as HTMLElement;
-  }
-
-  function facts(fixture: ComponentFixture<HarnessProjectSettings>): Map<string, string> {
-    const result = new Map<string, string>();
-    for (const fact of Array.from(
-      harnessRoot(fixture).querySelectorAll('[data-testid^="settings-fact-"]')
-    )) {
-      result.set(
-        normalizeText(fact.querySelector('dt')?.textContent),
-        normalizeText(fact.querySelector('dd')?.textContent)
-      );
-    }
-    return result;
-  }
-
-  it('renders the loading state while projects load', () => {
-    api.projects.mockReturnValue(new Subject<never>().asObservable());
-
+  it("renders the cards in order", () => {
     const fixture = mount();
-    const root = harnessRoot(fixture);
-    const status = root.querySelector("[role='status']");
+    const order = Array.from(
+      harnessRoot(fixture).querySelectorAll('[data-testid^="project-settings-"]')
+    ).map((element) => element.getAttribute("data-testid"));
+    expect(order).toEqual([
+      "project-settings-about",
+      "project-settings-folders",
+      "project-settings-defaults",
+      "project-settings-keys",
+      "project-settings-integrations",
+      "project-settings-budget",
+      "project-settings-work",
+      "project-settings-changes",
+    ]);
+    expect(byTestId(fixture, "settings-project-select")).toBeNull();
+    expect(input(fixture, "settings-name-input").value).toBe("Alpha");
+    expect(input(fixture, "settings-billing-input").value).toBe("B100");
+  });
 
+  it("shows loading and failure with Retry on the first card", () => {
+    const pending = new Subject<ProjectDetail>();
+    api.projectDetail.mockReturnValue(pending.asObservable());
+    const fixture = mount();
     expect(fixture.componentInstance.loading()).toBe(true);
-    expect(normalizeText(status?.textContent)).toBe('harness.projects.loading');
-    expect(byTestId(fixture, 'settings-error')).toBeNull();
-    expect(byTestId(fixture, 'settings-facts')).toBeNull();
-    expect(normalizeText(root.textContent)).not.toContain('harness.projects.empty');
+    expect(byTestId(fixture, "settings-card-loading")).not.toBeNull();
+    expect(byTestId(fixture, "project-settings-folders")).toBeNull();
+    expect(byTestId(fixture, "settings-name-input")).toBeNull();
+
+    api.projectDetail.mockReturnValueOnce(throwError(() => ({ status: 500, error: "boom" })));
+    const failed = mount();
+    expect(byTestId(failed, "settings-card-error")).not.toBeNull();
+    expect(normalizeText(byTestId(failed, "settings-card-error")?.textContent)).toContain("boom");
+    const calls = api.projectDetail.mock.calls.length;
+    button(failed, "settings-card-retry").click();
+    expect(api.projectDetail.mock.calls.length).toBe(calls + 1);
   });
 
-  it('renders the empty state when no projects exist', () => {
-    api.projects.mockReturnValue(of([]));
-
+  it("saves only what changed and keeps what was typed when refused", () => {
+    api.updateProject.mockReturnValueOnce(throwError(() => ({ status: 500, error: "nope" })));
     const fixture = mount();
-    const empty = byTestId(fixture, 'settings-empty');
+    const saved = vi.fn();
+    fixture.componentInstance.savedEvent.subscribe(saved);
+    expect(button(fixture, "settings-save").disabled).toBe(true);
 
-    expect(normalizeText(empty?.textContent)).toBe('harness.projects.empty');
-    expect(byTestId(fixture, 'settings-facts')).toBeNull();
-    expect(byTestId(fixture, 'settings-project-select')).toBeNull();
-    expect(editForm(fixture)).toBeNull();
-  });
-
-  it('renders the error state only when loading projects fails', () => {
-    api.projects.mockReturnValue(throwError(() => ({ status: 500, error: 'boom' })));
-
-    const fixture = mount();
-    const root = harnessRoot(fixture);
-    const alert = byTestId(fixture, 'settings-error');
-
-    expect(alert?.getAttribute('role')).toBe('alert');
-    expect(normalizeText(alert?.textContent)).toBe('boom');
-    expect(byTestId(fixture, 'settings-facts')).toBeNull();
-    expect(byTestId(fixture, 'settings-empty')).toBeNull();
-    expect(normalizeText(root.textContent)).not.toContain('harness.projects.loading');
-  });
-
-  it('shows a read-only summary on load with the edit panel collapsed', () => {
-    api.projects.mockReturnValue(of(PROJECTS));
-
-    const fixture = mount();
-    const root = harnessRoot(fixture);
-    const select = projectCombobox(fixture);
-
-    expect(fixture.componentInstance.selectedId()).toBe('p1');
-    expect(select.id).toBe(fixture.componentInstance.projectSelectId());
-    expect(normalizeText(select.textContent)).toBe('Alpha (ALP)');
-    select.click();
-    fixture.detectChanges();
-    const optionLabels = Array.from(
-      byTestId(fixture, 'settings-project-select')?.querySelectorAll<HTMLElement>('[role="option"]') ?? []
-    ).map((option) => normalizeText(option.textContent));
-    expect(optionLabels).toEqual(['Alpha (ALP)', 'Beta (BET)']);
-    select.click();
+    type(fixture, "settings-name-input", "Changed");
+    expect(button(fixture, "settings-save").disabled).toBe(false);
+    button(fixture, "settings-save").click();
     fixture.detectChanges();
 
-    const summary = facts(fixture);
-    expect(summary.get('harness.projects.field.workspace')).toBe('ws-1');
-    expect(summary.get('harness.projects.field.branch')).toBe('main');
-    expect(summary.get('harness.projects.field.visibility')).toBe('harness.projects.visibility.private');
-    expect(summary.get('harness.projects.field.description')).toBe('First project');
+    expect(api.updateProject).toHaveBeenLastCalledWith("p1", { name: "Changed" });
+    expect(normalizeText(byTestId(fixture, "settings-about-error")?.textContent)).toContain("nope");
+    expect(input(fixture, "settings-name-input").value).toBe("Changed");
+    expect(saved).not.toHaveBeenCalled();
 
-    // SAA-3295 shipped an on-demand collapsible edit panel: the form stays in
-    // the DOM for form-state continuity but is hidden until Edit is clicked.
-    expect(editForm(fixture)).not.toBeNull();
-    expect(editForm(fixture).hidden).toBe(true);
-    expect(root.querySelector("[role='dialog']")).toBeNull();
-
-    const trigger = editButton(fixture);
-    expect(normalizeText(trigger.textContent)).toBe('harness.common.edit');
-    expect(trigger.getAttribute('aria-expanded')).toBe('false');
-    expect(trigger.getAttribute('aria-controls')).toBe(editForm(fixture).id);
-    expect(editForm(fixture).id).toBe(fixture.componentInstance.editPanelId());
-    expect(editForm(fixture).id).toBe(`${fixture.componentInstance.uid()}-edit-panel`);
-  });
-
-  it('updates the summary when the selected project changes', () => {
-    api.projects.mockReturnValue(of(PROJECTS));
-
-    const fixture = mount();
-    selectProject(fixture, 'Beta (BET)');
-
-    expect(fixture.componentInstance.selectedId()).toBe('p2');
-
-    const summary = facts(fixture);
-    expect(summary.get('harness.projects.field.workspace')).toBe('harness.projects.card.noWorkspace');
-    expect(summary.get('harness.projects.field.branch')).toBe('harness.projects.card.noBranch');
-    expect(summary.get('harness.projects.field.visibility')).toBe('harness.projects.visibility.public');
-    expect(summary.get('harness.projects.field.description')).toBe('Second project');
-  });
-
-  it('reveals the single edit panel on demand with the project fields and a tall description', async () => {
-    api.projects.mockReturnValue(of(PROJECTS));
-
-    const fixture = mount();
-    const trigger = editButton(fixture);
-
-    trigger.click();
+    api.updateProject.mockReturnValueOnce(of(projectView({ ...updateResult(), name: "Changed" })));
+    button(fixture, "settings-save").click();
     fixture.detectChanges();
-
-    expect(fixture.componentInstance.editing()).toBe(true);
-    expect(editForm(fixture).hidden).toBe(false);
-    expect(trigger.getAttribute('aria-expanded')).toBe('true');
-    expect(normalizeText(trigger.textContent)).toBe('harness.common.cancel');
-
-    const description = descriptionArea(fixture);
-    expect(description).not.toBeNull();
-    expect(description.value).toBe('First project');
-    expect(branchInput(fixture).value).toBe('main');
-    expect(normalizeText(workspaceSelect(fixture).textContent)).toContain('ws-1');
-    expect(normalizeText(visibilityCombobox(fixture).textContent)).toBe('harness.projects.visibility.private');
-
-    // The textarea height lives in the `fieldTextarea` slot and must render.
-    for (const token of harnessProjectSettingsTheme.fieldTextarea.split(/\s+/).filter(Boolean)) {
-      expect(description.classList.contains(token), `fieldTextarea token ${token}`).toBe(true);
-    }
-
-    await tick();
-    expect(document.activeElement).toBe(description);
-  });
-
-  it('prefills and refreshes the edit panel when the selected project changes', async () => {
-    api.projects.mockReturnValue(of(PROJECTS));
-
-    const fixture = mount();
-
-    editButton(fixture).click();
-    fixture.detectChanges();
-
-    expect(descriptionArea(fixture).value).toBe('First project');
-
-    selectProject(fixture, 'Beta (BET)');
-
-    expect(descriptionArea(fixture).value).toBe('Second project');
-    expect(branchInput(fixture).value).toBe('');
-    expect(normalizeText(visibilityCombobox(fixture).textContent)).toBe('harness.projects.visibility.public');
-  });
-
-  it('saves settings through updateProject, announces success, and collapses the panel', () => {
-    api.projects.mockReturnValue(of(PROJECTS));
-    api.updateProject.mockReturnValue(
-      of(
-        projectView({
-          id: 'p1',
-          name: 'Alpha',
-          key: 'ALP',
-          description: 'Updated',
-          visibility: 'team',
-        })
-      )
-    );
-
-    const fixture = mount();
-    editButton(fixture).click();
-    fixture.detectChanges();
-
-    fixture.componentInstance.form.patchValue({ description: 'Updated' });
-    fixture.detectChanges();
-
-    editForm(fixture).dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-    fixture.detectChanges();
-
-    expect(api.updateProject).toHaveBeenCalledWith('p1', expect.objectContaining({ description: 'Updated' }));
+    expect(api.updateProject).toHaveBeenLastCalledWith("p1", { name: "Changed" });
+    expect(saved).toHaveBeenCalledTimes(1);
     expect(fixture.componentInstance.saved()).toBe(true);
-    expect(normalizeText(byTestId(fixture, 'settings-saved')?.textContent)).toBe('harness.common.saved');
-    expect(fixture.componentInstance.editing()).toBe(false);
-    expect(editForm(fixture).hidden).toBe(true);
-    expect(facts(fixture).get('harness.projects.field.description')).toBe('Updated');
+    expect(byTestId(fixture, "settings-about-error")).toBeNull();
   });
 
-  it('disables the save button while saving', () => {
-    api.projects.mockReturnValue(of(PROJECTS));
-    api.updateProject.mockReturnValue(new Subject<never>().asObservable());
-
+  it("a key in use shows beside the key", () => {
+    api.updateProject.mockReturnValueOnce(
+      throwError(() => ({ status: 409, error: 'The key "NEW" is already used by another project' }))
+    );
     const fixture = mount();
-    editButton(fixture).click();
+    type(fixture, "settings-key-input", "NEW");
+    button(fixture, "settings-save").click();
     fixture.detectChanges();
-
-    editForm(fixture).dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-    fixture.detectChanges();
-
-    expect(fixture.componentInstance.saving()).toBe(true);
-    expect((harnessRoot(fixture).querySelector("button[type='submit']") as HTMLButtonElement).disabled).toBe(true);
+    const error = byTestId(fixture, "settings-key-error");
+    expect(error?.getAttribute("role")).toBe("alert");
+    expect(normalizeText(error?.textContent)).toContain("already used");
+    expect(input(fixture, "settings-key-input").value).toBe("NEW");
   });
 
-  it('collapses the panel on cancel and returns focus to the Edit trigger', async () => {
-    api.projects.mockReturnValue(of(PROJECTS));
-
+  it("adds, takes out and moves a folder, asking before a move", async () => {
+    current = detail({
+      folderList: [
+        { id: "ws-1", title: "Main workspace", path: "/main", main: true, missing: false },
+        { id: "ws-2", title: "Scratch workspace", path: "/scratch", main: false, missing: false },
+      ],
+    });
+    api.removeProjectWorkspace.mockReturnValue(of(projectView({ id: "p1", name: "Alpha", key: "ALP" })));
+    api.addProjectWorkspace.mockReturnValueOnce(
+      throwError(() => ({
+        status: 409,
+        error: 'The folder "Third workspace" belongs to the project "Other project"',
+      }))
+    );
+    api.addProjectWorkspace.mockReturnValue(of(projectView({ id: "p1", name: "Alpha", key: "ALP" })));
     const fixture = mount();
-    const trigger = editButton(fixture);
 
-    trigger.click();
+    button(fixture, "settings-folder-remove-ws-2").click();
     fixture.detectChanges();
-    expect(editForm(fixture).hidden).toBe(false);
+    expect(api.removeProjectWorkspace).toHaveBeenCalledWith("p1", "ws-2");
 
-    buttonByText(fixture, 'harness.common.cancel')?.click();
+    combobox(fixture, "settings-folder-picker-select").click();
     fixture.detectChanges();
-
-    expect(fixture.componentInstance.editing()).toBe(false);
-    expect(editForm(fixture).hidden).toBe(true);
-
-    await tick();
-    expect(document.activeElement).toBe(trigger);
-  });
-
-  const WORKSPACE_LABELS: Record<string, string> = {
-    'ws-1': 'Main workspace — /main',
-    'ws-2': 'Scratch workspace — /scratch',
-    'ws-3': 'Other workspace — /other',
-    '': 'harness.projects.workspace.none',
-  };
-
-  function workspaceSelect(fixture: ComponentFixture<HarnessProjectSettings>): HTMLElement {
-    const host = byTestId(fixture, 'settings-workspace-picker-select');
-    const control = host?.querySelector<HTMLElement>('[role="combobox"]') ?? null;
-    expect(control, 'workspace picker combobox').not.toBeNull();
-    return control as HTMLElement;
-  }
-
-  function workspaceSearch(fixture: ComponentFixture<HarnessProjectSettings>): HTMLInputElement {
-    const host = byTestId(fixture, 'settings-workspace-picker-search');
-    const input = host?.querySelector<HTMLInputElement>('input') ?? null;
-    expect(input, 'workspace picker search input').not.toBeNull();
-    return input as HTMLInputElement;
-  }
-
-  function selectWorkspace(fixture: ComponentFixture<HarnessProjectSettings>, workspaceId: string): void {
-    workspaceSelect(fixture).click();
-    fixture.detectChanges();
-    const label = WORKSPACE_LABELS[workspaceId] ?? workspaceId;
     const option = Array.from(
-      byTestId(fixture, 'settings-workspace-picker-select')?.querySelectorAll<HTMLElement>('[role="option"]') ?? []
-    ).find((candidate) => normalizeText(candidate.textContent) === label);
-    expect(option, `workspace option ${label}`).toBeTruthy();
+      byTestId(fixture, "settings-folder-picker-select")?.querySelectorAll<HTMLElement>('[role="option"]') ?? []
+    ).find((candidate) => normalizeText(candidate.textContent) === "Third workspace — /third");
+    expect(option).toBeTruthy();
     option!.click();
     fixture.detectChanges();
-  }
 
-  function confirmButton(fixture: ComponentFixture<HarnessProjectSettings>): HTMLButtonElement {
-    return byTestId<HTMLElement>(fixture, 'settings-workspace-confirm-button')!.querySelector('button') as HTMLButtonElement;
-  }
-
-  function submit(fixture: ComponentFixture<HarnessProjectSettings>): void {
-    editForm(fixture).dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-    fixture.detectChanges();
-  }
-
-  it('assigns a workspace to a project that had none through the P9-N endpoint', () => {
-    api.projects.mockReturnValue(of([projectView({ id: 'p1', name: 'Alpha', key: 'ALP' })]));
-    api.workspaces.mockReturnValue(of(WORKSPACES));
-    api.updateProject.mockReturnValue(of(projectView({ id: 'p1', name: 'Alpha', key: 'ALP' })));
-    api.assignProjectWorkspace.mockReturnValue(
-      of(projectView({ id: 'p1', name: 'Alpha', key: 'ALP', workspaceId: 'ws-1' }))
+    await vi.waitFor(() => expect(presentModalConfirm).toHaveBeenCalledTimes(1));
+    const options = presentModalConfirm.mock.calls[0][0] as { title: string; message: string };
+    expect(options.title).toBe("harness.projects.folder.move");
+    expect(options.message).toContain("harness.projects.folder.moveConfirm");
+    expect(options.message).toContain("name=Other project");
+    await vi.waitFor(() =>
+      expect(api.addProjectWorkspace).toHaveBeenLastCalledWith("p1", "ws-3", true)
     );
-
-    const fixture = mount();
-    editButton(fixture).click();
-    fixture.detectChanges();
-
-    expect(normalizeText(workspaceSelect(fixture).textContent)).toBe('harness.projects.workspace.none');
-    selectWorkspace(fixture, 'ws-1');
-    submit(fixture);
-
-    expect(api.updateProject).toHaveBeenCalledWith('p1', expect.objectContaining({ visibility: 'team' }));
-    expect(api.updateProject.mock.calls[0][1]).not.toHaveProperty('workspaceId');
-    expect(api.assignProjectWorkspace).toHaveBeenCalledWith('p1', 'ws-1', false);
-    expect(api.clearProjectWorkspace).not.toHaveBeenCalled();
-    expect(facts(fixture).get('harness.projects.field.workspace')).toBe('ws-1');
   });
 
-  it('asks for confirmation before moving a project to another workspace and passes reassign:true', () => {
-    api.projects.mockReturnValue(of(PROJECTS));
-    api.workspaces.mockReturnValue(of(WORKSPACES));
-    api.updateProject.mockReturnValue(of(projectView({ id: 'p1', name: 'Alpha', key: 'ALP' })));
-    api.assignProjectWorkspace.mockReturnValue(
-      of(projectView({ id: 'p1', name: 'Alpha', key: 'ALP', workspaceId: 'ws-2' }))
+  it("saves and clears the defaults", () => {
+    api.updateProject.mockImplementation((_id: string, body: { defaults?: ProjectDefaults | null }) =>
+      of(updateResult(body.defaults))
     );
-
     const fixture = mount();
-    editButton(fixture).click();
-    fixture.detectChanges();
 
-    selectWorkspace(fixture, 'ws-2');
-    submit(fixture);
-
-    expect(fixture.componentInstance.pendingWorkspaceChange()).toEqual({
-      from: 'ws-1',
-      to: 'ws-2',
+    choose(fixture, "settings-default-model", "p / m2");
+    expect(api.updateProject).toHaveBeenLastCalledWith("p1", {
+      defaults: { provider: "p", model: "m2", approvalMode: "edits" },
     });
-    expect(api.updateProject).not.toHaveBeenCalled();
-    expect(api.assignProjectWorkspace).not.toHaveBeenCalled();
-    expect(normalizeText(byTestId(fixture, 'settings-workspace-confirm')?.textContent)).toContain(
-      'harness.projects.workspace.reassignConfirm'
-    );
 
-    confirmButton(fixture).click();
-    fixture.detectChanges();
-
-    expect(api.assignProjectWorkspace).toHaveBeenCalledWith('p1', 'ws-2', true);
-    expect(fixture.componentInstance.pendingWorkspaceChange()).toBeNull();
-    expect(facts(fixture).get('harness.projects.field.workspace')).toBe('ws-2');
-  });
-
-  it('asks for confirmation before unassigning a project workspace and clears it', () => {
-    api.projects.mockReturnValue(of(PROJECTS));
-    api.workspaces.mockReturnValue(of(WORKSPACES));
-    api.updateProject.mockReturnValue(of(projectView({ id: 'p1', name: 'Alpha', key: 'ALP' })));
-    api.clearProjectWorkspace.mockReturnValue(of(projectView({ id: 'p1', name: 'Alpha', key: 'ALP' })));
-
-    const fixture = mount();
-    editButton(fixture).click();
-    fixture.detectChanges();
-
-    selectWorkspace(fixture, '');
-    submit(fixture);
-
-    expect(fixture.componentInstance.pendingWorkspaceChange()).toEqual({
-      from: 'ws-1',
-      to: '',
+    choose(fixture, "settings-default-mode", "harness.projects.settings.none");
+    expect(api.updateProject).toHaveBeenLastCalledWith("p1", {
+      defaults: { provider: "p", model: "m2" },
     });
-    expect(normalizeText(byTestId(fixture, 'settings-workspace-confirm')?.textContent)).toContain(
-      'harness.projects.workspace.unassignConfirm'
-    );
-    expect(api.clearProjectWorkspace).not.toHaveBeenCalled();
 
-    confirmButton(fixture).click();
-    fixture.detectChanges();
-
-    expect(api.clearProjectWorkspace).toHaveBeenCalledWith('p1');
-    expect(api.assignProjectWorkspace).not.toHaveBeenCalled();
-    expect(facts(fixture).get('harness.projects.field.workspace')).toBe('harness.projects.card.noWorkspace');
+    choose(fixture, "settings-default-model", "harness.projects.settings.none");
+    expect(api.updateProject).toHaveBeenLastCalledWith("p1", { defaults: null });
   });
 
-  it('freezes the picker while the reassign confirmation is pending and restores it on Cancel', () => {
-    api.projects.mockReturnValue(of(PROJECTS));
-    api.workspaces.mockReturnValue(of(WORKSPACES));
-    api.updateProject.mockReturnValue(of(projectView({ id: 'p1', name: 'Alpha', key: 'ALP' })));
-    api.assignProjectWorkspace.mockReturnValue(
-      of(projectView({ id: 'p1', name: 'Alpha', key: 'ALP', workspaceId: 'ws-2' }))
-    );
-
+  it("keys and integrations are of this project", () => {
     const fixture = mount();
-    editButton(fixture).click();
+    expect(api.credentials).toHaveBeenCalledWith({ projectId: "p1" });
+    expect(api.credentials).toHaveBeenCalledWith({ workspaceId: "ws-1" });
+    expect(api.integrations).toHaveBeenCalledWith({ projectId: "p1" });
+    expect(api.integrations).toHaveBeenCalledWith({ workspaceId: "ws-1" });
+    expect(byTestId(fixture, "project-settings-keys")?.querySelector("ngx-decaf-harness-scoped-credentials")).not.toBeNull();
+    expect(
+      byTestId(fixture, "project-settings-integrations")?.querySelector("ngx-decaf-harness-scoped-integrations")
+    ).not.toBeNull();
+  });
+
+  it("leads to the budget, and says why not while the usage plugin is off", () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), "navigateByUrl").mockResolvedValue(true);
+    setActivePlugins(["usage"]);
+    const fixture = mount();
+    expect(button(fixture, "settings-budget-change").disabled).toBe(false);
+    button(fixture, "settings-budget-change").click();
+    expect(navigate).toHaveBeenCalledWith("/usage?view=budgets&project=p1");
+
+    setActivePlugins([]);
     fixture.detectChanges();
+    expect(button(fixture, "settings-budget-change").disabled).toBe(true);
+    const helpers = Array.from(
+      byTestId(fixture, "project-settings-budget")?.querySelectorAll('[data-testid="settings-item-helper"]') ?? []
+    ).map((element) => normalizeText(element.textContent));
+    expect(helpers).toContain("harness.projects.settings.budgetOff");
+  });
 
-    selectWorkspace(fixture, 'ws-2');
-    submit(fixture);
-
-    // Pending confirmation: both the picker select and its search field are
-    // frozen so the user cannot change the target behind the dialog's back.
-    expect(fixture.componentInstance.pendingWorkspaceChange()).toEqual({
-      from: 'ws-1',
-      to: 'ws-2',
+  it("archives after the question and restores", async () => {
+    api.archiveProject.mockImplementation(() => {
+      current = detail({ archivedAt: NOW });
+      return of(projectView({ id: "p1", name: "Alpha", key: "ALP", archivedAt: NOW }));
     });
-    expect(workspaceSelect(fixture).getAttribute('aria-disabled')).toBe('true');
-    expect(workspaceSearch(fixture).disabled).toBe(true);
-    expect(api.assignProjectWorkspace).not.toHaveBeenCalled();
+    api.restoreProject.mockImplementation(() => {
+      current = detail();
+      return of(projectView({ id: "p1", name: "Alpha", key: "ALP" }));
+    });
+    const fixture = mount();
+    button(fixture, "settings-archive").click();
+    await vi.waitFor(() => expect(api.archiveProject).toHaveBeenCalledWith("p1"));
+    expect(presentModalConfirm).toHaveBeenCalledTimes(1);
+    const options = presentModalConfirm.mock.calls[0][0] as { title: string; message: string };
+    expect(options.title).toContain("harness.projects.archive.title");
+    expect(options.title).toContain("name=Alpha");
+    expect(options.message).toBe("harness.projects.archive.text");
 
-    byTestId<HTMLElement>(fixture, 'settings-workspace-confirm-cancel')!.querySelector('button')!.click();
-    fixture.detectChanges();
-
-    // Cancel restores the stored workspace (ws-1) and unlocks the picker.
-    expect(fixture.componentInstance.pendingWorkspaceChange()).toBeNull();
-    expect(normalizeText(workspaceSelect(fixture).textContent)).toBe('Main workspace — /main');
-    expect(workspaceSelect(fixture).getAttribute('aria-disabled')).toBeNull();
-    expect(workspaceSelect(fixture).getAttribute('tabindex')).toBe('0');
-    expect(workspaceSearch(fixture).disabled).toBe(false);
-    expect(api.updateProject).not.toHaveBeenCalled();
-    expect(api.assignProjectWorkspace).not.toHaveBeenCalled();
-    expect(api.clearProjectWorkspace).not.toHaveBeenCalled();
-    expect(facts(fixture).get('harness.projects.field.workspace')).toBe('ws-1');
+    await vi.waitFor(() => expect(byTestId(fixture, "settings-restore")).not.toBeNull());
+    button(fixture, "settings-restore").click();
+    await vi.waitFor(() => expect(api.restoreProject).toHaveBeenCalledWith("p1"));
+    await vi.waitFor(() => expect(byTestId(fixture, "settings-archive")).not.toBeNull());
   });
 
-  it('applies the confirmed target, never a workspace forced into the frozen picker while pending', () => {
-    api.projects.mockReturnValue(of(PROJECTS));
-    api.workspaces.mockReturnValue(of(WORKSPACES));
-    api.updateProject.mockReturnValue(of(projectView({ id: 'p1', name: 'Alpha', key: 'ALP' })));
-    api.assignProjectWorkspace.mockReturnValue(
-      of(projectView({ id: 'p1', name: 'Alpha', key: 'ALP', workspaceId: 'ws-2' }))
+  it("the changes come by page", async () => {
+    const change = (n: number): ChangeRecordView => ({
+      id: `c${n}`,
+      at: NOW - n * 1000,
+      by: n % 2 ? "person" : "device:laptop",
+      subject: "project",
+      subjectId: "p1",
+      action: n === 1 ? "update" : "pause",
+      after: n === 1 ? { name: "Alpha" } : undefined,
+    });
+    const first = Array.from({ length: 10 }, (_, index) => change(index + 1));
+    api.changes.mockReturnValueOnce(of({ rows: first, total: 12 }));
+    api.changes.mockReturnValueOnce(of({ rows: [change(11), change(12)], total: 12 }));
+    const fixture = mount();
+    expect(api.changes).toHaveBeenCalledWith("project", "p1", 1, 10);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(byTestId(fixture, "settings-change-c1")).not.toBeNull();
+    });
+    expect(byTestId(fixture, "settings-change-c1")?.textContent).toContain(
+      "harness.projects.changes.update"
+    );
+    expect(byTestId(fixture, "settings-change-c2")?.textContent).toContain(
+      "harness.projects.changes.device"
     );
 
-    const fixture = mount();
-    editButton(fixture).click();
+    fixture.componentInstance.loadMoreChanges();
     fixture.detectChanges();
-
-    // W1 (stored) -> W2 (chosen), which opens the pending confirmation naming W2.
-    selectWorkspace(fixture, 'ws-2');
-    submit(fixture);
-
-    expect(fixture.componentInstance.pendingWorkspaceChange()).toEqual({
-      from: 'ws-1',
-      to: 'ws-2',
+    expect(api.changes).toHaveBeenLastCalledWith("project", "p1", 2, 10);
+    expect(fixture.componentInstance.changesRows()).toHaveLength(12);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(byTestId(fixture, "settings-change-c12")).not.toBeNull();
     });
-    expect(workspaceSelect(fixture).getAttribute('aria-disabled')).toBe('true');
-    expect(workspaceSearch(fixture).disabled).toBe(true);
-
-    // Force W3 through the (frozen) form control while the dialog is open. Even if the
-    // disabled form control accepts the programmatic change, Confirm must apply
-    // the target the dialog named (W2).
-    fixture.componentInstance.form.controls.workspaceId.setValue('ws-3');
-    fixture.detectChanges();
-    expect(fixture.componentInstance.form.getRawValue().workspaceId).toBe('ws-3');
-
-    confirmButton(fixture).click();
-    fixture.detectChanges();
-
-    expect(api.assignProjectWorkspace).toHaveBeenCalledTimes(1);
-    expect(api.assignProjectWorkspace).toHaveBeenCalledWith('p1', 'ws-2', true);
-    expect(api.assignProjectWorkspace).not.toHaveBeenCalledWith('p1', 'ws-3', expect.anything());
-    expect(fixture.componentInstance.pendingWorkspaceChange()).toBeNull();
-    expect(workspaceSelect(fixture).getAttribute('aria-disabled')).toBeNull();
-    expect(workspaceSelect(fixture).getAttribute('tabindex')).toBe('0');
-    expect(workspaceSearch(fixture).disabled).toBe(false);
-    expect(facts(fixture).get('harness.projects.field.workspace')).toBe('ws-2');
   });
 
-  it('renders the fact labels with the AA secondary text pairing from the factTerm slot', () => {
-    api.projects.mockReturnValue(of(PROJECTS));
-
+  it("an archived project only restores", () => {
+    current = detail({ archivedAt: NOW });
     const fixture = mount();
-    const label = harnessRoot(fixture).querySelector(
-      '[data-testid^="settings-fact-"] dt'
-    ) as HTMLElement | null;
-
-    expect(label).not.toBeNull();
-    for (const token of harnessProjectSettingsTheme.factTerm.split(/\s+/).filter(Boolean)) {
-      expect(label!.classList.contains(token), `factTerm token ${token}`).toBe(true);
-    }
-    expect(harnessProjectSettingsTheme.factTerm).toContain('text-gray-500');
-    expect(harnessProjectSettingsTheme.factTerm).toContain('dark:text-gray-400');
+    expect(input(fixture, "settings-name-input").disabled).toBe(true);
+    expect(input(fixture, "settings-billing-input").disabled).toBe(true);
+    expect(button(fixture, "settings-folder-add").disabled).toBe(true);
+    expect(button(fixture, "settings-budget-change").disabled).toBe(true);
+    expect(byTestId(fixture, "settings-archive")).toBeNull();
+    expect(byTestId(fixture, "settings-restore")).not.toBeNull();
+    expect(normalizeText(harnessRoot(fixture).textContent)).toContain(
+      "harness.projects.settings.archivedHint"
+    );
   });
 
-  it('has no WCAG A/AA axe violations for the read-only summary', async () => {
-    api.projects.mockReturnValue(of(PROJECTS));
-
+  it("has no accessibility violation", async () => {
+    api.changes.mockReturnValue(
+      of({
+        rows: [
+          {
+            id: "c1",
+            at: NOW,
+            by: "person",
+            subject: "project",
+            subjectId: "p1",
+            action: "create",
+          },
+        ],
+        total: 1,
+      })
+    );
     const fixture = mount();
-
     await expectNoAxeViolations(harnessRoot(fixture));
   });
 
-  it('has no WCAG A/AA axe violations for the open edit panel', async () => {
-    api.projects.mockReturnValue(of(PROJECTS));
-
-    const fixture = mount();
-    editButton(fixture).click();
-    fixture.detectChanges();
-
-    await expectNoAxeViolations(harnessRoot(fixture));
-  });
-
-  it('declares exactly the twenty-two theme slots', () => {
-    expect(Object.keys(harnessProjectSettingsTheme).sort()).toEqual(
-      [
-        'actions',
-        'actionsForm',
-        'button',
-        'buttonGhost',
-        'confirm',
-        'confirmText',
-        'empty',
-        'error',
-        'fact',
-        'factTerm',
-        'factValue',
-        'facts',
-        'factWide',
-        'field',
-        'fieldControl',
-        'fieldTextarea',
-        'form',
-        'pill',
-        'root',
-        'saved',
-        'summary',
-        'title',
-      ].sort()
-    );
-  });
-
-  it('renders every theme slot through the DOM from the theme constant', () => {
-    api.projects.mockReturnValue(of(PROJECTS));
-    api.workspaces.mockReturnValue(of(WORKSPACES));
-    api.updateProject.mockReturnValue(of(projectView({ id: 'p1', name: 'Alpha', key: 'ALP' })));
-    api.assignProjectWorkspace.mockReturnValue(
-      of(projectView({ id: 'p1', name: 'Alpha', key: 'ALP', workspaceId: 'ws-2' }))
-    );
-
-    const populated = mount();
-    for (const classes of [
-      harnessProjectSettingsTheme.root,
-      harnessProjectSettingsTheme.title,
-      harnessProjectSettingsTheme.summary,
-      harnessProjectSettingsTheme.facts,
-      harnessProjectSettingsTheme.fact,
-      harnessProjectSettingsTheme.factWide,
-      harnessProjectSettingsTheme.factTerm,
-      harnessProjectSettingsTheme.factValue,
-      harnessProjectSettingsTheme.pill,
-      harnessProjectSettingsTheme.actions,
-      harnessProjectSettingsTheme.button,
-    ]) {
-      expectSlotRendered(populated, classes);
+  it("renders the root slot and follows the dark palette", () => {
+    const fixture = mountHarness(HarnessProjectSettings, {
+      projectId: "p1",
+      className: "caller-class",
+    });
+    const element = byTestId(fixture, "project-settings");
+    expect(element?.classList.contains("caller-class")).toBe(true);
+    for (const token of harnessProjectSettingsTheme.root.split(/\s+/).filter(Boolean)) {
+      expect(element?.classList.contains(token), `root token ${token}`).toBe(true);
     }
-
-    editButton(populated).click();
-    populated.detectChanges();
-    for (const classes of [
-      harnessProjectSettingsTheme.form,
-      harnessProjectSettingsTheme.field,
-      harnessProjectSettingsTheme.fieldControl,
-      harnessProjectSettingsTheme.fieldTextarea,
-      harnessProjectSettingsTheme.actionsForm,
-    ]) {
-      expectSlotRendered(populated, classes);
-    }
-
-    selectWorkspace(populated, 'ws-2');
-    submit(populated);
-    for (const classes of [
-      harnessProjectSettingsTheme.confirm,
-      harnessProjectSettingsTheme.confirmText,
-      harnessProjectSettingsTheme.buttonGhost,
-    ]) {
-      expectSlotRendered(populated, classes);
-    }
-
-    confirmButton(populated).click();
-    populated.detectChanges();
-    expectSlotRendered(populated, harnessProjectSettingsTheme.saved);
-
-    api.projects.mockReturnValue(throwError(() => ({ status: 500, error: 'boom' })));
-    expectSlotRendered(mount(), harnessProjectSettingsTheme.error);
-
-    api.projects.mockReturnValue(of([]));
-    expectSlotRendered(mount(), harnessProjectSettingsTheme.empty);
-  });
-
-  it('exposes the IDecafComponent surface and joins caller classes on the root slot', () => {
-    api.projects.mockReturnValue(of(PROJECTS));
-
-    const mounted = mountHarness(HarnessProjectSettings, { className: 'caller-class' });
-    const component = mounted.componentInstance;
-    expect(isSignal(component.className)).toBe(true);
-    expect(isSignal(component.uid)).toBe(true);
-    expect(isSignal(component.locale)).toBe(true);
-    expect(isSignal(component.refreshing)).toBe(true);
-    expect(isSignal(component.elementClass)).toBe(true);
-    expect(component.uid()).toMatch(/^dcf-harness-project-settings-/);
-
-    const element = byTestId(mounted, 'project-settings');
-    expect(element?.classList.contains('caller-class')).toBe(true);
-    expect(element?.classList.contains('dcf-harness-project-settings')).toBe(true);
-  });
-
-  it('follows the media service dark palette and honours enableDarkMode', () => {
-    api.projects.mockReturnValue(of(PROJECTS));
-
-    const mounted = mount();
-    const host = harnessRoot(mounted);
+    const host = harnessRoot(fixture);
     expect(host.classList.contains(AngularEngineKeys.DARK_PALETTE_CLASS)).toBe(false);
-
     mediaDark.set(true);
-    mounted.detectChanges();
+    fixture.detectChanges();
     expect(host.classList.contains(AngularEngineKeys.DARK_PALETTE_CLASS)).toBe(true);
-
-    mounted.componentRef.setInput('enableDarkMode', false);
-    mounted.detectChanges();
-    expect(host.classList.contains(AngularEngineKeys.DARK_PALETTE_CLASS)).toBe(false);
   });
 });

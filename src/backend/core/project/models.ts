@@ -8,6 +8,9 @@ import {
   required,
 } from "@decaf-ts/decorator-validation";
 import { prop } from "@decaf-ts/decoration";
+import type { ProjectDefaults } from "../../../shared/projects";
+
+export type { ProjectDefaults } from "../../../shared/projects";
 
 /**
  * @description Project visibility scope.
@@ -65,6 +68,10 @@ export class Project extends Model {
   @column()
   defaultBranch?: string;
 
+  /** Defaults of its new conversations: default model and approval mode. */
+  @prop()
+  defaults?: ProjectDefaults;
+
   /** Whether the project is pinned in the projects list. */
   @prop()
   pinned?: boolean;
@@ -107,6 +114,7 @@ export interface ProjectView {
   /** Every folder of the project: the main one first, then the others, none twice. */
   workspaceIds: string[];
   defaultBranch?: string;
+  defaults?: ProjectDefaults;
   visibility: ProjectVisibility;
   pinned?: boolean;
   pausedAt?: number;
@@ -141,6 +149,8 @@ export interface UpdateProjectRequest {
   billingCode?: string;
   workspaceId?: string;
   defaultBranch?: string;
+  /** Whole object or `null` to take the defaults out; never merged. */
+  defaults?: ProjectDefaults | null;
   visibility?: ProjectVisibility;
   pinned?: boolean;
 }

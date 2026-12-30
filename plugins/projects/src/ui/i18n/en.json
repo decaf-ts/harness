@@ -58,7 +58,26 @@
       "moreFailed": "Could not read more: {reason}",
       "view": {
         "overview": "Overview",
-        "tasks": "Tasks"
+        "tasks": "Tasks",
+        "settings": "Settings"
+      },
+      "settings": {
+        "about": "About",
+        "billing": "Billing code",
+        "billingHint": "Written in the statement and in the export.",
+        "start": "New conversations",
+        "model": "Model",
+        "mode": "Approval mode",
+        "none": "No default",
+        "keys": "Keys",
+        "keysHint": "A key of the project is used before the one of the folder and the general one.",
+        "openKeys": "See keys",
+        "defaults": "Defaults",
+        "budget": "Budget",
+        "budgetChange": "Change budget",
+        "budgetOff": "Turn the usage plugin on to change it.",
+        "work": "Work of this project",
+        "archivedHint": "This project is archived. Restore it to change it."
       },
       "sidebar": {
         "pinned": "Pinned",
@@ -161,7 +180,27 @@
       "folder": {
         "add": "Add folder",
         "disk": "Folder on this computer",
-        "remove": "Take out {name}"
+        "remove": "Take out {name}",
+        "moveConfirm": "This folder belongs to the project {name}. Move it to this one?",
+        "move": "Move"
+      },
+      "archive": {
+        "title": "Archive {name}",
+        "action": "Archive",
+        "text": "It leaves the list and starts nothing. Tasks, conversations and costs are kept."
+      },
+      "changes": {
+        "title": "Changes",
+        "none": "No change yet.",
+        "person": "You",
+        "device": "Device {name}",
+        "program": "The program",
+        "create": "Created",
+        "update": "Changed: {fields}",
+        "pause": "Paused",
+        "resume": "Resumed",
+        "archive": "Archived",
+        "restore": "Restored"
       },
       "pause": {
         "title": "Pause {name}",

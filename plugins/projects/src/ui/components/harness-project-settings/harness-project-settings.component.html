@@ -4,227 +4,419 @@
   [attr.aria-busy]="loading()"
   [attr.aria-label]="'harness.projects.settingsTitle' | translate"
 >
-  <h2 [class]="theme.title">
-    {{ 'harness.projects.settingsTitle' | translate }}
-  </h2>
-
-  @if (error()) {
-    <p [class]="theme.error" data-testid="settings-error" role="alert" aria-live="assertive">{{ error() }}</p>
-  } @else if (loading()) {
-    <p role="status" aria-live="polite">{{ 'harness.projects.loading' | translate }}</p>
-  } @else if (!projects().length) {
-    <p [class]="theme.empty" data-testid="settings-empty" role="status" aria-live="polite">
-      {{ 'harness.projects.empty' | translate }}
-    </p>
-  } @else {
-    <div [class]="theme.summary">
-      <div [class]="theme.field">
+  @if (!projectId()) {
+    <ngx-decaf-harness-settings-card data-testid="settings-project-picker">
+      <ngx-decaf-harness-settings-item [label]="'harness.projects.field.project'">
         <ngx-decaf-select
           [for]="projectSelectId()"
           [name]="projectSelectId()"
-          [label]="'harness.projects.field.project'"
-          [className]="theme.fieldControl"
           [options]="projectOptions()"
           [value]="selectedId() ?? ''"
+          [disableClear]="true"
           [translatable]="false"
           data-testid="settings-project-select"
-          (changeEvent)="selectProject(($event.value ?? '').toString())"
+          (changeEvent)="selectProject(textOf($event))"
         ></ngx-decaf-select>
-      </div>
+      </ngx-decaf-harness-settings-item>
+    </ngx-decaf-harness-settings-card>
+  }
 
-      @if (selectedProject(); as project) {
-        <dl [class]="theme.facts" data-testid="settings-facts">
-          <div [class]="theme.fact" [attr.data-testid]="'settings-fact-' + 'workspace'">
-            <dt [class]="theme.factTerm">{{ 'harness.projects.field.workspace' | translate }}</dt>
-            <dd [class]="theme.factValue">
-              {{ project.workspaceId || ('harness.projects.card.noWorkspace' | translate) }}
-            </dd>
-          </div>
-          <div [class]="theme.fact" [attr.data-testid]="'settings-fact-' + 'branch'">
-            <dt [class]="theme.factTerm">{{ 'harness.projects.field.branch' | translate }}</dt>
-            <dd [class]="theme.factValue">
-              {{ project.defaultBranch || ('harness.projects.card.noBranch' | translate) }}
-            </dd>
-          </div>
-          <div [class]="theme.fact" [attr.data-testid]="'settings-fact-' + 'visibility'">
-            <dt [class]="theme.factTerm">{{ 'harness.projects.field.visibility' | translate }}</dt>
-            <dd [class]="theme.factValue">
-              <span [class]="theme.pill">
-                {{ 'harness.projects.visibility.' + project.visibility | translate }}
-              </span>
-            </dd>
-          </div>
-          <div
-            [class]="theme.fact + ' ' + theme.factWide"
-            [attr.data-testid]="'settings-fact-' + 'description'"
-          >
-            <dt [class]="theme.factTerm">{{ 'harness.projects.field.description' | translate }}</dt>
-            <dd [class]="theme.factValue">
-              {{ project.description || ('harness.projects.card.noDescription' | translate) }}
-            </dd>
-          </div>
-        </dl>
+  <ngx-decaf-harness-settings-card
+    [title]="'harness.projects.settings.about'"
+    [loading]="loading()"
+    [error]="loadError() ?? ''"
+    (retryEvent)="retry()"
+    data-testid="project-settings-about"
+  >
+    @if (!loading() && !loadError()) {
+      @if (restricted(); as message) {
+        <div class="px-6 py-4">
+          <ngx-decaf-alert
+            data-testid="settings-restricted"
+            color="danger"
+            [closable]="false"
+            [animated]="false"
+            [translatable]="false"
+            [message]="message"
+          ></ngx-decaf-alert>
+        </div>
       }
-
-      <div [class]="theme.actions">
-        <ngx-decaf-button
-          type="button"
-          [unstyled]="true"
-          [className]="theme.button"
-          data-testid="settings-edit"
-          [ariaExpanded]="editing()"
-          [ariaControls]="editPanelId()"
-          [disabled]="!selectedId() || saving()"
-          (clickEvent)="toggleEdit($event)"
-        >
-          {{ (editing() ? 'harness.common.cancel' : 'harness.common.edit') | translate }}
-        </ngx-decaf-button>
-        @if (saved() && !editing()) {
-          <span [class]="theme.saved" data-testid="settings-saved" role="status" aria-live="polite">
-            {{ 'harness.common.saved' | translate }}
-          </span>
+      @if (aboutError(); as message) {
+        <div class="px-6 py-4">
+          <ngx-decaf-alert
+            data-testid="settings-about-error"
+            color="danger"
+            [closable]="false"
+            [animated]="false"
+            [translatable]="false"
+            [message]="message"
+          ></ngx-decaf-alert>
+        </div>
+      }
+      <ngx-decaf-harness-settings-item [label]="'harness.projects.field.name'">
+        <ngx-decaf-input
+          [for]="nameInputId()"
+          [name]="'name'"
+          type="text"
+          [maxlength]="160"
+          [value]="name()"
+          [disabled]="locked() || savingAbout()"
+          data-testid="settings-name-input"
+          (inputEvent)="onName($event)"
+        ></ngx-decaf-input>
+      </ngx-decaf-harness-settings-item>
+      <ngx-decaf-harness-settings-item [label]="'harness.projects.field.key'">
+        <ngx-decaf-input
+          [for]="keyInputId()"
+          [name]="'key'"
+          type="text"
+          [maxlength]="12"
+          [value]="key()"
+          [disabled]="locked() || savingAbout()"
+          data-testid="settings-key-input"
+          (inputEvent)="onKey($event)"
+        ></ngx-decaf-input>
+        @if (keyError(); as message) {
+          <p itemText role="alert" aria-live="assertive" [class]="theme.error" data-testid="settings-key-error">
+            {{ message }}
+          </p>
         }
-      </div>
-    </div>
-
-    <form
-      [id]="editPanelId()"
-      [class]="theme.form"
-      data-testid="settings-edit-panel"
-      [formGroup]="form"
-      (ngSubmit)="save()"
-      [hidden]="!editing()"
-    >
-      @if (error()) {
-        <p [class]="formRowClass(theme.error)" role="alert" aria-live="assertive">{{ error() }}</p>
-      }
-
-      <div [class]="theme.field">
-        <ngx-decaf-label
-          [for]="descriptionInputId()"
-          [label]="'harness.projects.field.description' | translate"
-        ></ngx-decaf-label>
-        <ngx-decaf-text-area
-          #settingsDescription
-          [for]="descriptionInputId()"
-          [name]="'description'"
-          [formGroup]="form"
-          [rows]="4"
-          [className]="textareaClass()"
-          data-testid="settings-description-input"
-        ></ngx-decaf-text-area>
-      </div>
-
-      <div [class]="theme.field">
-        <ngx-decaf-label
-          [for]="branchInputId()"
-          [label]="'harness.projects.field.branch' | translate"
-        ></ngx-decaf-label>
+      </ngx-decaf-harness-settings-item>
+      <ngx-decaf-harness-settings-item [label]="'harness.projects.field.branch'">
         <ngx-decaf-input
           [for]="branchInputId()"
           [name]="'defaultBranch'"
-          [formGroup]="form"
           type="text"
           [maxlength]="240"
-          [className]="theme.fieldControl"
+          [value]="branch()"
+          [disabled]="locked() || savingAbout()"
           data-testid="settings-branch-input"
+          (inputEvent)="onBranch($event)"
         ></ngx-decaf-input>
-      </div>
-
-      <div [class]="theme.field">
-        <span>{{ 'harness.projects.field.workspace' | translate }}</span>
-        <ngx-decaf-harness-workspace-picker
-          formControlName="workspaceId"
-          [controlId]="workspaceControlId()"
-          testIdPrefix="settings-workspace-picker"
-          [workspaces]="workspaces()"
-        ></ngx-decaf-harness-workspace-picker>
-      </div>
-
-      <div [class]="theme.field">
-        <ngx-decaf-select
-          [for]="visibilitySelectId()"
-          [name]="'visibility'"
-          [formGroup]="form"
-          [label]="'harness.projects.field.visibility'"
-          [className]="theme.fieldControl"
-          [options]="visibilityOptions"
-          [translatable]="true"
-          data-testid="settings-visibility-select"
-        ></ngx-decaf-select>
-      </div>
-
-      @if (pendingWorkspaceChange(); as change) {
-        <div
-          [class]="theme.confirm"
-          role="alert" aria-live="assertive"
-          data-testid="settings-workspace-confirm"
-        >
-          <p [class]="theme.confirmText">
-            @if (change.to) {
-              {{ 'harness.projects.workspace.reassignConfirm' | translate: { from: change.from, to: change.to } }}
-            } @else {
-              {{ 'harness.projects.workspace.unassignConfirm' | translate: { from: change.from } }}
-            }
-          </p>
-          <div [class]="theme.actions">
-            <ngx-decaf-button
-              type="button"
-              [unstyled]="true"
-              [className]="theme.button"
-              data-testid="settings-workspace-confirm-button"
-              [disabled]="saving()"
-              (clickEvent)="confirmWorkspaceChange()"
-            >
-              {{ 'harness.projects.workspace.confirm' | translate }}
-            </ngx-decaf-button>
-            <ngx-decaf-button
-              type="button"
-              [unstyled]="true"
-              [className]="theme.buttonGhost"
-              data-testid="settings-workspace-confirm-cancel"
-              [disabled]="saving()"
-              (clickEvent)="cancelWorkspaceChange()"
-            >
-              {{ 'harness.common.cancel' | translate }}
-            </ngx-decaf-button>
-          </div>
-        </div>
-      }
-
-      <div [class]="formRowClass(theme.actions)">
-        <ngx-decaf-button
-          type="submit"
-          [unstyled]="true"
-          [className]="theme.button"
-          data-testid="settings-save"
-          [disabled]="saving()"
-        >
-          {{ 'harness.common.save' | translate }}
-        </ngx-decaf-button>
+      </ngx-decaf-harness-settings-item>
+      <ngx-decaf-harness-settings-item
+        [label]="'harness.projects.settings.billing'"
+        [helperText]="'harness.projects.settings.billingHint'"
+      >
+        <ngx-decaf-input
+          [for]="billingInputId()"
+          [name]="'billingCode'"
+          type="text"
+          [maxlength]="60"
+          [value]="billingCode()"
+          [disabled]="locked() || savingAbout()"
+          data-testid="settings-billing-input"
+          (inputEvent)="onBillingCode($event)"
+        ></ngx-decaf-input>
+      </ngx-decaf-harness-settings-item>
+      <ngx-decaf-harness-settings-item [label]="'harness.projects.field.description'">
+        <ngx-decaf-text-area
+          [for]="descriptionInputId()"
+          [name]="'description'"
+          [rows]="4"
+          [value]="description()"
+          [disabled]="locked() || savingAbout()"
+          data-testid="settings-description-input"
+          (inputEvent)="onDescription($event)"
+        ></ngx-decaf-text-area>
+      </ngx-decaf-harness-settings-item>
+      <ngx-decaf-harness-settings-item>
         <ngx-decaf-button
           type="button"
-          [unstyled]="true"
-          [className]="theme.buttonGhost"
-          [disabled]="saving()"
-          (clickEvent)="cancel()"
+          color="primary"
+          size="small"
+          data-testid="settings-save"
+          [disabled]="!aboutDirty() || savingAbout() || locked()"
+          (clickEvent)="saveAbout()"
         >
-          {{ 'harness.common.cancel' | translate }}
+          {{ "harness.common.save" | translate }}
         </ngx-decaf-button>
-      </div>
-    </form>
+        @if (saved()) {
+          <span [class]="theme.saved" data-testid="settings-saved" role="status" aria-live="polite">
+            {{ "harness.common.saved" | translate }}
+          </span>
+        }
+      </ngx-decaf-harness-settings-item>
+    }
+  </ngx-decaf-harness-settings-card>
 
-    @if (selectedProject(); as project) {
-      <ngx-decaf-harness-scoped-credentials
-        scopeKind="project"
-        [scopeId]="project.id"
-        [workspaceId]="project.workspaceId ?? null"
-      ></ngx-decaf-harness-scoped-credentials>
-      <ngx-decaf-harness-scoped-integrations
-        scopeKind="project"
-        [scopeId]="project.id"
-        [workspaceId]="project.workspaceId ?? null"
-      ></ngx-decaf-harness-scoped-integrations>
+  @if (!loading() && !loadError()) {
+    @if (detail(); as project) {
+      <ngx-decaf-harness-settings-card
+        [title]="'harness.projects.detail.folders'"
+        data-testid="project-settings-folders"
+      >
+        @if (foldersError(); as message) {
+          <div class="px-6 py-4">
+            <ngx-decaf-alert
+              data-testid="settings-folders-error"
+              color="danger"
+              [closable]="false"
+              [animated]="false"
+              [translatable]="false"
+              [message]="message"
+            ></ngx-decaf-alert>
+          </div>
+        }
+        <ul [class]="harnessSettingsRowsClass">
+          @for (folder of project.folderList; track folder.id) {
+            <li [attr.data-testid]="'settings-folder-row-' + folder.id">
+              <ngx-decaf-harness-settings-item
+                [theme]="harnessSettingsRowTheme"
+                [literal]="true"
+                [label]="folder.title"
+                [helperText]="folder.missing ? ('harness.projects.detail.gone' | translate) : (folder.path ?? '')"
+              >
+                @if (folder.main) {
+                  <ngx-decaf-badge
+                    size="small"
+                    shape="rounded"
+                    fill="light"
+                    color="light"
+                    [attr.data-testid]="'settings-folder-main-' + folder.id"
+                    >{{ "harness.projects.detail.main" | translate }}</ngx-decaf-badge
+                  >
+                }
+                <ngx-decaf-button
+                  type="button"
+                  fill="outline"
+                  color="default"
+                  size="small"
+                  [className]="harnessSettingsRowButtonClass"
+                  [ariaLabel]="'harness.projects.folder.remove' | translate: { name: folder.title }"
+                  [disabled]="locked() || folderBusy() === folder.id"
+                  [attr.data-testid]="'settings-folder-remove-' + folder.id"
+                  (clickEvent)="removeFolder(folder.id)"
+                >
+                  <ngx-decaf-icon name="trash" size="small" aria-hidden="true" />
+                </ngx-decaf-button>
+              </ngx-decaf-harness-settings-item>
+            </li>
+          }
+        </ul>
+        <ngx-decaf-harness-settings-item>
+          <ngx-decaf-harness-workspace-picker
+            [workspaces]="workspaces()"
+            [controlId]="folderPickerId()"
+            testIdPrefix="settings-folder-picker"
+            [formControl]="folderPicker"
+          ></ngx-decaf-harness-workspace-picker>
+          <ngx-decaf-harness-folder-field
+            [value]="diskPath()"
+            [label]="'harness.projects.folder.disk'"
+            [testId]="'settings-folder-disk'"
+            [errorText]="diskError()"
+            (inputEvent)="diskPath.set(textOf($event))"
+          ></ngx-decaf-harness-folder-field>
+          <ngx-decaf-button
+            type="button"
+            fill="outline"
+            size="small"
+            data-testid="settings-folder-add"
+            [disabled]="addingFolder() || locked() || !diskPath().trim()"
+            (clickEvent)="addDiskFolder()"
+          >
+            {{ "harness.projects.folder.add" | translate }}
+          </ngx-decaf-button>
+        </ngx-decaf-harness-settings-item>
+      </ngx-decaf-harness-settings-card>
+
+      <ngx-decaf-harness-settings-card
+        [title]="'harness.projects.settings.start'"
+        data-testid="project-settings-defaults"
+      >
+        @if (defaultsError(); as message) {
+          <div class="px-6 py-4">
+            <ngx-decaf-alert
+              data-testid="settings-defaults-error"
+              color="danger"
+              [closable]="false"
+              [animated]="false"
+              [translatable]="false"
+              [message]="message"
+            ></ngx-decaf-alert>
+          </div>
+        }
+        <ngx-decaf-harness-settings-item [label]="'harness.projects.settings.model'">
+          <ngx-decaf-select
+            [name]="'settings-default-model'"
+            [options]="modelOptions()"
+            [value]="defaultModel()"
+            [disableClear]="true"
+            [translatable]="false"
+            [disabled]="locked() || defaultsSaving()"
+            data-testid="settings-default-model"
+            (changeEvent)="setDefaultModel($event)"
+          ></ngx-decaf-select>
+        </ngx-decaf-harness-settings-item>
+        <ngx-decaf-harness-settings-item [label]="'harness.projects.settings.mode'">
+          <ngx-decaf-select
+            [name]="'settings-default-mode'"
+            [options]="modeOptions"
+            [value]="defaultMode()"
+            [disableClear]="true"
+            [translatable]="true"
+            [disabled]="locked() || defaultsSaving()"
+            data-testid="settings-default-mode"
+            (changeEvent)="setDefaultMode($event)"
+          ></ngx-decaf-select>
+        </ngx-decaf-harness-settings-item>
+      </ngx-decaf-harness-settings-card>
+
+      <ngx-decaf-harness-settings-card
+        [title]="'harness.projects.settings.keys'"
+        data-testid="project-settings-keys"
+      >
+        <ngx-decaf-harness-settings-item
+          [label]="'harness.projects.settings.keys'"
+          [helperText]="'harness.projects.settings.keysHint'"
+        ></ngx-decaf-harness-settings-item>
+        <div class="px-6 py-4">
+          <ngx-decaf-harness-scoped-credentials
+            scopeKind="project"
+            [scopeId]="project.id"
+            [workspaceId]="mainWorkspaceId()"
+          ></ngx-decaf-harness-scoped-credentials>
+        </div>
+      </ngx-decaf-harness-settings-card>
+
+      <ngx-decaf-harness-settings-card
+        [title]="'harness.projects.detail.integrations'"
+        data-testid="project-settings-integrations"
+      >
+        <div class="px-6 py-4">
+          <ngx-decaf-harness-scoped-integrations
+            scopeKind="project"
+            [scopeId]="project.id"
+            [workspaceId]="mainWorkspaceId()"
+          ></ngx-decaf-harness-scoped-integrations>
+        </div>
+      </ngx-decaf-harness-settings-card>
+
+      <ngx-decaf-harness-settings-card
+        [title]="'harness.projects.settings.budget'"
+        data-testid="project-settings-budget"
+      >
+        <ngx-decaf-harness-settings-item
+          [label]="'harness.projects.settings.budget'"
+          [helperText]="usageActive() ? budgetText() : 'harness.projects.settings.budgetOff'"
+        >
+          <ngx-decaf-progress
+            size="small"
+            [value]="budgetPercent()"
+            [max]="100"
+            [ariaLabel]="'harness.projects.settings.budget' | translate"
+          ></ngx-decaf-progress>
+          <ngx-decaf-button
+            type="button"
+            fill="outline"
+            size="small"
+            data-testid="settings-budget-change"
+            [disabled]="!usageActive() || locked()"
+            (clickEvent)="changeBudget()"
+          >
+            {{ "harness.projects.settings.budgetChange" | translate }}
+          </ngx-decaf-button>
+        </ngx-decaf-harness-settings-item>
+      </ngx-decaf-harness-settings-card>
+
+      <ngx-decaf-harness-settings-card
+        [title]="'harness.projects.settings.work'"
+        data-testid="project-settings-work"
+      >
+        @if (workError(); as message) {
+          <div class="px-6 py-4">
+            <ngx-decaf-alert
+              data-testid="settings-work-error"
+              color="danger"
+              [closable]="false"
+              [animated]="false"
+              [translatable]="false"
+              [message]="message"
+            ></ngx-decaf-alert>
+          </div>
+        }
+        <ngx-decaf-harness-settings-item
+          [label]="'harness.projects.inspector.paused'"
+          [helperText]="'harness.projects.inspector.pausedHint'"
+        >
+          <ngx-decaf-checkbox
+            [for]="pausedId()"
+            [name]="'settings-paused'"
+            [switcher]="true"
+            [label]="'harness.projects.inspector.paused'"
+            [checked]="project.pausedAt !== undefined"
+            [disabled]="locked() || workBusy()"
+            data-testid="settings-paused"
+            (changeEvent)="onPauseToggle($event)"
+          ></ngx-decaf-checkbox>
+        </ngx-decaf-harness-settings-item>
+        <ngx-decaf-harness-settings-item [label]="archived() ? 'harness.projects.settings.archivedHint' : ''">
+          @if (archived()) {
+            <ngx-decaf-button
+              type="button"
+              fill="outline"
+              color="danger"
+              size="small"
+              data-testid="settings-restore"
+              [disabled]="workBusy()"
+              (clickEvent)="restore()"
+            >
+              {{ "harness.projects.restore" | translate }}
+            </ngx-decaf-button>
+          } @else {
+            <ngx-decaf-button
+              type="button"
+              color="danger"
+              size="small"
+              data-testid="settings-archive"
+              [disabled]="workBusy() || locked()"
+              (clickEvent)="archive()"
+            >
+              {{ "harness.projects.archive.action" | translate }}
+            </ngx-decaf-button>
+          }
+        </ngx-decaf-harness-settings-item>
+      </ngx-decaf-harness-settings-card>
+
+      <ngx-decaf-harness-settings-card
+        [title]="'harness.projects.changes.title'"
+        [loading]="changesLoading()"
+        [error]="changesError() ?? ''"
+        (retryEvent)="loadChanges()"
+        data-testid="project-settings-changes"
+      >
+        @if (!changesError() && !changesLoading()) {
+          @if (changesRows().length) {
+            <ngx-decaf-harness-settings-rows
+              #changeList
+              [rows]="changesRows()"
+              [total]="changesTotal()"
+              [moreError]="changesMoreReason()"
+              (moreEvent)="loadMoreChanges()"
+            >
+              @for (change of changesRows() | slice: 0 : changeList.count(); track change.id) {
+                <div role="listitem" [attr.data-testid]="'settings-change-' + change.id">
+                  <ngx-decaf-harness-settings-item
+                    [theme]="harnessSettingsRowTheme"
+                    [literal]="true"
+                    [label]="changeText(change)"
+                    [helperText]="changeWhen(change.at)"
+                  ></ngx-decaf-harness-settings-item>
+                </div>
+              }
+            </ngx-decaf-harness-settings-rows>
+          } @else {
+            <div class="px-6 py-4">
+              <ngx-decaf-harness-settings-empty
+                data-testid="settings-changes-empty"
+                [title]="'harness.projects.changes.none'"
+                [showIcon]="false"
+              ></ngx-decaf-harness-settings-empty>
+            </div>
+          }
+        }
+      </ngx-decaf-harness-settings-card>
     }
   }
 </section>
