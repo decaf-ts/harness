@@ -52,6 +52,7 @@ import { HarnessAgentCommandTransport } from './transport/harness-agent-command.
 import { HarnessApiClient } from './services/harness-api.client';
 import { HarnessShortcutsService } from './services/harness-shortcuts.service';
 import { HARNESS_SHORTCUTS } from '@decaf-ts/harness-core/ui/common';
+import { DcfHarnessStartService } from './start/start.service';
 
 /**
  * @description Configuration of the library menu: the items a page pushed to {@link MenuService} in place of those of the
@@ -90,6 +91,7 @@ export const appConfig: ApplicationConfig = {
       inject(ThemePaletteService);
       inject(ThemeModeService);
       inject(HarnessShortcutsService);
+      inject(DcfHarnessStartService).start();
     }),
     provideDecafPageTransition(),
     provideZoneChangeDetection({ eventCoalescing: true }),

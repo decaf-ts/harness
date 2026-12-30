@@ -3,7 +3,9 @@
  * @description The core plugin in the browser: its texts, the slot of the onboarding window and its own step.
  */
 import { DestroyRef, inject } from "@angular/core";
-import { HarnessPlugin } from "./plugin/plugin";
+import { HarnessPlugin, type WarmRead } from "./plugin/plugin";
+import { HARNESS_PREFERENCES_API } from "./preferences/harness-preferences-api";
+import { DcfHarnessNoticesService } from "./services/notices.service";
 import { OnboardingStepScope } from "./onboarding/step-scope";
 import { registerPanelSlots } from "./plugin/panels";
 import { ONBOARDING_STEP_SLOT } from "./onboarding/slot";
@@ -35,6 +37,16 @@ export class CorePlugin extends HarnessPlugin {
   override readonly panels = [OnboardingPluginsPanel, OnboardingSettingsPanel];
   override readonly providers = [OnboardingStepScope];
   override readonly texts = { en, pt };
+
+  /** General settings and the plugin list: both hold the splash while they load. */
+  override warm(): readonly WarmRead[] {
+    const preferences = inject(HARNESS_PREFERENCES_API, { optional: true });
+    const notices = inject(DcfHarnessNoticesService, { optional: true });
+    const reads: WarmRead[] = [];
+    if (preferences) reads.push({ load: () => preferences.generalSettings() });
+    if (notices) reads.push({ load: () => notices.pluginStatuses() });
+    return reads;
+  }
 
   override page(): void {
     const destroyRef = inject(DestroyRef);

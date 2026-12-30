@@ -3,7 +3,8 @@
  * @description The workspaces plugin in the browser.
  */
 import { DestroyRef, Injector, inject, untracked } from "@angular/core";
-import { HarnessPlugin, OnboardingStepScope, registerPanelSlots, shortcutDefaults } from "@decaf-ts/harness-core/ui/shell";
+import { HarnessPlugin, OnboardingStepScope, registerPanelSlots, shortcutDefaults, type WarmRead } from "@decaf-ts/harness-core/ui/shell";
+import { HARNESS_PREFERENCES_API } from "@decaf-ts/harness-core/ui/common";
 import { registerRightPanelPage } from "@decaf-ts/harness-side-panel/ui/shell";
 import { WorkspaceService } from "./services/workspace.service";
 import en from "./i18n/en.json";
@@ -91,6 +92,12 @@ export class WorkspacesPlugin extends HarnessPlugin {
       layout: () => import("./layout/ArchivedLayoutModel").then((m) => m.ArchivedLayoutModel),
     },
   ];
+
+  /** The workspace settings hold the splash while they load. */
+  override warm(): readonly WarmRead[] {
+    const preferences = inject(HARNESS_PREFERENCES_API, { optional: true });
+    return preferences ? [{ load: () => preferences.workspaceSettings() }] : [];
+  }
 
   override page(): void {
     const destroyRef = inject(DestroyRef);

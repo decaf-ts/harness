@@ -17,6 +17,7 @@ import { addPluginTexts, isPluginActive } from "./plugin-activity";
 import { clearPluginInjector, rememberPluginComponents, setPluginInjector } from "./plugin-injectors";
 import { DcfHarnessConnectionService, HARNESS_UPDATES } from "../connection/connection.service";
 import { registerPluginPanels } from "./panels";
+import { clearPluginWarmer, setPluginWarmer } from "./warm";
 import type { HarnessPlugin } from "./plugin";
 import { HARNESS_SHORTCUTS } from "../shortcuts";
 
@@ -63,9 +64,13 @@ export function provideHarnessPlugins(plugins: readonly HarnessPlugin[], inPage 
             plugin.id
           );
           setPluginInjector(plugin.id, injector);
+          const warmer = (): ReturnType<typeof plugin.warm> =>
+            runInInjectionContext(injector, () => plugin.warm());
+          setPluginWarmer(plugin.id, warmer);
           const removePanels = inPage ? registerPluginPanels(plugin.panels, injector) : undefined;
           const removeShortcuts = inPage && shortcuts ? plugin.shortcuts.map((entry) => shortcuts.register(entry)) : [];
           onCleanup(() => {
+            clearPluginWarmer(plugin.id, warmer);
             for (const dispose of removeShortcuts) dispose();
             removePanels?.();
             clearPluginInjector(plugin.id, injector);

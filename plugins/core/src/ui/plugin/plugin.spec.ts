@@ -38,6 +38,7 @@ describe("HarnessPlugin", () => {
     class Bare extends HarnessPlugin {
       readonly id = "bare";
     }
+    expect(new Bare().warm()).toEqual([]);
     expect(new Bare()).toMatchObject({ id: "bare", panels: [], providers: [], texts: {} });
     expect(new Bare().connection).toEqual({ own: false });
     expect(new Bare().settings).toBeUndefined();
