@@ -9,8 +9,9 @@ import { DEFAULT_AGENTS_SETTINGS } from "@decaf-ts/harness-plugin-sdk/shared/age
 /**
  * @description The stored row of the agents plugin settings
  * @summary One row with the limits of a team run (`maxDepth`, `maxChildren`, `maxSteps`,
- * `maxTokens`, `maxOutputTokens`) and of the test bench (`testCalls`, `testSpend`). The
- * service checks every bound on its own; no generated route may write the row.
+ * `maxTokens`, `maxOutputTokens`), of the test bench (`testCalls`, `testSpend`) and the
+ * switch of the end-of-turn question card (`questionCardOnQuestion`). The service checks
+ * every bound on its own; no generated route may write the row.
  * @class AgentsSettings
  * @extends Model
  * @category Plugins
@@ -107,4 +108,15 @@ export class AgentsSettings extends Model {
     theme: { required: "hidden" },
   })
   testSpend!: number;
+
+  /** Whether an answer that ends with a question opens the question card. */
+  @required()
+  @prop()
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "agents.settings.questionCardOnQuestion.label",
+    helperText: "agents.settings.questionCardOnQuestion.help",
+    switcher: true,
+    theme: { required: "hidden" },
+  })
+  questionCardOnQuestion!: boolean;
 }

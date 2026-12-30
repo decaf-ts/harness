@@ -33,6 +33,7 @@ const DEFAULTS = {
   maxOutputTokens: 1_024,
   testCalls: 30,
   testSpend: 5,
+  questionCardOnQuestion: true,
 };
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-agents-ws-"));

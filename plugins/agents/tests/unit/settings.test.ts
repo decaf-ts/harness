@@ -3,11 +3,15 @@ import { Service } from "@decaf-ts/core";
 import { RamAdapter } from "@decaf-ts/core/ram";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import {
+  AgentRule,
   AgentsController,
+  AgentsRulesController,
   AgentsSettingsController,
   AgentsSettingsService,
+  AgentsSettings,
   DEFAULT_AGENTS_SETTINGS,
   agentsBundle,
+  effectiveAgentsSettings,
 } from "../../src/index";
 
 /** The seven operator ceilings the shared table reads. */
@@ -60,10 +64,13 @@ describe("agents bundle", () => {
     } finally {
       spy.mockRestore();
     }
-    // The settings routes come before the agent routes: `settings` and `tools` must match before `:id`.
-    expect(registered[1]).toBe(AgentsSettingsController);
-    expect(registered[2]).toBe(AgentsController);
-    expect(given).toHaveLength(3);
+    // The settings and rules routes come before the agent routes: they must match before `:id`.
+    expect(registered[0]).toBe(AgentsSettings);
+    expect(registered[1]).toBe(AgentRule);
+    expect(registered[2]).toBe(AgentsSettingsController);
+    expect(registered[3]).toBe(AgentsRulesController);
+    expect(registered[4]).toBe(AgentsController);
+    expect(given).toHaveLength(5);
     expect(given.filter((dispose) => !kept.includes(dispose))).toEqual([]);
   });
 });
@@ -293,5 +300,55 @@ describe("agents settings service", () => {
     expect(
       { ...(await settings.update({ testCalls: 30, testSpend: 5 })) }
     ).toMatchObject({ testCalls: 30, testSpend: 5 });
+  });
+
+  it("keeps the question card switch on by default, also for a row stored before the field", async () => {
+    expect(DEFAULT_AGENTS_SETTINGS.questionCardOnQuestion).toBe(true);
+    expect(
+      effectiveAgentsSettings({
+        id: "agents",
+        maxDepth: 1,
+        maxChildren: 6,
+        maxSteps: 4,
+        maxTokens: 24_000,
+        maxOutputTokens: 1024,
+        testCalls: 30,
+        testSpend: 5,
+      } as never).questionCardOnQuestion
+    ).toBe(true);
+    expect(new AgentsSettings({ id: "agents" }).questionCardOnQuestion).toBe(true);
+    expect({ ...(await settings.get()) }).toMatchObject({
+      questionCardOnQuestion: true,
+    });
+  });
+
+  it("saves the question card switch, hands it to the loop and refuses a value that is not a boolean", async () => {
+    const configure = vi.fn();
+    vi.spyOn(Service, "get").mockImplementation(((key: string) => {
+      if (key === "harness-agents") return { configure };
+      throw new Error(`unexpected service ${key}`);
+    }) as any);
+    await expect(
+      settings.update({ questionCardOnQuestion: "yes" })
+    ).rejects.toMatchObject({ code: 400 });
+    await expect(
+      settings.update({ questionCardOnQuestion: 1 })
+    ).rejects.toMatchObject({ code: 400 });
+    expect({ ...(await settings.get()) }).toMatchObject({
+      questionCardOnQuestion: true,
+    });
+    const saved = await settings.update({ questionCardOnQuestion: false });
+    expect(saved.questionCardOnQuestion).toBe(false);
+    expect(configure).toHaveBeenLastCalledWith({
+      questionCardOnQuestion: false,
+    });
+    await settings.applyStored();
+    expect(configure).toHaveBeenLastCalledWith({
+      questionCardOnQuestion: false,
+    });
+    await settings.update({ questionCardOnQuestion: true });
+    expect(configure).toHaveBeenLastCalledWith({
+      questionCardOnQuestion: true,
+    });
   });
 });

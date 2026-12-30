@@ -8,13 +8,13 @@ import {
 import { BadRequestError, NotFoundError } from "@decaf-ts/db-decorators";
 import { isPlainObject } from "@decaf-ts/harness-plugin-sdk/utils";
 import {
+  AGENTS_QUESTION_CARD_FIELD,
   AGENTS_SETTINGS_FIELDS,
   AgentsSettings,
   DEFAULT_AGENTS_SETTINGS,
-  acceptsAgentSetting,
-  agentsSettingRule,
+  acceptsAgentsSettingField,
+  agentsSettingFieldRule,
   effectiveAgentsSettings,
-  type AgentsSettingField,
 } from "../shared/index.js";
 import {
   AGENTIC_RUN_SERVICE_KEY,
@@ -121,12 +121,15 @@ export class AgentsSettingsService extends Service {
         }
         continue;
       }
-      if (!(AGENTS_SETTINGS_FIELDS as string[]).includes(field)) {
+      if (
+        field !== AGENTS_QUESTION_CARD_FIELD &&
+        !(AGENTS_SETTINGS_FIELDS as string[]).includes(field)
+      ) {
         throw new BadRequestError(`Unknown field "${field}"`);
       }
-      if (!acceptsAgentSetting(field as AgentsSettingField, value)) {
+      if (!acceptsAgentsSettingField(field, value)) {
         throw new BadRequestError(
-          `${field} ${agentsSettingRule(field as AgentsSettingField)}`
+          `${field} ${agentsSettingFieldRule(field)}`
         );
       }
     }
@@ -165,6 +168,14 @@ export class AgentsSettingsService extends Service {
       profiles.configureTestBenchLimits({
         maxCalls: effective.testCalls,
         maxSpend: effective.testSpend,
+      });
+    }
+    const loop = tryService<{
+      configure?: (config: { questionCardOnQuestion?: boolean }) => void;
+    }>("harness-agents");
+    if (loop && typeof loop.configure === "function") {
+      loop.configure({
+        questionCardOnQuestion: effective[AGENTS_QUESTION_CARD_FIELD],
       });
     }
   }
