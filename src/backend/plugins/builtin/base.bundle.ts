@@ -110,6 +110,7 @@ import { registerLspBundle } from "../../core/tools/builtin/lsp.tool";
 import { InteractionService } from "../../core/interaction/InteractionService";
 import { PermissionPresetService } from "../../core/interaction/PermissionPresetService";
 import {
+  ASK_USER_TOOL_NAME,
   AskUserQuestionTool,
   PermissionPresetTool,
 } from "../../core/interaction/tools";
@@ -1058,6 +1059,28 @@ Use this checkout when a task concerns the harness itself: its services, tools, 
     ctx.effect(
       tools.register(
         new AskUserQuestionTool(interactions),
+        ctx.context
+      )
+    );
+    ctx.effect(
+      ctx.prompts.section(
+        {
+          name: "harness:ask-user",
+          order: -880,
+          text: (context) => {
+            const offered = context.toolNames;
+            if (
+              offered &&
+              !offered.some(
+                (name) =>
+                  name === ASK_USER_TOOL_NAME || name === "ask_user_question"
+              )
+            ) {
+              return "";
+            }
+            return `When a decision or a clarification of the user is needed, ask with the ${ASK_USER_TOOL_NAME} tool, with options when there are any. Never ask that question as plain text at the end of an answer.`;
+          },
+        },
         ctx.context
       )
     );

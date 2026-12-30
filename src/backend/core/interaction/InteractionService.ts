@@ -716,6 +716,38 @@ export class InteractionService extends Service {
    * @throws {QuestionUnavailableError} when no attached surface can answer.
    * @throws {InteractionCancelledError} when the question ends without an answer.
    */
+  /**
+   * @description Whether a question of this session can reach a person
+   * @summary Reuses the checks of {@link askQuestions}: an attached surface must
+   * be able to answer and the session must not be a live delegated child.
+   * @param {string} sessionId - session that would ask.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {Promise<boolean>} true when the card can be shown and answered.
+   * @method
+   */
+  async canAskQuestions(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<boolean> {
+    const { log } = (await this.logCtx(args, "canAskQuestions", true)).for(
+      this.canAskQuestions
+    );
+    if (this.surfaces === 0) {
+      log.debug(`No surface can answer a question of session "${sessionId}"`);
+      return false;
+    }
+    try {
+      await this.assertQuestionsAllowed(sessionId, ...args);
+      return true;
+    } catch (error: unknown) {
+      if (error instanceof InteractionDelegatedError) {
+        log.debug(`Session "${sessionId}" cannot ask the user: delegated caller`);
+        return false;
+      }
+      throw error;
+    }
+  }
+
   async askQuestions(
     sessionId: string,
     questions: InteractionQuestion[],

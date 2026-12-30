@@ -15,6 +15,9 @@ export interface AskUserQuestionToolOptions {
   name?: string;
 }
 
+/** Canonical name of the model tool that opens the question card. */
+export const ASK_USER_TOOL_NAME = "ask_user";
+
 export class AskUserQuestionTool extends Tool {
   readonly name: string;
   /** The terminal plugin's former tool name; callers outside the model still resolve here. */
@@ -68,7 +71,7 @@ export class AskUserQuestionTool extends Tool {
     options: AskUserQuestionToolOptions = {}
   ) {
     super();
-    this.name = options.name ?? "ask_user";
+    this.name = options.name ?? ASK_USER_TOOL_NAME;
   }
 
   async execute(
