@@ -199,6 +199,7 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
     catalogScope: computed(() => this.conversation.activeWorkspaceId() ?? null),
     models: computed(() => this.page.models()),
     selectedModel: computed(() => this.conversation.selectedModel()),
+    modelSeat: computed(() => (this.conversation.activeSession()?.agentProfileId ? "agent" : "choose")),
     selectedEffort: computed(() => this.conversation.selectedEffort()),
     fastMode: computed(() => this.conversation.fastMode()),
     autoCompact: computed(() => this.conversation.autoCompact()),

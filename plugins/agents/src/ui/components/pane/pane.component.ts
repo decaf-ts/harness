@@ -23,7 +23,7 @@ import {
   untracked,
   viewChild,
 } from "@angular/core";
-import { RouterLink } from "@angular/router";
+import { Router, RouterLink } from "@angular/router";
 import {
   DcfAlertComponent,
   DcfButtonComponent,
@@ -48,10 +48,12 @@ import {
   DcfHarnessTextEditorComponent,
 } from "@decaf-ts/harness-core/ui";
 import type { IHarnessMenuItem, IHarnessSettingsItemTheme } from "@decaf-ts/harness-core/ui";
+import { HARNESS_WORKSPACE_PAGE, HarnessUiApi, harnessErrorMessage } from "@decaf-ts/harness-core/ui/common";
 import { AGENT_PROFILE_LIMITS } from "@decaf-ts/harness/shared";
 import type { AgentProfileView } from "@decaf-ts/harness/shared";
 import type { UpdateAgentProfileRequest } from "@decaf-ts/harness/shared";
 import { TranslateService } from "@ngx-translate/core";
+import { firstValueFrom } from "rxjs";
 import { retryAlertButtons } from "../../helpers/actions";
 import { initialsOf, textOf } from "../../helpers/values";
 import { followTheme } from "../../helpers/theme";
@@ -150,6 +152,9 @@ export class DcfHarnessAgentsPaneComponent implements IDecafComponent, OnInit, O
   protected readonly state = inject(DcfHarnessAgentsService);
   private readonly translate = inject(TranslateService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly workspacePage = inject(HARNESS_WORKSPACE_PAGE, { optional: true });
+  private readonly api = inject(HarnessUiApi);
+  private readonly router = inject(Router);
   private readonly personaEditor = viewChild(DcfHarnessTextEditorComponent);
   /** Text being typed in the instructions of the agent on screen. */
   protected readonly personaDraft = signal("");
@@ -179,10 +184,23 @@ export class DcfHarnessAgentsPaneComponent implements IDecafComponent, OnInit, O
   }));
   /** Name of the agent on screen, for the delete question. */
   protected readonly agentName = computed(() => this.agent()?.name ?? "");
-  /** Rows of the agent menu: Versions first, and Delete last and apart. */
+  /** Workspace the Talk item opens the conversation in: the one opened last, else the first one. */
+  protected readonly talkWorkspaceId = computed<string | null>(() => {
+    const page = this.workspacePage;
+    if (!page) return null;
+    return page.activeWorkspaceId() ?? page.workspaces()[0]?.workspaceId ?? null;
+  });
+  /** Rows of the agent menu: Talk first, then Versions, and Delete last and apart. */
   protected readonly menuItems = computed<readonly MenuItem[]>(() =>
     this.agent()
       ? [
+          {
+            id: "talk",
+            icon: "message-circle",
+            label: "agents.talk.action",
+            disabled: !this.talkWorkspaceId(),
+            run: () => void this.talk(),
+          },
           {
             id: "versions",
             icon: "history",
@@ -515,6 +533,32 @@ export class DcfHarnessAgentsPaneComponent implements IDecafComponent, OnInit, O
   /** Closes the approval question without sending the change again; the refused change stays with Retry. */
   protected cancelApproval(): void {
     this.state.cancelApproval();
+  }
+
+  /** Opens the main conversation of the agent on screen in the workspace of the page. */
+  protected async talk(): Promise<void> {
+    const agent = this.agent();
+    const workspaceId = this.talkWorkspaceId();
+    if (!agent || !workspaceId) return;
+    await this.openTalk(agent.id, workspaceId);
+  }
+
+  /** Sends the open request, asking for the approval secret on a `401` and reporting another failure over the pane. */
+  private async openTalk(agentId: string, workspaceId: string): Promise<void> {
+    const headers = this.state.approvalHeaders();
+    try {
+      const session = await firstValueFrom(
+        headers.pin || headers.token
+          ? this.api.openAgentConversation({ agentId, workspaceId }, headers)
+          : this.api.openAgentConversation({ agentId, workspaceId })
+      );
+      const sessionId = session?.sessionId;
+      if (!sessionId) return;
+      await this.router.navigate(["/workspace", workspaceId], { queryParams: { sessionId } });
+    } catch (error: unknown) {
+      const asked = await this.state.requestApproval(error, () => void this.openTalk(agentId, workspaceId));
+      if (!asked) this.state.reportActionError(agentId, harnessErrorMessage(error));
+    }
   }
 
   /** Options for a model select of the pane; none where providers are unknown. */

@@ -98,6 +98,18 @@
         } @else {
           <ngx-decaf-harness-workspaces-pinned [sessionGroup]="group" />
 
+          @if (store.agents().length || store.agentsError() || group.agentRows.length) {
+            <ngx-decaf-harness-workspaces-pinned
+              [sessionGroup]="group"
+              [rows]="group.agentRows"
+              titleKey="harness.sessionsList.section.agents"
+              [folded]="store.foldedAgents()"
+              (toggleEvent)="store.handleToggleAgents()"
+              testId="sessions-list-agents"
+              [agents]="true"
+            />
+          }
+
           <ngx-decaf-harness-workspaces-pinned
             [sessionGroup]="group"
             [rows]="group.orchestrationRows"

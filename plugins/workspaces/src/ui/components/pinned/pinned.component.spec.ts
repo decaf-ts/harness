@@ -6,10 +6,16 @@
 import { Component, computed, inject, output, signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { TranslateService } from "@ngx-translate/core";
-import { of } from "rxjs";
+import { of, throwError } from "rxjs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { HarnessError } from "@decaf-ts/harness/shared";
 import { HarnessUiApi } from "@decaf-ts/harness-core/ui/common";
-import { createHarnessApi, sessionSummary, workspaceView } from "@harness/testing/harness-fixtures";
+import {
+  agentConversationRow,
+  createHarnessApi,
+  sessionSummary,
+  workspaceView,
+} from "@harness/testing/harness-fixtures";
 import type { HarnessApiMethod } from "@harness/testing/harness-fixtures";
 import { DcfHarnessWorkspacesListStore } from "../../services/session-list.store";
 import { deriveGroups } from "../list/harness-session-list.model";
@@ -239,5 +245,291 @@ describe("DcfHarnessWorkspacesPinnedComponent orchestrations section", () => {
     );
     expect((fixture.nativeElement as HTMLElement).querySelector("[data-testid]")).toBeNull();
     expect((fixture.nativeElement as HTMLElement).textContent?.trim()).toBe("");
+  });
+});
+
+@Component({
+  imports: [DcfHarnessWorkspacesPinnedComponent],
+  template: `@if (store.agents().length || store.agentsError() || group().agentRows.length) {
+    <ngx-decaf-harness-workspaces-pinned
+      [sessionGroup]="group()"
+      [rows]="group().agentRows"
+      titleKey="harness.sessionsList.section.agents"
+      [folded]="store.foldedAgents()"
+      (toggleEvent)="store.handleToggleAgents()"
+      testId="sessions-list-agents"
+      [agents]="true"
+    />
+  }`,
+})
+class AgentsHostComponent {
+  readonly sessionSelected = output<{ sessionId: string; workspaceId?: string }>();
+  readonly newSession = output<{ workspaceId?: string }>();
+  readonly workspaceSelected = output<{ workspaceId?: string }>();
+  readonly orchestrationClick = output<{ workspaceId: string }>();
+  readonly refreshDone = output<void>();
+  readonly sessionArchived = output<{ sessionId: string }>();
+  readonly sessionUnarchived = output<{ sessionId: string }>();
+  readonly selected: { sessionId: string; workspaceId?: string }[] = [];
+  readonly store = inject(DcfHarnessWorkspacesListStore);
+  readonly group = computed(() => this.store.scopedGroup() ?? ({ agentRows: [] } as unknown as IHarnessSessionGroup));
+
+  constructor() {
+    this.sessionSelected.subscribe((value) => this.selected.push(value));
+    this.store.connect(
+      {
+        workspaceId: signal<string | null>("ws-1"),
+        workspaceOptions: signal([]),
+        activeSessionId: signal<string | null>(null),
+        searchResultLimit: signal(50),
+        showOrchestration: signal(false),
+        headerActions: signal(true),
+        uid: signal("dcf-harness-workspaces-agents-test"),
+      },
+      {
+        sessionSelected: this.sessionSelected,
+        newSession: this.newSession,
+        workspaceSelected: this.workspaceSelected,
+        orchestrationClick: this.orchestrationClick,
+        refreshDone: this.refreshDone,
+        sessionArchived: this.sessionArchived,
+        sessionUnarchived: this.sessionUnarchived,
+      }
+    );
+  }
+}
+
+@Component({
+  imports: [DcfHarnessWorkspacesPinnedComponent],
+  template: `@if (group(); as group) {
+    <ngx-decaf-harness-workspaces-pinned
+      [sessionGroup]="group"
+      [rows]="group.agentRows"
+      titleKey="harness.sessionsList.section.agents"
+      [folded]="false"
+      testId="sessions-list-agents"
+      [agents]="true"
+    />
+  }`,
+})
+class AgentsSwitchHostComponent {
+  readonly group = signal<IHarnessSessionGroup | null>(null);
+}
+
+describe("DcfHarnessWorkspacesPinnedComponent agents section across workspaces", () => {
+  const groupOf = (workspaceId: string): IHarnessSessionGroup =>
+    deriveGroups({
+      workspaces: [],
+      workspaceId,
+      sessions: Array.from({ length: 7 }, (_, index) => ({
+        sessionId: `${workspaceId}-${index}`,
+        title: `Agent ${index}`,
+        workspaceId,
+        createdAt: NOW,
+        updatedAt: NOW - index * 1000,
+        agentMain: true,
+        agentProfileId: `a${index}`,
+      })),
+    })[0];
+
+  it("cuts the rows again when the workspace changes", () => {
+    TestBed.configureTestingModule({
+      imports: [AgentsSwitchHostComponent],
+      providers: [
+        DcfHarnessWorkspacesListStore,
+        { provide: HarnessUiApi, useValue: createFakeHarnessApi() },
+        { provide: TranslateService, useValue: translateStub() },
+      ],
+    });
+    const fixture = TestBed.createComponent(AgentsSwitchHostComponent);
+    fixture.componentInstance.group.set(groupOf("ws-a"));
+    fixture.detectChanges();
+    const find = (testId: string): HTMLElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector(`[data-testid="${testId}"]`);
+    const rowCount = (): number =>
+      find("sessions-list-agents-list")!.querySelectorAll("ngx-decaf-harness-workspaces-row").length;
+    expect(rowCount()).toBe(5);
+    find("sessions-list-agents-more")!.querySelector("button")!.click();
+    fixture.detectChanges();
+    expect(rowCount()).toBe(7);
+
+    fixture.componentInstance.group.set(groupOf("ws-b"));
+    fixture.detectChanges();
+    expect(rowCount()).toBe(5);
+    expect(find("sessions-list-agents-more")).not.toBeNull();
+  });
+
+  afterEach(() => {
+    TestBed.resetTestingModule();
+  });
+});
+
+describe("DcfHarnessWorkspacesPinnedComponent agents section", () => {
+  let api: ReturnType<typeof createFakeHarnessApi>;
+
+  const AGENTS = [
+    agentConversationRow({ agentId: "a1", name: "Alpha", role: "Reviewer", state: "works", on: "Deploy" }),
+    agentConversationRow({ agentId: "a2", name: "Beta", state: "rests" }),
+  ];
+
+  const AGENT_SESSIONS = [
+    sessionSummary({
+      sessionId: "agent-main-a1",
+      title: "Alpha",
+      workspaceId: "ws-1",
+      updatedAt: NOW,
+      agentMain: true,
+      agentProfileId: "a1",
+    }),
+    sessionSummary({
+      sessionId: "agent-main-a2",
+      title: "Beta",
+      workspaceId: "ws-1",
+      updatedAt: NOW - 60_000,
+      agentMain: true,
+      agentProfileId: "a2",
+    }),
+  ];
+
+  const mount = async () => {
+    TestBed.configureTestingModule({
+      imports: [AgentsHostComponent],
+      providers: [
+        DcfHarnessWorkspacesListStore,
+        { provide: HarnessUiApi, useValue: api },
+        { provide: TranslateService, useValue: translateStub() },
+      ],
+    });
+    const fixture = TestBed.createComponent(AgentsHostComponent);
+    fixture.detectChanges();
+    await Promise.resolve();
+    fixture.detectChanges();
+    return fixture;
+  };
+
+  const find = (fixture: Awaited<ReturnType<typeof mount>>, testId: string): HTMLElement | null =>
+    (fixture.nativeElement as HTMLElement).querySelector(`[data-testid="${testId}"]`);
+
+  const rowCount = (fixture: Awaited<ReturnType<typeof mount>>): number =>
+    find(fixture, "sessions-list-agents-list")!.querySelectorAll("ngx-decaf-harness-workspaces-row").length;
+
+  beforeEach(() => {
+    api = createFakeHarnessApi({
+      workspaces: vi.fn(() => of(WORKSPACES)),
+      sessions: vi.fn(() => of(AGENT_SESSIONS)),
+      agentConversations: vi.fn(() => of(AGENTS)),
+      openAgentConversation: vi.fn(() =>
+        of(sessionSummary({ sessionId: "agent-main-a1", workspaceId: "ws-1", agentMain: true, agentProfileId: "a1" }))
+      ),
+    });
+  });
+
+  afterEach(() => {
+    TestBed.resetTestingModule();
+  });
+
+  it("chooses an agent and opens its conversation", async () => {
+    const fixture = await mount();
+    expect(find(fixture, "sessions-list-agents-toggle")!.textContent).toContain(
+      "harness.sessionsList.section.agents"
+    );
+    expect(find(fixture, "sessions-list-session-agent-main-a1")).not.toBeNull();
+
+    find(fixture, "sessions-list-agents-add")!.querySelector("button")!.click();
+    fixture.detectChanges();
+    const row = find(fixture, "sessions-list-agents-menu-a1");
+    expect(row, "missing agent menu row").not.toBeNull();
+    row!.click();
+    fixture.detectChanges();
+
+    expect(api.openAgentConversation).toHaveBeenCalledWith({ agentId: "a1", workspaceId: "ws-1" });
+    expect(fixture.componentInstance.selected).toEqual([{ sessionId: "agent-main-a1", workspaceId: "ws-1" }]);
+  });
+
+  it("shows five and then the rest", async () => {
+    const many = Array.from({ length: 7 }, (_, index) =>
+      sessionSummary({
+        sessionId: `agent-main-${index + 1}`,
+        title: `Agent ${index + 1}`,
+        workspaceId: "ws-1",
+        updatedAt: NOW - index * 60_000,
+        agentMain: true,
+        agentProfileId: `a${index + 1}`,
+      })
+    );
+    api.workspaces = vi.fn(() =>
+      of([workspaceView({ workspaceId: "ws-1", title: "Angular", sessionIds: many.map((s) => s.sessionId) })])
+    );
+    api.sessions = vi.fn(() => of(many));
+    api.agentConversations = vi.fn(() =>
+      of(many.map((s, index) => agentConversationRow({ agentId: `a${index + 1}`, name: s.title })))
+    );
+    const fixture = await mount();
+
+    expect(rowCount(fixture)).toBe(5);
+    expect(find(fixture, "sessions-list-agents-more")).not.toBeNull();
+
+    find(fixture, "sessions-list-agents-more")!.querySelector("button")!.click();
+    fixture.detectChanges();
+
+    expect(rowCount(fixture)).toBe(7);
+    expect(find(fixture, "sessions-list-agents-more")).toBeNull();
+    expect(fixture.componentInstance.store.rowFocus()).toEqual({ sessionId: "agent-main-5", nextSessionId: null });
+  });
+
+  it("a failure keeps the rows and offers to try again", async () => {
+    const fixture = await mount();
+    expect(rowCount(fixture)).toBe(2);
+
+    (api.agentConversations as ReturnType<typeof vi.fn>).mockReturnValueOnce(
+      throwError(() => new HarnessError("agents unavailable", "AgentError", 500))
+    );
+    fixture.componentInstance.store.loadAgents();
+    fixture.detectChanges();
+    await Promise.resolve();
+    fixture.detectChanges();
+
+    expect(rowCount(fixture)).toBe(2);
+    const alert = find(fixture, "sessions-list-agents-error");
+    expect(alert).not.toBeNull();
+    expect(alert!.textContent).toContain("agents unavailable");
+
+    (alert!.querySelector("button") ?? alert!.querySelector('[role="button"]'))!.click();
+    fixture.detectChanges();
+    await Promise.resolve();
+    fixture.detectChanges();
+
+    expect(find(fixture, "sessions-list-agents-error")).toBeNull();
+    expect(rowCount(fixture)).toBe(2);
+  });
+
+  it("a wide agent asks before it opens, and Cancel opens nothing", async () => {
+    api.approvalAccess = vi.fn(() => of({ secret: "pin", pinLength: 6 }));
+    api.openAgentConversation = vi.fn(() =>
+      throwError(() => new HarnessError("approval is required", "ApprovalRequiredError", 401))
+    );
+    const fixture = await mount();
+
+    fixture.componentInstance.store.talkTo("a1");
+    await Promise.resolve();
+    await Promise.resolve();
+    fixture.detectChanges();
+
+    expect(api.openAgentConversation).toHaveBeenCalledTimes(1);
+    expect(find(fixture, "sessions-list-agents-approval")).not.toBeNull();
+
+    find(fixture, "sessions-list-agents-approval-cancel")!.click();
+    fixture.detectChanges();
+
+    expect(find(fixture, "sessions-list-agents-approval")).toBeNull();
+    expect(api.openAgentConversation).toHaveBeenCalledTimes(1);
+    expect(fixture.componentInstance.selected).toEqual([]);
+  });
+
+  it("with no agent there is no section", async () => {
+    api.agentConversations = vi.fn(() => of([]));
+    api.sessions = vi.fn(() => of([]));
+    const fixture = await mount();
+    expect(find(fixture, "sessions-list-agents")).toBeNull();
   });
 });

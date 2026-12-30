@@ -19,7 +19,10 @@
         <ng-container [ngTemplateOutlet]="statusSlot" [ngTemplateOutletContext]="{ $implicit: row }" />
         <ng-container [ngTemplateOutlet]="forkMark" [ngTemplateOutletContext]="{ $implicit: row }" />
         <ng-container [ngTemplateOutlet]="orchestrationMark" [ngTemplateOutletContext]="{ $implicit: row }" />
-        <span [class]="row.unread ? theme.searchResultTitleUnread : theme.searchResultTitle">{{ row.title }}</span>
+        <span
+          [class]="row.unread ? theme.searchResultTitleUnread : theme.searchResultTitle"
+          [attr.title]="row.agent?.on ?? null"
+        >{{ row.title }}</span>
       </span>
       @if (row.workspaceTitle) {
         <span [class]="theme.searchResultMeta">{{ row.workspaceTitle }}</span>
@@ -51,9 +54,10 @@
       <ng-container [ngTemplateOutlet]="statusSlot" [ngTemplateOutletContext]="{ $implicit: row }" />
       <ng-container [ngTemplateOutlet]="forkMark" [ngTemplateOutletContext]="{ $implicit: row }" />
       <ng-container [ngTemplateOutlet]="orchestrationMark" [ngTemplateOutletContext]="{ $implicit: row }" />
-      <span [class]="row.unread ? theme.sessionTitleUnread : theme.sessionTitle">{{
-        row.blank ? ('harness.sessionsList.session.new' | translate) : row.title
-      }}</span>
+      <span
+        [class]="row.unread ? theme.sessionTitleUnread : theme.sessionTitle"
+        [attr.title]="row.agent?.on ?? null"
+      >{{ row.blank ? ('harness.sessionsList.session.new' | translate) : row.title }}</span>
       @if (!row.blank) {
         <span [class]="theme.sessionTime" [attr.data-testid]="'sessions-list-session-time-' + row.sessionId">{{
           store.relativeLabel(row.updatedAt)
@@ -110,7 +114,20 @@
 
 <ng-template #statusSlot let-row>
   <span [class]="theme.sessionStatusSlot">
-    @if (row.status === 'running') {
+    @if (row.agent) {
+      @if (row.waiting) {
+        <span [ngClass]="[theme.statusDot, theme.statusDotWarning]" aria-hidden="true"></span>
+        <span [class]="theme.visuallyHidden">{{ 'harness.sessionsList.status.waiting' | translate }}</span>
+      } @else if (row.agent.state === 'works') {
+        <span [class]="theme.statusSpinner" aria-hidden="true"></span>
+        <span [class]="theme.visuallyHidden">{{ 'harness.sessionsList.agents.works' | translate }}</span>
+      } @else if (row.agent.state === 'waits') {
+        <span [ngClass]="[theme.statusDot, theme.statusDotWarning]" aria-hidden="true"></span>
+        <span [class]="theme.visuallyHidden">{{ 'harness.sessionsList.agents.waits' | translate }}</span>
+      } @else {
+        <span [class]="theme.visuallyHidden">{{ 'harness.sessionsList.agents.rests' | translate }}</span>
+      }
+    } @else if (row.status === 'running') {
       <span [class]="theme.statusSpinner" aria-hidden="true"></span>
       <span [class]="theme.visuallyHidden">{{ 'harness.sessionsList.status.running' | translate }}</span>
     } @else if (row.status === 'waiting') {

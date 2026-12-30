@@ -2,7 +2,7 @@
 
 `DcfHarnessWorkspacesPinnedComponent` (`ngx-decaf-harness-workspaces-pinned`): the section of the side
 menu of the Workspace that lists folded rows, in one-workspace mode. It draws the Pinned section and,
-through its optional inputs, the Orchestrations section.
+through its optional inputs, the Orchestrations and Agents sections.
 
 ## API
 
@@ -18,6 +18,11 @@ through its optional inputs, the Orchestrations section.
   `-empty` and `-list`.
 - `hideEmpty` (`input<boolean>`, default `false`) — with it and no row, the section draws nothing, not even the
   heading.
+- `agents` (`input<boolean>`, default `false`) — draws the Agents section additions: the talk button
+  (`sessions-list-agents-add`) with its menu (`sessions-list-agents-menu`, the agents of the workspace), the
+  approval question (`sessions-list-agents-approval`), the load failure alert (`sessions-list-agents-error`, with
+  Retry that calls `store.loadAgents()`), the empty text `harness.sessionsList.agents.empty` and the five-row cut
+  with "Show more" (`sessions-list-agents-more`).
 - `toggleEvent` (`output<void>`) — asked to fold or unfold when `folded` is given; the host owns the state.
 
 ## Behaviour
@@ -29,6 +34,10 @@ through its optional inputs, the Orchestrations section.
 - The Orchestrations section of the list binds `rows` to `group.orchestrationRows`, `titleKey` to
   `harness.sessionsList.section.orchestrations`, `folded` to `store.foldedOrchestrations()`, `testId` to
   `sessions-list-orchestrations` and `hideEmpty` on. With no orchestration the section is absent.
+- The list binds `agents` to the Agents section with `rows` = `group.agentRows`, `titleKey` `harness.sessionsList.section.agents`,
+  `folded` = `store.foldedAgents()`, `handleToggleAgents()` on toggle and `testId="sessions-list-agents"`; the
+  section is drawn only when there is an agent row, an answer or an error. Its talk button opens the menu; choosing
+  an agent calls `store.talkTo(agentId)`. Every row shows the agent name, its state mark and the `agent.on` tooltip.
 - The host element is `display: contents`.
 
 Spec: `pinned.component.spec.ts`.

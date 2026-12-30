@@ -2297,11 +2297,21 @@
       },
       "section": {
         "pinned": "Fixadas",
+        "agents": "Agentes",
         "orchestrations": "Orquestrações",
         "sessions": "Sessões"
       },
       "pinned": {
         "empty": "Nenhuma sessão fixada ainda"
+      },
+      "agents": {
+        "talk": "Falar com um agente",
+        "choose": "Escolha um agente",
+        "empty": "Ainda não há conversa com um agente",
+        "error": "Não foi possível ler os agentes.",
+        "works": "Trabalhando",
+        "waits": "Esperando",
+        "rests": "Descansando"
       },
       "sessions": {
         "empty": "Nenhum histórico ainda",

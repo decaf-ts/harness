@@ -10,6 +10,9 @@
     }
   },
   "agents": {
+    "talk": {
+      "action": "Falar"
+    },
     "title": "Agentes",
     "tabs": {
       "agents": "Agentes",

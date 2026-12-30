@@ -1205,6 +1205,30 @@ describe('DcfHarnessChatComponent with any host', () => {
     expect(root().querySelector('ngx-decaf-harness-chat-attachment-preview')).toBeNull();
     expect(document.activeElement).toBe(chat.textarea());
   });
+  it('the model of an agent cannot be changed', async () => {
+    chat.host.modelSeat.set('agent');
+    chat.host.models.set([{ id: 'm1', name: 'Model 1', providerId: 'p1' }]);
+    chat.host.selectedModel.set({ id: 'm1', name: 'Model 1', providerId: 'p1' });
+    await chat.flush();
+    const selector = () =>
+      chat.fixture.debugElement.query(By.directive(DcfHarnessChatModelSelectorComponent))
+        .componentInstance as DcfHarnessChatModelSelectorComponent;
+    expect(selector().disabled()).toBe(true);
+
+    chat.host.modelSeat.set('choose');
+    await chat.flush();
+    expect(selector().disabled()).toBe(false);
+  });
+
+  it('a host without modelSeat is as before', async () => {
+    delete (chat.host as unknown as Record<string, unknown>)['modelSeat'];
+    chat.host.models.set([{ id: 'm1', name: 'Model 1', providerId: 'p1' }]);
+    chat.host.selectedModel.set({ id: 'm1', name: 'Model 1', providerId: 'p1' });
+    await chat.flush();
+    const selector = chat.fixture.debugElement.query(By.directive(DcfHarnessChatModelSelectorComponent))
+      .componentInstance as DcfHarnessChatModelSelectorComponent;
+    expect(selector.disabled()).toBe(false);
+  });
 });
 
 describe('DcfHarnessChatComponent composer reference', () => {

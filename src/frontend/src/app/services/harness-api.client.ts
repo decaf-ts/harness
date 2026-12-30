@@ -81,6 +81,10 @@ export interface HarnessSession {
   orchestration?: { teamId: string; worktrees: boolean };
   /** Task the conversation belongs to, when it is a task conversation. */
   taskId?: string;
+  /** Whether this is the one main conversation of an agent in its workspace. */
+  agentMain?: boolean;
+  /** Agent profile whose conversation this is, when one owns it. */
+  agentProfileId?: string;
   /** Session-specific settings; absent when the session has none. */
   settings?: Record<string, unknown>;
 }

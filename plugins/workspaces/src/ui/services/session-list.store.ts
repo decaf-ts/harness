@@ -27,16 +27,25 @@ import type { OutputEmitterRef } from "@angular/core";
 import { takeUntilDestroyed, toObservable } from "@angular/core/rxjs-interop";
 import { Router } from "@angular/router";
 import { TranslateService } from "@ngx-translate/core";
-import { Subject, auditTime, catchError, debounceTime, finalize, forkJoin, map, of, shareReplay, switchMap } from "rxjs";
+import { Subject, auditTime, catchError, debounceTime, finalize, firstValueFrom, forkJoin, map, of, shareReplay, switchMap } from "rxjs";
 import type { Observable } from "rxjs";
 import { getNgxToast } from "@decaf-ts/for-angular";
 import type { IHarnessMenuItem } from "@decaf-ts/harness-core/ui/menu";
+import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
+import type { HarnessUpdates } from "@decaf-ts/harness-core/ui/shell";
 import { OpenInAppClient } from "@decaf-ts/harness-open-in-app/ui/shell";
 import { formatLaunchFailure, kindFallbackIcon, orderMenuApps } from "@decaf-ts/harness-open-in-app/ui/shell";
 import type { OpenInApp } from "@decaf-ts/harness-open-in-app/shared";
 import { forgetRightPanelSession } from "@decaf-ts/harness-side-panel/ui/registry";
-import { DELEGATED_SESSION_ORIGINS, SESSION_NO_WORKSPACE, type HarnessNotice } from "@decaf-ts/harness/shared";
 import {
+  AGENT_CONVERSATION_UPDATES,
+  DELEGATED_SESSION_ORIGINS,
+  SESSION_NO_WORKSPACE,
+  type AgentConversationRow,
+  type HarnessNotice,
+} from "@decaf-ts/harness/shared";
+import {
+  DcfHarnessApprovalService,
   HARNESS_UI_API_BASE,
   HARNESS_UI_API_TOKEN,
   HARNESS_WORKSPACE_API,
@@ -194,6 +203,18 @@ export class DcfHarnessWorkspacesListStore {
   private readonly workspaceApi = inject(HARNESS_WORKSPACE_API, { optional: true });
   private readonly apiBase = inject(HARNESS_UI_API_BASE, { optional: true }) ?? "";
   private readonly apiToken = inject(HARNESS_UI_API_TOKEN, { optional: true });
+  /** The approval flow of this list for opening a wide agent; its question and credential belong to the list. */
+  private readonly approvals = inject(DcfHarnessApprovalService).owner();
+  /** The approval question, while one waits. */
+  readonly agentsApprovalPrompt = this.approvals.prompt;
+  /** What receives the update of the agents of the workspace; absent when the host gives none. */
+  private updates: HarnessUpdates | null = null;
+  /** Stops following the agents of the present workspace. */
+  private agentsObservation: (() => void) | null = null;
+  /** Workspace whose agents are followed. */
+  private agentsWorkspace: string | null = null;
+  /** Agents generation: a newer read wins and an older answer is ignored. */
+  private agentsTurn = 0;
 
   /** Workspace scope; `null` renders every workspace grouped, and an empty text waits for one. Signal of the list input. */
   workspaceId: Signal<string | null> = signal<string | null>(null);
@@ -222,7 +243,13 @@ export class DcfHarnessWorkspacesListStore {
     const open = this.openRow();
     const known = new Map<string, IHarnessSessionListSession>(open ? [[open.sessionId, open]] : []);
     for (const pages of this.pages().values()) {
-      for (const row of [...pages.rows(), ...pages.pinned(), ...pages.orchestrations()]) known.set(row.sessionId, row);
+      for (const row of [
+        ...pages.rows(),
+        ...pages.pinned(),
+        ...pages.orchestrations(),
+        ...pages.agents(),
+      ])
+        known.set(row.sessionId, row);
     }
     return [...known.values()];
   });
@@ -250,8 +277,24 @@ export class DcfHarnessWorkspacesListStore {
   readonly sidebarView = signal<HarnessSidebarView>(readSidebarView());
   /** Whether the Fixadas section is folded. */
   readonly foldedPinned = signal(false);
+  /** Whether the Agents section is folded. */
+  readonly foldedAgents = signal(false);
   /** Whether the Orchestrations section is folded. */
   readonly foldedOrchestrations = signal(false);
+  /** The agents of the workspace with what each does now, in the order of the server. */
+  readonly agents = signal<readonly AgentConversationRow[]>([]);
+  /** Why the last read of the agents failed; the rows stay. */
+  readonly agentsError = signal<string | null>(null);
+  /** Rows of the menu that talks to one agent, in the order of the answer. */
+  readonly agentItems = computed<readonly IHarnessMenuItem[]>(() =>
+    this.agents().map((agent) => ({
+      id: agent.agentId,
+      label: agent.name,
+      literal: true,
+      icon: "robot",
+      ...(agent.role ? { title: agent.role } : {}),
+    }))
+  );
   /** Whether the Sessões section is folded. */
   readonly foldedSessions = signal(false);
   /** Folded workspace group keys in all-workspaces mode. */
@@ -405,6 +448,11 @@ export class DcfHarnessWorkspacesListStore {
     } catch {
       this.preferences = null;
     }
+    try {
+      this.updates = inject(HARNESS_UPDATES, { optional: true });
+    } catch {
+      this.updates = null;
+    }
     effect(() => {
       const scope = this.workspaceId();
       untracked(() => {
@@ -413,6 +461,7 @@ export class DcfHarnessWorkspacesListStore {
         this.rowMenuSessionId.set(null);
         // The first read waits for the inputs of the list; what was read of a workspace shows while it is read again.
         if (this.loadedScope !== scope) this.load(false);
+        this.watchAgents(scope);
       });
     });
     effect(() => {
@@ -437,6 +486,9 @@ export class DcfHarnessWorkspacesListStore {
     this.destroyRef.onDestroy(() => {
       offNotice?.();
       offConnected?.();
+      this.agentsObservation?.();
+      this.agentsObservation = null;
+      this.approvals.release();
     });
   }
 
@@ -470,7 +522,7 @@ export class DcfHarnessWorkspacesListStore {
 
   /** The groups of some conversations, with the workspaces, marks and states of the moment. */
   private groupsOf(sessions: IHarnessSessionListSession[]): IHarnessSessionGroup[] {
-    return deriveGroups({
+    const groups = deriveGroups({
       workspaces: this.workspaces(),
       sessions,
       workspaceId: this.workspaceId(),
@@ -480,6 +532,124 @@ export class DcfHarnessWorkspacesListStore {
       liveStatuses: this.liveStatuses(),
       orderBy: "updated",
     });
+    const byId = new Map(this.agents().map((agent) => [agent.agentId, agent]));
+    if (!byId.size) return groups;
+    return groups.map((group) => ({
+      ...group,
+      agentRows: group.agentRows.map((row) => {
+        const agent = row.agentId ? byId.get(row.agentId) : undefined;
+        if (!agent) return row;
+        const title = agent.name || row.title;
+        return {
+          ...row,
+          title,
+          blank: title.trim().length === 0,
+          agent: { state: agent.state, ...(agent.on ? { on: agent.on } : {}) },
+        };
+      }),
+    }));
+  }
+
+  /**
+   * Follows the agents of a workspace and reads them once when it is chosen.
+   * @summary Observes the new workspace before leaving the old one, and stops on destroy.
+   * @param {string|null} scope - workspace of the list, or `null` when it lists all of them.
+   * @return {void}
+   */
+  private watchAgents(scope: string | null): void {
+    const workspace = scope && scope.length ? scope : null;
+    if (workspace === this.agentsWorkspace && (this.agentsObservation || !this.updates)) return;
+    const previous = this.agentsObservation;
+    this.agentsObservation = null;
+    this.agentsWorkspace = workspace;
+    this.agentsTurn += 1;
+    this.agents.set([]);
+    this.agentsError.set(null);
+    if (!workspace) {
+      previous?.();
+      return;
+    }
+    let first = true;
+    const stop = this.updates?.observe(AGENT_CONVERSATION_UPDATES, workspace, () => {
+      if (first) {
+        first = false;
+        return;
+      }
+      if (this.agentsWorkspace === workspace) this.loadAgents();
+    });
+    this.agentsObservation = stop ?? null;
+    previous?.();
+    this.loadAgents();
+  }
+
+  /**
+   * @description Read the agents of the workspace and what each does now
+   * @summary An older answer never replaces a newer one; a failure keeps the rows and sets `agentsError`.
+   * @return {void}
+   * @method
+   */
+  loadAgents(): void {
+    const scope = this.workspaceId();
+    if (!scope) return;
+    const turn = ++this.agentsTurn;
+    this.api
+      .agentConversations(scope)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (rows) => {
+          if (turn !== this.agentsTurn || this.workspaceId() !== scope) return;
+          this.agents.set(Array.isArray(rows) ? rows : []);
+          this.agentsError.set(null);
+        },
+        error: (error: unknown) => {
+          if (turn !== this.agentsTurn || this.workspaceId() !== scope) return;
+          this.agentsError.set(harnessErrorMessage(error));
+        },
+      });
+  }
+
+  /**
+   * @description Open the main conversation of an agent in the workspace of the list
+   * @summary A `401` opens the approval question and repeats the request after the secret; cancel leaves
+   * everything as it was. Another failure raises a toast. On success the conversation is selected and the list refreshed.
+   * @param {string} agentId - agent to talk to.
+   * @return {void}
+   * @method
+   */
+  talkTo(agentId: string): void {
+    const workspaceId = this.workspaceId();
+    if (!workspaceId) return;
+    const headers = this.approvals.headers();
+    const request =
+      headers.pin || headers.token
+        ? this.api.openAgentConversation({ agentId, workspaceId }, headers)
+        : this.api.openAgentConversation({ agentId, workspaceId });
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (session) => {
+        if (this.workspaceId() !== workspaceId) return;
+        const sessionId = session?.sessionId;
+        if (!sessionId) return;
+        this.outputs?.sessionSelected.emit({ sessionId, workspaceId });
+        this.refresh();
+      },
+      error: (error: unknown) => {
+        void this.approvals
+          .request(error, () => firstValueFrom(this.api.approvalAccess()), () => this.talkTo(agentId))
+          .then((asked) => {
+            if (!asked) void getNgxToast().error(harnessErrorMessage(error));
+          });
+      },
+    });
+  }
+
+  /** Sends the typed secret of the agents approval question and repeats the refused action. */
+  submitAgentsApproval(typed: string): void {
+    this.approvals.submit(typed);
+  }
+
+  /** Closes the agents approval question without repeating the action. */
+  cancelAgentsApproval(): void {
+    this.approvals.cancel();
   }
 
   /** Asks the server for one page of a workspace. */
@@ -791,6 +961,15 @@ export class DcfHarnessWorkspacesListStore {
    */
   handleTogglePinned(): void {
     this.foldedPinned.update((folded) => !folded);
+  }
+
+  /**
+   * @description Toggle the Agents section fold.
+   * @return {void}
+   * @method
+   */
+  handleToggleAgents(): void {
+    this.foldedAgents.update((folded) => !folded);
   }
 
   /**
@@ -1361,8 +1540,14 @@ export class DcfHarnessWorkspacesListStore {
     this.requestRowFocus(sessionId, next);
   }
 
-  /** Asks the list to focus the row of a moved conversation, or the row after it, or the section. */
-  private requestRowFocus(sessionId: string, nextSessionId?: string | null): void {
+  /**
+   * @description Asks the list to focus the row of a moved conversation, or the row after it, or the section
+   * @param {string} sessionId - conversation whose row is tried first.
+   * @param {string|null} [nextSessionId] - row after it on the screen, or `null`.
+   * @return {void}
+   * @method
+   */
+  requestRowFocus(sessionId: string, nextSessionId?: string | null): void {
     if (!sessionId) return;
     const next =
       nextSessionId === undefined ? (this.rowNeighbor?.(sessionId) ?? null) : nextSessionId;

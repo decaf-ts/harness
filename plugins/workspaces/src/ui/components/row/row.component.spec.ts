@@ -551,4 +551,40 @@ describe("DcfHarnessWorkspacesRowComponent", () => {
       fetchMock.mock.calls.some(([input]) => String(input).endsWith("/open-in-app/launch"))
     ).toBe(false);
   });
+  it("says what the agent does", () => {
+    const fixture = mount();
+    fixture.componentInstance.row.set(
+      row({ agent: { state: "works", on: "Deploy" }, status: "idle", running: false, waiting: false, unread: true })
+    );
+    fixture.detectChanges();
+    const host = find(fixture, "sessions-list-session-s1")!;
+    expect(host.textContent).toContain("harness.sessionsList.agents.works");
+    expect(host.textContent).not.toContain("harness.sessionsList.session.unread");
+    const title = Array.from(host.querySelectorAll("span")).find((span) => span.textContent === "Deploy pipeline")!;
+    expect(title.getAttribute("title")).toBe("Deploy");
+
+    fixture.componentInstance.row.set(
+      row({ agent: { state: "waits", on: "Review" }, status: "idle", running: false, waiting: false })
+    );
+    fixture.detectChanges();
+    expect(host.textContent).toContain("harness.sessionsList.agents.waits");
+    expect(host.textContent).not.toContain("harness.sessionsList.agents.works");
+    expect(title.getAttribute("title")).toBe("Review");
+
+    fixture.componentInstance.row.set(
+      row({ agent: { state: "rests" }, status: "running", running: true, waiting: false })
+    );
+    fixture.detectChanges();
+    expect(host.textContent).toContain("harness.sessionsList.agents.rests");
+    expect(host.textContent).not.toContain("harness.sessionsList.status.running");
+    expect(host.querySelector('[class*="animate-spin"]')).toBeNull();
+
+    fixture.componentInstance.row.set(
+      row({ agent: { state: "works", on: "Deploy" }, waiting: true, status: "idle", running: false })
+    );
+    fixture.detectChanges();
+    expect(host.textContent).toContain("harness.sessionsList.status.waiting");
+    expect(host.textContent).not.toContain("harness.sessionsList.agents.works");
+    expect(title.getAttribute("title")).toBe("Deploy");
+  });
 });

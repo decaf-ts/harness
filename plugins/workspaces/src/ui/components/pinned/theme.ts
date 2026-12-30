@@ -3,6 +3,8 @@
  * @description Tailwind class slots of the Fixadas section of the side menu.
  */
 import { sessionListSectionTheme } from "../../helpers/session-list-theme";
+import { harnessWorkspacesListTheme } from "../list/theme";
+import { harnessWorkspacesConversationsTheme } from "../conversations/theme";
 
 /** Tailwind class slots of the Fixadas section. */
 export interface IHarnessWorkspacesPinnedTheme {
@@ -12,6 +14,8 @@ export interface IHarnessWorkspacesPinnedTheme {
   readonly sectionChevron: string;
   readonly sectionTitle: string;
   readonly emptySection: string;
+  readonly iconButtonCompact: string;
+  readonly overflowButton: string;
 }
 
 /** Tailwind classes of the Fixadas section. */
@@ -22,4 +26,6 @@ export const harnessWorkspacesPinnedTheme = {
   sectionChevron: sessionListSectionTheme.sectionChevron,
   sectionTitle: sessionListSectionTheme.sectionTitle,
   emptySection: sessionListSectionTheme.emptySection,
+  iconButtonCompact: harnessWorkspacesListTheme.iconButtonCompact,
+  overflowButton: harnessWorkspacesConversationsTheme.overflowButton,
 } as const satisfies IHarnessWorkspacesPinnedTheme;

@@ -2,10 +2,10 @@
  * @module harness-workspaces/ui/components/list/harness-session-list.model
  * @description Pure derivation helpers of the harness workspace sessions list.
  * @summary Turns the workspace and session API snapshots into display rows and
- * workspace groups, splits pinned and orchestration rows and nests forked sessions below their source. Timestamps and time buckets follow the
+ * workspace groups, splits pinned, orchestration and agent main rows and nests forked sessions below their source. Timestamps and time buckets follow the
  * reference engine page thresholds (60 s / 1 h / 24 h / 30 d / 365 d floors).
  */
-import { DELEGATED_SESSION_ORIGINS, type SessionLineage } from "@decaf-ts/harness/shared";
+import { DELEGATED_SESSION_ORIGINS, type AgentActivity, type SessionLineage } from "@decaf-ts/harness/shared";
 import type { SessionSummary, WorkspaceView } from '@decaf-ts/harness-core/ui/common';
 
 /** Order modes supported by the grouping derivation. */
@@ -68,6 +68,10 @@ export interface IHarnessSessionRow {
   forked: boolean;
   /** Whether the conversation is the lead of an orchestration. */
   orchestration: boolean;
+  /** Agent profile whose main conversation the row is, when one owns it. */
+  agentId?: string;
+  /** What the agent of the row does now, given by the store from the agents answer. */
+  agent?: { state: AgentActivity; on?: string };
   /** Source session of a forked row. */
   parentSessionId?: string;
   /** Session that started the conversation; a rewind child keeps the id of the first source. */
@@ -87,6 +91,8 @@ export interface IHarnessSessionGroup {
   pinnedRows: IHarnessSessionRow[];
   /** The rows of the unpinned ones that are orchestrations, with their forks nested. */
   orchestrationRows: IHarnessSessionRow[];
+  /** The rows of the unpinned main conversations of agents, nested as the other sections are. */
+  agentRows: IHarnessSessionRow[];
   unpinnedRows: IHarnessSessionRow[];
 }
 
@@ -275,6 +281,7 @@ export function buildSessionRow(
     depth: 0,
     forked: !!lineage.forkedFrom,
     orchestration: !!session.orchestration,
+    ...(session.agentProfileId ? { agentId: session.agentProfileId } : {}),
     conversationId: lineage.conversationId,
     ...(lineage.forkedFrom
       ? { parentSessionId: lineage.forkedFrom, parentConversationId: lineage.parentConversationId ?? lineage.forkedFrom }
@@ -450,9 +457,12 @@ function buildGroup(
   const ordered = orderSessionRows(rows, options.orderBy, options.manualOrder);
   const partitioned = partitionPinned(ordered);
   const orchestrationRows: IHarnessSessionRow[] = [];
+  const agentRows: IHarnessSessionRow[] = [];
   const ordinaryRows: IHarnessSessionRow[] = [];
   for (const row of partitioned.rest) {
-    (row.orchestration ? orchestrationRows : ordinaryRows).push(row);
+    if (row.orchestration) orchestrationRows.push(row);
+    else if (sessionById.get(row.sessionId)?.agentMain) agentRows.push(row);
+    else ordinaryRows.push(row);
   }
   return {
     workspaceId: options.workspaceId,
@@ -463,6 +473,7 @@ function buildGroup(
     rows: nestForkedRows(ordered),
     pinnedRows: nestForkedRows(partitioned.pinned),
     orchestrationRows: nestForkedRows(orchestrationRows),
+    agentRows: nestForkedRows(agentRows),
     unpinnedRows: nestForkedRows(ordinaryRows),
   };
 }
@@ -496,7 +507,7 @@ function statusMapFor(
  * @description Derive the workspace groups/sections from the API snapshots.
  * @summary With a `workspaceId`, returns one scoped group containing only that
  * workspace's sessions (`workspace.sessionIds` union matching `workspaceId`),
- * with pinned and orchestration rows split out and unread marks set on non-archived rows. Without it, returns one group per host workspace
+ * with pinned, orchestration and agent main rows split out and unread marks set on non-archived rows. Without it, returns one group per host workspace
  * in host order plus a trailing ungrouped bucket for sessions not claimed by
  * any workspace. Archived sessions are hidden everywhere, so the child of a
  * rewind takes the place of its source, fork relation included; forked sessions nest below their source

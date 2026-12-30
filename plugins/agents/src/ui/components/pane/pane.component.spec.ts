@@ -2,16 +2,19 @@
  * @module harness-agents/ui/components/pane/spec
  * @summary The agents section drawn for real from its layout: the form of the selected agent saves each change for the agent it was made for, says which version runs and asks before it deletes.
  */
-import { Component, EnvironmentInjector } from "@angular/core";
+import { Component, EnvironmentInjector, signal } from "@angular/core";
 import { TestBed, type ComponentFixture } from "@angular/core/testing";
-import { provideRouter } from "@angular/router";
+import { Router, provideRouter } from "@angular/router";
 import { DcfRendererComponent, I18nParser, NgxRenderingEngine } from "@decaf-ts/for-angular";
-import { HARNESS_PROVIDERS_API } from "@decaf-ts/harness-core/ui/common";
+import { HARNESS_PROVIDERS_API, HARNESS_WORKSPACE_PAGE, HarnessUiApi } from "@decaf-ts/harness-core/ui/common";
+import type { HarnessWorkspacePage } from "@decaf-ts/harness-core/ui/common";
 import { HarnessError } from "@decaf-ts/harness/shared";
 import type { AgentProfileView } from "@decaf-ts/harness/shared";
 import { TranslateService, provideTranslateParser, provideTranslateService } from "@ngx-translate/core";
 import { en as appEn } from "@harness/testing/catalogs";
+import { of } from "rxjs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createHarnessApi, sessionSummary } from "@harness/testing/harness-fixtures";
 import pluginEn from "../../i18n/en.json";
 import { DcfHarnessAgentsService } from "../../services/agents.service";
 import { AGENTS_TRANSPORT } from "../../transport/agents.transport";
@@ -47,6 +50,7 @@ const agent = (id: string, name: string, more: Partial<AgentProfileView> = {}): 
 
 let fixture: ComponentFixture<HostComponent>;
 let rows: AgentProfileView[];
+let api: Record<string, ReturnType<typeof vi.fn>>;
 let transport: Record<string, ReturnType<typeof vi.fn>>;
 let listTeams: (next: { id: string; name?: string; nodes?: { agentProfileId?: string }[] }[]) => void;
 
@@ -100,8 +104,30 @@ async function pick(testId: string, text: string): Promise<void> {
   await settle();
 }
 
-async function mount(initial: AgentProfileView[] = [agent("a", "Alpha"), agent("b", "Beta")]): Promise<void> {
+async function mount(
+  initial: AgentProfileView[] = [agent("a", "Alpha"), agent("b", "Beta")],
+  workspaceId: string | null = null
+): Promise<void> {
   rows = initial.map((entry) => ({ ...entry }));
+  api = createHarnessApi<ReturnType<typeof vi.fn>>((implementation) => vi.fn(implementation));
+  api["approvalAccess"].mockReturnValue(of({ secret: "pin", pinLength: 6 }));
+  api["openAgentConversation"].mockReturnValue(
+    of(sessionSummary({ sessionId: "main-1", workspaceId: "ws-1", agentMain: true, agentProfileId: "a" }))
+  );
+  const page: HarnessWorkspacePage = {
+    workspaces: signal([]),
+    sessions: signal([]),
+    activeWorkspaceId: signal(workspaceId),
+    activeSessionId: signal(null),
+    draftSessionId: signal(null),
+    newSessionIsolationAvailable: signal(false),
+    newSessionIsolate: signal(false),
+    newSessionIsolating: signal(false),
+    setNewSessionIsolate: () => undefined,
+    refresh: async () => undefined,
+    selectWorkspace: async () => undefined,
+    newSession: async () => undefined,
+  };
   const teams: { id: string; name?: string; nodes?: { agentProfileId?: string }[] }[] = [];
   transport = fakeAgentsTransport(rows, { teams });
   listTeams = (next) => teams.splice(0, teams.length, ...next);
@@ -112,6 +138,8 @@ async function mount(initial: AgentProfileView[] = [agent("a", "Alpha"), agent("
       provideTranslateService({ parser: provideTranslateParser(I18nParser) }),
       provideRouter([]),
       { provide: AGENTS_TRANSPORT, useValue: transport },
+      { provide: HarnessUiApi, useValue: api },
+      { provide: HARNESS_WORKSPACE_PAGE, useValue: page },
       {
         provide: HARNESS_PROVIDERS_API,
         useValue: {
@@ -498,5 +526,32 @@ describe("the agent pane", () => {
     await type(field("agents-instructions-file"), "RULES.md");
     await leave(field("agents-instructions-file"));
     await until(() => expect(transport["update"]).toHaveBeenCalledWith("b", { instructionsFile: "RULES.md" }, {}));
+  });
+  it("talk opens the main conversation", async () => {
+    await mount(undefined, "ws-1");
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, "navigate").mockResolvedValue(true);
+    await click("agents-menu");
+    await until(() => expect(byId("agents-talk")).not.toBeNull());
+    expect(byId("agents-talk")!.textContent).toContain("Talk");
+    find<HTMLElement>('[data-testid="agents-talk"]')!.click();
+    await until(() => expect(api["openAgentConversation"]).toHaveBeenCalledWith({ agentId: "a", workspaceId: "ws-1" }));
+    await until(() =>
+      expect(navigate).toHaveBeenCalledWith(["/workspace", "ws-1"], { queryParams: { sessionId: "main-1" } })
+    );
+  });
+
+  it("with no workspace talk is off", async () => {
+    await mount();
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, "navigate").mockResolvedValue(true);
+    await click("agents-menu");
+    await until(() => expect(byId("agents-talk")).not.toBeNull());
+    const talk = find<HTMLButtonElement>('[data-testid="agents-talk"]')!;
+    expect(talk.disabled).toBe(true);
+    talk.click();
+    await settle();
+    expect(api["openAgentConversation"]).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
   });
 });
