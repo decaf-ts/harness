@@ -285,6 +285,7 @@ describe("one agent asks another: talk", () => {
   let archived: Set<string>;
   let agent: { id: string; name: string };
   let other: { id: string; name: string };
+  let requester: { id: string; name: string };
 
   function initializeFlow(): TaskFlowService {
     const service = new TaskFlowService();
@@ -306,11 +307,19 @@ describe("one agent asks another: talk", () => {
         } as any,
         hierarchies: {
           rulesOf: async () => ({
-            leadAgentId: agent.id,
+            leadAgentId: requester.id,
             tasksAtOnce: 4,
             onFailureOf: () => "requester",
+            under: (id: string) =>
+              id === requester.id
+                ? [agent.id, other.id]
+                : id === agent.id
+                  ? [other.id]
+                  : [],
+            members: () => [requester.id, agent.id, other.id],
           }),
           defaults: () => ({ tasksAtOnce: 4 }),
+          list: async () => [{ id: "team-1" }],
         } as any,
         archived: (sessionId: string) => archived.has(sessionId),
       })
@@ -326,6 +335,7 @@ describe("one agent asks another: talk", () => {
       title,
       model: "mock-model",
       status: "active",
+      agentProfileId: requester.id,
       ...extra,
     });
   }
@@ -376,6 +386,7 @@ describe("one agent asks another: talk", () => {
     bus = Service.get<EventBus>("harness-event-bus");
     profiles = Service.get<AgentProfileService>("harness-agent-profiles");
     archived = new Set();
+    requester = await newAgent("Requester");
     agent = await newAgent("Answerer");
     other = await newAgent("Other");
     runs = new FakeRuns(sessions, profiles);
@@ -392,7 +403,7 @@ describe("one agent asks another: talk", () => {
   it("is on no board and its cost counts", async () => {
     const asker = await newConversation("Person", {
       orchestration: { teamId: "team-1", worktrees: false },
-      agentProfileId: agent.id,
+      agentProfileId: requester.id,
     });
     const main = await makeTask({
       title: "Main",
@@ -554,13 +565,13 @@ describe("one agent asks another: talk", () => {
   it("cancelling the card above cancels the talks it asked", async () => {
     const lead = await newConversation("Lead", {
       orchestration: { teamId: "team-1", worktrees: false },
-      agentProfileId: agent.id,
+      agentProfileId: requester.id,
     });
     const main = await makeTask({
       title: "Main",
       status: "in_progress",
       sessionId: lead.sessionId,
-      agentProfileId: agent.id,
+      agentProfileId: requester.id,
       teamId: "team-1",
     });
     const asked = await ask(lead.sessionId, agent, "A question under main");

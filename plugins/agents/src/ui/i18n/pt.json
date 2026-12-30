@@ -206,7 +206,8 @@
         "help": "Um agente pode sempre responder a quem lhe deu o trabalho.",
         "options": {
           "under": "Só os agentes abaixo dele",
-          "team": "Qualquer um da equipe"
+          "team": "Qualquer um da equipe",
+          "any": "Qualquer agente"
         }
       },
       "checkMinutes": {

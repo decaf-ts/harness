@@ -383,6 +383,87 @@ describe("the tools of a team inside Claude Code, in the built server", () => {
     expect(fake.used()[0].listed).toEqual([]);
   });
 
+  it("the program asks another agent", async () => {
+    await start();
+    for (const isolated of [true, false]) {
+      await putJson(cli(), { isolated });
+      const suffix = String(isolated);
+      const asker = await agent(`Ask Asker ${suffix}`);
+      const target = await agent(`Ask Target ${suffix}`);
+      const targetCall = `ask-target-${suffix}`;
+      const opened = await postJson<{ sessionId: string }>(
+        `${server!.url}/agent-conversations`,
+        { agentId: asker, workspaceId }
+      );
+      expect(opened.status, opened.text).toBe(201);
+      const sessionId = opened.body.sessionId;
+      fake.forget();
+      fake.set({
+        turn: {
+          session: `native-talk-${suffix}`,
+          text: "Asked.",
+          use: {
+            name: "mcp__harness_team__task_talk",
+            input: {
+              agent: targetCall,
+              message: "What do you know?",
+            },
+          },
+        },
+      });
+      const beforeTurns = (
+        await events(sessionId)
+      ).filter(({ type }) => type === "turn/end").length;
+      expect(
+        (
+          await send(sessionId, `@agent:${targetCall} please ask it`)
+        ).status
+      ).toBe(201);
+      await waitFor(
+        () => events(sessionId),
+        (list) =>
+          list.filter(({ type }) => type === "turn/end").length >
+          beforeTurns,
+        60000
+      );
+      const used = await waitFor(
+        () => fake.used(),
+        (list) => list.some((entry) => entry.name === "mcp__harness_team__task_talk"),
+        60000
+      );
+      const asked = used.find(
+        (entry) => entry.name === "mcp__harness_team__task_talk"
+      )!;
+      expect(asked.listed).toContain("mcp__harness_team__task_talk");
+      expect(asked.decision).toBe("allow");
+      expect(asked.ran).toBe(true);
+      expect(asked.answer).toBeUndefined();
+      expect(asked.result?.isError).not.toBe(true);
+      const answer = String(asked.result?.content?.[0]?.text ?? "");
+      expect(answer).toContain(targetCall);
+      expect(await approvals(sessionId)).toEqual([]);
+      // The next wake turn must not ask the same request again in a loop.
+      const paused = await postJson(`${server!.url}/agents/${target}/pause`, {
+        reason: "asked",
+      });
+      expect(paused.status, paused.text).toBe(201);
+      let previous = -1;
+      await waitFor(
+        async () => {
+          const count = (
+            await events(sessionId)
+          ).filter(({ type }) => type === "turn/end").length;
+          const stable = count === previous;
+          previous = count;
+          return stable;
+        },
+        (stable) => stable,
+        60000,
+        400
+      );
+    }
+  });
+
   it("a reviewer on this provider changes no file", async () => {
     await start();
     const repo = join(root, "repo");

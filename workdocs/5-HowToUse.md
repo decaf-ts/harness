@@ -774,6 +774,14 @@ Only tools that declare `requiresApproval` consult the guard mode:
 
 The effective guard mode and configured workspace root are injected into the system prompt as the `harness:guard` and `harness:workspace` sections, so the model is always told the active policy; session-bound tool calls resolve and enforce the session's workspace root at execution time (see [First-open flow](#first-open-flow-provider-project-workspace-and--references)).
 
+### Talk to an agent
+
+An agent asks another with the tool `task_talk`, from its main conversation, from the conversation of a lead, from a task of a team or from another talk. The tool takes `agent` (a call name of the agents it may ask), `message` (1 to 20,000 characters) and the optional `mode`: `talk` (default) lets the other agent work with its own tools and answer; `consult` sets `answerOnly` and only answers. The answer is `{ asked, taskId, note }`; the same request twice returns the same row with the note that it was already asked.
+
+The setting "Who an agent may talk to" (`talk` in `PUT /agents/settings`) decides the agents offered: `under` (default) the agents strictly under it in its teams, `team` every member of its team, `any` every other agent of the library. A task question with `any` behaves as `team`. The agent itself and the agents waiting for its answer, at any distance up the chain of requesters, are never included. In a main conversation and in a lead's conversation, `@agent:<call name>` in the last message of the person adds that agent and marks the message.
+
+The tool schema lists the reachable agents as an enum and in its description (`Agents you may ask: ...`). A refusal is an error result and stores nothing. A main conversation and a talk also receive `task_list`, `task_read` and `task_cancel`, which answer only the tasks the conversation asked for and those below them; an `answerOnly` talk receives none of them. The asker is woken once when everyone it asked has answered, and the answer is read in that wake turn. A team deleted while a talk works does not stop the answer.
+
 ## Skills
 
 Skills are Markdown instruction files the agent can consult mid-turn. A skill is a directory with a `SKILL.md` whose optional frontmatter carries `name` and `description`; the first body paragraph backs the description when frontmatter is missing. Names must be kebab-case.

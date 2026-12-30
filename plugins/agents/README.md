@@ -52,6 +52,14 @@ The plugin owns the `/agents` routes and the one settings row of agent limits:
   `AgenticRunService.initialize` and `AgentProfileService.configureTestBenchLimits`
   at the start and after every save. The bounds, defaults and ceilings have one
   home in `@decaf-ts/harness-plugin-sdk/shared`, given out by `src/shared/agents`.
+  The option "Who an agent may talk to" (`talk`, `under` by default) decides whom
+  an agent may ask with `task_talk`: `under` the agents strictly under it in its
+  teams, `team` every member of its team, `any` every other agent of the
+  library. A question of a task with `any` wakes only an agent working on the
+  same request, so it behaves as `team` there. The agent itself and the agents
+  waiting for its answer, at any distance up the chain of requesters, are never
+  included; in a main conversation and in a lead's conversation the person's
+  `@agent:<call name>` in the last message adds that agent.
 
 An agent also holds an optional instructions folder (`instructionsFolder`,
 absolute path up to 4,096 characters, outside the forbidden places) and the

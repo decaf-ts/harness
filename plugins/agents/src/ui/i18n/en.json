@@ -206,7 +206,8 @@
         "help": "An agent may always answer who gave it the work.",
         "options": {
           "under": "Only the agents under it",
-          "team": "Anyone of its team"
+          "team": "Anyone of its team",
+          "any": "Any agent"
         }
       },
       "checkMinutes": {

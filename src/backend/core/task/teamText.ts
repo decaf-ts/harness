@@ -24,7 +24,28 @@ export interface TeamTextInput {
   protectedBranches: string;
   /** How the agent leaves a note: with the tool, or with a line of its text. */
   notes: "tool" | "line";
+  /** Whether the agent has somebody it may ask with `task_talk`. */
+  canAsk?: boolean;
   values: { team?: string; title?: string; workspace?: string; baseBranch?: string };
+}
+
+/**
+ * @description Input of {@link talkText}
+ * @summary The identity of the agent, who it answers in a talk, and whether it may ask
+ * another agent.
+ * @interface TalkTextInput
+ * @category Tasks
+ * @memberOf module:harness/core/task
+ */
+export interface TalkTextInput {
+  /** `main`: the main conversation of an agent with the person; `talk`: a request of another agent. */
+  kind: "main" | "talk";
+  /** Name of the agent that answers. */
+  name: string;
+  /** Name of the agent that asked, for a talk. */
+  from?: string;
+  /** Whether there is somebody it may ask with `task_talk`. */
+  canAsk: boolean;
 }
 
 const PHASE_LABELS: Record<TeamPhaseName, string> = {
@@ -55,6 +76,8 @@ const FIXED_NOTE_TOOL =
   "- At each important step (a part is done, you change your way, a long command is about to start) leave a note with task_note, together with your next action: what you did, what comes next, what changed. One or two sentences, at most one each two minutes.";
 const FIXED_NOTE_LINE =
   "- At each important step (a part is done, you change your way, a long command is about to start) write, beside your next action, one line that begins with NOTE: and says what you did, what comes next and what changed. One or two sentences, at most one each two minutes.";
+const FIXED_TALK =
+  "- To ask something of another agent without giving it a task, use task_talk.";
 
 function fillText(
   text: string,
@@ -83,6 +106,14 @@ function fixedLines(input: TeamTextInput): string[] {
     }
   } else if (input.position === "worker") {
     lines.push(FIXED_WORK_ONLY, FIXED_BRANCH);
+  }
+  if (
+    input.canAsk &&
+    (input.position === "lead" ||
+      input.position === "middle" ||
+      input.position === "worker")
+  ) {
+    lines.push(FIXED_TALK);
   }
   const branches = input.protectedBranches.trim();
   if (
@@ -143,4 +174,39 @@ export function teamText(input: TeamTextInput): string {
     parts.push(`## Fixed rules of the program\n${fixed.join("\n")}`);
   }
   return parts.join("\n\n");
+}
+
+/**
+ * @description Text of a main conversation of an agent, or of a talk it answers
+ * @summary A main conversation says who the agent is and that it speaks to the
+ * person; a talk repeats only the lines after that first one, since the prompt
+ * already says who asks. The lines about asking another agent (`task_talk`) are
+ * left out when there is nobody to ask.
+ * @param {TalkTextInput} input - the kind of conversation, the agent, who asks and whether it may ask.
+ * @returns {string} the text.
+ * @function talkText
+ * @category Tasks
+ * @memberOf module:harness/core/task
+ */
+export function talkText(input: TalkTextInput): string {
+  const lines: string[] = [];
+  if (input.kind === "main") {
+    lines.push(
+      `You are ${input.name}. The person talks to you in this conversation, and it stays.`
+    );
+  }
+  if (input.canAsk) {
+    lines.push(
+      "- When you need another agent, ask it with task_talk and end your turn, or go on with what does not need the answer. You are woken once, when everyone you asked has answered.",
+      '- Use "consult" for a question and "talk" for work or an opinion that needs tools. The other agent sees only your message.'
+    );
+  }
+  const to =
+    input.kind === "main"
+      ? "the person"
+      : input.from && input.from.trim().length > 0
+        ? input.from.trim()
+        : "the person";
+  lines.push(`- Give ${to} the result in your own words and say who gave it.`);
+  return lines.join("\n");
 }

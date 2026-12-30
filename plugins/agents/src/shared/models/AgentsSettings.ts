@@ -174,7 +174,7 @@ export class AgentsSettings extends Model {
   })
   reviewRounds!: number;
 
-  /** Who an agent may start a talk with: only the agents under it, or anyone of its team. */
+  /** Who an agent may start a talk with: only the agents under it, anyone of its team, or any agent. */
   @required()
   @prop()
   @uielement("ngx-decaf-harness-settings-item", {
@@ -191,9 +191,13 @@ export class AgentsSettings extends Model {
         value: "team",
         text: "agents.settings.talk.options.team",
       },
+      {
+        value: "any",
+        text: "agents.settings.talk.options.any",
+      },
     ],
   })
-  talk!: "under" | "team";
+  talk!: "under" | "team" | "any";
 
   /** Minutes between two checks of the running tasks by the program. */
   @required()
