@@ -2,9 +2,11 @@ import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import {
   ModelService,
+  Repository,
   Service,
   service,
   type MaybeContextualArg,
+  type Repo,
 } from "@decaf-ts/core";
 import { NotFoundError } from "@decaf-ts/db-decorators";
 import { HarnessError } from "../../../shared/errors";
@@ -15,6 +17,7 @@ import {
   TaskRouteReferenceError,
   TaskTransitionError,
 } from "./errors";
+import { AdapterBoundModelService } from "../persistence/AdapterBoundModelService";
 import type { ProjectService } from "../project/ProjectService";
 import type { AgentProfileService } from "../studio/AgentProfileService";
 import { criticalPath, descendantsOf, findCycle, topologicalOrder } from "./graph";
@@ -334,6 +337,9 @@ function kindValue(value: unknown, fallback: TaskKind = "work"): TaskKind {
       `kind must be one of ${TASK_KINDS.join(", ")}; received "${String(value)}"`
     );
   }
+  if (value === "list") {
+    throw new TaskError("A task of the kind list can only be written by its list");
+  }
   return value as TaskKind;
 }
 
@@ -466,6 +472,83 @@ export class TaskService extends Service {
 
   constructor() {
     super();
+  }
+
+  /**
+   * @description The same service over the adapter with this alias
+   * @summary A list of a conversation uses the one of the session log.
+   * @param {string} alias - adapter alias the three stores are bound to.
+   * @returns {TaskService} a task service bound to that adapter alias.
+   */
+  static over(alias: string): TaskService {
+    const Original =
+      (TaskService as unknown as { __original?: typeof TaskService })
+        .__original ?? TaskService;
+    const instance = new Original();
+    instance.taskRepo = new AdapterBoundModelService(
+      Task,
+      Repository.forModel<Task, Repo<Task>>(Task, alias)
+    );
+    instance.dependencyRepo = new AdapterBoundModelService(
+      TaskDependency,
+      Repository.forModel<TaskDependency, Repo<TaskDependency>>(
+        TaskDependency,
+        alias
+      )
+    );
+    instance.messageRepo = new AdapterBoundModelService(
+      TaskMessage,
+      Repository.forModel<TaskMessage, Repo<TaskMessage>>(TaskMessage, alias)
+    );
+    return instance;
+  }
+
+  /**
+   * @description Every row of the kind `list`, ended ones included
+   * @param {string} [teamId] - restrict to the list of one team.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<Task[]>} the stored rows of the list.
+   */
+  async listRows(
+    teamId?: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<Task[]> {
+    const scope = teamId === undefined ? undefined : `list:${teamId}`;
+    const rows = (await this.tasks().select().execute(...args)) as Task[];
+    return rows.filter(
+      (row) =>
+        row.kind === "list" &&
+        (scope === undefined || row.teamId === scope)
+    );
+  }
+
+  /**
+   * @description Creates or replaces one row of the kind `list`, whole and as given
+   * @param {Task} row - the row to store; its kind must be `list`.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<Task>} the stored row.
+   * @throws {TaskError} (400) when the row is not of the kind `list`.
+   */
+  async putListRow(
+    row: Task,
+    ...args: MaybeContextualArg<any>
+  ): Promise<Task> {
+    if (!row || row.kind !== "list") {
+      throw new TaskError("Only a row of the kind list can be written here");
+    }
+    return this.enqueue(async () => {
+      let exists = true;
+      try {
+        await this.tasks().read(row.id, ...args);
+      } catch (error: unknown) {
+        if (!(error instanceof NotFoundError)) throw error;
+        exists = false;
+      }
+      if (exists) return this.write(row, ...args);
+      const created = await this.tasks().create(row, ...args);
+      this.notify();
+      return created;
+    });
   }
 
   /**
@@ -638,7 +721,7 @@ export class TaskService extends Service {
    * @param {string} [filter.workspaceId] - restrict to one workspace.
    * @param {string} [filter.parentId] - restrict to one parent task.
    * @param {string} [filter.source] - restrict to one task source.
-   * @param {readonly TaskKind[]} [filter.kinds] - restrict to these task kinds; absent leaves out the kind `consult`.
+   * @param {readonly TaskKind[]} [filter.kinds] - restrict to these task kinds; absent leaves out the kinds `consult` and `list`.
    * @param {string} [filter.sessionId] - restrict to the main tasks of one conversation and all tasks below them.
    * @param {readonly string[]} [filter.sessionIds] - restrict to the main tasks of these conversations and all tasks below them, in place of one id.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
@@ -712,7 +795,7 @@ export class TaskService extends Service {
         const kind = row.kind ?? "work";
         if (filter.kinds) {
           if (!filter.kinds.includes(kind)) return false;
-        } else if (kind === "consult") {
+        } else if (kind === "consult" || kind === "list") {
           return false;
         }
         if (scoped && !scoped.has(row.id)) return false;
@@ -2722,7 +2805,7 @@ export class TaskService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<TaskGraphView> {
     const all = ((await this.tasks().select().execute(...args)) as Task[]).filter(
-      (row) => (row.kind ?? "work") !== "consult"
+      (row) => (row.kind ?? "work") !== "consult" && (row.kind ?? "work") !== "list"
     );
     const allDeps = (await this.dependencies()
       .select()
@@ -2992,6 +3075,19 @@ export class TaskService extends Service {
         : {}),
     };
   }
+}
+
+// The `@service` decorator replaces the class with an injectable wrapper that
+// keeps the prototype but drops static members; expose `over` on the wrapper.
+const taskServiceOriginal = (
+  TaskService as unknown as { __original?: typeof TaskService }
+).__original;
+if (taskServiceOriginal?.over !== undefined) {
+  Object.defineProperty(TaskService, "over", {
+    value: taskServiceOriginal.over,
+    writable: true,
+    configurable: true,
+  });
 }
 
 /**

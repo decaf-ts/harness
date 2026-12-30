@@ -295,4 +295,12 @@ describe("the task flow over the routes", () => {
     expect(patched.body.runId).toBeTruthy();
     expect(patched.body.sessionId).toBeTruthy();
   });
+
+  it("a card cannot be made with the kind of a list", async () => {
+    const response = await postJson("/tasks", {
+      title: "Not a card",
+      kind: "list",
+    });
+    expect(response.status, response.text).toBe(400);
+  });
 });

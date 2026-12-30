@@ -10,15 +10,15 @@ import {
   type MaybeContextualArg,
   type Repo,
 } from "@decaf-ts/core";
-import type { Constructor } from "@decaf-ts/decoration";
-import { Model } from "@decaf-ts/decorator-validation";
-import { NotFoundError } from "@decaf-ts/db-decorators";
 import { EventBus } from "../events/EventBus";
 import { asHarnessError } from "../../../shared/errors";
+import { AdapterBoundModelService } from "../persistence/AdapterBoundModelService";
+import { TaskService } from "../task/TaskService";
 import { TeamError } from "./errors";
 import {
-  fromSnapshot,
+  snapshotOf,
   snapshotRecord,
+  taskOf,
   taskStorageKey,
   TeamTask,
   TeamTaskEvent,
@@ -79,15 +79,6 @@ const TASK_GRAPH_ERROR_CODES: Record<TeamTaskGraphViolation, any> = {
   cycle: "TEAM_TASK_DEPENDENCY_CYCLE",
 };
 
-class AdapterBoundModelService<
-  M extends Model<boolean>
-> extends ModelService<M> {
-  constructor(clazz: Constructor<M>, repository: Repo<M>) {
-    super(clazz);
-    this._repository = repository;
-  }
-}
-
 interface Waiter {
   afterRevision: number;
   resolve: (view: TeamTaskView) => void;
@@ -127,6 +118,7 @@ export class TeamTaskService extends Service {
   private adapterRequested = false;
   private ownsAdapter = false;
   private tasks?: ModelService<TeamTask>;
+  private list?: TaskService;
   private events?: ModelService<TeamTaskEvent>;
   private initializing?: Promise<void>;
   private maxTasksRef = DEFAULT_TEAM_TASK_CONFIG.maxTasks;
@@ -737,33 +729,18 @@ export class TeamTaskService extends Service {
   ): Promise<TeamTaskView> {
     await this.ensureReady();
     if (teamId !== undefined) {
-      let task: TeamTask | undefined;
-      try {
-        for (const key of [taskStorageKey(teamId, taskId), taskId]) {
-          try {
-            task = await this.tasks!.read(key, ...args);
-            break;
-          } catch (error: unknown) {
-            if (!(error instanceof NotFoundError)) throw error;
-          }
-        }
-      } catch (error: unknown) {
-        throw asHarnessError(error, `Failed to read team task "${taskId}"`);
-      }
-      if (task === undefined) {
+      const tasks = await this.loadTasks(teamId, ...args);
+      const found = tasks.find((candidate) => candidate.id === taskId);
+      if (found === undefined) {
         throw new TeamError(
           `team task "${taskId}" not found`,
           "TEAM_TASK_NOT_FOUND"
         );
       }
-      const snapshot = toSnapshot(task);
-      const tasks = await this.loadTasks(snapshot.teamId, ...args);
-      return this.projectView(tasks, snapshot);
+      return this.projectView(tasks, found);
     }
-    const rows = (await this.tasks!.select().execute(...args)) as TeamTask[];
-    const matches = rows
-      .map((row) => toSnapshot(row))
-      .filter((snapshot) => snapshot.id === taskId);
+    const rows = await this.readSnapshots(undefined, ...args);
+    const matches = rows.filter((snapshot) => snapshot.id === taskId);
     if (matches.length === 0) {
       throw new TeamError(
         `team task "${taskId}" not found`,
@@ -786,11 +763,44 @@ export class TeamTaskService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<TeamTaskSnapshot[]> {
     await this.ensureReady();
-    const rows = (await this.tasks!
-      .select()
-      .where(Condition.attr<TeamTask>("teamId").eq(teamId))
-      .execute(...args)) as TeamTask[];
-    return rows.map((row) => toSnapshot(row));
+    return this.readSnapshots(teamId, ...args);
+  }
+
+  /**
+   * @description Reads the rows of the list, then the old rows they replace
+   * @summary Rows of the kind `list` are the task rows of the list; a row of
+   * `harness_team_tasks` of the same id is skipped once the task row exists,
+   * also when the task row is cancelled. The old table is only read.
+   * @param {string} [teamId] - restrict to one team; all teams when absent.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<TeamTaskSnapshot[]>} the rows of the list.
+   */
+  private async readSnapshots(
+    teamId: string | undefined,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TeamTaskSnapshot[]> {
+    const stored = (await this.list!.listRows(teamId, ...args)).map((row) =>
+      snapshotOf(row)
+    );
+    const keyOf = (snapshot: TeamTaskSnapshot) =>
+      teamId === undefined
+        ? taskStorageKey(snapshot.teamId, snapshot.id)
+        : snapshot.id;
+    const seen = new Set(stored.map(keyOf));
+    const selection = this.tasks!.select();
+    const legacy = (await (teamId === undefined
+      ? selection
+      : selection.where(Condition.attr<TeamTask>("teamId").eq(teamId))
+    ).execute(...args)) as TeamTask[];
+    const snapshots = [...stored];
+    for (const row of legacy) {
+      const snapshot = toSnapshot(row);
+      const key = keyOf(snapshot);
+      if (seen.has(key)) continue;
+      snapshots.push(snapshot);
+      seen.add(key);
+    }
+    return snapshots;
   }
 
   private async persistCreate(
@@ -798,11 +808,8 @@ export class TeamTaskService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<TeamTaskSnapshot> {
     try {
-      const created = await this.tasks!.create(
-        fromSnapshot(snapshot),
-        ...args
-      );
-      return toSnapshot(created);
+      const created = await this.list!.putListRow(taskOf(snapshot), ...args);
+      return snapshotOf(created);
     } catch (error: unknown) {
       throw asHarnessError(
         error,
@@ -817,12 +824,8 @@ export class TeamTaskService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<TeamTaskSnapshot> {
     try {
-      const storageKey = await this.existingStorageKey(snapshot, ...args);
-      const updated = await this.tasks!.update(
-        fromSnapshot(snapshot, storageKey),
-        ...args
-      );
-      return toSnapshot(updated);
+      const updated = await this.list!.putListRow(taskOf(snapshot), ...args);
+      return snapshotOf(updated);
     } catch (error: unknown) {
       throw asHarnessError(
         error,
@@ -830,31 +833,6 @@ export class TeamTaskService extends Service {
         "TeamUpdateError"
       );
     }
-  }
-
-  /**
-   * @description Finds the key a task row was persisted with
-   * @summary New rows use the team-scoped key; rows written before team
-   * scoping keep their raw task id, so updates try the composite key and then
-   * the raw id.
-   * @param {TeamTaskSnapshot} snapshot - task snapshot with its team-local id.
-   * @param {...MaybeContextualArg<any>} args - optional decaf context arguments.
-   * @return {Promise<string>} the storage key to update the row under.
-   */
-  private async existingStorageKey(
-    snapshot: TeamTaskSnapshot,
-    ...args: MaybeContextualArg<any>
-  ): Promise<string> {
-    const composite = taskStorageKey(snapshot.teamId, snapshot.id);
-    for (const candidate of [composite, snapshot.id]) {
-      try {
-        await this.tasks!.read(candidate, ...args);
-        return candidate;
-      } catch (error: unknown) {
-        if (!(error instanceof NotFoundError)) throw error;
-      }
-    }
-    return composite;
   }
 
   private async recordChange(
@@ -939,7 +917,7 @@ export class TeamTaskService extends Service {
   }
 
   private ensureReady(): Promise<void> {
-    if (this.tasks && this.events) return Promise.resolve();
+    if (this.tasks && this.events && this.list) return Promise.resolve();
     if (!this.initializing) {
       this.initializing = this.buildPersistence().catch((error) => {
         this.initializing = undefined;
@@ -994,6 +972,7 @@ export class TeamTaskService extends Service {
     );
     this.tasks = new AdapterBoundModelService(TeamTask, taskRepository);
     this.events = new AdapterBoundModelService(TeamTaskEvent, eventRepository);
+    this.list = TaskService.over(adapter.alias);
   }
 
   private async createAdapter(
@@ -1027,6 +1006,7 @@ export class TeamTaskService extends Service {
     this.adapter = undefined;
     this.ownsAdapter = false;
     this.tasks = undefined;
+    this.list = undefined;
     this.events = undefined;
     this.initializing = undefined;
     this.queues.clear();

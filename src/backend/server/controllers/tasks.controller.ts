@@ -456,7 +456,7 @@ export class TaskController {
     if (current.status === "in_progress") {
       assertTasksComputerOnly(headers, "in_progress");
     }
-    if (current.holder) {
+    if (current.holder && !current.runId) {
       throw new TaskTransitionError("Cancel the task first");
     }
     return this.routing.unroute(id, this.context);

@@ -654,11 +654,16 @@ export class TaskFlowService extends Service {
   /** Conversations already known not to be of a task or an orchestration, in memory. */
   private readonly plainHeaders = new Set<string>();
 
-  /** Refuses a consult the actions of a card do not apply to. */
+  /** Refuses the actions of a card on a consult and on a row of the list of a conversation. */
   private assertCard(task: Pick<TaskView, "kind">): void {
     if (task.kind === "consult") {
       throw new TaskTransitionError(
         "This is a question to an agent, not a card"
+      );
+    }
+    if (task.kind === "list") {
+      throw new TaskTransitionError(
+        "This row is of the list of a conversation"
       );
     }
   }
@@ -5562,6 +5567,11 @@ export class TaskFlowService extends Service {
         return;
       }
       if (ending.status === "question") {
+        // An unfilled template line is not a question to answer.
+        if (/^<[^<>]*>?$/.test(ending.reason.trim())) {
+          await this.finished(task, view.content ?? "", {}, ...args);
+          return;
+        }
         await this.questionFromEnd(task, ending.reason, rules, ...args);
         return;
       }
@@ -8690,6 +8700,7 @@ export class TaskFlowService extends Service {
       }
       return this.deps.tasks.get(taskId, ...args);
     }
+    this.assertCard(task);
     if (task.status === "done") {
       return this.deps.tasks.transition(taskId, "cancelled", ...args);
     }

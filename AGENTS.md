@@ -146,6 +146,19 @@ design; update it with every token or menu change.
     the window at any size, in every step. Step services are held by
     `OnboardingStepScope` of their plugin injector and disposed when the plugin is off.
 
+17. Teams and orchestration: `TaskFlowService` decides the next step of a task, in one queue per
+    task and one choosing queue (`next()` reads, counts, claims and starts no model); a task runs
+    on its agent through `AgenticRunService` in a conversation of its own (`Session.taskId`), and
+    a conversation of a team (`Session.orchestration`) is the lead's. An agent ends its work with
+    the last line `STATUS: DONE`, `STATUS: BLOCKED - <reason>` or `STATUS: QUESTION - <reason>` (a
+    reviewer: `VERDICT: APPROVE` / `VERDICT: CHANGES - <reason>`). The lead is woken once when
+    every awaited task ended, with one line for each. The folder, branch and merge of a code task
+    are the `TaskDelivery` seam of the core, given by the git plugin with `useDelivery`; the core
+    never names git. The team tools (`task_*`), the rules, phases and instructions of a team and
+    the task list of a conversation live in core; the board and orchestration page are the board
+    plugin, default on; a private task list of a conversation is rows of the kind `list` in
+    `harness_tasks`.
+
 ## Upstream reference
 
 `harness/upstream/deepseek` is the vendored copy of the upstream DeepSeek
@@ -291,6 +304,7 @@ src/
                  query, checkpoints, feedback record; the Session/SessionEvent models live in shared
       llm/       BaseLlmService, Mock, provider selection and the `@decaf-ts/harness/llm` contract (`public.ts`); no vendor code
       tools/     tool contract, registry, guarded pipeline, built-ins
+      task/      the task engine (`TaskService`, `TaskFlowService`, `TaskDelivery`, checks, budget, review, history): board cards, the orchestration of a team and the tasks of a conversation
       prompt/    system prompt and tool-schema assembly
       agent/     Agent model + turn/step loop
       skills/    skill registry, filesystem provider, catalog publisher and /name invocation
@@ -462,7 +476,9 @@ Hard rules (from the library contract):
   comes from `@decaf-ts/harness-core/ui`; the light entries `@decaf-ts/harness-core/ui/slots`,
   `/menu`, `/markdown` and `/shell` import nothing of the core outside their folders.
   `ui/common` imports no settings component, and undrawn components (no route or slot draws
-  them yet) live under `plugins/core/src/ui/undrawn`.
+  them yet) live under `plugins/core/src/ui/undrawn` (`ngx-decaf-harness-run-graph-mini`, shell,
+  rail, breadcrumb, command palette, path input; the scoped credentials and integrations live
+  there too and the projects settings pages draw them).
   `src/ui/stories` and `src/ui/testing` hold Storybook and test support only. They are
   imported through their own `tsconfig` aliases (`@harness/stories/*` and
   `@harness/testing/*`). The workspace files tab and the moved

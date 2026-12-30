@@ -203,7 +203,7 @@ export class DcfHarnessAgentsRunConversationComponent {
     if (epoch !== this.epoch) return;
     const pending = this.waiting;
     this.waiting = [];
-    let again = this.again;
+    const again = this.again;
     this.again = false;
     for (const piece of pending) this.applyPiece(epoch, piece);
     if (again) await this.readSession(epoch, id);

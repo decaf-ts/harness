@@ -66,7 +66,8 @@ import {
 import { registerTeamTurn } from "../../core/task/teamTurn";
 import { reviewVerdict } from "../../core/task/reviewGuard";
 import type { TaskFlowService } from "../../core/task/TaskFlowService";
-import { TaskChecksService } from "../../core/task/checks/TaskChecksService";
+import "../../core/task/checks/TaskChecksService";
+import type { TaskChecksService } from "../../core/task/checks/TaskChecksService";
 import type { TaskService } from "../../core/task/TaskService";
 import type { AgentHierarchyService } from "../../core/hierarchy/AgentHierarchyService";
 import type { AgentProfileService } from "../../core/studio/AgentProfileService";
@@ -1102,8 +1103,13 @@ Use this checkout when a task concerns the harness itself: its services, tools, 
       {
         approvalPolicy: async (payload) => {
           const verdict = await permissionPresets.authorize(payload);
-          const flow = Service.get<TaskFlowService>("harness-task-flow");
-          return (await flow.readsOnly(payload.sessionId))
+          let flow: TaskFlowService | undefined;
+          try {
+            flow = Service.get<TaskFlowService>("harness-task-flow");
+          } catch {
+            flow = undefined;
+          }
+          return flow && (await flow.readsOnly(payload.sessionId))
             ? reviewVerdict(payload.tool.name, payload.call.args)
             : verdict;
         },
