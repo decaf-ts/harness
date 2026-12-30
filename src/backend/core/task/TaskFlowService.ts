@@ -3475,8 +3475,8 @@ export class TaskFlowService extends Service {
    * @description Move a task through the flow
    * @summary To `in_progress` starts it, `done` from `in_review` approves it, `cancelled` cancels it;
    * leaving `in_progress` by hand to `todo` or `blocked`, or a workflow task at a gate in
-   * `in_review` to `todo` or `blocked`, cancels its run first, and to `in_review` lets the end
-   * of the run store only its report; any other move goes through the task store.
+   * `in_review` to `blocked`, cancels its run first, and to `in_review` lets the end of the
+   * run store only its report; any other move goes through the task store.
    * @param {string} taskId - the task.
    * @param {TaskStatus} status - the target status.
    * @param {TaskOrder} order - who asks.
