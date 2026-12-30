@@ -211,3 +211,31 @@ Frontend checklist:
 - implementer: not available
 
 STATUS: DONE
+
+
+## Fix round 1
+
+Fixed F1-F7 and the review notes, each with a failing-before test rendering the real component:
+- F1: replaced the new native buttons/inputs/textarea with kit controls (`ngx-decaf-button`, `ngx-decaf-input`, `ngx-decaf-text-area`) in artifact-diff, diff embedded folds, header, file-list, file-row, find-bar, comment-box, commit-dialog and graph; regenerated `workdocs/ai/skills/harness-ui/api.json` (generator branch `DECAF-26-ui-skill-generator`; `npm run ui-skill` has no generator in this worktree's env), lowered the resolved `changes.component.html` pending count 4 -> 1 and the `native-element` ceiling 107 -> 104 (no ceiling raised, no pending row added). Specs assert kit tags and inner controls; `ui-skill.test.ts` passes.
+- F2: restored the graph dialog's `dcfModalFooter` with its centred Load more kit button in `branch.component.html` (graph table read-only without its internal Load more); `modal-footer.test.ts` passes; branch spec asserts the button is outside `git-graph-body`.
+- F3: `drawerOpen` starts closed and narrow `listVisible()` follows the drawer; below 480 px the header toggle opens the overlay drawer from the default closed view (changes spec `[GP-F3]`).
+- F4: `changes` now owns `commitsOpen`, binds `[commitsOpen]` and `(commitsToggle)` to the file list, and collapses/reopens the Commits section (`[GP-F4]`).
+- F5: `clearCheckout()` clears `commitMessage`, so switching worktree/repository drops the typed message (`[GP-F5]`).
+- F6: `sectionsOf()` keys a section by `+++ b/<path>` or, for deleted files (`+++ /dev/null`), `--- a/<path>`; Find counts deleted-file removed lines (`[GP-F6]`).
+- F7: graph rows are `tabindex="0"`, named by subject, Enter/Space toggles details and Shift+F10/ContextMenu opens the row menu (`[GP-F7]`).
+- Notes: detached label is `HEAD` in en/pt and header (C branch/commit dialog use the same key); `All changes` is disabled with the no-base title when `base` is null; `commitFiles()` marks binary files with `{ binary: true }` and the diff parser reads binary paths from `diff --git`, so the binary label appears in commit view; removed dead `showToolbar`, `iconOf`, `asOpTarget`, `noBase`/`void noBase` in changes and `expandFolder` in file-list. Tests added: detached header label, no-base disabled row, commit-view binary row.
+
+Pre-fix failure evidence: the 18 new tests across 11 specs failed against head `c1a48210d` before the fixes; after the fixes the same 11 specs pass (101 tests).
+
+Gates at fix head `2d1dc1565`:
+- `npx tsc -p tsconfig.json --noEmit`: exit 0
+- `cd src/frontend && npx tsc -p tsconfig.app.json --noEmit`: exit 0
+- `npm run lint`: exit 0 (0 errors, 41 pre-existing warnings)
+- `npx vitest run tests/unit/structure`: 43 files passed, 2 pre-existing failures only (`chat-split.test.ts`, `terminal-plugin-structure.test.ts`); 605 passed, 3 failed (all allowed pre-existing)
+- `Run server` (checks.md): 7 files, 30 tests passed; exit 0; `[GP-C1]`..`[GP-C8]` present
+- `Run ui` (checks.md): 28 files, 194 tests passed; exit 0; `[GP-C9]`..`[GP-C46]` present
+- C47: 5 files, 152 tests passed; 4 docs changed vs `b76c9429a`
+- C48: 108 files, 1685 tests passed; exit 0
+- Evidence logs masked: LAN IPv4 in `evidence/after-proofs.log` replaced with `<redacted: ipv4>`; proof log rebuilt with fix-round proofs.
+
+FIX1: DONE
