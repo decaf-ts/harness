@@ -205,6 +205,18 @@ describe("CliService", () => {
     expect(secrets.size).toBe(0);
   });
 
+  it("a server named harness_team is refused", async () => {
+    const { service } = await open();
+    await expect(
+      service.update("other", {
+        mcpServers: [{ name: "harness_team", command: ["node", "server.js"] }],
+      })
+    ).rejects.toMatchObject({
+      code: 400,
+      message: expect.stringContaining("The name harness_team is of the harness"),
+    });
+  });
+
   it("removes a secret with its variable, and never makes it plain by itself", async () => {
     const { service, secrets } = await open();
     await service.update("other", { environment: [{ name: "A", value: "hidden", secret: true }] });

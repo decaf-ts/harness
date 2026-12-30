@@ -23,6 +23,7 @@ describe("the environment of the program", () => {
       ...ACCOUNT_VARIABLES,
       ...MODEL_VARIABLES,
       "CLAUDECODE",
+      "CLAUDE_AGENT_SDK_MCP_NO_PREFIX",
     ];
     bench = await openBench(undefined, {
       ...Object.fromEntries(dropped.map((name) => [name, LEAK])),
