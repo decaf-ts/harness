@@ -12,9 +12,11 @@ data stays queryable even when the plugin is disabled.
 
 ## What it contributes
 
-- **Projects page** at `/projects` — the projects of the month with their
-  numbers, cards, activity table, inspector, the pause switch and the
-  "New project" window.
+- **Projects page** at `/projects` (side menu item Projects, `projectsGuard`) — the projects of the
+  month with their server numbers, pinned/all/archived rows, cards, activity table filtered by
+  period and agent, the inspector with the pause, pin and restore actions, and the "New project"
+  window with registered and disk folders. The route lives in the shell; the plugin is off, the
+  guard sends the person to Home.
 - **View Graph** — on the orchestration page, through the slot `orchestration.view`
   (panel `projects.orchestration-graph`, id in the address `?view=projects.orchestration-graph`):
   the task graph with what each task waits for, the critical path, cost of a task and of its

@@ -19,14 +19,18 @@ projects data, bindings and graph engine stay in the core and their services. It
 - `src/ui/services/orchestration-graph.service.ts` (`DcfHarnessProjectsOrchestrationGraphService`):
   the data and actions of the graph view (graph read, board updates, profiles, "Run now" with the
   approval owner, "Open the task", the fill of "Plan again"); `src/ui/helpers/export.ts`: Mermaid
-  and JSON export; `src/ui/i18n/{en,pt}.json`: `harness.projects.graph.*`.
+  and JSON export; `src/ui/helpers/address.ts` (`projectsAddress` of `/projects/<id>?view=&project=`;
+  the shape of `orchestrationAddress`); `src/ui/helpers/format.ts` (`formatMoney` and `ago`);
+  `src/ui/i18n/{en,pt}.json`: `harness.projects.graph.*` and the page texts (`harness.projects.*`).
 
 ## Boundaries
 
 - `src/ui` never imports `src/backend`, and `src/shared` imports neither.
 - The project and integration data, their persistence, the graph layout and the replan diff/apply
-  engine live in the core; the projects page stays registered by the application, and
-  the slot `orchestration.view` draws the graph view on the orchestration page.
+  engine live in the core; the projects page route, its `ProjectsPage` model and `projectsGuard`
+  live in the application shell (`src/frontend/src/app`), and the slot `orchestration.view` draws
+  the graph view on the orchestration page. Turning the plugin off while `/projects` is open sends
+  the page to Home from `ProjectsPlugin.start()`.
 - Do not import host internals. The UI uses `@decaf-ts/harness-core/ui/shell`,
   `@decaf-ts/harness-core/ui/common`, `@decaf-ts/harness/shared` and `@decaf-ts/for-angular`.
 - Failures are `BaseError` subclasses; never a raw `Error`, never `console.*`.
