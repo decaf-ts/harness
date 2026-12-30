@@ -98,6 +98,11 @@ Core serves the item `Project` (`PROJECT_UPDATES` of `@decaf-ts/harness/shared`,
 created, updated, paused, resumed, archived, restored or has its folders changed; the page reads the
 projects by their route.
 
+Core also serves the item `Workflows` (`WORKFLOWS_UPDATES` of `@decaf-ts/harness/shared`, id `all`):
+`WorkflowsSource` in `src/backend/server/updates/` calls `changed()` with no piece when a trigger of any workflow
+changed (turned on or off, paused, accepted, events marked) or a workflow run starts or ends; the page reads the
+triggers and the waiting runs by their routes.
+
 Examples: `plugins/git/src/backend/updates/GitWorkspaceSource.ts` is the smallest, a state of a workspace
 (`check` resolves the workspace, `open` starts the poll shared by every page, the item is the workspace id);
 `src/backend/server/updates/WorkspaceChecksSource.ts` is one of the core server, registered in `bootstrap.ts`, whose

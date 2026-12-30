@@ -223,7 +223,10 @@ export const DEVICE_ROUTES: readonly DeviceRouteRule[] = [
   r("POST", "/hierarchies/:id/nodes/reorder", "reorder hierarchy nodes"),
   r("GET", "/workflows", "list workflows"),
   r("POST", "/workflows", "create a workflow"),
+  r("GET", "/workflows/triggers", "read the workflow triggers"),
   r("GET", "/workflows/:id", "read a workflow"),
+  r("GET", "/workflows/:id/trigger", "read a workflow trigger"),
+  r("GET", "/workflows/:id/trigger/events", "read what a workflow trigger received"),
   r("PATCH", "/workflows/:id", "change a workflow"),
   r("DELETE", "/workflows/:id", "remove a workflow"),
   r("POST", "/workflows/:id/publish", "publish a workflow"),
@@ -362,6 +365,7 @@ export const DEVICE_UPDATE_SOURCES: ReadonlySet<string> = new Set([
   "Board",
   "AgentConversations",
   "WorkspaceChecks",
+  "Workflows",
 ]);
 
 /**

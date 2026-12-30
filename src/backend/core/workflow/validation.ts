@@ -56,6 +56,97 @@ function nodeSignature(node: WorkflowBlock): string {
   return `${node.id}:${node.kind}`;
 }
 
+const TRIGGER_TEXT_MAX = 200;
+
+function triggerText(
+  value: unknown,
+  field: string,
+  required: boolean
+): string | undefined {
+  if (value === undefined || value === null) {
+    return required ? `${field} is required` : undefined;
+  }
+  if (typeof value !== "string") return `${field} must be a text`;
+  if (required && !value.trim().length) return `${field} is required`;
+  if (value.length > TRIGGER_TEXT_MAX) {
+    return `${field} must be at most ${TRIGGER_TEXT_MAX} characters`;
+  }
+  return undefined;
+}
+
+function triggerProblemOf(trigger: unknown): string | undefined {
+  if (!trigger || typeof trigger !== "object" || Array.isArray(trigger)) {
+    return "the trigger must be an object";
+  }
+  const raw = trigger as Record<string, unknown>;
+  const kind = raw.kind;
+  if (kind === "manual") return undefined;
+  if (kind === "schedule") {
+    const timing = raw.timing;
+    if (!timing || typeof timing !== "object" || Array.isArray(timing)) {
+      return "timing is required";
+    }
+    return undefined;
+  }
+  if (kind === "task") {
+    if (!["created", "moved", "approved"].includes(String(raw.event))) {
+      return "event must be created, moved or approved";
+    }
+    for (const field of ["columnId", "source", "label"]) {
+      const problem = triggerText(raw[field], field, false);
+      if (problem) return problem;
+    }
+    return undefined;
+  }
+  if (kind === "ticket") {
+    const source = triggerText(raw.source, "source", true);
+    if (source) return source;
+    if (!["new", "moved"].includes(String(raw.event))) {
+      return "event must be new or moved";
+    }
+    return triggerText(raw.status, "status", false);
+  }
+  if (kind === "github") {
+    const event = triggerText(raw.event, "event", true);
+    if (event) return event;
+    for (const field of ["action", "repository", "branch"]) {
+      const problem = triggerText(raw[field], field, false);
+      if (problem) return problem;
+    }
+    return undefined;
+  }
+  return `unknown trigger kind "${String(kind)}"`;
+}
+
+function validateTriggerFields(
+  nodes: Iterable<WorkflowBlock>
+): WorkflowValidationIssue[] {
+  const issues: WorkflowValidationIssue[] = [];
+  for (const node of nodes) {
+    const trigger = (node as WorkflowBlock & { trigger?: unknown }).trigger;
+    if (trigger === undefined) continue;
+    if (node.kind !== "trigger") {
+      issues.push(
+        issue(
+          "trigger.place",
+          `Block "${node.id}" has a trigger but is not the trigger block`,
+          { nodeId: node.id }
+        )
+      );
+      continue;
+    }
+    const problem = triggerProblemOf(trigger);
+    if (problem) {
+      issues.push(
+        issue("trigger.fields", `Block "${node.id}" has an invalid trigger: ${problem}`, {
+          nodeId: node.id,
+        })
+      );
+    }
+  }
+  return issues;
+}
+
 /**
  * @description Validate a workflow document and compute its execution order.
  * @summary Checks required structure (one trigger, valid ids/kinds, edge
@@ -269,6 +360,9 @@ export function validateWorkflowDocument(
       }
     }
   }
+
+    const triggerProblems = validateTriggerFields(byId.values());
+  issues.push(...triggerProblems);
 
   const graphNodes = [...byId.keys()];
   const graphEdges = edges

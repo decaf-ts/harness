@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import { Service } from "@decaf-ts/core";
 import type {
   HarnessBundle,
   HarnessBundleContext,
@@ -55,7 +56,8 @@ export const BLOCK_INSPECTOR_ID = "studio.workflow.block";
 /**
  * @description Studio Workflows bundle.
  * @summary Contributes the `/studio/workflows` page (`HarnessWorkflowCanvas`)
- * and the block inspector tab (`HarnessBlockInspector`).
+ * and the block inspector tab (`HarnessBlockInspector`), and holds the surface
+ * of the workflow triggers while the plugin is on.
  * @const studioWorkflowsBundle
  * @category Plugins
  * @memberOf module:harness/plugins/studio-workflows
@@ -63,6 +65,16 @@ export const BLOCK_INSPECTOR_ID = "studio.workflow.block";
 export const studioWorkflowsBundle: HarnessBundle = {
   name: "studio.workflows",
   register(ctx: HarnessBundleContext): void {
+    try {
+      const triggers = Service.get("harness-workflow-triggers") as unknown as
+        | { useSurface?: () => () => void }
+        | undefined;
+      if (triggers && typeof triggers.useSurface === "function") {
+        ctx.effect(triggers.useSurface());
+      }
+    } catch {
+      // The contributions still load when the core trigger owner is absent.
+    }
     contribute(ctx, {
       kind: "page",
       id: WORKFLOWS_PAGE_ID,

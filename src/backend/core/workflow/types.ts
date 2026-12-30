@@ -1,4 +1,5 @@
 import type { LlmUsage } from "../llm/LlmService";
+import type { WorkflowTrigger } from "./triggers";
 
 /**
  * @description Ordered list of every valid workflow block kind.
@@ -94,6 +95,8 @@ export interface WorkflowBlock {
   options?: string[];
   config?: Record<string, any>;
   position?: WorkflowPosition;
+  /** How the workflow starts by itself; only on the trigger block; absent is `manual`. */
+  trigger?: WorkflowTrigger;
 }
 
 /**
@@ -479,6 +482,58 @@ export interface WorkflowRunView {
   startedAt: number;
   updatedAt: number;
   finishedAt?: number;
+}
+
+/**
+ * @description The trigger of a workflow as the service and API show it
+ * @summary `trigger` is the one of the published version, or of the draft when
+ * there is none; `note` is what keeps it from hearing while it is on; `last` is
+ * the last event it received.
+ * @interface WorkflowTriggerView
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export interface WorkflowTriggerView {
+  workflowId: string;
+  name: string;
+  /** Of the published version; of the draft when there is none. */
+  trigger: WorkflowTrigger;
+  on: boolean;
+  paused?: string;
+  /** What keeps it from hearing, while it is on. */
+  note?: string;
+  nextAt?: number;
+  atOnce: number;
+  perHour: number;
+  revision?: number;
+  waiting: number;
+  last?: { at: number; outcome: string; why?: string; runId?: string };
+}
+
+/**
+ * @description One run that waits for the person, across the workflows
+ * @summary `since` is the moment the run started and has waited since, the
+ * oldest first.
+ * @interface WorkflowWaitingRunView
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export interface WorkflowWaitingRunView {
+  runId: string;
+  workflowId: string;
+  name: string;
+  since: number;
+}
+
+/**
+ * @description The triggers of every workflow, and the runs that wait
+ * @interface WorkflowTriggerOverview
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export interface WorkflowTriggerOverview {
+  triggers: WorkflowTriggerView[];
+  waitingRuns: WorkflowWaitingRunView[];
 }
 
 /**

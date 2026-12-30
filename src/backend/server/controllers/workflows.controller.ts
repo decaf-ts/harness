@@ -8,28 +8,44 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
   Sse,
 } from "@nestjs/common";
 import type { MessageEvent } from "@nestjs/common";
-import { DecafRequestContext } from "@decaf-ts/for-nest";
+import { DecafRequestContext, expose } from "@decaf-ts/for-nest";
 import { Service } from "@decaf-ts/core";
 import { map, type Observable } from "rxjs";
 import { WorkflowService } from "../../core/workflow/WorkflowService";
+import { WorkflowTriggerService } from "../../core/workflow/WorkflowTriggerService";
+import {
+  WorkflowTriggerEvent,
+  WorkflowTriggerRow,
+} from "../../core/workflow/models";
 import type {
   CreateWorkflowRequest,
   ResumeWorkflowRunRequest,
   RunWorkflowRequest,
   UpdateWorkflowRequest,
   WorkflowDocument,
+  WorkflowTriggerOverview,
+  WorkflowTriggerView,
 } from "../../core/workflow/types";
 import { parseAfter, resolveCursor } from "../events/frames";
 import type { ApprovalAccessHeaders } from "@decaf-ts/harness-plugin-sdk/shared";
 import { personCheck } from "../auth/approval-access";
-import { assertComputerOnly } from "../auth/limited-device";
+import { assertComputerOnly, isLimitedDevice } from "../auth/limited-device";
+
+// Core cannot import `expose`; a generated route would write rows around the service.
+expose("never")(WorkflowTriggerRow);
+expose("never")(WorkflowTriggerEvent);
 
 function workflows(): WorkflowService {
   return Service.get<WorkflowService>("harness-workflows");
+}
+
+function workflowTriggers(): WorkflowTriggerService {
+  return Service.get<WorkflowTriggerService>("harness-workflow-triggers");
 }
 
 /** Whether a document has an `agent` block, which runs tools. */
@@ -188,6 +204,76 @@ export class WorkflowController {
   }
 
   /**
+   * @description One line for each workflow with a trigger, and the runs that wait for the person
+   * @return {Promise<WorkflowTriggerOverview>} the triggers and the waiting runs.
+   * @method
+   * @memberOf WorkflowController
+   */
+  @Get("triggers")
+  triggers(): Promise<WorkflowTriggerOverview> {
+    return workflowTriggers().overview(this.context);
+  }
+
+  /**
+   * @description Read the trigger of one workflow, with its state and note
+   * @param {string} id - the workflow id.
+   * @return {Promise<WorkflowTriggerView>} the trigger view.
+   * @method
+   * @memberOf WorkflowController
+   */
+  @Get(":id/trigger")
+  trigger(@Param("id") id: string): Promise<WorkflowTriggerView> {
+    return workflowTriggers().view(id, this.context);
+  }
+
+  /**
+   * @description Turn the trigger of one workflow on or off
+   * @param {string} id - the workflow id.
+   * @param {object} body - `on`, and `atOnce` and `perHour` when changed.
+   * @param {ApprovalAccessHeaders} [headers] - human credential for a command or a wide agent; a limited device gets 403.
+   * @return {Promise<WorkflowTriggerView>} the trigger view.
+   * @throws {HarnessError} `401` when the check is needed and was not given, `403` for a limited device.
+   * @method
+   * @memberOf WorkflowController
+   */
+  @Put(":id/trigger")
+  setTrigger(
+    @Param("id") id: string,
+    @Body() body: { on?: boolean; atOnce?: number; perHour?: number } = {},
+    @Headers() headers?: ApprovalAccessHeaders
+  ): Promise<WorkflowTriggerView> {
+    assertComputerOnly(headers);
+    return workflowTriggers().set(
+      id,
+      {
+        on: body?.on as boolean,
+        ...(body?.atOnce !== undefined ? { atOnce: body.atOnce } : {}),
+        ...(body?.perHour !== undefined ? { perHour: body.perHour } : {}),
+      },
+      { approve: personCheck(headers) },
+      this.context
+    );
+  }
+
+  /**
+   * @description One page of the events a trigger received, newest first
+   * @param {string} id - the workflow id.
+   * @param {string} [page] - page number from 1.
+   * @param {string} [limit] - rows of a page, 1 to 100.
+   * @return {Promise<{ rows: WorkflowTriggerEvent[]; total: number }>} the rows of the page and the total.
+   * @method
+   * @memberOf WorkflowController
+   */
+  @Get(":id/trigger/events")
+  triggerEvents(
+    @Param("id") id: string,
+    @Query("page") page?: string,
+    @Query("limit") limit?: string
+  ): Promise<{ rows: WorkflowTriggerEvent[]; total: number }> {
+    return workflowTriggers().events(id, { page, limit }, this.context);
+  }
+
+  /**
    * @description Fetch a workflow by id.
    * @param {string} id - the workflow id.
    * @return {Promise<WorkflowView>} the workflow.
@@ -242,13 +328,21 @@ export class WorkflowController {
   /**
    * @description Publish the current workflow document as a new version.
    * @param {string} id - the workflow id.
+   * @param {ApprovalAccessHeaders} [headers] - headers of the request; a limited device is told in the trigger of the workflow.
    * @return {Promise<WorkflowVersionView>} the published version.
    * @method
    * @memberOf WorkflowController
    */
   @Post(":id/publish")
-  publish(@Param("id") id: string) {
-    return workflows().publish(id, this.context);
+  publish(
+    @Param("id") id: string,
+    @Headers() headers?: ApprovalAccessHeaders
+  ) {
+    return workflows().publish(
+      id,
+      { limited: isLimitedDevice(headers) },
+      this.context
+    );
   }
 
   /**

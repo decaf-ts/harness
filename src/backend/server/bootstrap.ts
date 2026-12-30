@@ -69,6 +69,7 @@ import type { TaskChecksService } from "../core/task/checks/TaskChecksService";
 import type { AgentProfileService } from "../core/studio/AgentProfileService";
 import type { AgentHierarchyService } from "../core/hierarchy/AgentHierarchyService";
 import "../core/workflow/WorkflowService";
+import "../core/workflow/WorkflowTriggerService";
 import "../core/workspace/WorkspaceDirectoryPicker";
 import "../core/workspace/WorkspaceFiles";
 import "../core/workspace/WorkspaceRegistry";
@@ -219,10 +220,12 @@ import { BoardSource } from "./updates/BoardSource";
 import { AgentConversationSource } from "./updates/AgentConversationSource";
 import { WorkspaceChecksSource } from "./updates/WorkspaceChecksSource";
 import { ProjectSource } from "./updates/ProjectSource";
+import { WorkflowsSource } from "./updates/WorkflowsSource";
 import { NoticeSource } from "./updates/NoticeSource";
 import { SessionSource } from "./updates/SessionSource";
 import type { AgenticRunService } from "../core/agentic/AgenticRunService";
 import type { WorkflowService } from "../core/workflow/WorkflowService";
+import type { WorkflowTriggerService } from "../core/workflow/WorkflowTriggerService";
 import { sessionEventTypes } from "../../shared/session/models";
 import { HarnessExceptionFilter } from "./exception-filter";
 import {
@@ -2636,8 +2639,24 @@ export async function bootstrapHarnessServer(
       Service.get<TaskChecksService>("harness-task-checks")
     )
   );
+  const unregisterWorkflowsSource = updateSources.register(
+    new WorkflowsSource(
+      Service.get<WorkflowTriggerService>("harness-workflow-triggers"),
+      Service.get<EventBus>("harness-event-bus")
+    )
+  );
   const taskFlow = Service.get<TaskFlowService>("harness-task-flow");
   const workflows = Service.get<WorkflowService>("harness-workflows");
+  const workflowTriggers = Service.get<WorkflowTriggerService>(
+    "harness-workflow-triggers"
+  );
+  const stopWorkflowTriggers = workflowTriggers.initialize(
+    {
+      workflows,
+      projects: Service.get<ProjectService>("harness-projects"),
+    },
+    context
+  );
   const taskProfiles = Service.get<AgentProfileService>(
     "harness-agent-profiles"
   );
@@ -2719,6 +2738,8 @@ export async function bootstrapHarnessServer(
     }
     if (recoveryStopped) return;
     await workflows.recover();
+    if (recoveryStopped) return;
+    await workflowTriggers.start();
     if (recoveryStopped) return;
     try {
       await Service.get<TaskChecksService>("harness-task-checks").recover();
@@ -3115,6 +3136,8 @@ export async function bootstrapHarnessServer(
       unregisterAgentConversationSource();
       unregisterWorkspaceChecksSource();
       unregisterProjectSource();
+      unregisterWorkflowsSource();
+      stopWorkflowTriggers();
       stopTeamInUse();
       stopTeamSkills();
       stopAutoArchiveKeep();

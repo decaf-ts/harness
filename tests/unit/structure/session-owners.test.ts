@@ -56,6 +56,8 @@ const STAYS: Readonly<Record<string, string>> = {
   TaskMessage: "the thread of a task, which has a life of its own",
   WorkflowRun: "workflow runs belong to a workflow, not a conversation",
   WorkflowRunEvent: "append-only workflow run log, not owned by a conversation",
+  WorkflowTriggerEvent: "workflow trigger event log, belongs to a workflow, not a conversation",
+  WorkflowTriggerRow: "workflow trigger state, belongs to a workflow, not a conversation",
 };
 
 /** Tables that name no conversation, with the reason. */

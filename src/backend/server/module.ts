@@ -77,6 +77,8 @@ import {
   Workflow,
   WorkflowRun,
   WorkflowRunEvent,
+  WorkflowTriggerEvent,
+  WorkflowTriggerRow,
   WorkflowVersion,
 } from "../core/workflow/models";
 import {
@@ -177,6 +179,8 @@ export const HARNESS_SERVER_MODELS = [
   WorkflowVersion,
   WorkflowRun,
   WorkflowRunEvent,
+  WorkflowTriggerRow,
+  WorkflowTriggerEvent,
   EvalSuite,
   EvalCase,
   EvalRun,
@@ -340,6 +344,8 @@ export function resolveHarnessControllerExposure(
     WorkflowVersion: false,
     WorkflowRun: false,
     WorkflowRunEvent: false,
+    WorkflowTriggerRow: false,
+    WorkflowTriggerEvent: false,
     CostRow: false,
     ChangeRecord: false,
     CreatorRequest: false,
