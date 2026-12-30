@@ -298,6 +298,7 @@ export const DEVICE_ROUTES: readonly DeviceRouteRule[] = [
   r("GET", "/ai/cost/sessions", "read the cost of each conversation"),
   r("GET", "/ai/cost/agents", "read the cost of each agent"),
   r("GET", "/ai/cost/names", "read cost names"),
+  r("GET", "/ai/cost/statement", "read the monthly cost statement"),
   r("GET", "/ai/cost/totals", "read cost totals"),
   r("GET", "/ai/budget", "read budget"),
   r("GET", "/ai/budgets", "read all budgets and alerts"),

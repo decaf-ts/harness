@@ -57,7 +57,7 @@ While the plugin is on, its `start()` listens to the notices of the tab (`DcfHar
 ## The page and the limits
 
 The Usage page and the usage section of the settings draw the same screen with the tabs **Overview**, **Conversations**,
-**Agents** and **Budgets** (the full map is in `src/ui/components/screens/README.md`). Overview reads the calls of the
+**Agents**, **Budgets** and **Statement** (the full map is in `src/ui/components/screens/README.md`). Overview reads the calls of the
 chosen period (7, 14, 30 or 92 days), the first page of calls, the names of the projects, tasks and agents from core
 `GET /ai/cost/names`, the budgets of `GET /ai/budgets` and the accounts of `GET /usage/accounts` together; it shows the
 tiles (the savings tile shows the money the cache saved and the share of the prompt that came from it), the charts with
@@ -70,17 +70,34 @@ finished task, tries again and what trying again cost, with the monthly limit of
 every limit of the installation or of a project (monthly cap, day, task, run, ask above, alert, at limit, cheaper model,
 provider and agent caps), the projects with a limit at alert first, the changes of `GET /changes` by page, and the
 "Change" window (`PUT /ai/budget` with only the changed fields, `null` for an emptied field, currency together with
-limit, and caps whole when changed). The address of `/usage` keeps the open tab and project (`?view=budgets&project=<id>`);
-in the settings the open tab stays in memory. When the plugin is off the page leads Home; the limits and `/ai/cost` stay
-in core. The report endpoints (`/ai/cost/sessions`, `/ai/cost/agents`, `/ai/cost/page?sessionId=`) live in core
+limit, and caps whole when changed). Statement reads `GET /ai/cost/statement?month=YYYY-MM` for the chosen month (the
+present one and the eleven before): one line for each project and currency, named with its billing code, the calls of no
+project last, the calls with no known price counted in a note under the table, and a total row for each currency. The
+address of `/usage` keeps the open tab and project (`?view=statement` included); in the settings the open tab stays in
+memory. When the plugin is off the page leads Home; the limits and `/ai/cost` stay in core. The report endpoints
+(`/ai/cost/names`, `/ai/cost/sessions`, `/ai/cost/agents`, `/ai/cost/statement`, `/ai/cost/page?sessionId=`) live in core
 `CostReportService` and `CostService`, and the `attempt` of a task try reaches each saved call through
 `AgenticRunService` and the agent loop.
 
+### The columns of the files
+
+Export CSV and Export JSON write every call of the chosen period, with the project name, its billing code and the try of
+each call. The CSV header, in order: `id`, `createdAt`, `projectId`, `taskId`, `agentId`, `runId`, `sessionId`, `stepId`,
+`provider`, `model`, `inputTokens`, `outputTokens`, `cacheReadTokens`, `cacheWriteTokens`, `totalCost`, `currency`,
+`projectName`, `billingCode`, `attempt`. `projectName` and `billingCode` come from `GET /ai/cost/names` of that range
+(empty when the project has no row); `attempt` is the try of the call, `1` when absent. The JSON file has the same fields
+on each row, with `exportedAt` and the totals by currency. While Statement is open the same buttons write the statement of
+its month instead, named `harness-statement-<YYYY-MM>.csv` or `.json`: the CSV has `month`, `project`, `billingCode`,
+`currency`, `calls`, `inputTokens`, `outputTokens`, `cost`, `callsWithoutPrice`, one line for each line of the statement
+and no totals; the JSON is the statement answer. Every CSV cell is neutralized when a spreadsheet would run it (an
+apostrophe in front of a value starting with `=`, `+`, `-`, `@`, tab or carriage return) and quoted as RFC 4180 says.
+
 ## What it contributes
 
-- **Usage & Cost page** at `/usage` — the tabs Overview, Conversations, Agents and Budgets: token usage and spend across
+- **Usage & Cost page** at `/usage` — the tabs Overview, Conversations, Agents, Budgets and Statement: token usage and spend across
   models, projects, tasks and agents, the conversations and their calls, the cost of each agent and each finished task,
-  the budget and its guardrails, provider limits and the window that changes every limit.
+  the budget and its guardrails, provider limits, the window that changes every limit and the statement of a month with
+  its export.
 - **Usage section** of the settings (`/settings/usage`, key `usage`, group `data`) — the same screens as the page,
   in the settings menu.
 - **Usage widget** `usage.by-model` — cost and token totals grouped by provider

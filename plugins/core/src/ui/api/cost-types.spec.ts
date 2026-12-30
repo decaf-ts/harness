@@ -59,6 +59,13 @@ describe('normalizeCostRow', () => {
     expect(normalizeCostRow({ ...base, calls: Number.POSITIVE_INFINITY })).not.toHaveProperty('calls');
   });
 
+  it('keeps a finite attempt and omits it otherwise', () => {
+    const base = { provider: 'openai', model: 'gpt-4o', createdAt: '2026-01-02T03:04:05.000Z' };
+    expect(normalizeCostRow({ ...base, attempt: 2 })).toMatchObject({ attempt: 2 });
+    expect(normalizeCostRow(base)).not.toHaveProperty('attempt');
+    expect(normalizeCostRow({ ...base, attempt: 'two' })).not.toHaveProperty('attempt');
+  });
+
   it('coerces a non-string currency and non-finite numbers', () => {
     const normalized = normalizeCostRow({
       provider: 'openai',

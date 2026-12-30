@@ -1,12 +1,13 @@
 /**
  * @module harness-usage/ui/components/screens
  * @description The usage screen: the overview with what the calls cost and the calls, the conversations with what
- * each cost, the agents with their finished tasks and tries, the budgets with every limit, and the window that
- * changes a limit.
+ * each cost, the agents with their finished tasks and tries, the budgets with every limit, the statement of a
+ * month, and the window that changes a limit.
  * @summary Reads the sums, the first page of calls, the names, the budgets and the provider accounts together —
  * again on Retry or when the period or the provider changes — and gives the overview to the attribution and the
  * summary. Conversations and Agents read when their tab opens the first time, once by key (period and project
- * for conversations, period for agents). The budgets tab draws every limit of the chosen scope and the changes kept of them, and the window sends
+ * for conversations, period for agents). The statement reads one month when its tab opens and again when the
+ * month changes. The budgets tab draws every limit of the chosen scope and the changes kept of them, and the window sends
  * one update with only the fields that changed. The tabs live in the address of `/usage` and in memory in the
  * settings. As the view Usage of the orchestration page (`workspaceId` given) it keeps what the teams slice gave it.
  */
@@ -60,12 +61,12 @@ import type { AgentProfileView } from "@decaf-ts/harness/shared";
 import { TranslateService } from "@ngx-translate/core";
 import { catchError, filter, firstValueFrom, forkJoin, map, of, startWith } from "rxjs";
 import { usageAddress, type UsageView } from "../../helpers/address";
-import { downloadUsage } from "../../helpers/export";
+import { downloadStatement, downloadUsage } from "../../helpers/export";
 import { formatCount, formatMoney, formatTimestamp } from "../../helpers/format";
-import { dayOf, lastDays } from "../../helpers/period";
+import { dayOf, lastDays, monthLabel, monthOf, recentMonths } from "../../helpers/period";
 import { followTheme } from "../../helpers/theme";
 import { UsageHeadingHandler } from "../../handlers/heading.handler";
-import type { HarnessCostNames } from "../../transport/cost-client";
+import type { HarnessCostNames, HarnessCostStatement } from "../../transport/cost-client";
 import { USAGE_COST_CLIENT } from "../../transport/cost.client";
 import { USAGE_ACCOUNT_TRANSPORT } from "../../transport/account.client";
 import type { UsageAccount } from "../../../shared/accounts";
@@ -89,7 +90,9 @@ const CALLS_PAGE = 50;
 /** Conversations read by each page of the conversations table. */
 const SESSIONS_PAGE = 50;
 /** Views in the order of the tabs. */
-const TABS = ["overview", "sessions", "agents", "budgets"] as const;
+const TABS = ["overview", "sessions", "agents", "budgets", "statement"] as const;
+/** Months offered by the statement: the present one and the eleven before. */
+const STATEMENT_MONTHS = 12;
 /** Changes read by each page of the card Changes. */
 const CHANGES_PAGE = 10;
 /** Decimal marks accepted in a field of an amount. */
@@ -261,9 +264,11 @@ export class DcfHarnessUsageScreensComponent implements IDecafComponent, OnInit 
     this.addressIsPage() ? this.address().view : this.memoryView()
   );
   /** The open tab: a view with no tab yet is the overview. */
-  protected readonly view = computed<"overview" | "sessions" | "agents" | "budgets">(() => {
+  protected readonly view = computed<"overview" | "sessions" | "agents" | "budgets" | "statement">(() => {
     const asked = this.askedView();
-    return asked === "budgets" || asked === "sessions" || asked === "agents" ? asked : "overview";
+    return asked === "budgets" || asked === "sessions" || asked === "agents" || asked === "statement"
+      ? asked
+      : "overview";
   });
   /** Index of the open tab. */
   protected readonly tabIndex = computed(() => Math.max(0, TABS.indexOf(this.view())));
@@ -276,6 +281,7 @@ export class DcfHarnessUsageScreensComponent implements IDecafComponent, OnInit 
     { key: "sessions", title: "harness.ai.usage.view.sessions" },
     { key: "agents", title: "harness.ai.usage.view.agents" },
     { key: "budgets", title: "harness.ai.usage.view.budgets" },
+    { key: "statement", title: "harness.ai.usage.view.statement" },
   ] as const;
 
   /** Whether the screen is the view Usage of the orchestration page. */
@@ -525,6 +531,20 @@ export class DcfHarnessUsageScreensComponent implements IDecafComponent, OnInit 
   protected readonly agentsFailed = signal(false);
   private readonly agentsKey = signal<string | null>(null);
   private agentsRequest = 0;
+  /** Chosen month of the statement: the present one first. */
+  protected readonly statementMonth = signal(monthOf(new Date()));
+  /** Statement of the chosen month. */
+  protected readonly statement = signal<HarnessCostStatement | null>(null);
+  protected readonly statementLoading = signal(false);
+  protected readonly statementFailed = signal(false);
+  private readonly statementKey = signal<string | null>(null);
+  private statementRequest = 0;
+  /** Options of the month select of the statement: the present month and the eleven before. */
+  protected readonly statementMonthOptions = computed(() => {
+    this.language();
+    const locale = this.translate.currentLang || undefined;
+    return recentMonths(STATEMENT_MONTHS).map((month) => ({ value: month, text: monthLabel(month, locale) }));
+  });
   /** Conversation opened into its calls, and the calls read for it. */
   protected readonly openSessionId = signal<string | null>(null);
   protected readonly sessionCalls = signal<readonly HarnessCostRow[]>([]);
@@ -588,7 +608,9 @@ export class DcfHarnessUsageScreensComponent implements IDecafComponent, OnInit 
       this.stopBudgetUpdates?.();
     });
     effect(() => {
-      const off = !this.groups().length || this.exporting();
+      const available =
+        this.view() === "statement" ? (this.statement()?.lines.length ?? 0) > 0 : this.groups().length > 0;
+      const off = !available || this.exporting();
       for (const button of UsageHeadingHandler.buttons()) button.disabled.set(off);
     });
     effect(() => {
@@ -626,6 +648,13 @@ export class DcfHarnessUsageScreensComponent implements IDecafComponent, OnInit 
       const key = String(this.period());
       untracked(() => {
         if (this.agentsKey() !== key) this.loadAgents(key);
+      });
+    });
+    effect(() => {
+      if (this.asView() || this.view() !== "statement") return;
+      const month = this.statementMonth();
+      untracked(() => {
+        if (this.statementKey() !== month) this.loadStatement(month);
       });
     });
   }
@@ -829,6 +858,38 @@ export class DcfHarnessUsageScreensComponent implements IDecafComponent, OnInit 
     this.loadAgents(String(this.period()));
   }
 
+  /** Reads the statement of a month; an older read is dropped. */
+  protected loadStatement(month: string): void {
+    const request = ++this.statementRequest;
+    this.statementKey.set(month);
+    this.statementLoading.set(true);
+    this.statementFailed.set(false);
+    this.client.statement(month).then(
+      (answer) => {
+        if (this.destroyed || request !== this.statementRequest) return;
+        this.statement.set(answer);
+        this.statementLoading.set(false);
+      },
+      () => {
+        if (this.destroyed || request !== this.statementRequest) return;
+        this.statementFailed.set(true);
+        this.statementLoading.set(false);
+      }
+    );
+  }
+
+  /** Retry of the statement card reads the chosen month again. */
+  protected retryStatement(): void {
+    this.loadStatement(this.statementMonth());
+  }
+
+  /** A month was chosen in the statement tab. */
+  protected chooseStatementMonth(event: unknown): void {
+    const month = textOf(event);
+    if (!/^\d{4}-\d{2}$/.test(month) || month === this.statementMonth()) return;
+    this.statementMonth.set(month);
+  }
+
   /** Opens one conversation into its calls, or closes it with `null`. */
   protected openSession(sessionId: string | null): void {
     this.openSessionId.set(sessionId);
@@ -1001,18 +1062,28 @@ export class DcfHarnessUsageScreensComponent implements IDecafComponent, OnInit 
   }
 
   /**
-   * @description Downloads every call of the range, in the asked format
+   * @description Downloads the statement while its tab is open, else every call of the range, in the asked format
+   * @summary With the statement open and its month read, the file is the statement of that month, named
+   * `harness-statement-<YYYY-MM>.csv` or `.json`. Otherwise every call of the chosen period is read only when
+   * pressed, with the project names, their billing codes and the try of each call.
    * @param {"csv"|"json"} format - format of the file.
    * @return {void}
    */
   exportRows(format: "csv" | "json"): void {
-    if (!this.groups().length || this.exporting()) return;
+    if (this.exporting()) return;
+    if (this.view() === "statement") {
+      const statement = this.statement();
+      if (!statement || !statement.lines.length) return;
+      downloadStatement(statement, format);
+      return;
+    }
+    if (!this.groups().length) return;
     this.exporting.set(true);
     this.client
       .list(lastDays(this.period()))
       .then(
         (rows) => {
-          if (!this.destroyed) downloadUsage(rows, format);
+          if (!this.destroyed) downloadUsage(rows, format, this.names());
         },
         () => {
           if (!this.destroyed) void getNgxToast().error(this.translate.instant("harness.ai.usage.exportError"));

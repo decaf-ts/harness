@@ -30,4 +30,7 @@ export type {
   HarnessCostSessionLine,
   HarnessCostSessionsPage,
   HarnessCostSpend,
+  HarnessCostStatement,
+  HarnessCostStatementLine,
+  HarnessCostStatementTotal,
 } from "./transport/cost-client";

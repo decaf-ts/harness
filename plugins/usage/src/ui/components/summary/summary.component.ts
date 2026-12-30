@@ -1,13 +1,14 @@
 /**
  * @module harness-usage/ui/components/summary
- * @description The widgets the plugins registered and one table of calls, conversations or agents.
+ * @description The widgets the plugins registered and one table of calls, conversations, agents or the statement of a month.
  * @summary Two settings cards: the widgets, when there are any, and the lines given, with the table of the rows
  * of the kind asked and its Show more button, which asks the caller for the next page while there are lines left.
- * It only draws: the calls, the conversations and the agents come by input. It has no title of its own for the
- * page: the page above it has one.
+ * The statement is drawn by project and billing code with a total row for each currency. It only draws: the calls,
+ * the conversations, the agents and the statement come by input. It has no title of its own for the page: the page above it has one.
  */
 import { NgClass } from "@angular/common";
 import { ChangeDetectionStrategy, Component, computed, inject, input, model, output, signal } from "@angular/core";
+import { toSignal } from "@angular/core/rxjs-interop";
 import { Router } from "@angular/router";
 import {
   DcfBadgeComponent,
@@ -33,17 +34,20 @@ import {
 } from "@decaf-ts/harness-core/ui";
 import { TranslateService } from "@ngx-translate/core";
 import { formatCount, formatMoney, formatTimestamp } from "../../helpers/format";
+import { monthLabel, monthOf } from "../../helpers/period";
 import { followTheme } from "../../helpers/theme";
 import type {
   HarnessCostAgentLine,
   HarnessCostNames,
   HarnessCostSessionLine,
   HarnessCostSpend,
+  HarnessCostStatement,
+  HarnessCostStatementLine,
 } from "../../transport/cost-client";
 import { harnessUsageSummaryTheme, type IHarnessUsageSummaryTheme } from "./theme";
 
 /** The kind of table the summary draws. */
-export type HarnessUsageSummaryKind = "calls" | "sessions" | "agents";
+export type HarnessUsageSummaryKind = "calls" | "sessions" | "agents" | "statement";
 
 /** Limit of the month of one agent, drawn as a bar under its name in the agents table. */
 export interface HarnessAgentLimit {
@@ -101,10 +105,12 @@ export class DcfHarnessUsageSummaryComponent implements IDecafComponent {
   /** Whether the component follows the dark palette of the media service. */
   readonly enableDarkMode = input(true);
 
-  /** What the table draws: the calls (`rows`), the conversations or the agents (`lines`). */
+  /** What the table draws: the calls (`rows`), the conversations or the agents (`lines`), or the statement (`statement`). */
   readonly kind = input<HarnessUsageSummaryKind>("calls");
   /** The conversations or the agents drawn when the kind is one of them. */
   readonly lines = input<readonly (HarnessCostSessionLine | HarnessCostAgentLine)[]>([]);
+  /** The statement of a month drawn when the kind is `statement`: the lines and the total of each currency. */
+  readonly statement = input<HarnessCostStatement | null>(null);
   /** Limit of the month of each agent, by its id, drawn under its name in the agents table. */
   readonly agentLimits = input<Readonly<Record<string, HarnessAgentLimit>>>({});
   /** The calls drawn: the first page, and each next one read after Show more. */
@@ -134,6 +140,7 @@ export class DcfHarnessUsageSummaryComponent implements IDecafComponent {
 
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
+  private readonly language = toSignal(this.translate.onLangChange);
 
   protected readonly widgets = computed(() => collectUsageWidgets(this.catalog(), this.usageWidgets()));
   /** Conversations of the sessions table. */
@@ -144,17 +151,38 @@ export class DcfHarnessUsageSummaryComponent implements IDecafComponent {
   protected readonly agentLines = computed<readonly HarnessCostAgentLine[]>(() =>
     this.kind() === "agents" ? (this.lines() as readonly HarnessCostAgentLine[]) : []
   );
+  /** Lines of the statement table. */
+  protected readonly statementLines = computed<readonly HarnessCostStatementLine[]>(() =>
+    this.kind() === "statement" ? (this.statement()?.lines ?? []) : []
+  );
+  /** Totals of the statement, one for each currency. */
+  protected readonly statementTotals = computed(() =>
+    this.kind() === "statement" ? (this.statement()?.totals ?? []) : []
+  );
+  /** Statement calls with no known price, added up over the currencies. */
+  protected readonly statementMissing = computed(() =>
+    this.statementTotals().reduce((sum, total) => sum + total.callsWithoutPrice, 0)
+  );
   /** Conversation whose calls are open, by its id. */
   protected readonly opened = signal<string | null>(null);
   /** Lines the range has: `total`, or the lines given when it is absent. */
   protected readonly totalLines = computed(() => this.total() ?? this.shown());
   /** Lines given to the table of the kind. */
-  protected readonly shown = computed(() => (this.kind() === "calls" ? this.rows().length : this.lines().length));
+  protected readonly shown = computed(() =>
+    this.kind() === "calls" ? this.rows().length : this.kind() === "statement" ? this.statementLines().length : this.lines().length
+  );
   /** Whether the table has a line to draw. */
   protected readonly hasLines = computed(() => this.shown() > 0);
-  /** Title of the card, by the kind. */
+  /** Title of the card, by the kind; the statement names its month and says when it is still open. */
   protected readonly cardTitle = computed(() => {
     const kind = this.kind();
+    if (kind === "statement") {
+      this.language();
+      const month = this.statement()?.month ?? "";
+      const label = month ? monthLabel(month, this.translate.currentLang || undefined) : "";
+      const open = month && month === monthOf(new Date()) ? ` · ${this.translate.instant("harness.ai.usage.statement.untilToday")}` : "";
+      return this.translate.instant("harness.ai.usage.statement.title", { month: label }) + open;
+    }
     return kind === "sessions"
       ? "harness.ai.usage.sessions.title"
       : kind === "agents"
@@ -168,8 +196,14 @@ export class DcfHarnessUsageSummaryComponent implements IDecafComponent {
       ? "harness.ai.usage.view.sessions"
       : kind === "agents"
         ? "harness.ai.usage.view.agents"
-        : "harness.ai.usage.calls";
+        : kind === "statement"
+          ? "harness.ai.usage.view.statement"
+          : "harness.ai.usage.calls";
   });
+  /** Text of the empty card, by the kind. */
+  protected readonly emptyKey = computed(() =>
+    this.kind() === "statement" ? "harness.ai.usage.statement.none" : "harness.ai.usage.empty"
+  );
   protected readonly rowButtonClass = harnessSettingsRowButtonClass;
 
   protected readonly count = formatCount;
@@ -246,6 +280,15 @@ export class DcfHarnessUsageSummaryComponent implements IDecafComponent {
     const unknown = this.translate.instant("harness.ai.usage.priceUnknown");
     if (!priceUnknown) return this.spendText(spend);
     return spend.length ? `${this.spendText(spend)} · ${unknown}` : unknown;
+  }
+
+  /**
+   * @description Name of a project of the statement, its id when it has no name, or the no-project text
+   * @param {HarnessCostStatementLine} line - the statement line.
+   * @return {string} the project to draw.
+   */
+  protected statementProject(line: HarnessCostStatementLine): string {
+    return line.name || line.projectId || this.translate.instant("harness.ai.usage.statement.noProject");
   }
 
   /**

@@ -140,6 +140,30 @@
               (retryEvent)="retryAgents()"
             />
           </div>
+        } @else if ($any(tab).key === "statement") {
+          <div [ngClass]="resolvedTheme().root" data-testid="usage-statement">
+            <ngx-decaf-harness-usage-summary
+              kind="statement"
+              [statement]="statement()"
+              [loading]="statementLoading()"
+              [error]="statementFailed() ? 'harness.ai.usage.error' : null"
+              (retryEvent)="retryStatement()"
+            >
+              <div summaryHead [ngClass]="resolvedTheme().scopeField">
+                <ngx-decaf-select
+                  [for]="fieldId('statement-month')"
+                  name="statementMonth"
+                  data-testid="usage-statement-month"
+                  [options]="statementMonthOptions()"
+                  [value]="statementMonth()"
+                  [label]="'harness.ai.usage.statement.month' | translate"
+                  [translatable]="false"
+                  [disableClear]="true"
+                  (changeEvent)="chooseStatementMonth($event)"
+                ></ngx-decaf-select>
+              </div>
+            </ngx-decaf-harness-usage-summary>
+          </div>
         } @else {
           <div [ngClass]="resolvedTheme().root" data-testid="usage-budgets">
             <ngx-decaf-harness-settings-card

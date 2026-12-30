@@ -166,7 +166,16 @@
           "overview": "Visão geral",
           "sessions": "Conversas",
           "agents": "Agentes",
-          "budgets": "Orçamentos"
+          "budgets": "Orçamentos",
+          "statement": "Extrato"
+        },
+        "statement": {
+          "title": "Extrato de {month}",
+          "month": "Mês",
+          "untilToday": "até hoje",
+          "billing": "Código de cobrança",
+          "noProject": "Sem projeto",
+          "none": "Nenhuma chamada neste mês."
         },
         "sessions": {
           "title": "Custo de cada conversa",

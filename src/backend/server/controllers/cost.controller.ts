@@ -5,7 +5,7 @@ import { expose } from "@decaf-ts/for-nest";
 import { CostService, type CostTotals } from "../../core/cost/CostService";
 import { CostRow } from "../../core/cost/CostRow";
 import type { CostDay, CostGroup } from "../../core/cost/days";
-import { CostReportService, type CostReportAgents, type CostReportNames, type CostReportSessionsPage } from "../services/CostReportService";
+import { CostReportService, type CostReportAgents, type CostReportNames, type CostReportSessionsPage, type CostReportStatement } from "../services/CostReportService";
 
 // Core cannot import `expose`; a generated route would write calls around the service.
 expose("never")(CostRow);
@@ -170,6 +170,19 @@ export class CostController {
     @Query("to") to: string
   ): Promise<CostReportNames> {
     return this.reports.names(from, to);
+  }
+
+  /**
+   * @description Read the statement of one month: one line for each project and currency, and the total of each currency
+   * @param {string} month - the month as `YYYY-MM`, not after the present one.
+   * @return {Promise<CostReportStatement>} the lines, by project name with the calls of no project last, and the totals by currency.
+   * @throws {HarnessError} (400) when `month` is missing, not a real month, or after the present month.
+   * @method
+   * @memberOf CostController
+   */
+  @Get("cost/statement")
+  statement(@Query("month") month: string): Promise<CostReportStatement> {
+    return this.reports.statement(month);
   }
 
   /**

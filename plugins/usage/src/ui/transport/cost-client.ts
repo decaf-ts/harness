@@ -7,8 +7,9 @@ import { normalizeCostRow, type HarnessCostRow } from '@decaf-ts/harness-core/ui
  * implementation, when a cost endpoint rejects the request, or when its response
  * does not have the expected shape: a cost-row array from `list` (`GET /ai/cost`),
  * a `groups` array from `groups` (`GET /ai/cost/groups`), a `rows` array and a
- * finite `total` from `page` (`GET /ai/cost/page`), or the three name maps from
- * `names` (`GET /ai/cost/names`).
+ * finite `total` from `page` (`GET /ai/cost/page`), the three name maps from
+ * `names` (`GET /ai/cost/names`), or a month with its lines and totals from
+ * `statement` (`GET /ai/cost/statement`).
  * @class HarnessCostClientError
  * @extends InternalError
  * @category Harness UI
@@ -150,6 +151,48 @@ export interface HarnessCostAgentLine {
 }
 
 /**
+ * @description One project and currency of the statement of a month
+ * @summary `projectId`, `name` and `billingCode` are absent for the calls of no project;
+ * `callsWithoutPrice` counts the calls of the line with no known price.
+ * @interface HarnessCostStatementLine
+ * @memberOf module:for-angular/harness-ui/ai
+ */
+export interface HarnessCostStatementLine {
+  projectId?: string;
+  name?: string;
+  billingCode?: string;
+  currency: string;
+  calls: number;
+  inputTokens: number;
+  outputTokens: number;
+  cost: number;
+  callsWithoutPrice: number;
+}
+
+/**
+ * @description Total of one currency in the statement of a month
+ * @interface HarnessCostStatementTotal
+ * @memberOf module:for-angular/harness-ui/ai
+ */
+export interface HarnessCostStatementTotal {
+  currency: string;
+  calls: number;
+  cost: number;
+  callsWithoutPrice: number;
+}
+
+/**
+ * @description Statement of a month: the lines by project and currency, and the totals by currency
+ * @interface HarnessCostStatement
+ * @memberOf module:for-angular/harness-ui/ai
+ */
+export interface HarnessCostStatement {
+  month: string;
+  lines: HarnessCostStatementLine[];
+  totals: HarnessCostStatementTotal[];
+}
+
+/**
  * @description Minimal cost-read client contract.
  * @summary `groups` gives the calls equal where the screens group them, added
  * up by the server into rows with a `calls` count; `page` gives one page of the
@@ -157,7 +200,9 @@ export interface HarnessCostAgentLine {
  * `sessionId` is given; `list` gives every call of the range, for the export;
  * `names` gives the names of the ids the calls hold; `sessions` gives one page
  * of conversations with what each cost, the most expensive first; `agents`
- * gives one line for each agent with what it cost and what trying again cost.
+ * gives one line for each agent with what it cost and what trying again cost;
+ * `statement` gives the statement of a month: one line for each project and
+ * currency and the total of each currency.
  * Implemented by {@link createHarnessCostClient} and easy to fake in tests.
  * @interface HarnessCostClient
  * @memberOf module:for-angular/harness-ui/ai
@@ -169,6 +214,7 @@ export interface HarnessCostClient {
   names(range: HarnessCostRange): Promise<HarnessCostNames>;
   sessions(range: HarnessCostRange, projectId: string | null | undefined, page: number, limit: number): Promise<HarnessCostSessionsPage>;
   agents(range: HarnessCostRange): Promise<HarnessCostAgentLine[]>;
+  statement(month: string): Promise<HarnessCostStatement>;
 }
 
 /**
@@ -268,6 +314,38 @@ function agentLineOf(value: unknown): HarnessCostAgentLine | undefined {
       : {}),
     retries: numberOf(value['retries']) ?? 0,
     retrySpend: spendOf(value['retrySpend']),
+  };
+}
+
+function statementLineOf(value: unknown): HarnessCostStatementLine | undefined {
+  if (!recordOf(value)) return undefined;
+  const currency = typeof value['currency'] === 'string' && value['currency'] ? value['currency'] : undefined;
+  if (!currency) return undefined;
+  const projectId = typeof value['projectId'] === 'string' && value['projectId'] ? value['projectId'] : undefined;
+  const name = typeof value['name'] === 'string' && value['name'] ? value['name'] : undefined;
+  const billingCode = typeof value['billingCode'] === 'string' && value['billingCode'] ? value['billingCode'] : undefined;
+  return {
+    ...(projectId ? { projectId } : {}),
+    ...(name ? { name } : {}),
+    ...(billingCode ? { billingCode } : {}),
+    currency,
+    calls: numberOf(value['calls']) ?? 0,
+    inputTokens: numberOf(value['inputTokens']) ?? 0,
+    outputTokens: numberOf(value['outputTokens']) ?? 0,
+    cost: numberOf(value['cost']) ?? 0,
+    callsWithoutPrice: numberOf(value['callsWithoutPrice']) ?? 0,
+  };
+}
+
+function statementTotalOf(value: unknown): HarnessCostStatementTotal | undefined {
+  if (!recordOf(value)) return undefined;
+  const currency = typeof value['currency'] === 'string' && value['currency'] ? value['currency'] : undefined;
+  if (!currency) return undefined;
+  return {
+    currency,
+    calls: numberOf(value['calls']) ?? 0,
+    cost: numberOf(value['cost']) ?? 0,
+    callsWithoutPrice: numberOf(value['callsWithoutPrice']) ?? 0,
   };
 }
 
@@ -406,6 +484,28 @@ export function createHarnessCostClient(options: HarnessCostClientOptions): Harn
       return answer.agents
         .map((entry) => agentLineOf(entry))
         .filter((line): line is HarnessCostAgentLine => line !== undefined);
+    },
+    async statement(month: string): Promise<HarnessCostStatement> {
+      const payload = await getJson(appendQuery(`${baseUrl}${path}/statement`, { month }));
+      const answer = payload as { month?: unknown; lines?: unknown; totals?: unknown } | null;
+      if (
+        !answer ||
+        typeof answer !== 'object' ||
+        typeof answer.month !== 'string' ||
+        !Array.isArray(answer.lines) ||
+        !Array.isArray(answer.totals)
+      ) {
+        throw new HarnessCostClientError('Cost statement endpoint did not return a statement');
+      }
+      return {
+        month: answer.month,
+        lines: answer.lines
+          .map((entry) => statementLineOf(entry))
+          .filter((line): line is HarnessCostStatementLine => line !== undefined),
+        totals: answer.totals
+          .map((entry) => statementTotalOf(entry))
+          .filter((total): total is HarnessCostStatementTotal => total !== undefined),
+      };
     },
   };
 }

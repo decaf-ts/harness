@@ -166,7 +166,16 @@
           "overview": "Overview",
           "sessions": "Conversations",
           "agents": "Agents",
-          "budgets": "Budgets"
+          "budgets": "Budgets",
+          "statement": "Statement"
+        },
+        "statement": {
+          "title": "Statement of {month}",
+          "month": "Month",
+          "untilToday": "until today",
+          "billing": "Billing code",
+          "noProject": "No project",
+          "none": "No call in this month."
         },
         "sessions": {
           "title": "Cost of each conversation",
