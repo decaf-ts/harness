@@ -29,6 +29,11 @@ export interface IHarnessProjectsPageTheme {
   readonly root: string;
   readonly header: string;
   readonly headerStart: string;
+  readonly headerEnd: string;
+  readonly projectField: string;
+  readonly group: string;
+  readonly navTrail: string;
+  readonly moreRow: string;
   readonly emptyActions: string;
   readonly searchBlock: string;
   readonly nameTruncate: string;
@@ -113,7 +118,12 @@ export const harnessProjectsPageTheme = {
   root:
     'dcf-harness-projects-page flex flex-col gap-3 bg-gray-50 p-3 text-sm text-[var(--dcf-harness-fg)] max-[640px]:p-2 dark:bg-gray-950',
   header: 'flex flex-wrap items-center justify-between gap-2',
-  headerStart: 'flex items-center gap-2',
+  headerStart: 'flex flex-wrap items-center gap-2',
+  headerEnd: 'flex flex-wrap items-center gap-2',
+  projectField: 'flex items-center gap-2',
+  group: 'flex flex-wrap items-center gap-1',
+  navTrail: 'ms-auto text-xs text-[var(--dcf-harness-fg-muted)]',
+  moreRow: 'flex justify-end',
   emptyActions: 'flex justify-center',
   searchBlock: 'flex flex-col px-1',
   nameTruncate: 'truncate',

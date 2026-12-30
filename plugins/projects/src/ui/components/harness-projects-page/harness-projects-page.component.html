@@ -2,17 +2,63 @@
   <header [class]="theme.header" data-testid="projects-header">
     <div [class]="theme.headerStart">
       <h1 [class]="theme.title">{{ 'harness.projects.title' | translate }}</h1>
-      <span [class]="theme.inspectorSub">{{ 'harness.projects.month' | translate }}</span>
+      @if (onProject()) {
+        <div [class]="theme.projectField" data-testid="projects-project-field">
+          <ngx-decaf-label
+            [for]="projectFieldId()"
+            [label]="'harness.projects.field.project' | translate"
+          ></ngx-decaf-label>
+          <ngx-decaf-select
+            [for]="projectFieldId()"
+            [name]="'projects-project'"
+            data-testid="projects-project-select"
+            [disableClear]="true"
+            [options]="projectOptions()"
+            [value]="projectFieldValue()"
+            [translatable]="false"
+            [placeholder]="'harness.projects.field.project' | translate"
+            (changeEvent)="setProject($event)"
+          ></ngx-decaf-select>
+        </div>
+      } @else {
+        <span [class]="theme.inspectorSub">{{ 'harness.projects.month' | translate }}</span>
+      }
     </div>
-    <ngx-decaf-button
-      type="button"
-      color="primary"
-      size="small"
-      data-testid="projects-new"
-      (clickEvent)="openCreate()"
-    >
-      {{ 'harness.projects.new' | translate }}
-    </ngx-decaf-button>
+    <div [class]="theme.headerEnd">
+      @if (onProject()) {
+        <div [class]="theme.group" role="group" data-testid="projects-view-group">
+          <ngx-decaf-button
+            type="button"
+            size="small"
+            [fill]="activeProjectView() === 'overview' ? 'solid' : 'outline'"
+            [ariaPressed]="activeProjectView() === 'overview'"
+            data-testid="projects-tab-overview"
+            (clickEvent)="selectProjectView('overview')"
+          >
+            {{ 'harness.projects.view.overview' | translate }}
+          </ngx-decaf-button>
+          <ngx-decaf-button
+            type="button"
+            size="small"
+            [fill]="activeProjectView() === 'tasks' ? 'solid' : 'outline'"
+            [ariaPressed]="activeProjectView() === 'tasks'"
+            data-testid="projects-tab-tasks"
+            (clickEvent)="selectProjectView('tasks')"
+          >
+            {{ 'harness.projects.view.tasks' | translate }}
+          </ngx-decaf-button>
+        </div>
+      }
+      <ngx-decaf-button
+        type="button"
+        color="primary"
+        size="small"
+        data-testid="projects-new"
+        (clickEvent)="openCreate()"
+      >
+        {{ 'harness.projects.new' | translate }}
+      </ngx-decaf-button>
+    </div>
   </header>
 
   @if (actionError(); as message) {
@@ -38,7 +84,7 @@
     ></ngx-decaf-alert>
   }
 
-  @if (loading() || error() || !lines().length) {
+  @if (loading() || error() || (!lines().length && !onProject())) {
     <ngx-decaf-harness-settings-card
       data-testid="projects-summary"
       [loading]="loading()"
@@ -161,6 +207,63 @@
           </ul>
         }
 
+        <div [class]="theme.navSection">{{ 'harness.projects.sidebar.views' | translate }}</div>
+        <ul [class]="theme.nav" role="list" data-testid="projects-views">
+          <li>
+            <ngx-decaf-button
+              type="button"
+              [unstyled]="true"
+              [className]="isViewActive('portfolio') ? theme.navItemActive : theme.navItem"
+              [harnessInnerAria]="{ 'aria-current': isViewActive('portfolio') ? 'true' : null }"
+              data-testid="projects-view-portfolio"
+              (clickEvent)="selectView('portfolio')"
+            >
+              <span [class]="theme.nameTruncate">{{ 'harness.projects.sidebar.portfolio' | translate }}</span>
+            </ngx-decaf-button>
+          </li>
+          @if (usageActive()) {
+            <li>
+              <ngx-decaf-button
+                type="button"
+                [unstyled]="true"
+                [className]="theme.navItem"
+                data-testid="projects-view-spend"
+                (clickEvent)="openSpend()"
+              >
+                <ngx-decaf-icon name="chart-bar" size="small" aria-hidden="true" />
+                <span [class]="theme.nameTruncate">{{ 'harness.projects.sidebar.spend' | translate }}</span>
+              </ngx-decaf-button>
+            </li>
+          }
+          <li>
+            <ngx-decaf-button
+              type="button"
+              [unstyled]="true"
+              [className]="isViewActive('tasks') ? theme.navItemActive : theme.navItem"
+              [harnessInnerAria]="{ 'aria-current': isViewActive('tasks') ? 'true' : null }"
+              data-testid="projects-view-tasks"
+              (clickEvent)="selectView('tasks')"
+            >
+              <ngx-decaf-icon name="list-check" size="small" aria-hidden="true" />
+              <span [class]="theme.nameTruncate">{{ 'harness.projects.sidebar.openTasks' | translate }}</span>
+            </ngx-decaf-button>
+          </li>
+          <li>
+            <ngx-decaf-button
+              type="button"
+              [unstyled]="true"
+              [className]="isViewActive('attention') ? theme.navItemActive : theme.navItem"
+              [harnessInnerAria]="{ 'aria-current': isViewActive('attention') ? 'true' : null }"
+              data-testid="projects-view-attention"
+              (clickEvent)="selectView('attention')"
+            >
+              <ngx-decaf-icon name="flag" size="small" aria-hidden="true" />
+              <span [class]="theme.nameTruncate">{{ 'harness.projects.sidebar.attention' | translate }}</span>
+              <span [class]="theme.navTrail" data-testid="projects-attention-count">{{ totals()?.attention ?? 0 }}</span>
+            </ngx-decaf-button>
+          </li>
+        </ul>
+
         <div [class]="theme.sidebarFoot">
           {{
             'harness.projects.sidebar.foot'
@@ -171,277 +274,411 @@
       </aside>
 
       <div [class]="theme.main">
-        <ngx-decaf-harness-settings-card data-testid="projects-summary">
-          <div [class]="theme.cardBody">
-            <div [class]="theme.summary" data-testid="projects-tiles">
-              <div data-testid="projects-tile-active">
-                <p [class]="theme.metricLabel">{{ 'harness.projects.tile.active' | translate }}</p>
-                <p [class]="theme.metricValue">
-                  {{ totals()?.active ?? 0 }} / {{ lines().length }}
-                </p>
-                <p [class]="theme.statSub">
-                  {{
-                    'harness.projects.tile.activeNote'
-                      | translate
-                        : { paused: totals()?.paused ?? 0, archived: totals()?.archived ?? 0 }
-                  }}
-                </p>
-              </div>
-              <div data-testid="projects-tile-open">
-                <p [class]="theme.metricLabel">{{ 'harness.projects.tile.open' | translate }}</p>
-                <p [class]="theme.metricValue">{{ totals()?.openTasks ?? 0 }}</p>
-                <p [class]="theme.statSub">
-                  {{
-                    'harness.projects.tile.openNote'
-                      | translate
-                        : { running: totals()?.running ?? 0, blocked: totals()?.blocked ?? 0 }
-                  }}
-                </p>
-              </div>
-              <div data-testid="projects-tile-spend">
-                <p [class]="theme.metricLabel">{{ 'harness.projects.tile.spend' | translate }}</p>
-                <p [class]="theme.metricValue">
-                  {{ money(totals()?.spend ?? [], totals()?.priceUnknown ?? false) }}
-                </p>
-              </div>
-              <div data-testid="projects-tile-left">
-                <p [class]="theme.metricLabel">{{ 'harness.projects.tile.left' | translate }}</p>
-                <p [class]="theme.metricValue">
-                  {{ money(totals()?.budgetLeft ?? []) }}
-                </p>
-                <p [class]="theme.statSub">
-                  {{ 'harness.projects.tile.leftNote' | translate: { count: totals()?.budgeted ?? 0 } }}
-                </p>
+        @if (screen() === 'portfolio') {
+          <ngx-decaf-harness-settings-card data-testid="projects-summary">
+            <div [class]="theme.cardBody">
+              <div [class]="theme.summary" data-testid="projects-tiles">
+                <div data-testid="projects-tile-active">
+                  <p [class]="theme.metricLabel">{{ 'harness.projects.tile.active' | translate }}</p>
+                  <p [class]="theme.metricValue">
+                    {{ totals()?.active ?? 0 }} / {{ lines().length }}
+                  </p>
+                  <p [class]="theme.statSub">
+                    {{
+                      'harness.projects.tile.activeNote'
+                        | translate
+                          : { paused: totals()?.paused ?? 0, archived: totals()?.archived ?? 0 }
+                    }}
+                  </p>
+                </div>
+                <div data-testid="projects-tile-open">
+                  <p [class]="theme.metricLabel">{{ 'harness.projects.tile.open' | translate }}</p>
+                  <p [class]="theme.metricValue">{{ totals()?.openTasks ?? 0 }}</p>
+                  <p [class]="theme.statSub">
+                    {{
+                      'harness.projects.tile.openNote'
+                        | translate
+                          : { running: totals()?.running ?? 0, blocked: totals()?.blocked ?? 0 }
+                    }}
+                  </p>
+                </div>
+                <div data-testid="projects-tile-spend">
+                  <p [class]="theme.metricLabel">{{ 'harness.projects.tile.spend' | translate }}</p>
+                  <p [class]="theme.metricValue">
+                    {{ money(totals()?.spend ?? [], totals()?.priceUnknown ?? false) }}
+                  </p>
+                </div>
+                <div data-testid="projects-tile-left">
+                  <p [class]="theme.metricLabel">{{ 'harness.projects.tile.left' | translate }}</p>
+                  <p [class]="theme.metricValue">
+                    {{ money(totals()?.budgetLeft ?? []) }}
+                  </p>
+                  <p [class]="theme.statSub">
+                    {{ 'harness.projects.tile.leftNote' | translate: { count: totals()?.budgeted ?? 0 } }}
+                  </p>
+                </div>
               </div>
             </div>
-          </div>
-        </ngx-decaf-harness-settings-card>
+          </ngx-decaf-harness-settings-card>
 
-        @if (!cardProjects().length) {
-          @if (search().trim()) {
-            <ngx-decaf-harness-settings-card data-testid="projects-no-result">
+          @if (!cardProjects().length) {
+            @if (search().trim()) {
+              <ngx-decaf-harness-settings-card data-testid="projects-no-result">
+                <div [class]="theme.cardBody">
+                  <ngx-decaf-harness-settings-empty
+                    icon="folders"
+                    title="harness.projects.emptyFiltered"
+                  />
+                </div>
+              </ngx-decaf-harness-settings-card>
+            }
+          } @else {
+            <ul [class]="theme.list" role="list" data-testid="projects-cards">
+              @for (project of cardProjects(); track project.id) {
+                <li
+                  [ngClass]="[
+                    cardSurface,
+                    project.id === selectedProjectId() ? theme.cardActive : theme.card,
+                  ]"
+                  [attr.data-testid]="'project-card-' + project.id"
+                  [attr.data-project-key]="project.key"
+                >
+                  <ngx-decaf-button
+                    type="button"
+                    [unstyled]="true"
+                    [className]="theme.cardHit"
+                    [harnessInnerAria]="{
+                      'aria-labelledby': cardNameId(project),
+                      'aria-current': project.id === selectedProjectId() ? 'true' : null,
+                    }"
+                    (clickEvent)="selectProject(project)"
+                  ></ngx-decaf-button>
+                  <div [class]="theme.projHead">
+                    <span [ngClass]="[theme.mark, projectMarkTone(project)]" aria-hidden="true">
+                      {{ initials(project.name) }}
+                    </span>
+                    <div [class]="theme.projIdentity">
+                      <span
+                        [class]="theme.itemName"
+                        data-testid="project-card-name"
+                        [attr.id]="cardNameId(project)"
+                        >{{ project.name }}</span
+                      >
+                      <span [class]="theme.projRepo" data-testid="project-card-folder">{{
+                        project.folder ?? ''
+                      }}</span>
+                    </div>
+                    @if (cardBadgeKey(project); as badgeKey) {
+                      <ngx-decaf-badge
+                        size="small"
+                        shape="rounded"
+                        fill="light"
+                        [color]="cardBadgeColor(project)"
+                        [attr.data-testid]="'project-card-state-' + project.id"
+                        >{{ badgeKey | translate }}</ngx-decaf-badge
+                      >
+                    }
+                  </div>
+                  <div [class]="theme.kpis">
+                    <div [class]="theme.mini">
+                      <span [class]="theme.miniValue">{{ project.folders }}</span>
+                      <span [class]="theme.miniLabel">{{ 'harness.projects.card.folders' | translate }}</span>
+                    </div>
+                    <div [class]="theme.mini">
+                      <span [class]="theme.miniValue">{{ project.openTasks }}</span>
+                      <span [class]="theme.miniLabel">{{ 'harness.projects.card.openTasks' | translate }}</span>
+                    </div>
+                    <div [class]="theme.mini">
+                      <span [class]="theme.miniValue">{{
+                        money(project.spend, project.priceUnknown)
+                      }}</span>
+                      <span [class]="theme.miniLabel">{{ 'harness.projects.card.spend' | translate }}</span>
+                    </div>
+                  </div>
+                  @if (project.budget; as budget) {
+                    <div [class]="theme.rowline" data-testid="project-card-budget">
+                      <span [class]="theme.rowlineDesc">{{ 'harness.projects.card.budget' | translate }}</span>
+                      <span [class]="theme.mono">{{ budgetText(project) }}</span>
+                    </div>
+                    <ngx-decaf-progress
+                      size="small"
+                      [value]="budgetPercent(project)"
+                      [max]="100"
+                      [ariaLabel]="
+                        ('harness.projects.card.budget' | translate) + ' ' + project.name
+                      "
+                    />
+                  }
+                  <div [class]="theme.health" data-testid="project-card-health">
+                    <span [ngClass]="theme.healthDot[healthTone(project)]" aria-hidden="true"></span>
+                    <span>{{ healthLine(project) }}</span>
+                  </div>
+                </li>
+              }
+              <li [class]="theme.cardNew" data-testid="projects-card-new">
+                <ngx-decaf-button
+                  type="button"
+                  fill="outline"
+                  size="small"
+                  data-testid="projects-card-new-button"
+                  (clickEvent)="openCreate()"
+                >
+                  {{ 'harness.projects.new' | translate }}
+                </ngx-decaf-button>
+                <span [class]="theme.statSub">{{ 'harness.projects.card.newHint' | translate }}</span>
+              </li>
+            </ul>
+          }
+
+          <ngx-decaf-harness-settings-card
+            title="harness.projects.activity.title"
+            data-testid="projects-activity"
+          >
+            <div [class]="theme.cardBody">
+              <div [class]="theme.activityHead">
+                <ngx-decaf-select
+                  data-testid="projects-period"
+                  [options]="periodOptions()"
+                  [value]="period()"
+                  [disableClear]="true"
+                  [translatable]="false"
+                  [placeholder]="'harness.projects.activity.period' | translate"
+                  (changeEvent)="setPeriod($event)"
+                ></ngx-decaf-select>
+                <ngx-decaf-select
+                  data-testid="projects-agent"
+                  [options]="agentOptions()"
+                  [value]="agentFilter()"
+                  [disableClear]="true"
+                  [translatable]="false"
+                  [placeholder]="'harness.projects.activity.agent' | translate"
+                  (changeEvent)="setAgent($event)"
+                ></ngx-decaf-select>
+              </div>
+              <ng-container
+                [ngTemplateOutlet]="centreTable"
+                [ngTemplateOutletContext]="{ kind: 'activity', rows: tableProjects(), showProject: false }"
+              ></ng-container>
+            </div>
+          </ngx-decaf-harness-settings-card>
+        } @else if (screen() === 'tasks' || screen() === 'attention') {
+          <ng-container [ngTemplateOutlet]="taskListCard"></ng-container>
+        } @else {
+          @if (detailLoading()) {
+            <ngx-decaf-harness-settings-card
+              data-testid="projects-detail-loading"
+              [loading]="true"
+            ></ngx-decaf-harness-settings-card>
+          } @else if (detailUnknown()) {
+            <ngx-decaf-harness-settings-card data-testid="projects-detail-unknown">
               <div [class]="theme.cardBody">
                 <ngx-decaf-harness-settings-empty
                   icon="folders"
-                  title="harness.projects.emptyFiltered"
+                  title="harness.projects.detail.unknown"
                 />
+                <div [class]="theme.emptyActions">
+                  <ngx-decaf-button
+                    type="button"
+                    fill="outline"
+                    size="small"
+                    data-testid="projects-detail-back"
+                    (clickEvent)="backToProjects()"
+                  >
+                    {{ 'harness.projects.detail.back' | translate }}
+                  </ngx-decaf-button>
+                </div>
               </div>
             </ngx-decaf-harness-settings-card>
-          }
-        } @else {
-          <ul [class]="theme.list" role="list" data-testid="projects-cards">
-            @for (project of cardProjects(); track project.id) {
-              <li
-                [ngClass]="[
-                  cardSurface,
-                  project.id === selectedProjectId() ? theme.cardActive : theme.card,
-                ]"
-                [attr.data-testid]="'project-card-' + project.id"
-                [attr.data-project-key]="project.key"
-              >
-                <ngx-decaf-button
-                  type="button"
-                  [unstyled]="true"
-                  [className]="theme.cardHit"
-                  [harnessInnerAria]="{
-                    'aria-labelledby': cardNameId(project),
-                    'aria-current': project.id === selectedProjectId() ? 'true' : null,
-                  }"
-                  (clickEvent)="selectProject(project)"
-                ></ngx-decaf-button>
-                <div [class]="theme.projHead">
-                  <span [ngClass]="[theme.mark, projectMarkTone(project)]" aria-hidden="true">
-                    {{ initials(project.name) }}
-                  </span>
-                  <div [class]="theme.projIdentity">
-                    <span
-                      [class]="theme.itemName"
-                      data-testid="project-card-name"
-                      [attr.id]="cardNameId(project)"
-                      >{{ project.name }}</span
-                    >
-                    <span [class]="theme.projRepo" data-testid="project-card-folder">{{
-                      project.folder ?? ''
-                    }}</span>
+          } @else if (detailError()) {
+            <ngx-decaf-harness-settings-card
+              data-testid="projects-detail-error"
+              [error]="detailError() ?? ''"
+              (retryEvent)="retryDetail()"
+            ></ngx-decaf-harness-settings-card>
+          } @else {
+            @if (detail(); as project) {
+              @if (activeProjectView() === 'tasks') {
+                <ng-container [ngTemplateOutlet]="taskListCard"></ng-container>
+              } @else {
+                <ngx-decaf-harness-settings-card data-testid="projects-detail-tiles">
+                  <div [class]="theme.cardBody">
+                    <div [class]="theme.summary" data-testid="projects-detail-summary">
+                      <div data-testid="project-tile-open">
+                        <p [class]="theme.metricLabel">{{ 'harness.projects.tile.open' | translate }}</p>
+                        <p [class]="theme.metricValue">{{ project.openTasks }}</p>
+                        <p [class]="theme.statSub">
+                          {{
+                            'harness.projects.tile.openNote'
+                              | translate
+                                : { running: project.running, blocked: project.blocked }
+                          }}
+                        </p>
+                      </div>
+                      <div data-testid="project-tile-waiting">
+                        <p [class]="theme.metricLabel">{{ 'harness.projects.tile.waiting' | translate }}</p>
+                        <p [class]="theme.metricValue">{{ project.waiting }}</p>
+                      </div>
+                      <div data-testid="project-tile-spend">
+                        <p [class]="theme.metricLabel">{{ 'harness.projects.tile.spend' | translate }}</p>
+                        <p [class]="theme.metricValue">
+                          {{ money(project.spend, project.priceUnknown) }}
+                        </p>
+                      </div>
+                      <div data-testid="project-tile-left">
+                        <p [class]="theme.metricLabel">{{ 'harness.projects.tile.left' | translate }}</p>
+                        <p [class]="theme.metricValue">{{ detailBudgetLeft(project) }}</p>
+                        <p [class]="theme.statSub">{{ detailBudgetNote(project) }}</p>
+                      </div>
+                    </div>
                   </div>
-                  @if (cardBadgeKey(project); as badgeKey) {
-                    <ngx-decaf-badge
-                      size="small"
-                      shape="rounded"
-                      fill="light"
-                      [color]="cardBadgeColor(project)"
-                      [attr.data-testid]="'project-card-state-' + project.id"
-                      >{{ badgeKey | translate }}</ngx-decaf-badge
-                    >
-                  }
-                </div>
-                <div [class]="theme.kpis">
-                  <div [class]="theme.mini">
-                    <span [class]="theme.miniValue">{{ project.folders }}</span>
-                    <span [class]="theme.miniLabel">{{ 'harness.projects.card.folders' | translate }}</span>
-                  </div>
-                  <div [class]="theme.mini">
-                    <span [class]="theme.miniValue">{{ project.openTasks }}</span>
-                    <span [class]="theme.miniLabel">{{ 'harness.projects.card.openTasks' | translate }}</span>
-                  </div>
-                  <div [class]="theme.mini">
-                    <span [class]="theme.miniValue">{{
-                      money(project.spend, project.priceUnknown)
-                    }}</span>
-                    <span [class]="theme.miniLabel">{{ 'harness.projects.card.spend' | translate }}</span>
-                  </div>
-                </div>
-                @if (project.budget; as budget) {
-                  <div [class]="theme.rowline" data-testid="project-card-budget">
-                    <span [class]="theme.rowlineDesc">{{ 'harness.projects.card.budget' | translate }}</span>
-                    <span [class]="theme.mono">{{ budgetText(project) }}</span>
-                  </div>
-                  <ngx-decaf-progress
-                    size="small"
-                    [value]="budgetPercent(project)"
-                    [max]="100"
-                    [ariaLabel]="
-                      ('harness.projects.card.budget' | translate) + ' ' + project.name
-                    "
-                  />
-                }
-                <div [class]="theme.health" data-testid="project-card-health">
-                  <span [ngClass]="theme.healthDot[healthTone(project)]" aria-hidden="true"></span>
-                  <span>{{ healthLine(project) }}</span>
-                </div>
-              </li>
-            }
-            <li [class]="theme.cardNew" data-testid="projects-card-new">
-              <ngx-decaf-button
-                type="button"
-                fill="outline"
-                size="small"
-                data-testid="projects-card-new-button"
-                (clickEvent)="openCreate()"
-              >
-                {{ 'harness.projects.new' | translate }}
-              </ngx-decaf-button>
-              <span [class]="theme.statSub">{{ 'harness.projects.card.newHint' | translate }}</span>
-            </li>
-          </ul>
-        }
+                </ngx-decaf-harness-settings-card>
 
-        <ngx-decaf-harness-settings-card
-          title="harness.projects.activity.title"
-          data-testid="projects-activity"
-        >
-          <div [class]="theme.cardBody">
-            <div [class]="theme.activityHead">
-              <ngx-decaf-select
-                data-testid="projects-period"
-                [options]="periodOptions()"
-                [value]="period()"
-                [disableClear]="true"
-                [translatable]="false"
-                [placeholder]="'harness.projects.activity.period' | translate"
-                (changeEvent)="setPeriod($event)"
-              ></ngx-decaf-select>
-              <ngx-decaf-select
-                data-testid="projects-agent"
-                [options]="agentOptions()"
-                [value]="agentFilter()"
-                [disableClear]="true"
-                [translatable]="false"
-                [placeholder]="'harness.projects.activity.agent' | translate"
-                (changeEvent)="setAgent($event)"
-              ></ngx-decaf-select>
-            </div>
-            <div
-              [class]="theme.tableWrap"
-              tabindex="0"
-              role="region"
-              [attr.aria-label]="'harness.projects.activity.title' | translate"
-            >
-              <table [class]="theme.table" data-testid="projects-table">
-                <caption [class]="theme.srOnly">
-                  {{ 'harness.projects.activity.title' | translate }}
-                </caption>
-                <thead>
-                  <tr>
-                    <th [class]="theme.tableHead" scope="col">
-                      {{ 'harness.projects.table.project' | translate }}
-                    </th>
-                    <th [class]="theme.tableHead" scope="col">
-                      {{ 'harness.projects.card.running' | translate }}
-                    </th>
-                    <th [class]="theme.tableHead" scope="col">
-                      {{ 'harness.projects.summary.blocked' | translate }}
-                    </th>
-                    <th [class]="theme.tableHead" scope="col">
-                      {{ 'harness.projects.table.spendBudget' | translate }}
-                    </th>
-                    <th [class]="theme.tableHead" scope="col">
-                      {{ 'harness.projects.table.topAgent' | translate }}
-                    </th>
-                    <th [class]="theme.tableHead" scope="col">
-                      {{ 'harness.projects.table.lastRun' | translate }}
-                    </th>
-                    <th [class]="theme.tableHead" scope="col">
-                      {{ 'harness.projects.table.health' | translate }}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (project of tableProjects(); track project.id) {
-                    <tr [attr.data-testid]="'project-activity-' + project.id">
-                      <td [class]="theme.tableCell">
-                        <span [class]="theme.activityProject">
-                          <span [ngClass]="[theme.dot, projectMarkTone(project)]" aria-hidden="true"></span>
-                          {{ project.name }}
-                        </span>
-                      </td>
-                      <td [ngClass]="[theme.tableCell, theme.numeric]">{{ project.running }}</td>
-                      <td [ngClass]="[theme.tableCell, theme.numeric]">{{ project.blocked }}</td>
-                      <td [class]="theme.tableCell">
-                        @if (project.budget; as budget) {
-                          <span [class]="theme.activityBudget">
-                            <ngx-decaf-progress
+                <ngx-decaf-harness-settings-card
+                  [title]="'harness.projects.detail.folders'"
+                  data-testid="projects-detail-folders"
+                >
+                  <div [class]="theme.cardBody">
+                    @if (project.folderList.length) {
+                      @for (folder of project.folderList; track folder.id) {
+                        <div [class]="theme.rowline" [attr.data-testid]="'project-folder-' + folder.id">
+                          <div>
+                            <ngx-decaf-button
+                              type="button"
+                              fill="clear"
                               size="small"
-                              [value]="budgetPercent(project)"
-                              [max]="100"
-                              [ariaLabel]="
-                                ('harness.projects.card.budget' | translate) + ' ' + project.name
-                              "
-                            />
-                            <span [class]="theme.mono">{{ budgetText(project) }}</span>
-                          </span>
-                        } @else {
-                          <span [class]="theme.mono">{{
-                            money(project.spend, project.priceUnknown)
-                          }}</span>
-                        }
-                      </td>
-                      <td [class]="theme.tableCell">
-                        {{ project.topAgent ?? ('harness.projects.table.none' | translate) }}
-                      </td>
-                      <td [class]="theme.tableCell">
-                        {{
-                          project.lastRunAt
-                            ? agoText(project.lastRunAt)
-                            : ('harness.projects.table.none' | translate)
-                        }}
-                      </td>
-                      <td [class]="theme.tableCell">
-                        <ngx-decaf-badge
-                          size="small"
-                          shape="rounded"
-                          fill="light"
-                          [color]="tableHealthColor(project)"
-                          >{{ healthLabel(project) | translate }}</ngx-decaf-badge
+                              [attr.data-testid]="'project-folder-open-' + folder.id"
+                              (clickEvent)="openFolder(folder.id)"
+                            >
+                              {{ folder.title }}
+                            </ngx-decaf-button>
+                            @if (folder.path) {
+                              <div [class]="theme.rowlineDesc">{{ folder.path }}</div>
+                            }
+                            @if (folder.missing) {
+                              <div
+                                [class]="theme.fieldError"
+                                [attr.data-testid]="'project-folder-gone-' + folder.id"
+                              >
+                                {{ 'harness.projects.detail.gone' | translate }}
+                              </div>
+                            }
+                          </div>
+                          @if (folder.main) {
+                            <span
+                              [class]="theme.mono"
+                              [attr.data-testid]="'project-folder-main-' + folder.id"
+                              >{{ 'harness.projects.detail.main' | translate }}</span
+                            >
+                          }
+                        </div>
+                      }
+                    } @else {
+                      <ngx-decaf-harness-settings-empty
+                        [title]="'harness.projects.detail.noFolders'"
+                        [showIcon]="false"
+                      />
+                    }
+                  </div>
+                </ngx-decaf-harness-settings-card>
+
+                <ngx-decaf-harness-settings-card
+                  [title]="'harness.projects.detail.tasks'"
+                  data-testid="projects-detail-tasks"
+                >
+                  <div [class]="theme.cardBody">
+                    <div [class]="theme.moreRow">
+                      <ngx-decaf-button
+                        type="button"
+                        fill="outline"
+                        size="small"
+                        data-testid="projects-detail-all"
+                        (clickEvent)="openProjectTasks()"
+                      >
+                        {{ 'harness.projects.detail.all' | translate }}
+                      </ngx-decaf-button>
+                    </div>
+                    @if (project.tasks.length) {
+                      <ng-container
+                        [ngTemplateOutlet]="centreTable"
+                        [ngTemplateOutletContext]="{
+                          kind: 'tasks',
+                          rows: project.tasks | slice: 0 : 8,
+                          showProject: false,
+                        }"
+                      ></ng-container>
+                    } @else {
+                      <ngx-decaf-harness-settings-empty
+                        [title]="'harness.projects.tasks.none'"
+                        [showIcon]="false"
+                      />
+                    }
+                  </div>
+                </ngx-decaf-harness-settings-card>
+
+                <ngx-decaf-harness-settings-card
+                  [title]="'harness.projects.detail.conversations'"
+                  data-testid="projects-detail-conversations"
+                >
+                  <div [class]="theme.cardBody">
+                    @if (project.conversations.length) {
+                      @for (conversation of project.conversations; track conversation.id) {
+                        <div
+                          [class]="theme.rowline"
+                          [attr.data-testid]="'project-conversation-' + conversation.id"
                         >
-                      </td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </ngx-decaf-harness-settings-card>
+                          <div>
+                            <ngx-decaf-button
+                              type="button"
+                              fill="clear"
+                              size="small"
+                              [attr.data-testid]="'project-conversation-open-' + conversation.id"
+                              (clickEvent)="openConversation(conversation)"
+                            >
+                              {{ conversation.title }}
+                            </ngx-decaf-button>
+                            <div [class]="theme.rowlineDesc">
+                              {{ folderTitle(project, conversation.folderId) }}
+                            </div>
+                          </div>
+                          <span [class]="theme.mono">{{ agoText(conversation.updatedAt) }}</span>
+                        </div>
+                      }
+                    } @else {
+                      <ngx-decaf-harness-settings-empty
+                        [title]="'harness.projects.detail.noConversations'"
+                        [showIcon]="false"
+                      />
+                    }
+                  </div>
+                </ngx-decaf-harness-settings-card>
+
+                <ngx-decaf-harness-settings-card
+                  [title]="'harness.projects.detail.integrations'"
+                  data-testid="projects-detail-integrations"
+                >
+                  <div [class]="theme.cardBody">
+                    @if (project.integrations.length) {
+                      <div [class]="theme.chipRow">
+                        @for (integration of project.integrations; track integration.provider) {
+                          <ngx-decaf-badge
+                            color="light"
+                            [attr.data-testid]="'project-integration-' + integration.provider"
+                            >{{ integration.provider }}</ngx-decaf-badge
+                          >
+                        }
+                      </div>
+                    } @else {
+                      <ngx-decaf-harness-settings-empty
+                        [title]="'harness.projects.detail.noIntegration'"
+                        [showIcon]="false"
+                      />
+                    }
+                  </div>
+                </ngx-decaf-harness-settings-card>
+              }
+            }
+          }
+        }
       </div>
 
       @if (selectedProject(); as project) {
@@ -566,6 +803,18 @@
                 (changeEvent)="handlePinToggle(project, $event)"
               ></ngx-decaf-checkbox>
             </div>
+
+            @if (!onProject()) {
+              <ngx-decaf-button
+                type="button"
+                fill="outline"
+                size="small"
+                data-testid="projects-inspector-open"
+                (clickEvent)="openProjectOverview()"
+              >
+                {{ 'harness.projects.inspector.open' | translate }}
+              </ngx-decaf-button>
+            }
           </div>
         </aside>
       }
@@ -813,4 +1062,237 @@
       (cancelEvent)="approval.cancel()"
     ></ngx-decaf-harness-approval-question>
   }
+
+  <ng-template #taskListCard>
+    <ngx-decaf-harness-settings-card
+      [title]="listTitleKey()"
+      [loading]="taskLoading()"
+      [error]="taskError() ?? ''"
+      (retryEvent)="loadTasks()"
+      data-testid="projects-tasks-card"
+    >
+      @if (!taskError()) {
+        <div [class]="theme.cardBody">
+          <div [class]="theme.activityHead" data-testid="projects-tasks-head">
+            <ngx-decaf-badge color="light" size="small" data-testid="projects-tasks-total">{{
+              taskTotal()
+            }}</ngx-decaf-badge>
+          </div>
+          @if (taskRows().length) {
+            <ng-container
+              [ngTemplateOutlet]="centreTable"
+              [ngTemplateOutletContext]="{ kind: 'tasks', rows: taskRows(), showProject: true }"
+            ></ng-container>
+            @if (taskMoreReason(); as reason) {
+              <p [class]="theme.inspectorSub" data-testid="projects-tasks-more-error">
+                {{ 'harness.projects.moreFailed' | translate: { reason } }}
+              </p>
+            }
+            @if (taskRows().length < taskTotal()) {
+              <div [class]="theme.moreRow">
+                <ngx-decaf-button
+                  type="button"
+                  fill="outline"
+                  size="small"
+                  data-testid="projects-tasks-more"
+                  [disabled]="taskMoreLoading()"
+                  (clickEvent)="loadMoreTasks()"
+                >
+                  {{ 'harness.projects.more' | translate }}
+                </ngx-decaf-button>
+              </div>
+            }
+          } @else if (!taskLoading()) {
+            <ngx-decaf-harness-settings-empty
+              data-testid="projects-tasks-empty"
+              [title]="listEmptyKey()"
+              [showIcon]="false"
+            />
+          }
+        </div>
+      }
+    </ngx-decaf-harness-settings-card>
+  </ng-template>
+
+  <ng-template #centreTable let-kind="kind" let-rows="rows" let-showProject="showProject">
+    <div
+      [class]="theme.tableWrap"
+      tabindex="0"
+      role="region"
+      [attr.aria-label]="
+        kind === 'activity'
+          ? ('harness.projects.activity.title' | translate)
+          : (listTitleKey() | translate)
+      "
+    >
+      <table [class]="theme.table" data-testid="projects-table">
+        <caption [class]="theme.srOnly">
+          {{
+            kind === 'activity'
+              ? ('harness.projects.activity.title' | translate)
+              : (listTitleKey() | translate)
+          }}
+        </caption>
+        @if (kind === 'activity') {
+          <thead>
+            <tr>
+              <th [class]="theme.tableHead" scope="col">
+                {{ 'harness.projects.table.project' | translate }}
+              </th>
+              <th [class]="theme.tableHead" scope="col">
+                {{ 'harness.projects.card.running' | translate }}
+              </th>
+              <th [class]="theme.tableHead" scope="col">
+                {{ 'harness.projects.summary.blocked' | translate }}
+              </th>
+              <th [class]="theme.tableHead" scope="col">
+                {{ 'harness.projects.table.spendBudget' | translate }}
+              </th>
+              <th [class]="theme.tableHead" scope="col">
+                {{ 'harness.projects.table.topAgent' | translate }}
+              </th>
+              <th [class]="theme.tableHead" scope="col">
+                {{ 'harness.projects.table.lastRun' | translate }}
+              </th>
+              <th [class]="theme.tableHead" scope="col">
+                {{ 'harness.projects.table.health' | translate }}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (project of rows; track project.id) {
+              <tr [attr.data-testid]="'project-activity-' + project.id">
+                <td [class]="theme.tableCell">
+                  <span [class]="theme.activityProject">
+                    <span [ngClass]="[theme.dot, projectMarkTone(project)]" aria-hidden="true"></span>
+                    {{ project.name }}
+                  </span>
+                </td>
+                <td [ngClass]="[theme.tableCell, theme.numeric]">{{ project.running }}</td>
+                <td [ngClass]="[theme.tableCell, theme.numeric]">{{ project.blocked }}</td>
+                <td [class]="theme.tableCell">
+                  @if (project.budget; as budget) {
+                    <span [class]="theme.activityBudget">
+                      <ngx-decaf-progress
+                        size="small"
+                        [value]="budgetPercent(project)"
+                        [max]="100"
+                        [ariaLabel]="
+                          ('harness.projects.card.budget' | translate) + ' ' + project.name
+                        "
+                      />
+                      <span [class]="theme.mono">{{ budgetText(project) }}</span>
+                    </span>
+                  } @else {
+                    <span [class]="theme.mono">{{
+                      money(project.spend, project.priceUnknown)
+                    }}</span>
+                  }
+                </td>
+                <td [class]="theme.tableCell">
+                  {{ project.topAgent ?? ('harness.projects.table.none' | translate) }}
+                </td>
+                <td [class]="theme.tableCell">
+                  {{
+                    project.lastRunAt
+                      ? agoText(project.lastRunAt)
+                      : ('harness.projects.table.none' | translate)
+                  }}
+                </td>
+                <td [class]="theme.tableCell">
+                  <ngx-decaf-badge
+                    size="small"
+                    shape="rounded"
+                    fill="light"
+                    [color]="tableHealthColor(project)"
+                    >{{ healthLabel(project) | translate }}</ngx-decaf-badge
+                  >
+                </td>
+              </tr>
+            }
+          </tbody>
+        } @else {
+          <thead>
+            <tr>
+              <th [class]="theme.tableHead" scope="col">
+                {{ 'harness.projects.tasks.task' | translate }}
+              </th>
+              @if (showProject) {
+                <th [class]="theme.tableHead" scope="col">
+                  {{ 'harness.projects.table.project' | translate }}
+                </th>
+              }
+              <th [class]="theme.tableHead" scope="col">
+                {{ 'harness.projects.tasks.agent' | translate }}
+              </th>
+              <th [class]="theme.tableHead" scope="col">
+                {{ 'harness.projects.tasks.state' | translate }}
+              </th>
+              <th [class]="theme.tableHead" scope="col">
+                {{ 'harness.projects.tasks.waits' | translate }}
+              </th>
+              <th [class]="theme.tableHead" scope="col">
+                {{ 'harness.projects.tasks.changed' | translate }}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (task of rows; track task.id) {
+              <tr [attr.data-testid]="'projects-task-row-' + task.id">
+                <td [class]="theme.tableCell">
+                  @if (canOpenTask(task)) {
+                    <ngx-decaf-button
+                      type="button"
+                      fill="clear"
+                      size="small"
+                      [attr.data-testid]="'projects-task-title-' + task.id"
+                      (clickEvent)="openTask(task)"
+                    >
+                      {{ task.title }}
+                    </ngx-decaf-button>
+                  } @else {
+                    <span [attr.data-testid]="'projects-task-title-' + task.id">{{ task.title }}</span>
+                    <span
+                      [class]="theme.muted"
+                      [attr.data-testid]="'projects-task-no-folder-' + task.id"
+                    >
+                      {{ 'harness.projects.tasks.noFolder' | translate }}
+                    </span>
+                  }
+                </td>
+                @if (showProject) {
+                  <td [class]="theme.tableCell">
+                    {{ task.projectName || ('harness.projects.table.none' | translate) }}
+                  </td>
+                }
+                <td [class]="theme.tableCell">
+                  {{ task.agent || ('harness.projects.table.none' | translate) }}
+                </td>
+                <td [class]="theme.tableCell">
+                  <ngx-decaf-badge
+                    size="small"
+                    shape="rounded"
+                    fill="light"
+                    [color]="taskStatusColor(task.status)"
+                    >{{ taskStatusKey(task.status) | translate }}</ngx-decaf-badge
+                  >
+                </td>
+                <td [class]="theme.tableCell">
+                  @if (task.waiting; as waiting) {
+                    <div>{{ waiting.on }}</div>
+                    @if (waiting.why) {
+                      <div [class]="theme.rowlineDesc">{{ waiting.why }}</div>
+                    }
+                  } @else {
+                    {{ 'harness.projects.table.none' | translate }}
+                  }
+                </td>
+                <td [class]="theme.tableCell">{{ agoText(task.updatedAt) }}</td>
+              </tr>
+            }
+          </tbody>
+        }
+      </table>
+    </div>
+  </ng-template>
 </section>

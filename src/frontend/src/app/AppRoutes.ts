@@ -127,6 +127,17 @@ export class AppRoutes {
   projects!: IDcfUiRouteConfig;
 
   @uipage<DcfPageComponent>({
+    path: "projects/:projectId",
+    model: () =>
+      import("./pages/projects/ProjectsPage").then((m) => m.ProjectsPage),
+    isCrud: false,
+    title: "menu.projects",
+    page: { fullscreen: true, card: "blank" },
+  })
+  @uicanactivate(projectsGuard)
+  project!: IDcfUiRouteConfig;
+
+  @uipage<DcfPageComponent>({
     path: "studio/workflows",
     model: () =>
       import("./pages/workflows/WorkflowsPage").then(
