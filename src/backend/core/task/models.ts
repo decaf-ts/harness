@@ -146,6 +146,10 @@ export class Task extends Model {
   @column()
   teamId?: string;
 
+  /** Id and needs of the row in the private list of a conversation; only on a row of the kind `list`. */
+  @prop()
+  list?: { id: string; needs: string[] };
+
   /** State of the wake notice of the task. */
   @prop()
   notice?: "due" | "sent";

@@ -76,11 +76,11 @@ export type TaskEdgeKind = "decomposes" | "depends";
  * @description What a task asks for. Absent on an older row reads `work`.
  * @const TASK_KINDS
  */
-export const TASK_KINDS = ["work", "code", "consult"] as const;
+export const TASK_KINDS = ["work", "code", "consult", "list"] as const;
 
 /**
  * @description Union of valid task kinds.
- * @typedef {('work'|'code'|'consult')} TaskKind
+ * @typedef {('work'|'code'|'consult'|'list')} TaskKind
  */
 export type TaskKind = (typeof TASK_KINDS)[number];
 
