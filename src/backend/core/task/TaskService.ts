@@ -669,7 +669,10 @@ export class TaskService extends Service {
     const projects = Service.get<ProjectService>("harness-projects");
     try {
       const project = await projects.get(projectId, ...args);
-      if (project.workspaceId && project.workspaceId !== workspaceId) {
+      if (
+        project.workspaceIds?.length &&
+        !projects.holds(project, workspaceId)
+      ) {
         throw new TaskRouteReferenceError(
           "The workspace belongs to another project"
         );
@@ -847,8 +850,7 @@ export class TaskService extends Service {
     if (workspaceId) {
       const projects = Service.get<ProjectService>("harness-projects");
       if (!projectId) {
-        const matches = await projects.listByWorkspace(workspaceId, ...args);
-        if (matches.length === 1) projectId = matches[0].id;
+        projectId = await projects.projectOf({ workspaceId }, ...args);
       } else {
         await this.assertProjectWorkspace(projectId, workspaceId, ...args);
       }
@@ -966,8 +968,7 @@ export class TaskService extends Service {
     if (workspaceId) {
       const projects = Service.get<ProjectService>("harness-projects");
       if (!projectId) {
-        const matches = await projects.listByWorkspace(workspaceId, ...args);
-        if (matches.length === 1) projectId = matches[0].id;
+        projectId = await projects.projectOf({ workspaceId }, ...args);
       } else {
         await this.assertProjectWorkspace(projectId, workspaceId, ...args);
       }
@@ -1071,8 +1072,7 @@ export class TaskService extends Service {
     let resolvedProjectId: string | undefined;
     if (workspaceId) {
       const projects = Service.get<ProjectService>("harness-projects");
-      const matches = await projects.listByWorkspace(workspaceId, ...args);
-      if (matches.length === 1) resolvedProjectId = matches[0].id;
+      resolvedProjectId = await projects.projectOf({ workspaceId }, ...args);
     }
     const parsed = rawItems.map((raw, index) => {
       if (!raw || typeof raw !== "object") {
@@ -1459,8 +1459,10 @@ export class TaskService extends Service {
       const projectWorkspace = parent.workspaceId ?? workspaceId;
       if (!parent.projectId && projectWorkspace) {
         const projects = Service.get<ProjectService>("harness-projects");
-        const matches = await projects.listByWorkspace(projectWorkspace, ...args);
-        if (matches.length === 1) resolvedProjectId = matches[0].id;
+        resolvedProjectId = await projects.projectOf(
+          { workspaceId: projectWorkspace },
+          ...args
+        );
       }
       const rows = (await this.tasks().select().execute(...args)) as Task[];
       const byId = new Map(rows.map((row) => [row.id, row]));

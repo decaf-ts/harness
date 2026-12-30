@@ -10,6 +10,8 @@ import { NotFoundError } from "@decaf-ts/db-decorators";
 import { HarnessError } from "../../../shared/errors";
 import { TaskError } from "../task/errors";
 import type { WorkspaceRegistry } from "../workspace/WorkspaceRegistry";
+import type { WorkspaceView } from "../workspace/types";
+import { mainCheckoutOf } from "./mainCheckout";
 import {
   Project,
   type CreateProjectRequest,
@@ -70,7 +72,10 @@ function visibility(value: unknown): ProjectVisibility {
 /**
  * @description Project domain service.
  * @summary CRUD over `harness_projects`. Project `key` is unique (case
- * insensitive) so external board sources can be correlated reliably.
+ * insensitive) so external board sources can be correlated reliably. A project
+ * has a main folder (`workspaceId`) and other folders (`workspaceIds`);
+ * `holds` says whether a folder is one of the project and `projectOf` answers
+ * of which project a folder is. Every change runs one at a time.
  * @class ProjectService
  * @extends Service
  * @category Projects
@@ -85,6 +90,8 @@ function visibility(value: unknown): ProjectVisibility {
 @service("harness-projects")
 export class ProjectService extends Service {
   private persistence?: ModelService<Project>;
+  private queue: Promise<unknown> = Promise.resolve();
+  private readonly listeners = new Set<() => void>();
 
   constructor() {
     super();
@@ -97,6 +104,43 @@ export class ProjectService extends Service {
       );
     }
     return this.persistence;
+  }
+
+  /**
+   * @description Listen to every successful write of a project.
+   * @param {function(): void} listener - called after each create, update, assignment and folder change.
+   * @returns {function(): void} stops listening.
+   */
+  onChange(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  private notify(): void {
+    for (const listener of [...this.listeners]) {
+      try {
+        listener();
+      } catch {
+        // A listener that throws never breaks the write.
+      }
+    }
+  }
+
+  /**
+   * @description Runs one change of the store at a time.
+   * @param {function(): Promise<T>} run - the change to run.
+   * @returns {Promise<T>} the result of the change.
+   * @private
+   */
+  private exclusive<T>(run: () => Promise<T>): Promise<T> {
+    const result = this.queue.then(run, run);
+    this.queue = result.then(
+      () => undefined,
+      () => undefined
+    );
+    return result;
   }
 
   /**
@@ -123,10 +167,72 @@ export class ProjectService extends Service {
   }
 
   /**
+   * @description Whether the folder is one of the project.
+   * @param {Pick<ProjectView, "workspaceId" | "workspaceIds">} project - the project folders.
+   * @param {string} workspaceId - workspace id to test.
+   * @returns {boolean} true when it is the main folder or one of `workspaceIds`.
+   */
+  holds(
+    project: Pick<ProjectView, "workspaceId" | "workspaceIds">,
+    workspaceId: string
+  ): boolean {
+    if (!project || typeof workspaceId !== "string" || !workspaceId) {
+      return false;
+    }
+    return (
+      project.workspaceId === workspaceId ||
+      (project.workspaceIds ?? []).includes(workspaceId)
+    );
+  }
+
+  /**
+   * @description The project of a scope.
+   * @summary `projectId` when given, else the project that holds the folder:
+   * exactly one gives its id, none or more than one gives `undefined`. With no
+   * project holding it, a linked worktree is asked for the project of its main
+   * checkout.
+   * @param {{ projectId?: string; workspaceId?: string }} scope - project or folder scope.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<string | undefined>} the project id, or `undefined` when none answers.
+   */
+  async projectOf(
+    scope: { projectId?: string; workspaceId?: string },
+    ...args: MaybeContextualArg<any>
+  ): Promise<string | undefined> {
+    const projectId = optionalText(scope?.projectId, "projectId", 120);
+    if (projectId) return projectId;
+    const workspaceId = optionalText(scope?.workspaceId, "workspaceId", 120);
+    if (!workspaceId) return undefined;
+    const rows = (await this.repo().select().execute(...args)) as Project[];
+    const holders = rows.filter((row) =>
+      this.holds(this.view(row), workspaceId)
+    );
+    if (holders.length) return holders.length === 1 ? holders[0].id : undefined;
+    try {
+      const workspace = await this.workspaces().get(workspaceId, ...args);
+      if (!workspace?.path) return undefined;
+      const main = await mainCheckoutOf(workspace.path);
+      if (!main) return undefined;
+      const mainWorkspace = await this.workspaces().resolveByPath(main, ...args);
+      if (!mainWorkspace) return undefined;
+      const matches = rows.filter((row) =>
+        this.holds(this.view(row), mainWorkspace.workspaceId)
+      );
+      return matches.length === 1 ? matches[0].id : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /**
    * @description Create a project.
+   * @summary `workspaceIds` gives the folders: each must exist (404) and none
+   * may be held by another project (409). The first is the main one, unless
+   * `workspaceId` names another.
    * @param {CreateProjectRequest} request - project fields.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @returns {Promise<ProjectView>} the created project.
+   * @throws {TaskError} with 400 for an invalid request, 404 for an unknown folder and 409 for a key or folder in use.
    */
   async create(
     request: CreateProjectRequest,
@@ -135,23 +241,49 @@ export class ProjectService extends Service {
     if (!request || typeof request !== "object") {
       throw new TaskError("A project create request is required");
     }
-    const key = text(request.key, "key", 40).toUpperCase();
-    await this.assertKeyFree(key, undefined, ...args);
-    const workspaceId = optionalText(request.workspaceId, "workspaceId", 120);
-    if (workspaceId) await this.assertWorkspace(workspaceId, ...args);
-    const now = Date.now();
-    const row = new Project({
-      id: randomUUID(),
-      name: text(request.name, "name", 160),
-      key,
-      description: optionalText(request.description, "description", 5000),
-      workspaceId,
-      defaultBranch: optionalText(request.defaultBranch, "defaultBranch", 240),
-      visibility: visibility(request.visibility),
-      createdAt: now,
-      updatedAt: now,
+    return this.exclusive(async () => {
+      const key = text(request.key, "key", 40).toUpperCase();
+      await this.assertKeyFree(key, undefined, ...args);
+      const main = optionalText(request.workspaceId, "workspaceId", 120);
+      const requested = this.folderList(request.workspaceIds);
+      const titles = new Map<string, string>();
+      for (const id of requested) {
+        titles.set(id, (await this.assertWorkspace(id, ...args)).title);
+      }
+      if (main) await this.assertWorkspace(main, ...args);
+      const rows = (await this.repo().select().execute(...args)) as Project[];
+      for (const folderId of requested) {
+        const owner = rows.find((row) =>
+          this.holds(this.view(row), folderId)
+        );
+        if (owner) {
+          throw new TaskError(
+            `The folder "${
+              titles.get(folderId) ?? folderId
+            }" belongs to the project "${owner.name}"`,
+            409
+          );
+        }
+      }
+      const workspaceId = main ?? requested[0];
+      const workspaceIds = requested.filter((id) => id !== workspaceId);
+      const now = Date.now();
+      const row = new Project({
+        id: randomUUID(),
+        name: text(request.name, "name", 160),
+        key,
+        description: optionalText(request.description, "description", 5000),
+        workspaceId,
+        workspaceIds: workspaceIds.length ? workspaceIds : undefined,
+        defaultBranch: optionalText(request.defaultBranch, "defaultBranch", 240),
+        visibility: visibility(request.visibility),
+        createdAt: now,
+        updatedAt: now,
+      });
+      const created = await this.repo().create(row, ...args);
+      this.notify();
+      return this.view(created);
     });
-    return this.view(await this.repo().create(row, ...args));
   }
 
   /**
@@ -166,47 +298,56 @@ export class ProjectService extends Service {
     patch: UpdateProjectRequest,
     ...args: MaybeContextualArg<any>
   ): Promise<ProjectView> {
-    const current = await this.row(id, ...args);
-    const key =
-      patch.key === undefined ? current.key : text(patch.key, "key", 40).toUpperCase();
-    if (key !== current.key) await this.assertKeyFree(key, current.id, ...args);
-    const workspaceId =
-      patch.workspaceId === undefined
-        ? current.workspaceId
-        : optionalText(patch.workspaceId, "workspaceId", 120);
-    if (workspaceId && workspaceId !== current.workspaceId) {
-      await this.assertWorkspace(workspaceId, ...args);
-    }
-    const next = new Project({
-      ...current,
-      name:
-        patch.name === undefined
-          ? current.name
-          : text(patch.name, "name", 160),
-      key,
-      description:
-        patch.description === undefined
-          ? current.description
-          : optionalText(patch.description, "description", 5000),
-      workspaceId,
-      defaultBranch:
-        patch.defaultBranch === undefined
-          ? current.defaultBranch
-          : optionalText(patch.defaultBranch, "defaultBranch", 240),
-      visibility:
-        patch.visibility === undefined
-          ? current.visibility
-          : visibility(patch.visibility),
-      updatedAt: Date.now(),
+    return this.exclusive(async () => {
+      const current = await this.row(id, ...args);
+      const key =
+        patch.key === undefined ? current.key : text(patch.key, "key", 40).toUpperCase();
+      if (key !== current.key) await this.assertKeyFree(key, current.id, ...args);
+      const workspaceId =
+        patch.workspaceId === undefined
+          ? current.workspaceId
+          : optionalText(patch.workspaceId, "workspaceId", 120);
+      if (workspaceId && workspaceId !== current.workspaceId) {
+        await this.assertWorkspace(workspaceId, ...args);
+      }
+      const others = (current.workspaceIds ?? []).filter(
+        (entry) => entry !== workspaceId
+      );
+      const next = new Project({
+        ...current,
+        name:
+          patch.name === undefined
+            ? current.name
+            : text(patch.name, "name", 160),
+        key,
+        description:
+          patch.description === undefined
+            ? current.description
+            : optionalText(patch.description, "description", 5000),
+        workspaceId,
+        workspaceIds: others.length ? others : undefined,
+        defaultBranch:
+          patch.defaultBranch === undefined
+            ? current.defaultBranch
+            : optionalText(patch.defaultBranch, "defaultBranch", 240),
+        visibility:
+          patch.visibility === undefined
+            ? current.visibility
+            : visibility(patch.visibility),
+        updatedAt: Date.now(),
+      });
+      const updated = await this.write(next, ...args);
+      this.notify();
+      return this.view(updated);
     });
-    return this.view(await this.repo().update(next, ...args));
   }
 
   /**
-   * @description Assign (or reassign) the project's workspace.
+   * @description Assign (or reassign) the project's main workspace.
    * @summary Validates that the workspace exists. When the project already has
    * a different workspace the assignment fails with a 409 conflict unless
-   * `reassign` is true, so a stray call cannot silently move a project.
+   * `reassign` is true, so a stray call cannot silently move a project. The
+   * assigned folder is taken out of `workspaceIds`.
    * @param {string} id - project id.
    * @param {string} workspaceId - target workspace id.
    * @param {object} [options] - assignment options.
@@ -222,26 +363,34 @@ export class ProjectService extends Service {
     options: { reassign?: boolean } = {},
     ...args: MaybeContextualArg<any>
   ): Promise<ProjectView> {
-    const current = await this.row(id, ...args);
-    const target = text(workspaceId, "workspaceId", 120);
-    if (current.workspaceId === target) return this.view(current);
-    if (current.workspaceId && !options?.reassign) {
-      throw new TaskError(
-        `Project "${current.name}" is already assigned to workspace "${current.workspaceId}"; pass reassign=true to move it`,
-        409
+    return this.exclusive(async () => {
+      const current = await this.row(id, ...args);
+      const target = text(workspaceId, "workspaceId", 120);
+      if (current.workspaceId === target) return this.view(current);
+      if (current.workspaceId && !options?.reassign) {
+        throw new TaskError(
+          `Project "${current.name}" is already assigned to workspace "${current.workspaceId}"; pass reassign=true to move it`,
+          409
+        );
+      }
+      await this.assertWorkspace(target, ...args);
+      const others = (current.workspaceIds ?? []).filter(
+        (entry) => entry !== target
       );
-    }
-    await this.assertWorkspace(target, ...args);
-    const next = new Project({
-      ...current,
-      workspaceId: target,
-      updatedAt: Date.now(),
+      const next = new Project({
+        ...current,
+        workspaceId: target,
+        workspaceIds: others.length ? others : undefined,
+        updatedAt: Date.now(),
+      });
+      const updated = await this.write(next, ...args);
+      this.notify();
+      return this.view(updated);
     });
-    return this.view(await this.repo().update(next, ...args));
   }
 
   /**
-   * @description Clear the project's workspace assignment.
+   * @description Clear the project's main workspace assignment.
    * @summary Persists the cleared assignment through a repository override
    * (`override({ mergeForUpdate: false })`), so the merge is disabled at the
    * repository level and `workspaceId` is durably removed rather than merged
@@ -259,28 +408,143 @@ export class ProjectService extends Service {
     expectedWorkspaceId?: string,
     ...args: MaybeContextualArg<any>
   ): Promise<ProjectView> {
-    const current = await this.row(id, ...args);
-    if (!current.workspaceId) return this.view(current);
-    if (expectedWorkspaceId && current.workspaceId !== expectedWorkspaceId) {
-      throw new TaskError(
-        `Project "${current.name}" is assigned to workspace "${current.workspaceId}", not "${expectedWorkspaceId}"`,
-        409
-      );
-    }
-    const next = new Project({
-      ...current,
-      workspaceId: undefined,
-      updatedAt: Date.now(),
+    return this.exclusive(async () => {
+      const current = await this.row(id, ...args);
+      if (!current.workspaceId) return this.view(current);
+      if (expectedWorkspaceId && current.workspaceId !== expectedWorkspaceId) {
+        throw new TaskError(
+          `Project "${current.name}" is assigned to workspace "${current.workspaceId}", not "${expectedWorkspaceId}"`,
+          409
+        );
+      }
+      const next = new Project({
+        ...current,
+        workspaceId: undefined,
+        updatedAt: Date.now(),
+      });
+      const updated = await this.write(next, ...args);
+      this.notify();
+      return this.view(updated);
     });
-    const repository = this.repo().repo.override({ mergeForUpdate: false });
-    return this.view(await repository.update(next, ...args));
   }
 
   /**
-   * @description Reverse lookup: projects assigned to one workspace.
+   * @description Adds a folder.
+   * @summary `409` naming the project that has it, unless `move`; then it
+   * leaves that project after it entered this one. A folder the project
+   * already has is a no-op.
+   * @param {string} id - project id.
+   * @param {string} workspaceId - workspace id to add.
+   * @param {{ move?: boolean }} [options] - when `move` is true, the folder leaves its project.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<ProjectView>} the updated project.
+   * @throws {TaskError} with 400 for a missing folder, 404 for an unknown project or folder, 409 when another project has the folder and `move` is not given.
+   */
+  async addWorkspace(
+    id: string,
+    workspaceId: string,
+    options: { move?: boolean } = {},
+    ...args: MaybeContextualArg<any>
+  ): Promise<ProjectView> {
+    return this.exclusive(async () => {
+      const current = await this.row(id, ...args);
+      const target = text(workspaceId, "workspaceId", 120);
+      const currentView = this.view(current);
+      if (this.holds(currentView, target)) return currentView;
+      const workspace = await this.assertWorkspace(target, ...args);
+      const rows = (await this.repo().select().execute(...args)) as Project[];
+      const owner = rows.find(
+        (row) =>
+          row.id !== current.id && this.holds(this.view(row), target)
+      );
+      if (owner && !options?.move) {
+        throw new TaskError(
+          `The folder "${workspace.title}" belongs to the project "${owner.name}"`,
+          409
+        );
+      }
+      const main = current.workspaceId ?? target;
+      const others = [
+        ...(current.workspaceIds ?? []),
+        ...(main === target ? [] : [target]),
+      ].filter(
+        (entry, index, list) =>
+          entry !== main && list.indexOf(entry) === index
+      );
+      const next = new Project({
+        ...current,
+        workspaceId: main,
+        workspaceIds: others.length ? others : undefined,
+        updatedAt: Date.now(),
+      });
+      const updated = await this.write(next, ...args);
+      if (owner) {
+        const ownerMain =
+          owner.workspaceId === target
+            ? (owner.workspaceIds ?? [])[0]
+            : owner.workspaceId;
+        const ownerOthers = (owner.workspaceIds ?? []).filter(
+          (entry) => entry !== target && entry !== ownerMain
+        );
+        const ownerNext = new Project({
+          ...owner,
+          workspaceId: ownerMain,
+          workspaceIds: ownerOthers.length ? ownerOthers : undefined,
+          updatedAt: Date.now(),
+        });
+        await this.write(ownerNext, ...args);
+      }
+      this.notify();
+      return this.view(updated);
+    });
+  }
+
+  /**
+   * @description Takes a folder out.
+   * @summary The main one gives its place to the next; with no other the
+   * project has none. A folder the project has not is no error.
+   * @param {string} id - project id.
+   * @param {string} workspaceId - workspace id to remove.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<ProjectView>} the updated project.
+   * @throws {TaskError} with 404 when the project does not exist.
+   */
+  async removeWorkspace(
+    id: string,
+    workspaceId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<ProjectView> {
+    return this.exclusive(async () => {
+      const current = await this.row(id, ...args);
+      const target = text(workspaceId, "workspaceId", 120);
+      const currentView = this.view(current);
+      if (!this.holds(currentView, target)) return currentView;
+      const others = (current.workspaceIds ?? []).filter(
+        (entry) => entry !== target
+      );
+      let main = current.workspaceId;
+      let remaining = others;
+      if (main === target) {
+        main = others[0];
+        remaining = others.slice(1);
+      }
+      const next = new Project({
+        ...current,
+        workspaceId: main,
+        workspaceIds: remaining.length ? remaining : undefined,
+        updatedAt: Date.now(),
+      });
+      const updated = await this.write(next, ...args);
+      this.notify();
+      return this.view(updated);
+    });
+  }
+
+  /**
+   * @description Reverse lookup: projects that have the folder.
    * @param {string} workspaceId - workspace id.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
-   * @returns {Promise<ProjectView[]>} projects assigned to the workspace.
+   * @returns {Promise<ProjectView[]>} projects with the folder.
    * @throws {TaskError} with 404 when the workspace does not exist.
    */
   async listByWorkspace(
@@ -291,7 +555,7 @@ export class ProjectService extends Service {
     await this.assertWorkspace(target, ...args);
     const rows = (await this.repo().select().execute(...args)) as Project[];
     return rows
-      .filter((row) => row.workspaceId === target)
+      .filter((row) => this.holds(this.view(row), target))
       .sort((left, right) => left.name.localeCompare(right.name))
       .map((row) => this.view(row));
   }
@@ -300,10 +564,31 @@ export class ProjectService extends Service {
     return Service.get<WorkspaceRegistry>("harness-workspace-registry");
   }
 
+  private async write(
+    next: Project,
+    ...args: MaybeContextualArg<any>
+  ): Promise<Project> {
+    const repository = this.repo().repo.override({ mergeForUpdate: false });
+    return (await repository.update(next, ...args)) as Project;
+  }
+
+  private folderList(value: unknown): string[] {
+    if (value === undefined || value === null) return [];
+    if (!Array.isArray(value)) {
+      throw new TaskError("workspaceIds must be a list of workspace ids");
+    }
+    const ids: string[] = [];
+    for (const entry of value) {
+      const id = text(entry, "workspaceId", 120);
+      if (!ids.includes(id)) ids.push(id);
+    }
+    return ids;
+  }
+
   private async assertWorkspace(
     workspaceId: string,
     ...args: MaybeContextualArg<any>
-  ): Promise<void> {
+  ): Promise<WorkspaceView> {
     const workspace = await this.workspaces().get(workspaceId, ...args);
     if (!workspace) {
       throw new TaskError(
@@ -311,6 +596,7 @@ export class ProjectService extends Service {
         404
       );
     }
+    return workspace;
   }
 
   private async assertKeyFree(
@@ -347,12 +633,21 @@ export class ProjectService extends Service {
   }
 
   private view(row: Project): ProjectView {
+    const workspaceIds: string[] = [];
+    const add = (id: string | undefined) => {
+      if (typeof id === "string" && id.length && !workspaceIds.includes(id)) {
+        workspaceIds.push(id);
+      }
+    };
+    add(row.workspaceId);
+    for (const id of row.workspaceIds ?? []) add(id);
     return {
       id: row.id,
       name: row.name,
       key: row.key,
       description: row.description,
       workspaceId: row.workspaceId,
+      workspaceIds,
       defaultBranch: row.defaultBranch,
       visibility: row.visibility,
       createdAt: row.createdAt,

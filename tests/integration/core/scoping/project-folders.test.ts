@@ -1,0 +1,248 @@
+import "reflect-metadata";
+import { Repository, type Repo } from "@decaf-ts/core";
+import { TaskError, TaskRouteReferenceError } from "../../../../src/backend/core/task/errors";
+import { Project } from "../../../../src/backend/core/project/models";
+import { bootScopingUnit, type ScopingUnit } from "./support";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+async function rejection(promise: Promise<unknown>): Promise<unknown> {
+  try {
+    await promise;
+  } catch (error: unknown) {
+    return error;
+  }
+  throw new Error("expected the promise to reject, but it resolved");
+}
+
+describe("the folders of a project over a RAM adapter (integration)", () => {
+  let unit: ScopingUnit;
+
+  beforeEach(async () => {
+    unit = await bootScopingUnit("harness-project-folders");
+  });
+
+  afterEach(async () => {
+    await unit.dispose();
+  });
+
+  it("a second folder is kept and the main one comes first", async () => {
+    const { projects } = unit;
+    const main = await unit.newWorkspace("Main");
+    const second = await unit.newWorkspace("Second");
+    const third = await unit.newWorkspace("Third");
+    const project = await projects.create({
+      name: "Alpha",
+      key: "ALP",
+      workspaceId: main,
+    });
+    expect(project.workspaceIds).toEqual([main]);
+
+    let changes = 0;
+    const stop = projects.onChange(() => {
+      changes += 1;
+    });
+    const added = await projects.addWorkspace(project.id, second);
+    expect(added.workspaceId).toBe(main);
+    expect(added.workspaceIds).toEqual([main, second]);
+    expect(changes).toBe(1);
+    stop();
+
+    const fourth = await unit.newWorkspace("Fourth");
+    const fifth = await unit.newWorkspace("Fifth");
+    const created = await projects.create({
+      name: "Beta",
+      key: "BET",
+      workspaceIds: [third, fourth],
+    });
+    expect(created.workspaceId).toBe(third);
+    expect(created.workspaceIds).toEqual([third, fourth]);
+
+    const sixth = await unit.newWorkspace("Sixth");
+    const named = await projects.create({
+      name: "Gamma",
+      key: "GAM",
+      workspaceId: fifth,
+      workspaceIds: [sixth, fifth],
+    });
+    expect(named.workspaceId).toBe(fifth);
+    expect(named.workspaceIds).toEqual([fifth, sixth]);
+  });
+
+  it("a folder of another project is refused with 409 and nothing changes", async () => {
+    const { projects } = unit;
+    const folder = await unit.newWorkspace("Taken");
+    const owner = await projects.create({
+      name: "Owner",
+      key: "OWN",
+      workspaceId: folder,
+    });
+    const other = await projects.create({ name: "Other", key: "OTH" });
+
+    const error = await rejection(projects.addWorkspace(other.id, folder));
+    expect(error).toBeInstanceOf(TaskError);
+    expect((error as TaskError).code).toBe(409);
+    expect((error as TaskError).message).toContain(
+      'The folder "Taken" belongs to the project "Owner"'
+    );
+
+    const created = await rejection(
+      projects.create({
+        name: "Third",
+        key: "THD",
+        workspaceIds: [folder],
+      })
+    );
+    expect(created).toBeInstanceOf(TaskError);
+    expect((created as TaskError).code).toBe(409);
+
+    await expect(projects.get(other.id)).resolves.toMatchObject({
+      workspaceIds: [],
+    });
+    await expect(projects.get(owner.id)).resolves.toMatchObject({
+      workspaceId: folder,
+      workspaceIds: [folder],
+    });
+  });
+
+  it("with move it leaves the other project", async () => {
+    const { projects } = unit;
+    const folder = await unit.newWorkspace("Shared");
+    const owner = await projects.create({
+      name: "Owner",
+      key: "OWN",
+      workspaceId: folder,
+    });
+    const other = await projects.create({ name: "Other", key: "OTH" });
+
+    const moved = await projects.addWorkspace(other.id, folder, { move: true });
+    expect(moved.workspaceId).toBe(folder);
+    expect(moved.workspaceIds).toEqual([folder]);
+
+    const former = await projects.get(owner.id);
+    expect(former.workspaceId).toBeUndefined();
+    expect(former.workspaceIds).toEqual([]);
+    await expect(projects.listByWorkspace(folder)).resolves.toEqual([
+      expect.objectContaining({ id: other.id }),
+    ]);
+  });
+
+  it("two folders at the same time are both kept", async () => {
+    const { projects } = unit;
+    const first = await unit.newWorkspace("First");
+    const second = await unit.newWorkspace("Second");
+    const project = await projects.create({ name: "Concurrent", key: "CON" });
+
+    await Promise.all([
+      projects.addWorkspace(project.id, first),
+      projects.addWorkspace(project.id, second),
+    ]);
+
+    const reread = await projects.get(project.id);
+    expect(reread.workspaceIds).toHaveLength(2);
+    expect([...reread.workspaceIds].sort()).toEqual(
+      [first, second].sort()
+    );
+  });
+
+  it("the next folder takes the place of the main one", async () => {
+    const { projects } = unit;
+    const main = await unit.newWorkspace("Main");
+    const second = await unit.newWorkspace("Second");
+    const third = await unit.newWorkspace("Third");
+    const project = await projects.create({
+      name: "Ordered",
+      key: "ORD",
+      workspaceIds: [main, second],
+    });
+    await projects.addWorkspace(project.id, third);
+
+    const withoutMain = await projects.removeWorkspace(project.id, main);
+    expect(withoutMain.workspaceId).toBe(second);
+    expect(withoutMain.workspaceIds).toEqual([second, third]);
+
+    const withoutSecond = await projects.removeWorkspace(project.id, second);
+    expect(withoutSecond.workspaceId).toBe(third);
+    expect(withoutSecond.workspaceIds).toEqual([third]);
+
+    const withoutThird = await projects.removeWorkspace(project.id, third);
+    expect(withoutThird.workspaceId).toBeUndefined();
+    expect(withoutThird.workspaceIds).toEqual([]);
+
+    const absent = await projects.removeWorkspace(project.id, main);
+    expect(absent.workspaceIds).toEqual([]);
+  });
+
+  it("an older row reads its one folder and is not written", async () => {
+    const { projects, alias } = unit;
+    const main = await unit.newWorkspace("Legacy");
+    const at = Date.now();
+    const repo = Repository.forModel<Project, Repo<Project>>(Project, alias);
+    await repo.create(
+      new Project({
+        id: "legacy-project",
+        name: "Legacy",
+        key: "LEG",
+        workspaceId: main,
+        visibility: "team",
+        createdAt: at,
+        updatedAt: at,
+      })
+    );
+    const before = await repo.read("legacy-project");
+
+    const view = await projects.get("legacy-project");
+    expect(view.workspaceId).toBe(main);
+    expect(view.workspaceIds).toEqual([main]);
+
+    const after = await repo.read("legacy-project");
+    expect(JSON.parse(JSON.stringify(after))).toEqual(
+      JSON.parse(JSON.stringify(before))
+    );
+    expect(after.workspaceIds).toBeUndefined();
+  });
+
+  it("a task takes any folder of its project and refuses one of another with 422", async () => {
+    const { projects, tasks } = unit;
+    const main = await unit.newWorkspace("Main");
+    const second = await unit.newWorkspace("Second");
+    const foreign = await unit.newWorkspace("Foreign");
+    const project = await projects.create({
+      name: "Tasks",
+      key: "TSK",
+      workspaceIds: [main, second],
+    });
+
+    const accepted = await tasks.create({
+      title: "In the second folder",
+      projectId: project.id,
+      workspaceId: second,
+    });
+    expect(accepted.workspaceId).toBe(second);
+    expect(accepted.projectId).toBe(project.id);
+
+    const refused = await rejection(
+      tasks.create({
+        title: "In another project's folder",
+        projectId: project.id,
+        workspaceId: foreign,
+      })
+    );
+    expect(refused).toBeInstanceOf(TaskRouteReferenceError);
+    expect((refused as TaskError).code).toBe(422);
+  });
+
+  it("a cleared description stays cleared", async () => {
+    const { projects } = unit;
+    const project = await projects.create({
+      name: "Clear",
+      key: "CLR",
+      description: "Keep for now",
+    });
+
+    const cleared = await projects.update(project.id, { description: "" });
+    expect(cleared.description).toBeUndefined();
+    await expect(projects.get(project.id)).resolves.toMatchObject({
+      description: undefined,
+    });
+  });
+});

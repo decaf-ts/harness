@@ -10,6 +10,7 @@ import * as ts from "typescript";
 import { HarnessFilesystemAdapter } from "../../../../src/backend/core/persistence/HarnessFilesystemAdapter";
 import { EventBus } from "../../../../src/backend/core/events/EventBus";
 import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
+import "../../../../src/backend/core/project/ProjectService";
 import { ToolRegistry } from "../../../../src/backend/core/tools/ToolRegistry";
 import { AgentLoopService } from "../../../../src/backend/core/agent/AgentLoopService";
 import { MockLlmService } from "../../../../src/backend/core/llm/MockLlmService";

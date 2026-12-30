@@ -772,6 +772,8 @@ export interface ProjectView {
   key: string;
   description?: string;
   workspaceId?: string;
+  /** Every folder of the project: the main one first, then the others, none twice. */
+  workspaceIds: string[];
   defaultBranch?: string;
   visibility: ProjectVisibility;
   createdAt: number;
@@ -791,6 +793,7 @@ export interface CreateProjectRequest {
   key: string;
   description?: string;
   workspaceId?: string;
+  workspaceIds?: string[];
   defaultBranch?: string;
   visibility?: ProjectVisibility;
 }

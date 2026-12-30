@@ -263,8 +263,7 @@ export class BoardService extends Service {
     if (projectId) return projectId;
     const workspaceId = scope.workspaceId?.trim();
     if (!workspaceId) return undefined;
-    const projects = await this.projects().listByWorkspace(workspaceId, ...args);
-    return projects.length === 1 ? projects[0].id : undefined;
+    return this.projects().projectOf({ workspaceId }, ...args);
   }
 
   private async intakeScope(

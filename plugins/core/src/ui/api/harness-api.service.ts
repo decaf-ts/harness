@@ -622,6 +622,38 @@ export class HarnessUiApi {
     return this.http.patch<ProjectView>(this.url(`/projects/${encodeURIComponent(id)}`), body);
   }
 
+  /**
+   * @description Add a folder to a project
+   * @summary Calls `POST /projects/:id/workspaces`; with `move` the folder leaves the project that has it.
+   * @param {string} id - project id.
+   * @param {string} workspaceId - workspace id to add.
+   * @param {boolean} [move] - when true, the folder leaves another project that has it.
+   * @return {Observable<ProjectView>} the updated project.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  addProjectWorkspace(id: string, workspaceId: string, move?: boolean): Observable<ProjectView> {
+    return this.http.post<ProjectView>(
+      this.url(`/projects/${encodeURIComponent(id)}/workspaces`),
+      move === undefined ? { workspaceId } : { workspaceId, move }
+    );
+  }
+
+  /**
+   * @description Take a folder out of a project
+   * @summary Calls `DELETE /projects/:id/workspaces/:workspaceId`.
+   * @param {string} id - project id.
+   * @param {string} workspaceId - workspace id to remove.
+   * @return {Observable<ProjectView>} the updated project.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  removeProjectWorkspace(id: string, workspaceId: string): Observable<ProjectView> {
+    return this.http.delete<ProjectView>(
+      this.url(`/projects/${encodeURIComponent(id)}/workspaces/${encodeURIComponent(workspaceId)}`)
+    );
+  }
+
   workspaces(): Observable<WorkspaceView[]> {
     return this.http.get<WorkspaceView[]>(this.url('/workspaces'));
   }

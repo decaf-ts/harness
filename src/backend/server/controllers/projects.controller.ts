@@ -87,4 +87,31 @@ export class ProjectController {
   clearWorkspace(@Param("id") id: string) {
     return projects().clearWorkspace(id, undefined, this.context);
   }
+
+  /**
+   * @description Add a folder to the project; `move` takes it from the project that has it.
+   */
+  @Post(":id/workspaces")
+  addWorkspace(
+    @Param("id") id: string,
+    @Body() body: { workspaceId?: string; move?: boolean } = {}
+  ) {
+    return projects().addWorkspace(
+      id,
+      body?.workspaceId as string,
+      { move: body?.move },
+      this.context
+    );
+  }
+
+  /**
+   * @description Take a folder out of the project.
+   */
+  @Delete(":id/workspaces/:workspaceId")
+  removeWorkspace(
+    @Param("id") id: string,
+    @Param("workspaceId") workspaceId: string
+  ) {
+    return projects().removeWorkspace(id, workspaceId, this.context);
+  }
 }

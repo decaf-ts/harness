@@ -1,6 +1,7 @@
 import "reflect-metadata";
 import { column, pk, table } from "@decaf-ts/core";
 import {
+  list,
   Model,
   type ModelArg,
   model,
@@ -16,9 +17,10 @@ export type ProjectVisibility = "private" | "team" | "public";
 
 /**
  * @description Persisted project.
- * @summary A project groups the board tasks and binds an optional workspace
- * and default git branch. `key` is the short human identifier (for example
- * `DECAF`) used to correlate external board items.
+ * @summary A project groups the board tasks and binds a main workspace
+ * (`workspaceId`), other folders (`workspaceIds`) and a default git branch.
+ * `key` is the short human identifier (for example `DECAF`) used to correlate
+ * external board items.
  * @class Project
  * @extends Model
  * @category Projects
@@ -49,6 +51,11 @@ export class Project extends Model {
   @column()
   workspaceId?: string;
 
+  /** The folders of the project other than the main one, which is `workspaceId`. */
+  @prop()
+  @list(() => String)
+  workspaceIds?: string[];
+
   /** Default git branch used for this project's workspaces. */
   @prop()
   @column()
@@ -75,6 +82,8 @@ export interface ProjectView {
   key: string;
   description?: string;
   workspaceId?: string;
+  /** Every folder of the project: the main one first, then the others, none twice. */
+  workspaceIds: string[];
   defaultBranch?: string;
   visibility: ProjectVisibility;
   createdAt: number;
@@ -90,6 +99,7 @@ export interface CreateProjectRequest {
   key: string;
   description?: string;
   workspaceId?: string;
+  workspaceIds?: string[];
   defaultBranch?: string;
   visibility?: ProjectVisibility;
 }

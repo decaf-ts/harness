@@ -18,6 +18,7 @@ import {
   type SessionEvent,
 } from "../../../shared/session/models";
 import { SessionLogService } from "../session/SessionLogService";
+import type { ProjectService } from "../project/ProjectService";
 import { computeCost, priceKey, priceTierOf } from "../ai/pricing";
 import type {
   LlmCostRowInput,
@@ -563,6 +564,18 @@ export class CostService extends Service {
     this.allRead = false;
   }
 
+  /**
+   * @description Fold one `assistant/message` session event into a cost row
+   * @summary A call with no `payload.projectId` takes the project of its
+   * conversation: the conversation is read and `ProjectService.projectOf` is
+   * asked for `projectId` or `workspaceId`. Any failure of that reading, the
+   * absence of the service included, is captured and the call is stored with
+   * no project. The question comes after the repeated-event test, so an event
+   * already stored asks nothing.
+   * @param {SessionEvent} event - the session event received from the bus.
+   * @return {Promise<void>} resolves when the row is recorded; never rejects.
+   * @private
+   */
   private async ingest(event: SessionEvent): Promise<void> {
     // Observer contract: cost must never break a run, so ingest swallows and
     // records its own failures instead of propagating through the event bus.
@@ -580,6 +593,21 @@ export class CostService extends Service {
       // The same event can arrive twice; it is one call, also after its row left the memory window.
       if (event.id && this.records.some((row) => row.id === event.id)) return;
       if (event.id && (await this.savedContains(event.id))) return;
+      let projectId =
+        typeof payload.projectId === "string" ? payload.projectId : undefined;
+      if (!projectId) {
+        try {
+          const session = await this.sessionLog.getSession(event.sessionId);
+          projectId = await Service.get<ProjectService>(
+            "harness-projects"
+          ).projectOf({
+            projectId: session.projectId,
+            workspaceId: session.workspaceId,
+          });
+        } catch (error) {
+          this.captureError(error);
+        }
+      }
       const provider =
         (typeof payload.provider === "string" && payload.provider) ||
         this.modelProvider.get(model) ||
@@ -596,8 +624,7 @@ export class CostService extends Service {
         agentId:
           typeof payload.agentId === "string" ? payload.agentId : undefined,
         runId: typeof payload.runId === "string" ? payload.runId : undefined,
-        projectId:
-          typeof payload.projectId === "string" ? payload.projectId : undefined,
+        projectId,
         taskId:
           typeof payload.taskId === "string" ? payload.taskId : undefined,
         blockId:
