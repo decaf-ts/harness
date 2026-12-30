@@ -63,6 +63,7 @@ import { ScheduleService } from "../core/schedule/ScheduleService";
 import type { WorkspaceRegistry } from "../core/workspace/WorkspaceRegistry";
 import "../core/task/checks/TaskChecksService";
 import { BudgetService } from "./services/BudgetService";
+import { BudgetWatch } from "./services/BudgetWatch";
 import { ProjectActionsService } from "./services/ProjectActionsService";
 import { registerBudgetGate } from "./services/BudgetGate";
 import type { TaskChecksService } from "../core/task/checks/TaskChecksService";
@@ -223,6 +224,7 @@ import { BoardSource } from "./updates/BoardSource";
 import { AgentConversationSource } from "./updates/AgentConversationSource";
 import { WorkspaceChecksSource } from "./updates/WorkspaceChecksSource";
 import { ProjectSource } from "./updates/ProjectSource";
+import { BudgetSource } from "./updates/BudgetSource";
 import { WorkflowsSource } from "./updates/WorkflowsSource";
 import { NoticeSource } from "./updates/NoticeSource";
 import { SessionSource } from "./updates/SessionSource";
@@ -2683,6 +2685,9 @@ export async function bootstrapHarnessServer(
       Service.get<TaskChecksService>("harness-task-checks")
     )
   );
+  const unregisterBudgetSource = updateSources.register(
+    new BudgetSource(Service.get<EventBus>("harness-event-bus"))
+  );
   const unregisterWorkflowsSource = updateSources.register(
     new WorkflowsSource(
       Service.get<WorkflowTriggerService>("harness-workflow-triggers"),
@@ -2844,6 +2849,9 @@ export async function bootstrapHarnessServer(
     bodyParser: false,
   });
   resolveBudget(app.get(BudgetService, { strict: false }));
+  const budgetWatch = app.get(BudgetWatch, { strict: false });
+  budgetWatch.start();
+  unwinders.push(() => budgetWatch.stop());
   app.useGlobalGuards(new RemotePolicyGuard());
   // The one remote-access decision is applied at the door of every request: a full
   // device is the person at this computer, so every guard and local-only rule sees
@@ -3180,6 +3188,7 @@ export async function bootstrapHarnessServer(
       unregisterAgentConversationSource();
       unregisterWorkspaceChecksSource();
       unregisterProjectSource();
+      unregisterBudgetSource();
       unregisterWorkflowsSource();
       stopWorkflowTriggers();
       stopTeamInUse();

@@ -1,8 +1,13 @@
 import "reflect-metadata";
-import { Body, Controller, Get, Put, Query } from "@nestjs/common";
+import { Body, Controller, Get, Headers, Put, Query } from "@nestjs/common";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
-import type { HarnessBudgetView } from "../models/budget.model";
+import type { ApprovalAccessHeaders } from "@decaf-ts/harness-plugin-sdk/shared";
+import type {
+  BudgetsView,
+  HarnessBudgetView,
+} from "../models/budget.model";
 import { BudgetService } from "../services/BudgetService";
+import { actorOf } from "../services/ProjectActionsService";
 
 @Controller("ai")
 export class BudgetController {
@@ -20,8 +25,26 @@ export class BudgetController {
     return this.budget.get({ scope, projectId, scopeId }, this.context);
   }
 
+  /**
+   * @description Read the installation layer, every project with a limit and the alerts
+   * @return {Promise<BudgetsView>} the layers and the alerts, the ones at `hard-stop` first.
+   */
+  @Get("budgets")
+  budgets(): Promise<BudgetsView> {
+    return this.budget.list(this.context);
+  }
+
+  /**
+   * @description Store a budget layer and record who changed what
+   * @param {unknown} body - the validated update body.
+   * @param {ApprovalAccessHeaders} [headers] - request headers; `by` is `person` or `device:<label>`.
+   * @return {Promise<HarnessBudgetView>} the recomputed view.
+   */
   @Put("budget")
-  update(@Body() body?: unknown): Promise<HarnessBudgetView> {
-    return this.budget.update(body, this.context);
+  update(
+    @Body() body?: unknown,
+    @Headers() headers?: ApprovalAccessHeaders
+  ): Promise<HarnessBudgetView> {
+    return this.budget.update(body, actorOf(headers), this.context);
   }
 }

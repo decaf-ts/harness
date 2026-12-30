@@ -103,6 +103,11 @@ Core also serves the item `Workflows` (`WORKFLOWS_UPDATES` of `@decaf-ts/harness
 changed (turned on or off, paused, accepted, events marked) or a workflow run starts or ends; the page reads the
 triggers and the waiting runs by their routes.
 
+Core also serves the item `Budget` (`BUDGET_UPDATES` of `@decaf-ts/harness/shared`, id `all`):
+`BudgetSource` in `src/backend/server/updates/` calls `changed()` with no piece once per tick on `budget/changed`
+(a layer was stored, or midnight came) or `budget/alert` (a limit reached its alert or its end); the page reads the
+layers and the alerts by `GET /ai/budgets`.
+
 Examples: `plugins/git/src/backend/updates/GitWorkspaceSource.ts` is the smallest, a state of a workspace
 (`check` resolves the workspace, `open` starts the poll shared by every page, the item is the workspace id);
 `src/backend/server/updates/WorkspaceChecksSource.ts` is one of the core server, registered in `bootstrap.ts`, whose

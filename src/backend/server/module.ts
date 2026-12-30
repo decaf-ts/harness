@@ -105,6 +105,7 @@ import { SettingsService } from "./services/SettingsService";
 import { BrandingService } from "./services/BrandingService";
 import { RunnerService } from "./services/RunnerService";
 import { BudgetService } from "./services/BudgetService";
+import { BudgetWatch } from "./services/BudgetWatch";
 import { ProjectActionsService } from "./services/ProjectActionsService";
 import { ProjectOverviewService } from "./services/ProjectOverviewService";
 import { SkillsApiService } from "./services/SkillsApiService";
@@ -116,12 +117,16 @@ import type { SessionLogService } from "../core/session/SessionLogService";
 import type { ProjectService } from "../core/project/ProjectService";
 import type { IntegrationBindingService } from "../core/scoping/IntegrationBindingService";
 import type { AgentProfileService } from "../core/studio/AgentProfileService";
+import type { TaskFlowService } from "../core/task/TaskFlowService";
+import type { EventBus } from "../core/events/EventBus";
+import type { LlmSelector } from "../core/llm/LlmSelector";
 import type { TaskChecksService } from "../core/task/checks/TaskChecksService";
 import type { TaskService } from "../core/task/TaskService";
 import type { WorkspaceRegistry } from "../core/workspace/WorkspaceRegistry";
 import type { HarnessRegistry } from "../core/registry/HarnessRegistry";
 import type { AttachmentService } from "../core/attachment/AttachmentService";
 import type { CostService } from "../core/cost/CostService";
+import type { ChangeLogService } from "../core/changes/ChangeLogService";
 import { CostRow } from "../core/cost/CostRow";
 import { ChangeRecord } from "../core/changes/models";
 
@@ -427,8 +432,29 @@ export function createHarnessServerModule(
           new BudgetService({
             settings,
             cost: () => tryService<CostService>("harness-cost"),
+            changes: () =>
+              tryService<ChangeLogService>("harness-changes"),
+            bus: () => tryService<EventBus>("harness-event-bus"),
+            projects: () => tryService<ProjectService>("harness-projects"),
+            profiles: () =>
+              tryService<AgentProfileService>("harness-agent-profiles"),
+            providers: () => tryService<LlmSelector>("harness-llm"),
           }),
         inject: [SettingsService],
+      },
+      {
+        provide: BudgetWatch,
+        useFactory: (budget: BudgetService) =>
+          new BudgetWatch({
+            budget,
+            bus: requireService<EventBus>("harness-event-bus", "event bus"),
+            flow: requireService<TaskFlowService>(
+              "harness-task-flow",
+              "task flow"
+            ),
+            tasks: requireService<TaskService>("harness-tasks", "task"),
+          }),
+        inject: [BudgetService],
       },
       {
         provide: ProjectOverviewService,
@@ -516,6 +542,7 @@ export function createHarnessServerModule(
       BrandingService,
       RunnerService,
       BudgetService,
+      BudgetWatch,
       ProjectActionsService,
       ProjectOverviewService,
       SkillsApiService,

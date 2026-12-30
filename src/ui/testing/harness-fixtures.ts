@@ -28,6 +28,8 @@ import type {
   BoardIntakeResult,
   BoardSourceDescriptor,
   BoardView,
+  BudgetView,
+  BudgetsView,
   ChecksView,
   CredentialBindingView,
   CycleReport,
@@ -135,6 +137,8 @@ export type HarnessApiMethod =
   | 'workspaceProjects'
   | 'assignWorkspaceProject'
   | 'unassignWorkspaceProject'
+  | 'budgets'
+  | 'updateBudget'
   | 'workspaces'
   | 'workspaceBaseline'
   | 'createWorkspace'
@@ -360,6 +364,47 @@ export function projectView(overrides: Partial<ProjectView> & { id: string; name
     visibility: 'team',
     createdAt: NOW,
     updatedAt: NOW,
+    ...overrides,
+  };
+}
+
+/**
+ * @description a fake {@link BudgetView} for tests and stories.
+ * @summary Merges `overrides` onto an unset company layer.
+ * @param {Partial<BudgetView>} [overrides] Field overrides.
+ * @return {BudgetView} The assembled budget view.
+ * @function budgetView
+ */
+export function budgetView(overrides: Partial<BudgetView> = {}): BudgetView {
+  return {
+    scope: 'company',
+    projectId: null,
+    limit: 0,
+    daily: null,
+    currency: 'USD',
+    warningThreshold: 0.8,
+    hardStopThreshold: 1,
+    providerCaps: {},
+    agentCaps: {},
+    perRun: null,
+    perTask: null,
+    onCap: 'stop',
+    askAbove: null,
+    cheaperAtAlert: false,
+    spent: 0,
+    spentToday: 0,
+    spentCurrency: 'USD',
+    warningAt: 0,
+    hardStopAt: 0,
+    usageRatio: 0,
+    state: 'unset',
+    dailyState: 'unset',
+    month: '2026-12',
+    callsWithoutPrice: 0,
+    uncounted: [],
+    providerUsage: [],
+    agentUsage: [],
+    updatedAt: null,
     ...overrides,
   };
 }
@@ -1258,6 +1303,14 @@ export function createHarnessApi<S = HarnessApiStub>(
     ),
     projectTasks: spy(() => of({ rows: [], total: 0 })),
     projectDetail: spy((id: string) => of(projectDetail({ id }))),
+    budgets: spy(() =>
+      of({
+        company: budgetView(),
+        projects: [],
+        alerts: [],
+      } satisfies BudgetsView)
+    ),
+    updateBudget: spy(() => of(budgetView())),
     workspaces: spy(() => of([])),
     workspaceBaseline: spy(() =>
       (apiRef.base!.workspaces as unknown as () => Observable<WorkspaceView[]>)().pipe(

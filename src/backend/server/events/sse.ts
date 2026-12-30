@@ -21,6 +21,7 @@ import { GOAL_ACTIVATION_EVENT } from "../../core/goal/types";
 import { PLUGIN_CATALOG_CHANNEL } from "../../plugins/contributions/ContributionRegistry";
 import type { HarnessNotice } from "../../../shared/notices";
 import { noticeOf, sessionLiveNotice } from "./notices";
+import { BUDGET_ALERT_CHANNEL } from "../services/BudgetService";
 import { HarnessError } from "../../../shared/errors";
 import type { SessionLogService } from "../../core/session/SessionLogService";
 import {
@@ -280,6 +281,7 @@ export class SseBridgeService extends Service {
       SESSION_EVENT_CHANNEL,
       GOAL_ACTIVATION_EVENT,
       WORKSPACE_REGISTRY_CHANNEL,
+      BUDGET_ALERT_CHANNEL,
     ];
     const live = this.bus
       .observable<SessionLiveChange>(SESSION_LIVE_CHANNEL)

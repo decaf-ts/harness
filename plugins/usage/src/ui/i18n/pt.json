@@ -2,6 +2,12 @@
   "harness": {
     "ai": {
       "usage": {
+        "alert": {
+          "warning": "{name}: o orçamento está perto do limite.",
+          "reached": "{name}: o orçamento foi atingido. Novas chamadas param.",
+          "asks": "{name}: o orçamento foi atingido. Você é perguntado antes de cada turno.",
+          "company": "Todos os projetos"
+        },
         "title": "Uso e custo",
         "subtitle": "Tokens e gastos dos últimos 92 dias, por provedor, modelo, projeto, tarefa e agente.",
         "overview": "Visão geral",

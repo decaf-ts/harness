@@ -1,5 +1,12 @@
 import "reflect-metadata";
 import { Service, type MaybeContextualArg } from "@decaf-ts/core";
+import { Logging } from "@decaf-ts/logging";
+import type { ChangeLogService } from "../../core/changes/ChangeLogService";
+import type { EventBus } from "../../core/events/EventBus";
+import type { LlmSelector } from "../../core/llm/LlmSelector";
+import type { ProjectView } from "../../core/project/models";
+import type { ProjectService } from "../../core/project/ProjectService";
+import type { AgentProfileService } from "../../core/studio/AgentProfileService";
 import type { CostTotals } from "../../core/cost/CostService";
 import type { CostRow } from "../../core/cost/CostRow";
 import { localDay } from "../../core/cost/days";
@@ -21,20 +28,45 @@ import {
   ratioState,
   resolveBudgetScope,
   type BudgetAgentUsage,
+  type BudgetAlertView,
   type BudgetLayer,
+  type BudgetProjectView,
   type BudgetProviderUsage,
+  type BudgetScope,
   type BudgetScopeInput,
   type BudgetState,
   type BudgetUpdateInput,
+  type BudgetsView,
   type HarnessBudgetView,
   type ResolvedBudgetScope,
 } from "../models/budget.model";
 import type { SettingsService } from "./SettingsService";
 
+const log = Logging.for("HarnessBudgetService");
+
+/** Bus channel dispatched after a budget layer is stored. */
+export const BUDGET_CHANGED_CHANNEL = "budget/changed";
+
+/** Bus channel dispatched when a limit reaches its alert or its end. */
+export const BUDGET_ALERT_CHANNEL = "budget/alert";
+
 export interface BudgetCostSource {
   rows(sessionId?: string): CostRow[];
   totals(sessionId?: string): CostTotals;
   all?(...args: MaybeContextualArg<any>[]): Promise<readonly CostRow[]>;
+}
+
+/**
+ * @description One alert candidate of a layer, with the value already told
+ * @summary Internal shape of {@link BudgetService.alertRecords}; `alerted` is
+ * the stored value for this limit key, absent when never told.
+ * @interface BudgetAlertRecord
+ * @category Budget
+ */
+export interface BudgetAlertRecord extends BudgetAlertView {
+  period: string;
+  ask: boolean;
+  alerted?: string;
 }
 
 /**
@@ -59,6 +91,16 @@ export interface BudgetServiceDeps {
   cost?: () => BudgetCostSource | undefined;
   /** Clock of the service; `Date.now` when absent. */
   now?: () => number;
+  /** Change log that keeps who changed a limit, and before and after. */
+  changes?: () => Pick<ChangeLogService, "record"> | undefined;
+  /** Bus where `budget/changed` is dispatched after a stored update. */
+  bus?: () => Pick<EventBus, "dispatch"> | undefined;
+  /** Projects, for the names and archive state of `GET /ai/budgets`. */
+  projects?: () => Pick<ProjectService, "list"> | undefined;
+  /** Agent profiles, for the label of an agent limit. */
+  profiles?: () => Pick<AgentProfileService, "runtimeOf"> | undefined;
+  /** Provider catalogue, for the label of a provider limit. */
+  providers?: () => Pick<LlmSelector, "providerDescriptor"> | undefined;
 }
 
 interface SpendSummary {
@@ -108,11 +150,112 @@ function hasAgentCap(layer: BudgetLayer, agentId: string | undefined): boolean {
   );
 }
 
+/** The limit fields of a layer, for the before and after of a change row. */
+function budgetSnapshot(layer: BudgetLayer): Record<string, unknown> {
+  const snapshot: Record<string, unknown> = {
+    limit: layer.limit,
+    currency: layer.currency,
+    warningThreshold: layer.warningThreshold,
+    hardStopThreshold: layer.hardStopThreshold,
+    providerCaps: { ...(layer.providerCaps ?? {}) },
+    agentCaps: { ...(layer.agentCaps ?? {}) },
+  };
+  if (layer.daily !== undefined) snapshot.daily = layer.daily;
+  if (layer.perRun !== undefined) snapshot.perRun = layer.perRun;
+  if (layer.perTask !== undefined) snapshot.perTask = layer.perTask;
+  if (layer.onCap !== undefined) snapshot.onCap = layer.onCap;
+  if (layer.askAbove !== undefined) snapshot.askAbove = layer.askAbove;
+  if (layer.cheaperAtAlert !== undefined) {
+    snapshot.cheaperAtAlert = layer.cheaperAtAlert;
+  }
+  return snapshot;
+}
+
+/** Only the fields whose value changed between two layer snapshots. */
+function changedBudgetFields(
+  before: Record<string, unknown>,
+  after: Record<string, unknown>
+): {
+  before?: Record<string, unknown>;
+  after?: Record<string, unknown>;
+} {
+  const oldValues: Record<string, unknown> = {};
+  const newValues: Record<string, unknown> = {};
+  for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    if (JSON.stringify(before[key]) === JSON.stringify(after[key])) continue;
+    if (before[key] !== undefined) oldValues[key] = before[key];
+    if (after[key] !== undefined) newValues[key] = after[key];
+  }
+  return {
+    ...(Object.keys(oldValues).length ? { before: oldValues } : {}),
+    ...(Object.keys(newValues).length ? { after: newValues } : {}),
+  };
+}
+
+/** Whether a layer carries a limit of any kind. */
+function hasAnyLimit(layer: BudgetLayer): boolean {
+  return (
+    layer.limit > 0 ||
+    (layer.daily !== undefined && layer.daily > 0) ||
+    Object.keys(layer.providerCaps ?? {}).length > 0 ||
+    Object.keys(layer.agentCaps ?? {}).length > 0 ||
+    layer.perRun !== undefined ||
+    layer.perTask !== undefined
+  );
+}
+
+const ALERT_STATE_ORDER: Record<"warning" | "hard-stop", number> = {
+  "hard-stop": 0,
+  warning: 1,
+};
+
+/** How much of the limit is spent, for the order of the alerts. */
+function alertRatio(alert: BudgetAlertView): number {
+  if (alert.cap > 0) return alert.spent / alert.cap;
+  return alert.spent > 0 ? Number.POSITIVE_INFINITY : 0;
+}
+
+function sortAlerts<T extends BudgetAlertView>(alerts: readonly T[]): T[] {
+  return [...alerts].sort((left, right) => {
+    const state =
+      ALERT_STATE_ORDER[left.state] - ALERT_STATE_ORDER[right.state];
+    if (state !== 0) return state;
+    const ratio = alertRatio(right) - alertRatio(left);
+    if (ratio !== 0 && !Number.isNaN(ratio)) return ratio;
+    const scope = left.scope.localeCompare(right.scope);
+    if (scope !== 0) return scope;
+    const project = (left.projectId ?? "").localeCompare(right.projectId ?? "");
+    if (project !== 0) return project;
+    return left.limit.localeCompare(right.limit);
+  });
+}
+
 export class BudgetService {
   private readonly now: () => number;
+  /** One read-merge-write of the budget state at a time (update and markAlerted). */
+  private writes: Promise<void> = Promise.resolve();
 
   constructor(private readonly deps: BudgetServiceDeps) {
     this.now = deps.now ?? (() => Date.now());
+  }
+
+  /**
+   * @description Run one read-merge-write of the budget at a time
+   * @summary Queues the task behind the previous one, whether that one worked
+   * or failed, so a failed call never blocks the next. Orders the calls of this
+   * process only.
+   * @template T
+   * @param {function(): Promise<T>} task - the read-merge-write to run.
+   * @return {Promise<T>} the result of the task.
+   * @private
+   */
+  private exclusive<T>(task: () => Promise<T>): Promise<T> {
+    const result = this.writes.then(task);
+    this.writes = result.then(
+      () => undefined,
+      () => undefined
+    );
+    return result;
   }
 
   async get(
@@ -129,7 +272,25 @@ export class BudgetService {
     return this.view(target, layer, source, rows);
   }
 
-  async update(input: unknown, context?: unknown): Promise<HarnessBudgetView> {
+  /**
+   * @description Store a budget layer, record who changed what and announce the change
+   * @summary Validates and stores the layer one update at a time, dropping
+   * `alerted` keys whose limit changed; then records a `budget` change row with
+   * only the fields that changed, dispatched `budget/changed` on the bus. A
+   * failure of the change log is logged and the update still answers its view.
+   * @param {unknown} input - the validated update body.
+   * @param {string} [by] - who asks: `person` or `device:<label>`.
+   * @param {unknown} [context] - decaf request context.
+   * @return {Promise<HarnessBudgetView>} the recomputed view.
+   * @throws {HarnessError} `ValidationError` (400) on an invalid body or scope,
+   * `BudgetPersistenceError` (500) when the settings row cannot be stored.
+   * @category Budget
+   */
+  async update(
+    input: unknown,
+    by?: string,
+    context?: unknown
+  ): Promise<HarnessBudgetView> {
     if (!input || typeof input !== "object" || Array.isArray(input)) {
       throw budgetValidationError(
         "A budget update requires an object body"
@@ -137,31 +298,354 @@ export class BudgetService {
     }
     const body = input as BudgetUpdateInput;
     const target = resolveBudgetScope(body);
-    const document = await this.deps.settings.get(context as any);
-    const state = parseBudgetState(document?.values?.budget);
-    const existing =
-      target.scope === "company"
-        ? state.company ?? defaultBudgetLayer()
-        : state.projects[target.projectId as string] ?? defaultBudgetLayer();
-    const layer = normalizeBudgetLayer(body, existing);
-    if (target.scope === "company") {
-      state.company = layer;
-    } else {
-      state.projects[target.projectId as string] = layer;
-    }
-    try {
-      await this.deps.settings.update({ budget: state }, context as any);
-    } catch (error: unknown) {
-      throw new HarnessError(
-        error instanceof Error ? error.message : String(error),
-        "BudgetPersistenceError",
-        500
+    await this.exclusive(async () => {
+      const document = await this.deps.settings.get(context as any);
+      const state = parseBudgetState(document?.values?.budget);
+      const existing =
+        target.scope === "company"
+          ? state.company ?? defaultBudgetLayer()
+          : state.projects[target.projectId as string] ?? defaultBudgetLayer();
+      const layer = normalizeBudgetLayer(body, existing);
+      if (target.scope === "company") {
+        state.company = layer;
+      } else {
+        state.projects[target.projectId as string] = layer;
+      }
+      try {
+        await this.deps.settings.update({ budget: state }, context as any);
+      } catch (error: unknown) {
+        throw new HarnessError(
+          error instanceof Error ? error.message : String(error),
+          "BudgetPersistenceError",
+          500
+        );
+      }
+      const diff = changedBudgetFields(
+        budgetSnapshot(existing),
+        budgetSnapshot(layer)
       );
+      try {
+        const changes = this.deps.changes?.();
+        if (changes) {
+          await changes.record(
+            {
+              by: by ?? "person",
+              subject: "budget",
+              subjectId:
+                target.scope === "company"
+                  ? "company"
+                  : (target.projectId as string),
+              action: "update",
+              ...diff,
+            },
+            context as any
+          );
+        }
+      } catch (error: unknown) {
+        log.error("Could not record the budget change", {
+          scope: target.scope,
+          projectId: target.projectId,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    });
+    try {
+      await this.deps.bus?.()?.dispatch(
+        BUDGET_CHANGED_CHANNEL,
+        {
+          scope: target.scope,
+          ...(target.projectId ? { projectId: target.projectId } : {}),
+        },
+        context as any
+      );
+    } catch (error: unknown) {
+      log.warn("Could not announce the budget change", {
+        scope: target.scope,
+        projectId: target.projectId,
+        error: error instanceof Error ? error.message : String(error),
+      });
     }
     return this.get(
       { scope: target.scope, projectId: target.projectId ?? undefined },
       context
     );
+  }
+
+  /**
+   * @description Store the alert told for one limit of a layer
+   * @summary Writes only `alerted[key]` of the layer, in the same queue as
+   * {@link update}. A missing project layer is left alone.
+   * @param {BudgetScope} scope - `company` or `project`.
+   * @param {string | null} projectId - the project id when the scope is a project.
+   * @param {string} key - the limit key (`limit`, `daily`, `provider:<id>`, `agent:<id>`).
+   * @param {string} value - `<YYYY-MM or YYYY-MM-DD>:<warning or hard-stop>`.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<void>} resolves once the layer is stored.
+   * @category Budget
+   */
+  async markAlerted(
+    scope: BudgetScope,
+    projectId: string | null,
+    key: string,
+    value: string,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<void> {
+    await this.exclusive(async () => {
+      const document = await this.deps.settings.get(...args);
+      const state = parseBudgetState(document?.values?.budget);
+      const layer =
+        scope === "company"
+          ? state.company ?? defaultBudgetLayer()
+          : projectId
+            ? state.projects[projectId]
+            : undefined;
+      if (!layer) return;
+      layer.alerted = { ...(layer.alerted ?? {}), [key]: value };
+      if (scope === "company") state.company = layer;
+      else state.projects[projectId as string] = layer;
+      await this.deps.settings.update({ budget: state }, ...args);
+      log.debug("Stored a budget alert", { scope, projectId, key, value });
+    });
+  }
+
+  /**
+   * @description Every limit at its alert or at its end, with the value already told
+   * @summary Reads the stored layers, the calls and the clock once. The
+   * installation is always looked at; `projectIds` limits the projects (`[]`
+   * looks at none, absent at every stored project). Each item carries the key,
+   * the period (`YYYY-MM` for a month limit, `YYYY-MM-DD` for the day), the
+   * amounts and whether the limit asks.
+   * @param {readonly string[]} [projectIds] - the projects to look at; absent for every stored one.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<BudgetAlertRecord[]>} the alerts found.
+   * @category Budget
+   */
+  async alertRecords(
+    projectIds?: readonly string[],
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<BudgetAlertRecord[]> {
+    const document = await this.deps.settings.get(...args);
+    const state = parseBudgetState(document?.values?.budget);
+    const company = state.company ?? defaultBudgetLayer();
+    const source = this.cost();
+    const rows = await this.rowsOf(source, args);
+    const now = this.now();
+    const day = localDay(now);
+    const ids =
+      projectIds === undefined
+        ? Object.keys(state.projects)
+        : projectIds.filter((id) => Boolean(state.projects[id]));
+    const names = await this.projectNames(args);
+    const alerts: BudgetAlertRecord[] = [];
+    const collect = async (
+      scope: BudgetScope,
+      projectId: string | null,
+      layer: BudgetLayer
+    ): Promise<void> => {
+      const target: ResolvedBudgetScope = { scope, projectId };
+      const view = this.view(target, layer, source, rows);
+      const onCap =
+        scope === "company" ? company.onCap : layer.onCap ?? company.onCap;
+      const ask = onCap === "ask";
+      const name =
+        scope === "project" && projectId
+          ? names.get(projectId) ?? projectId
+          : "";
+      const alertedFor = (key: string): string | undefined =>
+        layer.alerted?.[key];
+      const add = (
+        limit: string,
+        label: string,
+        spent: number,
+        cap: number,
+        currency: string,
+        alertState: "warning" | "hard-stop",
+        period: string
+      ): void => {
+        alerts.push({
+          scope,
+          ...(projectId ? { projectId } : {}),
+          name,
+          limit,
+          label,
+          spent: round(spent),
+          cap,
+          currency,
+          state: alertState,
+          period,
+          ask,
+          ...(alertedFor(limit) !== undefined
+            ? { alerted: alertedFor(limit) as string }
+            : {}),
+        });
+      };
+      if (
+        view.limit > 0 &&
+        (view.state === "warning" || view.state === "hard-stop")
+      ) {
+        add("limit", "", view.spent, view.limit, view.currency, view.state, view.month);
+      }
+      if (
+        view.daily !== null &&
+        view.daily > 0 &&
+        (view.dailyState === "warning" || view.dailyState === "hard-stop")
+      ) {
+        add("daily", "", view.spentToday, view.daily, view.currency, view.dailyState, day);
+      }
+      for (const entry of view.providerUsage) {
+        if (entry.cap === null) continue;
+        if (entry.state !== "warning" && entry.state !== "hard-stop") continue;
+        add(
+          `provider:${entry.provider}`,
+          this.providerLabel(entry.provider),
+          entry.spent,
+          entry.cap,
+          entry.currency,
+          entry.state,
+          view.month
+        );
+      }
+      for (const entry of view.agentUsage) {
+        if (entry.cap === null) continue;
+        if (entry.state !== "warning" && entry.state !== "hard-stop") continue;
+        add(
+          `agent:${entry.agentId}`,
+          await this.agentLabel(entry.agentId, args),
+          entry.spent,
+          entry.cap,
+          view.currency,
+          entry.state,
+          view.month
+        );
+      }
+    };
+    await collect("company", null, company);
+    for (const id of ids) {
+      await collect("project", id, state.projects[id]);
+    }
+    return alerts;
+  }
+
+  /**
+   * @description All budget layers with their state and the alerts
+   * @summary Answer of `GET /ai/budgets`: the installation layer, every project
+   * layer with a limit of any kind (name and archive state included), and the
+   * alerts with `hard-stop` before `warning`, then by how much of the limit is
+   * spent.
+   * @param {unknown} [context] - decaf request context.
+   * @return {Promise<BudgetsView>} the layers and alerts.
+   * @category Budget
+   */
+  async list(context?: unknown): Promise<BudgetsView> {
+    const args: MaybeContextualArg<any>[] =
+      context === undefined ? [] : [context as MaybeContextualArg<any>];
+    const document = await this.deps.settings.get(...args);
+    const state = parseBudgetState(document?.values?.budget);
+    const companyLayer = state.company ?? defaultBudgetLayer();
+    const source = this.cost();
+    const rows = await this.rowsOf(source, args);
+    const companyView = this.view(
+      { scope: "company", projectId: null },
+      companyLayer,
+      source,
+      rows
+    );
+    const projects = await this.projectViews(args);
+    const projectIds = Object.keys(state.projects).filter((id) =>
+      hasAnyLimit(state.projects[id])
+    );
+    const views: BudgetProjectView[] = projectIds
+      .map((projectId) => {
+        const info = projects.get(projectId);
+        return {
+          projectId,
+          name: info?.name ?? projectId,
+          archived: Boolean(info?.archived),
+          view: this.view(
+            { scope: "project", projectId },
+            state.projects[projectId],
+            source,
+            rows
+          ),
+        };
+      })
+      .sort(
+        (left, right) =>
+          left.name.localeCompare(right.name) ||
+          left.projectId.localeCompare(right.projectId)
+      );
+    const records = await this.alertRecords(projectIds, ...args);
+    const alerts: BudgetAlertView[] = sortAlerts(records).map((record) => ({
+      scope: record.scope,
+      ...(record.projectId ? { projectId: record.projectId } : {}),
+      name: record.name,
+      limit: record.limit,
+      label: record.label,
+      spent: record.spent,
+      cap: record.cap,
+      currency: record.currency,
+      state: record.state,
+    }));
+    return { company: companyView, projects: views, alerts };
+  }
+
+  /** Project name and archive state by id, for the views and alerts. */
+  private async projectViews(
+    args: readonly unknown[]
+  ): Promise<Map<string, { name: string; archived: boolean }>> {
+    const projects = this.deps.projects?.();
+    const result = new Map<string, { name: string; archived: boolean }>();
+    if (!projects) return result;
+    try {
+      const rows: ProjectView[] = await projects.list(
+        ...(args as MaybeContextualArg<any>[])
+      );
+      for (const project of rows) {
+        result.set(project.id, {
+          name: project.name,
+          archived:
+            project.archivedAt !== undefined && project.archivedAt !== null,
+        });
+      }
+    } catch (error: unknown) {
+      log.warn("Could not read the projects for the budget view", {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+    return result;
+  }
+
+  private async projectNames(args: readonly unknown[]): Promise<Map<string, string>> {
+    const views = await this.projectViews(args);
+    return new Map([...views.entries()].map(([id, info]) => [id, info.name]));
+  }
+
+  private providerLabel(provider: string): string {
+    try {
+      const descriptor = this.deps.providers?.()?.providerDescriptor(provider);
+      return descriptor?.label ?? "";
+    } catch {
+      return "";
+    }
+  }
+
+  private async agentLabel(
+    agentId: string,
+    args: readonly unknown[]
+  ): Promise<string> {
+    try {
+      const profiles = this.deps.profiles?.();
+      if (!profiles) return "";
+      const runtime = await profiles.runtimeOf(
+        agentId,
+        undefined,
+        undefined,
+        ...(args as MaybeContextualArg<any>[])
+      );
+      return runtime?.name ?? "";
+    } catch {
+      return "";
+    }
   }
 
   /**

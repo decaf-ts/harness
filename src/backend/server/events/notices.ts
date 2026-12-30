@@ -1,5 +1,6 @@
 import "reflect-metadata";
 import { type HarnessNotice, type SessionNoticeScope } from "../../../shared/notices";
+import { BUDGET_ALERT_CHANNEL } from "../services/BudgetService";
 import {
   SESSION_CHANGE_CHANNEL,
   type SessionChange,
@@ -142,6 +143,35 @@ export function noticeOf(channel: string, data: unknown): HarnessNotice | undefi
   }
   if (channel === "session/event") {
     return sessionEventNotice(data as SessionEvent);
+  }
+  if (channel === BUDGET_ALERT_CHANNEL) {
+    const alert = data as
+      | {
+          scope?: unknown;
+          name?: unknown;
+          limit?: unknown;
+          state?: unknown;
+          ask?: unknown;
+        }
+      | null
+      | undefined;
+    if (
+      !alert ||
+      (alert.scope !== "company" && alert.scope !== "project") ||
+      typeof alert.name !== "string" ||
+      typeof alert.limit !== "string" ||
+      (alert.state !== "warning" && alert.state !== "hard-stop")
+    ) {
+      return undefined;
+    }
+    return {
+      type: "budget",
+      scope: alert.scope,
+      name: alert.name,
+      limit: alert.limit,
+      state: alert.state,
+      ask: alert.ask === true,
+    };
   }
   return undefined;
 }

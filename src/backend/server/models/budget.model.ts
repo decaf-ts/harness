@@ -26,6 +26,12 @@ export interface BudgetLayer {
   askAbove?: number;
   /** Use the first cheaper reserve near the alert; absent means off. */
   cheaperAtAlert?: boolean;
+  /**
+   * Alerts already told, by limit key (`limit`, `daily`, `provider:<id>`,
+   * `agent:<id>`); the value is `<YYYY-MM or YYYY-MM-DD>:<warning or hard-stop>`.
+   * Never answered by a route nor taken from a request.
+   */
+  alerted?: Record<string, string>;
   updatedAt: string | null;
 }
 
@@ -111,6 +117,49 @@ export interface ResolvedBudgetScope {
   projectId: string | null;
 }
 
+/**
+ * @description One limit of a layer that is at its alert or at its end
+ * @summary Answered by `GET /ai/budgets`; `limit` is the key (`limit`, `daily`,
+ * `provider:<id>`, `agent:<id>`) and `label` the name of the agent or provider,
+ * else empty.
+ * @interface BudgetAlertView
+ * @category Budget
+ */
+export interface BudgetAlertView {
+  scope: BudgetScope;
+  projectId?: string;
+  name: string;
+  limit: string;
+  label: string;
+  spent: number;
+  cap: number;
+  currency: string;
+  state: "warning" | "hard-stop";
+}
+
+/**
+ * @description One project layer with a limit of any kind
+ * @interface BudgetProjectView
+ * @category Budget
+ */
+export interface BudgetProjectView {
+  projectId: string;
+  name: string;
+  archived: boolean;
+  view: HarnessBudgetView;
+}
+
+/**
+ * @description Answer of `GET /ai/budgets`: the installation, the projects with a limit and the alerts
+ * @interface BudgetsView
+ * @category Budget
+ */
+export interface BudgetsView {
+  company: HarnessBudgetView;
+  projects: BudgetProjectView[];
+  alerts: BudgetAlertView[];
+}
+
 export const DEFAULT_BUDGET_LIMIT = 0;
 export const DEFAULT_BUDGET_CURRENCY = "USD";
 export const DEFAULT_BUDGET_WARNING_THRESHOLD = 0.8;
@@ -179,6 +228,17 @@ function positive(value: unknown): number | undefined {
   return amount !== undefined && amount > 0 ? amount : undefined;
 }
 
+function parseAlerted(value: unknown): Record<string, string> | undefined {
+  if (!isRecord(value)) return undefined;
+  const alerted: Record<string, string> = {};
+  for (const [rawKey, rawValue] of Object.entries(value)) {
+    const key = rawKey.trim();
+    const told = typeof rawValue === "string" ? rawValue.trim() : "";
+    if (key && told) alerted[key] = told;
+  }
+  return Object.keys(alerted).length ? alerted : undefined;
+}
+
 function parseLayer(value: unknown): BudgetLayer | null {
   if (!isRecord(value)) return null;
   const limit = finite(value.limit);
@@ -201,6 +261,7 @@ function parseLayer(value: unknown): BudgetLayer | null {
     typeof value.cheaperAtAlert === "boolean"
       ? value.cheaperAtAlert
       : undefined;
+  const alerted = parseAlerted(value.alerted);
   return {
     limit,
     ...(daily !== undefined && daily > 0 ? { daily } : {}),
@@ -214,6 +275,7 @@ function parseLayer(value: unknown): BudgetLayer | null {
     ...(onCap !== undefined ? { onCap } : {}),
     ...(askAbove !== undefined ? { askAbove } : {}),
     ...(cheaperAtAlert !== undefined ? { cheaperAtAlert } : {}),
+    ...(alerted !== undefined ? { alerted } : {}),
     updatedAt: text(value.updatedAt) ?? null,
   };
 }
@@ -327,6 +389,37 @@ function optionalPositive(
   return amount;
 }
 
+/**
+ * @description The alerts still told after a limit changes
+ * @summary Keeps the keys whose limit kept the same value and drops every key
+ * whose limit changed or was taken out, so the next look tells again.
+ * @param {BudgetLayer} existing - layer before the change.
+ * @param {BudgetLayer} next - layer after the change.
+ * @return {Record<string, string> | undefined} the kept alerts, or none.
+ * @function pruneAlerted
+ * @category Budget
+ */
+function pruneAlerted(
+  existing: BudgetLayer,
+  next: BudgetLayer
+): Record<string, string> | undefined {
+  if (!existing.alerted) return undefined;
+  const kept: Record<string, string> = { ...existing.alerted };
+  if (existing.limit !== next.limit) delete kept.limit;
+  if (existing.daily !== next.daily) delete kept.daily;
+  const oldCaps = existing.providerCaps ?? {};
+  const newCaps = next.providerCaps ?? {};
+  for (const key of new Set([...Object.keys(oldCaps), ...Object.keys(newCaps)])) {
+    if (oldCaps[key] !== newCaps[key]) delete kept[`provider:${key}`];
+  }
+  const oldAgents = existing.agentCaps ?? {};
+  const newAgents = next.agentCaps ?? {};
+  for (const key of new Set([...Object.keys(oldAgents), ...Object.keys(newAgents)])) {
+    if (oldAgents[key] !== newAgents[key]) delete kept[`agent:${key}`];
+  }
+  return Object.keys(kept).length ? kept : undefined;
+}
+
 export function normalizeBudgetLayer(
   input: BudgetUpdateInput,
   existing: BudgetLayer
@@ -435,7 +528,7 @@ export function normalizeBudgetLayer(
   } else {
     throw budgetValidationError("cheaperAtAlert must be a boolean");
   }
-  return {
+  const layer: BudgetLayer = {
     limit,
     ...(daily !== undefined ? { daily } : {}),
     currency,
@@ -450,6 +543,9 @@ export function normalizeBudgetLayer(
     ...(cheaperAtAlert !== undefined ? { cheaperAtAlert } : {}),
     updatedAt: new Date().toISOString(),
   };
+  const alerted = pruneAlerted(existing, layer);
+  if (alerted) layer.alerted = alerted;
+  return layer;
 }
 
 export function ratioState(

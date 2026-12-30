@@ -71,6 +71,9 @@ export const PROJECT_UPDATES = "Project";
 /** Update item of the workflow triggers; the item is always `all`. A page reads the triggers again. */
 export const WORKFLOWS_UPDATES = "Workflows";
 
+/** Update item of the budgets; the item is always `all`. A page reads the budgets again. */
+export const BUDGET_UPDATES = "Budget";
+
 /**
  * @description Limits of the updates entry
  * @summary `retryMinMs` doubles up to `retryMaxMs` between two connections of a page.
