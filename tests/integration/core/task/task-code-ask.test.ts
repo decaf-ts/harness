@@ -2,6 +2,10 @@ import "reflect-metadata";
 import { Service } from "@decaf-ts/core";
 import type { AgenticRunView } from "../../../../src/backend/core/agentic/types";
 import { EventBus, SESSION_EVENT_CHANNEL } from "../../../../src/backend/core/events/EventBus";
+import { runWithDeviceOrigin } from "../../../../src/backend/core/context/device-origin";
+import { WORKSPACE_SESSION_DELETED_CHANNEL } from "../../../../src/backend/core/workspace/WorkspaceRegistry";
+import { TaskCodeTool } from "../../../../src/backend/core/tools/builtin/task.tools";
+import { Task } from "../../../../src/backend/core/task/models";
 import { SESSION_LIVE_CHANNEL } from "../../../../src/backend/core/session/liveState";
 import { AgentHierarchyService } from "../../../../src/backend/core/hierarchy/AgentHierarchyService";
 import type { AgentProfileService } from "../../../../src/backend/core/studio/AgentProfileService";
@@ -372,6 +376,7 @@ describe("an agent asks for a change of code", () => {
   let reviewer: { id: string; name: string };
   let solo: { id: string; name: string };
   let counters = 0;
+  let projectStop: { reason: "paused" | "archived" } | undefined;
 
   const depsOf = () => ({
     tasks: unit.tasks,
@@ -392,6 +397,10 @@ describe("an agent asks for a change of code", () => {
     bus,
     hierarchies,
     checks: checks as any,
+    projects: {
+      stopped: async () => projectStop,
+      stoppedIds: async () => new Set<string>(),
+    } as any,
     archived: (sessionId: string) => archived.has(sessionId),
   });
 
@@ -407,6 +416,7 @@ describe("an agent asks for a change of code", () => {
 
   beforeEach(async () => {
     counters = 0;
+    projectStop = undefined;
     unit = await bootScopingUnit("harness-task-code-ask");
     profiles = Service.get<AgentProfileService>("harness-agent-profiles");
     hierarchies = new AgentHierarchyService();
@@ -605,6 +615,7 @@ describe("an agent asks for a change of code", () => {
       { name: "leaf", agent: leaf, allowed: false },
       { name: "no team", agent: solo, allowed: false },
     ];
+    const codes = async () => (await unit.tasks.list({ kinds: ["code"] })).length;
     for (const entry of cases) {
       const main = await openMain(entry.agent.id);
       if (entry.allowed) {
@@ -615,6 +626,7 @@ describe("an agent asks for a change of code", () => {
         expect(answer.agentId).toBe(entry.agent.id);
         expect((await unit.tasks.get(answer.taskId)).kind).toBe("code");
       } else {
+        const before = await codes();
         const error = await rejection(
           flow.askCode(
             { sessionId: main.sessionId },
@@ -624,6 +636,7 @@ describe("an agent asks for a change of code", () => {
         expect((error as Error).message).toContain(
           "You may not ask for code. Tell who asked you what has to change."
         );
+        expect(await codes()).toBe(before);
       }
     }
     await profiles.update(leaf.id, { askCode: true });
@@ -635,6 +648,7 @@ describe("an agent asks for a change of code", () => {
     );
     expect((await unit.tasks.get(allowed.taskId)).agentProfileId).toBe(leaf.id);
     const leadMain = await openMain(lead.id);
+    const beforeLead = await codes();
     const refused = await rejection(
       flow.askCode(
         { sessionId: leadMain.sessionId },
@@ -644,6 +658,7 @@ describe("an agent asks for a change of code", () => {
     expect((refused as Error).message).toContain(
       "You may not ask for code. Tell who asked you what has to change."
     );
+    expect(await codes()).toBe(beforeLead);
     const leadChat = `orchestration-${++counters}`;
     await sessions.createSession({
       sessionId: leadChat,
@@ -655,6 +670,7 @@ describe("an agent asks for a change of code", () => {
       orchestration: { teamId, worktrees: true },
     });
     const callNames = agentCallNames(await profiles.list());
+    const beforePlan = await codes();
     const planError = await rejection(
       flow.plan(
         { sessionId: leadChat },
@@ -675,6 +691,7 @@ describe("an agent asks for a change of code", () => {
     expect((planError as Error).message).toContain(
       "You may not ask for code: the person turned it off for this agent."
     );
+    expect(await codes()).toBe(beforePlan);
   });
 
   it("a subtask under a card, else a main task that waits for the person", async () => {
@@ -804,6 +821,52 @@ describe("an agent asks for a change of code", () => {
       agents.calls.filter((call) => call.sessionId === archivedMain.sessionId)
     ).toHaveLength(0);
     expect((await unit.tasks.get(archivedCard.taskId)).notice).toBe("sent");
+    // Deleting the main conversation that asked leaves its card open, and its end wakes nobody.
+    const askedMain = await openMain(lead.id);
+    const mainCard = await askCode(askedMain.sessionId, {
+      title: "Main deleted card",
+      description: "Do it.",
+    });
+    await finishRun(await workRunOf(mainCard.taskId), "Done.\nSTATUS: DONE");
+    await approveByReviewer(mainCard.taskId);
+    sessions.remove(askedMain.sessionId);
+    await bus.dispatch(WORKSPACE_SESSION_DELETED_CHANNEL, {
+      sessionId: askedMain.sessionId,
+    });
+    await drain();
+    expect((await unit.tasks.get(mainCard.taskId)).status).toBe("in_review");
+    await flow.approve(mainCard.taskId, { by: "person" });
+    await drain();
+    const mainEnded = await unit.tasks.get(mainCard.taskId);
+    expect(mainEnded.status).toBe("done");
+    expect(mainEnded.notice).toBe("sent");
+    expect(
+      agents.calls.filter((call) => call.sessionId === askedMain.sessionId)
+    ).toHaveLength(0);
+    // Deleting the talk that asked cancels the talk, leaves the card open, and its end wakes nobody.
+    const talkMain = await openMain(lead.id);
+    const askingTalk = await talk(talkMain.sessionId, worker.id, "Talk to delete");
+    const talkCard = await askCode(askingTalk.runId, {
+      title: "Talk deleted card",
+      description: "Do it.",
+    });
+    const talkWork = await workRunOf(talkCard.taskId);
+    sessions.remove(askingTalk.runId);
+    await bus.dispatch(WORKSPACE_SESSION_DELETED_CHANNEL, {
+      sessionId: askingTalk.runId,
+    });
+    await drain();
+    expect((await unit.tasks.get(askingTalk.taskId)).status).toBe("cancelled");
+    expect((await unit.tasks.get(talkCard.taskId)).status).toBe("in_progress");
+    await finishRun(talkWork, "Done.\nSTATUS: DONE");
+    await approveByReviewer(talkCard.taskId);
+    await flow.approve(talkCard.taskId, { by: "person" });
+    await drain();
+    const talkEnded = await unit.tasks.get(talkCard.taskId);
+    expect(talkEnded.status).toBe("done");
+    expect(talkEnded.notice).toBe("sent");
+    expect(runs.continues().filter((call) => call.runId === askingTalk.runId)).toHaveLength(0);
+    expect(agents.calls.filter((call) => call.sessionId === talkMain.sessionId)).toHaveLength(0);
   });
 
   it("after a Stop a card that ends later wakes nobody, until the person writes again", async () => {
@@ -870,6 +933,29 @@ describe("an agent asks for a change of code", () => {
     expect(
       agents.calls.filter((call) => call.sessionId === main.sessionId)
     ).toHaveLength(1);
+
+    // A due notice that raced the Stop with quiet already set wakes nobody.
+    const racedMain = await openMain(lead.id);
+    const racedCard = await askCode(racedMain.sessionId, {
+      title: "Raced card",
+      description: "Do it.",
+    });
+    await unit.tasks.settle(racedCard.taskId, {
+      waiting: { on: "person", who: "person", why: "Waiting" },
+      notice: "due",
+    });
+    await unit.tasks.settle(racedCard.taskId, { quiet: true });
+    expect((await unit.tasks.get(racedCard.taskId)).notice).toBe("sent");
+    const repo = (unit.tasks as any).tasks();
+    const racedRow = await repo.read(racedCard.taskId);
+    await repo.update(new Task({ ...racedRow, notice: "due", quiet: true }));
+    expect((await unit.tasks.get(racedCard.taskId)).notice).toBe("due");
+    await flow.wake(racedMain.sessionId);
+    await drain();
+    expect((await unit.tasks.get(racedCard.taskId)).notice).toBe("sent");
+    expect(
+      agents.calls.filter((call) => call.sessionId === racedMain.sessionId)
+    ).toHaveLength(0);
 
     // A lead stopped still wakes for the subtask that ends.
     const teamId = await makeTeam({ approveSubtasks: "reviewer" });
@@ -943,10 +1029,12 @@ describe("an agent asks for a change of code", () => {
 
   it("the same title is one, and what refuses a talk refuses it", async () => {
     const teamId = await makeTeam();
+    const codes = async () => (await unit.tasks.list({ kinds: ["code"] })).length;
     const main = await openMain(lead.id);
     const first = await askCode(main.sessionId, {
       title: "One change",
       description: "Do it.",
+      agentProfileId: worker.id,
     });
     const second = await flow.askCode(
       { sessionId: main.sessionId },
@@ -960,6 +1048,14 @@ describe("an agent asks for a change of code", () => {
     );
     expect(another.existing).toBe(false);
     expect(another.taskId).not.toBe(first.taskId);
+    // The same title with another agent answers the stored card and its stored agent.
+    const sameWithLeaf = await flow.askCode(
+      { sessionId: main.sessionId },
+      { title: "One change", description: "Do it.", agentProfileId: leaf.id }
+    );
+    expect(sameWithLeaf.existing).toBe(true);
+    expect(sameWithLeaf.taskId).toBe(first.taskId);
+    expect(sameWithLeaf.agentId).toBe(worker.id);
     const empty = await rejection(
       flow.askCode({ sessionId: main.sessionId }, { title: "  ", description: "Do it." })
     );
@@ -1010,6 +1106,50 @@ describe("an agent asks for a change of code", () => {
     expect((outside as Error).message).toContain(
       `You may ask: ${[worker, leaf].map((entry) => callNames.get(entry.id)).join(", ")}, or yourself.`
     );
+    // A paused doer is refused with the pause text and stores nothing.
+    await profiles.pause(worker.id, "resting");
+    const beforePaused = await codes();
+    const paused = await rejection(
+      flow.askCode(
+        { sessionId: reachMain.sessionId },
+        { title: "Paused ask", description: "Do it.", agentProfileId: worker.id }
+      )
+    );
+    expect((paused as Error).message).toContain("Worker One is paused: resting");
+    expect(await codes()).toBe(beforePaused);
+    await profiles.resume(worker.id);
+    // A paused project is refused as a talk is and stores nothing.
+    projectStop = { reason: "paused" };
+    const beforeProject = await codes();
+    const project = await rejection(
+      flow.askCode(
+        { sessionId: reachMain.sessionId },
+        { title: "Project ask", description: "Do it." }
+      )
+    );
+    expect((project as Error).message).toContain(
+      "This project is paused. Resume it in Projects."
+    );
+    expect(await codes()).toBe(beforeProject);
+    projectStop = undefined;
+    // A limited device is refused by the tool and stores nothing.
+    const beforeDevice = await codes();
+    const tool = new TaskCodeTool({
+      flow: () => flow,
+      tasks: () => unit.tasks,
+      sessions: sessions as any,
+    });
+    const device = await runWithDeviceOrigin(true, () =>
+      tool.execute(
+        { title: "Device ask", description: "Do it." },
+        { sessionId: reachMain.sessionId } as any
+      )
+    );
+    expect(device.isError).toBe(true);
+    expect(device.content).toBe(
+      "A device with limited access cannot divide or change the work of a team."
+    );
+    expect(await codes()).toBe(beforeDevice);
     expect(teamId).toBeTruthy();
   });
 

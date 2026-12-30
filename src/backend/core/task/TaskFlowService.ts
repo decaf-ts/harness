@@ -1219,11 +1219,15 @@ export class TaskFlowService extends Service {
         : [];
     const callNames = agentCallNames(profiles);
     const labelOf = (id: string): string => callNames.get(id) ?? id;
-    const teams = await this.sessionTeams(session, callerTask, ...args);
     const callerProfile = profiles.find(
       (profile) => profile.id === callerAgentId
     );
-    if (!mayAskCode(callerAgentId, callerProfile?.askCode, teams)) {
+    const callerAskCode = callerProfile?.askCode;
+    const teams =
+      callerAskCode === undefined
+        ? await this.sessionTeams(session, callerTask, ...args)
+        : [];
+    if (!mayAskCode(callerAgentId, callerAskCode, teams)) {
       throw new TaskTransitionError(
         "You may not ask for code. Tell who asked you what has to change."
       );
@@ -1256,6 +1260,20 @@ export class TaskFlowService extends Service {
     }
     const held = await this.heldByPause(doerId, ...args);
     if (held) throw new TaskTransitionError(held);
+    if (this.deps.projects) {
+      const stop = await this.deps.projects.stopped(
+        {
+          ...(callerTask?.projectId ?? session.projectId
+            ? { projectId: callerTask?.projectId ?? session.projectId }
+            : {}),
+          ...(callerTask?.workspaceId ?? session.workspaceId
+            ? { workspaceId: callerTask?.workspaceId ?? session.workspaceId }
+            : {}),
+        },
+        ...args
+      );
+      if (stop) throw new TaskTransitionError(projectPausedText(stop));
+    }
     const cards = await this.deps.tasks.list({ kinds: ["code"] }, ...args);
     const existing = cards.find(
       (task) =>
@@ -1265,7 +1283,11 @@ export class TaskFlowService extends Service {
         task.status !== "cancelled"
     );
     if (existing) {
-      return { taskId: existing.id, agentId: doerId, existing: true };
+      return {
+        taskId: existing.id,
+        agentId: existing.agentProfileId ?? doerId,
+        existing: true,
+      };
     }
     const all = await this.deps.tasks.list({ kinds: TASK_KINDS }, ...args);
     let parent: TaskView | undefined;
@@ -1405,6 +1427,30 @@ export class TaskFlowService extends Service {
       if (rules && rules.members().includes(agentId)) teams.push(rules);
     }
     return teams;
+  }
+
+  /**
+   * @description Teams whose rules a conversation reads
+   * @summary The team fixed by its task or its orchestration, else every team where
+   * its agent has a place; the one reader of that rule, shared with the tool offerer.
+   * @param {string} sessionId - the conversation.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<TeamRules[]>} the rules read; empty for an unknown conversation.
+   * @category Tasks
+   */
+  async talkTeamsOf(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TeamRules[]> {
+    await this.logCtx(args, "talkTeamsOf", true);
+    const session = await this.sessionOf(sessionId, ...args);
+    if (!session) return [];
+    const task = session.taskId
+      ? await this.deps.tasks
+          .get(session.taskId, ...args)
+          .catch(() => undefined)
+      : undefined;
+    return this.sessionTeams(session, task, ...args);
   }
 
   /**
@@ -9853,7 +9899,13 @@ export class TaskFlowService extends Service {
     const mine = tasks.filter(
       (task) => task.requesterSessionId === requester
     );
-    const due = mine.filter((task) => task.notice === "due");
+    const quietDue = mine.filter(
+      (task) => task.notice === "due" && task.quiet === true
+    );
+    if (quietDue.length) await this.settleNotices(quietDue, ...args);
+    const due = mine.filter(
+      (task) => task.notice === "due" && task.quiet !== true
+    );
     if (!due.length) return;
     if (await this.archived(requester, ...args)) {
       await this.settleNotices(due, ...args);
@@ -9959,6 +10011,13 @@ export class TaskFlowService extends Service {
       return;
     }
     const tasks = await this.deps.tasks.list({ kinds: TASK_KINDS }, ...args);
+    const quietDue = tasks.filter(
+      (task) =>
+        task.requesterSessionId === requester &&
+        task.notice === "due" &&
+        task.quiet === true
+    );
+    if (quietDue.length) await this.settleNotices(quietDue, ...args);
     const above = this.requesterTask(session, requester, tasks);
     if (session.orchestration) {
       const answered = await this.leadQuestions(
@@ -9971,7 +10030,10 @@ export class TaskFlowService extends Service {
       if (answered) return;
     }
     const due = tasks.filter(
-      (task) => task.requesterSessionId === requester && task.notice === "due"
+      (task) =>
+        task.requesterSessionId === requester &&
+        task.notice === "due" &&
+        task.quiet !== true
     );
     if (!due.length) {
       if (
@@ -10675,13 +10737,18 @@ export class TaskFlowService extends Service {
     sessionId: string,
     ...args: MaybeContextualArg<any>
   ): Promise<void> {
+    const session = await this.sessionOf(sessionId, ...args);
     const tasks = await this.deps.tasks.list({ kinds: TASK_KINDS }, ...args);
+    const orchestration = Boolean(session?.orchestration);
     const touched = tasks.filter(
       (task) =>
-        (task.sessionId === sessionId ||
-          task.requesterSessionId === sessionId) &&
         task.status !== "done" &&
-        task.status !== "cancelled"
+        task.status !== "cancelled" &&
+        (task.sessionId === sessionId ||
+          (task.requesterSessionId === sessionId &&
+            (orchestration ||
+              task.kind === "talk" ||
+              task.kind === "consult")))
     );
     if (!touched.length) return;
     const touchedIds = new Set(touched.map((task) => task.id));

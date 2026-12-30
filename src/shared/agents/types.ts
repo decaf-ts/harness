@@ -215,8 +215,8 @@ export interface CreateAgentProfileRequest {
   approvalMode?: AgentApprovalMode;
   useMemory?: boolean;
   projectInstructions?: boolean;
-  /** Whether the agent may ask for a change of code with `task_code`; absent falls back to the team rules. */
-  askCode?: boolean;
+  /** Whether the agent may ask for a change of code with `task_code`; absent falls back to the team rules; `null` clears it. */
+  askCode?: boolean | null;
   /** Absolute folder read for the instructions of the agent; `null` clears it. */
   instructionsFolder?: string | null;
   /** File of the folder read after the persona; `null` clears it. */
@@ -254,8 +254,8 @@ export interface UpdateAgentProfileRequest {
   approvalMode?: AgentApprovalMode;
   useMemory?: boolean;
   projectInstructions?: boolean;
-  /** Whether the agent may ask for a change of code with `task_code`; absent falls back to the team rules. */
-  askCode?: boolean;
+  /** Whether the agent may ask for a change of code with `task_code`; absent falls back to the team rules; `null` clears it. */
+  askCode?: boolean | null;
   /** Absolute folder read for the instructions of the agent; `null` clears it. */
   instructionsFolder?: string | null;
   /** File of the folder read after the persona; `null` clears it. */

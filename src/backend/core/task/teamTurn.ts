@@ -249,44 +249,16 @@ export function registerTeamTurn(
     }
   };
 
-  /** The rules of the teams an agent reads: its task's team, else every team where it has a place. */
-  const teamsOf = async (
+  /** Whether a turn may ask for code: the stored choice, else the teams its conversation reads. */
+  const askCodeOf = async (
+    flow: TaskFlowService,
+    sessionId: string,
     agentId: string,
-    fixedTeamId?: string
-  ): Promise<TeamRules[]> => {
-    let hierarchies: AgentHierarchyService;
-    try {
-      hierarchies = serviceOf(deps.hierarchies);
-    } catch {
-      return [];
-    }
-    if (!hierarchies || typeof hierarchies.rulesOf !== "function") return [];
-    const read = async (teamId: string): Promise<TeamRules | undefined> => {
-      try {
-        return await hierarchies.rulesOf(teamId, ...args);
-      } catch {
-        return undefined;
-      }
-    };
-    if (fixedTeamId) {
-      const rules = await read(fixedTeamId);
-      return rules ? [rules] : [];
-    }
-    let listed: Array<{ id: string }> = [];
-    try {
-      if (typeof hierarchies.list === "function") {
-        listed = await hierarchies.list({}, ...args);
-      }
-    } catch {
-      return [];
-    }
-    const teams: TeamRules[] = [];
-    for (const view of listed) {
-      const rules = await read(view.id);
-      if (rules && rules.members().includes(agentId)) teams.push(rules);
-    }
-    return teams;
-  };
+    askCode: boolean | undefined
+  ): Promise<boolean> =>
+    askCode === undefined
+      ? mayAskCode(agentId, undefined, await flow.talkTeamsOf(sessionId, ...args))
+      : askCode;
 
   const warnMissingSkill = (
     teamId: string,
@@ -330,10 +302,11 @@ export function registerTeamTurn(
         const me = profiles.find((profile) => profile.id === agentId);
         const name = me?.name ?? agentId;
         const selfCall = callNames.get(agentId) ?? agentId;
-        const askCode = mayAskCode(
+        const askCode = await askCodeOf(
+          flow,
+          payload.sessionId,
           agentId,
-          me?.askCode,
-          await teamsOf(agentId)
+          me?.askCode
         );
         const nextTools = tools.filter(
           (tool) => !tool.name.startsWith("task_")
@@ -456,10 +429,11 @@ export function registerTeamTurn(
         const me = profiles.find((profile) => profile.id === agentId);
         const name = me?.name ?? agentId;
         const selfCall = callNames.get(agentId) ?? agentId;
-        const askCode = mayAskCode(
+        const askCode = await askCodeOf(
+          flow,
+          payload.sessionId,
           agentId,
-          me?.askCode,
-          await teamsOf(agentId, task.teamId)
+          me?.askCode
         );
         const nextTools = [...filtered];
         if (reach.length > 0) {
