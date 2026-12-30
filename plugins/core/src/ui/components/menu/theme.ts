@@ -52,6 +52,8 @@ export interface IHarnessMenuItem {
   readonly action?: IHarnessMenuAction;
   /** One letter that runs this row while the menu is open, without Ctrl, Alt or Meta. */
   readonly key?: string;
+  /** Muted text at the end of the row: a shortcut or the current value, shown as it is. */
+  readonly hint?: string;
 }
 
 /**
@@ -79,6 +81,8 @@ export interface IHarnessMenuTheme {
   readonly label: string;
   readonly trail: string;
   readonly key: string;
+  /** Muted text at the end of the row. */
+  readonly hint: string;
   readonly action: string;
   readonly actionSpace: string;
   readonly divider: string;
@@ -116,6 +120,7 @@ export const harnessMenuTheme = {
   label: "min-w-0 flex-1 truncate whitespace-nowrap",
   trail: "inline-flex shrink-0 text-[var(--dcf-harness-fg-muted)]",
   key: "inline-flex min-w-4 shrink-0 items-center justify-center rounded border border-[var(--dcf-harness-color-border)] px-1 text-[length:calc(var(--dcf-font-size)*10/14)] leading-none text-[var(--dcf-harness-fg-muted)] uppercase",
+  hint: "ml-1 inline-flex shrink-0 items-center whitespace-nowrap text-[length:calc(var(--dcf-font-size)*11/14)] text-[var(--dcf-harness-fg-muted)]",
   action:
     "inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded border-0 bg-transparent text-[var(--dcf-harness-fg-muted)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-color-brand-primary)]",
   actionSpace: "size-6 shrink-0",

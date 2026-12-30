@@ -16,6 +16,9 @@ The trigger and the popover look like the panel of the model selector of the cha
 the four actions: create and switch to a new branch, Git graph, start a new session in a worktree and
 manage worktrees. The create-branch, create-worktree, Git graph and worktree-manager dialogs are
 content of `DcfHarnessModalComponent`; Escape leaves the graph and the worktree manager open.
+The graph dialog draws the shared `ngx-decaf-harness-git-graph` table read-only (`toolbar` and
+`actions` off): rows show details but offer no row actions; its modal footer is drawn only when
+more commits exist, with the centred Load more button asking the next 100 commits.
 
 It follows its workspace through `HARNESS_UPDATES.observe(GIT_WORKSPACE_UPDATES, workspaceId, ...)` and reads
 the status and branches again when told, on window focus (at most once per 5 s) and at start. A change of

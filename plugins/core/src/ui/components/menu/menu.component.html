@@ -101,6 +101,7 @@
           ' ' + (listed && active() === index ? resolvedTheme().active : resolvedTheme().idle)
         "
         [attr.role]="rowRole(item, level)"
+        [attr.title]="item.title ?? null"
         [attr.id]="listed ? uid() + '-option-' + index : null"
         [attr.aria-selected]="listed ? !!item.checked : null"
         [attr.aria-checked]="!listed && item.checked !== undefined ? item.checked : null"
@@ -132,6 +133,9 @@
         }
         @if (item.key) {
           <span [class]="resolvedTheme().key" aria-hidden="true">{{ item.key }}</span>
+        }
+        @if (item.hint) {
+          <span [class]="resolvedTheme().hint" [attr.data-testid]="testId() + '-' + item.id + '-hint'">{{ item.hint }}</span>
         }
         @if (item.children) {
           <span [class]="resolvedTheme().trail" aria-hidden="true">

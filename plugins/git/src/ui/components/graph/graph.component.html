@@ -1,0 +1,141 @@
+@let t = theme;
+<div [class]="t.root" data-testid="git-graph">
+  @if (toolbar()) {
+    <div [class]="t.toolbar">
+      <ngx-decaf-select
+        for="git-graph-branch-filter"
+        name="git-graph-branch-filter"
+        data-testid="git-graph-filter"
+        [options]="branchOptions()"
+        [value]="branch()"
+        [translatable]="false"
+        [placeholder]="'harness.git.graph.filter' | translate"
+        (changeEvent)="handleFilter($event)"
+      ></ngx-decaf-select>
+      <ngx-decaf-button
+        class="inline-flex size-7 shrink-0"
+        type="button"
+        [unstyled]="true"
+        data-testid="git-graph-refresh"
+        [className]="t.refresh"
+        [ariaLabel]="'harness.git.graph.refresh' | translate"
+        [attr.aria-label]="'harness.git.graph.refresh' | translate"
+        [title]="'harness.git.graph.refresh' | translate"
+        (clickEvent)="refresh.emit()"
+      >
+        <ngx-decaf-icon name="refresh" [size]="14" aria-hidden="true" />
+      </ngx-decaf-button>
+    </div>
+  }
+  <div [class]="t.tableWrap" data-testid="git-graph-scroll">
+    @if (loading() && !entries().length) {
+      <p [class]="t.empty" role="status">{{ 'harness.git.selector.graphDialog.loading' | translate }}</p>
+    } @else if (error(); as message) {
+      <p [class]="t.error" role="alert">{{ message }}</p>
+    } @else if (!entries().length) {
+      <p [class]="t.empty">{{ 'harness.git.selector.graphDialog.empty' | translate }}</p>
+    } @else {
+      <table [class]="t.table" data-testid="git-graph-table">
+        <thead [class]="t.head">
+          <tr>
+            <th [class]="t.headCell" scope="col">{{ 'harness.git.graph.columnGraph' | translate }}</th>
+            <th [class]="t.headCell" scope="col">{{ 'harness.git.graph.columnDescription' | translate }}</th>
+            <th [class]="t.headCell + ' ' + t.dateCell" scope="col">{{ 'harness.git.graph.columnDate' | translate }}</th>
+            <th [class]="t.headCell + ' ' + t.dateCell" scope="col">{{ 'harness.git.graph.columnAuthor' | translate }}</th>
+            <th [class]="t.headCell" scope="col">{{ 'harness.git.graph.columnCommit' | translate }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows(); track row.entry.hashFull) {
+            <tr
+              data-testid="git-graph-row"
+              tabindex="0"
+              [attr.data-hash]="row.entry.hashFull"
+              [attr.data-head]="row.head ? 'true' : null"
+              [attr.data-selected]="expanded() === row.entry.hashFull ? 'true' : null"
+              [attr.aria-label]="row.entry.subject"
+              [class]="t.row + ' ' + (row.head ? t.rowHead : '') + ' ' + (expanded() === row.entry.hashFull ? t.rowSelected : '')"
+              (click)="pickRow(row.entry)"
+              (contextmenu)="openMenu($event, row.entry)"
+              (keydown)="rowKeydown($event, row.entry)"
+            >
+              <td [class]="t.graphCell">
+                <svg
+                  [attr.width]="width()"
+                  [attr.height]="rowHeight"
+                  [attr.viewBox]="'0 0 ' + width() + ' ' + rowHeight"
+                  aria-hidden="true"
+                >
+                  @for (edge of row.edges; track $index) {
+                    <svg:path [attr.d]="edge.d" [attr.class]="t.rail[edge.color]" fill="none" stroke="currentColor" stroke-width="1.5" />
+                  }
+                  <svg:circle [attr.cx]="row.x" [attr.cy]="rowHeight / 2" r="3.5" [attr.class]="t.rail[row.color]" fill="currentColor" />
+                </svg>
+              </td>
+              <td [class]="t.descriptionCell">
+                @if (row.refs.length) {
+                  <div [class]="t.refs">
+                    @for (ref of row.refs; track ref.name) {
+                      <span [class]="t.ref + ' ' + (ref.current ? t.refCurrent : ref.tag ? t.refTag : '')" data-testid="git-graph-ref">{{ ref.name }}</span>
+                    }
+                  </div>
+                }
+                <span [class]="t.subject" [attr.title]="row.entry.subject">{{ row.entry.subject }}</span>
+              </td>
+              <td [class]="t.dateCellBody">{{ row.date }}</td>
+              <td [class]="t.authorCell" [attr.title]="row.entry.author">{{ row.entry.author }}</td>
+              <td [class]="t.hashCell"><code>{{ row.entry.hash }}</code></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      @if (hasMore() && !maxReached()) {
+        <ngx-decaf-button
+          type="button"
+          [unstyled]="true"
+          [className]="t.more"
+          data-testid="git-graph-more"
+          [disabled]="loadingMore()"
+          (clickEvent)="more.emit()"
+        >
+          {{ 'harness.git.selector.graphDialog.loadMore' | translate }}
+        </ngx-decaf-button>
+      }
+    }
+  </div>
+  @if (details(); as entry) {
+    <div [class]="t.details" data-testid="git-graph-details">
+      <p [class]="t.subject" data-testid="git-graph-details-subject">{{ entry.subject }}</p>
+      <div class="flex flex-wrap gap-x-4 gap-y-1">
+        <span><span [class]="t.detailLabel">{{ 'harness.git.graph.columnAuthor' | translate }}: </span><span>{{ entry.author }}</span></span>
+        <span><span [class]="t.detailLabel">{{ 'harness.git.graph.columnDate' | translate }}: </span><span>{{ graphDate(entry.authorTime, translate.currentLang) }}</span></span>
+        <span><span [class]="t.detailLabel">{{ 'harness.git.graph.parents' | translate }}: </span><span [class]="t.detailValue">{{ entry.parents.join(' ') || '—' }}</span></span>
+      </div>
+      <p class="my-1 flex items-center gap-2">
+        <span [class]="t.detailLabel">{{ 'harness.git.graph.columnCommit' | translate }}:</span>
+        <code [class]="t.detailValue" data-testid="git-graph-details-hash">{{ entry.hashFull }}</code>
+        <ngx-decaf-button
+          class="inline-flex shrink-0"
+          type="button"
+          [unstyled]="true"
+          [className]="t.copy"
+          data-testid="git-graph-copy-hash"
+          (clickEvent)="copyDetails()"
+        >
+          {{ 'harness.git.graph.copyHash' | translate }}
+        </ngx-decaf-button>
+      </p>
+      <p [class]="t.message">{{ entry.message || entry.subject }}</p>
+    </div>
+  }
+</div>
+
+<ngx-decaf-harness-menu
+  [open]="!!menu()"
+  [point]="menu()?.point ?? null"
+  [items]="menuItems()"
+  label="harness.git.menu.label"
+  testId="git-graph-menu"
+  (selectEvent)="handleMenu($event)"
+  (closeEvent)="menu.set(null)"
+/>

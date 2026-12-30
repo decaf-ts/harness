@@ -3,6 +3,7 @@ import { Controller, Get, Param, Post, Req } from "@nestjs/common";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
 import { Service } from "@decaf-ts/core";
 import type {
+  GitBranchChanges,
   GitBranchesView,
   GitDiffResult,
   GitFeatureConfig,
@@ -14,10 +15,13 @@ import type {
   GitPullRequestCreateResult,
   GitPullRequestSuggestion,
   GitPullRequestView,
+  GitPushResult,
+  GitPushState,
   GitShowResult,
   GitStatusResult,
   GitSuggestInfo,
   GitSwitchResult,
+  GitViewOptions,
   GitWorktreeAddResult,
   GitWorktreeList,
   GitWorktreeRemoveResult,
@@ -204,9 +208,9 @@ export class GitController {
   }
 
   /**
-   * @description Unified diff of the worktree or the index
+   * @description Unified diff of the worktree or the index, optionally from a base revision
    * @param {string} workspaceId - registered workspace id.
-   * @param {PeerRequest} request - query carrying `path`, `staged`, `repo` and `worktree`.
+   * @param {PeerRequest} request - query carrying `path`, `staged`, `base`, `from`, `whitespace`, `repo` and `worktree`.
    * @return {Promise<GitDiffResult>} the patch text.
    * @method
    */
@@ -217,11 +221,18 @@ export class GitController {
   ): Promise<GitDiffResult> {
     const query = request?.query ?? {};
     const path = optionalString(query.path, "path");
+    const base = optionalString(query.base, "base");
+    const from = optionalString(query.from, "from");
     return repository().diff(
       workspaceId,
       path,
       flag(query.staged),
-      targetOf(query),
+      {
+        ...targetOf(query),
+        ...(base !== undefined ? { base } : {}),
+        ...(from !== undefined ? { from } : {}),
+        ignoreWhitespace: query.whitespace === "ignore",
+      },
       this.context
     );
   }
@@ -229,7 +240,7 @@ export class GitController {
   /**
    * @description Patch of one commit
    * @param {string} workspaceId - registered workspace id.
-   * @param {PeerRequest} request - query carrying `hash`, `repo` and `worktree`.
+   * @param {PeerRequest} request - query carrying `hash`, `whitespace`, `repo` and `worktree`.
    * @return {Promise<GitDiffResult>} the patch text.
    * @method
    */
@@ -242,9 +253,25 @@ export class GitController {
     return repository().commitDiff(
       workspaceId,
       requiredString(query.hash, "hash"),
-      targetOf(query),
+      { ...targetOf(query), ignoreWhitespace: query.whitespace === "ignore" },
       this.context
     );
+  }
+
+  /**
+   * @description Files that differ between the merge-base with the base branch and the worktree
+   * @param {string} workspaceId - registered workspace id.
+   * @param {PeerRequest} request - query carrying optional `repo` and `worktree`.
+   * @return {Promise<GitBranchChanges>} base, entries, truncated flag and commit count.
+   * @method
+   */
+  @Get("branch-changes")
+  branchChanges(
+    @Param("workspaceId") workspaceId: string,
+    @Req() request?: PeerRequest
+  ): Promise<GitBranchChanges> {
+    const query = request?.query ?? {};
+    return repository().branchChanges(workspaceId, targetOf(query), this.context);
   }
 
   /**
@@ -383,7 +410,25 @@ export class GitController {
       autoBaseline: live.autoBaseline,
       worktreesHome: worktreesHome(root ?? undefined, live.worktreesPath),
       redactDiff: await settings().redactDiff(this.context),
+      ...(await settings().viewOptions(this.context)),
     };
+  }
+
+  /**
+   * @description Save a partial change of the Changes tab view options
+   * @param {string} workspaceId - registered workspace id.
+   * @param {PeerRequest} request - body carrying any of the six view fields.
+   * @return {Promise<GitViewOptions>} the six fields after the change.
+   * @method
+   */
+  @Post("view-options")
+  async viewOptions(
+    @Param("workspaceId") workspaceId: string,
+    @Req() request?: PeerRequest
+  ): Promise<GitViewOptions> {
+    requireLocal(request);
+    await repository().repositoryRoot(workspaceId, {}, this.context);
+    return settings().setViewOptions(objectBody(request), this.context);
   }
 
   /**
@@ -453,9 +498,9 @@ export class GitController {
   }
 
   /**
-   * @description Commit the staged changes
+   * @description Commit the staged changes, every change or exactly the chosen paths
    * @param {string} workspaceId - registered workspace id.
-   * @param {PeerRequest} request - body carrying `message`, `repo` and `worktree`.
+   * @param {PeerRequest} request - body carrying `message`, optional `includeUnstaged`, `paths`, `repo` and `worktree`.
    * @return {Promise<{ ok: true }>} acknowledgement.
    * @method
    */
@@ -469,10 +514,49 @@ export class GitController {
     await repository().commit(
       workspaceId,
       body.message,
-      targetOf(body),
+      {
+        ...targetOf(body),
+        ...(body.includeUnstaged !== undefined
+          ? { includeUnstaged: body.includeUnstaged as boolean }
+          : {}),
+        ...(body.paths !== undefined ? { paths: body.paths as string[] } : {}),
+      },
       this.context
     );
     return { ok: true };
+  }
+
+  /**
+   * @description Push the current branch to its push remote
+   * @param {string} workspaceId - registered workspace id.
+   * @param {PeerRequest} request - body carrying optional `repo` and `worktree`.
+   * @return {Promise<GitPushResult>} success or a stable refusal code.
+   * @method
+   */
+  @Post("push")
+  async push(
+    @Param("workspaceId") workspaceId: string,
+    @Req() request?: PeerRequest
+  ): Promise<GitPushResult> {
+    requireLocal(request);
+    const body = objectBody(request);
+    return repository().push(workspaceId, targetOf(body), this.context);
+  }
+
+  /**
+   * @description Where the branch stands for pushing
+   * @param {string} workspaceId - registered workspace id.
+   * @param {PeerRequest} request - query carrying optional `repo` and `worktree`.
+   * @return {Promise<GitPushState>} branch, remote, upstream, ahead and a blocking code.
+   * @method
+   */
+  @Get("push")
+  pushState(
+    @Param("workspaceId") workspaceId: string,
+    @Req() request?: PeerRequest
+  ): Promise<GitPushState> {
+    const query = request?.query ?? {};
+    return repository().pushState(workspaceId, targetOf(query), this.context);
   }
 
   /**
@@ -656,9 +740,9 @@ export class GitController {
   }
 
   /**
-   * @description Generate one commit message from the pending changes
+   * @description Generate one commit message from the changes that would be committed
    * @param {string} workspaceId - registered workspace id.
-   * @param {PeerRequest} request - body carrying optional `repo` and `worktree`.
+   * @param {PeerRequest} request - body carrying optional `includeUnstaged`, `paths`, `repo` and `worktree`.
    * @return {Promise<GitMessageSuggestion>} the message and the model used.
    * @method
    */
@@ -669,7 +753,17 @@ export class GitController {
   ): Promise<GitMessageSuggestion> {
     requireLocal(request);
     const body = objectBody(request);
-    return messages().suggest(workspaceId, targetOf(body), this.context);
+    return messages().suggest(
+      workspaceId,
+      {
+        ...targetOf(body),
+        ...(body.includeUnstaged !== undefined
+          ? { includeUnstaged: body.includeUnstaged as boolean }
+          : {}),
+        ...(body.paths !== undefined ? { paths: body.paths as string[] } : {}),
+      },
+      this.context
+    );
   }
 
   /**

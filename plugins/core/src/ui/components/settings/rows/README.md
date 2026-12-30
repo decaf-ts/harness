@@ -110,12 +110,12 @@ the rows.
 | `className` | `string` | `""` | no |
 | `enableDarkMode` | `boolean` | `true` | no |
 | `locale` | `string` | `""` | no |
-| `moreError` | `string \| null` | — | no |
+| `moreError` | `string \| null` | `null` | no |
 | `pageSize` | `number` | `HARNESS_SETTINGS_ROWS_PAGE` | no |
 | `refreshing` | `boolean` | `false` | no |
 | `rows` | `readonly object[]` | — | yes |
 | `theme` | `Partial<IHarnessSettingsRowsTheme>` | — | no |
-| `total` | `number \| undefined` | — | no |
+| `total` | `number` | — | no |
 | `uid` | `string` | `'dcf-harness-settings-rows-${generateRandomValue()}'` | no |
 
 **Outputs**

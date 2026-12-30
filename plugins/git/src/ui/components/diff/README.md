@@ -8,6 +8,10 @@ the bottom of the changes tab; with `diff` it is the diff tab of the lower pane.
 | `workspaceId`, `workspacePath` | input | workspace of the change |
 | `target` | input | a git change or a session operation to preview |
 | `diff` | input | the change of a diff tab; plain data, kept with the tab |
+| `embedded` | input | draws one file inline in the Changes panel (no header or resize handle): path, staged/base/commit/untracked, sideBySide, wrap, reload key, comments |
+| `hideWhitespace` | input | reads diffs with `whitespace=ignore` |
+| `bare` | input | draws a session operation preview without resize handle |
+| `find` | input | case-insensitive query whose matching runs get the `findMatch` highlight |
 | `height` | model | preview height, 140 px to 70 % of the window, 24 px by arrow key |
 | `transport`, `apiBaseUrl`, `apiToken` | input | server access |
 | `closeEvent`, `heightEvent` | output | close asked; height settled |
@@ -15,6 +19,12 @@ the bottom of the changes tab; with `diff` it is the diff tab of the lower pane.
 Contracts:
 
 - Opening a tab or splitting the panel happens only by the arrow, through `GIT_HOST.openDiff`.
+- Embedded mode draws both line numbers, folds (first fold up arrow, last down arrow, a fold
+  between hunks both; arrow reveals 20 lines on that side, text reveals all; lines are materialised
+  from both sides only when a fold is revealed), a 3 px gutter bar on changed lines and one line
+  comment box (`commentFooter`, `activeLine`) when `comments !== false`. `closeFooter` refocuses
+  the line's `+` button. Send submits through `DcfHarnessComposerInsertService.submit`; the pencil
+  adds the comment to `DcfHarnessGitCommentsService` (composer chip).
 - Source files start open; tests, documents and generated files closed.
 - An empty asked side shows the other; an untracked file shows as added; a fold whose sides cannot
   be read says so.

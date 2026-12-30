@@ -1,21 +1,29 @@
 import "reflect-metadata";
 import { constants as fsConstants } from "node:fs";
-import { open, realpath } from "node:fs/promises";
+import { open, readFile, realpath } from "node:fs/promises";
 import { relative } from "node:path";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import {
+  GIT_COMMIT_PATHS_MAX,
+  GIT_COMMIT_PATHS_MAX_BYTES,
   GIT_FILE_MAX_BYTES,
+  GIT_PUSH_TIMEOUT_MS,
   GIT_STATUS_LIMIT,
   GIT_WORKTREE_BRANCH_PREFIX,
   gitMarkCode,
   isGitHash,
   isGitRevision,
   relativePathProblem,
+  type GitBranchChangeEntry,
+  type GitBranchChanges,
   type GitBranchesView,
   type GitDiffResult,
   type GitFileResult,
   type GitGraphResult,
+  type GitLineCounts,
   type GitLogEntry,
+  type GitPushResult,
+  type GitPushState,
   type GitShowResult,
   type GitStatusResult,
   type GitWorktreeList,
@@ -38,29 +46,41 @@ import {
   type GitRunner,
 } from "../git-runner.js";
 import {
+  addPathsArgv,
   blameArgv,
+  branchChangesNumstatArgv,
+  branchChangesStatusArgv,
   branchNamesArgv,
   branchOwnCommitsArgv,
   cherryPickArgv,
   commitArgv,
+  commitCountArgv,
   commitDiffArgv,
+  currentBranchArgv,
   diffArgv,
   discardArgv,
   forEachRefArgv,
   graphArgv,
   headBranchArgv,
   logArgv,
+  mergeBaseArgv,
   parseBlame,
   parseBranches,
   parseDiffLineKinds,
   parseGraphRows,
   parseLogLines,
+  parseNameStatusZ,
   parseNumstat,
   parsePorcelain,
   parsePorcelainZ,
+  pushArgv,
+  pushFailureCode,
+  pushRemoteArgv,
+  remotesArgv,
   revertArgv,
   revListCountArgv,
   showFileAtRevArgv,
+  setUpstreamArgv,
   stageArgv,
   unstageArgv,
   stagedRenamesArgv,
@@ -68,6 +88,8 @@ import {
   statusPorcelainZArgv,
   unheldCommitsArgv,
   upstreamArgv,
+  verifyCommitArgv,
+  verifyRefArgv,
 } from "../git-parsers.js";
 import {
   confinePath,
@@ -87,6 +109,24 @@ import {
 import { isManagedWorktreeOf, repoWorktreesDir } from "../worktree-home.js";
 import { isValidWorktreesPath } from "../../shared/settings.js";
 import type { GitSettingsService } from "./GitSettingsService.js";
+
+/** Options of {@link GitRepositoryService.diff}: the checkout plus the base comparison. */
+export interface GitDiffOptions extends GitTargetOptions {
+  /** Revision to diff from to the worktree: `HEAD` or a commit hash. */
+  base?: string;
+  /** Old path of a rename to include in the pathspec. */
+  from?: string;
+  /** Pass `-w` to git diff. */
+  ignoreWhitespace?: boolean;
+}
+
+/** Options of {@link GitRepositoryService.commit}: the checkout plus what to commit. */
+export interface GitCommitOptions extends GitTargetOptions {
+  /** Commit every change, untracked included. */
+  includeUnstaged?: boolean;
+  /** Commit exactly these repository-relative paths. */
+  paths?: readonly string[];
+}
 
 async function assertRead(
   runner: GitRunner,
@@ -339,6 +379,110 @@ export class GitRepositoryService extends Service {
   }
 
   /**
+   * @description Files that differ between the merge-base of HEAD and the base branch and the worktree
+   * @summary Base order: `origin/HEAD`, then local `main`, then local `master`. Includes branch
+   * commits, staged, unstaged and untracked files, with letter and line counts. A repository
+   * without commits or without a base answers `base: null` with no entries.
+   * @param {string} workspaceId - registered workspace id.
+   * @param {GitTargetOptions} [options] - repository/worktree selection.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<GitBranchChanges>} base, entries, truncated flag and commit count.
+   * @method
+   */
+  async branchChanges(
+    workspaceId: string,
+    options: GitTargetOptions = {},
+    ...args: MaybeContextualArg<any>
+  ): Promise<GitBranchChanges> {
+    const { log } = (await this.logCtx(args, "branchChanges", true)).for(this.branchChanges);
+    const target = await this.requireTarget(workspaceId, options);
+    const run = (argv: readonly string[]) =>
+      this.gitRunner.run(argv, target.checkoutRoot, { read: true, signal: options.signal });
+    const empty = (): GitBranchChanges => ({ base: null, entries: [], truncated: false, commitCount: 0 });
+    const head = await run(verifyCommitArgv("HEAD"));
+    if (head.exitCode !== 0) {
+      log.debug("Read branch changes without commits");
+      return empty();
+    }
+    let base: { name: string; hash: string } | null = null;
+    const candidates: Array<{ name: string; ref: string }> = [];
+    const originHead = await run(verifyCommitArgv("refs/remotes/origin/HEAD"));
+    if (originHead.exitCode === 0) {
+      const named = await run(["symbolic-ref", "--short", "refs/remotes/origin/HEAD"]);
+      const name = named.exitCode === 0 ? named.stdout.trim() : "";
+      candidates.push({ name: name || "origin/HEAD", ref: originHead.stdout.trim() || "refs/remotes/origin/HEAD" });
+    }
+    for (const local of ["main", "master"]) {
+      const verified = await run(verifyRefArgv(local));
+      if (verified.exitCode === 0) candidates.push({ name: local, ref: local });
+    }
+    for (const candidate of candidates) {
+      const resolved = await run(verifyCommitArgv(candidate.ref));
+      if (resolved.exitCode === 0 && resolved.stdout.trim() !== "") {
+        base = { name: candidate.name, hash: resolved.stdout.trim() };
+        break;
+      }
+    }
+    if (base === null) {
+      log.debug("Read branch changes without a base");
+      return empty();
+    }
+    const merge = await run(mergeBaseArgv("HEAD", base.hash));
+    if (merge.exitCode !== 0 || merge.stdout.trim() === "") return empty();
+    const mergeBase = merge.stdout.trim();
+    const [countResult, statusResult, numstatResult, porcelainResult] = await Promise.all([
+      run(commitCountArgv(mergeBase, "HEAD")),
+      run(branchChangesStatusArgv(mergeBase)),
+      run(branchChangesNumstatArgv(mergeBase)),
+      run(statusPorcelainZArgv()),
+    ]);
+    if (statusResult.exitCode !== 0) {
+      throw new GitUpstreamError(statusResult.stderr.trim() || "git diff failed");
+    }
+    const commitCount = countResult.exitCode === 0 ? Number(countResult.stdout.trim()) || 0 : 0;
+    const counts = numstatResult.exitCode === 0 ? parseNumstat(numstatResult.stdout) : new Map<string, GitLineCounts>();
+    const records = parseNameStatusZ(statusResult.stdout);
+    const entries: GitBranchChangeEntry[] = records.map((record) => ({
+      path: record.path,
+      ...(record.from !== undefined && record.from !== "" ? { from: record.from } : {}),
+      letter: record.letter,
+      ...(counts.has(record.path) ? { counts: counts.get(record.path)! } : {}),
+    }));
+    const seen = new Set(entries.map((entry) => entry.path));
+    if (porcelainResult.exitCode === 0) {
+      for (const raw of parsePorcelainZ(porcelainResult.stdout)) {
+        if (raw.xy !== "??" || seen.has(raw.path)) continue;
+        seen.add(raw.path);
+        const count = await this.untrackedCounts(target.checkoutRoot, raw.path);
+        entries.push({ path: raw.path, letter: "U", ...(count !== undefined ? { counts: count } : {}) });
+      }
+    }
+    entries.sort((left, right) => left.path.localeCompare(right.path));
+    const truncated = entries.length > GIT_STATUS_LIMIT;
+    log.debug("Read branch changes", { entries: entries.length, truncated });
+    return {
+      base,
+      entries: truncated ? entries.slice(0, GIT_STATUS_LIMIT) : entries,
+      truncated,
+      commitCount,
+    };
+  }
+
+  private async untrackedCounts(checkoutRoot: string, path: string): Promise<GitLineCounts | undefined> {
+    try {
+      const canonical = await confinePath(checkoutRoot, path, { mustExist: true });
+      const bytes = await readFile(canonical);
+      if (bytes.subarray(0, 4096).includes(0)) return { binary: true };
+      const text = bytes.toString("utf8");
+      if (text === "") return { additions: 0, deletions: 0 };
+      const lines = text.endsWith("\n") ? text.slice(0, -1).split("\n") : text.split("\n");
+      return { additions: lines.length, deletions: 0 };
+    } catch {
+      return undefined;
+    }
+  }
+
+  /**
    * @description Git marks of the workspace files plugin
    * @param {string} workspaceId - registered workspace id.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
@@ -502,10 +646,18 @@ export class GitRepositoryService extends Service {
     workspaceId: string,
     path: unknown,
     staged: boolean,
-    options: GitTargetOptions = {},
+    options: GitDiffOptions = {},
     ...args: MaybeContextualArg<any>
   ): Promise<GitDiffResult> {
     const { log } = (await this.logCtx(args, "diff", true)).for(this.diff);
+    const base = options.base;
+    if (base !== undefined && base !== "HEAD" && !isGitHash(base)) {
+      throw new GitValidationError("base must be HEAD or a commit hash");
+    }
+    if (options.from !== undefined) {
+      const fromProblem = relativePathProblem(options.from);
+      if (fromProblem !== null) throw new GitValidationError(fromProblem);
+    }
     const target = await this.requireTarget(workspaceId, options);
     let relativePath: string | undefined;
     if (path !== undefined && path !== null) {
@@ -514,15 +666,23 @@ export class GitRepositoryService extends Service {
       await confinePath(target.checkoutRoot, path);
       relativePath = path as string;
     }
+    let renamedFrom: string | undefined;
+    if (relativePath !== undefined) {
+      if (base !== undefined) {
+        if (options.from !== undefined) {
+          await confinePath(target.checkoutRoot, options.from);
+          renamedFrom = options.from;
+        }
+      } else if (staged) {
+        renamedFrom = await this.renameSource(target, relativePath, options.signal);
+      }
+    }
     const result = await assertRead(
       this.gitRunner,
-      diffArgv(
-        relativePath,
-        staged,
-        staged && relativePath !== undefined
-          ? await this.renameSource(target, relativePath, options.signal)
-          : undefined
-      ),
+      diffArgv(relativePath, staged, renamedFrom, {
+        ...(base !== undefined ? { base } : {}),
+        ...(options.ignoreWhitespace === true ? { ignoreWhitespace: true } : {}),
+      }),
       target.checkoutRoot,
       options.signal
     );
@@ -537,7 +697,7 @@ export class GitRepositoryService extends Service {
    * @description Patch of one commit
    * @param {string} workspaceId - registered workspace id.
    * @param {unknown} hash - 7 to 64 hexadecimal digits.
-   * @param {GitTargetOptions} [options] - repository/worktree selection.
+   * @param {GitTargetOptions & { ignoreWhitespace?: boolean }} [options] - repository/worktree selection and whitespace flag.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @return {Promise<GitDiffResult>} the patch text.
    * @method
@@ -545,7 +705,7 @@ export class GitRepositoryService extends Service {
   async commitDiff(
     workspaceId: string,
     hash: unknown,
-    options: GitTargetOptions = {},
+    options: GitTargetOptions & { ignoreWhitespace?: boolean } = {},
     ...args: MaybeContextualArg<any>
   ): Promise<GitDiffResult> {
     const { log } = (await this.logCtx(args, "commitDiff", true)).for(
@@ -556,7 +716,7 @@ export class GitRepositoryService extends Service {
     }
     const target = await this.requireTarget(workspaceId, options);
     const result = await this.gitRunner.run(
-      commitDiffArgv(hash),
+      commitDiffArgv(hash, options.ignoreWhitespace === true),
       target.checkoutRoot,
       { read: true, signal: options.signal }
     );
@@ -886,18 +1046,24 @@ export class GitRepositoryService extends Service {
   }
 
   /**
-   * @description Commit the staged changes with the user identity and hooks
+   * @description Commit the index, every change, or exactly the chosen paths
+   * @summary With only `message` the index is committed. With `includeUnstaged: true`
+   * every change, untracked included, is staged and committed. With `paths` the chosen
+   * set is validated and committed: when it equals the staged set the index is committed,
+   * otherwise the chosen files (rename sources included) are added and committed with
+   * `git commit -- <paths>`, leaving other staged files staged.
    * @param {string} workspaceId - registered workspace id.
    * @param {unknown} message - commit message (sent on standard input).
-   * @param {GitTargetOptions} [options] - repository/worktree selection.
+   * @param {GitCommitOptions} [options] - repository/worktree selection and what to commit.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @return {Promise<void>} resolves once committed.
+   * @throws {GitValidationError} (400) for an empty message, a contradictory or invalid selection or a path that is not changed.
    * @method
    */
   async commit(
     workspaceId: string,
     message: unknown,
-    options: GitTargetOptions = {},
+    options: GitCommitOptions = {},
     ...args: MaybeContextualArg<any>
   ): Promise<void> {
     const { log } = (await this.logCtx(args, "commit", true)).for(
@@ -906,9 +1072,233 @@ export class GitRepositoryService extends Service {
     if (typeof message !== "string" || message.trim() === "") {
       throw new GitValidationError("message is required");
     }
+    if (options.includeUnstaged !== undefined && typeof options.includeUnstaged !== "boolean") {
+      throw new GitValidationError("includeUnstaged must be a boolean");
+    }
+    if (options.paths !== undefined && options.includeUnstaged === true) {
+      throw new GitValidationError("paths and includeUnstaged cannot be used together");
+    }
     const target = await this.requireTarget(workspaceId, options);
+    if (options.paths !== undefined) {
+      const paths = this.commitPaths(options.paths);
+      const statusResult = await this.gitRunner.run(statusPorcelainZArgv(), target.checkoutRoot, {
+        read: true,
+        signal: options.signal,
+      });
+      if (statusResult.exitCode !== 0) {
+        throw new GitUpstreamError(statusResult.stderr.trim() || "git status failed");
+      }
+      const entries = parsePorcelainZ(statusResult.stdout);
+      const changed = new Set(entries.map((entry) => entry.path));
+      for (const path of paths) {
+        if (!changed.has(path)) {
+          throw new GitValidationError(`path is not changed: ${path}`);
+        }
+        await confinePath(target.checkoutRoot, path);
+      }
+      const staged = entries
+        .filter((entry) => entry.xy[0] !== " " && entry.xy[0] !== "?")
+        .map((entry) => entry.path)
+        .sort();
+      const chosen = [...new Set(paths)].sort();
+      if (staged.length === chosen.length && staged.every((path, index) => path === chosen[index])) {
+        await this.write(commitArgv(), target.checkoutRoot, options.signal, message);
+        log.debug("Committed git changes", { selection: "index" });
+        return;
+      }
+      const withSources = await this.withRenameSources(target, chosen, options.signal);
+      await this.write(addPathsArgv(withSources), target.checkoutRoot, options.signal);
+      await this.write(commitArgv(withSources), target.checkoutRoot, options.signal, message);
+      log.debug("Committed git changes", { selection: "paths", count: withSources.length });
+      return;
+    }
+    if (options.includeUnstaged === true) {
+      await this.write(addPathsArgv([]), target.checkoutRoot, options.signal);
+      await this.write(commitArgv(), target.checkoutRoot, options.signal, message);
+      log.debug("Committed git changes", { selection: "all" });
+      return;
+    }
     await this.write(commitArgv(), target.checkoutRoot, options.signal, message);
-    log.debug("Committed git changes");
+    log.debug("Committed git changes", { selection: "index" });
+  }
+
+  /** Validates the `paths` list of a commit and returns it unchanged. */
+  private commitPaths(raw: unknown): string[] {
+    if (!Array.isArray(raw)) throw new GitValidationError("paths must be a list of paths");
+    if (raw.length === 0) throw new GitValidationError("paths must not be empty");
+    if (raw.length > GIT_COMMIT_PATHS_MAX) {
+      throw new GitValidationError(`paths must have at most ${GIT_COMMIT_PATHS_MAX} entries`);
+    }
+    let bytes = 0;
+    const paths: string[] = [];
+    for (const value of raw) {
+      const problem = relativePathProblem(value);
+      if (problem !== null) throw new GitValidationError(problem);
+      const path = value as string;
+      bytes += Buffer.byteLength(path) + 1;
+      if (bytes > GIT_COMMIT_PATHS_MAX_BYTES) {
+        throw new GitValidationError(`paths must be at most ${GIT_COMMIT_PATHS_MAX_BYTES} bytes in total`);
+      }
+      paths.push(path);
+    }
+    return paths;
+  }
+
+  /** Adds the old path of every staged rename among the chosen paths. */
+  private async withRenameSources(
+    target: GitTarget,
+    paths: readonly string[],
+    signal?: AbortSignal
+  ): Promise<string[]> {
+    const result = await this.gitRunner.run(stagedRenamesArgv(), target.checkoutRoot, {
+      read: true,
+      signal,
+    });
+    const sources: string[] = [];
+    if (result.exitCode === 0) {
+      const fields = result.stdout.split("\0");
+      for (let index = 0; index + 2 < fields.length; index += 3) {
+        const from = fields[index + 1];
+        const to = fields[index + 2];
+        if (to !== undefined && from !== undefined && paths.includes(to) && !paths.includes(from)) {
+          sources.push(from);
+        }
+      }
+    }
+    return [...sources, ...paths];
+  }
+
+  /**
+   * @description Where the current branch stands for pushing
+   * @param {string} workspaceId - registered workspace id.
+   * @param {GitTargetOptions} [options] - repository/worktree selection.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<GitPushState>} branch, push remote, upstream, commits ahead and a blocking code.
+   * @method
+   */
+  async pushState(
+    workspaceId: string,
+    options: GitTargetOptions = {},
+    ...args: MaybeContextualArg<any>
+  ): Promise<GitPushState> {
+    const { log } = (await this.logCtx(args, "pushState", true)).for(this.pushState);
+    const target = await this.requireTarget(workspaceId, options);
+    const run = (argv: readonly string[]) =>
+      this.gitRunner.run(argv, target.checkoutRoot, { read: true, signal: options.signal });
+    const branchResult = await run(currentBranchArgv());
+    const branch = branchResult.exitCode === 0 ? branchResult.stdout.trim() : "";
+    if (branch === "") {
+      log.debug("Read push state", { blocked: "detached" });
+      return { blocked: "detached" };
+    }
+    const remote = await this.pushRemoteOf(target, branch, run);
+    if (remote === undefined) {
+      log.debug("Read push state", { blocked: "no-remote" });
+      return { branch, blocked: "no-remote" };
+    }
+    const upstreamResult = await run(upstreamArgv());
+    const upstream = upstreamResult.exitCode === 0 ? upstreamResult.stdout.trim() : "";
+    let ahead: number | undefined;
+    const countRef = upstream || (await this.remoteBranchExists(target, remote, branch, options.signal)
+      ? `refs/remotes/${remote}/${branch}`
+      : undefined);
+    const countResult = countRef
+      ? await run(commitCountArgv(countRef, "HEAD"))
+      : await run(["rev-list", "--count", "HEAD"]);
+    if (countResult.exitCode === 0) {
+      const parsed = Number(countResult.stdout.trim());
+      if (Number.isInteger(parsed) && parsed >= 0) ahead = parsed;
+    }
+    const state: GitPushState = {
+      branch,
+      remote,
+      ...(upstream !== "" ? { upstream } : {}),
+      ...(ahead !== undefined ? { ahead } : {}),
+    };
+    log.debug("Read push state", { upstream: upstream !== "", ahead });
+    return state;
+  }
+
+  private async pushRemoteOf(
+    target: GitTarget,
+    branch: string,
+    run: (argv: readonly string[]) => Promise<GitRunResult>
+  ): Promise<string | undefined> {
+    const configured = await run(pushRemoteArgv(branch));
+    const fromBranch = configured.exitCode === 0 ? configured.stdout.trim() : "";
+    if (fromBranch !== "" && fromBranch !== ".") return fromBranch;
+    const listed = await run(remotesArgv());
+    if (listed.exitCode !== 0 || listed.stdout.trim() === "") return undefined;
+    return listed.stdout.split("\n").map((name) => name.trim()).filter(Boolean)[0];
+  }
+
+  private async remoteBranchExists(
+    target: GitTarget,
+    remote: string,
+    branch: string,
+    signal?: AbortSignal
+  ): Promise<boolean> {
+    const verified = await this.gitRunner.run(
+      verifyCommitArgv(`refs/remotes/${remote}/${branch}`),
+      target.checkoutRoot,
+      { read: true, signal }
+    );
+    return verified.exitCode === 0;
+  }
+
+  /**
+   * @description Push the current branch to its push remote without force
+   * @summary Sets the upstream when the branch had none. Refusals answer a stable code,
+   * never git text and never force.
+   * @param {string} workspaceId - registered workspace id.
+   * @param {GitTargetOptions} [options] - repository/worktree selection.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<GitPushResult>} `{ ok: true }` or a refusal code.
+   * @method
+   */
+  async push(
+    workspaceId: string,
+    options: GitTargetOptions = {},
+    ...args: MaybeContextualArg<any>
+  ): Promise<GitPushResult> {
+    const { log } = (await this.logCtx(args, "push", true)).for(this.push);
+    const target = await this.requireTarget(workspaceId, options);
+    const run = (argv: readonly string[]) =>
+      this.gitRunner.run(argv, target.checkoutRoot, { read: true, signal: options.signal });
+    const branchResult = await run(currentBranchArgv());
+    const branch = branchResult.exitCode === 0 ? branchResult.stdout.trim() : "";
+    if (branch === "") return { ok: false, code: "detached" };
+    const remote = await this.pushRemoteOf(target, branch, run);
+    if (remote === undefined) return { ok: false, code: "no-remote" };
+    const upstreamBefore = await run(upstreamArgv());
+    const hadUpstream = upstreamBefore.exitCode === 0 && upstreamBefore.stdout.trim() !== "";
+    let result: GitRunResult;
+    try {
+      result = await this.gitRunner.run(pushArgv(remote, "HEAD", branch), target.checkoutRoot, {
+        read: false,
+        signal: options.signal,
+        timeoutMs: GIT_PUSH_TIMEOUT_MS,
+      });
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (/timed out/i.test(message)) return { ok: false, code: "push-timeout" };
+      throw error;
+    }
+    if (result.exitCode !== 0) {
+      const code = pushFailureCode(`${result.stderr}\n${result.stdout}`);
+      log.debug("Push refused", { code });
+      return { ok: false, code };
+    }
+    if (!hadUpstream) {
+      await this.gitRunner
+        .run(setUpstreamArgv(remote, branch), target.checkoutRoot, {
+          read: false,
+          signal: options.signal,
+        })
+        .catch(() => undefined);
+    }
+    log.debug("Pushed branch", { upstream: hadUpstream });
+    return { ok: true };
   }
 
   /**

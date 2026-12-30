@@ -2,8 +2,11 @@ import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import {
+  GIT_COMMIT_PATHS_MAX,
+  GIT_COMMIT_PATHS_MAX_BYTES,
   GIT_SUGGEST_DIFF_LIMIT,
   isGitHash,
+  relativePathProblem,
   type GitMessageSuggestion,
   type GitPullRequestSuggestion,
   type GitSuggestInfo,
@@ -222,16 +225,19 @@ export class GitCommitMessageService extends Service {
   }
 
   /**
-   * @description Generate one commit message from the pending changes
+   * @description Generate one commit message from the changes that would be committed
+   * @summary With no selection the staged changes are used, else the unstaged ones, else the
+   * untracked files. `includeUnstaged` uses every change (diff from HEAD) and `paths` uses
+   * exactly those files (diff from HEAD restricted to them).
    * @param {string} workspaceId - registered workspace id.
-   * @param {GitTargetOptions} [options] - repository/worktree selection.
+   * @param {GitTargetOptions & { includeUnstaged?: boolean; paths?: readonly string[] }} [options] - repository/worktree selection and what to describe.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @return {Promise<GitMessageSuggestion>} the message and the model used.
    * @method
    */
   async suggest(
     workspaceId: string,
-    options: GitTargetOptions = {},
+    options: GitTargetOptions & { includeUnstaged?: boolean; paths?: readonly string[] } = {},
     ...args: MaybeContextualArg<any>
   ): Promise<GitMessageSuggestion> {
     const { log } = (await this.logCtx(args, "suggest", true)).for(
@@ -255,37 +261,54 @@ export class GitCommitMessageService extends Service {
       (entry) => entry.xy !== "??" && entry.xy[1] !== " " && entry.xy[1] !== "?"
     );
     const untracked = entries.filter((entry) => entry.xy === "??");
-    if (staged.length === 0 && unstaged.length === 0 && untracked.length === 0) {
-      throw new GitValidationError("no pending changes");
+    if (options.paths !== undefined && options.includeUnstaged === true) {
+      throw new GitValidationError("paths and includeUnstaged cannot be used together");
     }
-    const focus =
-      staged.length > 0
-        ? {
-            files: staged,
-            diff: (
-              await repository.diff(
-                workspaceId,
-                undefined,
-                true,
-                options,
-                ...args
-              )
-            ).diff,
-          }
-        : unstaged.length > 0
+    let focus: { files: readonly { path: string }[]; diff: string };
+    if (options.paths !== undefined) {
+      const paths = this.selectedPaths(options.paths);
+      for (const path of paths) {
+        if (!entries.some((entry) => entry.path === path)) {
+          throw new GitValidationError(`path is not changed: ${path}`);
+        }
+      }
+      focus = { files: paths.map((path) => ({ path })), diff: await this.rangeDiff(workspaceId, options, paths) };
+    } else if (options.includeUnstaged === true) {
+      if (entries.length === 0) throw new GitValidationError("no pending changes");
+      focus = { files: entries, diff: await this.rangeDiff(workspaceId, options) };
+    } else {
+      if (staged.length === 0 && unstaged.length === 0 && untracked.length === 0) {
+        throw new GitValidationError("no pending changes");
+      }
+      focus =
+        staged.length > 0
           ? {
-              files: unstaged,
+              files: staged,
               diff: (
                 await repository.diff(
                   workspaceId,
                   undefined,
-                  false,
+                  true,
                   options,
                   ...args
                 )
               ).diff,
             }
-          : { files: untracked, diff: "" };
+          : unstaged.length > 0
+            ? {
+                files: unstaged,
+                diff: (
+                  await repository.diff(
+                    workspaceId,
+                    undefined,
+                    false,
+                    options,
+                    ...args
+                  )
+                ).diff,
+              }
+            : { files: untracked, diff: "" };
+    }
     const prompt = buildCommitPrompt(
       focus.files.map((entry) => entry.path),
       focus.diff
@@ -396,6 +419,57 @@ export class GitCommitMessageService extends Service {
       provider: route.provider,
       model: route.model,
     };
+  }
+
+  /** Validates the `paths` list of a suggestion and returns it unchanged. */
+  private selectedPaths(raw: unknown): string[] {
+    if (!Array.isArray(raw)) throw new GitValidationError("paths must be a list of paths");
+    if (raw.length === 0) throw new GitValidationError("paths must not be empty");
+    if (raw.length > GIT_COMMIT_PATHS_MAX) {
+      throw new GitValidationError(`paths must have at most ${GIT_COMMIT_PATHS_MAX} entries`);
+    }
+    let bytes = 0;
+    const paths: string[] = [];
+    for (const value of raw) {
+      const problem = relativePathProblem(value);
+      if (problem !== null) throw new GitValidationError(problem);
+      bytes += Buffer.byteLength(value as string) + 1;
+      if (bytes > GIT_COMMIT_PATHS_MAX_BYTES) {
+        throw new GitValidationError(`paths must be at most ${GIT_COMMIT_PATHS_MAX_BYTES} bytes in total`);
+      }
+      paths.push(value as string);
+    }
+    return paths;
+  }
+
+  /** `git diff HEAD` of the selected changes (every change or the named paths). */
+  private async rangeDiff(
+    workspaceId: string,
+    options: GitTargetOptions,
+    paths?: readonly string[]
+  ): Promise<string> {
+    const runner = this.repository().gitRunner;
+    const target = await resolveTarget(runner, workspaceId, options);
+    if (target === null) {
+      throw new GitNotFoundError("The workspace is not a git repository");
+    }
+    const argv = [
+      "diff",
+      "--no-ext-diff",
+      "--no-textconv",
+      "--no-color",
+      "-U3",
+      "HEAD",
+      ...(paths && paths.length > 0 ? ["--", ...paths] : []),
+    ];
+    const result = await runner.run(argv, target.checkoutRoot, {
+      read: true,
+      ...(options.signal !== undefined ? { signal: options.signal } : {}),
+    });
+    if (result.exitCode !== 0) {
+      throw new GitUpstreamError(result.stderr.trim() || "git diff failed");
+    }
+    return result.stdoutTruncated ? result.stdout.slice(0, GIT_SUGGEST_DIFF_LIMIT) : result.stdout;
   }
 
   /** Choose the LLM seam and the model route, or refuse with 503. */

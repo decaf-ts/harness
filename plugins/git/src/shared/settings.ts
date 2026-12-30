@@ -7,6 +7,7 @@
 
 import { isPlainObject, valueOrDefault } from "@decaf-ts/harness-plugin-sdk/utils";
 import type { Model } from "@decaf-ts/decorator-validation";
+import { DEFAULT_GIT_VIEW_OPTIONS, type GitViewOptions } from "./contracts.js";
 import type { GitSettings } from "./models/GitSettings.js";
 
 /** Default folder of managed worktrees, relative to the repository root. */
@@ -18,7 +19,7 @@ export const GIT_COMMIT_MODEL_DEFAULT = "default";
 /** Resolved settings of the git plugin: the fields of {@link GitSettings} the configuration holds. */
 export type GitSettingsValues = Omit<
   GitSettings,
-  keyof Model | "id" | "enabled" | "redactDiff" | "updatedAt"
+  keyof Model | "id" | "enabled" | "redactDiff" | "updatedAt" | keyof GitViewOptions
 >;
 
 /** Default value of every field of the {@link GitSettings} row, with the fixed id of the only one. */
@@ -32,6 +33,7 @@ export const DEFAULT_GIT_SETTINGS: Readonly<Omit<GitSettings, keyof Model | "upd
   commitAiEnabled: true,
   commitModel: GIT_COMMIT_MODEL_DEFAULT,
   redactDiff: true,
+  ...DEFAULT_GIT_VIEW_OPTIONS,
 };
 
 /**
@@ -80,5 +82,29 @@ export function normalizeGitSettings(raw: unknown): GitSettingsValues {
     commitAiEnabled: valueOrDefault(record["commitAiEnabled"], DEFAULT_GIT_SETTINGS.commitAiEnabled),
     commitModel:
       valueOrDefault(record["commitModel"], "").trim() || DEFAULT_GIT_SETTINGS.commitModel,
+  };
+}
+
+/**
+ * @description Merge stored view options over their defaults
+ * @summary Tolerant: an absent or wrongly typed field falls back to its default; an unknown
+ * position falls back to `left`. Never returns an unknown key.
+ * @param {unknown} raw - stored row, configuration or partial view options.
+ * @return {GitViewOptions} the normalized view options.
+ * @function normalizeGitViewOptions
+ */
+export function normalizeGitViewOptions(raw: unknown): GitViewOptions {
+  const record = isPlainObject(raw) ? raw : {};
+  const position = record["fileListPosition"];
+  return {
+    diffSideBySide: valueOrDefault(record["diffSideBySide"], DEFAULT_GIT_VIEW_OPTIONS.diffSideBySide),
+    diffWrap: valueOrDefault(record["diffWrap"], DEFAULT_GIT_VIEW_OPTIONS.diffWrap),
+    diffHideWhitespace: valueOrDefault(record["diffHideWhitespace"], DEFAULT_GIT_VIEW_OPTIONS.diffHideWhitespace),
+    fileListOpen: valueOrDefault(record["fileListOpen"], DEFAULT_GIT_VIEW_OPTIONS.fileListOpen),
+    fileListPosition:
+      position === "auto" || position === "left" || position === "right"
+        ? position
+        : DEFAULT_GIT_VIEW_OPTIONS.fileListPosition,
+    fileTree: valueOrDefault(record["fileTree"], DEFAULT_GIT_VIEW_OPTIONS.fileTree),
   };
 }

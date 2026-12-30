@@ -4,6 +4,9 @@
  */
 import { vi } from "vitest";
 import type {
+  GitBranchChanges,
+  GitPushResult,
+  GitViewOptions,
   GitPullRequestCreateResult,
   GitPullRequestView,
   GitStatusResult,
@@ -11,7 +14,7 @@ import type {
   GitWorktreeAddResult,
   GitWorktreeRemoveResult,
 } from "../../shared/index";
-import type { IGitTransport } from "../transport/git.transport";
+import type { GitDiffQuery, GitSessionEvent, GitTarget, IGitTransport } from "../transport/git.transport";
 
 /** A status of one repository with a staged, a modified and an untracked file. */
 export const FAKE_STATUS: GitStatusResult = {
@@ -84,17 +87,35 @@ export function fakeTransport(status: GitStatusResult = FAKE_STATUS) {
       conflicts: 0,
       operationInProgress: false,
     })),
+    branchChanges: vi.fn(async (): Promise<GitBranchChanges> => ({
+      base: { name: "main", hash: "base000" },
+      entries: [
+        { path: "src/a.ts", letter: "M", counts: { additions: 1, deletions: 1 } },
+        { path: "src/b.ts", letter: "M", counts: { additions: 2, deletions: 0 } },
+        { path: "new.txt", letter: "U", counts: { additions: 1, deletions: 0 } },
+      ],
+      truncated: false,
+      commitCount: 1,
+    })),
     log: vi.fn(async () => [
       { hash: "abc1234", hashFull: "abc1234def", subject: "first commit", author: "someone", date: "2020-01-01", refs: "" },
     ]),
     graph: vi.fn(async () => ({ root: "/w", branch: "main", entries: [commit], hasMore: false })),
-    diff: vi.fn(async () => ({ diff: FAKE_PATCH })),
-    commitDiff: vi.fn(async () => ({ diff: FAKE_PATCH })),
+    diff: vi.fn(async (_workspaceId: string, _path?: string, _staged?: boolean, _target?: GitTarget, _query?: GitDiffQuery) => {
+      void [_workspaceId, _path, _staged, _target, _query];
+      return { diff: FAKE_PATCH };
+    }),
+    commitDiff: vi.fn(async (_workspaceId: string, _hash: string, _target?: GitTarget, _query?: { readonly ignoreWhitespace?: boolean }) => {
+      void [_workspaceId, _hash, _target, _query];
+      return { diff: FAKE_PATCH };
+    }),
     show: vi.fn(async () => ({ content: "new\n" })),
     file: vi.fn(async () => ({ kind: "text" as const, content: "new\n", size: 4 })),
     stage: vi.fn(async () => undefined),
     unstage: vi.fn(async () => undefined),
     commit: vi.fn(async () => undefined),
+    pushState: vi.fn(async () => ({ branch: "main", remote: "origin", upstream: "origin/main", ahead: 1 })),
+    push: vi.fn(async (): Promise<GitPushResult> => ({ ok: true })),
     discard: vi.fn(async () => undefined),
     revert: vi.fn(async () => undefined),
     cherryPick: vi.fn(async () => undefined),
@@ -119,8 +140,23 @@ export function fakeTransport(status: GitStatusResult = FAKE_STATUS) {
       autoBaseline: "current" as const,
       worktreesHome: "/w/.harness/worktrees",
       redactDiff: true,
+      diffSideBySide: false,
+      diffWrap: true,
+      diffHideWhitespace: false,
+      fileListOpen: false,
+      fileListPosition: "left" as const,
+      fileTree: false,
     })),
     setRedaction: vi.fn(async () => undefined),
+    setViewOptions: vi.fn(async (_workspaceId: string, patch: Partial<GitViewOptions>): Promise<GitViewOptions> => ({
+      diffSideBySide: false,
+      diffWrap: true,
+      diffHideWhitespace: false,
+      fileListOpen: false,
+      fileListPosition: "left",
+      fileTree: false,
+      ...patch,
+    })),
     suggestInfo: vi.fn(async () => ({ enabled: true, available: true })),
     suggest: vi.fn(async () => ({ message: "suggested", provider: "p", model: "m" })),
     pullRequest: vi.fn(async (): Promise<GitPullRequestView> => FAKE_PULL_REQUEST),
@@ -139,6 +175,9 @@ export function fakeTransport(status: GitStatusResult = FAKE_STATUS) {
       model: "m",
     })),
     preview: vi.fn(async (_workspaceId: string, path: string) => `/git-preview/t/${path}`),
-    history: vi.fn(async () => ({ records: [], hasMore: false, cursor: -1 })),
+    history: vi.fn(async (_sessionId: string, _after?: number): Promise<{ records: GitSessionEvent[]; hasMore: boolean; cursor: number }> => {
+      void [_sessionId, _after];
+      return { records: [], hasMore: false, cursor: -1 };
+    }),
   } satisfies Partial<IGitTransport>;
 }

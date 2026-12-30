@@ -35,9 +35,35 @@ describe("C1 the git plugin is on by default with its own defaults", () => {
     const plugin = manifest();
     expect(plugin.id).toBe("git");
     expect(plugin.localUserOnly).toBeUndefined();
-    // The id, the switch of the plugin and the redaction are of the row, not of the configuration.
-    const { id, enabled, redactDiff, ...config } = DEFAULT_GIT_SETTINGS;
+    // The id, the switch, the redaction and the view options are of the row, not of the configuration.
+    const {
+      id,
+      enabled,
+      redactDiff,
+      diffSideBySide,
+      diffWrap,
+      diffHideWhitespace,
+      fileListOpen,
+      fileListPosition,
+      fileTree,
+      ...config
+    } = DEFAULT_GIT_SETTINGS;
     expect({ id, enabled, redactDiff }).toEqual({ id: "git", enabled: true, redactDiff: true });
+    expect({
+      diffSideBySide,
+      diffWrap,
+      diffHideWhitespace,
+      fileListOpen,
+      fileListPosition,
+      fileTree,
+    }).toEqual({
+      diffSideBySide: false,
+      diffWrap: true,
+      diffHideWhitespace: false,
+      fileListOpen: false,
+      fileListPosition: "left",
+      fileTree: false,
+    });
     expect(plugin.config.defaults).toEqual(config);
     expect(Object.keys(plugin.config.schema.properties)).toEqual(Object.keys(config));
     expect(normalizeGitSettings(DEFAULT_GIT_SETTINGS)).toEqual(config);

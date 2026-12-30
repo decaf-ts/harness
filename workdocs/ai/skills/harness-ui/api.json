@@ -452,8 +452,6 @@
     "entry": "agents",
     "file": "plugins/agents/src/ui/components/rule-editor/rule-editor.component.ts",
     "inputs": {
-      "__theme": "Partial<IHarnessAgentsRuleEditorTheme>",
-      "__uid": "`dcf-harness-agents-rule-editor-${generateRandomValue()}`",
       "className": {
         "type": "string",
         "default": "\"\"",
@@ -496,14 +494,14 @@
       }
     },
     "outputs": {
+      "closed": {
+        "type": "void"
+      },
       "localeChange": {
         "type": "string"
       },
       "refreshingChange": {
         "type": "boolean"
-      },
-      "closed": {
-        "type": "void"
       }
     },
     "internal": true
@@ -513,7 +511,6 @@
     "entry": "agents",
     "file": "plugins/agents/src/ui/components/rules/rules.component.ts",
     "inputs": {
-      "__theme": "Partial<typeof harnessAgentsRulesTheme>",
       "className": {
         "type": "string",
         "default": "\"\"",
@@ -4243,7 +4240,7 @@
         "required": false
       },
       "inputmode": {
-        "type": "\"none\" | \"email\" | \"search\" | \"tel\" | \"text\" | \"url\" | \"numeric\" | \"decimal\"",
+        "type": "\"numeric\" | \"search\" | \"none\" | \"text\" | \"email\" | \"url\" | \"tel\" | \"decimal\"",
         "default": null,
         "required": false
       },
@@ -5650,6 +5647,11 @@
     "entry": "core",
     "file": "plugins/core/src/ui/components/artifact-diff/artifact-diff.component.ts",
     "inputs": {
+      "activeLine": {
+        "type": "string | null",
+        "default": "null",
+        "required": false
+      },
       "className": {
         "type": "string",
         "default": "\"\"",
@@ -5668,6 +5670,21 @@
       "enableDarkMode": {
         "type": "boolean",
         "default": "true",
+        "required": false
+      },
+      "gutterBar": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "lineAction": {
+        "type": "string | undefined",
+        "default": "undefined",
+        "required": false
+      },
+      "lineFooter": {
+        "type": "TemplateRef<ArtifactDiffLineFooterContext> | undefined",
+        "default": "undefined",
         "required": false
       },
       "lineTemplate": {
@@ -5700,6 +5717,11 @@
         "default": "false",
         "required": false
       },
+      "sideBySide": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
       "theme": {
         "type": "Partial<IArtifactDiffTheme>",
         "default": null,
@@ -5709,9 +5731,20 @@
         "type": "string",
         "default": "`dcf-harness-git-artifact-diff-${generateRandomValue()}`",
         "required": false
+      },
+      "wrap": {
+        "type": "boolean",
+        "default": "true",
+        "required": false
       }
     },
     "outputs": {
+      "activeLineChange": {
+        "type": "string | null"
+      },
+      "lineActionEvent": {
+        "type": "ArtifactDiffLineAction"
+      },
       "localeChange": {
         "type": "string"
       },
@@ -5835,6 +5868,140 @@
     "outputs": {},
     "internal": true
   },
+  "ngx-decaf-harness-git-comment-box": {
+    "class": "DcfHarnessGitCommentBoxComponent",
+    "entry": "git",
+    "file": "plugins/git/src/ui/components/comment-box/comment-box.component.ts",
+    "inputs": {
+      "line": {
+        "type": "number",
+        "default": null,
+        "required": true
+      },
+      "removed": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "sendDisabled": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      }
+    },
+    "outputs": {
+      "addEvent": {
+        "type": "string"
+      },
+      "closeEvent": {
+        "type": "void"
+      },
+      "sendEvent": {
+        "type": "string"
+      }
+    },
+    "internal": true
+  },
+  "ngx-decaf-harness-git-commit-dialog": {
+    "class": "DcfHarnessGitCommitDialogComponent",
+    "entry": "git",
+    "file": "plugins/git/src/ui/components/commit-dialog/commit-dialog.component.ts",
+    "inputs": {
+      "apiBaseUrl": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "apiToken": {
+        "type": "string | undefined",
+        "default": "undefined",
+        "required": false
+      },
+      "base": {
+        "type": "{ readonly name: string; readonly hash: string } | null",
+        "default": "null",
+        "required": false
+      },
+      "branch": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "branches": {
+        "type": "readonly GitBranchRow[]",
+        "default": "[]",
+        "required": false
+      },
+      "commitAiEnabled": {
+        "type": "boolean",
+        "default": "true",
+        "required": false
+      },
+      "files": {
+        "type": "readonly GitPanelFile[]",
+        "default": "[]",
+        "required": false
+      },
+      "message": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "open": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "pushState": {
+        "type": "GitPushState | undefined",
+        "default": "undefined",
+        "required": false
+      },
+      "repo": {
+        "type": "string | undefined",
+        "default": "undefined",
+        "required": false
+      },
+      "stagedPaths": {
+        "type": "readonly string[]",
+        "default": "[]",
+        "required": false
+      },
+      "transport": {
+        "type": "IGitTransport | undefined",
+        "default": "undefined",
+        "required": false
+      },
+      "workspaceId": {
+        "type": "string | undefined",
+        "default": "undefined",
+        "required": false
+      },
+      "worktree": {
+        "type": "string | undefined",
+        "default": "undefined",
+        "required": false
+      }
+    },
+    "outputs": {
+      "chooseBranch": {
+        "type": "string"
+      },
+      "committed": {
+        "type": "void"
+      },
+      "done": {
+        "type": "Action"
+      },
+      "messageChange": {
+        "type": "string"
+      },
+      "openChange": {
+        "type": "boolean"
+      }
+    },
+    "internal": true
+  },
   "ngx-decaf-harness-git-commit-rows": {
     "class": "DcfHarnessGitCommitRowsComponent",
     "entry": "git",
@@ -5883,14 +6050,34 @@
         "default": "undefined",
         "required": false
       },
+      "bare": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
       "diff": {
         "type": "GitDiffRef | undefined",
         "default": "undefined",
         "required": false
       },
+      "embedded": {
+        "type": "GitEmbeddedDiff | undefined",
+        "default": "undefined",
+        "required": false
+      },
+      "find": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
       "height": {
         "type": "number",
         "default": "300",
+        "required": false
+      },
+      "hideWhitespace": {
+        "type": "boolean",
+        "default": "false",
         "required": false
       },
       "target": {
@@ -5923,6 +6110,371 @@
       },
       "heightEvent": {
         "type": "number"
+      }
+    },
+    "internal": true
+  },
+  "ngx-decaf-harness-git-file-list": {
+    "class": "DcfHarnessGitFileListComponent",
+    "entry": "git",
+    "file": "plugins/git/src/ui/components/file-list/file-list.component.ts",
+    "inputs": {
+      "activePath": {
+        "type": "string | undefined",
+        "default": "undefined",
+        "required": false
+      },
+      "allChangesDisabled": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "commitCount": {
+        "type": "number",
+        "default": "0",
+        "required": false
+      },
+      "commitSelection": {
+        "type": "string | undefined",
+        "default": "undefined",
+        "required": false
+      },
+      "commits": {
+        "type": "readonly GitLogEntry[]",
+        "default": "[]",
+        "required": false
+      },
+      "commitsOpen": {
+        "type": "boolean",
+        "default": "true",
+        "required": false
+      },
+      "emptyLink": {
+        "type": "string | undefined",
+        "default": "undefined",
+        "required": false
+      },
+      "emptyText": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "failure": {
+        "type": "string | undefined",
+        "default": "undefined",
+        "required": false
+      },
+      "files": {
+        "type": "readonly GitPanelFile[]",
+        "default": "[]",
+        "required": false
+      },
+      "hasMoreCommits": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "loading": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "loadingMore": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "tree": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      }
+    },
+    "outputs": {
+      "commitMenu": {
+        "type": "{ readonly commit: GitLogEntry; readonly point: IHarnessMenuPoint }"
+      },
+      "commitsToggle": {
+        "type": "boolean"
+      },
+      "emptyLinkClick": {
+        "type": "void"
+      },
+      "fileMenu": {
+        "type": "{ readonly file: GitPanelFile; readonly point: IHarnessMenuPoint }"
+      },
+      "loadMore": {
+        "type": "void"
+      },
+      "pickAllChanges": {
+        "type": "void"
+      },
+      "pickCommit": {
+        "type": "GitLogEntry"
+      },
+      "pickFile": {
+        "type": "string"
+      },
+      "pickUncommitted": {
+        "type": "void"
+      }
+    },
+    "internal": true
+  },
+  "ngx-decaf-harness-git-file-row": {
+    "class": "DcfHarnessGitFileRowComponent",
+    "entry": "git",
+    "file": "plugins/git/src/ui/components/file-row/file-row.component.ts",
+    "inputs": {
+      "active": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "canOpen": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "file": {
+        "type": "GitPanelFile",
+        "default": null,
+        "required": true
+      },
+      "open": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "viewed": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      }
+    },
+    "outputs": {
+      "menuRequest": {
+        "type": "IHarnessMenuPoint"
+      },
+      "openFile": {
+        "type": "void"
+      },
+      "toggle": {
+        "type": "void"
+      },
+      "viewedChange": {
+        "type": "boolean"
+      }
+    },
+    "internal": true
+  },
+  "ngx-decaf-harness-git-find-bar": {
+    "class": "DcfHarnessGitFindBarComponent",
+    "entry": "git",
+    "file": "plugins/git/src/ui/components/find-bar/find-bar.component.ts",
+    "inputs": {
+      "current": {
+        "type": "number",
+        "default": "0",
+        "required": false
+      },
+      "openedOnly": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "query": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "total": {
+        "type": "number",
+        "default": "0",
+        "required": false
+      }
+    },
+    "outputs": {
+      "closeEvent": {
+        "type": "void"
+      },
+      "queryChange": {
+        "type": "string"
+      },
+      "step": {
+        "type": "1 | -1"
+      }
+    },
+    "internal": true
+  },
+  "ngx-decaf-harness-git-graph": {
+    "class": "DcfHarnessGitGraphComponent",
+    "entry": "git",
+    "file": "plugins/git/src/ui/components/graph/graph.component.ts",
+    "inputs": {
+      "actions": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "branch": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "branches": {
+        "type": "readonly GitBranchRow[]",
+        "default": "[]",
+        "required": false
+      },
+      "currentBranch": {
+        "type": "string | undefined",
+        "default": "undefined",
+        "required": false
+      },
+      "entries": {
+        "type": "readonly GitGraphEntry[]",
+        "default": "[]",
+        "required": false
+      },
+      "error": {
+        "type": "string | null | undefined",
+        "default": "undefined",
+        "required": false
+      },
+      "hasMore": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "loading": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "loadingMore": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "maxReached": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "toolbar": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      }
+    },
+    "outputs": {
+      "accepted": {
+        "type": "void"
+      },
+      "cherryPick": {
+        "type": "GitGraphEntry"
+      },
+      "filter": {
+        "type": "string"
+      },
+      "more": {
+        "type": "void"
+      },
+      "pick": {
+        "type": "GitGraphEntry"
+      },
+      "refresh": {
+        "type": "void"
+      },
+      "revert": {
+        "type": "GitGraphEntry"
+      },
+      "viewDiff": {
+        "type": "GitGraphEntry"
+      }
+    },
+    "internal": true
+  },
+  "ngx-decaf-harness-git-header": {
+    "class": "DcfHarnessGitHeaderComponent",
+    "entry": "git",
+    "file": "plugins/git/src/ui/components/header/header.component.ts",
+    "inputs": {
+      "ahead": {
+        "type": "number | undefined",
+        "default": "undefined",
+        "required": false
+      },
+      "base": {
+        "type": "{ readonly name: string; readonly hash: string } | null",
+        "default": "null",
+        "required": false
+      },
+      "behind": {
+        "type": "number | undefined",
+        "default": "undefined",
+        "required": false
+      },
+      "branch": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "branches": {
+        "type": "readonly GitBranchRow[]",
+        "default": "[]",
+        "required": false
+      },
+      "commitDisabled": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "fileListOpen": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "filterKey": {
+        "type": "GitFilterKey",
+        "default": "\"unstaged\"",
+        "required": false
+      },
+      "filterLabel": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "large": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "upstream": {
+        "type": "string | undefined",
+        "default": "undefined",
+        "required": false
+      }
+    },
+    "outputs": {
+      "chooseBranch": {
+        "type": "string"
+      },
+      "chooseFilter": {
+        "type": "GitFilterKey"
+      },
+      "openCommit": {
+        "type": "void"
+      },
+      "openGraph": {
+        "type": "void"
+      },
+      "openMore": {
+        "type": "HTMLElement | null"
+      },
+      "toggleFileList": {
+        "type": "void"
       }
     },
     "internal": true
@@ -5989,6 +6541,62 @@
       }
     },
     "outputs": {},
+    "internal": true
+  },
+  "ngx-decaf-harness-git-worktrees": {
+    "class": "DcfHarnessGitWorktreesComponent",
+    "entry": "git",
+    "file": "plugins/git/src/ui/components/worktrees/worktrees.component.ts",
+    "inputs": {
+      "apiBaseUrl": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "apiToken": {
+        "type": "string | undefined",
+        "default": "undefined",
+        "required": false
+      },
+      "className": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "enableDarkMode": {
+        "type": "boolean",
+        "default": "true",
+        "required": false
+      },
+      "locale": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "refreshing": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "transport": {
+        "type": "IGitTransport | undefined",
+        "default": "undefined",
+        "required": false
+      },
+      "uid": {
+        "type": "string",
+        "default": "`dcf-harness-git-worktrees-${generateRandomValue()}`",
+        "required": false
+      }
+    },
+    "outputs": {
+      "localeChange": {
+        "type": "string"
+      },
+      "refreshingChange": {
+        "type": "boolean"
+      }
+    },
     "internal": true
   },
   "ngx-decaf-harness-graph-canvas": {
@@ -6915,6 +7523,25 @@
     },
     "internal": false
   },
+  "ngx-decaf-harness-plugin-host": {
+    "class": "DcfHarnessPluginHostComponent",
+    "entry": "core",
+    "file": "plugins/core/src/ui/components/plugin-host/plugin-host.component.ts",
+    "inputs": {
+      "component": {
+        "type": "Type<unknown>",
+        "default": null,
+        "required": true
+      },
+      "inputs": {
+        "type": "Readonly<Record<string, unknown>>",
+        "default": null,
+        "required": false
+      }
+    },
+    "outputs": {},
+    "internal": true
+  },
   "ngx-decaf-harness-project-settings": {
     "class": "HarnessProjectSettings",
     "entry": "projects",
@@ -7014,7 +7641,7 @@
       },
       "datasetLabel": {
         "type": "string",
-        "default": "\"\u2014\"",
+        "default": "\"—\"",
         "required": false
       },
       "entryLabel": {
@@ -7029,7 +7656,7 @@
       },
       "gradersLabel": {
         "type": "string",
-        "default": "\"\u2014\"",
+        "default": "\"—\"",
         "required": false
       },
       "modelIds": {
@@ -8094,7 +8721,7 @@
         "required": false
       },
       "cardBody": {
-        "type": "\"default\" | \"small\" | \"blank\"",
+        "type": "\"small\" | \"default\" | \"blank\"",
         "default": null,
         "required": false
       },
@@ -8109,7 +8736,7 @@
         "required": false
       },
       "children": {
-        "type": "UIModelMetadata[] | IComponentProperties[] | FieldDefinition<void>[] | KeyValue[] | undefined",
+        "type": "KeyValue[] | UIModelMetadata[] | IComponentProperties[] | FieldDefinition<void>[] | undefined",
         "default": null,
         "required": false
       },
@@ -8885,7 +9512,7 @@
         "required": false
       },
       "total": {
-        "type": "number | undefined",
+        "type": "number",
         "default": null,
         "required": false
       },
@@ -9101,6 +9728,88 @@
       "activeIndexChange": {
         "type": "number"
       },
+      "localeChange": {
+        "type": "string"
+      },
+      "refreshingChange": {
+        "type": "boolean"
+      }
+    },
+    "internal": true
+  },
+  "ngx-decaf-harness-settings-video-acceleration": {
+    "class": "DcfHarnessSettingsVideoAccelerationComponent",
+    "entry": "core",
+    "file": "plugins/core/src/ui/components/settings/video-acceleration/video-acceleration.component.ts",
+    "inputs": {
+      "enableDarkMode": {
+        "type": "boolean",
+        "default": "true",
+        "required": false
+      },
+      "formControl": {
+        "type": "FormControl | undefined",
+        "default": null,
+        "required": false
+      },
+      "locale": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "refreshing": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "theme": {
+        "type": "Partial<IHarnessSettingsVideoAccelerationTheme>",
+        "default": null,
+        "required": false
+      }
+    },
+    "outputs": {
+      "localeChange": {
+        "type": "string"
+      },
+      "refreshingChange": {
+        "type": "boolean"
+      }
+    },
+    "internal": true
+  },
+  "ngx-decaf-harness-shortcuts": {
+    "class": "DcfHarnessShortcutsComponent",
+    "entry": "core",
+    "file": "plugins/core/src/ui/components/shortcuts/shortcuts.component.ts",
+    "inputs": {
+      "className": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "enableDarkMode": {
+        "type": "boolean",
+        "default": "true",
+        "required": false
+      },
+      "locale": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "refreshing": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "uid": {
+        "type": "string",
+        "default": "`dcf-harness-shortcuts-${generateRandomValue()}`",
+        "required": false
+      }
+    },
+    "outputs": {
       "localeChange": {
         "type": "string"
       },
@@ -9871,6 +10580,14 @@
     "class": "DcfHarnessVoiceModelsComponent",
     "entry": "voice",
     "file": "plugins/voice/src/ui/components/models/models.component.ts",
+    "inputs": {},
+    "outputs": {},
+    "internal": true
+  },
+  "ngx-decaf-harness-voice-panel": {
+    "class": "DcfHarnessVoicePanelComponent",
+    "entry": "voice",
+    "file": "plugins/voice/src/ui/components/panel/panel.component.ts",
     "inputs": {},
     "outputs": {},
     "internal": true

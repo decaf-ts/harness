@@ -50,7 +50,7 @@ import {
 } from "../../../shared/index";
 import { gitErrorMessage } from "../../helpers/error-copy";
 import { layoutGraph } from "../../helpers/graph-layout";
-import { DcfHarnessGitCommitRowsComponent } from "../commit-rows/commit-rows.component";
+import { DcfHarnessGitGraphComponent } from "../graph/graph.component";
 import { GitClient } from "../../transport/git.client";
 import { GIT_HOST } from "../../transport/git-host";
 import { GIT_TRANSPORT, type IGitTransport } from "../../transport/git.transport";
@@ -86,7 +86,7 @@ export const GRAPH_INITIAL = 200;
     DcfInputFieldComponent,
     DcfSelectComponent,
     DcfHarnessModalComponent,
-    DcfHarnessGitCommitRowsComponent,
+    DcfHarnessGitGraphComponent,
   ],
   templateUrl: "./branch.component.html",
   styleUrl: "./branch.component.scss",

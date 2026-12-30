@@ -1299,6 +1299,12 @@ export class WorkspaceMockServer extends MockServer {
           autoBaseline: this.gitSettings.autoBaseline,
           worktreesHome: this.gitSettings.worktreesPath || '/tmp/harness-worktrees',
           redactDiff: this.gitSettings.redactDiff,
+          diffSideBySide: false,
+          diffWrap: true,
+          diffHideWhitespace: false,
+          fileListOpen: false,
+          fileListPosition: 'left',
+          fileTree: false,
         }),
       },
       {

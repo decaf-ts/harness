@@ -46,7 +46,7 @@
       "selector": {
         "search": "Buscar branches",
         "empty": "Nenhuma branch correspondente",
-        "detached": "HEAD desanexado",
+        "detached": "HEAD",
         "dirty": "Alterações não confirmadas: {count} arquivos",
         "create": "Criar e alternar para nova branch…",
         "graph": "Gráfico Git",
@@ -180,11 +180,18 @@
       "copyFullHash": "Copiar hash completo",
       "graph": {
         "title": "Gráfico de commits",
-        "allBranches": "Todos os branches",
-        "filter": "Filtrar branch",
+        "allBranches": "Todas as branches",
+        "filter": "Branch",
         "empty": "Nenhum commit encontrado",
         "more": "Carregar mais commits",
-        "parents": "Pais"
+        "parents": "Pais",
+        "columnGraph": "Grafo",
+        "columnDescription": "Descrição",
+        "columnDate": "Data",
+        "columnAuthor": "Autor",
+        "columnCommit": "Commit",
+        "refresh": "Atualizar",
+        "copyHash": "Copiar hash"
       },
       "menu": {
         "label": "Ações",
@@ -197,7 +204,25 @@
         "copyAbsolute": "Copiar caminho absoluto",
         "viewDiff": "Ver diff do commit",
         "copyShortHash": "Copiar hash curto",
-        "copySubject": "Copiar assunto"
+        "copySubject": "Copiar assunto",
+        "goToFile": "Ir para arquivo",
+        "showFileList": "Mostrar lista de arquivos",
+        "filePosition": "Posição dos arquivos",
+        "positionAuto": "Automático",
+        "positionLeft": "Esquerda",
+        "positionRight": "Direita",
+        "find": "Localizar nas alterações",
+        "collapseAll": "Recolher todos os arquivos",
+        "expandAll": "Expandir todos os arquivos",
+        "sideBySide": "Lado a lado",
+        "wrap": "Quebra de linha",
+        "hideWhitespace": "Ocultar alterações de espaço em branco",
+        "moreSettings": "Mais configurações",
+        "groupByFolder": "Agrupar por pasta",
+        "hideSecrets": "Ocultar segredos",
+        "gitSettings": "Configurações do Git",
+        "sessionHistory": "Histórico da sessão",
+        "reload": "Recarregar"
       },
       "discard": {
         "title": "Descartar alterações",
@@ -228,7 +253,11 @@
         "added": "Adicionado",
         "deleted": "Excluído",
         "renamed": "Renomeado",
-        "expand": "Expandir mais {count} linhas"
+        "expand": "Expandir mais {count} linhas",
+        "unchanged": "{count} linhas não modificadas",
+        "binaryLabel": "binário",
+        "foldArrowUp": "Mostrar mais 20 linhas acima",
+        "foldArrowDown": "Mostrar mais 20 linhas abaixo"
       },
       "redaction": {
         "banner": "Mascarado",
@@ -377,6 +406,95 @@
         "runningConversation": "Uma conversa está em execução nesta worktree. Pare-a primeiro.",
         "makerUnknown": "Não foi possível ler as conversas",
         "sessionsUnknown": "Não foi possível ler as conversas das worktrees, então Remover as não usadas está desligado."
+      },
+      "filter": {
+        "label": "Filtro",
+        "unstaged": "Não preparadas",
+        "staged": "Preparadas",
+        "branch": "Todas as alterações da branch",
+        "lastTurn": "Último turno",
+        "uncommitted": "Alterações não commitadas",
+        "commit": "Commit",
+        "noBase": "Nenhuma branch base encontrada"
+      },
+      "header": {
+        "showFileList": "Mostrar lista de arquivos",
+        "commit": "Commit",
+        "large": "Diff grande"
+      },
+      "fileMenu": {
+        "attach": "Anexar como contexto",
+        "sideConversation": "Perguntar na conversa paralela",
+        "copy": "Copiar",
+        "relative": "Caminho relativo",
+        "absolute": "Caminho absoluto",
+        "fileName": "Nome do arquivo",
+        "diff": "Diff",
+        "markViewed": "Marcar como visualizado",
+        "openFile": "Abrir arquivo",
+        "openIn": "Abrir em",
+        "showInFileManager": "Mostrar no gerenciador de arquivos",
+        "stageFile": "Preparar arquivo",
+        "unstageFile": "Despreparar arquivo",
+        "openDiffTab": "Abrir diff em aba"
+      },
+      "comment": {
+        "add": "Adicionar comentário",
+        "line": "Linha {n}",
+        "lineRemoved": "Linha {n} (removida)",
+        "placeholder": "Diga ao agente o que mudar",
+        "next": "Adicionar à próxima mensagem",
+        "send": "Enviar",
+        "noChat": "Nenhuma conversa na tela",
+        "chip": "Comentários nas alterações ({n})"
+      },
+      "list": {
+        "commits": "Commits",
+        "allChanges": "Todas as alterações",
+        "uncommitted": "Alterações não commitadas",
+        "loadMore": "Carregar mais",
+        "emptyUnstaged": "Nenhuma alteração não preparada",
+        "emptyStaged": "Nenhuma alteração preparada",
+        "emptyBranch": "Nenhuma alteração contra {base}",
+        "emptyLastTurn": "Nenhum arquivo alterado no último turno. Alterações feitas por comandos de shell não são listadas.",
+        "stagedLink": "{n} arquivos preparados"
+      },
+      "commitDialog": {
+        "title": "Commit",
+        "message": "Mensagem do commit",
+        "includeUnstaged": "Incluir alterações não preparadas",
+        "files": "{n} arquivos",
+        "selected": "{n} de {m} arquivos selecionados",
+        "wholeFile": "o arquivo inteiro será commitado",
+        "commit": "Commit",
+        "commitAndPush": "Commit e push",
+        "push": "Push",
+        "generate": "Gerar",
+        "toastCommitted": "Commitado",
+        "toastPushed": "Commitado e enviado",
+        "toastPush": "Enviado",
+        "pushFailed": "Commitado. Falha no push: {reason}",
+        "blockedDetached": "HEAD desanexado",
+        "blockedNoRemote": "Sem remoto",
+        "pushFailedReason": {
+          "detached": "Nenhuma branch está em checkout.",
+          "no-remote": "Esta pasta não tem repositório remoto.",
+          "behind": "O remoto tem commits que não estão neste computador.",
+          "push-signed-out": "O git não tem credenciais para o remoto.",
+          "push-refused": "O remoto ou um hook recusou o push.",
+          "push-timeout": "O push demorou demais e foi interrompido."
+        }
+      },
+      "find": {
+        "label": "Localizar nas alterações",
+        "count": "{n} de {m}",
+        "prev": "Correspondência anterior",
+        "next": "Próxima correspondência",
+        "close": "Fechar",
+        "openedOnly": "Apenas arquivos abertos foram pesquisados"
+      },
+      "sessionHistory": {
+        "back": "Voltar para alterações"
       }
     }
   },

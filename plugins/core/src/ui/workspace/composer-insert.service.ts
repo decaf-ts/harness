@@ -101,6 +101,7 @@ export class DcfHarnessComposerInsertService {
   private focusSequence = 0;
 
   private caretReader: (() => ComposerInsertionPoint | null) | null = null;
+  private submitter: ((text: string) => Promise<void>) | null = null;
   private fileOpener: ((path: string, target?: ComposerFileTarget) => void) | null = null;
 
   /**
@@ -156,6 +157,38 @@ export class DcfHarnessComposerInsertService {
   captureInsertion(): ComposerInsertionPoint | null {
     const point = this.caretReader?.() ?? null;
     return point && { ...point, sessionId: this.keyOf(point.sessionId) };
+  }
+
+  /**
+   * Gives the service the chat on screen that sends a message for another part of the page.
+   * @param {Function} submit - Sends the text as a message to the open conversation.
+   * @returns {() => void} Disposer that removes the submitter while it is still the registered one.
+   */
+  registerSubmit(submit: (text: string) => Promise<void>): () => void {
+    this.submitter = submit;
+    return () => {
+      if (this.submitter === submit) this.submitter = null;
+    };
+  }
+
+  /**
+   * Whether a chat on screen can take a submitted message.
+   * @returns {boolean} true while a chat on screen is registered.
+   */
+  canSubmit(): boolean {
+    return !!this.submitter;
+  }
+
+  /**
+   * Sends text as a message through the chat on screen, queued while it runs, leaving the composer
+   * draft alone.
+   * @param {string} text - Text of the message.
+   * @returns {boolean} `false`, sending nothing, when no chat is on screen.
+   */
+  submit(text: string): boolean {
+    if (!this.submitter) return false;
+    void this.submitter(text).catch(() => undefined);
+    return true;
   }
 
   /**

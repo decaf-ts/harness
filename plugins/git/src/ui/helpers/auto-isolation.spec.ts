@@ -4,7 +4,7 @@ import { autoIsolationProvider } from "./auto-isolation";
 describe("autoIsolationProvider", () => {
   const setup = (autoIsolate = true, path: string | undefined = "/w") => {
     const transport = fakeTransport();
-    transport.config.mockResolvedValue({ autoIsolate, autoBaseline: "current", worktreesHome: "/w/.trees", redactDiff: true });
+    transport.config.mockResolvedValue({ autoIsolate, autoBaseline: "current", worktreesHome: "/w/.trees", redactDiff: true, diffSideBySide: false, diffWrap: true, diffHideWhitespace: false, fileListOpen: false, fileListPosition: "left", fileTree: false });
     const createWorkspace = vi.fn(async () => "w2");
     const removeWorkspace = vi.fn(async () => undefined);
     return {

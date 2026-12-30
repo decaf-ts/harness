@@ -163,3 +163,143 @@ describe("DcfHarnessGitArtifactDiffComponent", () => {
     expect(rows.every((row) => row.kind === "changed")).toBe(true);
   });
 });
+
+
+@Component({
+  imports: [DcfHarnessGitArtifactDiffComponent],
+  template: `
+    <ng-template #draw let-line let-side="side">{{ side }}:{{ line.text }}</ng-template>
+    <ng-template #footer let-line let-side="side" let-close="close">
+      <span data-slot="footer-line">{{ side }}:{{ line.number }}:{{ line.text }}</span>
+      <button type="button" data-slot="footer-close" (click)="close()">close</button>
+    </ng-template>
+    <ngx-decaf-harness-git-artifact-diff
+      [previous]="previous()"
+      [current]="current()"
+      [sideBySide]="split()"
+      [wrap]="wrap()"
+      [gutterBar]="bar()"
+      [lineAction]="action()"
+      [lineFooter]="footer"
+      [lineTemplate]="draw"
+      [(activeLine)]="active"
+    />
+  `,
+})
+class OptionsHostComponent {
+  readonly previous = signal("same\nold");
+  readonly current = signal("same\nnew\nextra");
+  readonly split = signal(false);
+  readonly wrap = signal(true);
+  readonly bar = signal(false);
+  readonly action = signal<string | undefined>(undefined);
+  readonly active = signal<string | null>(null);
+}
+
+describe("DcfHarnessGitArtifactDiffComponent options", () => {
+  function mountOptions(): ComponentFixture<OptionsHostComponent> {
+    TestBed.configureTestingModule({
+      providers: [
+        provideTranslateService(),
+        {
+          provide: NgxMediaService,
+          useValue: {
+            isDarkModeSignal: signal(false),
+            toggleClass: (element: ElementRef<HTMLElement>, name: string, on: boolean) =>
+              element.nativeElement.classList.toggle(name, on),
+          },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(OptionsHostComponent);
+    fixture.detectChanges();
+    return fixture;
+  }
+  const root = (fixture: ComponentFixture<OptionsHostComponent>): HTMLElement =>
+    fixture.nativeElement as HTMLElement;
+
+  it("[GP-C10] keeps today's markup without the new inputs", () => {
+    const fixture = mountOptions();
+    const html = root(fixture);
+    expect(html.querySelector('[data-slot="split"]')).toBeNull();
+    expect(html.querySelector('[data-slot="line-action"]')).toBeNull();
+    expect(html.querySelector('[data-slot="line-footer"]')).toBeNull();
+    expect(html.querySelector('[data-slot="inline"]')).not.toBeNull();
+    expect(html.querySelector('[data-slot="line"]')!.classList.contains("whitespace-pre-wrap")).toBe(true);
+  });
+
+  it("[GP-C10] draws split columns with filler rows and side line numbers", () => {
+    const fixture = mountOptions();
+    fixture.componentInstance.split.set(true);
+    fixture.detectChanges();
+    const html = root(fixture);
+    expect(html.querySelector('[data-slot="split"]')).not.toBeNull();
+    const rows = [...html.querySelectorAll<HTMLElement>('[data-slot="row"]')];
+    expect(rows).toHaveLength(3);
+    expect(rows.map((row) => [...row.querySelectorAll('[data-slot="line"]')].map((cell) => cell.getAttribute("data-side")))).toEqual([
+      ["previous", "current"],
+      ["previous", "current"],
+      ["current"],
+    ]);
+    expect(rows[2].querySelector('[data-slot="filler"]')).not.toBeNull();
+    const first = rows[1].querySelectorAll<HTMLElement>('[data-slot="line"]');
+    expect(first[0].textContent).toContain("old");
+    expect(first[1].textContent).toContain("new");
+    expect(first[0].querySelector('[data-slot="sr"]')!.textContent).toContain("removed_line");
+    expect(first[1].querySelector('[data-slot="sr"]')!.textContent).toContain("added_line");
+  });
+
+  it("[GP-C10] scrolls long lines when wrap is off and marks the gutter when asked", () => {
+    const fixture = mountOptions();
+    fixture.componentInstance.wrap.set(false);
+    fixture.componentInstance.bar.set(true);
+    fixture.detectChanges();
+    const html = root(fixture);
+    expect(html.querySelector('[data-slot="inline"]')!.classList.contains("overflow-x-auto")).toBe(true);
+    const removed = html.querySelector<HTMLElement>('[data-line-kind="removed"]')!;
+    expect(removed.classList.contains("whitespace-pre")).toBe(true);
+    expect(removed.classList.contains("border-l-[3px]")).toBe(true);
+    expect(html.querySelector<HTMLElement>('[data-line-kind="equal"]')!.classList.contains("border-l-[3px]")).toBe(false);
+  });
+
+  it("[GP-C10] shows a named + on each line and opens its footer slot under that line", () => {
+    const fixture = mountOptions();
+    fixture.componentInstance.action.set("Add comment");
+    fixture.detectChanges();
+    const html = root(fixture);
+    const buttons = [...html.querySelectorAll<HTMLButtonElement>('[data-slot="line-action"]')];
+    expect(buttons.length).toBe(4);
+    expect(buttons[0].textContent!.trim()).toBe("+");
+    expect(buttons[0].getAttribute("aria-label")).toBe("Add comment");
+    expect(buttons[0].getAttribute("title")).toBe("Add comment");
+    buttons[1].click();
+    fixture.detectChanges();
+    const footer = html.querySelector('[data-slot="line-footer"]')!;
+    expect(footer).not.toBeNull();
+    expect(footer.textContent).toContain("previous:2:old");
+    expect(fixture.componentInstance.active()).toBe("previous:2");
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('[data-slot="footer-close"]')!.click();
+    fixture.detectChanges();
+    expect(html.querySelector('[data-slot="line-footer"]')).toBeNull();
+    expect(fixture.componentInstance.active()).toBeNull();
+  });
+
+  it("[GP-F1] draws the line action with the kit button and keeps its name and tooltip", () => {
+    const fixture = mountOptions();
+    fixture.componentInstance.action.set("Add comment");
+    fixture.detectChanges();
+    const html = root(fixture);
+    const actions = [...html.querySelectorAll<HTMLElement>('[data-slot="line-action"]')];
+    expect(actions.length).toBe(4);
+    for (const action of actions) {
+      expect(action.tagName.toLowerCase()).toBe("ngx-decaf-button");
+      const button = action.querySelector("button");
+      expect(button).toBeTruthy();
+      expect(button?.getAttribute("aria-label")).toBe("Add comment");
+      expect(action.getAttribute("title")).toBe("Add comment");
+      for (const name of ["inline-flex", "size-4", "shrink-0", "self-start"]) {
+        expect(action.classList.contains(name)).toBe(true);
+      }
+    }
+  });
+});

@@ -58,7 +58,10 @@
             },
             "autoBaseline": {
               "type": "string",
-              "enum": ["current", "default"]
+              "enum": [
+                "current",
+                "default"
+              ]
             },
             "worktreesPath": {
               "type": "string",
@@ -146,7 +149,8 @@
     "@decaf-ts/logging": "^1.0.0",
     "@nestjs/common": "^12.5.1",
     "@ngx-translate/core": "^17.0.0",
-    "rxjs": "^7.8.1"
+    "rxjs": "^7.8.1",
+    "@decaf-ts/harness-open-in-app": "^0.1.0"
   },
   "peerDependenciesMeta": {
     "@angular/common": {
@@ -189,6 +193,9 @@
       "optional": true
     },
     "rxjs": {
+      "optional": true
+    },
+    "@decaf-ts/harness-open-in-app": {
       "optional": true
     }
   },

@@ -261,6 +261,35 @@ export class DcfHarnessPanesService {
     await ready;
   }
 
+  /**
+   * @description Shows a new conversation of the focused workspace beside the current one, with the focus
+   * @summary The focused pane stays with its conversation; the other pane (or a new second pane)
+   * takes a fresh conversation of the same workspace and the focus. When the page shows two panes
+   * the pane without the focus is replaced. An unsaved right panel asks before its workspace leaves.
+   * @return {Promise<void>} resolves once the new conversation is on screen and the address written.
+   */
+  async openSideConversation(): Promise<void> {
+    const workspace = this.focused().activeWorkspaceId() ?? this.firstWorkspaceId();
+    if (!workspace) return;
+    const at = this.nodes().length > 1 ? 1 - this.focus() : 1;
+    const replaced = this.nodes()[at];
+    if (at === 0 && workspace !== this.firstWorkspaceId() && !(await mayLeaveRightPanelWorkspace())) return;
+    const from = this.focusedNode();
+    const fresh = this.newNode(workspace, null);
+    if (replaced) {
+      if (at === 0 && replaced && workspace !== this.addressOf(replaced).workspaceId) from.conversation?.suspend();
+      this.rest(replaced);
+    }
+    this.nodes.set(at === 0 ? [fresh, from] : [from, fresh]);
+    this.copyPanel(from, fresh);
+    this.focus.set(at);
+    const ready = this.settle();
+    this.composerInsert.requestFocus();
+    await ready;
+    await fresh.conversation!.newSession();
+    if (this.nodes().length > 1) await this.writeAddress();
+  }
+
   /** Moves the only open conversation to the second pane and starts a new one in the first, same workspace. */
   private async splitOpen(
     index: number,
