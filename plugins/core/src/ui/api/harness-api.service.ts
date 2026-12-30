@@ -62,6 +62,7 @@ import type {
   WorkflowDocument,
   WorkflowRunCancelResult,
   WorkflowRunEvent,
+  WorkflowRunPage,
   WorkflowRunView,
   WorkflowValidationIssue,
   WorkflowVersionView,
@@ -1664,6 +1665,35 @@ export class HarnessUiApi {
    */
   workflowRuns(id: string): Observable<WorkflowRunView[]> {
     return this.http.get<WorkflowRunView[]>(this.url(`/workflows/${encodeURIComponent(id)}/runs`));
+  }
+
+  /**
+   * @description List one page of a workflow's runs, newest first.
+   * @param {string} id - the workflow id.
+   * @param {number} page - the page number, from 1.
+   * @return {Observable<WorkflowRunPage>} the runs of the page and the total.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  workflowRunsPage(id: string, page: number): Observable<WorkflowRunPage> {
+    return this.http.get<WorkflowRunPage>(this.url(`/workflows/${encodeURIComponent(id)}/runs`), {
+      params: new HttpParams().set('page', String(page)),
+    });
+  }
+
+  /**
+   * @description Make a published version the draft of a workflow.
+   * @param {string} id - the workflow id.
+   * @param {number} revision - the published revision to restore.
+   * @return {Observable<WorkflowView>} the workflow with that version as its draft.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  restoreWorkflowVersion(id: string, revision: number): Observable<WorkflowView> {
+    return this.http.post<WorkflowView>(
+      this.url(`/workflows/${encodeURIComponent(id)}/versions/${revision}/restore`),
+      {}
+    );
   }
 
   /**

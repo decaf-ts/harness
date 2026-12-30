@@ -433,9 +433,26 @@ export interface WorkflowRunState {
 }
 
 /**
+ * @description What started a run.
+ * @summary The kind of the cause; `eventId` names the trigger event when a
+ * trigger started the run, and `text` says what happened, up to 300 characters.
+ * @interface WorkflowRunCause
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export interface WorkflowRunCause {
+  kind: "person" | "task" | "schedule" | "ticket" | "github";
+  /** Id of the event, for a run started by a trigger. */
+  eventId?: string;
+  /** What happened, in words, up to 300 characters. */
+  text?: string;
+}
+
+/**
  * @description Serialised run returned by the service and API.
  * @summary The public projection of a {@link WorkflowRun} model, including the
- * resolved block results and aggregated cost.
+ * resolved block results, aggregated cost, what started the run and whether it
+ * ran the draft.
  * @interface WorkflowRunView
  * @category Workflow
  * @memberOf module:harness/core/workflow
@@ -455,9 +472,24 @@ export interface WorkflowRunView {
   totalCost: number;
   totalTokens: number;
   currency: string;
+  cause: WorkflowRunCause;
+  draft?: boolean;
   startedAt: number;
   updatedAt: number;
   finishedAt?: number;
+}
+
+/**
+ * @description One page of a workflow's runs, newest first.
+ * @summary `runs` are the rows of the asked page and `total` is the number of
+ * runs of the workflow.
+ * @interface WorkflowRunPage
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export interface WorkflowRunPage {
+  runs: WorkflowRunView[];
+  total: number;
 }
 
 /**
@@ -555,7 +587,9 @@ export interface WorkflowVersionView {
 /**
  * @description Request body for starting a workflow run.
  * @summary `provider`/`model` override the defaults for LLM blocks, and
- * `agentProfileId` selects a stored agent profile.
+ * `agentProfileId` selects a stored agent profile. `revision` names the
+ * published version to run, or `"published"` for the latest one; absent runs
+ * the draft.
  * @interface RunWorkflowRequest
  * @category Workflow
  * @memberOf module:harness/core/workflow
@@ -566,6 +600,7 @@ export interface RunWorkflowRequest {
   provider?: string;
   model?: string;
   agentProfileId?: string;
+  revision?: number | "published";
   /**
    * @description Whether the run should be awaited before the request returns.
    * @summary Defaults to `true`, preserving the synchronous POST contract. Pass

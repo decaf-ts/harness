@@ -2,15 +2,26 @@ import "reflect-metadata";
 import { createHash, randomUUID } from "node:crypto";
 import { Observable } from "rxjs";
 import {
+  Condition,
   ModelService,
+  OrderDirection,
+  PagingError,
+  Repository,
   Service,
   service,
   type MaybeContextualArg,
+  type Repo,
 } from "@decaf-ts/core";
 import { ConflictError, NotFoundError } from "@decaf-ts/db-decorators";
 import { normalizeVersion, updateIfVersion } from "./resume-cas";
 import type { LlmServiceLike } from "../agent/AgentLoopService";
 import type { EventBus } from "../events/EventBus";
+import {
+  newLockOwner,
+  ownerState,
+  parseLockOwner,
+  type LockOwner,
+} from "../persistence/lockOwner";
 import { HarnessError } from "../../../shared/errors";
 import {
   WorkflowError,
@@ -48,6 +59,8 @@ import type {
   WorkflowBlockResult,
   WorkflowDocument,
   WorkflowRunEventView,
+  WorkflowRunPage,
+  WorkflowRunCause,
   WorkflowRunStatus,
   WorkflowRunView,
   WorkflowValidationIssue,
@@ -71,6 +84,10 @@ export interface WorkflowRunOverrides {
   resolveAgent?: (id: string) => WorkflowAgentSelection | undefined;
   /** Human check of the person who starts the run; absent when none does. */
   approve?: () => Promise<unknown>;
+  /** Id of the new run row; an existing id is refused by the store. */
+  runId?: string;
+  /** What started the run; a person when absent. Never read from a route body. */
+  cause?: WorkflowRunCause;
 }
 
 /**
@@ -122,6 +139,65 @@ const CANCEL_JOIN_TIMEOUT_MS = 15_000;
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** Runs one page holds when `limit` is absent. */
+const RUN_PAGE_LIMIT = 25;
+
+/** Most runs one page may hold. */
+const RUN_PAGE_MAX = 100;
+
+/** Longest text a run cause keeps. */
+const CAUSE_TEXT_MAX = 300;
+
+/** A whole number from a query value, between 1 and `max`. */
+function pageNumber(
+  value: unknown,
+  name: string,
+  max: number,
+  absent: number
+): number {
+  if (value === undefined || value === "") return absent;
+  const text = String(value);
+  if (!/^\d+$/.test(text)) {
+    throw new HarnessError(
+      `"${name}" must be a whole number from 1 to ${max}`,
+      "ValidationError",
+      400
+    );
+  }
+  const number = Number(text);
+  if (Number.isInteger(number) && number >= 1 && number <= max) return number;
+  throw new HarnessError(
+    `"${name}" must be a whole number from 1 to ${max}`,
+    "ValidationError",
+    400
+  );
+}
+
+/** The cause stored on a row; a person when none was given, the text cut to its limit. */
+function normalizeCause(cause: WorkflowRunCause | undefined): WorkflowRunCause {
+  if (!cause) return { kind: "person" };
+  const eventId =
+    typeof cause.eventId === "string" && cause.eventId.trim().length
+      ? cause.eventId.trim()
+      : undefined;
+  const text =
+    typeof cause.text === "string" && cause.text.trim().length
+      ? cause.text.trim().slice(0, CAUSE_TEXT_MAX)
+      : undefined;
+  return {
+    kind: cause.kind,
+    ...(eventId ? { eventId } : {}),
+    ...(text ? { text } : {}),
+  };
+}
+
+/** The document a run executes and the revision it names. */
+interface WorkflowRunSource {
+  document: WorkflowDocument;
+  revision: number;
+  draft?: boolean;
 }
 
 /**
@@ -290,6 +366,8 @@ export class WorkflowService extends Service {
   >();
   private readonly eventWrites = new Map<string, Promise<void>>();
   private readonly eventHistory = new Map<string, WorkflowRunEventView[]>();
+  /** The one lock owner of this service, made at its first run. */
+  private lockOwner?: LockOwner;
 
   private static readonly EVENT_HISTORY_LIMIT = 5000;
 
@@ -333,6 +411,76 @@ export class WorkflowService extends Service {
       >(WorkflowRunEvent);
     }
     return this.runEventRepo;
+  }
+
+  /** The run table for queries that page, built over the current adapter. */
+  private runRows(): Repo<WorkflowRun> {
+    return Repository.forModel<WorkflowRun, Repo<WorkflowRun>>(WorkflowRun).override(
+      {
+        forcePrepareSimpleQueries: false,
+        forcePrepareComplexQueries: false,
+      }
+    );
+  }
+
+  /** The owner stored on the runs of this service, made at the first run. */
+  private async ownerForRuns(): Promise<LockOwner> {
+    this.lockOwner ??= await newLockOwner();
+    return this.lockOwner;
+  }
+
+  /**
+   * @description Resolve the document a run or a human check uses.
+   * @summary A number names that published version, `"published"` the latest
+   * published one, and absent the draft, which runs with `draft: true` when its
+   * hash differs from the published `contentHash`.
+   * @param {string} id - the workflow id.
+   * @param {Workflow} workflow - the workflow row.
+   * @param {number|string} [revision] - the version asked for.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<WorkflowRunSource>} the document and revision to run.
+   */
+  private async sourceOf(
+    id: string,
+    workflow: Workflow,
+    revision: number | "published" | undefined,
+    ...args: MaybeContextualArg<any>
+  ): Promise<WorkflowRunSource> {
+    if (revision === undefined) {
+      const draft = hashDocument(workflow.document) !== workflow.contentHash;
+      return {
+        document: workflow.document,
+        revision: workflow.publishedRevision ?? 0,
+        ...(draft ? { draft: true } : {}),
+      };
+    }
+    if (revision === "published") {
+      if (workflow.publishedRevision === undefined) {
+        throw new WorkflowRunError("Publish the workflow first");
+      }
+      return this.versionSource(id, workflow.publishedRevision, ...args);
+    }
+    if (typeof revision === "number") {
+      if (!Number.isInteger(revision) || revision < 1) {
+        throw new WorkflowError(
+          "revision must be a whole published version number"
+        );
+      }
+      return this.versionSource(id, revision, ...args);
+    }
+    throw new WorkflowError(
+      'revision must be a published version number or "published"'
+    );
+  }
+
+  /** The document of one published version. */
+  private async versionSource(
+    id: string,
+    revision: number,
+    ...args: MaybeContextualArg<any>
+  ): Promise<WorkflowRunSource> {
+    const version = await this.getVersion(id, revision, ...args);
+    return { document: version.document, revision: version.revision };
   }
 
   /**
@@ -566,7 +714,10 @@ export class WorkflowService extends Service {
    * @summary Creates the {@link WorkflowRun} row, then passes the persisted row
    * (not the pre-create object) into {@link WorkflowService.execute}, so the
    * adapter-assigned `version` and `id` flow into execution and every later
-   * update — including the resume claim — observes the same token.
+   * update — including the resume claim — observes the same token. The run
+   * executes the published version named by `request.revision`, or the draft
+   * (with `draft: true` when its hash differs from the published one). A
+   * `runId` override that already exists fails with the store's conflict.
    * @param {string} id - the workflow id.
    * @param {RunWorkflowRequest} [request] - run input, variables, and overrides.
    * @param {WorkflowRunOverrides} [overrides] - collaborator overrides.
@@ -582,7 +733,8 @@ export class WorkflowService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<WorkflowRunView> {
     const workflow = await this.row(id, ...args);
-    const validation = validateWorkflowDocument(workflow.document);
+    const source = await this.sourceOf(id, workflow, request.revision, ...args);
+    const validation = validateWorkflowDocument(source.document);
     if (!validation.valid) {
       throw new WorkflowValidationError(
         `Workflow "${id}" is invalid and cannot run`,
@@ -591,17 +743,20 @@ export class WorkflowService extends Service {
     }
     const now = Date.now();
     const row = new WorkflowRun({
-      id: randomUUID(),
+      id: overrides.runId ?? randomUUID(),
       workflowId: id,
-      workflowRevision: workflow.publishedRevision ?? workflow.revision ?? 0,
+      workflowRevision: source.revision,
       status: "running",
       input: typeof request.input === "string" ? request.input : "",
-      document: workflow.document,
+      document: source.document,
       state: {
         variables: { ...(request.variables ?? {}) },
         results: {},
         takenEdges: [],
       },
+      cause: normalizeCause(overrides.cause),
+      ...(source.draft ? { draft: true } : {}),
+      owner: await this.ownerForRuns(),
       totalCost: 0,
       totalTokens: 0,
       currency: "USD",
@@ -713,6 +868,7 @@ export class WorkflowService extends Service {
         status: "running",
         version: observedVersion + 1,
         claimedAt,
+        owner: await this.ownerForRuns(),
         updatedAt: claimedAt,
       });
       let running: WorkflowRun;
@@ -819,6 +975,130 @@ export class WorkflowService extends Service {
       .filter((row) => row.workflowId === workflowId)
       .sort((left, right) => right.startedAt - left.startedAt)
       .map((row) => this.runView(row));
+  }
+
+  /**
+   * @description List one page of a workflow's runs, newest first.
+   * @summary Reads by the store: the workflow's rows ordered by `startedAt`
+   * descending then `id` ascending. `page` runs from 1 and `limit` from 1 to
+   * 100 (25 when absent); a page after the last answers no runs with the
+   * whole total.
+   * @param {string} workflowId - the workflow id.
+   * @param {object} [query] - the page and rows of a page.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<WorkflowRunPage>} the runs of the page and the total.
+   * @throws {WorkflowNotFoundError} when no workflow has that id.
+   * @throws {HarnessError} `400` when `page` or `limit` is outside its range.
+   * @category Workflow
+   */
+  async listRunsPage(
+    workflowId: string,
+    query: { page?: unknown; limit?: unknown } = {},
+    ...args: MaybeContextualArg<any>
+  ): Promise<WorkflowRunPage> {
+    await this.row(workflowId, ...args);
+    const page = pageNumber(query.page, "page", Number.MAX_SAFE_INTEGER, 1);
+    const limit = pageNumber(query.limit, "limit", RUN_PAGE_MAX, RUN_PAGE_LIMIT);
+    const pager = await this.runRows()
+      .select()
+      .where(Condition.attr<WorkflowRun>("workflowId").eq(workflowId))
+      .orderBy("startedAt", OrderDirection.DSC)
+      // Two runs of the same moment keep one order, or a page could repeat a row.
+      .thenBy("id", OrderDirection.ASC)
+      .paginate(limit, ...args);
+    let rows: WorkflowRun[] = [];
+    try {
+      rows = (await pager.page(page, ...args)) as WorkflowRun[];
+    } catch (error: unknown) {
+      if (!(error instanceof PagingError)) throw error;
+    }
+    return { runs: rows.map((row) => this.runView(row)), total: pager.count ?? 0 };
+  }
+
+  /**
+   * @description Make a published version the draft of a workflow.
+   * @summary Copies the document of the named version onto the workflow row
+   * and changes `updatedAt`; the published fields (`revision`,
+   * `publishedRevision`, `contentHash`, `publishedAt`) stay as they are.
+   * @param {string} id - the workflow id.
+   * @param {number} revision - the published revision to restore.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<WorkflowView>} the workflow with that version as its draft.
+   * @throws {WorkflowVersionNotFoundError} when that version does not exist.
+   * @category Workflow
+   */
+  async restore(
+    id: string,
+    revision: number,
+    ...args: MaybeContextualArg<any>
+  ): Promise<WorkflowView> {
+    const current = await this.row(id, ...args);
+    const version = await this.getVersion(id, revision, ...args);
+    const next = new Workflow({
+      ...current,
+      document: normalizeDocument(version.document),
+      updatedAt: Date.now(),
+    });
+    return this.view(await this.workflows().update(next, ...args));
+  }
+
+  /**
+   * @description End the runs left `running` by a server that stopped.
+   * @summary Reaps every `running` row that has an `owner`, is not live in
+   * this service and whose owner is proven `dead`: it stores `failed` with
+   * "The server stopped while it ran" through the version compare-and-swap,
+   * then emits one `workflow/run-end` and tells `onRunState` once. A run of an
+   * alive or unknown owner, and a row with no owner, stays as it is.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<number>} how many runs were ended.
+   * @category Workflow
+   */
+  async recover(...args: MaybeContextualArg<any>): Promise<number> {
+    const rows = (await this.runs().select().execute(...args)) as WorkflowRun[];
+    let ended = 0;
+    for (const row of rows) {
+      if (row.status !== "running" || this.activeRuns.has(row.id)) continue;
+      const owner = parseLockOwner(JSON.stringify(row.owner ?? null));
+      if (!owner) continue;
+      if ((await ownerState(owner)) !== "dead") continue;
+      const expectedVersion = normalizeVersion(row.version);
+      const now = Date.now();
+      const failed = new WorkflowRun({
+        ...row,
+        status: "failed",
+        error: "The server stopped while it ran",
+        owner: undefined,
+        version: expectedVersion + 1,
+        updatedAt: now,
+        finishedAt: now,
+      });
+      let persisted: WorkflowRun;
+      try {
+        persisted = await updateIfVersion(
+          this.runs(),
+          failed,
+          expectedVersion,
+          ...args
+        );
+      } catch (error) {
+        if (isVersionConflict(error)) continue;
+        throw error;
+      }
+      const bus = tryService<EventBus>("harness-event-bus");
+      const seq = (await this.maxRunEventSeq(row.id, ...args)) + 1;
+      this.publishRunEvent(
+        bus,
+        this.buildRunEvent(persisted, seq, WORKFLOW_RUN_END_EVENT, {
+          status: "failed",
+          error: failed.error,
+        }),
+        ...args
+      );
+      this.notifyRunState(persisted);
+      await this.flushRunEvents(row.id);
+      ended += 1;
+    }
+    return ended;
   }
 
   /**
@@ -1318,6 +1598,7 @@ export class WorkflowService extends Service {
       status: "cancelled",
       error: reason,
       agents: undefined,
+      owner: undefined,
       pendingNodeId: undefined,
       pendingOptions: undefined,
       version: observedVersion + 1,
@@ -1428,17 +1709,21 @@ export class WorkflowService extends Service {
    * calls it before a route stops what the task had, so a refused check changes nothing.
    * @param {string} id - the workflow id.
    * @param {function(): Promise<unknown>} approve - the human check; throws when it fails.
+   * @param {number|string} [revision] - the published version checked, or `"published"` for the latest one; absent checks the draft.
    * @param {...MaybeContextualArg<any>} args - contextual arguments.
    * @returns {Promise<void>} resolves when every agent of the workflow may start.
    * @throws {WorkflowValidationError} when the workflow document is invalid.
+   * @throws {WorkflowRunError} when `"published"` is asked and nothing is published.
    */
   async checkApproval(
     id: string,
     approve: () => Promise<unknown>,
+    revision?: number | "published",
     ...args: MaybeContextualArg<any>
   ): Promise<void> {
     const workflow = await this.row(id, ...args);
-    const validation = validateWorkflowDocument(workflow.document);
+    const source = await this.sourceOf(id, workflow, revision, ...args);
+    const validation = validateWorkflowDocument(source.document);
     if (!validation.valid) {
       throw new WorkflowValidationError(
         `Workflow "${id}" is invalid and cannot run`,
@@ -1446,7 +1731,7 @@ export class WorkflowService extends Service {
       );
     }
     const agents = await this.agentsOfDocument(
-      workflow.document,
+      source.document,
       undefined,
       ...args
     ).catch((error: unknown) => {
@@ -1586,6 +1871,7 @@ export class WorkflowService extends Service {
         status,
         error: detail,
         agents: undefined,
+        owner: undefined,
         updatedAt: Date.now(),
         finishedAt: Date.now(),
       });
@@ -1616,6 +1902,7 @@ export class WorkflowService extends Service {
       state: execution.state,
       // Only a run that goes on needs what its agents were.
       agents: finished ? undefined : run.agents,
+      owner: undefined,
       blockResults: Object.values(execution.state.results).map((result) => ({
         nodeId: result.nodeId,
         kind: result.kind,
@@ -1777,6 +2064,8 @@ export class WorkflowService extends Service {
       totalCost: row.totalCost ?? 0,
       totalTokens: row.totalTokens ?? 0,
       currency: row.currency ?? "USD",
+      cause: row.cause ?? { kind: "person" },
+      ...(row.draft ? { draft: true } : {}),
       startedAt: row.startedAt,
       updatedAt: row.updatedAt,
       finishedAt: row.finishedAt,
