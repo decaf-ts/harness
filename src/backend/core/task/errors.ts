@@ -77,7 +77,7 @@ export class TaskRouteReferenceError extends TaskError {
  * @extends TaskError
  */
 export class BoardSourceError extends TaskError {
-  constructor(msg: string | Error | unknown) {
-    super(msg, 400);
+  constructor(msg: string | Error | unknown, code = 400) {
+    super(msg, code);
   }
 }

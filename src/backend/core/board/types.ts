@@ -7,6 +7,7 @@
  * source keep working.
  */
 import type { EffectiveCredentialBinding, EffectiveIntegrationBinding } from "../scoping/models";
+import type { BoardSourceConfig } from "./sources";
 import type {
   BoardSourceDescriptor,
   ExternalTaskInput,
@@ -46,6 +47,8 @@ export interface BoardIntakeScope {
    * `${credential:NAME}`), never a resolved secret value.
    */
   credential?: EffectiveCredentialBinding;
+  /** Validated settings of the source binding, when one is bound. */
+  config?: BoardSourceConfig;
 }
 
 /**
@@ -77,7 +80,33 @@ export interface BoardSourceProvider {
    * when scoped; `undefined` for a global, unscoped pull.
    * @returns {Promise<ExternalTaskInput[]>} normalized external tasks.
    */
-  intake(scope?: BoardIntakeScope): Promise<ExternalTaskInput[]>;
+  intake(
+    scope?: BoardIntakeScope,
+    options?: { since?: number }
+  ): Promise<ExternalTaskInput[]>;
+  /**
+   * @description Test the connection of the source without creating anything.
+   * @param {BoardIntakeScope} [scope] - resolved bindings of the scope tested.
+   * @returns {Promise<void>} resolves when the source answers.
+   */
+  check?(scope?: BoardIntakeScope): Promise<void>;
+  /**
+   * @description Bring tickets named by addresses.
+   * @param {readonly string[]} links - addresses of tickets.
+   * @param {BoardIntakeScope} [scope] - resolved bindings of the scope.
+   * @returns {Promise<Array<{ link: string; item?: ExternalTaskInput; why?: string }>>} one answer per address.
+   */
+  pick?(
+    links: readonly string[],
+    scope?: BoardIntakeScope
+  ): Promise<{ link: string; item?: ExternalTaskInput; why?: string }[]>;
+  /**
+   * @description Whether an address is a ticket of this source.
+   * @param {string} link - address of the ticket.
+   * @param {BoardIntakeScope} [scope] - resolved bindings, when known.
+   * @returns {boolean} `true` when the source knows the address.
+   */
+  knows?(link: string, scope?: BoardIntakeScope): boolean;
 }
 
 /**

@@ -2013,6 +2013,10 @@ export class TaskService extends Service {
         patch.branch === undefined
           ? current.branch
           : optionalText(patch.branch, "branch", 240),
+      externalId:
+        patch.externalId === undefined
+          ? current.externalId
+          : optionalText(patch.externalId, "externalId", 240),
       acceptance:
         patch.acceptance === undefined
           ? current.acceptance

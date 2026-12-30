@@ -8,6 +8,7 @@
 
 import { describe, expect, vi } from "vitest";
 import "reflect-metadata";
+import { Service } from "@decaf-ts/core";
 import type { JiraServiceConfig } from "@decaf-ts/integrations/io/jira";
 import type { BoardIntakeScope } from "../../src/contracts.js";
 import { JiraBoardSourceProvider } from "../../src/provider.js";
@@ -18,6 +19,7 @@ interface SearchInput {
   jql: string;
   maxResults?: number;
   fields?: string[];
+  nextPageToken?: string;
 }
 
 interface SearchClientDouble {
@@ -63,6 +65,12 @@ function scopedScope(): BoardIntakeScope {
   };
 }
 
+const fixedSecret = {
+  async resolve(): Promise<string> {
+    return SECRET;
+  },
+};
+
 async function rejection(promise: Promise<unknown>): Promise<unknown> {
   try {
     await promise;
@@ -89,7 +97,7 @@ describe("Jira board source provider intake (unit)", () => {
 
     expect(configs).toEqual([undefined]);
     expect(calls).toHaveLength(1);
-    expect(calls[0]).toMatchObject({ maxResults: 50 });
+    expect(calls[0]).toMatchObject({ maxResults: 100 });
     expect(calls[0].jql).toBe("order by created DESC");
     expect(calls[0].fields).toContain("summary");
     expect(rows).toEqual([
@@ -204,7 +212,7 @@ describe("Jira board source provider intake (unit)", () => {
     expect(calls).toHaveLength(1);
     expect(calls[0]).toMatchObject({
       jql: 'project = "SCOPED" order by created DESC',
-      maxResults: 25,
+      maxResults: 100,
     });
     expect(rows[0]).toMatchObject({
       externalId: "JIRA-2",
@@ -280,12 +288,12 @@ describe("Jira board source provider intake (unit)", () => {
     await provider.intake(many);
 
     expect(calls[0]).toMatchObject({
-      jql: 'project = "SCOPED" order by created DESC',
+      jql: 'project = "SCOPED" order by updated DESC',
       maxResults: 100,
     });
     expect(calls[1]).toMatchObject({
-      jql: 'project in ("ALPHA", "BETA") order by created DESC',
-      maxResults: 50,
+      jql: 'project in ("ALPHA", "BETA") order by updated DESC',
+      maxResults: 100,
     });
   });
 
@@ -436,6 +444,242 @@ describe("Jira board source provider intake (unit)", () => {
       expect(captured.join("\n")).not.toContain(SECRET);
     } finally {
       for (const spy of spies) spy.mockRestore();
+    }
+  });
+
+  it("reads pages by nextPageToken up to 10 and stops when a page has none", async () => {
+    const calls: SearchInput[] = [];
+    const pages = new Map<string | undefined, unknown>([
+      [
+        undefined,
+        {
+          issues: [{ key: "JIRA-1", fields: { summary: "One" } }],
+          nextPageToken: "p2",
+        },
+      ],
+      [
+        "p2",
+        { issues: [{ key: "JIRA-2", fields: { summary: "Two" } }] },
+      ],
+    ]);
+    const client = {
+      async search(input: SearchInput): Promise<unknown> {
+        calls.push(input);
+        return pages.get(input.nextPageToken);
+      },
+    };
+    const provider = new JiraBoardSourceProvider(client);
+
+    const rows = await provider.intake();
+
+    expect(calls).toHaveLength(2);
+    expect(calls[0].nextPageToken).toBeUndefined();
+    expect(calls[1].nextPageToken).toBe("p2");
+    expect(calls.every((call) => call.maxResults === 100)).toBe(true);
+    expect(rows.map((row) => row.externalId)).toEqual(["JIRA-1", "JIRA-2"]);
+
+    let always = 0;
+    const endless = {
+      async search(): Promise<unknown> {
+        always += 1;
+        return {
+          issues: [{ key: `JIRA-${always}`, fields: { summary: "More" } }],
+          nextPageToken: "next",
+        };
+      },
+    };
+    const capped = await new JiraBoardSourceProvider(endless).intake();
+    expect(always).toBe(10);
+    expect(capped).toHaveLength(10);
+  });
+
+  it("stops when the last ticket of a page was updated before since less 5 minutes", async () => {
+    const since = Date.parse("2026-12-29T12:00:00.000Z");
+    const old = new Date(since - 10 * 60_000).toISOString();
+    const recent = new Date(since - 60_000).toISOString();
+    for (const [updated, pages] of [
+      [old, 1],
+      [recent, 2],
+    ] as const) {
+      let calls = 0;
+      const client = {
+        async search(): Promise<unknown> {
+          calls += 1;
+          return {
+            issues: [
+              {
+                key: `JIRA-${calls}`,
+                fields: { summary: "Issue", updated },
+              },
+            ],
+            ...(calls < 2 ? { nextPageToken: "p2" } : {}),
+          };
+        },
+      };
+      const provider = new JiraBoardSourceProvider(client, {
+        secretResolver: fixedSecret,
+      });
+      await provider.intake(scopedScope(), { since });
+      expect(calls).toBe(pages);
+    }
+  });
+
+  it("reads the field map, status, labels and sprint of a ticket", async () => {
+    const updated = "2026-12-29T12:00:00.000Z";
+    const { client, calls } = searchClient([
+      {
+        key: "JIRA-7",
+        fields: {
+          customitle: "Mapped title",
+          details: "Mapped body",
+          custpriority: { name: "High" },
+          customlabels: ["alpha", "beta"],
+          customsprint: [
+            { name: "Old Sprint", state: "closed" },
+            { name: "Active Sprint", state: "active" },
+          ],
+          status: { name: "In Review" },
+          updated,
+        },
+      },
+    ]);
+    const provider = new JiraBoardSourceProvider(client, {
+      secretResolver: fixedSecret,
+    });
+    const scope = scopedScope();
+    scope.integration = {
+      binding: {
+        enabled: true,
+        config: {
+          baseUrl: "https://scoped.atlassian.example",
+          fieldMap: {
+            title: "fields.customitle",
+            description: "details",
+            priority: "fields.custpriority",
+            labels: "customlabels",
+            sprint: "customsprint",
+          },
+        },
+      },
+    };
+
+    const rows = await provider.intake(scope);
+
+    expect(calls[0].fields).toEqual(
+      expect.arrayContaining([
+        "summary",
+        "description",
+        "status",
+        "priority",
+        "assignee",
+        "updated",
+        "labels",
+        "customitle",
+        "details",
+        "custpriority",
+        "customlabels",
+        "customsprint",
+      ])
+    );
+    expect(rows[0]).toMatchObject({
+      externalId: "JIRA-7",
+      title: "Mapped title",
+      description: "Mapped body",
+      priority: "high",
+      status: "in_review",
+      externalStatus: "In Review",
+      labels: ["alpha", "beta", "sprint: Active Sprint"],
+      externalUrl: "https://scoped.atlassian.example/browse/JIRA-7",
+      updatedAt: Date.parse(updated),
+    });
+  });
+
+  it("knows an issue address of the binding host and refuses another host", async () => {
+    const { client } = searchClient([]);
+    const provider = new JiraBoardSourceProvider(client, {
+      secretResolver: fixedSecret,
+    });
+    await provider.intake(scopedScope());
+
+    expect(
+      provider.knows("https://scoped.atlassian.example/browse/ABC-12")
+    ).toBe(true);
+    expect(
+      provider.knows("https://other.atlassian.example/browse/ABC-12")
+    ).toBe(false);
+    expect(
+      provider.knows("http://scoped.atlassian.example/browse/ABC-12")
+    ).toBe(false);
+  });
+
+  it("picks tickets by address with one key in search", async () => {
+    const { client, calls } = searchClient([
+      { key: "ABC-1", fields: { summary: "Found", updated: "2026-12-29T12:00:00.000Z" } },
+    ]);
+    const provider = new JiraBoardSourceProvider(client, {
+      secretResolver: fixedSecret,
+    });
+
+    const picked = await provider.pick(
+      [
+        "https://scoped.atlassian.example/browse/ABC-1",
+        "https://scoped.atlassian.example/browse/ABC-2",
+      ],
+      scopedScope()
+    );
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0].jql).toBe('key in ("ABC-1", "ABC-2")');
+    expect(picked[0]).toMatchObject({
+      link: "https://scoped.atlassian.example/browse/ABC-1",
+      item: { externalId: "ABC-1", title: "Found" },
+    });
+    expect(picked[1]).toMatchObject({
+      link: "https://scoped.atlassian.example/browse/ABC-2",
+      why: "Not found in Jira",
+    });
+  });
+
+  it("reads the key from the vault before the environment", async () => {
+    const envName = "HARNESS_JIRA_TEST_VAULT_TOKEN";
+    process.env[envName] = "env-secret-value";
+    try {
+      let vaulted = true;
+      const vault = {
+        async exists(name: string): Promise<boolean> {
+          return vaulted && name === envName;
+        },
+        async retrieve(): Promise<string> {
+          return "vault-secret-value";
+        },
+      };
+      const spy = vi.spyOn(Service, "get").mockImplementation(((
+        name: string | symbol
+      ) => {
+        if (name === "harness-secret-store") return vault;
+        throw new Error("Unexpected service lookup");
+      }) as typeof Service.get);
+      try {
+        const tokens: Array<string | undefined> = [];
+        const provider = new JiraBoardSourceProvider(undefined, {
+          createClient(config) {
+            tokens.push(config?.token);
+            return searchClient().client;
+          },
+        });
+        const scope = scopedScope();
+        scope.credential = { binding: { secretRef: `secretRef:${envName}` } };
+        await provider.intake(scope);
+        expect(tokens[0]).toBe("vault-secret-value");
+
+        vaulted = false;
+        await provider.intake(scope);
+        expect(tokens[1]).toBe("env-secret-value");
+      } finally {
+        spy.mockRestore();
+      }
+    } finally {
+      delete process.env[envName];
     }
   });
 });

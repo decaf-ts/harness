@@ -136,7 +136,9 @@ export class BoardService extends Service {
    * New rows are created with the provider's source; existing rows have their
    * description/assignee/link refreshed, and their title only when the item
    * carries one, without clobbering their local workflow status or the fields
-   * the program owns.
+   * the program owns. A GitHub card stored with only the issue number and the
+   * same `externalUrl` as the item is the same card: its `externalId` becomes
+   * the full `<owner>/<repo>#<number>` one.
    *
    * When a scoped call resolves an intake project, both upsert branches are
    * attributed: a newly imported row is stamped with that `projectId`, and an
@@ -205,27 +207,46 @@ export class BoardService extends Service {
         skipped += 1;
         continue;
       }
-      const current = byExternal.get(externalId);
+      let current = byExternal.get(externalId);
+      let reconciled = false;
+      if (!current && provider.source === "github") {
+        const url =
+          typeof item.externalUrl === "string" ? item.externalUrl.trim() : "";
+        if (url) {
+          const legacy = existing.find(
+            (task) =>
+              task.source === provider.source &&
+              typeof task.externalId === "string" &&
+              /^\d+$/.test(task.externalId) &&
+              (task.externalUrl ?? "").trim() === url
+          );
+          if (legacy) {
+            current = legacy;
+            reconciled = true;
+          }
+        }
+      }
       if (current) {
         const attachProject =
           scopeProjectId && !current.projectId
             ? { projectId: scopeProjectId }
             : {};
-        imported.push(
-          await this.tasks().update(
-            current.id,
-            {
-              ...(item.title !== undefined && item.title !== null
-                ? { title: item.title }
-                : {}),
-              description: item.description,
-              assignee: item.assignee,
-              branch: item.branch,
-              ...attachProject,
-            },
-            ...args
-          )
+        const updated = await this.tasks().update(
+          current.id,
+          {
+            ...(item.title !== undefined && item.title !== null
+              ? { title: item.title }
+              : {}),
+            description: item.description,
+            assignee: item.assignee,
+            branch: item.branch,
+            ...(reconciled ? { externalId } : {}),
+            ...attachProject,
+          },
+          ...args
         );
+        byExternal.set(externalId, updated);
+        imported.push(updated);
         continue;
       }
       imported.push(

@@ -550,7 +550,7 @@ describe("Jira provider project-key and JQL hardening (unit)", () => {
 
     expect(calls).toHaveLength(1);
     expect(calls[0].jql).toBe(
-      'project = "ABC_123" order by created DESC'
+      'project = "ABC_123" order by updated DESC'
     );
   });
 
@@ -563,7 +563,7 @@ describe("Jira provider project-key and JQL hardening (unit)", () => {
 
     expect(calls).toHaveLength(1);
     expect(calls[0].jql).toBe(
-      'project in ("ALPHA", "BETA_2") order by created DESC'
+      'project in ("ALPHA", "BETA_2") order by updated DESC'
     );
   });
 

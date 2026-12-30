@@ -312,6 +312,8 @@ export interface UpdateTaskRequest {
   assignee?: string;
   status?: TaskStatus;
   branch?: string;
+  /** External id of the imported ticket, reconciled by board intake. */
+  externalId?: string;
   /** Criteria the task is done by. */
   acceptance?: string[];
   /** Limit in USD; `null` clears it. */
@@ -558,6 +560,12 @@ export interface ExternalTaskInput {
   assignee?: string;
   externalUrl?: string;
   branch?: string;
+  /** Name of the status in the source, as it comes. */
+  externalStatus?: string;
+  /** Labels of the ticket. */
+  labels?: string[];
+  /** When the ticket was last updated, in epoch milliseconds. */
+  updatedAt?: number;
 }
 
 /**
