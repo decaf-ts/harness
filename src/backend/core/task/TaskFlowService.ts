@@ -10732,23 +10732,22 @@ export class TaskFlowService extends Service {
     }
   }
 
-  /** Cancels the open tasks of a deleted conversation and the ones below, with no notice. */
+  /**
+   * Cancels the open tasks of a deleted conversation, the talks and consults it
+   * asked for, and the ones below, with no notice.
+   */
   private async cancelConversation(
     sessionId: string,
     ...args: MaybeContextualArg<any>
   ): Promise<void> {
-    const session = await this.sessionOf(sessionId, ...args);
     const tasks = await this.deps.tasks.list({ kinds: TASK_KINDS }, ...args);
-    const orchestration = Boolean(session?.orchestration);
     const touched = tasks.filter(
       (task) =>
         task.status !== "done" &&
         task.status !== "cancelled" &&
         (task.sessionId === sessionId ||
           (task.requesterSessionId === sessionId &&
-            (orchestration ||
-              task.kind === "talk" ||
-              task.kind === "consult")))
+            (task.kind === "talk" || task.kind === "consult")))
     );
     if (!touched.length) return;
     const touchedIds = new Set(touched.map((task) => task.id));
