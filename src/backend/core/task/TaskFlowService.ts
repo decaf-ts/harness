@@ -7120,11 +7120,26 @@ export class TaskFlowService extends Service {
         );
         return;
       }
-      if (
-        record &&
-        !record.missingAsked &&
-        !(await this.heldByPause(reviewer, ...args))
-      ) {
+      const heldReview = await this.heldByPause(reviewer, ...args);
+      if (heldReview) {
+        this.reviews.delete(view.runId);
+        this.stalled.delete(view.runId);
+        try {
+          await this.deps.tasks.settle(
+            taskId,
+            {
+              status: "in_review",
+              holder: null,
+              waiting: { on: "paused", who: reviewer, why: heldReview },
+            },
+            ...args
+          );
+        } catch (error: unknown) {
+          if (!(error instanceof TaskTransitionError)) throw error;
+        }
+        return;
+      }
+      if (record && !record.missingAsked) {
         record.missingAsked = true;
         try {
           await this.deps.runs.continueRun(

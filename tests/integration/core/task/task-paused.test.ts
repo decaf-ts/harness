@@ -997,6 +997,58 @@ describe("TaskFlowService pause (door 2) over RAM", () => {
     ).toBe(false);
   });
 
+  it("a review that ends with no verdict while the reviewer is paused waits and is not failed", async () => {
+    const sessionId = await leadSession();
+    const main = await createTask({
+      title: "Parent",
+      status: "done",
+      kind: "code",
+      teamId,
+      workspaceId,
+      agentProfileId: lead.id,
+      sessionId,
+    });
+    const task = await createTask({
+      title: "Code",
+      status: "todo",
+      kind: "code",
+      teamId,
+      workspaceId,
+      worktrees: true,
+      parentId: main.id,
+      agentProfileId: worker.id,
+      requesterSessionId: sessionId,
+    });
+    await flow.start(task.id, { by: "person" });
+    await drain(flow);
+    const started = runs.starts().find((call) => call.taskId === task.id)!;
+    runs.finish(started.runId!, { status: "done", content: "Done.\nSTATUS: DONE" });
+    await drain(flow);
+    const review = runs.reviews(task.id)[0];
+    expect(review).toBeTruthy();
+    await profiles.pause(reviewer.id, "review rest");
+    runs.finish(review.runId!, { status: "done", content: "Looks mostly fine." });
+    await drain(flow);
+    const waiting = await unit.tasks.get(task.id);
+    expect(waiting.status).toBe("in_review");
+    expect(waiting.waiting?.on).toBe("paused");
+    expect(waiting.waiting?.who).toBe(reviewer.id);
+    expect(waiting.rounds ?? 0).toBe(0);
+    const thread = await unit.tasks.wholeThread(task.id);
+    expect(
+      thread.some(
+        (row) => row.kind === "verdict" && row.facts?.verdict === "failed"
+      )
+    ).toBe(false);
+    await profiles.resume(reviewer.id);
+    await Promise.all([
+      flow.agentResumed(reviewer.id),
+      flow.agentResumed(reviewer.id),
+    ]);
+    await drain(flow);
+    expect(runs.reviews(task.id)).toHaveLength(2);
+  });
+
   it("a question routed to a paused agent stays with it and is not redirected", async () => {
     await profiles.pause(worker.id, "rest");
     const sessionId = await leadSession();
