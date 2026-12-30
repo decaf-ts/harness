@@ -248,6 +248,30 @@ describe('the tab of the CLIs with Codex', () => {
     expect(write).toHaveBeenLastCalledWith('codex login');
   });
 
+  it('[C52] draws the help of the Isolated, MCP servers and Login token rows once, in the row', async () => {
+    await mount();
+    const rows = () => all('[data-testid="cli-panel"] [data-testid="settings-item"]');
+    const itemOf = (label: string): HTMLElement =>
+      rows().find((item) => item.querySelector('[data-testid="settings-item-label"]')!.textContent!.trim().startsWith(label))!;
+    const check = (item: HTMLElement, help: string): void => {
+      expect(item.querySelectorAll('[data-testid="settings-item-helper"]')).toHaveLength(1);
+      expect(item.querySelector('[data-testid="settings-item-helper"]')!.textContent!.trim()).toBe(help);
+      expect(item.textContent!.split(help)).toHaveLength(2);
+      const control = item.querySelector('ngx-decaf-checkbox, ngx-decaf-crud-field, ngx-decaf-input')!;
+      expect(control.textContent).not.toContain(help);
+    };
+    for (const [id, help] of [
+      ['claude', en['harness'].ai.cli.help.claude],
+      ['codex', en['harness'].ai.cli.help.codex],
+    ] as const) {
+      await openCli(id);
+      await until(() => expect(itemOf(text.isolated).querySelector('[data-testid="settings-item-helper"]')!.textContent!.trim()).toBe(help.isolated));
+      check(itemOf(text.isolated), help.isolated);
+      check(itemOf(text.mcpServers), help.mcpServers);
+      check(itemOf(text.token), help.token);
+    }
+  });
+
   it('[C51] names its own program', async () => {
     await mount();
     await openCli('codex');

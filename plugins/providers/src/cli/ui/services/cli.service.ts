@@ -9,7 +9,7 @@
 import { DOCUMENT, Injectable, computed, inject, signal } from "@angular/core";
 import type { Subscription } from "rxjs";
 import { TranslateService } from "@ngx-translate/core";
-import { DcfHarnessSettingsSaveQueueService, withinLimit } from "@decaf-ts/harness-core/ui";
+import { DcfHarnessSettingsItemComponent, DcfHarnessSettingsSaveQueueService, withinLimit } from "@decaf-ts/harness-core/ui";
 import type { ProviderUpdateRequest } from "../../../shared/contracts";
 import { reasonOf, textOf } from "../../../ui/helpers/values";
 import {
@@ -233,19 +233,20 @@ export class DcfHarnessProvidersCliService implements ProvidersViewState {
     this.selects = ["way", "isolated"].map((field) => group.get(field)!.valueChanges.subscribe(() => this.commitForm()));
   }
 
-  /** Help of the fields that name the program of the CLI on screen. */
+  /** Help of the rows that name the program of the CLI on screen; the control inside a row keeps none of its own. */
   private applyHelp(id: string, tries = 5): void {
     if (this.formOwner !== id) return;
-    const fields = this.form?.session?.()?.componentRefs?.filter(({ instance }) => {
-      const name = (instance as { name?: () => string }).name?.();
-      return name === "isolated" || name === "mcpServers";
-    });
-    if (!fields?.length) {
+    const rows = this.form?.session?.()?.componentRefs?.filter(
+      ({ instance }) =>
+        instance instanceof DcfHarnessSettingsItemComponent &&
+        (instance.name() === "isolated" || instance.name() === "mcpServers")
+    );
+    if (!rows?.length) {
       if (tries) setTimeout(() => this.applyHelp(id, tries - 1));
       return;
     }
-    for (const field of fields) {
-      const name = (field.instance as { name?: () => string }).name?.() as "isolated" | "mcpServers";
+    for (const field of rows) {
+      const name = (field.instance as DcfHarnessSettingsItemComponent).name() as "isolated" | "mcpServers";
       field.setInput("helperText", cliHelpKey(id, name));
     }
   }

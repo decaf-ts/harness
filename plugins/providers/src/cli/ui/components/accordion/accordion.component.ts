@@ -19,6 +19,7 @@ import {
 } from "@angular/core";
 import {
   DcfAlertComponent,
+  DcfBadgeComponent,
   DcfButtonComponent,
   DcfIconComponent,
   DcfRendererComponent,
@@ -38,12 +39,20 @@ import { resolveProviderMark } from "@decaf-ts/harness-chat/shared";
 import { DcfHarnessProvidersModelsComponent } from "../../../../ui/components/models/models.component";
 import { DcfHarnessProvidersPaneComponent } from "../../../../ui/components/pane/pane.component";
 import { followTheme } from "../../../../ui/helpers/theme";
+import type { ProviderStatus } from "../../../../ui/services/providers.service";
 import type { ProvidersViewRow } from "../../../../ui/services/state";
 import { CLI_FORM } from "../../handlers/form.handler";
 import { CliHeadingHandler } from "../../handlers/heading.handler";
 import { DcfHarnessProvidersCliService } from "../../services/cli.service";
 import { DcfHarnessProvidersQuotaComponent } from "../quota/quota.component";
 import { harnessProvidersAccordionTheme, type IHarnessProvidersAccordionTheme } from "./theme";
+
+/** Colour of the badge of each status, the same as the dot of the providers list. */
+const STATUS_BADGE: Readonly<Record<ProviderStatus, "success" | "warning" | "light">> = {
+  ready: "success",
+  missing: "warning",
+  off: "light",
+};
 
 /**
  * @description CLIs as collapsible rows (`ngx-decaf-harness-providers-accordion`)
@@ -56,6 +65,7 @@ import { harnessProvidersAccordionTheme, type IHarnessProvidersAccordionTheme } 
   standalone: true,
   imports: [
     DcfAlertComponent,
+    DcfBadgeComponent,
     DcfButtonComponent,
     DcfHarnessProvidersModelsComponent,
     DcfHarnessProvidersPaneComponent,
@@ -123,5 +133,10 @@ export class DcfHarnessProvidersAccordionComponent implements IDecafComponent, O
   /** The mark the chat shows for the same provider. */
   protected markOf(provider: ProvidersViewRow): ReturnType<typeof resolveProviderMark> {
     return resolveProviderMark(provider.id, provider.baseUrl);
+  }
+
+  /** Colour of the status badge. */
+  protected badgeColor(status: ProviderStatus): "success" | "warning" | "light" {
+    return STATUS_BADGE[status];
   }
 }
