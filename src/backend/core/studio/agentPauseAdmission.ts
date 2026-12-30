@@ -22,7 +22,7 @@ export interface AgentPauseAdmissionDependencies {
   /** Reads the pause and the name of the agent of the conversation. */
   profiles: Pick<AgentProfileService, "getStored">;
   /** Reads the header of the conversation and its last user message. */
-  sessions: Pick<SessionLogService, "getSession" | "history">;
+  sessions: Pick<SessionLogService, "getSession" | "lastUserMessage">;
 }
 
 /**
@@ -55,17 +55,10 @@ export function registerAgentPauseAdmission(
       const session = await deps.sessions.getSession(sessionId, ...args);
       if (!session?.agentProfileId) return;
       if (!session.agentMain && !session.orchestration) return;
-      const events: SessionEvent[] = await deps.sessions.history(
+      const last: SessionEvent | undefined = await deps.sessions.lastUserMessage(
         sessionId,
         ...args
       );
-      let last: SessionEvent | undefined;
-      for (let index = events.length - 1; index >= 0; index -= 1) {
-        if (events[index].type === "user/message") {
-          last = events[index];
-          break;
-        }
-      }
       const kind = (
         last?.payload as { source?: { kind?: string } } | undefined
       )?.source?.kind;
