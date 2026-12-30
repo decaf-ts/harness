@@ -54,17 +54,64 @@
       "month": "Spend of this month",
       "priceUnknown": "price not known for some calls",
       "restore": "Restore",
+      "more": "Show more",
+      "moreFailed": "Could not read more: {reason}",
+      "view": {
+        "overview": "Overview",
+        "tasks": "Tasks"
+      },
       "sidebar": {
         "pinned": "Pinned",
         "archived": "Archived",
         "showArchived": "Show archived",
-        "foot": "{total} projects · {paused} paused"
+        "foot": "{total} projects · {paused} paused",
+        "views": "Views",
+        "portfolio": "Portfolio",
+        "spend": "Portfolio spend",
+        "openTasks": "All open tasks",
+        "attention": "Needs attention"
+      },
+      "tasks": {
+        "task": "Task",
+        "agent": "Agent",
+        "state": "State",
+        "waits": "Waits for",
+        "changed": "Changed",
+        "none": "No open task.",
+        "noFolder": "This task has no folder, so it has no page to open.",
+        "status": {
+          "backlog": "Backlog",
+          "todo": "To do",
+          "in_progress": "In progress",
+          "in_review": "In review",
+          "blocked": "Blocked",
+          "done": "Done",
+          "cancelled": "Cancelled"
+        }
+      },
+      "attention": {
+        "none": "Nothing needs you now."
+      },
+      "detail": {
+        "folders": "Folders",
+        "main": "main",
+        "gone": "This folder is not registered any more.",
+        "noFolders": "This project has no folder.",
+        "tasks": "Last tasks",
+        "all": "See all",
+        "conversations": "Last conversations",
+        "noConversations": "No conversation in its folders yet.",
+        "integrations": "Integrations",
+        "noIntegration": "No integration",
+        "unknown": "This project does not exist.",
+        "back": "See all projects"
       },
       "tile": {
         "active": "Active projects",
         "activeNote": "{paused} paused · {archived} archived",
         "open": "Open tasks",
         "openNote": "{running} running · {blocked} blocked",
+        "waiting": "Waits for you",
         "spend": "Spend this month",
         "left": "Budget left",
         "leftNote": "across {count} projects with a budget"
@@ -108,7 +155,8 @@
         "noBudget": "No budget",
         "paused": "Paused",
         "pausedHint": "Starts no new work",
-        "pinned": "Pinned"
+        "pinned": "Pinned",
+        "open": "Open project overview"
       },
       "folder": {
         "add": "Add folder",

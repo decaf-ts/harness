@@ -26,7 +26,7 @@ import {
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormBuilder, FormControl, ReactiveFormsModule, Validators } from "@angular/forms";
-import { Router } from "@angular/router";
+import { NavigationEnd, Router } from "@angular/router";
 import {
   AngularEngineKeys,
   DcfAlertComponent,
@@ -54,6 +54,7 @@ import {
   HarnessUiApi,
   HARNESS_PAGE_UPDATES,
   harnessErrorMessage,
+  isPluginActive,
 } from "@decaf-ts/harness-core/ui/common";
 import {
   DcfHarnessFolderFieldComponent,
@@ -64,15 +65,18 @@ import {
 import { BOARD_UPDATES, PROJECT_UPDATES } from "@decaf-ts/harness/shared";
 import type {
   CreateProjectRequest,
+  ProjectDetail,
   ProjectLine,
   ProjectMoney,
+  ProjectTaskRow,
   ProjectsOverview,
   WorkspaceView,
 } from "@decaf-ts/harness-core/ui/common";
 import { TranslateService } from "@ngx-translate/core";
-import { firstValueFrom } from "rxjs";
+import { filter, firstValueFrom } from "rxjs";
 import { HarnessWorkspacePickerComponent } from "../harness-workspace-picker/harness-workspace-picker.component";
-import { projectsAddress } from "../../helpers/address";
+import { projectsAddress, projectsScreen } from "../../helpers/address";
+import type { ProjectsAddressParts } from "../../helpers/address";
 import { ago, formatMoney } from "../../helpers/format";
 import type { IHarnessProjectsPageTheme, ProjectHealthTone } from "./theme";
 import { harnessProjectsPageTheme } from "./theme";
@@ -83,15 +87,31 @@ interface IChosenFolder {
   readonly title: string;
 }
 
+/** Query of a list of tasks drawn in the centre of the page. */
+interface ITaskListQuery {
+  readonly view: "open" | "attention";
+  readonly projectId?: string;
+}
+
+/** Rows read for each page of a list of tasks. */
+const TASK_PAGE = 50;
+/** Most rows one request of a list of tasks asks for. */
+const TASK_PAGE_MAX = 100;
+
 /**
  * @description Harness projects page (`ngx-decaf-harness-projects-page`).
  * @summary Shows the projects of the month from `GET /projects/overview`: the pinned, all and
- * archived rows of the sidebar, the four tiles, the project cards, the cross-project activity
- * table (with its own period and agent reading) and the inspector of the chosen project. Creates a
- * project with registered and disk folders in a modal, pauses a project with a confirmation
- * modal, resumes it through the shared approval question on a `401`, restores archived projects
- * and pins or unpins them. Every visual class comes from {@link harnessProjectsPageTheme}, the
- * host palette follows {@link NgxMediaService}.
+ * archived rows of the sidebar, the Views block (`Portfolio`, `Portfolio spend` while the usage
+ * plugin is on, `All open tasks` and `Needs attention`), the four tiles, the project cards, the
+ * cross-project activity table (with its own period and agent reading) and the inspector of the
+ * chosen project. On `/projects?view=tasks|attention` the centre lists the tasks of all projects
+ * (50 rows a page and Show more); on `/projects/:projectId` it shows the overview of that project
+ * (tiles, folders, last tasks, last conversations, integrations) or its tasks, reads the address
+ * at each navigation and reports an unknown project. Creates a project with registered and disk
+ * folders in a modal, pauses a project with a confirmation modal, resumes it through the shared
+ * approval question on a `401`, restores archived projects and pins or unpins them. Every visual
+ * class comes from {@link harnessProjectsPageTheme}, the host palette follows
+ * {@link NgxMediaService}.
  *
  * Data-testids (`harness-projects-page`, `projects-*`, `project-*`) are the verification contract.
  * @class HarnessProjectsPage
@@ -178,6 +198,25 @@ export class HarnessProjectsPage implements IDecafComponent {
   readonly chosenFolders = signal<IChosenFolder[]>([]);
   readonly addingFolder = signal(false);
   readonly diskError = signal("");
+  /** Parts of the address: path project, view and chosen project. */
+  readonly address = signal<ProjectsAddressParts>(projectsAddress("/projects"));
+  /** One project read from `GET /projects/:id/overview`. */
+  readonly detail = signal<ProjectDetail | null>(null);
+  readonly detailLoading = signal(false);
+  readonly detailError = signal<string | null>(null);
+  readonly detailUnknown = signal(false);
+  /** Rows of the list of tasks on screen. */
+  readonly taskRows = signal<ProjectTaskRow[]>([]);
+  readonly taskTotal = signal(0);
+  readonly taskLoading = signal(false);
+  readonly taskError = signal<string | null>(null);
+  /** Why the next page of tasks could not be read. */
+  readonly taskMoreReason = signal<string | null>(null);
+  readonly taskMoreLoading = signal(false);
+  /** Whether the usage plugin offers its row of the Views block. */
+  readonly usageActive = computed(() => isPluginActive("usage"));
+  /** Whether the board plugin can open the card of a task. */
+  readonly boardActive = computed(() => isPluginActive("board"));
 
   /** Registered workspace chosen in the picker of the new-project window. */
   readonly pickerControl = new FormControl<string>("", { nonNullable: true });
@@ -194,6 +233,11 @@ export class HarnessProjectsPage implements IDecafComponent {
   private keyEdited = false;
   private overviewSeq = 0;
   private activitySeq = 0;
+  private detailSeq = 0;
+  private detailId: string | null = null;
+  private taskSeq = 0;
+  private taskPage = 1;
+  private lastCentreKey = "";
 
   /** Lines of the overview, always of the month. */
   readonly lines = computed(() => this.overview()?.projects ?? []);
@@ -227,12 +271,65 @@ export class HarnessProjectsPage implements IDecafComponent {
   );
   /** Projects shown in the activity table. */
   readonly tableProjects = computed(() => this.applySearch(this.tableLines()));
-  /** Chosen project, falling back to the first line. */
+  /** Chosen project, falling back to the first line; a project of the path is never replaced. */
   readonly selectedProject = computed<ProjectLine | null>(() => {
-    const id = this.selectedProjectId();
     const lines = this.lines();
+    const pathId = this.address().projectId;
+    if (pathId) return lines.find((line) => line.id === pathId) ?? null;
+    const id = this.selectedProjectId();
     return lines.find((line) => line.id === id) ?? lines[0] ?? null;
   });
+  /** Centre named by the address: the portfolio, a list of tasks or one project. */
+  readonly screen = computed(() => projectsScreen(this.address()));
+  /** Whether the address names one project. */
+  readonly onProject = computed(() => this.address().projectId !== null);
+  /** View of the project of the address: `tasks` or `overview`. */
+  readonly activeProjectView = computed<"overview" | "tasks">(() =>
+    this.screen() === "project-tasks" ? "tasks" : "overview"
+  );
+  /** Key of the centre read again when the address changes it. */
+  readonly centreKey = computed(() => {
+    const screen = this.screen();
+    if (screen === "portfolio") return "portfolio";
+    if (screen === "tasks" || screen === "attention") {
+      return `${screen}:${this.address().project ?? ""}`;
+    }
+    return `${screen}:${this.address().projectId ?? ""}`;
+  });
+  /** Query of the list of tasks on screen, or `null` when the centre is not a list. */
+  readonly listQuery = computed<ITaskListQuery | null>(() => {
+    const screen = this.screen();
+    if (screen === "tasks" || screen === "attention") {
+      const projectId = this.address().project;
+      return {
+        view: screen === "attention" ? "attention" : "open",
+        ...(projectId ? { projectId } : {}),
+      };
+    }
+    if (screen === "project-tasks") {
+      const projectId = this.address().projectId;
+      return { view: "open", ...(projectId ? { projectId } : {}) };
+    }
+    return null;
+  });
+  /** Translation key of the heading of the list of tasks on screen. */
+  readonly listTitleKey = computed(() =>
+    this.listQuery()?.view === "attention"
+      ? "harness.projects.sidebar.attention"
+      : "harness.projects.sidebar.openTasks"
+  );
+  /** Translation key of the empty text of the list of tasks on screen. */
+  readonly listEmptyKey = computed(() =>
+    this.listQuery()?.view === "attention"
+      ? "harness.projects.attention.none"
+      : "harness.projects.tasks.none"
+  );
+  /** Options of the project field of the title line. */
+  readonly projectOptions = computed(() =>
+    this.lines().map((line) => ({ value: line.id, text: line.name }))
+  );
+  /** Project shown in the project field of the title line. */
+  readonly projectFieldValue = computed(() => this.address().projectId ?? "");
   /** Root theme classes joined with caller classes. */
   readonly elementClass = computed(() => `${this.theme.root} ${this.className()}`.trim());
 
@@ -250,6 +347,8 @@ export class HarnessProjectsPage implements IDecafComponent {
   readonly pickerControlId = computed(() => `${this.uid()}-workspace-picker`);
   /** Uid-derived id of the show-archived checkbox. */
   readonly showArchivedId = computed(() => `${this.uid()}-show-archived`);
+  /** Uid-derived id of the project field of the title line. */
+  readonly projectFieldId = computed(() => `${this.uid()}-project`);
 
   /** Period options of the activity table, translated. */
   readonly periodOptions = computed(() => [
@@ -278,8 +377,22 @@ export class HarnessProjectsPage implements IDecafComponent {
       );
     });
     this.destroyRef.onDestroy(() => this.approval.release());
-    const initial = this.initialProject();
-    if (initial) this.selectedProjectId.set(initial);
+    const initial = projectsAddress(this.routerOrNull()?.url ?? "/projects");
+    this.address.set(initial);
+    this.syncSelection(initial);
+    this.lastCentreKey = this.centreKey();
+    this.startCentre();
+    const router = this.routerOrNull();
+    if (router?.events?.pipe) {
+      router.events
+        .pipe(
+          filter((event) => event instanceof NavigationEnd),
+          takeUntilDestroyed(this.destroyRef)
+        )
+        .subscribe((event) =>
+          this.applyAddress(projectsAddress((event as NavigationEnd).urlAfterRedirects))
+        );
+    }
     this.form.controls.name.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((name) => {
@@ -297,8 +410,18 @@ export class HarnessProjectsPage implements IDecafComponent {
       });
     const updates = inject(HARNESS_PAGE_UPDATES, { optional: true });
     if (updates) {
-      const projectStop = updates.observe(PROJECT_UPDATES, "all", () => this.load());
-      const boardStop = updates.observe(BOARD_UPDATES, "all", () => this.load());
+      const projectStop = updates.observe(PROJECT_UPDATES, "all", () => {
+        this.load();
+        const id = this.address().projectId;
+        if (id) this.loadDetail(id);
+      });
+      const boardStop = updates.observe(BOARD_UPDATES, "all", () => {
+        this.load();
+        if (this.screen() === "overview" && this.address().projectId) {
+          this.loadDetail(this.address().projectId as string);
+        }
+        this.refreshTasks();
+      });
       this.destroyRef.onDestroy(() => {
         projectStop();
         boardStop();
@@ -307,20 +430,255 @@ export class HarnessProjectsPage implements IDecafComponent {
     this.load();
   }
 
-  /**
-   * @description The project named in the address, when one is.
-   * @return {string | null} the `?project` id, or `null`.
-   * @method
-   */
-  private initialProject(): string | null {
-    const router = this.routerOrNull();
-    if (!router) return null;
-    return projectsAddress(router.url).project;
-  }
-
   /** Router of the page, or `null` outside the application router. */
   private routerOrNull(): Router | null {
     return this.router ?? null;
+  }
+
+  /**
+   * @description Takes the parts of a new address: the selection and, when the centre changes, its reading.
+   * @param {ProjectsAddressParts} parts - the parts read from the router.
+   * @return {void}
+   * @method
+   */
+  private applyAddress(parts: ProjectsAddressParts): void {
+    this.address.set(parts);
+    this.syncSelection(parts);
+    const key = this.centreKey();
+    if (key === this.lastCentreKey) return;
+    this.lastCentreKey = key;
+    this.startCentre();
+  }
+
+  /**
+   * @description Keeps the chosen project in line with the address.
+   * @param {ProjectsAddressParts} parts - the parts read from the router.
+   * @return {void}
+   * @method
+   */
+  private syncSelection(parts: ProjectsAddressParts): void {
+    if (parts.projectId) this.selectedProjectId.set(parts.projectId);
+    else if (parts.project) this.selectedProjectId.set(parts.project);
+    else this.selectedProjectId.set(null);
+  }
+
+  /** Reads again the centre named by the address: one project or a list of tasks. */
+  private startCentre(): void {
+    const screen = this.screen();
+    if (screen === "overview" || screen === "project-tasks") {
+      const id = this.address().projectId;
+      if (id) this.loadDetail(id);
+      if (screen === "project-tasks") this.loadTasks();
+      else this.clearTasks();
+    } else if (screen === "tasks" || screen === "attention") {
+      this.clearDetail();
+      this.loadTasks();
+    } else {
+      this.clearDetail();
+      this.clearTasks();
+    }
+  }
+
+  /**
+   * @description Reads one project with its folders, last tasks and last conversations.
+   * @summary An older answer never replaces a newer one; while a project is on screen, a
+   * second reading keeps it until the answer arrives. A `404` marks the project unknown.
+   * @param {string} id - the project id.
+   * @return {void}
+   * @method
+   */
+  loadDetail(id: string): void {
+    const seq = ++this.detailSeq;
+    const same = this.detailId === id && this.detail() !== null;
+    this.detailId = id;
+    if (!same) this.detail.set(null);
+    this.detailLoading.set(!same);
+    this.detailError.set(null);
+    this.detailUnknown.set(false);
+    this.api
+      .projectDetail(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (detail) => {
+          if (seq !== this.detailSeq) return;
+          this.detail.set(detail);
+          this.detailLoading.set(false);
+          this.now.set(Date.now());
+        },
+        error: (error: unknown) => {
+          if (seq !== this.detailSeq) return;
+          this.detailLoading.set(false);
+          this.detail.set(null);
+          const status = (error as { status?: unknown } | null)?.status;
+          if (status === 404) {
+            this.detailUnknown.set(true);
+            return;
+          }
+          this.detailError.set(harnessErrorMessage(error));
+        },
+      });
+  }
+
+  /** Reads again the project of the address after a failed reading. */
+  retryDetail(): void {
+    const id = this.address().projectId;
+    if (id) this.loadDetail(id);
+  }
+
+  /** Title of a folder of a project by its id, falling back to the id. */
+  folderTitle(project: ProjectDetail, id: string): string {
+    return project.folderList.find((folder) => folder.id === id)?.title ?? id;
+  }
+
+  /** Forgets the project on screen. */
+  private clearDetail(): void {
+    this.detailSeq += 1;
+    this.detailId = null;
+    this.detail.set(null);
+    this.detailLoading.set(false);
+    this.detailError.set(null);
+    this.detailUnknown.set(false);
+  }
+
+  /**
+   * @description Reads the first page of the list of tasks on screen.
+   * @summary 50 rows for a page; the total of the filter comes with them.
+   * @return {void}
+   * @method
+   */
+  loadTasks(): void {
+    const query = this.listQuery();
+    if (!query) {
+      this.clearTasks();
+      return;
+    }
+    const seq = ++this.taskSeq;
+    this.taskPage = 1;
+    this.taskRows.set([]);
+    this.taskTotal.set(0);
+    this.taskError.set(null);
+    this.taskMoreReason.set(null);
+    this.taskMoreLoading.set(false);
+    this.taskLoading.set(true);
+    this.api
+      .projectTasks({ ...query, page: 1, limit: TASK_PAGE })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (result) => {
+          if (seq !== this.taskSeq) return;
+          this.taskRows.set(this.dedupeRows(result.rows));
+          this.taskTotal.set(result.total);
+          this.taskLoading.set(false);
+          this.now.set(Date.now());
+        },
+        error: (error: unknown) => {
+          if (seq !== this.taskSeq) return;
+          this.taskLoading.set(false);
+          this.taskError.set(harnessErrorMessage(error));
+        },
+      });
+  }
+
+  /**
+   * @description Reads the next page of the list of tasks and adds the rows not on screen yet.
+   * @summary A failed page keeps the rows and says why under them.
+   * @return {void}
+   * @method
+   */
+  loadMoreTasks(): void {
+    const query = this.listQuery();
+    if (!query || this.taskLoading() || this.taskMoreLoading()) return;
+    if (this.taskRows().length >= this.taskTotal()) return;
+    const seq = this.taskSeq;
+    const page = this.taskPage + 1;
+    this.taskMoreLoading.set(true);
+    this.taskMoreReason.set(null);
+    this.api
+      .projectTasks({ ...query, page, limit: TASK_PAGE })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (result) => {
+          if (seq !== this.taskSeq) return;
+          this.taskRows.update((rows) => this.mergeRows(rows, result.rows));
+          this.taskTotal.set(result.total);
+          this.taskPage = page;
+          this.taskMoreLoading.set(false);
+          this.now.set(Date.now());
+        },
+        error: (error: unknown) => {
+          if (seq !== this.taskSeq) return;
+          this.taskMoreLoading.set(false);
+          this.taskMoreReason.set(harnessErrorMessage(error));
+        },
+      });
+  }
+
+  /**
+   * @description Reads again in one request what is on screen of the list of tasks.
+   * @summary `limit` is the number of rows on screen, at most 100; the rest is dropped.
+   * @return {void}
+   * @method
+   */
+  private refreshTasks(): void {
+    const query = this.listQuery();
+    if (!query) return;
+    const rows = this.taskRows();
+    const limit = rows.length ? Math.min(rows.length, TASK_PAGE_MAX) : TASK_PAGE;
+    const seq = ++this.taskSeq;
+    this.taskMoreLoading.set(false);
+    this.taskMoreReason.set(null);
+    this.api
+      .projectTasks({ ...query, page: 1, limit })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (result) => {
+          if (seq !== this.taskSeq) return;
+          const merged = this.dedupeRows(result.rows);
+          this.taskRows.set(merged);
+          this.taskTotal.set(result.total);
+          this.taskPage = Math.max(1, Math.floor(merged.length / TASK_PAGE));
+          this.taskLoading.set(false);
+          this.taskError.set(null);
+          this.now.set(Date.now());
+        },
+        error: (error: unknown) => {
+          if (seq !== this.taskSeq) return;
+          this.taskLoading.set(false);
+          const message = harnessErrorMessage(error);
+          if (rows.length) this.taskMoreReason.set(message);
+          else this.taskError.set(message);
+        },
+      });
+  }
+
+  /** Forgets the list of tasks on screen. */
+  private clearTasks(): void {
+    this.taskSeq += 1;
+    this.taskPage = 1;
+    this.taskRows.set([]);
+    this.taskTotal.set(0);
+    this.taskLoading.set(false);
+    this.taskError.set(null);
+    this.taskMoreReason.set(null);
+    this.taskMoreLoading.set(false);
+  }
+
+  private dedupeRows(rows: readonly ProjectTaskRow[]): ProjectTaskRow[] {
+    const seen = new Set<string>();
+    const result: ProjectTaskRow[] = [];
+    for (const row of rows) {
+      if (seen.has(row.id)) continue;
+      seen.add(row.id);
+      result.push(row);
+    }
+    return result;
+  }
+
+  private mergeRows(
+    current: readonly ProjectTaskRow[],
+    next: readonly ProjectTaskRow[]
+  ): ProjectTaskRow[] {
+    return this.dedupeRows([...current, ...next]);
   }
 
   /**
@@ -344,7 +702,10 @@ export class HarnessProjectsPage implements IDecafComponent {
           this.now.set(Date.now());
           this.loading.set(false);
           const selected = this.selectedProjectId();
-          if (!selected || !overview.projects.some((line) => line.id === selected)) {
+          if (
+            !this.address().projectId &&
+            (!selected || !overview.projects.some((line) => line.id === selected))
+          ) {
             this.selectedProjectId.set(overview.projects[0]?.id ?? null);
           }
           if (this.filtered()) this.loadActivity();
@@ -407,18 +768,214 @@ export class HarnessProjectsPage implements IDecafComponent {
   }
 
   /**
-   * @description Chooses a project and writes it in the address.
+   * @description Chooses a project in the list at the left.
+   * @summary On one project it opens that project with the same view; on a list of tasks of
+   * `/projects` it filters the list by it, and choosing it again takes the filter away; on the
+   * portfolio it fills the inspector and keeps it in `?project`.
    * @param {ProjectLine} project - the chosen project.
    * @return {void}
    * @method
    */
   selectProject(project: ProjectLine): void {
-    this.selectedProjectId.set(project.id);
     const router = this.routerOrNull();
+    const parts = this.address();
+    if (parts.projectId) {
+      this.selectedProjectId.set(project.id);
+      if (!router) return;
+      const keepTasks = this.screen() === "project-tasks";
+      void router.navigateByUrl(
+        `/projects/${encodeURIComponent(project.id)}${keepTasks ? "?view=tasks" : ""}`
+      );
+      return;
+    }
+    const screen = this.screen();
+    if (screen === "tasks" || screen === "attention") {
+      const removing = parts.project === project.id;
+      this.selectedProjectId.set(removing ? null : project.id);
+      if (!router) return;
+      const parsed = new URL(router.url || "/projects", "http://harness.local");
+      if (removing) parsed.searchParams.delete("project");
+      else parsed.searchParams.set("project", project.id);
+      void router.navigateByUrl(parsed.pathname + parsed.search + parsed.hash, {
+        replaceUrl: true,
+      });
+      return;
+    }
+    this.selectedProjectId.set(project.id);
     if (!router) return;
     const parsed = new URL(router.url || "/projects", "http://harness.local");
     parsed.searchParams.set("project", project.id);
     void router.navigateByUrl(parsed.pathname + parsed.search + parsed.hash, { replaceUrl: true });
+  }
+
+  /**
+   * @description Opens the address of a view of the left list.
+   * @param {("portfolio"|"tasks"|"attention")} view - the view chosen.
+   * @return {void}
+   * @method
+   */
+  selectView(view: "portfolio" | "tasks" | "attention"): void {
+    const url = view === "portfolio" ? "/projects" : `/projects?view=${view}`;
+    void this.routerOrNull()?.navigateByUrl(url);
+  }
+
+  /**
+   * @description Whether a view of the left list is the present one.
+   * @param {("portfolio"|"tasks"|"attention")} view - the view.
+   * @return {boolean} true when the address is in that view.
+   * @method
+   */
+  isViewActive(view: "portfolio" | "tasks" | "attention"): boolean {
+    const screen = this.screen();
+    if (view === "portfolio") return screen === "portfolio";
+    if (view === "tasks") return screen === "tasks" || screen === "project-tasks";
+    return screen === "attention";
+  }
+
+  /** Opens the usage page from "Portfolio spend". */
+  openSpend(): void {
+    void this.routerOrNull()?.navigateByUrl("/usage");
+  }
+
+  /**
+   * @description Changes the project of the title line, keeping the view.
+   * @param {unknown} event - the select change event.
+   * @return {void}
+   * @method
+   */
+  setProject(event: unknown): void {
+    const id = this.textOf(event);
+    if (!id || id === this.address().projectId) return;
+    this.selectedProjectId.set(id);
+    const router = this.routerOrNull();
+    if (!router) return;
+    const keepTasks = this.activeProjectView() === "tasks";
+    void router.navigateByUrl(
+      `/projects/${encodeURIComponent(id)}${keepTasks ? "?view=tasks" : ""}`
+    );
+  }
+
+  /**
+   * @description Opens a view of the project of the address.
+   * @param {("overview"|"tasks")} view - the view chosen.
+   * @return {void}
+   * @method
+   */
+  selectProjectView(view: "overview" | "tasks"): void {
+    const id = this.address().projectId;
+    if (!id || this.activeProjectView() === view) return;
+    void this.routerOrNull()?.navigateByUrl(
+      `/projects/${encodeURIComponent(id)}${view === "tasks" ? "?view=tasks" : ""}`
+    );
+  }
+
+  /** Opens the overview of the chosen project from the inspector of `/projects`. */
+  openProjectOverview(): void {
+    const id = this.selectedProject()?.id;
+    if (id) void this.routerOrNull()?.navigateByUrl(`/projects/${encodeURIComponent(id)}`);
+  }
+
+  /** Opens the list of all tasks of the project on screen. */
+  openProjectTasks(): void {
+    const id = this.address().projectId;
+    if (id) void this.routerOrNull()?.navigateByUrl(`/projects/${encodeURIComponent(id)}?view=tasks`);
+  }
+
+  /** Returns to the list of projects from an unknown project or a view of the left list. */
+  backToProjects(): void {
+    void this.routerOrNull()?.navigateByUrl("/projects");
+  }
+
+  /**
+   * @description Opens the workspace page of a folder of the project.
+   * @param {string} id - workspace id of the folder.
+   * @return {void}
+   * @method
+   */
+  openFolder(id: string): void {
+    void this.routerOrNull()?.navigateByUrl(`/workspace/${encodeURIComponent(id)}`);
+  }
+
+  /**
+   * @description Opens the workspace page of a conversation of the project.
+   * @param {ProjectDetail["conversations"][number]} conversation - the conversation.
+   * @return {void}
+   * @method
+   */
+  openConversation(conversation: ProjectDetail["conversations"][number]): void {
+    void this.routerOrNull()?.navigateByUrl(
+      `/workspace/${encodeURIComponent(conversation.folderId)}?sessionId=${encodeURIComponent(conversation.id)}`
+    );
+  }
+
+  /**
+   * @description Whether a task can open its card in the page of orchestration.
+   * @param {ProjectTaskRow} task - the task row.
+   * @return {boolean} true with a folder and the board plugin on.
+   * @method
+   */
+  canOpenTask(task: ProjectTaskRow): boolean {
+    return Boolean(task.folderId) && this.boardActive();
+  }
+
+  /**
+   * @description Opens the card of a task in the page of orchestration of its folder.
+   * @param {ProjectTaskRow} task - the task row.
+   * @return {void}
+   * @method
+   */
+  openTask(task: ProjectTaskRow): void {
+    if (!this.canOpenTask(task) || !task.folderId) return;
+    void this.routerOrNull()?.navigateByUrl(
+      `/orchestration/${encodeURIComponent(task.folderId)}?task=${encodeURIComponent(task.id)}`
+    );
+  }
+
+  /**
+   * @description Badge colour of the state of a task.
+   * @param {string} status - the task status.
+   * @return {("primary"|"warning"|"error"|"light")} the badge colour.
+   * @method
+   */
+  taskStatusColor(status: string): "primary" | "warning" | "error" | "light" {
+    if (status === "in_progress") return "primary";
+    if (status === "in_review") return "warning";
+    if (status === "blocked") return "error";
+    return "light";
+  }
+
+  /**
+   * @description Translation key of the state of a task.
+   * @param {string} status - the task status.
+   * @return {string} its `harness.projects.tasks.status.*` key.
+   * @method
+   */
+  taskStatusKey(status: string): string {
+    return `harness.projects.tasks.status.${status}`;
+  }
+
+  /**
+   * @description What is left of the monthly budget of a project.
+   * @param {ProjectDetail} project - the project.
+   * @return {string} the formatted amount, or a dash when it has no budget.
+   * @method
+   */
+  detailBudgetLeft(project: ProjectDetail): string {
+    const budget = project.budget;
+    if (!budget) return "—";
+    return this.amount(Math.max(0, budget.limit - budget.spent), budget.currency);
+  }
+
+  /**
+   * @description The line under the budget-left tile of a project.
+   * @param {ProjectDetail} project - the project.
+   * @return {string} spent and limit, or the no-budget text.
+   * @method
+   */
+  detailBudgetNote(project: ProjectDetail): string {
+    return project.budget
+      ? this.budgetText(project)
+      : this.translate.instant("harness.projects.inspector.noBudget");
   }
 
   /**

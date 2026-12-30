@@ -14,6 +14,20 @@ export interface ProjectsAddressParts {
 }
 
 /**
+ * @description The centre of the projects page an address names
+ * @summary `portfolio` on `/projects`; `tasks` and `attention` are the lists of
+ * tasks of all projects on `/projects?view=...`; `overview` and `project-tasks`
+ * are one project on `/projects/<id>`. An unknown view is the default one.
+ * @typedef {('portfolio'|'tasks'|'attention'|'overview'|'project-tasks')} ProjectsScreen
+ */
+export type ProjectsScreen =
+  | "portfolio"
+  | "tasks"
+  | "attention"
+  | "overview"
+  | "project-tasks";
+
+/**
  * @description Reads the project, view and chosen project from an address.
  * @param {string} url - the address of the page, with or without origin.
  * @return {ProjectsAddressParts} the parts; a missing one is `null`.
@@ -35,4 +49,19 @@ export function projectsAddress(url: string): ProjectsAddressParts {
     view: parsed.searchParams.get("view"),
     project: parsed.searchParams.get("project"),
   };
+}
+
+/**
+ * @description The centre of the page named by the parts of an address
+ * @summary One project accepts `overview` (absent or unknown is the default) and
+ * `tasks`; `/projects` accepts `tasks` and `attention` and is the portfolio
+ * otherwise.
+ * @param {ProjectsAddressParts} parts - the parts read by {@link projectsAddress}.
+ * @return {ProjectsScreen} the centre to draw.
+ * @function projectsScreen
+ */
+export function projectsScreen(parts: ProjectsAddressParts): ProjectsScreen {
+  if (parts.projectId) return parts.view === "tasks" ? "project-tasks" : "overview";
+  if (parts.view === "tasks" || parts.view === "attention") return parts.view;
+  return "portfolio";
 }

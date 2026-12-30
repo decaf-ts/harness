@@ -54,17 +54,64 @@
       "month": "Gasto deste mês",
       "priceUnknown": "preço desconhecido em algumas chamadas",
       "restore": "Restaurar",
+      "more": "Mostrar mais",
+      "moreFailed": "Não foi possível ler mais: {reason}",
+      "view": {
+        "overview": "Visão geral",
+        "tasks": "Tarefas"
+      },
       "sidebar": {
         "pinned": "Fixados",
         "archived": "Arquivados",
         "showArchived": "Mostrar arquivados",
-        "foot": "{total} projetos · {paused} pausados"
+        "foot": "{total} projetos · {paused} pausados",
+        "views": "Visualizações",
+        "portfolio": "Portfólio",
+        "spend": "Gasto do portfólio",
+        "openTasks": "Todas as tarefas abertas",
+        "attention": "Precisa de atenção"
+      },
+      "tasks": {
+        "task": "Tarefa",
+        "agent": "Agente",
+        "state": "Estado",
+        "waits": "Espera por",
+        "changed": "Alterada",
+        "none": "Nenhuma tarefa aberta.",
+        "noFolder": "Esta tarefa não tem pasta, por isso não há página para abrir.",
+        "status": {
+          "backlog": "Backlog",
+          "todo": "A fazer",
+          "in_progress": "Em andamento",
+          "in_review": "Em revisão",
+          "blocked": "Bloqueada",
+          "done": "Concluída",
+          "cancelled": "Cancelada"
+        }
+      },
+      "attention": {
+        "none": "Nada precisa de você agora."
+      },
+      "detail": {
+        "folders": "Pastas",
+        "main": "principal",
+        "gone": "Esta pasta não está mais registrada.",
+        "noFolders": "Este projeto não tem pasta.",
+        "tasks": "Últimas tarefas",
+        "all": "Ver todas",
+        "conversations": "Últimas conversas",
+        "noConversations": "Ainda não há conversas nas pastas dele.",
+        "integrations": "Integrações",
+        "noIntegration": "Nenhuma integração",
+        "unknown": "Este projeto não existe.",
+        "back": "Ver todos os projetos"
       },
       "tile": {
         "active": "Projetos ativos",
         "activeNote": "{paused} pausados · {archived} arquivados",
         "open": "Tarefas abertas",
         "openNote": "{running} em execução · {blocked} bloqueadas",
+        "waiting": "Espera por você",
         "spend": "Gasto no mês",
         "left": "Orçamento restante",
         "leftNote": "em {count} projetos com orçamento"
@@ -108,7 +155,8 @@
         "noBudget": "Sem orçamento",
         "paused": "Pausado",
         "pausedHint": "Não inicia trabalho novo",
-        "pinned": "Fixado"
+        "pinned": "Fixado",
+        "open": "Abrir visão geral do projeto"
       },
       "folder": {
         "add": "Adicionar pasta",
