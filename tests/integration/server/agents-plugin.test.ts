@@ -162,6 +162,40 @@ describe("harness server integration: the agents plugin", () => {
         expect(tool.name.startsWith("agent_delegate_")).toBe(false);
       }
 
+      const rules = await call(base, "GET", "/agents/rules");
+      expect(rules.status, rules.text).toBe(200);
+      expect(Array.isArray(rules.body)).toBe(true);
+      expect(rules.body[0]).toMatchObject({ id: "ask-user", builtin: true, on: true, global: true });
+
+      const createdRule = await call(base, "POST", "/agents/rules", {
+        name: "Brief answers",
+        text: "Keep answers short.",
+      });
+      expect(createdRule.status, createdRule.text).toBe(201);
+      const ruleId = createdRule.body.id as string;
+      const patchedRule = await call(base, "PATCH", `/agents/rules/${ruleId}`, {
+        name: "Shorter answers",
+      });
+      expect(patchedRule.status, patchedRule.text).toBe(200);
+      expect(patchedRule.body.name).toBe("Shorter answers");
+      const restoredRule = await call(base, "POST", "/agents/rules/ask-user/restore", {});
+      expect(restoredRule.status, restoredRule.text).toBe(201);
+      expect(restoredRule.body.id).toBe("ask-user");
+      const removedRule = await call(base, "DELETE", `/agents/rules/${ruleId}`);
+      expect(removedRule.status, removedRule.text).toBe(200);
+      expect(removedRule.body).toEqual({ id: ruleId, removed: true });
+
+      const switched = await call(base, "PUT", "/agents/settings", {
+        questionCardOnQuestion: false,
+      });
+      expect(switched.status, switched.text).toBe(200);
+      expect(switched.body.questionCardOnQuestion).toBe(false);
+      const switchedBack = await call(base, "PUT", "/agents/settings", {
+        questionCardOnQuestion: true,
+      });
+      expect(switchedBack.status, switchedBack.text).toBe(200);
+      expect(switchedBack.body.questionCardOnQuestion).toBe(true);
+
       const agent = await createAgent(base, { name: "Run root", persona: "root" });
       const started = await call(base, "POST", "/agents/runs", {
         rootAgentId: agent.id,
@@ -192,6 +226,11 @@ describe("harness server integration: the agents plugin", () => {
       ["GET", "/agents/tools"],
       ["GET", "/agents/settings"],
       ["PUT", "/agents/settings", { maxDepth: 1 }],
+      ["GET", "/agents/rules"],
+      ["POST", "/agents/rules", { name: "C34 rule", text: "Stay brief." }],
+      ["PATCH", "/agents/rules/ask-user", { name: "C34 edited" }],
+      ["POST", "/agents/rules/ask-user/restore", {}],
+      ["DELETE", "/agents/rules/ask-user"],
     ];
     process.env.HARNESS__AUTH__TOKEN = TOKEN;
     let booted = await boot();

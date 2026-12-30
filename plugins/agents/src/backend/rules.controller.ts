@@ -26,8 +26,9 @@ function rules(): AgentsRulesService {
 
 /**
  * @description Routes of the agent rules: `/agents/rules`
- * @summary Mounted before the agent controller, so `rules` is answered as itself and never read
- * as the id of an agent. A limited remote device is refused `403`, as on the settings routes.
+ * @summary `rules` is a literal segment, so the gateway answers it as itself before
+ * `GET /agents/:id` whatever the mount order; the bundle also mounts this controller before
+ * the agent controller. A limited remote device is refused `403`, as on the settings routes.
  * @class AgentsRulesController
  * @category Plugins
  */

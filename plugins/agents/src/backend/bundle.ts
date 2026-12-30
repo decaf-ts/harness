@@ -35,10 +35,10 @@ interface ModelCapableContext extends PluginContext {
 
 /**
  * @description Server side of the agents plugin
- * @summary Registers the settings row, the settings routes before the agent routes (`settings`
- * and `tools` must match before `:id`), and hands the stored limits to the team run service
- * and the agent profile service at the start of the plugin. The plugin is on and locked, so
- * there is no `registerAlways`.
+ * @summary Registers the settings row, the settings routes before the agent routes (the
+ * gateway also prefers literal segments such as `settings`, `rules` and `tools` over `:id`),
+ * and hands the stored limits to the team run service and the agent profile service at the
+ * start of the plugin. The plugin is on and locked, so there is no `registerAlways`.
  * @const agentsBundle
  * @category Plugins
  */
