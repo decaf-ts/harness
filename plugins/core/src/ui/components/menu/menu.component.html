@@ -101,6 +101,7 @@
           ' ' + (listed && active() === index ? resolvedTheme().active : resolvedTheme().idle)
         "
         [attr.role]="rowRole(item, level)"
+        [attr.title]="item.title ?? null"
         [attr.id]="listed ? uid() + '-option-' + index : null"
         [attr.aria-selected]="listed ? !!item.checked : null"
         [attr.aria-checked]="!listed && item.checked !== undefined ? item.checked : null"

@@ -1,0 +1,25 @@
+# DcfHarnessGitHeaderComponent
+
+`ngx-decaf-harness-git-header`: the one-line header of the Changes panel. It draws the controls in
+the fixed order file list, graph, branch, filter, Commit and more, and owns the branch and filter menus.
+
+| Binding | Kind | Meaning |
+|:--|:--|:--|
+| `branch` | input | current branch, or `HEAD` when detached |
+| `base` | input | `{ name, hash }` when a base exists and differs from the current branch |
+| `upstream`, `ahead`, `behind` | input | upstream name and counts; `↑n ↓m` is drawn when upstream exists and a count is above zero |
+| `branches` | input | local branches of the searchable branch menu, current one checked |
+| `filterKey`, `filterLabel` | input | chosen filter and its already translated label |
+| `fileListOpen` | input | pressed state of the file-list toggle |
+| `large` | input | shows the "Large diff" chip (hidden below 390 px by theme) |
+| `commitDisabled` | input | disables Commit (no workspace or repository) |
+| `toggleFileList`, `openGraph`, `openCommit` | output | header button pressed |
+| `chooseBranch` | output | chosen branch name (not emitted for the current branch) |
+| `chooseFilter` | output | one of the four header filters; `branch` is disabled with title when there is no base |
+| `openMore` | output | panel-menu anchor (the `⋯` button) |
+
+The header never wraps. The branch label, base, arrow, branch name, ahead/behind and chip have theme
+classes in `theme.ts`; below 480 px the Commit label is `sr-only` and the button becomes icon only.
+Menus are `ngx-decaf-harness-menu` panels (`git-branch-menu`, `git-filter-menu`) anchored to their button.
+
+Spec: `header.component.spec.ts`.

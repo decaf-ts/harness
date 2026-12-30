@@ -181,10 +181,17 @@
       "graph": {
         "title": "Commit graph",
         "allBranches": "All branches",
-        "filter": "Filter branch",
+        "filter": "Branch",
         "empty": "No commits found",
         "more": "Load more commits",
-        "parents": "Parents"
+        "parents": "Parents",
+        "columnGraph": "Graph",
+        "columnDescription": "Description",
+        "columnDate": "Date",
+        "columnAuthor": "Author",
+        "columnCommit": "Commit",
+        "refresh": "Refresh",
+        "copyHash": "Copy hash"
       },
       "menu": {
         "label": "Actions",
@@ -197,7 +204,25 @@
         "copyAbsolute": "Copy absolute path",
         "viewDiff": "View commit diff",
         "copyShortHash": "Copy short hash",
-        "copySubject": "Copy subject"
+        "copySubject": "Copy subject",
+        "goToFile": "Go to file",
+        "showFileList": "Show file list",
+        "filePosition": "File position",
+        "positionAuto": "Automatic",
+        "positionLeft": "Left",
+        "positionRight": "Right",
+        "find": "Find in changes",
+        "collapseAll": "Collapse all files",
+        "expandAll": "Expand all files",
+        "sideBySide": "Side by side",
+        "wrap": "Line wrap",
+        "hideWhitespace": "Hide whitespace changes",
+        "moreSettings": "More settings",
+        "groupByFolder": "Group by folder",
+        "hideSecrets": "Hide secrets",
+        "gitSettings": "Git settings",
+        "sessionHistory": "Session history",
+        "reload": "Reload"
       },
       "discard": {
         "title": "Discard changes",
@@ -228,7 +253,11 @@
         "added": "Added",
         "deleted": "Deleted",
         "renamed": "Renamed",
-        "expand": "Expand {count} more rows"
+        "expand": "Expand {count} more rows",
+        "unchanged": "{count} unchanged lines",
+        "binaryLabel": "binary",
+        "foldArrowUp": "Show 20 more lines above",
+        "foldArrowDown": "Show 20 more lines below"
       },
       "redaction": {
         "banner": "Redacted",
@@ -377,6 +406,95 @@
         "runningConversation": "A conversation is running in this worktree. Stop it first.",
         "makerUnknown": "Conversations could not be read",
         "sessionsUnknown": "The worktree conversations could not be read, so Remove the unused ones is off."
+      },
+      "filter": {
+        "label": "Filter",
+        "unstaged": "Unstaged",
+        "staged": "Staged",
+        "branch": "All branch changes",
+        "lastTurn": "Last turn",
+        "uncommitted": "Uncommitted changes",
+        "commit": "Commit",
+        "noBase": "No base branch found"
+      },
+      "header": {
+        "showFileList": "Show file list",
+        "commit": "Commit",
+        "large": "Large diff"
+      },
+      "fileMenu": {
+        "attach": "Attach as context",
+        "sideConversation": "Ask in side conversation",
+        "copy": "Copy",
+        "relative": "Relative path",
+        "absolute": "Absolute path",
+        "fileName": "File name",
+        "diff": "Diff",
+        "markViewed": "Mark as viewed",
+        "openFile": "Open file",
+        "openIn": "Open in",
+        "showInFileManager": "Show in file manager",
+        "stageFile": "Stage file",
+        "unstageFile": "Unstage file",
+        "openDiffTab": "Open diff in tab"
+      },
+      "comment": {
+        "add": "Add comment",
+        "line": "Line {n}",
+        "lineRemoved": "Line {n} (removed)",
+        "placeholder": "Tell the agent what to change",
+        "next": "Add to next message",
+        "send": "Send",
+        "noChat": "No conversation on screen",
+        "chip": "Comments on changes ({n})"
+      },
+      "list": {
+        "commits": "Commits",
+        "allChanges": "All changes",
+        "uncommitted": "Uncommitted changes",
+        "loadMore": "Load more",
+        "emptyUnstaged": "No unstaged changes",
+        "emptyStaged": "No staged changes",
+        "emptyBranch": "No changes against {base}",
+        "emptyLastTurn": "No files changed in the last turn. Changes made by shell commands are not listed.",
+        "stagedLink": "{n} staged files"
+      },
+      "commitDialog": {
+        "title": "Commit",
+        "message": "Commit message",
+        "includeUnstaged": "Include unstaged changes",
+        "files": "{n} files",
+        "selected": "{n} of {m} files selected",
+        "wholeFile": "whole file will be committed",
+        "commit": "Commit",
+        "commitAndPush": "Commit and push",
+        "push": "Push",
+        "generate": "Generate",
+        "toastCommitted": "Committed",
+        "toastPushed": "Committed and pushed",
+        "toastPush": "Pushed",
+        "pushFailed": "Committed. Push failed: {reason}",
+        "blockedDetached": "Detached head",
+        "blockedNoRemote": "No remote",
+        "pushFailedReason": {
+          "detached": "No branch is checked out.",
+          "no-remote": "This folder has no remote repository.",
+          "behind": "The remote has commits that are not on this computer.",
+          "push-signed-out": "git has no credentials for the remote.",
+          "push-refused": "The remote or a hook refused the push.",
+          "push-timeout": "The push took too long and was stopped."
+        }
+      },
+      "find": {
+        "label": "Find in changes",
+        "count": "{n} of {m}",
+        "prev": "Previous match",
+        "next": "Next match",
+        "close": "Close",
+        "openedOnly": "Only opened files were searched"
+      },
+      "sessionHistory": {
+        "back": "Back to changes"
       }
     }
   },
