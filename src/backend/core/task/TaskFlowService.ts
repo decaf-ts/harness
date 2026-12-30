@@ -1299,7 +1299,8 @@ export class TaskFlowService extends Service {
    * (`in_progress` when absent), who asks (`person`, an agent id or `program`) and `plain`,
    * which gives the lead the text alone, with no wrapper around it.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
-   * @returns {Promise<boolean>} whether it was handed to a run or a lead turn.
+   * @returns {Promise<boolean>} whether it was handed to a run or a lead turn;
+   * a row kept for a paused agent answers false and is told after the resume.
    * @category Tasks
    */
   async tell(
@@ -9057,7 +9058,10 @@ export class TaskFlowService extends Service {
    * Says something to who works on a task; the caller is already in the queue
    * of the task. With `stoppedBy: "person"` and an order that is not the
    * person's, nothing is delivered: the row stays, a `held` status row is left
-   * and the answer is `held`.
+   * and the answer is `held`. When the agent of the task is paused, nothing
+   * runs either: the text is kept in a `kept-` message row with a `held` status
+   * row beside it, the task is settled `blocked` with `waiting` on `paused`,
+   * `agentResumed` tells it after the resume and the answer is `kept`.
    */
   private async tellNow(
     taskId: string,
