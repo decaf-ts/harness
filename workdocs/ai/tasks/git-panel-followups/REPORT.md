@@ -131,3 +131,53 @@ Test Files  29 passed (29) / Tests 190 passed (190)
 - implementer: not available (harness exposes no token counts; never estimated)
 
 STATUS: DONE
+
+## Fix round 1
+
+Blocker fixed: the state of an embedded diff and the comment drafts now live outside the virtualized
+row.
+
+- `plugins/git/src/ui/helpers/diff-state.ts` (`DcfHarnessGitDiffStateStore`, provided per
+  `DcfHarnessGitChangesComponent`): holds `patch`, `toggled`, `openFolds`, `failedFolds`,
+  `uncapped`, `foldRows`, `foldReveals`, `commentLine`, `commentRangeEnd` and `commentDraft` as
+  signals keyed by file with a reload key; a different reload key resets in place, and the store is
+  cleared on filter change, reload, workspace reset and checkout change.
+- `DcfHarnessGitDiffComponent` binds its signals to that state (`ensureState`/`resolveState`); a
+  remounted embedded diff with the same reload key restores patch and folds and skips the diff
+  read. Line comment range and typed draft come back with the box; switching the anchor line clears
+  the draft, extending a range keeps it.
+- `DcfHarnessGitCommentBoxComponent.text` is now a `model`; the line box binds it to the diff
+  state's `commentDraft` and the file box to the panel's `fileCommentDraft`. The file box draft and
+  open file path survive its row leaving the window; the box only autofocuses when it is empty.
+- `DcfHarnessGitChangesComponent`: measured row heights for paths whose expanded state changed are
+  dropped (even off screen), and the diff scroll container is `tabindex="-1"` so when the focused
+  row leaves the window focus moves to the scroll container instead of `document.body`. The file
+  comment also closes when its file leaves the filter.
+- Test `[GP-V5]` in `changes-large.component.spec.ts` renders the real component, opens a line
+  range comment with typed text, a file comment with typed text, reveals a fold, shows all rows of
+  a 650-row file, scrolls the rows out (`scrollTop = 5000`) and back (`0`), and checks the typed
+  drafts, range label/selection, fold, show-all, focus and that the diff read counts did not grow.
+  With the source changes temporarily reverted the test fails (`expected <body> to be <div ...>`);
+  with the fix: 5 passed.
+
+Commits:
+
+- `89cb47a` `DECAF-895 keep windowed diff and comment state across rows`
+- report commit follows
+
+Gates:
+
+- `npx tsc -p tsconfig.json --noEmit` — pass
+- `cd src/frontend && npx tsc -p tsconfig.app.json --noEmit` — pass
+- git UI + artifact-diff specs — 29 files, 191 tests passed
+- `tests/unit/structure` (with `DECAF_FOR_ANGULAR_DIR` worktree override) — 45 files, 608 tests passed
+- `tests/unit/plugins/git` + `tests/integration/server/git-*.test.ts` — 20 files, 136 tests passed
+- scoped ESLint on changed files — clean (full `npm run lint` still fails on unrelated stray files of another job, as before)
+- `npm run ui-skill` regenerated `workdocs/ai/skills/harness-ui/api.json` (comment box `text` model); build side-effect edits to `plugins/memory/package.json` and `plugins/modlens/package.json` restored
+- `npm run build:plugins` — exit 0
+
+Files: `plugins/git/src/ui/helpers/diff-state.ts` (new), `changes.component.{ts,html}`,
+`diff.component.{ts,html}`, `comment-box.component.ts`, their READMEs, `plugins/git/AGENTS.md`,
+`changes-large.component.spec.ts`, `workdocs/ai/skills/harness-ui/api.json`.
+
+FIX1: DONE
