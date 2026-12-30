@@ -1867,6 +1867,7 @@ export class TaskService extends Service {
           if (blockedByCancelled && noneCancelled) {
             patch.status = "todo";
             patch.waiting = null;
+            patch.columnId = keptColumn(before, "todo");
           }
           const next = new Task({
             ...before,
@@ -1883,6 +1884,7 @@ export class TaskService extends Service {
           const next = new Task({
             ...before,
             status: "cancelled",
+            columnId: keptColumn(before, "cancelled"),
             holder: clearedValue(before.holder, undefined),
             waiting: clearedValue(before.waiting, undefined),
             ...(before.requesterSessionId ? { notice: "due" } : {}),

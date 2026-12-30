@@ -4392,6 +4392,9 @@ export class TaskFlowService extends Service {
    * leaving `in_progress` by hand to `todo` or `blocked`, or a workflow task at a gate in
    * `in_review` to `blocked`, cancels its run first, and to `in_review` lets the end of the
    * run store only its report; any other move goes through the task store.
+   * With `order.column` the move runs to that column's status and stores the column as
+   * the place of the card (a plugin `blocked` column also gives the reason it waits for);
+   * a move to the status the card already has changes only the place.
    * @param {string} taskId - the task.
    * @param {TaskStatus} status - the target status.
    * @param {TaskOrder} order - who asks.

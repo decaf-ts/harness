@@ -199,6 +199,61 @@ describe("board columns over a RAM adapter (integration)", () => {
     ).toEqual(["acme:wip"]);
   });
 
+  it("a drop into a blocked column waits for the reason of the column", async () => {
+    const blockedColumn: BoardColumnDefinition = {
+      id: "acme:design",
+      title: "Blocked on design",
+      status: "blocked",
+      order: 55,
+      origin: "plugin",
+      pluginId: "acme",
+    };
+    contributed.push(contributionOf(blockedColumn));
+    const task = await unit.tasks.create({
+      title: "Card",
+      status: "todo",
+      agentProfileId: agentId,
+    });
+
+    const moved = await flow.move(task.id, "blocked", {
+      by: "person",
+      column: {
+        id: blockedColumn.id,
+        status: blockedColumn.status,
+        title: blockedColumn.title,
+        origin: blockedColumn.origin,
+      },
+    });
+
+    expect(moved.status).toBe("blocked");
+    expect(moved.columnId).toBe("acme:design");
+    expect(moved.waiting).toMatchObject({
+      who: "person",
+      why: "Blocked on design",
+    });
+
+    const core = await unit.tasks.create({
+      title: "Core card",
+      status: "todo",
+      agentProfileId: agentId,
+    });
+    const coreMoved = await flow.move(core.id, "blocked", {
+      by: "person",
+      column: {
+        id: "blocked",
+        status: "blocked",
+        title: "Blocked",
+        origin: "core",
+      },
+    });
+    expect(coreMoved.status).toBe("blocked");
+    expect(coreMoved.columnId).toBe("blocked");
+    expect(coreMoved.waiting).toMatchObject({
+      who: "person",
+      why: "Moved by a person",
+    });
+  });
+
   it("a refused start stores no column", async () => {
     contributed.push(contributionOf(WIP));
     const task = await unit.tasks.create({ title: "No agent", status: "todo" });
@@ -265,6 +320,28 @@ describe("board columns over a RAM adapter (integration)", () => {
     expect((await unit.tasks.get(task.id)).columnId).toBeUndefined();
   });
 
+  it("a settle to another status forgets the column and the same status keeps it", async () => {
+    const task = await unit.tasks.create({
+      title: "Card",
+      status: "in_progress",
+      agentProfileId: agentId,
+    });
+    await unit.tasks.place(task.id, {
+      columnId: WIP.id,
+      status: "in_progress",
+    });
+
+    const kept = await unit.tasks.settle(task.id, { attempts: 1 });
+    expect(kept.attempts).toBe(1);
+    expect(kept.status).toBe("in_progress");
+    expect(kept.columnId).toBe("acme:wip");
+
+    const cleared = await unit.tasks.settle(task.id, { status: "todo" });
+    expect(cleared.status).toBe("todo");
+    expect(cleared.columnId).toBeUndefined();
+    expect((await unit.tasks.get(task.id)).columnId).toBeUndefined();
+  });
+
   it("a column with no valid status is left out with one warning", async () => {
     contributed.push({
       kind: "boardColumn",
@@ -299,31 +376,49 @@ describe("board columns over a RAM adapter (integration)", () => {
     }
   });
 
+  it("two malformed contributions are each left out with one warning", async () => {
+    contributed.push(null, 42);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      await columns.list({});
+      await columns.list({});
+      expect(
+        warn.mock.calls.filter((args) =>
+          args.map(String).join(" ").includes("not an object")
+        )
+      ).toHaveLength(2);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   it("two moves at once never leave a column of another status", async () => {
     contributed.push(contributionOf(WIP));
-    const task = await unit.tasks.create({
-      title: "Card",
-      status: "todo",
-      agentProfileId: agentId,
-    });
+    for (let round = 0; round < 20; round += 1) {
+      const task = await unit.tasks.create({
+        title: `Card ${round}`,
+        status: "todo",
+        agentProfileId: agentId,
+      });
 
-    await Promise.allSettled([
-      flow.move(task.id, "in_progress", {
-        by: "person",
-        column: { id: WIP.id, status: WIP.status, title: WIP.title, origin: WIP.origin },
-      }),
-      flow.move(task.id, "todo", {
-        by: "person",
-        column: { id: "todo", status: "todo", title: "To Do", origin: "core" },
-      }),
-    ]);
+      await Promise.allSettled([
+        flow.move(task.id, "in_progress", {
+          by: "person",
+          column: { id: WIP.id, status: WIP.status, title: WIP.title, origin: WIP.origin },
+        }),
+        flow.move(task.id, "todo", {
+          by: "person",
+          column: { id: "todo", status: "todo", title: "To Do", origin: "core" },
+        }),
+      ]);
 
-    const stored = await unit.tasks.get(task.id);
-    if (stored.status === "in_progress") {
-      expect(stored.columnId).toBe("acme:wip");
-    } else {
-      expect(stored.status).toBe("todo");
-      expect(stored.columnId).toBe("todo");
+      const stored = await unit.tasks.get(task.id);
+      if (stored.status === "in_progress") {
+        expect(stored.columnId).toBe("acme:wip");
+      } else {
+        expect(stored.status).toBe("todo");
+        expect(stored.columnId).toBe("todo");
+      }
     }
   });
 

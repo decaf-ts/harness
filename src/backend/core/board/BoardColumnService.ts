@@ -140,7 +140,7 @@ export class BoardColumnService extends Service {
     }));
     const entries = this.contributed?.() ?? [];
     let overflow = false;
-    for (const raw of entries) {
+    for (const [index, raw] of entries.entries()) {
       const entry =
         raw && typeof raw === "object"
           ? (raw as Record<string, unknown>)
@@ -150,8 +150,11 @@ export class BoardColumnService extends Service {
         entry && typeof entry.pluginId === "string" && entry.pluginId.length
           ? entry.pluginId
           : undefined;
-      const entryId =
-        entry && typeof entry.id === "string" ? entry.id : String(entry?.id ?? "");
+      const entryId = entry
+        ? typeof entry.id === "string"
+          ? entry.id
+          : String(entry.id ?? "")
+        : `#${index}`;
       const key = `${pluginId ?? ""}:boardColumn:${entryId}`;
       const refuse = (reason: string): void => {
         warn(
