@@ -65,7 +65,7 @@ interface ProjectLine {
   lastRunAt?: number;
   spend: Array<{ amount: number; currency: string }>;
   priceUnknown: boolean;
-  budget?: { limit: number; spent: number; currency: string; state: string; alertAt: number };
+  budget?: { limit: number; spent: number; left: number; currency: string; state: string; alertAt: number };
   health: string;
   reasons: string[];
 }
@@ -710,6 +710,7 @@ describe("harness server integration: the numbers of the projects", () => {
     expect(reasons.budget).toEqual({
       limit: 100,
       spent: 90,
+      left: 10,
       currency: "USD",
       state: "warning",
       alertAt: 80,

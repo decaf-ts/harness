@@ -9,7 +9,7 @@ Projects page of the harness (`plugins/projects/src/ui/components/harness-projec
 `@decaf-ts/harness-projects/ui`). It has one screen per address: the portfolio at `/projects`, the
 lists of all projects at `/projects?view=tasks` and `/projects?view=attention`, and one project at
 `/projects/:projectId` (`view=overview` or `view=tasks`). It reads `HarnessUiApi.projectsOverview()`,
-`projectDetail(id)` and `projectTasks({ view, limit, offset, projectId })` and draws three regions:
+`projectDetail(id)` and `projectTasks({ view, page, limit, projectId })` and draws three regions:
 the sidebar (Views rows, search, Pinned, All projects, optional Archived, foot count), the main
 column (portfolio tiles/cards/activity, the task list card, or the one-project overview: tiles,
 Folders, Last tasks, Last conversations, Integrations) and the inspector of the selected project
@@ -95,12 +95,12 @@ Addresses (`projectsAddress(router.url)`, re-read on each `NavigationEnd`):
 - `/projects?view=tasks` and `/projects?view=attention` — the task list of all projects; choosing a
   project filters the list (`?project`, replaced) and choosing the same one again clears it. A task
   with a folder opens `/orchestration/<folder>?task=<id>` when the `board` plugin is active;
-  otherwise there is no button and `tasks.noFolder` shows beside the title.
+  otherwise there is no button, and a task without a folder shows `tasks.noFolder` beside the title.
 - `/projects/:projectId` with `view=overview` (absent is the same) or `view=tasks` — one project;
   choosing a project in the title line goes to that project with the same view, and the view group
   switches `overview`/`tasks` keeping the project.
 - An unknown `view` is the default of its address form. The task list reads `projectTasks({ view,
-  limit: 50, offset, projectId })`, first 50 then Show more (rows deduped by id; a failed next page
+  page: 1, limit: 50, projectId })` (then `page: 2` ...), first 50 then Show more (rows deduped by id; a failed next page
   keeps rows and shows `moreFailed` with the reason). A `Board` update re-reads the list in one
   request with `limit` = rows on screen, at most 100 (50 when the list is empty), replacing the rows;
   the rest is dropped. A `Project` update reloads the overview and the open detail.
@@ -170,11 +170,13 @@ keys the page still uses from the application catalogue (`title`, `new`, `empty`
 
 - **One native table in the template (do not regress).** `#centreTable` holds the only
   `<table [class]="theme.table" data-testid="projects-table">` line the b2 standard allows; activity,
-  task list and last tasks all come from that template (context `{ kind, rows, showProject }`). A
+  task list and last tasks all come from that template (context
+  `{ kind, rows, showProject, titleKey }`; `titleKey` labels the region and the caption). A
   new column or row goes inside its branch, never a second `<table>`.
 - **Task links need both a folder and the board plugin.** Without a folder, or while `board` is
-  off, the title is plain text and `tasks.noFolder` shows beside it; the orchestration page is not
-  reachable from here.
+  off, the title is plain text (no button); `tasks.noFolder` shows only when the task has no folder,
+  so a task with a folder keeps its title with no extra text while `board` is off. The
+  orchestration page is not reachable from here.
 - **A `Board` update never grows the list past what is on screen.** `refreshTasks()` asks for one
   page with `limit` = current rows (at most 100, 50 when empty) and recomputes `taskPage` from the
   merged rows; the rest is dropped until Show more.

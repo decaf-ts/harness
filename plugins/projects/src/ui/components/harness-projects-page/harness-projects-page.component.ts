@@ -1,14 +1,19 @@
 /**
  * @module harness-ui/projects/harness-projects-page/harness-projects-page.component
  * @description Harness projects page (`ngx-decaf-harness-projects-page`).
- * @summary Data-backed projects screen of the harness workspace. It reads the projects overview from
- * the server and draws the sidebar with the pinned, all and archived projects, the four tiles of
- * the month, the project cards, the cross-project activity table with its period and agent fields,
- * and the inspector of the chosen project with its pause and pin switches. It creates a project
- * with folders from the registry or from the disk, pauses a project with a confirmation window and
- * resumes it (asking for the PIN or credential on a `401`), and restores an archived one. The
- * numbers come from `HarnessUiApi.projectsOverview`; nothing is added up in the browser. The
- * chosen project lives in `?project=<id>` and choosing writes it with `replaceUrl: true`.
+ * @summary Data-backed projects screen of the harness workspace. On `/projects` it reads the
+ * projects overview from the server and draws the sidebar with the Views rows and the pinned, all
+ * and archived projects, the four tiles of the month, the project cards, the cross-project activity
+ * table with its period and agent fields, and the inspector of the chosen project with its pause
+ * and pin switches. On `/projects?view=tasks|attention` the centre lists the tasks of all projects
+ * (filtered by `?project`, 50 rows a page and Show more); on `/projects/:projectId` it shows the
+ * overview of that project (tiles, folders, last tasks, last conversations, integrations) or its
+ * tasks, reading the address at each navigation. It creates a project with folders from the
+ * registry or from the disk, pauses a project with a confirmation window and resumes it (asking for
+ * the PIN or credential on a `401`), and restores an archived one. The numbers come from
+ * `HarnessUiApi.projectsOverview`, `projectDetail` and `projectTasks`; nothing is added up in the
+ * browser. On `/projects` the chosen project lives in `?project=<id>` and choosing writes it with
+ * `replaceUrl: true`.
  */
 import { CommonModule } from "@angular/common";
 import {
@@ -828,7 +833,7 @@ export class HarnessProjectsPage implements IDecafComponent {
   isViewActive(view: "portfolio" | "tasks" | "attention"): boolean {
     const screen = this.screen();
     if (view === "portfolio") return screen === "portfolio";
-    if (view === "tasks") return screen === "tasks" || screen === "project-tasks";
+    if (view === "tasks") return screen === "tasks";
     return screen === "attention";
   }
 
@@ -963,7 +968,7 @@ export class HarnessProjectsPage implements IDecafComponent {
   detailBudgetLeft(project: ProjectDetail): string {
     const budget = project.budget;
     if (!budget) return "—";
-    return this.amount(Math.max(0, budget.limit - budget.spent), budget.currency);
+    return this.amount(budget.left, budget.currency);
   }
 
   /**

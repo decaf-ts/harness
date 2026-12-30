@@ -66,6 +66,8 @@ export interface ProjectLine {
   budget?: {
     limit: number;
     spent: number;
+    /** What is left of the limit, never below zero. */
+    left: number;
     currency: string;
     state: "ok" | "warning" | "hard-stop";
     /** Percentage of the limit that raises the alert (80 for a threshold of 0.8). */

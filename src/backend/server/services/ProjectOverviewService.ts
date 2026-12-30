@@ -252,13 +252,13 @@ export class ProjectOverviewService {
     }
     const budgetLeft = new Map<string, number>();
     let budgeted = 0;
-    for (const budget of budgets) {
-      if (!budget || budget.state === "unset") continue;
+    for (const line of lines) {
+      const budget = line.budget;
+      if (!budget) continue;
       budgeted += 1;
-      const left = Math.max(0, budget.limit - budget.spent);
       budgetLeft.set(
         budget.currency,
-        (budgetLeft.get(budget.currency) ?? 0) + left
+        (budgetLeft.get(budget.currency) ?? 0) + budget.left
       );
     }
     return {
@@ -562,6 +562,7 @@ export class ProjectOverviewService {
         ? {
             limit: budget.limit,
             spent: budget.spent,
+            left: Math.max(0, budget.limit - budget.spent),
             currency: budget.currency,
             state: budget.state as "ok" | "warning" | "hard-stop",
             alertAt: Math.round(budget.warningThreshold * 100),

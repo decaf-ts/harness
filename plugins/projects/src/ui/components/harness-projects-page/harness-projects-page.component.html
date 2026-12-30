@@ -457,7 +457,12 @@
               </div>
               <ng-container
                 [ngTemplateOutlet]="centreTable"
-                [ngTemplateOutletContext]="{ kind: 'activity', rows: tableProjects(), showProject: false }"
+                [ngTemplateOutletContext]="{
+                  kind: 'activity',
+                  rows: tableProjects(),
+                  showProject: false,
+                  titleKey: 'harness.projects.activity.title',
+                }"
               ></ng-container>
             </div>
           </ngx-decaf-harness-settings-card>
@@ -604,6 +609,7 @@
                           kind: 'tasks',
                           rows: project.tasks | slice: 0 : 8,
                           showProject: false,
+                          titleKey: 'harness.projects.detail.tasks',
                         }"
                       ></ng-container>
                     } @else {
@@ -1081,7 +1087,12 @@
           @if (taskRows().length) {
             <ng-container
               [ngTemplateOutlet]="centreTable"
-              [ngTemplateOutletContext]="{ kind: 'tasks', rows: taskRows(), showProject: true }"
+              [ngTemplateOutletContext]="{
+                kind: 'tasks',
+                rows: taskRows(),
+                showProject: true,
+                titleKey: listTitleKey(),
+              }"
             ></ng-container>
             @if (taskMoreReason(); as reason) {
               <p [class]="theme.inspectorSub" data-testid="projects-tasks-more-error">
@@ -1114,24 +1125,22 @@
     </ngx-decaf-harness-settings-card>
   </ng-template>
 
-  <ng-template #centreTable let-kind="kind" let-rows="rows" let-showProject="showProject">
+  <ng-template
+    #centreTable
+    let-kind="kind"
+    let-rows="rows"
+    let-showProject="showProject"
+    let-titleKey="titleKey"
+  >
     <div
       [class]="theme.tableWrap"
       tabindex="0"
       role="region"
-      [attr.aria-label]="
-        kind === 'activity'
-          ? ('harness.projects.activity.title' | translate)
-          : (listTitleKey() | translate)
-      "
+      [attr.aria-label]="titleKey | translate"
     >
       <table [class]="theme.table" data-testid="projects-table">
         <caption [class]="theme.srOnly">
-          {{
-            kind === 'activity'
-              ? ('harness.projects.activity.title' | translate)
-              : (listTitleKey() | translate)
-          }}
+          {{ titleKey | translate }}
         </caption>
         @if (kind === 'activity') {
           <thead>
@@ -1252,12 +1261,14 @@
                     </ngx-decaf-button>
                   } @else {
                     <span [attr.data-testid]="'projects-task-title-' + task.id">{{ task.title }}</span>
-                    <span
-                      [class]="theme.muted"
-                      [attr.data-testid]="'projects-task-no-folder-' + task.id"
-                    >
-                      {{ 'harness.projects.tasks.noFolder' | translate }}
-                    </span>
+                    @if (!task.folderId) {
+                      <span
+                        [class]="theme.muted"
+                        [attr.data-testid]="'projects-task-no-folder-' + task.id"
+                      >
+                        {{ 'harness.projects.tasks.noFolder' | translate }}
+                      </span>
+                    }
                   }
                 </td>
                 @if (showProject) {

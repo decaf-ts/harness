@@ -61,7 +61,7 @@ const ALPHA = line({
   blocked: 1,
   agents: [{ id: 'a1', name: 'Mara', open: 2, running: 1 }],
   spend: [{ amount: 6, currency: 'USD' }],
-  budget: { limit: 100, spent: 6, currency: 'USD', state: 'ok', alertAt: 80 },
+  budget: { limit: 100, spent: 6, left: 94, currency: 'USD', state: 'ok', alertAt: 80 },
   health: 'healthy',
 });
 
@@ -76,7 +76,7 @@ const BETA = line({
   blocked: 0,
   agents: [{ id: 'a2', name: 'Ivo', open: 1, running: 1 }],
   spend: [{ amount: 12, currency: 'USD' }],
-  budget: { limit: 50, spent: 12, currency: 'USD', state: 'ok', alertAt: 80 },
+  budget: { limit: 50, spent: 12, left: 38, currency: 'USD', state: 'ok', alertAt: 80 },
   topAgent: 'Ivo',
   lastRunAt: 1_699_999_880_000,
   health: 'attention',
@@ -826,6 +826,26 @@ describe('HarnessProjectsPage', () => {
     );
   });
 
+  it('a task with a folder gets no button and no noFolder text while the board plugin is off', () => {
+    setActivePlugins(['projects', 'usage']);
+    const withFolder = task({
+      id: 't1',
+      title: 'Ship it',
+      projectId: 'p1',
+      projectName: 'Alpha',
+      folderId: 'ws-1',
+    });
+    const loose = task({ id: 't2', title: 'Loose end', folderId: undefined });
+    const { fixture } = configureWithRouter('/projects?view=tasks', (api) => {
+      api.projectsOverview.mockReturnValue(of(overview([ALPHA])));
+      api.projectTasks.mockReturnValue(of({ rows: [withFolder, loose], total: 2 }));
+    });
+
+    expect(byTestId(fixture, 'projects-task-title-t1')?.tagName).toBe('SPAN');
+    expect(byTestId(fixture, 'projects-task-no-folder-t1')).toBeNull();
+    expect(byTestId(fixture, 'projects-task-no-folder-t2')).not.toBeNull();
+  });
+
   it('one project shows tiles, folders, tasks and conversations in order', () => {
     const { fixture, fake } = configureWithRouter('/projects/p1', (api) => {
       api.projectsOverview.mockReturnValue(of(overview([ALPHA, BETA])));
@@ -848,6 +868,9 @@ describe('HarnessProjectsPage', () => {
     expect(normalizeText(byTestId(fixture, 'project-tile-waiting')?.textContent)).toContain(
       'harness.projects.tile.waiting'
     );
+    expect(
+      normalizeText(tasks!.querySelector('table caption')?.textContent)
+    ).toContain('harness.projects.detail.tasks');
     expect(normalizeText(byTestId(fixture, 'project-tile-waiting')?.textContent)).toContain('1');
     expect(normalizeText(byTestId(fixture, 'projects-detail-folders')?.textContent)).toContain(
       'Harness'
@@ -910,6 +933,9 @@ describe('HarnessProjectsPage', () => {
 
     navigateTo(fixture, router, '/projects/p1?view=tasks');
     expect(fake.projectDetail).toHaveBeenCalledWith('p1');
+    expect(
+      byTestId(fixture, 'projects-view-tasks')?.querySelector('button')?.getAttribute('aria-current')
+    ).toBeNull();
     fixture.componentInstance.setProject({ value: 'p2' });
     expect(router.navigateByUrl).toHaveBeenLastCalledWith('/projects/p2?view=tasks');
   });
