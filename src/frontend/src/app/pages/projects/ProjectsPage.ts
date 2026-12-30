@@ -9,7 +9,7 @@ import { uilayout } from "@decaf-ts/ui-decorators";
 import { HarnessProjectsPage } from "@decaf-ts/harness-projects/ui";
 import { HarnessPageModel, uislot } from "@decaf-ts/harness-core/ui/slots";
 
-@uilayout("ngx-decaf-section", true, 1, { body: "blank" })
+@uilayout("ngx-decaf-section", true, 1, { padding: "blank" })
 @model()
 export class ProjectsPage extends HarnessPageModel {
   // Components drawn by name: listed here, the build keeps them.

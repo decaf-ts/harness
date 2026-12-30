@@ -50,6 +50,80 @@
         "top": "Nenhuma tarefa acima",
         "noParent": "Nenhuma outra tarefa a aceita.",
         "moved": "\"{title}\" agora está abaixo de \"{parent}\"."
+      },
+      "month": "Gasto deste mês",
+      "priceUnknown": "preço desconhecido em algumas chamadas",
+      "restore": "Restaurar",
+      "sidebar": {
+        "pinned": "Fixados",
+        "archived": "Arquivados",
+        "showArchived": "Mostrar arquivados",
+        "foot": "{total} projetos · {paused} pausados"
+      },
+      "tile": {
+        "active": "Projetos ativos",
+        "activeNote": "{paused} pausados · {archived} arquivados",
+        "open": "Tarefas abertas",
+        "openNote": "{running} em execução · {blocked} bloqueadas",
+        "spend": "Gasto no mês",
+        "left": "Orçamento restante",
+        "leftNote": "em {count} projetos com orçamento"
+      },
+      "card": {
+        "paused": "pausado",
+        "archived": "arquivado",
+        "folders": "pastas",
+        "budget": "Orçamento",
+        "newHint": "Pastas, orçamento e chaves"
+      },
+      "health": {
+        "paused": "Pausado, não inicia nada",
+        "archived": "Arquivado"
+      },
+      "reason": {
+        "blocked": "tarefas bloqueadas",
+        "waiting": "espera por você",
+        "checks": "verificações falharam",
+        "budget": "orçamento perto ou acima do limite",
+        "no-folder": "sem pasta"
+      },
+      "activity": {
+        "period": "Período",
+        "month": "Este mês",
+        "days7": "7 dias",
+        "days30": "30 dias",
+        "agent": "Agente",
+        "allAgents": "Todos os agentes"
+      },
+      "table": {
+        "spendBudget": "Gasto / orçamento",
+        "lastRun": "Última execução"
+      },
+      "inspector": {
+        "folders": "{count} pastas",
+        "tasks": "{count} tarefas",
+        "agentsCount": "{count} agentes",
+        "budget": "Orçamento mensal",
+        "budgetAlert": "{limit} · alerta em {percent}%",
+        "noBudget": "Sem orçamento",
+        "paused": "Pausado",
+        "pausedHint": "Não inicia trabalho novo",
+        "pinned": "Fixado"
+      },
+      "folder": {
+        "add": "Adicionar pasta",
+        "disk": "Pasta neste computador",
+        "remove": "Retirar {name}"
+      },
+      "pause": {
+        "title": "Pausar {name}",
+        "text": "Nada novo começa até você retomar. {count} tarefas estão em andamento e seguem até a revisão.",
+        "workflow": "Um cartão cujo fluxo é parado aqui volta a começar do primeiro bloco. Um fluxo iniciado à mão não volta a começar.",
+        "confirm": "Pausar",
+        "stop": "Pausar e parar o que está em execução"
+      },
+      "resume": {
+        "failed": "Estas tarefas não voltaram a iniciar: {names}"
       }
     }
   }

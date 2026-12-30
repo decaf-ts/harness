@@ -1942,31 +1942,17 @@
       "emptyFiltered": "Nenhum projeto corresponde à pesquisa.",
       "sidebar": {
         "label": "Navegação de projetos",
-        "all": "Todos os projetos",
-        "active": "ativo",
-        "views": "Vistas",
-        "spend": "Custo do portefólio",
-        "openTasks": "Todas as tarefas abertas",
-        "attention": "Precisa de atenção"
-      },
-      "stat": {
-        "withWorkspace": "com workspace",
-        "running": "a executar",
-        "spend": "Custo no mês",
-        "monthToDate": "desde o início do mês",
-        "budgeted": "com orçamento"
+        "all": "Todos os projetos"
       },
       "health": {
         "healthy": "Saudável",
-        "attention": "Precisa de atenção",
-        "blocked": "Bloqueado"
+        "attention": "Precisa de atenção"
       },
       "activity": {
         "title": "Atividade entre projetos"
       },
       "table": {
         "project": "Projeto",
-        "spend": "Custo",
         "topAgent": "Principal agente",
         "health": "Saúde",
         "none": "—"
@@ -1974,19 +1960,8 @@
       "inspector": {
         "label": "Inspetor do projeto",
         "subtitle": "Definições e âmbito do projeto",
-        "agents": "agentes",
         "members": "Membros",
-        "agent": "agente",
-        "unassigned": "Ainda sem agentes atribuídos.",
-        "credentials": "Âmbito das credenciais",
-        "credentialsHint": "As chaves Jira, GitHub e dos provedores resolvem-se ao nível do projeto; as substituições pessoais são opcionais.",
-        "scopeUser": "Utilizador",
-        "scopeProject": "Projeto",
-        "workspace": "Workspace",
-        "branch": "Ramo",
-        "spendHint": "Custo atribuído a este projeto",
-        "open": "Abrir visão do projeto",
-        "spend": "Custo"
+        "unassigned": "Ainda sem agentes atribuídos."
       },
       "card": {
         "current": "atual",
@@ -1995,12 +1970,9 @@
         "noBranch": "Sem branch",
         "noDescription": "Sem descrição",
         "noWorkspace": "Sem workspace",
-        "openTasks": "Tarefas abertas",
-        "workspace": "Workspace"
+        "openTasks": "Tarefas abertas"
       },
       "createTitle": "Criar projeto",
-      "editNamed": "Editar {name}",
-      "editTitle": "Editar projeto",
       "empty": "Ainda não há projetos.",
       "field": {
         "branch": "Branch",
@@ -2015,11 +1987,7 @@
       "new": "Novo projeto",
       "settingsTitle": "Configurações do projeto",
       "summary": {
-        "blocked": "Bloqueadas",
-        "done": "Concluídas",
-        "open": "Tarefas abertas",
-        "projects": "Projetos",
-        "title": "Resumo de projetos"
+        "blocked": "Bloqueadas"
       },
       "title": "Projetos",
       "visibility": {

@@ -127,6 +127,10 @@ export type HarnessApiMethod =
   | 'project'
   | 'createProject'
   | 'updateProject'
+  | 'pauseProject'
+  | 'resumeProject'
+  | 'archiveProject'
+  | 'restoreProject'
   | 'projectsOverview'
   | 'projectTasks'
   | 'projectDetail'
@@ -1238,6 +1242,21 @@ export function createHarnessApi<S = HarnessApiStub>(
     project: spy(() => of(projectView({ id: 'p1', name: 'Project', key: 'PRJ' }))),
     createProject: spy(() => of(projectView({ id: 'p1', name: 'Project', key: 'PRJ' }))),
     updateProject: spy(() => of(projectView({ id: 'p1', name: 'Project', key: 'PRJ' }))),
+    pauseProject: spy(() =>
+      of({
+        project: projectView({ id: 'p1', name: 'Project', key: 'PRJ', pausedAt: NOW }),
+        stopped: { tasks: [], workflows: [], conversations: [] },
+      })
+    ),
+    resumeProject: spy(() =>
+      of({
+        project: projectView({ id: 'p1', name: 'Project', key: 'PRJ' }),
+        started: [],
+        failed: [],
+      })
+    ),
+    archiveProject: spy(() => of(projectView({ id: 'p1', name: 'Project', key: 'PRJ', archivedAt: NOW }))),
+    restoreProject: spy(() => of(projectView({ id: 'p1', name: 'Project', key: 'PRJ' }))),
     projectsOverview: spy(() =>
       of({
         totals: {

@@ -1,15 +1,14 @@
 /**
  * @module harness-ui/projects/harness-projects-page/harness-projects-page.component
  * @description Harness projects page (`ngx-decaf-harness-projects-page`).
- * @summary Data-backed project catalog page of the harness workspace. Renders a summary strip, a
- * searchable sidebar, a responsive project card grid, an activity table and a project inspector
- * through the external template and the {@link harnessProjectsPageTheme} slots; the host palette
- * follows {@link NgxMediaService}. Drives a single on-demand create/edit dialog for a project's
- * name, key, description, workspace, default branch and visibility. Only metrics the API exposes
- * are shown: total projects plus open/blocked/done task counts derived from the task list.
- * Persistence goes through {@link HarnessUiApi}; the unique project key is enforced server-side and
- * surfaced as a form error. The per-project identity colour is one of the five palette tones of
- * `theme.markTones`, selected with a stable name hash.
+ * @summary Data-backed projects screen of the harness workspace. It reads the projects overview from
+ * the server and draws the sidebar with the pinned, all and archived projects, the four tiles of
+ * the month, the project cards, the cross-project activity table with its period and agent fields,
+ * and the inspector of the chosen project with its pause and pin switches. It creates a project
+ * with folders from the registry or from the disk, pauses a project with a confirmation window and
+ * resumes it (asking for the PIN or credential on a `401`), and restores an archived one. The
+ * numbers come from `HarnessUiApi.projectsOverview`; nothing is added up in the browser. The
+ * chosen project lives in `?project=<id>` and choosing writes it with `replaceUrl: true`.
  */
 import { CommonModule } from "@angular/common";
 import {
@@ -24,15 +23,20 @@ import {
   model,
   signal,
   untracked,
-  viewChild,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
-import { FormBuilder, ReactiveFormsModule, Validators } from "@angular/forms";
+import { FormBuilder, FormControl, ReactiveFormsModule, Validators } from "@angular/forms";
+import { Router } from "@angular/router";
 import {
   AngularEngineKeys,
+  DcfAlertComponent,
+  DcfBadgeComponent,
   DcfButtonComponent,
+  DcfCheckboxComponent,
+  DcfIconComponent,
   DcfInputFieldComponent,
   DcfLabelComponent,
+  DcfProgressComponent,
   DcfSelectComponent,
   DcfTextAreaComponent,
   DcfTranslatePipe,
@@ -40,39 +44,56 @@ import {
   NgxMediaService,
   generateRandomValue,
 } from "@decaf-ts/for-angular";
-import { HarnessInnerAriaDirective } from "@decaf-ts/harness-core/ui/common";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
-import { TranslateService } from "@ngx-translate/core";
-import { of, switchMap } from "rxjs";
-import { HarnessUiApi } from "@decaf-ts/harness-core/ui/common";
-import { harnessErrorMessage } from "@decaf-ts/harness-core/ui/common";
-import type { HarnessCostRow } from "@decaf-ts/harness-core/ui/common";
-import { HarnessWorkspacePickerComponent } from "../harness-workspace-picker/harness-workspace-picker.component";
-import type { CreateProjectRequest, ProjectView, ProjectVisibility, TaskView, UpdateProjectRequest, WorkspaceView } from "@decaf-ts/harness-core/ui/common";
+import {
+  DcfHarnessApprovalQuestionComponent,
+  DcfHarnessApprovalService,
+  DcfHarnessModalComponent,
+  DcfHarnessModalSectionComponent,
+  HarnessInnerAriaDirective,
+  HarnessUiApi,
+  HARNESS_PAGE_UPDATES,
+  harnessErrorMessage,
+} from "@decaf-ts/harness-core/ui/common";
+import {
+  DcfHarnessFolderFieldComponent,
+  DcfHarnessSettingsCardComponent,
+  DcfHarnessSettingsEmptyComponent,
+  harnessSettingsCardSurfaceClass,
+} from "@decaf-ts/harness-core/ui";
+import { BOARD_UPDATES, PROJECT_UPDATES } from "@decaf-ts/harness/shared";
 import type {
-  EditorMode,
-  IHarnessProjectsPageTheme,
-  ProjectHealthTone,
-} from "./theme";
+  CreateProjectRequest,
+  ProjectLine,
+  ProjectMoney,
+  ProjectsOverview,
+  WorkspaceView,
+} from "@decaf-ts/harness-core/ui/common";
+import { TranslateService } from "@ngx-translate/core";
+import { firstValueFrom } from "rxjs";
+import { HarnessWorkspacePickerComponent } from "../harness-workspace-picker/harness-workspace-picker.component";
+import { projectsAddress } from "../../helpers/address";
+import { ago, formatMoney } from "../../helpers/format";
+import type { IHarnessProjectsPageTheme, ProjectHealthTone } from "./theme";
 import { harnessProjectsPageTheme } from "./theme";
+
+/** A folder chosen for the new project, with the label shown in its line. */
+interface IChosenFolder {
+  readonly id: string;
+  readonly title: string;
+}
 
 /**
  * @description Harness projects page (`ngx-decaf-harness-projects-page`).
- * @summary Shows a data-backed summary strip and a responsive project card
- * grid (three columns on wide screens, two around tablet, one on mobile), and
- * drives a single on-demand create/edit dialog for a project's name, key,
- * description, workspace, default branch, and visibility. Only metrics the API
- * exposes are shown: total projects plus open/blocked/done task counts derived
- * from the task list. Persistence goes through {@link HarnessUiApi}; the unique
- * project key is enforced server-side and surfaced as a form error. Every visual
- * class comes from {@link harnessProjectsPageTheme}, the host palette follows
- * {@link NgxMediaService}, and the project identity colours are the five palette
- * tones selected by {@link HarnessProjectsPage.projectMarkTone}.
+ * @summary Shows the projects of the month from `GET /projects/overview`: the pinned, all and
+ * archived rows of the sidebar, the four tiles, the project cards, the cross-project activity
+ * table (with its own period and agent reading) and the inspector of the chosen project. Creates a
+ * project with registered and disk folders in a modal, pauses a project with a confirmation
+ * modal, resumes it through the shared approval question on a `401`, restores archived projects
+ * and pins or unpins them. Every visual class comes from {@link harnessProjectsPageTheme}, the
+ * host palette follows {@link NgxMediaService}.
  *
- * Data-testids (`harness-projects-page`, `projects-*`, `project-*`) and the
- * uid-derived control ids (`<uid>-dialog-title`, `<uid>-search`, `<uid>-name`,
- * `<uid>-key`, `<uid>-description`, `<uid>-branch`, `<uid>-visibility`,
- * `<uid>-workspace`, `<uid>-card-name-<id>`) are the verification contract.
+ * Data-testids (`harness-projects-page`, `projects-*`, `project-*`) are the verification contract.
  * @class HarnessProjectsPage
  * @category Harness UI
  */
@@ -83,15 +104,26 @@ import { harnessProjectsPageTheme } from "./theme";
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     CommonModule,
+    DcfAlertComponent,
+    DcfBadgeComponent,
     DcfButtonComponent,
+    DcfCheckboxComponent,
+    DcfIconComponent,
     DcfInputFieldComponent,
     DcfLabelComponent,
+    DcfProgressComponent,
     DcfSelectComponent,
     DcfTextAreaComponent,
     DcfTranslatePipe,
+    DcfHarnessApprovalQuestionComponent,
+    DcfHarnessFolderFieldComponent,
+    DcfHarnessModalComponent,
+    DcfHarnessModalSectionComponent,
+    DcfHarnessSettingsCardComponent,
+    DcfHarnessSettingsEmptyComponent,
     HarnessInnerAriaDirective,
-    ReactiveFormsModule,
     HarnessWorkspacePickerComponent,
+    ReactiveFormsModule,
   ],
   templateUrl: "./harness-projects-page.component.html",
   styleUrl: "./harness-projects-page.component.scss",
@@ -99,19 +131,17 @@ import { harnessProjectsPageTheme } from "./theme";
 export class HarnessProjectsPage implements IDecafComponent {
   /** Theme slots of the projects page. */
   readonly theme: IHarnessProjectsPageTheme = harnessProjectsPageTheme;
+  /** Shared card surface class of the kit, applied to every project card. */
+  readonly cardSurface = harnessSettingsCardSurfaceClass;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
   private readonly api = inject(HarnessUiApi);
   private readonly destroyRef = inject(DestroyRef);
   private readonly fb = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
-  private readonly nameInput =
-    viewChild<unknown, ElementRef<HTMLElement>>("projectNameInput", {
-    read: ElementRef,
-  });
-  private readonly dialogRef = viewChild<ElementRef<HTMLElement>>("dialog");
-
-  private lastTrigger: HTMLElement | null = null;
+  private readonly router = inject(Router, { optional: true });
+  /** The shared approval question flow for a resume refused with `401`. */
+  protected readonly approval = inject(DcfHarnessApprovalService).owner();
 
   /** Caller-provided classes joined to the root slot. */
   readonly className = input("");
@@ -124,231 +154,734 @@ export class HarnessProjectsPage implements IDecafComponent {
   /** Whether the component follows the media service's dark palette. */
   readonly enableDarkMode = input(true);
 
-  readonly projects = signal<ProjectView[]>([]);
-  readonly tasks = signal<TaskView[]>([]);
+  readonly overview = signal<ProjectsOverview | null>(null);
+  readonly activity = signal<ProjectsOverview | null>(null);
   readonly workspaces = signal<WorkspaceView[]>([]);
-  readonly costRows = signal<readonly HarnessCostRow[]>([]);
   readonly search = signal("");
   readonly selectedProjectId = signal<string | null>(null);
+  readonly showArchived = signal(false);
+  readonly period = signal("");
+  readonly agentFilter = signal("");
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
+  readonly now = signal(Date.now());
+  readonly actionError = signal<string | null>(null);
+  readonly resumeError = signal<string | null>(null);
+  readonly busyProjectId = signal<string | null>(null);
+  readonly pausing = signal(false);
+  readonly pauseOpen = signal(false);
+  readonly pauseTarget = signal<ProjectLine | null>(null);
+  readonly createOpen = signal(false);
   readonly saving = signal(false);
   readonly formError = signal<string | null>(null);
-  readonly mode = signal<EditorMode>("idle");
-  readonly editingId = signal<string | null>(null);
-  readonly pendingReassign = signal<{ from: string; to: string } | null>(null);
+  readonly keyError = signal<string | null>(null);
+  readonly chosenFolders = signal<IChosenFolder[]>([]);
+  readonly addingFolder = signal(false);
+  readonly diskError = signal("");
 
-  readonly summary = computed(() => {
-    const tasks = this.tasks();
-    let open = 0;
-    let blocked = 0;
-    let done = 0;
-    let running = 0;
-    for (const task of tasks) {
-      if (task.status === "done") {
-        done += 1;
-      } else if (task.status === "cancelled") {
-        continue;
-      } else {
-        open += 1;
-        if (task.status === "blocked") blocked += 1;
-        if (task.status === "in_progress") running += 1;
-      }
-    }
-    const withWorkspace = this.projects().filter((project) =>
-      Boolean(project.workspaceId)
-    ).length;
-    return {
-      total: this.projects().length,
-      open,
-      blocked,
-      done,
-      running,
-      withWorkspace,
-    };
+  /** Registered workspace chosen in the picker of the new-project window. */
+  readonly pickerControl = new FormControl<string>("", { nonNullable: true });
+  /** Path of a folder of the disk to register and add. */
+  readonly diskPath = signal("");
+
+  readonly form = this.fb.nonNullable.group({
+    name: ["", [Validators.required, Validators.maxLength(160)]],
+    key: ["", [Validators.required, Validators.maxLength(12)]],
+    description: [""],
+    defaultBranch: [""],
   });
 
-  readonly filteredProjects = computed(() => {
-    const query = this.search().trim().toLowerCase();
-    if (!query) return this.projects();
-    return this.projects().filter(
-      (project) =>
-        project.name.toLowerCase().includes(query) ||
-        project.key.toLowerCase().includes(query) ||
-        (project.description ?? "").toLowerCase().includes(query)
-    );
-  });
+  private keyEdited = false;
+  private overviewSeq = 0;
+  private activitySeq = 0;
 
-  readonly selectedProject = computed<ProjectView | null>(() => {
-    const id = this.selectedProjectId();
-    return (
-      this.projects().find((project) => project.id === id) ??
-      this.projects()[0] ??
-      null
-    );
-  });
-
-  readonly totalSpend = computed(() =>
-    this.money(
-      this.costRows().reduce((sum, row) => sum + (row.totalCost ?? 0), 0)
+  /** Lines of the overview, always of the month. */
+  readonly lines = computed(() => this.overview()?.projects ?? []);
+  /** Totals of the overview, always of the month with no agent filter. */
+  readonly totals = computed(() => this.overview()?.totals ?? null);
+  /** Whether the table reads a period and agent of its own. */
+  readonly filtered = computed(() => Boolean(this.period() || this.agentFilter()));
+  /** Lines shown in the table: the filtered reading or the overview lines. */
+  readonly tableLines = computed(() =>
+    this.filtered() ? (this.activity()?.projects ?? []) : this.lines()
+  );
+  /** Projects matching the search, of any state. */
+  readonly searched = computed(() => this.applySearch(this.lines()));
+  /** Pinned, non-archived projects first. */
+  readonly pinnedProjects = computed(() =>
+    this.sortPinned(this.searched().filter((line) => line.pinned && line.archivedAt === undefined))
+  );
+  /** Non-pinned, non-archived projects. */
+  readonly allProjects = computed(() =>
+    this.sortPinned(this.searched().filter((line) => !line.pinned && line.archivedAt === undefined))
+  );
+  /** Archived projects, shown only when asked. */
+  readonly archivedProjects = computed(() =>
+    this.sortPinned(this.searched().filter((line) => line.archivedAt !== undefined))
+  );
+  /** Projects drawn as cards. */
+  readonly cardProjects = computed(() =>
+    this.sortPinned(
+      this.searched().filter((line) => line.archivedAt === undefined || this.showArchived())
     )
   );
-
-  readonly runningByProject = computed(() =>
-    this.countByProject("in_progress")
-  );
-  readonly blockedByProject = computed(() => this.countByProject("blocked"));
-
-  readonly openByProject = computed(() => {
-    const counts = new Map<string, number>();
-    for (const task of this.tasks()) {
-      if (task.status === "done" || task.status === "cancelled") continue;
-      const projectId = task.projectId;
-      if (!projectId) continue;
-      counts.set(projectId, (counts.get(projectId) ?? 0) + 1);
-    }
-    return counts;
+  /** Projects shown in the activity table. */
+  readonly tableProjects = computed(() => this.applySearch(this.tableLines()));
+  /** Chosen project, falling back to the first line. */
+  readonly selectedProject = computed<ProjectLine | null>(() => {
+    const id = this.selectedProjectId();
+    const lines = this.lines();
+    return lines.find((line) => line.id === id) ?? lines[0] ?? null;
   });
-
   /** Root theme classes joined with caller classes. */
-  readonly elementClass = computed(() =>
-    `${this.theme.root} ${this.className()}`.trim()
-  );
+  readonly elementClass = computed(() => `${this.theme.root} ${this.className()}`.trim());
 
   /** Uid-derived id of the sidebar search input. */
   readonly searchInputId = computed(() => `${this.uid()}-search`);
-  /** Uid-derived id of the dialog title heading. */
-  readonly dialogTitleId = computed(() => `${this.uid()}-dialog-title`);
-  /** Uid-derived id of the project name input. */
+  /** Uid-derived id of the new-project name input. */
   readonly nameInputId = computed(() => `${this.uid()}-name`);
-  /** Uid-derived id of the project key input. */
+  /** Uid-derived id of the new-project key input. */
   readonly keyInputId = computed(() => `${this.uid()}-key`);
-  /** Uid-derived id of the project description textarea. */
+  /** Uid-derived id of the new-project description field. */
   readonly descriptionInputId = computed(() => `${this.uid()}-description`);
-  /** Uid-derived id of the default-branch input. */
+  /** Uid-derived id of the new-project branch input. */
   readonly branchInputId = computed(() => `${this.uid()}-branch`);
-  /** Uid-derived id of the visibility select combobox. */
-  readonly visibilitySelectId = computed(() => `${this.uid()}-visibility`);
   /** Uid-derived id of the workspace picker control. */
-  readonly workspaceControlId = computed(() => `${this.uid()}-workspace`);
+  readonly pickerControlId = computed(() => `${this.uid()}-workspace-picker`);
+  /** Uid-derived id of the show-archived checkbox. */
+  readonly showArchivedId = computed(() => `${this.uid()}-show-archived`);
 
-  /** Options of the visibility select (translated keys). */
-  readonly visibilityOptions = [
-    { value: "private", text: "harness.projects.visibility.private" },
-    { value: "team", text: "harness.projects.visibility.team" },
-    { value: "public", text: "harness.projects.visibility.public" },
-  ];
-
-  /**
-   * @description Uid-derived id of the card name element used as the card hit area's label.
-   * @param {ProjectView} project - the project whose card name element is labelled.
-   * @returns {string} the DOM id of the card name span.
-   */
-  cardNameId(project: ProjectView): string {
-    return `${this.uid()}-card-name-${project.id}`;
-  }
-
-  /** Counts tasks in one status per project id. */
-  private countByProject(status: TaskView["status"]): Map<string, number> {
-    const counts = new Map<string, number>();
-    for (const task of this.tasks()) {
-      if (task.status !== status || !task.projectId) continue;
-      counts.set(task.projectId, (counts.get(task.projectId) ?? 0) + 1);
+  /** Period options of the activity table, translated. */
+  readonly periodOptions = computed(() => [
+    { value: "", text: this.translate.instant("harness.projects.activity.month") },
+    { value: "7", text: this.translate.instant("harness.projects.activity.days7") },
+    { value: "30", text: this.translate.instant("harness.projects.activity.days30") },
+  ]);
+  /** Agent options of the activity table, translated. */
+  readonly agentOptions = computed(() => {
+    const names = new Map<string, string>();
+    for (const line of this.lines()) {
+      for (const agent of line.agents) names.set(agent.id, agent.name);
     }
-    return counts;
+    return [
+      { value: "", text: this.translate.instant("harness.projects.activity.allAgents") },
+      ...[...names.entries()].map(([value, name]) => ({ value, text: name })),
+    ];
+  });
+
+  constructor() {
+    effect(() => {
+      const enabled = this.enableDarkMode();
+      const isDark = enabled && this.mediaService.isDarkModeSignal();
+      untracked(() =>
+        this.mediaService.toggleClass(this.host, AngularEngineKeys.DARK_PALETTE_CLASS, isDark)
+      );
+    });
+    this.destroyRef.onDestroy(() => this.approval.release());
+    const initial = this.initialProject();
+    if (initial) this.selectedProjectId.set(initial);
+    this.form.controls.name.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((name) => {
+        if (!this.keyEdited) {
+          this.form.controls.key.setValue(this.deriveKey(name), { emitEvent: false });
+        }
+      });
+    this.pickerControl.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((id) => {
+        if (!id) return;
+        const workspace = this.workspaces().find((entry) => entry.workspaceId === id);
+        if (workspace) this.addFolder(workspace.workspaceId, workspace.title || workspace.path);
+        this.pickerControl.setValue("", { emitEvent: false });
+      });
+    const updates = inject(HARNESS_PAGE_UPDATES, { optional: true });
+    if (updates) {
+      const projectStop = updates.observe(PROJECT_UPDATES, "all", () => this.load());
+      const boardStop = updates.observe(BOARD_UPDATES, "all", () => this.load());
+      this.destroyRef.onDestroy(() => {
+        projectStop();
+        boardStop();
+      });
+    }
+    this.load();
   }
 
   /**
-   * @description Update the sidebar search term from the library search input.
-   * @param {string} value - Current search input value.
-   * @returns {void}
+   * @description The project named in the address, when one is.
+   * @return {string | null} the `?project` id, or `null`.
+   * @method
    */
-  onSearchValue(value: string): void {
+  private initialProject(): string | null {
+    const router = this.routerOrNull();
+    if (!router) return null;
+    return projectsAddress(router.url).project;
+  }
+
+  /** Router of the page, or `null` outside the application router. */
+  private routerOrNull(): Router | null {
+    return this.router ?? null;
+  }
+
+  /**
+   * @description Reloads the overview and the activity reading
+   * @summary An older answer never replaces a newer one; while a reading after the first runs, what is on
+   * screen stays.
+   * @return {void}
+   * @method
+   */
+  load(): void {
+    const seq = ++this.overviewSeq;
+    if (!this.overview()) this.loading.set(true);
+    this.error.set(null);
+    this.api
+      .projectsOverview()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (overview) => {
+          if (seq !== this.overviewSeq) return;
+          this.overview.set(overview);
+          this.now.set(Date.now());
+          this.loading.set(false);
+          const selected = this.selectedProjectId();
+          if (!selected || !overview.projects.some((line) => line.id === selected)) {
+            this.selectedProjectId.set(overview.projects[0]?.id ?? null);
+          }
+          if (this.filtered()) this.loadActivity();
+          else {
+            this.activitySeq += 1;
+            this.activity.set(overview);
+          }
+        },
+        error: (error: unknown) => {
+          if (seq !== this.overviewSeq) return;
+          this.loading.set(false);
+          this.error.set(harnessErrorMessage(error));
+          this.overview.set(null);
+        },
+      });
+  }
+
+  /**
+   * @description Reads the activity table with the chosen period and agent
+   * @summary The same object while no period or agent is chosen; a second reading with its own counter
+   * otherwise.
+   * @return {void}
+   * @method
+   */
+  loadActivity(): void {
+    if (!this.overview()) return;
+    if (!this.filtered()) {
+      this.activitySeq += 1;
+      this.activity.set(this.overview());
+      return;
+    }
+    const seq = ++this.activitySeq;
+    const filter: { days?: number; agentId?: string } = {};
+    if (this.period()) filter.days = Number(this.period());
+    if (this.agentFilter()) filter.agentId = this.agentFilter();
+    this.api
+      .projectsOverview(filter)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (result) => {
+          if (seq !== this.activitySeq) return;
+          this.activity.set(result);
+          this.now.set(Date.now());
+        },
+        error: () => undefined,
+      });
+  }
+
+  /**
+   * @description Updates the sidebar search term.
+   * @param {string} value - the search input value.
+   * @return {void}
+   * @method
+   */
+  onSearch(value: string): void {
     this.search.set(value ?? "");
   }
 
-  selectProject(project: ProjectView): void {
+  /**
+   * @description Chooses a project and writes it in the address.
+   * @param {ProjectLine} project - the chosen project.
+   * @return {void}
+   * @method
+   */
+  selectProject(project: ProjectLine): void {
     this.selectedProjectId.set(project.id);
+    const router = this.routerOrNull();
+    if (!router) return;
+    const parsed = new URL(router.url || "/projects", "http://harness.local");
+    parsed.searchParams.set("project", project.id);
+    void router.navigateByUrl(parsed.pathname + parsed.search + parsed.hash, { replaceUrl: true });
   }
 
-  workspaceLabel(project: ProjectView): string {
-    if (!project.workspaceId)
-      return this.translate.instant("harness.projects.card.noWorkspace");
-    const workspace = this.workspaces().find(
-      (row) => row.workspaceId === project.workspaceId
+  /**
+   * @description Shows or hides the archived projects of the sidebar.
+   * @param {unknown} event - the checkbox change event.
+   * @return {void}
+   * @method
+   */
+  setShowArchived(event: unknown): void {
+    this.showArchived.set(this.isChecked(event));
+  }
+
+  /**
+   * @description Sets the period of the activity table and reads it again.
+   * @param {unknown} event - the select change event.
+   * @return {void}
+   * @method
+   */
+  setPeriod(event: unknown): void {
+    this.period.set(this.textOf(event));
+    this.loadActivity();
+  }
+
+  /**
+   * @description Sets the agent of the activity table and reads it again.
+   * @param {unknown} event - the select change event.
+   * @return {void}
+   * @method
+   */
+  setAgent(event: unknown): void {
+    this.agentFilter.set(this.textOf(event));
+    this.loadActivity();
+  }
+
+  /** Opens the new-project window with a blank form and reads the registered workspaces. */
+  openCreate(): void {
+    this.keyEdited = false;
+    this.formError.set(null);
+    this.keyError.set(null);
+    this.diskError.set("");
+    this.chosenFolders.set([]);
+    this.form.reset({ name: "", key: "", description: "", defaultBranch: "" });
+    this.pickerControl.setValue("", { emitEvent: false });
+    this.diskPath.set("");
+    this.createOpen.set(true);
+    this.loadWorkspaces();
+    setTimeout(() => {
+      const control = this.host.nativeElement.querySelector<HTMLElement>(
+        `[data-testid="projects-create-name"] input`
+      );
+      control?.focus();
+    }, 0);
+  }
+
+  /** Closes the new-project window when the user leaves it. */
+  closeCreate(): void {
+    this.createOpen.set(false);
+  }
+
+  /** Cancels the new-project window. */
+  cancelCreate(): void {
+    if (this.saving()) return;
+    this.createOpen.set(false);
+  }
+
+  /** Reads the registered workspaces backing the picker of the new-project window. */
+  loadWorkspaces(): void {
+    this.api
+      .workspaces()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (workspaces) => this.workspaces.set(workspaces),
+        error: () => this.workspaces.set([]),
+      });
+  }
+
+  /** Marks that the person typed in the key field, so the name no longer fills it. */
+  onKeyInput(): void {
+    this.keyEdited = true;
+  }
+
+  /**
+   * @description Takes one folder out of the new project.
+   * @param {string} id - workspace id of the folder.
+   * @return {void}
+   * @method
+   */
+  removeFolder(id: string): void {
+    this.chosenFolders.update((list) => list.filter((folder) => folder.id !== id));
+  }
+
+  /** Registers the disk folder typed in the field and adds it to the new project. */
+  addDiskFolder(): void {
+    const path = this.diskPath().trim();
+    if (!path || this.addingFolder()) return;
+    this.addingFolder.set(true);
+    this.diskError.set("");
+    this.api
+      .createWorkspace({ path })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (value) => {
+          this.addingFolder.set(false);
+          const workspace = value.workspace;
+          if (!this.workspaces().some((entry) => entry.workspaceId === workspace.workspaceId)) {
+            this.workspaces.update((list) => [...list, workspace]);
+          }
+          this.addFolder(workspace.workspaceId, workspace.title || workspace.path);
+          this.diskPath.set("");
+        },
+        error: (error: unknown) => {
+          this.addingFolder.set(false);
+          this.diskError.set(harnessErrorMessage(error));
+        },
+      });
+  }
+
+  /**
+   * @description Creates the project with the typed fields and the chosen folders.
+   * @summary One request for one press. A `409` of the key shows beside the key field; the rest of the
+   * failures show in the alert and what was typed stays.
+   * @return {void}
+   * @method
+   */
+  create(): void {
+    if (this.form.invalid || this.saving()) return;
+    const value = this.form.getRawValue();
+    const body: CreateProjectRequest = {
+      name: value.name.trim(),
+      key: value.key.trim(),
+      ...(value.description.trim() ? { description: value.description.trim() } : {}),
+      ...(value.defaultBranch.trim() ? { defaultBranch: value.defaultBranch.trim() } : {}),
+      workspaceIds: this.chosenFolders().map((folder) => folder.id),
+    };
+    this.saving.set(true);
+    this.formError.set(null);
+    this.keyError.set(null);
+    this.api
+      .createProject(body)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.saving.set(false);
+          this.createOpen.set(false);
+          this.load();
+        },
+        error: (error: unknown) => {
+          this.saving.set(false);
+          const message = harnessErrorMessage(error);
+          const status = (error as { status?: unknown } | null)?.status;
+          if (status === 409 && /key/i.test(message)) this.keyError.set(message);
+          else this.formError.set(message);
+        },
+      });
+  }
+
+  /**
+   * @description Opens the pause confirmation window of a project.
+   * @param {ProjectLine} project - the project to pause.
+   * @return {void}
+   * @method
+   */
+  askPause(project: ProjectLine): void {
+    this.pauseTarget.set(project);
+    this.pauseOpen.set(true);
+  }
+
+  /** Closes the pause confirmation window without acting. */
+  cancelPause(): void {
+    this.pauseOpen.set(false);
+    this.pauseTarget.set(null);
+  }
+
+  /**
+   * @description Pauses the project of the window, with or without stopping what runs.
+   * @param {boolean} stop - whether to stop the tasks and runs at work.
+   * @return {void}
+   * @method
+   */
+  confirmPause(stop: boolean): void {
+    const project = this.pauseTarget();
+    if (!project || this.pausing()) return;
+    this.pausing.set(true);
+    this.actionError.set(null);
+    const request = stop
+      ? this.api.pauseProject(project.id, true)
+      : this.api.pauseProject(project.id);
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.pausing.set(false);
+        this.pauseOpen.set(false);
+        this.pauseTarget.set(null);
+        this.load();
+      },
+      error: (error: unknown) => {
+        this.pausing.set(false);
+        this.pauseOpen.set(false);
+        this.pauseTarget.set(null);
+        this.actionError.set(harnessErrorMessage(error));
+      },
+    });
+  }
+
+  /**
+   * @description Handles the paused switch of the inspector.
+   * @param {ProjectLine} project - the project of the switch.
+   * @param {unknown} event - the checkbox change event.
+   * @return {void}
+   * @method
+   */
+  handlePauseToggle(project: ProjectLine, event: unknown): void {
+    const on = this.isChecked(event);
+    const paused = project.pausedAt !== undefined;
+    if (on === paused || this.isBusy(project)) return;
+    if (on) this.askPause(project);
+    else this.resume(project);
+  }
+
+  /**
+   * @description Resumes a paused project, asking for the approval on a `401`.
+   * @param {ProjectLine} project - the project to resume.
+   * @return {void}
+   * @method
+   */
+  resume(project: ProjectLine): void {
+    this.busyProjectId.set(project.id);
+    this.actionError.set(null);
+    this.resumeError.set(null);
+    const headers = this.approval.headers();
+    const request =
+      headers.pin || headers.token
+        ? this.api.resumeProject(project.id, headers)
+        : this.api.resumeProject(project.id);
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (result) => {
+        this.busyProjectId.set(null);
+        if (result.failed.length) {
+          const names = result.failed
+            .map((failure) => `${failure.taskId} (${failure.why})`)
+            .join(", ");
+          this.resumeError.set(
+            this.translate.instant("harness.projects.resume.failed", { names })
+          );
+        }
+        this.load();
+      },
+      error: (error: unknown) => {
+        this.busyProjectId.set(null);
+        void this.approval
+          .request(
+            error,
+            () => firstValueFrom(this.api.approvalAccess()),
+            () => this.resume(project)
+          )
+          .then((asked) => {
+            if (!asked) this.actionError.set(harnessErrorMessage(error));
+          });
+      },
+    });
+  }
+
+  /**
+   * @description Restores an archived project.
+   * @param {ProjectLine} project - the archived project.
+   * @return {void}
+   * @method
+   */
+  restore(project: ProjectLine): void {
+    this.busyProjectId.set(project.id);
+    this.actionError.set(null);
+    this.api
+      .restoreProject(project.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.busyProjectId.set(null);
+          this.load();
+        },
+        error: (error: unknown) => {
+          this.busyProjectId.set(null);
+          this.actionError.set(harnessErrorMessage(error));
+        },
+      });
+  }
+
+  /**
+   * @description Pins or unpins a project.
+   * @param {ProjectLine} project - the project of the switch.
+   * @param {unknown} event - the checkbox change event.
+   * @return {void}
+   * @method
+   */
+  handlePinToggle(project: ProjectLine, event: unknown): void {
+    const on = this.isChecked(event);
+    if (on === project.pinned || this.isBusy(project)) return;
+    this.busyProjectId.set(project.id);
+    this.actionError.set(null);
+    this.api
+      .updateProject(project.id, { pinned: on })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.busyProjectId.set(null);
+          this.load();
+        },
+        error: (error: unknown) => {
+          this.busyProjectId.set(null);
+          this.actionError.set(harnessErrorMessage(error));
+        },
+      });
+  }
+
+  /**
+   * @description Whether an action of the project is in flight.
+   * @param {ProjectLine} project - the project.
+   * @return {boolean} true while busy.
+   * @method
+   */
+  isBusy(project: ProjectLine): boolean {
+    return this.busyProjectId() === project.id;
+  }
+
+  /**
+   * @description Money line of a project or total, in the current language.
+   * @param {readonly ProjectMoney[]} amounts - the amounts.
+   * @param {boolean} [priceUnknown=false] - whether some calls had no known price.
+   * @return {string} the formatted money text.
+   * @method
+   */
+  money(amounts: readonly ProjectMoney[], priceUnknown = false): string {
+    return formatMoney(
+      amounts,
+      this.language(),
+      priceUnknown,
+      this.translate.instant("harness.projects.priceUnknown")
     );
-    if (!workspace) return project.key;
-    const path = workspace.path ?? workspace.title;
-    const tail = path.split(/[/\\]/).filter(Boolean).pop();
-    return tail ?? workspace.title ?? project.key;
   }
 
-  private money(value: number): string {
-    try {
-      return new Intl.NumberFormat([], {
-        style: "currency",
-        currency: "USD",
-      }).format(value);
-    } catch {
-      return `$${value.toFixed(2)}`;
+  /**
+   * @description One amount in its currency, in the current language.
+   * @param {number} amount - the amount.
+   * @param {string} currency - currency code.
+   * @return {string} the formatted amount.
+   * @method
+   */
+  amount(amount: number, currency: string): string {
+    return formatMoney([{ amount, currency }], this.language());
+  }
+
+  /**
+   * @description Spend and budget of a project written together.
+   * @param {ProjectLine} project - the project with a budget.
+   * @return {string} `spent / limit`.
+   * @method
+   */
+  budgetText(project: ProjectLine): string {
+    const budget = project.budget;
+    if (!budget) return "";
+    return `${this.amount(budget.spent, budget.currency)} / ${this.amount(budget.limit, budget.currency)}`;
+  }
+
+  /**
+   * @description Percentage of the budget spent.
+   * @param {ProjectLine} project - the project.
+   * @return {number} 0 to 100.
+   * @method
+   */
+  budgetPercent(project: ProjectLine): number {
+    const budget = project.budget;
+    if (!budget || budget.limit <= 0) return 0;
+    return Math.min(100, Math.max(0, (budget.spent / budget.limit) * 100));
+  }
+
+  /**
+   * @description Relative text of a past moment.
+   * @param {number} at - moment in epoch milliseconds.
+   * @return {string} the relative text.
+   * @method
+   */
+  agoText(at: number): string {
+    return ago(at, this.now(), this.language());
+  }
+
+  /**
+   * @description Health tone of a project.
+   * @param {ProjectLine} project - the project.
+   * @return {ProjectHealthTone} its stored or derived health.
+   * @method
+   */
+  healthTone(project: ProjectLine): ProjectHealthTone {
+    return project.health;
+  }
+
+  /**
+   * @description Translation key of the health label of a project.
+   * @param {ProjectLine} project - the project.
+   * @return {string} `harness.projects.health.<health>`.
+   * @method
+   */
+  healthLabel(project: ProjectLine): string {
+    return `harness.projects.health.${project.health}`;
+  }
+
+  /**
+   * @description Health line of a project card: the label, then what runs or what needs attention.
+   * @param {ProjectLine} project - the project.
+   * @return {string} the translated line.
+   * @method
+   */
+  healthLine(project: ProjectLine): string {
+    const label = this.translate.instant(this.healthLabel(project));
+    if (project.health === "healthy") {
+      return `${label} · ${project.running} ${this.translate.instant("harness.projects.card.running")}`;
     }
-  }
-
-  private projectCost(projectId: string): number {
-    return this.costRows().reduce(
-      (sum, row) =>
-        row.projectId === projectId ? sum + (row.totalCost ?? 0) : sum,
-      0
-    );
-  }
-
-  spendFor(projectId: string): string {
-    return this.money(this.projectCost(projectId));
-  }
-
-  agentsFor(projectId: string): readonly string[] {
-    const names = new Set<string>();
-    for (const task of this.tasks()) {
-      if (task.projectId !== projectId) continue;
-      if (task.assignee) names.add(task.assignee);
+    if (project.health === "attention" && project.reasons.length) {
+      const reasons = project.reasons
+        .map((reason) => this.translate.instant(`harness.projects.reason.${reason}`))
+        .join(", ");
+      return `${label} · ${reasons}`;
     }
-    return [...names].slice(0, 5);
+    return label;
   }
 
-  topAgent(projectId: string): string {
-    const counts = new Map<string, number>();
-    for (const task of this.tasks()) {
-      if (task.projectId !== projectId || !task.assignee) continue;
-      counts.set(task.assignee, (counts.get(task.assignee) ?? 0) + 1);
-    }
-    let best = "";
-    let bestCount = 0;
-    for (const [name, count] of counts) {
-      if (count > bestCount) {
-        best = name;
-        bestCount = count;
-      }
-    }
-    return best || this.translate.instant("harness.projects.table.none");
+  /**
+   * @description Badge colour of the state of a project card.
+   * @param {ProjectLine} project - the project.
+   * @return {'primary' | 'warning' | 'light'} the badge colour.
+   * @method
+   */
+  cardBadgeColor(project: ProjectLine): "primary" | "warning" | "light" {
+    if (project.archivedAt !== undefined) return "light";
+    if (project.pausedAt !== undefined) return "warning";
+    return "primary";
   }
 
-  healthTone(project: ProjectView): ProjectHealthTone {
-    if (!project.workspaceId) return "warning";
-    if ((this.blockedByProject().get(project.id) ?? 0) > 0) return "warning";
-    return "success";
+  /**
+   * @description Translation key of the state badge of a project card, when it has one.
+   * @param {ProjectLine} project - the project.
+   * @return {string | null} the key, or `null`.
+   * @method
+   */
+  cardBadgeKey(project: ProjectLine): string | null {
+    if (project.archivedAt !== undefined) return "harness.projects.card.archived";
+    if (project.pausedAt !== undefined) return "harness.projects.card.paused";
+    if (project.id === this.selectedProject()?.id) return "harness.projects.card.current";
+    return null;
   }
 
-  healthLabel(project: ProjectView): string {
-    const tone = this.healthTone(project);
-    return this.translate.instant(
-      tone === "success"
-        ? "harness.projects.health.healthy"
-        : tone === "warning"
-          ? "harness.projects.health.attention"
-          : "harness.projects.health.blocked"
-    );
+  /**
+   * @description Badge colour of the health column of the table.
+   * @param {ProjectLine} project - the project.
+   * @return {'success' | 'warning' | 'light'} the badge colour.
+   * @method
+   */
+  tableHealthColor(project: ProjectLine): "success" | "warning" | "light" {
+    if (project.health === "healthy") return "success";
+    if (project.health === "archived") return "light";
+    return "warning";
   }
 
+  /**
+   * @description Initials of a name for its mark or avatar.
+   * @param {string} label - the name.
+   * @return {string} one or two capitals.
+   * @method
+   */
   initials(label: string): string {
     const words = label
       .replace(/[^\p{L}\p{N}\s]/gu, " ")
@@ -360,338 +893,97 @@ export class HarnessProjectsPage implements IDecafComponent {
   }
 
   /**
-   * @description Palette tone painted on a project's mark, sidebar dot and avatar.
-   * @summary Keeps the previous name hash so the tone is stable per project name,
-   * and selects one of the five palette backgrounds of `theme.markTones`; the
-   * former runtime colour gradient is forbidden by the component contract.
-   * @param {ProjectView} project - the project whose identity is painted.
-   * @returns {string} The theme class string of the selected tone.
+   * @description Palette tone painted on a project's mark, dot and avatar.
+   * @param {ProjectLine} project - the project.
+   * @return {string} the theme class string of the selected tone.
+   * @method
    */
-  projectMarkTone(project: ProjectView): string {
+  projectMarkTone(project: ProjectLine): string {
     let hash = 0;
-    for (const char of project.name)
-      hash = (hash * 31 + char.charCodeAt(0)) % 360;
+    for (const char of project.name) hash = (hash * 31 + char.charCodeAt(0)) % 360;
     return this.theme.markTones[hash % this.theme.markTones.length];
   }
 
-  readonly form = this.fb.nonNullable.group({
-    name: ["", [Validators.required, Validators.maxLength(160)]],
-    key: ["", [Validators.required, Validators.maxLength(40)]],
-    description: [""],
-    workspaceId: [""],
-    defaultBranch: [""],
-    visibility: ["team"],
-  });
-
-  constructor() {
-    effect(() => {
-      const enabled = this.enableDarkMode();
-      const isDark = enabled && this.mediaService.isDarkModeSignal();
-      untracked(() =>
-        this.mediaService.toggleClass(
-          this.host,
-          AngularEngineKeys.DARK_PALETTE_CLASS,
-          isDark
-        )
-      );
-    });
-    this.load();
-    this.loadWorkspaces();
-    this.loadCosts();
-  }
-
-  private loadCosts(): void {
-    if (typeof this.api.aiCostRows !== "function") {
-      this.costRows.set([]);
-      return;
-    }
-    this.api
-      .aiCostRows()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (rows) => this.costRows.set(rows ?? []),
-        error: () => this.costRows.set([]),
-      });
+  /**
+   * @description Uid-derived id of a card name element.
+   * @param {ProjectLine} project - the project.
+   * @return {string} the DOM id.
+   * @method
+   */
+  cardNameId(project: ProjectLine): string {
+    return `${this.uid()}-card-name-${project.id}`;
   }
 
   /**
-   * @description Load the registered workspace catalog backing the picker.
-   * @returns {void}
+   * @description Uid-derived id of the paused switch of a project.
+   * @param {ProjectLine} project - the project.
+   * @return {string} the control id.
+   * @method
    */
-  loadWorkspaces(): void {
-    this.api
-      .workspaces()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (workspaces) => this.workspaces.set(workspaces),
-        error: () => this.workspaces.set([]),
-      });
-  }
-
-  load(): void {
-    this.loading.set(true);
-    this.error.set(null);
-    this.api
-      .projects()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (projects) => {
-          this.projects.set(projects);
-          if (!this.selectedProjectId() && projects.length) {
-            this.selectedProjectId.set(projects[0].id);
-          }
-          this.loading.set(false);
-          this.loadTasks();
-        },
-        error: (error: unknown) => {
-          this.error.set(harnessErrorMessage(error));
-          this.loading.set(false);
-        },
-      });
+  pausedId(project: ProjectLine): string {
+    return `${this.uid()}-paused-${project.id}`;
   }
 
   /**
-   * @description Load the task list used to derive per-project metrics.
-   * @summary Populates {@link HarnessProjectsPage.tasks}; a failed request
-   * falls back to an empty list so the cards still render.
-   * @returns {void}
+   * @description Uid-derived id of the pin switch of a project.
+   * @param {ProjectLine} project - the project.
+   * @return {string} the control id.
+   * @method
    */
-  loadTasks(): void {
-    this.api
-      .tasks()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (tasks) => this.tasks.set(tasks),
-        error: () => this.tasks.set([]),
-      });
+  pinnedId(project: ProjectLine): string {
+    return `${this.uid()}-pinned-${project.id}`;
   }
 
   /**
-   * @description Open the dialog in create mode with a blank form.
-   * @param {Event} [trigger] - the event that opened the dialog, remembered so
-   * focus can be restored on close.
-   * @returns {void}
+   * @description Text of a select change event.
+   * @param {unknown} event - the event.
+   * @return {string} its value as text.
+   * @method
    */
-  startCreate(trigger?: Event): void {
-    this.rememberTrigger(trigger);
-    this.mode.set("create");
-    this.editingId.set(null);
-    this.formError.set(null);
-    this.pendingReassign.set(null);
-    this.form.reset({
-      name: "",
-      key: "",
-      description: "",
-      workspaceId: "",
-      defaultBranch: "",
-      visibility: "team",
-    });
-    this.focusName();
+  textOf(event: unknown): string {
+    const value = this.eventValue(event);
+    return value === null || value === undefined ? "" : String(value);
   }
 
-  /**
-   * @description Open the dialog in edit mode pre-filled from a project.
-   * @param {ProjectView} project - the project to edit.
-   * @param {Event} [trigger] - the event that opened the dialog, remembered for
-   * focus restoration.
-   * @returns {void}
-   */
-  startEdit(project: ProjectView, trigger?: Event): void {
-    this.rememberTrigger(trigger);
-    this.mode.set("edit");
-    this.editingId.set(project.id);
-    this.formError.set(null);
-    this.pendingReassign.set(null);
-    this.form.reset({
-      name: project.name,
-      key: project.key,
-      description: project.description ?? "",
-      workspaceId: project.workspaceId ?? "",
-      defaultBranch: project.defaultBranch ?? "",
-      visibility: project.visibility,
-    });
-    this.focusName();
+  private eventValue(event: unknown): unknown {
+    return event && typeof event === "object" && "value" in event
+      ? (event as { value?: unknown }).value
+      : event;
   }
 
-  cancel(): void {
-    this.mode.set("idle");
-    this.editingId.set(null);
-    this.formError.set(null);
-    this.pendingReassign.set(null);
-    this.restoreTrigger();
+  private isChecked(event: unknown): boolean {
+    const value = this.eventValue(event);
+    return value === true || String(value) === "true";
   }
 
-  /**
-   * @description Apply the pending reassign after the inline confirmation.
-   * @returns {void}
-   */
-  confirmReassign(): void {
-    this.save(true);
+  private language(): string {
+    return this.translate.currentLang || this.translate.getCurrentLang() || "en";
   }
 
-  /**
-   * @description Discard the pending reassign confirmation.
-   * @returns {void}
-   */
-  cancelReassign(): void {
-    this.pendingReassign.set(null);
+  private deriveKey(name: string): string {
+    return (name ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12);
   }
 
-  /**
-   * @description Create or update the project.
-   * @summary A create carries the workspace in the create body. An edit saves
-   * the non-workspace fields through `updateProject`, then reconciles a changed
-   * assignment through the P9-N assign/clear endpoints. Moving a project from
-   * one workspace to another asks for inline confirmation first.
-   * @param {boolean} [reassignConfirmed] - whether the user confirmed a move.
-   * @returns {void}
-   */
-  save(reassignConfirmed = false): void {
-    if (this.form.invalid || this.saving()) return;
-    const value = this.form.getRawValue();
-    const id = this.editingId();
-    const editing = this.mode() === "edit" && Boolean(id);
-    const current = editing
-      ? (this.projects().find((project) => project.id === id)?.workspaceId ??
-        "")
-      : "";
-    const next = value.workspaceId.trim();
-    if (editing && next !== current && current && !reassignConfirmed) {
-      this.pendingReassign.set({ from: current, to: next });
-      return;
-    }
-    this.pendingReassign.set(null);
-    const base = {
-      name: value.name.trim(),
-      key: value.key.trim(),
-      description: value.description.trim() || undefined,
-      defaultBranch: value.defaultBranch.trim() || undefined,
-      visibility: value.visibility as ProjectVisibility,
-    };
-    this.saving.set(true);
-    this.formError.set(null);
-    if (!editing) {
-      const body: CreateProjectRequest = {
-        ...base,
-        workspaceId: next || undefined,
-      };
-      this.api
-        .createProject(body)
-        .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe({
-          next: () => {
-            this.saving.set(false);
-            this.cancel();
-            this.load();
-          },
-          error: (error: unknown) => {
-            this.saving.set(false);
-            this.formError.set(harnessErrorMessage(error));
-          },
-        });
-      return;
-    }
-    this.api
-      .updateProject(id as string, base as UpdateProjectRequest)
-      .pipe(
-        switchMap((updated) => {
-          if (next === current) return of(updated);
-          const workspace$ = next
-            ? this.api.assignProjectWorkspace(
-                id as string,
-                next,
-                reassignConfirmed
-              )
-            : this.api.clearProjectWorkspace(id as string);
-          return workspace$.pipe(
-            switchMap((assigned) =>
-              of({ ...updated, workspaceId: assigned.workspaceId })
-            )
-          );
-        }),
-        takeUntilDestroyed(this.destroyRef)
-      )
-      .subscribe({
-        next: () => {
-          this.saving.set(false);
-          this.cancel();
-          this.load();
-        },
-        error: (error: unknown) => {
-          this.saving.set(false);
-          this.formError.set(harnessErrorMessage(error));
-        },
-      });
+  private addFolder(id: string, title: string): void {
+    if (this.chosenFolders().some((folder) => folder.id === id)) return;
+    this.chosenFolders.update((list) => [...list, { id, title }]);
   }
 
-  /**
-   * @description Close the dialog when the backdrop itself is clicked.
-   * @param {MouseEvent} event - the backdrop click event.
-   * @returns {void}
-   */
-  onOverlayClick(event: MouseEvent): void {
-    if (event.target === event.currentTarget) this.cancel();
-  }
-
-  /**
-   * @description Handle dialog keyboard behavior.
-   * @summary Closes on Escape and traps Tab focus within the dialog.
-   * @param {KeyboardEvent} event - the keydown event inside the dialog.
-   * @returns {void}
-   */
-  onDialogKey(event: KeyboardEvent): void {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      this.cancel();
-      return;
-    }
-    if (event.key !== "Tab") return;
-    const dialog = this.dialogRef()?.nativeElement;
-    if (!dialog) return;
-    const focusable = Array.from(
-      dialog.querySelectorAll<HTMLElement>(
-        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-      )
+  private applySearch(lines: readonly ProjectLine[]): ProjectLine[] {
+    const query = this.search().trim().toLowerCase();
+    if (!query) return [...lines];
+    return lines.filter(
+      (line) =>
+        line.name.toLowerCase().includes(query) ||
+        line.key.toLowerCase().includes(query) ||
+        (line.description ?? "").toLowerCase().includes(query)
     );
-    if (!focusable.length) return;
-    const first = focusable[0];
-    const last = focusable[focusable.length - 1];
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first.focus();
-    }
   }
 
-  private rememberTrigger(trigger?: Event): void {
-    const target = trigger?.currentTarget;
-    if (target instanceof HTMLElement) {
-      this.lastTrigger = target;
-      return;
-    }
-    if (
-      typeof document !== "undefined" &&
-      document.activeElement instanceof HTMLElement
-    ) {
-      this.lastTrigger = document.activeElement;
-    }
-  }
-
-  private restoreTrigger(): void {
-    const trigger = this.lastTrigger;
-    this.lastTrigger = null;
-    if (trigger) {
-      setTimeout(() => trigger.focus(), 0);
-    }
-  }
-
-  private focusName(): void {
-    setTimeout(() => {
-      const host = this.nameInput()?.nativeElement;
-      const control = host?.querySelector<HTMLElement>("input");
-      (control ?? host)?.focus();
-    }, 0);
+  private sortPinned(lines: readonly ProjectLine[]): ProjectLine[] {
+    return [...lines].sort((left, right) => {
+      if (left.pinned !== right.pinned) return left.pinned ? -1 : 1;
+      return left.name.localeCompare(right.name);
+    });
   }
 }

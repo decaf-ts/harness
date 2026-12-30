@@ -1942,31 +1942,17 @@
       "emptyFiltered": "No projects match the search.",
       "sidebar": {
         "label": "Project navigation",
-        "all": "All projects",
-        "active": "active",
-        "views": "Views",
-        "spend": "Portfolio spend",
-        "openTasks": "All open tasks",
-        "attention": "Needs attention"
-      },
-      "stat": {
-        "withWorkspace": "with a workspace",
-        "running": "running now",
-        "spend": "Spend MTD",
-        "monthToDate": "month to date",
-        "budgeted": "budgeted"
+        "all": "All projects"
       },
       "health": {
         "healthy": "Healthy",
-        "attention": "Needs attention",
-        "blocked": "Blocked"
+        "attention": "Needs attention"
       },
       "activity": {
         "title": "Cross-project activity"
       },
       "table": {
         "project": "Project",
-        "spend": "Spend",
         "topAgent": "Top agent",
         "health": "Health",
         "none": "—"
@@ -1974,19 +1960,8 @@
       "inspector": {
         "label": "Project inspector",
         "subtitle": "Project settings & scope",
-        "agents": "agents",
         "members": "Members",
-        "agent": "agent",
-        "unassigned": "No agents assigned yet.",
-        "credentials": "Credentials scope",
-        "credentialsHint": "Jira, GitHub and provider keys resolve at project scope; personal overrides are opt-in.",
-        "scopeUser": "User",
-        "scopeProject": "Project",
-        "workspace": "Workspace",
-        "branch": "Branch",
-        "spendHint": "Cost attributed to this project",
-        "open": "Open project overview",
-        "spend": "Spend"
+        "unassigned": "No agents assigned yet."
       },
       "card": {
         "current": "current",
@@ -1995,12 +1970,9 @@
         "noBranch": "No branch",
         "noDescription": "No description",
         "noWorkspace": "No workspace",
-        "openTasks": "Open tasks",
-        "workspace": "Workspace"
+        "openTasks": "Open tasks"
       },
       "createTitle": "Create project",
-      "editNamed": "Edit {name}",
-      "editTitle": "Edit project",
       "empty": "No projects yet.",
       "field": {
         "branch": "Branch",
@@ -2015,11 +1987,7 @@
       "new": "New project",
       "settingsTitle": "Project settings",
       "summary": {
-        "blocked": "Blocked",
-        "done": "Done",
-        "open": "Open tasks",
-        "projects": "Projects",
-        "title": "Project summary"
+        "blocked": "Blocked"
       },
       "title": "Projects",
       "visibility": {
