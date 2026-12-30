@@ -2704,16 +2704,7 @@ export async function bootstrapHarnessServer(
   );
   const stopWorkflowSchedule = ScheduleService.current().useWorkflows(
     {
-      due: async ({ workflowId, scheduleId, occurrenceAt }) => {
-        const at = new Date(occurrenceAt).toISOString();
-        await workflowTriggers.fire({
-          id: `schedule:${scheduleId}:${occurrenceAt}`,
-          kind: "schedule",
-          workflowId,
-          text: `It is time: ${at}`,
-          data: { at },
-        });
-      },
+      due: (input) => workflowTriggers.due(input, context),
     },
     context
   );

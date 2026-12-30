@@ -99,11 +99,16 @@ interface ScheduleUnit {
   triggers: WorkflowTriggerService;
   schedules: ScheduleService;
   sessions: SessionLogService;
+  releaseSurface(): void;
+  takeSurface(): void;
   addScheduler(): Promise<ScheduleService>;
   dispose(): Promise<void>;
 }
 
-async function bootUnit(prefix: string): Promise<ScheduleUnit> {
+async function bootUnit(
+  prefix: string,
+  options: { hold?: boolean } = {}
+): Promise<ScheduleUnit> {
   const alias = `${prefix}-${randomUUID()}`;
   const root = mkdtempSync(join(tmpdir(), "harness-workflow-schedule-"));
   resetCaches();
@@ -115,20 +120,11 @@ async function bootUnit(prefix: string): Promise<ScheduleUnit> {
   const workflows = Service.get<WorkflowService>("harness-workflows");
   const extra: ScheduleService[] = [];
   const schedules = new ScheduleService();
-  const runDue = async (input: {
+  const runDue = (input: {
     workflowId: string;
     scheduleId: string;
     occurrenceAt: number;
-  }): Promise<void> => {
-    const at = new Date(input.occurrenceAt).toISOString();
-    await triggers.fire({
-      id: `schedule:${input.scheduleId}:${input.occurrenceAt}`,
-      kind: "schedule",
-      workflowId: input.workflowId,
-      text: `It is time: ${at}`,
-      data: { at },
-    });
-  };
+  }): Promise<void> => triggers.due(input);
   schedules.initialize(
     { sessions },
     { alias, autoStart: false, now: () => clock.now }
@@ -140,7 +136,7 @@ async function bootUnit(prefix: string): Promise<ScheduleUnit> {
     schedules: () => schedules,
     now: () => clock.now,
   });
-  const releaseSurface = triggers.useSurface();
+  let releaseSurface = options.hold === false ? () => undefined : triggers.useSurface();
   return {
     alias,
     root,
@@ -149,6 +145,12 @@ async function bootUnit(prefix: string): Promise<ScheduleUnit> {
     triggers,
     schedules,
     sessions,
+    releaseSurface(): void {
+      releaseSurface();
+    },
+    takeSurface(): void {
+      releaseSurface = triggers.useSurface();
+    },
     async addScheduler(): Promise<ScheduleService> {
       const second = new ScheduleService();
       second.initialize(
@@ -202,8 +204,11 @@ function scheduleDoc(timing: ScheduleTiming): WorkflowDocument {
 
 const units: ScheduleUnit[] = [];
 
-async function unit(prefix: string): Promise<ScheduleUnit> {
-  const booted = await bootUnit(prefix);
+async function unit(
+  prefix: string,
+  options: { hold?: boolean } = {}
+): Promise<ScheduleUnit> {
+  const booted = await bootUnit(prefix, options);
   units.push(booted);
   return booted;
 }
@@ -335,6 +340,16 @@ describe("workflow triggers by time", () => {
     await u.triggers.set(id, { on: true }, {});
     rows = await workflowSchedules(u);
     expect(rows[0].status).toBe("active");
+
+    await u.workflows.update(id, { name: "Renamed trigger" });
+    await u.workflows.publish(id);
+    const renamed = await waitFor(
+      async () => u.schedules.get(`workflow-${id}`),
+      (row) => row.title === "Renamed trigger",
+      5_000,
+      10
+    );
+    expect(renamed.prompt).toBe("Renamed trigger");
 
     const nextStart = startAt + 2 * MINUTE;
     await u.workflows.update(id, {
@@ -572,5 +587,64 @@ describe("workflow triggers by time", () => {
     expect((await u.schedules.get(`workflow-${workflowId}`)).status).toBe(
       "ended"
     );
+  });
+
+  it("a trigger turned on while the plugin is off starts when the plugin is on again", async () => {
+    const u = await unit("schedule-surface-on", { hold: false });
+    const at = u.clock.now + MINUTE;
+    const id = await createPublished(
+      u,
+      scheduleDoc({ kind: "at", at }),
+      "Off then on"
+    );
+    await u.triggers.set(id, { on: true }, {});
+    expect((await u.triggers.view(id)).nextAt).toBeUndefined();
+    expect(await workflowSchedules(u)).toHaveLength(0);
+
+    u.takeSurface();
+    const rows = await waitFor(
+      async () => workflowSchedules(u),
+      (list) => list.length === 1,
+      2_000,
+      10
+    );
+    expect(rows[0].id).toBe(`workflow-${id}`);
+    expect(rows[0].status).toBe("active");
+    expect((await u.triggers.view(id)).nextAt).toBe(at);
+
+    u.clock.now = at;
+    expect((await u.schedules.deliverDue(at, { await: true })).delivered).toBe(1);
+    await waitForFinished(u, id, 1);
+    expect(await u.workflows.listRuns(id)).toHaveLength(1);
+  });
+
+  it("an occurrence due while the plugin is off waits for the plugin", async () => {
+    const u = await unit("schedule-surface-due");
+    const at = u.clock.now + MINUTE;
+    const id = await createPublished(
+      u,
+      scheduleDoc({ kind: "at", at }),
+      "Due while off"
+    );
+    await u.triggers.set(id, { on: true }, {});
+    u.releaseSurface();
+    const before = await u.schedules.get(`workflow-${id}`);
+
+    u.clock.now = at;
+    const missed = await u.schedules.deliverDue(at, { await: true });
+    expect(missed.delivered).toBe(0);
+    expect(missed.due).toBe(1);
+    expect(await u.workflows.listRuns(id)).toHaveLength(0);
+    const waiting = await u.schedules.get(`workflow-${id}`);
+    expect(waiting.status).toBe("active");
+    expect(waiting.lastOccurrenceAt).toBeUndefined();
+    expect(waiting.lastError).toBeUndefined();
+    expect(waiting.revision).toBe(before.revision);
+    expect((await u.triggers.view(id)).on).toBe(true);
+
+    u.takeSurface();
+    expect((await u.schedules.deliverDue(at, { await: true })).delivered).toBe(1);
+    await waitForFinished(u, id, 1);
+    expect(await u.workflows.listRuns(id)).toHaveLength(1);
   });
 });

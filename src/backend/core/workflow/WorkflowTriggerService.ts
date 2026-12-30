@@ -19,6 +19,7 @@ import { normalizeTiming } from "../schedule/recurrence";
 import { ScheduleService } from "../schedule/ScheduleService";
 import { ScheduleError } from "../schedule/errors";
 import type {
+  EditScheduleRequest,
   ScheduleTiming,
   ScheduleView,
 } from "../schedule/types";
@@ -592,6 +593,42 @@ export class WorkflowTriggerService extends Service {
   }
 
   /**
+   * @description Receive one due occurrence of a workflow's schedule
+   * @summary Called by `ScheduleService` through `useWorkflows`: fires the
+   * event `schedule:<scheduleId>:<occurrenceAt>` with the time as data. Before
+   * {@link WorkflowTriggerService.initialize}, after its stop, or while nobody
+   * holds the surface, it throws `SCHEDULE_NOT_READY` so the occurrence stays
+   * due until the workflows plugin is back.
+   * @param {object} input - the workflow, its schedule row and the occurrence instant.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<void>} resolves when the event was handled.
+   * @throws {ScheduleError} `SCHEDULE_NOT_READY` while no one holds the surface.
+   * @category Workflow
+   */
+  async due(
+    input: { workflowId: string; scheduleId: string; occurrenceAt: number },
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    if (!this.initialized || this.surface === 0) {
+      throw new ScheduleError(
+        "The workflows plugin is turned off",
+        "SCHEDULE_NOT_READY"
+      );
+    }
+    const at = new Date(input.occurrenceAt).toISOString();
+    await this.fire(
+      {
+        id: `schedule:${input.scheduleId}:${input.occurrenceAt}`,
+        kind: "schedule",
+        workflowId: input.workflowId,
+        text: `It is time: ${at}`,
+        data: { at },
+      },
+      ...args
+    );
+  }
+
+  /**
    * @description Turn a trigger on or off
    * @summary Turning it on needs a published version whose trigger is not by
    * hand; asks the person for a command or a wider agent; stores the accepted
@@ -733,6 +770,7 @@ export class WorkflowTriggerService extends Service {
     this.surface += 1;
     if (this.surface === 1 && this.initialized) {
       void this.start().catch(() => undefined);
+      void this.followSchedules().catch(() => undefined);
     }
     let released = false;
     return () => {
@@ -1383,6 +1421,21 @@ export class WorkflowTriggerService extends Service {
     }
   }
 
+  /** Makes the schedule of every on, unpaused trigger follow it again. */
+  private async followSchedules(
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const rows = await this.allRows(...args);
+    for (const row of rows) {
+      if (!row.on || row.paused) continue;
+      try {
+        await this.enqueue(row.id, () => this.followSchedule(row.id, ...args));
+      } catch {
+        // One failing trigger never stops the others from being reconciled.
+      }
+    }
+  }
+
   /**
    * Makes the schedule row `workflow-<workflowId>` follow the trigger: created,
    * edited or resumed while the trigger is on by time; paused, deleted or left
@@ -1427,7 +1480,7 @@ export class WorkflowTriggerService extends Service {
     }
     const byTime = trigger?.kind === "schedule" ? trigger : undefined;
     if (byTime && workflow && row?.on && !row.paused && this.surface > 0) {
-      const text = workflow.name.trim().slice(0, 120);
+      const text = workflow.name.trim().slice(0, 120).trim();
       const request = {
         id: rowId,
         title: text,
@@ -1444,8 +1497,14 @@ export class WorkflowTriggerService extends Service {
         await schedules.create(request, ...args);
         return;
       }
+      const patch: EditScheduleRequest = {};
       if (timingDiffers(byTime.timing, current.timing, this.now())) {
-        await schedules.edit(rowId, { timing: byTime.timing }, ...args);
+        patch.timing = byTime.timing;
+      }
+      if (current.title !== text) patch.title = text;
+      if (current.prompt !== text) patch.prompt = text;
+      if (Object.keys(patch).length > 0) {
+        await schedules.edit(rowId, patch, ...args);
       }
       if (current.status === "paused") {
         await schedules.resume(rowId, ...args);

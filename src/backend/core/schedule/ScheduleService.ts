@@ -757,7 +757,9 @@ export class ScheduleService extends Service {
         });
         if (!isArchivedRefusal(error) && !isNotReady(error)) this.noteFailure(key);
         try {
-          if (record) await this.recordDeliveryFailure(row.id, latest, error, ...args);
+          if (record && !isNotReady(error)) {
+            await this.recordDeliveryFailure(row.id, latest, error, ...args);
+          }
         } finally {
           this.inFlight.delete(key);
         }
