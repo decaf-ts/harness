@@ -57,6 +57,7 @@ import {
   type WorkflowRoutingLike,
 } from "./executor";
 import type { AgentProfileService } from "../studio/AgentProfileService";
+import { agentPausedText } from "../../../shared/agents";
 import type { PermissionPresetService } from "../interaction/PermissionPresetService";
 import { PERMISSION_MODE_PRESETS } from "../interaction/types";
 import { validateWorkflowDocument } from "./validation";
@@ -831,6 +832,7 @@ export class WorkflowService extends Service {
         validation.issues
       );
     }
+    await this.assertAgentsNotPaused(source.document, ...args);
     const now = Date.now();
     const workspaceId = await this.workspaceIdFor(
       workflow,
@@ -2012,6 +2014,45 @@ export class WorkflowService extends Service {
     };
     for (const agent of Object.values(agents ?? {})) {
       await presets.approveAgentStart(agent.approvalMode, approveOnce);
+    }
+  }
+
+  /**
+   * @description Refuse to start a run whose document names a paused agent
+   * @summary Reads every agent of an agent block once; a paused one throws
+   * {@link WorkflowRunError} (`409`) with the pause text before anything is
+   * written. A run that began before the pause is not touched.
+   * @param {WorkflowDocument} document - the document of the run.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<void>} resolves when no agent of a block is paused.
+   * @throws {WorkflowRunError} when an agent of a block is paused.
+   * @private
+   */
+  private async assertAgentsNotPaused(
+    document: WorkflowDocument,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const profiles = tryService<Pick<AgentProfileService, "getStored">>(
+      "harness-agent-profiles"
+    );
+    if (!profiles) return;
+    const seen = new Set<string>();
+    for (const node of document.nodes ?? []) {
+      if (node.kind !== "agent" || !node.agentId || seen.has(node.agentId)) {
+        continue;
+      }
+      seen.add(node.agentId);
+      const view = await profiles
+        .getStored(node.agentId, ...args)
+        .catch((error: unknown) => {
+          if (error instanceof HarnessError && error.code === 404) {
+            return undefined;
+          }
+          throw error;
+        });
+      if (view?.paused) {
+        throw new WorkflowRunError(agentPausedText(view.name, view.paused));
+      }
     }
   }
 

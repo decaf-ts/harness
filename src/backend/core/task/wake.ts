@@ -30,7 +30,8 @@ export type LeadTurnOutcome =
 /**
  * @description Whether a task cannot move without somebody else
  * @summary A task is stopped when it is cancelled, blocked, or waits for a
- * person, an agent, a pull request, or the person through an external wait.
+ * person, an agent, a paused agent, a pull request, or the person through an
+ * external wait.
  * @param {TaskView} task - the task.
  * @returns {boolean} true when the task is stopped.
  * @function isStopped
@@ -39,7 +40,7 @@ export type LeadTurnOutcome =
 export function isStopped(task: TaskView): boolean {
   if (task.status === "cancelled" || task.status === "blocked") return true;
   const on = task.waiting?.on;
-  if (on === "person" || on === "agent") return true;
+  if (on === "person" || on === "agent" || on === "paused") return true;
   if (on === "external") {
     const who = task.waiting?.who;
     return who === "pull-request" || who === "person";
@@ -69,6 +70,7 @@ export function canMoveByItself(
 ): boolean {
   if (isStopped(task) || task.stoppedBy === "person") return false;
   if (task.waiting?.on === "budget") return false;
+  if (task.waiting?.on === "paused") return false;
   if (task.status === "in_progress") return true;
   if (task.status === "in_review") {
     const on = task.waiting?.on;
@@ -208,6 +210,8 @@ export function waitingRows(
   for (let index = 0; index < thread.length; index += 1) {
     const row = thread[index];
     if (!TOLD_KINDS.has(row.kind)) continue;
+    // A row already told to who asked never waits, whatever its kind.
+    if (row.facts?.told === true) continue;
     // A passed check is evidence, never a message that waits for the agent.
     if (row.kind === "check" && row.facts?.result === "pass") continue;
     const afterLast = index > lastTold;

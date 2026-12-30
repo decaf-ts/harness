@@ -514,13 +514,21 @@ export class TaskMessageTool extends Tool {
         return refuse("text must be a non-empty string");
       }
       const author = await authorOf(this.deps, context.sessionId, ...ctxArgs);
-      const { delivered } = await this.deps
+      const { delivered, note } = await this.deps
         .flow()
         .message(target.id, { author, text: args.text }, ...ctxArgs);
       if (delivered === "held") {
         return ok({
           delivered,
           note: "The person stopped this agent. It reads your message after the person writes to it.",
+        });
+      }
+      if (delivered === "kept") {
+        return ok({
+          delivered,
+          note:
+            note ??
+            "The agent is paused. It reads your message when it is resumed.",
         });
       }
       return ok({ delivered });

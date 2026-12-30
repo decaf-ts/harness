@@ -90,7 +90,7 @@ export type TaskKind = (typeof TASK_KINDS)[number];
  * @interface TaskWaiting
  */
 export interface TaskWaiting {
-  on: "person" | "agent" | "reviewer" | "task" | "checks" | "folder" | "budget" | "external";
+  on: "person" | "agent" | "reviewer" | "task" | "checks" | "folder" | "budget" | "external" | "paused";
   /** Agent profile id, task id, or `person`. */
   who?: string;
   why: string;
