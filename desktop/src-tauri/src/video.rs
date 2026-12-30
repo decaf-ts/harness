@@ -4,30 +4,37 @@
 //! `WEBKIT_DISABLE_COMPOSITING_MODE` only when it creates its first view, which
 //! happens before the Node server runs and before any setting line can arrive.
 //! The shell therefore reads the stored general settings row from the
-//! persistence folder before building the first webview: off (the default,
-//! also for a missing or unreadable row) sets
-//! `WEBKIT_DISABLE_DMABUF_RENDERER=1` and `WEBKIT_DISABLE_COMPOSITING_MODE=1`;
-//! on leaves both variables alone. Each variable is handled on its own: a value
-//! the person already set for one wins and the other is still set.
+//! persistence folder before building the first webview:
+//! `WEBKIT_DISABLE_DMABUF_RENDERER=1` is set always, whatever the choice, so
+//! the app works with no terminal variable of its own; `WEBKIT_DISABLE_COMPOSITING_MODE=1`
+//! is set only when the choice is off (the default, also for a missing or
+//! unreadable row), and left alone when it is on. Each variable is handled on
+//! its own: a value the person already set for one wins and the other is still
+//! set.
 //!
 //! The shell remembers which variables it wrote itself and removes them before
 //! every relaunch (`clear_self_set`), because the relaunched process inherits
 //! this process's environment: without that, turning the switch on would still
-//! inherit the values the shell wrote for "off" and never apply until a full
-//! Quit and a fresh launch. A value the person set survives.
+//! inherit the compositing value the shell wrote for "off" and never apply
+//! until a full Quit and a fresh launch. A value the person set survives.
 
 use crate::linux::folders::Folders;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-/// Variable that turns WebKit's DMABUF renderer off.
+/// Variable that turns WebKit's DMABUF renderer off; set for either choice.
 pub const DISABLE_DMABUF_RENDERER: &str = "WEBKIT_DISABLE_DMABUF_RENDERER";
 
-/// Variable that turns WebKit's GL compositing mode off.
+/// Variable that turns WebKit's GL compositing mode off; set only when video
+/// acceleration is off.
 pub const DISABLE_COMPOSITING_MODE: &str = "WEBKIT_DISABLE_COMPOSITING_MODE";
 
-/// Variables the shell sets when video acceleration is off, in order.
+/// Variables the shell sets, in order.
 const DISABLE_VARS: [&str; 2] = [DISABLE_DMABUF_RENDERER, DISABLE_COMPOSITING_MODE];
+
+/// Whether each variable of `DISABLE_VARS` is set only when video acceleration
+/// is off; `DISABLE_DMABUF_RENDERER` is always set.
+const OFF_ONLY: [bool; 2] = [false, true];
 
 /// Stored `GeneralSettings` row under the persistence root: the fs adapter
 /// folder `fs`, the `harness_general_settings` table and the `general` row.
@@ -58,14 +65,16 @@ fn read_video_acceleration(path: &Path) -> Option<bool> {
     payload.get("record")?.get("videoAcceleration")?.as_bool()
 }
 
-/// Value the shell sets for a WebKit variable for the stored choice, or `None`
-/// when the variable must be left as it is: acceleration is on, or the person
-/// already set that variable.
-pub fn webkit_disable_value(video_acceleration: bool, already_set: bool) -> Option<&'static str> {
-    if video_acceleration || already_set {
-        None
-    } else {
+/// Value the shell sets for variable `variable` (position in `DISABLE_VARS`) for
+/// the stored choice, or `None` when the variable must be left as it is: the
+/// person already set that variable, or it applies only to the off choice and
+/// acceleration is on.
+pub fn webkit_disable_value(variable: usize, video_acceleration: bool, already_set: bool) -> Option<&'static str> {
+    let needed = !OFF_ONLY[variable] || !video_acceleration;
+    if needed && !already_set {
         Some("1")
+    } else {
+        None
     }
 }
 
@@ -75,7 +84,7 @@ pub fn apply(folders: &Folders) {
     let acceleration = stored_video_acceleration(folders);
     for (index, key) in DISABLE_VARS.iter().enumerate() {
         let already_set = std::env::var_os(key).is_some();
-        if let Some(value) = webkit_disable_value(acceleration, already_set) {
+        if let Some(value) = webkit_disable_value(index, acceleration, already_set) {
             // SAFETY: called once at start, before any webview or other thread
             // reads the environment.
             std::env::set_var(key, value);
@@ -118,8 +127,8 @@ pub fn apply_with(
     mut set: impl FnMut(&'static str, &'static str),
 ) -> bool {
     let mut wrote = false;
-    for key in DISABLE_VARS {
-        if let Some(value) = webkit_disable_value(video_acceleration, is_set(key)) {
+    for (index, key) in DISABLE_VARS.iter().enumerate() {
+        if let Some(value) = webkit_disable_value(index, video_acceleration, is_set(key)) {
             set(key, value);
             wrote = true;
         }
@@ -214,7 +223,9 @@ mod tests {
         );
 
         let mut untouched = Vec::new();
-        assert!(!apply_with(true, |_| false, |key, value| untouched.push((key, value))));
+        assert!(!apply_with(false, |_| true, |key, value| untouched.push((key, value))));
+        assert!(untouched.is_empty(), "a person's value is left alone");
+
         // Each variable is decided on its own: one set by the person does not
         // keep the other from being set.
         let mut mixed = Vec::new();
@@ -224,10 +235,40 @@ mod tests {
             |key, value| mixed.push((key, value)),
         ));
         assert_eq!(mixed, vec![(DISABLE_COMPOSITING_MODE, "1")]);
-        let mut both = Vec::new();
-        assert!(!apply_with(false, |_| true, |key, value| both.push((key, value))));
-        assert!(untouched.is_empty(), "on is left alone");
-        assert!(both.is_empty(), "a person's value is left alone");
+        let mut mixed = Vec::new();
+        assert!(apply_with(
+            false,
+            |key| key == DISABLE_COMPOSITING_MODE,
+            |key, value| mixed.push((key, value)),
+        ));
+        assert_eq!(mixed, vec![(DISABLE_DMABUF_RENDERER, "1")]);
+    }
+
+    #[test]
+    fn on_sets_only_dmabuf_unless_the_person_already_did() {
+        let mut seen = Vec::new();
+        assert!(apply_with(true, |_| false, |key, value| seen.push((key, value))));
+        assert_eq!(seen, vec![(DISABLE_DMABUF_RENDERER, "1")]);
+
+        let mut untouched = Vec::new();
+        assert!(!apply_with(true, |_| true, |key, value| untouched.push((key, value))));
+        assert!(untouched.is_empty(), "a person's value is left alone");
+
+        let mut mixed = Vec::new();
+        assert!(!apply_with(
+            true,
+            |key| key == DISABLE_DMABUF_RENDERER,
+            |key, value| mixed.push((key, value)),
+        ));
+        assert!(mixed.is_empty(), "compositing is left alone when acceleration is on");
+
+        let mut mixed = Vec::new();
+        assert!(apply_with(
+            true,
+            |key| key == DISABLE_COMPOSITING_MODE,
+            |key, value| mixed.push((key, value)),
+        ));
+        assert_eq!(mixed, vec![(DISABLE_DMABUF_RENDERER, "1")]);
     }
 
     #[test]
@@ -250,18 +291,21 @@ mod tests {
         }
         assert!(self_set.iter().all(|flag| !flag.load(Ordering::SeqCst)));
 
-        // New process, stored on: the variables stay unset, acceleration on.
+        // New process, stored on: DMABUF is still disabled, compositing stays
+        // unset, acceleration on.
         apply_in(true, &mut env, &self_set);
-        for key in DISABLE_VARS {
-            assert!(!env.contains_key(key));
-        }
+        assert_eq!(env.get(DISABLE_DMABUF_RENDERER).map(String::as_str), Some("1"));
+        assert!(!env.contains_key(DISABLE_COMPOSITING_MODE));
+        assert!(self_set[index_of(DISABLE_DMABUF_RENDERER)].load(Ordering::SeqCst));
+        assert!(!self_set[index_of(DISABLE_COMPOSITING_MODE)].load(Ordering::SeqCst));
 
-        // A later restart of an "on" process keeps it on.
+        // A later restart of an "on" process drops the DMABUF value and the
+        // next start sets it again, compositing never set.
         restart(&mut env, &self_set);
+        assert!(!env.contains_key(DISABLE_DMABUF_RENDERER));
         apply_in(true, &mut env, &self_set);
-        for key in DISABLE_VARS {
-            assert!(!env.contains_key(key));
-        }
+        assert_eq!(env.get(DISABLE_DMABUF_RENDERER).map(String::as_str), Some("1"));
+        assert!(!env.contains_key(DISABLE_COMPOSITING_MODE));
 
         // Turning it off again still applies through the restart.
         restart(&mut env, &self_set);
@@ -272,7 +316,7 @@ mod tests {
     }
 
     #[test]
-    fn a_person_value_survives_the_restart() {
+    fn a_person_dmabuf_value_survives_the_restart() {
         let mut env = BTreeMap::new();
         env.insert(DISABLE_DMABUF_RENDERER.to_string(), "0".to_string());
         let self_set = fresh_self_set();
@@ -289,7 +333,8 @@ mod tests {
         assert_eq!(env.get(DISABLE_DMABUF_RENDERER).map(String::as_str), Some("0"));
         assert!(!env.contains_key(DISABLE_COMPOSITING_MODE));
 
-        // Next start, stored on: the person's value is still left alone.
+        // Next start, stored on: the person's value is still left alone and
+        // compositing stays unset.
         apply_in(true, &mut env, &self_set);
         assert_eq!(env.get(DISABLE_DMABUF_RENDERER).map(String::as_str), Some("0"));
         assert!(!env.contains_key(DISABLE_COMPOSITING_MODE));
@@ -311,6 +356,12 @@ mod tests {
             env.remove(key);
         }));
         assert!(!env.contains_key(DISABLE_DMABUF_RENDERER));
+        assert_eq!(env.get(DISABLE_COMPOSITING_MODE).map(String::as_str), Some("0"));
+
+        // Stored on: only DMABUF is set again; the person's compositing value
+        // is left alone.
+        apply_in(true, &mut env, &self_set);
+        assert_eq!(env.get(DISABLE_DMABUF_RENDERER).map(String::as_str), Some("1"));
         assert_eq!(env.get(DISABLE_COMPOSITING_MODE).map(String::as_str), Some("0"));
     }
 }

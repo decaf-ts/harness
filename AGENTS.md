@@ -364,9 +364,9 @@ desktop/       Linux desktop app: `runtime.json` (pinned Node, npm `ci` argument
                `server/{start.mjs,package-lock.json}` (also writes the `voice` line), `isolation/`
                (AppArmor rule and package scripts), `splash/` (opening window), `src-tauri/` (Tauri 2
                shell with the `orb`, `panel` and tray windows; reads `GeneralSettings.videoAcceleration`
-               from the stored row before the first webview, sets `WEBKIT_DISABLE_DMABUF_RENDERER=1`
-               and `WEBKIT_DISABLE_COMPOSITING_MODE=1` when off (each left alone when the person
-               set it), and drops its own values before every relaunch so "on" applies after the
+               from the stored row before the first webview, always sets `WEBKIT_DISABLE_DMABUF_RENDERER=1`,
+               sets `WEBKIT_DISABLE_COMPOSITING_MODE=1` only when off (each left alone when the person
+               set it), and drops its own values before every relaunch so a change applies after the
                restart; `restart_app_at` saves the in-app path/query and
                restarts the app at that page), `tests/`
 tests/         unit and integration suites (tests/unit, tests/integration);

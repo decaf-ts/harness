@@ -18,8 +18,10 @@ The main thread of the WebKit web process stays at 100% CPU. A `gdb` backtrace s
 
 With Settings > General > Video acceleration off (default since commit `bb8eccaad`) WebKit compositing and DMABUF are disabled, which avoids that path; not yet proven on the installed app. Its cost is slow scrolling, so the owner turned acceleration on again: the freeze can return.
 
+The middle ground is now applied in `desktop/src-tauri/src/video.rs`: `WEBKIT_DISABLE_DMABUF_RENDERER=1` is set always (acceleration on or off) and `WEBKIT_DISABLE_COMPOSITING_MODE=1` only when acceleration is off; a person's own value of either still wins. Applied and awaiting the owner's use; the file stays open until the installed app proves it.
+
 ## Starting point
 
-`desktop/src-tauri/src/video.rs`. Untested middle ground: only `WEBKIT_DISABLE_DMABUF_RENDERER=1` with acceleration on. A backtrace of the next freeze (do not close the window) tells whether it is the same path.
+A backtrace of the next freeze (do not close the window) tells whether it is the same path.
 
 The agent that resolves this MUST move this file to `workdocs/ai/artifacts/.history/` in the same change that completes it.
