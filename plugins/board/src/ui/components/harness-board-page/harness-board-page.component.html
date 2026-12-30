@@ -681,6 +681,32 @@
             }
           </div>
 
+          @if (drawer.workflowRun(); as run) {
+            <div [class]="theme.drawerSection" data-testid="board-drawer-workflow">
+              <div [class]="theme.fieldLabel">
+                {{ 'harness.board.workflow.blocks' | translate }}
+              </div>
+              <div [class]="theme.badgeRow">
+                <ngx-decaf-badge
+                  size="small"
+                  fill="light"
+                  [color]="workflowStateColor(run.status)"
+                  [content]="'harness.board.workflow.status.' + run.status | translate"
+                  data-testid="board-drawer-workflow-state"
+                ></ngx-decaf-badge>
+                @for (block of run.results; track block.nodeId) {
+                  <ngx-decaf-badge
+                    size="small"
+                    fill="light"
+                    [color]="workflowStateColor(block.status)"
+                    [content]="workflowBlockLabel(run, block)"
+                    data-testid="board-drawer-workflow-block"
+                  ></ngx-decaf-badge>
+                }
+              </div>
+            </div>
+          }
+
           <div [class]="theme.drawerSection" data-testid="board-drawer-activity">
             <div [class]="theme.fieldLabel">
               {{ 'harness.board.drawer.thread' | translate }}
@@ -944,6 +970,17 @@
                 (clickEvent)="openConversation(task)"
               >
                 {{ 'harness.board.action.conversation' | translate }}
+              </ngx-decaf-button>
+            }
+            @if (workflowButtonVisible(task)) {
+              <ngx-decaf-button
+                type="button"
+                fill="outline"
+                size="small"
+                data-testid="board-action-workflow"
+                (clickEvent)="openWorkflow(task)"
+              >
+                {{ 'harness.board.workflow.open' | translate }}
               </ngx-decaf-button>
             }
             @if (actions().main; as main) {

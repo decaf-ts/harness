@@ -17,6 +17,7 @@ import type {
   TaskEvidence,
   TaskMessageView,
   TaskView,
+  WorkflowRunView,
 } from "@decaf-ts/harness-core/ui/common";
 
 /** How many rows one page of the thread asks for. */
@@ -38,6 +39,8 @@ export class DcfHarnessBoardTaskService {
   readonly more = signal(false);
   /** Evidence of the open task, or `null` before it is read. */
   readonly evidence = signal<TaskEvidence | null>(null);
+  /** Run of the workflow of the open task, or `null` when it has none or the read failed. */
+  readonly workflowRun = signal<WorkflowRunView | null>(null);
   /** Whether the thread or the evidence is being read. */
   readonly reading = signal(false);
   /** Why the last reading failed, or `null`. */
@@ -73,6 +76,7 @@ export class DcfHarnessBoardTaskService {
       this.rows.set([]);
       this.more.set(false);
       this.evidence.set(null);
+      this.workflowRun.set(null);
       this.reading.set(false);
       this.failed.set(null);
       this.lastRevision = undefined;
@@ -86,6 +90,7 @@ export class DcfHarnessBoardTaskService {
       this.rows.set([]);
       this.more.set(false);
       this.evidence.set(null);
+      this.workflowRun.set(null);
       this.failed.set(null);
       this.lastRevision = task.revision;
       this.lastNoteAt = noteAt;
@@ -146,9 +151,13 @@ export class DcfHarnessBoardTaskService {
     this.reading.set(true);
     this.failed.set(null);
     try {
-      const [page, evidence] = await Promise.all([
+      const runId = task.workflowId ? task.runId : undefined;
+      const [page, evidence, workflowRun] = await Promise.all([
         firstValueFrom(this.api.taskThread(id, { limit: PAGE_LIMIT })),
         firstValueFrom(this.api.taskEvidence(id)),
+        runId
+          ? firstValueFrom(this.api.workflowRun(runId)).catch(() => null)
+          : Promise.resolve(null),
       ]);
       if (this.destroyed || ticket !== this.request || this.openId !== id) return;
       const existing = this.rows();
@@ -158,6 +167,7 @@ export class DcfHarnessBoardTaskService {
       this.rows.set([...older, ...page.rows]);
       this.more.set(keptMore ? this.more() : page.more);
       this.evidence.set(evidence);
+      this.workflowRun.set(workflowRun);
       this.reading.set(false);
     } catch (error: unknown) {
       if (this.destroyed || ticket !== this.request || this.openId !== id) return;

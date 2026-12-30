@@ -168,7 +168,9 @@ export interface IHarnessWorkflowCanvasTheme {
   readonly chipActive: string;
   readonly chipMeta: string;
   readonly body: string;
+  readonly side: string;
   readonly canvas: string;
+  readonly inspector: string;
   readonly field: string;
   readonly input: string;
   readonly toolbar: string;
@@ -261,13 +263,15 @@ export const harnessWorkflowCanvasTheme = {
     'cursor-pointer rounded-lg border border-transparent bg-error-600 px-2.5 py-1.5 text-white hover:bg-error-700 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-error-500 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-error-500 dark:text-gray-950 dark:hover:bg-error-400 dark:focus-visible:outline-error-400',
   alert: 'm-0 text-error-600 dark:text-error-400',
   status: 'm-0 text-gray-500 dark:text-gray-400',
-  list: 'flex flex-wrap gap-1.5',
+  list: 'flex flex-col gap-1.5',
   chip: 'flex cursor-pointer flex-col items-start rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-left text-gray-900 dark:border-gray-700 dark:bg-white/[0.03] dark:text-white',
   chipActive:
     'flex cursor-pointer flex-col items-start rounded-lg border border-primary-500 bg-white px-2.5 py-1.5 text-left text-gray-900 dark:border-primary-400 dark:bg-white/[0.03] dark:text-white',
   chipMeta: 'text-[length:calc(var(--dcf-font-size)*11/14)] text-gray-500 dark:text-gray-400',
-  body: 'grid grid-cols-1 items-start gap-2 md:grid-cols-[minmax(8.5rem,10rem)_minmax(0,1fr)_minmax(11rem,14rem)]',
+  body: 'grid grid-cols-1 items-start gap-3 lg:grid-cols-[15rem_minmax(0,1fr)_18rem]',
+  side: 'flex min-w-0 flex-col gap-3',
   canvas: 'flex min-w-0 flex-col gap-3',
+  inspector: 'min-w-0',
   field: 'flex flex-col gap-1 text-[length:calc(var(--dcf-font-size)*13/14)]',
   input:
     'rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-gray-900 focus:border-primary-500 focus:ring-3 focus:ring-primary-500/20 focus:outline-hidden disabled:cursor-not-allowed disabled:opacity-60 dark:border-gray-700 dark:bg-white/[0.03] dark:text-white dark:focus:border-primary-300',

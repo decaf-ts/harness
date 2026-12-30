@@ -160,6 +160,50 @@ class FakeRuns {
   }
 }
 
+class FakeWorkflows {
+  calls: Array<{ kind: "run" | "cancel"; id: string; request?: Record<string, any>; reason?: string }> = [];
+  active = new Set<string>();
+  counter = 0;
+  listeners = new Set<(view: Record<string, any>, taskId?: string) => void>();
+
+  async run(
+    id: string,
+    request: Record<string, any> = {},
+    overrides: { approve?: () => Promise<unknown> } = {}
+  ) {
+    if (overrides.approve) await overrides.approve();
+    const runId = `wf-run-${++this.counter}`;
+    this.calls.push({ kind: "run", id, request });
+    this.active.add(runId);
+    return { id: runId, workflowId: id, status: "running", input: request.input ?? "", results: [], costByBlock: {}, totalCost: 0, totalTokens: 0, currency: "USD" };
+  }
+
+  async cancelRun(runId: string, reason?: string) {
+    this.calls.push({ kind: "cancel", id: runId, reason });
+    const active = this.active.delete(runId);
+    return { runId, cancelled: active, status: active ? "cancelled" : "running" };
+  }
+
+  async getRun(runId: string) {
+    throw new Error(`No run ${runId}`);
+  }
+
+  isActive(runId: string): boolean {
+    return this.active.has(runId);
+  }
+
+  onRunState(listener: (view: Record<string, any>, taskId?: string) => void) {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  starts() {
+    return this.calls.filter((call) => call.kind === "run");
+  }
+}
+
 async function rejection(promise: Promise<unknown>): Promise<unknown> {
   try {
     await promise;
@@ -194,6 +238,7 @@ describe("TaskFlowService over a RAM adapter (integration)", () => {
   let unit: ScopingUnit;
   let flow: TaskFlowService;
   let runs: FakeRuns;
+  let workflows: FakeWorkflows;
   let profiles: AgentProfileService;
   let agentId: string;
   let closing = false;
@@ -214,8 +259,10 @@ describe("TaskFlowService over a RAM adapter (integration)", () => {
     });
     agentId = agent.id;
     runs = new FakeRuns();
+    workflows = new FakeWorkflows();
     flow = new TaskFlowService();
     stop = flow.initialize({
+      workflows,
       tasks: unit.tasks,
       runs: runs as any,
       profiles: {
@@ -654,7 +701,11 @@ describe("TaskFlowService over a RAM adapter (integration)", () => {
       agentProfileId: agentId,
     });
     expect(routed.status).toBe("routed");
-    expect(runs.cancels().map((call) => call.runId)).toContain("old-wf-run");
+    expect(
+      workflows.calls
+        .filter((call) => call.kind === "cancel")
+        .map((call) => call.id)
+    ).toContain("old-wf-run");
     expect(runs.starts()).toHaveLength(1);
     const stored = await unit.tasks.get(task.id);
     expect(stored.workflowId).toBeUndefined();
@@ -1369,8 +1420,8 @@ describe("TaskFlowService over a RAM adapter (integration)", () => {
     expect(routedWorkflow.status).toBe("routed");
     expect(routedWorkflow.runId).toBe("wf-run-1");
     const storedWorkflow = await unit.tasks.get(toWorkflow.id);
-    expect(storedWorkflow.status).toBe("todo");
-    expect(storedWorkflow.holder).toBeUndefined();
+    expect(storedWorkflow.status).toBe("in_progress");
+    expect(storedWorkflow.holder).toBeDefined();
     expect(storedWorkflow.workflowId).toBe("wf-1");
     expect(storedWorkflow.agentProfileId).toBeUndefined();
     expect(storedWorkflow.runId).toBe("wf-run-1");
@@ -1515,7 +1566,6 @@ describe("TaskFlowService over a RAM adapter (integration)", () => {
   });
 
   it("r3-2: a refused wide workflow asks before anything is cancelled or written", async () => {
-    let workflowStarts = 0;
     let asked = 0;
     const routing = new TaskRoutingService({
       tasks: unit.tasks,
@@ -1536,7 +1586,6 @@ describe("TaskFlowService over a RAM adapter (integration)", () => {
           overrides: { approve?: () => Promise<unknown> }
         ) => {
           if (overrides.approve) await overrides.approve();
-          workflowStarts += 1;
           return { id: "wf-run-1", status: "running", workflowId: id };
         },
         getRun: async (runId: string) => ({ id: runId, status: "running" }),
@@ -1563,7 +1612,7 @@ describe("TaskFlowService over a RAM adapter (integration)", () => {
     expect(asked).toBe(1);
     expect(runs.cancels()).toHaveLength(0);
     expect(runs.active.has("run-1")).toBe(true);
-    expect(workflowStarts).toBe(0);
+    expect(workflows.starts()).toHaveLength(0);
     const afterRefusal = await unit.tasks.get(task.id);
     expect(afterRefusal.status).toBe("in_progress");
     expect(afterRefusal.agentProfileId).toBe(agentId);
@@ -1584,7 +1633,7 @@ describe("TaskFlowService over a RAM adapter (integration)", () => {
     expect(routed.status).toBe("routed");
     expect(routed.runId).toBe("wf-run-1");
     expect(asked).toBe(2);
-    expect(workflowStarts).toBe(1);
+    expect(workflows.starts()).toHaveLength(1);
     expect(runs.cancels().map((call) => call.runId)).toContain("run-1");
   });
 

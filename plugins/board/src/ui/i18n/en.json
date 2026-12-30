@@ -169,6 +169,20 @@
       },
       "notice": {
         "many": "{n} tasks wait for you"
+      },
+      "workflow": {
+        "open": "Open the workflow",
+        "blocks": "Blocks",
+        "status": {
+          "pending": "Not started",
+          "running": "Running",
+          "awaiting_human": "Waits for an answer",
+          "succeeded": "Done",
+          "skipped": "Skipped",
+          "failed": "Failed",
+          "blocked": "Blocked",
+          "cancelled": "Cancelled"
+        }
       }
     }
   }

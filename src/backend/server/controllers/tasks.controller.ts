@@ -18,7 +18,7 @@ import { TaskService } from "../../core/task/TaskService";
 import { TaskFlowService } from "../../core/task/TaskFlowService";
 import { TaskRoutingService } from "../../core/task/TaskRoutingService";
 import { TaskMessage } from "../../core/task/models";
-import { TaskError } from "../../core/task/errors";
+import { TaskError, TaskTransitionError } from "../../core/task/errors";
 import { personCheck, requestIsLimitedDevice } from "../auth/approval-access";
 import { withApprovalWaiting } from "./approval-waiting";
 import type {
@@ -455,6 +455,9 @@ export class TaskController {
     const current = await tasks().get(id, this.context);
     if (current.status === "in_progress") {
       assertTasksComputerOnly(headers, "in_progress");
+    }
+    if (current.holder) {
+      throw new TaskTransitionError("Cancel the task first");
     }
     return this.routing.unroute(id, this.context);
   }

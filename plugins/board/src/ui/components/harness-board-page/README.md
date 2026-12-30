@@ -11,9 +11,14 @@ the cost of today, one Sync button for each source and New task), the workspace-
 project-scoped kanban columns and a right-hand task drawer with, in the order of its map: head
 (identifier, priority, state, close), title, meta, why it waits or was stopped, description,
 criteria, assigned agent (with who is above and a live badge while it runs), the agent/workflow
-pickers of a card with no team, subtask graph, what changed, checks and reviews, the activity
-thread by page, tokens/cost/cap with the rounds, the message to the agent and the actions (menu,
-Open conversation, main button last). A card also shows the one line of `taskReason` under its
+pickers of a card with no team, subtask graph, what changed, checks and reviews, the run of its
+workflow when the card has `workflowId` and `runId` (`board-drawer-workflow`: state and one block
+badge per `results` entry with kind, status and cost when any; read once with the thread, never on a
+timer; a failed read draws no blocks), the activity thread by page, tokens/cost/cap with the rounds,
+the message to the agent and the actions (menu, Open conversation, Open the workflow
+`board-action-workflow` — only while plugin `studio.workflows` is active, navigating to
+`/studio/workflows/<workflowId>` — and the main button last). A task of a workflow has no Stop
+the agent action; the server refuses it too. A card also shows the one line of `taskReason` under its
 meta line (`board-card-reason`). The second budget block and the Close button at the foot are
 gone: the head carries Close. The agent and source filters act on the
 cards in the browser only. The bar, filters, card badges, progress, action alert, failure alert

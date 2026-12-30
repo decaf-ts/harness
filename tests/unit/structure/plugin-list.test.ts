@@ -61,6 +61,9 @@ const BOARD_CONTRACT = /^import \{ (DcfHarnessBoardViewsComponent|OrchestrationB
 /** The Team run page mounts the run screen of the agents plugin. */
 const AGENTS_TEAM_RUN_CONTRACT = /^import \{ DcfHarnessAgentsRunComponent \} from ["']@decaf-ts\/harness-agents\/ui["'];$/gm;
 
+/** The Workflows page mounts the canvas of the studio-workflows plugin. */
+const WORKFLOWS_CONTRACT = /^import \{ HarnessWorkflowCanvas \} from ["']@decaf-ts\/harness-studio-workflows\/ui["'];$/gm;
+
 /** The desktop panel page mounts the panel of the voice plugin, which takes the whole body. */
 const VOICE_PANEL_CONTRACT = /^import \{ DcfHarnessVoicePanelComponent \} from ["']@decaf-ts\/harness-voice\/ui["'];$/gm;
 
@@ -109,7 +112,7 @@ describe("the list of plugins of the application", () => {
       .map((file) => `${APP}/${file}`)
       .filter((file) => file.endsWith(".ts") && !file.endsWith(".spec.ts") && file !== LIST);
     const imports = packages.map((name) => new RegExp(`["']${name}(/[^"']*)?["']`));
-    expect(files.filter((file) => imports.some((name) => name.test(recoveryTypesOnly(read(file).replace(PROVIDERS_CONTRACT, "").replace(WORKSPACES_CONTRACT, "").replace(COMMANDS_CONTRACT, "").replace(FILES_CONTRACT, "").replace(GENUI_CONTRACT, "").replace(GENUI_ENGINES_CONTRACT, "").replace(USAGE_CONTRACT, "").replace(BOARD_CONTRACT, "").replace(VOICE_PANEL_CONTRACT, "").replace(AGENTS_TEAM_RUN_CONTRACT, "").replace(WEBHOOK_CONTRACT, "").replace(CHAT_CONTRACT, "").replace(SIDE_PANEL_CONTRACT, "").replace(WORKSPACE_PAGE_CONTRACT, "").replace(WORKSPACES_MENU_CONTRACT, "")))))).toEqual([]);
+    expect(files.filter((file) => imports.some((name) => name.test(recoveryTypesOnly(read(file).replace(PROVIDERS_CONTRACT, "").replace(WORKSPACES_CONTRACT, "").replace(COMMANDS_CONTRACT, "").replace(FILES_CONTRACT, "").replace(GENUI_CONTRACT, "").replace(GENUI_ENGINES_CONTRACT, "").replace(USAGE_CONTRACT, "").replace(BOARD_CONTRACT, "").replace(VOICE_PANEL_CONTRACT, "").replace(AGENTS_TEAM_RUN_CONTRACT, "").replace(WORKFLOWS_CONTRACT, "").replace(WEBHOOK_CONTRACT, "").replace(CHAT_CONTRACT, "").replace(SIDE_PANEL_CONTRACT, "").replace(WORKSPACE_PAGE_CONTRACT, "").replace(WORKSPACES_MENU_CONTRACT, "")))))).toEqual([]);
     expect(read(`${APP}/app.config.ts`)).toContain("provideHarnessPlugins(HARNESS_PLUGINS)");
   });
 

@@ -60,6 +60,7 @@ import {
   DcfHarnessApprovalService,
   HarnessUiApi,
   componentOf,
+  isPluginActive,
   requestComponent,
 } from "@decaf-ts/harness-core/ui/common";
 import {
@@ -95,6 +96,8 @@ import type {
   TaskStatus,
   TaskView,
   UpdateTaskRequest,
+  WorkflowBlockResult,
+  WorkflowRunView,
   WorkflowView,
   WorkspaceCheck,
 } from "@decaf-ts/harness-core/ui/common";
@@ -1175,6 +1178,43 @@ export class HarnessBoardPage implements IDecafComponent {
   conversationButtonVisible(task: TaskView): boolean {
     if (!task.sessionId) return false;
     return task.runId ? Boolean(this.conversationEntry()) : true;
+  }
+
+  /** Whether the drawer offers the link to the workflow of the task. */
+  workflowButtonVisible(task: TaskView): boolean {
+    return Boolean(task.workflowId) && isPluginActive("studio.workflows");
+  }
+
+  /** Opens the page of the workflow of the task. */
+  openWorkflow(task: TaskView): void {
+    if (!task.workflowId) return;
+    void this.router.navigate(["/studio/workflows", task.workflowId]);
+  }
+
+  /** Badge colour of a workflow run or block status. */
+  workflowStateColor(
+    status: string
+  ): "primary" | "warning" | "success" | "error" | "light" {
+    if (status === "running") return "primary";
+    if (status === "awaiting_human") return "warning";
+    if (status === "succeeded") return "success";
+    if (status === "failed" || status === "blocked") return "error";
+    return "light";
+  }
+
+  /** Text of a block of a workflow run: its kind, its status and its cost when any. */
+  workflowBlockLabel(run: WorkflowRunView, block: WorkflowBlockResult): string {
+    const kind = this.translate.instant(
+      `harness.workflow.palette.${block.kind}.label`
+    );
+    const status = this.translate.instant(
+      `harness.board.workflow.status.${block.status}`
+    );
+    const cost = run.costByBlock?.[block.nodeId];
+    const costText = cost
+      ? `${cost.totalCost} ${cost.currency || run.currency}`
+      : undefined;
+    return [kind, status, costText].filter(Boolean).join(" · ");
   }
 
   /** Label of an author of the thread: the person, the program, or the name of its agent. */

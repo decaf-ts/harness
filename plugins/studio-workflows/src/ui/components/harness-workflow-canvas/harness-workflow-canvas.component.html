@@ -26,8 +26,8 @@
     <div [class]="theme.actions">
       <ngx-decaf-button
         type="button"
-        [unstyled]="true"
-        [className]="theme.button"
+        fill="outline"
+        size="small"
         data-testid="workflow-new"
         (clickEvent)="newWorkflow()"
       >
@@ -35,8 +35,8 @@
       </ngx-decaf-button>
       <ngx-decaf-button
         type="button"
-        [unstyled]="true"
-        [className]="theme.button"
+        fill="outline"
+        size="small"
         data-testid="workflow-save"
         [disabled]="loading()"
         (clickEvent)="save()"
@@ -45,8 +45,8 @@
       </ngx-decaf-button>
       <ngx-decaf-button
         type="button"
-        [unstyled]="true"
-        [className]="theme.button"
+        fill="outline"
+        size="small"
         data-testid="workflow-validate"
         [disabled]="!selected()"
         (clickEvent)="validate()"
@@ -55,8 +55,8 @@
       </ngx-decaf-button>
       <ngx-decaf-button
         type="button"
-        [unstyled]="true"
-        [className]="theme.buttonPrimary"
+        color="primary"
+        size="small"
         data-testid="workflow-publish"
         [disabled]="!selected()"
         (clickEvent)="publish()"
@@ -67,7 +67,14 @@
   </header>
 
   @if (error()) {
-    <p [class]="theme.alert" data-testid="workflow-alert" role="alert" aria-live="assertive">{{ error() }}</p>
+    <ngx-decaf-alert
+      data-testid="workflow-alert"
+      color="danger"
+      [closable]="false"
+      [animated]="false"
+      [translatable]="false"
+      [message]="error() ?? ''"
+    ></ngx-decaf-alert>
   }
   @if (message()) {
     <p [class]="theme.status" data-testid="workflow-status" role="status" aria-live="polite">{{ message() }}</p>
@@ -82,28 +89,82 @@
     ></ngx-decaf-harness-approval-question>
   }
 
-  <div [class]="theme.list">
-    @for (workflow of workflows(); track workflow.id) {
-      <ngx-decaf-button
-        type="button"
-        [unstyled]="true"
-        [className]="workflow.id === selected()?.id ? theme.chipActive : theme.chip"
-        [attr.data-testid]="'workflow-chip-' + workflow.id"
-        [attr.data-selected]="workflow.id === selected()?.id ? 'true' : null"
-        (clickEvent)="select(workflow)"
-      >
-        {{ workflow.name }}
-        <span [class]="theme.chipMeta">
-          v{{ workflow.publishedRevision ?? 0 }} · {{ workflow.badge }}
-        </span>
-      </ngx-decaf-button>
-    }
-  </div>
-
   <div [class]="theme.body">
-    <ngx-decaf-harness-block-palette class="sticky top-2 max-h-[calc(100vh-6rem)] overflow-y-auto" (add)="addBlock($event)" />
+    <div [class]="theme.side" data-testid="workflow-side">
+      <div [class]="theme.list">
+        @for (workflow of workflows(); track workflow.id) {
+          <ngx-decaf-button
+            type="button"
+            [unstyled]="true"
+            [className]="workflow.id === selected()?.id ? theme.chipActive : theme.chip"
+            [attr.data-testid]="'workflow-chip-' + workflow.id"
+            [attr.data-selected]="workflow.id === selected()?.id ? 'true' : null"
+            (clickEvent)="choose(workflow)"
+          >
+            {{ workflow.name }}
+            <span [class]="theme.chipMeta">
+              v{{ workflow.publishedRevision ?? 0 }} · {{ workflow.badge }}
+            </span>
+          </ngx-decaf-button>
+        }
+      </div>
+      <section [class]="theme.runs" data-testid="workflow-runs">
+          <div [class]="theme.runsHead">
+            <h3 [class]="theme.subtitle">
+              {{ 'harness.workflow.runs.title' | translate }}
+            </h3>
+            <span [class]="theme.hint">
+              {{ 'harness.workflow.runs.hint' | translate }}
+            </span>
+            <ngx-decaf-button
+              type="button"
+              [unstyled]="true"
+              [className]="theme.linkNeutral"
+              data-testid="workflow-runs-reload"
+              [disabled]="!selected()"
+              (clickEvent)="reloadRuns()"
+            >
+              {{ 'harness.workflow.runs.load' | translate }}
+            </ngx-decaf-button>
+          </div>
+          @if (!runs().length) {
+            <p [class]="theme.empty" data-testid="workflow-runs-empty">
+              {{ 'harness.workflow.runs.empty' | translate }}
+            </p>
+          } @else {
+            <ul [class]="theme.runList" role="list">
+              @for (entry of runs(); track entry.id) {
+                <li>
+                  <ngx-decaf-button
+                    type="button"
+                    class="w-full"
+                    [unstyled]="true"
+                    [className]="entry.id === run()?.id ? theme.runChipActive : theme.runChip"
+                    [attr.data-testid]="'workflow-run-' + entry.id"
+                    [attr.data-status]="entry.status"
+                    (clickEvent)="openRun(entry.id)"
+                  >
+                    <span [class]="theme.runChipId" data-slot="run-chip-id">{{ entry.id }}</span>
+                    <span [class]="theme.runChipStatus" [attr.data-status]="entry.status">
+                      {{ entry.status }}
+                    </span>
+                    <span [class]="theme.runChipCost">
+                      {{ entry.totalCost }} {{ entry.currency }}
+                      @if (durationOf(entry.startedAt, entry.finishedAt); as duration) {
+                        · {{ duration }}
+                      }
+                    </span>
+                  </ngx-decaf-button>
+                </li>
+              }
+            </ul>
+          }
+        </section>
+    </div>
 
-    <div [class]="theme.canvas">
+    <div [class]="theme.canvas" data-testid="workflow-canvas-region">
+      <ngx-decaf-harness-block-palette class="max-h-[calc(100vh-6rem)] overflow-y-auto" (add)="addBlock($event)" />
+
       <div [class]="theme.field">
         <ngx-decaf-label
           [for]="fieldId('name')"
@@ -424,58 +485,6 @@
           }
         </div>
 
-        <section [class]="theme.runs" data-testid="workflow-runs">
-          <div [class]="theme.runsHead">
-            <h3 [class]="theme.subtitle">
-              {{ 'harness.workflow.runs.title' | translate }}
-            </h3>
-            <span [class]="theme.hint">
-              {{ 'harness.workflow.runs.hint' | translate }}
-            </span>
-            <ngx-decaf-button
-              type="button"
-              [unstyled]="true"
-              [className]="theme.linkNeutral"
-              data-testid="workflow-runs-reload"
-              [disabled]="!selected()"
-              (clickEvent)="reloadRuns()"
-            >
-              {{ 'harness.workflow.runs.load' | translate }}
-            </ngx-decaf-button>
-          </div>
-          @if (!runs().length) {
-            <p [class]="theme.empty" data-testid="workflow-runs-empty">
-              {{ 'harness.workflow.runs.empty' | translate }}
-            </p>
-          } @else {
-            <ul [class]="theme.runList" role="list">
-              @for (entry of runs(); track entry.id) {
-                <li>
-                  <ngx-decaf-button
-                    type="button"
-                    class="w-full"
-                    [unstyled]="true"
-                    [className]="entry.id === run()?.id ? theme.runChipActive : theme.runChip"
-                    [attr.data-testid]="'workflow-run-' + entry.id"
-                    [attr.data-status]="entry.status"
-                    (clickEvent)="openRun(entry.id)"
-                  >
-                    <span [class]="theme.runChipId" data-slot="run-chip-id">{{ entry.id }}</span>
-                    <span [class]="theme.runChipStatus" [attr.data-status]="entry.status">
-                      {{ entry.status }}
-                    </span>
-                    <span [class]="theme.runChipCost">
-                      {{ entry.totalCost }} {{ entry.currency }}
-                      @if (durationOf(entry.startedAt, entry.finishedAt); as duration) {
-                        · {{ duration }}
-                      }
-                    </span>
-                  </ngx-decaf-button>
-                </li>
-              }
-            </ul>
-          }
-        </section>
 
         @if (liveRun(); as live) {
           <div
@@ -660,11 +669,13 @@
       </div>
     </div>
 
-    <ngx-decaf-harness-block-inspector
-      [block]="selectedNode()"
-      [agents]="agents()"
-      (change)="patchBlock($event)"
-      (remove)="removeBlock($event)"
-    />
+    <div [class]="theme.inspector" data-testid="workflow-inspector-region">
+      <ngx-decaf-harness-block-inspector
+        [block]="selectedNode()"
+        [agents]="agents()"
+        (change)="patchBlock($event)"
+        (remove)="removeBlock($event)"
+      />
+    </div>
   </div>
 </section>

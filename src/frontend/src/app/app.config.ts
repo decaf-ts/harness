@@ -56,7 +56,7 @@ import { HarnessShortcutsService } from './services/harness-shortcuts.service';
 import { HARNESS_SHORTCUTS } from '@decaf-ts/harness-core/ui/common';
 
 /** First path of a page -> id of the plugin that draws it; its menu item is gone while the plugin is off. */
-const PLUGIN_PATHS: Record<string, string> = { orchestration: "board" };
+const PLUGIN_PATHS: Record<string, string> = { orchestration: "board", "studio/workflows": "studio.workflows" };
 
 /**
  * @description Configuration of the library menu: the items a page pushed to {@link MenuService} in place of those of the
