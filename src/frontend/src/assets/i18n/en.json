@@ -1144,7 +1144,7 @@
         "agent": "Agent",
         "command": "Command",
         "condition": "Condition",
-        "empty": "Select a block to edit it",
+        "empty": "Choose a block to see it here.",
         "label": "Label",
         "message": "Message",
         "model": "Model",
@@ -1284,6 +1284,9 @@
       "validation": {
         "invalid": "Workflow has issues",
         "valid": "Workflow is valid"
+      },
+      "error": {
+        "notFound": "This workflow does not exist."
       }
     },
     "creator": {
@@ -2532,7 +2535,8 @@
     "home": "Home",
     "workspace": "Workspace",
     "orchestration": "Orchestration",
-    "settings": "Settings"
+    "settings": "Settings",
+    "workflows": "Workflows"
   },
   "login": {
     "token": "Access token",

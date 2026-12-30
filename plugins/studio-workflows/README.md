@@ -13,8 +13,9 @@ in `src/backend/core/workflow` and the workflow capability plugin, not in this p
 
 ## What it contributes
 
-- **Workflows page** at `/studio/workflows` — the workflow canvas for composing
-  and running mixed blocks.
+- **Workflows page** at `/studio/workflows` and `/studio/workflows/:workflowId` — the
+  workflow canvas for composing and running mixed blocks; the page is a route of the application,
+  guarded while the plugin is off, and the canvas keeps the chosen workflow in the address.
 - **Block inspector tab** — inspect and configure the selected workflow block
   (`scope: ["workflow"]`).
 

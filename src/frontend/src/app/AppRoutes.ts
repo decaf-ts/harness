@@ -17,6 +17,7 @@ import { leaveWorkspaceGuard } from "@decaf-ts/harness-workspaces/ui/shell";
 import { onboardingGuard } from "./guards/onboarding.guard";
 import { orchestrationEntryGuard, orchestrationGuard } from "./guards/orchestration.guard";
 import { usageGuard } from "./guards/usage.guard";
+import { workflowsGuard } from "./guards/workflows.guard";
 import { workspaceEntryGuard } from "./guards/workspace-entry.guard";
 
 @uiroutes()
@@ -111,6 +112,33 @@ export class AppRoutes {
   })
   @uicanactivate(orchestrationGuard)
   orchestration!: IDcfUiRouteConfig;
+
+  @uipage<DcfPageComponent>({
+    path: "studio/workflows",
+    model: () =>
+      import("./pages/workflows/WorkflowsPage").then(
+        (m) => m.WorkflowsPage
+      ),
+    isCrud: false,
+    title: "menu.workflows",
+    page: { fullscreen: true, card: "blank" },
+    menu: { label: "menu.workflows", icon: "ti-route" },
+  })
+  @uicanactivate(workflowsGuard)
+  workflows!: IDcfUiRouteConfig;
+
+  @uipage<DcfPageComponent>({
+    path: "studio/workflows/:workflowId",
+    model: () =>
+      import("./pages/workflows/WorkflowsPage").then(
+        (m) => m.WorkflowsPage
+      ),
+    isCrud: false,
+    title: "menu.workflows",
+    page: { fullscreen: true, card: "blank" },
+  })
+  @uicanactivate(workflowsGuard)
+  workflow!: IDcfUiRouteConfig;
 
   @uipage<DcfPageComponent>({
     path: "usage",

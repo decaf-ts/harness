@@ -9,11 +9,12 @@
 import { ElementRef, signal } from '@angular/core';
 import type { WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
+import type { ParamMap } from '@angular/router';
 import { Subject, of, throwError } from 'rxjs';
 import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
 import { HarnessWorkflowCanvas } from './harness-workflow-canvas.component';
-import { HARNESS_PAGE_UPDATES } from '@decaf-ts/harness-core/ui/common';
+import { BLOCK_KINDS, HARNESS_PAGE_UPDATES } from '@decaf-ts/harness-core/ui/common';
 import { WORKFLOW_RUN_UPDATES } from '@decaf-ts/harness/shared';
 import type { WorkflowRunStatus } from '@decaf-ts/harness-core/ui/common';
 import {
@@ -154,6 +155,7 @@ describe('HarnessWorkflowCanvas', () => {
         { provide: HARNESS_PAGE_UPDATES, useValue: updates },
       ],
     });
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
   });
 
   afterEach(() => {
@@ -228,7 +230,7 @@ describe('HarnessWorkflowCanvas', () => {
     const fixture = mount();
     const alert = harnessRoot(fixture).querySelector('[data-testid="workflow-alert"]') as HTMLElement;
 
-    expect(alert.getAttribute('role')).toBe('alert');
+    expect(alert.querySelector('[role="alert"]')).not.toBeNull();
     expect(normalizeText(alert.textContent)).toContain('kernel panic');
   });
 
@@ -1220,7 +1222,9 @@ describe('HarnessWorkflowCanvas', () => {
       harnessWorkflowCanvasTheme.chipActive,
       harnessWorkflowCanvasTheme.chipMeta,
       harnessWorkflowCanvasTheme.body,
+      harnessWorkflowCanvasTheme.side,
       harnessWorkflowCanvasTheme.canvas,
+      harnessWorkflowCanvasTheme.inspector,
       harnessWorkflowCanvasTheme.field,
       harnessWorkflowCanvasTheme.input,
       harnessWorkflowCanvasTheme.toolbar,
@@ -1271,7 +1275,6 @@ describe('HarnessWorkflowCanvas', () => {
     fixture.componentInstance.error.set('Boom');
     fixture.detectChanges();
     expectSlotRendered(fixture, harnessWorkflowCanvasTheme.status);
-    expectSlotRendered(fixture, harnessWorkflowCanvasTheme.alert);
     expectSlotRendered(fixture, harnessWorkflowCanvasTheme.validation.valid);
     api.validateWorkflowDocument.mockReturnValue(of(workflowValidation({ valid: false, issues: [] })));
     fixture.componentInstance.validate();
@@ -1328,6 +1331,7 @@ describe('HarnessWorkflowCanvas', () => {
       runId: 'run-theme',
       workflowId: 'wf-theme',
       status: 'awaiting_human',
+      error: 'run failed',
       startedAt: Date.now() - 5000,
       pendingNodeId: 'human',
       pendingOptions: ['approve', 'reject'],
@@ -1368,6 +1372,7 @@ describe('HarnessWorkflowCanvas', () => {
       harnessWorkflowCanvasTheme.logLineError,
       harnessWorkflowCanvasTheme.log,
       harnessWorkflowCanvasTheme.buttonDanger,
+      harnessWorkflowCanvasTheme.alert,
     ]) {
       expectSlotRendered(fixture, slot);
     }
@@ -1382,5 +1387,172 @@ describe('HarnessWorkflowCanvas', () => {
     fixture.componentInstance.doc.set({ nodes: [workflowBlock('llm', 'llm')], edges: [], entry: 'llm' });
     fixture.detectChanges();
     expectSlotRendered(fixture, harnessWorkflowCanvasTheme.badge.llm);
+  });
+
+  function mountAt(params: {
+    snapshot?: Record<string, string>;
+    stream?: Subject<ParamMap>;
+  } = {}): ComponentFixture<HarnessWorkflowCanvas> {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [HarnessWorkflowCanvas],
+      providers: [
+        mediaProvider(),
+        ...harnessTestProviders(api),
+        { provide: HARNESS_PAGE_UPDATES, useValue: updates },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              paramMap: convertToParamMap(params.snapshot ?? {}),
+            },
+            ...(params.stream ? { paramMap: params.stream.asObservable() } : {}),
+          },
+        },
+      ],
+    });
+    return mount();
+  }
+
+  it('a new address loads its workflow', async () => {
+    const params = new Subject<ParamMap>();
+    const first = workflowBody();
+    const second = workflowView({ id: 'wf-2', name: 'Second flow' });
+    api.workflows.mockReturnValue(of([first, second]));
+    const fixture = mountAt({ stream: params });
+    await settleFixture(fixture);
+    expect(fixture.componentInstance.selected()?.id).toBe('wf-1');
+
+    params.next(convertToParamMap({ workflowId: 'wf-2' }));
+    await settleFixture(fixture);
+
+    expect(fixture.componentInstance.selected()?.id).toBe('wf-2');
+    expect(api.workflowRuns).toHaveBeenCalledWith('wf-2');
+  });
+
+  it('choosing another one changes the address', async () => {
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const first = workflowBody();
+    const second = workflowView({ id: 'wf-2', name: 'Second flow' });
+    api.workflows.mockReturnValue(of([first, second]));
+    const fixture = mount();
+    await settleFixture(fixture);
+
+    const chip = harnessRoot(fixture).querySelector('[data-testid="workflow-chip-wf-2"]') as HTMLElement;
+    chip.click();
+    await settleFixture(fixture);
+
+    expect(fixture.componentInstance.selected()?.id).toBe('wf-2');
+    expect(navigate).toHaveBeenCalledWith(['/studio/workflows', 'wf-2'], { replaceUrl: true });
+  });
+
+  it('saving after choosing another one stays on it', async () => {
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const first = workflowBody();
+    const second = workflowView({ id: 'wf-2', name: 'Second flow' });
+    api.workflows.mockReturnValue(of([first, second]));
+    api.updateWorkflow.mockReturnValue(of(second));
+    const fixture = mount();
+    await settleFixture(fixture);
+
+    (harnessRoot(fixture).querySelector('[data-testid="workflow-chip-wf-2"]') as HTMLElement).click();
+    await settleFixture(fixture);
+    const navigations = navigate.mock.calls.length;
+    expect(navigations).toBe(1);
+
+    buttonByText(fixture, 'harness.workflow.action.save')!.click();
+    await settleFixture(fixture);
+
+    expect(api.updateWorkflow).toHaveBeenCalledWith('wf-2', expect.anything());
+    expect(fixture.componentInstance.selected()?.id).toBe('wf-2');
+    expect(navigate.mock.calls.length).toBe(navigations);
+  });
+
+  it('a new workflow that is not saved keeps the address', async () => {
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const second = workflowView({ id: 'wf-2', name: 'Second flow' });
+    api.workflows.mockReturnValue(of([workflowBody(), second]));
+    const fixture = mountAt({ snapshot: { workflowId: 'wf-2' } });
+    await settleFixture(fixture);
+    expect(fixture.componentInstance.selected()?.id).toBe('wf-2');
+
+    buttonByText(fixture, 'harness.workflow.action.new')!.click();
+    await settleFixture(fixture);
+
+    expect(fixture.componentInstance.selected()).toBeUndefined();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('an address of no workflow says so', async () => {
+    api.workflows.mockReturnValue(of([workflowBody()]));
+    const fixture = mountAt({ snapshot: { workflowId: 'wf-missing' } });
+    await settleFixture(fixture);
+
+    expect(fixture.componentInstance.selected()).toBeUndefined();
+    const alert = harnessRoot(fixture).querySelector('[data-testid="workflow-alert"]') as HTMLElement;
+    expect(alert).not.toBeNull();
+    expect(normalizeText(alert.textContent)).toContain('harness.workflow.error.notFound');
+  });
+
+  it('draws the nine kinds of block', async () => {
+    const nodes = BLOCK_KINDS.map((kind) => workflowBlock(kind, kind));
+    const document = {
+      nodes,
+      edges: BLOCK_KINDS.slice(1).map((kind, index) => ({
+        from: BLOCK_KINDS[index],
+        to: kind,
+      })),
+      entry: 'trigger',
+    };
+    api.workflows.mockReturnValue(of([workflowView({ id: 'wf-nine', name: 'Nine', document })]));
+    const fixture = mount();
+    await settleFixture(fixture);
+    const root = harnessRoot(fixture);
+
+    const palette = Array.from(
+      root.querySelectorAll<HTMLElement>('[data-testid^="block-palette-item-"]')
+    ).map((item) => item.getAttribute('data-block-kind'));
+    expect(palette).toHaveLength(9);
+    expect(new Set(palette)).toEqual(new Set(BLOCK_KINDS));
+    const drawn = Array.from(
+      root.querySelectorAll<HTMLElement>('li[data-testid^="workflow-node-"]')
+    ).map((item) => item.getAttribute('data-block-kind'));
+    expect(drawn).toHaveLength(9);
+    expect(new Set(drawn)).toEqual(new Set(BLOCK_KINDS));
+  });
+
+  it('the page has the regions of its map in order', async () => {
+    api.workflows.mockReturnValue(of([workflowBody()]));
+    const fixture = mount();
+    await settleFixture(fixture);
+    const checkOrder = (): void => {
+      const root = harnessRoot(fixture);
+      const side = root.querySelector('[data-testid="workflow-side"]') as HTMLElement;
+      const canvas = root.querySelector('[data-testid="workflow-canvas-region"]') as HTMLElement;
+      const inspector = root.querySelector('[data-testid="workflow-inspector-region"]') as HTMLElement;
+      expect(side).not.toBeNull();
+      expect(canvas).not.toBeNull();
+      expect(inspector).not.toBeNull();
+      expect(side.compareDocumentPosition(canvas) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(canvas.compareDocumentPosition(inspector) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(side.contains(root.querySelector('[data-testid="workflow-runs"]'))).toBe(true);
+      expect(canvas.contains(root.querySelector('[data-testid="block-palette"]'))).toBe(true);
+      expect(inspector.contains(root.querySelector('[data-testid="inspector-empty"]'))).toBe(true);
+    };
+    checkOrder();
+
+    const width = window.innerWidth;
+    try {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
+      window.dispatchEvent(new Event('resize'));
+      fixture.detectChanges();
+      checkOrder();
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
+      window.dispatchEvent(new Event('resize'));
+    }
   });
 });

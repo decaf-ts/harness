@@ -156,6 +156,20 @@
         "waits": "Waits for you",
         "finished": "Done",
         "done": "{done} of {total} tasks done"
+      },
+      "workflow": {
+        "open": "Open the workflow",
+        "blocks": "Blocks",
+        "status": {
+          "pending": "Not started",
+          "running": "Running",
+          "awaiting_human": "Waits for an answer",
+          "succeeded": "Done",
+          "skipped": "Skipped",
+          "failed": "Failed",
+          "blocked": "Blocked",
+          "cancelled": "Cancelled"
+        }
       }
     }
   }

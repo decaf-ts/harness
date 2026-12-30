@@ -2613,7 +2613,7 @@ export class TaskService extends Service {
         waiting: task.waiting,
         ready:
           task.status === "todo" &&
-          Boolean(task.agentProfileId) &&
+          Boolean(task.agentProfileId || task.workflowId) &&
           !task.holder &&
           openNeeds.length === 0,
         openNeeds,

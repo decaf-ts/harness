@@ -2627,6 +2627,7 @@ export async function bootstrapHarnessServer(
     checks: Service.get<TaskChecksService>("harness-task-checks"),
     interactions,
     workspace: Service.get<WorkspaceRegistry>("harness-workspace-registry"),
+    workflows: Service.get<WorkflowService>("harness-workflows"),
   });
   let recoveryTimer: ReturnType<typeof setTimeout> | undefined;
   let recoveryStopped = false;

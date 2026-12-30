@@ -130,6 +130,7 @@ export function taskActions(
     task.status === "in_progress" &&
     Boolean(task.holder) &&
     !programHolder &&
+    !task.workflowId &&
     task.waiting?.on !== "reviewer"
   ) {
     menu.push({

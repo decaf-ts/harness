@@ -20,7 +20,8 @@ plus its contribution contract under `src/`; the workflow engine, storage and st
 
 - `src/ui` never imports `src/backend`, and `src/shared` imports neither.
 - The engine, run persistence and streaming stay in the core and the workflow capability plugin.
-  No route or slot draws these screens today.
+  The application mounts the canvas on `/studio/workflows` and `/studio/workflows/:workflowId`
+  (`src/frontend/src/app/pages/workflows/WorkflowsPage.ts`).
 - Do not import host internals. The UI uses `@decaf-ts/harness-core/ui/shell`,
   `@decaf-ts/harness-core/ui/common`, `@decaf-ts/harness/shared` and `@decaf-ts/for-angular`.
 - Failures are `BaseError` subclasses; never a raw `Error`, never `console.*`.

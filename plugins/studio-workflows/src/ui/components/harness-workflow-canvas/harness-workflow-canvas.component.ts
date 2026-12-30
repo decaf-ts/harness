@@ -26,9 +26,11 @@ import {
 } from "@angular/core";
 import { NgStyle } from "@angular/common";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
-import { ActivatedRoute } from "@angular/router";
+import { ActivatedRoute, Router } from "@angular/router";
+import { TranslateService } from "@ngx-translate/core";
 import {
   AngularEngineKeys,
+  DcfAlertComponent,
   DcfButtonComponent,
   DcfInputFieldComponent,
   DcfLabelComponent,
@@ -45,7 +47,7 @@ import { DcfHarnessApprovalService, harnessErrorMessage, isRefusedRead } from "@
 import type { AgentProfileView } from "@decaf-ts/harness/shared";
 import { HARNESS_PAGE_UPDATES } from "@decaf-ts/harness-core/ui/common";
 import { HarnessUiApi, type WorkflowValidationResponse } from "@decaf-ts/harness-core/ui/common";
-import { DcfHarnessApprovalQuestionComponent } from "@decaf-ts/harness-core/ui";
+import { DcfHarnessApprovalQuestionComponent } from "@decaf-ts/harness-core/ui/common";
 import {
   BLOCK_PALETTE,
   type BlockKind,
@@ -108,6 +110,7 @@ const LAST_WORKFLOW_KEY = "decaf.harness.workflow.last";
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    DcfAlertComponent,
     DcfButtonComponent,
     DcfHarnessApprovalQuestionComponent,
     DcfInputFieldComponent,
@@ -167,6 +170,8 @@ export class HarnessWorkflowCanvas
   private readonly updates = inject(HARNESS_PAGE_UPDATES);
   private readonly destroyRef = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute, { optional: true });
+  private readonly router = inject(Router, { optional: true });
+  private readonly translate = inject(TranslateService, { optional: true });
 
   /** Whether workflows are being listed/saved. */
   readonly loading = signal(false);
@@ -354,6 +359,12 @@ export class HarnessWorkflowCanvas
     );
     this.loadWorkflows();
     this.loadAgents();
+    this.route?.paramMap?.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
+      const workflowId = params.get("workflowId") ?? undefined;
+      if (!workflowId || workflowId === this.selected()?.id) return;
+      this.requestedId.set(workflowId);
+      this.loadWorkflows();
+    });
   }
 
   /**
@@ -390,6 +401,14 @@ export class HarnessWorkflowCanvas
             : ((lastUsed
                 ? rows.find((entry) => entry.id === lastUsed)
                 : undefined) ?? rows[0]);
+          if (requested && !target) {
+            this.resetEditor();
+            this.error.set(
+              this.translate?.instant("harness.workflow.error.notFound") ??
+                "harness.workflow.error.notFound"
+            );
+            return;
+          }
           if (target && this.selected()?.id !== target.id) this.select(target);
         },
         error: (error: unknown) => {
@@ -425,6 +444,7 @@ export class HarnessWorkflowCanvas
    */
   select(workflow: WorkflowView): void {
     this.stopStream();
+    this.requestedId.set(workflow.id);
     this.rememberWorkflow(workflow.id);
     this.selected.set(workflow);
     this.doc.set(clone(workflow.document));
@@ -439,6 +459,31 @@ export class HarnessWorkflowCanvas
     this.error.set(undefined);
     this.message.set(undefined);
     this.loadRuns(workflow.id);
+  }
+
+  /**
+   * @description Select a workflow from the list and put its id in the address.
+   * @param {WorkflowView} workflow - the workflow chosen.
+   * @return {void}
+   * @method
+   */
+  choose(workflow: WorkflowView): void {
+    this.select(workflow);
+    this.openAddress(workflow.id);
+  }
+
+  /**
+   * @description Put a workflow id in the address, replacing the current entry.
+   * @summary Does nothing when the snapshot already names that id.
+   * @param {string | undefined} id - the workflow id.
+   * @return {void}
+   * @method
+   */
+  private openAddress(id: string | undefined): void {
+    if (!id) return;
+    const current = this.route?.snapshot?.paramMap?.get("workflowId") ?? undefined;
+    if (current === id) return;
+    void this.router?.navigate(["/studio/workflows", id], { replaceUrl: true });
   }
 
   /**
@@ -607,6 +652,13 @@ export class HarnessWorkflowCanvas
    * @method
    */
   newWorkflow(): void {
+    this.requestedId.set(undefined);
+    this.resetEditor();
+    this.error.set(undefined);
+  }
+
+  /** Clears the editor back to an empty document with no workflow chosen. */
+  private resetEditor(): void {
     this.stopStream();
     this.selected.set(undefined);
     this.doc.set(defaultDocument());
@@ -618,7 +670,6 @@ export class HarnessWorkflowCanvas
     this.runs.set([]);
     this.starting.set(false);
     this.cancelling.set(false);
-    this.error.set(undefined);
   }
 
   /**
@@ -794,6 +845,7 @@ export class HarnessWorkflowCanvas
     this.error.set(undefined);
     this.message.set(undefined);
     const body = { name: this.name(), document: this.doc() };
+    const created = !this.selected();
     const request = this.selected()
       ? this.api.updateWorkflow(this.selected()!.id, body)
       : this.api.createWorkflow(body);
@@ -802,6 +854,7 @@ export class HarnessWorkflowCanvas
       next: (workflow) => {
         this.loading.set(false);
         this.select(workflow);
+        if (created) this.openAddress(workflow.id);
         this.message.set("Saved");
         this.loadWorkflows();
       },

@@ -9,13 +9,13 @@ import { Subject, of, throwError } from 'rxjs';
 import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
 import { panel } from '@decaf-ts/ui-decorators/plugin';
 import { registerPanelSlots, registerPluginPanels } from '@decaf-ts/harness-core/ui/shell';
-import { HARNESS_PAGE_UPDATES } from '@decaf-ts/harness-core/ui/common';
+import { HARNESS_PAGE_UPDATES, setActivePlugins } from '@decaf-ts/harness-core/ui/common';
 import type { HarnessPageUpdates } from '@decaf-ts/harness-core/ui/common';
 import { BOARD_UPDATES } from '@decaf-ts/harness/shared';
 import { HarnessBoardPage } from './harness-board-page.component';
 import type { BoardView, ChecksView, TaskEvidence, TaskMessageView, TaskView } from '@decaf-ts/harness-core/ui/common';
 import type { HarnessCostRow } from '@decaf-ts/harness-core/ui/common';
-import { agentProfileView, boardColumn, boardView, taskRouteView, taskView, workflowView } from '@harness/testing/harness-fixtures';
+import { agentProfileView, boardColumn, boardView, taskRouteView, taskView, workflowRunView, workflowView } from '@harness/testing/harness-fixtures';
 import {
   buttonByText,
   createFakeHarnessApi,
@@ -191,6 +191,7 @@ describe('HarnessBoardPage', () => {
   });
 
   afterEach(() => {
+    setActivePlugins(null);
     TestBed.resetTestingModule();
   });
 
@@ -3033,6 +3034,72 @@ describe('HarnessBoardPage', () => {
     expect(conversationModel?.tagName).toBe('P');
     expect(normalizeText(conversationModel?.textContent)).toContain('harness.board.drawer.modelDiffers');
     expect(normalizeText(conversationModel?.textContent)).toContain('gpt-5');
+    fixture.destroy();
+  });
+
+  it('shows the run of a workflow and leads to it', async () => {
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    api.workflowRun.mockReturnValue(
+      of(
+        workflowRunView({
+          id: 'run-1',
+          workflowId: 'wf-1',
+          status: 'succeeded',
+          results: [{ nodeId: 'summary', kind: 'llm', status: 'succeeded' }],
+          costByBlock: {
+            summary: {
+              totalCost: 0.25,
+              inputCost: 0.1,
+              outputCost: 0.15,
+              currency: 'USD',
+              inputTokens: 10,
+              outputTokens: 5,
+              calls: 1,
+              priceKnown: true,
+            },
+          },
+        })
+      )
+    );
+    const { fixture, root } = mountRoutedTask({
+      status: 'in_progress',
+      workflowId: 'wf-1',
+      runId: 'run-1',
+    });
+    await flushBoard(fixture);
+
+    expect(api.workflowRun).toHaveBeenCalledWith('run-1');
+    const state = root.querySelector('[data-testid="board-drawer-workflow-state"]');
+    expect(normalizeText(state?.textContent)).toContain(
+      'harness.board.workflow.status.succeeded'
+    );
+    const blocks = Array.from(
+      root.querySelectorAll('[data-testid="board-drawer-workflow-block"]')
+    );
+    expect(blocks).toHaveLength(1);
+    const text = normalizeText(blocks[0]?.textContent);
+    expect(text).toContain('harness.workflow.palette.llm.label');
+    expect(text).toContain('harness.board.workflow.status.succeeded');
+    expect(text).toContain('0.25 USD');
+
+    const open = drawerButton(root, 'board-action-workflow');
+    expect(open).not.toBeNull();
+    open!.click();
+    fixture.detectChanges();
+    expect(navigate).toHaveBeenCalledWith(['/studio/workflows', 'wf-1']);
+    fixture.destroy();
+  });
+
+  it('with the plugin of the workflows off there is no link', async () => {
+    setActivePlugins([]);
+    const { fixture, root } = mountRoutedTask({
+      status: 'in_progress',
+      workflowId: 'wf-1',
+      runId: 'run-1',
+    });
+    await flushBoard(fixture);
+    expect(root.querySelector('[data-testid="board-action-workflow"]')).toBeNull();
     fixture.destroy();
   });
 });

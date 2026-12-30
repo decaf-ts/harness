@@ -285,6 +285,9 @@ export class WorkflowService extends Service {
   private runEventRepo?: ModelService<WorkflowRunEvent>;
 
   private readonly activeRuns = new Map<string, ActiveWorkflowRun>();
+  private readonly runStateListeners = new Set<
+    (run: WorkflowRunView, taskId?: string) => void
+  >();
   private readonly eventWrites = new Map<string, Promise<void>>();
   private readonly eventHistory = new Map<string, WorkflowRunEventView[]>();
 
@@ -740,6 +743,7 @@ export class WorkflowService extends Service {
         this.endRun(key, active);
         throw error;
       }
+      this.notifyRunState(running);
       return this.execute(
         running,
         {},
@@ -1021,6 +1025,53 @@ export class WorkflowService extends Service {
     const active = this.activeRuns.get(key);
     if (active) await active.done;
     return this.getRun(key, ...args);
+  }
+
+  /**
+   * @description Follow the state of a run as it moves
+   * @summary Calls `listener` with the run view and the task id stored in
+   * `state.variables.taskId` (when it is a text) after each state write: the
+   * gate, the answer to it and the end. The call is wrapped so a listener that
+   * throws never breaks a run. The statuses given are `running` (only from
+   * `resume`), `awaiting_human`, `succeeded`, `failed`, `blocked` and
+   * `cancelled`.
+   * @param {function(WorkflowRunView, string=): void} listener - the callback to call on each state.
+   * @returns {function(): void} stops listening.
+   * @category Workflow
+   */
+  onRunState(
+    listener: (run: WorkflowRunView, taskId?: string) => void
+  ): () => void {
+    this.runStateListeners.add(listener);
+    return () => {
+      this.runStateListeners.delete(listener);
+    };
+  }
+
+  /**
+   * @description Whether a run is still live in this process
+   * @param {string} runId - the run id.
+   * @returns {boolean} `true` while the run has an active execution handle.
+   * @category Workflow
+   */
+  isActive(runId: string): boolean {
+    return this.activeRuns.has(runId);
+  }
+
+  private notifyRunState(row: WorkflowRun): void {
+    if (!this.runStateListeners.size) return;
+    const view = this.runView(row);
+    const taskId =
+      typeof row.state?.variables?.taskId === "string"
+        ? row.state.variables.taskId
+        : undefined;
+    for (const listener of [...this.runStateListeners]) {
+      try {
+        listener(view, taskId);
+      } catch {
+        // A listener never breaks a run.
+      }
+    }
   }
 
   /**
@@ -1315,6 +1366,7 @@ export class WorkflowService extends Service {
     };
     emit(WORKFLOW_CANCEL_EVENT, { reason });
     emit(WORKFLOW_RUN_END_EVENT, { status: "cancelled", error: reason });
+    this.notifyRunState(run);
     await this.flushRunEvents(run.id);
   }
 
@@ -1543,6 +1595,7 @@ export class WorkflowService extends Service {
           status,
           error: detail,
         });
+        this.notifyRunState(persisted);
       }
       await this.flushRunEvents(run.id);
       throw error instanceof HarnessError ? error : new WorkflowRunError(message);
@@ -1585,6 +1638,7 @@ export class WorkflowService extends Service {
         totalCost: persisted.totalCost,
         ...(persisted.error ? { error: persisted.error } : {}),
       });
+      this.notifyRunState(persisted);
       await this.flushRunEvents(run.id);
       return this.runView(persisted);
     }

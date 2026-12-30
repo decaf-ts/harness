@@ -156,6 +156,20 @@
         "waits": "Espera por você",
         "finished": "Concluída",
         "done": "{done} de {total} tarefas concluídas"
+      },
+      "workflow": {
+        "open": "Abrir o fluxo",
+        "blocks": "Blocos",
+        "status": {
+          "pending": "Não iniciado",
+          "running": "Em curso",
+          "awaiting_human": "Espera uma resposta",
+          "succeeded": "Concluído",
+          "skipped": "Pulado",
+          "failed": "Falhou",
+          "blocked": "Bloqueado",
+          "cancelled": "Cancelado"
+        }
       }
     }
   }

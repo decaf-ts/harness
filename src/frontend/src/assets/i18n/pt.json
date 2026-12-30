@@ -1144,7 +1144,7 @@
         "agent": "Agente",
         "command": "Comando",
         "condition": "Condição",
-        "empty": "Selecione um bloco para editar",
+        "empty": "Escolha um bloco para vê-lo aqui.",
         "label": "Etiqueta",
         "message": "Mensagem",
         "model": "Modelo",
@@ -1284,6 +1284,9 @@
       "validation": {
         "invalid": "O fluxo tem problemas",
         "valid": "O fluxo é válido"
+      },
+      "error": {
+        "notFound": "Este fluxo não existe."
       }
     },
     "creator": {
@@ -2532,7 +2535,8 @@
     "home": "Início",
     "workspace": "Workspace",
     "orchestration": "Orquestração",
-    "settings": "Configurações"
+    "settings": "Configurações",
+    "workflows": "Fluxos de trabalho"
   },
   "login": {
     "token": "Token de acesso",

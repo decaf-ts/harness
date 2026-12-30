@@ -8,11 +8,13 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { Service } from "@decaf-ts/core";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
 import { REMOTE_VISITOR, type RemoteVisitor } from "@decaf-ts/harness-plugin-sdk/shared";
 import { ConnectionAdapter } from "../../../plugins/core/src/ui/connection/ConnectionAdapter";
 import { TaskController } from "../../../src/backend/server/controllers/tasks.controller";
 import { TaskRoutingService } from "../../../src/backend/core/task/TaskRoutingService";
+import type { TaskService } from "../../../src/backend/core/task/TaskService";
 import { DEFAULT_ENABLED_PLUGINS } from "../../../src/backend/core/config";
 import { BOARD_UPDATES, CONNECTION_TYPE } from "../../../src/shared/updates";
 import type { HarnessServer } from "../../../src/backend/server/bootstrap";
@@ -211,6 +213,61 @@ describe("the task flow over the routes", () => {
     );
     expect(storedRunning.body.status).toBe("in_progress");
     expect(storedRunning.body.sessionId).toBeUndefined();
+  });
+
+  it("a limited device cannot give a card to an agent or a workflow", async () => {
+    const limited: RemoteVisitor = {
+      id: "device-2",
+      label: "Phone",
+      terminal: false,
+      access: "limited",
+    };
+    const headers = { [REMOTE_VISITOR]: limited } as unknown as Record<string, string>;
+    const controller = new TaskController(
+      new DecafRequestContext({} as any),
+      server.app.get(TaskRoutingService)
+    );
+    const task = await postJson("/tasks", { title: "Limited route", status: "todo" });
+    expect(task.status, task.text).toBe(201);
+    for (const body of [
+      { target: "agent", agentProfileId: "any-agent" },
+      { target: "workflow", workflowId: "any-workflow" },
+    ]) {
+      const refused = await controller
+        .route(task.body.id, body as never, headers)
+        .then(() => undefined)
+        .catch((error: unknown) => error);
+      expect((refused as { code?: number } | undefined)?.code).toBe(403);
+    }
+    const stored = await request<any>(`${baseUrl}/tasks/${task.body.id}`);
+    expect(stored.body.agentProfileId).toBeUndefined();
+    expect(stored.body.workflowId).toBeUndefined();
+    expect(stored.body.runId).toBeUndefined();
+  });
+
+  it("a card with a run at work is not unassigned", async () => {
+    const controller = new TaskController(
+      new DecafRequestContext({} as any),
+      server.app.get(TaskRoutingService)
+    );
+    const created = await postJson("/tasks", { title: "Held card", status: "todo" });
+    expect(created.status, created.text).toBe(201);
+    const tasks = Service.get<TaskService>("harness-tasks");
+    await tasks.settle(created.body.id, {
+      status: "in_progress",
+      holder: "h-1",
+    });
+    const refused = await controller
+      .unroute(created.body.id)
+      .then(() => undefined)
+      .catch((error: unknown) => error);
+    expect((refused as { code?: number } | undefined)?.code).toBe(409);
+    expect((refused as Error | undefined)?.message).toContain(
+      "Cancel the task first"
+    );
+    const stored = await request<any>(`${baseUrl}/tasks/${created.body.id}`);
+    expect(stored.body.status).toBe("in_progress");
+    expect(stored.body.holder).toBe("h-1");
   });
 
   it("a change of status by PATCH goes through the flow", async () => {

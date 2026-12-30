@@ -13,8 +13,8 @@ import type {
   TaskView,
 } from "./types";
 import type { TaskFlowService } from "./TaskFlowService";
+import { taskContext } from "./context";
 
-const MAX_CONTEXT_CHARS = 8_000;
 const MAX_PROMPT_CHARS = 20_000;
 const MAX_VARIABLES_CHARS = 8_000;
 
@@ -169,7 +169,7 @@ export interface TaskRoutingDependencies {
   sessions?: TaskRoutingSessions;
   sessionLog?: TaskRoutingSessionLog;
   /** Task flow that changes who has a task, when wired. */
-  flow?: Pick<TaskFlowService, "assign">;
+  flow?: Pick<TaskFlowService, "assign" | "startWorkflow">;
 }
 
 function requiredText(
@@ -479,7 +479,7 @@ export class TaskRoutingService {
       }
       const prompt = bound(
         optionalText(request.prompt, "prompt", MAX_PROMPT_CHARS) ??
-          this.taskContext(current),
+          taskContext(current),
         MAX_PROMPT_CHARS
       );
       const agentic = requireDependency(this.deps.agentic, "agentic run");
@@ -585,7 +585,7 @@ export class TaskRoutingService {
           {
             input: bound(
               optionalText(request.input, "input", MAX_PROMPT_CHARS) ??
-                this.taskContext(fresh),
+                taskContext(fresh),
               MAX_PROMPT_CHARS
             ),
             variables: {
@@ -609,6 +609,37 @@ export class TaskRoutingService {
       if (this.deps.flow) {
         const runApprove = once(request.approve);
         const checkApproval = workflows.checkApproval;
+        if (request.wait !== true) {
+          const input = optionalText(request.input, "input", MAX_PROMPT_CHARS);
+          const provider = optionalText(request.provider, "provider", 120);
+          const model = optionalText(request.model, "model", 200);
+          if (checkApproval && runApprove) {
+            await checkApproval.call(workflows, workflowId, runApprove, ...args);
+          }
+          const fresh = await this.deps.tasks.get(current.id, ...args);
+          const updated = await this.deps.flow.startWorkflow(
+            fresh.id,
+            {
+              by: "person",
+              force: true,
+              workflowId,
+              ...(input ? { input } : {}),
+              ...(variables ? { variables } : {}),
+              ...(provider ? { provider } : {}),
+              ...(model ? { model } : {}),
+              ...(workflowAgentProfileId
+                ? { agentProfileId: workflowAgentProfileId }
+                : {}),
+              ...(runApprove ? { approve: runApprove } : {}),
+            },
+            ...args
+          );
+          return this.view(updated, "workflow", "routed", {
+            workflowId: updated.workflowId,
+            runId: updated.runId,
+            runStatus: "running",
+          });
+        }
         const updated = await this.deps.flow.assign(
           current.id,
           {
@@ -633,7 +664,7 @@ export class TaskRoutingService {
           ...args
         );
         let result = updated;
-        if (request.wait === true && updated.runId && workflows.waitForRun) {
+        if (updated.runId && workflows.waitForRun) {
           await workflows.waitForRun(updated.runId, ...args);
           result = await this.deps.tasks.get(current.id, ...args);
         }
@@ -763,20 +794,6 @@ export class TaskRoutingService {
     } catch {
       return false;
     }
-  }
-
-  private taskContext(task: TaskView): string {
-    const lines = [`Task: ${task.title}`];
-    lines.push(`Task id: ${task.id}`);
-    lines.push(`Status: ${task.status}`);
-    lines.push(`Priority: ${task.priority}`);
-    if (task.projectId) lines.push(`Project: ${task.projectId}`);
-    if (task.parentId) lines.push(`Parent task: ${task.parentId}`);
-    if (task.assignee) lines.push(`Assignee: ${task.assignee}`);
-    if (task.description) {
-      lines.push("", "Description:", task.description);
-    }
-    return bound(lines.join("\n"), MAX_CONTEXT_CHARS);
   }
 
   private targetOf(task: TaskView): TaskRouteTarget | null {
