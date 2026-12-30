@@ -1,5 +1,7 @@
 import "reflect-metadata";
 import { createHash, randomUUID } from "node:crypto";
+import { realpath } from "node:fs/promises";
+import { isAbsolute, resolve } from "node:path";
 import {
   ModelService,
   Service,
@@ -12,6 +14,15 @@ import type { WorkflowCostSink } from "../workflow/executor";
 import type { LlmRequest, LlmResponse } from "../llm/LlmService";
 import type { LlmSelection } from "../ai/models";
 import { HarnessError, SessionNotFoundError } from "../../../shared/errors";
+import {
+  isForbiddenWorkspaceRoot,
+  isSameOrInside,
+} from "../workspace/paths";
+import {
+  composeInstructions,
+  readInstructionsFolder,
+  type InstructionsFolderContent,
+} from "./instructionsFolder";
 import {
   AGENT_APPROVAL_MODES,
   AGENT_PROFILE_LIMITS,
@@ -87,6 +98,8 @@ const PROFILE_REQUEST_FIELDS = new Set([
   "approvalMode",
   "useMemory",
   "projectInstructions",
+  "instructionsFolder",
+  "instructionsFile",
   "memory",
   "handoff",
   "settings",
@@ -239,6 +252,86 @@ function parseStringList(
     throw new StudioError(`${field} must have at most ${max} names`);
   }
   return out;
+}
+
+/**
+ * @description Validate the instructions folder sent to create or update an agent
+ * @summary Absolute, at most the persona folder limit, and not in a place that
+ * {@link isForbiddenWorkspaceRoot} refuses (asked of the real path when the
+ * folder exists). `null` and an empty text clear the field.
+ * @param {unknown} value - the incoming `instructionsFolder`.
+ * @return {Promise<string | undefined>} the trimmed path, or `undefined` when cleared.
+ * @throws {StudioError} with `instructionsFolder` at the start of the message.
+ * @function parseInstructionsFolder
+ * @category Studio
+ */
+async function parseInstructionsFolder(
+  value: unknown
+): Promise<string | undefined> {
+  const text = parseOptionalText(
+    value,
+    "instructionsFolder",
+    AGENT_PROFILE_LIMITS.instructionsFolder.max
+  );
+  if (!text) return undefined;
+  if (!isAbsolute(text)) {
+    throw new StudioError("instructionsFolder must be an absolute path");
+  }
+  let real = resolve(text);
+  try {
+    real = await realpath(text);
+  } catch {
+    real = resolve(text);
+  }
+  if (isForbiddenWorkspaceRoot(real)) {
+    throw new StudioError(
+      "instructionsFolder is in a protected place and cannot be read"
+    );
+  }
+  return text;
+}
+
+/**
+ * @description Validate the instructions file sent to create or update an agent
+ * @summary A relative name that stays inside the folder and is at most the
+ * file limit. `null` and an empty text clear the field.
+ * @param {unknown} value - the incoming `instructionsFile`.
+ * @param {string} [folder] - the instructions folder of the agent, when it has one.
+ * @return {string | undefined} the trimmed name, or `undefined` when cleared.
+ * @throws {StudioError} with `instructionsFile` at the start of the message.
+ * @function parseInstructionsFile
+ * @category Studio
+ */
+function parseInstructionsFile(
+  value: unknown,
+  folder?: string
+): string | undefined {
+  const text = parseOptionalText(
+    value,
+    "instructionsFile",
+    AGENT_PROFILE_LIMITS.instructionsFile.max
+  );
+  if (!text) return undefined;
+  if (isAbsolute(text)) {
+    throw new StudioError(
+      "instructionsFile must be a name inside the instructions folder"
+    );
+  }
+  if (text.split(/[\\/]/).includes("..")) {
+    throw new StudioError(
+      "instructionsFile must stay inside the instructions folder"
+    );
+  }
+  if (folder) {
+    const root = resolve(folder);
+    const target = resolve(root, text);
+    if (target === root || !isSameOrInside(root, target)) {
+      throw new StudioError(
+        "instructionsFile must stay inside the instructions folder"
+      );
+    }
+  }
+  return text;
 }
 
 function resolvePair(
@@ -438,6 +531,8 @@ export class AgentProfileService extends Service {
   private versionRepo?: ModelService<AgentProfileVersion>;
   private readonly agentLocks = new Map<string, Promise<void>>();
   private readonly changeListeners = new Set<() => void | Promise<void>>();
+  /** Conversations already warned that their instructions folder could not be read. */
+  private readonly folderWarnings = new Set<string>();
   private readonly testBenchLedger = new Map<
     string,
     Array<{ at: number; cost: number }>
@@ -917,6 +1012,12 @@ export class AgentProfileService extends Service {
     const projectInstructions = hasField(body, "projectInstructions")
       ? parseBoolean(body.projectInstructions, "projectInstructions")
       : true;
+    const instructionsFolder = hasField(body, "instructionsFolder")
+      ? await parseInstructionsFolder(body.instructionsFolder)
+      : undefined;
+    const instructionsFile = hasField(body, "instructionsFile")
+      ? parseInstructionsFile(body.instructionsFile, instructionsFolder)
+      : undefined;
     const settings = hasField(body, "settings")
       ? sanitizeSettings(body.settings)
       : undefined;
@@ -942,6 +1043,8 @@ export class AgentProfileService extends Service {
       approvalMode,
       useMemory,
       projectInstructions,
+      instructionsFolder,
+      instructionsFile,
       memory,
       handoff,
       settings,
@@ -1015,6 +1118,12 @@ export class AgentProfileService extends Service {
         current.fallbackProvider,
         current.fallbackModel
       );
+      const instructionsFolder = has("instructionsFolder")
+        ? await parseInstructionsFolder(body.instructionsFolder)
+        : current.instructionsFolder;
+      const instructionsFile = has("instructionsFile")
+        ? parseInstructionsFile(body.instructionsFile, instructionsFolder)
+        : current.instructionsFile;
       const next = new AgentProfile({
         ...current,
         name: has("name")
@@ -1092,6 +1201,14 @@ export class AgentProfileService extends Service {
         projectInstructions: has("projectInstructions")
           ? parseBoolean(body.projectInstructions, "projectInstructions")
           : current.projectInstructions,
+        instructionsFolder:
+          instructionsFolder === undefined && current.instructionsFolder
+            ? (null as unknown as string)
+            : instructionsFolder,
+        instructionsFile:
+          instructionsFile === undefined && current.instructionsFile
+            ? (null as unknown as string)
+            : instructionsFile,
         memory: has("memory")
           ? parseOptionalText(
               body.memory,
@@ -1211,7 +1328,7 @@ export class AgentProfileService extends Service {
       if (!current.name?.trim()) {
         issues.push({ code: "name", message: "A name is required" });
       }
-      if (!current.persona?.trim()) {
+      if (!current.persona?.trim() && !current.instructionsFolder?.trim()) {
         issues.push({ code: "persona", message: "A persona is required" });
       }
       if (issues.length) {
@@ -1309,6 +1426,8 @@ export class AgentProfileService extends Service {
         approvalMode: restored.approvalMode,
         useMemory: restored.useMemory,
         projectInstructions: restored.projectInstructions,
+        instructionsFolder: restored.instructionsFolder,
+        instructionsFile: restored.instructionsFile,
         memory: restored.memory,
         handoff: restored.handoff,
         settings: restored.settings,
@@ -1373,6 +1492,7 @@ export class AgentProfileService extends Service {
    * the rules of the switch of source; an empty provider/model pair becomes the
    * default route of the application at that moment. `placeInstructions` is the
    * text of the place in a team, placed between the reply style and the notes.
+   * Never reads the instructions folder: saves and lists call it.
    * @param {string} id - the agent profile id.
    * @param {number} [revision] - a specific published revision to resolve.
    * @param {string} [placeInstructions] - instructions of the place in a team.
@@ -1389,6 +1509,34 @@ export class AgentProfileService extends Service {
     placeInstructions?: string,
     ...args: MaybeContextualArg<any>
   ): Promise<AgentRuntime> {
+    const resolved = await this.sourceOf(id, revision, ...args);
+    return this.runtimeFrom(
+      resolved.row.id,
+      resolved.source,
+      resolved.contentRevision,
+      placeInstructions
+    );
+  }
+
+  /**
+   * @description Resolve the stored row and content of a revision
+   * @summary The row, the content to fill (the draft or the version snapshot)
+   * and the revision that content came from. Never reads files.
+   * @param {string} id - the agent profile id.
+   * @param {number} [revision] - the revision asked; `0` is the draft, absent the published one.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<{row: AgentProfile; source: AgentProfileFillInput; contentRevision: number | undefined}>} the stored parts.
+   * @private
+   */
+  private async sourceOf(
+    id: string,
+    revision: number | undefined,
+    ...args: MaybeContextualArg<any>
+  ): Promise<{
+    row: AgentProfile;
+    source: AgentProfileFillInput;
+    contentRevision: number | undefined;
+  }> {
     const row = await this.row(id, ...args);
     let source: AgentProfileFillInput = row;
     let contentRevision: number | undefined;
@@ -1420,17 +1568,21 @@ export class AgentProfileService extends Service {
       source = version.snapshot;
       contentRevision = row.publishedRevision;
     }
-    return this.runtimeFrom(row.id, source, contentRevision, placeInstructions);
+    return { row, source, contentRevision };
   }
 
   /**
    * @description Resolve the agent of a conversation, at any turn of it
    * @summary Asks {@link runtimeOf} for the revision the conversation keeps. A
    * conversation that keeps none is one of the draft, and stays with the draft
-   * after a version is published.
+   * after a version is published. At each turn the instructions folder of the
+   * agent, when it has one, is read again; a folder that cannot be read leaves
+   * the persona text of the form alone, with one warning for each conversation,
+   * and the work goes on.
    * @param {object} session - the conversation.
    * @param {string} [session.agentProfileId] - agent whose conversation it is.
    * @param {number} [session.agentRevision] - revision it keeps.
+   * @param {string} [session.sessionId] - conversation id, for the folder warning.
    * @param {...MaybeContextualArg<any>} args - contextual arguments.
    * @returns {Promise<AgentRuntime>} the runtime description.
    * @throws {AgentProfileNotFoundError} when the agent is gone.
@@ -1438,14 +1590,47 @@ export class AgentProfileService extends Service {
    * @category Studio
    */
   async runtimeOfSession(
-    session: { agentProfileId?: string; agentRevision?: number },
+    session: {
+      agentProfileId?: string;
+      agentRevision?: number;
+      sessionId?: string;
+    },
     ...args: MaybeContextualArg<any>
   ): Promise<AgentRuntime> {
-    return this.runtimeOf(
-      session.agentProfileId ?? "",
-      session.agentRevision ?? AGENT_DRAFT_REVISION,
+    const id = session.agentProfileId ?? "";
+    const revision = session.agentRevision ?? AGENT_DRAFT_REVISION;
+    const resolved = await this.sourceOf(id, revision, ...args);
+    const filled = fillAgentProfile(resolved.source);
+    const folder = resolved.source.instructionsFolder?.trim();
+    let content: InstructionsFolderContent | undefined;
+    if (folder) {
+      try {
+        content = await readInstructionsFolder(
+          folder,
+          resolved.source.instructionsFile ?? undefined,
+          filled.name || resolved.row.id
+        );
+      } catch (error: unknown) {
+        const key =
+          session.sessionId ?? `${resolved.row.id}:${revision ?? "draft"}`;
+        if (!this.folderWarnings.has(key)) {
+          this.folderWarnings.add(key);
+          const { log } = (
+            await this.logCtx(args, "runtimeOfSession", true)
+          ).for(this.runtimeOfSession);
+          log.warn(
+            "The instructions folder of the agent could not be read; the persona text of the form is used",
+            error
+          );
+        }
+      }
+    }
+    return this.runtimeFrom(
+      resolved.row.id,
+      resolved.source,
+      resolved.contentRevision,
       undefined,
-      ...args
+      content
     );
   }
 
@@ -1456,7 +1641,9 @@ export class AgentProfileService extends Service {
    * published is kept in a version of its own, numbered below zero: a run, a
    * restart and a later turn read the agent as it was when the run started, while
    * the draft goes on changing. Such a version is not a published one: it is not
-   * listed, read, restored nor counted. The same content is kept once.
+   * listed, read, restored nor counted. The same content is kept once. When
+   * the agent has an instructions folder, it is read when the run starts: a
+   * folder that cannot be read refuses the start with {@link AgentProfileError}.
    * @param {string} id - the agent profile id.
    * @param {string} [placeInstructions] - instructions of the place in a team.
    * @param {...MaybeContextualArg<any>} args - contextual arguments.
@@ -1495,7 +1682,23 @@ export class AgentProfileService extends Service {
       );
       return next;
     });
-    return this.runtimeOf(id, revision, placeInstructions, ...args);
+    const resolved = await this.sourceOf(id, revision, ...args);
+    const filled = fillAgentProfile(resolved.source);
+    const folder = resolved.source.instructionsFolder?.trim();
+    const content = folder
+      ? await readInstructionsFolder(
+          folder,
+          resolved.source.instructionsFile ?? undefined,
+          filled.name || resolved.row.id
+        )
+      : undefined;
+    return this.runtimeFrom(
+      resolved.row.id,
+      resolved.source,
+      resolved.contentRevision,
+      placeInstructions,
+      content
+    );
   }
 
   /** Every stored version of a profile, the ones kept for runs included. */
@@ -1563,6 +1766,7 @@ export class AgentProfileService extends Service {
    * @param {AgentProfileFillInput} source - the row or version snapshot.
    * @param {number} [revision] - the revision the content came from, when published.
    * @param {string} [placeInstructions] - instructions of the place in a team.
+   * @param {InstructionsFolderContent} [folder] - texts read from the instructions folder, when the agent has one.
    * @returns {AgentRuntime} the runtime description.
    * @private
    */
@@ -1570,25 +1774,30 @@ export class AgentProfileService extends Service {
     agentId: string,
     source: AgentProfileFillInput,
     revision: number | undefined,
-    placeInstructions?: string
+    placeInstructions?: string,
+    folder?: InstructionsFolderContent
   ): AgentRuntime {
     const defaultRoute = this.defaultRoute();
     const filled = fillAgentProfile(source, {
       defaultProvider: defaultRoute.provider || undefined,
     });
+    const persona = folder
+      ? composeInstructions(folder.soul, filled.persona, folder.entry)
+      : filled.persona;
     const route = resolveAgentRoute(filled, defaultRoute);
     return {
       agentId,
       ...(filled.name ? { name: filled.name } : {}),
       ...(filled.role ? { role: filled.role } : {}),
       ...(filled.description ? { description: filled.description } : {}),
-      ...(filled.persona ? { persona: filled.persona } : {}),
+      ...(persona ? { persona } : {}),
       ...(filled.memory ? { memory: filled.memory } : {}),
       ...(filled.handoff ? { handoff: filled.handoff } : {}),
       ...(filled.settings ? { settings: filled.settings } : {}),
       ...(revision !== undefined ? { revision } : {}),
       systemPrompt: composeAgentSystemPrompt({
         ...filled,
+        persona,
         ...(placeInstructions !== undefined ? { placeInstructions } : {}),
       }),
       route,
@@ -1601,6 +1810,12 @@ export class AgentProfileService extends Service {
       ...(filled.approvalMode ? { approvalMode: filled.approvalMode } : {}),
       useMemory: filled.useMemory ?? true,
       projectInstructions: filled.projectInstructions ?? true,
+      ...(filled.instructionsFolder
+        ? { instructionsFolder: filled.instructionsFolder }
+        : {}),
+      ...(filled.instructionsFile
+        ? { instructionsFile: filled.instructionsFile }
+        : {}),
     };
   }
 
@@ -1897,6 +2112,12 @@ export class AgentProfileService extends Service {
       approvalMode: content.approvalMode,
       useMemory: content.useMemory,
       projectInstructions: content.projectInstructions,
+      ...(content.instructionsFolder
+        ? { instructionsFolder: content.instructionsFolder }
+        : {}),
+      ...(content.instructionsFile
+        ? { instructionsFile: content.instructionsFile }
+        : {}),
       memory: content.memory,
       handoff: content.handoff,
       settings: redactSettings(content.settings),

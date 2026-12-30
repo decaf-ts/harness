@@ -48,6 +48,23 @@ function agents(): AgentProfileServiceLike {
 }
 
 /**
+ * @description Whether an agent request sends the instructions folder or its file
+ * @summary Either key, also with `null`, makes the route read files of this
+ * computer, so a limited remote device is refused.
+ * @param {unknown} body - the request body.
+ * @return {boolean} true when either field is present.
+ * @function sendsInstructionsFolder
+ * @category Plugins
+ */
+function sendsInstructionsFolder(body: unknown): boolean {
+  if (!body || typeof body !== "object" || Array.isArray(body)) return false;
+  return (
+    Object.prototype.hasOwnProperty.call(body, "instructionsFolder") ||
+    Object.prototype.hasOwnProperty.call(body, "instructionsFile")
+  );
+}
+
+/**
  * @description Check an approval mode about to be stored on an agent
  * @summary The one check used by create, edit and restore. A mode over the ceiling of a
  * remote device answers `403` (decided by the permission presets service); a mode wider
@@ -119,7 +136,7 @@ export class AgentsController {
    * @param {CreateAgentProfileRequest} body - the create payload.
    * @param {ApprovalAccessHeaders} [headers] - human credential for a wide approval mode.
    * @return {Promise<AgentProfileView>} the created profile.
-   * @throws {HarnessError} `401` without the human credential for a wide mode, `403` over a device ceiling.
+   * @throws {HarnessError} `401` without the human credential for a wide mode, `403` over a device ceiling, `403` for a limited device sending the instructions folder.
    * @method create
    */
   @Post()
@@ -127,6 +144,7 @@ export class AgentsController {
     @Body() body: CreateAgentProfileRequest,
     @Headers() headers?: ApprovalAccessHeaders
   ): Promise<AgentProfileView> {
+    if (sendsInstructionsFolder(body)) assertAgentsComputerOnly(headers);
     await assertAgentApprovalMode(body?.approvalMode, headers);
     return agents().create(body, this.context);
   }
@@ -168,7 +186,7 @@ export class AgentsController {
    * @param {UpdateAgentProfileRequest} body - the fields to update.
    * @param {ApprovalAccessHeaders} [headers] - human credential for a wide approval mode.
    * @return {Promise<AgentProfileView>} the updated profile.
-   * @throws {HarnessError} `401` without the human credential for a wide mode, `403` over a device ceiling.
+   * @throws {HarnessError} `401` without the human credential for a wide mode, `403` over a device ceiling, `403` for a limited device sending the instructions folder.
    * @method update
    */
   @Patch(":id")
@@ -177,6 +195,7 @@ export class AgentsController {
     @Body() body: UpdateAgentProfileRequest,
     @Headers() headers?: ApprovalAccessHeaders
   ): Promise<AgentProfileView> {
+    if (sendsInstructionsFolder(body)) assertAgentsComputerOnly(headers);
     await assertAgentApprovalMode(body?.approvalMode, headers);
     return agents().update(id, body ?? {}, this.context);
   }

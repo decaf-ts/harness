@@ -100,6 +100,8 @@ export function fillAgentProfile(
       : undefined;
   const maxTokens =
     wholeNumber(input.maxTokens) ?? wholeNumber(settings?.["maxTokens"]);
+  const instructionsFolder = clean(input.instructionsFolder);
+  const instructionsFile = clean(input.instructionsFile);
   return {
     name: clean(input.name) ?? "",
     role: clean(input.role) ?? "",
@@ -124,6 +126,8 @@ export function fillAgentProfile(
       typeof input.projectInstructions === "boolean"
         ? input.projectInstructions
         : true,
+    ...(instructionsFolder ? { instructionsFolder } : {}),
+    ...(instructionsFile ? { instructionsFile } : {}),
     memory: clean(input.memory),
     handoff: clean(input.handoff),
     settings,

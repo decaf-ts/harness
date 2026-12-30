@@ -29,6 +29,8 @@ const FIELDS: readonly (readonly [string, string])[] = [
   ["approvalMode", "agents.field.approvalMode"],
   ["useMemory", "agents.field.useMemory"],
   ["projectInstructions", "agents.field.projectInstructions"],
+  ["instructionsFolder", "agents.field.instructionsFolder"],
+  ["instructionsFile", "agents.field.instructionsFile"],
   ["memory", "agents.field.memory"],
   ["handoff", "agents.field.handoff"],
 ];

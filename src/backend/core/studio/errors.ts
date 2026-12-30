@@ -29,6 +29,21 @@ export class AgentProfileNotFoundError extends StudioError {
 }
 
 /**
+ * @description Raised when the instructions folder of an agent cannot be read
+ * @summary The text names the agent and the file it needed, never a path of the
+ * computer. Status is 400.
+ * @class AgentProfileError
+ * @extends StudioError
+ * @category Studio
+ * @memberOf module:harness/core/studio
+ */
+export class AgentProfileError extends StudioError {
+  constructor(msg: string | Error | unknown) {
+    super(msg, 400);
+  }
+}
+
+/**
  * @description Raised when a published agent profile revision cannot be found.
  * @class AgentProfileVersionNotFoundError
  * @extends StudioError

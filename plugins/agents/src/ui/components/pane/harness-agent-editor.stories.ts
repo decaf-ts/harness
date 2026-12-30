@@ -43,7 +43,7 @@ function transport(): AgentsTransport {
     ...teamRunTransportStubs,
     list: async () => [row],
     create: async () => row,
-    update: async (id, body) => ({ ...row, ...body }),
+    update: async (id, body) => ({ ...row, ...body }) as AgentProfileView,
     remove: async (id) => ({ id, removed: true }),
     publish: async () => ({ id: 'v4', agentProfileId: row.id, revision: 4, contentHash: 'h', snapshot: { name: row.name, persona: row.persona, model: row.model, tools: [] }, createdAt: 1 }),
     versions: async () => [],

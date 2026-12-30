@@ -158,6 +158,37 @@
             (changeEvent)="commitSwitch('projectInstructions', $event)"
           ></ngx-decaf-checkbox>
         </ngx-decaf-harness-settings-item>
+        <ngx-decaf-harness-folder-field
+          testId="agents-instructions-folder"
+          label="agents.field.instructionsFolder"
+          helperText="agents.field.instructionsFolderHelp"
+          [value]="text(agent, 'instructionsFolder')"
+          [errorText]="fieldError('instructionsFolder')"
+          (changeEvent)="commitField('instructionsFolder', $event)"
+        ></ngx-decaf-harness-folder-field>
+        @if (text(agent, "instructionsFolder")) {
+          <div [class]="resolvedTheme().field">
+            <ngx-decaf-label [for]="uid() + '-instructions-file'" label="agents.field.instructionsFile"></ngx-decaf-label>
+            <ngx-decaf-input
+              type="text"
+              [for]="uid() + '-instructions-file'"
+              [name]="'instructionsFile'"
+              [className]="resolvedTheme().control"
+              data-testid="agents-instructions-file"
+              autocomplete="off"
+              placeholder="AGENTS.md"
+              [translatable]="false"
+              [value]="text(agent, 'instructionsFile')"
+              [error]="!!fieldError('instructionsFile')"
+              [ariaDescribedBy]="fieldError('instructionsFile') ? uid() + '-instructions-file-error' : undefined"
+              (changeEvent)="commitField('instructionsFile', $event)"
+              (keydown.enter)="commitEnter('instructionsFile', $event)"
+            ></ngx-decaf-input>
+            @if (fieldError("instructionsFile"); as message) {
+              <p [id]="uid() + '-instructions-file-error'" [class]="resolvedTheme().error" role="alert" data-testid="agents-field-error-instructionsFile">{{ message }}</p>
+            }
+          </div>
+        }
       </section>
 
       <section [class]="resolvedTheme().section" data-testid="agents-section-model">

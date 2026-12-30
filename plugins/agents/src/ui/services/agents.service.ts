@@ -429,7 +429,11 @@ export class DcfHarnessAgentsService {
       this.tick.update((turn) => turn + 1);
     } catch (error: unknown) {
       const current = this.rows().find((row) => row.id === id);
-      if ((error as { code?: number } | null)?.code === 422 && !(current?.persona ?? "").trim()) {
+      if (
+        (error as { code?: number } | null)?.code === 422 &&
+        !(current?.persona ?? "").trim() &&
+        !(current?.instructionsFolder ?? "").trim()
+      ) {
         this.fieldRefusal.set({ agentId: id, field: "persona", message: sentence(reasonOf(error, this.translate)) });
       } else {
         this.setActionError(id, sentence(reasonOf(error, this.translate)));

@@ -41,6 +41,7 @@ import {
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import {
   DcfHarnessApprovalQuestionComponent,
+  DcfHarnessFolderFieldComponent,
   DcfHarnessMenuComponent,
   DcfHarnessSettingsDeleteDialogComponent,
   DcfHarnessSettingsItemComponent,
@@ -81,6 +82,8 @@ type PaneField =
   | "department"
   | "description"
   | "persona"
+  | "instructionsFolder"
+  | "instructionsFile"
   | "reasoningEffort"
   | "maxTokens"
   | "approvalMode"
@@ -105,6 +108,7 @@ type PaneField =
     DcfHarnessAgentsReservesComponent,
     DcfHarnessAgentsRouteComponent,
     DcfHarnessAgentsVersionsComponent,
+    DcfHarnessFolderFieldComponent,
     DcfHarnessMenuComponent,
     DcfHarnessApprovalQuestionComponent,
     DcfHarnessSettingsDeleteDialogComponent,

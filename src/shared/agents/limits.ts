@@ -97,6 +97,8 @@ export const AGENT_PROFILE_LIMITS = {
   persona: { max: 50_000 },
   memory: { max: 20_000 },
   handoff: { max: 20_000 },
+  instructionsFolder: { max: 4_096 },
+  instructionsFile: { max: 255 },
   provider: { max: 120 },
   model: { max: 200 },
   reasoningEffort: { max: 64 },

@@ -9,7 +9,13 @@ placed in the Agents tab through the `part` input.
 - `part="body"`: the cards Identity, Model, Instructions, What it may use and Behaviour. Each field
   saves by itself: a choice at once, a text when it is left or on Enter. The model card holds the
   provider and model pair (`ngx-decaf-harness-agents-route`), the effort of that model and the
-  output limit; with no provider configured it says so and links to Settings > AI providers.
+  output limit; with no provider configured it says so and links to Settings > AI providers. The
+  Instructions card ends with the instructions folder (`ngx-decaf-harness-folder-field`,
+  `agents-instructions-folder`): the absolute path read at each turn, `SOUL.md` before the persona
+  text and the file after it; the agent field is saved on leaving the field (empty clears, and a
+  refusal of the server shows under the field). Under it, only while the agent has a folder, the
+  file of the folder (`agents-instructions-file`, `placeholder="AGENTS.md"`, empty means
+  `AGENTS.md`).
 - `part="status"`: saving, the failed save with Retry, and a refused action (for example a delete of
   an agent that is in a team, which names the team and deletes nothing).
 
@@ -17,6 +23,7 @@ The pane also sets the tabpanel id and name of the section around it, for the ta
 Test ids: `agents-pane-body`, `agents-pane-header`, `agents-name-input`, `agents-role-input`,
 `agents-department-input`, `agents-description-input`, `agents-persona-input`,
 `agents-approval-select`, `agents-use-memory`, `agents-project-instructions`,
+`agents-instructions-folder`, `agents-instructions-file`,
 `agents-reply-select`, `agents-effort-select`, `agents-max-tokens-input`, `agents-state`,
 `agents-publish`, `agents-menu`, `agents-save-error`, `agents-save-retry`, `agents-action-error`,
 `agents-field-error-<field>`.

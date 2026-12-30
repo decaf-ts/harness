@@ -81,6 +81,10 @@ export interface AgentProfileSnapshot {
   approvalMode?: AgentApprovalMode;
   useMemory?: boolean;
   projectInstructions?: boolean;
+  /** Absolute folder read for the instructions of the agent; absent reads none. */
+  instructionsFolder?: string;
+  /** File of the folder read after the persona; absent reads `AGENTS.md`. */
+  instructionsFile?: string;
   memory?: string;
   handoff?: string;
   settings?: Record<string, any>;
@@ -113,6 +117,10 @@ export interface AgentProfileFillInput {
   approvalMode?: string;
   useMemory?: boolean;
   projectInstructions?: boolean;
+  /** Absolute folder read for the instructions of the agent; absent reads none. */
+  instructionsFolder?: string;
+  /** File of the folder read after the persona; absent reads `AGENTS.md`. */
+  instructionsFile?: string;
   memory?: string;
   handoff?: string;
   settings?: Record<string, any>;
@@ -154,6 +162,10 @@ export interface AgentRuntime {
   approvalMode?: AgentApprovalMode;
   useMemory: boolean;
   projectInstructions: boolean;
+  /** Absolute folder read for the instructions of the agent; absent reads none. */
+  instructionsFolder?: string;
+  /** File of the folder read after the persona; absent reads `AGENTS.md`. */
+  instructionsFile?: string;
 }
 
 /**
@@ -185,6 +197,10 @@ export interface CreateAgentProfileRequest {
   approvalMode?: AgentApprovalMode;
   useMemory?: boolean;
   projectInstructions?: boolean;
+  /** Absolute folder read for the instructions of the agent; `null` clears it. */
+  instructionsFolder?: string | null;
+  /** File of the folder read after the persona; `null` clears it. */
+  instructionsFile?: string | null;
   memory?: string;
   handoff?: string;
   settings?: Record<string, any>;
@@ -218,6 +234,10 @@ export interface UpdateAgentProfileRequest {
   approvalMode?: AgentApprovalMode;
   useMemory?: boolean;
   projectInstructions?: boolean;
+  /** Absolute folder read for the instructions of the agent; `null` clears it. */
+  instructionsFolder?: string | null;
+  /** File of the folder read after the persona; `null` clears it. */
+  instructionsFile?: string | null;
   memory?: string;
   handoff?: string;
   settings?: Record<string, any>;
@@ -254,6 +274,10 @@ export interface AgentProfileView {
   approvalMode?: AgentApprovalMode;
   useMemory?: boolean;
   projectInstructions?: boolean;
+  /** Absolute folder read for the instructions of the agent; absent reads none. */
+  instructionsFolder?: string;
+  /** File of the folder read after the persona; absent reads `AGENTS.md`. */
+  instructionsFile?: string;
   memory?: string;
   handoff?: string;
   settings?: Record<string, any>;

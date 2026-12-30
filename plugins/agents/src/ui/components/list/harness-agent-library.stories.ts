@@ -68,7 +68,7 @@ function transport(
     ...teamRunTransportStubs,
     list: async () => (empty ? [] : rows) as AgentProfileView[],
     create: async () => AGENTS[0],
-    update: async (id, body) => ({ ...(AGENTS.find((entry) => entry.id === id) ?? AGENTS[0]), ...body }),
+    update: async (id, body) => ({ ...(AGENTS.find((entry) => entry.id === id) ?? AGENTS[0]), ...body }) as AgentProfileView,
     remove: async (id) => ({ id, removed: true }),
     publish: async () => ({ id: 'v1', agentProfileId: AGENTS[0].id, revision: 1, contentHash: 'h', snapshot: { name: '', persona: '', model: '', tools: [] }, createdAt: 0 }),
     versions: async () => [],

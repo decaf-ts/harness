@@ -427,4 +427,70 @@ describe("the agent pane", () => {
     );
     expect(transport["update"]).not.toHaveBeenCalled();
   });
+
+  it("the instructions section has the folder field and the file in the places of the map", async () => {
+    await mount([
+      agent("a", "Alpha"),
+      agent("b", "Beta", { instructionsFolder: "/tmp/instructions", instructionsFile: "RULES.md" }),
+    ]);
+    const state = TestBed.inject(DcfHarnessAgentsService);
+    await until(() => expect(state.selectedId()).toBe("a"));
+    const section = (): HTMLElement => byId("agents-section-instructions")!;
+    const orderOf = (names: string[]): string[] => {
+      const allIds = Array.from(section().querySelectorAll("[data-testid]"), (el) => el.getAttribute("data-testid") ?? "");
+      return names.filter((name) => allIds.includes(name));
+    };
+    const names = [
+      "agents-persona-input",
+      "agents-open-notes",
+      "agents-project-instructions",
+      "agents-instructions-folder",
+      "agents-instructions-file",
+    ];
+    expect(orderOf(names)).toEqual([
+      "agents-persona-input",
+      "agents-open-notes",
+      "agents-project-instructions",
+      "agents-instructions-folder",
+    ]);
+    expect(byId("agents-instructions-file")).toBeNull();
+    expect(field("agents-instructions-folder").value).toBe("");
+    expect(byId("agents-instructions-folder-helper")!.textContent).toContain(
+      "SOUL.md is read before the text above"
+    );
+
+    await click("agents-row-b");
+    await until(() => expect(field("agents-instructions-folder").value).toBe("/tmp/instructions"));
+    expect(orderOf(names)).toEqual(names);
+    const file = field("agents-instructions-file");
+    expect(file.value).toBe("RULES.md");
+    expect(file.getAttribute("placeholder")).toBe("AGENTS.md");
+    expect(file.getAttribute("type")).toBe("text");
+  });
+
+  it("saves the instructions folder and its file for the selected agent", async () => {
+    await mount([
+      agent("a", "Alpha"),
+      agent("b", "Beta", { instructionsFolder: "/tmp/instructions" }),
+    ]);
+    const state = TestBed.inject(DcfHarnessAgentsService);
+    await until(() => expect(state.selectedId()).toBe("a"));
+    transport["update"].mockClear();
+    const folder = field("agents-instructions-folder");
+    await type(folder, "/tmp/instr");
+    await leave(folder);
+    await until(() => expect(transport["update"]).toHaveBeenCalledWith("a", { instructionsFolder: "/tmp/instr" }, {}));
+    await until(() => expect(byId("agents-instructions-file")).not.toBeNull());
+    const file = field("agents-instructions-file");
+    await type(file, "RULES.md");
+    await leave(file);
+    await until(() => expect(transport["update"]).toHaveBeenCalledWith("a", { instructionsFile: "RULES.md" }, {}));
+
+    await click("agents-row-b");
+    await until(() => expect(field("agents-instructions-folder").value).toBe("/tmp/instructions"));
+    expect(field("agents-instructions-file").value).toBe("");
+    await type(field("agents-instructions-file"), "RULES.md");
+    await leave(field("agents-instructions-file"));
+    await until(() => expect(transport["update"]).toHaveBeenCalledWith("b", { instructionsFile: "RULES.md" }, {}));
+  });
 });

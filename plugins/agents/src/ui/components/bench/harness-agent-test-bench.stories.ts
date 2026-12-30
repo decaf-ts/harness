@@ -43,7 +43,7 @@ const transport: AgentsTransport = {
   ...teamRunTransportStubs,
   list: async () => (behaviour.noAgents ? [] : [{ ...AGENT }]),
   create: async () => AGENT,
-  update: async (id, body) => ({ ...AGENT, ...body, id }),
+  update: async (id, body) => ({ ...AGENT, ...body, id }) as AgentProfileView,
   remove: async (id) => ({ id, removed: true }),
   publish: async () => ({ id: 'v1', agentProfileId: AGENT.id, revision: 1, contentHash: 'h', snapshot: { name: AGENT.name, persona: AGENT.persona, model: AGENT.model, tools: [] }, createdAt: 0 }),
   versions: async () => [],

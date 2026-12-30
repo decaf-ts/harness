@@ -101,6 +101,12 @@ export class AgentProfile extends Model {
   @column("project_instructions")
   projectInstructions?: boolean;
 
+  @column("instructions_folder")
+  instructionsFolder?: string;
+
+  @column("instructions_file")
+  instructionsFile?: string;
+
   @column("memory")
   memory?: string;
 
