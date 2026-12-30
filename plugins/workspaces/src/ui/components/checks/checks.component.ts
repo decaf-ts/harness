@@ -77,7 +77,6 @@ import { WORKSPACE_CHECKS_UPDATES } from "@decaf-ts/harness/shared";
 import { firstValueFrom, forkJoin, type Observable } from "rxjs";
 import { ChecksSectionHandler } from "../../handlers/checks-section.handler";
 import {
-  workspacesChecksResultColors,
   workspacesChecksTheme,
   type IHarnessWorkspacesChecksTheme,
   type WorkspacesCheckResultColor,
@@ -85,6 +84,15 @@ import {
 
 /** Where the component is drawn: the settings section or the right panel. */
 export type ChecksPlace = "settings" | "panel";
+
+/** Color of the badge of each result of a check. */
+export const workspacesChecksResultColors = {
+  running: "primary",
+  pass: "success",
+  fail: "error",
+  timeout: "warning",
+  stopped: "light",
+} as const satisfies Record<CheckRunResult, WorkspacesCheckResultColor>;
 
 /** Messages of the fields of the check window. */
 interface ICheckFieldErrors {

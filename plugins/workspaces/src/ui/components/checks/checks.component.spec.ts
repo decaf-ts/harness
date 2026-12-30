@@ -26,8 +26,12 @@ import { createHarnessApi, workspaceView } from "@harness/testing/harness-fixtur
 import type { HarnessApiMethod } from "@harness/testing/harness-fixtures";
 import en from "../../i18n/en.json";
 import { ChecksSectionHandler } from "../../handlers/checks-section.handler";
-import { workspacesChecksResultColors } from "./theme";
-import { DcfHarnessWorkspacesChecksComponent, HARNESS_WORKSPACES_CHECKS_CONFIRM } from "./checks.component";
+
+import {
+  DcfHarnessWorkspacesChecksComponent,
+  HARNESS_WORKSPACES_CHECKS_CONFIRM,
+  workspacesChecksResultColors,
+} from "./checks.component";
 
 type Api = Record<HarnessApiMethod, Mock>;
 type Confirm = Mock<(translate: TranslateService, injector: unknown, name: string) => Promise<boolean>>;

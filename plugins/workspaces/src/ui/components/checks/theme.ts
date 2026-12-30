@@ -2,8 +2,6 @@
  * @module harness-workspaces/ui/components/checks/theme
  * @description Tailwind class map of the Checks section of the settings.
  */
-import type { CheckRunResult } from "@decaf-ts/harness-core/ui/common";
-
 /** Class slots of the Checks section. */
 export interface IHarnessWorkspacesChecksTheme {
   /** A muted line of the section (the text over the cards and the helpers of a window). */
@@ -35,11 +33,3 @@ export const workspacesChecksTheme = {
 /** Color of the badge of a result, by the result of its last run. */
 export type WorkspacesCheckResultColor = "primary" | "success" | "error" | "warning" | "light";
 
-/** Color of the badge of each result of a check. */
-export const workspacesChecksResultColors = {
-  running: "primary",
-  pass: "success",
-  fail: "error",
-  timeout: "warning",
-  stopped: "light",
-} as const satisfies Record<CheckRunResult, WorkspacesCheckResultColor>;
