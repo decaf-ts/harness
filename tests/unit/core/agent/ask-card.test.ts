@@ -458,6 +458,42 @@ describe("AgentLoopService question card guarantee", () => {
     expect(await interactions.listPending(sessionId)).toEqual([]);
   });
 
+  it("does not force after a model-initiated ask_user card was cancelled in the same turn", async () => {
+    const mock = await bootMock([
+      {
+        toolCalls: [{ id: "call-1", name: "ask_user", arguments: ASK_ARGS }],
+        finishReason: "tool-calls",
+      },
+      { text: "Okay. Which one then?", finishReason: "stop" },
+      {
+        toolCalls: [{ id: "call-2", name: "ask_user", arguments: ASK_ARGS }],
+        finishReason: "tool-calls",
+      },
+    ]);
+
+    const pending = run(mock);
+    void pending.catch(() => undefined);
+    const row = await card();
+    await interactions.cancel(row.id, "user cancelled");
+
+    const result = await Promise.race([
+      pending,
+      new Promise<never>((_, reject) =>
+        setTimeout(
+          () => reject(new Error("the turn did not end: the card reopened")),
+          1000
+        )
+      ),
+    ]);
+    expect(result.finishReason).toBe("stop");
+    expect(result.steps).toBe(2);
+    expect(
+      (await sessions.history(sessionId)).filter(
+        (event) => event.type === "interaction/question"
+      )
+    ).toHaveLength(1);
+  });
+
   it("ends the turn as it is when the person cancels the fallback card", async () => {
     const mock = await bootMock([
       { text: "Which option do you prefer?", finishReason: "stop" },

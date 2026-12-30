@@ -408,6 +408,16 @@ function zeroUsage(): LlmUsage {
   return { inputTokens: 0, outputTokens: 0 };
 }
 
+/** Tool result error codes of a question card that ended without an answer. */
+const QUESTION_UNANSWERED_CODES = new Set([
+  "ASK_CANCELLED",
+  "ASK_TIMED_OUT",
+  "ASK_STOPPED",
+  "DELEGATED_CALLER",
+  "NO_PROVIDER",
+  "499",
+]);
+
 function addUsage(target: LlmUsage, usage: LlmUsage): void {
   target.inputTokens += usage.inputTokens;
   target.outputTokens += usage.outputTokens;
@@ -1612,6 +1622,11 @@ export class AgentLoopService extends Service {
               error: error instanceof Error ? error.message : String(error),
             });
             steps += 1;
+            if (options.signal?.aborted) {
+              cancelled = true;
+              forcedQuestionText = undefined;
+              break;
+            }
             const answered = forcedQuestionText
               ? await askFallbackQuestion(forcedQuestionText)
               : false;
@@ -1727,6 +1742,17 @@ export class AgentLoopService extends Service {
             );
           }
         }
+        for (const call of toolCalls) {
+          const result = toolResults.find((entry) => entry.callId === call.id);
+          if (
+            canonicalOf(call.name) === ASK_USER_TOOL_NAME &&
+            result?.isError &&
+            QUESTION_UNANSWERED_CODES.has(String(result.error?.code ?? ""))
+          ) {
+            // A card of this turn ended without an answer: no further card this turn.
+            questionSuppressed = true;
+          }
+        }
 
         const stepEnd = {
           turnId,
@@ -1757,22 +1783,20 @@ export class AgentLoopService extends Service {
           const result = call
             ? toolResults.find((entry) => entry.callId === call.id)
             : undefined;
-          const ended = new Set([
-            "ASK_CANCELLED",
-            "ASK_TIMED_OUT",
-            "ASK_STOPPED",
-            "DELEGATED_CALLER",
-            "NO_PROVIDER",
-          ]);
           if (result && !result.isError) {
             // A valid call was answered: the normal tool flow lets the model go on.
           } else if (
             result?.isError &&
-            ended.has(String(result.error?.code ?? ""))
+            QUESTION_UNANSWERED_CODES.has(String(result.error?.code ?? ""))
           ) {
             // The person cancelled or did not answer the card: no more card this turn.
             questionSuppressed = true;
           } else {
+            if (options.signal?.aborted) {
+              cancelled = true;
+              forcedQuestionText = undefined;
+              break;
+            }
             const asked = messageContent(response.message);
             const question = questionOf(asked) ?? forcedQuestionText;
             const answered = question
