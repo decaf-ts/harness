@@ -27,7 +27,16 @@ commit-message suggestions and the sandboxed preview address, plus the opt-in
   one poll loop per workspace tells every page that follows it. Pull-request
   routes answer codes only, never the text of git or `gh`, and store nothing.
 - `src/ui/` holds the Angular screens (branch selector with its dialogs,
-  worktree toggle for a new conversation, Changes tab with its Git and Session sides, diff preview) and the transport.
+  worktree toggle for a new conversation, Changes panel, diff preview) and the transport.
+  The Changes panel (`components/changes/`) is the redesigned git panel: header (`components/header/`),
+  file list and commits (`components/file-list/`), file rows (`components/file-row/`), embedded diff with
+  folds and line comments (`components/diff/`, `components/comment-box/`), find bar (`components/find-bar/`),
+  commit dialog (`components/commit-dialog/`) and Git Graph (`components/graph/`, also read-only in the
+  footer branch selector). Pure filter/view rules live in `helpers/git-panel.ts`, comments chip in
+  `helpers/comments.service.ts`, optional open-in-app calls in `helpers/open-in-app.ts` (optional peer).
+  View options are the six `GitViewOptions` fields of `GitSettings`, saved by `POST .../git/view-options`.
+  The panel reads `GET branch-changes`, `GET push`, `POST push`, `POST commit` with chosen paths,
+  `POST suggest` with the selection and `GET/POST diff` with `base`, `from` and `whitespace`.
   A late answer of a workspace or checkout left behind is dropped, and a
   destructive action checks the branch again after its question. It imports only
   `../shared`, the harness UI entries, the `ui/shell` of the core, files and providers plugins and `@decaf-ts/harness-plugin-sdk/utils`, never `../backend`.
@@ -59,7 +68,9 @@ commit-message suggestions and the sandboxed preview address, plus the opt-in
 - Every git command runs through `GitRunner`: no shell, the limits of the
   plugin contracts, inherited `GIT_*` variables removed, read commands without
   repository hooks, external diff or text conversion.
-- Change routes answer only a loopback peer and refuse before any lookup.
+- Change routes answer only a loopback peer and refuse before any lookup; the
+  device policy lists `GET branch-changes` and `GET push` and omits the new
+  `POST` routes (`commit`, `push`, `suggest`, `view-options`).
 - Preview files are confined by real path to the ticket's workspace; the ticket
   is never logged.
 - Failures are `BaseError` subclasses from `src/shared/errors.ts`; never raw

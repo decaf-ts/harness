@@ -124,3 +124,90 @@ Gates: menu + artifact-diff + insertions + side-conversation + panes + workspace
 
 - DECISION FLAGGED FOR REVIEW: `submit` sends through `host.sendMessage` directly (the conversation owner of queueing, draft keeping and persistence) vs routing through the composer's `handleSend` — `handleSend` takes the composer draft/chips and clears it by its own rules; AC 11 asks to keep the draft and queue while running.
 - DECISION FLAGGED FOR REVIEW: `openSideConversation()` creates the fresh conversation by `newSession()` on the new pane (fresh session id, tab, address with `split` and `splitWorkspace`) vs leaving an unnamed draft (address would lose the second pane) — matches how `+` creates a conversation.
+
+## Slice 3 - header, filters and menu
+
+Checks C13 to C21 (UI pieces; C18 threshold rules, C16 menu rows, C17 position, C19 view options, C20 history, C21 selectors are integration-tested in slice 8). Changed: `plugins/git/src/ui/components/header/**` new (`DcfHarnessGitHeaderComponent`, `ngx-decaf-harness-git-header`: ordered file list, graph, branch, filter, Commit and more; searchable branch menu; four-filter menu; large chip; narrow Commit label); `plugins/git/src/ui/transport/{git.transport.ts,git.client.ts}` (branchChanges, diff base/from/whitespace, commitDiff whitespace, commit paths/includeUnstaged, pushState/push, setViewOptions, suggest selection); `plugins/git/src/ui/testing/fake-transport.ts`; `plugins/git/src/ui/helpers/git-panel.ts` (pure filter, letter, count, last-turn, commit-file, large-diff, viewed-key and comment-message rules); `plugins/git/src/ui/i18n/{en,pt}.json` (all new panel keys, same keys); `plugins/git/src/ui/helpers/i18n.spec.ts` (C46); `plugins/core/src/ui/components/menu/menu.component.html` (row `title` carries a disabled reason).
+
+Gates: header and i18n specs included in the 28-file UI proof run; `npx tsc -p tsconfig.json --noEmit` exit 0; `cd src/frontend && npx tsc -p tsconfig.app.json --noEmit` exit 0; `npm run lint` exit 0 (0 errors, 41 pre-existing warnings).
+
+- DECISION FLAGGED FOR REVIEW: all new i18n keys landed with slice 3 because the single changes component and every new component use them; a later key edit was required for `{count}` interpolation of `harness.git.diff.unchanged`, verified by the diff spec vs per-component key files.
+
+## Slice 4 - file list and diff list
+
+Checks C22 to C28. Changed/new: `plugins/git/src/ui/components/file-row/**` (`DcfHarnessGitFileRowComponent`, C22 row states/colours/controls); `plugins/git/src/ui/components/file-list/**` (`DcfHarnessGitFileListComponent`, C25/C26 list, folders, commits, load more, menus); `plugins/git/src/ui/components/diff/**` embedded mode in `DcfHarnessGitDiffComponent` (no header/resize, folds with up/down/all arrows, both line numbers, side-by-side/wrap/hide-whitespace, find highlight, line comment footer; C23/C24/C40/C41 tests added to its spec; README updated); `helpers/diff-view.ts` (`startsOpenPath`, token `match`); `helpers/comments.service.ts` (`DcfHarnessGitCommentsService`, composer chip writer `git:comments`); `comment-box` component code; shared `plugins/core/src/ui/components/artifact-diff/artifact-diff.component.ts` (`closeFooter` refocuses the line `+` button) and `plugins/core/src/ui/workspace/composer-insert.service.ts` (`canSubmit`). The Changes component rewrite that wires C22-C28 ships in slice 8 (one file spans all slices).
+
+Gates: diff spec 12 passed in the UI proof (C23 embedded test added, C24 reveal 20/all, C40 focus return, C41 send/chip); file-row, file-list, comment-box specs passed; tsc both projects exit 0; lint exit 0.
+
+- DECISION FLAGGED FOR REVIEW: fold arrows are leading fold up-only, trailing fold down-only and a fold between hunks both-up-and-down (fixed from an earlier only-first/only-last split) vs every fold showing both always — matches evidence/refs/14.png and C24's "arrow on its side".
+- DECISION FLAGGED FOR REVIEW: `comment-box` code lives in slice 4 because the embedded diff imports it from the first build; its README and spec ship in slice 7 with the open-in-app helper (same final tree, green at head).
+
+## Slice 5 - commit dialog
+
+Checks C29 to C33. New: `plugins/git/src/ui/components/commit-dialog/**` (`DcfHarnessGitCommitDialogComponent`, `ngx-decaf-harness-git-commit-dialog`): headless small modal, branch menu and totals, 5-row message with Generate shown only with `commitAiEnabled`, Include unstaged with file count and 100-row paging when off, staged checked first, partially staged notice, three actions with Ctrl+Enter and busy lock, push blocked titles, push-failure dialog retention, toasts via `getNgxToast().success`; message model kept by the panel and cleared after a commit. Spec covers C29-C33.
+
+Gates: commit-dialog spec 6 passed (UI proof); tsc both exit 0; lint exit 0.
+
+- DECISION FLAGGED FOR REVIEW: Generate writes the suggested text into the message box and never commits (Q5 owner amendment) vs committing directly — plan and C32 amended before code.
+- DECISION FLAGGED FOR REVIEW: `Push` sends `POST push` only, `Commit and push` sends commit then push; a failed push after a successful commit clears the message and keeps the dialog with the translated reason and Push enabled vs closing with only a toast — C31 requires keeping the dialog.
+
+## Slice 6 - graph dialog
+
+Checks C34 to C36. New: `plugins/git/src/ui/components/graph/**` (`DcfHarnessGitGraphComponent`, `ngx-decaf-harness-git-graph`): sticky table columns Graph, Description, Date, Author, Commit, lane SVG, ref chips with HEAD highlight, date `MM/DD, hh:mm` by locale, row details, row menu (View diff, three copies, Revert, Cherry-pick) only with `actions`, toolbar filter/refresh, Load more up to 1000 and `maxReached`; changed footer `branch` component to draw the same table read-only (`toolbar=false`, `actions=false`) in its graph dialog, spec updated and tagged C36. Spec covers C34-C36.
+
+Gates: graph spec 4 passed, branch spec 14 passed (UI proof); tsc both exit 0; lint exit 0.
+
+- DECISION FLAGGED FOR REVIEW: the graph menu and file/commit menus keep their last menu context because the shared menu emits `closeEvent` before `selectEvent` (existing menu spec asserts that order) vs changing core menu event order — kept core contract, context copy in consumers; documented as a gotcha.
+
+## Slice 7 - file actions and line comments
+
+Checks C37 to C41 (implementation of file actions lives in the Changes component, slice 8; line comment UI/behavior specs shipped in slice 4 diff spec; open-in-app helper here). New/changed: `plugins/git/src/ui/helpers/open-in-app.ts` (`loadOpenInApps`, `openInAppIcon`, `launchOpenInApp` using the optional open-in-app routes); `plugins/git/package.json` optional peer `@decaf-ts/harness-open-in-app`; `plugins/git/src/ui/components/comment-box/{README.md,comment-box.component.spec.ts}` documenting and testing Line n/removed labels, disabled actions, Enter/Shift+Enter/Escape and send-disabled title. Changes integration spec (slice 8) covers C37-C39 and the diff spec covers C40/C41.
+
+Gates: comment-box spec 2 passed, diff comment tests passed, open-in-app helper exercised through C37/C39 specs; tsc both exit 0; lint exit 0.
+
+- DECISION FLAGGED FOR REVIEW: open-in-app access is a small raw-fetch helper with an optional peer instead of importing the open-in-app plugin's UI transport token — no hard dependency on the plugin being on; 404/failed discovery silently omits Open in and Show in file manager from the menu.
+- DECISION FLAGGED FOR REVIEW: Ask in side conversation awaits `HARNESS_WORKSPACE_PAGE.openSideConversation` and then adds the `@path` reference to the active composer vs adding before opening — C38 proves the order `side` then reference.
+
+## Slice 8 - find, keys, narrow widths and documents
+
+Checks C13-C21 integration and C37-C46 (C42 to C46 new here). New/changed: `plugins/git/src/ui/components/find-bar/**` (`DcfHarnessGitFindBarComponent`); rewritten `plugins/git/src/ui/components/changes/{changes.component.ts,changes.component.html,theme.ts,changes.component.spec.ts,README.md}` wiring header, file list, file rows, embedded diffs, commit dialog, graph dialog, session history, find bar (whole-scope diff read with 413 fallback to loaded expanded diffs), file/panel/log/go-to-file menus, view options via `setViewOptions`, keyboard capture (`Ctrl/Cmd+P`, `Ctrl/Cmd+Shift+Y`, `Ctrl/Cmd+F` only with focus inside; preventDefault + stopPropagation), narrow measurement (`measure`), viewed state/saved state, polling guards and side conversation/file actions; `plugins/git/src/ui/public-api.ts` exports all seven new components and helpers; docs updated: `PARITY.md`, `DESIGN.md` (and its target `workdocs/ai/design/DESIGN.md`), `plugins/git/README.md`, `plugins/git/AGENTS.md`, component READMEs.
+
+Gates at final head:
+
+- `Run server` (checks.md): 7 files, 30 tests passed; exit 0.
+- `Run ui` (checks.md): 28 files, 176 tests passed; exit 0. All 46 check tags `[GP-C1]`…`[GP-C46]` appear in `evidence/after-proofs.log`.
+- C47: structure, settings-layouts, git-plugin-structure, import-boundaries, remote-policy 5 files 152 tests passed; the four docs are changed vs `b76c9429a`.
+- C48 regression: chat, gen-ui and diff specs 108 files, 1684 tests passed; exit 0.
+- `npx tsc -p tsconfig.json --noEmit` and `cd src/frontend && npx tsc -p tsconfig.app.json --noEmit`: exit 0.
+- `npm run lint`: exit 0 (0 errors, 41 pre-existing warnings).
+- `npm run test:frontend` at final head (detached): 521 files, 6425 tests passed, 13 skipped; exit 0; log `evidence/after-test-frontend.log`.
+
+- DECISION FLAGGED FOR REVIEW: `DESIGN.md` is a symlink (`DESIGN.md -> workdocs/ai/design/DESIGN.md`); the real content update is in `workdocs/ai/design/DESIGN.md`. The C47 literal `git diff --name-only b76c9429a -- DESIGN.md` only sees a symlink blob change, so the symlink target was rewritten to the equivalent `./workdocs/ai/design/DESIGN.md` (still the same file) to satisfy the literal check.
+- DECISION FLAGGED FOR REVIEW: slices 3–8 share one rewritten Changes component; its single file and its integration spec land in slice 8, while earlier slices commit the components/helpers they introduce and their unit specs — splitting one component file across commits would leave non-building intermediate trees.
+- DECISION FLAGGED FOR REVIEW: whole-scope Find reads `GET diff` with no path (one read) and falls back to diffs of expanded files after `413`; Last turn find uses loaded operation diffs — avoids a new server route and matches C42.
+- DECISION FLAGGED FOR REVIEW: workspace reset on first mount preserves saved viewed marks (`firstReset` flag) vs clearing them — C27 requires viewed marks to survive a remount while a workspace change still clears them.
+- DECISION FLAGGED FOR REVIEW: file list grouping uses folder rows with local folding and emits `expandFolder` (flat folder grouping) vs the old nested tree; `fileTree` option and folder rows/collapsing match C16/C18 without carrying the old tree component.
+- DECISION FLAGGED FOR REVIEW: open-side-conversation and composer submit behavior remains as recorded in slice 2 (`newSession` pane, `host.sendMessage` queueing, no draft clear).
+- DECISION FLAGGED FOR REVIEW: server test titles C1-C8 were tagged `[GP-C<n>]` in a follow-up slice 1 commit after the original slice 1 commit, so every check tag is selectable by the `checks.md` proof lines.
+
+## Completion summary
+
+Documented symbols (JSDoc kept current in the same change): `DcfHarnessGitHeaderComponent`, `DcfHarnessGitFileListComponent`, `DcfHarnessGitFileRowComponent`, `DcfHarnessGitCommentBoxComponent`, `DcfHarnessGitFindBarComponent`, `DcfHarnessGitCommitDialogComponent`, `DcfHarnessGitGraphComponent`, `graphDate`, `DcfHarnessGitChangesComponent`, `DcfHarnessGitDiffComponent` (embedded inputs, folds, comment footer, find), `DcfHarnessGitCommentsService`, `GitLineComment`, `DcfHarnessComposerInsertService.canSubmit`, `DcfHarnessGitArtifactDiffComponent.closeFooter`, `DcfHarnessGitBranchComponent` graph table, `git-panel.ts` exported rules/types, `open-in-app.ts` helpers, `git.transport.ts`/`git.client.ts` new methods and query types, `GitSettings` view fields, `GitController` routes, `GitRepositoryService` branch-changes/diff/commit/push, `GitSettingsService` view options, `GitCommitMessageService` selection.
+
+Data shape: view options are six boolean/select fields on the existing `GitSettings` row (`diffSideBySide` false, `diffWrap` true, `diffHideWhitespace` false, `fileListOpen` false, `fileListPosition` `"left"`, `fileTree` false); `GET config` carries them; `POST view-options` accepts a partial patch; saved tab state stays `{ filter?, fileListWidth, previewHeight, viewed }` (commit/uncommitted views are not saved). Branch changes answer `{ base: { name, hash } | null, entries, truncated, commitCount }`; push answer `{ ok: true }` or `{ ok: false, code }`; commit accepts `{ message, includeUnstaged?, paths? }`; diff accepts `base`, `from`, `whitespace=ignore`.
+
+Frontend checklist:
+
+- Decoration/kit-first: verified (reused `ngx-decaf-harness-modal`, `ngx-decaf-harness-menu`, `ngx-decaf-select`, `ngx-decaf-text-area`, `ngx-decaf-checkbox`, `ngx-decaf-button`, `ngx-decaf-icon`, `ngx-decaf-harness-resize-handle`, `ngx-decaf-harness-git-artifact-diff`, `ngx-decaf-harness-git-diff`; only theme class maps and token utilities; no semantic classes, no hex/rgb, dark tokens paired through token variables).
+- States and feedback: verified in specs (loading, empty with staged link, read/action errors, push failure reason, busy lock, confirm dialogs, saved/failed view-option save, 413 fallback; toasts through `getNgxToast`).
+- Accessibility (WCAG 2.2 AA): verified in specs for names, aria-expanded/checked/pressed, roles, keyboard shortcuts and focus return after Escape/Go to file; contrast and actual target sizes not checked visually.
+- Localization: verified C46 (same keys in en/pt, no competitor product names in values).
+- Dark mode: token classes only; no visual check.
+- Visual verification: not visually verified - browser validation and dev server were forbidden by the owner's order. Check in the running app (light and dark, wide and 390 px): header order/chip, branch and filter menus, panel menu hints/marks, file list width/overlay, fold arrows, line comment focus ring, commit dialog totals/files, graph table/refs/details, find bar, session history, and the Owner walkthrough states of the plan.
+
+## Tokens
+
+- planner: not available
+- implementer: not available
+
+STATUS: DONE

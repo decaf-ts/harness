@@ -457,6 +457,28 @@ While a turn runs the composer stays editable: Enter and Send do what the "Send 
   scroller; the active mark tracks the top-area user message while scrolling and items/previews
   update live while a reply streams; motion respects `prefers-reduced-motion`.
 
+### Git changes panel
+
+The right panel's Changes screen holds one header, a collapsible file list and an inline diff list.
+Header controls sit in one never-wrapping line: file-list toggle (pressed while shown), Git Graph,
+branch dropdown (`base → branch`, `↑n ↓m` upstream counts, searchable local branches), filter dropdown
+(Unstaged, Staged, All branch changes, Last turn; `branch` disabled without a base), a "Large diff" chip
+above 100 files or 5000 changed lines (hidden under 390 px), Commit (icon only under 480 px) and the
+`⋯` panel menu with right-aligned muted hints (`Ctrl+P`, `Ctrl+Shift+Y`, `Ctrl+F`). File position may be
+Left (220 px, resizable 180–360 px), Right or Automatic (stacked above the diff list under 640 px;
+under 480 px the list is an overlay drawer). The file list shows one row per file with chevron/type icon,
+name and muted folder, status letter and locale counts (or "binary"), viewed toggle, Open file (hidden
+outside the workspace) and more menu; below it Commits lists All changes, Uncommitted changes and branch
+commits with Load more (+20). The diff list draws sticky file rows followed by embedded diffs with both
+line numbers, a 3 px gutter bar on changed lines, folds labelled "n unchanged lines" with the hunk header
+(first fold up arrow, last down, between hunks both; arrow reveals 20 lines, text all), side-by-side,
+wrap, a find bar with "n of m" and a line comment box under the focused `+` (brand focus). The commit
+dialog is a headless small modal (branch and totals, 5-row message with Generate, Include unstaged plus
+file list, three action rows with Ctrl+⏎ hint); the Git Graph is an xlarge modal table (Graph, Description,
+Date, Author, Commit; HEAD highlight; ref chips; row details; Load more up to 1000) shared read-only with
+the footer branch selector. Colours follow the harness tokens (brand primary focus, green added, red
+deleted/conflict, muted metadata, danger role delete); no product names appear in the texts.
+
 ### Menu/sidebar
 
 The `ngx-decaf-imenu` sidebar is the library's (see Layout). Ours inside it are sized as its rows (actions, sessions list rows, footer controls); the sessions list keeps its own colours and focus. The actions and the footer controls (theme mode, language, Settings, Log out) rest in `text-menu-muted`, hover `bg-menu-hover`, show the pressed mode with `bg-menu-active` and focus with the inset `ring-menu-text`.

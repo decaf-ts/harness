@@ -1,0 +1,66 @@
+import { TestBed, type ComponentFixture } from "@angular/core/testing";
+import { provideTranslateParser, provideTranslateService, TranslateService } from "@ngx-translate/core";
+import { I18nParser } from "@decaf-ts/for-angular";
+import en from "../../i18n/en.json";
+import { DcfHarnessGitFindBarComponent } from "./find-bar.component";
+
+describe("DcfHarnessGitFindBarComponent", () => {
+  let fixture: ComponentFixture<DcfHarnessGitFindBarComponent>;
+  const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const one = (testid: string) => root().querySelector<HTMLElement>(`[data-testid="${testid}"]`);
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [DcfHarnessGitFindBarComponent],
+      providers: [provideTranslateService({ parser: provideTranslateParser(I18nParser) })],
+    }).compileComponents();
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation("en", en);
+    translate.setDefaultLang("en");
+    translate.use("en");
+  });
+
+  afterEach(() => fixture?.destroy());
+
+  it("shows the query, count, opened-only note and emits step and close", async () => {
+    const steps: Array<1 | -1> = [];
+    let closed = 0;
+    fixture = TestBed.createComponent(DcfHarnessGitFindBarComponent);
+    fixture.componentInstance.step.subscribe((step) => steps.push(step));
+    fixture.componentInstance.closeEvent.subscribe(() => (closed += 1));
+    fixture.componentRef.setInput("query", "needle");
+    fixture.componentRef.setInput("current", 1);
+    fixture.componentRef.setInput("total", 3);
+    fixture.componentRef.setInput("openedOnly", true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const input = one("git-find-input") as HTMLInputElement;
+    expect(input.value).toBe("needle");
+    expect(input.placeholder).toBe("Find in changes");
+    expect(one("git-find-count")?.textContent?.trim()).toBe("2 of 3");
+    expect(one("git-find-opened")?.textContent).toContain("Only opened files were searched");
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    fixture.detectChanges();
+    expect(steps).toEqual([1]);
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", shiftKey: true, bubbles: true }));
+    fixture.detectChanges();
+    expect(steps).toEqual([1, -1]);
+    input.value = "other";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.query()).toBe("other");
+    one("git-find-next")!.click();
+    one("git-find-prev")!.click();
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    fixture.detectChanges();
+    expect(steps).toEqual([1, -1, 1, -1]);
+    expect(closed).toBe(1);
+  });
+
+  it("disables the steps while there is no match", () => {
+    fixture = TestBed.createComponent(DcfHarnessGitFindBarComponent);
+    fixture.detectChanges();
+    expect(one("git-find-next")!.hasAttribute("disabled")).toBe(true);
+    expect(one("git-find-count")?.textContent?.trim()).toBe("0 of 0");
+  });
+});

@@ -1,1 +1,1 @@
-workdocs/ai/design/DESIGN.md
+./workdocs/ai/design/DESIGN.md

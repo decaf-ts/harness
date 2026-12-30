@@ -1,0 +1,29 @@
+@let t = theme;
+<div [class]="t.root" data-testid="git-find-bar">
+  <div class="flex min-w-0 items-center gap-1">
+    <input
+      #field
+      type="text"
+      data-testid="git-find-input"
+      [class]="t.field"
+      [value]="query()"
+      [placeholder]="'harness.git.find.label' | translate"
+      [attr.aria-label]="'harness.git.find.label' | translate"
+      (input)="query.set(value($event))"
+      (keydown)="keydown($event)"
+    />
+    <span [class]="t.count" data-testid="git-find-count">{{ 'harness.git.find.count' | translate: { n: total() ? current() + 1 : 0, m: total() } }}</span>
+    <button type="button" [class]="t.button" data-testid="git-find-prev" [disabled]="!total()" [attr.aria-label]="'harness.git.find.prev' | translate" [attr.title]="'harness.git.find.prev' | translate" (click)="step.emit(-1)">
+      <ngx-decaf-icon name="chevron-up" [size]="13" aria-hidden="true" />
+    </button>
+    <button type="button" [class]="t.button" data-testid="git-find-next" [disabled]="!total()" [attr.aria-label]="'harness.git.find.next' | translate" [attr.title]="'harness.git.find.next' | translate" (click)="step.emit(1)">
+      <ngx-decaf-icon name="chevron-down" [size]="13" aria-hidden="true" />
+    </button>
+    <button type="button" [class]="t.button" data-testid="git-find-close" [attr.aria-label]="'harness.git.find.close' | translate" [attr.title]="'harness.git.find.close' | translate" (click)="closeEvent.emit()">
+      <ngx-decaf-icon name="x" [size]="13" aria-hidden="true" />
+    </button>
+  </div>
+  @if (openedOnly()) {
+    <p [class]="t.opened" data-testid="git-find-opened">{{ 'harness.git.find.openedOnly' | translate }}</p>
+  }
+</div>

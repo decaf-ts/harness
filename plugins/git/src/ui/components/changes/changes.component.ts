@@ -1,137 +1,100 @@
 /**
  * @module harness-git/ui/components/changes
- * @description The changes tab: the repository side and the session side over one preview.
+ * @description The Changes panel of the right side: one header, filters, file list, diffs, commits and dialogs.
+ * @summary Reads the status each two seconds while on screen, lists the files of the chosen filter,
+ * reads the diff of a file only when its row is open, keeps viewed marks and view options, commits and
+ * pushes from the commit dialog, opens the graph dialog and the session history.
  */
-import { NgStyle, NgTemplateOutlet } from "@angular/common";
 import {
-  afterNextRender,
   ChangeDetectionStrategy,
   Component,
-  computed,
-  effect,
   ElementRef,
-  inject,
   EnvironmentInjector,
+  inject,
   input,
   signal,
+  computed,
+  effect,
   untracked,
   type OnDestroy,
   type OnInit,
 } from "@angular/core";
+import { Router } from "@angular/router";
 import { TranslatePipe, TranslateService } from "@ngx-translate/core";
+import { DcfSelectComponent, Dynamic, presentModalConfirm } from "@decaf-ts/for-angular";
 import {
-  DcfBadgeComponent,
-  DcfButtonComponent,
-  DcfIconComponent,
-  DcfInputFieldComponent,
-  DcfSelectComponent,
-  DcfTabComponent,
-  Dynamic,
-  presentModalConfirm,
-} from "@decaf-ts/for-angular";
-import { DcfHarnessMenuComponent, harnessMenuPoint } from "@decaf-ts/harness-core/ui";
+  DcfHarnessComposerInsertService,
+  DcfHarnessModalComponent,
+  HARNESS_WORKSPACE_PAGE,
+  ShellResizeHandleComponent,
+} from "@decaf-ts/harness-core/ui/common";
+import { DcfHarnessMenuComponent } from "@decaf-ts/harness-core/ui";
 import type { IHarnessMenuItem, IHarnessMenuPoint } from "@decaf-ts/harness-core/ui";
-import { HarnessInnerAriaDirective } from "@decaf-ts/harness-core/ui/common";
+import type { OpenInApp } from "@decaf-ts/harness-open-in-app/shared";
 import type {
+  GitBranchChanges,
+  GitBranchRow,
+  GitFeatureConfig,
   GitGraphEntry,
   GitLogEntry,
-  GitStatusEntry,
+  GitPushState,
   GitStatusResult,
   GitSuggestInfo,
+  GitViewOptions,
   GitWorktree,
 } from "../../../shared/index";
-import { buildChangeTree, type ChangeNode } from "../../helpers/change-tree";
-import { diffTargetKey, type GitDiffTarget } from "../../helpers/diff-target";
+import { DEFAULT_GIT_VIEW_OPTIONS } from "../../../shared/index";
+import {
+  branchFiles,
+  commitFiles,
+  isLargeDiff,
+  isSavedFilter,
+  isStagedEntry,
+  lastTurnFiles,
+  lastTurnOperations,
+  stagedFiles,
+  trimViewed,
+  unstagedFiles,
+  uncommittedFiles,
+  viewedKey,
+  type GitChangesSavedState,
+  type GitFilterKey,
+  type GitPanelFile,
+} from "../../helpers/git-panel";
 import { contentBefore, fileOperations, type GitFileOp } from "../../helpers/session-operations";
 import { gitSessionBadge } from "../../helpers/session-count";
-import { gitAge } from "../../helpers/time";
-import { gitErrorMessage, gitFailureText } from "../../helpers/error-copy";
+import { gitFailureText } from "../../helpers/error-copy";
+import { startsOpenPath } from "../../helpers/diff-view";
+import { launchOpenInApp, loadOpenInApps, openInAppIcon } from "../../helpers/open-in-app";
 import { GitClient } from "../../transport/git.client";
-import { GIT_HOST, type GitDiffRef } from "../../transport/git-host";
+import { GIT_HOST } from "../../transport/git-host";
 import { GIT_TRANSPORT, type GitSessionEvent, type GitTarget, type IGitTransport } from "../../transport/git.transport";
-import { DcfHarnessGitCommitRowsComponent } from "../commit-rows/commit-rows.component";
-import { DcfHarnessGitDiffComponent } from "../diff/diff.component";
+import { DcfHarnessGitHeaderComponent } from "../header/header.component";
+import { DcfHarnessGitFileListComponent } from "../file-list/file-list.component";
+import { DcfHarnessGitFileRowComponent } from "../file-row/file-row.component";
+import { DcfHarnessGitFindBarComponent } from "../find-bar/find-bar.component";
+import { DcfHarnessGitCommitDialogComponent } from "../commit-dialog/commit-dialog.component";
+import { DcfHarnessGitGraphComponent } from "../graph/graph.component";
+import { DcfHarnessGitDiffComponent, type GitEmbeddedDiff } from "../diff/diff.component";
 import { DcfHarnessGitSessionComponent } from "../session/session.component";
-import {
-  harnessGitChangesTheme,
-  harnessGitHeaderButtonTheme,
-  harnessGitRepositorySelectTheme,
-  harnessGitTabTheme,
-} from "./theme";
-import type { IHarnessGitChangesTheme } from "./theme";
+import { harnessGitChangesTheme, type IHarnessGitChangesTheme } from "./theme";
 
 const STATUS_MS = 2000;
 const SESSION_MS = 2500;
-/** Every this many status reads, the worktrees are listed again. */
-const WORKTREE_TICKS = 15;
 const LOG_PAGE = 20;
 const GRAPH_PAGE = 100;
 const GRAPH_MAX = 1000;
 const EVENTS_CAP = 4000;
 const PANE_HEIGHT = 300;
 
-type Lens = "git" | "session";
-
-/** Index of the History tab; Changes is the first. */
-const HISTORY_TAB = 1;
-
-/** What the tab keeps with the layout. */
-interface SavedState {
-  readonly lens?: Lens;
-  readonly height?: number;
-}
-
-/** One row of a band: a folder or a file, at its depth. */
-interface TreeRow {
-  readonly key: string;
-  readonly depth: number;
-  readonly name: string;
-  readonly path: string;
-  readonly changes?: number;
-  readonly open?: boolean;
-  readonly entry?: GitStatusEntry;
-}
-
-/** The menu opened on a file or on a commit of the history. */
-type Menu = { readonly point: IHarnessMenuPoint } & (
-  | { readonly kind: "file"; readonly entry: GitStatusEntry; readonly staged: boolean }
-  | { readonly kind: "commit"; readonly commit: GitLogEntry }
-);
-
-/** A row of the menu, with what it does. */
 interface MenuItem extends IHarnessMenuItem {
-  readonly run: () => void;
+  readonly run?: () => void;
 }
 
-function isStaged(entry: GitStatusEntry): boolean {
-  return entry.xy[0] !== " " && entry.xy[0] !== "?";
-}
-
-function isUnstaged(entry: GitStatusEntry): boolean {
-  return entry.xy === "??" || (entry.xy[1] !== " " && entry.xy[1] !== "?");
-}
-
-function rowsOf(nodes: readonly ChangeNode[], band: string, folded: ReadonlySet<string>, depth = 0): TreeRow[] {
-  return nodes.flatMap((node): TreeRow[] => {
-    const key = `${band}:${node.path}`;
-    if (node.kind === "file") {
-      return [{ key, depth, name: node.name, path: node.path, entry: node.entry }];
-    }
-    const open = !folded.has(key);
-    return [
-      { key, depth, name: node.name, path: node.path, changes: node.changes, open },
-      ...(open ? rowsOf(node.children, band, folded, depth + 1) : []),
-    ];
-  });
-}
-
+type ViewOption = keyof GitViewOptions;
 
 /**
- * @description The changes tab of the right panel
- * @summary The Git side reads the status each two seconds while the tab is on screen, stages,
- * commits and reverts, and lists history and graph. The Session side lists the file operations of
- * the active session. A pressed change, commit or operation is previewed at the bottom; nothing
- * else opens a tab.
+ * @description The Changes panel (`ngx-decaf-harness-git-changes`)
  * @class DcfHarnessGitChangesComponent
  */
 @Dynamic()
@@ -139,20 +102,19 @@ function rowsOf(nodes: readonly ChangeNode[], band: string, folded: ReadonlySet<
   selector: "ngx-decaf-harness-git-changes",
   standalone: true,
   imports: [
-    NgStyle,
-    NgTemplateOutlet,
     TranslatePipe,
-    DcfBadgeComponent,
-    DcfButtonComponent,
-    DcfHarnessMenuComponent,
-    DcfIconComponent,
-    DcfInputFieldComponent,
     DcfSelectComponent,
-    DcfTabComponent,
-    DcfHarnessGitCommitRowsComponent,
+    DcfHarnessMenuComponent,
+    DcfHarnessModalComponent,
+    ShellResizeHandleComponent,
+    DcfHarnessGitHeaderComponent,
+    DcfHarnessGitFileListComponent,
+    DcfHarnessGitFileRowComponent,
+    DcfHarnessGitFindBarComponent,
+    DcfHarnessGitCommitDialogComponent,
+    DcfHarnessGitGraphComponent,
     DcfHarnessGitDiffComponent,
     DcfHarnessGitSessionComponent,
-    HarnessInnerAriaDirective,
   ],
   templateUrl: "./changes.component.html",
   styleUrl: "./changes.component.scss",
@@ -161,10 +123,6 @@ function rowsOf(nodes: readonly ChangeNode[], band: string, folded: ReadonlySet<
 export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
   /** Class slots. */
   readonly theme: IHarnessGitChangesTheme = harnessGitChangesTheme;
-  protected readonly tabTheme = harnessGitTabTheme;
-  protected readonly headerButton = harnessGitHeaderButtonTheme;
-  protected readonly repositorySelectTheme = harnessGitRepositorySelectTheme;
-  protected readonly tabs = [{ title: "harness.git.changes" }, { title: "harness.git.history" }];
 
   readonly workspaceId = input<string | undefined>(undefined);
   readonly workspacePath = input("");
@@ -178,18 +136,27 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
 
   private readonly appTransport = inject(GIT_TRANSPORT, { optional: true });
   protected readonly host = inject(GIT_HOST, { optional: true });
+  private readonly page = inject(HARNESS_WORKSPACE_PAGE, { optional: true });
+  private readonly composerInsert = inject(DcfHarnessComposerInsertService);
+  private readonly router = inject(Router, { optional: true });
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(EnvironmentInjector);
   private readonly translate = inject(TranslateService);
   private client: IGitTransport | undefined;
 
-  protected readonly lens = signal<Lens>("git");
-  protected readonly height = signal(PANE_HEIGHT);
-  protected readonly preview = signal<GitDiffTarget | undefined>(undefined);
-  protected readonly previewKey = computed(() => {
-    const target = this.preview();
-    return target ? diffTargetKey(target) : "";
-  });
+  // ── filters, view options and files ─────────────────────────────────────────
+  protected readonly filter = signal<GitFilterKey>("unstaged");
+  protected readonly commitView = signal<{ hash: string; hashFull: string; subject: string } | undefined>(undefined);
+  protected readonly view = signal<GitViewOptions>({ ...DEFAULT_GIT_VIEW_OPTIONS });
+  protected readonly hideSecrets = signal(true);
+  protected readonly expanded = signal<ReadonlySet<string>>(new Set());
+  protected readonly viewed = signal<Readonly<Record<string, string>>>({});
+  protected readonly activePath = signal<string | undefined>(undefined);
+  protected readonly fileListWidth = signal(240);
+  protected readonly previewHeight = signal(PANE_HEIGHT);
+  protected readonly drawerOpen = signal(true);
+  protected readonly narrow640 = signal(false);
+  protected readonly narrow480 = signal(false);
 
   protected readonly status = signal<GitStatusResult | undefined>(undefined);
   protected readonly loading = signal(false);
@@ -199,24 +166,50 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
   protected readonly worktrees = signal<readonly GitWorktree[]>([]);
   protected readonly worktree = signal<string | undefined>(undefined);
   protected readonly repo = signal<string | undefined>(undefined);
-  private readonly branchNames = signal<readonly string[]>([]);
-
-  protected readonly message = signal("");
+  protected readonly branchesView = signal<readonly GitBranchRow[]>([]);
+  protected readonly branchChanges = signal<GitBranchChanges | undefined>(undefined);
+  protected readonly pushState = signal<GitPushState | undefined>(undefined);
   protected readonly suggestInfo = signal<GitSuggestInfo | undefined>(undefined);
-  protected readonly suggesting = signal(false);
+  protected readonly config = signal<GitFeatureConfig | undefined>(undefined);
 
-  protected readonly stagedOpen = signal(true);
-  protected readonly unstagedOpen = signal(true);
-  protected readonly tab = signal(0);
-  /** The history of this checkout was shown: from then on it is read with the rest. */
-  private logShown = false;
-  private readonly folded = signal<ReadonlySet<string>>(new Set());
-
-  private readonly log = signal<readonly GitLogEntry[]>([]);
+  protected readonly log = signal<readonly GitLogEntry[]>([]);
   protected readonly logEnded = signal(false);
   protected readonly logLoading = signal(false);
+  protected readonly logMenu = signal<{ commit: GitLogEntry; point: IHarnessMenuPoint } | undefined>(undefined);
+  private logMenuContext: { commit: GitLogEntry; point: IHarnessMenuPoint } | undefined;
+  private readonly commitPatch = signal<string>("");
 
-  protected readonly graphOpen = signal(true);
+  protected readonly events = signal<readonly GitSessionEvent[]>([]);
+  protected readonly sessionFailed = signal(false);
+  protected readonly historyOpen = signal(false);
+  protected readonly sessionPick = signal<GitFileOp | undefined>(undefined);
+  private cursor = -1;
+  private pulling = false;
+
+  protected readonly commitOpen = signal(false);
+  protected readonly commitMessage = signal("");
+  protected readonly commitDialogFiles = computed(() => uncommittedFiles(this.status()));
+
+  // find
+  protected readonly findOpen = signal(false);
+  protected readonly findQuery = signal("");
+  protected readonly findIndex = signal(0);
+  private readonly findWhole = signal<string | undefined>(undefined);
+  protected readonly findOpenedOnly = signal(false);
+  private readonly findPatches = signal<ReadonlyMap<string, string>>(new Map());
+
+  // menus
+  protected readonly panelOpen = signal(false);
+  protected readonly panelAnchor = signal<HTMLElement | null>(null);
+  protected readonly fileMenu = signal<{ file: GitPanelFile; point: IHarnessMenuPoint } | undefined>(undefined);
+  private fileMenuContext: { file: GitPanelFile; point: IHarnessMenuPoint } | undefined;
+  private readonly openInApps = signal<readonly OpenInApp[] | undefined>(undefined);
+  private openInLoaded = false;
+  protected readonly goToFileOpen = signal(false);
+  protected readonly goToFileAnchor = signal<HTMLElement | null>(null);
+
+  // graph
+  protected readonly graphOpen = signal(false);
   protected readonly graph = signal<readonly GitGraphEntry[]>([]);
   protected readonly graphMore = signal(false);
   protected readonly graphFull = signal(false);
@@ -224,94 +217,61 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
   private readonly graphCount = signal(GRAPH_PAGE);
   protected readonly graphLoading = signal(false);
   protected readonly graphError = signal<string | undefined>(undefined);
-  protected readonly commit = signal<GitGraphEntry | undefined>(undefined);
 
-  protected readonly menu = signal<Menu | undefined>(undefined);
-
-  protected readonly menuItems = computed<readonly MenuItem[]>(() => {
-    const open = this.menu();
-    if (!open) return [];
-    if (open.kind === "file") {
-      const entry = open.entry;
-      const items: MenuItem[] = [];
-      if (this.canOpen(entry.path)) {
-        items.push({
-          id: "open-editor",
-          icon: "code",
-          label: "harness.git.menu.openEditor",
-          run: () => this.openFile(entry.path),
-        });
-      }
-      items.push({
-        id: "stage",
-        icon: open.staged ? "trash" : "plus",
-        label: open.staged ? "harness.git.menu.unstageItem" : "harness.git.menu.stageItem",
-        run: () => this.stageFromMenu(entry.path, open.staged),
-      });
-      if (entry.xy !== "??") {
-        items.push({
-          id: "discard",
-          icon: "trash",
-          label: "harness.git.discard.title",
-          danger: true,
-          run: () => this.discard(entry.path),
-        });
-      }
-      items.push(
-        {
-          id: "copy-relative",
-          icon: "copy",
-          label: "harness.git.menu.copyRelative",
-          separatorBefore: true,
-          run: () => this.copy(entry.path),
-        },
-        {
-          id: "copy-absolute",
-          icon: "copy",
-          label: "harness.git.menu.copyAbsolute",
-          run: () => this.copy(this.absolute(entry.path)),
-        }
-      );
-      return items;
-    }
-    const commit = open.commit;
-    return [
-      { id: "view-diff", label: "harness.git.menu.viewDiff", run: () => this.viewCommit(commit) },
-      { id: "copy-short-hash", label: "harness.git.menu.copyShortHash", run: () => this.copy(commit.hash) },
-      { id: "copy-full-hash", label: "harness.git.copyFullHash", run: () => this.copy(commit.hashFull) },
-      { id: "copy-subject", label: "harness.git.menu.copySubject", run: () => this.copy(commit.subject) },
-      {
-        id: "revert",
-        label: "harness.git.revert.title",
-        danger: true,
-        separatorBefore: true,
-        run: () => this.revert(commit),
-      },
-      { id: "cherry-pick", label: "harness.git.cherryPick.title", danger: true, run: () => this.cherryPick(commit) },
-    ];
-  });
-
-  private readonly events: GitSessionEvent[] = [];
-  private cursor = -1;
-  protected readonly operations = signal<readonly GitFileOp[]>([]);
-  protected readonly sessionFailed = signal(false);
-
-  /** Bumped when the checkout changes: answers for an older one are dropped. */
   private generation = 0;
   private sessionGeneration = 0;
-  private chosenByUser = false;
-  private ticks = 0;
+  private viewGeneration = 0;
   private reading = false;
-  private pulling = false;
+  private ticks = 0;
   private timers: ReturnType<typeof setInterval>[] = [];
+  private observer: ResizeObserver | undefined;
+  private lastViewKey = "";
+  private knownPaths = new Set<string>();
+  private lastLarge = false;
+  private embeddedCache = new Map<string, { key: string; target: GitEmbeddedDiff }>();
+  private reloadVersion = 0;
+
+  /** Filter text of the header. */
+  protected readonly filterLabel = computed(() => {
+    const filter = this.filter();
+    if (filter === "commit") return this.commitView()?.hash ?? this.translate.instant("harness.git.filter.commit");
+    return this.translate.instant(`harness.git.filter.${filter}`);
+  });
 
   protected readonly repository = computed(() => this.status()?.isRepo === true);
-  /** Top of the checkout the rows belong to: `status.root` is the repository, not the worktree. */
-  private readonly base = computed(() => this.worktree() ?? this.status()?.root ?? "");
-  protected readonly staged = computed(() => (this.status()?.entries ?? []).filter(isStaged));
-  protected readonly unstaged = computed(() => (this.status()?.entries ?? []).filter(isUnstaged));
-  protected readonly stagedRows = computed(() => rowsOf(buildChangeTree(this.staged()), "s", this.folded()));
-  protected readonly unstagedRows = computed(() => rowsOf(buildChangeTree(this.unstaged()), "u", this.folded()));
+  protected readonly base = computed(() => this.branchChanges()?.base ?? null);
+  protected readonly upstream = computed(() => this.status()?.upstream);
+  protected readonly ahead = computed(() => this.status()?.ahead);
+  protected readonly behind = computed(() => this.status()?.behind);
+  protected readonly operations = computed(() => fileOperations(this.events()));
+  protected readonly lastTurnOps = computed(() => lastTurnOperations(this.events()));
+
+  protected readonly files = computed<readonly GitPanelFile[]>(() => {
+    const filter = this.filter();
+    switch (filter) {
+      case "unstaged":
+        return unstagedFiles(this.status());
+      case "staged":
+        return stagedFiles(this.status());
+      case "branch":
+        return branchFiles(this.branchChanges());
+      case "lastTurn":
+        return lastTurnFiles(this.lastTurnOps());
+      case "uncommitted":
+        return uncommittedFiles(this.status());
+      case "commit":
+        return commitFiles(this.commitPatch());
+    }
+  });
+
+  protected readonly largeDiff = computed(() => isLargeDiff(this.files()));
+  protected readonly allOpen = computed(() => {
+    const files = this.files();
+    return files.length > 0 && files.every((file) => this.expanded().has(file.path));
+  });
+  protected readonly viewKey = computed(
+    () => `${this.repo() ?? this.status()?.root ?? ""}|${this.worktree() ?? ""}|${this.filter()}|${this.commitView()?.hashFull ?? ""}`
+  );
 
   protected readonly worktreeOptions = computed(() =>
     this.worktrees().map((entry) => ({
@@ -325,320 +285,941 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
       text: root.slice(root.lastIndexOf("/") + 1),
     }))
   );
-  private readonly branches = computed(() => {
-    const current = this.status()?.branch;
-    return [...new Set([...(current ? [current] : []), ...this.branchNames()])];
+  protected readonly showWorktreeSelect = computed(() => this.worktreeOptions().length > 1);
+  protected readonly showRepoSelect = computed(() => this.repoOptions().length > 1);
+  protected readonly showSelectors = computed(() => this.showWorktreeSelect() || this.showRepoSelect());
+  protected readonly showMessage = computed(() => this.loading() || (this.status() !== undefined && !this.repository()));
+  protected readonly messageText = computed(() => {
+    if (this.loading()) return "harness.git.loading";
+    if (this.status() !== undefined && !this.repository()) return "harness.git.notRepo";
+    return "";
   });
-  protected readonly branchOptions = computed(() => this.branches().map((name) => ({ value: name, text: name })));
-  protected readonly graphOptions = computed(() => [
-    { value: "", text: this.translate.instant("harness.git.graph.allBranches") as string },
-    ...this.branchOptions(),
-  ]);
+  protected readonly truncated = computed(() => this.status()?.truncated === true || this.branchChanges()?.truncated === true);
+  protected readonly emptyText = computed(() => {
+    const filter = this.filter();
+    if (filter === "unstaged") return this.translate.instant("harness.git.list.emptyUnstaged");
+    if (filter === "staged") return this.translate.instant("harness.git.list.emptyStaged");
+    if (filter === "branch") return this.translate.instant("harness.git.list.emptyBranch", { base: this.base()?.name ?? "" });
+    if (filter === "lastTurn") return this.translate.instant("harness.git.list.emptyLastTurn");
+    if (filter === "uncommitted") return this.translate.instant("harness.git.noChanges");
+    return this.translate.instant("harness.git.noChanges");
+  });
+  protected readonly emptyLink = computed(() => {
+    if (this.filter() !== "unstaged") return undefined;
+    const staged = stagedFiles(this.status()).length;
+    return staged > 0 ? this.translate.instant("harness.git.list.stagedLink", { n: staged }) : undefined;
+  });
+  protected readonly commitAiEnabled = computed(() => this.suggestInfo()?.enabled === true);
+  protected readonly stagedPaths = computed(() =>
+    (this.status()?.entries ?? []).filter(isStagedEntry).map((entry) => entry.path)
+  );
+  protected readonly sessionTarget = computed(() => {
+    const op = this.sessionPick();
+    if (!op) return undefined;
+    return { kind: "op" as const, op, prior: contentBefore(this.operations(), op) };
+  });
+  protected readonly showToolbar = computed(() => this.repository());
 
-  protected readonly history = computed(() =>
-    this.log().map((entry) => ({
-      entry,
-      age: gitAge(Date.parse(entry.date)),
-      refs: [
-        ...new Set(
-          entry.refs
-            .split(",")
-            .map((ref) => ref.trim().replace(/^.* -> /, "").replace(/^tag: /, ""))
-            .filter(Boolean)
-        ),
-      ],
+  protected readonly panelItems = computed<MenuItem[]>(() => {
+    const view = this.view();
+    const noBase = this.translate.instant("harness.git.filter.noBase");
+    const positionLabel = this.translate.instant(`harness.git.menu.position${view.fileListPosition === "auto" ? "Auto" : view.fileListPosition === "left" ? "Left" : "Right"}`);
+    const unstagedEmpty = unstagedFiles(this.status()).length === 0;
+    const stagedEmpty = stagedFiles(this.status()).length === 0;
+    const positionChildren: MenuItem[] = [
+      { id: "position:auto", label: "harness.git.menu.positionAuto", checked: view.fileListPosition === "auto" },
+      { id: "position:left", label: "harness.git.menu.positionLeft", checked: view.fileListPosition === "left" },
+      { id: "position:right", label: "harness.git.menu.positionRight", checked: view.fileListPosition === "right" },
+    ];
+    const moreChildren: MenuItem[] = [
+      { id: "group-folder", label: "harness.git.menu.groupByFolder", checked: view.fileTree },
+      { id: "hide-secrets", label: "harness.git.menu.hideSecrets", checked: this.hideSecrets() },
+      { id: "git-settings", label: "harness.git.menu.gitSettings" },
+    ];
+    if (!this.base()) {
+      void noBase;
+    }
+    return [
+      { id: "go-to-file", label: "harness.git.menu.goToFile", hint: "Ctrl+P" },
+      {
+        id: "show-file-list",
+        label: "harness.git.menu.showFileList",
+        hint: "Ctrl+Shift+Y",
+        checked: this.listVisible(),
+        separatorBefore: true,
+      },
+      {
+        id: "position",
+        label: "harness.git.menu.filePosition",
+        hint: positionLabel,
+        children: positionChildren,
+      },
+      { id: "find", label: "harness.git.menu.find", hint: "Ctrl+F", separatorBefore: true },
+      { id: "collapse-all", label: "harness.git.menu.collapseAll" },
+      {
+        id: "expand-all",
+        label: "harness.git.menu.expandAll",
+        disabled: this.largeDiff() || this.allOpen(),
+      },
+      { id: "side-by-side", label: "harness.git.menu.sideBySide", checked: view.diffSideBySide, separatorBefore: true },
+      { id: "line-wrap", label: "harness.git.menu.wrap", checked: view.diffWrap },
+      { id: "hide-whitespace", label: "harness.git.menu.hideWhitespace", checked: view.diffHideWhitespace },
+      { id: "more-settings", label: "harness.git.menu.moreSettings", children: moreChildren },
+      {
+        id: "stage-all",
+        label: "harness.git.stageAll",
+        disabled: unstagedEmpty || this.busy(),
+        separatorBefore: true,
+      },
+      { id: "unstage-all", label: "harness.git.unstageAll", disabled: stagedEmpty || this.busy() },
+      { id: "session-history", label: "harness.git.menu.sessionHistory" },
+      { id: "reload", label: "harness.git.menu.reload", separatorBefore: true },
+    ];
+  });
+
+  protected readonly fileMenuItems = computed<MenuItem[]>(() => {
+    const open = this.fileMenu();
+    if (!open) return [];
+    const file = open.file;
+    const relative = this.workspaceRelative(file.path);
+    const deleted = file.letter === "D";
+    const apps = this.openInApps() ?? [];
+    const fileManager = apps.find((app) => app.kind === "file-manager");
+    const inCommit = this.filter() === "commit";
+    const inLastTurn = this.filter() === "lastTurn";
+    const items: MenuItem[] = [];
+    items.push({
+      id: "attach",
+      label: "harness.git.fileMenu.attach",
+      disabled: deleted || relative === undefined,
+      run: () => this.composerInsert.addReference(relative ?? file.path),
+    });
+    if (this.page?.openSideConversation) {
+      items.push({
+        id: "side-conversation",
+        label: "harness.git.fileMenu.sideConversation",
+        run: () => void this.askInSide(file),
+      });
+    }
+    if (this.filter() !== "lastTurn") {
+      items.push({
+        id: "copy",
+        label: "harness.git.fileMenu.copy",
+        children: [
+          { id: "copy:relative", label: "harness.git.fileMenu.relative" },
+          { id: "copy:absolute", label: "harness.git.fileMenu.absolute" },
+          { id: "copy:name", label: "harness.git.fileMenu.fileName" },
+          { id: "copy:diff", label: "harness.git.fileMenu.diff" },
+        ],
+      });
+    }
+    items.push({
+      id: "mark-viewed",
+      label: "harness.git.fileMenu.markViewed",
+      checked: this.isViewed(file),
+      separatorBefore: true,
+      run: () => this.setViewed(file, !this.isViewed(file)),
+    });
+    if (this.canOpenFile(file)) {
+      items.push({
+        id: "open-file",
+        label: "harness.git.fileMenu.openFile",
+        disabled: deleted,
+        separatorBefore: true,
+        run: () => this.openFile(file),
+      });
+    }
+    if (apps.length) {
+      items.push({
+        id: "open-in",
+        label: "harness.git.fileMenu.openIn",
+        children: apps.map((app) => ({
+          id: `open-in:${app.id}`,
+          label: app.name,
+          literal: true,
+          icon: openInAppIcon(app),
+        })),
+      });
+      if (fileManager) {
+        items.push({
+          id: "file-manager",
+          label: "harness.git.fileMenu.showInFileManager",
+          icon: openInAppIcon(fileManager),
+        });
+      }
+    }
+    if (!inCommit && !inLastTurn) {
+      items.push({
+        id: this.filter() === "staged" ? "unstage-file" : "stage-file",
+        label: this.filter() === "staged" ? "harness.git.fileMenu.unstageFile" : "harness.git.fileMenu.stageFile",
+        separatorBefore: true,
+        run: () => void this.stageFile(file),
+      });
+      if (!file.untracked) {
+        items.push({
+          id: "discard",
+          label: "harness.git.discard.title",
+          danger: true,
+          run: () => void this.discard(file),
+        });
+      }
+    }
+    items.push({
+      id: "open-diff-tab",
+      label: "harness.git.fileMenu.openDiffTab",
+      disabled: !this.host?.openDiff,
+      run: () => this.openDiffInTab(file),
+    });
+    return items;
+  });
+
+  protected readonly goToFileItems = computed<MenuItem[]>(() =>
+    this.files().map((file) => ({
+      id: file.path,
+      label: file.path,
+      literal: true,
     }))
   );
 
-  protected readonly commitDate = computed(() => {
-    const commit = this.commit();
-    return commit ? new Date(commit.authorTime * 1000).toLocaleString() : "";
+  private readonly findMatches = computed<{ path: string; count: number }[]>(() => {
+    const query = this.findQuery().trim().toLowerCase();
+    if (!query || !this.findOpen()) return [];
+    const matches: { path: string; count: number }[] = [];
+    const whole = this.findWhole();
+    const openedOnly = this.findOpenedOnly();
+    const patches = this.findPatches();
+    const sections = whole !== undefined ? this.sectionsOf(whole) : new Map<string, string>();
+    const countOf = (text: string): number => {
+      let count = 0;
+      let at = 0;
+      const lower = text.toLowerCase();
+      while (true) {
+        const next = lower.indexOf(query, at);
+        if (next < 0) break;
+        count += 1;
+        at = next + query.length;
+      }
+      return count;
+    };
+    for (const file of this.files()) {
+      let count = countOf(file.path);
+      if (openedOnly) {
+        const patch = patches.get(file.path);
+        if (patch) count += countOf(patch);
+      } else if (whole !== undefined) {
+        count += countOf(sections.get(file.path) ?? "");
+      }
+      if (count > 0) matches.push({ path: file.path, count });
+    }
+    return matches;
   });
+  protected readonly findTotal = computed(() => this.findMatches().reduce((sum, entry) => sum + entry.count, 0));
+  protected readonly findCurrent = computed(() => {
+    const total = this.findTotal();
+    return total ? this.findIndex() % total : 0;
+  });
+
+  protected bodyClass(): string {
+    const position = this.view().fileListPosition;
+    const style = position === "left" ? this.theme.bodyLeft : position === "right" ? this.theme.bodyRight : this.theme.bodyAuto;
+    return `${this.theme.body} ${style}`;
+  }
+
+  protected fileListClass(): string {
+    const position = this.view().fileListPosition;
+    const side = position === "right" ? this.theme.fileListRight : this.theme.fileListLeft;
+    const stacked = position === "auto" ? ` ${this.theme.fileListStacked}` : "";
+    const overlay = this.narrow480() ? ` ${this.theme.fileListOverlay}` : "";
+    return `${this.theme.fileList} ${side}${stacked}${overlay}`;
+  }
+
+  protected commitSelection(): string | undefined {
+    if (this.filter() === "branch") return "branch";
+    if (this.filter() === "uncommitted") return "uncommitted";
+    if (this.filter() === "commit" && this.commitView()) return `commit:${this.commitView()!.hashFull}`;
+    return undefined;
+  }
+
+  protected iconOf(path: string): string {
+    if (/\.(md|txt|rst)$/i.test(path)) return "file-text";
+    return /\.(ts|tsx|js|jsx|json|html|css|scss|py|go|rs|java|php|sh|yml|yaml)$/i.test(path)
+      ? "file-code"
+      : "file";
+  }
+
+  private firstReset = true;
 
   constructor() {
     effect(() => {
       this.workspaceId();
-      untracked(() => this.reset());
+      const first = this.firstReset;
+      this.firstReset = false;
+      untracked(() => this.reset(first));
     });
     effect(() => {
       this.sessionId();
       untracked(() => this.resetSession());
     });
+    effect(() => {
+      const files = this.files();
+      const key = this.viewKey();
+      const large = this.largeDiff();
+      untracked(() => this.syncFiles(files, key, large));
+    });
+    effect(() => {
+      const view = this.view();
+      if (view.fileListOpen) untracked(() => this.drawerOpen.set(true));
+    });
   }
 
   ngOnInit(): void {
-    const saved = (this.savedState() ?? {}) as SavedState;
-    if (saved.lens === "session") this.lens.set("session");
-    if (typeof saved.height === "number" && saved.height >= 140) this.height.set(saved.height);
+    const saved = (this.savedState() ?? {}) as GitChangesSavedState;
+    if (saved.filter && isSavedFilter(saved.filter)) this.filter.set(saved.filter);
+    if (typeof saved.fileListWidth === "number" && saved.fileListWidth >= 180) this.fileListWidth.set(Math.min(360, saved.fileListWidth));
+    if (typeof saved.previewHeight === "number" && saved.previewHeight >= 140) this.previewHeight.set(saved.previewHeight);
+    if (saved.viewed) this.viewed.set({ ...saved.viewed });
     this.timers = [
-      setInterval(() => this.visible() && void this.refresh(true), STATUS_MS),
+      setInterval(() => this.visible() && void this.pollStatus(), STATUS_MS),
       setInterval(() => this.visible() && void this.pullSession(), SESSION_MS),
     ];
-    globalThis.addEventListener?.("focus", this.probeSuggest);
+    const doc = this.element.nativeElement.ownerDocument;
+    doc.defaultView?.addEventListener("keydown", this.onKeydown, true);
+    if (typeof ResizeObserver !== "undefined") {
+      this.observer = new ResizeObserver((entries) => {
+        const width = entries[0]?.contentRect?.width ?? 0;
+        this.measure(width);
+      });
+      this.observer.observe(this.element.nativeElement);
+    }
   }
 
   ngOnDestroy(): void {
     this.timers.forEach(clearInterval);
-    globalThis.removeEventListener?.("focus", this.probeSuggest);
+    this.observer?.disconnect();
+    this.element.nativeElement.ownerDocument.defaultView?.removeEventListener("keydown", this.onKeydown, true);
   }
 
-  protected chooseLens(lens: Lens): void {
-    if (lens === this.lens()) return;
-    this.lens.set(lens);
+  private measure(width: number): void {
+    if (!width) return;
+    this.narrow640.set(width < 640);
+    this.narrow480.set(width < 480);
+  }
+
+  private syncFiles(files: readonly GitPanelFile[], key: string, large: boolean): void {
+    if (key !== this.lastViewKey) {
+      this.lastViewKey = key;
+      this.knownPaths = new Set();
+      const initial = large ? [] : files.filter((file) => startsOpenPath(file.path) && !this.isViewed(file)).map((file) => file.path);
+      this.expanded.set(new Set(initial));
+    } else {
+      const current = new Set(this.expanded());
+      const paths = new Set(files.map((file) => file.path));
+      for (const path of [...current]) if (!paths.has(path)) current.delete(path);
+      if (large && !this.lastLarge) current.clear();
+      for (const file of files) {
+        if (!this.knownPaths.has(file.path)) {
+          if (!large && startsOpenPath(file.path) && !this.isViewed(file)) current.add(file.path);
+        }
+      }
+      this.expanded.set(current);
+    }
+    this.knownPaths = new Set(files.map((file) => file.path));
+    this.lastLarge = large;
+    this.pruneViewed(files);
     this.save();
   }
 
-  protected resize(height: number): void {
-    this.height.set(height);
-    this.save();
+  private pruneViewed(files: readonly GitPanelFile[]): void {
+    const current = { ...this.viewed() };
+    let changed = false;
+    for (const file of files) {
+      const key = this.viewedKeyFor(file);
+      if (key in current && current[key] !== file.signature) {
+        delete current[key];
+        changed = true;
+      }
+    }
+    if (changed) this.viewed.set(trimViewed(current));
   }
 
-  protected chooseWorktree(event: unknown): void {
-    const path = valueOf(event);
-    if (!path || path === this.worktree()) return;
-    this.chosenByUser = true;
-    this.clearCheckout();
-    this.worktree.set(path);
-    void this.load();
-  }
-
-  protected async chooseRepo(event: unknown): Promise<void> {
-    const repo = valueOf(event);
-    if (!repo || repo === (this.repo() ?? this.status()?.repositories[0])) return;
-    this.chosenByUser = false;
-    this.clearCheckout();
-    this.worktree.set(undefined);
-    this.repo.set(repo);
-    await this.refresh();
-    // The row is drawn again while the checkout loads: the selector gives the focus back once
-    // the new one is on screen, and only when the choice lost it.
-    afterNextRender(
-      () => {
-        const root = this.element.nativeElement;
-        const doc = root.ownerDocument;
-        const active = doc.activeElement as HTMLElement | null;
-        if (active && active !== doc.body && active !== doc.documentElement && active.isConnected) return;
-        root.querySelector<HTMLElement>('[data-testid="git-repository"] [role="combobox"]')?.focus();
-      },
-      { injector: this.injector }
+  private viewedKeyFor(file: GitPanelFile): string {
+    return viewedKey(
+      this.repo() ?? this.status()?.root ?? "",
+      this.worktree(),
+      this.filter(),
+      file.path
     );
   }
 
-  protected async chooseBranch(event: unknown): Promise<void> {
-    const branch = valueOf(event);
+  protected isViewed(file: GitPanelFile): boolean {
+    return this.viewed()[this.viewedKeyFor(file)] === file.signature;
+  }
+
+  protected setViewed(file: GitPanelFile, on: boolean): void {
+    const next = { ...this.viewed() };
+    const key = this.viewedKeyFor(file);
+    if (on) {
+      next[key] = file.signature;
+      const paths = new Set(this.expanded());
+      paths.delete(file.path);
+      this.expanded.set(paths);
+    } else {
+      delete next[key];
+    }
+    this.viewed.set(trimViewed(next));
+    this.save();
+  }
+
+  protected isExpanded(path: string): boolean {
+    return this.expanded().has(path);
+  }
+
+  protected toggleFile(file: GitPanelFile): void {
+    const next = new Set(this.expanded());
+    if (!next.delete(file.path)) next.add(file.path);
+    this.expanded.set(next);
+  }
+
+  protected collapseAll(): void {
+    this.expanded.set(new Set());
+  }
+
+  protected expandAll(): void {
+    if (this.largeDiff()) return;
+    this.expanded.set(new Set(this.files().map((file) => file.path)));
+  }
+
+  protected canOpenFile(file: GitPanelFile): boolean {
+    return !!this.host?.openFile && this.workspaceRelative(file.path) !== undefined;
+  }
+
+  protected openFile(file: GitPanelFile): void {
+    const relative = this.workspaceRelative(file.path);
+    if (relative !== undefined) this.host?.openFile?.(relative);
+  }
+
+  protected workspaceRelative(path: string): string | undefined {
+    const workspace = this.workspacePath().replace(/\/+$/, "");
+    const absolute = this.absolute(path);
+    if (!workspace) return path;
+    return absolute.startsWith(`${workspace}/`) ? absolute.slice(workspace.length + 1) : undefined;
+  }
+
+  protected absolute(path: string): string {
+    const base = this.worktree() ?? this.status()?.root ?? "";
+    return `${base.replace(/\/+$/, "")}/${path}`;
+  }
+
+  protected openDiffInTab(file: GitPanelFile): void {
     const workspaceId = this.workspaceId();
-    if (!branch || !workspaceId || branch === this.status()?.branch || this.busy()) return;
+    if (!workspaceId || !this.host?.openDiff) return;
+    if (this.filter() === "commit" && this.commitView()) {
+      const view = this.commitView()!;
+      this.host.openDiff(workspaceId, {
+        kind: "commit",
+        hash: view.hash,
+        hashFull: view.hashFull,
+        subject: view.subject,
+        repo: this.repo(),
+        worktree: this.worktree(),
+      });
+      return;
+    }
+    this.host.openDiff(workspaceId, {
+      kind: "worktree",
+      path: file.path,
+      staged: this.filter() === "staged",
+      untracked: file.untracked,
+      repo: this.repo(),
+      worktree: this.worktree(),
+      root: this.worktree() ?? this.status()?.root,
+    });
+  }
+
+  protected embeddedFor(file: GitPanelFile): GitEmbeddedDiff | undefined {
+    const filter = this.filter();
+    if (filter === "lastTurn") return undefined;
+    const options = this.view();
+    const base = filter === "branch" ? this.base()?.hash : filter === "uncommitted" ? "HEAD" : undefined;
+    const staged = filter === "staged";
+    const commit = filter === "commit" ? this.commitView()?.hashFull : undefined;
+    const key = [
+      filter,
+      file.path,
+      file.from ?? "",
+      file.signature,
+      base ?? "",
+      staged ? "1" : "0",
+      commit ?? "",
+      this.repo() ?? "",
+      this.worktree() ?? "",
+      options.diffSideBySide && !this.narrow640() ? "split" : "inline",
+      options.diffWrap ? "wrap" : "nowrap",
+      options.diffHideWhitespace ? "ws" : "",
+      String(this.reloadVersion),
+      this.hideSecrets() ? "redact" : "",
+    ].join("|");
+    const cached = this.embeddedCache.get(file.path);
+    if (cached && cached.key === key) return cached.target;
+    const target: GitEmbeddedDiff = {
+      path: file.path,
+      ...(file.from ? { from: file.from } : {}),
+      staged,
+      ...(base ? { base } : {}),
+      ...(commit ? { commit } : {}),
+      ...(file.untracked ? { untracked: true } : {}),
+      repo: this.repo(),
+      worktree: this.worktree(),
+      sideBySide: options.diffSideBySide && !this.narrow640(),
+      wrap: options.diffWrap,
+      reload: key,
+      comments: true,
+    };
+    this.embeddedCache.set(file.path, { key, target });
+    return target;
+  }
+
+  protected opFor(file: GitPanelFile): { kind: "op"; op: GitFileOp; prior: string | undefined } | undefined {
+    const op = this.lastTurnOps().find((entry) => entry.path === file.path);
+    return op ? { kind: "op", op, prior: contentBefore(this.operations(), op) } : undefined;
+  }
+
+  protected asOpTarget(file: GitPanelFile): { kind: "op"; op: GitFileOp; prior: string | undefined } | undefined {
+    return this.opFor(file);
+  }
+
+  protected scrollToPath(path: string, focus = false): void {
+    const paths = new Set(this.expanded());
+    paths.add(path);
+    this.expanded.set(paths);
+    this.activePath.set(path);
+    queueMicrotask(() => {
+      const root = this.element.nativeElement;
+      const block = root.querySelector<HTMLElement>(`[data-testid="git-diff-file"][data-path="${cssEscape(path)}"]`);
+      block?.scrollIntoView?.({ block: "start" });
+      if (focus) {
+        block?.querySelector<HTMLElement>('[data-testid="git-file-name"]')?.focus();
+      }
+    });
+  }
+
+  protected pickFileFromList(path: string): void {
+    if (!path) return;
+    this.scrollToPath(path);
+    if (this.narrow480()) this.drawerOpen.set(false);
+  }
+
+  // ── header actions ──────────────────────────────────────────────────────────
+  protected toggleFileList(): void {
+    if (this.narrow480()) {
+      this.drawerOpen.update((open) => !open);
+      return;
+    }
+    this.setView("fileListOpen", !this.view().fileListOpen);
+  }
+
+  protected listVisible(): boolean {
+    return this.view().fileListOpen && (!this.narrow480() || this.drawerOpen());
+  }
+
+  protected openPanelMenu(anchor: HTMLElement | null): void {
+    this.panelAnchor.set(anchor);
+    this.panelOpen.set(!this.panelOpen());
+  }
+
+  protected setView<K extends ViewOption>(key: K, value: GitViewOptions[K]): void {
+    const next = { ...this.view(), [key]: value };
+    this.view.set(next);
+    const workspaceId = this.workspaceId();
+    if (!workspaceId) return;
+    // A failed save keeps the choice on screen.
+    void this.api().setViewOptions(workspaceId, { [key]: value } as Partial<GitViewOptions>).catch(() => undefined);
+  }
+
+  protected chooseFilter(filter: GitFilterKey): void {
+    if (filter === "branch" && !this.base()) return;
+    this.viewGeneration += 1;
+    this.filter.set(filter);
+    if (filter !== "commit") this.commitView.set(undefined);
+    if (filter === "lastTurn") void this.pullSession();
+    if (filter === "branch" && !this.branchChanges()) void this.loadBranchChanges();
+    this.save();
+  }
+
+  protected async chooseBranch(branch: string): Promise<void> {
+    const workspaceId = this.workspaceId();
+    if (!workspaceId || !branch || branch === this.status()?.branch || this.busy()) return;
     const generation = this.generation;
     await this.act(async () => {
       const result = await this.api().switchBranch(workspaceId, branch, this.target());
       if (!result.ok && generation === this.generation) {
-        const why = gitErrorMessage(result.error, (key, params) => this.translate.instant(key, params));
-        this.actionError.set(`${this.translate.instant("harness.git.checkoutError")}: ${why}`);
+        this.actionError.set(`${this.translate.instant("harness.git.checkoutError")}: ${result.error ?? ""}`);
       }
     }, "harness.git.checkoutError");
-    void this.loadGraph();
   }
 
-  protected toggleFolder(key: string): void {
-    this.folded.update((keys) => {
-      const next = new Set(keys);
-      if (!next.delete(key)) next.add(key);
-      return next;
-    });
+  protected handlePanelMenu(item: IHarnessMenuItem): void {
+    const id = item.id;
+    this.panelOpen.set(false);
+    if (id.startsWith("position:")) {
+      this.setView("fileListPosition", id.split(":")[1] as GitViewOptions["fileListPosition"]);
+      return;
+    }
+    switch (id) {
+      case "go-to-file":
+        this.goToFileAnchor.set(this.panelAnchor());
+        this.goToFileOpen.set(true);
+        break;
+      case "show-file-list":
+        this.setView("fileListOpen", !this.view().fileListOpen);
+        break;
+      case "find":
+        this.openFind();
+        break;
+      case "collapse-all":
+        this.collapseAll();
+        break;
+      case "expand-all":
+        this.expandAll();
+        break;
+      case "side-by-side":
+        this.setView("diffSideBySide", !this.view().diffSideBySide);
+        break;
+      case "line-wrap":
+        this.setView("diffWrap", !this.view().diffWrap);
+        break;
+      case "hide-whitespace":
+        this.setView("diffHideWhitespace", !this.view().diffHideWhitespace);
+        break;
+      case "group-folder":
+        this.setView("fileTree", !this.view().fileTree);
+        break;
+      case "hide-secrets":
+        void this.toggleSecrets();
+        break;
+      case "git-settings":
+        void this.router?.navigate(["/settings", "git"]);
+        break;
+      case "stage-all":
+        void this.stage(undefined, false);
+        break;
+      case "unstage-all":
+        void this.stage(undefined, true);
+        break;
+      case "session-history":
+        this.historyOpen.set(true);
+        void this.pullSession();
+        break;
+      case "reload":
+        this.reloadVersion += 1;
+        this.embeddedCache.clear();
+        void this.refresh();
+        break;
+    }
   }
 
-  protected chooseTab(tab: number): void {
-    this.tab.set(tab);
-    if (tab !== HISTORY_TAB || this.logShown) return;
-    this.logShown = true;
-    void this.loadLog();
+  private async toggleSecrets(): Promise<void> {
+    const workspaceId = this.workspaceId();
+    const next = !this.hideSecrets();
+    this.hideSecrets.set(next);
+    if (workspaceId) void this.api().setRedaction(workspaceId, next).catch(() => undefined);
   }
 
-  protected toggleGraph(): void {
-    this.graphOpen.update((open) => !open);
-    void this.loadGraph();
+  protected chooseGoToFile(item: IHarnessMenuItem): void {
+    this.goToFileOpen.set(false);
+    this.scrollToPath(item.id, true);
   }
 
-  protected iconOf(path: string): string {
-    if (/\.(md|txt|rst)$/i.test(path)) return "file-text";
-    return /\.(ts|tsx|js|jsx|json|html|css|scss|py|go|rs|java|php|sh|yml|yaml)$/i.test(path) ? "file-code" : "file";
+  // ── find ────────────────────────────────────────────────────────────────────
+  protected openFind(): void {
+    this.findOpen.set(true);
+    void this.loadFindScope();
   }
 
-  protected letterOf(entry: GitStatusEntry): string {
-    if (entry.xy === "??") return "?";
-    return isStaged(entry) ? entry.xy[0] : entry.xy[1];
+  protected closeFind(): void {
+    this.findOpen.set(false);
+    this.findQuery.set("");
+    this.findIndex.set(0);
   }
 
-  protected isPreviewed(entry: GitStatusEntry, staged: boolean): boolean {
-    const target = this.preview();
-    return (
-      target?.kind === "git" &&
-      target.ref.kind === "worktree" &&
-      target.ref.path === entry.path &&
-      target.ref.staged === staged &&
-      target.ref.worktree === this.worktree()
-    );
+  protected setFindQuery(query: string): void {
+    this.findQuery.set(query);
+    this.findIndex.set(0);
+    if (query.trim()) void this.stepFind(0);
   }
 
-  protected previewedCommit(): string | undefined {
-    const target = this.preview();
-    return target?.kind === "git" && target.ref.kind === "commit" ? target.ref.hashFull : undefined;
+  protected async stepFind(direction: 1 | -1 | 0): Promise<void> {
+    const total = this.findTotal();
+    if (!total) return;
+    const next = direction === 0 ? this.findIndex() : (this.findIndex() + direction + total) % total;
+    this.findIndex.set(next);
+    const target = this.matchAt(next);
+    if (target) this.scrollToPath(target);
   }
 
-  protected previewedOperation(): string | undefined {
-    const target = this.preview();
-    return target?.kind === "op" ? target.op.id : undefined;
+  private matchAt(index: number): string | undefined {
+    let remaining = index;
+    for (const entry of this.findMatches()) {
+      if (remaining < entry.count) return entry.path;
+      remaining -= entry.count;
+    }
+    return undefined;
   }
 
-  protected previewFile(entry: GitStatusEntry, staged: boolean): void {
-    this.show({
-      kind: "worktree",
-      path: entry.path,
-      staged,
-      untracked: entry.xy === "??",
-      repo: this.repo(),
-      worktree: this.worktree(),
-      root: this.base(),
-    });
+  private async loadFindScope(): Promise<void> {
+    const workspaceId = this.workspaceId();
+    const filter = this.filter();
+    this.findWhole.set(undefined);
+    this.findOpenedOnly.set(false);
+    this.findPatches.set(new Map());
+    if (!workspaceId || filter === "lastTurn") {
+      this.findOpenedOnly.set(true);
+      this.loadedPatches();
+      return;
+    }
+    const generation = this.viewGeneration;
+    try {
+      let diff: string;
+      if (filter === "commit") {
+        const hash = this.commitView()?.hashFull;
+        diff = hash ? (await this.api().commitDiff(workspaceId, hash, this.target(), { ignoreWhitespace: this.view().diffHideWhitespace })).diff : "";
+      } else {
+        const base = filter === "branch" ? this.base()?.hash : filter === "uncommitted" ? "HEAD" : undefined;
+        const staged = filter === "staged";
+        diff = (await this.api().diff(workspaceId, undefined, staged, this.target(), {
+          base,
+          ignoreWhitespace: this.view().diffHideWhitespace,
+        })).diff;
+      }
+      if (generation !== this.viewGeneration) return;
+      this.findWhole.set(diff);
+    } catch (error) {
+      if (generation !== this.viewGeneration) return;
+      if ((error as { code?: number }).code === 413) {
+        this.findOpenedOnly.set(true);
+        this.loadedPatches();
+      } else {
+        this.actionError.set(gitFailureText(error));
+      }
+    }
   }
 
-  protected previewCommit(entry: { hash: string; hashFull: string; subject: string }): void {
-    this.show({
-      kind: "commit",
-      hash: entry.hash,
-      hashFull: entry.hashFull,
-      subject: entry.subject,
-      repo: this.repo(),
-      worktree: this.worktree(),
-    });
-  }
-
-  protected previewOperation(op: GitFileOp): void {
-    this.preview.set({ kind: "op", op, prior: contentBefore(this.operations(), op) });
-  }
-
-  /** In the graph a press selects, for the details; only the history rows preview. */
-  protected pickCommit(entry: GitGraphEntry): void {
-    this.commit.set(entry);
-  }
-
-  protected async stage(path: string | undefined, staged: boolean): Promise<void> {
+  private loadedPatches(): void {
     const workspaceId = this.workspaceId();
     if (!workspaceId) return;
-    await this.act(() =>
-      staged
-        ? this.api().unstage(workspaceId, path, this.target())
-        : this.api().stage(workspaceId, path, this.target())
-    );
-  }
-
-  protected canCommit(): boolean {
-    return !this.busy() && this.message().trim() !== "" && this.staged().length > 0;
-  }
-
-  protected typeMessage(event: unknown): void {
-    this.message.set(valueOf(event));
-    this.actionError.set(undefined);
-  }
-
-  protected handleMessageKey(event: KeyboardEvent): void {
-    if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
-      event.preventDefault();
-      void this.commitStaged();
+    const patches = new Map<string, string>();
+    const generation = this.viewGeneration;
+    for (const file of this.files()) {
+      if (!this.expanded().has(file.path)) continue;
+      const embedded = this.embeddedFor(file);
+      if (!embedded) continue;
+      const load = embedded.commit
+        ? this.api().commitDiff(workspaceId, embedded.commit, this.target(), { ignoreWhitespace: this.view().diffHideWhitespace })
+        : this.api().diff(workspaceId, embedded.path, embedded.staged, this.target(), {
+            base: embedded.base,
+            from: embedded.from,
+            ignoreWhitespace: this.view().diffHideWhitespace,
+          });
+      void load
+        .then((result) => {
+          if (generation !== this.viewGeneration) return;
+          patches.set(file.path, result.diff);
+          this.findPatches.set(new Map(patches));
+        })
+        .catch(() => undefined);
     }
   }
 
-  protected async commitStaged(): Promise<void> {
-    const workspaceId = this.workspaceId();
-    const text = this.message().trim();
-    if (!workspaceId || !this.canCommit()) return;
-    await this.act(async () => {
-      await this.api().commit(workspaceId, text, this.target());
-      if (workspaceId === this.workspaceId()) this.message.set("");
-    });
-    void this.loadGraph();
+  private sectionsOf(patch: string): Map<string, string> {
+    const sections = new Map<string, string>();
+    for (const part of patch.split(/(?=^diff --git )/m)) {
+      const match = /^\+\+\+ b\/(.+)$/m.exec(part);
+      const path = match?.[1] ?? "";
+      if (path) sections.set(path, (sections.get(path) ?? "") + part);
+    }
+    return sections;
   }
 
-  /** Fills the message field; never commits. */
-  protected async suggest(): Promise<void> {
+  // ── file actions ────────────────────────────────────────────────────────────
+  protected openFileMenuAt(file: GitPanelFile, point: IHarnessMenuPoint): void {
+    this.fileMenuContext = { file, point };
+    this.fileMenu.set(this.fileMenuContext);
+    if (!this.openInLoaded) {
+      this.openInLoaded = true;
+      void loadOpenInApps(this.apiBaseUrl(), this.apiToken()).then((apps) => this.openInApps.set(apps));
+    }
+  }
+
+  protected handleFileMenu(item: IHarnessMenuItem): void {
+    const open = this.fileMenu() ?? this.fileMenuContext;
+    this.fileMenuContext = undefined;
+    this.fileMenu.set(undefined);
+    if (!open) return;
+    if (item.id.startsWith("open-in:")) {
+      const appId = item.id.slice("open-in:".length);
+      const relative = this.workspaceRelative(open.file.path);
+      void launchOpenInApp(this.apiBaseUrl(), this.apiToken(), this.workspaceId() ?? "", appId, relative).catch((error) =>
+        this.actionError.set(gitFailureText(error))
+      );
+      return;
+    }
+    if (item.id.startsWith("copy:")) {
+      void this.copyFromMenu(open.file, item.id.slice("copy:".length));
+      return;
+    }
+    if (item.id === "file-manager") {
+      const app = (this.openInApps() ?? []).find((entry) => entry.kind === "file-manager");
+      if (!app) return;
+      const relative = this.workspaceRelative(open.file.path);
+      const slash = relative?.lastIndexOf("/") ?? -1;
+      const folder = slash > 0 ? relative!.slice(0, slash) : undefined;
+      void launchOpenInApp(this.apiBaseUrl(), this.apiToken(), this.workspaceId() ?? "", app.id, folder).catch((error) =>
+        this.actionError.set(gitFailureText(error))
+      );
+      return;
+    }
+    (item as MenuItem).run?.();
+  }
+
+  private async copyFromMenu(file: GitPanelFile, kind: string): Promise<void> {
+    if (kind === "relative") return this.copy(this.workspaceRelative(file.path) ?? file.path);
+    if (kind === "absolute") return this.copy(this.absolute(file.path));
+    if (kind === "name") return this.copy(file.path.slice(file.path.lastIndexOf("/") + 1));
+    if (kind === "diff") return this.copy(await this.patchOf(file));
+  }
+
+  private async patchOf(file: GitPanelFile): Promise<string> {
     const workspaceId = this.workspaceId();
-    if (!workspaceId || this.suggesting() || this.busy()) return;
-    const generation = this.generation;
-    this.suggesting.set(true);
-    this.actionError.set(undefined);
+    if (!workspaceId) return "";
     try {
-      const result = await this.api().suggest(workspaceId, this.target());
-      if (generation === this.generation) this.message.set(result.message);
-    } catch (error) {
-      if (generation === this.generation) this.actionError.set(gitFailureText(error));
-    } finally {
-      this.suggesting.set(false);
+      const filter = this.filter();
+      if (filter === "commit" && this.commitView()) {
+        const patch = this.commitPatch();
+        const sections = this.sectionsOf(patch);
+        return sections.get(file.path) ?? patch;
+      }
+      const base = filter === "branch" ? this.base()?.hash : filter === "uncommitted" ? "HEAD" : undefined;
+      return (await this.api().diff(workspaceId, file.path, filter === "staged", this.target(), {
+        base,
+        from: file.from,
+        ignoreWhitespace: this.view().diffHideWhitespace,
+      })).diff;
+    } catch {
+      return "";
     }
-  }
-
-  protected openMenu(event: MouseEvent, menu: { kind: "file"; entry: GitStatusEntry; staged: boolean } | { kind: "commit"; commit: GitLogEntry }): void {
-    event.preventDefault();
-    event.stopPropagation();
-    const point = harnessMenuPoint(event);
-    if (point) this.menu.set({ ...menu, point });
-  }
-
-  /** Runs the chosen row; the menu already asked to close. */
-  protected handleMenuItem(item: IHarnessMenuItem): void {
-    void (item as MenuItem).run?.();
-  }
-
-  /** Whether the file of the menu is inside the workspace, where the editor may open it. */
-  protected canOpen(path: string): boolean {
-    return !!this.host?.openFile && this.workspaceRelative(path) !== undefined;
-  }
-
-  private workspaceRelative(path: string): string | undefined {
-    const workspace = this.workspacePath().replace(/\/+$/, "");
-    const absolute = this.absolute(path);
-    return workspace && absolute.startsWith(`${workspace}/`)
-      ? absolute.slice(workspace.length + 1)
-      : undefined;
-  }
-
-  protected openFile(path: string): void {
-    const relative = this.workspaceRelative(path);
-    if (relative !== undefined) this.host?.openFile?.(relative);
-  }
-
-  protected stageFromMenu(path: string, staged: boolean): void {
-    void this.stage(path, staged);
   }
 
   protected copy(text: string): void {
     void globalThis.navigator?.clipboard?.writeText(text);
   }
 
-  protected absolute(path: string): string {
-    return `${this.base()}/${path}`;
+  private async askInSide(file: GitPanelFile): Promise<void> {
+    const relative = this.workspaceRelative(file.path);
+    await this.page?.openSideConversation?.();
+    this.composerInsert.addReference(relative ?? file.path);
   }
 
-  protected viewCommit(commit: GitLogEntry): void {
-    this.previewCommit(commit);
+  private async stageFile(file: GitPanelFile): Promise<void> {
+    await this.stage(file.path, this.filter() === "staged");
   }
 
-  protected discard(path: string): void {
-    void this.confirmed("discard", { path }, (workspaceId, target) => this.api().discard(workspaceId, path, target));
+  private async discard(file: GitPanelFile): Promise<void> {
+    await this.confirmed("discard", { path: file.path }, (workspaceId, target) => this.api().discard(workspaceId, file.path, target));
   }
 
-  protected revert(commit: GitLogEntry): void {
-    void this.confirmed("revert", { subject: commit.subject }, (workspaceId, target) =>
-      this.api().revert(workspaceId, commit.hashFull, target)
+  protected async stage(path: string | undefined, staged: boolean): Promise<void> {
+    const workspaceId = this.workspaceId();
+    if (!workspaceId) return;
+    await this.act(() =>
+      staged ? this.api().unstage(workspaceId, path, this.target()) : this.api().stage(workspaceId, path, this.target())
     );
   }
 
-  protected cherryPick(commit: GitLogEntry): void {
-    void this.confirmed("cherryPick", { subject: commit.subject }, (workspaceId, target) =>
-      this.api().cherryPick(workspaceId, commit.hashFull, target)
-    );
+  // ── commits ─────────────────────────────────────────────────────────────────
+  protected pickAllChanges(): void {
+    this.chooseFilter("branch");
   }
 
-  protected async loadMore(): Promise<void> {
+  protected pickUncommitted(): void {
+    this.viewGeneration += 1;
+    this.commitView.set(undefined);
+    this.filter.set("uncommitted");
+    this.save();
+  }
+
+  protected async pickCommit(entry: GitLogEntry): Promise<void> {
+    const workspaceId = this.workspaceId();
+    if (!workspaceId) return;
+    this.viewGeneration += 1;
+    this.commitView.set({ hash: entry.hash, hashFull: entry.hashFull, subject: entry.subject });
+    this.filter.set("commit");
+    const generation = this.viewGeneration;
+    try {
+      const { diff } = await this.api().commitDiff(workspaceId, entry.hashFull, this.target(), {
+        ignoreWhitespace: this.view().diffHideWhitespace,
+      });
+      if (generation === this.viewGeneration) this.commitPatch.set(diff);
+    } catch (error) {
+      if (generation === this.viewGeneration) this.actionError.set(gitFailureText(error));
+    }
+  }
+
+  protected openLogMenu(commit: GitLogEntry, point: IHarnessMenuPoint): void {
+    this.logMenuContext = { commit, point };
+    this.logMenu.set(this.logMenuContext);
+  }
+
+  protected readonly logMenuItems: IHarnessMenuItem[] = [
+    { id: "view-diff", label: "harness.git.menu.viewDiff" },
+    { id: "copy-short-hash", label: "harness.git.menu.copyShortHash" },
+    { id: "copy-full-hash", label: "harness.git.copyFullHash" },
+    { id: "copy-subject", label: "harness.git.menu.copySubject" },
+    { id: "revert", label: "harness.git.revert.title", danger: true, separatorBefore: true },
+    { id: "cherry-pick", label: "harness.git.cherryPick.title", danger: true },
+  ];
+
+  protected handleLogMenu(item: IHarnessMenuItem): void {
+    const open = this.logMenu() ?? this.logMenuContext;
+    this.logMenuContext = undefined;
+    this.logMenu.set(undefined);
+    if (!open) return;
+    const commit = open.commit;
+    switch (item.id) {
+      case "view-diff":
+        this.commitView.set({ hash: commit.hash, hashFull: commit.hashFull, subject: commit.subject });
+        this.host?.openDiff?.(this.workspaceId() ?? "", {
+          kind: "commit",
+          hash: commit.hash,
+          hashFull: commit.hashFull,
+          subject: commit.subject,
+          repo: this.repo(),
+          worktree: this.worktree(),
+        });
+        break;
+      case "copy-short-hash":
+        this.copy(commit.hash);
+        break;
+      case "copy-full-hash":
+        this.copy(commit.hashFull);
+        break;
+      case "copy-subject":
+        this.copy(commit.subject);
+        break;
+      case "revert":
+        void this.revert(commit.hashFull, commit.subject);
+        break;
+      case "cherry-pick":
+        void this.cherryPick(commit.hashFull, commit.subject);
+        break;
+    }
+  }
+
+  protected openCommitDialog(): void {
+    this.commitOpen.set(true);
+    void this.loadPushState();
+  }
+
+  protected async loadMoreCommits(): Promise<void> {
     const workspaceId = this.workspaceId();
     if (!workspaceId || this.logLoading() || this.logEnded()) return;
     const generation = this.generation;
@@ -649,23 +1230,33 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
       this.log.update((entries) => [...entries, ...next]);
       this.logEnded.set(next.length < LOG_PAGE);
     } catch (error) {
-      if (generation === this.generation) this.logFailed(error);
+      if (generation === this.generation) this.actionError.set(gitFailureText(error));
     } finally {
       if (generation === this.generation) this.logLoading.set(false);
     }
   }
 
-  protected filterGraph(event: unknown): void {
-    const branch = valueOf(event);
-    if (branch === this.graphBranch()) return;
-    this.graphBranch.set(branch);
-    this.graphCount.set(GRAPH_PAGE);
-    this.commit.set(undefined);
+  protected async onCommitted(): Promise<void> {
+    this.commitMessage.set("");
+    await this.refresh();
+    await this.loadPushState();
+  }
+
+  protected onCommitOpen(open: boolean): void {
+    this.commitOpen.set(open);
+    if (!open) void this.refresh();
+  }
+
+  // ── graph ───────────────────────────────────────────────────────────────────
+  protected openGraph(): void {
+    this.graphOpen.set(true);
     void this.loadGraph();
   }
 
-  protected moreGraph(): void {
-    this.graphCount.update((count) => Math.min(count + GRAPH_PAGE, GRAPH_MAX));
+  protected filterGraph(branch: string): void {
+    if (branch === this.graphBranch()) return;
+    this.graphBranch.set(branch);
+    this.graphCount.set(GRAPH_PAGE);
     void this.loadGraph();
   }
 
@@ -674,107 +1265,124 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
     void this.loadGraph();
   }
 
-  /**
-   * Reads the repository. A silent read asks only for the status, and every fifteenth time for the
-   * worktrees; any other reads status, branches, history and graph.
-   */
-  async refresh(silent = false): Promise<void> {
+  protected moreGraph(): void {
+    this.graphCount.update((count) => Math.min(count + GRAPH_PAGE, GRAPH_MAX));
+    void this.loadGraph();
+  }
+
+  protected viewCommitFromGraph(entry: GitGraphEntry): void {
+    this.graphOpen.set(false);
+    void this.pickCommit({
+      hash: entry.hash,
+      hashFull: entry.hashFull,
+      subject: entry.subject,
+      author: entry.author,
+      date: new Date(entry.authorTime * 1000).toISOString(),
+      refs: entry.refs.join(", "),
+    });
+  }
+
+  protected revertFromGraph(entry: GitGraphEntry): void {
+    void this.revert(entry.hashFull, entry.subject);
+  }
+
+  protected cherryPickFromGraph(entry: GitGraphEntry): void {
+    void this.cherryPick(entry.hashFull, entry.subject);
+  }
+
+  private async revert(hashFull: string, subject: string): Promise<void> {
+    await this.confirmed("revert", { subject }, (workspaceId, target) => this.api().revert(workspaceId, hashFull, target));
+  }
+
+  private async cherryPick(hashFull: string, subject: string): Promise<void> {
+    await this.confirmed("cherryPick", { subject }, (workspaceId, target) => this.api().cherryPick(workspaceId, hashFull, target));
+  }
+
+  // ── loading ─────────────────────────────────────────────────────────────────
+  private async pollStatus(): Promise<void> {
     const workspaceId = this.workspaceId();
-    if (!workspaceId || (silent && (this.reading || this.lens() !== "git"))) return;
+    if (!workspaceId || this.reading) return;
     this.reading = true;
+    const generation = this.generation;
     try {
-      const list = !silent || this.worktree() === undefined || ++this.ticks % WORKTREE_TICKS === 0;
-      const changed = list && !(await this.listWorktrees(workspaceId));
-      if (silent && !changed) {
-        const branch = this.status()?.branch;
-        await this.readStatus(workspaceId);
-        if (branch !== undefined && this.status()?.branch !== branch) await this.load(true);
-        return;
+      const status = await this.api().status(workspaceId, this.target());
+      if (generation !== this.generation) return;
+      const before = this.status();
+      const changed = JSON.stringify(status) !== JSON.stringify(before);
+      if (changed) {
+        this.status.set(status);
+        if (before?.branch !== status.branch) await this.load(true);
+        else if (this.filter() === "branch" || this.filter() === "uncommitted") await this.loadBranchChanges();
       }
-      await this.load();
+    } catch (error) {
+      if (generation === this.generation) this.failure.set(gitFailureText(error));
     } finally {
       this.reading = false;
     }
   }
 
-  /** Lists the checkouts and picks one; answers true when the choice stayed the same. */
-  private async listWorktrees(workspaceId: string): Promise<boolean> {
-    const generation = this.generation;
-    let listed: readonly GitWorktree[];
-    try {
-      listed = (await this.api().worktrees(workspaceId, { repo: this.repo() })).worktrees;
-    } catch {
-      return true;
-    }
-    if (generation !== this.generation) return true;
-    this.ticks = 0;
-    this.worktrees.set(listed);
-    const current = listed.find((entry) => entry.current);
-    const dirty = listed.filter((entry) => !entry.current && (entry.changes ?? 0) > 0);
-    let chosen = listed.some((entry) => entry.path === this.worktree()) ? this.worktree() : current?.path;
-    // A typed commit message belongs to the checkout on screen: the automatic pick waits.
-    if (!this.chosenByUser && !this.message()) {
-      chosen = (current?.changes ?? 0) === 0 && dirty.length === 1 ? dirty[0].path : current?.path;
-    }
-    if (chosen === this.worktree()) return true;
-    const changed = this.worktree() !== undefined;
-    if (changed) this.clearCheckout();
-    this.worktree.set(chosen);
-    return !changed;
+  async refresh(): Promise<void> {
+    await this.load(false);
   }
 
-  private async readStatus(workspaceId: string): Promise<void> {
-    const generation = this.generation;
-    try {
-      const status = await this.api().status(workspaceId, this.target());
-      if (generation !== this.generation) return;
-      this.failure.set(undefined);
-      if (JSON.stringify(status) !== JSON.stringify(this.status())) this.status.set(status);
-    } catch (error) {
-      if (generation === this.generation) this.failure.set(gitFailureText(error));
-    }
-  }
-
-  /** Status, branches, history and graph of the selected checkout. */
-  private async load(silent = false): Promise<void> {
+  private async load(silent: boolean): Promise<void> {
     const workspaceId = this.workspaceId();
     if (!workspaceId) return;
     const generation = this.generation;
     if (!silent) this.loading.set(true);
-    await this.readStatus(workspaceId);
-    if (generation !== this.generation) return;
-    this.loading.set(false);
-    if (!this.status()?.isRepo) return;
-    const target = this.target();
-    const [branches] = await Promise.all([
-      this.api().branches(workspaceId, target).catch(() => null),
-      this.loadLog(),
-    ]);
-    if (generation !== this.generation) return;
-    this.branchNames.set(branches?.branches.map((row) => row.name) ?? []);
-    void this.loadGraph();
-  }
-
-  /** First page of the history, once its tab was shown. */
-  private async loadLog(): Promise<void> {
-    const workspaceId = this.workspaceId();
-    if (!workspaceId || !this.logShown || !this.repository()) return;
-    const generation = this.generation;
-    this.logLoading.set(true);
     try {
-      const log = await this.api().log(workspaceId, LOG_PAGE, 0, this.target());
+      const status = await this.api().status(workspaceId, this.target());
       if (generation !== this.generation) return;
-      this.log.set(log);
-      this.logEnded.set(log.length < LOG_PAGE);
+      this.status.set(status);
+      this.failure.set(undefined);
+      if (!status.isRepo) return;
+      const target = this.target();
+      const [worktrees, branches, changes, log] = await Promise.all([
+        this.api().worktrees(workspaceId, target).catch(() => undefined),
+        this.api().branches(workspaceId, target).catch(() => null),
+        this.api().branchChanges(workspaceId, target).catch(() => undefined),
+        this.api().log(workspaceId, LOG_PAGE, 0, target).catch(() => undefined),
+      ]);
+      if (generation !== this.generation) return;
+      if (worktrees) {
+        this.worktrees.set(worktrees.worktrees);
+        const current = worktrees.worktrees.find((entry) => entry.current)?.path;
+        if (this.worktree() === undefined && current) this.worktree.set(current);
+      }
+      this.branchesView.set(branches?.branches ?? []);
+      if (changes) this.branchChanges.set(changes);
+      if (log) {
+        this.log.set(log);
+        this.logEnded.set(log.length < LOG_PAGE);
+      }
+      void this.loadGraph();
     } catch (error) {
-      if (generation === this.generation) this.logFailed(error);
+      if (generation === this.generation) this.failure.set(gitFailureText(error));
     } finally {
-      if (generation === this.generation) this.logLoading.set(false);
+      if (generation === this.generation) this.loading.set(false);
     }
   }
 
-  private logFailed(error: unknown): void {
-    this.actionError.set(`${this.translate.instant("harness.git.historyError")}: ${gitFailureText(error)}`);
+  private async loadBranchChanges(): Promise<void> {
+    const workspaceId = this.workspaceId();
+    if (!workspaceId) return;
+    const generation = this.generation;
+    try {
+      const changes = await this.api().branchChanges(workspaceId, this.target());
+      if (generation === this.generation) this.branchChanges.set(changes);
+    } catch {
+      // The filter keeps its empty list when the base cannot be read.
+    }
+  }
+
+  private async loadPushState(): Promise<void> {
+    const workspaceId = this.workspaceId();
+    if (!workspaceId) return;
+    try {
+      this.pushState.set(await this.api().pushState(workspaceId, this.target()));
+    } catch {
+      this.pushState.set(undefined);
+    }
   }
 
   private async loadGraph(): Promise<void> {
@@ -791,8 +1399,6 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
       this.graph.set(page.entries);
       this.graphMore.set(page.hasMore);
       this.graphFull.set(count >= GRAPH_MAX);
-      const chosen = this.commit()?.hashFull;
-      this.commit.set(page.entries.find((entry) => entry.hashFull === chosen));
     } catch (error) {
       if (generation === this.generation) this.graphError.set(gitFailureText(error));
     } finally {
@@ -807,11 +1413,9 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
   ): Promise<void> {
     const workspaceId = this.workspaceId();
     if (!workspaceId) return;
-    // The checkout of the row, kept: a poll may select another while the question is open.
     const generation = this.generation;
     const target = this.target();
     const branch = this.status()?.branch;
-    // A revert or a cherry-pick applies on HEAD: the same branch name may hold another commit.
     const headOf = async (): Promise<string | undefined> =>
       action === "discard" ? "" : (await this.api().log(workspaceId, 1, 0, target))[0]?.hashFull;
     const head = headOf().catch(() => undefined);
@@ -829,8 +1433,6 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
     await modal.present();
     const { role } = await modal.onDidDismiss();
     if (role !== "confirm" || generation !== this.generation) return;
-    // A branch switched elsewhere while the question was open is another target.
-    // Busy from here on, so that no second action starts during the check.
     this.busy.set(true);
     const [now, headBefore, headNow] = await Promise.all([
       this.api().status(workspaceId, target).catch(() => undefined),
@@ -844,7 +1446,6 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
       return void this.load(true);
     }
     await this.act(() => run(workspaceId, target));
-    void this.loadGraph();
   }
 
   private async act(run: () => Promise<unknown>, prefix?: string): Promise<void> {
@@ -854,18 +1455,34 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
     try {
       await run();
     } catch (error) {
-      const text = gitFailureText(error);
       if (generation === this.generation) {
+        const text = gitFailureText(error);
         this.actionError.set(prefix ? `${this.translate.instant(prefix)}: ${text}` : text);
       }
     }
-    // The checkout was left meanwhile: nothing of this action belongs on the new one.
     if (generation !== this.generation) return;
     this.busy.set(false);
-    // History and branches are read again: the action may have moved them.
     await this.load(true);
   }
 
+  protected chooseWorktree(event: unknown): void {
+    const path = valueOf(event);
+    if (!path || path === this.worktree()) return;
+    this.clearCheckout();
+    this.worktree.set(path);
+    void this.load(false);
+  }
+
+  protected chooseRepo(event: unknown): void {
+    const repo = valueOf(event);
+    if (!repo || repo === (this.repo() ?? this.status()?.repositories[0])) return;
+    this.clearCheckout();
+    this.worktree.set(undefined);
+    this.repo.set(repo);
+    void this.refresh();
+  }
+
+  // ── session ─────────────────────────────────────────────────────────────────
   private async pullSession(): Promise<void> {
     const sessionId = this.sessionId();
     if (!sessionId || this.pulling) return;
@@ -873,98 +1490,158 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
     this.pulling = true;
     try {
       let more = true;
+      const next: GitSessionEvent[] = [...this.events()];
       let added = false;
       while (more) {
         const page = await this.api().history(sessionId, this.cursor);
         if (generation !== this.sessionGeneration) return;
-        this.events.push(...page.records.filter((event) => event.type.startsWith("tool/")));
+        next.push(...page.records.filter((event) => event.type.startsWith("tool/") || event.type === "turn/start"));
         added ||= page.records.length > 0;
         more = page.hasMore && page.cursor > this.cursor;
         this.cursor = Math.max(this.cursor, page.cursor);
       }
-      if (this.events.length > EVENTS_CAP) this.events.splice(0, this.events.length - EVENTS_CAP);
+      if (next.length > EVENTS_CAP) next.splice(0, next.length - EVENTS_CAP);
       this.sessionFailed.set(false);
-      if (added) this.operations.set(fileOperations(this.events));
-      gitSessionBadge.set(this.operations().length);
+      if (added) {
+        this.events.set(next);
+        gitSessionBadge.set(fileOperations(next).length);
+      }
     } catch (error) {
-      // A session that holds no message yet has no history: that is not a failure.
       const absent = (error as { code?: number }).code === 404;
-      if (generation === this.sessionGeneration) this.sessionFailed.set(!absent && !this.events.length);
+      if (generation === this.sessionGeneration) this.sessionFailed.set(!absent && !this.events().length);
     } finally {
       this.pulling = false;
     }
   }
 
-  private show(ref: GitDiffRef): void {
-    this.preview.set({ kind: "git", ref });
+  protected pickSession(op: GitFileOp): void {
+    this.sessionPick.set(op);
   }
 
-  private reset(): void {
+  protected backToChanges(): void {
+    this.historyOpen.set(false);
+  }
+
+  // ── lifecycle helpers ───────────────────────────────────────────────────────
+  private async loadConfig(): Promise<void> {
+    const workspaceId = this.workspaceId();
+    if (!workspaceId) return;
+    try {
+      const config = await this.api().config(workspaceId);
+      this.config.set(config);
+      const options: GitViewOptions = {
+        diffSideBySide: config.diffSideBySide ?? DEFAULT_GIT_VIEW_OPTIONS.diffSideBySide,
+        diffWrap: config.diffWrap ?? DEFAULT_GIT_VIEW_OPTIONS.diffWrap,
+        diffHideWhitespace: config.diffHideWhitespace ?? DEFAULT_GIT_VIEW_OPTIONS.diffHideWhitespace,
+        fileListOpen: config.fileListOpen ?? DEFAULT_GIT_VIEW_OPTIONS.fileListOpen,
+        fileListPosition: config.fileListPosition ?? DEFAULT_GIT_VIEW_OPTIONS.fileListPosition,
+        fileTree: config.fileTree ?? DEFAULT_GIT_VIEW_OPTIONS.fileTree,
+      };
+      this.view.set(options);
+      this.hideSecrets.set(config.redactDiff !== false);
+    } catch {
+      // Defaults stay when the configuration cannot be read.
+    }
+  }
+
+  private async probeSuggest(): Promise<void> {
+    const workspaceId = this.workspaceId();
+    if (!workspaceId) return;
+    try {
+      const info = await this.api().suggestInfo(workspaceId);
+      if (workspaceId === this.workspaceId()) this.suggestInfo.set(info);
+    } catch {
+      if (workspaceId === this.workspaceId()) this.suggestInfo.set(undefined);
+    }
+  }
+
+  private reset(keepSaved = false): void {
+    this.generation += 1;
+    this.viewGeneration += 1;
+    this.sessionGeneration += 1;
     this.repo.set(undefined);
     this.worktree.set(undefined);
     this.worktrees.set([]);
-    this.chosenByUser = false;
-    this.clearCheckout();
-    this.preview.set(undefined);
-    this.message.set("");
+    this.status.set(undefined);
+    this.branchChanges.set(undefined);
+    this.branchesView.set([]);
+    this.log.set([]);
+    this.logEnded.set(false);
+    this.commitView.set(undefined);
+    this.commitPatch.set("");
+    this.commitMessage.set("");
+    this.expanded.set(new Set());
+    if (!keepSaved) this.viewed.set({});
+    this.knownPaths = new Set();
+    this.lastViewKey = "";
+    this.embeddedCache.clear();
+    this.events.set([]);
+    this.cursor = -1;
+    this.operationsCursor?.();
+    this.historyOpen.set(false);
+    this.sessionPick.set(undefined);
+    this.panelOpen.set(false);
+    this.fileMenu.set(undefined);
+    this.logMenu.set(undefined);
+    this.findOpen.set(false);
+    this.graphOpen.set(false);
+    this.commitOpen.set(false);
+    this.openInLoaded = false;
+    this.openInApps.set(undefined);
+    this.suggestInfo.set(undefined);
+    this.actionError.set(undefined);
     this.failure.set(undefined);
-    this.reading = false;
+    void this.loadConfig();
+    void this.probeSuggest();
     void this.refresh();
-    this.probeSuggest();
   }
+
+  private readonly operationsCursor = (): void => {
+    gitSessionBadge.set(0);
+  };
 
   private resetSession(): void {
     this.sessionGeneration += 1;
-    this.events.length = 0;
+    this.events.set([]);
     this.cursor = -1;
     this.pulling = false;
-    this.operations.set([]);
-    gitSessionBadge.set(0);
     this.sessionFailed.set(false);
-    if (this.preview()?.kind === "op") this.preview.set(undefined);
+    this.sessionPick.set(undefined);
+    gitSessionBadge.set(0);
     void this.pullSession();
   }
 
-  /** Drops everything that belongs to the checkout being left. */
   private clearCheckout(): void {
     this.generation += 1;
+    this.viewGeneration += 1;
     this.ticks = 0;
     this.status.set(undefined);
-    this.branchNames.set([]);
+    this.branchesView.set([]);
+    this.branchChanges.set(undefined);
     this.log.set([]);
     this.logEnded.set(false);
-    this.logLoading.set(false);
-    this.logShown = this.tab() === HISTORY_TAB;
-    this.graph.set([]);
-    this.commit.set(undefined);
-    this.graphBranch.set("");
-    this.graphCount.set(GRAPH_PAGE);
-    this.menu.set(undefined);
     this.actionError.set(undefined);
-    this.busy.set(false);
-    if (this.preview()?.kind === "git") this.preview.set(undefined);
+    this.embeddedCache.clear();
+    this.expanded.set(new Set());
+    this.knownPaths = new Set();
+    this.lastViewKey = "";
   }
-
-  private readonly probeSuggest = (): void => {
-    const workspaceId = this.workspaceId();
-    if (!workspaceId) return;
-    this.api()
-      .suggestInfo(workspaceId)
-      .then(
-        (info) => workspaceId === this.workspaceId() && this.suggestInfo.set(info),
-        () => workspaceId === this.workspaceId() && this.suggestInfo.set(undefined)
-      );
-  };
 
   private target(): GitTarget {
     return { repo: this.repo(), worktree: this.worktree() };
   }
 
-  private save(): void {
-    this.saveState()?.({ lens: this.lens(), height: this.height() } satisfies SavedState);
+  protected save(): void {
+    const filter = this.filter();
+    const state: GitChangesSavedState = {
+      ...(isSavedFilter(filter) ? { filter } : {}),
+      fileListWidth: this.fileListWidth(),
+      previewHeight: this.previewHeight(),
+      viewed: trimViewed(this.viewed()),
+    };
+    this.saveState()?.(state);
   }
 
-  /** Whether the tab is on screen: a hidden tab of the panel does not read. */
   private visible(): boolean {
     return !globalThis.document?.hidden && !this.element.nativeElement.closest("[hidden]");
   }
@@ -976,6 +1653,38 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
       new GitClient(this.apiBaseUrl().trim(), { token: this.apiToken() });
     return this.client;
   }
+
+  private readonly onKeydown = (event: KeyboardEvent): void => {
+    const active = this.element.nativeElement.ownerDocument.activeElement;
+    if (!active || !this.element.nativeElement.contains(active)) return;
+    const mod = event.ctrlKey || event.metaKey;
+    if (mod && !event.altKey && event.key.toLowerCase() === "p" && !event.shiftKey) {
+      event.preventDefault();
+      event.stopPropagation();
+      this.goToFileAnchor.set(active as HTMLElement);
+      this.goToFileOpen.set(true);
+      return;
+    }
+    if (mod && event.shiftKey && event.key.toLowerCase() === "y") {
+      event.preventDefault();
+      event.stopPropagation();
+      this.toggleFileList();
+      return;
+    }
+    if (mod && !event.shiftKey && event.key.toLowerCase() === "f") {
+      event.preventDefault();
+      event.stopPropagation();
+      this.openFind();
+      return;
+    }
+    if (event.key === "Escape" && this.narrow480() && this.drawerOpen()) {
+      this.drawerOpen.set(false);
+    }
+  };
+}
+
+function cssEscape(value: string): string {
+  return value.replace(/["\\]/g, "\\$&");
 }
 
 function valueOf(event: unknown): string {
