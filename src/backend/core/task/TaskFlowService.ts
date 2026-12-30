@@ -1411,7 +1411,7 @@ export class TaskFlowService extends Service {
     const leads: Array<{
       session: Session;
       main: TaskView;
-      cut: { id: string; rowId: string; twice: boolean; text: string };
+      cut: { id: string; rowId: string; seq: number; twice: boolean; text: string };
     }> = [];
     if (typeof this.deps.sessions.listSessions === "function") {
       const sessions = await this.deps.sessions.listSessions(...args);
@@ -1556,15 +1556,20 @@ export class TaskFlowService extends Service {
           rows.length > 0
             ? `task-message-${rows[rows.length - 1].id}`
             : lead.cut.id;
+        if (this.deps.sessions.isTurnRunning?.(lead.session.sessionId)) return;
         const current = await this.historyOf(lead.session.sessionId, ...args);
         if (
           current.some(
             (event) =>
-              event.type === "user/message" && event.payload?.id === turnId
+              event.type === "user/message" &&
+              (event.payload?.id === turnId ||
+                event.payload?.id === lead.cut.id)
           )
         ) {
           return;
         }
+        const lastStart = lastTurnStart(current);
+        if (lastStart && lastStart.seq > lead.cut.seq) return;
         await this.continueCutLead(
           lead.session.sessionId,
           fresh,

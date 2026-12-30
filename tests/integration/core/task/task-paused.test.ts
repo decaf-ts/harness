@@ -769,6 +769,37 @@ describe("TaskFlowService pause (door 2) over RAM", () => {
     expect(ended.status).not.toBe("in_progress");
   });
 
+  it("resumed twice starts a cut lead with waited rows once", async () => {
+    const sessionId = await leadSession();
+    await profiles.pause(lead.id, "lead rest");
+    const main = await createTask({
+      title: "Lead main",
+      status: "blocked",
+      kind: "work",
+      teamId,
+      sessionId,
+      agentProfileId: lead.id,
+      waiting: { on: "paused", who: lead.id, why: "Lead One is paused: lead rest" },
+    });
+    await unit.tasks.say({
+      id: "kept-child-1",
+      taskId: main.id,
+      kind: "message",
+      author: "program",
+      text: "A message that waited",
+    });
+    await sessions.append(sessionId, "turn/start", { inputId: "old" });
+    await profiles.resume(lead.id);
+    await Promise.all([
+      flow.agentResumed(lead.id),
+      flow.agentResumed(lead.id),
+    ]);
+    await drain(flow);
+    const turns = agents.turns.filter((turn) => turn.sessionId === sessionId);
+    expect(turns).toHaveLength(1);
+    expect(turns[0].id).toBe("task-message-kept-child-1");
+  });
+
   it("a subtask of a paused agent holds back no other result", async () => {
     await profiles.pause(worker.id, "rest");
     const sessionId = await leadSession();
