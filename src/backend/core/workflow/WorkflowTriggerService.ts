@@ -1423,10 +1423,15 @@ export class WorkflowTriggerService extends Service {
     }
   }
 
-  /** Makes the schedule of every on, unpaused trigger follow it again. */
+  /**
+   * Makes the schedule of every on, unpaused trigger follow it again while
+   * somebody holds the surface; with nobody holding it, the rows keep their
+   * state.
+   */
   private async followSchedules(
     ...args: MaybeContextualArg<any>
   ): Promise<void> {
+    if (!this.initialized || this.surface === 0) return;
     const rows = await this.allRows(...args);
     for (const row of rows) {
       if (!row.on || row.paused) continue;

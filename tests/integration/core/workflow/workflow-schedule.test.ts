@@ -669,6 +669,38 @@ describe("workflow triggers by time", () => {
     expect(await u.workflows.listRuns(id)).toHaveLength(1);
   });
 
+  it("an occurrence due while the plugin is off across a restart waits for the plugin", async () => {
+    const u = await unit("schedule-boot-off");
+    const at = u.clock.now + MINUTE;
+    const id = await createPublished(
+      u,
+      scheduleDoc({ kind: "at", at }),
+      "Off at boot"
+    );
+    await u.triggers.set(id, { on: true }, {});
+    expect((await u.schedules.get(`workflow-${id}`)).status).toBe("active");
+
+    u.releaseSurface();
+    u.restartTriggers({ hold: false });
+    expect((await u.schedules.get(`workflow-${id}`)).status).toBe("active");
+
+    u.clock.now = at;
+    expect((await u.schedules.deliverDue(at, { await: true })).delivered).toBe(0);
+    expect(await u.workflows.listRuns(id)).toHaveLength(0);
+    expect((await u.schedules.get(`workflow-${id}`)).status).toBe("active");
+
+    u.takeSurface();
+    expect((await u.schedules.deliverDue(at, { await: true })).delivered).toBe(1);
+    await waitForFinished(u, id, 1);
+    expect(await u.workflows.listRuns(id)).toHaveLength(1);
+    await waitFor(
+      async () => u.triggers.view(id),
+      (view) => view.on === false,
+      5_000,
+      10
+    );
+  });
+
   it("an occurrence due while the plugin is off waits for the plugin", async () => {
     const u = await unit("schedule-surface-due");
     const at = u.clock.now + MINUTE;
