@@ -16,6 +16,7 @@
  * is mounted by each settings page and only starts it.
  * @memberOf module:app/components/settings-menu
  */
+import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, Injectable, computed, effect, inject, signal, type Type, untracked } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
@@ -149,6 +150,7 @@ export class SettingsMenuService {
   private readonly pageService = inject(PageService);
   private readonly api = inject(HarnessApiClient);
   private readonly router = inject(Router);
+  private readonly document = inject(DOCUMENT);
   private readonly notices = inject(DcfHarnessNoticesService);
   /** Route base of the settings page. */
   private readonly base = '/settings';
@@ -192,6 +194,8 @@ export class SettingsMenuService {
   private owns = false;
   /** Sequence guard for asynchronous plugin settings loads. */
   private mainSeq = 0;
+  /** Section shown last: a move to another one starts its content at the top. */
+  private lastSection: string | null = null;
   /** Last load of each page-store key: a newer load of the same key replaces the one in flight. */
   private readonly loads = new Map<string, number>();
   /** Read under way of a form drawn while its plugin was off, by page-store key. */
@@ -274,6 +278,7 @@ export class SettingsMenuService {
     const plugin = pluginFromUrl(this.router.url);
     if (plugin === undefined) {
       this.mainSeq++;
+      this.lastSection = null;
       this.clearPages();
       return;
     }
@@ -289,6 +294,14 @@ export class SettingsMenuService {
       return;
     }
     void this.loadMain(plugin);
+  }
+
+  /** Puts the settings content at its top when the section changes; a `#tab` change keeps the position. */
+  private scrollTop(): void {
+    const main = this.document.querySelector?.<HTMLElement>('[data-testid="root-shell-main"]');
+    if (main) main.scrollTop = 0;
+    const scrolling = this.document.scrollingElement as HTMLElement | null | undefined;
+    if (scrolling) scrolling.scrollTop = 0;
   }
 
   /** Drops what the section on screen published. */
@@ -327,6 +340,10 @@ export class SettingsMenuService {
         return;
       }
       key = first.key;
+    }
+    if (key !== this.lastSection) {
+      this.lastSection = key;
+      this.scrollTop();
     }
     let entry = findPluginSettings(key, this.entries());
     if (!entry) {
