@@ -14,6 +14,8 @@
 The textarea takes focus when the box renders. Enter sends (when text exists and send is allowed),
 Shift+Enter inserts a newline, Escape closes and drops the text. Both actions stay disabled while
 the trimmed text is empty; `sendDisabled` also disables Send with its title, not the pencil.
-Theme classes live in `theme.ts`.
+Theme classes live in `theme.ts`. The action icons come from the library sprite (`pencil`,
+`arrow-up`); `plugins/git/src/ui/helpers/icons.spec.ts` proves every static icon of the Git panel
+exists in `icons-sprites.svg`.
 
 Spec: `comment-box.component.spec.ts`.

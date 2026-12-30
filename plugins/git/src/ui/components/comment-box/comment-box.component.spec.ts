@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { TestBed, type ComponentFixture } from "@angular/core/testing";
 import { provideTranslateParser, provideTranslateService, TranslateService } from "@ngx-translate/core";
 import { I18nParser } from "@decaf-ts/for-angular";
@@ -81,6 +83,22 @@ describe("DcfHarnessGitCommentBoxComponent", () => {
     expect(added).toEqual(["keep this line"]);
     mount({ sendDisabled: false });
     expect(one("git-comment-label")?.textContent?.trim()).toBe("Line 13");
+  });
+
+  it("[GP-F1] draws icons the library sprite ships", () => {
+    mount({ sendDisabled: false });
+    const sprite = readFileSync(
+      join(process.cwd(), "../../node_modules/@decaf-ts/for-angular/assets/icons-sprites.svg"),
+      "utf8"
+    );
+    const uses = Array.from(root().querySelectorAll("use"));
+    expect(uses.length).toBeGreaterThanOrEqual(2);
+    for (const use of uses) {
+      const href = use.getAttribute("href") ?? use.getAttribute("xlink:href") ?? "";
+      const name = /#tabler-(.+)$/.exec(href)?.[1];
+      expect(name, href).toBeTruthy();
+      expect(sprite.includes(`id="tabler-${name}"`), `missing icon ${name} (${href})`).toBe(true);
+    }
   });
 
   it("[GP-F1] draws its field and buttons with the kit controls", () => {
