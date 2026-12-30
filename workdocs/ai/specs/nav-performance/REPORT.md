@@ -276,3 +276,54 @@ Not run: browser splash/Playwright specs, `desktop:deb`, private instance (per p
 6. **Regressão:** Settings continua uma só página, com as leituras em paralelo de S1/S2; conversa, arquivos, git e terminal não usam o cache.
 
 STATUS2: DONE
+
+## Fix round 1
+
+Addresses the four items of the `## Review: cache, warm and splash` section in `REVIEW.md`.
+
+### What changed
+
+1. **Blocker 1 - off plugin warmed at start (AC 32, C33):**
+   - `plugins/core/src/ui/plugin/plugin-activity.ts`: new `activePluginsKnown()` says whether the status list has been read (`active() !== null`); exported by `@decaf-ts/harness-core/ui/shell`.
+   - `plugins/core/src/ui/plugin/warm.ts`: `activePluginWarmers()` leaves out a warmer whose plugin the last status list reports as off (`isPluginActive(id)`), so the turn-off applies even before the Angular effect clears the warmer.
+   - `src/frontend/src/app/start/start.service.ts`: `warm()` starts the 3000 ms limit at the first route and, when the statuses are not read yet, waits for `DcfHarnessNoticesService.ready` (resolved when held or injected through `Injector`) before collecting `activePluginWarmers()`. If the limit fires first the splash leaves and no warm read runs; the 10000 ms fail-safe is unchanged.
+   - `src/frontend/src/app/start/start.service.spec.ts`: the probe became real specs - a plugin the server reports as off warms nothing when the first route ends before the statuses; a plugin reported as on warms after the statuses; the splash leaves at the 3000 ms limit when the statuses never answer.
+2. **Blocker 2 - provider writes did not drop `ProviderDefault` (AC 19):** `plugins/providers/src/ui/transport/providers.client.ts`: `create`, `update` and `remove` drop `READ_ITEM.ProviderDefault` in `finally` (also on refusal), with JSDoc. `tests/unit/plugins/core/read-cache.test.ts` adds specs for `remove`, `update`, `create` and a refused write (fresh `getDefault()` asks the server again).
+3. **Note "ApprovalPin":** `plugins/workspaces/src/ui/components/approval-pin/approval-pin.component.ts`: `saveLength` drops `READ_ITEM.WorkspaceSettings` in `finally` after its `PUT /workspace-settings`. `approval-pin.component.spec.ts` asserts the held value is dropped, on success and on a refusal.
+4. **Note "refused answer kept":** `plugins/open-in-app/src/ui/transport/open-in-app.client.ts`: the cached load throws an internal sentinel on a non-ok answer so `ReadCache` does not keep it; `apps()` maps it back to `undefined` (declared contract) while a network failure still rejects. `tests/unit/plugins/core/read-cache.test.ts` asserts a refused read is asked again and the next good answer is held.
+
+The reviewer's probes `evidence/review-off-plugin-warm-probe.spec.ts` and `evidence/review-provider-default-probe.spec.ts` and their tsconfigs were turned into the specs above and deleted. `evidence/status3-gates.txt` was committed with the fix.
+
+### Gates
+
+| Gate | Result |
+| --- | --- |
+| `npx vitest run tests/unit/plugins/core/read-cache.test.ts` | 1 file, 15 passed |
+| `NO_COLOR=1 npm run test:frontend -- 'src/app/start/*.spec.ts' '../../../plugins/workspaces/src/ui/components/approval-pin/*.spec.ts' '../../../plugins/open-in-app/src/ui/transport/*.spec.ts'` | 3 files, 19 passed |
+| `NO_COLOR=1 npm run test:frontend -- '../../../plugins/core/src/ui/plugin/*.spec.ts' '../../../plugins/core/src/ui/services/notices.service.spec.ts' '../../../plugins/workspaces/src/ui/helpers/settings-section.spec.ts' '../../../plugins/open-in-app/src/ui/components/button/*.spec.ts' '../../../plugins/providers/src/ui/provide.spec.ts' '../../../plugins/providers/src/ui/components/models/*.spec.ts'` | 10 files, 60 passed |
+| `NO_COLOR=1 npm run test:frontend -- browser feed/install-flow, git worktrees, workspaces projects and workspace service specs` | 5 files, 82 passed |
+| `npx vitest run` on plugin-structure, settings-layouts, persistent-connections, import-boundaries, remote-policy | 5 files, 158 passed |
+| `npx vitest run` on chat-split, terminal-plugin-structure, ui-skill | 3 files, 4 failed (pre-existing: chat-split C35, terminal-plugin-structure 2, ui-skill 1) |
+| `npx tsc -p tsconfig.json --noEmit` | exit 0, 0 errors |
+| `cd src/frontend && npx tsc -p tsconfig.app.json --noEmit` | exit 0, 0 errors |
+| `npx eslint` on the touched files | exit 0, 0 errors, 0 warnings |
+
+### Documented symbols
+
+- `plugins/core/src/ui/plugin/plugin-activity.ts`: new `activePluginsKnown` (JSDoc).
+- `plugins/core/src/ui/plugin/warm.ts`: module summary and `activePluginWarmers` JSDoc (filtered by the statuses known now).
+- `src/frontend/src/app/start/start.service.ts`: module summary, `DcfHarnessStartService.warm` and new private `runWarm` JSDoc (waits for the statuses within the 3000 ms limit).
+- `plugins/providers/src/ui/transport/providers.client.ts`: JSDoc for `create`, `update`, `remove` (drop the held default in `finally`).
+- `plugins/open-in-app/src/ui/transport/open-in-app.client.ts`: `apps` JSDoc (refusal returns `undefined` and is not held).
+- `plugins/workspaces/src/ui/components/approval-pin/approval-pin.component.ts`: `saveLength` JSDoc (drops `WorkspaceSettings` in `finally`).
+
+### DECISION FLAGGED FOR REVIEW
+
+- When the plugin statuses do not answer before the 3000 ms splash limit, the splash leaves and no warm read runs vs running the warmers with the unknown statuses — running them would ask the reads of plugins the server has off, the defect being fixed.
+- `OpenInAppClient.apps` signals a refusal to `ReadCache` by throwing an internal symbol inside the cached load and mapping it back to `undefined` vs resolving `undefined` and dropping after the read — the sentinel ensures `ReadCache` never holds the refusal, and the declared `apps()` contract (resolves `undefined`, network failure rejects) is kept.
+
+### Tokens
+
+- implementer: not available
+
+STATUS4: DONE
