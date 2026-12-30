@@ -355,7 +355,7 @@ export interface TaskFlowDependencies {
   /** The workflows a task can be given to, when wired. */
   workflows?: Pick<
     WorkflowService,
-    "run" | "getRun" | "cancelRun" | "isActive" | "onRunState"
+    "run" | "getRun" | "cancelRun" | "isActive" | "onRunState" | "get"
   >;
 }
 
@@ -4744,6 +4744,9 @@ export class TaskFlowService extends Service {
           ? order.input
           : await this.workflowInput(fresh, ...args);
       const approve = this.approveFor(fresh, order, approveOnce);
+      const workflow = workflows.get
+        ? await workflows.get(workflowId, ...args).catch(() => undefined)
+        : undefined;
       const run = await workflows.run(
         workflowId,
         {
@@ -4754,9 +4757,15 @@ export class TaskFlowService extends Service {
           ...(order.agentProfileId
             ? { agentProfileId: order.agentProfileId }
             : {}),
+          ...(workflow?.publishedRevision !== undefined
+            ? { revision: "published" as const }
+            : {}),
           wait: false,
         },
-        approve ? { approve } : {},
+        {
+          ...(approve ? { approve } : {}),
+          cause: { kind: "task", text: fresh.title },
+        },
         ...args
       );
       const after = await this.deps.tasks.get(taskId, ...args);

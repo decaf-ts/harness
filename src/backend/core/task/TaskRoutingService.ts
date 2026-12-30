@@ -13,6 +13,7 @@ import type {
   TaskView,
 } from "./types";
 import type { TaskFlowService } from "./TaskFlowService";
+import type { WorkflowRunCause } from "../workflow/types";
 import { taskContext } from "./context";
 
 const MAX_PROMPT_CHARS = 20_000;
@@ -89,7 +90,7 @@ export interface TaskRoutingWorkflows {
   get(
     id: string,
     ...args: MaybeContextualArg<any>
-  ): Promise<{ id: string; name?: string }>;
+  ): Promise<{ id: string; name?: string; publishedRevision?: number }>;
   run(
     id: string,
     request: {
@@ -99,8 +100,9 @@ export interface TaskRoutingWorkflows {
       model?: string;
       agentProfileId?: string;
       wait?: boolean;
+      revision?: number | "published";
     },
-    overrides: { approve?: () => Promise<unknown> },
+    overrides: { approve?: () => Promise<unknown>; cause?: WorkflowRunCause },
     ...args: MaybeContextualArg<any>
   ): Promise<{ id: string; status: string; workflowId: string }>;
   /**
@@ -110,6 +112,7 @@ export interface TaskRoutingWorkflows {
   checkApproval?(
     id: string,
     approve: () => Promise<unknown>,
+    revision?: number | "published",
     ...args: MaybeContextualArg<any>
   ): Promise<void>;
   getRun?(
@@ -522,8 +525,9 @@ export class TaskRoutingService {
       const current = await this.deps.tasks.get(task.id, ...args);
       const workflowId = requiredText(request.workflowId, "workflowId", 120);
       const workflows = requireDependency(this.deps.workflows, "workflow");
+      let workflow: { id: string; name?: string; publishedRevision?: number };
       try {
-        await workflows.get(workflowId, ...args);
+        workflow = await workflows.get(workflowId, ...args);
       } catch (error: unknown) {
         if (error instanceof HarnessError) {
           if (error.code === 404) {
@@ -537,6 +541,8 @@ export class TaskRoutingService {
           `Workflow "${workflowId}" was not found`
         );
       }
+      const revision =
+        workflow.publishedRevision !== undefined ? "published" : undefined;
       const workflowAgentProfileId = optionalText(
         request.agentProfileId,
         "agentProfileId",
@@ -601,9 +607,13 @@ export class TaskRoutingService {
             ...(workflowAgentProfileId
               ? { agentProfileId: workflowAgentProfileId }
               : {}),
+            ...(revision ? { revision } : {}),
             ...(wait !== undefined ? { wait } : {}),
           },
-          approve ? { approve } : {},
+          {
+            ...(approve ? { approve } : {}),
+            cause: { kind: "task", text: fresh.title },
+          },
           ...args
         );
       if (this.deps.flow) {
@@ -614,7 +624,13 @@ export class TaskRoutingService {
           const provider = optionalText(request.provider, "provider", 120);
           const model = optionalText(request.model, "model", 200);
           if (checkApproval && runApprove) {
-            await checkApproval.call(workflows, workflowId, runApprove, ...args);
+            await checkApproval.call(
+              workflows,
+              workflowId,
+              runApprove,
+              revision,
+              ...args
+            );
           }
           const fresh = await this.deps.tasks.get(current.id, ...args);
           const updated = await this.deps.flow.startWorkflow(
@@ -649,7 +665,13 @@ export class TaskRoutingService {
               ? {
                   check: async () => {
                     if (!runApprove) return;
-                    await checkApproval.call(workflows, workflowId, runApprove, ...args);
+                    await checkApproval.call(
+                      workflows,
+                      workflowId,
+                      runApprove,
+                      revision,
+                      ...args
+                    );
                   },
                 }
               : {}),

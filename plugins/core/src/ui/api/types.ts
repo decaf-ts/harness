@@ -1543,8 +1543,23 @@ export interface WorkflowBlockResult {
 }
 
 /**
+ * @description What started a run.
+ * @summary `eventId` names the trigger event when a trigger started the run,
+ * and `text` says what happened, up to 300 characters.
+ * @interface WorkflowRunCause
+ * @category Harness UI
+ * @memberOf module:harness-core/ui/api
+ */
+export interface WorkflowRunCause {
+  kind: 'person' | 'task' | 'schedule' | 'ticket' | 'github';
+  eventId?: string;
+  text?: string;
+}
+
+/**
  * @description Serialised workflow run returned by the API.
- * @summary Includes the resolved block results and aggregated cost.
+ * @summary Includes the resolved block results, aggregated cost, what started
+ * the run and whether it ran the draft.
  * @interface WorkflowRunView
  * @category Harness UI
  * @memberOf module:harness-core/ui/api
@@ -1564,14 +1579,29 @@ export interface WorkflowRunView {
   totalCost: number;
   totalTokens: number;
   currency: string;
+  cause: WorkflowRunCause;
+  draft?: boolean;
   startedAt: number;
   updatedAt: number;
   finishedAt?: number;
 }
 
 /**
+ * @description One page of a workflow's runs, newest first.
+ * @summary `runs` are the rows of the asked page and `total` is the number of
+ * runs of the workflow.
+ * @interface WorkflowRunPage
+ * @category Harness UI
+ * @memberOf module:harness-core/ui/api
+ */
+export interface WorkflowRunPage {
+  runs: WorkflowRunView[];
+  total: number;
+}
+
+/**
  * @description Request body for starting a workflow run.
- * @summary `provider`/`model` override defaults and `agentProfileId` selects a stored profile. Set `wait` to `false` to start a live run and follow it over the SSE stream instead of blocking for the terminal result.
+ * @summary `provider`/`model` override defaults and `agentProfileId` selects a stored profile. `revision` names the published version to run, or `'published'` for the latest one; absent runs the draft. Set `wait` to `false` to start a live run and follow it over the SSE stream instead of blocking for the terminal result.
  * @interface RunWorkflowRequest
  * @category Harness UI
  * @memberOf module:harness-core/ui/api
@@ -1582,6 +1612,7 @@ export interface RunWorkflowRequest {
   provider?: string;
   model?: string;
   agentProfileId?: string;
+  revision?: number | 'published';
   wait?: boolean;
 }
 

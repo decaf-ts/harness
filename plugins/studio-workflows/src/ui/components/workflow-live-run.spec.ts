@@ -39,6 +39,7 @@ function runningView(overrides: Partial<WorkflowRunView> = {}): WorkflowRunView 
     totalCost: 0,
     totalTokens: 0,
     currency: 'USD',
+    cause: { kind: 'person' },
     startedAt: NOW,
     updatedAt: NOW,
     ...overrides,

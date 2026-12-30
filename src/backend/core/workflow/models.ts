@@ -8,6 +8,8 @@ import {
   model,
   required,
 } from "@decaf-ts/decorator-validation";
+import { prop } from "@decaf-ts/decoration";
+import type { LockOwner } from "../persistence/lockOwner";
 import type { WorkflowAgentSelection } from "./executor";
 import type {
   WorkflowBlockResult,
@@ -15,6 +17,7 @@ import type {
   WorkflowBlockCost,
   WorkflowDocument,
   WorkflowEdge,
+  WorkflowRunCause,
   WorkflowRunEventView,
   WorkflowRunStatus,
   WorkflowRunState,
@@ -179,6 +182,22 @@ export class WorkflowRun extends Model {
   @required()
   @column()
   status!: WorkflowRunStatus;
+
+  /** What started the run; absent on an old row, which reads as started by a person. */
+  @prop()
+  cause?: WorkflowRunCause;
+
+  /** Whether the run executed the draft rather than a published version. */
+  @prop()
+  draft?: boolean;
+
+  /**
+   * @description The server that ran the row while its status is `running`.
+   * @summary Cleared at every end and at a gate; a later start fails the run
+   * whose owner is proven dead.
+   */
+  @prop()
+  owner?: LockOwner;
 
   @column("input")
   input!: string;

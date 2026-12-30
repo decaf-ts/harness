@@ -26,6 +26,7 @@ import type {
 import { parseAfter, resolveCursor } from "../events/frames";
 import type { ApprovalAccessHeaders } from "@decaf-ts/harness-plugin-sdk/shared";
 import { personCheck } from "../auth/approval-access";
+import { assertComputerOnly } from "../auth/limited-device";
 
 function workflows(): WorkflowService {
   return Service.get<WorkflowService>("harness-workflows");
@@ -283,20 +284,47 @@ export class WorkflowController {
     return workflows().run(
       id,
       body ?? {},
-      { approve: personCheck(headers) },
+      { approve: personCheck(headers), cause: { kind: "person" } },
       this.context
     );
   }
 
   /**
+   * @description Make a published version the draft of a workflow.
+   * @param {string} id - the workflow id.
+   * @param {string} revision - the published revision to restore (parsed to a number).
+   * @param {ApprovalAccessHeaders} [headers] - headers of the request.
+   * @return {Promise<WorkflowView>} the workflow with that version as its draft.
+   * @throws {HarnessError} `403` for a limited remote device.
+   * @method
+   * @memberOf WorkflowController
+   */
+  @Post(":id/versions/:revision/restore")
+  restoreVersion(
+    @Param("id") id: string,
+    @Param("revision") revision: string,
+    @Headers() headers?: ApprovalAccessHeaders
+  ) {
+    assertComputerOnly(headers);
+    return workflows().restore(id, Number(revision), this.context);
+  }
+
+  /**
    * @description List runs of a workflow.
    * @param {string} id - the workflow id.
-   * @return {Promise<WorkflowRunView[]>} the workflow's runs.
+   * @param {string} [page] - page number from 1; with it the answer is one page and the total.
+   * @param {string} [limit] - rows of a page, 1 to 100.
+   * @return {Promise<WorkflowRunView[] | WorkflowRunPage>} the workflow's runs.
    * @method
    * @memberOf WorkflowController
    */
   @Get(":id/runs")
-  runs(@Param("id") id: string) {
-    return workflows().listRuns(id, this.context);
+  runs(
+    @Param("id") id: string,
+    @Query("page") page?: string,
+    @Query("limit") limit?: string
+  ) {
+    if (page === undefined) return workflows().listRuns(id, this.context);
+    return workflows().listRunsPage(id, { page, limit }, this.context);
   }
 }

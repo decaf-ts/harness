@@ -12,14 +12,14 @@ import {
 } from "@nestjs/common";
 import { DecafRequestContext, expose } from "@decaf-ts/for-nest";
 import { Service } from "@decaf-ts/core";
-import { InternalError } from "@decaf-ts/db-decorators";
 import type { ApprovalAccessHeaders } from "@decaf-ts/harness-plugin-sdk/shared";
 import { TaskService } from "../../core/task/TaskService";
 import { TaskFlowService } from "../../core/task/TaskFlowService";
 import { TaskRoutingService } from "../../core/task/TaskRoutingService";
 import { TaskMessage } from "../../core/task/models";
 import { TaskError, TaskTransitionError } from "../../core/task/errors";
-import { personCheck, requestIsLimitedDevice } from "../auth/approval-access";
+import { personCheck } from "../auth/approval-access";
+import { assertComputerOnly, isLimitedDevice } from "../auth/limited-device";
 import { withApprovalWaiting } from "./approval-waiting";
 import type {
   CreateTaskRequest,
@@ -106,13 +106,7 @@ function assertTasksComputerOnly(
   status?: TaskStatus
 ): void {
   if (status && !COMPUTER_ONLY_STATUSES.includes(status)) return;
-  if (requestIsLimitedDevice(headers)) {
-    throw new InternalError(
-      "This route is not open to a remote device",
-      "ComputerOnlyError",
-      403
-    );
-  }
+  assertComputerOnly(headers);
 }
 
 /**
@@ -430,7 +424,7 @@ export class TaskController {
   ) {
     if (body?.target === "agent" || body?.target === "workflow") {
       assertTasksComputerOnly(headers, "in_progress");
-    } else if (body?.target === "chat" && requestIsLimitedDevice(headers)) {
+    } else if (body?.target === "chat" && isLimitedDevice(headers)) {
       const current = await tasks().get(id, this.context);
       if (current.status === "in_progress") {
         assertTasksComputerOnly(headers, "in_progress");
@@ -704,7 +698,7 @@ export class TaskController {
   ) {
     const target = (body?.status ?? "todo") as TaskStatus;
     assertTasksComputerOnly(headers, target);
-    if (requestIsLimitedDevice(headers)) {
+    if (isLimitedDevice(headers)) {
       const current = await tasks().get(id, this.context);
       if (current.status === "in_progress" && target !== current.status) {
         assertTasksComputerOnly(headers, "in_progress");

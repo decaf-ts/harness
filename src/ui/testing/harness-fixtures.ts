@@ -155,8 +155,10 @@ export type HarnessApiMethod =
   | 'validateWorkflowDocument'
   | 'publishWorkflow'
   | 'workflowVersions'
+  | 'restoreWorkflowVersion'
   | 'runWorkflow'
   | 'workflowRuns'
+  | 'workflowRunsPage'
   | 'workflowRun'
   | 'resumeWorkflowRun'
   | 'cancelWorkflowRun'
@@ -903,6 +905,7 @@ export function workflowRunView(
     totalCost: 0,
     totalTokens: 0,
     currency: 'USD',
+    cause: { kind: 'person' },
     startedAt: NOW,
     updatedAt: NOW,
     ...overrides,
@@ -1203,8 +1206,10 @@ export function createHarnessApi<S = HarnessApiStub>(
     validateWorkflowDocument: spy(() => of(workflowValidation())),
     publishWorkflow: spy(() => of(workflowVersion({ id: 'wf-1:v1', workflowId: 'wf-1', revision: 1 }))),
     workflowVersions: spy(() => of([])),
+    restoreWorkflowVersion: spy(() => of(workflowView({ id: 'wf-1', name: 'Workflow' }))),
     runWorkflow: spy(() => of(workflowRunView({ id: 'run-1', workflowId: 'wf-1' }))),
     workflowRuns: spy(() => of([])),
+    workflowRunsPage: spy(() => of({ runs: [], total: 0 })),
     workflowRun: spy(() => of(workflowRunView({ id: 'run-1', workflowId: 'wf-1' }))),
     resumeWorkflowRun: spy(() => of(workflowRunView({ id: 'run-1', workflowId: 'wf-1' }))),
     cancelWorkflowRun: spy(() => of({ runId: 'run-1', cancelled: true, status: 'cancelled' as const })),
