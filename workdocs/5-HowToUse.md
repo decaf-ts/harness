@@ -2064,7 +2064,9 @@ stops the work before the next model call: the agent loop dispatches
 cap counts the task and every task below it, by money in USD or by tokens) and
 throws `BudgetReachedError` (`402`) naming the cap; the task settles blocked
 waiting for the person, and raising the cap and using Retry goes on in the same
-conversation. A task cap is `budgetUsd` or `budgetTokens` of the task, set
+conversation. A consult of a called agent is not blocked: it ends `done` with
+`The agent stopped: <budgetText>` and wakes the conversation that asked. A task
+cap is `budgetUsd` or `budgetTokens` of the task, set
 through `PATCH /tasks/:id` (`null` clears it). With `HARNESS__AI__COST` off
 nothing is counted, so no cap holds. Model fallback editing stays in the
 `/routing` editor, which the budget editor's fallback action opens.
