@@ -119,6 +119,7 @@ describe("decideTurnQuestion", () => {
     providerOwnTools: false,
     askable: true,
     suppressed: false,
+    questionCardOnQuestion: true,
   };
 
   it("forces the question card for a text question with no tool call", () => {
@@ -132,6 +133,7 @@ describe("decideTurnQuestion", () => {
     { name: "the turn was aborted", change: { aborted: true } },
     { name: "the turn was cancelled", change: { cancelled: true } },
     { name: "a card was cancelled or unanswered in this turn", change: { suppressed: true } },
+    { name: "the question card switch is off", change: { questionCardOnQuestion: false } },
     { name: "the answer hit the output token limit", change: { finishReason: "max-tokens" } },
     { name: "the answer ended with an error", change: { finishReason: "error" } },
     { name: "the answer called a tool", change: { toolCalls: 1 } },

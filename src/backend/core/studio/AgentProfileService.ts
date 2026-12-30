@@ -26,7 +26,9 @@ import {
   agentsSettingCeiling,
   effectiveAgentSetting,
   composeAgentSystemPrompt,
+  EMPTY_AGENT_RULE_CHOICE,
   fillAgentProfile,
+  type AgentRuleChoice,
   resolveAgentRoute,
   type AgentApprovalMode,
   type AgentModelRoute,
@@ -90,6 +92,7 @@ const PROFILE_REQUEST_FIELDS = new Set([
   "memory",
   "handoff",
   "settings",
+  "rules",
 ]);
 
 function hasField(body: Record<string, unknown>, field: string): boolean {
@@ -239,6 +242,25 @@ function parseStringList(
     throw new StudioError(`${field} must have at most ${max} names`);
   }
   return out;
+}
+
+function parseAgentRuleChoice(value: unknown): AgentRuleChoice {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new StudioError("rules must be an object");
+  }
+  const record = value as Record<string, unknown>;
+  for (const key of Object.keys(record)) {
+    if (key !== "declined" && key !== "selected") {
+      throw new StudioError(`rules.${key} is not a recognized field`);
+    }
+  }
+  const list = (field: "declined" | "selected"): string[] =>
+    parseStringList(
+      record[field],
+      `rules.${field}`,
+      AGENT_PROFILE_LIMITS.rules.max
+    );
+  return { declined: list("declined"), selected: list("selected") };
 }
 
 function resolvePair(
@@ -892,6 +914,9 @@ export class AgentProfileService extends Service {
     const settings = hasField(body, "settings")
       ? sanitizeSettings(body.settings)
       : undefined;
+    const rules = hasField(body, "rules")
+      ? parseAgentRuleChoice(body.rules)
+      : undefined;
     const row = new AgentProfile({
       id: randomUUID(),
       name,
@@ -917,6 +942,7 @@ export class AgentProfileService extends Service {
       memory,
       handoff,
       settings,
+      rules,
       revision: 0,
       createdAt: now,
       updatedAt: now,
@@ -1079,6 +1105,7 @@ export class AgentProfileService extends Service {
             )
           : current.handoff,
         settings: nextSettings,
+        rules: has("rules") ? parseAgentRuleChoice(body.rules) : current.rules,
         updatedAt: Date.now(),
       });
       await this.profiles().update(next, ...args);
@@ -1275,6 +1302,7 @@ export class AgentProfileService extends Service {
         memory: restored.memory,
         handoff: restored.handoff,
         settings: restored.settings,
+        rules: restored.rules,
         updatedAt: Date.now(),
       });
       await this.profiles().update(next, ...args);
@@ -1540,6 +1568,7 @@ export class AgentProfileService extends Service {
       ...(filled.memory ? { memory: filled.memory } : {}),
       ...(filled.handoff ? { handoff: filled.handoff } : {}),
       ...(filled.settings ? { settings: filled.settings } : {}),
+      rules: filled.rules ?? EMPTY_AGENT_RULE_CHOICE,
       ...(revision !== undefined ? { revision } : {}),
       systemPrompt: composeAgentSystemPrompt({
         ...filled,
@@ -1618,11 +1647,23 @@ export class AgentProfileService extends Service {
       throw new StudioError("No LLM is available to run the agent test bench");
     }
     const ledgerEntry = this.guardTestBench(id, Date.now());
+    const rulesText =
+      tryService<{
+        promptFor?: (
+          choice?: AgentRuleChoice,
+          options?: { askUserOffered?: boolean }
+        ) => string;
+      }>("harness-agent-rules")?.promptFor?.(runtime.rules, {
+        askUserOffered: false,
+      }) ?? "";
+    const system = [runtime.systemPrompt, rulesText]
+      .filter((text) => text.trim().length > 0)
+      .join("\n\n");
     const requestFor = (selection: {
       model: string;
     }): LlmRequest => ({
       model: selection.model,
-      ...(runtime.systemPrompt ? { system: runtime.systemPrompt } : {}),
+      ...(system ? { system } : {}),
       messages: [{ id: `user-${id}`, role: "user" as const, content: input }],
       ...(runtime.effort ? { reasoning: { effort: runtime.effort } } : {}),
       maxTokens: this.outputLimitOf(runtime.maxTokens),
@@ -1854,6 +1895,7 @@ export class AgentProfileService extends Service {
       memory: content.memory,
       handoff: content.handoff,
       settings: redactSettings(content.settings),
+      rules: content.rules,
       revision: row.revision ?? 0,
       publishedRevision: row.publishedRevision,
       state,

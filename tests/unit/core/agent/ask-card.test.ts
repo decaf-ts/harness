@@ -578,4 +578,26 @@ describe("AgentLoopService question card guarantee", () => {
       history.filter((event) => event.type === "tool/result")
     ).toHaveLength(2);
   });
+
+  it("does not force the card when the switch of the agents settings is off", async () => {
+    loop.configure({ questionCardOnQuestion: false });
+    const mock = await bootMock([
+      {
+        text: "I can use either color. Which color do you prefer?",
+        finishReason: "stop",
+        usage: { inputTokens: 1, outputTokens: 1 },
+      },
+    ]);
+    const result = await run(mock);
+    expect(result.finishReason).toBe("stop");
+    expect(result.steps).toBe(1);
+    expect(seen).toHaveLength(1);
+    expect(await interactions.listPending(sessionId)).toEqual([]);
+  });
+
+  it("refuses a question card switch that is not a boolean", () => {
+    expect(() =>
+      loop.configure({ questionCardOnQuestion: "off" as never })
+    ).toThrow(/questionCardOnQuestion must be a boolean/);
+  });
 });

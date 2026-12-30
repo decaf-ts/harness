@@ -12,6 +12,7 @@ import type {
   AgentReplyStyle,
   AgentToolsMode,
 } from "./types";
+import type { AgentRuleChoice } from "@decaf-ts/harness-plugin-sdk/shared/agents";
 
 /**
  * @description Persisted, editable agent profile
@@ -109,6 +110,10 @@ export class AgentProfile extends Model {
 
   @column("settings")
   settings?: Record<string, any>;
+
+  /** What differs from the default rules: the Global rules refused and the other rules taken. */
+  @column("rules")
+  rules?: AgentRuleChoice;
 
   @required()
   @column("revision")

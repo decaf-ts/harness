@@ -121,14 +121,24 @@ export const AGENTS_SETTINGS_FIELDS = Object.keys(
 ) as AgentsSettingField[];
 
 /**
+ * @description Field name of the switch that opens the question card on an answer that ends with a question
+ * @const AGENTS_QUESTION_CARD_FIELD
+ * @category Agents
+ */
+export const AGENTS_QUESTION_CARD_FIELD = "questionCardOnQuestion" as const;
+
+/**
  * @description The values of the agents settings, with the fixed id of the one row
  * @summary What the plugin stores, answers and hands to the core: every field is present and
- * holds the value that really runs.
+ * holds the value that really runs. The numbers are the limits; `questionCardOnQuestion` is the
+ * switch of the end-of-turn question card, on by default.
  * @interface AgentsSettingsValues
  * @category Agents
  */
 export type AgentsSettingsValues = Readonly<{ id: string }> & {
   readonly [K in AgentsSettingField]: number;
+} & {
+  readonly [AGENTS_QUESTION_CARD_FIELD]: boolean;
 };
 
 /**
@@ -147,6 +157,7 @@ export const DEFAULT_AGENTS_SETTINGS: AgentsSettingsValues = {
   maxOutputTokens: AGENTS_SETTINGS_LIMITS.maxOutputTokens.fallback,
   testCalls: AGENTS_SETTINGS_LIMITS.testCalls.fallback,
   testSpend: AGENTS_SETTINGS_LIMITS.testSpend.fallback,
+  questionCardOnQuestion: true,
 };
 
 /**
@@ -233,12 +244,17 @@ export function effectiveAgentSetting(
 export function effectiveAgentsSettings(
   settings: (Partial<AgentsSettingsValues> & { id?: string }) | undefined = {}
 ): AgentsSettingsValues {
-  const values: Record<string, number | string> = {
+  const values: Record<string, number | string | boolean> = {
     id: settings.id ?? AGENTS_SETTINGS_ID,
   };
   for (const field of AGENTS_SETTINGS_FIELDS) {
     values[field] = effectiveAgentSetting(field, settings[field]);
   }
+  // A row stored before this field, or a value that is not a boolean, reads the default: on.
+  values[AGENTS_QUESTION_CARD_FIELD] =
+    typeof settings[AGENTS_QUESTION_CARD_FIELD] === "boolean"
+      ? settings[AGENTS_QUESTION_CARD_FIELD]
+      : true;
   return values as unknown as AgentsSettingsValues;
 }
 
@@ -278,4 +294,217 @@ export function agentsSettingRule(field: AgentsSettingField): string {
   const kind = isWholeAgentsSetting(field) ? "a whole number" : "a number";
   const ceiling = agentsSettingCeiling(field);
   return `must be ${kind} from ${Math.min(limit.min, ceiling)} to ${ceiling}`;
+}
+
+/**
+ * @description Whether a field of the agents settings row is known and its value accepted
+ * @summary The one check of a save: the numeric limits of `AGENTS_SETTINGS_LIMITS` and the
+ * boolean switch of the end-of-turn question card.
+ * @param {string} field - the field name of the request.
+ * @param {unknown} value - the value offered for it.
+ * @return {boolean} true when the field is known and the value may be stored.
+ * @function acceptsAgentsSettingField
+ * @category Agents
+ */
+export function acceptsAgentsSettingField(
+  field: string,
+  value: unknown
+): boolean {
+  if (field === AGENTS_QUESTION_CARD_FIELD) return typeof value === "boolean";
+  return (
+    (AGENTS_SETTINGS_FIELDS as readonly string[]).includes(field) &&
+    acceptsAgentSetting(field as AgentsSettingField, value)
+  );
+}
+
+/**
+ * @description What a field of the agents settings accepts, with its name left to the caller
+ * @param {string} field - the field name.
+ * @return {string} e.g. `must be a whole number from 1 to 3`, or `must be true or false`.
+ * @function agentsSettingFieldRule
+ * @category Agents
+ */
+export function agentsSettingFieldRule(field: string): string {
+  if (field === AGENTS_QUESTION_CARD_FIELD) return "must be true or false";
+  return agentsSettingRule(field as AgentsSettingField);
+}
+
+/**
+ * @description Bounds and count of the rules an agent receives in its initial prompt
+ * @summary Named constants beside those of the agents settings: the name and text of one
+ * rule, and how many rules may be stored.
+ * @const AGENT_RULES_LIMITS
+ * @category Agents
+ */
+export const AGENT_RULES_LIMITS = {
+  name: { min: 1, max: 120 },
+  text: { min: 1, max: 20_000 },
+  count: 200,
+} as const;
+
+/**
+ * @description Fixed id of the built-in rule that asks with the question card
+ * @const AGENT_ASK_USER_RULE_ID
+ * @category Agents
+ */
+export const AGENT_ASK_USER_RULE_ID = "ask-user";
+
+/**
+ * @description Default name of the built-in rule that asks with the question card
+ * @const AGENT_ASK_USER_RULE_NAME
+ * @category Agents
+ */
+export const AGENT_ASK_USER_RULE_NAME = "Ask with the question card";
+
+/**
+ * @description Default text of the built-in rule that asks with the question card
+ * @summary The one place that writes this text. It enters the initial prompt only while the
+ * question tool is offered, as the fixed prompt section did before it became a rule.
+ * @const AGENT_ASK_USER_RULE_TEXT
+ * @category Agents
+ */
+export const AGENT_ASK_USER_RULE_TEXT =
+  "When a decision or a clarification of the user is needed, ask with the ask_user tool, with options when there are any. Never ask that question as plain text at the end of an answer.";
+
+/**
+ * @description One rule as the core needs it to decide which rules hold in a prompt
+ * @interface AgentRuleSnapshot
+ * @category Agents
+ */
+export interface AgentRuleSnapshot {
+  /** Rule id. */
+  readonly id: string;
+  /** Readable name of the rule; absent in a snapshot that only carries the text. */
+  readonly name?: string;
+  /** Text the prompt receives when the rule holds. */
+  readonly text: string;
+  /** Whether the rule is on. */
+  readonly on: boolean;
+  /** Whether the rule holds in every conversation and is ticked in every agent by default. */
+  readonly global: boolean;
+  /** Whether the rule is the built-in one; it comes first and cannot be deleted. */
+  readonly builtin?: boolean;
+}
+
+/**
+ * @description What an agent stores about rules: only what differs from the default
+ * @summary `declined` are the Global rules the agent refused; `selected` are the other
+ * rules it took. A rule that is Global holds unless it is in `declined`; one that is not
+ * holds only when it is in `selected`. An id of a rule that was deleted is ignored.
+ * @interface AgentRuleChoice
+ * @category Agents
+ */
+export interface AgentRuleChoice {
+  /** Ids of Global rules the agent refused. */
+  readonly declined: readonly string[];
+  /** Ids of rules that are not Global the agent took. */
+  readonly selected: readonly string[];
+}
+
+/**
+ * @description The default choice of an agent: every Global rule, no other
+ * @const EMPTY_AGENT_RULE_CHOICE
+ * @category Agents
+ */
+export const EMPTY_AGENT_RULE_CHOICE: AgentRuleChoice = {
+  declined: [],
+  selected: [],
+};
+
+function ruleIdList(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const out: string[] = [];
+  for (const entry of value) {
+    if (typeof entry !== "string") continue;
+    const trimmed = entry.trim();
+    if (trimmed && !out.includes(trimmed)) out.push(trimmed);
+  }
+  return out;
+}
+
+/**
+ * @description Read what an older or stored agent holds as its rule choice
+ * @summary Any absent, malformed or foreign value reads as the defaults; ids are trimmed and
+ * deduplicated. Never mutates its input.
+ * @param {unknown} value - the stored `rules` field of an agent or snapshot.
+ * @return {AgentRuleChoice} the normalized choice.
+ * @function agentRuleChoiceOf
+ * @category Agents
+ */
+export function agentRuleChoiceOf(value: unknown): AgentRuleChoice {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return { declined: [], selected: [] };
+  }
+  const record = value as Record<string, unknown>;
+  return {
+    declined: ruleIdList(record["declined"]),
+    selected: ruleIdList(record["selected"]),
+  };
+}
+
+/**
+ * @description Whether a rule holds for an agent with the given choice
+ * @summary An off rule never holds. A Global rule holds unless the agent declined it; a
+ * rule that is not Global holds only when the agent selected it.
+ * @param {AgentRuleSnapshot} rule - the rule.
+ * @param {AgentRuleChoice} [choice] - the choice of the agent; none means the defaults.
+ * @return {boolean} true when the rule enters the prompt of that agent.
+ * @function isAgentRuleActive
+ * @category Agents
+ */
+export function isAgentRuleActive(
+  rule: AgentRuleSnapshot,
+  choice?: AgentRuleChoice
+): boolean {
+  if (!rule || rule.on !== true) return false;
+  const declined = choice?.declined ?? [];
+  const selected = choice?.selected ?? [];
+  return rule.global ? !declined.includes(rule.id) : selected.includes(rule.id);
+}
+
+/**
+ * @description Options of the rule resolution
+ * @interface AgentRuleResolveOptions
+ * @category Agents
+ */
+export interface AgentRuleResolveOptions {
+  /** Whether the question tool is offered to the turn; false leaves the built-in rule out. */
+  readonly askUserOffered?: boolean;
+}
+
+/**
+ * @description The ordered rule texts that hold for an agent, or for a conversation with none
+ * @summary The one rule of every prompt builder: an off rule is skipped, the built-in
+ * question rule only holds while the question tool is offered, a Global rule holds unless
+ * the agent declined it, and another rule holds only when the agent selected it. Ids of
+ * deleted rules and of rules that are off match nothing and are ignored. No rule appears twice.
+ * @param {readonly AgentRuleSnapshot[]} rules - the stored rules in their order.
+ * @param {AgentRuleChoice} [choice] - the choice of the agent; none means a conversation with none.
+ * @param {AgentRuleResolveOptions} [options] - whether the question tool is offered.
+ * @return {string[]} the trimmed texts, in the order of the rules.
+ * @function resolveAgentRules
+ * @category Agents
+ */
+export function resolveAgentRules(
+  rules: readonly AgentRuleSnapshot[],
+  choice?: AgentRuleChoice,
+  options: AgentRuleResolveOptions = {}
+): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const rule of rules ?? []) {
+    if (!rule || typeof rule.text !== "string" || !rule.text.trim()) continue;
+    if (
+      rule.id === AGENT_ASK_USER_RULE_ID &&
+      options.askUserOffered === false
+    ) {
+      continue;
+    }
+    if (!isAgentRuleActive(rule, choice)) continue;
+    const text = rule.text.trim();
+    if (seen.has(text)) continue;
+    seen.add(text);
+    out.push(text);
+  }
+  return out;
 }

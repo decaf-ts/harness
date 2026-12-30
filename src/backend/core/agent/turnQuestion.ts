@@ -52,6 +52,8 @@ export interface TurnQuestionInput {
   askable: boolean;
   /** Whether a card of this turn was cancelled or left unanswered. */
   suppressed: boolean;
+  /** Whether the agents settings allow the card to open on a question (on by default). */
+  questionCardOnQuestion: boolean;
 }
 
 /**
@@ -168,10 +170,10 @@ export function questionOf(text: string): string | undefined {
 
 /**
  * @description Decide whether the end of an answer forces the question card
- * @summary One place owns the rule: the model answered with text and no tool
- * call, the turn is not cancelled, failed or capped, a person can answer, the
- * provider does not run its own tools, the tool is offered and no card of this
- * turn was cancelled.
+ * @summary One place owns the rule: the switch of the agents settings is on,
+ * the model answered with text and no tool call, the turn is not cancelled,
+ * failed or capped, a person can answer, the provider does not run its own
+ * tools, the tool is offered and no card of this turn was cancelled.
  * @param {TurnQuestionInput} input - what the loop knows about the answer.
  * @return {TurnQuestionDecision} whether to force the next step, and its question.
  * @function decideTurnQuestion
@@ -180,7 +182,12 @@ export function questionOf(text: string): string | undefined {
 export function decideTurnQuestion(
   input: TurnQuestionInput
 ): TurnQuestionDecision {
-  if (input.aborted || input.cancelled || input.suppressed) {
+  if (
+    input.questionCardOnQuestion === false ||
+    input.aborted ||
+    input.cancelled ||
+    input.suppressed
+  ) {
     return { force: false };
   }
   if (input.finishReason !== "stop") return { force: false };

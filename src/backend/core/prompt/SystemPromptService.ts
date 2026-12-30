@@ -4,6 +4,7 @@ import { EventBus } from "../events/EventBus";
 import { HarnessError } from "../../../shared/errors";
 import { withHarnessContext } from "../context";
 import type { LlmToolDefinition } from "../llm/LlmService";
+import type { AgentRuleChoice } from "../../../shared/agents";
 
 /**
  * @description Event dispatched at the end of system prompt assembly
@@ -187,6 +188,8 @@ export interface PromptAssemblyContext {
   toolNames?: string[];
   /** Optional abort signal available to providers. */
   signal?: AbortSignal;
+  /** The rule choice of the agent of the turn; absent for a conversation with no agent. */
+  rules?: AgentRuleChoice;
   /** Additional caller-defined assembly metadata. */
   [key: string]: any;
 }

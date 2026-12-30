@@ -19,6 +19,11 @@ import {
   realTargetNearest,
 } from "../../core/tools/FileSystemService";
 import { TokenMeterService } from "../../core/llm/TokenMeterService";
+import {
+  AGENT_RULES_SECTION_NAME,
+  AGENT_RULES_SECTION_ORDER,
+  agentRulesSectionText,
+} from "../../core/agent/agentRulesSection";
 import { BasicCompactionService } from "../../core/session/BasicCompactionService";
 import { SubagentService } from "../../core/subagent/SubagentService";
 import { registerCompactionEventType } from "../../core/session/compaction";
@@ -110,7 +115,6 @@ import { registerLspBundle } from "../../core/tools/builtin/lsp.tool";
 import { InteractionService } from "../../core/interaction/InteractionService";
 import { PermissionPresetService } from "../../core/interaction/PermissionPresetService";
 import {
-  ASK_USER_TOOL_NAME,
   AskUserQuestionTool,
   PermissionPresetTool,
 } from "../../core/interaction/tools";
@@ -1062,24 +1066,14 @@ Use this checkout when a task concerns the harness itself: its services, tools, 
         ctx.context
       )
     );
+    // The rules of the agents plugin: the built-in question rule is one of them, so its fixed
+    // section is gone and one place (the core rule owner) resolves every rule text.
     ctx.effect(
       ctx.prompts.section(
         {
-          name: "harness:ask-user",
-          order: -880,
-          text: (context) => {
-            const offered = context.toolNames;
-            if (
-              offered &&
-              !offered.some(
-                (name) =>
-                  name === ASK_USER_TOOL_NAME || name === "ask_user_question"
-              )
-            ) {
-              return "";
-            }
-            return `When a decision or a clarification of the user is needed, ask with the ${ASK_USER_TOOL_NAME} tool, with options when there are any. Never ask that question as plain text at the end of an answer.`;
-          },
+          name: AGENT_RULES_SECTION_NAME,
+          order: AGENT_RULES_SECTION_ORDER,
+          text: agentRulesSectionText,
         },
         ctx.context
       )

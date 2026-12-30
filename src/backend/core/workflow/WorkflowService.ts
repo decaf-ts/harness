@@ -1387,6 +1387,20 @@ export class WorkflowService extends Service {
         undefined,
         ...args
       );
+      // The workflow executor calls the model itself: the rules of the agent are added here
+      // through the one core rule owner. A workflow offers no tools, so the question rule is left out.
+      const rulesText =
+        tryService<{
+          promptFor?: (
+            choice?: unknown,
+            options?: { askUserOffered?: boolean }
+          ) => string;
+        }>("harness-agent-rules")?.promptFor?.(runtime.rules, {
+          askUserOffered: false,
+        }) ?? "";
+      const systemPrompt = [runtime.systemPrompt, rulesText]
+        .filter((text) => text.trim().length > 0)
+        .join("\n\n");
       agents[node.agentId] = {
         id: runtime.agentId,
         persona: runtime.persona,
@@ -1394,7 +1408,7 @@ export class WorkflowService extends Service {
         model: runtime.route.model,
         cheapModel: runtime.reserves[0]?.model,
         fallbackModel: runtime.reserves[1]?.model,
-        systemPrompt: runtime.systemPrompt,
+        systemPrompt,
         reserves: runtime.reserves,
         effort: runtime.effort,
         maxTokens: runtime.maxTokens,

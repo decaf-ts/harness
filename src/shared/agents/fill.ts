@@ -7,6 +7,7 @@ import {
   AGENT_APPROVAL_MODES,
   AGENT_REPLY_STYLES,
   AGENT_TOOLS_MODES,
+  agentRuleChoiceOf,
 } from "./limits";
 import type {
   AgentApprovalMode,
@@ -72,7 +73,8 @@ function approvalModeOf(value: unknown): AgentApprovalMode | undefined {
  * @summary Applies the rules of the switch of source: no `toolsMode` reads `only`; a
  * reserve model with no provider takes the provider of the agent (or `defaultProvider`);
  * `settings.maxTokens`, when it is a whole number, becomes `maxTokens`; every other
- * missing field takes its default. Never mutates its input.
+ * missing field takes its default; `rules` reads as the defaults (every Global rule, no
+ * other) when absent or malformed. Never mutates its input.
  * @param {AgentProfileFillInput} input - the stored row, version snapshot or request content.
  * @param {AgentProfileFillDefaults} [defaults] - optional defaults for a reserve without a provider.
  * @return {AgentProfileSnapshot} the filled content.
@@ -127,6 +129,7 @@ export function fillAgentProfile(
     memory: clean(input.memory),
     handoff: clean(input.handoff),
     settings,
+    rules: agentRuleChoiceOf(input.rules),
   };
 }
 

@@ -591,6 +591,8 @@ export class AgentLoopService extends Service {
   private readonly partials = new Map<string, PartialTextState>();
   private mock?: MockLlmService;
   private maxSteps = DEFAULT_MAX_STEPS;
+  /** Whether an answer that ends with a question opens the question card; on until configured off. */
+  private questionCardOnQuestion = true;
 
   /**
    * @description Create the agent loop service
@@ -602,16 +604,18 @@ export class AgentLoopService extends Service {
   /**
    * @description Configure loop-wide defaults
    * @summary Sets the fallback step cap applied to every turn that does not
-   * pass its own `maxSteps`. Invalid values are rejected before any state
+   * pass its own `maxSteps`, and the switch that opens the question card when
+   * an answer ends with a question (on by default; the agents settings service
+   * hands its stored value here). Invalid values are rejected before any state
    * changes.
-   * @param {Object} config - configuration object; `maxSteps` must be a positive integer.
+   * @param {Object} config - configuration object; `maxSteps` must be a positive integer and `questionCardOnQuestion` a boolean.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @return {void}
-   * @throws {HarnessError} when `maxSteps` is not a positive integer.
+   * @throws {HarnessError} when `maxSteps` is not a positive integer or `questionCardOnQuestion` is not a boolean.
    * @method
    */
   configure(
-    config: { maxSteps?: number } = {},
+    config: { maxSteps?: number; questionCardOnQuestion?: boolean } = {},
     ...args: MaybeContextualArg<any>
   ): void {
     const { log } = this.logCtx(withHarnessContext(args), this.configure);
@@ -621,7 +625,16 @@ export class AgentLoopService extends Service {
       }
       this.maxSteps = config.maxSteps;
     }
-    log.debug("Configured agent loop", { maxSteps: this.maxSteps });
+    if (config.questionCardOnQuestion !== undefined) {
+      if (typeof config.questionCardOnQuestion !== "boolean") {
+        throw new HarnessError("questionCardOnQuestion must be a boolean");
+      }
+      this.questionCardOnQuestion = config.questionCardOnQuestion;
+    }
+    log.debug("Configured agent loop", {
+      maxSteps: this.maxSteps,
+      questionCardOnQuestion: this.questionCardOnQuestion,
+    });
   }
 
   /**
@@ -1273,7 +1286,10 @@ export class AgentLoopService extends Service {
             toolNames: allowedToolNames,
             signal: options.signal,
             ...(agentRuntime
-              ? { projectInstructions: agentRuntime.projectInstructions }
+              ? {
+                  projectInstructions: agentRuntime.projectInstructions,
+                  rules: agentRuntime.rules,
+                }
               : {}),
           },
           ...args
@@ -1878,6 +1894,7 @@ export class AgentLoopService extends Service {
             providerOwnTools: ownTools,
             askable,
             suppressed: questionSuppressed,
+            questionCardOnQuestion: this.questionCardOnQuestion,
           });
           if (decision.force && decision.question) {
             nextForcedTool = ASK_USER_TOOL_NAME;
