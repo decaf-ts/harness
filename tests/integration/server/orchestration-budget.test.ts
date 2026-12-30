@@ -590,6 +590,35 @@ describe("budget caps on the real server", () => {
     expect(reviewRows[0].runId).not.toBe(workerRows[0].runId);
   });
 
+  it("a limit reached last month lets the call of this month go on", async () => {
+    const spent = await companySpent();
+    await companyBudget(Number((spent + 0.5).toFixed(6)));
+    const now = new Date();
+    const lastMonth = new Date(
+      now.getFullYear(),
+      now.getMonth() - 1,
+      15,
+      12
+    ).getTime();
+    cost.record({
+      provider: "mock",
+      model: "mock-model",
+      usage: { inputTokens: 10_000_000, outputTokens: 0 },
+      pricing: { inputPerMillion: 1000, outputPerMillion: 0, currency: "USD" },
+      createdAt: lastMonth,
+    });
+    const sessionId = await newConversation("New month talk");
+    const beforeRows = await costRows();
+    const failure = await send(sessionId, "first");
+    expect(failure).toBeUndefined();
+    await waitFor(() => costRows(), (count) => count >= beforeRows + 1, 10_000, 10);
+    const history = await sessions.history(sessionId);
+    expect(
+      history.filter((event) => event.type === "assistant/message")
+    ).toHaveLength(1);
+    await companyBudget(100_000);
+  });
+
   it("a limited device cannot change a cap", async () => {
     const task = await tasks.create({
       title: "Capped card",

@@ -18,6 +18,8 @@ export interface BudgetStop {
   currency?: string;
   /** Some call of this scope had no known price. */
   priceUnknown: boolean;
+  /** Period the cap is of: the present local month or day; absent for a task cap. */
+  period?: "month" | "day";
 }
 
 function amount(value: number): string {
@@ -28,7 +30,8 @@ function amount(value: number): string {
 /**
  * @description One line naming the cap that was reached and its numbers
  * @summary `task "Login" reached 1.2 of 1 USD`; `company reached 120000 of
- * 100000 tokens`.
+ * 100000 tokens`. A cap of the month ends with ` this month` and one of the
+ * day with ` today`.
  * @param {BudgetStop} stop - the cap that stopped the work.
  * @return {string} the text naming the cap and what was spent against the limit.
  * @function budgetText
@@ -41,7 +44,13 @@ export function budgetText(stop: BudgetStop): string {
     stop.cap === "company"
       ? "company"
       : `${stop.cap} "${stop.name ?? ""}"`;
-  return `${head} reached ${amount(stop.spent)} of ${amount(stop.limit)} ${unit}`;
+  const period =
+    stop.period === "month"
+      ? " this month"
+      : stop.period === "day"
+        ? " today"
+        : "";
+  return `${head} reached ${amount(stop.spent)} of ${amount(stop.limit)} ${unit}${period}`;
 }
 
 /**

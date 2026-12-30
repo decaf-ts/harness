@@ -216,16 +216,22 @@ export interface HarnessBudgetView {
   scope: HarnessBudgetScope;
   projectId: string | null;
   limit: number;
+  daily?: number | null;
   currency: string;
   warningThreshold: number;
   hardStopThreshold: number;
   providerCaps: Record<string, number>;
   spent: number;
+  spentToday?: number;
   spentCurrency: string;
   warningAt: number;
   hardStopAt: number;
   usageRatio: number;
   state: HarnessBudgetState;
+  dailyState?: HarnessBudgetState;
+  month?: string;
+  callsWithoutPrice?: number;
+  uncounted?: { currency: string; amount: number }[];
   providerUsage: HarnessBudgetProviderUsage[];
   updatedAt: string | null;
 }
@@ -234,7 +240,8 @@ export interface HarnessBudgetView {
 export interface HarnessBudgetUpdate {
   scope?: HarnessBudgetScope;
   projectId?: string;
-  limit?: number;
+  limit?: number | null;
+  daily?: number | null;
   currency?: string;
   warningThreshold?: number;
   hardStopThreshold?: number;

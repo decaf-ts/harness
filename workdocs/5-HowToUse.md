@@ -2067,13 +2067,18 @@ HARNESS__AI__COST=false     # disable cost collection; runs keep working
 
 **Budgets and caps.** `BudgetService` persists a company or project budget in
 the settings document (`values.budget`) and folds the cost ledger into an
-effective view (`src/backend/server/models/budget.model.ts`). `GET /ai/budget` returns
-`scope`, `projectId`, `limit`, `currency`, `warningThreshold` and
+effective view (`src/backend/server/models/budget.model.ts`). A limit is of the
+present local month, in the currency of the layer: only calls of that currency
+count, and the amounts of the other currencies of the month are named in
+`uncounted`, never added. A layer may also carry `daily`, a limit of the
+present local day compared with `hardStopThreshold`. `GET /ai/budget` returns
+`scope`, `projectId`, `limit`, `daily`, `currency`, `warningThreshold` and
 `hardStopThreshold` (fractions of the limit), `providerCaps`, `spent`,
-`warningAt`/`hardStopAt`, `usageRatio`, a `state` (`unset` | `ok` | `warning` |
-`hard-stop`), and per-provider usage (cap, spend, ratio, state). Pass
-`?scope=project&projectId=…` (or `scopeId=…`) for a project layer; the default
-is the company layer.
+`spentToday`, `spentCurrency`, `warningAt`/`hardStopAt`, `usageRatio`, a
+`state` (`unset` | `ok` | `warning` | `hard-stop`), `dailyState`, `month`
+(`YYYY-MM`), `callsWithoutPrice`, `uncounted`, and per-provider usage (cap,
+spend, ratio, state). Pass `?scope=project&projectId=…` (or `scopeId=…`) for a
+project layer; the default is the company layer.
 
 ```bash
 curl 'http://127.0.0.1:PORT/ai/budget'
@@ -2083,15 +2088,19 @@ curl -X PUT 'http://127.0.0.1:PORT/ai/budget' \
   -d '{"limit":250,"currency":"USD","warningThreshold":0.8,"hardStopThreshold":1,"providerCaps":{"openai":100}}'
 ```
 
-`PUT /ai/budget` validates the update (limit greater than zero, three-letter
-currency, `0 < warningThreshold <= hardStopThreshold`, non-negative per-provider
-caps), persists it, and returns the recomputed view. The Usage screen's
+`PUT /ai/budget` validates the update (limit greater than zero or `null` for
+none, three-letter currency, `0 < warningThreshold <= hardStopThreshold`,
+non-negative per-provider caps, `daily` greater than zero or `null` to take it
+out), persists it, and returns the recomputed view. A body with a field other
+than `scope`, `projectId`, `limit` and `currency` may leave out `limit` and
+`currency`, which keep the stored values. The Usage screen's
 **Budgets & caps** editor writes through this route and re-populates from the
 response; the budget meter, thresholds, and provider limits on the page read
 `GET /ai/budget`, not a fixture or hard-coded value. A cap that is reached now
 stops the work before the next model call: the agent loop dispatches
 `agent/provider-call` before each provider call, `BudgetGate` asks
-`BudgetService.check` for the company, project, provider and task caps (a task
+`BudgetService.check` for the company, project, provider and task caps (the
+layer caps are of the present local month, and then the `daily` of the day; a task
 cap counts the task and every task below it, by money in USD or by tokens) and
 throws `BudgetReachedError` (`402`) naming the cap; the task settles blocked
 waiting for the person, and raising the cap and using Retry goes on in the same
