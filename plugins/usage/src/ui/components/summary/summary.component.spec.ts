@@ -388,7 +388,7 @@ describe('DcfHarnessUsageSummaryComponent', () => {
     const agents = mount({
       kind: 'agents',
       lines: AGENTS,
-      agentLimits: { 'agent-1': { spent: 6, cap: 10, currency: 'USD' } },
+      agentLimits: { 'agent-1': { spent: 6, cap: 10 } },
     });
     expect(
       Array.from(root(agents).querySelectorAll('[data-testid="usage-summary-agents"] thead th')).map(flat)

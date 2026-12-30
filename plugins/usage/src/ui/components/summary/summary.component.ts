@@ -49,7 +49,6 @@ export type HarnessUsageSummaryKind = "calls" | "sessions" | "agents";
 export interface HarnessAgentLimit {
   readonly spent: number;
   readonly cap: number;
-  readonly currency: string;
 }
 
 /**

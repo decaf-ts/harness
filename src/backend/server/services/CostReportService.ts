@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import type { MaybeContextualArg } from "@decaf-ts/core";
 import { Logging } from "@decaf-ts/logging";
-import { HarnessError } from "../../../shared/errors";
+import { HarnessError, SessionNotFoundError } from "../../../shared/errors";
 import type { CostRow } from "../../core/cost/CostRow";
 import type { CostService } from "../../core/cost/CostService";
 import { dayRange } from "../../core/cost/days";
@@ -300,8 +300,9 @@ export class CostReportService {
       try {
         const sessions = this.deps.sessions?.();
         session = sessions ? await sessions.getSession(sessionId, ...args) : undefined;
-      } catch {
+      } catch (error: unknown) {
         // A conversation deleted for good still has its calls: the line stays, marked deleted.
+        if (!(error instanceof SessionNotFoundError)) throw error;
       }
       const title = typeof session?.title === "string" && session.title.trim() ? session.title : undefined;
       const workspaceId =

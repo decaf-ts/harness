@@ -542,7 +542,7 @@ export class DcfHarnessUsageScreensComponent implements IDecafComponent, OnInit 
     if (!company) return limits;
     for (const entry of company.agentUsage ?? []) {
       if (entry.cap && entry.cap > 0) {
-        limits[entry.agentId] = { spent: entry.spent, cap: entry.cap, currency: company.currency };
+        limits[entry.agentId] = { spent: entry.spent, cap: entry.cap };
       }
     }
     return limits;
@@ -615,7 +615,10 @@ export class DcfHarnessUsageScreensComponent implements IDecafComponent, OnInit 
       if (this.asView() || this.view() !== "sessions") return;
       const key = `${this.period()}|${this.project() ?? ""}`;
       untracked(() => {
-        if (this.sessionsKey() !== key) this.loadSessions(key, true);
+        if (this.sessionsKey() !== key) {
+          if (this.openSessionId()) this.openSession(null);
+          this.loadSessions(key, true);
+        }
       });
     });
     effect(() => {

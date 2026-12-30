@@ -223,7 +223,7 @@ describe("the cost service with cost tracking off", () => {
 
 describe("the money the cache saved", () => {
   const at = new Date(2026, 5, 10, 12, 0, 0).getTime();
-  const call = (id: string, cacheReadTokens: number, priceSnapshot?: Record<string, any>): CostRow =>
+  const call = (id: string, cacheReadTokens: number, priceSnapshot?: Record<string, number | string>): CostRow =>
     ({
       id,
       provider: "openai",

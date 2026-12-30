@@ -13,7 +13,8 @@ only when the path is `/usage`, and keep the open tab and project in memory in t
   factory like `USAGE_COST_CLIENT`). A failure of the names, the budgets or the accounts leaves its part absent. The
   budgets tab shows its own failure with Retry; when the item `Budget` changes, only the budgets are read again.
 - Conversations and Agents read when their tab is opened the first time, once by key (`period|project` for conversations,
-  `period` for agents): going back to Overview and returning reads nothing again; a new period or project reads again.
+  `period` for agents): going back to Overview and returning reads nothing again; a new period or project reads again
+  and closes the conversation open.
   Conversations reads `HarnessCostClient.sessions(range, project, page, 50)` (page 2 on Show more; the project select in
   the card head calls it again when changed, `null` means all projects). A second summary below the table, `kind="calls"`
   (`usage-sessions-calls`), shows the calls of the conversation opened by `sessionEvent`, read with
