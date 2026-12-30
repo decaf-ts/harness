@@ -244,8 +244,11 @@
           "agent": "Usar permissões do agente",
           "edits": "Aceitar edições",
           "auto": "Aprovação automática",
-          "full": "Ignorar permissões",
+          "full": "Ignorar permissões (modo YOLO)",
           "read-only": "Somente leitura"
+        },
+        "trigger": {
+          "full": "Ignorar permissões"
         },
         "description": {
           "agent": "Segue as permissões configuradas do próprio agente",

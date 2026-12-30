@@ -39,7 +39,7 @@ const TRANSLATIONS = {
           agent: 'Use agent permissions',
           edits: 'Accept edits',
           auto: 'Auto-approve',
-          full: 'Bypass permissions',
+          full: 'Bypass permissions (YOLO mode)',
         },
         description: {
           agent: "Follows the agent's own permission settings",

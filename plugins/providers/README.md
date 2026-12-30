@@ -239,7 +239,7 @@ persistence root in full access. The mode table of each program:
 | Use agent permissions | `ask` | `default` | The harness, each action: a tool that only reads passes, anything else asks, also with `isolated` off. |
 | Accept edits | `workspace-write` | `acceptEdits` | The program; what it asks goes to the person. |
 | Auto-approve | `auto` | `auto` (`default` where it is not offered) | The program; what it asks goes to the person. |
-| Bypass permissions | `danger-full-access` | `bypassPermissions` | Nobody. |
+| Bypass permissions (YOLO mode) | `danger-full-access` | `bypassPermissions` | Nobody. |
 | - | `read-only` | `default` | As `ask`. |
 
 Codex receives the mode only through its thread settings:
@@ -249,7 +249,7 @@ Codex receives the mode only through its thread settings:
 | Use agent permissions, read-only | `read-only` | `untrusted` | The person, each write, command and tool that is not a read. |
 | Accept edits | permission profile `harness` | `on-request` | Edits and commands inside the workspace run in the sandbox without a question; leaving the workspace, the network and `.git` ask the person; the hooks folder stays read only. |
 | Auto-approve | permission profile `harness-auto` | `on-request` | The same, and the network and `.git` run without a question too; the hooks folder, `.git/config` and `.git/config.worktree` stay read only, leaving the workspace asks, and a commit in a worktree asks. |
-| Bypass permissions | `danger-full-access` | `untrusted` | The gate, with no question. |
+| Bypass permissions (YOLO mode) | `danger-full-access` | `untrusted` | The gate, with no question. |
 
 Both profiles extend `:workspace`, stay in the sandbox and give each protected folder only `read`; both keep the
 hooks folder (`core.hooksPath` included) read only, so a hook written there cannot run later outside the sandbox.

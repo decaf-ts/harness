@@ -19,7 +19,8 @@ const TRANSLATIONS = {
       approval: {
         label: "Approval mode",
         unenforced: "No sandbox confines the commands of this server.",
-        mode: { agent: "Ask", edits: "Edits", auto: "Auto", full: "Bypass permissions" },
+        mode: { agent: "Ask", edits: "Edits", auto: "Auto", full: "Bypass permissions (YOLO mode)" },
+        trigger: { full: "Bypass permissions" },
         description: { agent: "Ask first", edits: "Edit files", auto: "Approve automatically", full: "Run anything" },
       },
     },
@@ -77,12 +78,29 @@ describe("HarnessWorkspaceApprovalSelectorComponent", () => {
     open();
     expect(clickable("workspace-approval-trigger").getAttribute("aria-expanded")).toBe("true");
     const rows = Array.from(root().querySelectorAll<HTMLElement>('[role="menuitemradio"]'));
-    expect(rows.map((row) => row.getAttribute("aria-label"))).toEqual(["Ask", "Edits", "Auto", "Bypass permissions"]);
+    expect(rows.map((row) => row.getAttribute("aria-label"))).toEqual([
+      "Ask",
+      "Edits",
+      "Auto",
+      "Bypass permissions (YOLO mode)",
+    ]);
     expect(clickable("workspace-approval-mode-edits").getAttribute("aria-checked")).toBe("true");
     for (const mode of ["agent", "auto", "full"]) {
       expect(clickable(`workspace-approval-mode-${mode}`).getAttribute("aria-checked")).toBe("false");
     }
     expect(clickable("workspace-approval-mode-full").textContent).toContain("Run anything");
+  });
+
+  it("keeps the short name of the full mode on the trigger and shows the long one in the menu", () => {
+    page.approvalMode.set("full");
+    fixture.detectChanges();
+    const trigger = clickable("workspace-approval-trigger");
+    expect(trigger.getAttribute("aria-label")).toBe("Bypass permissions");
+    expect(trigger.textContent).toContain("Bypass permissions");
+    expect(trigger.textContent).not.toContain("YOLO mode");
+
+    open();
+    expect(clickable("workspace-approval-mode-full").textContent).toContain("Bypass permissions (YOLO mode)");
   });
 
   it("applies the chosen mode to the page and closes the menu", () => {

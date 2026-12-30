@@ -4,8 +4,8 @@
  * @summary Library dropdown over the {@link DcfHarnessConversationService.approvalMode} state, which mirrors
  * the mode the server applies to the session; a note says when no OS sandbox confines commands.
  * Four modes in display order (`agent`, `edits`, `auto`, `full`) with icon, title, description
- * and a check on the active row; Bypass permissions (`full`) renders in the danger text color
- * (`--dcf-harness-color-text-danger`).
+ * and a check on the active row; the `full` mode, Bypass permissions (YOLO mode), renders in the danger text
+ * color (`--dcf-harness-color-text-danger`) and keeps its short name on the trigger.
  * @class HarnessWorkspaceApprovalSelectorComponent
  * @memberOf module:harness-workspaces/ui/components/harness-workspace-approval-selector/harness-workspace-approval-selector.component
  */
@@ -73,9 +73,11 @@ export class HarnessWorkspaceApprovalSelectorComponent {
   /** Whether an OS sandbox confines the commands of the server. */
   protected readonly enforced = computed(() => this.page.sandboxEnforced());
 
-  /** Translation key of the current mode label. */
+  /** Translation key of the current mode label on the trigger; the `full` mode keeps its short name there. */
   protected readonly currentKey = () =>
-    `harness.workspace.approval.mode.${this.current()}`;
+    this.current() === "full"
+      ? "harness.workspace.approval.trigger.full"
+      : `harness.workspace.approval.mode.${this.current()}`;
 
   /** Toggles the menu. */
   protected handleToggle(): void {
@@ -89,7 +91,7 @@ export class HarnessWorkspaceApprovalSelectorComponent {
     this.open.set(false);
   }
 
-  /** Whether the mode is the unrestricted Bypass permissions row. */
+  /** Whether the mode is the unrestricted Bypass permissions (YOLO mode) row. */
   protected isDanger(mode: WorkspaceApprovalMode | "read-only"): boolean {
     return mode === "full";
   }

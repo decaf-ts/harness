@@ -244,8 +244,11 @@
           "agent": "Use agent permissions",
           "edits": "Accept edits",
           "auto": "Auto-approve",
-          "full": "Bypass permissions",
+          "full": "Bypass permissions (YOLO mode)",
           "read-only": "Read only"
+        },
+        "trigger": {
+          "full": "Bypass permissions"
         },
         "description": {
           "agent": "Follows the agent's own permission settings",
