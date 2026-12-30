@@ -1,0 +1,78 @@
+/**
+ * @module harness-skills/ui/components/list/theme
+ * @description Theme slot map of the Skills settings section.
+ * @summary Tailwind utility classes only, each colour paired with its `dark:` variant.
+ */
+
+/**
+ * @description Theme slots of the Skills settings section
+ * @interface IHarnessSkillsListTheme
+ * @category Harness UI
+ */
+export interface IHarnessSkillsListTheme {
+  readonly section: string;
+  readonly rowTitle: string;
+  readonly rowText: string;
+  readonly rowError: string;
+  readonly rowControls: string;
+  readonly toggle: string;
+  /** Row switch: its label is for assistive technology only. */
+  readonly rowToggle: string;
+  readonly warning: string;
+  readonly notice: string;
+  readonly error: string;
+  readonly dialog: string;
+  readonly selectAll: string;
+  readonly muted: string;
+  readonly group: string;
+  readonly groupHeader: string;
+  readonly groupToggle: string;
+  readonly groupTitle: string;
+  readonly groupDir: string;
+  readonly groupBody: string;
+  readonly candidate: string;
+  readonly candidateMain: string;
+  readonly candidateSkipped: string;
+  readonly mode: string;
+  readonly modeField: string;
+}
+
+const focus =
+  "focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:focus-visible:outline-primary-400";
+
+/**
+ * @description Tailwind class map of the Skills settings section
+ * @const harnessSkillsListTheme
+ * @type {IHarnessSkillsListTheme}
+ * @category Harness UI
+ */
+export const harnessSkillsListTheme = {
+  section: "flex flex-col gap-3 px-6 py-4 empty:hidden",
+  rowTitle: "m-0 text-sm font-medium break-words",
+  rowText: "m-0 line-clamp-2 text-xs break-words text-gray-500 dark:text-gray-400",
+  rowError: "m-0 text-xs text-error-600 dark:text-error-400",
+  rowControls: "flex items-center justify-end gap-2",
+  toggle: "inline-flex items-center gap-2 text-xs",
+  rowToggle: "inline-flex items-center [&>span]:sr-only",
+  warning:
+    "flex flex-wrap items-center justify-between gap-2 rounded-lg bg-warning-50 px-3 py-2 text-xs text-warning-700 dark:bg-warning-500/10 dark:text-warning-400",
+  notice: "m-0 py-2 text-xs text-gray-600 dark:text-gray-300",
+  error:
+    "m-0 rounded-md bg-error-50 px-3 py-2 text-xs text-error-600 dark:bg-error-500/10 dark:text-error-400",
+  dialog: "flex flex-col gap-3 text-gray-900 dark:text-white",
+  selectAll:
+    "flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 pb-2 text-sm dark:border-gray-700",
+  muted: "text-xs text-gray-500 dark:text-gray-400",
+  group: "flex flex-col border-b border-gray-200 pb-2 last:border-b-0 dark:border-gray-700",
+  groupHeader: "flex items-center gap-2",
+  groupToggle: `flex min-w-0 flex-1 cursor-pointer items-center gap-2 border-0 bg-transparent py-1 text-left text-gray-900 dark:text-white ${focus}`,
+  groupTitle: "shrink-0 text-sm font-semibold",
+  groupDir: "min-w-0 flex-1 truncate text-xs text-gray-500 dark:text-gray-400",
+  groupBody:
+    "ml-2 flex flex-col divide-y divide-gray-200 border-l border-gray-200 pl-3 dark:divide-gray-700 dark:border-gray-700",
+  candidate: "flex items-start gap-3 py-2",
+  candidateMain: "flex min-w-0 flex-1 flex-col gap-0.5",
+  candidateSkipped: "opacity-60",
+  mode: "flex flex-wrap items-center gap-3",
+  modeField: "block w-44 shrink-0",
+} as const satisfies IHarnessSkillsListTheme;

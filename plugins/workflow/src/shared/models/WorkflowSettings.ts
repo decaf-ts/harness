@@ -46,7 +46,7 @@ export const WORKFLOW_SETTINGS_PANEL_ID = "workflow.settings";
   collapsible: true,
   props: { modelId: "workflow" },
 })
-@uimodel("ngx-decaf-crud-form", { class: "dcfh-workflow-settings-model" })
+@uimodel("ngx-decaf-crud-form", { class: "dcf-workflow-settings-model" })
 @model()
 export class WorkflowSettings extends Model {
   constructor(data?: ModelArg<WorkflowSettings>) {

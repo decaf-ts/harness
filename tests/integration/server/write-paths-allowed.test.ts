@@ -16,6 +16,7 @@ import {
   request,
   serverUrl,
 } from "./server-support";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-write-paths-"));
 process.env.HARNESS__LLM__PROVIDER = "mock";
@@ -23,7 +24,7 @@ process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 process.env.HARNESS__CORS__ORIGINS = "https://allowed.example";
 
-jest.setTimeout(30000);
+vi.setConfig({ testTimeout: 30000, hookTimeout: 30000 });
 
 describe("harness server integration: allowed write paths keep working", () => {
   const reporter = installReporter("integration-server-write-paths");

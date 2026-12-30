@@ -6,7 +6,8 @@
  * key-free response bodies are under test.
  */
 
-jest.mock("@nestjs/common", () => {
+import { beforeEach, describe, expect, vi } from "vitest";
+vi.mock("@nestjs/common", () => {
   const methodDecorator = () => (
     _target: unknown,
     _property: string,

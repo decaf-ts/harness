@@ -12,12 +12,13 @@ import {
   WEB_PRESET_IDS,
   composeAgentPreset,
   type PresetDefinition,
-} from "../../../../src/core/preset";
+} from "../../../../src/backend/core/preset";
 import {
   installReporter,
   newReport,
   submitReport,
 } from "../tools/support";
+import { describe, beforeEach, afterEach } from "vitest";
 
 describe("core preset composition (unit)", () => {
   const reporter = installReporter("unit-core-preset-compose");

@@ -12,13 +12,14 @@ import { join, resolve } from "node:path";
 import { ModelService } from "@decaf-ts/core";
 import { Model } from "@decaf-ts/decorator-validation";
 import { ConflictError } from "@decaf-ts/db-decorators";
-import { WorkflowRunError } from "../../../../src/core/workflow/errors";
-import { WorkflowRun } from "../../../../src/core/workflow/models";
-import * as resumeCas from "../../../../src/core/workflow/resume-cas";
-import type { WorkflowDocument } from "../../../../src/core/workflow/types";
+import { WorkflowRunError } from "../../../../src/backend/core/workflow/errors";
+import { WorkflowRun } from "../../../../src/backend/core/workflow/models";
+import * as resumeCas from "../../../../src/backend/core/workflow/resume-cas";
+import type { WorkflowDocument } from "../../../../src/backend/core/workflow/types";
 import { removeDir, tempDir } from "../../../unit/core/tools/support";
 import { stubCost, stubLlm } from "./support";
 import { bootWorkflowUnit } from "./fs-support";
+import { describe, expect, it, vi } from "vitest";
 
 const HARNESS_ROOT = resolve(__dirname, "../../../..");
 const RESUME_LEASE_MS = 30 * 60 * 1000;
@@ -47,6 +48,29 @@ function gatedLlmDocument(): WorkflowDocument {
       { from: "trigger", to: "human" },
       { from: "human", to: "work" },
       { from: "work", to: "notify" },
+    ],
+    entry: "trigger",
+  };
+}
+
+function lateWriteDocument(): WorkflowDocument {
+  return {
+    nodes: [
+      { id: "trigger", kind: "trigger" },
+      {
+        id: "work",
+        kind: "llm",
+        prompt: "Do the work for {{input}}",
+        provider: "deepseek",
+        model: "deepseek-chat",
+      },
+      { id: "human", kind: "human", options: ["approve", "reject"] },
+      { id: "notify", kind: "notify", message: "{{last}}" },
+    ],
+    edges: [
+      { from: "trigger", to: "work" },
+      { from: "work", to: "human" },
+      { from: "human", to: "notify" },
     ],
     entry: "trigger",
   };
@@ -111,12 +135,12 @@ function spawnResumeWorker(params: {
   markerFile: string;
   barrierDir: string;
 }): { child: ChildProcess; done: Promise<WorkerOutcome> } {
-  const workerConfig = resolve(__dirname, "jest.worker.config.cjs");
+  const workerConfig = resolve(__dirname, "vitest.worker.config.ts");
   const workerTest = resolve(__dirname, "resume-cas-worker.worker.ts");
-  const jestBin = join(HARNESS_ROOT, "node_modules", "jest", "bin", "jest.js");
+  const vitestBin = join(HARNESS_ROOT, "node_modules", "vitest", "vitest.mjs");
   const workerEnv: NodeJS.ProcessEnv = {
     ...process.env,
-    NODE_OPTIONS: "--experimental-vm-modules",
+    NODE_OPTIONS: "",
     PERSISTENCE__ROOT: params.persistenceRoot,
     WORKFLOW_ALIAS: params.alias,
     WORKFLOW_RUN_ID: params.runId,
@@ -125,17 +149,16 @@ function spawnResumeWorker(params: {
     WORKFLOW_BARRIER_DIR: params.barrierDir,
     WORKER_LABEL: `w${params.index}`,
   };
-  // A nested Jest process must not inherit the outer runner's worker identity.
-  delete workerEnv.JEST_WORKER_ID;
+  // A nested runner must not inherit the outer runner's worker identity.
+  delete workerEnv.VITEST_WORKER_ID;
+  delete workerEnv.VITEST_POOL_ID;
   const child = spawn(
     process.execPath,
     [
-      jestBin,
+      vitestBin,
+      "run",
       "--config",
       workerConfig,
-      "--runInBand",
-      "--forceExit",
-      "--runTestsByPath",
       workerTest,
     ],
     {
@@ -225,7 +248,7 @@ describe("WorkflowService resume atomic CAS (SAA-3344 / F-3)", () => {
         const realUpdateIfVersion = resumeCas.updateIfVersion;
         let injected = false;
         let casInvocations = 0;
-        const casSpy = jest
+        const casSpy = vi
           .spyOn(resumeCas, "updateIfVersion")
           .mockImplementation(
             async (
@@ -276,6 +299,191 @@ describe("WorkflowService resume atomic CAS (SAA-3344 / F-3)", () => {
         expect(cost.record).not.toHaveBeenCalled();
       } finally {
         await unit.dispose();
+      }
+    });
+  });
+
+  describe("late terminal run writes", () => {
+    function deferred<T = void>(): {
+      promise: Promise<T>;
+      resolve: (value: T) => void;
+      reject: (error: unknown) => void;
+    } {
+      let resolve!: (value: T) => void;
+      let reject!: (error: unknown) => void;
+      const promise = new Promise<T>((res, rej) => {
+        resolve = res;
+        reject = rej;
+      });
+      return { promise, resolve, reject };
+    }
+
+    function controlledLlm() {
+      const started = deferred<void>();
+      const release = deferred<void>();
+      const llm = {
+        provider: "deepseek",
+        modelName: "deepseek-chat",
+        stream: vi.fn(async (_request: unknown, onChunk: any) => {
+          started.resolve();
+          await release.promise;
+          onChunk({ type: "text-delta", text: "done" });
+          return {
+            message: { id: "m", role: "assistant", content: "done" },
+            usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+            finishReason: "stop",
+            logprobs: [],
+          };
+        }),
+      };
+      return { llm, started: started.promise, release: () => release.resolve() };
+    }
+
+    it("drops a stale terminal write of a running run after a newer version won", async () => {
+      const unit = await bootWorkflowUnit({ adapter: "ram" });
+      try {
+        const created = await unit.workflows.create({
+          name: "Late write success",
+          document: lateWriteDocument(),
+        });
+        const controlled = controlledLlm();
+        const runPromise = unit.workflows.run(
+          created.id,
+          { input: "go" },
+          { llm: controlled.llm, cost: stubCost() }
+        );
+        await controlled.started;
+        const runs = ModelService.forModel<WorkflowRun>(WorkflowRun);
+        const rows = (await runs.select().execute()) as WorkflowRun[];
+        expect(rows).toHaveLength(1);
+        const stale = rows[0];
+        const observed = resumeCas.normalizeVersion((stale as any).version);
+        const winner = new WorkflowRun({
+          ...(stale as any),
+          status: "running",
+          claimedAt: Date.now(),
+          version: observed + 1,
+          updatedAt: Date.now(),
+        });
+        await resumeCas.updateIfVersion(runs, winner, observed);
+
+        controlled.release();
+        await runPromise;
+        const stored = await runs.read(stale.id);
+        expect(stored.status).toBe("running");
+        expect((stored as any).version).toBe(observed + 1);
+      } finally {
+        await unit.dispose();
+      }
+    });
+
+    it("drops a stale failed write after a newer version won", async () => {
+      const unit = await bootWorkflowUnit({ adapter: "ram" });
+      try {
+        const created = await unit.workflows.create({
+          name: "Late write failure",
+          document: lateWriteDocument(),
+        });
+        const started = deferred<void>();
+        const release = deferred<void>();
+        const llm = {
+          provider: "deepseek",
+          modelName: "deepseek-chat",
+          stream: vi.fn(async () => {
+            started.resolve();
+            await release.promise;
+            throw new Error("provider failed");
+          }),
+        };
+        const runPromise = unit.workflows
+          .run(created.id, { input: "go" }, { llm, cost: stubCost() })
+          .catch((error: unknown) => error);
+        await started.promise;
+        const runs = ModelService.forModel<WorkflowRun>(WorkflowRun);
+        const [stale] = (await runs.select().execute()) as WorkflowRun[];
+        const observed = resumeCas.normalizeVersion((stale as any).version);
+        const winner = new WorkflowRun({
+          ...(stale as any),
+          status: "running",
+          claimedAt: Date.now(),
+          version: observed + 1,
+          updatedAt: Date.now(),
+        });
+        await resumeCas.updateIfVersion(runs, winner, observed);
+        release.resolve();
+        await runPromise;
+
+        const stored = await runs.read(stale.id);
+        expect(stored.status).toBe("running");
+        expect((stored as any).version).toBe(observed + 1);
+      } finally {
+        await unit.dispose();
+      }
+    });
+
+    it("keeps the winner when the filesystem write is delayed 150 ms", async () => {
+      const root = await tempDir("harness-workflow-late-fs-");
+      const unit = await bootWorkflowUnit({ adapter: "fs", root });
+      try {
+        const created = await unit.workflows.create({
+          name: "Late write delayed",
+          document: lateWriteDocument(),
+        });
+        const controlled = controlledLlm();
+        const adapter = unit.adapter as any;
+        const originalWrite = adapter.writeRecord.bind(adapter);
+        let delayed = false;
+        let winnerAttempt: Promise<unknown> | undefined;
+        const runPromise = unit.workflows.run(
+          created.id,
+          { input: "go" },
+          { llm: controlled.llm, cost: stubCost() }
+        );
+        await controlled.started;
+        const runs = ModelService.forModel<WorkflowRun>(WorkflowRun);
+        const stale = await runs.read(
+          (await unit.workflows.listRuns(created.id))[0].id
+        );
+        const observed = resumeCas.normalizeVersion((stale as any).version);
+        const winner = new WorkflowRun({
+          ...(stale as any),
+          status: "running",
+          claimedAt: Date.now(),
+          version: observed + 1,
+          updatedAt: Date.now(),
+        });
+        adapter.writeRecord = async (
+          table: string,
+          id: any,
+          record: any
+        ): Promise<void> => {
+          if (!delayed && record.status === "awaiting_human") {
+            delayed = true;
+            winnerAttempt = resumeCas
+              .updateIfVersion(runs, winner, observed)
+              .then(() => undefined, (error: unknown) => error);
+            await sleep(150);
+          }
+          return originalWrite(table, id, record);
+        };
+        controlled.release();
+        await runPromise;
+        const winnerError = await winnerAttempt;
+        expect(winnerError).toBeInstanceOf(ConflictError);
+        const recordFile = join(
+          root,
+          unit.alias,
+          "harness_workflow_runs",
+          `${encodeURIComponent(stale.id)}.json`
+        );
+        await waitFor(() => existsSync(recordFile), 5000, "run record on disk");
+        await sleep(250);
+        const stored = JSON.parse(readFileSync(recordFile, "utf8")).record;
+        expect(stored.status).toBe("awaiting_human");
+        expect(stored.version).toBe(observed + 1);
+      } finally {
+        await unit.dispose();
+        await removeDir(root);
       }
     });
   });
@@ -336,8 +544,8 @@ describe("WorkflowService resume atomic CAS (SAA-3344 / F-3)", () => {
 
 describe("WorkflowService cross-process resume CAS on the fs adapter (F-3)", () => {
   // Outer guard is longer than the worker kill timer so a slow-but-progressing
-  // nested process is never mistaken for a Jest timeout.
-  jest.setTimeout(300000);
+  // nested process is never mistaken for a test timeout.
+  vi.setConfig({ testTimeout: 300000, hookTimeout: 300000 });
 
   it("lets exactly one of two real OS processes win and charges once", async () => {
     const workspaces = await tempDir("harness-resume-cas-");

@@ -2,11 +2,12 @@ import "reflect-metadata";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { WebFetchTool } from "../../../../src/core/tools/builtin/web-fetch.tool";
-import type { ToolExecutionContext } from "../../../../src/core/tools/Tool";
+import { WebFetchTool } from "../../../../src/backend/core/tools/builtin/web-fetch.tool";
+import type { ToolExecutionContext } from "../../../../src/backend/core/tools/Tool";
 import { HarnessError } from "../../../../src/shared/errors";
 import { captureRejection } from "../helpers";
 import { installReporter, newReport, submitReport } from "./support";
+import { describe, beforeEach, afterEach } from "vitest";
 
 describe("built-in web_fetch tool against a loopback server", () => {
   const reporter = installReporter("unit-tool-web-fetch");

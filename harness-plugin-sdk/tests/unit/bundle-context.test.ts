@@ -5,6 +5,7 @@
  * registration, disposal, and the bundle assertion helpers.
  */
 
+import { describe, expect } from "vitest";
 import { PluginError } from "@decaf-ts/ui-decorators/plugin";
 import {
   type FlowStepContribution,

@@ -1,27 +1,56 @@
 {
+  "goal": {
+    "phase": {
+      "active": "Meta contínua",
+      "active.disarmed": "Meta inativa",
+      "paused": "Meta pausada",
+      "blocked": "Meta bloqueada"
+    },
+    "objective": {
+      "aria": "Objetivo da meta"
+    },
+    "action": {
+      "save": "Salvar meta",
+      "cancel": "Cancelar edição",
+      "pause": "Pausar meta",
+      "resume": "Retomar meta",
+      "edit": "Editar meta",
+      "clear": "Limpar meta"
+    }
+  },
+  "message": {
+    "trigger": {
+      "goal": "Continuando meta",
+      "schedule": "Tarefa automatizada",
+      "request": "Execução solicitada",
+      "explanation": "Esta notificação iniciou esta resposta."
+    }
+  },
   "rewind": {
     "action": "Reverter esta mensagem",
     "actionDescription": "Cria uma bifurcação da conversa antes desta mensagem e arquiva a sessão de origem",
     "confirm": {
-      "title": "Reverter esta mensagem?",
-      "body": "Isto cria uma bifurcação da conversa antes da mensagem e arquiva a sessão de origem.",
+      "title": "Voltar até esta resposta?",
+      "body": "A conversa continua a partir deste ponto. Tudo o que vem depois fica de fora.",
       "forkAt": {
-        "label": "Bifurcar em",
-        "value": "O limite do turno concluído antes desta mensagem"
+        "label": "Mantido",
+        "value": "Tudo o que foi salvo até esta resposta. Se a resposta foi interrompida, a parte que não foi salva se perde"
       },
       "child": {
-        "label": "Filho",
-        "value": "Uma nova sessão abre no lugar"
+        "label": "Nova sessão",
+        "value": "Abre no lugar desta"
       },
       "source": {
-        "label": "Origem",
-        "value": "Arquivada, mas ainda legível"
+        "label": "Esta sessão",
+        "value": "Arquivada e ainda legível. As abas do painel lateral dela fecham e o que elas executam termina"
       },
-      "running": {
-        "label": "Turno em execução",
-        "value": "Cancelado antes da bifurcação"
+      "files": {
+        "label": "Arquivos",
+        "value": "As alterações já feitas em arquivos continuam como estão"
       },
-      "confirm": "Reverter e continuar",
+      "reply": "Resposta escolhida",
+      "changed": "A conversa mudou enquanto a pergunta estava aberta. Nada foi revertido.",
+      "confirm": "Voltar e continuar",
       "cancel": "Cancelar"
     },
     "error": "Não foi possível reverter a mensagem"
@@ -68,6 +97,28 @@
     }
   },
   "harness": {
+    "menu": {
+      "empty": "Nenhum resultado"
+    },
+    "pin": {
+      "current": "PIN atual",
+      "next": "Novo PIN",
+      "repeat": "Repita o novo PIN",
+      "continue": "Continuar",
+      "wrong": "PIN errado.",
+      "paused": "Muitos PINs errados; espere um minuto e tente de novo.",
+      "failed": "Não foi possível salvar o PIN."
+    },
+    "approval": {
+      "pin": "PIN de confirmação",
+      "token": "Credencial de aprovação",
+      "save": "Aprovar",
+      "cancel": "Cancelar"
+    },
+    "discard": {
+      "title": "Descartar alterações?",
+      "message": "O que escreveu será perdido."
+    },
     "commands": {
       "add": "Adicionar arquivos ou executar comandos",
       "popup": {
@@ -75,7 +126,8 @@
         "search": "Pesquisar…",
         "searchAria": "Filtrar opções",
         "empty": "Sem opções",
-        "noResults": "Nenhuma opção correspondente"
+        "noResults": "Nenhuma opção correspondente",
+        "loading": "Carregando…"
       },
       "section": {
         "add": "Adicionar",
@@ -102,7 +154,8 @@
         "compact": "Compactar o histórico de conversa mais antigo",
         "permission": "Alternar a predefinição de permissão (modo sandbox + política de aprovação)",
         "model": "Selecionar o modelo desta conversa",
-        "export": "Baixar este log de sessão como um arquivo ZIP"
+        "export": "Baixar este log de sessão como um arquivo ZIP",
+        "context": "Mostrar o uso da janela de contexto"
       },
       "unknown": "Comando desconhecido: /{name}",
       "attachmentsUnsupported": "Este comando não aceita anexos.",
@@ -135,7 +188,8 @@
           "success": "Concluído",
           "error": "Falhou"
         }
-      }
+      },
+      "noContext": "Ainda não há leitura de contexto."
     },
     "modal": {
       "close": "Fechar",
@@ -152,19 +206,6 @@
       "newFolder": "Nome da nova pasta",
       "createFolder": "Criar pasta",
       "chooseOnDisk": "Escolher no disco"
-    },
-    "openWith": {
-      "open": "Abrir",
-      "main": {
-        "aria": "Abrir a pasta do workspace"
-      },
-      "menu": {
-        "aria": "Escolher uma aplicação para abrir a pasta do workspace",
-        "copyPath": "Copiar caminho"
-      },
-      "copied": "Caminho do workspace copiado",
-      "copyFailed": "Não foi possível copiar o caminho do workspace",
-      "launchFailed": "Falha ao abrir {app}: {reason}"
     },
     "workspace": {
       "common": {
@@ -203,64 +244,49 @@
           "agent": "Usar permissões do agente",
           "edits": "Aceitar edições",
           "auto": "Aprovação automática",
+          "full": "Ignorar permissões (modo YOLO)",
+          "read-only": "Somente leitura"
+        },
+        "trigger": {
           "full": "Ignorar permissões"
         },
         "description": {
           "agent": "Segue as permissões configuradas do próprio agente",
           "edits": "Aplica edições de arquivo sem perguntar",
           "auto": "Aprova ações rotineiras e pergunta sobre as arriscadas",
-          "full": "Nunca pergunta antes de agir"
+          "full": "Nunca pergunta antes de agir",
+          "read-only": "Os arquivos podem ser lidos, não alterados."
         },
-        "allow_once": "Permitir uma vez",
-        "deny": "Negar"
+        "unenforced": "Os comandos não são isolados neste servidor: os modos confinados os recusam. O agente pode pedir para rodar uma chamada sem isolamento.",
+        "escalation_unconfined": "Esta chamada vai rodar sem isolamento, com acesso total. Aprovar vale só para esta chamada.",
+        "escalation_wider": "Esta chamada vai rodar em um modo mais amplo. Aprovar vale só para esta chamada.",
+        "escalation_reason": "Justificativa dada pelo modelo:",
+        "token_label": "Token de aprovação impresso pelo servidor ao iniciar",
+        "token_save": "Salvar token",
+        "pin_label": "PIN de confirmação",
+        "pin_save": "Confirmar PIN"
       },
-      "inspector": {
-        "title": "Informação da sessão",
-        "workspace": "Workspace",
-        "workspaceName": "Nome",
-        "path": "Caminho",
-        "noWorkspace": "Nenhum workspace selecionado.",
-        "session": "Sessão",
-        "sessionTitle": "Título",
-        "sessionId": "Id da sessão",
-        "state": "Estado",
-        "updated": "Atualizada",
-        "noSession": "Nenhuma sessão selecionada.",
-        "model": "Modelo e raciocínio",
-        "modelName": "Modelo",
-        "provider": "Fornecedor",
-        "effort": "Raciocínio",
-        "approval": "Modo de aprovação",
-        "providerDefault": "Predefinição do fornecedor",
-        "noModel": "Nenhum modelo selecionado.",
-        "noModels": "Nenhum modelo disponível no catálogo de fornecedores.",
-        "usage": "Utilização",
-        "usageError": "Não foi possível carregar os dados de utilização.",
-        "usageLoading": "A carregar utilização…",
-        "totalCost": "Custo total",
-        "inputTokens": "Tokens de entrada",
-        "outputTokens": "Tokens de saída",
-        "calls": "Chamadas",
-        "budget": "Orçamento",
-        "budgetState": {
-          "unset": "Sem limite definido",
-          "ok": "Dentro do orçamento",
-          "warning": "Limite de aviso atingido",
-          "hard-stop": "Limite máximo atingido"
-        },
-        "budgetUsage": "Utilização do orçamento",
-        "budgetSpent": "{spent} de {limit} gastos",
-        "noBudget": "Nenhum limite de orçamento configurado.",
-        "branch": "Ramo",
-        "branchUnavailable": "Os dados do ramo Git ainda não são expostos pela API.",
-        "account": "Conta",
-        "accountUnavailable": "Não há dados de conta disponíveis."
+      "bottom": {
+        "noWorkspace": "Nenhum workspace selecionado."
       },
       "rightPanel": {
+        "loading": "Carregando...",
+        "loadFailed": "Não foi possível carregar este painel.",
+        "retry": "Tentar de novo",
         "newTab": "Nova aba",
         "tabList": "Abas do painel direito",
         "addTab": "Abrir uma nova aba",
         "closeTab": "Fechar {title}",
+        "unsaved": "Alterações não salvas",
+        "closeUnsaved": {
+          "title": "Fechar aba com alterações não salvas?",
+          "message": "Esta aba tem alterações que não foram salvas."
+        },
+        "tabMenu": "Menu da aba",
+        "close": "Fechar",
+        "closeOthers": "Fechar as outras",
+        "closeAll": "Fechar todas",
+        "recentlyClosed": "Fechadas recentemente",
         "open": "Abrir",
         "searchLabel": "Pesquisar painéis",
         "noEntries": "Nenhum painel corresponde à pesquisa.",
@@ -270,33 +296,6 @@
         },
         "noTabs": "Nenhuma aba aberta.",
         "noTabsHint": "Abra uma aba pelo iniciador.",
-        "inspector": {
-          "description": "Informação da sessão, modelo e utilização."
-        },
-        "browser": {
-          "label": "Navegador",
-          "description": "Navegue por sites e visualize aplicativos."
-        },
-        "files": {
-          "label": "Arquivos",
-          "description": "Selecione um arquivo da navegação."
-        },
-        "terminal": {
-          "label": "Terminal",
-          "description": "Execute comandos e veja a saída.",
-          "starting": "Iniciando terminal…",
-          "connected": "Conectado",
-          "disconnected": "Desconectado",
-          "exited": "Encerrado",
-          "failed": "Falha no terminal",
-          "new": "Novo terminal",
-          "reconnect": "Reconectar",
-          "emulatorLabel": "Terminal"
-        },
-        "review": {
-          "label": "Revisão",
-          "description": "Revise alterações de código e diffs."
-        },
         "sites": {
           "label": "Sites",
           "description": "Veja sites, deploys e uso."
@@ -308,12 +307,20 @@
         "stub": {
           "title": "Ainda não disponível.",
           "hint": "Este painel não tem plugin instalado."
-        }
+        },
+        "resizePanes": "Redimensionar painéis",
+        "enableToUse": "Ative para usar",
+        "enableToUseAria": "Ative para usar {entry}. Abre as configurações de {entry}."
       },
       "route": {
-        "unknownWorkspace": "Workspace “{id}” não foi encontrado. Escolha um workspace da lista."
+        "unknownWorkspace": "Workspace “{id}” não foi encontrado. Escolha um workspace da lista.",
+        "removedWorkspace": "Workspace “{id}” foi removido. Escolha um workspace da lista."
       },
       "composer": {
+        "reference": {
+          "remove": "Remover elemento {n}",
+          "removeChip": "Remover {label}"
+        },
         "placeholder": "Digite seu prompt aqui...",
         "attach": "Anexar um arquivo",
         "removeAttachment": "Remover anexo",
@@ -325,6 +332,7 @@
         "search": "Pesquisar agentes e modelos",
         "defaultTag": "Padrão",
         "fastMode": "Modo rápido",
+        "fastModeHint": "Respostas mais rápidas por um preço maior",
         "autoCompact": "Auto-compactação",
         "autoCompactAuto": "Auto",
         "autoCompact200k": "200k",
@@ -333,7 +341,13 @@
         "micDisabled": "Entrada de voz (em breve)",
         "send": "Enviar",
         "stop": "Parar",
+        "stopping": "Parando…",
+        "creatingWorktree": "Criando worktree…",
+        "conversationChanged": "A conversa mudou antes de a mensagem sair. Nada foi enviado.",
+        "attachmentsUnavailable": "Alguns anexos do rascunho não estão mais disponíveis; adicione-os novamente",
+        "queueAttachmentsUnavailable": "Uma mensagem na fila perdeu o anexo após o recarregamento; adicione-o novamente antes de enviar.",
         "queued": "Mensagem na fila",
+        "cli": "CLI",
         "manageProviders": "Gerenciar provedores",
         "addFavourite": "Adicionar aos favoritos",
         "removeFavourite": "Remover dos favoritos"
@@ -360,34 +374,35 @@
         "title": "No que você quer trabalhar?"
       },
       "turn": {
-        "error_title": "O turno falhou",
-        "error_unknown": "O turno terminou sem resultado.",
-        "retry": "Tentar novamente"
+        "error_unknown": "O turno terminou sem resultado."
       },
+      "no_provider": "Nenhum provedor de IA está configurado.",
+      "no_provider_link": "Adicionar provedor",
       "mock_notice": "Provedor mock: as respostas não são reais",
+      "vision_notice": "Este modelo não lê imagens",
       "footer": {
         "branch": "Branch",
         "turns": "Turnos: {count}",
-        "input": "Tokens de entrada: {count}",
-        "output": "Tokens de saída: {count}"
+        "input": "Entrada: {count}",
+        "inputTitle": "Tokens de entrada: {count}",
+        "output": "Saída: {count}",
+        "outputTitle": "Tokens de saída: {count}"
       },
       "chat": {
+        "resize": "Redimensionar a largura da conversa",
         "error": {
           "title": "O agente encontrou um problema",
           "retry": "Tentar novamente",
           "interrupted": "O turno foi interrompido antes de terminar.",
+          "stop_unconfirmed": "O servidor não confirmou a parada. O trabalho ainda pode estar em andamento. Tente de novo.",
           "rollback_unavailable": "Esta resposta ainda não está salva na sessão. Recarregue a página e tente novamente."
         }
       }
     },
     "ai": {
-      "providers": {
-        "settingsReadOnly": "Estas definições pertencem à configuração do fornecedor e não podem ser alteradas aqui.",
-        "saving": "A guardar…"
-      },
       "budget": {
         "title": "Orçamentos e limites",
-        "subtitle": "Defina o limite de gasto, os limites de aviso e de paragem e os limites por fornecedor. O medidor de utilização lê o orçamento persistido no servidor.",
+        "subtitle": "Defina o limite de gasto, os limites de aviso e de paragem e os limites por provedor. O medidor de utilização lê o orçamento persistido no servidor.",
         "scope": {
           "company": "Orçamento da empresa",
           "project": "Orçamento do projeto"
@@ -405,12 +420,12 @@
         "thresholdHint": "Os limites são uma percentagem do limite de gasto. O aviso não pode exceder a paragem.",
         "warningAt": "Aviso a {percent}% · {amount}",
         "hardStopAt": "Paragem a {percent}% · {amount}",
-        "providerCaps": "Limites por fornecedor",
+        "providerCaps": "Limites por provedor",
         "providerCapsHint": "Deixe um limite em branco para o remover. Os limites usam a moeda do orçamento.",
         "capFor": "Limite para {provider}",
         "capPlaceholder": "Sem limite",
-        "noCaps": "Nenhum limite por fornecedor configurado.",
-        "newProvider": "Fornecedor",
+        "noCaps": "Nenhum limite por provedor configurado.",
+        "newProvider": "Provedor",
         "newCap": "Limite",
         "addProvider": "Adicionar limite",
         "removeCap": "Remover",
@@ -426,13 +441,101 @@
           "warning": "Introduza um limite de aviso superior a zero.",
           "hardStop": "Introduza um limite de paragem superior a zero.",
           "order": "O limite de aviso não pode exceder a paragem.",
-          "cap": "Os limites por fornecedor têm de ser números não negativos."
+          "cap": "Os limites por provedor têm de ser números não negativos."
         },
         "fallback": {
           "title": "Fallback de modelos",
           "hint": "Edite a cadeia de modelos principal, económica e de fallback no editor de encaminhamento.",
           "open": "Abrir editor de encaminhamento"
         }
+      },
+      "runners": {
+        "assign": "Atribuir",
+        "assigned": "Atribuído",
+        "assigning": "Atribuindo…",
+        "assignment": "Atribuição",
+        "authState": {
+          "authenticated": "Autenticado",
+          "missing": "Credenciais ausentes",
+          "notRequired": "Nenhuma credencial necessária",
+          "unknown": "Desconhecido"
+        },
+        "capabilities": "Capacidades",
+        "count": "Executores",
+        "credentials": "Credenciais",
+        "empty": "Nenhum executor de agentes está registrado.",
+        "error": "Não foi possível carregar os executores.",
+        "health": "Integridade",
+        "healthState": {
+          "degraded": "Degradado",
+          "healthy": "Íntegro",
+          "unavailable": "Indisponível"
+        },
+        "loading": "Carregando executores…",
+        "missingCredentials": "Credencial ausente",
+        "noCapabilities": "Nenhuma capacidade declarada",
+        "notAssigned": "Não atribuído",
+        "notRegistered": "Não registrado",
+        "order": "Ordem",
+        "plugin": "Plugin",
+        "presentCredentials": "Credencial presente",
+        "refresh": "Atualizar",
+        "refreshing": "Atualizando…",
+        "register": "Registrar",
+        "registered": "Registrado",
+        "registering": "Registrando…",
+        "registration": "Registro",
+        "retry": "Tentar novamente",
+        "routing": {
+          "agent": "Definição do agente",
+          "board": "Cartão do quadro / sessão",
+          "model": "Encaminhamento de modelo",
+          "runner": "Seleção de executor",
+          "stream": "Fluxo de eventos → transcrição",
+          "tools": "Ferramentas e espaço de trabalho"
+        },
+        "routingHint": "O executor é escolhido por sessão, tarefa ou bloco de fluxo",
+        "routingTitle": "Como uma execução é encaminhada",
+        "spec": {
+          "mode": "Modo",
+          "modeCli": "CLI",
+          "modeNative": "No processo",
+          "no": "Não",
+          "resume": "Retomada",
+          "streaming": "Streaming",
+          "tools": "Ferramentas",
+          "yes": "Sim"
+        },
+        "subtitle": "Executores de agentes disponíveis para a execução de tarefas.",
+        "test": {
+          "check": {
+            "auth": "Credenciais",
+            "plugin": "Plugin",
+            "registration": "Registro"
+          },
+          "hint": "Verificação ao vivo de cada executor a partir do plugin, credencial e registro",
+          "state": {
+            "fail": "Bloqueado",
+            "pass": "Pronto",
+            "pending": "Não registrado",
+            "warn": "Degradado"
+          },
+          "title": "Prontidão do executor",
+          "value": {
+            "authMissing": "ausente",
+            "authReady": "pronto",
+            "authUnknown": "desconhecido",
+            "notRegistered": "não registrado",
+            "pluginDisabled": "desativado",
+            "pluginEnabled": "ativo",
+            "pluginMissing": "não instalado",
+            "pluginUnknown": "desconhecido",
+            "registered": "registrado"
+          }
+        },
+        "title": "Executores",
+        "unassign": "Desatribuir",
+        "unassigning": "Desatribuindo…"
       }
     },
     "app": {
@@ -479,7 +582,6 @@
       "studio": "Estúdio",
       "evals": "Avaliações",
       "usage": "Utilização",
-      "providers": "Fornecedores",
       "runners": "Executores",
       "routing": "Encaminhamento"
     },
@@ -524,7 +626,7 @@
     "routing": {
       "eyebrow": "Modelos de IA",
       "title": "Precedência e fallback de encaminhamento",
-      "subtitle": "Reveja o fornecedor e o modelo resolvidos para cada função e edite a política global. As funções resolvem por ordem de precedência e uma função com falha passa para a seguinte.",
+      "subtitle": "Reveja o provedor e o modelo resolvidos para cada função e edite a política global. As funções resolvem por ordem de precedência e uma função com falha passa para a seguinte.",
       "loading": "A carregar o plano de encaminhamento…",
       "retry": "Tentar novamente",
       "saved": "Política de encaminhamento guardada. O plano abaixo reflete a nova seleção.",
@@ -538,36 +640,39 @@
       },
       "plan": {
         "title": "Plano resolvido",
-        "hint": "O plano que o servidor resolve a partir da política global e das predefinições dos fornecedores.",
-        "caption": "Fornecedor e modelo resolvidos por função de encaminhamento",
+        "hint": "O plano que o servidor resolve a partir da política global e das predefinições dos provedores.",
+        "caption": "Provedor e modelo resolvidos por função de encaminhamento",
         "role": "Função",
-        "provider": "Fornecedor",
+        "provider": "Provedor",
         "model": "Modelo",
         "reason": "Motivo",
         "order": "Ordem de fallback",
-        "none": "Ainda não foi possível resolver nenhuma função. Defina um fornecedor e um modelo abaixo para criar um plano."
+        "none": "Ainda não foi possível resolver nenhuma função. Defina um provedor e um modelo abaixo para criar um plano."
       },
       "empty": {
         "title": "Não está configurada nenhuma política de encaminhamento",
-        "body": "Defina pelo menos o fornecedor e o modelo da função principal e guarde para criar a política global."
+        "body": "Defina pelo menos o provedor e o modelo da função principal e guarde para criar a política global."
       },
       "editor": {
         "title": "Política global",
-        "hint": "Deixe uma função vazia para herdar a predefinição do fornecedor. Ao editar um fornecedor, os seus modelos são sugeridos.",
+        "hint": "Deixe uma função vazia para herdar a predefinição do provedor. Ao editar um provedor, os seus modelos são sugeridos.",
         "order": "Precedência: principal → económica → fallback. Cada função é tentada nessa ordem antes do failover.",
-        "provider": "Fornecedor",
+        "provider": "Provedor",
         "model": "Modelo",
         "providerPlaceholder": "ex.: deepseek",
         "modelPlaceholder": "ex.: deepseek-flash"
       },
       "validation": {
-        "providerRequired": "Escolha um fornecedor para a função {role} antes de definir um modelo.",
-        "unknownProvider": "O fornecedor \"{provider}\" não está registado. Escolha um dos fornecedores disponíveis."
+        "providerRequired": "Escolha um provedor para a função {role} antes de definir um modelo.",
+        "unknownProvider": "O provedor \"{provider}\" não está registado. Escolha um dos provedores disponíveis."
       }
     },
     "chat": {
       "title": "Decaf Harness",
-      "providerConfigured": "Fornecedor “{provider}” configurado e definido como predefinido.",
+      "plan": {
+        "title": "Plano",
+        "empty": "O plano está vazio."
+      },
       "context": {
         "scope": "Contexto da sessão",
         "none": "Sem contexto",
@@ -575,6 +680,13 @@
         "workspace": "Workspace",
         "pickProject": "Selecione um projeto",
         "pickWorkspace": "Selecione um workspace"
+      },
+      "decisions": {
+        "chosen": "Escolhido",
+        "discuss": "Discutir",
+        "empty": "Sem decisões para esta sessão.",
+        "recommended": "recomendado",
+        "title": "Decisões"
       }
     },
     "composer": {
@@ -638,8 +750,8 @@
       "currentModel": "Modelo atual",
       "account": {
         "name": "Conta local do harness",
-        "help": "Estado do fornecedor e das credenciais para este espaço de trabalho.",
-        "provider": "Fornecedor",
+        "help": "Estado do provedor e das credenciais para este espaço de trabalho.",
+        "provider": "Provedor",
         "baseUrl": "URL base",
         "auth": "Autenticação",
         "environment": "As credenciais são lidas do ambiente do servidor.",
@@ -655,7 +767,6 @@
       },
       "saving": "A guardar…",
       "saved": "Configurações guardadas.",
-      "cancel": "Cancelar",
       "saveFailed": "Não foi possível guardar as configurações.",
       "retry": "Tentar novamente"
     },
@@ -801,25 +912,24 @@
         "audit": "Auditoria"
       },
       "description": {
+        "agents": "Lista de agentes, as suas definições e os limites das execuções em time e do banco de testes.",
         "audit": "Registo de auditoria de alterações a plugins e ao creator.",
         "board": "Quadro de tarefas, origens de intake e encaminhamento para agentes/fluxos.",
         "board-github": "Importa issues do GitHub para o quadro e espelha o progresso.",
         "board-jira": "Importa issues do Jira para o quadro e espelha o progresso.",
         "cost": "Atribuição de custos e medidores de orçamento por projeto, tarefa e agente.",
         "creator": "Pedir, planear, aprovar, aplicar e reverter alterações a plugins.",
-        "dummy": "Plugin de referência para testar instalação, ativação e atualização.",
         "evals": "Gestão de suites, execução, resultados e comparação de prompts.",
         "extensions-marketplace": "Catálogo curado do marketplace com instalações sujeitas a aprovação.",
         "files": "Pesquisa de caminhos no workspace e referências @path no compositor.",
         "gen-ui": "Renderiza especificações decaf-ui no transcript com validação e ações.",
         "inbox": "Caixa de entrada para acompanhamento do marketplace e do creator.",
         "memory": "Memória em camadas de sessão, projeto e entre sessões com recibos.",
-        "modlens": "Ponte de visão para ler imagens com failover de fornecedores.",
+        "modlens": "Ponte de visão para ler imagens com failover de provedores.",
         "office": "Ferramentas sandbox de renderização e conversão de documentos Office.",
         "projects": "Gestão multi-projeto com âmbito, credenciais e predefinições.",
-        "providers": "Fornecedores de modelos, política de encaminhamento e limites.",
+        "providers": "Provedores de modelos, política de encaminhamento e limites.",
         "runners": "Runners do harness e estado de saúde para execução de agentes.",
-        "studio-agents": "Biblioteca de agentes, editor, identidade, ferramentas, memória e test bench.",
         "studio-workflows": "Biblioteca de fluxos e editor único de blocos mistos.",
         "terminal": "Perguntas de agentes, aprovações e a superfície de shell interativa.",
         "workflow": "Skills, modelos, papéis, subagentes, presets e planeamento readonly.",
@@ -867,39 +977,7 @@
       "live": "Em direto",
       "offline": "Desligado",
       "answered": "Resposta enviada.",
-      "cancelled": "Interação cancelada.",
-      "interaction": {
-        "id": {
-          "label": "Id da interação"
-        },
-        "sessionId": {
-          "label": "Sessão"
-        },
-        "kind": {
-          "label": "Tipo"
-        },
-        "status": {
-          "label": "Estado"
-        },
-        "payload": {
-          "label": "Carga"
-        },
-        "answer": {
-          "label": "Resposta"
-        },
-        "reason": {
-          "label": "Motivo"
-        },
-        "createdAt": {
-          "label": "Criado em"
-        },
-        "updatedAt": {
-          "label": "Atualizado em"
-        },
-        "expiresAt": {
-          "label": "Expira em"
-        }
-      }
+      "cancelled": "Interação cancelada."
     },
     "atFile": {
       "header": "at-file",
@@ -907,31 +985,11 @@
       "loading": "A indexar caminhos do espaço de trabalho…",
       "error": "Os caminhos do espaço de trabalho não estão disponíveis.",
       "empty": "Nenhum caminho do espaço de trabalho corresponde",
-      "truncated": "O índice do espaço de trabalho está truncado; refine a pesquisa."
-    },
-    "files": {
-      "settings": {
-        "id": {
-          "label": "Id das configurações de ficheiros"
-        },
-        "enabled": {
-          "label": "Menções de caminho"
-        },
-        "ignoreFiles": {
-          "label": "Ficheiros ignorados"
-        },
-        "ignoreFilesConfigured": {
-          "label": "Lista de ignorados configurada"
-        },
-        "workspaceIgnoreFiles": {
-          "label": "Regras de ignorados por espaço de trabalho"
-        },
-        "ignorePastedMentions": {
-          "label": "Ignorar menções coladas"
-        },
-        "updatedAt": {
-          "label": "Atualizado em"
-        }
+      "truncated": "O índice do espaço de trabalho está truncado; refine a pesquisa.",
+      "drill": {
+        "hint": "Explorar pasta",
+        "aria": "Explorar pasta {name}",
+        "key": "Tab"
       }
     },
     "memory": {
@@ -969,6 +1027,89 @@
         "updatedAt": {
           "label": "Atualizado em"
         }
+      },
+      "skills": {
+        "blocker": {
+          "eval": "Confirme a etapa de avaliação antes de aplicar.",
+          "evolution": "Reconheça a saída da evolução antes de aplicar.",
+          "invalid-name": "Informe um nome de habilidade kebab-case válido.",
+          "no-sources": "Selecione ao menos uma habilidade para combinar.",
+          "preview": "A operação está bloqueada; resolva os avisos da pré-visualização.",
+          "root": "Reconheça a raiz personalizada antes de aplicar.",
+          "scope": "Revise os limites de escopo antes de aplicar.",
+          "unchanged-name": "O novo nome é igual ao atual."
+        },
+        "cancel": "Cancelar",
+        "close": "Fechar",
+        "col": {
+          "actions": "Ações",
+          "layer": "Camada",
+          "links": "Links",
+          "name": "Habilidade",
+          "root": "Raiz",
+          "version": "Versão"
+        },
+        "empty": "Nenhuma habilidade de memória foi descoberta ainda.",
+        "error": "Habilidades de memória indisponíveis: {message}",
+        "evolution": {
+          "hint": "Desativar opta todas as habilidades de memória por sair da evolução. Habilidades individuais ainda podem declarar disable-evolution.",
+          "optOutBadge": "evolução desativada",
+          "toggle": "Permitir que habilidades de memória evoluam"
+        },
+        "hint": "Renomeie ou combine habilidades de memória com uma pré-visualização de reescrita de links, reveja o escopo e escolha onde elas vivem.",
+        "history": {
+          "action": "Histórico",
+          "empty": "Sem histórico de renomeação ou combinação para esta habilidade.",
+          "from": "de",
+          "title": "Histórico de {name}",
+          "undo": "Desfazer"
+        },
+        "merge": {
+          "action": "Combinar",
+          "apply": "Combinar habilidades",
+          "confirmEval": "Confirmei a etapa de avaliação da habilidade combinada.",
+          "confirmEvolution": "Reconheço que uma habilidade afetada optou por sair da evolução.",
+          "confirmScope": "Revisei os limites de escopo combinados.",
+          "evalCount": "{count} casos de avaliação salvos",
+          "evalTitle": "Etapa de avaliação",
+          "inScope": "No escopo",
+          "noScope": "Nenhum limite de escopo declarado.",
+          "noSources": "Não há outras habilidades para combinar.",
+          "outOfScope": "Fora do escopo",
+          "scopeTitle": "Escopo",
+          "sources": "Habilidades a combinar nesta",
+          "title": "Combinar em {name}"
+        },
+        "preview": {
+          "after": "Depois",
+          "before": "Antes",
+          "changed": "Vai mudar",
+          "noLinks": "Nenhum link de descoberta aponta para estas habilidades.",
+          "readOnly": "Somente leitura",
+          "state": "Estado",
+          "summary": "{changed} alterados · {unchanged} inalterados · {readOnly} somente leitura",
+          "title": "Reescrita de links antes / depois",
+          "unchanged": "Inalterado"
+        },
+        "refresh": "Atualizar descoberta",
+        "rename": {
+          "action": "Renomear",
+          "apply": "Renomear habilidade",
+          "hint": "Letras minúsculas, dígitos e hífens simples (por exemplo, release-checklist).",
+          "label": "Novo nome da habilidade",
+          "title": "Renomear {name}"
+        },
+        "root": {
+          "button": "Raiz das habilidades",
+          "deduped": "Raízes deduplicadas",
+          "hint": "Um caminho absoluto ou ~/. O plugin o deduplica contra as raízes internas com realpath; links simbólicos e escapes são rejeitados.",
+          "invalid": "Informe um caminho absoluto ou ~/ sem caracteres NUL.",
+          "label": "Raiz personalizada",
+          "save": "Salvar raiz",
+          "title": "Raiz personalizada de habilidades"
+        },
+        "tableCaption": "Habilidades de memória com camada, raiz, número de links e versão.",
+        "title": "Habilidades de memória"
       }
     },
     "workflow": {
@@ -978,32 +1119,6 @@
         },
         "routes": {
           "label": "Rotas de modelo"
-        },
-        "updatedAt": {
-          "label": "Atualizado em"
-        }
-      },
-      "preferences": {
-        "id": {
-          "label": "Id das preferências de fluxo de trabalho"
-        },
-        "potetoDefault": {
-          "label": "Poteto predefinido"
-        },
-        "budget": {
-          "label": "Orçamento"
-        },
-        "restrictSubagentModels": {
-          "label": "Restringir modelos de subagente"
-        },
-        "checkpointContextPercent": {
-          "label": "Percentagem de contexto do checkpoint"
-        },
-        "checkpointTriggerTurns": {
-          "label": "Turnos de acionamento do checkpoint"
-        },
-        "checkpointRepeatTurns": {
-          "label": "Turnos de repetição do checkpoint"
         },
         "updatedAt": {
           "label": "Atualizado em"
@@ -1025,18 +1140,150 @@
           "tools": "Ferramentas (separadas por vírgulas)",
           "runner": "Executor",
           "persona": "Persona"
-        }
+        },
+        "agent": "Agente",
+        "command": "Comando",
+        "condition": "Condição",
+        "empty": "Selecione um bloco para editar",
+        "label": "Etiqueta",
+        "message": "Mensagem",
+        "model": "Modelo",
+        "options": "Opções de decisão (separadas por vírgulas)",
+        "pickAgent": "Selecione um agente",
+        "prompt": "Prompt",
+        "remove": "Remover bloco",
+        "title": "Inspetor de blocos"
       },
       "stage": {
         "tone": {
-          "branch": "Ramificação"
-        }
+          "branch": "Ramificação",
+          "agent": "Agente",
+          "deterministic": "Determinístico",
+          "human": "Humano",
+          "llm": "LLM"
+        },
+        "gate": "portão",
+        "held": "portão",
+        "label": "Tela do fluxo de trabalho",
+        "legend": "Tipos de bloco",
+        "scrollHint": "Desloque a tela na horizontal e na vertical para alcançar todos os blocos.",
+        "selectNode": "selecionar este bloco",
+        "selected": "selecionado"
       },
       "meta": {
         "nodes": "nós",
         "gates": "portões humanos",
         "cap": "teto",
         "perRun": "/ execução"
+      },
+      "action": {
+        "new": "Novo fluxo",
+        "publish": "Publicar",
+        "save": "Guardar",
+        "validate": "Validar"
+      },
+      "badge": {
+        "deterministic": "Determinístico",
+        "llm": "LLM",
+        "mixed": "Misto"
+      },
+      "class": {
+        "control": "Controle",
+        "deterministic": "Determinístico",
+        "llm": "LLM"
+      },
+      "edges": {
+        "add": "Ligar",
+        "always": "Sempre",
+        "from": "Bloco de origem",
+        "remove": "Remover",
+        "title": "Ligações",
+        "to": "Bloco de destino"
+      },
+      "field": {
+        "name": "Nome"
+      },
+      "palette": {
+        "add": "Adicionar bloco",
+        "agent": {
+          "description": "Delegar a um agente Studio",
+          "label": "Agente"
+        },
+        "branch": {
+          "description": "Encaminhamento condicional",
+          "label": "Ramificação"
+        },
+        "command": {
+          "description": "Comando determinístico",
+          "label": "Comando"
+        },
+        "hint": "Escolha um bloco para o adicionar à tela.",
+        "human": {
+          "description": "Pausar para decisão humana",
+          "label": "Portão humano"
+        },
+        "llm": {
+          "description": "Uma chamada ao modelo",
+          "label": "LLM"
+        },
+        "merge": {
+          "description": "Juntar caminhos paralelos",
+          "label": "Junção"
+        },
+        "notify": {
+          "description": "Emitir uma notificação",
+          "label": "Notificar"
+        },
+        "parallel": {
+          "description": "Dividir em paralelo",
+          "label": "Paralelo"
+        },
+        "title": "Paleta de blocos",
+        "trigger": {
+          "description": "Ponto de entrada do fluxo",
+          "label": "Gatilho"
+        }
+      },
+      "run": {
+        "block": "Bloco",
+        "cancel": "Cancelar",
+        "cancelling": "A cancelar…",
+        "cost": "Custo",
+        "duration": "Duração",
+        "elapsed": "Decorrido",
+        "error": "Erro",
+        "finished": "Fim",
+        "gate": "À espera de decisão em",
+        "input": "Entrada da execução",
+        "live": "Em direto",
+        "logs": "Registos dos blocos",
+        "output": "Saída",
+        "start": "Executar",
+        "started": "Início",
+        "starting": "A iniciar…",
+        "status": "Estado",
+        "title": "Execução",
+        "tokens": "Tokens",
+        "total": "Custo total",
+        "waiting": "À espera do primeiro bloco…"
+      },
+      "runs": {
+        "empty": "Ainda não há execuções",
+        "hint": "Selecione uma execução para inspecionar blocos, custo e registos",
+        "load": "Carregar",
+        "title": "Execuções"
+      },
+      "title": "Fluxos de trabalho",
+      "toolbar": {
+        "addBlock": "Adicionar bloco",
+        "addLabel": "Bloco a adicionar",
+        "hint": "Adicione um bloco aqui ou a partir da paleta e selecione qualquer bloco para o editar no inspetor.",
+        "noSelection": "Nenhum bloco selecionado",
+        "selectLabel": "Selecionar bloco"
+      },
+      "validation": {
+        "invalid": "O fluxo tem problemas",
+        "valid": "O fluxo é válido"
       }
     },
     "creator": {
@@ -1277,6 +1524,16 @@
         "project": "Projeto",
         "workspace": "Workspace",
         "task": "Raiz da tarefa"
+      },
+      "activities": "Atividades",
+      "activityStatus": {
+        "attention": "Ação necessária",
+        "running": "Em execução",
+        "waiting": "Aguardando",
+        "done": "Concluída",
+        "failed": "Falhou",
+        "canceled": "Cancelada",
+        "inactive": "Inativa"
       }
     },
     "inspector": {
@@ -1299,7 +1556,102 @@
       "promptWorkspace": "Área de comparação de prompts",
       "back": "Voltar às avaliações",
       "verdict": "Veredito",
-      "variant": "Variante"
+      "variant": "Variante",
+      "aOutput": "Saída base",
+      "aVsB": "Comparação de variantes",
+      "actual": "Real",
+      "addVariant": "Adicionar variante",
+      "adopt": "adotar",
+      "avgScore": "Pontuação média",
+      "bOutput": "Saída da variante",
+      "basePrompt": "Prompt base",
+      "baseline": "Base",
+      "candidate": "candidato",
+      "case": "Caso",
+      "caseInput": "Entrada do caso (dados fixos)",
+      "cases": "Casos",
+      "comparison": "Comparação de modelo / prompt",
+      "control": "controle",
+      "costDelta": "Delta de custo",
+      "costPerRun": "Custo / execução",
+      "dataset": "Dados",
+      "definition": "Definição do conjunto",
+      "delta": "Δ vs base",
+      "distribution": "Distribuição de pontuação",
+      "duplicate": "Duplicar",
+      "duration": "Duração",
+      "expected": "Esperado",
+      "export": "Exportar relatório",
+      "fail": "falhou",
+      "failingCases": "Casos com falha",
+      "failuresByGrader": "Falhas por avaliador",
+      "fixed": "corrigiu",
+      "gateNoDrop": "nenhuma métrica caiu além do limite",
+      "gatePolicy": "Gate de regressão",
+      "graders": "Avaliadores",
+      "groundTruth": "Verdade de referência",
+      "leadingVariant": "Variante líder",
+      "loading": "Carregando avaliações…",
+      "model": "Modelo",
+      "modelOutput": "Saída do modelo",
+      "models": "Modelo(s)",
+      "newRun": "Nova execução",
+      "noComparison": "Ainda sem linhas de comparação.",
+      "noFailures": "Sem casos com falha.",
+      "noRegressions": "Sem regressões.",
+      "noResults": "Ainda sem resultados de casos.",
+      "noRuns": "Ainda sem execuções.",
+      "noTrend": "Ainda sem execuções.",
+      "openResults": "Resultados",
+      "p50": "p50",
+      "pass": "aprovado",
+      "passRate": "Taxa de aprovação",
+      "playground": "playground",
+      "promote": "Promover",
+      "promoteTarget": "Promover → alvo",
+      "recentRuns": "Execuções recentes",
+      "regressionGate": "Gate de regressão",
+      "rerunFailed": "Reexecutar falhas",
+      "results": "Resultados",
+      "run": "Execução",
+      "runComparison": "Executar comparação",
+      "runHint": "Execute a comparação para ver as pontuações das variantes.",
+      "runner": "Executor",
+      "running": "A executar…",
+      "sameDataset": "Mesmos dados fixos · mesmos avaliadores",
+      "saveAsSuite": "Guardar como conjunto",
+      "schedule": "Agendamento",
+      "score": "Pontuação",
+      "scoring": "Pontuação",
+      "search": "Procurar conjuntos, dados…",
+      "selectCase": "Selecione um caso para inspecionar o seu rasto.",
+      "selectSuite": "Selecione um conjunto para ver a visão geral.",
+      "sideBySide": "lado a lado estilo promptmetheus",
+      "status": "Estado",
+      "stillFailing": "ainda falha",
+      "stop": "Parar",
+      "tab": {
+        "cases": "Casos",
+        "datasets": "Dados",
+        "graders": "Avaliadores",
+        "overview": "Visão geral",
+        "runs": "Execuções",
+        "settings": "Definições"
+      },
+      "tabHint": {
+        "cases": "Casos fixos da revisão de dados fixada.",
+        "datasets": "Dados versionados; uma execução fixa a sua revisão.",
+        "graders": "Avaliadores exato, esquema, regex, contém e juiz LLM.",
+        "runs": "Todas as execuções deste conjunto, execução e resultados.",
+        "settings": "Alvo, modelo em teste, gate e agendamento."
+      },
+      "target": "Alvo",
+      "trend": "Tendência de pontuação (últimas 10 execuções)",
+      "variants": "Variantes",
+      "vsBaseline": "vs base",
+      "weightedScore": "Pontuação ponderada",
+      "when": "Quando",
+      "whereRegressed": "Onde a variante regrediu"
     },
     "integrations": {
       "title": "Integrações",
@@ -1499,7 +1851,30 @@
         "routed": "Encaminhada para",
         "status": "Estado",
         "child": "{title} — {status}"
-      }
+      },
+      "action": {
+        "done": "Marcar como concluída",
+        "resume": "Retomar",
+        "review": "Enviar para revisão",
+        "run": "Executar",
+        "start": "Iniciar"
+      },
+      "empty": "Ainda não há tarefas neste quadro.",
+      "intake": "Importar de",
+      "loading": "Carregando quadro…",
+      "moveRejected": "Não foi possível mover a tarefa: {reason}",
+      "selection": "Tarefa selecionada",
+      "sources": "Fontes do quadro",
+      "status": {
+        "backlog": "Backlog",
+        "blocked": "Bloqueada",
+        "cancelled": "Cancelada",
+        "done": "Concluída",
+        "in_progress": "Em andamento",
+        "in_review": "Em revisão",
+        "todo": "A fazer"
+      },
+      "title": "Quadro"
     },
     "projects": {
       "workspace": {
@@ -1552,7 +1927,7 @@
         "agent": "agente",
         "unassigned": "Ainda sem agentes atribuídos.",
         "credentials": "Âmbito das credenciais",
-        "credentialsHint": "As chaves Jira, GitHub e dos fornecedores resolvem-se ao nível do projeto; as substituições pessoais são opcionais.",
+        "credentialsHint": "As chaves Jira, GitHub e dos provedores resolvem-se ao nível do projeto; as substituições pessoais são opcionais.",
         "scopeUser": "Utilizador",
         "scopeProject": "Projeto",
         "workspace": "Workspace",
@@ -1564,10 +1939,88 @@
       "card": {
         "current": "atual",
         "running": "a executar",
-        "spend": "custo"
+        "spend": "custo",
+        "noBranch": "Sem branch",
+        "noDescription": "Sem descrição",
+        "noWorkspace": "Sem workspace",
+        "openTasks": "Tarefas abertas",
+        "workspace": "Workspace"
+      },
+      "createTitle": "Criar projeto",
+      "editNamed": "Editar {name}",
+      "editTitle": "Editar projeto",
+      "empty": "Ainda não há projetos.",
+      "field": {
+        "branch": "Branch",
+        "description": "Descrição",
+        "key": "Chave",
+        "name": "Nome",
+        "project": "Projeto",
+        "visibility": "Visibilidade",
+        "workspace": "Workspace"
+      },
+      "loading": "Carregando projetos…",
+      "new": "Novo projeto",
+      "settingsTitle": "Configurações do projeto",
+      "summary": {
+        "blocked": "Bloqueadas",
+        "done": "Concluídas",
+        "open": "Tarefas abertas",
+        "projects": "Projetos",
+        "title": "Resumo de projetos"
+      },
+      "title": "Projetos",
+      "visibility": {
+        "private": "Privado",
+        "public": "Público",
+        "team": "Equipe"
       }
     },
     "workspaces": {
+      "session": {
+        "priceUnknown": "Preço desconhecido",
+        "assistant": "Agente",
+        "back": "Todos os workspaces",
+        "changedFiles": "Ficheiros alterados",
+        "changedFilesEmpty": "Nenhuma alteração de ficheiros está registada para esta sessão.",
+        "checks": "Verificações",
+        "checksEmpty": "Nenhuma verificação está registada para esta sessão.",
+        "cost": "Custo desta sessão",
+        "costEmpty": "Nenhum custo está registado para esta sessão.",
+        "diff": "Diferenças",
+        "inspector": "Inspetor",
+        "loading": "A carregar sessão…",
+        "new": "Nova sessão",
+        "openChat": "Abrir no chat",
+        "pending": "Em curso",
+        "reasoning": "Raciocínio",
+        "select": "Selecione uma sessão para ler a transcrição.",
+        "sessionTotal": "Total da sessão",
+        "sessions": "Sessões",
+        "sessionsEmpty": "Nenhuma sessão está registada para este workspace.",
+        "tab": {
+          "checks": "Verificações",
+          "files": "Ficheiros",
+          "graph": "Grafo da execução",
+          "usage": "Utilização"
+        },
+        "title": "Workspace",
+        "tokens": {
+          "input": "Entrada",
+          "output": "Saída",
+          "reasoning": "Raciocínio"
+        },
+        "tool": {
+          "done": "concluído",
+          "error": "falhou",
+          "pending": "a executar"
+        },
+        "toolInput": "Entrada da ferramenta",
+        "toolOutput": "Saída da ferramenta",
+        "transcript": "Transcrição",
+        "transcriptEmpty": "Esta sessão ainda não tem mensagens.",
+        "user": "Você"
+      },
       "resources": "Recursos do workspace",
       "projects": {
         "title": "Projetos atribuídos",
@@ -1575,7 +2028,8 @@
         "empty": "Nenhum projeto está atribuído a este workspace."
       },
       "list": {
-        "searchPlaceholder": "Pesquisar workspaces por título ou caminho…",
+        "aria": "Workspaces",
+        "searchPlaceholder": "Buscar workspaces",
         "loading": "A carregar workspaces…",
         "empty": "Ainda não existem workspaces.",
         "emptyFiltered": "Nenhum workspace corresponde à pesquisa.",
@@ -1632,82 +2086,59 @@
       },
       "field": {
         "titlePlaceholder": "ex.: Meu projeto",
-        "pathRequired": "Informe o caminho da pasta do workspace."
+        "pathRequired": "Informe o caminho da pasta do workspace.",
+        "browse": "Procurar pastas",
+        "create": "Criar workspace",
+        "createFolder": "Criar pasta",
+        "newFolder": "Nome da nova pasta",
+        "noProject": "Sem projeto",
+        "path": "Caminho da pasta",
+        "pathPlaceholder": "/caminho/absoluto/para/pasta",
+        "project": "Projeto",
+        "title": "Nome do workspace",
+        "useFolder": "Usar esta pasta"
       },
       "fileLoading": "Carregando arquivo…",
       "preview": {
-        "image": "Pré-visualização da imagem"
+        "image": "Pré-visualização da imagem",
+        "contents": "Sumário",
+        "invalidRecord": "Registro inválido"
       },
+      "activity": {
+        "archive": "Arquivar",
+        "archiveSelected": "Arquivar selecionadas",
+        "archiveStop": "Parar atividade e arquivar",
+        "archived": "Arquivadas",
+        "archivedNotice": "Sessões arquivadas.",
+        "empty": "Nenhuma sessão ativa neste workspace.",
+        "indexComplete": "Indexado",
+        "indexing": "A indexar",
+        "open": "Abrir",
+        "restore": "Restaurar",
+        "state": {
+          "archived": "Arquivada",
+          "idle": "Inativa",
+          "running": "Em execução",
+          "waiting": "A aguardar"
+        },
+        "title": "Sessões ativas"
+      },
+      "createHint": "Um workspace é uma pasta neste computador a que os agentes podem aceder.",
+      "createTitle": "Criar workspace",
+      "created": "Workspace “{title}” criado.",
+      "editor": "Editor de arquivos",
+      "editorPlaceholder": "Selecione um arquivo para abri-lo aqui.",
+      "empty": "Nenhum workspace disponível.",
       "files": {
-        "results": "Resultados: {count}",
-        "pick": "Escolha um workspace para navegar nos arquivos.",
-        "retry": "Tentar novamente",
-        "copied": "Caminho copiado",
-        "actions": {
-          "reload": "Recarregar arquivos",
-          "search": "Pesquisar arquivos",
-          "showHidden": "Mostrar arquivos ocultos",
-          "hideHidden": "Ocultar arquivos ocultos"
-        },
-        "searchPlaceholder": "Pesquisar arquivos e pastas",
-        "settings": {
-          "toggle": "Configurações da pesquisa",
-          "title": "Exclusões da pesquisa",
-          "close": "Fechar configurações da pesquisa",
-          "addPlaceholder": "Excluir um caminho de arquivo ou pasta",
-          "add": "Adicionar",
-          "remove": "Remover {path}",
-          "respectGitignore": "Respeitar arquivos de ignorados (.gitignore, etc.)",
-          "restore": "Restaurar padrões",
-          "invalid": {
-            "empty": "Informe um caminho de arquivo ou pasta.",
-            "nul": "Um caminho não pode conter caracteres NUL.",
-            "absolute": "Use um caminho relativo ao workspace, não um caminho absoluto.",
-            "parent": "Um caminho não pode conter segmentos . ou ..",
-            "glob": "Use um caminho literal; padrões com curingas não são suportados."
-          }
-        },
-        "level": {
-          "loading": "Carregando…",
-          "empty": "Esta pasta está vazia.",
-          "hiddenOnly": "Só há entradas ocultas nesta pasta.",
-          "truncated": "Existem mais entradas do que o servidor listou."
-        },
-        "error": {
-          "notFound": "Não encontrado",
-          "outside": "Fora do workspace",
-          "notDirectory": "Não é uma pasta",
-          "other": "Falha na leitura: {message}"
-        },
-        "search": {
-          "searching": "Pesquisando…",
-          "failed": "A pesquisa falhou: {reason}",
-          "noMatches": "Nenhum resultado",
-          "truncated": "Existem mais resultados do que a pesquisa retornou.",
-          "incomplete": "Algumas pastas não puderam ser lidas.",
-          "filters": {
-            "hidden": "entradas ocultas incluídas",
-            "excluded": "caminhos excluídos aplicados",
-            "ignored": "arquivos ignorados respeitados"
-          }
-        },
-        "resizeTree": "Redimensionar a árvore de arquivos",
-        "fileView": "Visualização do arquivo",
-        "toggleNavigator": "Alternar árvore de arquivos",
-        "closeTree": "Fechar árvore de arquivos",
-        "closeFile": "Fechar arquivo",
-        "fileError": "Não foi possível abrir o arquivo: {reason}",
-        "menu": {
-          "label": "Ações do arquivo",
-          "open": "Abrir",
-          "showInFolder": "Mostrar na pasta",
-          "openIn": "Abrir em {app}",
-          "copyPath": "Copiar caminho",
-          "addToChat": "Adicionar ao chat",
-          "download": "Baixar",
-          "saveAs": "Salvar como..."
-        }
-      }
+        "aria": "Arquivos"
+      },
+      "filesEmpty": "Esta pasta está vazia.",
+      "filesLoading": "Carregando arquivos…",
+      "loading": "Carregando workspaces…",
+      "new": "Novo workspace",
+      "pick": "Selecione um workspace para navegar pelos arquivos.",
+      "terminal": "Terminal",
+      "title": "Workspaces"
     },
     "credentials": {
       "title": "Credenciais",
@@ -1739,22 +2170,25 @@
       "field": {
         "key": "Chave",
         "secretRef": "Referência do segredo",
-        "provider": "Fornecedor",
+        "provider": "Provedor",
         "description": "Descrição"
       },
       "validation": {
         "key": "É necessária uma chave de credencial.",
-        "secretRef": "Use uma referência como secretRef:NOME ou ${credential:NOME}; segredos em bruto são rejeitados."
-      }
+        "secretRef": "Use uma referência como secretRef:NOME ou ${credential:NOME}; segredos em bruto são rejeitados.",
+        "keyFormat": "As chaves só podem conter letras, dígitos, ponto, sublinhado, dois-pontos e hífen, até 120 caracteres.",
+        "provider": "Os ids de provedor só podem conter letras minúsculas, dígitos, ponto, sublinhado e hífen, até 120 caracteres."
+      },
+      "removeConfirm": "Remover a associação de credencial “{key}” deste âmbito?"
     },
     "intBindings": {
       "title": "Integrações",
-      "subtitle": "Associe um fornecedor e a credencial que usa neste âmbito; os valores herdados seguem a hierarquia.",
+      "subtitle": "Associe um provedor e a credencial que usa neste âmbito; os valores herdados seguem a hierarquia.",
       "add": "Adicionar integração",
       "loading": "A carregar integrações…",
       "empty": "Sem integrações neste âmbito nem nos seus ascendentes.",
       "field": {
-        "provider": "Fornecedor",
+        "provider": "Provedor",
         "credential": "Credencial",
         "description": "Descrição",
         "enabled": "Ativa"
@@ -1771,63 +2205,10 @@
         "workspaceOverride": "Substituição do workspace"
       },
       "validation": {
-        "provider": "É necessário um id de fornecedor."
-      }
-    },
-    "studio": {
-      "list": {
-        "filter": "Filtrar agentes",
-        "agents": "Agentes",
-        "note": "Os agentes são reutilizáveis entre sessões e fluxos."
+        "provider": "É necessário um id de provedor.",
+        "providerFormat": "Os ids de provedor só podem conter letras minúsculas, dígitos, ponto, sublinhado e hífen, até 120 caracteres."
       },
-      "panel": {
-        "identity": "Identidade",
-        "persona": "Persona / prompt de sistema",
-        "model": "Modelo e orçamento",
-        "tools": "Ferramentas e permissões",
-        "memory": "Âmbito de memória",
-        "handoff": "Regras de passagem"
-      },
-      "field": {
-        "description": "Descrição",
-        "temperature": "Temperatura",
-        "maxTokens": "Tokens máximos",
-        "costCap": "Limite de custo"
-      },
-      "tools": {
-        "empty": "Sem ferramentas ativas."
-      },
-      "memory": {
-        "none": "nenhuma",
-        "session": "sessão",
-        "project": "projeto",
-        "cross": "entre sessões"
-      },
-      "handoff": {
-        "reviews": "Revisto por"
-      },
-      "test": {
-        "dryRun": "execução de teste",
-        "sample": "Tarefa de exemplo — o agente corre isolado, sem escrever no workspace."
-      }
-    },
-    "firstProvider": {
-      "checking": "A verificar fornecedores configurados…",
-      "step": "Passo 1 de 4",
-      "title": "Configure o seu primeiro fornecedor",
-      "subtitle": "Ligue o pdm.ai para o harness executar conversas com um modelo. A chave API é encriptada no servidor e nunca é mostrada novamente.",
-      "steps": {
-        "provider": "Configurar fornecedor pdm.ai",
-        "project": "Criar um projeto",
-        "workspace": "Criar uma pasta de workspace",
-        "session": "Abrir uma sessão e referenciar um ficheiro com @"
-      },
-      "actions": {
-        "provider": "Abrir configuração do fornecedor",
-        "project": "Abrir formulário de projeto",
-        "workspace": "Abrir formulário de pasta de workspace",
-        "session": "Abrir sessões do workspace"
-      }
+      "removeConfirm": "Remover a associação de integração “{provider}” deste âmbito?"
     },
     "sessionsList": {
       "aria": "Sessões do workspace",
@@ -1871,8 +2252,7 @@
       },
       "sessions": {
         "empty": "Nenhum histórico ainda",
-        "expand": "Mostrar mais {n} sessões",
-        "collapse": "Mostrar menos"
+        "more": "Mostrar mais"
       },
       "empty": {
         "none": "Ainda não há sessões"
@@ -1882,7 +2262,39 @@
       },
       "session": {
         "new": "Nova sessão",
-        "forked": "Sessão bifurcada"
+        "forked": "Sessão bifurcada",
+        "actions": {
+          "aria": "Ações da sessão “{name}”"
+        },
+        "archive": "Arquivar sessão"
+      },
+      "archive": {
+        "confirm": {
+          "title": "Parar e arquivar esta sessão?",
+          "description": "“{title}” ainda tem trabalho em curso. Arquivar interrompe esse trabalho primeiro; você pode restaurar a sessão depois em Configurações > Conversas arquivadas, e o trabalho interrompido não recomeça sozinho.",
+          "activity": "Trabalho que será interrompido",
+          "turn": "O turno em curso",
+          "subagents": {
+            "one": "{n} subagente em execução: {names}",
+            "other": "{n} subagentes em execução: {names}"
+          },
+          "jobs": {
+            "one": "{n} tarefa em segundo plano: {names}",
+            "other": "{n} tarefas em segundo plano: {names}"
+          },
+          "schedules": {
+            "one": "{n} lembrete agendado: {names}",
+            "other": "{n} lembretes agendados: {names}"
+          },
+          "other": {
+            "one": "{n} outro item de trabalho ({kind})",
+            "other": "{n} outros itens de trabalho ({kind})"
+          },
+          "listSeparator": ", ",
+          "action": "Parar e arquivar",
+          "pending": "A parar e arquivar…",
+          "cancel": "Cancelar"
+        }
       },
       "status": {
         "running": "Em execução",
@@ -1895,7 +2307,86 @@
         "days": "{n}d",
         "months": "{n} mês",
         "years": "{n}s"
+      },
+      "view": {
+        "files": "Mostrar arquivos",
+        "sessions": "Mostrar sessões",
+        "close": "Fechar arquivos"
       }
+    },
+    "common": {
+      "cancel": "Cancelar",
+      "close": "Fechar",
+      "confirm": "Confirmar",
+      "dismiss": "Dispensar",
+      "edit": "Editar",
+      "retry": "Tentar novamente",
+      "save": "Salvar",
+      "saved": "Salvo"
+    },
+    "graph": {
+      "announce": {
+        "dropped": "Tarefa {title} solta na nova posição.",
+        "edge": "{title} já está na borda da sua camada.",
+        "movedDown": "Tarefa {title} movida para baixo.",
+        "movedUp": "Tarefa {title} movida para cima.",
+        "picked": "Tarefa {title} selecionada. Use as setas para reordenar e Enter para soltar.",
+        "released": "Tarefa {title} liberada."
+      },
+      "canvas": "Grafo de dependências de tarefas",
+      "cycle": "Ciclo de dependências detectado",
+      "empty": "Nenhuma tarefa para exibir.",
+      "fullTitle": "Título completo",
+      "help": "Use Tab para focar uma tarefa, Espaço para selecioná-la, as setas para reordenar, Enter para soltá-la e Escape para liberá-la.",
+      "helpToggle": "Ajuda de teclado",
+      "inspector": {
+        "children": "Subtarefas",
+        "close": "Fechar inspetor",
+        "dependents": "Bloqueia",
+        "dependsOn": "Depende de",
+        "layer": "Camada",
+        "owner": "Responsável",
+        "parent": "Tarefa pai",
+        "priority": "Prioridade",
+        "status": "Situação",
+        "title": "Inspetor da tarefa"
+      },
+      "legend": {
+        "decomposes": "Linha contínua: decompõe",
+        "depends": "Linha tracejada: depende",
+        "title": "Legenda das arestas"
+      },
+      "loading": "Carregando grafo…",
+      "miniSummary": "{nodes} nós, {edges} arestas",
+      "miniTitle": "Grafo de tarefas",
+      "nodeLabel": "{title}, situação {status}",
+      "priority": {
+        "critical": "Crítica",
+        "high": "Alta",
+        "low": "Baixa",
+        "medium": "Média"
+      },
+      "status": {
+        "backlog": "Backlog",
+        "blocked": "Bloqueada",
+        "cancelled": "Cancelada",
+        "done": "Concluída",
+        "in_progress": "Em andamento",
+        "in_review": "Em revisão",
+        "todo": "A fazer"
+      },
+      "title": "Grafo de tarefas",
+      "validate": "Validar grafo",
+      "zoom": {
+        "group": "Zoom do canvas",
+        "in": "Ampliar",
+        "out": "Reduzir",
+        "reset": "Redefinir zoom"
+      }
+    },
+    "textEditor": {
+      "edit": "Editar",
+      "preview": "Visualizar"
     }
   },
   "at": {
@@ -1912,69 +2403,10 @@
       },
       "composer": {
         "error": "Os caminhos do espaço de trabalho não estão disponíveis."
-      },
-      "settings": {
-        "title": "Referências a ficheiros",
-        "subtitle": "Escreva @ para pesquisar e referenciar um caminho; apenas o caminho é enviado, nunca o conteúdo.",
-        "enabled": "Ativar referências @ a ficheiros",
-        "enabledDesc": "Ao desativar, o seletor @ e a barra de referências desaparecem e os caminhos deixam de ser marcados.",
-        "ignorePastedMentions": "Ignorar @ em texto colado",
-        "ignorePastedMentionsDesc": "Os tokens @ colados permanecem texto simples e não são tratados como referências.",
-        "scope": "Âmbito dos filtros",
-        "global": "Global",
-        "workspace": "Espaço de trabalho",
-        "globalDesc": "Aplicado a todos os espaços de trabalho.",
-        "workspaceDesc": "Aplicado apenas ao espaço de trabalho selecionado, em conjunto com as regras globais.",
-        "empty": "Não existem filtros neste âmbito.",
-        "ruleType": "Tipo de regra",
-        "kind": {
-          "exact": "Exata",
-          "regex": "Regex"
-        },
-        "caseSensitive": "Sensível a maiúsculas",
-        "caseInsensitive": "Insensível a maiúsculas",
-        "caseSensitiveOption": "Sensível a maiúsculas",
-        "namePlaceholder": "Por exemplo, desktop.ini",
-        "regexPlaceholder": "Por exemplo, ^test-",
-        "ignoreFiles": "Filtros de ficheiros",
-        "add": "Adicionar",
-        "remove": "Remover {name}",
-        "restoreDefaults": "Restaurar predefinições",
-        "clearWorkspace": "Limpar este espaço de trabalho",
-        "saving": "A guardar…"
       }
     }
   },
   "agent": {
-    "sidebar": {
-      "newSession": "Nova sessão",
-      "sessions": "Sessões",
-      "plugins": "Estado das extensões",
-      "collapse": "Recolher barra lateral",
-      "expand": "Expandir barra lateral",
-      "plugin": {
-        "active": "Ativa",
-        "inactive": "Inativa",
-        "error": "Erro"
-      }
-    },
-    "session": {
-      "menu": "Ações da sessão",
-      "status": {
-        "idle": "Inativa",
-        "running": "Em execução",
-        "done": "Concluída",
-        "error": "Erro"
-      }
-    },
-    "composer": {
-      "permissions": "Permissões"
-    },
-    "settings": {
-      "title": "Configurações",
-      "empty": "Sem configurações disponíveis",
-      "close": "Fechar configurações"
-    },
     "terminal": {
       "surface": {
         "title": "Terminal",
@@ -2002,20 +2434,23 @@
         "cancel": "Cancelar"
       },
       "approval": {
-        "title": "Aprovação necessária",
-        "subtitle": "O agente está à espera da sua decisão para continuar.",
-        "pending": "A aguardar decisão",
-        "tool": "Ferramenta",
+        "title": "Permissão necessária",
+        "pending": "Aguarda aprovação",
         "unknownTool": "Ferramenta desconhecida",
-        "description": "Descrição",
-        "reason": "Motivo",
-        "command": "Comando",
-        "arguments": "Argumentos",
-        "denyHint": "Negar é a opção predefinida. Permita apenas se confiar nesta ação.",
         "actions": "Ações de aprovação",
-        "allowOnce": "Permitir uma vez",
-        "reject": "Rejeitar",
-        "cancel": "Cancelar"
+        "options": "Decisão",
+        "choices": "Escolhas",
+        "allow": "Permitir",
+        "allowHint": "Permitir apenas desta vez",
+        "always": "Permitir sempre este comando",
+        "alwaysHint": "Não perguntar novamente por comandos equivalentes neste projeto",
+        "switchTo": "Permitir e mudar para",
+        "switchHint": "Aplica-se também às novas sessões neste projeto.",
+        "deny": "Recusar",
+        "denyHint": "Recusar por agora",
+        "confirm": "Confirmar",
+        "insteadPlaceholder": "Diga ao modelo o que fazer em alternativa…",
+        "navHint": "Use Tab / setas para escolher e prima Enter para confirmar"
       }
     },
     "chat": {
@@ -2053,13 +2488,10 @@
     "submit": "Entrar"
   },
   "shell": {
-    "toggleFooter": "Alternar rodapé",
+    "toggleFooter": "Painel inferior",
+    "closeFooter": "Fechar painel inferior",
     "menuFooter": {
       "label": "Ferramentas do shell",
-      "theme": "Tema",
-      "themeLight": "Claro",
-      "themeDark": "Escuro",
-      "themeSystem": "Sistema",
       "settings": "Configurações",
       "logout": "Sair"
     },
@@ -2068,9 +2500,25 @@
       "overflow": "Mais ações",
       "brand": "Decaf Harness"
     },
-    "expandSidebar": "Expandir barra lateral"
+    "expandSidebar": "Expandir barra lateral",
+    "resizeSidebar": "Redimensionar menu lateral"
   },
   "settings": {
+    "active": {
+      "label": "Ativo",
+      "off": "Este plugin está desligado. Ligue-o para usar.",
+      "on": "Este plugin está ligado e pronto para usar."
+    },
+    "failure": {
+      "save": "Não foi possível salvar.",
+      "load": "Não foi possível ler as configurações de novo.",
+      "offline": "O servidor não respondeu."
+    },
+    "card": {
+      "failed": "Algo falhou.",
+      "loadFailed": "Não foi possível ler as configurações."
+    },
+    "cancel": "Cancelar",
     "theme": {
       "label": "Tema",
       "palette": "Paleta de cores",
@@ -2079,7 +2527,8 @@
       "light": "Claro",
       "dark": "Escuro"
     },
-    "backToMenu": "Voltar ao menu principal",
+    "search": "Pesquisar",
+    "searchEmpty": "Nenhuma configuração encontrada",
     "pluginMenu": "Plugins instalados",
     "loading": "A carregar plugins…",
     "loadError": "Não foi possível carregar os plugins instalados.",
@@ -2089,6 +2538,11 @@
     "selectPluginHint": "Escolha um plugin na lista para ver as definições.",
     "notFound": "Plugin não encontrado",
     "notFoundHint": "Nenhum plugin instalado corresponde a este id.",
+    "off": {
+      "about": {
+        "providers": "Cadastra os provedores de IA e envia as mensagens por eles."
+      }
+    },
     "fields": {
       "id": "Id",
       "version": "Versão",
@@ -2098,32 +2552,8 @@
       "enabled": "Ativo",
       "disabled": "Desativado"
     },
-    "skills": {
-      "catalogDescriptionMaxLength": {
-        "label": "Limite da descrição no catálogo",
-        "description": "Máximo de caracteres da descrição de uma skill exibida no catálogo do modelo (3 a 2000)."
-      },
-      "excludedSkills": {
-        "label": "Skills excluídas",
-        "description": "Nomes de skills separados por vírgula, ocultos do catálogo, da ferramenta skill e de /nome."
-      },
-      "customRoots": {
-        "label": "Pastas de skills personalizadas",
-        "description": "Pastas absolutas separadas por vírgula onde skills são procuradas."
-      },
-      "watch": {
-        "label": "Monitorar pastas de skills",
-        "description": "Recarregar as skills quando um arquivo de skill mudar."
-      }
-    },
     "menu": {
-      "appearance": "Aparência",
-      "workspace": "Workspace",
-      "branding": "Marca",
-      "skills": "Habilidades",
-      "providers": "Fornecedores",
-      "hooks": "Hooks",
-      "webhooks": "Webhooks"
+      "general": "Geral"
     },
     "workspace": {
       "defaultEditor": {
@@ -2131,12 +2561,12 @@
         "description": "Aplicação aberta pela ação \"Abrir com\" do workspace."
       },
       "defaultModel": {
-        "label": "Fornecedor e modelo predefinidos",
-        "description": "Fornecedor e modelo usados ao iniciar uma nova conversa."
+        "label": "Provedor e modelo predefinidos",
+        "description": "Provedor e modelo usados ao iniciar uma nova conversa."
       },
       "sidebarCollapse": {
         "label": "Barra lateral recolhida",
-        "description": "Aspeto da barra lateral quando está recolhida.",
+        "description": "Aspeto da barra lateral quando está recolhida. Aplica-se apenas à página Workspace.",
         "options": {
           "icons": "Ícones",
           "hidden": "Oculta"
@@ -2157,6 +2587,37 @@
       "turnRailThreshold": {
         "label": "Marcas de turnos após",
         "description": "As marcas de turnos ao lado da conversa aparecem quando a sessão tem mais turnos do que este número. 0 mostra sempre."
+      },
+      "autoArchive": {
+        "label": "Arquivar sessões antigas automaticamente",
+        "description": "Arquiva de tempos em tempos as sessões cuja última atividade é mais antiga que o prazo. As fixadas e as que estão em execução nunca são arquivadas."
+      },
+      "archiveRetention": {
+        "label": "Prazo para arquivar",
+        "description": "Uma sessão só pode ser arquivada automaticamente depois que a última atualização dela passar deste prazo.",
+        "options": {
+          "7": "Arquivar após 7 dias",
+          "14": "Arquivar após 14 dias",
+          "30": "Arquivar após 30 dias",
+          "60": "Arquivar após 60 dias",
+          "90": "Arquivar após 90 dias"
+        }
+      },
+      "deleteConversations": {
+        "label": "Excluir conversas definitivamente",
+        "description": "Quando ligado, uma conversa pode ser excluída definitivamente pelo menu dela. Não dá para desfazer. Desligado por padrão."
+      },
+      "approvalPin": {
+        "label": "Ativar PIN",
+        "help": "O PIN confirma que é você ao permitir ou negar o que o agente pede para executar, e ao ampliar o modo de aprovação.",
+        "lengthLabel": "Tamanho do PIN",
+        "lengthHelp": "Números do próximo PIN criado. Um PIN salvo mantém o tamanho dele.",
+        "pinLabel": "PIN de aprovação",
+        "saved": "Há um PIN salvo.",
+        "none": "Nenhum PIN salvo.",
+        "create": "Criar PIN",
+        "update": "Atualizar PIN",
+        "disable": "Desativar PIN"
       }
     },
     "branding": {
@@ -2190,239 +2651,142 @@
       },
       "uploadError": "Não foi possível carregar a imagem."
     },
-    "hooks": {
-      "title": "Hooks",
-      "hint": "Execute hooks de comando do Claude Code e do Codex nos eventos do ciclo de vida do harness.",
-      "loading": "Carregando configurações de hooks...",
-      "loadError": "Não foi possível carregar as configurações de hooks: {message}",
-      "retry": "Tentar novamente",
-      "offHint": "Os hooks estão desligados. Os arquivos de hooks são verificados quando os hooks forem ativados.",
-      "saveError": "Não foi possível salvar as configurações de hooks: {message}",
-      "saved": "Configurações de hooks salvas.",
-      "enabled": "Ativar hooks",
-      "timeout": "Tempo limite padrão (segundos)",
-      "timeoutHint": "Número inteiro de 1 a 600 segundos.",
-      "stderrCap": "Resumo de stderr (caracteres)",
-      "stderrCapHint": "Número inteiro de 100 a 10000 caracteres.",
-      "continuations": "Continuações máximas de stop",
-      "continuationsHint": "Número inteiro de 0 a 10.",
-      "passthrough": "Repasse de ambiente",
-      "passthroughHint": "Nomes de variáveis em maiúsculas, um por linha ou separados por vírgula. Variáveis HARNESS__, chaves, tokens, segredos e senhas são recusados.",
-      "projectDir": "Diretório do projeto",
-      "projectDirHint": "Diretório para ${CLAUDE_PROJECT_DIR}; vazio usa o diretório da sessão.",
-      "pluginRoot": "Raiz do plugin",
-      "pluginRootHint": "Diretório para ${CLAUDE_PLUGIN_ROOT}; vazio deixa sem valor.",
-      "sourcesTitle": "Fontes de hooks",
-      "addSource": "Adicionar fonte",
-      "cancel": "Cancelar",
-      "scopeLabel": "Escopo",
-      "dialectLabel": "Dialeto",
-      "pathLabel": "Caminho",
-      "pathHint": "Caminho do arquivo de hooks, com os marcadores ~ ou <workspace>.",
-      "empty": "Nenhuma fonte de hooks. Adicione um arquivo de hooks do Claude Code ou do Codex.",
-      "trust": "Confiar neste arquivo",
-      "remove": "Remover",
-      "removeQuestion": "Remover esta fonte de hooks?",
-      "commandsLabel": "Comandos neste arquivo",
-      "eventsCount": "{count} eventos",
-      "skippedCount": "{count} ignorados",
-      "sourceError": "Erro na fonte: {message}",
-      "save": "Salvar",
-      "scope": {
-        "user": "Usuário",
-        "project": "Projeto"
+    "general": {
+      "tabs": {
+        "general": "Geral",
+        "theme": "Tema"
       },
-      "dialect": {
-        "claudeCode": "Claude Code",
-        "codex": "Codex"
-      },
-      "status": {
-        "loaded": "Carregada",
-        "untrusted": "Não confiável",
-        "missing": "Ausente",
-        "invalid": "Inválida"
-      },
-      "errors": {
-        "invalid-boolean": "Deve ser um valor de caixa de seleção.",
-        "invalid-timeout": "Use um número inteiro de 1 a 600.",
-        "invalid-stderr-cap": "Use um número inteiro de 100 a 10000.",
-        "invalid-continuations": "Use um número inteiro de 0 a 10.",
-        "invalid-passthrough": "Use nomes de variáveis de ambiente em maiúsculas; variáveis HARNESS__, chaves, tokens, segredos e senhas são recusados.",
-        "invalid-path": "Use um caminho não vazio sem caracteres de controle.",
-        "invalid-source": "Cada fonte precisa de id, escopo, dialeto e caminho válido.",
-        "invalid-sources": "Cada fonte precisa de id, escopo, dialeto e caminho válidos."
+      "sections": {
+        "preferences": "Preferências",
+        "appearance": "Aparência",
+        "branding": "Marca",
+        "texts": "Textos da aplicação",
+        "workspace": "Workspace",
+        "files": "Menções de arquivos",
+        "desktop": "Aplicativo para desktop"
       }
     },
-    "webhooks": {
-      "title": "Webhooks",
-      "hint": "Configure a entrada de webhooks assinados do GitHub e veja os ids das regras registradas.",
-      "loading": "Carregando configurações de webhooks...",
-      "loadError": "Não foi possível carregar as configurações de webhooks: {message}",
-      "retry": "Tentar novamente",
-      "offHint": "O plugin de webhook está desligado. Ative-o para abrir a rota de entrada do GitHub e listar as regras.",
-      "saveError": "Não foi possível salvar as configurações de webhooks: {message}",
-      "saved": "Configurações de webhooks salvas.",
-      "enabled": "Ativar webhook do GitHub",
-      "source": "Id da fonte",
-      "sourceHint": "Id da instância do adaptador levado às regras.",
-      "path": "Caminho",
-      "pathHint": "Caminho exato da rota com um segmento após /webhooks/github/.",
-      "secretEnv": "Variável de ambiente do segredo",
-      "secretEnvHint": "Nome da variável de ambiente do servidor que guarda o segredo compartilhado. O valor nunca é armazenado ou exibido.",
-      "maxBodyBytes": "Corpo máximo (bytes)",
-      "maxBodyHint": "Limite do corpo bruto de 1024 a 26214400 bytes.",
-      "rulesTitle": "Regras registradas",
-      "noRules": "Nenhuma regra registrada.",
-      "save": "Salvar",
-      "errors": {
-        "invalid-boolean": "Deve ser um valor de caixa de seleção.",
-        "invalid-source": "Use letras, dígitos, pontos, sublinhados ou hífens.",
-        "invalid-path": "Use /webhooks/github/ e um segmento de letras, dígitos, ponto, sublinhado ou hífen.",
-        "invalid-secret-env": "Use um nome de variável de ambiente em maiúsculas.",
-        "invalid-max-body": "Use um número inteiro de 1024 a 26214400."
+    "preferences": {
+      "sessionPermission": {
+        "label": "Permissão padrão da sessão",
+        "description": "Escolha o modo de permissão padrão das novas sessões",
+        "options": {
+          "server": "Padrão do servidor"
+        }
+      },
+      "language": {
+        "label": "Idioma",
+        "options": {
+          "default": "Padrão",
+          "en": "English",
+          "pt": "Português"
+        }
+      },
+      "fontSize": {
+        "label": "Tamanho da fonte",
+        "description": "Tamanho do texto do aplicativo inteiro, em pixels, em janelas com menos de 2400 pixels de largura."
+      },
+      "wideFontSize": {
+        "label": "Tamanho da fonte em telas largas",
+        "description": "Tamanho do texto do aplicativo inteiro, em pixels, em janelas com 2400 pixels de largura ou mais."
+      },
+      "sideMenu": {
+        "label": "Menu lateral",
+        "description": "Como o menu lateral abre, em todas as páginas",
+        "options": {
+          "button": "Alternar pelo botão",
+          "hover": "Abrir ao passar o mouse",
+          "open": "Sempre aberto"
+        }
+      },
+      "workDetail": {
+        "label": "Detalhes do trabalho",
+        "description": "Escolha quantos detalhes mostrar nas chamadas de ferramentas",
+        "options": {
+          "standard": "Padrão",
+          "detailed": "Detalhado",
+          "verbose": "Tudo aberto"
+        }
+      },
+      "busySend": {
+        "label": "Envio enquanto ocupado",
+        "description": "O que o Enter e o botão Enviar fazem enquanto o agente está rodando; Cmd/Ctrl+Enter faz o outro",
+        "options": {
+          "queue": "Colocar na fila",
+          "interrupt": "Parar e enviar"
+        }
+      },
+      "connection": {
+        "label": "Conexão",
+        "description": "O que transporta as atualizações da página, como arquivos que mudam. Vale depois que a página for recarregada.",
+        "options": {
+          "sse": "Eventos do servidor (SSE)",
+          "websocket": "WebSocket"
+        }
+      },
+      "commandEnvFilter": {
+        "label": "Variáveis de ambiente ocultas dos comandos",
+        "description": "Nomes separados por vírgulas, espaços ou pontos e vírgulas. Uma variável cujo nome contém uma destas partes não é entregue aos comandos. Uma parte que corresponde a PATH ou HOME oculta-a dos comandos. Deixe a lista vazia para não ocultar nenhuma. As variáveis internas do harness ficam sempre ocultas."
       }
+    },
+    "desktop": {
+      "closeToTray": {
+        "label": "Fechar para a bandeja",
+        "description": "Fechar a janela principal mantém o aplicativo na bandeja e os agentes trabalhando. Onde o desktop não tem bandeja, fechar encerra o aplicativo."
+      },
+      "startWithComputer": {
+        "label": "Iniciar com o computador",
+        "description": "Abre o Decaf Harness ao entrar no sistema, oculto na bandeja enquanto fechar para a bandeja estiver ligado."
+      },
+      "videoAcceleration": {
+        "label": "Aceleração de vídeo",
+        "description": "Compõe a janela com a placa de vídeo; o renderizador DMABUF permanece desligado de qualquer forma. Ligar ou desligar reinicia o aplicativo e para o que estiver rodando: respostas do agente, terminais e gravações.",
+        "confirm": {
+          "title": "Reiniciar para aplicar a aceleração de vídeo?",
+          "message": "O aplicativo vai reiniciar para aplicar a mudança. O que estiver rodando para: respostas do agente, terminais e gravações.",
+          "action": "Salvar e reiniciar"
+        },
+        "restartFailed": "A mudança foi salva, mas o aplicativo não pôde reiniciar. Reinicie-o manualmente para aplicar."
+      }
+    },
+    "groups": {
+      "basics": "Básico",
+      "agents": "IA e agentes",
+      "tools": "Ferramentas",
+      "data": "Dados e estatísticas"
     }
   },
   "main": {
     "loading": "A carregar…",
     "pluginToggleError": "Não foi possível atualizar o estado do plugin.",
+    "pluginRefusal": {
+      "disabledByConfig": "O plugin está desligado pela configuração do servidor.",
+      "notTrusted": "O servidor não confia no plugin.",
+      "notInstalled": "O plugin não está instalado.",
+      "waiting": "O plugin aguarda outro plugin ou serviço.",
+      "failedToStart": "O plugin falhou ao iniciar.",
+      "unknown": "O servidor não alterou o plugin."
+    },
     "pluginEnabledToast": "Plugin {name} ativado.",
     "pluginDisabledToast": "Plugin {name} desativado.",
     "settingsSavedToast": "Definições guardadas.",
     "settingsSaveError": "Não foi possível guardar as definições."
   },
-  "browser": {
-    "address": "Endereço",
-    "placeholder": "Digite uma URL, ex. exemplo.com",
-    "start": "Digite uma URL para começar a navegar",
-    "toolbar": "Barra do navegador",
-    "tabs": "Abas do navegador",
-    "tabNew": "Nova aba",
-    "tabClose": "Fechar aba",
-    "back": "Voltar",
-    "forward": "Avançar",
-    "reload": "Recarregar",
-    "agentBusy": "Agente usando o navegador",
-    "freeSize": "Tamanho livre: definir largura e altura da página",
-    "inspect": "Inspecionar: clique em um elemento da página para enviá-lo ao chat",
-    "more": "Mais opções",
-    "fullscreen": "Tela cheia",
-    "preset": "Viewport",
-    "presetCustom": "Personalizado",
-    "presetPhone": "Celular",
-    "presetTablet": "Tablet",
-    "presetDesktop": "Desktop",
-    "width": "Largura",
-    "height": "Altura",
-    "zoom": "Zoom",
-    "zoomFit": "Ajustar à janela",
-    "invalid": "URL inválida",
-    "blockedScheme": "Bloqueado: apenas links http/https são suportados",
-    "blockedLoopback": "Bloqueado: endereços locais ou internos não são permitidos no navegador",
-    "blockedHarness": "Bloqueado: a porta do servidor do harness não é alcançável pelo navegador",
-    "screencastNoChrome": "Nenhum Chrome, Chromium ou Edge foi encontrado no servidor.",
-    "screencastLaunchFailed": "O navegador do servidor falhou ao iniciar.",
-    "screencastClosed": "O navegador foi fechado.",
-    "connectionLost": "A conexão com o navegador do servidor foi perdida.",
-    "tooMany": "Este servidor já mostra o máximo de visualizações do navegador. Feche uma delas e esta abre sozinha.",
-    "unauthorized": "O servidor recusou o acesso ao navegador",
-    "unauthorizedHint": "Verifique o token de acesso deste cliente e abra o painel de novo.",
-    "reconnecting": "Reconectando ao navegador do servidor…",
-    "retry": "Tentar novamente",
-    "install": {
-      "title": "Este servidor não tem navegador",
-      "description": "O servidor precisa de um para mostrar páginas aqui.",
-      "confirm": "{browser} {version} de {host}, usando até {size} do disco do servidor.",
-      "unavailable": "Não há navegador para baixar neste sistema. Instale um manualmente:",
-      "download": "Baixar navegador",
-      "checkAgain": "Verificar de novo",
-      "state": {
-        "downloading": "Baixando o navegador…",
-        "extracting": "Descompactando o navegador…",
-        "verifying": "Verificando o navegador…",
-        "installingDeps": "Instalando bibliotecas do sistema…"
-      },
-      "librariesTitle": "Faltam bibliotecas do sistema",
-      "librariesRunning": "O servidor está pedindo permissão para executar este comando. Confirme na janela aberta na tela do servidor.",
-      "librariesManual": "O navegador foi baixado, mas precisa de bibliotecas do sistema que estão faltando. Execute este comando no servidor e verifique de novo.",
-      "failure": {
-        "failed": "O download não terminou. Verifique a conexão do servidor e tente novamente.",
-        "verify": "O navegador baixado não iniciou e foi removido. Tente novamente.",
-        "timeout": "O download demorou demais e foi interrompido. Tente novamente.",
-        "tooLarge": "O navegador é maior do que o servidor permite. Aumente BROWSER__INSTALL_MAX_BYTES ou instale manualmente.",
-        "unsupported": "Não há navegador para baixar neste sistema. Instale um manualmente.",
-        "request": "O servidor não respondeu. Tente novamente."
-      },
-      "advanced": "Instalar manualmente",
-      "commandsHint": "Execute um destes comandos no servidor:",
-      "pathHint": "Se já houver um navegador instalado, defina BROWSER__EXECUTABLE_PATH com o caminho dele e reinicie o servidor.",
-      "copy": "Copiar comando",
-      "copied": "Comando copiado"
-    },
-    "selectOptions": "Opções",
-    "dialogOk": "OK",
-    "dialogCancel": "Cancelar",
-    "dialogLeave": "Esta página tem alterações não salvas.",
-    "authTitle": "Autenticação necessária",
-    "authUser": "Usuário",
-    "authPass": "Senha",
-    "authSignIn": "Entrar",
-    "sitePermissions": "Permissões do site",
-    "perm": {
-      "loading": "Carregando permissões do site…",
-      "close": "Fechar",
-      "setSuffix": "permissões definidas",
-      "reset": "Redefinir permissões do site",
-      "ask": "Perguntar",
-      "allow": "Permitir",
-      "block": "Bloquear",
-      "fail": "Não foi possível alterar {permission}",
-      "unsupported": "Não suportado por este Chrome",
-      "modalNote": "Também se aplica ao agente desta conversa",
-      "insecureNote": "Origem insegura: o Chrome só permite estas permissões em origens seguras (https ou localhost).",
-      "insecureRow": "Indisponível em origens inseguras",
-      "askWants": "{origin} quer usar {permission}",
-      "rows": {
-        "cameraMicrophone": "câmera e microfone",
-        "clipboard": "leitura da área de transferência",
-        "location": "localização",
-        "notifications": "notificações",
-        "midi": "dispositivos MIDI",
-        "midiSysex": "dispositivos MIDI",
-        "idleDetection": "detecção de ociosidade",
-        "speakerSelection": "seleção de saída de áudio",
-        "windowManagement": "gerenciamento de janelas",
-        "storageAccess": "acesso ao armazenamento",
-        "topLevelStorageAccess": "acesso ao armazenamento",
-        "keyboardLock": "bloqueio de teclado",
-        "fileSystem": "acesso a arquivos"
-      },
-      "desc": {
-        "midiSysex": "MIDI com mensagens SysEx",
-        "topLevelStorage": "acesso ao armazenamento de nível superior"
-      }
-    },
-    "settings": {
-      "id": "Id",
-      "enabled": "Ativado",
-      "chromePath": "Caminho do Chrome",
-      "headless": "Sem interface (headless)",
-      "noSandbox": "Desativar sandbox (inseguro)",
-      "approvalMode": "Modo de aprovação (off, mutating, always)",
-      "viewportWidth": "Largura do viewport",
-      "viewportHeight": "Altura do viewport",
-      "toolTimeoutMs": "Tempo limite da ferramenta (ms)",
-      "maxWaitSeconds": "Espera máxima (s)",
-      "scriptMaxLines": "Máximo de linhas do script",
-      "scriptMaxBytes": "Máximo de bytes do script",
-      "outputDir": "Diretório de saída",
-      "maxContextDeltas": "Máximo de deltas de contexto"
-    },
-    "backendUnavailable": "Visualizador do navegador indisponível",
-    "backendUnavailableHint": "O servidor do harness não tem um backend de navegador em execução. Ative o plugin de navegador com seu backend Chromium para ver páginas aqui."
-  },
   "component": {
+    "crud_wizard": {
+      "steps": "Passos"
+    },
     "agent": {
+      "attachment_input": {
+        "add": "Anexar",
+        "files_label": "Anexar arquivos",
+        "paste_hint": "Solte ou cole arquivos aqui",
+        "invalid_type": "Alguns arquivos não são compatíveis.",
+        "invalid_size": "O arquivo é muito grande. O tamanho máximo é 20 MB.",
+        "invalid_image": "A imagem não pôde ser aberta. Escolha outro arquivo.",
+        "drop_title": "Solte arquivos para anexar",
+        "drop_hint": "Somente imagens e arquivos de texto"
+      },
       "slash_commands": {
         "label": "Comandos de barra",
         "empty": "Nenhum comando correspondente"
@@ -2431,7 +2795,8 @@
         "copy_user": "Copiar mensagem",
         "copy_assistant": "Copiar mensagem como markdown",
         "copied": "Copiado",
-        "yesterday": "Ontem"
+        "yesterday": "Ontem",
+        "interrupted": "Interrompido"
       },
       "messageActions": {
         "label": "Ações da mensagem",
@@ -2442,20 +2807,6 @@
         "voteDown": "Resposta ruim",
         "edit": "Editar mensagem",
         "delete": "Excluir mensagem"
-      },
-      "chat_approval": {
-        "title": "Aprovação necessária",
-        "run": "Execução",
-        "payload": "Conteúdo suspenso",
-        "empty_payload": "Nenhum conteúdo fornecido.",
-        "actions": "Ações de aprovação",
-        "approve": "Aprovar",
-        "reject": "Rejeitar",
-        "status": {
-          "pending": "Aguardando aprovação",
-          "approved": "Aprovado",
-          "rejected": "Rejeitado"
-        }
       },
       "codeBlock": {
         "label": "Código",
@@ -2471,18 +2822,19 @@
         "label": "Pensando"
       },
       "conversation": {
-        "jump_to_latest": "Ir para o fim"
+        "jump_to_latest": "Ir para o fim",
+        "new_messages_jump_to_latest": "Novas mensagens, ir para o fim",
+        "answering_jump_to_latest": "O assistente está respondendo, ir para o fim"
       },
       "chat_telemetry": {
         "turn": {
           "working": "Trabalhando há {seconds}s",
           "completed": "Concluído em {duration}",
-          "stopped": "Interrompido",
+          "stopped": "Parado",
           "failed": "Falhou",
           "announce_working": "Trabalhando",
           "announce_completed": "Concluído",
-          "announce_stopped": "Interrompido",
-          "announce_failed": "Falhou",
+          "announce_stopped": "Parado",
           "panel": "Detalhes do turno",
           "injected_context": "Contexto injetado",
           "loaded": "carregado",
@@ -2506,7 +2858,170 @@
       "chat_navigation": {
         "aria": "Navegação do chat",
         "jump": "Ir para a mensagem {index}: {title}"
+      },
+      "artifact_diff": {
+        "label": "Diferenças",
+        "caption": "Alterações",
+        "added": "Linhas adicionadas",
+        "removed": "Linhas removidas",
+        "mode": "Modo de exibição",
+        "side_by_side": "Lado a lado",
+        "inline": "Em linha",
+        "previous": "Anterior",
+        "current": "Atual",
+        "no_changes": "Sem alterações",
+        "added_line": "adicionada",
+        "removed_line": "removida"
+      },
+      "chat_reasoning": {
+        "streaming": "A pensar…",
+        "title": "Raciocínio"
       }
+    },
+    "chart": {
+      "loading": "Carregando o gráfico…",
+      "empty": "Sem dados para exibir",
+      "load_error": "Não foi possível carregar o gráfico",
+      "total": "Total",
+      "table_truncated": "Exibindo {shown} de {total} linhas",
+      "aria_label": "Gráfico de {type}",
+      "type": {
+        "bar": "barras",
+        "line": "linhas",
+        "pie": "pizza",
+        "radial": "anel",
+        "funnel": "Funil",
+        "heatmap": "Mapa de calor",
+        "radar": "Radar",
+        "scatter": "Dispersão",
+        "treemap": "Mapa em árvore"
+      },
+      "a11y": {
+        "legend_item": "Item da legenda",
+        "visible": "visível",
+        "hidden": "oculto",
+        "zoomed_in": "Zoom aproximado",
+        "zoomed_out": "Zoom afastado",
+        "zoom_reset": "Zoom restaurado",
+        "panned_left": "Deslocado para a esquerda",
+        "panned_right": "Deslocado para a direita"
+      }
+    },
+    "add_properties": {
+      "add": "Adicionar {name}",
+      "cancel": "Cancelar",
+      "delete": "Eliminar",
+      "new_prop_value": "Novo valor",
+      "prop_name": "Nome da propriedade",
+      "prop_value": "Valor",
+      "property_value_placeholder": "Introduza um valor",
+      "save": "Guardar"
+    },
+    "alert": {
+      "close": "Fechar"
+    },
+    "empty_state": {
+      "button_create": "Criar"
+    },
+    "input_field": {
+      "clear": "Limpar"
+    },
+    "loading": {
+      "loading": "A carregar…"
+    },
+    "multi_select": {
+      "remove_option": "Remover {option}",
+      "toggle_options": "Mostrar ou ocultar opções"
+    },
+    "pagination": {
+      "page_label": "Página {number}"
+    },
+    "pin": {
+      "digit": "Dígito {0} de {1}",
+      "mismatch": "Os códigos não coincidem"
+    },
+    "range": {
+      "aria_label": "Intervalo"
+    },
+    "select": {
+      "clear": "Limpar seleção",
+      "no_results": "Sem resultados",
+      "search": "Pesquisar"
+    },
+    "spinner": {
+      "loading": "A carregar"
+    },
+    "time_picker": {
+      "clear": "Limpar hora"
+    },
+    "toast": {
+      "close": "Fechar"
+    },
+    "gantt": {
+      "label": "Cronograma do projeto",
+      "empty": "Nenhuma tarefa para exibir",
+      "loading": "Carregando cronograma",
+      "retry": "Tentar novamente",
+      "task_column": "Tarefa",
+      "progress_column": "Progresso",
+      "toolbar": "Escala do cronograma",
+      "edit_task": "Editar {title}",
+      "edit_task_unselected": "Selecione uma tarefa para editar",
+      "keyboard_help": "Foque uma barra de tarefa. Enter ou Espaço seleciona, E edita, Escape fecha os detalhes, Alt+Seta move, Alt+Shift+Seta redimensiona, e [ ou ] altera o progresso.",
+      "keyboard_help_readonly": "Este cronograma é somente leitura. Foque uma barra de tarefa. Enter ou Espaço seleciona, E abre os detalhes e Escape fecha.",
+      "keyboard_help_disabled": "Este cronograma está desativado e não pode ser alterado. Foque uma barra de tarefa. Enter ou Espaço seleciona, E abre os detalhes e Escape fecha.",
+      "view_day": "Dia",
+      "view_week": "Semana",
+      "view_month": "Mês",
+      "view_quarter": "Trimestre",
+      "view_year": "Ano",
+      "view_hour": "Por hora",
+      "close": "Fechar",
+      "detail_start": "Data de início",
+      "detail_end": "Data de término",
+      "detail_progress": "Progresso (%)",
+      "detail_rejected": "Alteração recusada: {reason}",
+      "issues": "Avisos dos dados do cronograma",
+      "bar_label": "{title}, de {start} até {end}, {progress}{milestone}{tooltip}",
+      "bar_progress": "{value} por cento concluído",
+      "bar_milestone": "marco",
+      "progress_value": "{value}%",
+      "progress_unknown": "Progresso não informado",
+      "duration_days": "{value} d",
+      "duration_hours": "{hours}h {minutes}m",
+      "group_ungrouped": "Sem grupo",
+      "date_unknown": "Sem data",
+      "announcement_scale": "Escala {scale}",
+      "announcement_moving": "Movendo {title}",
+      "announcement_retry": "Nova tentativa solicitada",
+      "announcement_date_changed": "{title} foi {action} para {start} até {end}",
+      "announcement_progress_changed": "{title} com progresso de {value} por cento",
+      "announcement_date_rejected": "Alteração de data de {title} recusada: {reason}",
+      "announcement_progress_rejected": "Alteração de progresso de {title} recusada: {reason}",
+      "announcement_selected": "{title} selecionada",
+      "announcement_edit_requested": "Edição solicitada para {title}",
+      "announcement_editing": "Editando {title}",
+      "move": "movido",
+      "resize": "redimensionado",
+      "reason_disabled": "desativado",
+      "reason_readonly": "somente leitura",
+      "reason_invalid-date": "data inválida",
+      "reason_milestone": "marco",
+      "reason_dependency-violation": "violação de dependência",
+      "reason_unknown-task": "tarefa desconhecida",
+      "reason_unchanged": "sem alterações",
+      "reason_invalid-progress": "progresso inválido"
+    }
+  },
+  "errors": {
+    "not_found": "Não foram encontrados registos com <span class=\"font-bold\">{0}: {1} em {2}</span>."
+  },
+  "theme": {
+    "toggle": "Alternar tema"
+  },
+  "desktop": {
+    "isolation": {
+      "refused": "Os comandos são recusados nos modos confinados: o programa de isolamento não consegue criar o namespace. Carregue a regra do AppArmor (sudo apparmor_parser -r /etc/apparmor.d/decaf-harness-bwrap), ou reinstale o decaf-harness para a criar, e reinicie o aplicativo."
     }
   }
 }

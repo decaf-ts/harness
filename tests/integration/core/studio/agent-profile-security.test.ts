@@ -1,14 +1,15 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { ModelService } from "@decaf-ts/core";
-import { StudioError } from "../../../../src/core/studio/errors";
-import { AgentProfile } from "../../../../src/core/studio/models";
+import { StudioError } from "../../../../src/backend/core/studio/errors";
+import { AgentProfile } from "../../../../src/backend/core/studio/models";
 import {
   bootStudioWorkflowUnit,
   stubCost,
   stubLlm,
   type StudioWorkflowUnit,
 } from "../workflow/support";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 function createRequest(overrides: Record<string, any> = {}) {
   return {
@@ -59,7 +60,7 @@ describe("AgentProfileService settings secret redaction (M-4)", () => {
     expect(JSON.stringify(created)).not.toContain("sk-secret");
     expect(JSON.stringify(created)).not.toContain("tok-abc");
 
-    const fetched = await unit.agents.get(created.id);
+    const fetched = await unit.agents.getStored(created.id);
     expect(fetched.settings).toEqual(created.settings);
     expect(JSON.stringify(fetched)).not.toContain("sk-secret");
 
@@ -78,7 +79,7 @@ describe("AgentProfileService settings secret redaction (M-4)", () => {
     });
     expect(JSON.stringify(updated)).not.toContain("sk-new");
 
-    const reread = await unit.agents.get(created.id);
+    const reread = await unit.agents.getStored(created.id);
     expect(reread.settings).toEqual({
       apiKey: "[redacted]",
       temperature: 0.5,
@@ -125,7 +126,7 @@ describe("AgentProfileService settings secret redaction (M-4)", () => {
     });
     await rawProfileService().create(legacy);
 
-    const fetched = await unit.agents.get(legacy.id);
+    const fetched = await unit.agents.getStored(legacy.id);
     expect(fetched.settings).toEqual({
       openaiApiKey: "[redacted]",
       temperature: 0.3,
@@ -164,29 +165,19 @@ describe("AgentProfileService test-bench hardening (L-2)", () => {
     return created.id;
   }
 
-  it("rejects an overlong provider or model with a 400 StudioError", async () => {
+  it("rejects an overlong test input with a 400 StudioError", async () => {
     const id = await benchAgent();
     const llm = stubLlm("bench reply");
 
-    const providerError = await unit.agents
+    const inputError = await unit.agents
       .testBench(
         id,
-        { input: "hello", provider: "p".repeat(130) },
+        { input: "i".repeat(20_001) },
         { llm: llm as any }
       )
       .catch((error) => error);
-    expect(providerError).toBeInstanceOf(StudioError);
-    expect((providerError as StudioError).code).toBe(400);
-
-    const modelError = await unit.agents
-      .testBench(
-        id,
-        { input: "hello", model: "m".repeat(220) },
-        { llm: llm as any }
-      )
-      .catch((error) => error);
-    expect(modelError).toBeInstanceOf(StudioError);
-    expect((modelError as StudioError).code).toBe(400);
+    expect(inputError).toBeInstanceOf(StudioError);
+    expect((inputError as StudioError).code).toBe(400);
 
     expect(llm.stream).not.toHaveBeenCalled();
   });
@@ -300,7 +291,7 @@ describe("AgentProfileService broadened settings redaction (F-2)", () => {
       expect(JSON.stringify(raw)).not.toContain(value);
     }
 
-    const fetched = await unit.agents.get(created.id);
+    const fetched = await unit.agents.getStored(created.id);
     expectAllSecretKeysRedacted(fetched.settings);
 
     const listed = (await unit.agents.list()).find(
@@ -315,7 +306,7 @@ describe("AgentProfileService broadened settings redaction (F-2)", () => {
     expectAllSecretKeysRedacted(updated.settings);
     expect(updated.settings.temperature).toBe(0.7);
 
-    const reread = await unit.agents.get(created.id);
+    const reread = await unit.agents.getStored(created.id);
     expectAllSecretKeysRedacted(reread.settings);
     expect(reread.settings.temperature).toBe(0.7);
 
@@ -368,7 +359,7 @@ describe("AgentProfileService broadened settings redaction (F-2)", () => {
     );
     expect(JSON.stringify(created)).not.toContain("sk-deep-secret");
 
-    const fetched = await unit.agents.get(created.id);
+    const fetched = await unit.agents.getStored(created.id);
     expect(deepestNode(fetched.settings as Record<string, any>).apiKey).toBe(
       "[redacted]"
     );
@@ -382,7 +373,7 @@ describe("AgentProfileService broadened settings redaction (F-2)", () => {
     expect(JSON.stringify(created.settings)).toContain("[redacted]");
     expect(JSON.stringify(created)).not.toContain("sk-beyond-depth");
 
-    const fetched = await unit.agents.get(created.id);
+    const fetched = await unit.agents.getStored(created.id);
     expect(JSON.stringify(fetched)).not.toContain("sk-beyond-depth");
   });
 
@@ -397,7 +388,7 @@ describe("AgentProfileService broadened settings redaction (F-2)", () => {
     const created = await unit.agents.create(createRequest({ settings }));
     expect(created.settings).toEqual(settings);
 
-    const fetched = await unit.agents.get(created.id);
+    const fetched = await unit.agents.getStored(created.id);
     expect(fetched.settings).toEqual(settings);
   });
 
@@ -416,7 +407,7 @@ describe("AgentProfileService broadened settings redaction (F-2)", () => {
     expect(created.settings.self).toBe("[redacted]");
     expect(JSON.stringify(created)).not.toContain("sk-cyclic-secret");
 
-    const fetched = await unit.agents.get(created.id);
+    const fetched = await unit.agents.getStored(created.id);
     expect(() => JSON.stringify(fetched)).not.toThrow();
     expect(JSON.stringify(fetched)).not.toContain("sk-cyclic-secret");
   });

@@ -18,13 +18,18 @@ allowlist.
 - `src/shared/` — the pure contracts, defaults, errors and environment config,
   plus the decorated `MemoryEntry` (persisted) and `MemorySettings` (`@panel`)
   models. Imported by both the backend and the client.
-- `src/backend/` — the layered memory services, provider registry, local
+- `src/backend/` — the digest and id helpers (`helpers/identity.ts`, Node only),
+  the layered memory services, provider registry, local
   provider, default-three-tier strategy, snapshot/View rendering, the two model
   tools, the memory-backed skill provider, and the `memoryBundle` registration
   for the imperative seams.
 - `src/ui/` — the client-facing entry; re-exports the shared decorated models
   so the client contribution plane can resolve `memory.settings` and the entry
-  model by manifest id.
+  model by manifest id. `src/ui/plugin.ts` is the `HarnessPlugin` (settings form
+  and texts) and `src/ui/panels.ts` gives the session info box one line in
+  `workspace.info.environment` (`settingsKey: "memory"`, no component): the box
+  says whether memory is on and links to its settings. `src/ui/components/harness-memory-skills/`
+  holds the memory skills screen; no route or slot draws it today.
 - Root-level `bundle.ts`, `config.ts`, `contracts.ts`, `defaults.ts`,
   `errors.ts`, `models/`, `providers/`, `services/`, `skill/`, `strategies/`,
   and `tools/` are thin re-export shims kept for existing deep-import
@@ -35,10 +40,8 @@ allowlist.
 - Owns the memory plugin's services, persisted `MemoryEntry` model, provider
   registry, default-three-tier strategy, snapshot and View rendering, tools,
   memory-backed skill provider, config, and errors.
-- Does not own the harness seams it consumes (`BundleContext`, `EventBus`,
-  `SystemPromptService`, `ToolRegistry`, `SkillRegistryService`,
-  `agent/pre-step`, the tool guard). The Angular surface is out of scope for
-  this port.
+- The Angular surface is the plugin shell (settings form, texts), the session info
+  line and the memory skills screen under `src/ui/components/harness-memory-skills`.
 - `harness/upstream/plugins/memory/**` is reference-only. Never modify it,
   never import from it, and never reference `upstream/` from shipped code.
 - Keep the upstream→decaf parity map in `../../PARITY.md` §4.1 current when
@@ -74,13 +77,11 @@ allowlist.
 - All failures are `BaseError` subclasses from `src/shared/errors.ts`.
 - `MemoryEntry` uses `@pk()` alone; every other field is `@prop()`, and the
   array-typed `branches` field also carries `@list([String])`.
-- The `@panel({ id: "memory.settings", slot: "sidebar", … })` decorator on
-  `MemorySettings` is the plugin's client contribution; the loader v2 entry
-  scan publishes it to the server catalog. `MemoryEntry` carries the additive
-  `@uimodel`/`@uielement` metadata the shared model renderer consumes. The
-  `memoryBundle` escape hatch keeps the non-metadata registrations (model,
-  provider, View/snapshot config, prompt sections, `agent/pre-step`,
-  tools, skill provider) reversible through `ctx.effect`.
+- Settings: one `@table` model, `MemorySettings`, registered and saved by `harness-memory-settings`
+  through `GET`/`PUT /memory/settings`, which answer also while the plugin is off (`registerAlways`).
+  While no row is saved the `MEMORY__...` environment is in force; once saved, the row wins for the
+  fields of the model. The screen is the `HarnessPlugin` of `src/ui` (form, texts en/pt), and
+  `decaf.plugin.settings` of `package.json` repeats the `@panel` of the model. The skill version routes follow a restart, or the plugin off and on.
 - Config is `Environment.accumulate` under the `memory` group
   (`MEMORY__VIEW__MAX_PROJECTION_CHARACTERS`, `MEMORY__SNAPSHOT__ENABLED`, …).
 
@@ -95,7 +96,7 @@ Test files never live under this package. The harness test tree is
 - A panel targets a host slot through `PanelContribution.slot`; there is no
   `@slot` decorator. The validated panel→slot and slot-control model (add /
   replace / remove / order / width / weight, contribution keys, precedence and
-  known gaps) is `PARITY.md` §4.3 and `src/plugins/AGENTS.md` "Panels, slots,
+  known gaps) is `PARITY.md` §4.3 and `src/backend/plugins/AGENTS.md` "Panels, slots,
   and cross-plugin extension".
 - Authoring helpers live in the workspace SDK at `harness/harness-plugin-sdk`
   (`@decaf-ts/harness-plugin-sdk`); this package's v2 manifest entry now points

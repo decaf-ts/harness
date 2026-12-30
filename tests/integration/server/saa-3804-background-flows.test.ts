@@ -11,12 +11,13 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { removeDir } from "../../unit/core/tools/support";
-import { postJson, request, serverUrl } from "./server-support";
+import { allPluginDirs, postJson, request, serverUrl } from "./server-support";
 import {
   bootHarnessFromLib,
   libService,
   type LibToolRegistry,
 } from "./terminal-server-support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 /**
  * SAA-3804 — residual live e2e for the P9-V background flows that SAA-3800
@@ -57,7 +58,7 @@ const ALL_PLUGINS = [
   "@decaf-ts/harness-board",
   "@decaf-ts/harness-board-github",
   "@decaf-ts/harness-board-jira",
-  "@decaf-ts/harness-cost",
+  "@decaf-ts/harness-usage",
   "@decaf-ts/harness-creator",
   "@decaf-ts/harness-dummy",
   "@decaf-ts/harness-evals",
@@ -71,7 +72,7 @@ const ALL_PLUGINS = [
   "@decaf-ts/harness-projects",
   "@decaf-ts/harness-providers",
   "@decaf-ts/harness-runners",
-  "@decaf-ts/harness-studio-agents",
+  "@decaf-ts/harness-agents",
   "@decaf-ts/harness-studio-workflows",
   "@decaf-ts/harness-terminal",
   "@decaf-ts/harness-workflow",
@@ -165,7 +166,7 @@ if (LLM_LIVE) {
   process.env.HARNESS__LLM__PROVIDER = "mock";
 }
 
-jest.setTimeout(600_000);
+vi.setConfig({ testTimeout: 600_000, hookTimeout: 600_000 });
 
 const FLOW_ROWS = {
   "FLOW-24": {
@@ -325,6 +326,7 @@ describe("SAA-3804 residual background flows (real built backend, all plugins)",
       host: "127.0.0.1",
       patchPath: false,
       pluginRoots: [join(ROOT, "node_modules")],
+      pluginDirs: allPluginDirs(),
       enabledPlugins: ALL_PLUGINS,
     });
     base = serverUrl(server);

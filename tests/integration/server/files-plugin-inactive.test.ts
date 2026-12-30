@@ -20,6 +20,7 @@ import {
   type CapturedLlmRequest,
   type LibSessionsApi,
 } from "./files-server-support";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-files-inactive-"));
 writeFileSync(join(workspaceRoot, "README.md"), "inactive workspace", "utf8");
@@ -28,7 +29,7 @@ process.env.HARNESS__LLM__PROVIDER = "mock";
 process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 
-jest.setTimeout(60000);
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 });
 
 describe("harness server integration: files plugin stays inactive when not allowlisted", () => {
   const reporter = installReporter("integration-server-files-inactive");

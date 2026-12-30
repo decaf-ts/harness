@@ -1,11 +1,13 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
-import { PermissionPresetError } from "../../../../src/core/interaction/errors";
+import { PermissionPresetError } from "../../../../src/backend/core/interaction/errors";
 import {
   PermissionPresetService,
+  approvalWidensPastDevice,
   classifyTool,
-} from "../../../../src/core/interaction/PermissionPresetService";
-import type { PresetDecision } from "../../../../src/core/interaction/types";
+} from "../../../../src/backend/core/interaction/PermissionPresetService";
+import type { PresetDecision } from "../../../../src/backend/core/interaction/types";
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
 
 const PRESETS = ["read-only", "workspace-write", "danger-full-access"] as const;
 
@@ -29,12 +31,31 @@ describe("PermissionPresetService gate (preset modes)", () => {
     await presets.dispose();
   });
 
-  it("exposes the three built-in presets", () => {
+  it("exposes the built-in presets", () => {
     const catalog = presets.catalog();
     expect(catalog.defaultPreset).toBe("workspace-write");
     expect(catalog.options.map((option) => option.value)).toEqual([
-      ...PRESETS,
+      "read-only",
+      "ask",
+      "workspace-write",
+      "auto",
+      "danger-full-access",
     ]);
+  });
+
+  it("answers the width of a preset with no conversation", () => {
+    expect(presets.widerThanDefault("workspace-write")).toBe(false);
+    expect(presets.widerThanDefault("auto")).toBe(true);
+    expect(presets.widerThanDefault("danger-full-access")).toBe(true);
+    expect(() =>
+      presets.assertPresetAllowedForDevice("auto", true)
+    ).not.toThrow();
+    expect(() =>
+      presets.assertPresetAllowedForDevice("danger-full-access", true)
+    ).toThrow(PermissionPresetError);
+    expect(() =>
+      presets.assertPresetAllowedForDevice("danger-full-access", false)
+    ).not.toThrow();
   });
 
   it("classifies read and write tools", () => {
@@ -87,5 +108,59 @@ describe("PermissionPresetService gate (preset modes)", () => {
     expect(() =>
       presets.gate("workspace-write", { name: "" })
     ).toThrow(PermissionPresetError);
+  });
+});
+
+describe("PermissionPresetService device approvals (default deny)", () => {
+  it("allows an ordinary workspace or command tool and refuses management tools", () => {
+    expect(approvalWidensPastDevice("fs_write", { path: "a.txt" })).toBe(false);
+    expect(approvalWidensPastDevice("shell", { command: "ls" })).toBe(false);
+    expect(approvalWidensPastDevice("shell", { command: "ls", sandbox_permissions: "danger-full-access" })).toBe(true);
+    expect(approvalWidensPastDevice("harness_plugins", { action: "install", plugin: "@decaf-ts/harness-rewind" })).toBe(true);
+    expect(approvalWidensPastDevice("harness_plugins", { action: "disable", plugin: "@decaf-ts/harness-rewind" })).toBe(true);
+    expect(approvalWidensPastDevice("harness_plugins", { action: "list" })).toBe(false);
+    expect(approvalWidensPastDevice("schedule_create", { prompt: "run" })).toBe(true);
+    expect(approvalWidensPastDevice("creator_build", {})).toBe(true);
+    expect(approvalWidensPastDevice("git_worktree", {})).toBe(true);
+    expect(approvalWidensPastDevice("some_mcp_tool", {})).toBe(true);
+    expect(approvalWidensPastDevice("", {})).toBe(true);
+  });
+
+  it("refuses browser, worktree, goal and MCP approvals and prototype preset names", () => {
+    for (const name of [
+      "browser_start",
+      "browser_goto",
+      "browser_execute_script",
+      "git_worktree",
+      "create_goal",
+      "update_goal",
+      "mnemon_view_action",
+      "mcp__files__read",
+      "server__run",
+    ]) {
+      expect(approvalWidensPastDevice(name, {}), name).toBe(true);
+    }
+    expect(approvalWidensPastDevice("permission_preset", { action: "set", preset: "constructor" })).toBe(true);
+    expect(approvalWidensPastDevice("permission_preset", { action: "set", preset: "toString" })).toBe(true);
+  });
+
+  it("refuses a configured wide preset and any preset not in the configured catalog", async () => {
+    const configured = new PermissionPresetService();
+    await configured.initialize({
+      adapter: "ram",
+      alias: `harness-preset-device-${randomUUID()}`,
+      defaultPreset: "safe",
+      presets: {
+        safe: { name: "Safe", sandbox: "workspace-write", approval: "ask", allow: "edits" },
+        "wide-open": { name: "Wide open", sandbox: "danger-full-access", approval: "never" },
+      },
+    });
+    try {
+      expect(configured.countsAsDeviceWidening("permission_preset", { action: "set", preset: "wide-open" })).toBe(true);
+      expect(configured.countsAsDeviceWidening("permission_preset", { action: "set", preset: "auto" })).toBe(true);
+      expect(configured.countsAsDeviceWidening("permission_preset", { action: "set", preset: "safe" })).toBe(false);
+    } finally {
+      await configured.dispose();
+    }
   });
 });

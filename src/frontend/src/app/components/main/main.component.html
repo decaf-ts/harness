@@ -1,82 +1,129 @@
-<div class="dcf-page-{{ page() }}">
-  <ngx-decaf-container size="large" [className]="theme.root" data-testid="main">
-    <ngx-decaf-card>
-      @if (renderModel(); as m) {
-        @if (resolvedTitle(); as title) {
-          <ngx-decaf-card-title
-            className="mb-6"
-            [content]="title"
-            [translatable]="true"
-            data-testid="main-title"
-            [animate.enter]="theme.contentEnter"
-            [animate.leave]="theme.contentLeave"
-          />
-        }
-        <div
-          [class]="theme.body"
-          data-testid="main-panel"
-          [animate.enter]="theme.contentEnter"
-          [animate.leave]="theme.contentLeave"
-        >
-          <ngx-decaf-renderer
-            [model]="m"
-            [globals]="renderGlobals"
-            [handlers]="renderHandlers"
-            (listenEvent)="handleRendererEvent($event)"
-          />
-          @if (submitError(); as message) {
-            <p
-              [class]="theme.error"
-              role="alert"
-              data-testid="main-save-error"
-            >{{ message }}</p>
+@if (embedded()) {
+  <ng-container [ngTemplateOutlet]="content" />
+} @else {
+  <div [class]="theme.screen">
+    <div [attr.inert]="locked() ? '' : null" data-testid="settings-screen">
+      <ngx-decaf-harness-settings-page
+        [title]="resolvedTitle()"
+        [page]="page()"
+        [bare]="ownCard()"
+        [tabs]="resolvedTabs()"
+        [(activeIndex)]="activeTab"
+      >
+        <ng-template let-tab>
+          @if (tab) {
+            @for (section of tab.pages; track section) {
+              <app-main
+                [embedded]="true"
+                [quiet]="!$first"
+                [model]="section"
+                [title]="section"
+                [plugin]="section"
+              />
+            }
+          } @else {
+            <ng-container [ngTemplateOutlet]="content" />
           }
+        </ng-template>
+      </ngx-decaf-harness-settings-page>
+    </div>
+    <!-- Outside what is locked: `inert` hides its content from a screen reader. -->
+    <div role="status" [class]="locked() ? theme.busy : theme.idle" data-testid="settings-busy">
+      @if (locked()) {
+        <div [class]="theme.busyBox">
+          <ngx-decaf-spinner name="crescent" color="primary" aria-hidden="true" />
+          <p [class]="theme.stateText">{{ "main.loading" | translate }}</p>
         </div>
-      } @else if (resolvedComponent(); as component) {
-        @if (resolvedTitle(); as title) {
-          <ngx-decaf-card-title
-            className="mb-6"
-            [content]="title"
-            [translatable]="true"
-            data-testid="main-title"
-            [animate.enter]="theme.contentEnter"
-            [animate.leave]="theme.contentLeave"
-          />
+      }
+    </div>
+  </div>
+}
+
+<ng-template #content>
+  @if (renderModel(); as m) {
+    <div
+      [class]="theme.cards"
+      data-testid="main-panel"
+      [animate.enter]="theme.contentEnter"
+      [animate.leave]="theme.contentLeave"
+    >
+      <ngx-decaf-harness-settings-card [title]="heading()">
+        @if (resolvedAbove(); as above) {
+          <ng-container [ngComponentOutlet]="above" />
         }
-        <div
-          [class]="theme.body"
-          data-testid="main-panel"
-          [animate.enter]="theme.contentEnter"
-          [animate.leave]="theme.contentLeave"
-        >
-          <ng-container
-            [ngComponentOutlet]="component"
-            [ngComponentOutletInputs]="resolvedComponentInputs() ?? {}"
+        <ngx-decaf-renderer
+          [tag]="settingsForm"
+          [model]="m"
+          [globals]="renderGlobals()"
+          [handlers]="renderHandlers"
+          (listenEvent)="handleRendererEvent($event)"
+        />
+        @if (resolvedBelow(); as below) {
+          @if (!belowHeading()) {
+            <ng-container [ngComponentOutlet]="below" />
+          }
+        }
+      </ngx-decaf-harness-settings-card>
+      @if (belowHeading() && resolvedBelow(); as below) {
+        <ngx-decaf-harness-settings-card [title]="belowHeading()">
+          <ng-container [ngComponentOutlet]="below" />
+        </ngx-decaf-harness-settings-card>
+      }
+    </div>
+  } @else if (resolvedComponent(); as component) {
+    <div
+      [class]="theme.cards"
+      data-testid="main-panel"
+      [animate.enter]="theme.contentEnter"
+      [animate.leave]="theme.contentLeave"
+    >
+      @if (ownCard()) {
+        <ng-container
+          [ngComponentOutlet]="component"
+          [ngComponentOutletInputs]="resolvedComponentInputs() ?? {}"
+        />
+      } @else {
+        <ngx-decaf-harness-settings-card [title]="heading()">
+          <div [class]="theme.component">
+            <ng-container
+              [ngComponentOutlet]="component"
+              [ngComponentOutletInputs]="resolvedComponentInputs() ?? {}"
+            />
+          </div>
+        </ngx-decaf-harness-settings-card>
+      }
+    </div>
+  } @else if (!quiet() || (resolvedState() ?? "loading") !== "loading") {
+    <ngx-decaf-harness-settings-card
+      [title]="heading()"
+      [animate.enter]="theme.contentEnter"
+      [animate.leave]="theme.contentLeave"
+    >
+      @if (resolvedState() === "off") {
+        <div [class]="theme.body" data-testid="settings-off">
+          @if (resolvedAbout(); as about) {
+            <p [class]="theme.offText">{{ about | translate }}</p>
+          }
+          <ngx-decaf-harness-settings-switch
+            [busy]="toggling()"
+            [className]="theme.offRow"
+            (toggleEvent)="toggle($event)"
           />
         </div>
       } @else if (resolvedState() === "notFound") {
-        <div
-          [class]="theme.state"
-          data-testid="settings-not-found"
-          [animate.enter]="theme.stateEnter"
-          [animate.leave]="theme.stateLeave"
-        >
+        <div [class]="theme.state" data-testid="settings-not-found">
           <p [class]="theme.stateText">{{ "settings.notFound" | translate }}</p>
           <p [class]="theme.stateText">
             {{ "settings.notFoundHint" | translate }}
           </p>
         </div>
       } @else if (resolvedState() === "error") {
-        <div
-          [class]="theme.state"
-          role="alert"
-          data-testid="settings-error"
-          [animate.enter]="theme.stateEnter"
-          [animate.leave]="theme.stateLeave"
-        >
-          <p [class]="theme.stateText">{{ "settings.loadError" | translate }}</p>
+        <div [class]="theme.state" role="alert" data-testid="settings-error">
+          <p [class]="theme.stateText">
+            {{ "settings.loadError" | translate }}
+          </p>
           @if (resolvedError(); as message) {
-            <p [class]="theme.stateText">{{ message }}</p>
+            <p [class]="theme.stateText">{{ message | translate }}</p>
           }
           <ngx-decaf-button
             type="button"
@@ -89,12 +136,7 @@
           </ngx-decaf-button>
         </div>
       } @else {
-        <div
-          [class]="theme.state"
-          data-testid="main-loading"
-          [animate.enter]="theme.stateEnter"
-          [animate.leave]="theme.stateLeave"
-        >
+        <div [class]="theme.state" data-testid="main-loading">
           <ngx-decaf-spinner
             name="crescent"
             color="primary"
@@ -103,6 +145,6 @@
           <p [class]="theme.stateText">{{ "main.loading" | translate }}</p>
         </div>
       }
-    </ngx-decaf-card>
-  </ngx-decaf-container>
-</div>
+    </ngx-decaf-harness-settings-card>
+  }
+</ng-template>

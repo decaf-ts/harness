@@ -1,0 +1,670 @@
+<section [class]="elementClass()" data-testid="studio-workflows-page" [attr.aria-busy]="loading()">
+  <header [class]="theme.header">
+    <div [class]="theme.heading">
+      <h1 [class]="theme.title">
+        {{ 'harness.workflow.title' | translate }}
+      </h1>
+      <div [class]="theme.mix" data-testid="workflow-mix" [attr.data-mix]="mix().badge">
+        <span [class]="theme.badge[mix().badge]" data-slot="badge">
+          {{ 'harness.workflow.badge.' + mix().badge | translate }}
+        </span>
+        <span [class]="theme.counts">
+          {{ mix().deterministic }} / {{ mix().llm }} / {{ mix().total }}
+        </span>
+      </div>
+      <p [class]="theme.meta" data-testid="workflow-meta">
+        <span>{{ meta().nodes }} {{ 'harness.workflow.meta.nodes' | translate }}</span>
+        <span>· {{ meta().gates }} {{ 'harness.workflow.meta.gates' | translate }}</span>
+        @if (meta().cap) {
+          <span data-testid="workflow-meta-cap"
+            >· {{ 'harness.workflow.meta.cap' | translate }} {{ meta().cap }}
+            {{ 'harness.workflow.meta.perRun' | translate }}</span
+          >
+        }
+      </p>
+    </div>
+    <div [class]="theme.actions">
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="theme.button"
+        data-testid="workflow-new"
+        (clickEvent)="newWorkflow()"
+      >
+        {{ 'harness.workflow.action.new' | translate }}
+      </ngx-decaf-button>
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="theme.button"
+        data-testid="workflow-save"
+        [disabled]="loading()"
+        (clickEvent)="save()"
+      >
+        {{ 'harness.workflow.action.save' | translate }}
+      </ngx-decaf-button>
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="theme.button"
+        data-testid="workflow-validate"
+        [disabled]="!selected()"
+        (clickEvent)="validate()"
+      >
+        {{ 'harness.workflow.action.validate' | translate }}
+      </ngx-decaf-button>
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="theme.buttonPrimary"
+        data-testid="workflow-publish"
+        [disabled]="!selected()"
+        (clickEvent)="publish()"
+      >
+        {{ 'harness.workflow.action.publish' | translate }}
+      </ngx-decaf-button>
+    </div>
+  </header>
+
+  @if (error()) {
+    <p [class]="theme.alert" data-testid="workflow-alert" role="alert" aria-live="assertive">{{ error() }}</p>
+  }
+  @if (message()) {
+    <p [class]="theme.status" data-testid="workflow-status" role="status" aria-live="polite">{{ message() }}</p>
+  }
+
+  @if (approval.prompt(); as prompt) {
+    <ngx-decaf-harness-approval-question
+      [prompt]="prompt"
+      testId="workflow-approval"
+      (submitEvent)="approval.submit($event)"
+      (cancelEvent)="approval.cancel()"
+    ></ngx-decaf-harness-approval-question>
+  }
+
+  <div [class]="theme.list">
+    @for (workflow of workflows(); track workflow.id) {
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="workflow.id === selected()?.id ? theme.chipActive : theme.chip"
+        [attr.data-testid]="'workflow-chip-' + workflow.id"
+        [attr.data-selected]="workflow.id === selected()?.id ? 'true' : null"
+        (clickEvent)="select(workflow)"
+      >
+        {{ workflow.name }}
+        <span [class]="theme.chipMeta">
+          v{{ workflow.publishedRevision ?? 0 }} · {{ workflow.badge }}
+        </span>
+      </ngx-decaf-button>
+    }
+  </div>
+
+  <div [class]="theme.body">
+    <ngx-decaf-harness-block-palette class="sticky top-2 max-h-[calc(100vh-6rem)] overflow-y-auto" (add)="addBlock($event)" />
+
+    <div [class]="theme.canvas">
+      <div [class]="theme.field">
+        <ngx-decaf-label
+          [for]="fieldId('name')"
+          [label]="'harness.workflow.field.name'"
+        ></ngx-decaf-label>
+        <ngx-decaf-input
+          type="text"
+          [for]="fieldId('name')"
+          [name]="'name'"
+          [className]="theme.input"
+          data-testid="workflow-name-input"
+          [value]="name()"
+          (inputEvent)="name.set(valueOf($event))"
+        ></ngx-decaf-input>
+      </div>
+
+      <div [class]="theme.toolbar" data-testid="workflow-canvas-toolbar">
+        <div [class]="theme.toolbarField">
+          <ngx-decaf-label
+            [for]="fieldId('add-kind')"
+            [label]="'harness.workflow.toolbar.addLabel'"
+          ></ngx-decaf-label>
+          <ngx-decaf-select
+            [for]="fieldId('add-kind')"
+            [name]="'add-kind'"
+            [className]="theme.input"
+            data-testid="workflow-add-block-kind"
+            [options]="addBlockOptions()"
+            [value]="addBlockKind()"
+            [placeholder]="'harness.workflow.toolbar.addLabel'"
+            (changeEvent)="setAddBlockKind($event)"
+          ></ngx-decaf-select>
+        </div>
+        <ngx-decaf-button
+          type="button"
+          [unstyled]="true"
+          [className]="theme.buttonPrimary"
+          data-testid="workflow-add-block"
+          (clickEvent)="addSelectedBlock()"
+        >
+          + {{ 'harness.workflow.toolbar.addBlock' | translate }}
+        </ngx-decaf-button>
+        <div [class]="theme.toolbarField">
+          <ngx-decaf-label
+            [for]="fieldId('select-node')"
+            [label]="'harness.workflow.toolbar.selectLabel'"
+          ></ngx-decaf-label>
+          <ngx-decaf-select
+            [for]="fieldId('select-node')"
+            [name]="'select-node'"
+            [className]="theme.input"
+            data-testid="workflow-select-node"
+            [options]="nodeSelectOptions()"
+            [value]="selectedNodeId() ?? ''"
+            [placeholder]="'harness.workflow.toolbar.selectLabel'"
+            (changeEvent)="selectNodeById(valueOf($event))"
+          ></ngx-decaf-select>
+        </div>
+        <p [class]="theme.toolbarHint" data-testid="workflow-canvas-hint">
+          {{ 'harness.workflow.toolbar.hint' | translate }}
+        </p>
+      </div>
+
+      <div [class]="theme.canvasframe">
+        <div
+          [class]="theme.stagescroll"
+          data-testid="workflow-stage-scroll"
+          tabindex="0"
+          role="region"
+          [attr.aria-label]="'harness.workflow.stage.label' | translate"
+        >
+          <div [class]="theme.stage" [ngStyle]="{ width: stage().width + 'px', height: stage().height + 'px' }">
+            <svg
+              [class]="theme.wires"
+              [attr.width]="stage().width"
+              [attr.height]="stage().height"
+              aria-hidden="true"
+              focusable="false"
+            >
+              @for (edge of stage().edges; track edge.id) {
+                <path [class]="theme.wire[edge.branch ?? 'default']" [attr.d]="edge.path"></path>
+                @if (edge.branch) {
+                  <text [class]="theme.wireLabel" [attr.x]="edge.labelX" [attr.y]="edge.labelY">
+                    {{ edge.branch }}
+                  </text>
+                }
+              }
+            </svg>
+
+            <!-- Local divergence (upstream 6183eb1e): the node items are interactive
+                 buttons (li[role=button]), so role=list would demand listitem children
+                 and axe flags aria-required-children; presentation keeps the DOM and
+                 the interaction while staying axe-clean. -->
+            <ol [class]="theme.nodes" role="presentation">
+              @for (entry of stage().nodes; track entry.node.id) {
+                <li
+                  [class]="(entry.selected ? theme.nodeActive : entry.held ? theme.nodeHeld : theme.node) + ' ' + theme.nodeTone[entry.tone]"
+                  [attr.data-testid]="'workflow-node-' + entry.node.id"
+                  role="button"
+                  [attr.data-state]="entry.held ? 'held' : entry.selected ? 'selected' : null"
+                  [attr.aria-pressed]="entry.selected"
+                  [attr.aria-label]="
+                    (entry.node.label || entry.node.kind) +
+                    ' — ' +
+                    ('harness.workflow.stage.selectNode' | translate)
+                  "
+                  [attr.data-block-kind]="entry.node.kind"
+                  [attr.data-tone]="entry.tone"
+                  [ngStyle]="{ left: entry.x + 'px', top: entry.y + 'px', width: entry.width + 'px' }"
+                  tabindex="0"
+                  (click)="selectedNodeId.set(entry.node.id)"
+                  (keydown.enter)="selectedNodeId.set(entry.node.id)"
+                  (keydown.space)="selectedNodeId.set(entry.node.id); $event.preventDefault()"
+                >
+                  @if (entry.hasIncoming) {
+                    <span [class]="theme.portIn" data-slot="port-in" aria-hidden="true"></span>
+                  }
+                  @if (entry.hasOutgoing) {
+                    <span [class]="theme.portOut" data-slot="port-out" aria-hidden="true"></span>
+                  }
+                  <span [class]="theme.nodeHead">
+                    <span [class]="entry.selected ? theme.nodeKindActive : theme.nodeKind" data-slot="node-kind">{{ entry.node.kind }}</span>
+                    @if (entry.selected) {
+                      <span [class]="theme.nodeSelected" data-testid="workflow-node-selected">
+                        {{ 'harness.workflow.stage.selected' | translate }}
+                      </span>
+                    }
+                    @if (entry.held) {
+                      <span [class]="theme.nodeGate" data-slot="node-gate">
+                        {{ 'harness.workflow.stage.held' | translate }}
+                      </span>
+                    } @else if (entry.status) {
+                      <span
+                        [class]="$any(theme.nodeStatus)[entry.status] ?? theme.nodeStatus.pending"
+                        data-slot="node-status"
+                        [attr.data-status]="entry.status"
+                      >
+                        {{ entry.status }}
+                      </span>
+                    }
+                  </span>
+                  <span [class]="theme.nodeLabel">{{ entry.node.label || entry.node.id }}</span>
+                  <span [class]="theme.nodeIo" data-slot="node-io">
+                    @if (entry.cost) {
+                      <span>{{ entry.cost.totalCost }} {{ entry.cost.currency }}</span>
+                    } @else if (entry.node.kind === 'agent' && entry.node.agentId) {
+                      <span>{{ entry.node.agentId }}</span>
+                    } @else {
+                      <span></span>
+                    }
+                    @if (entry.node.kind === 'human') {
+                      <span>{{ 'harness.workflow.stage.gate' | translate }} ▸</span>
+                    }
+                  </span>
+                </li>
+              }
+            </ol>
+          </div>
+        </div>
+        <ul
+          [class]="theme.legend"
+          data-testid="workflow-stage-legend"
+          [attr.aria-label]="'harness.workflow.stage.legend' | translate"
+        >
+          <li>
+            <span [class]="theme.swatchTone.llm" data-slot="swatch"></span
+            >{{ 'harness.workflow.stage.tone.llm' | translate }}
+          </li>
+          <li>
+            <span [class]="theme.swatchTone.agent" data-slot="swatch"></span
+            >{{ 'harness.workflow.stage.tone.agent' | translate }}
+          </li>
+          <li>
+            <span [class]="theme.swatchTone.human" data-slot="swatch"></span
+            >{{ 'harness.workflow.stage.tone.human' | translate }}
+          </li>
+          <li>
+            <span [class]="theme.swatchTone.deterministic" data-slot="swatch"></span
+            >{{ 'harness.workflow.stage.tone.deterministic' | translate }}
+          </li>
+          <li>
+            <span [class]="theme.swatchTone.branch" data-slot="swatch"></span
+            >{{ 'harness.workflow.stage.tone.branch' | translate }}
+          </li>
+        </ul>
+        <p [class]="theme.stageHint" data-testid="workflow-stage-scroll-hint">
+          {{ 'harness.workflow.stage.scrollHint' | translate }}
+        </p>
+      </div>
+
+      <div [class]="theme.edges" data-testid="workflow-edges">
+        <h2 [class]="theme.subtitle">
+          {{ 'harness.workflow.edges.title' | translate }}
+        </h2>
+        <div [class]="theme.edgeForm">
+          <ngx-decaf-select
+            [name]="'edge-from'"
+            [className]="theme.input"
+            [options]="edgeFromOptions()"
+            [value]="edgeFrom()"
+            [placeholder]="'harness.workflow.edges.from'"
+            (changeEvent)="edgeFrom.set(valueOf($event))"
+          ></ngx-decaf-select>
+          <ngx-decaf-select
+            [name]="'edge-to'"
+            [className]="theme.input"
+            [options]="edgeToOptions()"
+            [value]="edgeTo()"
+            [placeholder]="'harness.workflow.edges.to'"
+            (changeEvent)="edgeTo.set(valueOf($event))"
+          ></ngx-decaf-select>
+          <ngx-decaf-select
+            [name]="'edge-branch'"
+            [className]="theme.input"
+            [options]="edgeBranchOptions"
+            [value]="edgeBranch()"
+            [placeholder]="'harness.workflow.edges.always'"
+            (changeEvent)="setEdgeBranch($event)"
+          ></ngx-decaf-select>
+          <ngx-decaf-button
+            type="button"
+            [unstyled]="true"
+            [className]="theme.button"
+            data-testid="workflow-add-edge"
+            (clickEvent)="addEdge()"
+          >
+            {{ 'harness.workflow.edges.add' | translate }}
+          </ngx-decaf-button>
+        </div>
+        <ul [class]="theme.edgeList" role="list">
+          @for (edge of doc().edges; track $index) {
+            <li [class]="theme.edge" [attr.data-testid]="'workflow-edge-' + $index">
+              <code>{{ edge.from }} → {{ edge.to }}{{ edge.branch ? ' [' + edge.branch + ']' : '' }}</code>
+              <ngx-decaf-button
+                type="button"
+                [unstyled]="true"
+                [className]="theme.link"
+                data-testid="workflow-remove-edge"
+                (clickEvent)="removeEdge($index)"
+              >
+                {{ 'harness.workflow.edges.remove' | translate }}
+              </ngx-decaf-button>
+            </li>
+          }
+        </ul>
+      </div>
+
+      @if (validation(); as result) {
+        <div
+          [class]="result.valid ? theme.validation.valid : theme.validation.invalid"
+          data-testid="workflow-validation"
+          [attr.data-valid]="result.valid"
+        >
+          <strong>
+            {{
+              (result.valid ? 'harness.workflow.validation.valid' : 'harness.workflow.validation.invalid')
+                | translate
+            }}
+          </strong>
+          @if (result.issues.length) {
+            <ul role="list">
+              @for (issue of result.issues; track issue.code + issue.message) {
+                <li>{{ issue.message }}</li>
+              }
+            </ul>
+          }
+        </div>
+      }
+
+      <div [class]="theme.run">
+        <h2 [class]="theme.subtitle">
+          {{ 'harness.workflow.run.title' | translate }}
+        </h2>
+        <div [class]="theme.runForm">
+          <ngx-decaf-label
+            [for]="fieldId('run-input')"
+            [label]="'harness.workflow.run.input'"
+            [className]="'sr-only'"
+          ></ngx-decaf-label>
+          <ngx-decaf-input
+            type="text"
+            [for]="fieldId('run-input')"
+            [name]="'run-input'"
+            [className]="theme.input"
+            data-testid="workflow-run-input"
+            [value]="runInput()"
+            [placeholder]="'harness.workflow.run.input' | translate"
+            (inputEvent)="runInput.set(valueOf($event))"
+          ></ngx-decaf-input>
+          <ngx-decaf-button
+            type="button"
+            [unstyled]="true"
+            [className]="theme.buttonPrimary"
+            data-testid="workflow-run-start"
+            [disabled]="!selected() || starting() || isActive()"
+            [harnessInnerAria]="{ 'aria-busy': starting() }"
+            (clickEvent)="runWorkflow()"
+          >
+            {{ (starting() ? 'harness.workflow.run.starting' : 'harness.workflow.run.start') | translate }}
+          </ngx-decaf-button>
+          @if (canCancel()) {
+            <ngx-decaf-button
+              type="button"
+              [unstyled]="true"
+              [className]="theme.buttonDanger"
+              data-testid="workflow-run-cancel"
+              [disabled]="cancelling()"
+              (clickEvent)="cancelRun()"
+            >
+              {{ (cancelling() ? 'harness.workflow.run.cancelling' : 'harness.workflow.run.cancel') | translate }}
+            </ngx-decaf-button>
+          }
+          @if (streaming()) {
+            <span [class]="theme.live" data-testid="workflow-run-live" role="status" aria-live="polite">
+              <span [class]="theme.liveDot" aria-hidden="true"></span>
+              {{ 'harness.workflow.run.live' | translate }}
+            </span>
+          }
+        </div>
+
+        <section [class]="theme.runs" data-testid="workflow-runs">
+          <div [class]="theme.runsHead">
+            <h3 [class]="theme.subtitle">
+              {{ 'harness.workflow.runs.title' | translate }}
+            </h3>
+            <span [class]="theme.hint">
+              {{ 'harness.workflow.runs.hint' | translate }}
+            </span>
+            <ngx-decaf-button
+              type="button"
+              [unstyled]="true"
+              [className]="theme.linkNeutral"
+              data-testid="workflow-runs-reload"
+              [disabled]="!selected()"
+              (clickEvent)="reloadRuns()"
+            >
+              {{ 'harness.workflow.runs.load' | translate }}
+            </ngx-decaf-button>
+          </div>
+          @if (!runs().length) {
+            <p [class]="theme.empty" data-testid="workflow-runs-empty">
+              {{ 'harness.workflow.runs.empty' | translate }}
+            </p>
+          } @else {
+            <ul [class]="theme.runList" role="list">
+              @for (entry of runs(); track entry.id) {
+                <li>
+                  <ngx-decaf-button
+                    type="button"
+                    class="w-full"
+                    [unstyled]="true"
+                    [className]="entry.id === run()?.id ? theme.runChipActive : theme.runChip"
+                    [attr.data-testid]="'workflow-run-' + entry.id"
+                    [attr.data-status]="entry.status"
+                    (clickEvent)="openRun(entry.id)"
+                  >
+                    <span [class]="theme.runChipId" data-slot="run-chip-id">{{ entry.id }}</span>
+                    <span [class]="theme.runChipStatus" [attr.data-status]="entry.status">
+                      {{ entry.status }}
+                    </span>
+                    <span [class]="theme.runChipCost">
+                      {{ entry.totalCost }} {{ entry.currency }}
+                      @if (durationOf(entry.startedAt, entry.finishedAt); as duration) {
+                        · {{ duration }}
+                      }
+                    </span>
+                  </ngx-decaf-button>
+                </li>
+              }
+            </ul>
+          }
+        </section>
+
+        @if (liveRun(); as live) {
+          <div
+            [class]="theme.runResult"
+            data-testid="workflow-run-detail"
+            [attr.data-status]="live.status"
+            [attr.data-run-id]="live.runId"
+            [attr.aria-busy]="isActive()"
+          >
+            <div [class]="theme.runHead">
+              <p [class]="theme.runSummary">
+                <code [class]="theme.runId" data-testid="workflow-run-id">{{ live.runId }}</code>
+                <span
+                  [class]="theme.state[live.status]"
+                  [attr.data-status]="live.status"
+                  data-testid="workflow-run-status"
+                >
+                  {{ live.status }}
+                </span>
+                @if (elapsedMs(); as elapsed) {
+                  <span [class]="theme.hint" data-testid="workflow-run-elapsed">
+                    {{ 'harness.workflow.run.elapsed' | translate }}: {{ formatDuration(elapsed) }}
+                  </span>
+                }
+                <span>·</span>
+                <span>{{ 'harness.workflow.run.total' | translate }}:</span>
+                <strong data-testid="workflow-run-total"
+                  >{{ live.totalCost ?? 0 }} {{ live.currency ?? 'USD' }}</strong
+                >
+                <span>·</span>
+                <span>{{ 'harness.workflow.run.tokens' | translate }}: {{ live.totalTokens ?? 0 }}</span>
+              </p>
+              @if (live.startedAt) {
+                <p [class]="theme.runTime">
+                  {{ 'harness.workflow.run.started' | translate }}: {{ formatTime(live.startedAt) }}
+                  @if (live.finishedAt) {
+                    · {{ 'harness.workflow.run.finished' | translate }}: {{ formatTime(live.finishedAt) }}
+                  }
+                </p>
+              }
+            </div>
+
+            @if (live.pendingNodeId && live.status === 'awaiting_human') {
+              <div [class]="theme.gate" role="group" data-testid="workflow-run-pending">
+                <span>{{ 'harness.workflow.run.gate' | translate }}: {{ live.pendingNodeId }}</span>
+                @for (option of live.pendingOptions ?? []; track option) {
+                  <ngx-decaf-button
+                    type="button"
+                    [unstyled]="true"
+                    [className]="theme.button"
+                    [attr.data-testid]="'workflow-run-resume-' + option"
+                    (clickEvent)="resume(option)"
+                  >
+                    {{ option }}
+                  </ngx-decaf-button>
+                }
+              </div>
+            }
+            @if (live.error) {
+              <p [class]="theme.alert" data-testid="workflow-run-error">{{ live.error }}</p>
+            }
+
+            <table [class]="theme.costs" data-testid="workflow-run-blocks">
+              <caption class="sr-only">
+                {{ 'harness.workflow.run.title' | translate }} — {{ 'harness.workflow.run.block' | translate }}
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">{{ 'harness.workflow.run.block' | translate }}</th>
+                  <th scope="col">{{ 'harness.workflow.run.status' | translate }}</th>
+                  <th scope="col">{{ 'harness.workflow.run.duration' | translate }}</th>
+                  <th scope="col">{{ 'harness.workflow.run.tokens' | translate }}</th>
+                  <th scope="col">{{ 'harness.workflow.run.cost' | translate }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (block of blocks(); track block.nodeId) {
+                  <tr
+                    [attr.data-testid]="'workflow-block-' + block.nodeId"
+                    [attr.data-status]="block.status"
+                    [class]="block.status === 'running' ? theme.costsRowActive : undefined"
+                  >
+                    <td>
+                      <code>{{ block.nodeId }}</code>
+                      @if (block.kind) {
+                        <span [class]="theme.hint"> {{ block.kind }}</span>
+                      }
+                    </td>
+                    <td>
+                      <span [class]="$any(theme.state)[block.status] ?? theme.state.pending" [attr.data-status]="block.status">
+                        {{ block.status }}
+                      </span>
+                    </td>
+                    <td>{{ durationOf(block.startedAt, block.endedAt) ?? '—' }}</td>
+                    <td>{{ blockTokens(block.nodeId) }}</td>
+                    <td>{{ blockCost(block.nodeId) }}</td>
+                  </tr>
+                }
+                @if (!blocks().length) {
+                  <tr>
+                    <td colspan="5">
+                      <span [class]="theme.hint">{{ 'harness.workflow.run.waiting' | translate }}</span>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+
+            <section [class]="theme.logs" data-testid="workflow-run-logs">
+              <h3 [class]="theme.subtitle">
+                {{ 'harness.workflow.run.logs' | translate }}
+              </h3>
+              @if (!logEntries().length && !blocks().length) {
+                <p [class]="theme.empty">{{ 'harness.workflow.runs.empty' | translate }}</p>
+              }
+              @if (logEntries().length) {
+                <ol [class]="theme.logList" role="list">
+                  @for (entry of logEntries(); track entry.seq) {
+                    <li
+                      [class]="entry.type === 'workflow/run-end'
+                        ? theme.logEntryEvent['run-end']
+                        : entry.type === 'workflow/cancel'
+                          ? theme.logEntryEvent.cancel
+                          : theme.logEntry"
+                      [attr.data-testid]="'workflow-log-entry-' + entry.seq"
+                      [attr.data-event]="entry.type"
+                    >
+                      <div [class]="theme.logHead">
+                        <code [class]="theme.hint">#{{ entry.seq }}</code>
+                        @if (entry.blockId) {
+                          <code>{{ entry.blockId }}</code>
+                        }
+                        <span [class]="theme.logEvent">{{ entry.type }}</span>
+                        <span [class]="theme.hint">{{ formatTime(entry.ts) }}</span>
+                      </div>
+                      @if (entry.text) {
+                        <p [class]="theme.logLine">{{ entry.text }}</p>
+                      }
+                      @if (entry.error) {
+                        <p [class]="theme.logLineError" data-slot="log-line-error">
+                          {{ entry.error }}
+                        </p>
+                      }
+                    </li>
+                  }
+                </ol>
+              }
+              @for (block of blocks(); track block.nodeId) {
+                @if (block.output || block.error) {
+                  <div [class]="theme.log" [attr.data-testid]="'workflow-log-' + block.nodeId">
+                    <div [class]="theme.logHead">
+                      <code>{{ block.nodeId }}</code>
+                      <span [class]="$any(theme.state)[block.status] ?? theme.state.pending" [attr.data-status]="block.status">
+                        {{ block.status }}
+                      </span>
+                      @if (durationOf(block.startedAt, block.endedAt); as duration) {
+                        <span [class]="theme.hint">{{ duration }}</span>
+                      }
+                    </div>
+                    @if (block.output) {
+                      <p [class]="theme.logLine" [attr.data-testid]="'workflow-log-output-' + block.nodeId">
+                        <span [class]="theme.hint">{{ 'harness.workflow.run.output' | translate }}:</span>
+                        {{ block.output }}
+                      </p>
+                    }
+                    @if (block.error) {
+                      <p
+                        [class]="theme.logLineError"
+                        data-slot="log-line-error"
+                        [attr.data-testid]="'workflow-log-error-' + block.nodeId"
+                      >
+                        <span [class]="theme.hint">{{ 'harness.workflow.run.error' | translate }}:</span>
+                        {{ block.error }}
+                      </p>
+                    }
+                  </div>
+                }
+              }
+            </section>
+          </div>
+        }
+      </div>
+    </div>
+
+    <ngx-decaf-harness-block-inspector
+      [block]="selectedNode()"
+      [agents]="agents()"
+      (change)="patchBlock($event)"
+      (remove)="removeBlock($event)"
+    />
+  </div>
+</section>

@@ -24,17 +24,22 @@ allowlist.
 - `src/backend/` — prompt sections, the two model tools, the bundled skill
   provider, the action/asset/fence-feedback services, the `/genui` controller,
   and the `genuiBundle` registration for the imperative seams.
-- `src/ui/` — the client-facing entry; re-exports the shared decorated model and
-  the pure spec surface so the client contribution plane can resolve
-  `genui.settings` by manifest id.
-- `scripts/build-assets.mjs` — build step that copies the installed lazy engine
-  packages into `dist/assets` under the route names the client loader requests
-  (`echarts.js`, `mermaid.js`, `three.js`, `maplibre.js`); uninstalled engines
-  are skipped. `dist` is part of the published `files`.
-- Root-level `bundle.ts`, `config.ts`, `contracts.ts`, `errors.ts`,
-  `prompts.ts`, `genui/`, `fences/`, `tools/`, `skill/`, `services/`, and `http/`
-  are thin re-export shims kept for existing deep-import consumers; new code
-  imports the `shared/`/`backend/` roots directly.
+- `src/ui/` — the client side: `plugin.ts` and `shell.ts` (what the application
+  loads at start, no component), `public-api.ts` (`/ui`), one folder per
+  component in `components/`, the pure and state helpers in `helpers/` and the
+  injectables in `services/`.
+- `src/shared/engines.ts` — the fixed list of lazy rendering engines (Mermaid, Three.js,
+  MapLibre with its control stylesheet), pinned by version, archive URL and SHA-512.
+  `GenuiEngineService` installs one engine into `<harness home>/externals/genui` when a
+  drawing first needs it (or from the local settings route), shares the single cross-process
+  install and verifies the files on every serve; it exposes the `/genui/engines` routes
+  (`GET /genui/engines/job` is the present install job) and the drawing-surface
+  `POST /genui/assets/:engine/ensure`. The install job is the `GenuiEngine` update item `all`
+  (`updates/GenuiEngineSource.ts`): each change travels as a piece of the updates entry, and the
+  screen reads the job by its route. `GenuiAssetService` serves the installed files, then the
+  legacy package folder. No engine ships in the package.
+- Root-level `index.ts` and `bundle.ts` are the package entries; code imports the
+  `shared/` and `backend/` roots directly.
 
 ## Boundaries
 
@@ -46,12 +51,10 @@ allowlist.
   and `linkedin-post` kinds: schema/spec types, `shared/genui/schedule-data.ts`
   (time scales, axis ticks, repair, gantt-axis inference, semantic validation),
   guard repair/validate branches, and the `GENUI_LIMITS` entries. The matching
-  browser renderers (and the `social-text` counting/fold helper) remain in
-  `for-angular/gen-ui`.
+  browser renderers and the `social-text` counting/fold helper are in `src/ui/`.
 - Does not own the harness seams it consumes (`BundleContext`, `EventBus`,
   `ToolRegistry`, `SystemPromptService`, `SkillRegistryService`,
-  `SessionsApiService`). The Angular renderer lives in `for-angular/src/gen-ui`
-  (`@decaf-ts/for-angular/gen-ui`) and consumes the parses this package owns.
+  `SessionsApiService`). The renderer consumes the parses this package owns.
 - `harness/upstream/plugins/**` is reference-only. Never modify it, never
   import from it, and never reference `upstream/` from shipped code.
 
@@ -59,7 +62,7 @@ allowlist.
 
 - The guard pipeline is the security core. Every allowlist stays as audited:
   component whitelist, `safeHref` (https/mailto), `safeMediaSrc`
-  (http(s)/relative, control chars rejected), ECharts danger regex plus
+  (http(s)/relative, control chars rejected), chart option danger regex plus
   `url(` stripping and forced `tooltip.renderMode: 'richText'`, KaTeX
   `trust:false` with caps, safe-math whitelist.
 - Map specs carry no style/source/worker/credential fields; the default map is
@@ -69,8 +72,8 @@ allowlist.
 - The asset route keeps the audited flat-name regex byte-for-byte, sets an
   explicit JavaScript content type, ETag revalidation, and
   `X-Content-Type-Options: nosniff` (audit A-2).
-- Renderer SVG sanitization must be allowlist-based (audit A-1) — that work
-  belongs with the `for-angular` renderer, not this package.
+- Renderer SVG sanitization is allowlist-based (audit A-1):
+  `src/ui/helpers/sanitize.ts`.
 - Resource limits are the unrestricted-resource-consumption control: 200 nodes,
   depth 8, option/table/chart budgets, 2 fence corrections per repair sequence,
   and the 16 KiB action payload cap.
@@ -87,9 +90,12 @@ parity map in `../../PARITY.md` current when this changes.
   `Service`; every public method takes trailing contextual args and resolves
   `logCtx(...)`. No `console.*`.
 - All failures are `BaseError` subclasses from `src/shared/errors.ts`.
-- The `@panel({ id: "genui.settings", slot: "sidebar", … })` decorator on
-  `GenuiSettings` is the plugin's client contribution; the loader v2 entry scan
-  publishes it to the server catalog. The `genuiBundle` escape hatch keeps the
+- Settings: one `@table` model, `GenuiSettings`, registered and saved by `harness-genui-settings`
+  through `GET`/`PUT /genui/settings`, which answer also while the plugin is off (`registerAlways`).
+  While no row is saved the `GENUI__...` environment is in force; once saved, the row wins for the
+  fields of the model. The screen is the `HarnessPlugin` of `src/ui` (form, texts en/pt), and
+  `decaf.plugin.settings` of `package.json` repeats the `@panel` of the model. `surface` needs a restart, or the plugin off and on.
+- The `genuiBundle` escape hatch keeps the
   non-metadata registrations (prompts, tools, skill provider, services,
   turn-stopping hook, controller) reversible through `ctx.effect`.
 - Config is `Environment.accumulate` under the `genui` group.
@@ -107,7 +113,7 @@ Test files never live under this package. The harness test tree is
 - A panel targets a host slot through `PanelContribution.slot`; there is no
   `@slot` decorator. The validated panel→slot and slot-control model (add /
   replace / remove / order / width / weight, contribution keys, precedence and
-  known gaps) is `PARITY.md` §4.3 and `src/plugins/AGENTS.md` "Panels, slots,
+  known gaps) is `PARITY.md` §4.3 and `src/backend/plugins/AGENTS.md` "Panels, slots,
   and cross-plugin extension".
 - Authoring helpers live in the workspace SDK at `harness/harness-plugin-sdk`
   (`@decaf-ts/harness-plugin-sdk`); this package's v2 manifest entry now points

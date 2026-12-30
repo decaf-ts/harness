@@ -1,14 +1,12 @@
 /**
  * @module app/plugins/panel-stubs.registration
  * @description Launcher cards for the right-panel plugins that are not built yet.
- * @summary Registers Files, Review, Sites and Side conversation in the Workspace right panel
- * registry so the launcher matches the reference panel. Each opens
- * {@link HarnessRightPanelStubComponent} until its plugin ships; replace the `component` then.
+ * @summary Registers Sites and Side conversation in the side panel registry so the launcher matches the reference panel. Each opens the empty state of the library until its plugin ships; replace the `component` then.
  */
-import { registerRightPanelEntry, HarnessRightPanelStubComponent } from '@harness/ui';
+import { DcfEmptyStateComponent } from '@decaf-ts/for-angular';
+import { registerRightPanelEntry } from '@decaf-ts/harness-side-panel/ui/shell';
 
-const STUBS: ReadonlyArray<readonly [id: string, icon: string, order: number]> = [
-  ['review', 'file-diff', 110],
+const STUBS: readonly (readonly [id: string, icon: string, order: number])[] = [
   ['sites', 'world-www', 120],
   ['sideConversation', 'message', 130],
 ];
@@ -21,6 +19,11 @@ for (const [id, icon, order] of STUBS) {
     icon,
     order,
     registrant: 'panel-stubs',
-    component: HarnessRightPanelStubComponent,
+    component: DcfEmptyStateComponent,
+    data: {
+      showIcon: false,
+      title: 'harness.workspace.rightPanel.stub.title',
+      subtitle: 'harness.workspace.rightPanel.stub.hint',
+    },
   });
 }

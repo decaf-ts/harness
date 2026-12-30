@@ -1,5 +1,5 @@
 import "reflect-metadata";
-import type { ToolExecutionContext } from "../../../../src/core/tools/Tool";
+import type { ToolExecutionContext } from "../../../../src/backend/core/tools/Tool";
 
 /**
  * Minimal tool execution context for the subagent tool suites. The tools only

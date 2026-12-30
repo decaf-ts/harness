@@ -2,7 +2,7 @@
 
 Worktree `.claude/worktrees/genui`, branch `task/genui-2f58d598`. API `http://127.0.0.1:3987`,
 web `http://127.0.0.1:4210`, isolated `HARNESS__HOME`/`PERSISTENCE__ROOT`/`HARNESS__WORKSPACES__ROOTS`
-under `/home/demerson/.claude/jobs/e055733e/tmp/fix1-walk`, workspace `Fix1 Walk`
+under `<temporary folder>/fix1-walk`, workspace `Fix1 Walk`
 (`workspace-a28c5133-3298-4833-8db2-b1a6eefe326d`). Real `custom` provider/model `pdm` loaded from
 `/home/demerson/development/pdm/harness/.env.local` into the API process only (key never printed).
 The page received `HARNESS_API_BASE_URL=http://127.0.0.1:3987` through a Playwright init script,

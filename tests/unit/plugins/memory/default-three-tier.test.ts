@@ -6,6 +6,7 @@ import type {
 import { DEFAULT_MEMORY_VIEW_BUDGET } from "../../../../plugins/memory/src/defaults";
 import { DEFAULT_THREE_TIER_STRATEGY } from "../../../../plugins/memory/src/strategies/default-three-tier";
 import { TEST_ACTION, TEST_ROUTE } from "./support";
+import { describe, it, expect } from "vitest";
 
 function available(
   role: string,

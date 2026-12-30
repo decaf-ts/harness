@@ -21,6 +21,19 @@ const VALIDATION_FIELD_PREFIXES: ReadonlyArray<readonly [string, string]> = [
   ["excludedSkills", "excludedSkills"],
   ["customRoots", "customRoots"],
   ["watch", "watch"],
+  ["sessionPermission", "sessionPermission"],
+  ["language", "language"],
+  ["fontSize", "fontSize"],
+  ["wideFontSize", "wideFontSize"],
+  ["workDetail", "workDetail"],
+  ["busySend", "busySend"],
+  ["sideMenu", "sideMenu"],
+  ["connection", "connection"],
+  ["commandEnvFilter", "commandEnvFilter"],
+  ["onboarding", "onboarding"],
+  ["closeToTray", "closeToTray"],
+  ["startWithComputer", "startWithComputer"],
+  ["videoAcceleration", "videoAcceleration"],
 ];
 
 /**

@@ -1,0 +1,116 @@
+@if (visibleGoal(); as goal) {
+  <ngx-decaf-card
+    size="blank"
+    [borders]="true"
+    [enableDarkMode]="enableDarkMode()"
+    [ngClass]="resolvedTheme().dock"
+    [className]="resolvedTheme().card"
+    [attr.data-phase]="goal.phase"
+    [attr.data-activation]="effectiveActivation() ?? null"
+    data-testid="workspace-goal-bar"
+  >
+    @if (editing()) {
+      <div [class]="resolvedTheme().editBar" data-testid="workspace-goal-edit-form">
+        <div [class]="resolvedTheme().editorWrap">
+          <ngx-decaf-label
+            [for]="editorId()"
+            [label]="'goal.objective.aria' | translate"
+            [className]="resolvedTheme().editorLabel"
+          />
+          <ngx-decaf-text-area
+            [uid]="editorId()"
+            [for]="editorId()"
+            [name]="editorId()"
+            [rows]="2"
+            [value]="draft()"
+            [label]="''"
+            [disabled]="pending()"
+            [autofocus]="true"
+            [className]="resolvedTheme().editor"
+            data-testid="workspace-goal-editor"
+            (inputEvent)="handleDraftChange($event.value)"
+            (keydown)="handleEditorKeydown($event)"
+          />
+        </div>
+        @if (actionError(); as message) {
+          <span [class]="resolvedTheme().error" role="alert" data-testid="workspace-goal-error">{{ message }}</span>
+        }
+        <div [class]="resolvedTheme().actions">
+          <ngx-decaf-button
+            type="button"
+            [unstyled]="true"
+            [className]="resolvedTheme().action"
+            [ariaLabel]="'goal.action.save' | translate"
+            [attr.title]="'goal.action.save' | translate"
+            [disabled]="pending() || draft().trim().length === 0"
+            data-testid="workspace-goal-save"
+            (clickEvent)="handleSave()"
+          >
+            <ngx-decaf-harness-chat-icon name="check" [size]="14" aria-hidden="true" />
+          </ngx-decaf-button>
+          <ngx-decaf-button
+            type="button"
+            [unstyled]="true"
+            [className]="resolvedTheme().action"
+            [ariaLabel]="'goal.action.cancel' | translate"
+            [attr.title]="'goal.action.cancel' | translate"
+            [disabled]="pending()"
+            data-testid="workspace-goal-cancel"
+            (clickEvent)="handleCancel()"
+          >
+            <ngx-decaf-harness-chat-icon name="x" [size]="14" aria-hidden="true" />
+          </ngx-decaf-button>
+        </div>
+      </div>
+    } @else {
+      <div [class]="resolvedTheme().bar" [attr.title]="blockedTitle()">
+        <span [class]="resolvedTheme().goalGlyph" aria-hidden="true">
+          <ngx-decaf-harness-chat-icon name="target" [size]="14" />
+        </span>
+        <span [class]="resolvedTheme().label" data-testid="workspace-goal-label">{{ labelKey() | translate }}</span>
+        <span [class]="resolvedTheme().objective" data-testid="workspace-goal-objective">{{ goal.objective }}</span>
+        @if (actionError(); as message) {
+          <span [class]="resolvedTheme().error" role="alert" data-testid="workspace-goal-error">{{ message }}</span>
+        }
+        <div [class]="resolvedTheme().actions">
+          <ngx-decaf-button
+            type="button"
+            [unstyled]="true"
+            [className]="resolvedTheme().action"
+            [ariaLabel]="'goal.action.edit' | translate"
+            [attr.title]="'goal.action.edit' | translate"
+            [disabled]="pending()"
+            data-testid="workspace-goal-edit"
+            (clickEvent)="handleStartEdit()"
+          >
+            <ngx-decaf-harness-chat-icon name="pencil" [size]="14" aria-hidden="true" />
+          </ngx-decaf-button>
+          <ngx-decaf-button
+            type="button"
+            [unstyled]="true"
+            [className]="resolvedTheme().action"
+            [ariaLabel]="'goal.action.clear' | translate"
+            [attr.title]="'goal.action.clear' | translate"
+            [disabled]="pending()"
+            data-testid="workspace-goal-clear"
+            (clickEvent)="handleClear()"
+          >
+            <ngx-decaf-harness-chat-icon name="trash" [size]="14" aria-hidden="true" />
+          </ngx-decaf-button>
+          <ngx-decaf-button
+            type="button"
+            [unstyled]="true"
+            [className]="resolvedTheme().action"
+            [ariaLabel]="toggleLabelKey() | translate"
+            [attr.title]="toggleLabelKey() | translate"
+            [disabled]="toggleDisabled()"
+            data-testid="workspace-goal-toggle"
+            (clickEvent)="handleToggle()"
+          >
+            <ngx-decaf-harness-chat-icon [name]="resumes() ? 'play' : 'pause'" [size]="14" aria-hidden="true" />
+          </ngx-decaf-button>
+        </div>
+      </div>
+    }
+  </ngx-decaf-card>
+}

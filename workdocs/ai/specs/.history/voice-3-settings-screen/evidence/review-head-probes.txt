@@ -1,0 +1,41 @@
+ ×  harness-client  ../../plugins/voice/src/ui/layout/review-probe.spec.ts > review probes > P1 the switch is on once the server has the driver in use 4296ms
+   → expected 'false' to be 'true' // Object.is equality
+ ×  harness-client  ../../plugins/voice/src/ui/layout/review-probe.spec.ts > review probes > P2 names the engine that made the text 133ms
+   → expected 'Mecanismo: Parakeet local' to be 'Mecanismo: Whisper local' // Object.is equality
+ ×  harness-client  ../../plugins/voice/src/ui/layout/review-probe.spec.ts > review probes > P3 shows no key when the engine has no model 116ms
+   → expected 'O servidor recusou a transcrição: The…' not to match /voice\.[a-z]/
+ ×  harness-client  ../../plugins/voice/src/ui/layout/review-probe.spec.ts > review probes > P4 waits for the permission of the browser recognition 2596ms
+   → expected "vi.fn()" to not be called at all, but actually been called 1 times
+Received:
+ ✓  harness-client  ../../plugins/voice/src/ui/layout/review-probe.spec.ts > review probes > P5 goes back to the default microphone 91ms
+ ×  harness-client  ../../plugins/voice/src/ui/layout/review-probe.spec.ts > review probes > P7 an emptied number brings the saved value back after a refusal 112ms
+   → expected '99' to be '1.5' // Object.is equality
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+Expected: "true"
+Received: "false"
+Expected: "Mecanismo: Whisper local"
+Received: "Mecanismo: Parakeet local"
+- Expected:
++ Received:
+Received:
+Expected: "1.5"
+Received: "99"
+      Tests  5 failed | 1 passed (6)
+
+Server probe (real VoiceGpuService and VoiceTranscriptionService, fake installer, default pollMs 500), at 26516746:
+  7ms downloading/enabled=false/variant=none
+  17ms downloading/enabled=true/variant=none
+  23ms ready/enabled=true/variant=none
+  522ms ready/enabled=true/variant=cuda
+  backend whisper, no model: "[VoiceTranscriptionError][422] The engine "whisper" is not usable: voice.engine.noModel"
+
+Second round, on a clean copy of 26516746:
+ ×  harness-client  ../../plugins/voice/src/ui/layout/review-probe.spec.ts > review probes 2 > P8 tests the engine shown right after a choice is made 365ms
+   → expected 'Gravando · Whisper local' to be 'Gravando · Parakeet local' // Object.is equality
+ ×  harness-client  ../../plugins/voice/src/ui/layout/review-probe.spec.ts > review probes 2 > P9 remote refused for want of an address, then a test 185ms
+   → expected 'Gravando · Whisper local' to be 'Gravando · Compatível com OpenAI' // Object.is equality
+ ×  harness-client  ../../plugins/voice/src/ui/layout/review-probe.spec.ts > review probes 2 > P10 silence 0 with the browser goes on when the browser ends by itself 110ms
+   → expected null not to be null
+ ×  harness-client  ../../plugins/voice/src/ui/layout/review-probe.spec.ts > review probes 2 > P11 Escape keeps the focus 112ms
+   → expected <body><div …(2)>…(1)</div></body> not to be <body><div …(2)>…(1)</div></body> // Object.is equality
+      Tests  4 failed (4)

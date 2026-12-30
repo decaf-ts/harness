@@ -2,8 +2,18 @@ import "reflect-metadata";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { BundleContext } from "../../../src/plugins/types";
-import { PluginLoaderService } from "../../../src/plugins/PluginLoaderService";
+import type { BundleContext } from "../../../src/backend/plugins/types";
+import { EventBus } from "../../../src/backend/core/events/EventBus";
+import {
+  ContributionRegistry,
+  PLUGIN_CATALOG_CHANNEL,
+} from "../../../src/backend/plugins/contributions/ContributionRegistry";
+import { PluginLoaderService } from "../../../src/backend/plugins/PluginLoaderService";
+import {
+  PluginDisabledByConfigError,
+  PluginMissingDependencyError,
+  PluginNotInstalledError,
+} from "../../../src/shared/errors";
 import {
   installReporter,
   newReport,
@@ -11,6 +21,7 @@ import {
   submitReport,
   tempDir,
 } from "../core/tools/support";
+import { describe, beforeEach, afterEach, expect, it } from "vitest";
 
 interface Failure {
   code?: number;
@@ -31,7 +42,7 @@ async function captureAsync(
 async function writePlugin(
   directory: string,
   name: string,
-  options: { throws?: boolean } = {}
+  options: { throws?: boolean; inject?: string[]; dependsOn?: Record<string, string> } = {}
 ): Promise<string> {
   await mkdir(directory, { recursive: true });
   await writeFile(
@@ -42,7 +53,13 @@ async function writePlugin(
         version: "1.0.0",
         private: true,
         type: "module",
-        decaf: { plugin: { bundles: ["./bundle.mjs"] } },
+        decaf: {
+          plugin: {
+            bundles: ["./bundle.mjs"],
+            inject: options.inject,
+            dependsOn: options.dependsOn,
+          },
+        },
       },
       null,
       2
@@ -211,6 +228,89 @@ describe("harness plugin loader: allowlist snapshots and persisted enable/disabl
   );
 
   void itReportsOnFailure(
+    "each toggle announces the catalogue once the status is committed, also for a plugin with no contribution",
+    async () => {
+      const report = newReport();
+      await writePlugin(join(installRoot, "quiet-plugin"), "quiet-plugin");
+      const bus = new EventBus();
+      const loader = new PluginLoaderService();
+      loader.initialize(
+        {
+          roots: [installRoot],
+          installRoot,
+          enabled: [],
+          disabled: [],
+          contributions: new ContributionRegistry(bus),
+        },
+        factory
+      );
+      const read = async () => (await loader.status()).find(({ name }) => name === "quiet-plugin")?.enabled;
+      await read();
+
+      const seen: Array<Promise<boolean | undefined>> = [];
+      const subscription = bus.observable(PLUGIN_CATALOG_CHANNEL).subscribe(() => seen.push(read()));
+      const announced = async (): Promise<boolean | undefined> => {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        const last = await seen.at(-1);
+        seen.length = 0;
+        return last;
+      };
+      await loader.enable("quiet-plugin");
+      report.assertToBe(true, await announced(), "who reads after the last change of the enable sees it on");
+      await loader.disable("quiet-plugin");
+      report.assertToBe(false, await announced(), "who reads after the last change of the disable sees it off");
+      subscription.unsubscribe();
+      await submitReport(reporter, report, { status: 200, data: {} });
+    }
+  );
+
+  void itReportsOnFailure(
+    "a locked plugin stays on whatever the lists, the overlay, a toggle or a removal say",
+    async () => {
+      const report = newReport();
+      const persisted: string[] = [];
+      for (const name of ["locked-plugin", "free-plugin"]) {
+        await writePlugin(join(installRoot, name), name);
+      }
+      const loader = new PluginLoaderService();
+      loader.initialize(
+        {
+          roots: [installRoot],
+          installRoot,
+          locked: ["locked-plugin"],
+          enabled: ["free-plugin"],
+          disabled: ["locked-plugin"],
+          patchDisabled: ["locked-plugin"],
+          uninstalled: ["locked-plugin"],
+          persistEnabled: async (name) => void persisted.push(name),
+          persistUninstalled: async (name) => void persisted.push(name),
+        },
+        factory
+      );
+      const find = async (name: string) =>
+        (await loader.status()).find((status) => status.name === name);
+
+      await loader.activateAll();
+      report.assertToBe(true, (await find("locked-plugin"))?.enabled, "on in spite of every list");
+      report.assertToBe(true, (await find("locked-plugin"))?.locked, "the status says it is locked");
+      report.assertToBe(undefined, (await find("free-plugin"))?.locked, "another plugin is not");
+
+      const off = await captureAsync(() => loader.setEnabled("locked-plugin", false));
+      report.assertToBe(409, off?.code, "a toggle is refused");
+      const removed = await captureAsync(() => loader.remove("locked-plugin"));
+      report.assertToBe(409, removed?.code, "a removal is refused");
+      await loader.applyPatchOverlay({
+        disable: ["locked-plugin", "free-plugin"],
+        uninstalled: ["locked-plugin"],
+      });
+      report.assertToBe(true, (await find("locked-plugin"))?.enabled, "still on after the overlay");
+      report.assertToBe(false, (await find("free-plugin"))?.enabled, "the overlay turns the other off");
+      report.assertToEqual([], persisted, "nothing was persisted");
+      await submitReport(reporter, report, { status: 200, data: { persisted } });
+    }
+  );
+
+  void itReportsOnFailure(
     "STEP 3 - a throwing activation rolls the in-memory lists back and does not persist",
     async () => {
       const report = newReport();
@@ -331,4 +431,67 @@ describe("harness plugin loader: allowlist snapshots and persisted enable/disabl
       });
     }
   );
+
+  it.each([
+    ["the configuration of the server", { disabled: ["held-plugin"] }, {}, "turned off by the configuration of the server", PluginDisabledByConfigError],
+    ["a missing service", {}, { inject: ["not-there"] }, "waits for: not-there", PluginMissingDependencyError],
+    ["an unmet plugin dependency", {}, { dependsOn: { "missing-plugin": "^1.0.0" } }, "waits for: missing-plugin", PluginMissingDependencyError],
+  ])("setEnabled refuses with the reason when %s keeps the plugin off, and keeps nothing", async (_why, config, options, reason, Failure) => {
+    const persisted: string[] = [];
+    await writePlugin(join(installRoot, "held-plugin"), "held-plugin", options);
+    const loader = new PluginLoaderService();
+    loader.initialize(
+      {
+        roots: [installRoot],
+        installRoot,
+        enabled: [],
+        disabled: [],
+        ...config,
+        persistEnabled: async (name) => {
+          persisted.push(name);
+        },
+      },
+      factory
+    );
+    const before = (await loader.status()).find((status) => status.name === "held-plugin");
+
+    const failure = (await loader.setEnabled("held-plugin", true).catch((error: unknown) => error)) as Error & Failure;
+
+    expect(failure).toBeInstanceOf(Failure);
+    expect(failure.code).toBe(409);
+    expect(failure.message).toContain(reason);
+
+    const after = (await loader.status()).find((status) => status.name === "held-plugin");
+    expect([after?.enabled, after?.state]).toEqual([false, before?.state]);
+    expect([after?.error, after?.missingDependencies, after?.missingServices]).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(loader.isAllowlisted("held-plugin")).toBe(false);
+    expect(persisted).toEqual([]);
+  });
+
+  it("refuses an uninstalled plugin as not installed, not as not trusted", async () => {
+    await writePlugin(join(installRoot, "gone-plugin"), "gone-plugin");
+    const loader = new PluginLoaderService();
+    const config = {
+      roots: [installRoot],
+      installRoot,
+      enabled: [],
+      disabled: [],
+    };
+    loader.initialize(config, factory);
+    await loader.status();
+    loader.initialize({ ...config, uninstalled: ["gone-plugin"] }, factory);
+
+    const failure = (await loader.setEnabled("gone-plugin", true).catch((error: unknown) => error)) as Error & {
+      code?: number;
+    };
+
+    expect(failure).toBeInstanceOf(PluginNotInstalledError);
+    expect(failure.code).toBe(409);
+    expect(failure.message).toContain("it is not installed");
+    expect(failure.message).not.toContain("does not trust");
+  });
 });

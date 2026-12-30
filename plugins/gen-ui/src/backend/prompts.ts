@@ -50,7 +50,7 @@ RFC2119: MUST = required; SHOULD = recommended; MAY = optional.
 
 Current mode: full. For these tasks SHOULD prefer the smallest suitable component without waiting for the user:
 - comparing options or trade-offs by shared dimensions -> table / choices; before/after visual differences -> compare.
-- explaining trends, shares, or relationships across numbers -> chart / echart / table; a single number does not need a component.
+- explaining trends, shares, or relationships across numbers -> chart / echart (preset bar, line, area, bigline, pie, radar, gauge) / table; flows and relations -> diagram / mermaid; a single number does not need a component.
 - understanding ordering, branches, or structure -> steps / diagram / mermaid.
 - custom layout, graphics, or operation -> visual (self-contained HTML/SVG/JS), e.g. a ticket, interface preview, or small tool.
 - filtering, selecting, or calculating -> input / select / choices plus a result component.
@@ -100,7 +100,7 @@ export const GENUI_QUICK_REFERENCE = [
   "- chart: kind (bars/line/donut), data [{label,value}]; table: columns + rows; callout: content, tone (info/success/warning/error).",
   "- visual: html (self-contained HTML with inline CSS, SVG or JavaScript), optional title; renders in an isolated sandboxed frame.",
   "- stat: label + value; keyvalue: pairs [{key,value}]; steps: steps [{title}]; file-tree: items [{name,type}] (file/dir).",
-  "- schedule / gantt: axis {start,end} (optional on gantt; HH:mm, or YYYY-MM-DD / YYYY-MM-DD HH:mm on gantt), rows [{label,start,end,progress?,milestone?}] or [{group,items,axis?}].",
+  "- schedule / gantt: axis {start,end} (optional on gantt; HH:mm, or YYYY-MM-DD / YYYY-MM-DD HH:mm on gantt), rows [{label,start,end,progress?,milestone?}] or [{group,items,axis?}]. On gantt, now/nowLabel are written as a text line under the chart, not drawn on it; its dates span 100 years at most, and no task date is before 0100-01-01 or from 1966-10-24 to 2001-09-16 (use a table).",
   "- x-post / linkedin-post: author {name}, plus posts [{text}] or text for a social post preview.",
   "- button/choices need an action to reply to the model. Call validate_decaf_ui when available for structural or field diagnostics.",
   "Reply and write UI text in the conversation language. Never request passwords, API keys, tokens, or recovery codes. Validate complex specs with validate_decaf_ui and fix diagnostics. For panels, panel:true replaces the panel; append:true appends, within 200 nodes and 200 appends. Respond to panel actions with an updated panel.",

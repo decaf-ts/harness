@@ -5,6 +5,7 @@ import type {
   WorkspaceIgnoreFiles,
 } from "./contracts";
 import { FilesValidationError } from "./errors";
+import { DEFAULT_EXCLUDED_PATTERNS } from "./excluded-patterns";
 
 /**
  * @description Maximum accepted regex source length
@@ -175,6 +176,13 @@ export function defaultAtFileSettings(): AtFileSettings {
     ignoreFilesConfigured: false,
     workspaceIgnoreFiles: [],
     ignorePastedMentions: true,
+    excludedPatterns: [...DEFAULT_EXCLUDED_PATTERNS],
+    compactFolders: false,
+    gitGutter: true,
+    pinnedApps: [],
+    openInPlace: false,
+    splitView: true,
+    askUnsaved: false,
   };
 }
 

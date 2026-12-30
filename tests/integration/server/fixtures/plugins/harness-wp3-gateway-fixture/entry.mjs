@@ -1,6 +1,6 @@
 /**
  * WP3 gateway fixture entry. The plugin loader imports this file with raw Node
- * ESM, which has a separate module registry from the Jest-transformed test.
+ * ESM, which has a separate module registry from the Vite-transformed test.
  * The decorated models, repository, and controllers are therefore published by
  * `surface.ts` through `globalThis` and consumed here, keeping decoration
  * metadata in the same registry as the server under test.

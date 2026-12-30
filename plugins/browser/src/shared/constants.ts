@@ -9,10 +9,14 @@ export const BROWSER_PLUGIN_ID = "browser";
 export const BROWSER_PANEL_ID = "browser.panel";
 /** Render order of the browser panel entry inside the right sidebar list slot. */
 export const BROWSER_PANEL_ORDER = 100;
-/** Fixed singleton id of the persisted browser settings row. */
-export const BROWSER_SETTINGS_ID = "browser";
 /** Persisted settings table name. */
 export const BROWSER_SETTINGS_TABLE = "harness_browser_settings";
+/** Update item of one browser view; the item is its JSON `[viewId, sessionId]` (session `null` for none). */
+export const BROWSER_VIEW_UPDATES = "BrowserView";
+/** Update item of the browser install job; the item is `all`. */
+export const BROWSER_INSTALL_UPDATES = "BrowserInstall";
+/** Longest view id, which is a path segment chosen by the panel. */
+export const BROWSER_VIEW_ID_MAX = 128;
 
 /** Accepted approval modes. */
 export const BROWSER_APPROVAL_MODES = ["off", "mutating", "always"] as const;
@@ -78,13 +82,20 @@ export const BROWSER_ZOOM_CHOICES = ["fit", "50", "75", "100", "125", "150"] as 
 export type BrowserZoomChoice = (typeof BROWSER_ZOOM_CHOICES)[number];
 
 /**
- * HTTP route prefix of a browser view: `/browser/view/:viewId/stream` and
- * `/browser/view/:viewId/:command`, with the optional `?sessionId=...` query parameter when
+ * HTTP route prefix of a browser view: `/browser/view/:viewId/:command`, with the optional `?sessionId=...` query parameter when
  * the view is associated with an open session.
  */
 export const BROWSER_VIEW_PATH = "/browser/view";
+/** `/browser/sessions/:sessionId`: the browser of a session; its tabs are under `/tabs`. */
+export const BROWSER_SESSIONS_PATH = "/browser/sessions";
+/** Table of the stored browser tabs. */
+export const BROWSER_TABS_TABLE = "harness_browser_tabs";
 /** Path of the in-app browser install route. */
 export const BROWSER_CHROME_INSTALL_PATH = "/browser/chrome/install";
+/** Path of the Chrome discovery and WebSocket-reason status route. */
+export const BROWSER_CHROME_STATUS_PATH = "/browser/chrome/status";
+/** Longest wait for the status route when a lost feed asks why it closed. */
+export const BROWSER_STATUS_TIMEOUT_MS = 5_000;
 /** Close code reported when the backend has no browser route (plugin backend missing). */
 export const BROWSER_BACKEND_UNAVAILABLE_CODE = 4504;
 /** Close code reported when the server refuses the token of the panel. */
@@ -101,11 +112,13 @@ export const BROWSER_INSPECT_PICK_CAP = 20;
 /** Screencast pacing and backpressure constants. */
 export const SCREENCAST_ACK_PACE_MS = 100;
 export const SCREENCAST_MAX_UNACKED = 64;
-export const SCREENCAST_MAX_PENDING_FRAMES = 64;
+/** Frames waiting for a viewer of the live image: only the newest is kept while it is behind. */
+export const SCREENCAST_MAX_PENDING_FRAMES = 1;
 export const SCREENCAST_MAX_BUFFERED = 8 * 1024 * 1024;
 export const SCREENCAST_PING_MS = 15_000;
 export const SCREENCAST_GRACE_MS = 30_000;
-export const SCREENCAST_MAX_PAGES = 4;
+/** Most browser tabs the server keeps; past it the least recently used one is closed. */
+export const BROWSER_MAX_TABS = 32;
 export const SCREENCAST_MAX_TEXT_BYTES = 64 * 1024;
 export const SCREENCAST_MAX_TEXT_MESSAGE_BYTES = SCREENCAST_MAX_TEXT_BYTES + 1024;
 export const SCREENCAST_MOTION_FRAMES = 3;

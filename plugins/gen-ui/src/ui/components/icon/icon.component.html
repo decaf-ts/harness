@@ -1,0 +1,59 @@
+<span
+  [class]="elementClass()"
+  data-slot="root"
+  [attr.data-tone]="tone() ?? 'default'"
+  [ngStyle]="plateStyle()"
+  [attr.role]="accessibleName() ? 'img' : null"
+  [attr.aria-label]="accessibleName()"
+  [attr.aria-hidden]="accessibleName() ? null : 'true'"
+>
+  @if (glyph(); as icon) {
+    <svg
+      [class]="theme.glyph"
+      data-slot="glyph"
+      focusable="false"
+      [attr.viewBox]="icon.viewBox"
+      [attr.width]="drawnSize()"
+      [attr.height]="drawnSize()"
+      [attr.fill]="icon.attrs['fill']"
+      [attr.stroke]="icon.attrs['stroke']"
+      [attr.stroke-width]="icon.attrs['stroke-width']"
+      [attr.stroke-linecap]="icon.attrs['stroke-linecap']"
+      [attr.stroke-linejoin]="icon.attrs['stroke-linejoin']"
+    >
+      @for (shape of icon.shapes; track $index) {
+        @let attrs = shape.attrs;
+        @switch (shape.tag) {
+          @case ("path") {
+            <svg:path
+              [attr.d]="attrs['d']"
+              [attr.fill]="attrs['fill']"
+              [attr.fill-rule]="attrs['fill-rule']"
+              [attr.clip-rule]="attrs['clip-rule']"
+              [attr.stroke]="attrs['stroke']"
+              [attr.stroke-width]="attrs['stroke-width']"
+              [attr.stroke-linecap]="attrs['stroke-linecap']"
+              [attr.stroke-linejoin]="attrs['stroke-linejoin']"
+              [attr.opacity]="attrs['opacity']"
+            />
+          }
+          @case ("rect") {
+            <svg:rect
+              [attr.x]="attrs['x']"
+              [attr.y]="attrs['y']"
+              [attr.width]="attrs['width']"
+              [attr.height]="attrs['height']"
+              [attr.rx]="attrs['rx']"
+              [attr.fill]="attrs['fill']"
+            />
+          }
+          @case ("circle") {
+            <svg:circle [attr.cx]="attrs['cx']" [attr.cy]="attrs['cy']" [attr.r]="attrs['r']" [attr.fill]="attrs['fill']" />
+          }
+        }
+      }
+    </svg>
+  } @else {
+    <span [class]="theme.dot" data-slot="dot" [ngStyle]="dotStyle()"></span>
+  }
+</span>

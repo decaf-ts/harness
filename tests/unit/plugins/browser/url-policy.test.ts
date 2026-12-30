@@ -8,6 +8,7 @@ import {
   parseLoopbackAllowlist,
   urlPolicy,
 } from "../../../../plugins/browser/src/shared/url-policy";
+import { describe, it, expect } from "vitest";
 
 const resolveNone = async (): Promise<string[]> => [];
 

@@ -1,21 +1,23 @@
 import "reflect-metadata";
 import { join } from "node:path";
-import { HarnessPtyService } from "../../../../src/core/tools/builtin/pty.service";
+import { HarnessPtyService } from "../../../../src/backend/core/tools/builtin/pty.service";
 import type {
   PtyReadViewLike,
   PtyRuntimeLike,
   PtyScreenViewLike,
   PtySessionViewLike,
   PtySpawnRequestLike,
-} from "../../../../src/core/tools/builtin/pty.service";
-import { PtyTool } from "../../../../src/core/tools/builtin/pty.tool";
+} from "../../../../src/backend/core/tools/builtin/pty.service";
+import { PtyTool } from "../../../../src/backend/core/tools/builtin/pty.tool";
+import { configureCommandEnvironmentFilter } from "../../../../src/backend/core/tools/childEnvironment";
 import type {
   SandboxConfinedArgvLike,
   SandboxExecutionPolicy,
   SandboxPolicyResolver,
-} from "../../../../src/core/tools/SandboxPolicy";
-import type { ToolExecutionContext } from "../../../../src/core/tools/Tool";
+} from "../../../../src/backend/core/tools/SandboxPolicy";
+import type { ToolExecutionContext } from "../../../../src/backend/core/tools/Tool";
 import { removeDir, tempDir } from "./support";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 const POSIX = process.platform !== "win32";
 const describePosix = POSIX ? describe : describe.skip;
@@ -148,6 +150,7 @@ describe("pty tool applies the resolved sandbox policy before spawn", () => {
   });
 
   afterEach(async () => {
+    configureCommandEnvironmentFilter(undefined);
     await pty.dispose();
     await removeDir(workspaceRoot);
   });
@@ -205,6 +208,20 @@ describe("pty tool applies the resolved sandbox policy before spawn", () => {
         "-i",
       ]);
     });
+  });
+
+  it("closes the session when the command environment filter changes before a write", async () => {
+    const tool = new PtyTool(pty, { workspaceRoot });
+    const opened = await tool.execute(
+      { action: "open", argv: ["/bin/sh", "-i"] },
+      context
+    );
+    const sessionId = String(opened.meta?.sessionId ?? "");
+    configureCommandEnvironmentFilter(["PATH"]);
+    const error = await rejection(
+      tool.execute({ action: "write", session_id: sessionId, data: "echo hi" }, context)
+    );
+    expect((error as Error).message).toContain("filter changed");
   });
 
   it("refuses to open an unconfined session when the resolver cannot confine", async () => {

@@ -14,12 +14,16 @@ import { BrowserManager, type IBrowserLaunchConfig } from "./browser/manager.js"
 import { PlaywrightDriver } from "./browser/playwright-driver.js";
 import { type IBrowserConfig, resolveBrowserConfig } from "./config.js";
 import { BrowserController } from "./http/BrowserController.js";
+import { BrowserInstallSource, BrowserViewSource } from "./updates/BrowserSources.js";
+import { BrowserSettingsController } from "./http/BrowserSettingsController.js";
 import { PlaywrightInstaller, resolvePlaywrightCli } from "./install/playwright-installer.js";
 import { PkexecRunner } from "./install/privilege-runner.js";
+import { BrowserTabRecord } from "./models/BrowserTabRecord.js";
 import { BrowserInstallService } from "./services/BrowserInstallService.js";
 import { BrowserRecallService, type IBrowserSessionHistory } from "./services/BrowserRecallService.js";
 import { BrowserRuntimeService } from "./services/BrowserRuntimeService.js";
 import { BrowserSettingsService, type IBrowserSettingsStore } from "./services/BrowserSettingsService.js";
+import { BrowserTabService } from "./services/BrowserTabService.js";
 import { BrowserViewRegistryService } from "./services/BrowserViewRegistryService.js";
 import { ChromeResolverService } from "./services/ChromeResolverService.js";
 import { BrowserToolSessions } from "./tools/browser-tool.js";
@@ -27,6 +31,8 @@ import { type IBrowserToolRegistries, registerBrowserTools } from "./tools/regis
 
 /** Channel the harness announces an archived session on. */
 export const SESSION_ARCHIVED_CHANNEL = "workspace/session-archived";
+/** Channel the harness announces a session deleted for good on. */
+export const SESSION_DELETED_CHANNEL = "workspace/session-deleted";
 
 /** Part of the harness bundle context the browser plugin uses. */
 export interface IBrowserBundleContext extends Omit<IBrowserToolRegistries, "bus"> {
@@ -34,8 +40,19 @@ export interface IBrowserBundleContext extends Omit<IBrowserToolRegistries, "bus
   readonly sessions: IBrowserSessionHistory;
   /** The installed plugin package. */
   readonly plugin: { readonly directory: string };
+  /** The TCP port of this harness server, after listen. */
+  readonly serverPort?: () => number | undefined;
+  /** The harness home resolved at start by the server's home owner. */
+  readonly harnessHome?: string;
+  /** Host command environment builder (capability services). */
+  readonly commandEnvironment?: {
+    readonly childEnvironment: (
+      overrides?: Record<string, string | undefined>,
+      options?: Record<string, unknown>
+    ) => Record<string, string | undefined>;
+  };
   registerModel(model: unknown, options?: { always?: boolean }): () => void;
-  registerController?(controller: unknown): () => void;
+  registerController?(controller: unknown, options?: { always?: boolean }): () => void;
   effect(disposer: () => void | Promise<void>, options?: { label?: string; group?: string }): void;
 }
 
@@ -79,30 +96,21 @@ function viewLaunchConfig(settings: IBrowserSettings, chrome: ChromeResolverServ
   };
 }
 
-/** Whether the harness still knows a session; an archived one still exists. */
-async function sessionExists(sessions: IBrowserSessionHistory, sessionId: string): Promise<boolean> {
-  try {
-    await sessions.getSession(sessionId);
-    return true;
-  } catch (error) {
-    return (error as { code?: unknown }).code !== 404;
-  }
-}
-
 // The class of a service must be loaded for its key to resolve.
 void [
   BrowserSettingsService,
   ChromeResolverService,
   BrowserInstallService,
   BrowserRuntimeService,
+  BrowserTabService,
   BrowserRecallService,
   BrowserViewRegistryService,
 ];
 
 /**
  * @description Start the browser plugin.
- * @summary Configures the services, adds the routes, and adds the tools with their prompt section
- * while the browser is enabled in the settings. Everything it adds is removed through `ctx.effect`.
+ * @summary Configures the services, adds the routes, and adds the tools with their prompt section.
+ * A stored `enabled: false` is turned back on. Everything it adds is removed through `ctx.effect`.
  * @param {IBrowserBundleContext} ctx - harness bundle context.
  * @param {IBrowserActivationOptions} [options] - collaborators replaced by tests.
  * @function activateBrowser
@@ -111,14 +119,22 @@ export async function activateBrowser(
   ctx: IBrowserBundleContext,
   options: IBrowserActivationOptions = {}
 ): Promise<void> {
-  const config = options.config ?? resolveBrowserConfig();
+  const config =
+    options.config ??
+    resolveBrowserConfig(process.env, undefined, ctx.harnessHome);
   const settings = Service.get<BrowserSettingsService>("harness-browser-settings");
   const chrome = Service.get<ChromeResolverService>("harness-browser-chrome");
   const runtime = Service.get<BrowserRuntimeService>("harness-browser-runtime");
   const recall = Service.get<BrowserRecallService>("harness-browser-recall");
   const views = Service.get<BrowserViewRegistryService>("harness-browser-views");
   const install = Service.get<BrowserInstallService>("harness-browser-install");
-  const driver = options.driver ?? new PlaywrightDriver();
+  const driver =
+    options.driver ??
+    new PlaywrightDriver(
+      ctx.commandEnvironment
+        ? () => ctx.commandEnvironment!.childEnvironment() as NodeJS.ProcessEnv
+        : undefined
+    );
   const probe = options.probe ?? new ChromeProbe(driver);
 
   settings.configure({ dataDir: config.dataDir, ...(options.settingsStore ? { store: options.settingsStore } : {}) });
@@ -137,6 +153,10 @@ export async function activateBrowser(
   runtime.configure({
     launchConfig: () => agentLaunchConfig(settings.snapshot(), chrome),
     driver,
+    store: Service.get<BrowserTabService>("harness-browser-tabs"),
+    maxTabs: config.maxViews,
+    viewed: (sessionId) => views.isViewing(sessionId),
+    others: () => views.limitCandidates(),
   });
   recall.configure(ctx.sessions);
   ctx.effect(() => runtime.dispose(), { label: "agent browsers" });
@@ -144,10 +164,10 @@ export async function activateBrowser(
     runtime,
     requireChrome: () => chrome.require(),
     createManager: () => new BrowserManager(viewLaunchConfig(settings.snapshot(), chrome), driver),
-    sessionExists: (sessionId) => sessionExists(ctx.sessions, sessionId),
+    enabled: () => settings.snapshot().enabled,
     headless: () => settings.snapshot().headless,
     allowedLoopback: config.allowedLoopback,
-    maxViews: config.maxViews,
+    harnessPort: () => ctx.serverPort?.(),
     graceMs: config.graceMs,
     log: (message) => log.warn(message),
   });
@@ -170,8 +190,10 @@ export async function activateBrowser(
   };
   ctx.effect(() => removeTools?.(), { label: "browser tools" });
 
-  const { enabled } = await settings.get(ctx.context);
-  if (enabled) addTools();
+  // The switch of the settings page is the plugin itself: a stored `enabled: false` never leaves an
+  // active plugin without its tools.
+  if (!(await settings.get(ctx.context)).enabled) await settings.update({ enabled: true }, ctx.context);
+  addTools();
   ctx.effect(
     settings.onChange((next, previous) => {
       // Turned off, the tools stay and answer that the browser is disabled.
@@ -193,14 +215,45 @@ export async function activateBrowser(
       { description: "Closes the browser of an archived session." }
     )
   );
-  if (ctx.registerController) ctx.effect(ctx.registerController(BrowserController));
-  log.info("Registered browser harness bundle", { enabled });
+  const tabs = Service.get<BrowserTabService>("harness-browser-tabs");
+  ctx.effect(
+    ctx.bus.register(
+      SESSION_DELETED_CHANNEL,
+      "parallel",
+      async ({ sessionId }: { sessionId?: unknown }) => {
+        if (typeof sessionId !== "string" || sessionId.length === 0) return;
+        calls.forget(sessionId);
+        void runtime.cleanupSession(sessionId);
+        try {
+          await tabs.removeSession(sessionId, ctx.context);
+        } catch (error: unknown) {
+          Logging.for("HarnessBrowserPlugin").warn(
+            "browser: could not remove the tabs of a deleted conversation",
+            { sessionId, error: error instanceof Error ? error.message : String(error) }
+          );
+        }
+      },
+      ctx.context,
+      { description: "Removes the stored tabs of a deleted conversation." }
+    )
+  );
+  if (ctx.registerController) {
+    ctx.effect(ctx.registerController(BrowserController));
+    const updates = Service.get<
+      Service & { register(source: BrowserViewSource | BrowserInstallSource): () => void }
+    >("harness-update-sources");
+    // Registered after the views on purpose: the sources leave first, so the page hears the view
+    // is gone (changed) and closes with 1012 to connect again, as the terminal page does.
+    ctx.effect(updates.register(new BrowserViewSource(views)));
+    ctx.effect(updates.register(new BrowserInstallSource(install)));
+  }
+  log.info("Registered browser harness bundle");
 }
 
 /**
  * @description Browser harness bundle.
- * @summary The settings model stays registered while the plugin is trusted, so the saved row
- * survives a disable. Everything else belongs to one activation.
+ * @summary The settings model and routes and the tab model stay registered while the plugin is
+ * trusted, so the settings page still saves and the saved rows survive a disable. Everything else belongs to one activation.
  * @const browserBundle
  * @type {IBrowserBundle}
  * @category Plugins
@@ -209,9 +262,11 @@ export const browserBundle: IBrowserBundle = {
   name: BROWSER_PLUGIN_ID,
   registerAlways(ctx) {
     ctx.effect(ctx.registerModel(BrowserSettings, { always: true }));
+    if (ctx.registerController) ctx.effect(ctx.registerController(BrowserSettingsController, { always: true }));
   },
   async register(ctx) {
     ctx.effect(ctx.registerModel(BrowserSettings));
+    ctx.effect(ctx.registerModel(BrowserTabRecord));
     await activateBrowser(ctx);
   },
 };

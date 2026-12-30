@@ -1,3 +1,4 @@
+import { describe, expect, vi } from "vitest";
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { promises as fs } from "node:fs";
@@ -16,7 +17,7 @@ import {
   CreatorPreviewDigestMismatch,
   CreatorSandboxError,
 } from "../../src/backend/console/errors.js";
-import { CreatorRequest } from "../../src/backend/console/models.js";
+import { CreatorRequest } from "../../src/backend/models/CreatorRequest.js";
 import { evaluateCreatorPolicy } from "../../src/backend/console/policy.js";
 import {
   buildPreview,
@@ -258,7 +259,7 @@ async function writeLocalPackage(
 }
 
 describe("creator WP6 integrity regressions", () => {
-  jest.setTimeout(120000);
+  vi.setConfig({ testTimeout: 120000, hookTimeout: 120000 });
 
   it("rejects symlinks directly in hashTree and during local-source build", async () => {
     const dir = await fs.mkdtemp(join(tmpdir(), "creator-wp6-symlink-"));

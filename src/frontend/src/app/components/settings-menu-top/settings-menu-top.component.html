@@ -1,0 +1,28 @@
+<div [class]="collapsed() ? theme.rail : theme.root" data-testid="settings-menu-top">
+  @if (collapsed()) {
+    <ngx-decaf-button
+      type="button"
+      [unstyled]="true"
+      [className]="theme.railSearch"
+      [ariaLabel]="'settings.search' | translate"
+      [ngx-decaf-tooltip]="'settings.search' | translate"
+      data-testid="settings-menu-search-open"
+      (focusin)="handleRailFocus()"
+      (clickEvent)="handleOpen()"
+    >
+      <ngx-decaf-icon name="ti-search" [class]="theme.icon" size="1em" aria-hidden="true" />
+    </ngx-decaf-button>
+  } @else {
+    <ngx-decaf-searchbar
+      [debounce]="0"
+      [emitEventToWindow]="false"
+      [placeholder]="'settings.search'"
+      data-testid="settings-menu-search"
+      (searchEvent)="settings.query.set($event ?? '')"
+      (keydown.escape)="handleEscape($event)"
+    />
+  }
+  <ngx-decaf-harness-workspaces-actions [collapsed]="collapsed()" />
+  <!-- Always in the page, so a screen reader hears the line when it gets its text. -->
+  <p [class]="empty() ? theme.empty : 'sr-only'" role="status">{{ empty() ? ('settings.searchEmpty' | translate) : '' }}</p>
+</div>

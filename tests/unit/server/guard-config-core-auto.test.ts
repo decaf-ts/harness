@@ -8,11 +8,12 @@ import {
   submitReport,
   toolCall,
 } from "../core/tools/support";
+import { describe, vi } from "vitest";
 
 delete process.env.HARNESS__GUARD;
 process.env.HARNESS__GUARD__MODE = "auto";
 
-jest.setTimeout(15000);
+vi.setConfig({ testTimeout: 15000, hookTimeout: 15000 });
 
 describe("guard configuration: core tool env auto opt-in", () => {
   const reporter = installReporter("unit-guard-config-core-auto");
@@ -22,10 +23,10 @@ describe("guard configuration: core tool env auto opt-in", () => {
     async () => {
       const report = newReport();
       const { ToolRegistry, defaultToolRegistryConfig } = await import(
-        "../../../src/core/tools/ToolRegistry"
+        "../../../src/backend/core/tools/ToolRegistry"
       );
       const { SessionLogService } = await import(
-        "../../../src/core/session/SessionLogService"
+        "../../../src/backend/core/session/SessionLogService"
       );
 
       const config = defaultToolRegistryConfig();

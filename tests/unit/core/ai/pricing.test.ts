@@ -1,13 +1,15 @@
 import "reflect-metadata";
 import { ValidationError } from "@decaf-ts/db-decorators";
-import type { LlmUsage } from "../../../../src/core/llm/LlmService";
+import type { LlmUsage } from "../../../../src/backend/core/llm/LlmService";
 import {
   BUILTIN_MODEL_PRICING,
   computeCost,
   priceKey,
-} from "../../../../src/core/ai/pricing";
-import type { LlmTokenPrice } from "../../../../src/core/ai/models";
+  priceTierOf,
+} from "../../../../src/backend/core/ai/pricing";
 import { LLM_MODEL_CATALOG } from "../../../../src/shared/llm/models";
+import type { LlmTokenPrice } from "../../../../src/backend/core/ai/models";
+import { describe, it, expect } from "vitest";
 
 const fullPrice: LlmTokenPrice = {
   inputPerMillion: 1,
@@ -149,61 +151,46 @@ describe("computeCost (unit)", () => {
       "deepseek::deepseek-chat"
     );
     expect(priceKey("a::b", "c")).toBe("a::b::c");
+    expect(priceKey("openai", "gpt-5", "fast")).toBe("openai::gpt-5#fast");
   });
-});
 
-describe("BUILTIN_MODEL_PRICING (unit)", () => {
-  it.each(LLM_MODEL_CATALOG.map((model) => [model.id]))(
-    "prices current DeepSeek catalog model %s with non-zero USD rates",
-    (id) => {
-      const price = BUILTIN_MODEL_PRICING[priceKey("deepseek", id)];
-
-      expect(price).toBeDefined();
-      expect(price.currency).toBe("USD");
-      expect(price.inputPerMillion).toBeGreaterThan(0);
-      expect(price.outputPerMillion).toBeGreaterThan(0);
+  it("normalizes a served tier to its price row", () => {
+    expect(priceTierOf(undefined)).toBeUndefined();
+    for (const standard of [
+      "default",
+      "standard",
+      "standard_only",
+      "auto",
+      "unspecified",
+      "flex",
+      "batch",
+      "scale",
+      "some-new-tier",
+    ]) {
+      expect(priceTierOf(standard)).toBeUndefined();
     }
-  );
-
-  it("keeps the current DeepSeek catalog rates verbatim", () => {
-    expect(
-      BUILTIN_MODEL_PRICING[priceKey("deepseek", "deepseek-flash")]
-    ).toEqual({
-      inputPerMillion: 0.27,
-      outputPerMillion: 1.1,
-      cacheReadPerMillion: 0.07,
-      currency: "USD",
-    });
-    expect(
-      BUILTIN_MODEL_PRICING[priceKey("deepseek", "deepseek-v4-pro")]
-    ).toEqual({
-      inputPerMillion: 0.55,
-      outputPerMillion: 2.19,
-      cacheReadPerMillion: 0.14,
-      currency: "USD",
-    });
+    expect(priceTierOf("priority")).toBe("fast");
+    expect(priceTierOf("FAST")).toBe("fast");
   });
 
-  it.each([
-    [
-      "deepseek-chat",
-      {
-        inputPerMillion: 0.27,
-        outputPerMillion: 1.1,
-        cacheReadPerMillion: 0.07,
-        currency: "USD",
-      },
-    ],
-    [
-      "deepseek-reasoner",
-      {
-        inputPerMillion: 0.55,
-        outputPerMillion: 2.19,
-        cacheReadPerMillion: 0.14,
-        currency: "USD",
-      },
-    ],
-  ])("keeps the legacy compatibility key %s priced", (id, expected) => {
-    expect(BUILTIN_MODEL_PRICING[priceKey("deepseek", id)]).toEqual(expected);
+  it("prices cached tokens for the OpenAI base rows", () => {
+    const cached = (provider: string, model: string, tier?: string) =>
+      BUILTIN_MODEL_PRICING[priceKey(provider, model, tier)]?.cacheReadPerMillion;
+    expect(cached("openai", "gpt-5")).toBe(0.125);
+    expect(cached("openai", "gpt-5-mini")).toBe(0.025);
+    expect(
+      computeCost(
+        { inputTokens: 600_000, outputTokens: 500_000, cacheReadTokens: 400_000 },
+        BUILTIN_MODEL_PRICING[priceKey("openai", "gpt-5")]
+      ).totalCost
+    ).toBeCloseTo(0.75 + 5 + 0.05, 12);
+  });
+
+  it("has a price for every DeepSeek catalog model", () => {
+    for (const { id } of LLM_MODEL_CATALOG) {
+      expect(
+        BUILTIN_MODEL_PRICING[priceKey("deepseek", id)]?.inputPerMillion
+      ).toBeGreaterThan(0);
+    }
   });
 });

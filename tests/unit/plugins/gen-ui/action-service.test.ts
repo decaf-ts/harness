@@ -1,15 +1,16 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Injectables } from "@decaf-ts/injectable-decorators";
-import { EventBus } from "../../../../src/core/events/EventBus";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
+import { EventBus } from "../../../../src/backend/core/events/EventBus";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
 import {
   GENUI_ACTION_EVENT,
   GENUI_ACTION_ID_MAX,
   GENUI_ACTION_SOURCE,
   GenuiActionService,
-} from "../../../../plugins/gen-ui/src/services/GenuiActionService";
-import { GenuiValidationError } from "../../../../plugins/gen-ui/src/errors";
+} from "../../../../plugins/gen-ui/src/backend/services/GenuiActionService";
+import { GenuiValidationError } from "../../../../plugins/gen-ui/src/shared/errors";
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 class RecordingSessionApi {
   readonly messages: Array<{ sessionId: string; content: string }> = [];

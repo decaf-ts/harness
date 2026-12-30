@@ -1,12 +1,12 @@
 # Renderer & engine architecture
 
-Reference for the `decaf-angular-renderer` skill: how `DcfRendererComponent` and `NgxRenderingEngine` work, how they compare with upstream `for-angular`, and the known gaps. Upstream reference: `decaf-ts/for-angular` (read-only).
+Reference for the `decaf-angular-renderer` skill: how `DcfRendererComponent` and `NgxRenderingEngine` work, how they compare with upstream `for-angular`, and the known gaps. Upstream reference: `the upstream for-angular repository` (read-only).
 
 Verified against the current implementation on 2026-10-09. Links point at files, not lines — re-read the source before relying on a detail.
 
 ## Summary
 
-The local implementation consolidates the two upstream public rendering entry points (`ModelRendererComponent` and `ComponentRendererComponent`) into `DcfRendererComponent`. It accepts a decorated model (instance or registered name), a direct component selector/type, or a pre-resolved definition, and routes all three through the unified `NgxRenderingEngine` request/node pipeline (`saaskit/angular/src/lib/components/renderer/renderer.component.ts`, `saaskit/angular/src/lib/engine/types.ts`).
+The local implementation consolidates the two upstream public rendering entry points (`ModelRendererComponent` and `ComponentRendererComponent`) into `DcfRendererComponent`. It accepts a decorated model (instance or registered name), a direct component selector/type, or a pre-resolved definition, and routes all three through the unified `NgxRenderingEngine` request/node pipeline (`renderer.component.ts`, `rendering.types.ts`).
 
 The renderer extends `DcfRenderableComponentDirective`, which extends `DcfModelDirective`. Model/repository resolution and read/create refresh are inherited. The renderer selects and materializes requests; the renderable directive owns session teardown and connects events to the inherited model handler. `DcfModelDirective` dispatches events and delegates default submit work to `NgxTransactionHandler`; a matching submit handler owns persistence and calls `this.submit(event)`. Pages provide the shell and custom actions.
 
@@ -187,12 +187,12 @@ A per-render-tree transient ownership/context object: one root render and all it
 - Register every selector used by decorator metadata before materialization.
 - Treat `operation` as execution context, independent of tag selection.
 - For nested definitions reuse the parent `session` and `parentForm`.
-- `globals` inheritance is limited to `locale`, `theme`, `context`.
+- `globals` inheritance is limited to `locale`, `colorScheme`, `context`. The former `theme` global key was renamed to `colorScheme` (no alias) to avoid colliding with the component `theme` input; consumers must migrate.
 - Destroying a renderer tears down only its own session.
 - Recommended: `DcfRendererComponent` is the sole public dynamic-rendering entry point; `[model]` for model-driven forms, `[tag]` for an explicit component; model/repository/CRUD handling lives in inherited model directives; pass the original operation even when forcing a default component; let the root create the session; register the full catalog before model-builder previews; verify event payloads at the model handler and custom actions at the page boundary.
 
 ## Evidence index
 
-Local (`saaskit/angular`): `src/lib/engine/types.ts` (RenderSession contract) · `src/lib/engine/NgxRenderingEngine.ts` (`RenderSession`, `renderRequest`, `renderNode`, `prepareChildren`, `materializeDefinition`, event binding) · `src/lib/components/renderer/renderer.component.ts` · `src/lib/components/layout/layout.component.html` · `src/app/pages/model/model.page.ts` · `src/app/pages/login/login.page.ts` · `src/lib/components/builders/model/model-builder.component.ts` · `src/lib/shared/providers.ts`.
+Local: `rendering.types.ts` (RenderSession contract) · `NgxRenderingEngine.ts` (`RenderSession`, `renderRequest`, `renderNode`, `prepareChildren`, `materializeDefinition`, event binding) · `renderer.component.ts` · `layout.component.html` · `model.page.ts` · `login.page.ts` · `model-builder.component.ts` · `providers.ts`.
 
-Upstream (`decaf-ts/for-angular`): `src/lib/components/model-renderer/model-renderer.component.ts` · `src/lib/components/component-renderer/component-renderer.component.ts` · `src/lib/engine/NgxModelPageDirective.ts` · `src/lib/engine/NgxRenderableComponentDirective.ts` · `src/lib/engine/NgxRenderingEngine.ts` · `src/lib/engine/NgxPageDirective.ts` · `src/app/pages/model/model.page.html`.
+Upstream: `model-renderer.component.ts` · `component-renderer.component.ts` · `NgxModelPageDirective.ts` · `NgxRenderableComponentDirective.ts` · `NgxRenderingEngine.ts` · `NgxPageDirective.ts` · `model.page.html`.

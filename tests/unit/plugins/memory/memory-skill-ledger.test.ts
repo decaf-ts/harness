@@ -4,6 +4,7 @@ import {
 } from "../../../../plugins/memory/src/shared/errors";
 import { MemorySkillLedgerService } from "../../../../plugins/memory/src/backend/services/MemorySkillLedgerService";
 import { bootMemoryUnit, type MemoryUnit } from "./support";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 describe("MemorySkillLedgerService alias ledger", () => {
   let unit: MemoryUnit;

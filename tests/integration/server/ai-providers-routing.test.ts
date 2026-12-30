@@ -15,6 +15,7 @@ import {
   serverUrl,
 } from "./server-support";
 import { bootHarnessFromLib } from "./terminal-server-support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-ai-ws-"));
 const harnessHome = mkdtempSync(join(tmpdir(), "harness-ai-home-"));
@@ -28,7 +29,7 @@ for (const key of Object.keys(process.env)) {
   if (/^PLUGINS__(ENABLED|DISABLED)(__|$)/.test(key)) delete process.env[key];
 }
 
-jest.setTimeout(90000);
+vi.setConfig({ testTimeout: 90000, hookTimeout: 90000 });
 
 interface ProviderView {
   id: string;
@@ -66,7 +67,7 @@ describe("harness server integration: AI providers and routing", () => {
   });
 
   void itReportsOnFailure(
-    "STEP 1 - GET /ai/providers lists deepseek, mock, and the built-in openai provider",
+    "STEP 1 - GET /ai/providers lists the chosen mock provider and no vendor",
     async () => {
       const report = newReport();
       const response = await request<ProviderView[]>(
@@ -75,18 +76,8 @@ describe("harness server integration: AI providers and routing", () => {
       report.assertToBe(200, response.status, "providers status");
       report.assertToBe(true, Array.isArray(response.body), "providers array");
       const ids = response.body.map((entry) => entry.id).sort();
-      report.assertToContain(ids, "deepseek", "deepseek provider listed");
-      report.assertToContain(ids, "mock", "mock provider listed");
-      report.assertToContain(ids, "openai", "openai provider listed");
+      report.assertToEqual(["mock"], ids, "only the chosen provider is listed");
       for (const provider of response.body) {
-        if (provider.id === "custom") {
-          report.assertToBe(
-            true,
-            Array.isArray(provider.models) && provider.models.length === 0,
-            "custom exposes no catalogue models when unconfigured"
-          );
-          continue;
-        }
         report.assertToBe(
           true,
           Array.isArray(provider.models) && provider.models.length > 0,
@@ -192,7 +183,7 @@ describe("harness server integration: AI providers and routing", () => {
     }
   );
 
-  it.failing(
+  it.fails(
     "KNOWN DEFECT ai.controller.ts:56 - a structurally invalid routing policy must be rejected with 400",
     async () => {
       const response = await putJson(`${baseUrl}/ai/routing`, {

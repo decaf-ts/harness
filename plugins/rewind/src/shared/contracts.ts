@@ -46,6 +46,7 @@ export interface RewindSession {
   parentSessionId?: string;
   origin?: string;
   inheritedEventCount?: number;
+  workspaceId?: string;
 }
 
 /**
@@ -129,13 +130,19 @@ export interface RewindSessionLog {
 }
 
 /**
- * @description Optional workspace-registry surface the rewind plugin archives through
- * @summary When the host exposes `harness-workspace-registry`, the source is
- * archived there too; absence of the service is a no-op, not an error.
+ * @description Optional workspace-registry surface the rewind plugin uses
+ * @summary When the host exposes `harness-workspace-registry`, the child is
+ * attached to the workspace of the source and the source is archived there
+ * too; absence of the service is a no-op, not an error.
  * @interface RewindWorkspaceRegistry
  * @category Plugins
  */
 export interface RewindWorkspaceRegistry {
+  attachSession(
+    workspaceId: string,
+    sessionId: string,
+    ...args: any[]
+  ): Promise<unknown>;
   archiveSession(sessionId: string, ...args: any[]): Promise<unknown>;
 }
 

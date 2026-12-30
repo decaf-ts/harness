@@ -20,8 +20,9 @@ import {
   type SessionsApiLike,
 } from "./server-support";
 import { removeDir, waitFor } from "../../unit/core/tools/support";
-import type { LlmSelector } from "../../../src/core/llm/LlmSelector";
-import type { MockLlmService } from "../../../src/core/llm/MockLlmService";
+import type { LlmSelector } from "../../../src/backend/core/llm/LlmSelector";
+import type { MockLlmService } from "../../../src/backend/core/llm/MockLlmService";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-turn-cancel-ws-"));
 const harnessHome = mkdtempSync(join(tmpdir(), "harness-turn-cancel-home-"));
@@ -31,7 +32,7 @@ process.env.HARNESS__LLM__PROVIDER = "mock";
 process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 
-jest.setTimeout(60000);
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 });
 
 function installReporter(suite: string): TestReporter {
   const reporter = new TestReporter(suite);
@@ -186,6 +187,72 @@ describe("session turn cancel HTTP route over a RAM adapter", () => {
           turnEnd: turnEnds[0]?.payload ?? null,
         },
       });
+    }
+  );
+
+  void itReportsOnFailure(
+    "cancel with a message id stops only the turn of that message",
+    async () => {
+      const report = newReport();
+      const sessionId = await createSession("cancel own message");
+      const url = `${baseUrl}/sessions/${encodeURIComponent(sessionId)}`;
+      const llm = mockLlm();
+      const send = async (content: string): Promise<string> =>
+        String(
+          (await postJson<Record<string, any>>(`${url}/messages`, { content }))
+            .body.messageId
+        );
+      const cancel = async (messageId: string): Promise<boolean> =>
+        (
+          await postJson<Record<string, any>>(`${url}/turns/current/cancel`, {
+            messageId,
+          })
+        ).body.cancelled;
+      const started = async (): Promise<string[]> =>
+        (await eventsOf(sessionId))
+          .filter((event) => event.type === "user/message")
+          .map((event) => String(event.payload?.id));
+      const turned = async (): Promise<string[]> =>
+        (await eventsOf(sessionId))
+          .filter((event) => event.type === "turn/start")
+          .map((event) => String(event.payload?.inputId));
+
+      llm.enqueue({ text: "first", finishReason: "stop", delayMs: 10000 });
+      const first = await send("first tab");
+      await waitFor(
+        async () => llm.pendingResponses,
+        (pending) => pending === 0,
+        10000
+      );
+      const queued = await send("second tab");
+      report.assertToBe(true, await cancel(queued), "queued message leaves the queue");
+      report.assertToBe(false, await cancel(queued), "it cannot leave twice");
+      report.assertToBe(false, await cancel("user-unknown"), "unknown id");
+
+      llm.enqueue({ text: "third", finishReason: "stop", delayMs: 500 });
+      const third = await send("third tab");
+      report.assertToBe(true, await cancel(first), "running turn of the message");
+      await waitFor(
+        async () => (await turned()).length,
+        (count) => count === 2,
+        10000
+      );
+      report.assertToBe(false, await cancel(first), "a finished id stops nothing");
+      await api.whenIdle(sessionId);
+
+      const ids = await started();
+      report.assertToBe(`${first},${queued},${third}`, ids.join(), "every message is stored once, in send order");
+      const turnInputs = await turned();
+      report.assertToBe(`${first},${third}`, turnInputs.join(), "the stopped waiting message never ran");
+      const ends = (await eventsOf(sessionId)).filter(
+        (event) => event.type === "turn/end"
+      );
+      report.assertToBe(
+        "done",
+        ends[ends.length - 1]?.payload?.status,
+        "the other tab's turn survived"
+      );
+      await submitReport(reporter, report, { status: 200, data: { ids } });
     }
   );
 

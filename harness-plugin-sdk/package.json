@@ -1,11 +1,11 @@
 {
   "name": "@decaf-ts/harness-plugin-sdk",
-  "version": "0.5.0",
+  "version": "0.5.1-0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/decaf-ts/harness.git"
   },
-  "description": "Thin harness adapter over @decaf-ts/integrations/plugins/sdk: re-exports the generic authoring SDK and adds only the harness BundleContext test mock, endpoint-shaped catalog re-exports, and harness assertions.",
+  "description": "Thin harness adapter over @decaf-ts/integrations/plugins/sdk: re-exports the generic authoring SDK and adds only the harness BundleContext test mock, endpoint-shaped catalog re-exports, harness assertions, and the updates helpers of a plugin.",
   "type": "module",
   "exports": {
     ".": {
@@ -30,6 +30,17 @@
       },
       "default": "./lib/esm/shared/index.js"
     },
+    "./shared/agents": {
+      "import": {
+        "types": "./lib/types/shared/agents.d.mts",
+        "default": "./lib/esm/shared/agents.js"
+      },
+      "require": {
+        "types": "./lib/types/shared/agents.d.cts",
+        "default": "./lib/cjs/shared/agents.cjs"
+      },
+      "default": "./lib/esm/shared/agents.js"
+    },
     "./webhook-path": {
       "import": {
         "types": "./lib/types/shared/webhook-path.d.mts",
@@ -40,6 +51,28 @@
         "default": "./lib/cjs/shared/webhook-path.cjs"
       },
       "default": "./lib/esm/shared/webhook-path.js"
+    },
+    "./sse": {
+      "import": {
+        "types": "./lib/types/shared/sse.d.mts",
+        "default": "./lib/esm/shared/sse.js"
+      },
+      "require": {
+        "types": "./lib/types/shared/sse.d.cts",
+        "default": "./lib/cjs/shared/sse.cjs"
+      },
+      "default": "./lib/esm/shared/sse.js"
+    },
+    "./utils": {
+      "import": {
+        "types": "./lib/types/shared/utils.d.mts",
+        "default": "./lib/esm/shared/utils.js"
+      },
+      "require": {
+        "types": "./lib/types/shared/utils.d.cts",
+        "default": "./lib/cjs/shared/utils.cjs"
+      },
+      "default": "./lib/esm/shared/utils.js"
     },
     "./testing": {
       "import": {
@@ -94,12 +127,12 @@
     "build:prod": "build-scripts --prod --buildMode build",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "npm run test:all",
-    "test:unit": "jest --testPathPatterns=\"/tests/unit\" --passWithNoTests --detectOpenHandles",
-    "test:integration": "jest --testPathPatterns=\"/tests/(integration)\" --passWithNoTests --detectOpenHandles",
-    "test:all": "jest --testPathPatterns=\"/tests\" --passWithNoTests --detectOpenHandles",
+    "test:unit": "vitest run --root .. harness-plugin-sdk/tests/unit --passWithNoTests",
+    "test:integration": "vitest run --root .. harness-plugin-sdk/tests/integration --passWithNoTests",
+    "test:all": "vitest run --root .. harness-plugin-sdk/tests --passWithNoTests",
     "test:dist": "TEST_TARGET=lib npm run test:all && TEST_TARGET=dist npm run test:all",
     "test:circular": "dpdm -T --no-warning --no-tree ./src/index.ts",
-    "coverage": "rimraf ./workdocs/reports/data/*.json && npm run test:all -- --coverage --config=./workdocs/reports/jest.coverage.config.cjs",
+    "coverage": "rimraf ./workdocs/reports/data/*.json && HARNESS_COVERAGE_PACKAGE=harness-plugin-sdk vitest run --root .. harness-plugin-sdk/tests --passWithNoTests --config harness-plugin-sdk/../vitest.package-coverage.config.ts",
     "lint": "eslint .",
     "lint-fix": "eslint --fix .",
     "prepare-pr": "npm run lint-fix && npm run build:prod && npm run coverage && npm run docs",
@@ -127,12 +160,12 @@
     "node": ">=20.0.0"
   },
   "dependencies": {
-    "@decaf-ts/integrations": "^1.8.1",
-    "@decaf-ts/ui-decorators": "^1.8.2"
+    "@decaf-ts/integrations": "^1.8.2-1",
+    "@decaf-ts/ui-decorators": "^1.8.3-0"
   },
   "devDependencies": {
-    "@decaf-ts/for-testing": "^1.4.0",
-    "@decaf-ts/utils": "^2.3.0"
+    "@decaf-ts/for-testing": "^1.4.1-0",
+    "@decaf-ts/utils": "^2.3.1-0"
   },
   "bugs": {
     "url": "https://github.com/decaf-ts/harness/issues"

@@ -2,14 +2,15 @@ import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Adapter } from "@decaf-ts/core";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { ScheduleService } from "../../../../src/core/schedule/ScheduleService";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
+import { ScheduleService } from "../../../../src/backend/core/schedule/ScheduleService";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
 import type { SessionEvent } from "../../../../src/shared/session/models";
 import {
   installReporter,
   newReport,
   submitReport,
 } from "../tools/support";
+import { describe, beforeEach, afterEach } from "vitest";
 
 const T0 = Date.UTC(2026, 0, 1, 0, 0, 0);
 const MINUTE = 60_000;

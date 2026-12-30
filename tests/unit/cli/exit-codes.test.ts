@@ -1,8 +1,9 @@
 import "reflect-metadata";
 import { Readable } from "node:stream";
-import { runCli } from "../../../src/cli";
+import { runCli } from "../../../src/backend/cli";
+import { describe, it, expect, vi } from "vitest";
 
-jest.setTimeout(120000);
+vi.setConfig({ testTimeout: 120000, hookTimeout: 120000 });
 
 interface CapturedCli {
   code: number;
@@ -12,7 +13,7 @@ interface CapturedCli {
 
 /**
  * Runs `runCli` while capturing both process streams so Commander help,
- * version output, usage errors and decaf logging never leak into the Jest
+ * version output, usage errors and decaf logging never leak into the Vitest
  * report and cannot race the assertions.
  */
 async function captureCli(argv: string[]): Promise<CapturedCli> {

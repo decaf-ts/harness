@@ -9,6 +9,7 @@ import { MemorySkillLedgerService } from "../../../../plugins/memory/src/backend
 import { MemorySkillLifecycleService } from "../../../../plugins/memory/src/backend/services/MemorySkillLifecycleService";
 import { MemorySkillProvider } from "../../../../plugins/memory/src/backend/skill/MemorySkillProvider";
 import { bootMemoryUnit, type MemoryUnit } from "./support";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 const TARGET = "# target skill\n\ntarget body line";
 const SOURCE_A = "# source a\n\nsource a body line";

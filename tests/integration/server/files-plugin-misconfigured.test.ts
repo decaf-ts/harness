@@ -14,6 +14,7 @@ import {
   bootHarnessFromLib,
   FILES_PLUGIN,
 } from "./files-server-support";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const scratchRoot = mkdtempSync(join(tmpdir(), "harness-files-misconfigured-"));
 const unusableRoot = join(scratchRoot, "workspace-root-file");
@@ -23,7 +24,7 @@ process.env.HARNESS__LLM__PROVIDER = "mock";
 process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = unusableRoot;
 
-jest.setTimeout(60000);
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 });
 
 describe("harness server integration: files search fails when the server has no usable workspace root", () => {
   const reporter = installReporter("integration-server-files-misconfigured");

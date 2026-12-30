@@ -1,4 +1,3 @@
-import { createHash, randomUUID } from "node:crypto";
 import type {
   MemoryEntryKind,
   MemoryImportance,
@@ -68,8 +67,8 @@ export const MEMORY_SNAPSHOT_PREFIX =
 /**
  * @description Browser-safe memory defaults
  * @summary Re-exported from `./constants` so the plain budget/limit defaults
- * stay importable by the client `./ui` entry (which must not pull this
- * module's `node:crypto` helpers). {@link DEFAULT_MEMORY_VIEW_BUDGET},
+ * stay importable by the client `./ui` entry without the validators of this
+ * module. {@link DEFAULT_MEMORY_VIEW_BUDGET},
  * {@link DEFAULT_MEMORY_WORKING_MAX_ENTRIES},
  * {@link DEFAULT_MEMORY_WORKING_MAX_CHARACTERS},
  * {@link DEFAULT_MEMORY_SNAPSHOT_MAX_CHARACTERS}, and
@@ -183,34 +182,6 @@ export function isMemoryImportance(value: unknown): value is MemoryImportance {
  */
 export function isMemoryEntryKind(value: unknown): value is MemoryEntryKind {
   return value === "fact" || value === "skill";
-}
-
-/**
- * @description Hash a JSON-serializable value with SHA-256
- * @summary Used for View digests, revision tokens and mutation details. The
- * value must be JSON-serializable; `undefined` members are dropped by
- * `JSON.stringify`.
- * @param {unknown} value - value to hash.
- * @returns {string} lowercase hex SHA-256 digest.
- * @function digestJson
- * @category Plugins
- * @memberOf module:harness-memory
- */
-export function digestJson(value: unknown): string {
-  return createHash("sha256")
-    .update(JSON.stringify(value))
-    .digest("hex");
-}
-
-/**
- * @description Generate a new random UUID for a memory identifier
- * @returns {string} a v4 UUID.
- * @function newMemoryId
- * @category Plugins
- * @memberOf module:harness-memory
- */
-export function newMemoryId(): string {
-  return randomUUID();
 }
 
 /**

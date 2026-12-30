@@ -9,8 +9,8 @@ import {
   SubagentSpawnTool,
   SubagentToolError,
   registerSubagentTools,
-} from "../../../../src/core/tools/builtin/subagent.tools";
-import { SubagentError } from "../../../../src/core/subagent/errors";
+} from "../../../../src/backend/core/tools/builtin/subagent.tools";
+import { SubagentError } from "../../../../src/backend/core/subagent/errors";
 import {
   FakeSubagentLlm,
   bootSubagentGraph,
@@ -19,6 +19,7 @@ import {
   type SubagentTestGraph,
 } from "../subagent/support";
 import { toolContext } from "./support";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 describe("Subagent delegation tools (RAM session log)", () => {
   let graph: SubagentTestGraph;

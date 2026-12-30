@@ -7,6 +7,7 @@ import {
 } from "@decaf-ts/core";
 import type {
   RewindForkResult,
+  RewindSession,
   RewindRequest,
   RewindResult,
   RewindSessionEvent,
@@ -183,7 +184,7 @@ export class RewindService extends Service {
   }
 
   /**
-   * @description Perform the fork, archive, and record for one rewind
+   * @description Perform the fork, attach, archive, and record for one rewind
    * @summary Rejects subagent/side sessions, replays an already-recorded
    * rewind, otherwise calls `forkBeforeMessage`, archives the source, and
    * appends `session/rewind`. A failure to record the event is logged and does
@@ -215,6 +216,8 @@ export class RewindService extends Service {
     const events = await this.sessions.history(sessionId, ...args);
     const recorded = recordedRewind(events, retractedUserMessageId);
     if (recorded) {
+      // attaching is idempotent, so a replay repairs a child left unattached
+      await this.attachChild(source, recorded.newSessionId, log, ...args);
       const sourceArchived = await this.archiveSource(
         sessionId,
         log,
@@ -245,6 +248,7 @@ export class RewindService extends Service {
       ...args
     );
 
+    await this.attachChild(source, forked.childSessionId, log, ...args);
     const sourceArchived = await this.archiveSource(sessionId, log, ...args);
 
     try {
@@ -279,6 +283,41 @@ export class RewindService extends Service {
       boundarySeq: forked.boundarySeq,
       inheritedEventCount: forked.inheritedEventCount,
     };
+  }
+
+  /**
+   * @description Attach the rewind child to the workspace of its source
+   * @summary Without this the workspace does not list the child, so its
+   * "archive all" and activity miss it. Best effort: a failure is logged and
+   * does not fail the rewind.
+   * @param {RewindSession} source - the source session.
+   * @param {string} childId - the rewind child.
+   * @param {object} log - the scoped logger.
+   * @param {...MaybeContextualArg} args - request-scoped decaf context.
+   * @return {Promise<void>} resolves once attached or skipped.
+   * @method
+   * @memberOf RewindService
+   */
+  private async attachChild(
+    source: RewindSession,
+    childId: string,
+    log: { warn: (message: string, error?: unknown) => void },
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const registry = this.workspaceRegistry();
+    if (!registry || !source.workspaceId) return;
+    try {
+      await registry.attachSession(source.workspaceId, childId, ...args);
+    } catch (error) {
+      log.warn(
+        `Failed to attach session "${childId}" to workspace "${source.workspaceId}"`,
+        asRewindError(
+          error,
+          "Failed to attach the session",
+          "RewindAttachError"
+        )
+      );
+    }
   }
 
   /**

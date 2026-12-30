@@ -5,9 +5,23 @@
   [attr.data-visibility]="shown() ? 'visible' : 'hidden'"
   [attr.aria-label]="label()"
 >
+  <!-- Before the content: the keyboard reaches it without passing through a terminal, which keeps Tab. -->
+  @if (shown()) {
+    <ngx-decaf-button
+      type="button"
+      [unstyled]="true"
+      [className]="theme.close"
+      [ariaLabel]="'shell.closeFooter' | translate"
+      [ngx-decaf-tooltip]="'shell.closeFooter' | translate"
+      data-testid="root-shell-footer-close"
+      (clickEvent)="closed.emit()"
+    >
+      <ngx-decaf-icon name="x" size="small" aria-hidden="true" />
+    </ngx-decaf-button>
+  }
   <ng-content></ng-content>
   @if (shown() && resizable()) {
-    <app-shell-resize-handle
+    <ngx-decaf-harness-resize-handle
       edge="top"
       [min]="minHeight()"
       [max]="maxHeight()"

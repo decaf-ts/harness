@@ -1,16 +1,10 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import * as path from "node:path";
+import { describe, it, expect } from "vitest";
 
 const ROOT = path.resolve(__dirname, "../../../..");
-const FILES_DIR = "src/ui/files";
-const COMPONENTS = ["at-file-composer", "at-file-dock", "at-file-picker", "at-file-settings"] as const;
-const E2E_SPECS = [
-  "tests/e2e/at-file-composer.e2e.ts",
-  "tests/e2e/p9v-ui-live-chat.e2e.ts",
-  "tests/e2e/phase2-plugin-matrix.e2e.ts",
-  "tests/e2e/saa-4622-first-open-flow.e2e.ts",
-] as const;
-
+const FILES_DIR = "plugins/files/src/ui/undrawn";
+const COMPONENTS = ["at-file-composer", "at-file-dock", "at-file-picker"] as const;
 function read(rel: string): string {
   return readFileSync(path.join(ROOT, rel), "utf8");
 }
@@ -28,22 +22,22 @@ function walk(rel: string, out: string[] = []): string[] {
 }
 
 describe("moved at-file components", () => {
-  it("C5 at-file components import from @harness/agent and none from the library agent entry", () => {
+  it("C5 at-file components take the fallback pipe from the library and none use the library agent entry", () => {
     for (const name of COMPONENTS) {
-      const source = read(`${FILES_DIR}/components/${name}/${name}.component.ts`);
+      const source = read(`${FILES_DIR}/${name}/${name}.component.ts`);
       expect({
         name,
-        importsPipe: /import\s*\{[^}]*\bAgentTranslateFallbackPipe\b[^}]*\}\s*from\s*['"]@harness\/agent['"]/s.test(
+        importsPipe: /import\s*\{[^}]*\bAgentTranslateFallbackPipe\b[^}]*\}\s*from\s*['"]@decaf-ts\/for-angular['"]/s.test(
           source
         ),
         libraryAgent: source.includes("@decaf-ts/for-angular/agent"),
       }).toEqual({ name, importsPipe: true, libraryAgent: false });
     }
     const composer = read(
-      `${FILES_DIR}/components/at-file-composer/at-file-composer.component.ts`
+      `${FILES_DIR}/at-file-composer/at-file-composer.component.ts`
     );
     expect(
-      /import\s*\{[^}]*\bDcfChatComposerComponent\b[^}]*\}\s*from\s*['"]@harness\/agent['"]/s.test(
+      /import\s*\{[^}]*\bDcfHarnessChatComposerComponent\b[^}]*\}\s*from\s*['"]@decaf-ts\/harness-chat\/ui['"]/s.test(
         composer
       )
     ).toBe(true);
@@ -58,12 +52,17 @@ describe("moved at-file components", () => {
     }
   });
 
-  it("C6 at-file composer binds the @harness/agent composer outputs and keeps its public outputs", () => {
+  it("keeps the composer out of the entry the chat plugin imports, which would close an import cycle", () => {
+    const chat = walk("plugins/chat/src/ui").filter((file) => /\.ts$/.test(file));
+    expect(chat.filter((file) => /@decaf-ts\/harness-files\/ui/.test(read(file)))).toEqual([]);
+  });
+
+  it("C6 at-file composer binds the chat plugin composer outputs and keeps its public outputs", () => {
     const template = read(
-      `${FILES_DIR}/components/at-file-composer/at-file-composer.component.html`
+      `${FILES_DIR}/at-file-composer/at-file-composer.component.html`
     );
     const component = read(
-      `${FILES_DIR}/components/at-file-composer/at-file-composer.component.ts`
+      `${FILES_DIR}/at-file-composer/at-file-composer.component.ts`
     );
 
     for (const binding of [
@@ -136,8 +135,8 @@ describe("moved at-file components", () => {
 
   it("C7 at-file component specs keep the moved component paths", () => {
     for (const name of COMPONENTS) {
-      const componentPath = `${FILES_DIR}/components/${name}/${name}.component.ts`;
-      const specPath = `${FILES_DIR}/components/${name}/${name}.component.spec.ts`;
+      const componentPath = `${FILES_DIR}/${name}/${name}.component.ts`;
+      const specPath = `${FILES_DIR}/${name}/${name}.component.spec.ts`;
       expect({ name, component: existsSync(path.join(ROOT, componentPath)) }).toEqual({
         name,
         component: true,
@@ -152,20 +151,6 @@ describe("moved at-file components", () => {
         importsComponent: spec.includes(`from './${name}.component'`),
         libraryAgent: spec.includes("@decaf-ts/for-angular/agent"),
       }).toEqual({ name, importsComponent: true, libraryAgent: false });
-    }
-  });
-
-  it("C8 e2e specs target the current workspace chat composer and picker selectors", () => {
-    const legacy =
-      /(\.at-file-composer|ngx-decaf-at-file-composer|\.at-file-picker__row|\.at-file-dock)\b/;
-    for (const file of E2E_SPECS) {
-      const source = read(file);
-      expect({ file, legacy: legacy.test(source) }).toEqual({ file, legacy: false });
-      expect({
-        file,
-        composer: source.includes("[data-testid='chat-composer-input']"),
-        picker: source.includes("[data-testid='harness-at-file-picker']"),
-      }).toEqual({ file, composer: true, picker: true });
     }
   });
 });

@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import { describe, it, expect, afterEach, beforeAll, vi } from "vitest";
 
 const SHELL_ALLOWLIST_ENV = "HARNESS__TOOLS__SHELL__ALLOWED_COMMANDS";
 const WEB_ALLOWLIST_ENV = "HARNESS__TOOLS__WEB_FETCH__ALLOWLIST";
@@ -7,17 +8,17 @@ const MANAGED_ENV = [SHELL_ALLOWLIST_ENV, WEB_ALLOWLIST_ENV];
 const originalEnv = new Map<string, string | undefined>();
 
 type ToolRegistryModule =
-  typeof import("../../../../src/core/tools/ToolRegistry");
-type BuiltinModule = typeof import("../../../../src/core/tools/builtin/index");
+  typeof import("../../../../src/backend/core/tools/ToolRegistry");
+type BuiltinModule = typeof import("../../../../src/backend/core/tools/builtin/index");
 
 async function loadFreshModules(): Promise<{
   tools: ToolRegistryModule;
   builtins: BuiltinModule;
 }> {
-  jest.resetModules();
+  vi.resetModules();
   return {
-    tools: await import("../../../../src/core/tools/ToolRegistry"),
-    builtins: await import("../../../../src/core/tools/builtin/index"),
+    tools: await import("../../../../src/backend/core/tools/ToolRegistry"),
+    builtins: await import("../../../../src/backend/core/tools/builtin/index"),
   };
 }
 
@@ -37,7 +38,7 @@ beforeAll(() => {
 
 afterEach(() => {
   restoreManagedEnv();
-  jest.resetModules();
+  vi.resetModules();
 });
 
 describe("built-in tool registration normalizes accumulated env arrays", () => {

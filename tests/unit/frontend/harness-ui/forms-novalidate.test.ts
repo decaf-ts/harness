@@ -1,5 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
+import { describe, it, expect } from "vitest";
+import { uiFolders } from "../../../support/ui-folders";
 
 const ROOT = resolve(__dirname, "../../../..");
 
@@ -16,7 +18,7 @@ function templates(dir: string): string[] {
  */
 describe("forms that hold library inputs", () => {
   it("turn native validation off", () => {
-    const blocked = templates("src/ui").flatMap((file) =>
+    const blocked = uiFolders().flatMap(templates).flatMap((file) =>
       Array.from(readFileSync(file, "utf8").matchAll(/<form\b([^>]*)>([\s\S]*?)<\/form>/g))
         .filter(([, attrs, body]) => body.includes("<ngx-decaf-input") && !/\bnovalidate\b|\[formGroup\]/.test(attrs))
         .map(([, attrs]) => `${relative(ROOT, file)}: <form${attrs.replace(/\s+/g, " ")}>`)

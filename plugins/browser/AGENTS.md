@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Harness-internal plugin package porting the dsh browser capability (`skt-browser`):
+Harness-internal plugin package of the browser capability:
 the agent browser tools, the shared browser contracts, and the live right-side
 browser panel (screencast viewer). It loads through `PluginLoaderService` from the
 v2 `decaf.plugin` manifest (`apiVersion: 2`, `id: "browser"`, entry
@@ -14,19 +14,29 @@ v2 `decaf.plugin` manifest (`apiVersion: 2`, `id: "browser"`, entry
   defaults and validator, `BrowserSettings` model, errors, URL policy, frame and
   event protocol types, constants.
 - `src/backend/` — server-only surface: `bundle.ts`, `config.ts`, `platform.ts`,
-  `http/BrowserController.ts`, `services/`, `install/`, `browser/`, `cdp/`, `dom/`,
-  `screencast/`, `tools/`, `memory/`. A view is addressed by its id alone
-  (`/browser/view/:viewId/stream`, `/browser/view/:viewId/:command`); `sessionId`
-  is an optional `?sessionId=...` query parameter, never a path segment. The other
-  routes are `/browser/settings`, `/browser/chrome/status` and
-  `/browser/chrome/install`.
-- `src/ui/` — client-only surface: decorated UI settings model, pure helpers
-  (frame codec, input mapping, reconnect plan, client URL policy), the live
-  `BrowserPanelComponent`, overlays and `theme.ts`; the dev-only fake feed used
-  by specs and the marked dev fixture. A new component goes to
+  `http/BrowserController.ts`, `http/BrowserSettingsController.ts` (the settings routes, served also with the plugin
+  off), `services/`, `install/`, `browser/`, `cdp/`, `dom/`,
+  `screencast/`, `updates/BrowserSources.ts`, `tools/`, `memory/`. A view is addressed by its id
+  alone: its events are pieces of the `BrowserView` updates item (the item is the JSON
+  `[viewId, sessionId]`, `null` for no session, written and read by `browserViewId` and
+  `parseBrowserViewId`), and commands go to `/browser/view/:viewId/:command`; `sessionId` is never
+  a path segment. The other routes are `/browser/settings`, `/browser/chrome/status`,
+  `/browser/chrome/install` (JSON present state), `/browser/sessions/:sessionId/tabs` and
+  `/browser/sessions/:sessionId`. `BrowserPlugin` declares `WEBSOCKET`, `own: true`, so the view
+  and the install job (`BrowserInstall`, item `all`) travel on a connection of their own, outside
+  the browser's six.
+  A session owns its browser: a view of a session shows the agent's. It ends with its panel tab,
+  its archived session or the server, never on leaving a workspace. `BrowserTabService` stores the
+  open tabs (`backend/models/BrowserTabRecord.ts`) and the runtime applies one tab limit to all.
+  Never delete stored tabs on a shutdown, restart or disable path; a conversation deleted for good
+  removes its stored tabs on `workspace/session-deleted`.
+- `src/ui/` — client-only surface: pure helpers
+  (frame codec, input mapping, reconnect plan, client URL policy), `BrowserPlugin`
+  (`plugin.ts`, `panels.ts`), the live `BrowserPanelComponent` (`components/panel/`)
+  and the dev-only fake feed used by specs and the marked dev fixture. Texts in
+  `i18n/`. A new component goes to
   `src/ui/components/<name>/`, a transport to `src/ui/transport/`.
-- `README.md` — routes, tools, configuration, download, and the pixel-parity
-  table against the dsh reference (`file:line`).
+- `README.md` — routes, tools, configuration, download and the panel contract.
 
 The tree and the imports of each folder are checked by
 `tests/unit/plugins/browser/structure.test.ts`.
@@ -50,8 +60,8 @@ The tree and the imports of each folder are checked by
   `await`. Take the owner's signal or state before the first wait and check it after each one,
   before starting anything that outlives the call (`browser/lifetime.ts`,
   `BrowserRuntimeService.lifetime`, `IEntry.ended`, the `turn` of `ScreencastView`).
-- **Routes write their own response.** The plugin gateway fixes the status of a POST and
-  hides the back-pressure of a stream.
+- **Routes write their own response.** The plugin gateway fixes the status of a POST; the
+  commands and the status routes write theirs.
 - **Tools** return expected failures as error results, never as exceptions: the registry
   drops the metadata of an exception, and the recall needs it. `requiresApprovalFor`
   must stay an arrow function, the harness calls it without its owner.
@@ -80,7 +90,7 @@ The tree and the imports of each folder are checked by
 ## Tests
 
 - Pure shared modules: `tests/unit/plugins/browser/**/*.test.ts` in the root
-  jest tree (`.test.ts`, never `.spec.ts`).
+  Vitest tree (`.test.ts`, never `.spec.ts`).
 - Plugin-local tests: `plugins/browser/tests/unit/**/*.test.ts`.
 - Angular UI specs live beside their source as `*.spec.ts` and run through the
   frontend test runner:

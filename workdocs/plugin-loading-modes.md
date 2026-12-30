@@ -2,8 +2,8 @@
 
 This page records the distinction between three different "workspace" concepts
 and the two supported plugin loading modes. It is the reference for the plugin
-loader (`src/plugins/PluginLoaderService.ts`) and the boot path
-(`src/server/bootstrap.ts`).
+loader (`src/backend/plugins/PluginLoaderService.ts`) and the boot path
+(`src/backend/server/bootstrap.ts`).
 
 ## Three things that are not the same
 

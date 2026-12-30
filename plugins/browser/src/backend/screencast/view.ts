@@ -43,6 +43,8 @@ export interface IScreencastTab {
   readonly id: string;
   readonly page: IDriverPage;
   readonly cdpSession: ICdpSession;
+  /** Set while the tab has not loaded the address it came back with. */
+  readonly pending?: { readonly url: string };
 }
 
 /** How a view is bound to a tab. */
@@ -670,7 +672,8 @@ export class ScreencastView {
     const title = await tab.page.title().catch(() => "");
     const history = await cdp.send("Page.getNavigationHistory").catch(quiet);
     if (this.bound?.tab !== tab) return;
-    const url = tab.page.url();
+    // A tab that did not load yet shows the address it has to load.
+    const url = tab.pending?.url ?? tab.page.url();
     const canBack = history?.currentIndex > 0;
     const canForward = history !== undefined && history.currentIndex < history.entries.length - 1;
     const state = { t: "state" as const, url, title, loading: this.loading, canBack, canForward };

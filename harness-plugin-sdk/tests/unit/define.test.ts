@@ -5,6 +5,7 @@
  * nested plugin ordering, imperative registration, and reverse-order dispose.
  */
 
+import { describe, expect } from "vitest";
 import {
   defineBundle,
   definePlugin,
@@ -169,7 +170,7 @@ describe("defineBundle", () => {
     const context = createMockPluginContext({ pluginId: "bundle" });
     const originalRegister = context.registry.register.bind(context.registry);
 
-    jest
+    vi
       .spyOn(context.registry, "register")
       .mockImplementation((contribution) => {
         order.push(`register:${contributionKey(contribution)}`);

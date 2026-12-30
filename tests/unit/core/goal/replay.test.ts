@@ -1,6 +1,6 @@
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { foldGoal } from "../../../../src/core/goal/state";
-import type { GoalSnapshot } from "../../../../src/core/goal/types";
+import { foldGoal } from "../../../../src/backend/core/goal/state";
+import type { GoalSnapshot } from "../../../../src/backend/core/goal/types";
 import {
   admitGoalRound,
   bootGoalHarness,
@@ -14,6 +14,7 @@ import {
   userMessageEvent,
   type GoalHarness,
 } from "./support";
+import { describe, beforeEach, afterEach } from "vitest";
 
 const ref = (goal: { id: string; revision: number }) => ({
   id: goal.id,
@@ -207,6 +208,110 @@ describe("unit: goal replay from the durable session log", () => {
         data: {
           reasons: [revisionError?.reason, phaseError?.reason, roundError?.reason],
         },
+      });
+    }
+  );
+
+  void itReportsOnFailure(
+    "clears a corrupt goal with a recovery tombstone and permits a fresh goal without deleting events",
+    async () => {
+      const report = newReport();
+      const created = await h.goals.create(h.sessionId, {
+        objective: "will be cleared after corruption",
+        maxGoalRounds: 4,
+      });
+      const healthy = await h.goals.get(h.sessionId);
+      const corrupt = snapshotChange(
+        "pause",
+        {
+          id: created.id,
+          revision: created.revision + 2,
+          objective: created.objective,
+          phase: "paused",
+          maxGoalRounds: created.maxGoalRounds,
+        },
+        healthy?.roundsStarted ?? 0,
+        healthy?.createdAt ?? 1,
+        healthy?.updatedAt ?? 1
+      );
+      await h.sessions.append(h.sessionId, "goal/change", { ...corrupt });
+      const beforeClear = await h.sessions.history(h.sessionId);
+      const corruptError = await captureError(() => h.goals.get(h.sessionId));
+      report.assertToBe(
+        "GOAL_STATE_CORRUPT",
+        corruptError?.reason,
+        "get surfaces corrupt log before clear"
+      );
+
+      const tombstone = await h.goals.clearCorrupt(h.sessionId);
+      report.assertToBe(created.id, tombstone.id, "recovery tombstone id");
+      report.assertToBe(
+        created.revision + 1,
+        tombstone.revision,
+        "recovery tombstone advances the last valid revision"
+      );
+      const afterClear = await h.sessions.history(h.sessionId);
+      report.assertToBe(
+        beforeClear.length + 1,
+        afterClear.length,
+        "only one event was appended"
+      );
+      report.assertToEqual(
+        beforeClear.map((event) => event.id),
+        afterClear.slice(0, beforeClear.length).map((event) => event.id),
+        "no earlier event was deleted"
+      );
+      report.assertToBe(undefined, await h.goals.get(h.sessionId), "cleared goal");
+
+      const fresh = await h.goals.create(h.sessionId, {
+        objective: "fresh after clear",
+      });
+      report.assertToBe("active", fresh.phase, "fresh goal works");
+      report.assertToBe("armed", fresh.activation, "fresh goal armed");
+      report.assertToBe(
+        true,
+        fresh.id !== created.id,
+        "fresh goal uses a new id"
+      );
+      await submitReport(reporter, report, {
+        status: 200,
+        data: { tombstone, fresh },
+      });
+    }
+  );
+
+  void itReportsOnFailure(
+    "treats a round message written after a clear as no goal and allows a fresh goal",
+    async () => {
+      const report = newReport();
+      const created = await h.goals.create(h.sessionId, {
+        objective: "cleared before a late round",
+        maxGoalRounds: 4,
+      });
+      await h.goals.clear(h.sessionId, ref(created));
+      await h.sessions.append(
+        h.sessionId,
+        "user/message",
+        goalRoundMessage(created.id, created.revision, 1)
+      );
+
+      const history = await h.sessions.history(h.sessionId);
+      const folded = foldGoal(history);
+      report.assertToBe(undefined, folded.goal, "late round folds to no goal");
+      report.assertToBe(
+        undefined,
+        await h.goals.get(h.sessionId),
+        "late round after clear reads as no goal"
+      );
+
+      const fresh = await h.goals.create(h.sessionId, {
+        objective: "fresh after a late round",
+      });
+      report.assertToBe("active", fresh.phase, "fresh goal works");
+      report.assertToBe("armed", fresh.activation, "fresh goal armed");
+      await submitReport(reporter, report, {
+        status: 200,
+        data: { folded, fresh },
       });
     }
   );

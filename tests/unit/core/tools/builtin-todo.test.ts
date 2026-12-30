@@ -5,13 +5,14 @@ import {
   TodoStore,
   TodoWriteTool,
   type TodoItem,
-} from "../../../../src/core/tools/builtin/todo.tool";
-import type { ToolExecutionContext } from "../../../../src/core/tools/Tool";
+} from "../../../../src/backend/core/tools/builtin/todo.tool";
+import type { ToolExecutionContext } from "../../../../src/backend/core/tools/Tool";
 import {
   installReporter,
   newReport,
   submitReport,
 } from "./support";
+import { describe } from "vitest";
 
 describe("built-in todo tools", () => {
   const reporter = installReporter("unit-tool-todo");

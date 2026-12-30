@@ -2,8 +2,9 @@ import "reflect-metadata";
 import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { serveStaticShell } from "../../../../src/server/host/StaticShellService";
-import { HostError } from "../../../../src/server/host/errors";
+import { serveStaticShell } from "../../../../src/backend/server/host/StaticShellService";
+import { HostError } from "../../../../src/backend/server/host/errors";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 async function rejection(promise: Promise<unknown>): Promise<unknown> {
   return promise.then(

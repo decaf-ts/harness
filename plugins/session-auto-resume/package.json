@@ -1,6 +1,6 @@
 {
   "name": "@decaf-ts/harness-session-auto-resume",
-  "version": "0.1.0",
+  "version": "0.1.1-0",
   "description": "Harness session auto-resume plugin: interrupted-turn recovery, resume|ask|off policy, settle/crash-loop protection, exactly-once continuation, and recovery endpoints",
   "type": "module",
   "main": "./lib/cjs/index.cjs",
@@ -17,7 +17,29 @@
       },
       "default": "./lib/esm/index.js"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./shared": {
+      "import": {
+        "types": "./lib/types/shared/index.d.mts",
+        "default": "./lib/esm/shared/index.js"
+      },
+      "require": {
+        "types": "./lib/types/shared/index.d.cts",
+        "default": "./lib/cjs/shared/index.cjs"
+      },
+      "default": "./lib/esm/shared/index.js"
+    },
+    "./ui": {
+      "import": {
+        "types": "./lib/types/shared/index.d.mts",
+        "default": "./lib/esm/shared/index.js"
+      },
+      "require": {
+        "types": "./lib/types/shared/index.d.cts",
+        "default": "./lib/cjs/shared/index.cjs"
+      },
+      "default": "./lib/esm/shared/index.js"
+    }
   },
   "files": [
     "lib"
@@ -33,7 +55,19 @@
         "events",
         "llm"
       ],
-      "entry": "./lib/esm/index.js"
+      "entry": "./lib/esm/index.js",
+      "onboarding": {
+        "order": 80,
+        "optional": true,
+        "title": {
+          "en": "Resume conversations",
+          "pt": "Retomar conversas"
+        },
+        "description": {
+          "en": "Continues what stopped",
+          "pt": "Continua o que parou"
+        }
+      }
     }
   },
   "scripts": {
@@ -45,27 +79,28 @@
     "build:prod": "build-scripts --prod --buildMode build",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "npm run test:all",
-    "test:unit": "jest --testPathPatterns=\"/tests/unit\" --passWithNoTests --detectOpenHandles",
-    "test:integration": "jest --testPathPatterns=\"/tests/(integration)\" --passWithNoTests --detectOpenHandles",
-    "test:all": "jest --testPathPatterns=\"/tests\" --passWithNoTests --detectOpenHandles",
+    "test:unit": "vitest run --root ../.. plugins/session-auto-resume/tests/unit --passWithNoTests",
+    "test:integration": "vitest run --root ../.. plugins/session-auto-resume/tests/integration --passWithNoTests",
+    "test:all": "vitest run --root ../.. plugins/session-auto-resume/tests --passWithNoTests",
     "lint": "eslint .",
     "lint-fix": "eslint --fix .",
     "prepare-it-tests": "echo \"prepare-it-tests: no infra to boot\""
   },
   "dependencies": {
-    "@decaf-ts/core": "^1.1.2",
-    "@decaf-ts/db-decorators": "^1.0.0",
-    "@decaf-ts/decoration": "^1.0.0",
-    "@decaf-ts/decorator-validation": "^1.26.2",
-    "@decaf-ts/for-nest": "^1.2.0",
-    "@decaf-ts/logging": "^1.0.0",
+    "@decaf-ts/core": "^1.1.3-1",
+    "@decaf-ts/db-decorators": "^1.0.3-0",
+    "@decaf-ts/decoration": "^1.0.1-0",
+    "@decaf-ts/decorator-validation": "^1.26.3-0",
+    "@decaf-ts/for-nest": "^1.2.1-0",
+    "@decaf-ts/harness-plugin-sdk": "^0.5.1-0",
+    "@decaf-ts/logging": "^1.0.1-0",
     "@nestjs/common": "^12.5.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1"
   },
   "devDependencies": {
-    "@decaf-ts/for-testing": "^1.4.0",
-    "@decaf-ts/utils": "^2.3.0"
+    "@decaf-ts/for-testing": "^1.4.1-0",
+    "@decaf-ts/utils": "^2.3.1-0"
   },
   "engines": {
     "node": ">=20.0.0"
@@ -86,5 +121,33 @@
     "auto-resume",
     "recovery",
     "typescript"
-  ]
+  ],
+  "peerDependencies": {
+    "@angular/common": "^21.2.17",
+    "@angular/core": "^21.2.17",
+    "@decaf-ts/for-angular": "^1.7.3-2",
+    "@decaf-ts/harness": "^0.5.4-0",
+    "@decaf-ts/harness-core": "^0.1.1-0",
+    "@ngx-translate/core": "^17.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@angular/common": {
+      "optional": true
+    },
+    "@angular/core": {
+      "optional": true
+    },
+    "@decaf-ts/for-angular": {
+      "optional": true
+    },
+    "@decaf-ts/harness": {
+      "optional": true
+    },
+    "@decaf-ts/harness-core": {
+      "optional": true
+    },
+    "@ngx-translate/core": {
+      "optional": true
+    }
+  }
 }

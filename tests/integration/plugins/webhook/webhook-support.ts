@@ -4,7 +4,7 @@ import {
   bootHarnessFromLib,
   libService,
 } from "../../server/terminal-server-support";
-import { request, type JsonResponse } from "../../server/server-support";
+import { allPluginDirs, request, type JsonResponse } from "../../server/server-support";
 
 export const WEBHOOK_PLUGIN = "@decaf-ts/harness-webhook";
 
@@ -85,6 +85,7 @@ export async function bootWebhookServer(
     host: "127.0.0.1",
     patchPath: false,
     pluginRoots: [],
+    pluginDirs: allPluginDirs(),
     enabledPlugins: [WEBHOOK_PLUGIN, ...extraEnabled],
   });
   const address = server.app.getHttpServer().address();

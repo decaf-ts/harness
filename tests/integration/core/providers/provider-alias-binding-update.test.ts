@@ -1,18 +1,19 @@
 import "reflect-metadata";
 import { ModelService } from "@decaf-ts/core";
 import { Injectables } from "@decaf-ts/injectable-decorators";
-import { LlmSelector } from "../../../../src/core/llm/LlmSelector";
-import { HarnessSecretStore } from "../../../../src/core/credentials/secretStore";
-import type { CredentialBindingService } from "../../../../src/core/scoping/CredentialBindingService";
-import { ScopeError } from "../../../../src/core/scoping/errors";
-import { providerSecretName } from "../../../../src/core/scoping/providerSecretNamespace";
-import { ProvidersService } from "../../../../plugins/providers/src/services/ProvidersService";
-import { HarnessProviderSettings } from "../../../../plugins/providers/src/models/provider.model";
+import { LlmSelector } from "../../../../src/backend/core/llm/LlmSelector";
+import { HarnessSecretStore } from "../../../../src/backend/core/credentials/secretStore";
+import type { CredentialBindingService } from "../../../../src/backend/core/scoping/CredentialBindingService";
+import { ScopeError } from "../../../../src/backend/core/scoping/errors";
+import { providerSecretName } from "../../../../src/backend/core/scoping/providerSecretNamespace";
+import { ProvidersService } from "../../../../plugins/providers/src/backend/services/ProvidersService";
+import { CustomProvider } from "../../../../plugins/providers/src/shared/models/CustomProvider";
 import {
   FakeBus,
   resetProviderPersistenceCaches,
 } from "../../../../plugins/providers/tests/unit/support";
 import { bootScopingUnit, type ScopingUnit } from "../scoping/support";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Synthetic, non-secret canaries only. These values must never be real keys.
 const INITIAL_SECRET = "sk-test-b1-alias-initial-0000";
@@ -74,10 +75,10 @@ function resetServiceSingleton(key: string): void {
   }
 }
 
-async function storedRow(id: string): Promise<HarnessProviderSettings> {
-  return (await ModelService.forModel(HarnessProviderSettings).read(
+async function storedRow(id: string): Promise<CustomProvider> {
+  return (await ModelService.forModel(CustomProvider).read(
     id
-  )) as HarnessProviderSettings;
+  )) as CustomProvider;
 }
 
 async function bootProviders(): Promise<AliasRegressionHarness> {
@@ -106,7 +107,7 @@ describe("integration: SAA-4605 B1 alias-binding -> raw apiKey provider update r
   afterEach(async () => {
     harness.service.dispose();
     await harness.unit.dispose();
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     resetProviderPersistenceCaches();
     delete process.env.HARNESS__SECRETS__KEY_SECRET;
     delete process.env.HARNESS__PROVIDERS__ENV_CREDENTIALS;
@@ -196,7 +197,7 @@ describe("integration: SAA-4605 B1 alias-binding -> raw apiKey provider update r
   });
 
   function awaitsRows(): Promise<unknown> {
-    return ModelService.forModel(HarnessProviderSettings)
+    return ModelService.forModel(CustomProvider)
       .select()
       .execute() as Promise<unknown>;
   }

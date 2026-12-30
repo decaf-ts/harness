@@ -6,6 +6,7 @@ import { officeBundle } from "../../../../plugins/office/src/backend/bundle";
 import { ProcessOfficeSandboxRunner } from "../../../../plugins/office/src/backend/services/OfficeSandbox";
 import type { OfficeBundleContext } from "../../../../plugins/office/src/shared/contracts";
 import { removeDir } from "../../core/tools/support";
+import { describe, it, expect, vi } from "vitest";
 
 interface Registration {
   name: string;
@@ -54,7 +55,7 @@ function fakeContext(workspaceRoot: string): {
 describe("office bundle registration", () => {
   it("registers exactly the three office tools without an engine probe and unwinds them", async () => {
     const workspaceRoot = await mkdtemp(join(tmpdir(), "office-unit-bundle-"));
-    const runSpy = jest.spyOn(ProcessOfficeSandboxRunner.prototype, "run");
+    const runSpy = vi.spyOn(ProcessOfficeSandboxRunner.prototype, "run");
     try {
       const { ctx, registrations, disposers } = fakeContext(workspaceRoot);
 

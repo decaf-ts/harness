@@ -1,0 +1,43 @@
+<div [class]="theme.root" role="list" [attr.aria-label]="label() || null">
+  @for (row of rows(); track row.entry.hashFull) {
+    <div role="listitem">
+      <button
+        type="button"
+        data-testid="git-commit-row"
+        [class]="theme.row + ' ' + (selected() === row.entry.hashFull ? theme.rowSelected : '')"
+        [attr.aria-pressed]="selected() === row.entry.hashFull"
+        [attr.title]="row.entry.author + ' · ' + row.entry.hashFull"
+        (click)="pick.emit(row.entry)"
+      >
+        <svg
+          [class]="theme.rails"
+          [attr.width]="width()"
+          [attr.height]="rowHeight"
+          [attr.viewBox]="'0 0 ' + width() + ' ' + rowHeight"
+          aria-hidden="true"
+        >
+          @for (edge of row.edges; track $index) {
+            <svg:path [attr.d]="edge.d" [attr.class]="theme.rail[edge.color]" fill="none" stroke="currentColor" stroke-width="1.5" />
+          }
+          <svg:circle [attr.cx]="row.x" [attr.cy]="rowHeight / 2" r="3.5" [attr.class]="theme.rail[row.color]" fill="currentColor" />
+        </svg>
+        <code [class]="theme.hash">{{ row.entry.hash }}</code>
+        <span [class]="theme.body">
+          <span [class]="theme.subject">{{ row.entry.subject }}</span>
+          <span [class]="theme.meta">
+            @for (ref of row.refs; track ref.name) {
+              <span [class]="theme.ref + ' ' + (ref.current ? theme.refCurrent : ref.tag ? theme.refTag : '')" [attr.data-current]="ref.current || null">
+                @if (ref.current) {
+                  <span aria-hidden="true">✓ </span>
+                }{{ ref.name }}
+              </span>
+            }
+            <span>{{ row.entry.author }}</span>
+            <span aria-hidden="true">·</span>
+            <span>{{ row.age.key ? (row.age.key | translate: { n: row.age.n }) : row.age.date }}</span>
+          </span>
+        </span>
+      </button>
+    </div>
+  }
+</div>

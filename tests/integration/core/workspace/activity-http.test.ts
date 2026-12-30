@@ -4,7 +4,8 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Service } from "@decaf-ts/core";
-import type { SessionLogService } from "../../../../src/core/session/SessionLogService";
+import type { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
+import type { EventBus } from "../../../../src/backend/core/events/EventBus";
 import {
   installReporter,
   newReport,
@@ -17,6 +18,7 @@ import {
   request,
   serverUrl,
 } from "../../server/server-support";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-ws-activity-http-"));
 const secondRoot = mkdtempSync(join(tmpdir(), "harness-ws-activity-http-2-"));
@@ -26,7 +28,7 @@ process.env.HARNESS__LLM__PROVIDER = "mock";
 process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 
-jest.setTimeout(45000);
+vi.setConfig({ testTimeout: 45000, hookTimeout: 45000 });
 
 const bootOptions = {
   persistence: {
@@ -278,6 +280,16 @@ describe("integration: workspace activity, archive, and bounded-index HTTP contr
         {}
       );
       report.assertToBe(409, refused.status, "active archive is 409");
+      const refusedBody = refused.body as unknown as {
+        reason?: string;
+        activity?: Array<{ kind: string }>;
+      };
+      report.assertToBe("WORKSPACE_SESSION_ACTIVE", refusedBody.reason, "refusal reason is reported");
+      report.assertToEqual(
+        ["turn"],
+        (refusedBody.activity ?? []).map((entry) => entry.kind),
+        "refusal names the running activity family"
+      );
       const afterRefusal = await request<ActivityLike>(
         `${baseUrl}/workspaces/${workspaceA}/activity`
       );
@@ -466,6 +478,67 @@ describe("integration: workspace activity, archive, and bounded-index HTTP contr
       await submitReport(reporter, report, {
         status: 200,
         data: { indexed: indexed.body },
+      });
+    }
+  );
+
+  void itReportsOnFailure(
+    "STEP 7 - archiving a root refuses pre-steps of delegated children at depth 1 and 2",
+    async () => {
+      const report = newReport();
+      const sessions = sessionsService();
+      const root = await sessions.createSession({
+        title: "archived-root-http",
+        model: "mock-model",
+      });
+
+      const archived = await postJson<ArchiveValueLike>(
+        `${baseUrl}/workspaces/sessions/${root.sessionId}/archive`,
+        {}
+      );
+      report.assertToBe(201, archived.status, "root archive status");
+      report.assertToContain(
+        archived.body.archivedSessionIds,
+        root.sessionId,
+        "root archived in registry"
+      );
+
+      const child = await sessions.createSession({
+        parentSessionId: root.sessionId,
+        origin: "workflow",
+        title: "Archived root child",
+        model: "mock-model",
+      });
+      const grandchild = await sessions.createSession({
+        parentSessionId: child.sessionId,
+        origin: "workflow",
+        title: "Archived root grandchild",
+        model: "mock-model",
+      });
+
+      const bus = Service.get<EventBus>("harness-event-bus");
+      const childStep = await bus.dispatch<Record<string, unknown>>(
+        "agent/pre-step",
+        { sessionId: child.sessionId, marker: "child-http" }
+      );
+      report.assertToEqual(
+        { kind: "reject" },
+        childStep,
+        "depth 1 child step refused"
+      );
+      const grandchildStep = await bus.dispatch<Record<string, unknown>>(
+        "agent/pre-step",
+        { sessionId: grandchild.sessionId, marker: "grandchild-http" }
+      );
+      report.assertToEqual(
+        { kind: "reject" },
+        grandchildStep,
+        "depth 2 grandchild step refused"
+      );
+
+      await submitReport(reporter, report, {
+        status: 200,
+        data: { archived: archived.body, childStep, grandchildStep },
       });
     }
   );

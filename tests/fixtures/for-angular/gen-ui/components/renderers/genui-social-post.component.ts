@@ -80,16 +80,16 @@ function handleOf(author: { handle?: string }): string | undefined {
  * auto-linked URLs; for `linkedin-post` it renders an estimated "see more" fold
  * with a desktop/mobile layout toggle. All text and media are sanitized before
  * rendering.
- * @class GenuiSocialPostComponent
+ * @class DcfHarnessGenUiSocialPostComponent
  */
 @Component({
-  selector: "ngx-decaf-genui-social-post",
-  templateUrl: "./genui-social-post.component.html",
-  styleUrls: ["./genui-social-post.component.scss"],
+  selector: "ngx-decaf-harness-gen-ui-social-post",
+  templateUrl: "./social-post.component.html",
+  styleUrls: ["./social-post.component.scss"],
   imports: [NgTemplateOutlet],
   standalone: true,
 })
-export class GenuiSocialPostComponent {
+export class DcfHarnessGenUiSocialPostComponent {
   private readonly i18n = inject(GenuiI18nService);
 
   /** @description The `x-post` or `linkedin-post` node to render. */

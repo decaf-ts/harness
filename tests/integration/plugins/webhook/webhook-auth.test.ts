@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { request } from "../../server/server-support";
+import { postJson, request } from "../../server/server-support";
 import {
   WEBHOOK_PLUGIN,
   WEBHOOK_SECRET,
@@ -12,8 +12,9 @@ import {
   postWebhook,
   signBody,
 } from "./webhook-support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-jest.setTimeout(120000);
+vi.setConfig({ testTimeout: 120000, hookTimeout: 120000 });
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-webhook-auth-ws-"));
 const harnessHome = mkdtempSync(join(tmpdir(), "harness-webhook-auth-home-"));
@@ -153,6 +154,30 @@ describe("webhook ingress auth integration", () => {
       }
     } finally {
       await configureWebhook(server, { enabled: true, maxBodyBytes: 1024 });
+    }
+  });
+
+  it("a saved path is the public ingress at once, without a bearer", async () => {
+    const bearer = { authorization: `Bearer ${TOKEN}` };
+    const settings = {
+      enabled: true,
+      source: "primary",
+      path: "/webhooks/github/saved",
+      secretEnv: WEBHOOK_SECRET_ENV,
+      maxBodyBytes: 1024,
+    };
+    const save = async (body: Record<string, unknown>) =>
+      (await postJson(`${baseUrl}/webhooks/settings`, body, bearer)).status;
+    const body = JSON.stringify({ action: "opened" });
+    const deliver = async (path: string) =>
+      (await postWebhook(baseUrl, { body, path })).status;
+
+    expect(await save(settings)).toBeLessThan(300);
+    try {
+      expect(await deliver(settings.path)).toBe(202);
+      expect(await deliver("/webhooks/github/primary")).toBe(404);
+    } finally {
+      await save({ ...settings, path: "/webhooks/github/primary" });
     }
   });
 

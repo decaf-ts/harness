@@ -9,7 +9,8 @@ import {
   harnessHomePath,
   resolveHarnessHome,
   resolvePersistenceRoot,
-} from "../../../src/core/config";
+} from "../../../src/backend/core/config";
+import { describe, it, expect } from "vitest";
 
 describe("server environment helpers", () => {
   it("exposes the accumulated singleton", () => {
@@ -94,5 +95,16 @@ describe("server environment helpers", () => {
         join(resolveHarnessHome(), "sessions", "one.json")
       );
     });
+  });
+
+  it("refuses a persistence variable that nothing reads", () => {
+    process.env.HARNESS__PERSISTENCE__ROOT = "/tmp/ignored";
+    try {
+      expect(() => resolvePersistenceRoot()).toThrow(
+        /HARNESS__PERSISTENCE__ROOT.*PERSISTENCE__ROOT/
+      );
+    } finally {
+      delete process.env.HARNESS__PERSISTENCE__ROOT;
+    }
   });
 });

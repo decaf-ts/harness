@@ -1,29 +1,31 @@
 # ShellMenuFooterComponent
 
-App-level tools projected by `AppComponent` into the root shell left menu footer slot
-(`menuFooter`).
+App-level tools projected by `AppComponent` into the footer of the menu of the library
+shell, given by `DECAF_MENU_CONFIG` (`app.config.ts`).
 
 ## API
 
-- `logoutEvent` (`output<void>`) — emitted by the logout button.
-- `showTheme`, `showLanguage`, `showSettings`, `showLogout` (`input<boolean>`, default `true`) — per-control visibility.
+No inputs and no outputs.
 
 ## Behavior
 
 - Fixed control order: theme, language, settings, logout (settings always above logout). Route rule: `/settings` shows only logout, `/workspace` shows theme, settings and logout (language hidden), every other route all four.
-- Theme is a three-way preference (`light`, `dark`, `system`; default `system`) backed by
-  `ThemeModeService` over `NgxMediaService`. Persistence is the library key
-  `dcf-color-scheme`; `system` is the absence of the key.
+- Theme is `ngx-decaf-harness-theme-mode` (`@decaf-ts/harness-core/ui/common`), the same button group as in the settings:
+  `light`, `dark`, `system`. Persistence is the library key `dcf-color-scheme`: `light` and `dark` are stored as
+  their value and `system` is stored explicitly as `system`; nothing stored is the application dark default
+  (`DEFAULT_THEME_MODE`), which also holds while the system changes and the app runs.
 - Language reuses the library `DcfLangToggleButtonComponent` (`mode="full"` expanded, `mode="icon"`
   collapsed; library key `dcf-lang`). The collapsed control receives a `theme` override
   (`shellMenuFooterLangToggleTheme`) whose `icon` slot drops the library `!w-10 !h-10` classes,
   so it renders as a 36px square like the other rail controls. Clicking it in the collapsed rail
   expands the menu first.
 - Settings navigates to the `settings` route.
-- Logout only emits `logoutEvent`. **TODO:** wire it to the future auth/logout handler; no auth
-  service exists in this app yet.
+- Plugin actions (`registerMenuFooterAction` of `@decaf-ts/harness-core/ui/common`: `id`, `labelKey`, `icon`, `order`,
+  `route`, `active?`) are icon squares at the far right of the Log out line, which keeps the space that is left; in the
+  rail they stand above Log out, one under the other. They show wherever Log out shows. The footer names no plugin.
+- Logout signs out itself: it clears the stored bearer token and opens `/login`.
 - The component reads `NgxMenuService.collapsed()`: expanded shows labels, collapsed renders
   icon-only 36px controls centred in the 48px rail with 4px gaps. In the mobile drawer the menu
   is expanded, so the controls render with labels in the drawer footer.
 - The toolbar paints the solid menu surface (`bg-white dark:bg-gray-900`) in both rail states, so
-  content in the menu header (the `/workspace` sessions list) never shows through the footer.
+  content in the middle of the menu (the `/workspace` sessions list) never shows through the footer.

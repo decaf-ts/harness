@@ -1,16 +1,18 @@
 import "reflect-metadata";
 import {
+  AgentProfileConflictError,
   AgentProfileNotFoundError,
   AgentProfileValidationError,
   AgentProfileVersionNotFoundError,
   StudioError,
-} from "../../../../src/core/studio/errors";
+} from "../../../../src/backend/core/studio/errors";
 import {
   bootStudioWorkflowUnit,
   stubCost,
   stubLlm,
   type StudioWorkflowUnit,
 } from "../workflow/support";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 describe("AgentProfileService contract over a RAM adapter", () => {
   let unit: StudioWorkflowUnit;
@@ -30,7 +32,9 @@ describe("AgentProfileService contract over a RAM adapter", () => {
       persona: "You are a careful reviewer.",
       provider: "deepseek",
       model: "deepseek-chat",
+      cheapProvider: "deepseek",
       cheapModel: "deepseek-chat",
+      fallbackProvider: "deepseek",
       fallbackModel: "deepseek-chat",
       tools: ["read", "grep", "read"],
       memory: "remember",
@@ -52,7 +56,7 @@ describe("AgentProfileService contract over a RAM adapter", () => {
       second.id,
     ]);
 
-    const fetched = await unit.agents.get(created.id);
+    const fetched = await unit.agents.getStored(created.id);
     expect(fetched.persona).toBe("You are a careful reviewer.");
 
     const updated = await unit.agents.update(created.id, {
@@ -66,7 +70,7 @@ describe("AgentProfileService contract over a RAM adapter", () => {
     expect(updated.revision).toBe(0);
 
     await unit.agents.remove(created.id);
-    await expect(unit.agents.get(created.id)).rejects.toBeInstanceOf(
+    await expect(unit.agents.getStored(created.id)).rejects.toBeInstanceOf(
       AgentProfileNotFoundError
     );
   });
@@ -85,7 +89,7 @@ describe("AgentProfileService contract over a RAM adapter", () => {
       tools: ["read", "grep"],
     });
 
-    const afterPublish = await unit.agents.get(created.id);
+    const afterPublish = await unit.agents.getStored(created.id);
     expect(afterPublish.revision).toBe(1);
     expect(afterPublish.publishedRevision).toBe(1);
     expect(afterPublish.publishedAt).toBeGreaterThan(0);
@@ -100,13 +104,15 @@ describe("AgentProfileService contract over a RAM adapter", () => {
     expect(v2.revision).toBe(2);
     expect(v2.contentHash).not.toBe(v1.contentHash);
 
-    // Republishing unchanged content is stable.
-    const v3 = await unit.agents.publish(created.id);
-    expect(v3.revision).toBe(3);
-    expect(v3.contentHash).toBe(v2.contentHash);
+    // Republishing unchanged content is refused with 409 and creates no version.
+    const unchanged = await unit.agents
+      .publish(created.id)
+      .catch((error) => error);
+    expect(unchanged).toBeInstanceOf(AgentProfileConflictError);
+    expect((unchanged as AgentProfileConflictError).code).toBe(409);
 
     const versions = await unit.agents.versionsOf(created.id);
-    expect(versions.map((version) => version.revision)).toEqual([3, 2, 1]);
+    expect(versions.map((version) => version.revision)).toEqual([2, 1]);
 
     await expect(
       unit.agents.getVersion(created.id, 9)
@@ -120,26 +126,6 @@ describe("AgentProfileService contract over a RAM adapter", () => {
     await expect(unit.agents.publish(created.id)).rejects.toBeInstanceOf(
       AgentProfileValidationError
     );
-  });
-
-  it("resolves and loads the agent selection used by workflow blocks", async () => {
-    const created = await unit.agents.create(createRequest());
-
-    // The cache is populated by get/list.
-    await unit.agents.get(created.id);
-    expect(unit.agents.resolveAgent(created.id)).toMatchObject({
-      id: created.id,
-      persona: "You are a careful reviewer.",
-      provider: "deepseek",
-      model: "deepseek-chat",
-      cheapModel: "deepseek-chat",
-      fallbackModel: "deepseek-chat",
-    });
-    expect(unit.agents.resolveAgent("missing")).toBeUndefined();
-
-    const loaded = await unit.agents.loadAgentSelection(created.id);
-    expect(loaded).toMatchObject({ id: created.id, model: "deepseek-chat" });
-    expect(await unit.agents.loadAgentSelection("missing")).toBeUndefined();
   });
 
   it("runs the test bench through a stub LLM and records its cost", async () => {

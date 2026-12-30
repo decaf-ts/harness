@@ -21,8 +21,8 @@ override the global ones.**
 
 | Rule                                                                                                                                                                                                                                                                                               | Note                                          |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| Class strings live in the component's `theme.ts` (see `decaf-angular-component`), not in `.component.ts`. Tailwind utilities go in the theme const or the `.html`.                                                                                                                                 | Override of "constants in the component file" |
-| **Styling vocabulary is OOCSS + utility-first (owner decision, 2026-12-16): every visual rule is a Tailwind utility, declared in the component's `theme.ts` class map or directly in the template. Never introduce semantic or BEM class names (`card-title`, `block__element--modifier`, `is-active`) as styling hooks. A project-authored class may exist only as a stable `dcf-*` selector kept for existing consumers/tests of an already-shipped component; new components add none, and when editing an existing component do not add a new BEM hook — prefer utilities, and drop a dead hook when you are already changing that class string. Tests query roles, testids or data attributes, not BEM classes, in new code. The legacy `*__*`/`*--*` hook classes already present in the ported entries (agent, harness-ui, gen-ui, …) stay untouched for now: they exist only so the existing specs can select elements, and their cleanup is tracked in the port program roadmap — new code never adds one.** | Selector naming contract                      |
+| Class strings live in the component's `theme.ts` (see `decaf-angular-component`), not in `.component.ts`. Tailwind utilities go in the theme const or the `.html`. Consumers override slots through the `theme` input (one-level merge into `resolvedTheme`), never by editing `theme.ts`.                                                                                                                                 | Override of "constants in the component file" |
+| **Styling vocabulary is OOCSS + utility-first (owner decision, 2026-12-16): every visual rule is a Tailwind utility, declared in the component's `theme.ts` class map or directly in the template. Never introduce semantic or BEM class names (`card-title`, `block__element--modifier`, `is-active`) as styling hooks. A project-authored class may exist only as a stable `dcf-*` selector kept for existing consumers/tests of an already-shipped component; new components add none, and when editing an existing component do not add a new BEM hook — prefer utilities, and drop a dead hook when you are already changing that class string. Tests query roles, testids or data attributes, not BEM classes, in new code. The legacy `*__*`/`*--*` hook classes already present in the ported entries stay untouched for now: they exist only so the existing specs can select elements, and their cleanup is tracked in the port program roadmap — new code never adds one.** | Selector naming contract                      |
 | Build styling from scratch on this library's Tailwind design. **Never port upstream styles** (`.scss`, `dcf-*` visual classes, colour tokens). A stable `dcf-*` hook of an already-shipped component may stay (selection rule above; never a new BEM hook), with no ported styling.                                                                     | Upstream forks the visual contract            |
 | CSS migrated from for-angular is commented out entirely (kept for consultation), never active. Rebuild against the TailAdmin references; lift a migrated rule only if the rebuild proves it needs it.                                                                                              | —                                             |
 | Sources, in order: existing library components (`src/lib/components/**`, Tailwind primitives), `refs/tailwind-angular` (and the other `refs/` folders), then the Figma file (see Figma references below).                                                                                          | Search before inventing                       |
@@ -44,12 +44,51 @@ Start with `get_metadata` (structure only, cheap) to locate the right node by la
 
 ## Menu colours in a consumer app
 
-Before recolouring the drawer, read [menu-theming](references/menu-theming.md): hover, collapse button and focus
-ring break when only the background changes.
+The side menu (`ngx-decaf-imenu`, `ngx-decaf-menu`) is themed by tokens read where they are used:
+`--dcf-menu-background`, `--dcf-menu-text`, `--dcf-menu-hover`, `--dcf-menu-active` (colours, any
+ancestor) and `--dcf-sidebar-width-expanded`, `--dcf-sidebar-width`, `--dcf-sidebar-width-mobile`
+(widths, `:root` or above the split pane — the page margin reads them). Unset, they follow the
+palette: background `--dcf-background-color`, text `--dcf-text-color`, hover/active the text at
+5% / 9%, resting rows 72% of the text. The menu uses the `bg-menu`, `text-menu-text`,
+`text-menu-muted`, `bg-menu-hover` and `bg-menu-active` utilities bridged from those tokens in
+`src/tailwind.theme.css`, and inset focus rings in `--dcf-menu-text`. Glass (`glassEffect`) only
+paints on the collapsed menu opened over the desktop page by hover or keyboard focus; docked it is
+flat and opaque. Inset shell mode (`ShellModel.inset`) frames the page column with
+`--dcf-shell-inset-gap` (0.5rem), `--dcf-shell-inset-radius` (0.5rem) and
+`--dcf-shell-inset-frame-color` (light gray-50, dark gray-950): the split pane paints the frame,
+the menu follows the frame colour unless `--dcf-menu-background` is set and drops its vertical
+edge, and the content column becomes a page-coloured panel with a 1px ring. Its faint dark
+shadow shows on the light palette only; on dark the ring and the lighter panel are the whole
+separation (owner decision: no light-coloured shadow there).
+Read [menu-theming](references/menu-theming.md) before overriding classes.
+
+## Design system spec (`DESIGN.md`) and token naming
+
+The design system is specified in [`DESIGN.md`](../../../../DESIGN.md) at the repository root, in the Google DESIGN.md format: normative token values in the YAML front matter (`colors` with `light-theme` / `dark-theme` groups, `typography`, `rounded`, `spacing`, `motion`), design intent and application rules in the prose (Overview, Colors, Themes, Typography, Layout, Elevation & Depth, Shapes, Motion, Components, Do's and Don'ts). Read it before adding or changing a token, a color role or a spacing value; this skill keeps only the rules for using them.
+
+Token names follow three tiers. Name a token by its ROLE, never by its hue or value (`--dcf-color-danger`, not `--dcf-color-red`).
+
+| Tier | Where | Name pattern | Examples |
+| --- | --- | --- | --- |
+| Reference (raw values) | `src/assets/theme/variables.scss` (SCSS) | `$dcf-<group>[-<variant>]` | `$dcf-color-primary`, `$dcf-spacement`, `$dcf-spacement-small`, `$dcf-font-family` |
+| System (semantic roles) | `src/assets/theme/variables.scss` (CSS custom properties) | `--dcf-color-<role>` + suffix `-contrast` (text on it), `-shade` (darker), `-tint` (lighter), `-rgb` (channels for `rgba()`); `--dcf-color-step-<50..950>` (tonal / elevation steps); `--dcf-radius-<size>` | `--dcf-color-primary`, `--dcf-color-primary-contrast`, `--dcf-color-surface`, `--dcf-color-outline`, `--dcf-color-step-100` |
+| Component | the component or `variables.scss` | `--dcf-<component>-<property>[-<state>]` | `--dcf-navbar-height`, `--dcf-sidebar-width-expanded`, `--dcf-card-background` |
+| Tailwind bridge | `src/tailwind.theme.css` | `--color-<role>` (+ `-shade`, `-tint`) in `@theme`; scales `--color-<role>-<25..950>` in `@theme inline`, computed with `color-mix` from `--dcf-color-<role>` | utilities `bg-primary`, `bg-primary-500`, `text-error-400` |
+
+Roles: `primary`, `secondary`, `tertiary` (brand); `success`, `warning`, `danger`, `info` (feedback; the Tailwind scale of `danger` is `error-*`); `light`, `medium`, `dark`, `neutral`, `gray` (neutrals); `surface`, `outline`, `text-primary`, `text-disabled` (structure).
+
+Spacing sizes run `xsmall`, `small`, base (no suffix), `medium`, `large`, `xlarge`, `2xlarge` (`$dcf-spacement-*`).
+
+Adding a token:
+
+1. Check `DESIGN.md` and both source files first; reuse an existing role or step.
+2. Raw value as `$dcf-*`, exposed as `--dcf-*` in `variables.scss`; a value components style with also gets its Tailwind `--color-*` in `tailwind.theme.css`, derived from the `--dcf-*` variable so a consumer theme can override it at runtime.
+3. Components consume tokens only through Tailwind utilities or `var(--dcf-*)`; never a literal color.
+4. Update `DESIGN.md` in the same change (YAML tokens for values, prose for guidance), then validate it: `npx @google/design.md lint DESIGN.md` and `npx @google/design.md export --format css-tailwind DESIGN.md`.
 
 ## Tokens and dark mode — how colors are used
 
-Source of truth: `src/tailwind.css`. Never write hex/rgb values or `prefers-color-scheme`.
+Source of truth: `src/tailwind.theme.css` (Tailwind `@theme`, shared by every compile entry) and `src/assets/theme/variables.scss` (`$dcf-*` and `--dcf-*`). Never write hex/rgb values or `prefers-color-scheme`.
 
 | Token family                                                                                                                                                        | Where defined                                                                                                                      | Use as                                                                                                                                                |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -63,7 +102,7 @@ Dark mode is class-based. `@custom-variant dark` matches `.dcf-palette-dark`
 So `dark:` utilities react to the service with no component code.
 
 - Every color utility that must change in dark gets its `dark:` counterpart in the same class string.
-- Recurring pairs: surface `bg-white dark:bg-white/[0.03]`; border `border-gray-200 dark:border-gray-700`;
+- Recurring pairs: surface `bg-white dark:bg-white/[0.03]`; border `border-gray-200 dark:border-gray-700` (the shell header bottom border and the menu borders use `border-gray-200 dark:border-gray-800`);
   text `text-gray-900 dark:text-white`; muted text `text-gray-500 dark:text-gray-400`; demo-page muted text
   `text-gray-500 dark:text-gray-100`; active brand
   `bg-primary-50 text-primary-500 dark:bg-primary-500/[0.12] dark:text-primary-400`.
@@ -81,23 +120,47 @@ So `dark:` utilities react to the service with no component code.
 - **Touch targets:** icon-only hit areas carry `.dcf-touch-target` (grows the control to
   `--dcf-size-touch`, 42px) or `.dcf-touch-target-hit` (visual size kept, invisible overlay pads
   the hit area) — utilities in `src/assets/theme/utils/a11y.scss`. Never size an interactive
-  control by its icon alone.
+  control by its icon alone. They apply only to raw natives allowed by "Library controls, never raw
+  controls" (`decaf-angular-component`); inside a control prefer `-hit` so the host box keeps its size. A
+  standalone icon action is `ngx-decaf-button` `shape="round"` (square of `--dcf-control-height`, 42px on
+  coarse pointers) and takes no touch-target class.
+- **Checkbox label hit area:** the box label row is at least 24 px high (`min-h-6 items-center` in
+  `checkbox/theme.ts`), the WCAG 2.5.8 minimum; keep the target on the label, not the 20 px box.
+- **Collapsed menu separator:** the collapsed separator marker (`menu-list.component.html`) carries
+  `title` but no `aria-label`; do not treat `title` alone as a compliant accessible name.
 - **Reduced motion is global:** `src/assets/theme/utils/a11y.scss` carries a
   `prefers-reduced-motion: reduce` guard collapsing all animation/transition durations. New
   component animations are covered automatically — do NOT add per-component guards, and do not
   remove the global one.
 
+## Control size and font tokens
+
+Defined in `src/assets/theme/variables.scss`; contract in `DESIGN.md` (Layout, Typography).
+
+- `--dcf-control-height`: 36px; `var(--dcf-size-touch, 44px)` = 42px (touch only, a narrow window with a mouse keeps 36px) under `@media (pointer: coarse)`. Every single-line field and button box reads it.
+- `--dcf-font-size`: 14px; 16px under the same query. `--text-xs`..`--text-xl` derive from it (unlayered `:root`); `text-2xl` and up stay Tailwind defaults.
+- Sizes: `small` = `calc(var(--dcf-control-height)-0.5rem)`, `large` = `calc(var(--dcf-control-height)+0.75rem)`, written in the component's `theme.ts` class string. Never add derived root variables for them.
+- Sub-elements derive from T = `--dcf-control-height` as fractions through calc utilities in `theme.ts` (`size-[calc(var(--dcf-control-height)*5/9)]`, floors `max(1.5rem, ...)`) or plain calc in `.scss`. Text beside a control is `text-[length:calc(var(--dcf-control-height)*7/18)]` (14px at 36px). Touch minimums (`--gx-touch-target`, `.dcf-touch-target`) are floors, `max(var(--gx-touch-target, 44px), T)`, never proportional. Exempt: storyboard tutorial close, graph canvas geometry and node template actions, `.graph-annotation__delete`, raw `ion-*` groups in the graph.
+- Terminal entry: `theme.ts` carries no size or font utilities; rows use `min-h-(--dcf-control-height)`.
+- Write rem; px only in comments. No new fixed control height (`h-10`, `!h-10`, `min-h-[40px]`) or fixed font size in a component: use the token or a `text-*` step.
+- Round buttons ignore `size` (square of the control height). Theme/lang toggles follow the token.
+- Inline icon affordances (clear buttons, chevrons, select panel filter, alert/toast close, stepper, tile delete) are fractions of T, not fixed sizes.
+- Side menu: rows 8/9, header button and rail item 1, row icons and arrows 7/18, header and rail icons 4/9, logo 2/3; labels are `text-sm` (never `text-theme-*`). The rail has a 4px scrollbar with equal gutter on both sides; open gaps and insets are theme slots (`list`, `nestedList`, `itemsInset`).
+- Consumer overrides: see `decaf-angular-overrides` (Sizing tokens).
+
 ## Text-field focus pattern
 
-- A text-like field (input, textarea, search/filter field, select trigger/filter, file/multi input) shows ONE focus indicator: strong focus border (`focus:border-primary-500` light, 7.76:1 on white; `dark:focus:border-primary-300` dark, ~7.3:1 on gray-900) + glow (`focus:ring-3 focus:ring-primary-500/20`) + `focus:outline-hidden`. Error/success states keep their own focus borders (`focus:border-error-300`, `focus:border-success-300`), untouched (TICKET-10-12-2026-01/-02).
+- A text-like field (input, textarea, search/filter field, select trigger/filter, file/multi input) shows ONE focus indicator: strong focus border (`focus:border-primary-500` light, 7.76:1 on white; `dark:focus:border-primary-300` dark, ~7.3:1 on gray-900) + glow (`focus:ring-3 focus:ring-primary-500/20`) + `focus:outline-hidden`. The error state keeps its resting border on focus (`focus:border-error-500 dark:focus:border-error-400`, at least 3:1 on both surfaces; the old `error-300`/`error-800` focus steps measured 2.02:1 light and 1.03:1 dark and fail WCAG 1.4.11). The success state paints the default palette (no green, TICKET-22-12-2026-06), so it carries the primary focus border above (BUG-22-12-2026-14).
 - `focus:outline-hidden` is the Tailwind 4 form: it keeps a transparent outline visible in forced-colors/Windows high contrast; `focus:outline-none` removes it entirely.
-- Controls whose outline is the only focus indicator (button, checkbox, radio, switch, tab, menu item, link, the select `ionicTrigger`) KEEP their outline — never apply this pattern to them.
+- A field whose focus lives on a wrapper (the searchbar shell) applies the same indicator in its `focus-within:` form (`focus-within:border-primary-500 focus-within:ring-3 focus-within:ring-primary-500/20 dark:focus-within:border-primary-300`) and keeps `outline-none` on the inner input so only one indicator shows.
+- Controls whose outline is the only focus indicator (button, checkbox, radio, switch, tab, menu item, link) KEEP their outline — never apply this pattern to them.
 - Pitfalls: removing the explicit `focus-visible:outline-*` tokens alone leaves the BROWSER DEFAULT outline (double border); `focus:ring-<color>/20` sets only the ring COLOR, the width needs `focus:ring-3`; the old `focus:border-primary-300` (2.44:1 light) and dark `primary-800` (1.08:1) failed WCAG 2.2 non-text contrast 3:1.
-- Open: `src/agent`, `src/kanban` and `src/scrum` themes still carry the old `focus-visible:outline-*`-next-to-border pattern (excluded by the owner, not part of the fix).
+- Open: `src/kanban` and `src/scrum` themes still carry the old `focus-visible:outline-*`-next-to-border pattern (excluded by the owner, not part of the fix).
 
 ## Gotchas recovered from LESSONS (apply)
 
 - **`position: fixed` inside an Ionic `.ion-page` anchors to the page, not the viewport**, and the app header paints above `z-50`. A full-viewport surface goes in the top layer (`popover="manual"` + `showPopover()`, as `ngx-decaf-offcanvas` `fullscreen` does); moving the node to `body` loses ancestor CSS variables. Body-appended overlays paint below a top-layer surface.
+- **The `ion-select` options popover (`.dcf-select-popover` in `ionic.scss`) shows plain rows, no radio marks** (Ionic md hides the radio container; owner rule 2026-12-23). Never force `ion-radio::part(container)` visible there; the selected row is told apart by its highlight.
 - When a base class string sets `hover:*` (surface, border), every state variant (selected, in range, range end,
   active) must set its own `hover:` and `dark:hover:` classes, or the base hover repaints it: the hovered end day of
   a calendar range became white text on light gray. Check each state with the pointer over it.

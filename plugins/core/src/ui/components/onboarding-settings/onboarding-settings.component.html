@@ -1,0 +1,47 @@
+<div [class]="theme.content">
+  <div [class]="theme.field">
+    <ngx-decaf-harness-folder-field
+      [label]="'onboarding.general.workFolder.label'"
+      [placeholder]="'onboarding.general.workFolder.placeholder'"
+      [helperText]="'onboarding.general.workFolder.description'"
+      [testId]="'onboarding-settings-workfolder'"
+      [browse]="false"
+      [value]="service.workFolder()"
+      [errorText]="
+        service.workFolderError()
+          ? ((service.workFolderError()?.key ?? '') | translate: (service.workFolderError()?.params ?? {}))
+          : ''
+      "
+      (inputEvent)="handleWorkFolderInput($event.value)"
+    ></ngx-decaf-harness-folder-field>
+  </div>
+  <ngx-decaf-harness-home-row [bordered]="true"></ngx-decaf-harness-home-row>
+  <div [class]="theme.field">
+    <ngx-decaf-select
+      [for]="modeSelectId"
+      [name]="modeSelectId"
+      [label]="'onboarding.general.mode.label'"
+      data-testid="onboarding-settings-mode"
+      [options]="modeOptions"
+      [value]="service.mode()"
+      [disableClear]="true"
+      [error]="!!service.modeError()"
+      [ariaDescribedBy]="service.modeError() ? modeErrorId : modeDescriptionId"
+      (changeEvent)="handleModeChange($event)"
+    ></ngx-decaf-select>
+    <p
+      [class]="theme.modeDescription"
+      [id]="modeDescriptionId"
+      data-testid="onboarding-settings-mode-description"
+    >
+      {{ modeDescriptionKey() | translate }}
+    </p>
+    @if (service.modeError(); as error) {
+      <ngx-decaf-field-error
+        [error]="error.key | translate: error.params ?? {}"
+        [errorId]="modeErrorId"
+        data-testid="onboarding-settings-mode-error"
+      ></ngx-decaf-field-error>
+    }
+  </div>
+</div>

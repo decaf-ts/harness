@@ -44,7 +44,7 @@ process.env.HARNESS__LLM__PROVIDER = process.env.HARNESS__LLM__PROVIDER ?? "mock
 process.env.HARNESS__LLM__MODEL = process.env.HARNESS__LLM__MODEL ?? "mock-model";
 
 const { startHarnessServer } = await import(
-  pathToFileURL(join(harnessRoot, "lib/esm/server/index.js")).href
+  pathToFileURL(join(harnessRoot, "lib/esm/backend/server/index.js")).href
 );
 
 const { chromium } = loadPlaywright();

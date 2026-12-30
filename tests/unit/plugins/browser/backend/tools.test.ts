@@ -9,6 +9,7 @@ import type { IBrowserTool, IBrowserToolOutput } from "../../../../../plugins/br
 import { registerBrowserTools } from "../../../../../plugins/browser/src/backend/tools/register";
 import { DEFAULT_BROWSER_SETTINGS, type IBrowserSettings } from "../../../../../plugins/browser/src/shared/index";
 import { FakeDriver, type FakePage, launchConfig, type Reply, shopPage } from "./fakes";
+import { describe, it, expect, afterAll } from "vitest";
 
 const SHOP = "http://shop.test/";
 const TOOL_NAMES = [
@@ -165,7 +166,7 @@ describe("browser tools", () => {
   it("[C20] registers the 16 tools in order plus the recall, and the prompt section", () => {
     const { tools, sections, dispose } = harness();
     expect([...tools.keys()]).toEqual(TOOL_NAMES);
-    expect(sections).toEqual([expect.objectContaining({ name: "tool:skt-browser", order: 2050 })]);
+    expect(sections).toEqual([expect.objectContaining({ name: "tool:dcf-browser", order: 2050 })]);
     for (const tool of tools.values()) {
       expect(tool.description).not.toBe("");
       expect(tool.definition().parameters).toMatchObject({ type: "object", additionalProperties: false });

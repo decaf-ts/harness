@@ -1,42 +1,77 @@
 import { ApplicationConfig, inject, provideAppInitializer, provideZoneChangeDetection } from '@angular/core';
 import {
   CPTKN,
+  DECAF_MENU_CONFIG,
+  builMenu,
   provideDecafDarkMode,
   provideDecafDynamicComponents,
   provideDecafI18nConfig,
-  provideDecafMenu,
   provideDecafPageTransition,
   provideDecafRoutes,
 } from '@decaf-ts/for-angular';
+import type { IDecafMenuConfig } from '@decaf-ts/for-angular';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import {
-  DcfHarnessComposerInsertService,
   HARNESS_PREFERENCES_API,
+  HARNESS_MERMAID_RENDERER,
   HARNESS_UI_API_BASE,
   HARNESS_UI_API_TOKEN,
   HARNESS_WORKSPACE_API,
+  HARNESS_WORKSPACE_NOTICES,
+  HARNESS_WORKSPACE_PAGE,
+  HARNESS_SESSION_FOLLOWER,
+  HARNESS_PAGE_UPDATES,
+  DEFAULT_THEME_MODE,
+  ThemeModeService,
   ThemePaletteService,
-  requestRightPanelEntry,
-} from '@harness/ui';
-import { WORKSPACE_FILES_CHAT } from '@decaf-ts/harness-files/ui';
-import { provideGenui } from '@harness/gen-ui';
-import { SLOT_REGISTRY } from '@harness/slots';
+} from '@decaf-ts/harness-core/ui/common';
+import { WorkspaceService } from '@decaf-ts/harness-workspaces/ui/shell';
+import { requestRightPanelEntry } from '@decaf-ts/harness-side-panel/ui/shell';
+import { provideHarnessFiles } from '@decaf-ts/harness-files/ui/shell';
+import { provideHarnessProviders } from '@decaf-ts/harness-providers/ui/shell';
+import { provideHarnessPlugins } from '@decaf-ts/harness-core/ui/shell';
+import { HARNESS_UPDATES } from '@decaf-ts/harness-core/ui/shell';
+import { HARNESS_PLUGINS } from './plugins/plugins.generated';
+import { DcfHarnessNoticesService } from '@decaf-ts/harness-core/ui/shell';
+import { NavigationEnd, Router } from '@angular/router';
+import { filter } from 'rxjs';
+import { provideGenui } from '@decaf-ts/harness-genui/ui/shell';
+import { SLOT_REGISTRY } from '@decaf-ts/harness-core/ui/slots';
 import { SHELL_SLOTS } from './components/shell/slot.directive';
+import { ShellMenuFooterComponent } from './components/menu-footer/shell-menu-footer.component';
+import { MenuService } from './services/menu.service';
 import { PageSlotsService } from './services/page-slots.service';
-import {
-  AGENT_CHAT_TRANSPORT,
-  AGENT_COMMAND_TRANSPORT,
-  AGENT_SKILL_PREVIEW_OPENER,
-  AGENT_SKILL_TRANSPORT,
-  AgentChatService,
-} from '@harness/agent';
+import { provideHarnessChat } from '@decaf-ts/harness-chat/ui/shell';
 import { AppRoutes } from './AppRoutes';
 import { IonicRouteStrategy } from '@ionic/angular';
 import { harnessApiBaseInterceptor } from './services/harness-api-base.interceptor';
 import { resolveHarnessApiBase, resolveHarnessApiToken } from './services/harness-api.client';
 import { HarnessAgentChatTransport } from './transport/harness-agent-chat.transport';
+import { HarnessSessionFollower } from './transport/session.follower';
 import { HarnessAgentCommandTransport } from './transport/harness-agent-command.transport';
 import { HarnessApiClient } from './services/harness-api.client';
+import { HarnessShortcutsService } from './services/harness-shortcuts.service';
+import { HARNESS_SHORTCUTS } from '@decaf-ts/harness-core/ui/common';
+import { DcfHarnessStartService } from './start/start.service';
+
+/**
+ * @description Configuration of the library menu: the items a page pushed to {@link MenuService} in place of those of the
+ * routes, and the footer of the application.
+ * @return {IDecafMenuConfig} The configuration the library shell reads.
+ */
+function menuConfig(): IDecafMenuConfig {
+  const menu = inject(MenuService);
+  return {
+    footer: ShellMenuFooterComponent,
+    handlers: {
+      build: (routes) => menu.items() ?? builMenu(routes),
+      refresh: (refresh: () => void) => {
+        const changes = menu.itemsChange.subscribe(() => refresh());
+        return () => changes.unsubscribe();
+      },
+    },
+  };
+}
 
 export const AppName = 'Harness';
 
@@ -54,12 +89,15 @@ export const appConfig: ApplicationConfig = {
       }
       inject(PageSlotsService);
       inject(ThemePaletteService);
+      inject(ThemeModeService);
+      inject(HarnessShortcutsService);
+      inject(DcfHarnessStartService).start();
     }),
     provideDecafPageTransition(),
     provideZoneChangeDetection({ eventCoalescing: true }),
-    provideDecafDarkMode(),
+    provideDecafDarkMode(DEFAULT_THEME_MODE),
     ...provideDecafI18nConfig({ fallbackLang: 'en', lang: 'en' }, [{ prefix: './assets/i18n/', suffix: '.json' }]),
-    provideDecafMenu(),
+    { provide: DECAF_MENU_CONFIG, useFactory: menuConfig },
     provideDecafRoutes(AppRoutes, { reuseStrategy: IonicRouteStrategy }),
     provideHttpClient(withInterceptors([harnessApiBaseInterceptor])),
     { provide: HARNESS_UI_API_BASE, useFactory: () => resolveHarnessApiBase() },
@@ -67,17 +105,37 @@ export const appConfig: ApplicationConfig = {
     ...provideGenui({
       actionUrl: `${resolveHarnessApiBase()}/genui/actions`,
       assetBaseUrl: `${resolveHarnessApiBase()}/genui/assets`,
+      apiToken: resolveHarnessApiToken,
     }),
     { provide: HARNESS_WORKSPACE_API, useExisting: HarnessApiClient },
+    { provide: HARNESS_WORKSPACE_PAGE, useExisting: WorkspaceService },
+    { provide: HARNESS_WORKSPACE_NOTICES, useExisting: DcfHarnessNoticesService },
+    { provide: HARNESS_SESSION_FOLLOWER, useExisting: HarnessSessionFollower },
+    { provide: HARNESS_PAGE_UPDATES, useExisting: HARNESS_UPDATES },
     { provide: HARNESS_PREFERENCES_API, useExisting: HarnessApiClient },
-    { provide: AGENT_CHAT_TRANSPORT, useExisting: HarnessAgentChatTransport },
-    { provide: AGENT_COMMAND_TRANSPORT, useExisting: HarnessAgentCommandTransport },
-    { provide: AGENT_SKILL_TRANSPORT, useExisting: HarnessApiClient },
-    { provide: WORKSPACE_FILES_CHAT, useExisting: DcfHarnessComposerInsertService },
+    { provide: HARNESS_SHORTCUTS, useExisting: HarnessShortcutsService },
+    // Loaded with the first preview that holds a mermaid block.
     {
-      provide: AGENT_SKILL_PREVIEW_OPENER,
-      useValue: (name: string) => requestRightPanelEntry('skill.source', { name }),
+      provide: HARNESS_MERMAID_RENDERER,
+      useValue: () => import('@decaf-ts/harness-genui/ui').then((m) => m.DcfHarnessGenUiMermaidComponent),
     },
-    AgentChatService,
+    provideHarnessProviders(),
+    provideHarnessFiles(),
+    provideHarnessChat({
+      transport: HarnessAgentChatTransport,
+      commands: HarnessAgentCommandTransport,
+      skills: HarnessApiClient,
+      openSkill: (name) => requestRightPanelEntry('skill.source', { name }),
+    }),
+    // Built at start, so the right panel knows which plugins are off before a card opens, and the
+    // notices come through the updates entry, which rests while the tab is hidden.
+    provideAppInitializer(() => {
+      const notices = inject(DcfHarnessNoticesService);
+      notices.start();
+      inject(Router).events
+        .pipe(filter((event) => event instanceof NavigationEnd))
+        .subscribe(() => void notices.pageEntered());
+    }),
+    provideHarnessPlugins(HARNESS_PLUGINS, true),
   ],
 };

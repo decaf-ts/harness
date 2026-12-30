@@ -122,6 +122,7 @@ export class HarnessTurnFolder {
           GraphExecutionEventType.WORKFLOW_STARTED,
           {
             turnId: data["turnId"],
+            inputId: data["inputId"],
             model: data["model"],
             agentId: data["agentId"],
           },
@@ -159,6 +160,24 @@ export class HarnessTurnFolder {
           },
           data,
         );
+
+      case "request/header": {
+        if (!this.state.text && !this.state.reasoning) {
+          return { envelopes: [], terminal: null };
+        }
+        this.state = { ...this.state, text: "", reasoning: "" };
+        return this.single(
+          GraphExecutionEventType.NODE_OUTPUT,
+          {
+            messageId: this.messageId(),
+            response: "",
+            restart: true,
+            streaming: true,
+            parts: [],
+          },
+          data,
+        );
+      }
 
       case "llm/stream":
         return this.foldStreamChunk(data);
@@ -352,6 +371,7 @@ export class HarnessTurnFolder {
       {
         messageId: this.messageId(),
         ...(durableMessageId ? { durableMessageId } : {}),
+        ...(data["interrupted"] === true ? { interrupted: true } : {}),
         response: this.state.text,
         streaming: false,
         parts: this.parts(false, blocks),
@@ -362,9 +382,9 @@ export class HarnessTurnFolder {
 
   private parts(
     streaming: boolean,
-    blocks: Array<Record<string, any>> = [],
-  ): Array<Record<string, any>> {
-    const parts: Array<Record<string, any>> = [];
+    blocks: Record<string, any>[] = [],
+  ): Record<string, any>[] {
+    const parts: Record<string, any>[] = [];
     if (this.state.reasoning) {
       parts.push({
         id: `${this.messageId()}:reasoning:${this.state.step}`,

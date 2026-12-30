@@ -1,0 +1,34 @@
+<div [class]="resolvedTheme().root + ' ' + className()" data-testid="agents-route">
+  <div [class]="resolvedTheme().field">
+    <ngx-decaf-label [for]="providerId()" label="agents.model.provider"></ngx-decaf-label>
+    <ngx-decaf-select
+      [for]="providerId()"
+      [name]="prefix() + '-provider'"
+      [className]="resolvedTheme().select"
+      [attr.data-testid]="prefix() + '-provider'"
+      [options]="providerOptions()"
+      [value]="shownProvider()"
+      [placeholder]="providerPlaceholder()"
+      [translatable]="false"
+      [disabled]="disabled()"
+      [disableClear]="true"
+      (changeEvent)="pickProvider($event)"
+    ></ngx-decaf-select>
+  </div>
+  <div [class]="resolvedTheme().field">
+    <ngx-decaf-label [for]="modelId()" label="agents.model.model"></ngx-decaf-label>
+    <ngx-decaf-select
+      [for]="modelId()"
+      [name]="prefix() + '-model'"
+      [className]="resolvedTheme().select"
+      [attr.data-testid]="prefix() + '-model'"
+      [options]="modelOptions()"
+      [value]="shownModel()"
+      [placeholder]="modelPlaceholder()"
+      [translatable]="false"
+      [disabled]="modelDisabled()"
+      [disableClear]="true"
+      (changeEvent)="pickModel($event)"
+    ></ngx-decaf-select>
+  </div>
+</div>

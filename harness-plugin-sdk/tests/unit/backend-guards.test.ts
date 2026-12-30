@@ -5,6 +5,7 @@
  * `@decaf-ts/integrations/plugins` exports and their accept/reject decisions.
  */
 
+import { describe, expect } from "vitest";
 import {
   isBackendPluginContribution as sdkIsBackendPluginContribution,
   isBackendPluginManifestEntry as sdkIsBackendPluginManifestEntry,

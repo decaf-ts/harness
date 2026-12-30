@@ -1,3 +1,4 @@
+import { describe, expect } from "vitest";
 import "reflect-metadata";
 import {
   SESSION_AUTO_RESUME_DESCRIPTOR,

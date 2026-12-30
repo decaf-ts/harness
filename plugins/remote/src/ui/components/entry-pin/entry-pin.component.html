@@ -1,0 +1,73 @@
+<ngx-decaf-harness-settings-card title="remote.entryPin.title" data-testid="remote-entry-pin">
+  <ngx-decaf-harness-settings-item label="remote.entryPin.title" helperText="remote.entryPin.help">
+    @if (turnedOff()) {
+      <ngx-decaf-alert
+        data-testid="remote-entry-pin-off-alert"
+        color="warning"
+        [message]="'remote.entryPin.turnedOff' | translate"
+        [translatable]="false"
+        [closable]="false"
+        [animated]="false"
+      />
+    }
+    <div [class]="theme.actions">
+      <ngx-decaf-checkbox
+        name="remote-entry-pin"
+        [switcher]="true"
+        [(checked)]="shown"
+        [disabled]="switching()"
+        [harnessInnerAria]="{ 'aria-label': ('remote.entryPin.title' | translate) }"
+        data-testid="remote-entry-pin-switch"
+        (changeEvent)="toggle($event)"
+      />
+      @if (on()) {
+        <ngx-decaf-button
+          type="button"
+          size="small"
+          fill="outline"
+          data-testid="remote-entry-pin-change"
+          (clickEvent)="open('change')"
+        >
+          {{ "remote.entryPin.change" | translate }}
+        </ngx-decaf-button>
+      }
+    </div>
+  </ngx-decaf-harness-settings-item>
+
+  @if (dialog(); as mode) {
+    <ngx-decaf-harness-modal
+      [open]="true"
+      size="small"
+      [title]="(mode === 'change' ? 'remote.entryPin.changeTitle' : 'remote.entryPin.setTitle') | translate"
+      (closeEvent)="close()"
+    >
+      <div data-testid="remote-entry-pin-dialog" [class]="theme.dialog">
+        <ngx-decaf-harness-pin
+          #newPin
+          mode="input"
+          [length]="0"
+          label="remote.entryPin.newPin"
+          name="remote-entry-pin-new"
+        />
+        <ngx-decaf-harness-pin
+          #againPin
+          mode="input"
+          [length]="0"
+          label="remote.entryPin.repeatPin"
+          name="remote-entry-pin-again"
+        />
+        @if (error(); as message) {
+          <p role="alert" data-testid="remote-entry-pin-error" [class]="theme.error">{{ message | translate }}</p>
+        }
+        <div [class]="theme.dialogActions">
+          <ngx-decaf-button type="button" size="small" fill="clear" data-testid="remote-entry-pin-cancel" (clickEvent)="close()">
+            {{ "remote.entryPin.cancel" | translate }}
+          </ngx-decaf-button>
+          <ngx-decaf-button type="button" size="small" data-testid="remote-entry-pin-save" (clickEvent)="submit()">
+            {{ (mode === "change" ? "remote.entryPin.change" : "remote.entryPin.enable") | translate }}
+          </ngx-decaf-button>
+        </div>
+      </div>
+    </ngx-decaf-harness-modal>
+  }
+</ngx-decaf-harness-settings-card>

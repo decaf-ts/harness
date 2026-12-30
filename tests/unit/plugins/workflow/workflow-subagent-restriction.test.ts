@@ -2,6 +2,7 @@ import "reflect-metadata";
 import { Injectables } from "@decaf-ts/injectable-decorators";
 import { WorkflowValidationError } from "../../../../plugins/workflow/src/shared/errors";
 import { WorkflowSubagentService } from "../../../../plugins/workflow/src/backend/services/WorkflowSubagentService";
+import { describe, it, expect } from "vitest";
 
 class RecordingSessions {
   readonly createCalls: Array<Record<string, any>> = [];

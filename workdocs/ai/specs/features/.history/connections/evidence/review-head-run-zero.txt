@@ -1,0 +1,25 @@
+# Run zero in the working tree (the files of step 0 equal 24500163; other uncommitted work present), Node 24.18.1
+# In a clean copy of 24500163: 416 passed, 8 failed, all "not a git repository"
+
+ ✓ |main| tests/unit/structure/persistent-connections.test.ts > one live channel > only the two socket files open a WebSocket, and nobody an EventSource 59ms
+ ✓ |main| tests/unit/structure/persistent-connections.test.ts > one live channel > only the two socket files name WebSocket or EventSource, also through an alias 27ms
+ ✓ |main| tests/unit/structure/persistent-connections.test.ts > one live channel > exempts only a class declaration extending DcfHarnessLiveStream, not a comment or a string 7ms
+ ✓ |main| tests/unit/structure/persistent-connections.test.ts > one live channel > only the socket folders of the server import ws, a default import included 35ms
+ ✓ |main| tests/unit/structure/persistent-connections.test.ts > one live channel > hands only a class extending LiveStream to registerLive in a plugin 52ms
+ ✓ |main| tests/unit/structure/persistent-connections.test.ts > one live channel > no other client file opens an event stream, and a listed one still does 257ms
+ ✓ |main| tests/unit/structure/persistent-connections.test.ts > one live channel > only the socket folders of the server take an upgrade 47ms
+ ✓ |main| tests/unit/structure/persistent-connections.test.ts > one live channel > writes its connection only in the constructor 11ms
+ ✓ |main| tests/unit/structure/persistent-connections.test.ts > one live channel > no other server file writes an event stream, and a listed one still does 30ms
+ ✓ |main| tests/unit/structure/persistent-connections.test.ts > one live channel > each stream has its class on both sides 50ms
+ ✓ |main| tests/unit/structure/persistent-connections.test.ts > one live channel > the old live classes only get fewer 172ms
+ ✓ |main| tests/unit/structure/persistent-connections.test.ts > persistent client connections > finds the client streams 0ms
+ ✓ |main| tests/unit/structure/persistent-connections.test.ts > persistent client connections > tags every client file that opens a stream with PERSISTENT-CONNECTION 1ms
+ ✓ |main| tests/unit/structure/persistent-connections.test.ts > persistent client connections > tags each opener with its reason 4ms
+ ✓ |main| tests/unit/structure/persistent-connections.test.ts > persistent client connections > finds raw fetch streams, EventSource and WebSocket openers 0ms
+ ✓ |main| tests/unit/structure/persistent-connections.test.ts > persistent client connections > never opens the removed catalog stream 14ms
+ ✓ |main| tests/unit/plugins/core/connection.test.ts > connection of the page > C01 two plugins that share and one with its own make 2 connections; with no item, none 103ms
+ ✓ |main| tests/unit/plugins/core/connection.test.ts > connection of the page > C02 the given type is used whatever is stored; without it the stored one, also with its own 202ms
+ ✓ |main| tests/unit/plugins/core/connection.test.ts > connection of the page > C20 the adapter, the WebSocket dispatcher and the shared contract import nothing of Angular 1ms
+ ✓ |main| tests/unit/plugins/core/connection.test.ts > connection of the page > C21 the declared type wins, else the stored one, else SSE 0ms
+ Test Files  34 passed (34)
+      Tests  424 passed (424)

@@ -8,7 +8,7 @@ import {
   HARNESS_SERVICE_WITHDRAWN_EVENT,
   type ServiceChangeEvent,
   type ServiceRegistryEventPayload,
-} from "../../../src/core/registry/HarnessRegistry";
+} from "../../../src/backend/core/registry/HarnessRegistry";
 import {
   installReporter,
   newReport,
@@ -21,6 +21,7 @@ import {
   uniqueName,
   type Wp2Harness,
 } from "./wp2-support";
+import { describe, beforeEach, afterEach } from "vitest";
 
 describe("HarnessRegistry service provider stack (WP2)", () => {
   const reporter = installReporter("unit-wp2-service-providers");

@@ -1,19 +1,19 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import * as path from "node:path";
+import { baselineOfCommit } from "./chat-moved-folders";
+import { describe, it, expect } from "vitest";
+import { uiFolders } from "../../../support/ui-folders";
 
 const ROOT = path.resolve(__dirname, "../../../..");
 const BASE_COMMIT = "11ac144";
 
 const B14_FOLDERS = [
-  "src/ui/agent/components/chat-attachment-input",
-  "src/ui/agent/components/chat-code-block",
-  "src/ui/agent/components/chat-conversation",
-  "src/ui/agent/components/chat-greeting",
-  "src/ui/agent/components/chat-header",
-  "src/ui/agent/components/chat-history",
-  "src/ui/agent/components/chat-history-item",
-  "src/ui/agent/components/chat-icon",
+  "plugins/chat/src/ui/components/attachment-input",
+  "plugins/core/src/ui/components/code-block",
+  "plugins/chat/src/ui/components/conversation",
+  "plugins/chat/src/ui/components/greeting",
+  "plugins/chat/src/ui/components/icon",
 ];
 
 const BEM_RE = /(?<![\w-])[A-Za-z][\w-]*(?:__|--)[\w-]+/;
@@ -76,7 +76,7 @@ describe("batch B14 standards", () => {
     const components = scopedFiles().filter(
       (file) => /\.(component|page)\.ts$/.test(file) && !file.endsWith(".spec.ts")
     );
-    expect(components.length).toBe(8);
+    expect(components.length).toBe(5);
     for (const file of components) {
       const source = read(file);
       expect(source).toContain("@Dynamic()");
@@ -120,7 +120,7 @@ describe("batch B14 standards", () => {
 
   it("keeps every base 11ac144 data-testid hook (count never decreases per folder)", () => {
     for (const folder of B14_FOLDERS) {
-      const baseFiles = git(["ls-tree", "-r", "--name-only", BASE_COMMIT, "--", folder])
+      const baseFiles = git(["ls-tree", "-r", "--name-only", BASE_COMMIT, "--", baselineOfCommit(git, BASE_COMMIT, folder)])
         .split("\n")
         .filter((file) => file && /\.(ts|html)$/.test(file) && !file.endsWith(".spec.ts"));
       const baseCount = baseFiles.reduce((total, file) => {
@@ -166,30 +166,25 @@ describe("batch B14 standards", () => {
         });
       }
     }
-    const attachmentInputTheme = read("src/ui/agent/components/chat-attachment-input/theme.ts");
+    const attachmentInputTheme = read("plugins/chat/src/ui/components/attachment-input/theme.ts");
     expect(attachmentInputTheme).toMatch(/error:\s*'[^']*text-\[var\(--dcf-harness-color-text-danger\)\]/);
-    const historyItemTheme = read("src/ui/agent/components/chat-history-item/theme.ts");
-    expect(historyItemTheme).toMatch(/active:\s*'[^']*forced-colors:outline-1/);
   });
 
   it("keeps dark accents on the AA-safe primary-300 step and the attachment root positioned", () => {
     for (const file of scopedFiles().filter((candidate) => candidate.endsWith("/theme.ts"))) {
       expect({ file, failing: /\bprimary-400\b/.test(read(file)) }).toEqual({ file, failing: false });
     }
-    expect(read("src/ui/agent/components/chat-history-item/theme.ts")).toContain(
-      "border-[var(--dcf-harness-color-primary)]"
-    );
-    expect(read("src/ui/agent/components/chat-greeting/theme.ts")).toContain(
+    expect(read("plugins/chat/src/ui/components/greeting/theme.ts")).toContain(
       "border-[var(--dcf-harness-color-primary)] bg-[var(--dcf-harness-interactive-active)] text-[var(--dcf-harness-fg)]"
     );
-    const attachment = read("src/ui/agent/components/chat-attachment-input/theme.ts");
+    const attachment = read("plugins/chat/src/ui/components/attachment-input/theme.ts");
     expect(attachment).toContain(
       "root: 'dcf-chat-attachment-input relative inline-flex items-center gap-2'"
     );
     expect(attachment).toContain("focus-visible:outline-[var(--dcf-harness-alias-border-focus)]");
-    expect(attachment).toContain("focus-visible:ring-[var(--dcf-harness-alias-border-focus)]");
+    expect(attachment).not.toContain("focus-visible:ring-");
     expect(
-      read("src/ui/agent/components/chat-code-block/theme.ts").match(/focus-visible:outline-\[var\(--dcf-harness-alias-border-focus\)\]/g) ?? []
+      read("plugins/core/src/ui/components/code-block/theme.ts").match(/focus-visible:outline-\[var\(--dcf-harness-alias-border-focus\)\]/g) ?? []
     ).toHaveLength(2);
   });
 
@@ -199,7 +194,7 @@ describe("batch B14 standards", () => {
       ...walk("tests/e2e").filter((file) => file.endsWith(".ts")),
       ...walk("tests/parity").filter((file) => file.endsWith(".ts")),
       ...walk("tests/unit").filter((file) => file.endsWith(".ts") && file !== self),
-      ...walk("src/ui").filter((file) => file.endsWith(".spec.ts")),
+      ...uiFolders().flatMap((folder) => walk(folder)).filter((file) => file.endsWith(".spec.ts")),
     ];
     for (const file of files) {
       const source = read(file);

@@ -1,5 +1,5 @@
 import "reflect-metadata";
-import { CommandRegistry } from "../../../src/plugins/commands/CommandRegistry";
+import { CommandRegistry } from "../../../src/backend/plugins/commands/CommandRegistry";
 import {
   CommandDisabledError,
   CommandError,
@@ -7,16 +7,17 @@ import {
   CommandTimeoutError,
   CommandUnavailableError,
   UnknownCommandError,
-} from "../../../src/plugins/commands/errors";
+} from "../../../src/backend/plugins/commands/errors";
 import type {
   CommandDescriptor,
   CommandHandler,
-} from "../../../src/plugins/commands/types";
+} from "../../../src/backend/plugins/commands/types";
 import {
   CommandDispatcherService,
   type CommandDispatcherDependencies,
-} from "../../../src/server/services/CommandDispatcherService";
+} from "../../../src/backend/server/services/CommandDispatcherService";
 import { SessionNotFoundError } from "../../../src/shared/errors";
+import { describe, it, expect, vi, type Mock } from "vitest";
 
 interface Contribution {
   kind: string;
@@ -37,14 +38,14 @@ interface Harness {
   contributions: Contribution[];
   events: EventRecord[];
   historyEvents: Array<{ seq: number; type: string; payload: Record<string, any> }>;
-  sessions: { append: jest.Mock; getSession: jest.Mock; history: jest.Mock };
+  sessions: { append: Mock; getSession: Mock; history: Mock; assertDeviceMayWrite: Mock };
   setStatuses(
     statuses: Array<{ id?: string; name?: string; enabled?: boolean }>
   ): void;
   setStatusError(on: boolean): void;
 }
 
-function harness(): Harness {
+function harness(extra: Partial<CommandDispatcherDependencies> = {}): Harness {
   const commands = new CommandRegistry();
   const contributions: Contribution[] = [];
   const events: EventRecord[] = [];
@@ -54,21 +55,22 @@ function harness(): Harness {
     payload: Record<string, any>;
   }> = [];
   const sessions = {
-    append: jest.fn(
+    append: vi.fn(
       async (sessionId: string, type: string, payload: Record<string, any>) => {
         events.push({ sessionId, type, payload });
         return { sessionId, type, payload };
       }
     ),
-    getSession: jest.fn(async (sessionId: string) => {
+    getSession: vi.fn(async (sessionId: string) => {
       if (sessionId !== "session-known") throw new Error("missing session");
       return { sessionId };
     }),
-    history: jest.fn(async (sessionId: string) =>
+    history: vi.fn(async (sessionId: string) =>
       sessionId === "session-known"
         ? historyEvents.map((event) => ({ ...event, sessionId, ts: 0 }))
         : []
     ),
+    assertDeviceMayWrite: vi.fn(async () => undefined),
   };
   let statuses: Array<{ id?: string; name?: string; enabled?: boolean }> = [];
   let statusError = false;
@@ -85,6 +87,7 @@ function harness(): Harness {
       },
     },
     sessions,
+    ...extra,
   } as unknown as CommandDispatcherDependencies;
 
   return {
@@ -144,12 +147,63 @@ async function rejection(promise: Promise<unknown>): Promise<any> {
 }
 
 describe("CommandDispatcherService (unit, injected doubles)", () => {
+  it("lists command files per conversation and runs a typed one by its id", async () => {
+    const sent: string[] = [];
+    const row = (id: string, scope: "global" | "project") => ({
+      id,
+      name: "go",
+      scope,
+      origin: "file" as const,
+      description: "d",
+      argumentHint: "",
+      enabled: true,
+    });
+    const unit = harness({
+      source: () => ({
+        available: async () => [
+          row("project:a:go", "project"),
+          row("global:go", "global"),
+        ],
+        send: async (_session: string, _line: string, id: string) => {
+          sent.push(id);
+          return { kind: "success" as const };
+        },
+      }),
+    });
+
+    const listed = await unit.dispatcher.listForSession("session-known");
+    expect(listed.map((entry) => [entry.id, entry.scope])).toEqual([
+      ["global:go", "global"],
+      ["project:a:go", "project"],
+    ]);
+    await unit.dispatcher.executeLine("session-known", "/go now");
+    expect(sent).toEqual(["project:a:go"]);
+  });
+
+  it("runs nothing and writes nothing in a conversation the caller may not write in", async () => {
+    const unit = harness();
+    const handler = vi.fn(() => ({}));
+    unit.contributions.push(command("demo.echo", "demo", { handler: "demo.echo" }));
+    register(unit, "demo.echo", handler);
+    unit.sessions.assertDeviceMayWrite.mockRejectedValue(new Error("not in this conversation"));
+
+    await expect(
+      unit.dispatcher.dispatch("demo.echo", { sessionId: "session-known" })
+    ).rejects.toThrow("not in this conversation");
+    await expect(
+      unit.dispatcher.executeLine("session-known", "/echo")
+    ).rejects.toThrow("not in this conversation");
+    expect(unit.sessions.assertDeviceMayWrite).toHaveBeenCalledWith("session-known");
+    expect(handler).not.toHaveBeenCalled();
+    expect(unit.events).toEqual([]);
+  });
+
   it("lists a command from its contribution metadata with handler availability", async () => {
     const unit = harness();
     unit.contributions.push(command("demo.echo", "demo", { handler: "demo.echo" }));
     register(unit, "demo.echo", ({ args }) => ({ echo: args }));
 
-    const listed = await unit.dispatcher.list();
+    const listed = await unit.dispatcher.list(undefined);
     const descriptor = listed.find(
       (entry: CommandDescriptor) => entry.id === "demo.echo"
     );
@@ -170,7 +224,7 @@ describe("CommandDispatcherService (unit, injected doubles)", () => {
     const unit = harness();
     register(unit, "demo.only", () => "ok", undefined as unknown as string);
 
-    const listed = await unit.dispatcher.list();
+    const listed = await unit.dispatcher.list(undefined);
 
     expect(listed.find((entry) => entry.id === "demo.only")).toMatchObject({
       id: "demo.only",
@@ -186,7 +240,7 @@ describe("CommandDispatcherService (unit, injected doubles)", () => {
     register(unit, "demo.echo", () => "ok");
     unit.setStatuses([{ id: "demo", name: "@scope/demo", enabled: false }]);
 
-    const listed = await unit.dispatcher.list();
+    const listed = await unit.dispatcher.list(undefined);
     expect(listed.find((entry) => entry.id === "demo.echo")).toBeUndefined();
 
     const error = await rejection(unit.dispatcher.dispatch("demo.echo"));
@@ -266,7 +320,7 @@ describe("CommandDispatcherService (unit, injected doubles)", () => {
     const unit = harness();
     unit.contributions.push(command("demo.unhandled"));
 
-    const listed = await unit.dispatcher.list();
+    const listed = await unit.dispatcher.list(undefined);
     expect(listed.find((entry) => entry.id === "demo.unhandled")).toMatchObject({
       available: false,
       enabled: true,
@@ -472,7 +526,7 @@ describe("CommandDispatcherService (unit, injected doubles)", () => {
     register(unit, "demo.echo", () => "ok");
     unit.setStatusError(true);
 
-    const listed = await unit.dispatcher.list();
+    const listed = await unit.dispatcher.list(undefined);
     expect(listed).toEqual([]);
 
     const error = await rejection(unit.dispatcher.dispatch("demo.echo"));
@@ -712,7 +766,7 @@ describe("CommandDispatcherService (unit, injected doubles)", () => {
         input: { hint: "files", attachments: true },
       })
     );
-    const plain = jest.fn(() => ({ kind: "success", text: "ok" }));
+    const plain = vi.fn(() => ({ kind: "success", text: "ok" }));
     let received: readonly unknown[] = [];
     register(unit, "demo.plain", plain);
     register(unit, "demo.files", ({ attachments }) => {

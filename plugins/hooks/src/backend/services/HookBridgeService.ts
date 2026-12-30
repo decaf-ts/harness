@@ -13,10 +13,12 @@ import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
 import {
+  Context,
   Service,
   service,
   type MaybeContextualArg,
 } from "@decaf-ts/core";
+import { NotFoundError } from "@decaf-ts/db-decorators";
 import { resolve } from "node:path";
 import type {
   HookDialect,
@@ -39,6 +41,7 @@ import {
 } from "../../shared/index.js";
 import { substituteCommand } from "../../shared/protocol/substitute.js";
 import {
+  hookTargetNames,
   resolveHookToolTargets,
   type HookToolTarget,
 } from "../../shared/protocol/tool-names.js";
@@ -52,6 +55,7 @@ import {
   type LoadedHookSource,
 } from "../sources/load-sources.js";
 import type { HookTrustStore } from "./HookTrustStore.js";
+import type { HookProject } from "../../shared/store.js";
 
 /** Structural event bus accepted by the bridge. */
 export interface HookBusLike {
@@ -89,7 +93,6 @@ export interface HookSessionsLike {
 export interface HookToolsLike {
   settings(...args: any[]): {
     workspaceRoot?: string;
-    approvalHandler?: (request: any) => unknown | Promise<unknown>;
   };
 }
 
@@ -106,6 +109,11 @@ export interface HookLoggerLike {
   error?(message: string, ...args: any[]): void;
 }
 
+/** Structural session event type registry accepted by the bridge. */
+export interface HookSessionEventTypesLike {
+  register(definition: { type: string; description?: string }): () => void;
+}
+
 /** Dependencies supplied by the bundle. */
 export interface HookBridgeDependencies {
   bus: HookBusLike;
@@ -114,17 +122,32 @@ export interface HookBridgeDependencies {
   subprocess: HookSubprocessLike;
   redaction: HookRedactionLike;
   trustStore: Pick<HookTrustStore, "isTrusted">;
+  /**
+   * Host registry for session event types. The bundle receives it from the
+   * host context because a built plugin cannot import the shared registry.
+   */
+  sessionEventTypes?: HookSessionEventTypesLike;
   getSettings: () => HooksSettings;
   workspaceRoot: () => string;
   workspaceRegistry?: () =>
     | {
         requireRoot(id: string): Promise<string>;
-        list?(...args: any[]): Promise<Array<{ path?: string }>>;
+        list?(
+          ...args: any[]
+        ): Promise<Array<{ workspaceId?: string; title?: string; path?: string }>>;
       }
     | undefined;
   context?: unknown;
   homeDir?: () => string;
   now?: () => number;
+  /** Enabled managed user hooks, run ahead of the configured sources. */
+  userSources?: (...args: MaybeContextualArg<any>) => Promise<LoadedHookSource[]>;
+  /** Host command environment builder from the plugin context. */
+  childEnvironment?: import("../runner/env.js").HookEnvironmentBuilder;
+  /** Host isolated environment builder from the plugin context. */
+  isolatedEnvironment?: import("../runner/env.js").HookIsolatedEnvironmentBuilder;
+  /** Rereads the stored command filter before a hook command starts. */
+  refreshFilter?: () => Promise<void>;
 }
 
 /** Error thrown by a `UserPromptSubmit` block so the turn ends failed. */
@@ -135,6 +158,13 @@ export class HookTurnBlockedError extends HooksError {
 }
 
 const SUBAGENT_TYPE = "general-purpose";
+
+function isSessionNotFoundError(error: unknown): boolean {
+  return (
+    error instanceof NotFoundError &&
+    error.constructor?.name === "SessionNotFoundError"
+  );
+}
 
 function errorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;
@@ -216,22 +246,43 @@ function waitAbortable(
   });
 }
 
-async function registerHookEventTypes(): Promise<() => void> {
+async function resolveSessionEventTypes(
+  registry: HookSessionEventTypesLike | undefined,
+  logger: HookLoggerLike | undefined
+): Promise<HookSessionEventTypesLike | undefined> {
+  if (registry) return registry;
   try {
     const specifier: string = "@decaf-ts/harness/shared";
     const module = (await import(specifier)) as {
-      sessionEventTypes?: {
-        register(definition: { type: string; description?: string }): () => void;
-      };
+      sessionEventTypes?: HookSessionEventTypesLike;
     };
-    const registry = module?.sessionEventTypes;
-    if (!registry) return () => undefined;
-    const disposeInvoked = registry.register({
+    return module?.sessionEventTypes;
+  } catch (error) {
+    logger?.warn(
+      `Failed to resolve the session event type registry: ${errorMessage(error)}`
+    );
+    return undefined;
+  }
+}
+
+async function registerHookEventTypes(
+  registry: HookSessionEventTypesLike | undefined,
+  logger: HookLoggerLike | undefined
+): Promise<() => void> {
+  const target = await resolveSessionEventTypes(registry, logger);
+  if (!target) {
+    logger?.warn(
+      "Session event type registry unavailable; hook event types are not registered"
+    );
+    return () => undefined;
+  }
+  try {
+    const disposeInvoked = target.register({
       type: "hook/invoked",
       description:
         "A hook command was invoked at a hook point (log-only; no message role)",
     });
-    const disposeResult = registry.register({
+    const disposeResult = target.register({
       type: "hook/result",
       description:
         "The decoded result of one hook invocation (log-only; no message role)",
@@ -240,7 +291,10 @@ async function registerHookEventTypes(): Promise<() => void> {
       disposeResult();
       disposeInvoked();
     };
-  } catch {
+  } catch (error) {
+    logger?.warn(
+      `Failed to register hook event types: ${errorMessage(error)}`
+    );
     return () => undefined;
   }
 }
@@ -300,7 +354,9 @@ export class HookBridgeService extends Service {
     this.states.clear();
     this.disposers.length = 0;
     this.initialized = true;
-    this.disposers.push(await registerHookEventTypes());
+    this.disposers.push(
+      await registerHookEventTypes(deps.sessionEventTypes, this.logger)
+    );
     const contextArgs = deps.context === undefined ? [] : [deps.context];
     this.disposers.push(
       deps.bus.register(
@@ -373,7 +429,7 @@ export class HookBridgeService extends Service {
         // Disposal continues past a failing disposer.
       }
     }
-    this.abortController?.abort(new Error("hook bridge disposed"));
+    this.abortController?.abort(new HooksError("hook bridge disposed"));
     const pending: Promise<void>[] = [];
     for (const state of this.states.values()) {
       for (const run of state.pendingRuns) pending.push(run);
@@ -385,10 +441,12 @@ export class HookBridgeService extends Service {
 
   /**
    * @description Read the live hooks configuration
+   * @param {...MaybeContextualArg<any>} args - optional decaf context arguments.
    * @return {HooksSettings} the effective settings.
    * @method getSettings
    */
-  getSettings(): HooksSettings {
+  getSettings(...args: MaybeContextualArg<any>): HooksSettings {
+    this.logCtx(this.withContext(args), this.getSettings);
     return this.deps!.getSettings();
   }
 
@@ -397,10 +455,12 @@ export class HookBridgeService extends Service {
    * @summary A requested workspace wins; otherwise the configured workspace root
    * plus every workspace registered in the workspace registry.
    * @param {string} [requested] - optional requested workspace directory.
+   * @param {...MaybeContextualArg<any>} args - optional decaf context arguments.
    * @return {Promise<string[]>} the resolved workspace directories.
    * @method resolveWorkspaces
    */
-  async resolveWorkspaces(requested?: string): Promise<string[]> {
+  async resolveWorkspaces(requested?: string, ...args: MaybeContextualArg<any>): Promise<string[]> {
+    await this.logCtx(args, "resolveWorkspaces", true);
     if (typeof requested === "string" && requested.trim().length > 0) {
       return [resolve(requested.trim())];
     }
@@ -409,7 +469,7 @@ export class HookBridgeService extends Service {
     try {
       const registry = this.deps?.workspaceRegistry?.();
       const entries = registry?.list
-        ? await registry.list(...this.arg())
+        ? await registry.list(...this.arg(args))
         : [];
       for (const entry of entries) {
         if (typeof entry?.path === "string" && entry.path.length > 0) {
@@ -436,11 +496,11 @@ export class HookBridgeService extends Service {
    */
   async sources(
     workspace?: string,
-    ...args: MaybeContextualArg<any>[]
+    ...args: MaybeContextualArg<any>
   ): Promise<HookSourcesResponse> {
-    const { log } = this.logCtx(args, this.sources);
+    const { log } = (await this.logCtx(args, "sources", true)).for(this.sources);
     const settings = this.getSettings();
-    const workspaces = await this.resolveWorkspaces(workspace);
+    const workspaces = await this.resolveWorkspaces(workspace, ...args);
     const rows: HookSourceView[] = [];
     for (let index = 0; index < workspaces.length; index += 1) {
       const directory = workspaces[index];
@@ -449,6 +509,7 @@ export class HookBridgeService extends Service {
         workspace: directory,
         home: this.home(),
         trustStore: this.deps!.trustStore,
+        contextArgs: args,
       });
       for (const row of result.sources) {
         if (index > 0 && row.scope !== "project") continue;
@@ -470,8 +531,64 @@ export class HookBridgeService extends Service {
     };
   }
 
-  private arg(): any[] {
+  /**
+   * @description The registered projects the managed hooks can be saved in
+   * @param {...MaybeContextualArg<any>} args - optional decaf context arguments.
+   * @return {Promise<HookProject[]>} id, name and root of each workspace.
+   * @method projects
+   */
+  async projects(...args: MaybeContextualArg<any>): Promise<HookProject[]> {
+    await this.logCtx(args, "projects", true);
+    try {
+      const entries = (await this.deps?.workspaceRegistry?.()?.list?.(...this.arg(args))) ?? [];
+      return entries.flatMap((entry) =>
+        entry.workspaceId && entry.path
+          ? [{ id: entry.workspaceId, name: entry.title || entry.path, root: entry.path }]
+          : []
+      );
+    } catch {
+      return [];
+    }
+  }
+
+  /**
+   * @description Resolve a registered project to its canonical root
+   * @param {string} workspaceId - workspace registry id.
+   * @param {...MaybeContextualArg<any>} args - optional decaf context arguments.
+   * @return {Promise<string | undefined>} undefined for an unknown project.
+   * @method projectRoot
+   */
+  async projectRoot(
+    workspaceId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<string | undefined> {
+    await this.logCtx(args, "projectRoot", true);
+    try {
+      return await this.deps?.workspaceRegistry?.()?.requireRoot(workspaceId);
+    } catch {
+      return undefined;
+    }
+  }
+
+  /**
+   * @description Home directory `~` expands to
+   * @param {...MaybeContextualArg<any>} args - optional decaf context arguments.
+   * @return {string} the absolute home directory.
+   * @method homeDirectory
+   */
+  homeDirectory(...args: MaybeContextualArg<any>): string {
+    this.logCtx(this.withContext(args), this.homeDirectory);
+    return this.home();
+  }
+
+  private arg(args: any[] = []): any[] {
+    if (args.length) return args;
     return this.deps?.context === undefined ? [] : [this.deps.context];
+  }
+
+  /** The synchronous `logCtx` needs a context; adds a base one when none came. */
+  private withContext(args: any[]): any[] {
+    return args.some((value) => value instanceof Context) ? args : [...args, new Context()];
   }
 
   private warn(message: string): void {
@@ -524,8 +641,10 @@ export class HookBridgeService extends Service {
           }
         }
         if (cwd) return cwd;
-      } catch {
-        // Fall through to the workspace registry and the configured root.
+      } catch (error: unknown) {
+        if (!isSessionNotFoundError(error)) throw error;
+        // A missing conversation row (for example a deleted conversation) falls
+        // through to the configured root.
       }
       try {
         const session = await deps.sessions.getSession(sessionId, ...this.arg());
@@ -537,8 +656,10 @@ export class HookBridgeService extends Service {
           const registry = deps.workspaceRegistry?.();
           if (registry) return await registry.requireRoot(workspaceId);
         }
-      } catch {
-        // Fall through to the configured workspace root.
+      } catch (error: unknown) {
+        if (!isSessionNotFoundError(error)) throw error;
+        // A missing conversation row (for example a deleted conversation) falls
+        // through to the configured root.
       }
     }
     return deps.workspaceRoot();
@@ -636,11 +757,22 @@ export class HookBridgeService extends Service {
               );
             }
           }
+          try {
+            await deps.refreshFilter?.();
+          } catch {
+            // Keep the last filter known; settings unavailability does not stop the hook.
+          }
           const env = buildHookEnv({
             sessionId: input.sessionId,
             passthrough: input.settings.envPassthrough,
             projectDir,
             ...(pluginRoot !== undefined ? { pluginRoot } : {}),
+            ...(deps.childEnvironment
+              ? { childEnvironment: deps.childEnvironment }
+              : {}),
+            ...(deps.isolatedEnvironment
+              ? { isolatedEnvironment: deps.isolatedEnvironment }
+              : {}),
           });
           const timeoutMs =
             hook.timeoutSec !== undefined
@@ -734,8 +866,10 @@ export class HookBridgeService extends Service {
       workspace: directory,
       home: this.home(),
       trustStore: this.deps!.trustStore,
+      contextArgs: this.arg(),
     });
-    return { settings, loaded: loaded.loaded, sources: loaded.sources };
+    const user = (await this.deps!.userSources?.(...this.arg())) ?? [];
+    return { settings, loaded: [...user, ...loaded.loaded], sources: loaded.sources };
   }
 
   private async handleSessionStart(sessionId: string): Promise<void> {
@@ -910,17 +1044,20 @@ export class HookBridgeService extends Service {
       ? this.states.get(sessionId)?.openTurnId
       : undefined;
     const { loaded } = await this.loadFor(sessionId, directory);
+    const toolAliases = Array.isArray(payload?.tool?.aliases)
+      ? payload.tool.aliases.filter(
+          (alias: unknown): alias is string => typeof alias === "string"
+        )
+      : [];
     const targets: HookToolTarget[] = resolveHookToolTargets(
       harnessName,
       (payload?.call?.args ?? {}) as Record<string, unknown>,
-      directory
+      directory,
+      toolAliases
     );
     const outputs: HookOutput[] = [];
     for (const target of targets) {
-      const queries =
-        target.claudeName === target.harnessName
-          ? [target.harnessName]
-          : [target.harnessName, target.claudeName];
+      const queries = hookTargetNames(target);
       const { outputs: targetOutputs } = await this.runHooksFor({
         point: "PreToolUse",
         sessionId,
@@ -952,55 +1089,9 @@ export class HookBridgeService extends Service {
       };
     }
     if (merged.decision === "ask") {
-      const handler = deps.tools.settings(...this.arg())?.approvalHandler;
-      if (typeof handler !== "function") {
-        return {
-          ...payload,
-          decision: {
-            kind: "deny",
-            reason:
-              merged.reason ??
-              "no approval handler is configured for this hook's ask decision",
-            code: "APPROVAL_UNAVAILABLE",
-          },
-        };
-      }
-      try {
-        const answer = await handler({
-          call: payload.call,
-          tool: payload.tool,
-          sessionId,
-          ...(merged.reason !== undefined ? { reason: merged.reason } : {}),
-        });
-        const approved =
-          typeof answer === "boolean"
-            ? answer
-            : (answer as { approved?: unknown } | undefined)?.approved === true;
-        if (approved) return undefined;
-        const reason =
-          typeof answer === "boolean"
-            ? "approval rejected"
-            : (answer as { reason?: string } | undefined)?.reason ??
-              merged.reason ??
-              "approval rejected";
-        return {
-          ...payload,
-          decision: {
-            kind: "deny",
-            reason,
-            code: "APPROVAL_REJECTED",
-          },
-        };
-      } catch (error: unknown) {
-        return {
-          ...payload,
-          decision: {
-            kind: "deny",
-            reason: `approval unavailable: ${errorMessage(error)}`,
-            code: "APPROVAL_UNAVAILABLE",
-          },
-        };
-      }
+      // Deny outranks ask: leave the ask pending so later listeners can still
+      // refuse, and let the registry prompt once the channel settled.
+      payload.ask = merged.reason !== undefined ? { reason: merged.reason } : {};
     }
     return undefined;
   }
@@ -1037,18 +1128,21 @@ export class HookBridgeService extends Service {
       ? this.states.get(sessionId)?.openTurnId
       : undefined;
     const { loaded } = await this.loadFor(sessionId, directory);
+    const toolAliases = Array.isArray(payload?.tool?.aliases)
+      ? payload.tool.aliases.filter(
+          (alias: unknown): alias is string => typeof alias === "string"
+        )
+      : [];
     const targets = resolveHookToolTargets(
       harnessName,
       (payload?.call?.args ?? {}) as Record<string, unknown>,
-      directory
+      directory,
+      toolAliases
     );
     const toolResponse = flattenResponse(payload?.result?.content);
     const outputs: HookOutput[] = [];
     for (const target of targets) {
-      const queries =
-        target.claudeName === target.harnessName
-          ? [target.harnessName]
-          : [target.harnessName, target.claudeName];
+      const queries = hookTargetNames(target);
       const { outputs: targetOutputs } = await this.runHooksFor({
         point: "PostToolUse",
         sessionId,

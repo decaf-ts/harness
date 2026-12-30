@@ -2,10 +2,11 @@ import "reflect-metadata";
 import net from "node:net";
 import { randomUUID } from "node:crypto";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { runCli } from "../../../src/cli";
-import { resolveHarnessBootConfig } from "../../../src/server/bootstrap";
+import { runCli } from "../../../src/backend/cli";
+import { resolveHarnessBootConfig } from "../../../src/backend/server/bootstrap";
+import { describe, expect, vi } from "vitest";
 
-jest.setTimeout(120000);
+vi.setConfig({ testTimeout: 120000, hookTimeout: 120000 });
 
 interface CapturedCli {
   code: number;
@@ -85,7 +86,7 @@ describe("integration: headless `run` command (one-shot, no server)", () => {
   void itReportsOnFailure(
     "defaults to the headless profile, completes against mock, exits 0 and leaves no listener",
     async () => {
-      const listen = jest.spyOn(net.Server.prototype, "listen");
+      const listen = vi.spyOn(net.Server.prototype, "listen");
       try {
         const alias = `harness-cli-headless-one-shot-${randomUUID()}`;
         const captured = await captureCli([

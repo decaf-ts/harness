@@ -5,16 +5,16 @@ import { join, relative } from "node:path";
 import {
   HARNESS_CAPABILITIES,
   HarnessRegistry,
-} from "../../../src/core/registry/HarnessRegistry";
-import { ToolRegistry } from "../../../src/core/tools/ToolRegistry";
-import { registerBuiltinTools } from "../../../src/core/tools/builtin";
+} from "../../../src/backend/core/registry/HarnessRegistry";
+import { ToolRegistry } from "../../../src/backend/core/tools/ToolRegistry";
+import { registerBuiltinTools } from "../../../src/backend/core/tools/builtin";
 import {
   TOOL_GUARD_MODES,
   TOOL_POST_EXECUTE_EVENT,
   TOOL_PRE_EXECUTE_EVENT,
   isToolGuardMode,
   deniedToolResult,
-} from "../../../src/core/tools/pipeline";
+} from "../../../src/backend/core/tools/pipeline";
 import {
   Session,
   SessionEvent,
@@ -23,26 +23,25 @@ import {
   isEmptyContent,
   sessionEventTypes,
 } from "../../../src/shared/session/models";
-import { SessionLogService } from "../../../src/core/session/SessionLogService";
-import { SystemPromptService } from "../../../src/core/prompt/SystemPromptService";
-import { DeepSeekLlmService } from "../../../src/core/llm/DeepSeekLlmService";
-import { OpenAiLlmService } from "../../../src/core/llm/OpenAiLlmService";
-import { MockLlmService } from "../../../src/core/llm/MockLlmService";
-import { LlmSelector } from "../../../src/core/llm/LlmSelector";
-import { isLlmService } from "../../../src/core/llm/LlmService";
+import { SessionLogService } from "../../../src/backend/core/session/SessionLogService";
+import { SystemPromptService } from "../../../src/backend/core/prompt/SystemPromptService";
+import { ChatCompletionsLlmService } from "../../support/llm-adapters";
+import { MockLlmService } from "../../../src/backend/core/llm/MockLlmService";
+import { LlmSelector } from "../../../src/backend/core/llm/LlmSelector";
+import { isLlmService } from "../../../src/backend/core/llm/LlmService";
 import { BundledSkillProvider } from "@decaf-ts/harness-plugin-sdk/skills";
-import { SkillRegistryService } from "../../../src/core/skills/SkillRegistryService";
-import { SkillCatalogPublisher } from "../../../src/core/skills/SkillCatalogPublisher";
+import { SkillRegistryService } from "../../../src/backend/core/skills/SkillRegistryService";
+import { SkillCatalogPublisher } from "../../../src/backend/core/skills/SkillCatalogPublisher";
 import {
   TodoReadTool,
   TodoStore,
   TodoWriteTool,
-} from "../../../src/core/tools/builtin/todo.tool";
+} from "../../../src/backend/core/tools/builtin/todo.tool";
 import {
   HARNESS_SETTINGS_ID,
   Settings,
-} from "../../../src/server/models/Settings";
-import { SettingsService } from "../../../src/server/services/SettingsService";
+} from "../../../src/backend/server/models/Settings";
+import { SettingsService } from "../../../src/backend/server/services/SettingsService";
 import {
   BUILTIN_PROFILES,
   baseBundle,
@@ -50,8 +49,8 @@ import {
   resolveProfile,
   sdkAppBundle,
   webAppBundle,
-} from "../../../src/plugins/builtin/profiles";
-import { providerBundle } from "../../../src/plugins/builtin/provider.bundle";
+} from "../../../src/backend/plugins/builtin/profiles";
+import { describe, it, expect } from "vitest";
 
 const HARNESS_ROOT = join(__dirname, "..", "..", "..");
 const TESTS_ROOT = join(HARNESS_ROOT, "tests");
@@ -107,9 +106,9 @@ const CAPABILITIES: readonly Capability[] = [
     id: "registry",
     name: "Registry and built-in tool inventory",
     sources: [
-      "src/core/registry/HarnessRegistry.ts",
-      "src/core/tools/ToolRegistry.ts",
-      "src/core/tools/builtin/index.ts",
+      "src/backend/core/registry/HarnessRegistry.ts",
+      "src/backend/core/tools/ToolRegistry.ts",
+      "src/backend/core/tools/builtin/index.ts",
     ],
     testTokens: ["HarnessRegistry", "ToolRegistry"],
     expectedStatus: "covered",
@@ -118,9 +117,9 @@ const CAPABILITIES: readonly Capability[] = [
     id: "tools-pipeline",
     name: "Tools pipeline and built-in tool registration",
     sources: [
-      "src/core/tools/pipeline.ts",
-      "src/core/tools/builtin/index.ts",
-      "src/core/tools/Tool.ts",
+      "src/backend/core/tools/pipeline.ts",
+      "src/backend/core/tools/builtin/index.ts",
+      "src/backend/core/tools/Tool.ts",
     ],
     testTokens: [
       "TOOL_PRE_EXECUTE_EVENT",
@@ -134,7 +133,7 @@ const CAPABILITIES: readonly Capability[] = [
     name: "Session models, log and projections",
     sources: [
       "src/shared/session/models.ts",
-      "src/core/session/SessionLogService.ts",
+      "src/backend/core/session/SessionLogService.ts",
     ],
     testTokens: [
       "SessionLogService",
@@ -146,23 +145,21 @@ const CAPABILITIES: readonly Capability[] = [
   {
     id: "prompt",
     name: "Prompt assembly",
-    sources: ["src/core/prompt/SystemPromptService.ts"],
+    sources: ["src/backend/core/prompt/SystemPromptService.ts"],
     testTokens: ["SystemPromptService"],
     expectedStatus: "covered",
   },
   {
     id: "llm",
-    name: "LLM services (DeepSeek/OpenAI/mock seam)",
+    name: "LLM services (chat completions/mock seam)",
     sources: [
-      "src/core/llm/DeepSeekLlmService.ts",
-      "src/core/llm/OpenAiLlmService.ts",
-      "src/core/llm/MockLlmService.ts",
-      "src/core/llm/LlmSelector.ts",
-      "src/core/llm/LlmService.ts",
+      "plugins/providers/src/backend/adapters.ts",
+      "src/backend/core/llm/MockLlmService.ts",
+      "src/backend/core/llm/LlmSelector.ts",
+      "src/backend/core/llm/LlmService.ts",
     ],
     testTokens: [
-      "DeepSeekLlmService",
-      "OpenAiLlmService",
+      "ChatCompletionsLlmService",
       "MockLlmService",
       "LlmSelector",
     ],
@@ -173,8 +170,8 @@ const CAPABILITIES: readonly Capability[] = [
     name: "Skills (bundled provider and creator catalog)",
     sources: [
       "harness-plugin-sdk/src/skills/BundledSkillProvider.ts",
-      "src/core/skills/SkillRegistryService.ts",
-      "src/core/skills/SkillCatalogPublisher.ts",
+      "src/backend/core/skills/SkillRegistryService.ts",
+      "src/backend/core/skills/SkillCatalogPublisher.ts",
     ],
     testTokens: [
       "BundledSkillProvider",
@@ -186,7 +183,7 @@ const CAPABILITIES: readonly Capability[] = [
   {
     id: "todo",
     name: "Todo tool",
-    sources: ["src/core/tools/builtin/todo.tool.ts"],
+    sources: ["src/backend/core/tools/builtin/todo.tool.ts"],
     testTokens: ["TodoStore", "TodoWriteTool", "todo_write"],
     expectedStatus: "covered",
   },
@@ -194,8 +191,8 @@ const CAPABILITIES: readonly Capability[] = [
     id: "settings",
     name: "Settings model and service",
     sources: [
-      "src/server/models/Settings.ts",
-      "src/server/services/SettingsService.ts",
+      "src/backend/server/models/Settings.ts",
+      "src/backend/server/services/SettingsService.ts",
     ],
     testTokens: ['"/settings"', "settings.body", "HARNESS_SETTINGS_ID"],
     expectedStatus: "covered",
@@ -204,9 +201,9 @@ const CAPABILITIES: readonly Capability[] = [
     id: "bundles",
     name: "Base and web-app bundle profiles",
     sources: [
-      "src/plugins/builtin/base.bundle.ts",
-      "src/plugins/builtin/web-app.bundle.ts",
-      "src/plugins/builtin/profiles.ts",
+      "src/backend/plugins/builtin/base.bundle.ts",
+      "src/backend/plugins/builtin/web-app.bundle.ts",
+      "src/backend/plugins/builtin/profiles.ts",
     ],
     testTokens: [
       "baseBundle",
@@ -220,12 +217,14 @@ const CAPABILITIES: readonly Capability[] = [
     id: "test-support",
     name: "Test-support baseline",
     sources: [
-      "jest.config.cjs",
+      "vitest.config.ts",
+      "vitest.coverage.config.ts",
+      "vitest.package-coverage.config.ts",
       "tests/unit",
       "tests/integration",
       "tests/parity/contract",
     ],
-    testTokens: ["jest", "itReportsOnFailure"],
+    testTokens: ["vitest", "itReportsOnFailure"],
     expectedStatus: "covered",
   },
 ];
@@ -242,21 +241,21 @@ const BASELINE_FAILURES: readonly BaselineFailure[] = [
     test:
       "STEP 5 - a real fs.watch reload reflects an added and edited SKILL.md without re-registering the provider",
     command:
-      'NODE_OPTIONS=--experimental-vm-modules npx jest --testPathPatterns="tests/unit/core/tools/skill-registry.test.ts"',
+      "npx vitest run tests/unit/core/tools/skill-registry.test.ts",
   },
   {
     suite: "tests/integration/server/creator-plugin-boot.test.ts",
     test:
       "STEP 3 - bundle-level mock context: an explicit decaf root registers five creator plus 118 decaf providers without throwing",
     command:
-      'NODE_OPTIONS=--experimental-vm-modules npx jest --testPathPatterns="/tests/(integration)" --passWithNoTests',
+      'NODE_OPTIONS="--preserve-symlinks --max-old-space-size=12288" npx vitest run tests/integration --maxWorkers=16',
   },
   {
     suite: "tests/integration/core/skills-self-update.test.ts",
     test:
       "STEP 2 - a first-time skill directory created after registration refreshes the catalog without save()",
     command:
-      'NODE_OPTIONS=--experimental-vm-modules npx jest --testPathPatterns="/tests/(integration)" --passWithNoTests',
+      'NODE_OPTIONS="--preserve-symlinks --max-old-space-size=12288" npx vitest run tests/integration --maxWorkers=16',
   },
 ];
 
@@ -382,9 +381,8 @@ describe("Phase 0.7 baseline present-capability inventory", () => {
     expect(typeof SystemPromptService.prototype.assemble).toBe("function");
   });
 
-  it("llm: exposes the DeepSeek, OpenAI and mock services behind a selector seam", () => {
-    expect(typeof DeepSeekLlmService).toBe("function");
-    expect(typeof OpenAiLlmService).toBe("function");
+  it("llm: exposes the chat completions and mock services behind a selector seam", () => {
+    expect(typeof ChatCompletionsLlmService).toBe("function");
     expect(typeof MockLlmService).toBe("function");
     expect(typeof LlmSelector).toBe("function");
     expect(typeof isLlmService).toBe("function");
@@ -432,9 +430,8 @@ describe("Phase 0.7 baseline present-capability inventory", () => {
     expect(HARNESS_SETTINGS_ID).toBe("global");
   });
 
-  it("bundles: exposes base, provider, web-app, sdk-app, acp-app and host-app bundles and the base/headless/web/desktop/sdk/acp/acp-app profiles", () => {
+  it("bundles: exposes base, web-app, sdk-app, acp-app and host-app bundles and the base/headless/web/desktop/sdk/acp/acp-app profiles", () => {
     expect(baseBundle.name).toBe("base");
-    expect(providerBundle.name).toBe("llm-provider");
     expect(webAppBundle.name).toBe("web-app");
     expect(sdkAppBundle.name).toBe("sdk-app");
     expect(hostAppBundle.name).toBe("host-app");
@@ -449,17 +446,14 @@ describe("Phase 0.7 baseline present-capability inventory", () => {
     ]);
     expect(resolveProfile("base").bundles).toEqual([
       "base",
-      "llm-provider",
       "ai",
     ]);
     expect(resolveProfile("headless").bundles).toEqual([
       "base",
-      "llm-provider",
       "ai",
     ]);
     expect(resolveProfile("web").bundles).toEqual([
       "base",
-      "llm-provider",
       "ai",
       "web-app",
       "commands",
@@ -468,7 +462,6 @@ describe("Phase 0.7 baseline present-capability inventory", () => {
     expect(resolveProfile("web").bundles).toContain("host-app");
     expect(resolveProfile("desktop").bundles).toEqual([
       "base",
-      "llm-provider",
       "ai",
       "web-app",
       "commands",
@@ -476,17 +469,16 @@ describe("Phase 0.7 baseline present-capability inventory", () => {
     ]);
     expect(resolveProfile("sdk").bundles).toEqual([
       "base",
-      "llm-provider",
       "ai",
       "sdk-app",
     ]);
   });
 
   it("test-support: has the jest harness, suite roots and parity contract suite", () => {
-    const jestConfigPath = join(HARNESS_ROOT, "jest.config.cjs");
-    expect(existsSync(jestConfigPath)).toBe(true);
-    const jestConfig = readFileSync(jestConfigPath, "utf8");
-    expect(jestConfig).toContain("testRegex");
+    const vitestConfigPath = join(HARNESS_ROOT, "vitest.config.ts");
+    expect(existsSync(vitestConfigPath)).toBe(true);
+    const vitestConfig = readFileSync(vitestConfigPath, "utf8");
+    expect(vitestConfig).toContain("include:");
     expect(statSync(join(HARNESS_ROOT, "tests", "unit")).isDirectory()).toBe(
       true
     );
@@ -504,12 +496,14 @@ describe("Phase 0.7 baseline present-capability inventory", () => {
     ).scripts;
     expect(scripts).toEqual(
       expect.objectContaining({
-        "test:unit": expect.stringContaining("jest"),
-        "test:integration": expect.stringContaining("jest"),
-        "test:all": expect.stringContaining("jest"),
-        "parity:contract": expect.stringContaining("jest"),
+        "test:unit": expect.stringContaining("vitest"),
+        "test:integration": expect.stringContaining("vitest"),
+        "test:all": expect.stringContaining("vitest"),
+        "parity:contract": expect.stringContaining("vitest"),
       })
     );
+    expect(scripts["test:unit"]).not.toContain("jest");
+    expect(scripts["test:all"]).not.toContain("jest");
   });
 
   it("test-support: records each pre-existing baseline failure with its suite and command", () => {
@@ -517,7 +511,7 @@ describe("Phase 0.7 baseline present-capability inventory", () => {
     for (const failure of BASELINE_FAILURES) {
       expect(existsSync(join(HARNESS_ROOT, failure.suite))).toBe(true);
       expect(failure.test.length).toBeGreaterThan(0);
-      expect(failure.command).toContain("jest");
+      expect(failure.command).toContain("vitest");
     }
   });
 

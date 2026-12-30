@@ -25,6 +25,7 @@ import {
 } from "../../unit/core/tools/support";
 import { serverUrl } from "./server-support";
 import { bootHarnessFromLib } from "./terminal-server-support";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const CORS_ORIGIN = "http://127.0.0.1:4210";
 const AUTH_TOKEN = "s3cret-preflight-token";
@@ -38,7 +39,7 @@ process.env.HARNESS__AUTH__TOKEN = AUTH_TOKEN;
 process.env.HARNESS__HOME = harnessHome;
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 
-jest.setTimeout(60000);
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 });
 
 describe("harness server integration: CORS preflight ordering", () => {
   const reporter = installReporter("integration-server-sse-cors-preflight");
@@ -68,7 +69,7 @@ describe("harness server integration: CORS preflight ordering", () => {
     async () => {
       const report = newReport();
 
-      const preflight = await fetch(`${baseUrl}/sse/catalog/stream`, {
+      const preflight = await fetch(`${baseUrl}/sse/events/stream`, {
         method: "OPTIONS",
         headers: {
           origin: CORS_ORIGIN,
@@ -113,7 +114,7 @@ describe("harness server integration: CORS preflight ordering", () => {
     async () => {
       const report = newReport();
 
-      const unauthenticated = await fetch(`${baseUrl}/sse/catalog/stream`, {
+      const unauthenticated = await fetch(`${baseUrl}/sse/events/stream`, {
         headers: { origin: CORS_ORIGIN },
       });
       report.assertToBe(

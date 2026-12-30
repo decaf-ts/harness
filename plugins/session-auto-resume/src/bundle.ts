@@ -21,6 +21,7 @@ import {
   type TurnTrackingLike,
 } from "./services/SessionAutoResumeService";
 import { SessionAutoResumeController } from "./http/SessionAutoResumeController";
+import { RecoverySource } from "./backend/updates/RecoverySource";
 
 const log = Logging.for("HarnessSessionAutoResumeBundle");
 
@@ -83,9 +84,28 @@ export const sessionAutoResumeBundle = {
         context: ctx.context,
       })
     );
-    ctx.effect(() => {
-      void service.stop();
-    });
+    ctx.effect(
+      ctx.bus.register(
+        "workspace/session-deleted",
+        "parallel",
+        async (payload: { sessionId?: unknown }) => {
+          const sessionId =
+            typeof payload?.sessionId === "string" ? payload.sessionId : "";
+          if (!sessionId) return;
+          try {
+            await service.forgetSession(sessionId, ctx.context);
+          } catch (error: unknown) {
+            log.warn("session-auto-resume: could not forget a deleted conversation", {
+              sessionId,
+              error: error instanceof Error ? error.message : String(error),
+            });
+          }
+        },
+        ctx.context,
+        { description: "Removes the recovery marker of a deleted conversation." }
+      )
+    );
+    ctx.effect(() => service.stop());
 
     try {
       await service.start(ctx.context);
@@ -100,6 +120,10 @@ export const sessionAutoResumeBundle = {
     if (ctx.registerController) {
       ctx.effect(ctx.registerController(SessionAutoResumeController));
     }
+    const updates = Service.get<Service & { register(source: RecoverySource): () => void }>(
+      "harness-update-sources"
+    );
+    ctx.effect(updates.register(new RecoverySource()));
 
     log.info("Registered session auto-resume bundle", {
       ...service.configuration(),

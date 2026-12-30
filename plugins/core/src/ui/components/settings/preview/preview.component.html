@@ -1,0 +1,21 @@
+<ngx-decaf-harness-modal
+  [open]="open()"
+  (openChange)="closed.emit()"
+  [title]="heading()"
+  [description]="path()"
+  [fullscreenToggle]="true"
+  size="large"
+>
+  <pre [class]="theme.preview" [attr.data-testid]="testId()">{{ content() }}</pre>
+  <div dcfModalFooter>
+    <ngx-decaf-button
+      type="button"
+      fill="outline"
+      size="small"
+      [attr.data-testid]="testId() + '-close'"
+      (clickEvent)="closed.emit()"
+    >
+      {{ closeLabel() | translate }}
+    </ngx-decaf-button>
+  </div>
+</ngx-decaf-harness-modal>

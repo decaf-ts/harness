@@ -1,48 +1,18 @@
 #!/usr/bin/env node
 /**
- * pre-push cleanup for the harness repo: removes only Playwright temp folders
- * at the repository root. Never touches `workdocs/reports/**` (kept as
- * history) or build/dependency folders (`dist`, `.angular`, `coverage`,
- * `node_modules`). Never blocks a push: any failure warns and exits 0.
+ * pre-push cleanup for the harness repo: runs the light clean of
+ * `bin/clean.mjs` (Playwright folders, logs, temporary test folders and
+ * desktop intermediates; never `workdocs/**`, `dist`, `.angular`, `coverage`,
+ * `node_modules` or a versioned file). It never blocks a push and never takes
+ * long: the child is stopped after {@link TIME_LIMIT_MS}, and any failure or
+ * timeout only warns and exits 0.
  */
-import fs from "node:fs";
+import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-/** Temporary folders removed at the repository root when present. */
-export const TEMP_DIRECTORIES = [
-  ".playwright-cli",
-  ".playwright-mcp",
-  "playwright-report",
-  "test-results",
-  "blob-report",
-];
-
-/** Remove the temp folders under `rootDir`; never throws, never exits. */
-export function cleanTemporaryFolders(rootDir) {
-  const removed = [];
-  const failed = [];
-
-  for (const directory of TEMP_DIRECTORIES) {
-    const target = path.join(rootDir, directory);
-    try {
-      if (!fs.existsSync(target)) continue;
-      fs.rmSync(target, { recursive: true, force: true });
-      removed.push(directory);
-      process.stdout.write(`[pre-push-clean] removed ${directory}\n`);
-    } catch (error) {
-      failed.push(directory);
-      process.stdout.write(
-        `[pre-push-clean] WARNING: could not remove ${directory}: ${error?.message ?? error}\n`,
-      );
-    }
-  }
-
-  process.stdout.write(
-    `[pre-push-clean] done: removed ${removed.length} folder(s), ${failed.length} failed.\n`,
-  );
-  return { removed, failed };
-}
+/** Maximum time the pre-push light clean may take. */
+export const TIME_LIMIT_MS = 10_000;
 
 const isMain =
   process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
@@ -51,10 +21,29 @@ if (isMain) {
   const scriptDir = path.dirname(fileURLToPath(import.meta.url));
   const rootDir = process.env.HARNESS_CLEAN_ROOT || path.resolve(scriptDir, "..");
   try {
-    cleanTemporaryFolders(rootDir);
+    const child = spawnSync(process.execPath, [path.join(scriptDir, "clean.mjs"), "--light"], {
+      cwd: rootDir,
+      encoding: "utf8",
+      timeout: TIME_LIMIT_MS,
+      maxBuffer: 64 * 1024 * 1024,
+      env: { ...process.env, HARNESS_CLEAN_ROOT: rootDir },
+    });
+    if (child.stdout) process.stdout.write(child.stdout);
+    if (child.error) {
+      const reason =
+        child.error.code === "ETIMEDOUT"
+          ? `light clean stopped after ${TIME_LIMIT_MS} ms`
+          : `cleanup failed: ${child.error.message}`;
+      process.stdout.write(`[pre-push-clean] WARNING: ${reason}\n`);
+    } else if (child.status !== 0) {
+      const detail = (child.stderr || "").trim();
+      process.stdout.write(
+        `[pre-push-clean] WARNING: cleanup exited ${child.status}${detail ? `: ${detail}` : ""}\n`
+      );
+    }
   } catch (error) {
     process.stdout.write(
-      `[pre-push-clean] WARNING: cleanup failed: ${error?.message ?? error}\n`,
+      `[pre-push-clean] WARNING: cleanup failed: ${error?.message ?? error}\n`
     );
   }
   process.exit(0);

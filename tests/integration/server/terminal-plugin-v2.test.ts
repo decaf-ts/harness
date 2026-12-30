@@ -16,6 +16,7 @@ import {
   type LibToolRegistry,
 } from "./terminal-server-support";
 import { TERMINAL_PLUGIN, type CatalogBody } from "./plugins-v2-support";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-terminal-v2-"));
 const harnessHome = mkdtempSync(join(tmpdir(), "harness-terminal-v2-home-"));
@@ -25,7 +26,7 @@ process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 process.env.HARNESS__HOME = harnessHome;
 
-jest.setTimeout(90000);
+vi.setConfig({ testTimeout: 90000, hookTimeout: 90000 });
 
 describe("harness server integration: terminal plugin v2 contribution lifecycle", () => {
   const reporter = installReporter("integration-server-terminal-plugin-v2");
@@ -105,17 +106,16 @@ describe("harness server integration: terminal plugin v2 contribution lifecycle"
         "harness-terminal-interactions exposes create()"
       );
 
-      const questions = await libService<Record<string, any>>(
+      const questionsMissing = await libService<Record<string, any>>(
         "harness-terminal-questions"
-      );
-      report.assertToBeDefined(
-        questions,
-        "harness-terminal-questions service resolved"
+      ).then(
+        () => false,
+        () => true
       );
       report.assertToBe(
-        "function",
-        typeof questions?.ask,
-        "harness-terminal-questions exposes ask()"
+        true,
+        questionsMissing,
+        "harness-terminal-questions no longer registered"
       );
 
       const approvals = await libService<Record<string, any>>(
@@ -145,15 +145,20 @@ describe("harness server integration: terminal plugin v2 contribution lifecycle"
       );
 
       const registry = await libService<LibToolRegistry>("harness-tools");
-      const tool = registry.get("ask_user_question") as
+      const tool = registry.get("ask_user") as
         | Record<string, any>
         | undefined;
-      report.assertToBeDefined(tool, "ask_user_question tool registered");
-      report.assertToBe("ask_user_question", tool?.name, "tool name");
+      report.assertToBeDefined(tool, "core ask_user tool registered");
+      report.assertToBe("ask_user", tool?.name, "tool name");
 
       const beforeDisable = catalog.body.catalogRevision;
       await server.loader.disable(TERMINAL_PLUGIN);
 
+      report.assertToBe(
+        tool,
+        registry.get("ask_user"),
+        "core ask_user tool stays after the terminal plugin is disabled"
+      );
       const after = await request<CatalogBody>(
         `${baseUrl}/plugins/ui-contributions`
       );
@@ -163,6 +168,28 @@ describe("harness server integration: terminal plugin v2 contribution lifecycle"
         after.body.panels.some((entry) => entry.id === "terminal.settings"),
         "terminal.settings panel removed after disable"
       );
+      const section = {
+        pluginId: "terminal",
+        id: "terminal.settings",
+        title: "Terminal",
+        description: "Configure terminal interaction and approval behavior.",
+        order: 60,
+      };
+      report.assertToEqual(
+        [{ ...section, enabled: true }],
+        catalog.body.settings.filter((entry: { pluginId: string }) => entry.pluginId === "terminal"),
+        "settings section listed while the plugin is on"
+      );
+      report.assertToEqual(
+        [{ ...section, enabled: false }],
+        after.body.settings.filter((entry: { pluginId: string }) => entry.pluginId === "terminal"),
+        "settings section still listed, as off, after disable"
+      );
+      const settings = await request<Record<string, any>>(
+        `${baseUrl}/terminal/settings`
+      );
+      report.assertToBe(200, settings.status, "settings answer after disable");
+      report.assertToBe("terminal", settings.body.id, "settings row");
       report.assertToBeGreaterThan(
         beforeDisable,
         after.body.catalogRevision,

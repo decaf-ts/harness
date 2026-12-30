@@ -7,7 +7,8 @@ import {
   ShellService,
   type ShellDescriptor,
   type ShellStateView,
-} from "../../../../src/core/tools/shell.service";
+} from "../../../../src/backend/core/tools/shell.service";
+import { describe, it, expect } from "vitest";
 
 const POSIX_DESCRIPTOR: ShellDescriptor = {
   kind: "bash",

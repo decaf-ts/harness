@@ -12,16 +12,21 @@ import "reflect-metadata";
 import { Service } from "@decaf-ts/core";
 import { defineBundle } from "@decaf-ts/integrations/plugins/sdk";
 import type { PluginContext } from "@decaf-ts/ui-decorators/plugin";
-import { normalizeHooksSettings } from "../shared/settings.js";
+import { HooksSettingsRecord } from "./models/HooksSettingsRecord.js";
+import { HooksSettingsService } from "./services/HooksSettingsService.js";
 import type { HooksSettings } from "../shared/contracts.js";
 import {
   HookBridgeService,
   type HookBusLike,
   type HookRedactionLike,
   type HookSessionsLike,
+  type HookSessionEventTypesLike,
   type HookToolsLike,
 } from "./services/HookBridgeService.js";
 import { HookTrustStore } from "./services/HookTrustStore.js";
+import { HookStore } from "./services/HookStore.js";
+import { HookTrustRecord } from "./models/HookTrustRecord.js";
+import { UserHookRecord } from "./models/UserHookRecord.js";
 import { HooksController } from "./http/HooksController.js";
 import type { HookSubprocessLike } from "./runner/run-hook.js";
 
@@ -38,11 +43,18 @@ interface HooksBundleContext {
   tools: HookToolsLike & {
     configure(config: Record<string, unknown>, ...args: any[]): void;
   };
+  registerModel(model: unknown): () => void;
   registerController?(controller: unknown, options?: { always?: boolean }): () => void;
   resolve?<T>(key: string): T;
   require?<T>(key: string): T;
+  sessionEventTypes?: HookSessionEventTypesLike;
   effect(disposer: () => void | Promise<void>, options?: any): void;
   context: unknown;
+  commandEnvironment?: {
+    readonly childEnvironment?: import("./runner/env.js").HookEnvironmentBuilder;
+    readonly isolatedEnvironment?: import("./runner/env.js").HookIsolatedEnvironmentBuilder;
+    readonly refreshFilter?: () => Promise<void>;
+  };
 }
 
 function resolveService<T>(ctx: HooksBundleContext, key: string): T {
@@ -71,17 +83,19 @@ export const hooksBundle = defineBundle({
   name: "hooks",
   async register(context: PluginContext): Promise<void> {
     const ctx = context as unknown as HooksBundleContext;
-    let currentSettings: HooksSettings = normalizeHooksSettings(ctx.config);
-    const getSettings = (): HooksSettings => currentSettings;
+    ctx.effect(ctx.registerModel(HooksSettingsRecord));
+    const settings = Service.get<HooksSettingsService>("harness-hooks-settings");
+    await settings.configure(ctx.config, ctx.context as any);
+    const getSettings = (): HooksSettings => settings.snapshot();
     if (typeof ctx.onConfigChange === "function") {
-      ctx.effect(
-        ctx.onConfigChange((config) => {
-          currentSettings = normalizeHooksSettings(config);
-        })
-      );
+      ctx.effect(ctx.onConfigChange((config) => settings.configureSeed(config)));
     }
+    // Binds the models to the adapter; their `@expose` keeps them off REST.
+    ctx.effect(ctx.registerModel(UserHookRecord));
+    ctx.effect(ctx.registerModel(HookTrustRecord));
     const trustStore = Service.get<HookTrustStore>("harness-hooks-trust");
     const bridge = Service.get<HookBridgeService>("harness-hooks-bridge");
+    const store = Service.get<HookStore>("harness-hooks-store");
     const subprocess = resolveService<HookSubprocessLike>(
       ctx,
       "harness-subprocess"
@@ -99,6 +113,8 @@ export const hooksBundle = defineBundle({
         subprocess,
         redaction,
         trustStore,
+        sessionEventTypes: ctx.sessionEventTypes,
+        userSources: (...args) => store.userSources(...args),
         getSettings,
         workspaceRoot: () => {
           const configured = ctx.tools.settings(...contextArgs)?.workspaceRoot;
@@ -114,6 +130,15 @@ export const hooksBundle = defineBundle({
           }
         },
         context: ctx.context,
+        ...(ctx.commandEnvironment?.childEnvironment
+          ? { childEnvironment: ctx.commandEnvironment.childEnvironment }
+          : {}),
+        ...(ctx.commandEnvironment?.isolatedEnvironment
+          ? { isolatedEnvironment: ctx.commandEnvironment.isolatedEnvironment }
+          : {}),
+        ...(ctx.commandEnvironment?.refreshFilter
+          ? { refreshFilter: ctx.commandEnvironment.refreshFilter }
+          : {}),
       },
       ctx.context as any
     );

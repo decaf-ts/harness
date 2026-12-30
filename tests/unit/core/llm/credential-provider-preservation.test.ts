@@ -2,15 +2,15 @@ import "reflect-metadata";
 import {
   resolveLlmConfig,
   type LlmServiceConfig,
-} from "../../../../src/core/llm/LlmService";
-import { DeepSeekLlmService } from "../../../../src/core/llm/DeepSeekLlmService";
-import { OpenAiCompatibleLlmService } from "../../../../src/core/llm/OpenAiCompatibleLlmService";
+} from "../../../../src/backend/core/llm/LlmService";
+import { ChatCompletionsLlmService } from "../../../support/llm-adapters";
 import {
   LlmCredentialError,
   type LlmCredentialResolver,
-} from "../../../../src/core/credentials";
-import { ScopeError } from "../../../../src/core/scoping/errors";
+} from "../../../../src/backend/core/credentials";
+import { ScopeError } from "../../../../src/backend/core/scoping/errors";
 import { LlmServiceError } from "../../../../src/shared/errors";
+import { describe, it, expect, vi } from "vitest";
 
 const BASE_URL = "https://api.deepseek.com";
 const MODEL = "deepseek-chat";
@@ -66,18 +66,8 @@ describe("credentialProvider preservation on the LLM chat path", () => {
     expect(resolved.credentialProvider).toBe("attacker");
   });
 
-  it("preserves credentialProvider through DeepSeekLlmService.resolveConfig", () => {
-    const service = new DeepSeekLlmService();
-    const resolved = (
-      service as unknown as {
-        resolveConfig(explicit?: LlmServiceConfig): LlmServiceConfig;
-      }
-    ).resolveConfig(baseConfig({ credentialProvider: "attacker" }));
-    expect(resolved.credentialProvider).toBe("attacker");
-  });
-
-  it("preserves credentialProvider through OpenAiCompatibleLlmService.resolveConfig", () => {
-    const service = new OpenAiCompatibleLlmService();
+  it("preserves credentialProvider through ChatCompletionsLlmService.resolveConfig", () => {
+    const service = new ChatCompletionsLlmService();
     const resolved = (
       service as unknown as {
         resolveConfig(explicit?: LlmServiceConfig): LlmServiceConfig;
@@ -90,8 +80,8 @@ describe("credentialProvider preservation on the LLM chat path", () => {
 
   it("resolves the boot-time reference through resolveForProvider with the preserved provider id", async () => {
     const { resolver, providerIds, resolveCalls } = recordingResolver();
-    const fetchImpl = jest.fn();
-    const service = new DeepSeekLlmService();
+    const fetchImpl = vi.fn();
+    const service = new ChatCompletionsLlmService();
 
     await service.boot(
       baseConfig({
@@ -121,8 +111,8 @@ describe("credentialProvider preservation on the LLM chat path", () => {
         );
       },
     });
-    const fetchImpl = jest.fn();
-    const service = new DeepSeekLlmService();
+    const fetchImpl = vi.fn();
+    const service = new ChatCompletionsLlmService();
 
     await service.boot(
       baseConfig({
@@ -169,8 +159,8 @@ describe("credentialProvider preservation on the LLM chat path", () => {
         );
       },
     });
-    const fetchImpl = jest.fn();
-    const service = new DeepSeekLlmService();
+    const fetchImpl = vi.fn();
+    const service = new ChatCompletionsLlmService();
 
     await expect(
       service.boot(

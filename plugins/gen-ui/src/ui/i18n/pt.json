@@ -1,0 +1,94 @@
+{
+  "settings": {
+    "genui": {
+      "id": {
+        "label": "Id"
+      },
+      "enabled": {
+        "label": "Ativado"
+      },
+      "fenceSection": {
+        "label": "Seção do bloco decaf-ui",
+        "description": "Quanto o prompt ensina sobre o bloco decaf-ui."
+      },
+      "fenceFeedback": {
+        "label": "Correção do bloco",
+        "description": "Pede uma vez ao modelo que corrija um bloco que não pode ser desenhado."
+      },
+      "renderUi": {
+        "label": "Ferramenta de render",
+        "description": "Registra a ferramenta render_ui."
+      },
+      "validate": {
+        "label": "Ferramenta de validação",
+        "description": "Registra a ferramenta validate_decaf_ui."
+      },
+      "actions": {
+        "label": "Envio de ações",
+        "description": "Envia ao modelo os cliques de uma tela desenhada."
+      },
+      "assets": {
+        "label": "Arquivos sob demanda",
+        "description": "Serve os pacotes do renderizador por este plugin."
+      },
+      "surface": {
+        "label": "Rotas HTTP",
+        "description": "Monta as rotas /genui de ações e arquivos. Exige reiniciar, ou desligar e ligar o plugin."
+      },
+      "fenceSections": {
+        "full": "Completa",
+        "minimal": "Mínima",
+        "off": "Desligada"
+      },
+      "engines": {
+        "title": "Mecanismos de renderização",
+        "description": "Mermaid, Three.js e MapLibre são baixados na primeira vez que um desenho precisa de cada mecanismo. Sem rede, o código do diagrama, o mapa esquemático e o aviso da cena continuam.",
+        "needsPlugin": "Os mecanismos precisam do plugin Gen UI. Ligue-o acima para instalá-los.",
+        "loadFailed": "Não foi possível ler os mecanismos: {reason}",
+        "actionFailed": "A ação falhou: {reason}",
+        "size": "Tamanho",
+        "host": "Servidor",
+        "licence": "Licença",
+        "state": {
+          "absent": "Não instalado",
+          "installing": "Instalando",
+          "installed": "Instalado",
+          "damaged": "Danificado",
+          "failed": "Falhou"
+        },
+        "step": {
+          "downloading": "baixando",
+          "verifying": "verificando",
+          "installing": "instalando"
+        },
+        "action": {
+          "install": "Instalar",
+          "reinstall": "Instalar de novo",
+          "cancel": "Cancelar",
+          "remove": "Remover"
+        },
+        "failure": {
+          "integrity": "O arquivo não bateu com a integridade fixada. Nada foi mantido.",
+          "network": "O servidor não pôde ser alcançado. Nada foi mantido.",
+          "timeout": "A instalação demorou demais. Nada foi mantido.",
+          "failed": "A instalação falhou. Nada foi mantido.",
+          "toolarge": "O mecanismo passa do limite de tamanho. Nada foi mantido."
+        },
+        "item": {
+          "mermaid": {
+            "name": "Mermaid",
+            "description": "Desenha diagramas Mermaid nas respostas."
+          },
+          "three": {
+            "name": "Three.js",
+            "description": "Desenha cenas 3D nas respostas."
+          },
+          "maplibre": {
+            "name": "MapLibre",
+            "description": "Desenha mapas ao vivo, com a folha de estilo dos controles."
+          }
+        }
+      }
+    }
+  }
+}

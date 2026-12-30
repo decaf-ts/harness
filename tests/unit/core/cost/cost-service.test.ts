@@ -1,14 +1,15 @@
 import "reflect-metadata";
 import { Injectables } from "@decaf-ts/injectable-decorators";
-import { EventBus, SESSION_EVENT_CHANNEL } from "../../../../src/core/events/EventBus";
-import type { SessionLogService } from "../../../../src/core/session/SessionLogService";
+import { EventBus, SESSION_EVENT_CHANNEL } from "../../../../src/backend/core/events/EventBus";
+import type { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
 import {
   COST_ROW_EVENT_TYPE,
   CostService,
-} from "../../../../src/core/cost/CostService";
-import type { CostRow } from "../../../../src/core/cost/CostRow";
-import type { LlmModelProviderDescriptor } from "../../../../src/core/ai/models";
+} from "../../../../src/backend/core/cost/CostService";
+import type { CostRow } from "../../../../src/backend/core/cost/CostRow";
+import type { LlmModelProviderDescriptor } from "../../../../src/backend/core/ai/models";
 import { nextTick } from "../helpers";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const DEEPSEEK: LlmModelProviderDescriptor = {
   id: "deepseek",
@@ -70,7 +71,7 @@ describe("CostService (unit)", () => {
     bus.register(COST_ROW_EVENT_TYPE, "emit", (row: CostRow) => {
       frames.push(row);
     });
-    sessions = { append: jest.fn(async () => undefined) } as unknown as SessionLogService;
+    sessions = { append: vi.fn(async () => undefined) } as unknown as SessionLogService;
     service = new CostService();
     service.initialize({ bus, sessions, providers: [DEEPSEEK] });
   });
@@ -151,6 +152,195 @@ describe("CostService (unit)", () => {
       expect(row.priceKnown).toBe(false);
       expect(row.totalCost).toBe(0);
       expect(row.priceSnapshot).toBeUndefined();
+    });
+
+    it("prices a fast call with the fast price row when the cost knows it", async () => {
+      service.registerPrice("openai", "gpt-5", {
+        inputPerMillion: 1.25,
+        outputPerMillion: 10,
+        currency: "USD",
+      });
+      service.registerPrice("openai", "gpt-5#fast", {
+        inputPerMillion: 2.5,
+        outputPerMillion: 20,
+        currency: "USD",
+      });
+      await bus.dispatch(
+        SESSION_EVENT_CHANNEL,
+        assistantEvent({
+          payload: {
+            provider: "openai",
+            message: { model: "gpt-5" },
+            usage: { inputTokens: 1_000_000, outputTokens: 500_000, serviceTier: "priority" },
+          },
+        })
+      );
+      const [row] = service.rows();
+      expect(row.priceKnown).toBe(true);
+      expect(row.serviceTier).toBe("priority");
+      expect(row.totalCost).toBeCloseTo(2.5 + 10, 12);
+    });
+
+    it("marks a fast call unknown-priced when its fast row lacks a cached-input rate", async () => {
+      service.registerPrice("openai", "gpt-5", {
+        inputPerMillion: 1.25,
+        outputPerMillion: 10,
+        cacheReadPerMillion: 0.125,
+        currency: "USD",
+      });
+      service.registerPrice("openai", "gpt-5#fast", {
+        inputPerMillion: 2.5,
+        outputPerMillion: 20,
+        currency: "USD",
+      });
+      await bus.dispatch(
+        SESSION_EVENT_CHANNEL,
+        assistantEvent({
+          payload: {
+            provider: "openai",
+            message: { model: "gpt-5" },
+            usage: {
+              inputTokens: 600_000,
+              outputTokens: 500_000,
+              cacheReadTokens: 400_000,
+              serviceTier: "priority",
+            },
+          },
+        })
+      );
+      const [row] = service.rows();
+      expect(row.priceKnown).toBe(false);
+      expect(row.cacheReadCost).toBe(0);
+      expect(row.totalCost).toBeCloseTo(11.5, 12);
+    });
+
+    it("keeps a base call known-priced when its base row lacks a cached-input rate", async () => {
+      service.registerPrice("other", "base", {
+        inputPerMillion: 1,
+        outputPerMillion: 2,
+        currency: "USD",
+      });
+      await bus.dispatch(
+        SESSION_EVENT_CHANNEL,
+        assistantEvent({
+          payload: {
+            provider: "other",
+            message: { model: "base" },
+            usage: {
+              inputTokens: 1_000_000,
+              outputTokens: 500_000,
+              cacheReadTokens: 400_000,
+              serviceTier: "default",
+            },
+          },
+        })
+      );
+      const [row] = service.rows();
+      expect(row.priceKnown).toBe(true);
+      expect(row.totalCost).toBeCloseTo(2, 12);
+    });
+
+    it("charges the base price for a served tier that is not fast or priority", async () => {
+      service.registerPrice("openai", "gpt-5", {
+        inputPerMillion: 1.25,
+        outputPerMillion: 10,
+        cacheReadPerMillion: 0.125,
+        currency: "USD",
+      });
+      let seq = 10;
+      for (const tier of ["flex", "batch", "scale", "unknown-tier"]) {
+        await bus.dispatch(
+          SESSION_EVENT_CHANNEL,
+          assistantEvent({
+            event: { seq: ++seq },
+            payload: {
+              provider: "openai",
+              message: { model: "gpt-5" },
+              usage: {
+                inputTokens: 1_000_000,
+                outputTokens: 500_000,
+                cacheReadTokens: 400_000,
+                serviceTier: tier,
+              },
+            },
+          })
+        );
+        const row = service.rows().at(-1)!;
+        expect(row.serviceTier).toBe(tier);
+        expect(row.priceKnown).toBe(true);
+        expect(row.totalCost).toBeCloseTo(1.25 + 5 + 0.05, 12);
+      }
+    });
+
+    it("prices cached tokens with the base row of the OpenAI model", async () => {
+      service.registerPrice("openai", "gpt-5", {
+        inputPerMillion: 1.25,
+        outputPerMillion: 10,
+        cacheReadPerMillion: 0.125,
+        currency: "USD",
+      });
+      await bus.dispatch(
+        SESSION_EVENT_CHANNEL,
+        assistantEvent({
+          payload: {
+            provider: "openai",
+            message: { model: "gpt-5" },
+            usage: {
+              inputTokens: 600_000,
+              outputTokens: 500_000,
+              cacheReadTokens: 400_000,
+              serviceTier: "default",
+            },
+          },
+        })
+      );
+      const row = service.rows().at(-1)!;
+      expect(row.priceKnown).toBe(true);
+      expect(row.cacheReadCost).toBeCloseTo(0.05, 12);
+      expect(row.totalCost).toBeCloseTo(0.75 + 5 + 0.05, 12);
+    });
+
+    it("leaves a fast call unpriced when the cost has no fast price row", async () => {
+      service.registerPrice("openai", "gpt-5", {
+        inputPerMillion: 1.25,
+        outputPerMillion: 10,
+        currency: "USD",
+      });
+      await bus.dispatch(
+        SESSION_EVENT_CHANNEL,
+        assistantEvent({
+          payload: {
+            provider: "openai",
+            message: { model: "gpt-5" },
+            usage: { inputTokens: 1_000_000, outputTokens: 500_000, serviceTier: "fast" },
+          },
+        })
+      );
+      const [row] = service.rows();
+      expect(row.priceKnown).toBe(false);
+      expect(row.totalCost).toBe(0);
+      expect(row.priceSnapshot).toBeUndefined();
+    });
+
+    it("charges the standard price when the provider served the standard tier", async () => {
+      service.registerPrice("openai", "gpt-5", {
+        inputPerMillion: 1.25,
+        outputPerMillion: 10,
+        currency: "USD",
+      });
+      await bus.dispatch(
+        SESSION_EVENT_CHANNEL,
+        assistantEvent({
+          payload: {
+            provider: "openai",
+            message: { model: "gpt-5" },
+            usage: { inputTokens: 1_000_000, outputTokens: 500_000, serviceTier: "default" },
+          },
+        })
+      );
+      const [row] = service.rows();
+      expect(row.priceKnown).toBe(true);
+      expect(row.totalCost).toBeCloseTo(1.25 + 5, 12);
     });
 
     it("ignores events that are not assistant messages or carry no usage/model", async () => {

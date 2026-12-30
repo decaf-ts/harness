@@ -61,15 +61,17 @@
     // "baseUrl": "./",                             /* Base directory to resolve non-absolute module names. */
     "paths": {
       "@decaf-ts/harness/shared": ["./src/shared/index.ts"],
+      "@decaf-ts/harness/llm": ["./src/backend/core/llm/public.ts"],
       "@decaf-ts/harness-plugin-sdk": ["./harness-plugin-sdk/lib/types/index.d.mts"],
       "@decaf-ts/harness-plugin-sdk/skills": ["./harness-plugin-sdk/lib/types/skills/index.d.mts"],
       "@decaf-ts/harness-plugin-sdk/shared": ["./harness-plugin-sdk/lib/types/shared/index.d.mts"],
+      "@decaf-ts/harness-plugin-sdk/shared/agents": ["./harness-plugin-sdk/lib/types/shared/agents.d.mts"],
       "@decaf-ts/harness-plugin-sdk/testing": ["./harness-plugin-sdk/lib/types/testing/index.d.mts"],
       "@decaf-ts/harness-plugin-sdk/backend": ["./harness-plugin-sdk/lib/types/backend.d.mts"]
     }, /* Resolve the workspace plugin SDK to its built declarations instead of its compiled JS. */
     // "rootDirs": [],                              /* List of root folders whose combined content represents the structure of the project at runtime. */
     // "typeRoots": [],                             /* List of folders to include type definitions from. */
-    "types": ["node", "jest"] /* Runtime and test globals used across the project. */,
+    "types": ["node"] /* Runtime globals used across the project. */,
     "allowSyntheticDefaultImports": true /* Allow default imports from modules with no default export. This does not affect code emit, just typechecking. */,
     "esModuleInterop": true /* Enables emit interoperability between CommonJS and ES Modules via creation of namespace objects for all imports. Implies 'allowSyntheticDefaultImports'. */,
     // "preserveSymlinks": true,                    /* Do not resolve the real path of symlinks. */

@@ -3,10 +3,10 @@ import { randomUUID } from "node:crypto";
 import { mkdir, symlink, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { WorkspaceRegistry } from "../../../../src/core/workspace/WorkspaceRegistry";
-import { WorkspaceFiles } from "../../../../src/core/workspace/WorkspaceFiles";
-import { WorkspaceError } from "../../../../src/core/workspace/errors";
-import { FileSystemError } from "../../../../src/core/tools/FileSystemService";
+import { WorkspaceRegistry } from "../../../../src/backend/core/workspace/WorkspaceRegistry";
+import { WorkspaceFiles } from "../../../../src/backend/core/workspace/WorkspaceFiles";
+import { WorkspaceError } from "../../../../src/backend/core/workspace/errors";
+import { FileSystemError } from "../../../../src/backend/core/tools/FileSystemService";
 import { captureRejection } from "../helpers";
 import {
   installReporter,
@@ -15,6 +15,7 @@ import {
   submitReport,
   tempDir,
 } from "../tools/support";
+import { describe, beforeEach, afterEach } from "vitest";
 
 describe("WorkspaceFiles path traversal and cross-workspace (BOLA) rejection", () => {
   const reporter = installReporter("unit-workspace-security");

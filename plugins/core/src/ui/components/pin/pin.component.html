@@ -1,0 +1,40 @@
+<div [class]="resolvedTheme().root + ' ' + className()">
+  @if (page() === 'next') {
+    <ngx-decaf-pin
+      name="pin"
+      [length]="length()"
+      [required]="false"
+      [mustConfirmCode]="true"
+      introText="harness.pin.next"
+      confirmText="harness.pin.repeat"
+      (codeCompleteEvent)="handleNext($event.code)"
+    />
+  } @else if (asked()) {
+    <ngx-decaf-pin
+      [name]="name()"
+      [length]="asked()"
+      [required]="false"
+      [introText]="page() === 'current' ? 'harness.pin.current' : label()"
+      (codeCompleteEvent)="handleCurrent($event.code)"
+    />
+  } @else {
+    <div [class]="resolvedTheme().password" (keydown.enter)="handleCurrent(value())">
+      <ngx-decaf-input
+        type="password"
+        [name]="name()"
+        autocomplete="off"
+        [label]="(page() === 'current' ? 'harness.pin.current' : label()) | translate"
+        [value]="value()"
+        (valueChange)="handleType($event)"
+      />
+      @if (page() === 'current') {
+        <ngx-decaf-button type="button" size="small" data-testid="harness-pin-continue" (clickEvent)="handleCurrent(value())">
+          {{ 'harness.pin.continue' | translate }}
+        </ngx-decaf-button>
+      }
+    </div>
+  }
+  @if (refused() || error(); as message) {
+    <p [class]="resolvedTheme().error" role="alert" data-testid="harness-pin-error">{{ message | translate }}</p>
+  }
+</div>

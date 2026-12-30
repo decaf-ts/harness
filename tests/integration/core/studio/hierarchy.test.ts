@@ -4,20 +4,20 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Service } from "@decaf-ts/core";
-import type { EventBus } from "../../../../src/core/events/EventBus";
-import type { LlmSelector } from "../../../../src/core/llm/LlmSelector";
-import type { MockLlmService } from "../../../../src/core/llm/MockLlmService";
+import type { EventBus } from "../../../../src/backend/core/events/EventBus";
+import type { LlmSelector } from "../../../../src/backend/core/llm/LlmSelector";
+import type { MockLlmService } from "../../../../src/backend/core/llm/MockLlmService";
 import type {
   LlmOfflineResponse,
   LlmRequest,
-} from "../../../../src/core/llm/LlmService";
-import type { AgenticRunView } from "../../../../src/core/agentic/types";
-import type { AgentProfileView } from "../../../../src/core/studio/types";
+} from "../../../../src/backend/core/llm/LlmService";
+import type { AgenticRunView } from "../../../../src/backend/core/agentic/types";
+import type { AgentProfileView } from "../../../../src/backend/core/studio/types";
 import type {
   AgentHierarchyView,
   ResolvedAgentHierarchy,
-} from "../../../../src/core/hierarchy/types";
-import type { HarnessServer } from "../../../../src/server/bootstrap";
+} from "../../../../src/backend/core/hierarchy/types";
+import type { HarnessServer } from "../../../../src/backend/server/bootstrap";
 import {
   assistantText,
   bootHarness,
@@ -25,6 +25,7 @@ import {
   request,
   serverUrl,
 } from "../../server/server-support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-hierarchy-ws-"));
 const harnessHome = mkdtempSync(join(tmpdir(), "harness-hierarchy-home-"));
@@ -38,7 +39,7 @@ for (const key of Object.keys(process.env)) {
   if (/^PLUGINS__(ENABLED|DISABLED)(__|$)/.test(key)) delete process.env[key];
 }
 
-jest.setTimeout(90000);
+vi.setConfig({ testTimeout: 90000, hookTimeout: 90000 });
 
 type SessionEventLike = {
   type: string;
@@ -736,6 +737,59 @@ describe("persisted agent hierarchies drive studio runs (mock LLM, RAM persisten
       `${baseUrl}/hierarchies/${encodeURIComponent(other.id)}`
     );
     expect(otherAfter.body.nodeCount).toBe(2);
+  });
+
+  it("refuses a circle, the depth and the number of places", async () => {
+    const namespace = `refuse-${randomUUID()}`;
+    const tree = await createHierarchy({
+      name: "Cycle tree",
+      rootAgentId: root.id,
+      namespace,
+      maxDepth: 2,
+      nodes: [
+        { agentProfileId: alpha.id, parentAgentProfileId: root.id },
+        { agentProfileId: beta.id, parentAgentProfileId: alpha.id },
+      ],
+    });
+    const alphaNode = tree.nodes.find((node) => node.agentProfileId === alpha.id)!;
+    const cycle = await patchJson(
+      `${baseUrl}/hierarchies/${encodeURIComponent(tree.id)}/nodes/${encodeURIComponent(alphaNode.id)}`,
+      { parentAgentProfileId: beta.id }
+    );
+    expect(cycle.status).toBe(422);
+
+    const shallow = await createHierarchy({
+      name: "Shallow tree",
+      rootAgentId: root.id,
+      namespace,
+      maxDepth: 1,
+      maxNodes: 4,
+      nodes: [{ agentProfileId: alpha.id, parentAgentProfileId: root.id }],
+    });
+    const deep = await postJson(
+      `${baseUrl}/hierarchies/${encodeURIComponent(shallow.id)}/nodes`,
+      { agentProfileId: beta.id, parentAgentProfileId: alpha.id }
+    );
+    expect(deep.status).toBe(422);
+
+    const small = await createHierarchy({
+      name: "Small tree",
+      rootAgentId: root.id,
+      namespace,
+      maxDepth: 3,
+      maxNodes: 2,
+      nodes: [{ agentProfileId: alpha.id, parentAgentProfileId: root.id }],
+    });
+    const full = await postJson(
+      `${baseUrl}/hierarchies/${encodeURIComponent(small.id)}/nodes`,
+      { agentProfileId: beta.id, parentAgentProfileId: alpha.id }
+    );
+    expect(full.status).toBe(422);
+
+    const after = await listHierarchies(namespace);
+    expect(after.find((entry) => entry.id === tree.id)).toMatchObject({ nodeCount: 3, revision: tree.revision });
+    expect(after.find((entry) => entry.id === shallow.id)).toMatchObject({ nodeCount: 2, revision: shallow.revision });
+    expect(after.find((entry) => entry.id === small.id)).toMatchObject({ nodeCount: 2, revision: small.revision });
   });
 
   it("scopes lists by namespace/owner and resolves the tree rooted at an agent", async () => {

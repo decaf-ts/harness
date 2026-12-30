@@ -6,7 +6,9 @@
  * exposes.
  */
 
+import { describe, expect } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { join } from "node:path";
 
 import * as backendSource from "../../src/backend";
@@ -127,6 +129,8 @@ describe("package export map", () => {
   it("maps root, /shared, /testing, /backend, and /skills subpaths", () => {
     expect(packageJson.exports["."]).toBeDefined();
     expect(packageJson.exports["./shared"]).toBeDefined();
+    expect(packageJson.exports["./sse"]).toBeDefined();
+    expect(packageJson.exports["./utils"]).toBeDefined();
     expect(packageJson.exports["./testing"]).toBeDefined();
     expect(packageJson.exports["./backend"]).toBeDefined();
     expect(packageJson.exports["./skills"]).toBeDefined();
@@ -134,11 +138,11 @@ describe("package export map", () => {
   });
 
   it("resolves the package name and every subpath through node resolution", () => {
-    const root = require.resolve("@decaf-ts/harness-plugin-sdk");
-    const shared = require.resolve("@decaf-ts/harness-plugin-sdk/shared");
-    const testing = require.resolve("@decaf-ts/harness-plugin-sdk/testing");
-    const backend = require.resolve("@decaf-ts/harness-plugin-sdk/backend");
-    const skills = require.resolve("@decaf-ts/harness-plugin-sdk/skills");
+    const root = createRequire(import.meta.url).resolve("@decaf-ts/harness-plugin-sdk");
+    const shared = createRequire(import.meta.url).resolve("@decaf-ts/harness-plugin-sdk/shared");
+    const testing = createRequire(import.meta.url).resolve("@decaf-ts/harness-plugin-sdk/testing");
+    const backend = createRequire(import.meta.url).resolve("@decaf-ts/harness-plugin-sdk/backend");
+    const skills = createRequire(import.meta.url).resolve("@decaf-ts/harness-plugin-sdk/skills");
 
     for (const resolved of [root, shared, testing, backend, skills]) {
       expect(existsSync(resolved)).toBe(true);

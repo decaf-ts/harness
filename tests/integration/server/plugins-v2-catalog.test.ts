@@ -9,6 +9,7 @@ import {
   removeDir,
   sleep,
   submitReport,
+  waitFor,
 } from "../../unit/core/tools/support";
 import {
   openSseStream,
@@ -18,13 +19,19 @@ import {
   waitForSseFrame,
 } from "./server-support";
 import { bootHarnessFromLib } from "./terminal-server-support";
+import { ConnectionAdapter } from "../../../plugins/core/src/ui/connection/ConnectionAdapter";
+import { CONNECTION_TYPE } from "../../../src/shared/updates";
+import { NOTICE_UPDATES, type HarnessNotice } from "../../../src/shared/notices";
 import {
   CATALOG_FIXTURE,
   CATALOG_UPDATE_FIXTURE,
+  CHAT_SKILL_SOURCE_PANEL,
   PLUGIN_FIXTURES_ROOT,
+  SIDE_PANEL_SETTINGS_PANEL,
   type CatalogBody,
   type ContributionChange,
 } from "./plugins-v2-support";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-plugins-v2-catalog-"));
 const harnessHome = mkdtempSync(join(tmpdir(), "harness-plugins-v2-catalog-home-"));
@@ -34,7 +41,7 @@ process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 process.env.HARNESS__HOME = harnessHome;
 
-jest.setTimeout(90000);
+vi.setConfig({ testTimeout: 90000, hookTimeout: 90000 });
 
 describe("harness server integration: plugin v2 catalog endpoint and plugin.catalog SSE", () => {
   const reporter = installReporter("integration-server-plugins-v2-catalog");
@@ -137,28 +144,23 @@ describe("harness server integration: plugin v2 catalog endpoint and plugin.cata
     "STEP 2 - disable emits removed frames and enable emits added frames on both catalog and merged SSE streams",
     async () => {
       const report = newReport();
-      const catalogStream = await openSseStream(
-        `${baseUrl}/sse/catalog/stream`
-      );
+      const adapter = new ConnectionAdapter(CONNECTION_TYPE.SSE, { baseUrl });
+      const notices: HarnessNotice[] = [];
+      let opened = 0;
+      const stopNotices = adapter.item(NOTICE_UPDATES, "all", (data) => {
+        if (data === undefined) opened += 1;
+        else notices.push(data as HarnessNotice);
+      });
       const eventsStream = await openSseStream(
         `${baseUrl}/sse/events/stream`
       );
       try {
         report.assertToBe(
           200,
-          catalogStream.response.status,
-          "catalog SSE status"
-        );
-        report.assertToContain(
-          catalogStream.response.headers.get("content-type") ?? "",
-          "text/event-stream",
-          "catalog SSE content type"
-        );
-        report.assertToBe(
-          200,
           eventsStream.response.status,
           "events SSE status"
         );
+        await waitFor(async () => opened, (count) => count >= 1, 8_000, 20);
         await sleep(100);
 
         const beforeDisable = (
@@ -170,8 +172,19 @@ describe("harness server integration: plugin v2 catalog endpoint and plugin.cata
         );
         report.assertToBe(201, disabled.status, "disable status");
 
+        const pluginNotice = await waitFor(
+          async () => notices.find((notice) => notice.type === "plugins"),
+          (found) => Boolean(found),
+          8_000,
+          20
+        );
+        report.assertToBe(
+          "plugins",
+          pluginNotice?.type,
+          "disable emits a short plugins notice"
+        );
         const removed = await waitForSseFrame(
-          catalogStream.frames,
+          eventsStream.frames,
           (frame) =>
             frame.event === "plugin.catalog" &&
             (frame.data?.ids?.removed ?? []).includes(`${CATALOG_FIXTURE}:panel:fixture-panel`)
@@ -191,7 +204,7 @@ describe("harness server integration: plugin v2 catalog endpoint and plugin.cata
         report.assertToBeDefined(removedChange.ts, "removed change timestamp");
 
         const removedPage = await waitForSseFrame(
-          catalogStream.frames,
+          eventsStream.frames,
           (frame) =>
             frame.event === "plugin.catalog" &&
             (frame.data?.ids?.removed ?? []).includes(`${CATALOG_FIXTURE}:page:fixture-page`)
@@ -217,8 +230,16 @@ describe("harness server integration: plugin v2 catalog endpoint and plugin.cata
         const afterDisable = (
           await request<CatalogBody>(`${baseUrl}/plugins/ui-contributions`)
         ).body;
-        report.assertToEqual([], afterDisable.panels, "panels unwound on disable");
-        report.assertToEqual([], afterDisable.pages, "pages unwound on disable");
+        report.assertToEqual(
+          [SIDE_PANEL_SETTINGS_PANEL, CHAT_SKILL_SOURCE_PANEL],
+          afterDisable.panels,
+          "panels unwound on disable; the locked chat and side-panel plugins keep their own"
+        );
+        report.assertToEqual(
+          ["workspaces"],
+          afterDisable.pages.map((page) => page.id),
+          "pages unwound on disable; the locked workspaces plugin keeps its own"
+        );
         report.assertToEqual([], afterDisable.flow, "flow unwound on disable");
         report.assertToBeGreaterThan(
           beforeDisable.catalogRevision,
@@ -232,7 +253,7 @@ describe("harness server integration: plugin v2 catalog endpoint and plugin.cata
         report.assertToBe(201, enabled.status, "enable status");
 
         const added = await waitForSseFrame(
-          catalogStream.frames,
+          eventsStream.frames,
           (frame) =>
             frame.event === "plugin.catalog" &&
             (frame.data?.ids?.added ?? []).includes(`${CATALOG_FIXTURE}:panel:fixture-panel`)
@@ -267,6 +288,11 @@ describe("harness server integration: plugin v2 catalog endpoint and plugin.cata
           (entry) => entry.id === "fixture-panel"
         );
         report.assertToBeDefined(restoredPanel, "panel restored after enable");
+        report.assertToEqual(
+          CHAT_SKILL_SOURCE_PANEL,
+          afterEnable.panels.find((entry) => entry.id === "skill.source"),
+          "the locked chat plugin keeps its skill source panel after enable"
+        );
         report.assertToBeGreaterThan(
           afterDisable.catalogRevision,
           afterEnable.catalogRevision,
@@ -283,7 +309,7 @@ describe("harness server integration: plugin v2 catalog endpoint and plugin.cata
           },
         });
       } finally {
-        await catalogStream.close();
+        stopNotices();
         await eventsStream.close();
       }
     }
@@ -294,7 +320,7 @@ describe("harness server integration: plugin v2 catalog endpoint and plugin.cata
     async () => {
       const report = newReport();
       const catalogStream = await openSseStream(
-        `${baseUrl}/sse/catalog/stream`
+        `${baseUrl}/sse/events/stream`
       );
       try {
         report.assertToBe(

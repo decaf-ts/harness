@@ -1,6 +1,6 @@
 //! Durable session and message shapes shared by the runtime core and the
 //! benchmark harness. Field names match the decaf-ts implementation in
-//! `src/core/session/models.ts` so the two runtimes can be compared directly.
+//! `src/backend/core/session/models.ts` so the two runtimes can be compared directly.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;

@@ -1,0 +1,2 @@
+harness-subprocess, default boot policy: Error 503 [SANDBOX_UNAVAILABLE][503] the sandbox runner reported "partial" enforcement for the confined mode "read-only"; refusing to run the command unconfined
+runManagedProcess with GIT_DIR undefined: 0 /home/demerson/development/pdm/harness

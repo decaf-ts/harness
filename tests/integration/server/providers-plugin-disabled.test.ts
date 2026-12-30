@@ -19,6 +19,7 @@ import {
   libLlm,
   PROVIDERS_PLUGIN,
 } from "./providers-server-support";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-providers-off-ws-"));
 const harnessHome = mkdtempSync(join(tmpdir(), "harness-providers-off-home-"));
@@ -32,7 +33,7 @@ for (const key of Object.keys(process.env)) {
   if (/^PLUGINS__(ENABLED|DISABLED)(__|$)/.test(key)) delete process.env[key];
 }
 
-jest.setTimeout(90000);
+vi.setConfig({ testTimeout: 90000, hookTimeout: 90000 });
 
 interface ProviderView {
   id: string;
@@ -80,7 +81,7 @@ describe("harness server integration: providers plugin disabled state", () => {
   });
 
   void itReportsOnFailure(
-    "STEP 1 - booting without the plugin leaves /providers absent and no page contribution",
+    "STEP 1 - booting without the plugin leaves /providers absent",
     async () => {
       const report = newReport();
 
@@ -143,9 +144,9 @@ describe("harness server integration: providers plugin disabled state", () => {
         "GET /providers after enable"
       );
       report.assertToBe(
-        true,
+        false,
         providersPagePresent(server.contributions),
-        "providers page contribution restored"
+        "no providers page contribution (providers live in Settings)"
       );
 
       const created = await postJson<ProviderView>(
@@ -183,7 +184,7 @@ describe("harness server integration: providers plugin disabled state", () => {
       const plugin = discovered.find((entry) => entry.name === PROVIDERS_PLUGIN);
       report.assertToBe(2, plugin?.manifest.apiVersion, "apiVersion stays 2");
       report.assertToEqual(
-        ["controllers", "events", "llm", "models", "panels", "services"],
+        ["controllers", "events", "llm", "models", "services"],
         [...(plugin?.manifest.capabilities ?? [])].sort(),
         "declared capabilities unchanged"
       );
@@ -210,9 +211,9 @@ describe("harness server integration: providers plugin disabled state", () => {
         ]),
       ].sort();
       report.assertToEqual(
-        ["llm-provider", "page"],
+        ["llm-provider"],
         kinds,
-        "only page and llm-provider kinds are contributed"
+        "only the llm-provider kind is contributed"
       );
       report.assertToBe(
         false,
@@ -228,7 +229,7 @@ describe("harness server integration: providers plugin disabled state", () => {
   );
 
   void itReportsOnFailure(
-    "STEP 4 - disabling unwinds the route, page, and provider registration",
+    "STEP 4 - disabling unwinds the route and the provider registration",
     async () => {
       const report = newReport();
 
@@ -241,8 +242,10 @@ describe("harness server integration: providers plugin disabled state", () => {
       );
       report.assertToBe(
         false,
-        providersPagePresent(server.contributions),
-        "providers page contribution removed"
+        server.contributions
+          .llmProviders("providers")
+          .some((entry) => entry.id === CUSTOM_PROVIDER.id),
+        "custom provider removed from the contribution catalog"
       );
 
       const llm = await libLlm();
@@ -273,9 +276,9 @@ describe("harness server integration: providers plugin disabled state", () => {
       const enabled = await server.loader.setEnabled(PROVIDERS_PLUGIN, true);
       report.assertToBe(true, enabled.enabled, "runtime re-enable status");
       report.assertToBe(
-        true,
+        false,
         providersPagePresent(server.contributions),
-        "providers page contribution restored"
+        "no providers page contribution (providers live in Settings)"
       );
 
       const list = await request<ProviderView[]>(`${baseUrl}/providers`);

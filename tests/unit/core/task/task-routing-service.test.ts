@@ -4,7 +4,7 @@ import {
   TaskNotFoundError,
   TaskRouteReferenceError,
   TaskRoutingError,
-} from "../../../../src/core/task/errors";
+} from "../../../../src/backend/core/task/errors";
 import {
   TaskRoutingService,
   type TaskRoutingAgentProfiles,
@@ -14,12 +14,13 @@ import {
   type TaskRoutingSessions,
   type TaskRoutingTaskStore,
   type TaskRoutingWorkflows,
-} from "../../../../src/core/task/TaskRoutingService";
+} from "../../../../src/backend/core/task/TaskRoutingService";
 import type {
   SetTaskRouteRequest,
   TaskRouteTarget,
   TaskView,
-} from "../../../../src/core/task/types";
+} from "../../../../src/backend/core/task/types";
+import { describe, it, expect, vi, type Mock } from "vitest";
 
 function taskView(overrides: Partial<TaskView> = {}): TaskView {
   return {
@@ -78,11 +79,11 @@ class FakeTaskStore implements TaskRoutingTaskStore {
 interface Harness {
   routing: TaskRoutingService;
   store: FakeTaskStore;
-  profiles: { get: jest.Mock };
-  agentic: { start: jest.Mock; get: jest.Mock };
-  workflows: { get: jest.Mock; run: jest.Mock; getRun: jest.Mock };
-  sessions: { create: jest.Mock; get: jest.Mock };
-  sessionLog: { append: jest.Mock };
+  profiles: { runtimeOf: Mock };
+  agentic: { start: Mock; get: Mock };
+  workflows: { get: Mock; run: Mock; getRun: Mock };
+  sessions: { create: Mock; get: Mock };
+  sessionLog: { append: Mock };
   setTask(task: TaskView): void;
 }
 
@@ -92,7 +93,7 @@ function harness(
 ): Harness {
   let store = new FakeTaskStore(initial);
   const profiles: TaskRoutingAgentProfiles = {
-    get: jest.fn(async (id: string) => {
+    runtimeOf: vi.fn(async (id: string) => {
       if (id !== "profile-known") {
         throw new HarnessError(
           `Agent profile "${id}" was not found`,
@@ -100,12 +101,12 @@ function harness(
           404
         );
       }
-      return { id, name: "Reviewer" };
+      return { agentId: id, name: "Reviewer" };
     }),
   };
   let runCounter = 0;
   const agentic: TaskRoutingAgenticRuns = {
-    start: jest.fn(async () => {
+    start: vi.fn(async () => {
       runCounter += 1;
       return {
         runId: `run-${runCounter}`,
@@ -113,11 +114,11 @@ function harness(
         rootSessionId: `run-session-${runCounter}`,
       };
     }),
-    get: jest.fn(async (runId: string) => ({ runId, status: "done" })),
+    get: vi.fn(async (runId: string) => ({ runId, status: "done" })),
   };
   let workflowCounter = 0;
   const workflows: TaskRoutingWorkflows = {
-    get: jest.fn(async (id: string) => {
+    get: vi.fn(async (id: string) => {
       if (id !== "workflow-known") {
         throw new HarnessError(
           `Workflow "${id}" was not found`,
@@ -127,31 +128,31 @@ function harness(
       }
       return { id, name: "Review flow" };
     }),
-    run: jest.fn(async (id: string) => {
+    run: vi.fn(async (id: string) => {
       workflowCounter += 1;
       return { id: `wrun-${workflowCounter}`, status: "done", workflowId: id };
     }),
-    getRun: jest.fn(async (runId: string) => ({
+    getRun: vi.fn(async (runId: string) => ({
       id: runId,
       status: "done",
     })),
   };
   let sessionCounter = 0;
   const sessions: TaskRoutingSessions = {
-    create: jest.fn(async (input: { title?: string }) => {
+    create: vi.fn(async (input: { title?: string }) => {
       sessionCounter += 1;
       return {
         sessionId: `chat-${sessionCounter}`,
         ...(input.title ? { title: input.title } : {}),
       };
     }),
-    get: jest.fn(async (sessionId: string) => {
+    get: vi.fn(async (sessionId: string) => {
       if (!sessionId.startsWith("chat-")) throw new Error("session missing");
       return { sessionId };
     }),
   };
   const sessionLog: TaskRoutingSessionLog = {
-    append: jest.fn(async () => undefined),
+    append: vi.fn(async () => undefined),
   };
 
   const deps: TaskRoutingDependencies = {
@@ -173,15 +174,15 @@ function harness(
     get store() {
       return store;
     },
-    profiles: profiles as unknown as { get: jest.Mock },
-    agentic: agentic as unknown as { start: jest.Mock; get: jest.Mock },
+    profiles: profiles as unknown as { runtimeOf: Mock },
+    agentic: agentic as unknown as { start: Mock; get: Mock },
     workflows: workflows as unknown as {
-      get: jest.Mock;
-      run: jest.Mock;
-      getRun: jest.Mock;
+      get: Mock;
+      run: Mock;
+      getRun: Mock;
     },
-    sessions: sessions as unknown as { create: jest.Mock; get: jest.Mock },
-    sessionLog: sessionLog as unknown as { append: jest.Mock },
+    sessions: sessions as unknown as { create: Mock; get: Mock },
+    sessionLog: sessionLog as unknown as { append: Mock },
     setTask(task: TaskView) {
       store = new FakeTaskStore(task);
       (deps.tasks as any).get = (id: string) => store.get(id);

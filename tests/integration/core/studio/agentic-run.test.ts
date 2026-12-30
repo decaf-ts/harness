@@ -4,13 +4,14 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Service } from "@decaf-ts/core";
-import type { EventBus } from "../../../../src/core/events/EventBus";
-import type { LlmSelector } from "../../../../src/core/llm/LlmSelector";
-import type { MockLlmService } from "../../../../src/core/llm/MockLlmService";
-import type { LlmOfflineResponse, LlmRequest } from "../../../../src/core/llm/LlmService";
-import type { AgenticRunView } from "../../../../src/core/agentic/types";
-import type { AgentProfileView } from "../../../../src/core/studio/types";
-import type { HarnessServer } from "../../../../src/server/bootstrap";
+import type { EventBus } from "../../../../src/backend/core/events/EventBus";
+import type { LlmSelector } from "../../../../src/backend/core/llm/LlmSelector";
+import type { MockLlmService } from "../../../../src/backend/core/llm/MockLlmService";
+import type { LlmOfflineResponse, LlmRequest } from "../../../../src/backend/core/llm/LlmService";
+import type { AgenticRunEventFrame, AgenticRunView } from "../../../../src/backend/core/agentic/types";
+import type { AgenticRunService } from "../../../../src/backend/core/agentic/AgenticRunService";
+import type { AgentProfileView } from "../../../../src/backend/core/studio/types";
+import type { HarnessServer } from "../../../../src/backend/server/bootstrap";
 import {
   assistantText,
   bootHarness,
@@ -20,6 +21,7 @@ import {
   serverUrl,
   waitForSseFrame,
 } from "../../server/server-support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-agentic-ws-"));
 const harnessHome = mkdtempSync(join(tmpdir(), "harness-agentic-home-"));
@@ -33,7 +35,7 @@ for (const key of Object.keys(process.env)) {
   if (/^PLUGINS__(ENABLED|DISABLED)(__|$)/.test(key)) delete process.env[key];
 }
 
-jest.setTimeout(90000);
+vi.setConfig({ testTimeout: 90000, hookTimeout: 90000 });
 
 type SessionEventLike = {
   type: string;
@@ -409,6 +411,87 @@ describe("agentic Studio runs over the real harness (mock LLM, RAM persistence)"
     } finally {
       await stream.close();
     }
+  });
+
+  it("streamFrom starts with agentic/state, replays only after the cursor, ends on agentic/run-end and completes", async () => {
+    const { view } = await runScripted(
+      (delegateTool) => [
+        {
+          toolCalls: [
+            {
+              id: "call-alpha-replay",
+              name: delegateTool,
+              arguments: JSON.stringify({
+                agent: alpha.id,
+                prompt: "Replay me alpha findings.",
+              }),
+            },
+          ],
+          finishReason: "tool-calls",
+          usage: { inputTokens: 10, outputTokens: 5 },
+        },
+        {
+          text: "ALPHA_REPLAY_REPLY",
+          finishReason: "stop",
+          usage: { inputTokens: 8, outputTokens: 4 },
+        },
+        {
+          text: "ROOT_REPLAY_FINAL",
+          finishReason: "stop",
+          usage: { inputTokens: 9, outputTokens: 4 },
+        },
+      ],
+      {
+        rootAgentId: root.id,
+        prompt: "Delegate to alpha then summarize for replay.",
+        wait: true,
+        budget: {
+          maxDepth: 1,
+          maxChildren: 2,
+          maxSteps: 3,
+          maxTokens: 24000,
+          maxOutputTokensPerCall: 512,
+        },
+      }
+    );
+    expect(view.status).toBe("done");
+
+    const service = Service.get<AgenticRunService>("harness-agentic-runs");
+    const frames: AgenticRunEventFrame[] = [];
+    const cursor = 1;
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(
+        () => reject(new Error("streamFrom did not complete")),
+        5_000
+      );
+      service.streamFrom(view.runId, cursor).subscribe({
+        next: (frame) => frames.push(frame),
+        error: (error) => {
+          clearTimeout(timer);
+          reject(error);
+        },
+        complete: () => {
+          clearTimeout(timer);
+          resolve();
+        },
+      });
+    });
+
+    expect(frames[0]).toMatchObject({
+      runId: view.runId,
+      sessionId: view.rootSessionId,
+      type: "agentic/state",
+    });
+    expect(frames[0]?.seq).toBeUndefined();
+    const events = frames.filter((frame) => typeof frame.seq === "number");
+    expect(events.length).toBeGreaterThan(0);
+    const seqs = events.map((frame) => frame.seq as number);
+    expect(seqs.every((seq) => seq > cursor)).toBe(true);
+    expect(new Set(events.map((frame) => `${frame.sessionId}:${frame.seq}`)).size).toBe(
+      events.length
+    );
+    expect(frames.some((frame) => frame.type === "agentic/run-end")).toBe(true);
+    expect(frames[frames.length - 1]?.type).toBe("agentic/run-end");
   });
 
   it("bounds recursion by maxDepth even when a child also has delegates", async () => {

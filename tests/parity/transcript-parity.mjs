@@ -166,7 +166,7 @@ function diffTranscripts(expected, actual) {
 
 async function replay(normalized) {
   const { SessionLogService } = await import(
-    "../../lib/esm/core/session/SessionLogService.js"
+    "../../lib/esm/backend/core/session/SessionLogService.js"
   );
   const alias = `saa-2230-parity-${randomUUID()}`;
   const sessions = new SessionLogService();

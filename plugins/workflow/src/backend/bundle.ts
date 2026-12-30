@@ -91,6 +91,9 @@ export const workflowBundle: WorkflowHarnessBundle = {
     const reasoning = Service.get<WorkflowReasoningService>(
       "harness-workflow-reasoning"
     );
+    const checkpoint = Service.get<WorkflowPotetoCheckpointService>(
+      "harness-workflow-poteto-checkpoint"
+    );
 
     ctx.effect(ctx.registerModel(WorkflowRoleConfiguration));
     ctx.effect(ctx.registerModel(WorkflowPreferences));
@@ -176,6 +179,32 @@ export const workflowBundle: WorkflowHarnessBundle = {
       ctx.effect(await poteto.initialize(skillText));
     }
 
+    ctx.effect(
+      ctx.bus.register(
+        "workspace/session-deleted",
+        "parallel",
+        async (payload: { sessionId?: unknown }) => {
+          const sessionId =
+            typeof payload?.sessionId === "string" ? payload.sessionId : "";
+          if (!sessionId) return;
+          try {
+            await poteto.deleteSession(sessionId, ctx.context as any);
+          } catch (error: unknown) {
+            log.warn(
+              "workflow: could not remove the poteto mode of a deleted conversation",
+              {
+                sessionId,
+                error: error instanceof Error ? error.message : String(error),
+              }
+            );
+          }
+          checkpoint.clear(sessionId);
+          readonly.clearReadonly(sessionId, ctx.context as any);
+        },
+        ctx.context,
+        { description: "Removes the poteto mode of a deleted conversation." }
+      )
+    );
     if (settings.surface.enabled && ctx.registerController) {
       ctx.effect(ctx.registerController(WorkflowController));
     }

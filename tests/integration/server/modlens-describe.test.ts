@@ -15,6 +15,7 @@ import {
   libModlens,
   MODLENS_PLUGIN,
 } from "./modlens-server-support";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-modlens-describe-"));
 
@@ -28,7 +29,7 @@ process.env.MODLENS__PROVIDERS__CLAUDE_CLI__COMMAND =
   "definitely-not-installed-modlens-claude";
 process.env.MODLENS__PROVIDERS__OPENAI__ENABLED = "false";
 
-jest.setTimeout(60000);
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 });
 
 describe("harness server integration: modlens provider availability", () => {
   const reporter = installReporter("integration-server-modlens-describe");

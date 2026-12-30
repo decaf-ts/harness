@@ -12,17 +12,15 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, NavigationStart, Router } from '@angular/router';
 import type { ActivatedRouteSnapshot } from '@angular/router';
 import { Model } from '@decaf-ts/decorator-validation';
-import { NgxMenuService } from '@decaf-ts/for-angular';
-import { SLOT_REGISTRY } from '@harness/slots';
-import type { SlotRegistration } from '@harness/slots';
+import { SLOT_REGISTRY, getModelUiSlots } from '@decaf-ts/harness-core/ui/slots';
+import type { SlotRegistration } from '@decaf-ts/harness-core/ui/slots';
 import { filter } from 'rxjs';
-import { loadSidebarState } from '../components/shell/store/sidebar-state';
-import { getModelUiSlots } from '../slots/slot.decorator';
 import { MenuService } from './menu.service';
 
 /** Shell region slot key for a page model slot property, or `null` when the page owns it. */
 const SHELL_REGION_OF_SLOT: Readonly<Record<string, string | null>> = {
   top: 'top',
+  actions: 'actions',
   main: null,
   bottom: 'bottom',
   footer: 'footer',
@@ -40,11 +38,8 @@ export class PageSlotsService {
   private readonly router = inject(Router);
   private readonly registry = inject(SLOT_REGISTRY);
   private readonly menu = inject(MenuService);
-  private readonly layoutMenu = inject(NgxMenuService);
-  private disposers: Array<() => void> = [];
+  private disposers: (() => void)[] = [];
   private activePath: string | null = null;
-  /** Menu presentation state saved before a left part forced the menu expanded and fixed. */
-  private previousMenuState: { collapsed: boolean; fixed: boolean } | null = null;
 
   constructor() {
     this.router.events
@@ -85,10 +80,16 @@ export class PageSlotsService {
     const name = this.activeModelName();
     const model = name ? (Model.get(name) as object | undefined) : undefined;
     if (!model) return;
+    const shell = (model as { readonly shell?: { readonly resizableMenu?: boolean } }).shell;
+    if (shell?.resizableMenu === true) {
+      this.menu.setResizableMenu(true);
+      this.disposers.push(() => this.menu.setResizableMenu(false));
+    }
     for (const entry of getModelUiSlots(model)) {
       if (typeof entry.component !== 'function') continue;
       if (entry.slot === 'left') {
-        this.publishLeftComponent(entry.component);
+        this.menu.setMain(entry.component as Parameters<MenuService['setMain']>[0]);
+        this.disposers.push(() => this.menu.setMain(null));
         continue;
       }
       const region = SHELL_REGION_OF_SLOT[entry.slot];
@@ -105,35 +106,6 @@ export class PageSlotsService {
       });
       this.disposers.push(dispose);
     }
-  }
-
-  /**
-   * Publishes the page's left part into the shell menu header, hiding the route-driven menu.
-   * The menu starts in the user's stored sidebar state (expanded and pinned by default) with the rail width transition suppressed for the entry
-   * frame; the user can then collapse or unpin it with the header button, and the previous state
-   * returns when the page leaves.
-   */
-  private publishLeftComponent(component: unknown): void {
-    if (!this.previousMenuState) {
-      this.previousMenuState = {
-        collapsed: this.layoutMenu.collapsed(),
-        fixed: this.layoutMenu.fixed(),
-      };
-    }
-    this.menu.setHeader(component as Parameters<MenuService['setHeader']>[0]);
-    // Paint the expanded, pinned rail on entry without the width transition.
-    this.menu.suppressLayoutTransition();
-    const stored = loadSidebarState();
-    this.layoutMenu.fixed.set(stored?.fixed ?? true);
-    this.layoutMenu.collapsed.set(stored?.collapsed ?? false);
-    this.disposers.push(() => {
-      this.menu.clearHeader();
-      const previous = this.previousMenuState;
-      this.previousMenuState = null;
-      if (!previous) return;
-      this.layoutMenu.collapsed.set(previous.collapsed);
-      this.layoutMenu.fixed.set(previous.fixed);
-    });
   }
 
   /** Model name resolved by the deepest active route snapshot. */

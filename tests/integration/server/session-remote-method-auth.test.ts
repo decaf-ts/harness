@@ -4,6 +4,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const TOKEN = "saa-2649-bearer-token";
 process.env.HARNESS__AUTH__TOKEN = TOKEN;
@@ -15,7 +16,7 @@ process.env.HARNESS__LLM__PROVIDER = "mock";
 process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 
-jest.setTimeout(40000);
+vi.setConfig({ testTimeout: 40000, hookTimeout: 40000 });
 
 describe("SAA-2649 integration: remote-method guard enforces the configured bearer token", () => {
   let reporter: any;

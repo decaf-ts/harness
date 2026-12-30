@@ -354,7 +354,7 @@ export function compileMathExprProgram(expr: string, options: SafeMathOptions = 
   try {
     // plot 模式保留 `x` 采样变量；strict 模式允许字段使用该名称。
     const vars: Record<string, number> = { ...options.vars }
-    if (options.allowImplicitVariables !== false) delete vars.x
+    if (options.allowImplicitVariables !== false) delete vars['x']
     if (expr.length > SAFE_MATH_LIMITS.maxExpressionLength
       || Object.values(vars).some(value => !Number.isFinite(value))) return null
     return new SafeMathParser(expr, vars, options.allowImplicitVariables !== false, options.allowUnboundVariables === true).parse()

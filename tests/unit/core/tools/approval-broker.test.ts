@@ -1,20 +1,22 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
-import { EventBus } from "../../../../src/core/events/EventBus";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
-import { ToolRegistry } from "../../../../src/core/tools/ToolRegistry";
-import { Tool } from "../../../../src/core/tools/Tool";
+import { EventBus } from "../../../../src/backend/core/events/EventBus";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
+import { ToolRegistry } from "../../../../src/backend/core/tools/ToolRegistry";
+import { Tool } from "../../../../src/backend/core/tools/Tool";
 import {
   APPROVAL_REQUESTED_CHANNEL,
   APPROVAL_RESOLVED_CHANNEL,
   ApprovalBrokerService,
-} from "../../../../src/core/tools/ApprovalBrokerService";
+} from "../../../../src/backend/core/tools/ApprovalBrokerService";
+import { SESSION_LIVE_CHANNEL } from "../../../../src/backend/core/session/liveState";
 import {
   createGuardListener,
   TOOL_PRE_EXECUTE_EVENT,
   type ToolPipelineContext,
-} from "../../../../src/core/tools/pipeline";
-import { HarnessPluginsTool } from "../../../../src/plugins/tools/harness-plugins.tool";
+} from "../../../../src/backend/core/tools/pipeline";
+import { HarnessPluginsTool } from "../../../../src/backend/plugins/tools/harness-plugins.tool";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 class ProbeApprovalTool extends Tool {
   readonly name = "probe_approval_tool";
@@ -197,6 +199,82 @@ describe("approval broker and tool guard", () => {
     expect(result.error?.code).toBe("APPROVAL_REJECTED");
     expect(result.content).toContain("guard mode never");
     expect(tool.calls).toBe(0);
+  });
+
+  it("tells the end of a request that expires or is cleared, and fails its caller", async () => {
+    const broker = new ApprovalBrokerService();
+    (broker as any).bus = bus;
+    const resolved: any[] = [];
+    const live: string[] = [];
+    const subscriptions = [
+      bus.observable<any>(APPROVAL_RESOLVED_CHANNEL).subscribe((payload) => resolved.push(payload)),
+      bus.observable<any>(SESSION_LIVE_CHANNEL).subscribe((change) => live.push(change.sessionId)),
+    ];
+    const request = () =>
+      broker
+        .request({
+          tool: { name: "probe", description: "probe", parameters: { type: "object" } },
+          call: { id: "call", name: "probe", args: {} },
+          sessionId,
+        } as any)
+        .catch((error: Error) => error);
+
+    broker.configure({ timeoutMs: 20 });
+    const expired = request();
+    const [{ id }] = broker.pending();
+    expect(await expired).toMatchObject({ code: 503, message: expect.stringMatching(/ApprovalUnavailableError.*timed out/) });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(broker.pending()).toEqual([]);
+    expect(resolved).toEqual([expect.objectContaining({ id, request: expect.objectContaining({ id, sessionId }) })]);
+    expect(resolved[0].decision).toBeUndefined();
+    expect(live).toEqual([sessionId, sessionId]);
+
+    broker.configure({ timeoutMs: 0 });
+    const cleared = request();
+    broker.clear();
+    expect(await cleared).toMatchObject({ code: 503, message: expect.stringContaining("ApprovalUnavailableError") });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(broker.list()).toEqual([]);
+    expect(resolved).toHaveLength(2);
+    expect(live).toHaveLength(4);
+    subscriptions.forEach((subscription) => subscription.unsubscribe());
+  });
+
+  it.each(["a listener asks", "the tool asks"])("ends the request of a stopped turn and never runs the tool (%s)", async (who) => {
+    const broker = new ApprovalBrokerService();
+    (broker as any).bus = bus;
+    disposers.push(broker.install(registry as any));
+    if (who === "a listener asks") {
+      disposers.push(
+        bus.register<ToolPipelineContext>(TOOL_PRE_EXECUTE_EVENT, "bail", (payload) => {
+          payload.ask = { reason: "a hook wants it" };
+        })
+      );
+    }
+    const tool = new ProbeApprovalTool();
+    // Without a need of its own, only the listener asks.
+    if (who === "a listener asks") (tool as { requiresApproval: boolean }).requiresApproval = false;
+    register(tool);
+    const live: string[] = [];
+    const watch = bus.observable<any>(SESSION_LIVE_CHANNEL).subscribe((change) => live.push(change.sessionId));
+    const controller = new AbortController();
+    const running = registry.execute(sessionId, [{ id: "call-stop", name: tool.name, args: {} }], { signal: controller.signal });
+    for (let turn = 0; turn < 200 && broker.pending().length === 0; turn += 1) await new Promise((resolve) => setImmediate(resolve));
+    expect(broker.pending()).toHaveLength(1);
+    live.length = 0;
+    controller.abort("stopped");
+    const [result] = await running;
+    watch.unsubscribe();
+    expect(broker.pending()).toEqual([]);
+    expect(live).toContain(sessionId);
+    expect(result).toMatchObject({ isError: true, error: { name: "ToolCancelledError" } });
+    expect(tool.calls).toBe(0);
+
+    // A turn that is already stopped asks nothing.
+    await expect(
+      broker.request({ call: { id: "late", name: tool.name, args: {} }, tool: tool.definition(), sessionId, signal: controller.signal })
+    ).rejects.toThrow("was cancelled");
+    expect(broker.pending()).toEqual([]);
   });
 
   it("createGuardListener treats a handler exception as APPROVAL_UNAVAILABLE", async () => {

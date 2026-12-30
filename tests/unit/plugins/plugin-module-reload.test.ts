@@ -16,6 +16,7 @@ import {
   snapshotDigests,
   writeWp4ToolPlugin,
 } from "./wp4-support";
+import { describe, beforeEach, afterEach } from "vitest";
 
 describe("plugin versioned module reload (WP4.1)", () => {
   const reporter = installReporter("unit-plugin-module-reload");

@@ -1,0 +1,56 @@
+@if (store.values()) {
+  <div [class]="rowTheme.root" data-testid="voice-test">
+    <ngx-decaf-harness-settings-item label="voice.test.title" helperText="voice.test.hint" [theme]="{ root: rowTheme.item }">
+      @if (run.phase() === "recording") {
+        <ngx-decaf-button type="button" fill="outline" size="small" data-testid="voice-test-stop" (clickEvent)="stop()">
+          {{ "voice.test.stop" | translate }}
+        </ngx-decaf-button>
+      } @else {
+        <ngx-decaf-button type="button" size="small" data-testid="voice-test-start"
+          [disabled]="starting() || run.phase() === 'transcribing'" (clickEvent)="start()">
+          {{ "voice.test.start" | translate }}
+        </ngx-decaf-button>
+      }
+    </ngx-decaf-harness-settings-item>
+    <div [class]="engine() || run.phase() !== 'idle' || result() || failure() ? rowTheme.detail : 'sr-only'">
+      <p [class]="theme.text" role="status" data-testid="voice-test-status">
+        @if (run.phase() === "recording") {
+          {{ "voice.test.recording" | translate }} · {{ engineName() | translate }}
+        } @else if (run.phase() === "transcribing") {
+          {{ "voice.test.processing" | translate }}
+        } @else if (engine()) {
+          {{ "voice.test.engine" | translate }}: {{ engineName() | translate }}
+        }
+      </p>
+      @if (store.fallback(); as reason) {
+        <p [class]="theme.text" data-testid="voice-test-fallback">
+          @if (reason === "voice.engine.noBrowser") {
+            {{ reason | translate }}
+          } @else {
+            {{ "voice.engine.usingBrowser" | translate: { reason: (reason | translate: { language: store.languageName() }) } }}
+          }
+        </p>
+      }
+      @if (run.phase() === "recording" && engine() !== "browser") {
+        <ngx-decaf-progress [class]="theme.progress" size="small" data-testid="voice-test-level"
+          [value]="level()" [ariaLabel]="'voice.test.level' | translate" />
+      }
+      @if (run.phase() === "recording" && engine() === "browser") {
+        <p [class]="theme.text" aria-live="polite" data-testid="voice-test-live">
+          {{ "voice.test.live" | translate }}: {{ run.live() || "…" }}
+        </p>
+      }
+      @if (result(); as text) {
+        <label [class]="theme.note">
+          {{ "voice.test.result" | translate }}
+          <textarea [class]="theme.area" rows="3" readonly data-testid="voice-test-result" [value]="text.text"></textarea>
+        </label>
+      }
+      @if (failure(); as problem) {
+        <p [class]="theme.error" role="alert" data-testid="voice-test-error">
+          {{ "voice.capture." + problem.kind | translate: { reason: (problem.reason | translate) } }}
+        </p>
+      }
+    </div>
+  </div>
+}

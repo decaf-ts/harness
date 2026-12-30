@@ -16,6 +16,7 @@ import {
   libService,
   type LibToolRegistry,
 } from "./terminal-server-support";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const TERMINAL_PLUGIN = "@decaf-ts/harness-terminal";
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-terminal-boot-"));
@@ -25,7 +26,7 @@ process.env.HARNESS__LLM__PROVIDER = "mock";
 process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 
-jest.setTimeout(45000);
+vi.setConfig({ testTimeout: 45000, hookTimeout: 45000 });
 
 interface RawResponse {
   status: number;
@@ -132,8 +133,13 @@ describe("harness server integration: terminal plugin discovery, activation and 
 
       const registry = await libService<LibToolRegistry>("harness-tools");
       report.assertToBeDefined(
-        registry.get("ask_user_question"),
-        "ask_user_question tool registered"
+        registry.get("ask_user"),
+        "core ask_user tool registered"
+      );
+      report.assertToBe(
+        "ask_user",
+        (registry.get("ask_user") as { name?: string } | undefined)?.name,
+        "core ask_user tool name"
       );
 
       const surface = await request<Array<Record<string, any>>>(
@@ -147,6 +153,13 @@ describe("harness server integration: terminal plugin discovery, activation and 
       // id generation, session-event append, and pending-waiter registration)
       // and the hand-written /terminal surface. Create through the service, then
       // read the persisted row back through the hand-written read route.
+      const sessions = await libService<{
+        createSession(input?: Record<string, any>): Promise<Record<string, any>>;
+      }>("harness-sessions");
+      await sessions.createSession({
+        sessionId: "model-route-session",
+        title: "Model route",
+      });
       const interactions = await libService<Record<string, any>>(
         "harness-terminal-interactions"
       );

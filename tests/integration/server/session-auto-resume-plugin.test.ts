@@ -10,13 +10,23 @@
  */
 
 import "reflect-metadata";
+import "@angular/compiler";
+import "zone.js";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { removeDir } from "../../unit/core/tools/support";
+import { createEnvironmentInjector, runInInjectionContext } from "@angular/core";
+import { HARNESS_UPDATES, type HarnessUpdates } from "@decaf-ts/harness-core/ui/shell";
+import { ConnectionAdapter } from "../../../plugins/core/src/ui/connection/ConnectionAdapter";
+import { RECOVERY_UPDATES } from "../../../plugins/session-auto-resume/src/contracts";
+import { HarnessRecoveryService } from "../../../src/frontend/src/app/services/harness-recovery.service";
+import { HarnessApiClient } from "../../../src/frontend/src/app/services/harness-api.client";
+import { CONNECTION_TYPE, updateTopic } from "../../../src/shared/updates";
+import { removeDir, waitFor } from "../../unit/core/tools/support";
 import { postJson, request, serverUrl } from "./server-support";
 import { bootHarnessFromLib } from "./terminal-server-support";
 import { libEventBus } from "./plugins-v2-support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const SESSION_AUTO_RESUME_PLUGIN = "@decaf-ts/harness-session-auto-resume";
 const SESSION_EVENT_CHANNEL = "session/event";
@@ -33,7 +43,7 @@ process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 process.env.HARNESS__HOME = harnessHome;
 
-jest.setTimeout(90_000);
+vi.setConfig({ testTimeout: 90_000, hookTimeout: 90_000 });
 
 describe("harness server integration: allowlisted session auto-resume plugin", () => {
   let server: Awaited<ReturnType<typeof bootHarnessFromLib>>;
@@ -118,6 +128,16 @@ describe("harness server integration: allowlisted session auto-resume plugin", (
       enabledHandlers
     );
 
+    // The tracker is shared with the server, which goes on telling whether a turn runs.
+    const { sessionId } = (await postJson<{ sessionId: string }>(`${baseUrl}/sessions`, { title: "Tracked" })).body;
+    const { sessions } = server as unknown as {
+      sessions: { append(id: string, type: string, payload: Record<string, unknown>): Promise<unknown> };
+    };
+    await sessions.append(sessionId, "turn/start", { turnId: "tracked", sessionId });
+    const tracked = await request<{ running?: boolean }>(`${baseUrl}/sessions/${sessionId}`);
+    expect(tracked.body.running).toBe(true);
+    await sessions.append(sessionId, "turn/end", { turnId: "tracked", sessionId, status: "done" });
+
     const reEnabled = await toggle("enable");
     expect(reEnabled.status).toBe(201);
     expect((reEnabled.body as { enabled?: boolean }).enabled).toBe(true);
@@ -125,5 +145,80 @@ describe("harness server integration: allowlisted session auto-resume plugin", (
     expect(bus.handlerCount(SESSION_EVENT_CHANNEL)).toBe(enabledHandlers);
 
     await toggle("disable");
+  });
+
+  it("updates: a change of the recovery is told, and the service reads the view again; with the plugin off the item stays asked", async () => {
+    expect((await toggle("enable")).status).toBe(201);
+    const adapter = new ConnectionAdapter(CONNECTION_TYPE.SSE, { baseUrl });
+    let told = 0;
+    const stop = adapter.item(RECOVERY_UPDATES, "all", () => {
+      told += 1;
+    });
+    try {
+      await waitFor(async () => told, (count) => count >= 1, 5_000, 10);
+      const before = told;
+      const decided = await postJson(`${baseUrl}/session-auto-resume/decide`, {});
+      expect(decided.status).toBe(201);
+      await waitFor(async () => told, (count) => count > before, 5_000, 10);
+    } finally {
+      stop();
+    }
+
+    const disabled = await toggle("disable");
+    expect(disabled.status).toBe(201);
+    const topic = `${updateTopic(RECOVERY_UPDATES, "all")}.*`;
+    const kept = await postJson<{ topics: string[] }>(`${baseUrl}/updates/subscribe`, { topics: [topic] });
+    expect(kept.status).toBe(201);
+    // A known source that is off keeps the topic asked, so it opens when the plugin comes back (connections fix F2).
+    expect(kept.body.topics).toEqual([topic]);
+
+    const view = {
+      previousRun: "settled",
+      policy: "ask",
+      unsettledPolicy: "ask",
+      selectionLimit: 10,
+      items: [],
+      earlierRuns: [],
+    };
+    const api = {
+      isPluginEnabled: vi.fn(async () => true),
+      autoResumeView: vi.fn(async () => view),
+      autoResumeDecide: vi.fn(async () => view),
+    };
+    let changed: ((data?: unknown) => void) | undefined;
+    const stopped = vi.fn();
+    const updates: HarnessUpdates = {
+      observe: (name, id, callback) => {
+        expect([name, id]).toEqual([RECOVERY_UPDATES, "all"]);
+        changed = callback;
+        return stopped;
+      },
+    };
+    const injector = createEnvironmentInjector(
+      [
+        { provide: HarnessApiClient, useValue: api },
+        { provide: HARNESS_UPDATES, useValue: updates },
+      ],
+      null as never
+    );
+    try {
+      const service = runInInjectionContext(injector, () => new HarnessRecoveryService());
+      await service.ensureStarted();
+      expect(api.autoResumeView).toHaveBeenCalledTimes(1);
+      expect(changed).toBeDefined();
+      changed!();
+      await waitFor(
+        async () => api.autoResumeView.mock.calls.length,
+        (count) => count >= 2,
+        2_000,
+        10
+      );
+      expect(api.autoResumeView).toHaveBeenCalledTimes(2);
+      service.dispose();
+      expect(stopped).toHaveBeenCalledTimes(1);
+    } finally {
+      injector.destroy();
+    }
+    expect((await toggle("enable")).status).toBe(201);
   });
 });

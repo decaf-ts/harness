@@ -2,11 +2,12 @@
  * @module harness-hooks/ui/transport/hooks-settings.client
  * @description Fetch client for the hooks plugin REST surface.
  * @summary Implements {@link HooksSettingsTransport} over `GET /hooks/sources`,
- * `POST`/`DELETE /hooks/trust`, the plugin config and enable routes, and
- * `GET /plugins` for the saved plugin status. Every request carries the bearer
+ * `POST`/`DELETE /hooks/trust`, `POST /hooks/settings`, the plugin enable route,
+ * and `GET /plugins` for the plugin status. Every request carries the bearer
  * token when one is configured; failures surface as harness errors.
  */
 import { HarnessError } from "@decaf-ts/harness/shared";
+import { isPlainObject } from "@decaf-ts/harness-plugin-sdk/utils";
 import type {
   HookPluginStatus,
   HookSourcesResponse,
@@ -16,6 +17,13 @@ import type {
   HooksSettings,
   HooksSettingsTransport,
 } from "../../shared/contracts";
+import type {
+  HookEntriesResponse,
+  HookEntry,
+  HookInput,
+  HookPatch,
+  HookScopeRef,
+} from "../../shared/store";
 
 /** Package name of the hooks plugin. */
 export const HOOKS_PLUGIN_PACKAGE = "@decaf-ts/harness-hooks";
@@ -28,6 +36,8 @@ export interface HooksSettingsClientOptions {
   token?: string;
   /** Fetch implementation; defaults to the global `fetch`. */
   fetchImpl?: typeof fetch;
+  /** Reads the plugin statuses through the shared core service instead of `GET /plugins`. */
+  pluginStatuses?: () => Promise<readonly unknown[]>;
 }
 
 /**
@@ -36,8 +46,12 @@ export interface HooksSettingsClientOptions {
  * @extends HarnessError
  */
 export class HarnessHooksHttpError extends HarnessError {
-  constructor(message: string, status: number) {
+  /** The server's `error` text; a stable code on the managed hook routes. */
+  readonly detail: string;
+
+  constructor(message: string, status: number, detail = "") {
     super(message, "HarnessHooksHttpError", status);
+    this.detail = detail;
   }
 }
 
@@ -56,17 +70,13 @@ function errorMessageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === "object" && !Array.isArray(value);
-}
-
 function mapPluginStatus(value: unknown): HookPluginStatus | undefined {
-  if (!isRecord(value)) return undefined;
+  if (!isPlainObject(value)) return undefined;
   const config = value["config"];
   const current =
-    isRecord(config) && isRecord(config["current"])
+    isPlainObject(config) && isPlainObject(config["current"])
       ? config["current"]
-      : isRecord(config)
+      : isPlainObject(config)
         ? config
         : undefined;
   return {
@@ -86,12 +96,14 @@ export class HooksSettingsClient implements HooksSettingsTransport {
   private readonly baseUrl: string;
   private readonly token?: string;
   private readonly fetchImpl: typeof fetch;
+  private readonly sharedStatuses?: () => Promise<readonly unknown[]>;
 
   /**
    * @param {string} baseUrl - Harness API base URL (trailing slashes stripped).
-   * @param {HooksSettingsClientOptions} [options] - optional token and fetch overrides.
+   * @param {HooksSettingsClientOptions} [options] - optional token, fetch and shared status overrides.
    */
   constructor(baseUrl: string, options: HooksSettingsClientOptions = {}) {
+    this.sharedStatuses = options.pluginStatuses;
     this.baseUrl = String(baseUrl ?? "").replace(/\/+$/, "");
     const token = options.token;
     this.token =
@@ -117,7 +129,7 @@ export class HooksSettingsClient implements HooksSettingsTransport {
         ? `?workspace=${encodeURIComponent(workspace.trim())}`
         : "";
     const payload = await this.request("GET", `/hooks/sources${query}`);
-    if (!isRecord(payload) || !Array.isArray(payload["sources"])) {
+    if (!isPlainObject(payload) || !Array.isArray(payload["sources"])) {
       throw new HarnessHooksClientError(
         "GET /hooks/sources returned an unexpected response"
       );
@@ -146,17 +158,12 @@ export class HooksSettingsClient implements HooksSettingsTransport {
   }
 
   /**
-   * @description Save the hooks plugin configuration
+   * @description Save the hooks settings
    * @param {HooksSettings} config - full settings document.
-   * @return {Promise<HookPluginStatus>} the updated plugin status.
+   * @return {Promise<object>} `{ settings }` as saved.
    */
-  async saveConfig(config: HooksSettings): Promise<HookPluginStatus> {
-    const payload = await this.request(
-      "POST",
-      `/plugins/${encodeURIComponent(HOOKS_PLUGIN_PACKAGE)}/config`,
-      { config }
-    );
-    return mapPluginStatus(payload) ?? { enabled: config.enabled };
+  async saveConfig(config: HooksSettings): Promise<{ settings: HooksSettings }> {
+    return (await this.request("POST", "/hooks/settings", config)) as { settings: HooksSettings };
   }
 
   /**
@@ -176,14 +183,66 @@ export class HooksSettingsClient implements HooksSettingsTransport {
    * @return {Promise<HookPluginStatus | undefined>} the status, or undefined when absent.
    */
   async pluginStatus(): Promise<HookPluginStatus | undefined> {
-    const payload = await this.request("GET", "/plugins");
+    const payload = this.sharedStatuses
+      ? await this.sharedStatuses()
+      : await this.request("GET", "/plugins");
     if (!Array.isArray(payload)) return undefined;
     const match = payload.find(
       (entry) =>
-        isRecord(entry) &&
+        isPlainObject(entry) &&
         (entry["name"] === HOOKS_PLUGIN_PACKAGE || entry["id"] === HOOKS_PLUGIN_ID)
     );
     return mapPluginStatus(match);
+  }
+
+  /**
+   * @description Read the managed hooks of one scope
+   * @param {HookScopeRef} scope - user scope, or a project file.
+   * @return {Promise<HookEntriesResponse>} rows, projects and import candidates.
+   */
+  async entries(scope: HookScopeRef): Promise<HookEntriesResponse> {
+    const query = scope.workspaceId
+      ? `?workspaceId=${encodeURIComponent(scope.workspaceId)}&file=${scope.file ?? "settings.json"}`
+      : "";
+    return (await this.request("GET", `/hooks/entries${query}`)) as HookEntriesResponse;
+  }
+
+  /**
+   * @description Create a hook
+   * @param {object} body - scope, hook fields and `confirmed`.
+   * @return {Promise<HookEntry>} the stored row.
+   */
+  async createHook(body: HookScopeRef & HookInput & { confirmed?: boolean }): Promise<HookEntry> {
+    return (await this.request("POST", "/hooks/entries", body)) as HookEntry;
+  }
+
+  /**
+   * @description Edit or switch a hook
+   * @param {string} id - row id.
+   * @param {object} body - scope, patch and `confirmed`.
+   * @return {Promise<HookEntry>} the stored row.
+   */
+  async updateHook(id: string, body: HookScopeRef & HookPatch & { confirmed?: boolean }): Promise<HookEntry> {
+    return (await this.request("POST", `/hooks/entries/${encodeURIComponent(id)}`, body)) as HookEntry;
+  }
+
+  /**
+   * @description Delete a hook
+   * @param {string} id - row id.
+   * @param {HookScopeRef} scope - scope of the row.
+   * @return {Promise<{ id: string }>} the removed id.
+   */
+  async deleteHook(id: string, scope: HookScopeRef): Promise<{ id: string }> {
+    return (await this.request("DELETE", `/hooks/entries/${encodeURIComponent(id)}`, scope)) as { id: string };
+  }
+
+  /**
+   * @description Import one candidate, switched off
+   * @param {object} body - target scope and candidate id.
+   * @return {Promise<HookEntry>} the stored row.
+   */
+  async importHook(body: HookScopeRef & { candidateId: string }): Promise<HookEntry> {
+    return (await this.request("POST", "/hooks/import", body)) as HookEntry;
   }
 
   private async request(
@@ -210,7 +269,8 @@ export class HooksSettingsClient implements HooksSettingsTransport {
       const detail = await this.responseErrorDetail(response);
       throw new HarnessHooksHttpError(
         `Hooks request ${method} ${path} failed with HTTP ${response.status}${detail ? `: ${detail}` : ""}`,
-        response.status
+        response.status,
+        detail
       );
     }
     try {

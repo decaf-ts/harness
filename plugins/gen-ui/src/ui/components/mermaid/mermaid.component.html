@@ -1,0 +1,18 @@
+@if (html(); as content) {
+  <figure [class]="elementClass()" data-slot="root" [innerHTML]="content"></figure>
+} @else if (failed()) {
+  <p [class]="theme.empty" data-slot="empty">{{ failureText() }}</p>
+  @if (unavailable()) {
+    <ngx-decaf-button
+      type="button"
+      [unstyled]="true"
+      [className]="theme.retry"
+      data-testid="genui-mermaid-retry"
+      (clickEvent)="retry()"
+    >
+      {{ retryText }}
+    </ngx-decaf-button>
+  }
+} @else {
+  <p [class]="theme.empty" data-slot="empty">{{ loadingText }}</p>
+}

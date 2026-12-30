@@ -3,12 +3,13 @@ import {
   ScopedCredentialResolver,
   type EffectiveCredentialSource,
   type SecretReferenceSource,
-} from "../../../../src/core/scoping/ScopedCredentialResolver";
-import { ScopeError } from "../../../../src/core/scoping/errors";
+} from "../../../../src/backend/core/scoping/ScopedCredentialResolver";
+import { ScopeError } from "../../../../src/backend/core/scoping/errors";
 import type {
   BindingScope,
   EffectiveCredentialBinding,
-} from "../../../../src/core/scoping/models";
+} from "../../../../src/backend/core/scoping/models";
+import { describe, it, expect } from "vitest";
 
 const SECRET = "sk-resolved-live-secret";
 

@@ -12,6 +12,7 @@ import {
   routeOf,
   type MemoryUnit,
 } from "./support";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 const PROJECT_SOURCE = "source:mnemon-native:project";
 

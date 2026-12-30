@@ -5,7 +5,7 @@
     "outDir": "lib",
     "rootDir": ".",
     "rootDirs": ["src", "tests"],
-    "types": ["node", "jest"],
+    "types": ["node"],
     "composite": false
   },
   "include": ["src"],

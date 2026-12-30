@@ -7,7 +7,7 @@ import {
   LATEST_REMINDER_SOURCE,
   registerContextLoaders,
   type ContextWiringTarget,
-} from "../../../src/core/context/index";
+} from "../../../src/backend/core/context/index";
 import {
   FakeSubagentLlm,
   bootSubagentGraph,
@@ -21,6 +21,7 @@ import {
   submitReport,
   tempDir,
 } from "../../unit/core/tools/support";
+import { afterEach, beforeEach, describe } from "vitest";
 
 describe("integration: latest-reminder context line reaches the LlmRequest", () => {
   const reporter = installReporter("integration-latest-reminder-request");

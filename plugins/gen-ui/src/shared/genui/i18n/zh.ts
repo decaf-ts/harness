@@ -420,7 +420,7 @@ export const ZH: Record<keyof typeof EN, string> = {
   'err.fenceTrailingContent': '⚠️ UI JSON 后还有未分离的内容，已保留全部原文。请在解释文字前结束围栏，并完整重发，勿省略内容。',
   'err.fenceKeptAsCode': '⚠️ decaf-ui {diagnostic} —— 围栏保持为代码块；请修正后重发。',
   'err.fenceParse': '⚠️ decaf-ui fence JSON 解析失败 {diagnostic} —— 围栏保持为代码块；请让模型检查并修复 JSON 后重发。',
-  'echart.failed': 'ECharts 渲染失败',
+  'echart.failed': '图表渲染失败',
   'echart.loading': '加载图表…',
   'plot.hint': '⌘/Ctrl + 滚轮缩放 · 拖拽平移',
   'plot.resetView': '↺ 回到初始区间',

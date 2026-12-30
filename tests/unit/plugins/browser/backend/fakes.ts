@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { vi } from "vitest";
 import type {
   DriverHandler,
   IBrowserDriver,
@@ -59,16 +60,16 @@ export class FakePage extends Emitter implements IDriverPage {
   readonly sessions: FakeSession[] = [];
   readonly main = { main: true };
   readonly keyboard = {
-    down: jest.fn(async () => undefined),
-    up: jest.fn(async () => undefined),
-    press: jest.fn(async () => undefined),
-    type: jest.fn(async () => undefined),
+    down: vi.fn(async () => undefined),
+    up: vi.fn(async () => undefined),
+    press: vi.fn(async () => undefined),
+    type: vi.fn(async () => undefined),
   };
-  goto = jest.fn(async (url: string) => this.land(url));
-  goBack = jest.fn(async () => undefined);
-  goForward = jest.fn(async () => undefined);
-  reload = jest.fn(async () => undefined);
-  bringToFront = jest.fn(async () => undefined);
+  goto = vi.fn(async (url: string) => this.land(url));
+  goBack = vi.fn(async () => undefined);
+  goForward = vi.fn(async () => undefined);
+  reload = vi.fn(async () => undefined);
+  bringToFront = vi.fn(async () => undefined);
   constructor(readonly answer: Reply = () => undefined) {
     super();
   }
@@ -120,10 +121,10 @@ export class FakeBrowser implements IDriverBrowser {
   readonly version = "158.0.8127.18";
   readonly pages: FakePage[] = [];
   private onPageHandler: ((page: IDriverPage) => void) | undefined;
-  close = jest.fn(async () => {
+  close = vi.fn(async () => {
     this.connected = false;
   });
-  kill = jest.fn();
+  kill = vi.fn();
   constructor(
     readonly options: IBrowserLaunchOptions,
     private readonly answer?: Reply

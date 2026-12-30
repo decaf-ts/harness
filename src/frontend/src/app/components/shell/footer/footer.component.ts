@@ -8,8 +8,11 @@ import {
   computed,
   input,
   model,
+  output,
 } from "@angular/core";
-import { ShellResizeHandleComponent } from "../resize-handle/resize-handle.component";
+import { DcfButtonComponent, DcfIconComponent, DcfTooltipDirective } from "@decaf-ts/for-angular";
+import { TranslatePipe } from "@ngx-translate/core";
+import { ShellResizeHandleComponent } from "@decaf-ts/harness-core/ui/common";
 import type { IShellFooterTheme } from "./theme";
 import { shellFooterTheme } from "./theme";
 
@@ -19,13 +22,14 @@ import { shellFooterTheme } from "./theme";
  * The host is `display: contents`, so the inner element is the shell grid item; the shell
  * reads `height` into its grid track. `visibility`, `resizable` and `height` are models so the shell
  * and its parent react to layout changes; `available` gates the region (inherited shell input).
+ * A close button floats at the top right corner of the shown region and emits `closed`; the shell hides it.
  *
  * @class ShellFooterComponent
  */
 @Component({
   selector: "app-shell-footer",
   standalone: true,
-  imports: [ShellResizeHandleComponent],
+  imports: [DcfButtonComponent, DcfIconComponent, DcfTooltipDirective, ShellResizeHandleComponent, TranslatePipe],
   templateUrl: "./footer.component.html",
   styleUrl: "./footer.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -52,6 +56,8 @@ export class ShellFooterComponent {
   readonly label = input("Status");
   /** Accessible label of the resize handle. */
   readonly resizeLabel = input("Resize");
+  /** The close button of the region was used. */
+  readonly closed = output<void>();
 
   /** Whether the region is rendered visible. */
   protected readonly shown = computed(

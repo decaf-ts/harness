@@ -38,7 +38,7 @@
     >
       <ngx-decaf-icon [name]="expanded() ? 'arrows-diagonal-minimize-2' : 'arrows-diagonal'" size="small" aria-hidden="true" />
       <span [class]="theme.itemLabel">{{ expanded() ? collapseLabel() : expandLabel() }}</span>
-      <kbd [class]="theme.shortcut">{{ shortcutLabel() }}</kbd>
+      <kbd [class]="theme.shortcut">{{ expandHint() }}</kbd>
     </ngx-decaf-dropdown-item>
     <div [class]="theme.separator" role="separator"></div>
     <ngx-decaf-dropdown-item

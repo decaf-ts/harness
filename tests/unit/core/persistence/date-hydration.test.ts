@@ -2,14 +2,14 @@ import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Adapter, Repository, type Repo } from "@decaf-ts/core";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { rehydrateModelDates } from "../../../../src/core/persistence/dateHydration";
-import { HarnessFilesystemAdapter } from "../../../../src/core/persistence/HarnessFilesystemAdapter";
+import { rehydrateModelDates } from "../../../../src/backend/core/persistence/dateHydration";
+import { HarnessFilesystemAdapter } from "../../../../src/backend/core/persistence/HarnessFilesystemAdapter";
 import { Session } from "../../../../src/shared/session/models";
 import {
   HARNESS_SETTINGS_ID,
   Settings,
-} from "../../../../src/server/models/Settings";
-import { SkillRecord } from "../../../../src/server/models/SkillRecord";
+} from "../../../../src/backend/server/models/Settings";
+import { SkillRecord } from "../../../../src/backend/server/models/SkillRecord";
 import {
   installReporter,
   newReport,
@@ -17,6 +17,7 @@ import {
   submitReport,
   tempDir,
 } from "../tools/support";
+import { describe, afterEach } from "vitest";
 
 const ISO = "2026-03-04T05:06:07.008Z";
 const UPDATED_ISO = "2026-03-05T06:07:08.009Z";

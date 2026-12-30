@@ -1,0 +1,53 @@
+Review step 3 - clean copy of bd7126c0
+copy: git archive bd7126c0 into a new empty folder of a temporary directory outside the repository
+node_modules: hard-linked into the copy; readlink -f of its node_modules inside it (checked before any link)
+angular-lib: hard-linked into the copy (symlinked from node_modules/@decaf-ts/for-angular, relative)
+git metadata added read-only afterwards for the git-dependent tests (git init + fetch refactoring + reset --mixed bd7126c0)
+built in the copy before the runs: harness-plugin-sdk, root (npm run build), plugins/core, then every plugin (npm run build:plugins)
+
+== tsc server ==
+exit recorded: 0
+
+== tsc app ==
+exit recorded: 0
+
+== eslint (line of checks.md) ==
+exit recorded: 0
+✖ 44 problems (0 errors, 44 warnings)
+
+== build ==
+npm run build: exit 0
+npm --prefix plugins/core run build: exit 0
+npm run build:plugins: exit 0
+
+== Run session (C25, C26, C27, C29) ==
+ Test Files  3 passed (3)
+      Tests  17 passed (17)
+session-updates.test.ts: C42 x3, sse C40/C41, websocket C40/C41; agent-loop.test.ts: text so far (numbers/join/end), fall to another provider keeps counting, cancelled leaves none, failed leaves none; session-stream-reconnect.test.ts: STEP-1, STEP-2, STEP-3
+
+== Run entry (C28) ==
+ Test Files  1 passed (1)
+      Tests  41 passed | 4 skipped (45)
+sse C43 a hidden item stays while the others rest and leaves with no connection left
+sse C43 an item observed at rest that asks to stay opens the connection, and leaving closes it
+access, both types and the plugin > hiding an SSE page with two items sends no subscribe without the token (now expects [])
+access, both types and the plugin > hiding an SSE page that keeps one item sends one subscribe with the token (expects [201])
+(in the plain archive copy without plugin builds: 41 failed with [InternalError][500] No Service found for harness-files-watch; green after npm run build:plugins, as checks.md's build-on-disk rule says)
+
+== Baseline unit (structure, plugins/core/connection, core/updates, plugins/git) ==
+ Test Files  45 passed (45)
+      Tests  659 passed (659)
+
+== Unit tests of touched folders (plugins/core, server, core) ==
+ Test Files  204 passed (204)
+      Tests  1629 passed | 1 expected fail (1630)
+
+== Angular specs touched by the notes commit (notices.service, engines.client, extras.component, engines.component) ==
+ Test Files  4 passed (4)
+      Tests  27 passed (27)
+
+== Baseline frontend (plugins/core/src/ui/plugin, plugins/git/src/ui) ==
+ Test Files  17 passed (17)
+      Tests  97 passed (97)
+
+Not run: browser (forbidden), push (forbidden), full suite, build:prod, ports 3080/3480/4210/6007 untouched.

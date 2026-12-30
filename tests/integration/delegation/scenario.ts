@@ -33,31 +33,31 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Adapter } from "@decaf-ts/core";
-import { EventBus } from "../../../src/core/events/EventBus";
-import { SessionLogService } from "../../../src/core/session/SessionLogService";
-import { SystemPromptService } from "../../../src/core/prompt/SystemPromptService";
-import { ToolRegistry } from "../../../src/core/tools/ToolRegistry";
-import { AgentLoopService } from "../../../src/core/agent/AgentLoopService";
-import { LlmSelector } from "../../../src/core/llm/LlmSelector";
-import { MockLlmService } from "../../../src/core/llm/MockLlmService";
-import { DeepSeekLlmService } from "../../../src/core/llm/DeepSeekLlmService";
-import { SubagentService } from "../../../src/core/subagent/SubagentService";
+import { EventBus } from "../../../src/backend/core/events/EventBus";
+import { SessionLogService } from "../../../src/backend/core/session/SessionLogService";
+import { SystemPromptService } from "../../../src/backend/core/prompt/SystemPromptService";
+import { ToolRegistry } from "../../../src/backend/core/tools/ToolRegistry";
+import { AgentLoopService } from "../../../src/backend/core/agent/AgentLoopService";
+import { LlmSelector } from "../../../src/backend/core/llm/LlmSelector";
+import { MockLlmService } from "../../../src/backend/core/llm/MockLlmService";
+import { ChatCompletionsLlmService } from "../../support/llm-adapters";
+import { SubagentService } from "../../../src/backend/core/subagent/SubagentService";
 import {
   registerSubagentTools,
   SUBAGENT_FORK_TOOL_NAME,
   SUBAGENT_SPAWN_TOOL_NAME,
-} from "../../../src/core/tools/builtin/subagent.tools";
+} from "../../../src/backend/core/tools/builtin/subagent.tools";
 import {
   McpToolBridge,
   type McpModuleLike,
-} from "../../../src/core/tools/McpToolBridge";
+} from "../../../src/backend/core/tools/McpToolBridge";
 import {
   registerLspBundle,
   type LspModuleLike,
   type LspServerConfigLike,
-} from "../../../src/core/tools/builtin/lsp.tool";
-import { WebSearchTool } from "../../../src/core/tools/builtin/web-search.tool";
-import type { WebServiceLike } from "../../../src/core/tools/builtin/web-fetch.tool";
+} from "../../../src/backend/core/tools/builtin/lsp.tool";
+import { WebSearchTool } from "../../../src/backend/core/tools/builtin/web-search.tool";
+import type { WebServiceLike } from "../../../src/backend/core/tools/builtin/web-fetch.tool";
 import { McpManager } from "@decaf-ts/integrations";
 import {
   LspService,
@@ -321,7 +321,7 @@ export async function runDelegationParityScenario(): Promise<DelegationParityTra
   let mcpBridge: McpToolBridge | undefined;
   let lspBundle: ReturnType<typeof registerLspBundle> | undefined;
   let webService: WebService | undefined;
-  let deepseek: DeepSeekLlmService | undefined;
+  let deepseek: InstanceType<typeof ChatCompletionsLlmService> | undefined;
 
   try {
     const parent = await sessions.createSession({
@@ -534,7 +534,7 @@ export async function runDelegationParityScenario(): Promise<DelegationParityTra
     const resolver = new CredentialResolver(secretStore);
     const resolved = await resolver.resolveReference("PARITY_LLM_KEY");
     const fetchRecord: RecordedFetch = { count: 0, usedBearer: false };
-    deepseek = new DeepSeekLlmService();
+    deepseek = new ChatCompletionsLlmService();
     await deepseek.boot({
       provider: "deepseek",
       baseUrl: "https://api.deepseek.invalid",

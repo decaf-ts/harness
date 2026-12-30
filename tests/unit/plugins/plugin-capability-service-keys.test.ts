@@ -3,10 +3,10 @@ import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { HarnessError } from "../../../src/shared/errors";
-import { HarnessRegistry } from "../../../src/core/registry/HarnessRegistry";
-import { restrictBundleContext } from "../../../src/plugins/capabilities";
-import { createPluginContext } from "../../../src/plugins/contributions/context";
-import type { BundleContext, InstalledPlugin } from "../../../src/plugins/types";
+import { HarnessRegistry } from "../../../src/backend/core/registry/HarnessRegistry";
+import { restrictBundleContext } from "../../../src/backend/plugins/capabilities";
+import { createPluginContext } from "../../../src/backend/plugins/contributions/context";
+import type { BundleContext, InstalledPlugin } from "../../../src/backend/plugins/types";
 import { removeDir, tempDir } from "../core/tools/support";
 import {
   cleanupWp2Harness,
@@ -15,6 +15,7 @@ import {
   uniqueName,
   writeFixturePlugin,
 } from "./wp2-support";
+import { describe, it, expect, vi } from "vitest";
 
 function capture(action: () => unknown): unknown {
   try {
@@ -46,14 +47,14 @@ function hasControlCharacters(value: string): boolean {
 }
 
 function surfaceContext() {
-  const servicesProvide = jest.fn(() => () => undefined);
-  const registerService = jest.fn(() => () => undefined);
-  const provide = jest.fn(() => () => undefined);
-  const mysterySurface = jest.fn(() => "should-not-run");
+  const servicesProvide = vi.fn(() => () => undefined);
+  const registerService = vi.fn(() => () => undefined);
+  const provide = vi.fn(() => () => undefined);
+  const mysterySurface = vi.fn(() => "should-not-run");
   const context = {
     plugin: { name: "capability-surface-plugin" },
     config: { endpoint: "https://example.test" },
-    effect: jest.fn(() => undefined),
+    effect: vi.fn(() => undefined),
     registerService,
     provide,
     services: { provide: servicesProvide },

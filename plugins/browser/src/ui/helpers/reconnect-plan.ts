@@ -1,6 +1,6 @@
 /**
  * @module harness-browser/ui/helpers/reconnect-plan
- * @description Reconnect backoff rules for the browser panel stream (dsh `closePlan`).
+ * @description Reconnect backoff rules for the browser panel stream.
  */
 import { BROWSER_BUSY_RETRY_MS, BROWSER_RECONNECT_DELAYS_MS } from "../../shared/constants.js";
 

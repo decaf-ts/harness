@@ -1,12 +1,12 @@
 import "reflect-metadata";
 import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { SystemPromptService } from "../../../src/core/prompt/SystemPromptService";
-import { ToolRegistry } from "../../../src/core/tools/ToolRegistry";
-import { PluginLoaderService } from "../../../src/plugins/PluginLoaderService";
-import { CommandRegistry } from "../../../src/plugins/commands/CommandRegistry";
-import { ContributionRegistry } from "../../../src/plugins/contributions/ContributionRegistry";
-import type { BundleContext, InstalledPlugin } from "../../../src/plugins/types";
+import { SystemPromptService } from "../../../src/backend/core/prompt/SystemPromptService";
+import { ToolRegistry } from "../../../src/backend/core/tools/ToolRegistry";
+import { PluginLoaderService } from "../../../src/backend/plugins/PluginLoaderService";
+import { CommandRegistry } from "../../../src/backend/plugins/commands/CommandRegistry";
+import { ContributionRegistry } from "../../../src/backend/plugins/contributions/ContributionRegistry";
+import type { BundleContext, InstalledPlugin } from "../../../src/backend/plugins/types";
 
 export type Wp4PluginFormat = "esm" | "cjs";
 

@@ -1,0 +1,46 @@
+Review step 3B - gates in a clean copy of dbf5c0b8 (git archive, own node_modules inside the copy, plugins built there)
+npx tsc -p tsconfig.json --noEmit: exit 0
+tsc -p tsconfig.app.json --noEmit: exit 0
+eslint (line of checks.md): exit 1
+   33:7   error  'CREDENTIAL' is assigned a value but never used. Allowed unused vars must match /^_/u  @typescript-eslint/no-unused-vars
+   55:5   error  'mainPort' is assigned a value but never used. Allowed unused vars must match /^_/u    @typescript-eslint/no-unused-vars
+  208:16  error  'waitOn' is defined but never used. Allowed unused vars must match /^_/u               @typescript-eslint/no-unused-vars
+  287:59  error  Empty block statement                                                                  no-empty
+  9:37  error  'statSync' is defined but never used. Allowed unused vars must match /^_/u  @typescript-eslint/no-unused-vars
+✖ 47 problems (5 errors, 42 warnings)
+npm run build, harness-plugin-sdk: exit 0; plugins: exit 0 but plugins/webhook:
+src/backend/bundle.ts(119,11): error TS2353: Object literal may only specify known properties, and 'computerOnly' does not exist in type '{ method?: string | readonly string[] | undefined; path: string; description?: string | undefined; handler: (request: any, response: any, next: (error?: unknown) => void) => void | Promise<void>; }'.
+== follow1 ==
+ Test Files  2 passed (2)
+      Tests  43 passed | 1 skipped (44)
+== follow2 ==
+ Test Files  2 passed (2)
+      Tests  43 passed | 1 skipped (44)
+== follow3 ==
+ Test Files  2 passed (2)
+      Tests  43 passed | 1 skipped (44)
+== zero2 ==
+ × tests/unit/structure/persistent-connections.test.ts > one live channel > no other server file writes an event stream, and a listed one still does 30ms
+ × tests/unit/structure/persistent-connections.test.ts > one live channel > only the socket folders of the server take an upgrade 38ms
+ × tests/unit/structure/agents-module-map.test.ts > AGENTS module map and provider docs > C7 AGENTS module map lists src/ui and every plugins directory 6ms
+ Test Files  2 failed | 33 passed (35)
+      Tests  3 failed | 554 passed (557)
+== session ==
+ Test Files  3 passed (3)
+      Tests  17 passed (17)
+== entry ==
+ Test Files  1 passed (1)
+      Tests  41 passed | 4 skipped (45)
+== unit ==
+ Test Files  205 passed (205)
+      Tests  1613 passed | 1 expected fail (1614)
+== C38 specs ==
+ Test Files  4 passed (4)
+      Tests  271 passed | 10 skipped (281)
+== chat.component.spec.ts ==
+ Test Files  1 passed (1)
+      Tests  88 passed (88)
+== plugin-structure + settings-layouts ==
+Test Files 2 passed (2), Tests 113 passed (113)
+Runs follow2 and follow3 overlapped the runs zero, session, entry and unit (reviewer's own background overlap).
+The first zero run failed four more cases, and the first C38 run did not start, because the copy lacked the git history and the src/frontend/node_modules link; the lines above are of the runs after both were added.

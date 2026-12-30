@@ -19,11 +19,12 @@ import {
   submitReport,
   waitFor,
 } from "../../../unit/core/tools/support";
+import { afterAll, beforeAll, describe, expect, vi } from "vitest";
 
 process.env.HARNESS__LLM__PROVIDER = "mock";
 process.env.HARNESS__GUARD = "auto";
 
-jest.setTimeout(90000);
+vi.setConfig({ testTimeout: 90000, hookTimeout: 90000 });
 
 interface RunEventFrame {
   runId: string;

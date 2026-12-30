@@ -41,9 +41,9 @@ capabilities and registers three durable models:
 
 | Model | Table | Purpose |
 |:--|:--|:--|
-| `AutoResumeMarker` | `harness_session_auto_resume_markers` | One row per session whose latest turn is open; the candidate list a restart scans. |
+| `AutoResumeMarker` | `harness_session_auto_resume_markers` | One row per session whose latest turn is open; the candidate list a restart scans. A conversation deleted for good removes its marker on `workspace/session-deleted`. |
 | `AutoResumeState` | `harness_session_auto_resume_state` | One singleton row holding the `settled` crash-loop flag. |
-| `AutoResumeRun` | `harness_session_auto_resume_runs` | Per-run reports of resumed and failed sessions, until the user closes them. |
+| `AutoResumeRun` | `harness_session_auto_resume_runs` | Per-run reports of resumed and failed sessions, until the user closes them. A conversation deleted for good is removed from the report items (and the row deleted when empty) on `workspace/session-deleted`. |
 
 ## Configuration
 
@@ -100,10 +100,13 @@ Mounted at `/session-auto-resume` only while the plugin is enabled:
 |:--|:--|:--|
 | `GET` | `/session-auto-resume` | Current `SessionAutoResumeView`. |
 | `POST` | `/session-auto-resume/decide` | `{ resume?: string[], dismiss?: string[], acknowledge?: string[] }`. |
-| `GET` | `/session-auto-resume/stream` | Server-sent view frames. |
+| `GET` | `/session-auto-resume/stream` | Server-sent view frames, for programs outside the page. |
 
 The recovery card is a separate `for-angular` contribution; it consumes
 `SESSION_AUTO_RESUME_DESCRIPTOR` and the view/decision types from this package.
+The page follows the `Recovery` item of the updates entry (`RECOVERY_UPDATES`,
+item `all`): each event of the recovery channel tells the card to read the view
+again by its route, and the stream route stays for programs outside.
 
 ## Implementation
 
@@ -112,10 +115,11 @@ The recovery card is a separate `for-angular` contribution; it consumes
 | `src/services/SessionAutoResumeService.ts` | Marker observation, startup scan, policy selection, settle/crash-loop flag, bounded restoration, decisions, run reports. |
 | `src/models/auto-resume.models.ts` | The three durable models. |
 | `src/http/SessionAutoResumeController.ts` | View, decision, and SSE routes. |
-| `src/bundle.ts` | Reversible registration of models, service, controller, and startup run. |
+| `src/backend/updates/RecoverySource.ts` | The `Recovery` item of the updates entry (`all`): `changed()` alone at each recovery event. |
+| `src/bundle.ts` | Reversible registration of models, service, controller, recovery source, and startup run. |
 | `src/contracts.ts` | Wire types, policy vocabulary, and the descriptor. |
 
-The core hook lives in `@decaf-ts/harness`'s `src/core/session/turnTracking.ts`
+The core hook lives in `@decaf-ts/harness`'s `src/backend/core/session/turnTracking.ts`
 (service key `harness-turn-tracking`); it marks turns in progress from durable
 `session/event` frames and projects interrupted tails from the session log.
 

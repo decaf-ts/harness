@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Adapter, Repository } from "@decaf-ts/core";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
 import {
   installReporter,
   newReport,
@@ -10,6 +10,7 @@ import {
   submitReport,
   tempDir,
 } from "../../../unit/core/tools/support";
+import { afterEach, describe } from "vitest";
 
 const PROJECT_ID = "project-original";
 const WORKSPACE_ID = "workspace-target";

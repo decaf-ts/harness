@@ -1,8 +1,9 @@
-import { isWebhookIngressRequest } from "../../../../src/plugins/PluginHttpRegistry";
+import { isWebhookIngressRequest } from "../../../../src/backend/plugins/PluginHttpRegistry";
 import {
   DEFAULT_WEBHOOK_SETTINGS,
   validateWebhookSettings,
 } from "../../../../plugins/webhook/src/shared/settings";
+import { describe, it, expect } from "vitest";
 
 describe("webhook ingress path rule", () => {
   it("accepts exactly the segments the webhook settings accept", () => {

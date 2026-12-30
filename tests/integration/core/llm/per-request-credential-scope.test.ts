@@ -1,13 +1,13 @@
 import "reflect-metadata";
 import { inspect } from "node:util";
-import { DeepSeekLlmService } from "../../../../src/core/llm/DeepSeekLlmService";
-import { LlmCredentialError } from "../../../../src/core/credentials";
-import { EventBus } from "../../../../src/core/events/EventBus";
+import { ChatCompletionsLlmService } from "../../../support/llm-adapters";
+import { LlmCredentialError } from "../../../../src/backend/core/credentials";
+import { EventBus } from "../../../../src/backend/core/events/EventBus";
 import {
   environmentPerRequestScopedCredentialResolver,
   environmentScopedCredentialResolver,
-} from "../../../../src/core/scoping/ScopedCredentialResolver";
-import { DEFAULT_ORGANIZATION_ID } from "../../../../src/core/scoping/models";
+} from "../../../../src/backend/core/scoping/ScopedCredentialResolver";
+import { DEFAULT_ORGANIZATION_ID } from "../../../../src/backend/core/scoping/models";
 import { bootScopingUnit, type ScopingUnit } from "../scoping/support";
 import {
   ReportExpect,
@@ -16,7 +16,8 @@ import {
   reportObjects,
   setReporter,
 } from "@decaf-ts/for-testing";
-import type { LlmRequest } from "../../../../src/core/llm/LlmService";
+import type { LlmRequest } from "../../../../src/backend/core/llm/LlmService";
+import { afterEach, beforeEach, describe, vi } from "vitest";
 
 const PROVIDER = "deepseek";
 const MODEL = "deepseek-chat";
@@ -62,7 +63,7 @@ function captureConsole(): { messages: string[]; restore: () => void } {
   const messages: string[] = [];
   const methods = ["log", "info", "warn", "error", "debug"] as const;
   const spies = methods.map((method) =>
-    jest.spyOn(console, method).mockImplementation((...args: unknown[]) => {
+    vi.spyOn(console, method).mockImplementation((...args: unknown[]) => {
       messages.push(
         args
           .map((entry) =>
@@ -144,7 +145,7 @@ describe("per-request LLM credential scope (DeepSeek provider + real scoping)", 
   async function bootService(
     fetchImpl: typeof fetch = recordingFetch(calls)
   ): Promise<{
-    service: DeepSeekLlmService;
+    service: InstanceType<typeof ChatCompletionsLlmService>;
     resolver: ReturnType<typeof environmentPerRequestScopedCredentialResolver>;
   }> {
     const fallback = environmentScopedCredentialResolver(
@@ -158,7 +159,7 @@ describe("per-request LLM credential scope (DeepSeek provider + real scoping)", 
       { organizationId: DEFAULT_ORGANIZATION_ID },
       ENV
     );
-    const service = new DeepSeekLlmService();
+    const service = new ChatCompletionsLlmService();
     await service.boot({
       provider: PROVIDER,
       baseUrl: BASE_URL,
@@ -383,7 +384,7 @@ describe("per-request LLM credential scope (DeepSeek provider + real scoping)", 
           return "sk-boot-default-secret";
         },
       };
-      const service = new DeepSeekLlmService();
+      const service = new ChatCompletionsLlmService();
       await service.boot({
         provider: PROVIDER,
         baseUrl: BASE_URL,

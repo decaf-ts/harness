@@ -3,7 +3,7 @@
 > **decaf harness port note.** This bundled pstack tree ships with the decaf
 > harness plugin `@decaf-ts/harness-workflow`. The model-facing tool names are
 > unchanged (`pstack_subagent`, `pstack_interrupt`, `pstack_models`,
-> `pstack_roles`, `skill`, `ask_user_question`, `todo_write`). Two differences
+> `pstack_roles`, `skill`, `ask_user`, `todo_write`). Two differences
 > from the upstream file below:
 >
 > - Role routes live in the harness workflow role service
@@ -24,7 +24,7 @@ Use only tools visible in the current session. If a mapped tool or optional capa
 | Cursor | DeepSeek Harness |
 | --- | --- |
 | `Task` | `pstack_subagent` starts one subagent per call; fan out by calling it once per child in one message, passing `description` and `prompt`. To override the route, pass `provider` and `model` as a pair, never one alone, plus an optional `reasoning_effort`. Omit all three to inherit the parent route. `pstack_models` lists each model id on its own line under a provider heading: pass the heading's provider id as `provider` and the listed id as `model`, never the combined `provider/model` route. |
-| `AskQuestion` | `ask_user_question` takes a batch of questions with options and free input. Only a live root agent has a human answerer; a delegated child keeps its questions in its result. Ask in plain text when the tool is absent. |
+| `AskQuestion` | `ask_user` takes a batch of questions with options and free input. Only a live root agent has a human answerer; a delegated child keeps its questions in its result. Ask in plain text when the tool is absent. |
 | Open a todolist | `todo_write` replaces the whole list and has no `skipped` status. Keep a skipped step visible as `skip: <reason> - <step>` in `content` and mark it `completed`. |
 | Run another pstack skill (`/name` or "the **name** skill") | Use the native `skill` tool for skills in the session catalog. A bundled pstack skill with `disable-model-invocation: true` is hidden from `skill`, so `read` `<pstack>/skills/<name>/SKILL.md` and follow it, including playbooks and references under the skill directory. A user `/name` gesture injects one directly; the built-in help skill is `poteto-help`. |
 | `Grep`, `Glob` | `grep` and `glob` are native tools; call them directly. Use `bash` with `rg` only when the session has neither. |

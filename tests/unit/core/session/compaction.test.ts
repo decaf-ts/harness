@@ -4,16 +4,16 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Adapter } from "@decaf-ts/core";
-import { EventBus } from "../../../../src/core/events/EventBus";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
-import { TokenMeterService } from "../../../../src/core/llm/TokenMeterService";
+import { EventBus } from "../../../../src/backend/core/events/EventBus";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
+import { TokenMeterService } from "../../../../src/backend/core/llm/TokenMeterService";
 import {
   BasicCompactionService,
-} from "../../../../src/core/session/BasicCompactionService";
+} from "../../../../src/backend/core/session/BasicCompactionService";
 import {
   COMPACTION_EVENT_TYPE,
   registerCompactionEventType,
-} from "../../../../src/core/session/compaction";
+} from "../../../../src/backend/core/session/compaction";
 import {
   LlmServiceError,
   HarnessError,
@@ -22,9 +22,10 @@ import type {
   LlmRequest,
   LlmResponse,
   LlmStreamChunk,
-} from "../../../../src/core/llm/LlmService";
+} from "../../../../src/backend/core/llm/LlmService";
 import type { SessionEvent } from "../../../../src/shared/session/models";
 import { sessionEventTypes } from "../../../../src/shared/session/models";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 const SESSION_MODEL = "mock-model";
 
@@ -288,6 +289,54 @@ describe("compaction contract (real RAM session log)", () => {
     expect(reordered.messages).toEqual(first.messages);
     expect(reordered.projectedTokens).toBe(first.projectedTokens);
     expect(first.messages).toHaveLength(3);
+  });
+
+  it("keeps image and file names in the compacted summary", async () => {
+    const attached = (await sessions.createSession({ model: SESSION_MODEL })).sessionId;
+    await sessions.append(attached, "user/message", {
+      id: "user-attached",
+      role: "user",
+      content: [
+        { type: "text", text: "look at these" },
+        {
+          type: "image",
+          attachment: {
+            id: "att-img",
+            filename: "shot.png",
+            contentType: "image/png",
+            size: 70,
+            sha256: "abcdef0123456789",
+          },
+        },
+        {
+          type: "file",
+          attachment: {
+            id: "att-file",
+            filename: "notes.pdf",
+            contentType: "application/pdf",
+            size: 8,
+            sha256: "abcdef0123456789",
+          },
+        },
+      ],
+    });
+    await sessions.append(attached, "assistant/message", {
+      message: {
+        id: "assistant-attached",
+        role: "assistant",
+        content: [{ type: "text", text: "done" }],
+      },
+      usage: { inputTokens: 5, outputTokens: 3 },
+      stepId: "step-attached",
+    });
+    compaction.initialize(
+      { sessions, meter },
+      { thresholdTokens: 1, keepRecentMessages: 1, summaryMaxChars: 1000 }
+    );
+    const result = await compaction.compactIfNeeded(attached);
+    expect(result.compacted).toBe(true);
+    expect(result.summary).toContain("[image] shot.png");
+    expect(result.summary).toContain("[file] notes.pdf");
   });
 });
 

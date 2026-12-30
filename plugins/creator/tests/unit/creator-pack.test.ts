@@ -6,6 +6,7 @@
  * vendored tarball never enter the published artifact.
  */
 
+import { describe, expect, vi } from "vitest";
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { basename, join, relative, resolve, sep } from "node:path";
@@ -60,7 +61,7 @@ function dryRunPack(): PackResult {
   return cachedPack;
 }
 
-jest.setTimeout(60000);
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 });
 
 describe("creator pack allowlist", () => {
   const manifest = JSON.parse(

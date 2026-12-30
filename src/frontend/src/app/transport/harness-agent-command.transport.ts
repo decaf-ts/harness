@@ -1,26 +1,34 @@
 /**
  * @module frontend/app/transport/harness-agent-command.transport
  * @description HTTP implementation of the slash-command plane transport.
- * @summary Reads the session catalogue (falling back to `GET /commands` when
- * the session route answers 404), creates the session before a write, uploads
- * staged attachments before posting the line, records dialog feedback,
- * downloads the session archive with the client's bearer token, and forwards
- * `plugin.catalog` frames to catalogue listeners.
+ * @summary Reads the session catalogue (the global `GET /commands` before the session exists on the
+ * server — a new conversation has none yet — or when the session route answers 404), creates the
+ * session before a write, uploads staged attachments before posting the line, records dialog
+ * feedback, downloads the session archive with the client's bearer token, and forwards the shared
+ * notice service's plugin notices to catalogue listeners.
  */
-import { Injectable, inject } from "@angular/core";
+import { Injectable, Injector, inject } from "@angular/core";
 import { HarnessError } from "@decaf-ts/harness/shared";
 import type { CommandDescriptor } from "@decaf-ts/harness/shared";
 import type {
   AgentCommandExecuteRequest,
   AgentCommandFeedbackInput,
   AgentCommandTransport,
-} from "@harness/agent";
-import { HarnessApiClient } from "../services/harness-api.client";
+} from "@decaf-ts/harness-chat/ui/shell";
+import { CustomCommandsClient } from "@decaf-ts/harness-commands/ui/shell";
+import { DcfHarnessNoticesService } from "@decaf-ts/harness-core/ui/shell";
+import { DcfHarnessConversationService } from "@decaf-ts/harness-workspaces/ui/shell";
+import { HARNESS_WORKSPACE_API } from "@decaf-ts/harness-core/ui/common";
+import {
+  HarnessApiClient,
+  resolveHarnessApiToken,
+} from "../services/harness-api.client";
 
 /**
  * @description Harness implementation of the client command transport
  * @summary Bound to `AGENT_COMMAND_TRANSPORT` by the application shell
- * (`app.config.ts`). Every write ensures the durable session exists first; a
+ * (`app.config.ts`). Every write ensures the durable session exists first, in the
+ * workspace of its conversation; a
  * new conversation therefore creates its session on the first dispatch and
  * never on a catalogue read.
  * @class HarnessAgentCommandTransport
@@ -29,10 +37,15 @@ import { HarnessApiClient } from "../services/harness-api.client";
 @Injectable({ providedIn: "root" })
 export class HarnessAgentCommandTransport implements AgentCommandTransport {
   private readonly api = inject(HarnessApiClient);
+  private readonly injector = inject(Injector);
+  private readonly notices = inject(DcfHarnessNoticesService);
 
-  /** Read the session catalogue, or `GET /commands` before the session exists. */
+  /**
+   * Read the session catalogue of a conversation, or the global `GET /commands` before the session
+   * exists on the server (a new conversation has none yet) or when the session route answers 404.
+   */
   async list(sessionId?: string): Promise<CommandDescriptor[]> {
-    if (!sessionId) return this.globalCatalogue();
+    if (!sessionId || this.conversation()?.isUnstarted?.(sessionId)) return this.globalCatalogue();
     try {
       return await this.api.listSessionCommands(sessionId);
     } catch (error) {
@@ -46,8 +59,8 @@ export class HarnessAgentCommandTransport implements AgentCommandTransport {
     sessionId: string,
     request: AgentCommandExecuteRequest
   ): Promise<Awaited<ReturnType<HarnessApiClient["dispatchSessionCommand"]>>> {
-    await this.api.ensureSession(sessionId);
-    const attachments: Array<{ id: string }> = [];
+    await this.api.ensureSession(sessionId, undefined, this.workspaceOf(sessionId));
+    const attachments: { id: string }[] = [];
     for (const attachment of request.attachments ?? []) {
       if (!attachment.file) continue;
       const uploaded = await this.api.uploadAttachment(attachment.file);
@@ -59,39 +72,64 @@ export class HarnessAgentCommandTransport implements AgentCommandTransport {
     });
   }
 
+  /** Create the session when missing, then expand a custom command. */
+  async expand(
+    sessionId: string,
+    line: string,
+    commandId?: string
+  ): Promise<{ prompt: string }> {
+    await this.api.ensureSession(sessionId, line.slice(0, 48), this.workspaceOf(sessionId));
+    return new CustomCommandsClient(
+      this.api.baseUrl,
+      resolveHarnessApiToken()
+    ).expand(sessionId, line, commandId);
+  }
+
   /** Create the session when missing and record dialog feedback. */
   async recordFeedback(
     sessionId: string,
     feedback: AgentCommandFeedbackInput
   ): Promise<{ seq: number }> {
-    await this.api.ensureSession(sessionId);
+    await this.api.ensureSession(sessionId, undefined, this.workspaceOf(sessionId));
     return this.api.recordSessionFeedback(sessionId, feedback);
   }
 
   /** Fetch the archive with the client's token and save it as a blob. */
   async downloadExport(sessionId: string): Promise<void> {
-    await this.api.ensureSession(sessionId);
-    const { filename, blob } = await this.api.downloadSessionExport(sessionId);
-    saveBlob(filename, blob);
+    await this.api.ensureSession(sessionId, undefined, this.workspaceOf(sessionId));
+    const exporter = this.injector.get(HARNESS_WORKSPACE_API, null) ?? this.api;
+    await exporter.exportSession(sessionId);
   }
 
   /**
-   * Subscribe to `plugin.catalog` SSE frames; returns the unsubscribe callback.
-   * @param {() => void} listener - invoked on every catalogue change frame.
-   * @return {() => void} abort callback closing the SSE stream.
+   * Subscribe to the plugin notices of the tab's single notice stream; returns the unsubscribe
+   * callback. No stream is opened here.
+   * @param {() => void} listener - invoked when the plugin catalogue changed.
+   * @return {() => void} disposer that removes the listener.
    */
   onCatalogChange(listener: () => void): () => void {
-    const stream = this.api.startCatalogStream({
-      onFrame: (frame) => {
-        if (frame.channel === "plugin.catalog") listener();
-      },
+    return this.notices.onNotice((notice) => {
+      if (notice.type === "plugins") listener();
     });
-    return () => stream.controller.abort();
+  }
+
+  /** The conversation of this pane, asked late so it resolves from the pane's own injector. */
+  private conversation(): DcfHarnessConversationService | null {
+    return this.injector.get(DcfHarnessConversationService, null);
+  }
+
+  /** Workspace a missing session is created in: the one of its conversation, else the active one. */
+  private workspaceOf(sessionId: string): string | undefined {
+    return this.conversation()?.workspaceOf(sessionId) ?? this.activeWorkspaceId();
+  }
+
+  private activeWorkspaceId(): string | undefined {
+    return this.conversation()?.activeWorkspaceId() ?? undefined;
   }
 
   /** Map the global `GET /commands` palette rows onto the door-2 wire shape. */
   private async globalCatalogue(): Promise<CommandDescriptor[]> {
-    const rows = await this.api.listCommands();
+    const rows = await this.api.listCommands(this.activeWorkspaceId());
     return rows.map((row) => ({
       id: row.id,
       name: row.name ?? deriveCommandName(row.id),
@@ -103,6 +141,7 @@ export class HarnessAgentCommandTransport implements AgentCommandTransport {
         : {}),
       ...(row.input !== undefined ? { input: row.input } : {}),
       ...(row.pluginId !== undefined ? { pluginId: row.pluginId } : {}),
+      ...(row.scope !== undefined ? { scope: row.scope } : {}),
       enabled: row.enabled !== false,
       available: row.available !== false,
     }));
@@ -125,20 +164,5 @@ function deriveCommandName(id: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
-  return /^[a-z][a-z0-9-]{0,31}$/.test(derived) ? derived : "command";
-}
-
-/** Trigger a browser download for a fetched blob under the server's file name. */
-function saveBlob(filename: string, blob: Blob): void {
-  if (typeof document === "undefined" || typeof URL === "undefined") return;
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.rel = "noopener";
-  anchor.style.display = "none";
-  document.body.append(anchor);
-  anchor.click();
-  anchor.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
+  return /^[a-z][a-z0-9_-]{0,63}$/.test(derived) ? derived : "command";
 }

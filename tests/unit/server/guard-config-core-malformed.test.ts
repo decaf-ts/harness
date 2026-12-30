@@ -5,6 +5,7 @@ import {
   newReport,
   submitReport,
 } from "../core/tools/support";
+import { describe } from "vitest";
 
 delete process.env.HARNESS__GUARD;
 process.env.HARNESS__GUARD__MODE = "bogus";
@@ -32,7 +33,7 @@ describe("guard configuration: malformed core tool env", () => {
     async () => {
       const report = newReport();
       const { defaultToolRegistryConfig } = await import(
-        "../../../src/core/tools/ToolRegistry"
+        "../../../src/backend/core/tools/ToolRegistry"
       );
 
       const failure = capture(() => defaultToolRegistryConfig());

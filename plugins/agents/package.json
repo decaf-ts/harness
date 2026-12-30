@@ -1,0 +1,132 @@
+{
+  "name": "@decaf-ts/harness-agents",
+  "version": "0.3.1-0",
+  "description": "Agents plugin: the agent roster routes and the settings of agent team runs and test bench",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./shared": {
+      "types": "./dist/shared/index.d.ts",
+      "default": "./dist/shared/index.js"
+    },
+    "./backend": {
+      "types": "./dist/backend/index.d.ts",
+      "default": "./dist/backend/index.js"
+    },
+    "./ui": {
+      "types": "./dist/shared/index.d.ts",
+      "default": "./dist/shared/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "decaf": {
+    "plugin": {
+      "apiVersion": 2,
+      "id": "agents",
+      "capabilities": [
+        "panels",
+        "models",
+        "services",
+        "controllers"
+      ],
+      "entry": "./dist/index.js",
+      "onboarding": {
+        "order": 40,
+        "title": {
+          "en": "Agents",
+          "pt": "Agentes"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "clean": "rm -rf dist",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --root ../.. plugins/agents/tests --passWithNoTests",
+    "test:unit": "vitest run --root ../.. plugins/agents/tests/unit --passWithNoTests",
+    "lint": "eslint ."
+  },
+  "keywords": [
+    "decaf",
+    "harness",
+    "plugin",
+    "agents"
+  ],
+  "license": "AGPL-3.0",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/decaf-ts/harness.git"
+  },
+  "dependencies": {
+    "@decaf-ts/core": "^1.1.3-1",
+    "@decaf-ts/decoration": "^1.0.1-0",
+    "@decaf-ts/decorator-validation": "^1.26.3-0",
+    "@decaf-ts/harness-plugin-sdk": "^0.5.1-0",
+    "@decaf-ts/ui-decorators": "^1.8.3-0",
+    "reflect-metadata": "^0.2.2"
+  },
+  "peerDependencies": {
+    "@decaf-ts/db-decorators": "^1.0.3-0",
+    "@decaf-ts/for-nest": "^1.2.1-0",
+    "@decaf-ts/harness": "^0.5.4-0",
+    "@decaf-ts/integrations": "^1.8.2-1",
+    "@nestjs/common": "^12.5.1",
+    "@angular/common": "^21.2.17",
+    "@angular/core": "^21.2.17",
+    "@decaf-ts/for-angular": "^1.7.3-2",
+    "@decaf-ts/harness-chat": "^0.1.1-0",
+    "@decaf-ts/harness-core": "^0.1.1-0",
+    "@ngx-translate/core": "^17.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@decaf-ts/db-decorators": {
+      "optional": true
+    },
+    "@decaf-ts/for-nest": {
+      "optional": true
+    },
+    "@decaf-ts/harness": {
+      "optional": true
+    },
+    "@decaf-ts/integrations": {
+      "optional": true
+    },
+    "@nestjs/common": {
+      "optional": true
+    },
+    "@angular/common": {
+      "optional": true
+    },
+    "@angular/core": {
+      "optional": true
+    },
+    "@decaf-ts/for-angular": {
+      "optional": true
+    },
+    "@decaf-ts/harness-chat": {
+      "optional": true
+    },
+    "@decaf-ts/harness-core": {
+      "optional": true
+    },
+    "@ngx-translate/core": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "6.0.3"
+  }
+}

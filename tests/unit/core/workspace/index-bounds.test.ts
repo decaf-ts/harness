@@ -1,12 +1,12 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
 import {
   WorkspaceError,
   WorkspaceRegistry,
   type WorkspaceRegistryConfig,
-} from "../../../../src/core/workspace";
+} from "../../../../src/backend/core/workspace";
 import { captureRejection } from "../helpers";
 import {
   installReporter,
@@ -16,6 +16,7 @@ import {
   submitReport,
   tempDir,
 } from "../tools/support";
+import { describe, afterEach } from "vitest";
 
 interface IndexCounters {
   measuring: boolean;

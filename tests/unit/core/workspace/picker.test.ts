@@ -2,8 +2,8 @@ import "reflect-metadata";
 import { mkdir, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { WorkspaceDirectoryPicker } from "../../../../src/core/workspace/WorkspaceDirectoryPicker";
-import { WorkspaceError } from "../../../../src/core/workspace/errors";
+import { WorkspaceDirectoryPicker } from "../../../../src/backend/core/workspace/WorkspaceDirectoryPicker";
+import { WorkspaceError } from "../../../../src/backend/core/workspace/errors";
 import { captureRejection } from "../helpers";
 import {
   installReporter,
@@ -12,6 +12,7 @@ import {
   submitReport,
   tempDir,
 } from "../tools/support";
+import { describe, beforeEach, afterEach } from "vitest";
 
 describe("WorkspaceDirectoryPicker (real directories)", () => {
   const reporter = installReporter("unit-workspace-picker");
@@ -86,6 +87,33 @@ describe("WorkspaceDirectoryPicker (real directories)", () => {
       report.assertToBe(403, (missing as WorkspaceError).code, "missing listing status");
 
       await submitReport(reporter, report, { status: 200, data: { listing } });
+    }
+  );
+
+  void itReportsOnFailure(
+    "STEP 3 - list marks directories that hold a .git entry and reports the canonical home",
+    async () => {
+      const report = newReport();
+      const root = await newDir("harness-workspace-picker-git-");
+      await mkdir(join(root, "repo", ".git"), { recursive: true });
+      await mkdir(join(root, "plain"), { recursive: true });
+      await writeFile(join(root, "notes.txt"), "n", "utf8");
+
+      const listing = await picker.list(root);
+      const byName = new Map(listing.entries.map((entry) => [entry.name, entry]));
+      report.assertToBe(true, byName.get("repo")?.git, "repo has git");
+      report.assertToBe(undefined, byName.get("plain")?.git, "plain folder has no git");
+      report.assertToBe(undefined, byName.get("notes.txt")?.git, "file has no git");
+      report.assertToBe(
+        true,
+        typeof listing.home === "string" && listing.home.length > 0,
+        "canonical home is reported"
+      );
+
+      await submitReport(reporter, report, {
+        status: 200,
+        data: { listing },
+      });
     }
   );
 

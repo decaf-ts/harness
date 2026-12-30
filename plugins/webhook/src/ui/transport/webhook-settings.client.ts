@@ -2,11 +2,12 @@
  * @module harness-webhook/ui/transport/webhook-settings.client
  * @description Fetch client for the webhook plugin REST surface.
  * @summary Implements {@link WebhookSettingsTransport} over
- * `GET /webhooks/settings`, the plugin config and enable routes, and
- * `GET /plugins` for the saved plugin status. Every request carries the bearer
+ * `GET`/`POST /webhooks/settings`, the plugin enable route, and
+ * `GET /plugins` for the plugin status. Every request carries the bearer
  * token when one is configured; failures surface as harness errors.
  */
 import { HarnessError } from "@decaf-ts/harness/shared";
+import { isPlainObject } from "@decaf-ts/harness-plugin-sdk/utils";
 import type {
   WebhookPluginStatus,
   WebhookSettings,
@@ -25,6 +26,8 @@ export interface WebhookSettingsClientOptions {
   token?: string;
   /** Fetch implementation; defaults to the global `fetch`. */
   fetchImpl?: typeof fetch;
+  /** Reads the plugin statuses through the shared core service instead of `GET /plugins`. */
+  pluginStatuses?: () => Promise<readonly unknown[]>;
 }
 
 /**
@@ -53,17 +56,13 @@ function errorMessageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === "object" && !Array.isArray(value);
-}
-
 function mapPluginStatus(value: unknown): WebhookPluginStatus | undefined {
-  if (!isRecord(value)) return undefined;
+  if (!isPlainObject(value)) return undefined;
   const config = value["config"];
   const current =
-    isRecord(config) && isRecord(config["current"])
+    isPlainObject(config) && isPlainObject(config["current"])
       ? config["current"]
-      : isRecord(config)
+      : isPlainObject(config)
         ? config
         : undefined;
   return {
@@ -83,12 +82,14 @@ export class WebhookSettingsClient implements WebhookSettingsTransport {
   private readonly baseUrl: string;
   private readonly token?: string;
   private readonly fetchImpl: typeof fetch;
+  private readonly sharedStatuses?: () => Promise<readonly unknown[]>;
 
   /**
    * @param {string} baseUrl - Harness API base URL (trailing slashes stripped).
-   * @param {WebhookSettingsClientOptions} [options] - optional token and fetch overrides.
+   * @param {WebhookSettingsClientOptions} [options] - optional token, fetch and shared status overrides.
    */
   constructor(baseUrl: string, options: WebhookSettingsClientOptions = {}) {
+    this.sharedStatuses = options.pluginStatuses;
     this.baseUrl = String(baseUrl ?? "").replace(/\/+$/, "");
     const token = options.token;
     this.token =
@@ -110,8 +111,8 @@ export class WebhookSettingsClient implements WebhookSettingsTransport {
   async settings(): Promise<WebhookSettingsResponse> {
     const payload = await this.request("GET", "/webhooks/settings");
     if (
-      !isRecord(payload) ||
-      !isRecord(payload["settings"]) ||
+      !isPlainObject(payload) ||
+      !isPlainObject(payload["settings"]) ||
       !Array.isArray(payload["rules"])
     ) {
       throw new HarnessWebhookClientError(
@@ -122,17 +123,13 @@ export class WebhookSettingsClient implements WebhookSettingsTransport {
   }
 
   /**
-   * @description Save the webhook plugin configuration
+   * @description Save the webhook settings
    * @param {WebhookSettings} config - full settings document.
-   * @return {Promise<WebhookPluginStatus>} the updated plugin status.
+   * @return {Promise<WebhookSettingsResponse>} the saved settings and rule ids.
+   * @throws {HarnessWebhookHttpError} on a non-2xx response.
    */
-  async saveConfig(config: WebhookSettings): Promise<WebhookPluginStatus> {
-    const payload = await this.request(
-      "POST",
-      `/plugins/${encodeURIComponent(WEBHOOK_PLUGIN_PACKAGE)}/config`,
-      { config }
-    );
-    return mapPluginStatus(payload) ?? { enabled: config.enabled };
+  async saveConfig(config: WebhookSettings): Promise<WebhookSettingsResponse> {
+    return (await this.request("POST", "/webhooks/settings", config)) as WebhookSettingsResponse;
   }
 
   /**
@@ -152,11 +149,13 @@ export class WebhookSettingsClient implements WebhookSettingsTransport {
    * @return {Promise<WebhookPluginStatus | undefined>} the status, or undefined when absent.
    */
   async pluginStatus(): Promise<WebhookPluginStatus | undefined> {
-    const payload = await this.request("GET", "/plugins");
+    const payload = this.sharedStatuses
+      ? await this.sharedStatuses()
+      : await this.request("GET", "/plugins");
     if (!Array.isArray(payload)) return undefined;
     const match = payload.find(
       (entry) =>
-        isRecord(entry) &&
+        isPlainObject(entry) &&
         (entry["name"] === WEBHOOK_PLUGIN_PACKAGE ||
           entry["id"] === WEBHOOK_PLUGIN_ID)
     );

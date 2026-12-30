@@ -1,0 +1,14 @@
+{
+  "name": "harness-always-routes-fixture",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "decaf": {
+    "plugin": {
+      "apiVersion": 2,
+      "id": "harness-always-routes-fixture",
+      "capabilities": ["controllers"],
+      "bundles": ["./bundle.mjs"]
+    }
+  }
+}

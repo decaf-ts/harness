@@ -8,9 +8,10 @@ import {
   normalizeFenceLanguage,
 } from "../../../../plugins/gen-ui/src/shared/fence-language";
 import { resolveFence } from "../../../../plugins/gen-ui/src/shared/fence-resolve";
-import { parsePartialGenuiSpec } from "../../../../plugins/gen-ui/src/genui/parse-partial";
+import { parsePartialGenuiSpec } from "../../../../plugins/gen-ui/src/shared/genui/parse-partial";
 import { mergePanelSpecs } from "../../../../plugins/gen-ui/src/shared/panel-merge";
-import type { GenuiSpec } from "../../../../plugins/gen-ui/src/genui/spec";
+import type { GenuiSpec } from "../../../../plugins/gen-ui/src/shared/genui/spec";
+import { describe, expect, it } from "vitest";
 
 const text = (content: string) => ({ type: "text", content });
 

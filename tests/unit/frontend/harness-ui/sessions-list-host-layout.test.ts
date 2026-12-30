@@ -10,12 +10,13 @@
  */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { describe, it, expect } from "vitest";
 
 const ROOT = resolve(__dirname, "../../../..");
 const SCSS = readFileSync(
   resolve(
     ROOT,
-    "src/ui/harness/workspaces/harness-workspace-sessions-list/harness-workspace-sessions-list.component.scss"
+    "plugins/workspaces/src/ui/components/list/list.component.scss"
   ),
   "utf8"
 );

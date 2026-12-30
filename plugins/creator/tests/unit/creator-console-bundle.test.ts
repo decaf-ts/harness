@@ -7,7 +7,9 @@
  * the original one-controller/four-effect creator bundle.
  */
 
-jest.mock("@nestjs/common", () => {
+import { describe, expect, vi } from "vitest";
+vi.mock("@decaf-ts/for-nest", () => ({ expose: () => () => undefined }));
+vi.mock("@nestjs/common", () => {
   const methodDecorator = () => (
     _target: unknown,
     _property: string,
@@ -38,7 +40,8 @@ import {
   CREATOR_PIPELINE_SERVICE_KEY,
   CreatorPipelineService,
 } from "../../src/backend/console/CreatorPipelineService.js";
-import { CreatorAuditEvent, CreatorRequest } from "../../src/backend/console/models.js";
+import { CreatorAuditEvent } from "../../src/backend/models/CreatorAuditEvent.js";
+import { CreatorRequest } from "../../src/backend/models/CreatorRequest.js";
 import { CreatorRequestsController } from "../../src/backend/console/http/CreatorRequestsController.js";
 import type { CreatorPluginOperations } from "../../src/backend/console/types.js";
 import { HarnessImproveTool } from "../../src/backend/tools/harness-improve.tool.js";

@@ -5,6 +5,7 @@ import { FilesSettings } from "../../../plugins/files/src/models/files-settings.
 import { MemoryEntry } from "../../../plugins/memory/src/models/memory-entry.model";
 import { WorkflowRoleConfiguration } from "../../../plugins/workflow/src/models/workflow-role.model";
 import { WorkflowPreferences } from "../../../plugins/workflow/src/models/workflow-preferences.model";
+import { describe, it, expect } from "vitest";
 
 describe("plugin persistence model decoration metadata", () => {
   describe("TerminalInteraction", () => {
@@ -13,7 +14,7 @@ describe("plugin persistence model decoration metadata", () => {
         "ngx-decaf-crud-form"
       );
       expect(Model.uiModelOf(TerminalInteraction)?.props?.class).toBe(
-        "dcfh-terminal-interaction-model"
+        "dcf-terminal-interaction-model"
       );
     });
 
@@ -34,23 +35,18 @@ describe("plugin persistence model decoration metadata", () => {
     it("resolves the @uimodel form tag and class prop", () => {
       expect(Model.uiModelOf(FilesSettings)?.tag).toBe("ngx-decaf-crud-form");
       expect(Model.uiModelOf(FilesSettings)?.props?.class).toBe(
-        "dcfh-files-settings-model"
+        "dcf-files-settings-model"
       );
     });
 
     it("resolves @uielement metadata and hides the primary key", () => {
       expect(Model.uiElementOf(FilesSettings, "enabled")?.tag).toBe(
-        "ngx-decaf-checkbox"
+        "ngx-decaf-harness-settings-item"
       );
       expect(Model.uiElementOf(FilesSettings, "id")?.tag).toBe(
-        "ngx-decaf-crud-field"
+        "ngx-decaf-harness-settings-item"
       );
-      expect(Model.uiElementOf(FilesSettings, "id")?.props?.hidden).toEqual([
-        "create",
-        "update",
-        "read",
-        "delete",
-      ]);
+      expect(Model.uiElementOf(FilesSettings, "id")?.props?.label).toBe("harness.files.settings.id.label");
     });
   });
 
@@ -58,7 +54,7 @@ describe("plugin persistence model decoration metadata", () => {
     it("resolves the @uimodel form tag and class prop", () => {
       expect(Model.uiModelOf(MemoryEntry)?.tag).toBe("ngx-decaf-crud-form");
       expect(Model.uiModelOf(MemoryEntry)?.props?.class).toBe(
-        "dcfh-memory-entry-model"
+        "dcf-memory-entry-model"
       );
     });
 
@@ -84,7 +80,7 @@ describe("plugin persistence model decoration metadata", () => {
         "ngx-decaf-crud-form"
       );
       expect(Model.uiModelOf(WorkflowRoleConfiguration)?.props?.class).toBe(
-        "dcfh-workflow-role-model"
+        "dcf-workflow-role-model"
       );
     });
 
@@ -107,20 +103,27 @@ describe("plugin persistence model decoration metadata", () => {
         "ngx-decaf-crud-form"
       );
       expect(Model.uiModelOf(WorkflowPreferences)?.props?.class).toBe(
-        "dcfh-workflow-preferences-model"
+        "dcf-workflow-preferences-model"
       );
     });
 
     it("resolves @uielement metadata and hides the primary key", () => {
-      expect(Model.uiElementOf(WorkflowPreferences, "potetoDefault")?.tag).toBe(
-        "ngx-decaf-checkbox"
-      );
-      expect(Model.uiElementOf(WorkflowPreferences, "id")?.tag).toBe(
-        "ngx-decaf-crud-field"
-      );
-      expect(
-        Model.uiElementOf(WorkflowPreferences, "id")?.props?.hidden
-      ).toEqual(["create", "update", "read", "delete"]);
+      for (const field of [
+        "id",
+        "enabled",
+        "potetoDefault",
+        "budget",
+        "restrictSubagentModels",
+        "checkpointContextPercent",
+        "checkpointTriggerTurns",
+        "checkpointRepeatTurns",
+        "updatedAt",
+      ]) {
+        expect(Model.uiElementOf(WorkflowPreferences, field as keyof WorkflowPreferences)?.tag).toBe(
+          "ngx-decaf-harness-settings-item"
+        );
+      }
+      expect(Model.uiIsHidden(WorkflowPreferences, "id")).toBe(true);
     });
   });
 });

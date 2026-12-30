@@ -1,18 +1,19 @@
 import "reflect-metadata";
-import { LlmSelector } from "../../../../src/core/llm/LlmSelector";
+import { LlmSelector } from "../../../../src/backend/core/llm/LlmSelector";
 import {
   BaseLlmService,
-  DeepSeekHttpClient,
+  ChatCompletionsClient,
   resolveLlmConfig,
   type LlmClient,
   type LlmServiceConfig,
   type LlmStreamChunk,
-} from "../../../../src/core/llm/LlmService";
+} from "../../../../src/backend/core/llm/LlmService";
 import { LlmServiceError } from "../../../../src/shared/errors";
 import type {
   LlmProviderContribution,
   LlmProviderServiceConstructor,
 } from "../../../../src/shared/llm/decorators";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 const CONTRIBUTED_ID = "fixture-contributed";
 
@@ -30,7 +31,7 @@ class FixtureContributedService extends BaseLlmService {
   }
 
   protected createClient(config: LlmServiceConfig): LlmClient {
-    return new DeepSeekHttpClient(config);
+    return new ChatCompletionsClient(config);
   }
 }
 
@@ -96,9 +97,8 @@ describe("LlmSelector provider registration", () => {
     await selector.shutdown().catch(() => undefined);
   });
 
-  it("starts with the built-in deepseek, mock, and custom providers only", () => {
+  it("starts with the built-in mock and custom providers only", () => {
     expect(selector.providers().map((provider) => provider.id)).toEqual([
-      "deepseek",
       "mock",
       "custom",
     ]);
@@ -126,8 +126,6 @@ describe("LlmSelector provider registration", () => {
     ]);
     expect(selector.models()).toEqual(
       expect.arrayContaining([
-        "deepseek-flash",
-        "deepseek-v4-pro",
         "mock-model",
         "fixture-mini",
         "fixture-large",
@@ -143,7 +141,6 @@ describe("LlmSelector provider registration", () => {
 
     expect(selector.models(CONTRIBUTED_ID)).toEqual([]);
     expect(selector.providers().map((provider) => provider.id)).toEqual([
-      "deepseek",
       "mock",
       "custom",
     ]);
@@ -247,7 +244,7 @@ describe("LlmSelector provider registration", () => {
     ).rejects.toBeInstanceOf(LlmServiceError);
   });
 
-  it("keeps deepseek and mock selectable alongside a contributed provider", async () => {
+  it("keeps mock selectable alongside a contributed provider", async () => {
     register(contributed);
 
     await selector.selectProvider("mock", {
@@ -259,17 +256,8 @@ describe("LlmSelector provider registration", () => {
       () => undefined
     );
     expect(response.message.content).toBe("mock still works");
-
-    await selector.selectProvider("deepseek", {
-      baseUrl: "https://api.deepseek.com",
-      apiKey: "deepseek-key",
-      model: "deepseek-flash",
-    });
-    expect(selector.provider).toBe("deepseek");
-    expect(selector.modelName).toBe("deepseek-flash");
-    expect(selector.providerService).toBeInstanceOf(BaseLlmService);
     expect(selector.providers().map((provider) => provider.id)).toEqual(
-      expect.arrayContaining(["deepseek", "mock", "custom", CONTRIBUTED_ID])
+      expect.arrayContaining(["mock", "custom", CONTRIBUTED_ID])
     );
   });
 });

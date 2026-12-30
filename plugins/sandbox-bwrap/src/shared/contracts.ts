@@ -29,6 +29,8 @@ export interface SandboxBwrapPolicy {
   mode: SandboxBwrapMode;
   workspaceRoot: string;
   additionalWritableRoots?: ReadonlyArray<string>;
+  /** Canonical directories kept read-only inside a writable root. */
+  protectedRoots?: ReadonlyArray<string>;
   sessionId?: string;
   /** Hardened profile selector. `build` uses the minimal-root, network-off profile. */
   profile?: "standard" | "build";
@@ -84,7 +86,7 @@ export interface SandboxBwrapConfinedArgv {
 
 /**
  * @description Structural runner provider contract consumed by the core seam
- * @summary Matches `SandboxProviderLike` in `harness/src/core/tools/SandboxPolicy.ts`.
+ * @summary Matches `SandboxProviderLike` in `harness/src/backend/core/tools/SandboxPolicy.ts`.
  * @interface SandboxBwrapProviderContract
  * @category Plugins
  */
@@ -206,6 +208,51 @@ function writableRootsOf(policy: SandboxBwrapPolicy): string[] {
 }
 
 /**
+ * @description Mounts that keep protected directories read-only
+ * @summary For each protected directory inside a writable root: every directory
+ * between the two is bound onto itself, which makes it a mount point that cannot
+ * be renamed away, and the protected one is bound read-only. A writable root
+ * nested inside a protected directory is bound writable again. Each path is bound
+ * once and after every folder above it, because a bind covers the ones already
+ * made below it. They go after the writable binds.
+ * @param {SandboxBwrapPolicy} policy - the policy, with canonical paths.
+ * @return {string[]} profile arguments.
+ * @function protectedMounts
+ * @category Plugins
+ */
+function protectedMounts(policy: SandboxBwrapPolicy): string[] {
+  const roots = writableRootsOf(policy);
+  const all = policy.protectedRoots ?? [];
+  const inside = (parent: string, child: string): boolean =>
+    child === parent || child.startsWith(`${parent.replace(/\/$/, "")}/`);
+  const mounts = new Map<string, string>();
+  const readOnly: string[] = [];
+  for (const kept of all) {
+    const root = roots
+      .filter((entry) => inside(entry, kept))
+      .sort((a, b) => b.length - a.length)[0];
+    if (!root) continue;
+    // Inside another protected one, with no writable root in between: already read-only.
+    if (all.some((outer) => outer !== kept && inside(root, outer) && inside(outer, kept))) continue;
+    readOnly.push(kept);
+    let path = root.replace(/\/$/, "");
+    for (const part of kept.slice(root.length).split("/").filter(Boolean).slice(0, -1)) {
+      path = `${path}/${part}`;
+      if (!mounts.has(path)) mounts.set(path, "--bind-try");
+    }
+    for (const nested of roots) {
+      if (nested !== kept && inside(kept, nested)) mounts.set(nested, "--bind");
+    }
+  }
+  // Last, so that a protected folder never keeps the writable bind of another one.
+  for (const kept of readOnly) mounts.set(kept, "--ro-bind-try");
+  // A folder is always shorter than what it holds.
+  return [...mounts]
+    .sort(([a], [b]) => a.length - b.length)
+    .flatMap(([path, flag]) => [flag, path, path]);
+}
+
+/**
  * @description Build the Bubblewrap profile arguments for one policy
  * @summary A read-only host root, a fresh `/dev`, a private PID namespace with
  * `/proc`, and `--die-with-parent` form the base profile. `workspace-write`
@@ -238,6 +285,7 @@ export function bwrapProfileArgs(policy: SandboxBwrapPolicy): string[] {
     for (const root of writableRootsOf(policy)) {
       args.push("--bind", root, root);
     }
+    args.push(...protectedMounts(policy));
   }
   return args;
 }
@@ -245,13 +293,17 @@ export function bwrapProfileArgs(policy: SandboxBwrapPolicy): string[] {
 /**
  * @description Build the full Bubblewrap runner invocation for one policy
  * @param {SandboxBwrapPolicy} policy - the resolved logical policy.
- * @return {string[]} the `bwrap` program and profile arguments, before the
- * trailing `--` separator and command argv.
+ * @param {string} [program=BWRAP_PROGRAM] - Bubblewrap executable to run first.
+ * @return {string[]} the program and profile arguments, before the trailing
+ * `--` separator and command argv.
  * @function bwrapRunnerArgv
  * @category Plugins
  */
-export function bwrapRunnerArgv(policy: SandboxBwrapPolicy): string[] {
-  return [BWRAP_PROGRAM, ...bwrapProfileArgs(policy)];
+export function bwrapRunnerArgv(
+  policy: SandboxBwrapPolicy,
+  program: string = BWRAP_PROGRAM
+): string[] {
+  return [program, ...bwrapProfileArgs(policy)];
 }
 
 /**
@@ -309,6 +361,7 @@ export function bwrapBuildProfileArgs(
     for (const root of writableRootsOf(policy)) {
       args.push("--bind", root, root);
     }
+    args.push(...protectedMounts(policy));
   }
   return args;
 }
@@ -323,14 +376,16 @@ export const bwrapBuildArgs = bwrapBuildProfileArgs;
 /**
  * @description Builds the full Bubblewrap runner argv for the build profile
  * @param {SandboxBwrapBuildPolicy} policy - the build policy to confine.
- * @return {string[]} `bwrap` program plus build profile arguments.
+ * @param {string} [program=BWRAP_PROGRAM] - Bubblewrap executable to run first.
+ * @return {string[]} the program plus build profile arguments.
  * @function bwrapBuildRunnerArgv
  * @category Plugins
  */
 export function bwrapBuildRunnerArgv(
-  policy: SandboxBwrapBuildPolicy
+  policy: SandboxBwrapBuildPolicy,
+  program: string = BWRAP_PROGRAM
 ): string[] {
-  return [BWRAP_PROGRAM, ...bwrapBuildProfileArgs(policy)];
+  return [program, ...bwrapBuildProfileArgs(policy)];
 }
 
 /**

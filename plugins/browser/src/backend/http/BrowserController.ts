@@ -3,33 +3,22 @@
  * @description HTTP surface of the browser plugin.
  */
 import "reflect-metadata";
-import { Body, Controller, Delete, Get, Param, Post, Put, Query, Req, Res } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, Post, Res } from "@nestjs/common";
 import { Service } from "@decaf-ts/core";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
-import { BrowserInstallError, BrowserNotFoundError } from "../../shared/errors.js";
-import { DEFAULT_BROWSER_SETTINGS } from "../../shared/settings.js";
+import { websocketSupport } from "@decaf-ts/harness-plugin-sdk/backend";
+import { BrowserInstallError } from "../../shared/errors.js";
 import type { IBrowserViewSource } from "../../shared/view-source.js";
 import { parseBrowserCommand } from "../screencast/core.js";
-import { type ISseResponse, SseStream, SseViewSink } from "../screencast/sse-sink.js";
 import type { BrowserInstallService } from "../services/BrowserInstallService.js";
 import type { BrowserRuntimeService } from "../services/BrowserRuntimeService.js";
 import type { BrowserSettingsService } from "../services/BrowserSettingsService.js";
 import type { ChromeResolverService } from "../services/ChromeResolverService.js";
-
 /** Response surface the routes write to. */
-export interface IBrowserHttpResponse extends ISseResponse {
+export interface IBrowserHttpResponse {
   status(code: number): IBrowserHttpResponse;
   json(body: unknown): unknown;
 }
-
-/** Request facts the view routes read. */
-export interface IBrowserHttpRequest {
-  readonly method?: string;
-  readonly socket?: { readonly localPort?: number };
-}
-
-/** Longest view id, which is a path segment chosen by the panel. */
-const MAX_VIEW_ID = 128;
 
 const settingsService = (): BrowserSettingsService => Service.get<BrowserSettingsService>("harness-browser-settings");
 const runtimeService = (): BrowserRuntimeService => Service.get<BrowserRuntimeService>("harness-browser-runtime");
@@ -42,7 +31,7 @@ const chromeService = (): ChromeResolverService => Service.get<ChromeResolverSer
  * @param {unknown} error - failure to report.
  * @param {number} [code] - status to use instead of the code of the error.
  */
-function writeError(response: IBrowserHttpResponse, error: unknown, code?: number): void {
+export function writeError(response: IBrowserHttpResponse, error: unknown, code?: number): void {
   const failure = error as { code?: unknown; message?: string; field?: string; reason?: string };
   const status = code ?? (typeof failure.code === "number" && failure.code >= 400 && failure.code <= 599 ? failure.code : 500);
   response.status(status).json({
@@ -56,7 +45,7 @@ function writeError(response: IBrowserHttpResponse, error: unknown, code?: numbe
 }
 
 /**
- * @description View, settings and Chrome routes of the browser plugin.
+ * @description View and Chrome routes of the browser plugin.
  * @summary Every handler writes its own response: the plugin gateway answers a returned value
  * with a fixed status, and these routes need theirs.
  * @param {DecafRequestContext} context - request context injected by `for-nest`.
@@ -66,51 +55,29 @@ function writeError(response: IBrowserHttpResponse, error: unknown, code?: numbe
 @Controller("browser")
 export class BrowserController {
   static readonly description =
-    "Serves the live browser views, the browser settings, the Chrome discovery status and the browser install.";
+    "Serves the live browser views, the Chrome discovery status and the browser install.";
 
   constructor(private readonly context: DecafRequestContext) {}
 
   /**
-   * @description Read the settings, their defaults and whether the host has a display.
-   * @param {IBrowserHttpResponse} response - `200 {settings, defaults, display}`.
-   */
-  @Get("settings")
-  async settings(@Res() response: IBrowserHttpResponse): Promise<void> {
-    await this.answer(response, async () => ({
-      settings: await settingsService().get(this.context),
-      defaults: DEFAULT_BROWSER_SETTINGS,
-      display: settingsService().display(),
-    }));
-  }
-
-  /**
-   * @description Change some settings.
-   * @param {unknown} body - `{settings: patch}`.
-   * @param {IBrowserHttpResponse} response - `200 {settings}`, or `422` naming the invalid field.
-   */
-  @Put("settings")
-  async updateSettings(@Body() body: unknown, @Res() response: IBrowserHttpResponse): Promise<void> {
-    await this.answer(response, async () => ({
-      settings: await settingsService().update((body as { settings?: unknown } | undefined)?.settings, this.context),
-    }));
-  }
-
-  /**
    * @description Report the browser found on the server, or how to get one.
    * @param {IBrowserHttpResponse} response - `200 {state, chrome, activeSessions}`; on
-   * `no-chrome` it also carries the platform, the candidates searched and the install options.
+   * `no-chrome` it also carries the platform, the candidates searched and the install options;
+   * when this Node takes no WebSocket it carries `cause`.
    */
   @Get("chrome/status")
   async chromeStatus(@Res() response: IBrowserHttpResponse): Promise<void> {
     await this.answer(response, async () => {
       const { activeSessions } = runtimeService();
+      const reason = websocketSupport();
+      const cause = reason === undefined ? {} : { cause: reason };
       if (!(await settingsService().get(this.context)).enabled) {
-        return { state: "disabled", chrome: { source: "none" }, activeSessions };
+        return { state: "disabled", chrome: { source: "none" }, activeSessions, ...cause };
       }
       const { chrome, searched } = await chromeService().resolve(this.context);
       return chrome === undefined
-        ? { ...chromeService().noChrome(searched), chrome: { source: "none" }, activeSessions }
-        : { state: "ready", chrome, activeSessions };
+        ? { ...chromeService().noChrome(searched), chrome: { source: "none" }, activeSessions, ...cause }
+        : { state: "ready", chrome, activeSessions, ...cause };
     });
   }
 
@@ -131,23 +98,12 @@ export class BrowserController {
   }
 
   /**
-   * @description Stream the state of the install, starting with the current one.
-   * @param {IBrowserHttpRequest} request - a `HEAD` request gets no stream.
-   * @param {IBrowserHttpResponse} response - `200` event stream, ended when the plugin stops.
+   * @description The present state of the install job in JSON.
+   * @param {IBrowserHttpResponse} response - `200` with the current install event.
    */
   @Get("chrome/install")
-  installEvents(@Req() request: IBrowserHttpRequest, @Res() response: IBrowserHttpResponse): void {
-    if (request.method === "HEAD") {
-      response.status(200).end();
-      return;
-    }
-    const stream = new SseStream(response);
-    stream.onClose(
-      installService().subscribe(
-        (event) => stream.event(event.t, event),
-        () => stream.end()
-      )
-    );
+  async installState(@Res() response: IBrowserHttpResponse): Promise<void> {
+    await this.answer(response, async () => installService().current);
   }
 
   /**
@@ -160,46 +116,37 @@ export class BrowserController {
   }
 
   /**
-   * @description Stream the events of a view.
-   * @summary A view id longer than the limit answers `410`, which the panel reports as a view that
-   * is gone instead of a missing backend.
-   * @param {string} viewId - view id chosen by the panel.
-   * @param {string | undefined} sessionId - session whose agent browser the view may show.
-   * @param {IBrowserHttpRequest} request - its local port is the harness one, closed to the view.
-   * @param {IBrowserHttpResponse} response - `200` event stream.
+   * @description Tabs of the browser of a session; never starts a browser.
+   * @param {string} sessionId - harness session id.
+   * @param {IBrowserHttpResponse} response - answers `{ tabs }`.
    */
-  @Get("view/:viewId/stream")
-  stream(
-    @Param("viewId") viewId: string,
-    @Query("sessionId") sessionId: string | undefined,
-    @Req() request: IBrowserHttpRequest,
-    @Res() response: IBrowserHttpResponse
-  ): void {
-    if (viewId.length > MAX_VIEW_ID) {
-      writeError(response, new BrowserNotFoundError("The browser view does not exist"), 410);
-      return;
-    }
-    if (request.method === "HEAD") {
-      response.status(200).end();
-      return;
-    }
-    const stream = new SseStream(response);
-    const sink = new SseViewSink(stream);
-    stream.onClose(() => this.views().detach(viewId, sink));
-    const harnessPort = request.socket?.localPort;
-    this.views().attach(viewId, sink, {
-      ...(sessionId ? { sessionId } : {}),
-      ...(harnessPort === undefined ? {} : { harnessPort }),
+  @Get("sessions/:sessionId/tabs")
+  async sessionTabs(@Param("sessionId") sessionId: string, @Res() response: IBrowserHttpResponse): Promise<void> {
+    await this.answer(response, async () => ({ tabs: await runtimeService().tabs(sessionId, this.context) }));
+  }
+
+  /**
+   * @description End the browser of a session, when its panel tab is closed.
+   * @param {string} sessionId - harness session id.
+   * @param {IBrowserHttpResponse} response - answers `{ ok: true }`.
+   */
+  @Delete("sessions/:sessionId")
+  async endSession(@Param("sessionId") sessionId: string, @Res() response: IBrowserHttpResponse): Promise<void> {
+    await this.answer(response, async () => {
+      await runtimeService().cleanupSession(sessionId, this.context);
+      return { ok: true };
     });
   }
 
   /**
    * @description Run one panel command on a view.
-   * @param {string} viewId - view id of an open stream.
+   * @summary The view keeps the harness port the server told its plugin, never the port a request
+   * reached; an upgrade from a remote device carries the entry's port, not the harness one.
+   * @param {string} viewId - view id of an open view.
    * @param {string} command - command name, the same as `t` in the body.
    * @param {unknown} body - the command.
-   * @param {IBrowserHttpResponse} response - `200 {ok: true}`, `404` without an open stream, `409`
-   * when too many views are open, `422` on a malformed command, `423` on a refused address.
+   * @param {IBrowserHttpResponse} response - `200 {ok: true}`, `404` without an open view,
+   * `422` on a malformed command, `423` on a refused address.
    */
   @Post("view/:viewId/:command")
   async command(
@@ -209,7 +156,7 @@ export class BrowserController {
     @Res() response: IBrowserHttpResponse
   ): Promise<void> {
     await this.answer(response, async () => {
-      await this.views().command(viewId, parseBrowserCommand(command, body));
+      await this.views().command(viewId, parseBrowserCommand(command, body), this.context);
       return { ok: true };
     });
   }

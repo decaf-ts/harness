@@ -25,6 +25,7 @@ import {
 } from "./fixtures/plugins/harness-wp3-gateway-fixture/surface";
 import { bootHarness, postJson, request, serverUrl } from "./server-support";
 import { PLUGIN_FIXTURES_ROOT } from "./server-support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const FIXTURE_PLUGIN = "harness-wp3-gateway-fixture";
 const COLLISION_PLUGIN = "harness-wp3-collision-fixture";
@@ -52,7 +53,7 @@ setRouteGateEvaluator(
   })
 );
 
-jest.setTimeout(90000);
+vi.setConfig({ testTimeout: 90000, hookTimeout: 90000 });
 
 describe("harness server integration: WP3 plugin gateway v2 runtime lifecycle", () => {
   let server: Awaited<ReturnType<typeof bootHarness>>;

@@ -1,7 +1,7 @@
 /**
  * @module harness-hooks/backend/http/local-access
  * @description Local-only access decision for the hooks HTTP routes.
- * @summary Copies the open-with loopback rule: only the socket peer address
+ * @summary Copies the open-in-app loopback rule: only the socket peer address
  * counts (`127.0.0.0/8`, `::1`, `0:0:0:0:0:0:0:1`, `::ffff:127.0.0.1`); proxy
  * headers are never consulted. Absent addresses fail closed.
  */

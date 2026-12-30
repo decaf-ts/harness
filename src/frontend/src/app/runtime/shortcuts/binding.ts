@@ -136,6 +136,10 @@ export function isWebBindingAllowed(
   platform: ShortcutPlatform,
 ): boolean {
   if (binding.secondCode !== undefined) return false;
+  // Any combination led by the platform's primary modifier is allowed in the browser: the reserved
+  // browser and editing keys are refused first by `bindingIssue`.
+  const leading = platform === "macos" ? "meta" : "control";
+  if (binding.modifiers.includes(leading)) return true;
   if (platform === "windows" || platform === "macos") {
     if (binding.modifiers.length >= 3) return true;
     const primary = platform === "macos" ? "meta" : "control";
@@ -160,6 +164,7 @@ export function isWebBindingAllowed(
       { code: "Slash", modifiers: ["primary"] as const },
       { code: "Comma", modifiers: ["primary", "shift"] as const },
       { code: "Period", modifiers: ["primary", "shift"] as const },
+      { code: "BracketRight", modifiers: ["control", "shift"] as const },
     ].some(
       (candidate) =>
         bindingKey(binding) === bindingKey(normalizeBinding(candidate, platform)),

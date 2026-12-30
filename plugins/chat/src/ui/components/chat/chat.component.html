@@ -1,0 +1,547 @@
+<section [class]="conversationEmpty() ? theme.rootEmpty : theme.root" [style.--dcf-chat-width]="columnWidth()" data-testid="workspace-chat" [attr.data-empty]="conversationEmpty() ? 'true' : null">
+  @if (error(); as message) {
+    @if (!errorHasRow()) {
+      <div [class]="theme.error" role="alert" data-testid="workspace-chat-error">{{ errorText(message) }}</div>
+    }
+  }
+  <div [class]="conversationEmpty() ? theme.transcriptAreaEmpty : theme.transcriptArea">
+    <ngx-decaf-harness-chat-conversation
+      [className]="conversationEmpty() ? theme.conversationEmpty : theme.conversation"
+      [theme]="conversationTheme"
+      [messages]="messages()"
+      [sessionId]="host().sessionId()"
+      [running]="running()"
+      [downloadEnabled]="false"
+      [showEmptyMessage]="false"
+      [scrollLabel]="'component.agent.conversation.jump_to_latest'"
+    >
+      @if (conversationEmpty()) {
+        <div chatConversationEmpty class="mx-auto w-full max-w-2xl">
+          <ngx-decaf-harness-chat-greeting
+            [theme]="greetingTheme"
+            [title]="greetingTitle() || ('harness.workspace.greeting.title' | translate)"
+            [badge]="greetingBadge()"
+            [showMessage]="false"
+          />
+        </div>
+      }
+      <div [class]="theme.messageColumn">
+        @for (message of rows(); track message.id) {
+          @if (shouldRenderMessage(message)) {
+          @if (message.role === 'error') {
+            <div [class]="theme.errorBlock" role="alert" data-testid="workspace-error-turn">
+              <div [class]="theme.errorTitleRow">
+                <ngx-decaf-harness-chat-icon name="alert-circle" [size]="16" />
+                <span [class]="theme.errorTitle">{{ 'harness.workspace.chat.error.title' | translate }}</span>
+              </div>
+              <pre [class]="theme.errorMessage" data-slot="error-message" tabindex="0">{{ errorText(message.content) }}</pre>
+              @if (message.inputId && triggers.canRetry(messages(), message)) {
+                <ngx-decaf-button
+                  type="button"
+                  [unstyled]="true"
+                  [className]="theme.errorRetry"
+                  [ariaLabel]="'harness.workspace.chat.error.retry' | translate"
+                  data-testid="workspace-error-retry"
+                  (clickEvent)="retryFailedTurn(message)"
+                >
+                  <ngx-decaf-harness-chat-icon name="refresh" [size]="14" />
+                  <span>{{ 'harness.workspace.chat.error.retry' | translate }}</span>
+                </ngx-decaf-button>
+              }
+            </div>
+          } @else if (message.role === 'command') {
+            @if (commandPartOf(message); as part) {
+              <div
+                [class]="theme.commandRow"
+                role="group"
+                [attr.data-command]="part.name"
+                [attr.data-command-status]="part.status"
+                data-testid="workspace-command-row"
+              >
+                <div [class]="theme.commandHeader">
+                  <ngx-decaf-harness-chat-icon name="terminal" [size]="14" aria-hidden="true" />
+                  <span [class]="theme.commandName" data-slot="command-name">/{{ part.name }}</span>
+                  @if (part.rawInput && part.rawInput.trim().length > 0) {
+                    <span [class]="theme.commandInput" data-slot="command-input">{{ part.rawInput }}</span>
+                  }
+                  <span [class]="theme.commandStatus" data-slot="command-status">
+                    {{ ('harness.commands.row.status.' + part.status) | translate }}
+                  </span>
+                </div>
+                @if (commandResultText(part); as resultText) {
+                  <p
+                    [class]="part.status === 'error' ? theme.commandError : theme.commandText"
+                    data-slot="command-result"
+                  >{{ resultText }}</p>
+                }
+              </div>
+            }
+          } @else if (message.trigger) {
+            <div
+              [class]="theme.trigger"
+              data-testid="workspace-turn-trigger"
+              [attr.data-trigger-kind]="message.trigger.kind"
+              [attr.data-nav-id]="message.id"
+            >
+              <ngx-decaf-button
+                type="button"
+                [unstyled]="true"
+                [className]="theme.triggerHeader"
+                [ariaExpanded]="triggers.isOpen(message.id)"
+                [ariaControls]="triggers.bodyId(message)"
+                (clickEvent)="triggers.toggle(message.id)"
+              >
+                <span [class]="theme.triggerIcon" aria-hidden="true">
+                  <ngx-decaf-harness-chat-icon [name]="triggers.icon(message.trigger.kind)" [size]="14" />
+                </span>
+                <span [class]="theme.triggerTitle" data-slot="trigger-title">
+                  {{ triggers.titleKey(message.trigger.kind) | translate }}
+                </span>
+                @if (timestampOf(message.createdAt); as stamp) {
+                  <time [class]="theme.triggerTime" [attr.datetime]="message.createdAt">{{ stamp }}</time>
+                }
+                <ngx-decaf-harness-chat-icon
+                  name="chevron-down"
+                  [size]="12"
+                  [className]="theme.triggerChevron + (triggers.isOpen(message.id) ? ' ' + theme.triggerChevronOpen : '')"
+                />
+              </ngx-decaf-button>
+              @if (triggers.isOpen(message.id)) {
+                <div [id]="triggers.bodyId(message)" [class]="theme.triggerBody" data-slot="trigger-body">
+                  <p [class]="theme.triggerExplanation">
+                    {{ 'message.trigger.explanation' | translate }}
+                  </p>
+                  <pre [class]="theme.triggerContent" tabindex="0" data-slot="trigger-content">{{ message.content }}</pre>
+                </div>
+              }
+            </div>
+            @if (turnByMessage().get(message.id); as turn) {
+              <ngx-decaf-harness-chat-telemetry variant="turn" [turn]="turn" />
+            }
+          } @else {
+          <div [class]="message.role === 'user' ? theme.userTurn : theme.assistantTurn" [attr.data-role]="message.role" [attr.data-nav-id]="message.role === 'user' ? message.id : null">
+            <ngx-decaf-harness-chat-message
+              [theme]="messageTheme"
+              [role]="message.role"
+              [content]="message.content"
+              [createdAt]="message.createdAt"
+              [timestampMode]="'hover'"
+              [attachments]="message.attachments"
+              [parts]="message.parts ?? []"
+              [actions]="message.actions ?? []"
+              [streaming]="isStreamingMessage(message)"
+              [pending]="message.pending ?? false"
+              [interrupted]="message.interrupted ?? false"
+              [avatar]="'none'"
+              [showMeta]="false"
+              [hideReasoning]="true"
+              [renderMarkdown]="true"
+              [markdownTheme]="markdownTheme"
+              [codeBlockTheme]="codeBlockTheme"
+              [groupTools]="true"
+              [toolTheme]="toolTheme"
+              [toolDetail]="workDetail()"
+              [sessionId]="sessionId"
+            />
+            <div [class]="message.role === 'user' ? theme.userActions : theme.assistantActions" data-slot="message-actions">
+              @if (message.role !== 'user') {
+                <ngx-decaf-harness-chat-message-actions
+                  [theme]="messageActionsTheme"
+                  [actionsMode]="messageActionsMode(message)"
+                  [messageId]="message.id"
+                  [role]="message.role"
+                  [copyText]="message.content"
+                  [running]="running()"
+                  [canVote]="false"
+                  [canEdit]="false"
+                  [canDelete]="false"
+                  [canCopy]="true"
+                  [canRollback]="rollbackTargets().has(message.id)"
+                  [canFork]="true"
+                  [persistent]="true"
+                  [copyLabelKey]="'component.agent.message.copy_assistant'"
+                  (rollback)="handleRollback(message)"
+                  (fork)="handleFork(message)"
+                />
+              }
+              @if (timestampOf(message.createdAt); as stamp) {
+                <span [class]="message.role === 'user' ? theme.timestamp : theme.timestampAssistant">{{ stamp }}</span>
+              }
+              @if (message.role === 'user') {
+                <ngx-decaf-harness-chat-message-actions
+                  [theme]="messageActionsTheme"
+                  [actionsMode]="'hover'"
+                  [messageId]="message.id"
+                  [role]="message.role"
+                  [copyText]="message.content"
+                  [running]="running()"
+                  [canVote]="false"
+                  [canEdit]="false"
+                  [canDelete]="false"
+                  [canCopy]="true"
+                  [persistent]="true"
+                  [copyLabelKey]="'component.agent.message.copy_user'"
+                />
+              }
+            </div>
+          </div>
+          @if (message.role === 'user') {
+            @if (turnByMessage().get(message.id); as turn) {
+              <ngx-decaf-harness-chat-telemetry variant="turn" [turn]="turn" />
+            }
+          }
+          }
+          }
+        }
+        @for (entry of host().queued(); track entry.id) {
+          <div [class]="theme.queuedBubble" data-testid="workspace-queued-message" [attr.aria-label]="'harness.workspace.composer.queued' | translate">
+            @if (hasReferences(entry.text)) {
+              <ngx-decaf-harness-chat-reference-text [text]="entry.text" />
+            } @else {
+              {{ entry.text }}
+            }
+          </div>
+        }
+        @if (showThinking()) {
+          <ngx-decaf-harness-chat-thinking-message [theme]="thinkingTheme" [variant]="'inline'" [label]="stopping() ? ('harness.workspace.composer.stopping' | translate) : ''" />
+        }
+      </div>
+    </ngx-decaf-harness-chat-conversation>
+    @if (showTurnRail()) {
+      <ngx-decaf-harness-chat-navigation
+        [items]="navigationItems()"
+        [activeId]="activeNavigationId()"
+        (navigate)="handleNavigateToMessage($event)"
+      />
+    }
+  </div>
+  <div
+    [class]="theme.composer + (settling() ? ' ' + theme.composerSettled : '')"
+    data-testid="workspace-composer"
+    (paste)="atFile.handlePaste($event)"
+    (keydown)="atFile.handleKeydown($event)"
+  >
+    <div [class]="theme.composerStack">
+      <div [class]="theme.dockStack" data-testid="workspace-composer-dock">
+        @if (atFile.atFileEnabled() && atFile.atQuery() !== null) {
+          <div [class]="theme.dockBoxList" [animate.enter]="theme.dockEnter" [animate.leave]="theme.dockLeave">
+            <ngx-decaf-harness-chat-at-file-picker
+              [theme]="atFilePickerTheme"
+              [candidates]="atFile.atCandidates()"
+              [activeIndex]="atFile.atActiveIndex()"
+              [loading]="atFile.atLoading()"
+              [error]="atFile.atError()"
+              [truncated]="atFile.atTruncated()"
+              (pick)="atFile.handlePick($event)"
+              (navigate)="atFile.handleNavigate($event)"
+              (dismiss)="atFile.handleAtDismiss()"
+            />
+          </div>
+        }
+        @if (slash.commandMenuOpen()) {
+          <div [class]="theme.dockBoxList" [animate.enter]="theme.dockEnter" [animate.leave]="theme.dockLeave">
+            <ngx-decaf-harness-chat-slash-commands
+              [theme]="slashCommandsTheme"
+              [commands]="slash.menuCommands()"
+              [query]="slash.slashQuery() ?? ''"
+              [open]="true"
+              (select)="slash.handleCommandSelect($event)"
+              (close)="slash.handleCommandDismiss()"
+            />
+          </div>
+        }
+        @if (slash.commandPopup(); as popup) {
+          <div [class]="theme.dockBoxList" [animate.enter]="theme.dockEnter" [animate.leave]="theme.dockLeave">
+            <ngx-decaf-harness-chat-command-popup-select
+              [theme]="commandPopupTheme"
+              [options]="slash.popupOptions()"
+              [title]="slash.popupTitle()"
+              [searchPlaceholder]="'harness.commands.popup.search' | translate"
+              [searchLabel]="'harness.commands.popup.searchAria' | translate"
+              [emptyLabel]="popup.kind === 'client' ? slash.clientPopup().message : ('harness.commands.popup.empty' | translate)"
+              [noResultsLabel]="'harness.commands.popup.noResults' | translate"
+              (pick)="slash.handlePopupPick($event)"
+              (dismiss)="slash.handlePopupDismiss()"
+            />
+          </div>
+        }
+        @if (question.shown(); as asked) {
+          <div
+            [class]="theme.dockBox"
+            [animate.enter]="theme.dockEnter"
+            [animate.leave]="theme.dockLeave"
+            data-testid="workspace-question-dock"
+            (mousedown)="question.handlePress($event)"
+            (keydown)="question.handlePress($event)"
+          >
+            <ngx-decaf-terminal-question
+              [questions]="asked.items"
+              [className]="theme.questionCard"
+              [disabled]="question.answering()"
+              (answeredEvent)="question.handleAnswer($event)"
+              (cancelEvent)="question.handleAnswer(null)"
+            />
+          </div>
+        } @else if (pendingApproval(); as approval) {
+          <div
+            [class]="theme.dockBox"
+            [animate.enter]="theme.dockEnter"
+            [animate.leave]="theme.dockLeave"
+            data-testid="workspace-approval-dock"
+          >
+            <div [class]="theme.dockScroll">
+              @if (approvalEscalation(approval); as escalation) {
+                <div [class]="theme.approvalWarning" role="alert" data-testid="workspace-approval-escalation">
+                  <p>{{ escalation.key | translate }}</p>
+                  <p>{{ 'harness.workspace.approval.escalation_reason' | translate }} {{ escalation.justification }}</p>
+                </div>
+              }
+              <ngx-decaf-terminal-approval
+                #approvalCard
+                [payload]="approvalRequest()?.payload ?? null"
+                [className]="theme.approvalCard"
+                [theme]="approvalCardTheme"
+                [disabled]="answeringApproval()"
+                (click)="handleApprovalClick($event, approvalCard)"
+                (decideEvent)="handleApprovalDecision($event)"
+              />
+            </div>
+          </div>
+        }
+        @if (host().approvalSecret(); as secret) {
+          <div [class]="theme.dockBox" [animate.enter]="theme.dockEnter" [animate.leave]="theme.dockLeave">
+            <form
+              [class]="theme.secretForm"
+              data-testid="workspace-approval-secret"
+              (submit)="$event.preventDefault(); host().submitApprovalSecret(secretPin()?.value() ?? secretInput()?.nativeElement?.value ?? '')"
+            >
+              @if (secret === 'pin') {
+                <ngx-decaf-harness-pin
+                  [name]="secretId"
+                  label="harness.workspace.approval.pin_label"
+                  [length]="host().approvalPinLength()"
+                />
+              } @else {
+                <label [for]="secretId" role="alert">{{ 'harness.workspace.approval.' + secret + '_label' | translate }}</label>
+                <input
+                  #secretInput
+                  [id]="secretId"
+                  type="password"
+                  autocomplete="off"
+                  [class]="theme.secretInput"
+                />
+              }
+              <ngx-decaf-button type="submit" size="small" [className]="theme.secretSubmit">{{ 'harness.workspace.approval.' + secret + '_save' | translate }}</ngx-decaf-button>
+            </form>
+          </div>
+        }
+        <div
+          [class]="theme.dockBox + (goalShown() ? ' ' + theme.dockEnter : ' hidden')"
+          data-testid="workspace-goal-dock"
+        >
+          <ngx-decaf-harness-chat-goal-bar
+            [theme]="goalBarTheme"
+            [goal]="host().goal()"
+            [onEdit]="host().editGoal"
+            [onPause]="host().pauseGoal"
+            [onResume]="host().resumeGoal"
+            [onClear]="host().clearGoal"
+            (shownChange)="goalShown.set($event)"
+          />
+        </div>
+      </div>
+      <div [class]="theme.composerStrip" data-testid="workspace-composer-strip" [class.hidden]="!conversationEmpty()">
+        <ng-content select="[chatComposerHeader]" />
+      </div>
+      <div [class]="theme.composerCardWrap + (conversationEmpty() ? ' ' + theme.composerCardOverlap : '')" data-testid="workspace-composer-card">
+    <ngx-decaf-harness-chat-composer
+      #composer
+      [className]="theme.composerCard"
+      [theme]="host().composerEndExpanded() ? captureComposerTheme : composerTheme"
+      [background]="'default'"
+      [placeholder]="'harness.workspace.composer.placeholder'"
+      [sendLabel]="'harness.workspace.composer.send'"
+      [stopLabel]="stopping() ? 'harness.workspace.composer.stopping' : 'harness.workspace.composer.stop'"
+      [stopping]="stopping()"
+      [value]="draft()"
+      [running]="running()"
+      [hasAttachments]="attachments().length > 0 || slash.claim() !== null || references().length > 0"
+      [clearOnSend]="false"
+      [labelOutOfFlow]="true"
+      [disabled]="host().composerBusy()"
+      [queueWhileRunning]="true"
+      [atFileEnabled]="atFile.atFileEnabled()"
+      [atMenuId]="atFile.pickerListId()"
+      [atActiveDescendant]="atFile.activeOptionId()"
+      [knownPaths]="atFile.knownEntries()"
+      [slashMenuOpen]="slash.commandMenuOpen()"
+      [slashMenuId]="slash.menuListId()"
+      [slashActiveDescendant]="slash.menuActiveDescendant()"
+      (valueChange)="handleDraftChange($event)"
+      (send)="handleSend($event)"
+      (sendAlternate)="handleSend($event, true)"
+      (stop)="handleStop()"
+      (atQuery)="atFile.handleAtQuery($event)"
+      (atNavigate)="atFile.handleAtNavigate($event)"
+      (atPick)="atFile.handleAtPick()"
+      (atDismiss)="atFile.handleAtDismiss()"
+      (mentionOpen)="atFile.openMention($event)"
+      (slashQuery)="slash.handleSlashQuery($event)"
+      (slashNavigate)="slash.handleSlashNavigate($event)"
+      (slashPick)="slash.handleSlashPick()"
+      (slashDismiss)="slash.handleSlashDismiss()"
+    >
+      <div chatComposerTop [class.hidden]="!conversationEmpty()">
+        <ng-content select="[chatComposerNotice]" />
+      </div>
+      <div
+        chatComposerTop
+        [class]="theme.composerChips"
+        [class.hidden]="
+          !slash.claim() &&
+          references().length === 0 &&
+          attachments().length === 0
+        "
+        data-testid="composer-chips"
+      >
+        @if (slash.claim(); as activeClaim) {
+          <ngx-decaf-harness-chat-command-claim-chip
+            [command]="activeClaim.name"
+            [title]="activeClaim.title"
+            [token]="activeClaim.token"
+            [hint]="activeClaim.hint ?? ''"
+            (remove)="slash.handleRemoveClaim()"
+          />
+        }
+        @for (chip of references(); track chip.writer) {
+          <ngx-decaf-harness-chat-reference-chip
+            [label]="chip.reference.label"
+            [fullLabel]="chip.reference.fullLabel"
+            [rows]="chip.reference.rows"
+            [icon]="chip.reference.icon || 'pointer'"
+            (openEvent)="chip.reference.open?.()"
+            (removeRowEvent)="chip.reference.removeRow($event)"
+            (removeEvent)="handleRemoveReference(chip.writer)"
+          />
+        }
+        @if (attachments().length > 0) {
+          <ngx-decaf-harness-chat-attachment-preview
+            [variant]="'pill'"
+            [attachments]="attachments()"
+            (remove)="handleRemoveAttachment($event)"
+          />
+        }
+      </div>
+      <div chatComposerStart [class]="theme.selectors">
+        <ngx-decaf-button
+          type="button"
+          [unstyled]="true"
+          [className]="theme.composerPlus"
+          [ariaLabel]="'harness.commands.add' | translate"
+          [ariaHasPopup]="'listbox'"
+          [ariaExpanded]="slash.commandMenuOpen()"
+          [attr.title]="'harness.commands.add' | translate"
+          data-testid="workspace-composer-plus"
+          data-action="command-menu"
+          (clickEvent)="slash.handlePlus()"
+        >
+          <ngx-decaf-harness-chat-icon name="plus" [size]="14" aria-hidden="true" />
+        </ngx-decaf-button>
+        <div class="hidden" aria-hidden="true">
+          <ngx-decaf-harness-chat-attachment-input
+            #attachmentInput
+            [theme]="attachmentInputTheme"
+            [iconSize]="14"
+            [showHint]="false"
+            [disabled]="host().composerBusy()"
+            [maxSize]="maxAttachmentBytes"
+            [globalPaste]="host().isOpen()"
+            [takesOutside]="host().isOpen()"
+            pasteAllow="[data-testid='chat-composer']"
+            (filesSelected)="handleFilesSelected($event)"
+            (rejected)="handleRejectedAttachments($event)"
+          />
+        </div>
+        @if (contextReading(); as reading) {
+          <ngx-decaf-harness-chat-context-meter [used]="reading.used" [window]="selectedModel()?.contextWindow ?? reading.window" />
+        }
+        <ngx-decaf-harness-chat-model-selector
+          [variant]="'panel'"
+          [models]="models()"
+          [model]="selectedModel()"
+          [effort]="selectedEffort()"
+          [fastMode]="host().fastMode()"
+          [autoCompact]="host().autoCompact()"
+          [favorites]="host().favorites()"
+          [disabled]="running()"
+          (modelChange)="handleModelChange($event)"
+          (providerPickEvent)="host().selectProvider($event)"
+          (effortChange)="handleEffortChange($event)"
+          (fastModeChange)="host().selectFastMode($event)"
+          (autoCompactChange)="host().selectAutoCompact($event)"
+          (favoriteToggleEvent)="host().toggleFavorite($event)"
+          (manageProvidersEvent)="handleManageProviders()"
+        />
+      </div>
+      <div chatComposerEnd [class]="theme.endSelectors" [class.flex-1]="host().composerEndExpanded()">
+        <ng-content select="[chatComposerEnd]" />
+      </div>
+    </ngx-decaf-harness-chat-composer>
+      </div>
+    </div>
+    <ng-content select="[chatFooter]" />
+    <div [class]="theme.noProvider" role="status" data-testid="workspace-no-provider">
+      @if (host().noProvider()) {
+        <span>{{ 'harness.workspace.no_provider' | translate }}</span>
+        <ngx-decaf-button
+          fill="clear"
+          size="small"
+          data-testid="workspace-no-provider-settings"
+          (clickEvent)="handleManageProviders()"
+        >{{ 'harness.workspace.no_provider_link' | translate }}</ngx-decaf-button>
+      }
+    </div>
+    <div [class]="theme.mockNotice" role="status" data-testid="workspace-mock-notice">
+      @if (selectedModel()?.providerId === 'mock') {
+        <ngx-decaf-badge size="small" shape="rounded" fill="light" color="warning">{{ 'harness.workspace.mock_notice' | translate }}</ngx-decaf-badge>
+      }
+      @if (imageIgnored()) {
+        <ngx-decaf-badge size="small" shape="rounded" fill="light" color="warning" data-testid="workspace-vision-notice">{{ 'harness.workspace.vision_notice' | translate }}</ngx-decaf-badge>
+      }
+    </div>
+  </div>
+  @if (canResizeWidth()) {
+    <div [class]="theme.widthHandles" [style.width.px]="handleWidth() + 30" data-testid="workspace-width-handles">
+      @for (edge of widthEdges; track edge) {
+        <ngx-decaf-harness-resize-handle
+          class="pointer-events-auto"
+          [edge]="edge"
+          [glow]="true"
+          [scale]="2"
+          [min]="minWidth"
+          [max]="widthLimit()"
+          [value]="handleWidth()"
+          [label]="'harness.workspace.chat.resize' | translate"
+          (valueChange)="widthPreference.set($event)"
+          (commitEvent)="saveWidth()"
+        />
+      }
+    </div>
+  }
+  @if (attachmentInput.dragging()) {
+    <ng-container [ngTemplateOutlet]="attachmentInput.dropSign()" />
+  }
+  <ngx-decaf-harness-chat-feedback-dialog
+    [open]="slash.feedbackOpen()"
+    (openChange)="slash.feedbackOpen.set($event)"
+    [busy]="slash.commandBusy()"
+    (submit)="slash.handleFeedbackSubmit($event)"
+  />
+  <ngx-decaf-harness-chat-rewind-dialog
+    [open]="!!rewindQuestion()"
+    (openChange)="$event || rewindQuestion.set(null)"
+    [busy]="rewinding()"
+    [reply]="rewindQuestion()?.reply ?? ''"
+    (confirmEvent)="handleRewindConfirm()"
+  />
+</section>

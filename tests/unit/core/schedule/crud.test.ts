@@ -2,14 +2,15 @@ import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Adapter } from "@decaf-ts/core";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { ScheduleError } from "../../../../src/core/schedule/errors";
-import { ScheduleService } from "../../../../src/core/schedule/ScheduleService";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
+import { ScheduleError } from "../../../../src/backend/core/schedule/errors";
+import { ScheduleService } from "../../../../src/backend/core/schedule/ScheduleService";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
 import {
   installReporter,
   newReport,
   submitReport,
 } from "../tools/support";
+import { describe, beforeEach, afterEach } from "vitest";
 
 const NOW = Date.UTC(2026, 0, 1, 0, 0, 0);
 const ONE_HOUR = 3_600_000;
@@ -45,6 +46,7 @@ describe("schedule service CRUD (unit)", () => {
     sessionAlias = trackAlias("harness-schedule-crud-sessions");
     sessions = new SessionLogService();
     await sessions.initialize({ adapter: "ram", alias: sessionAlias });
+    await sessions.createSession({ sessionId: "session-a", title: "Session A" });
 
     schedules = new ScheduleService();
     schedules.initialize(

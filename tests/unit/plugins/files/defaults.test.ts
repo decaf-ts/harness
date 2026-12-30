@@ -20,6 +20,7 @@ import type {
   AtFileSettings,
   FileIgnoreRuleInput,
 } from "../../../../plugins/files/src/contracts";
+import { describe, it, expect } from "vitest";
 
 function settings(
   overrides: Partial<AtFileSettings> = {}
@@ -146,6 +147,13 @@ describe("files plugin defaults", () => {
       ignoreFilesConfigured: false,
       workspaceIgnoreFiles: [],
       ignorePastedMentions: true,
+      excludedPatterns: [".DS_Store", "Thumbs.db"],
+      compactFolders: false,
+      gitGutter: true,
+      pinnedApps: [],
+      openInPlace: false,
+      splitView: true,
+      askUnsaved: false,
     });
   });
 

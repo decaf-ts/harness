@@ -1,5 +1,6 @@
 import "@angular/compiler";
 import "reflect-metadata";
+import { vi } from "vitest";
 import { Injector, runInInjectionContext } from "@angular/core";
 import { TranslateService } from "@ngx-translate/core";
 import { Subject } from "rxjs";
@@ -131,11 +132,11 @@ export class FakeMediaQuery {
     this.matches = matches;
   }
 
-  addEventListener = jest.fn((type: string, listener: Listener): void => {
+  addEventListener = vi.fn((type: string, listener: Listener): void => {
     if (type === "change") this.listeners.add(listener);
   });
 
-  removeEventListener = jest.fn((type: string, listener: Listener): void => {
+  removeEventListener = vi.fn((type: string, listener: Listener): void => {
     if (type === "change") this.listeners.delete(listener);
   });
 
@@ -184,7 +185,7 @@ export class FakeTranslateService {
   currentLang = "en";
   fallbackLang = "en";
   langs: string[] = ["en", "pt"];
-  readonly setTranslation = jest.fn();
+  readonly setTranslation = vi.fn();
   readonly onLangChange = new Subject<{ lang: string }>();
   readonly onFallbackLangChange = new Subject<{ lang: string }>();
 
@@ -213,7 +214,7 @@ export class FakeRegistry {
   private revision = 0;
   private readonly listeners = new Set<() => void>();
 
-  readonly onChange = jest.fn((listener: () => void): (() => void) => {
+  readonly onChange = vi.fn((listener: () => void): (() => void) => {
     this.listeners.add(listener);
     return () => {
       this.listeners.delete(listener);

@@ -1,0 +1,12 @@
+<ngx-decaf-harness-settings-item label="settings.active.label" [usableWhileOff]="true" [className]="className()">
+  <p itemText role="status" [class]="resolvedTheme().notice">
+    {{ (on() ? "settings.active.on" : "settings.active.off") | translate }}
+  </p>
+  <ngx-decaf-checkbox
+    name="enabled"
+    [switcher]="true"
+    [(checked)]="shown"
+    [disabled]="busy()"
+    (changeEvent)="handleToggle($event)"
+  />
+</ngx-decaf-harness-settings-item>

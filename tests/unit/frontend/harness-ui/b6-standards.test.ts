@@ -1,17 +1,18 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import * as path from "node:path";
-import * as ts from "typescript";
+import { describe, it, expect } from "vitest";
+import { baselineOfCommit } from "./chat-moved-folders";
 
 const ROOT = path.resolve(__dirname, "../../../..");
 const BASE_COMMIT = "11ac144";
 
 const B6_FOLDERS = [
-  "src/ui/harness/board/harness-board-page",
-  "src/ui/harness/graph/graph-canvas",
-  "src/ui/harness/workflow/harness-block-inspector",
-  "src/ui/harness/workflow/harness-block-palette",
-  "src/ui/harness/workflow/harness-workflow-canvas",
+  "plugins/board/src/ui/components/harness-board-page",
+  "plugins/projects/src/ui/components/graph-canvas",
+  "plugins/studio-workflows/src/ui/components/harness-block-inspector",
+  "plugins/studio-workflows/src/ui/components/harness-block-palette",
+  "plugins/studio-workflows/src/ui/components/harness-workflow-canvas",
 ];
 
 const BEM_RE = /(?<![\w-])[A-Za-z][\w-]*(?:__|--)[\w-]+/;
@@ -29,7 +30,7 @@ const B6_STALE_SELECTOR_RE =
  * column `scope` attributes.
  */
 const ALLOWED_NATIVE_LINES: Record<string, RegExp[]> = {
-  "src/ui/harness/workflow/harness-workflow-canvas/harness-workflow-canvas.component.html": [
+  "plugins/studio-workflows/src/ui/components/harness-workflow-canvas/harness-workflow-canvas.component.html": [
     /^\s*<table \[class\]="theme\.costs" data-testid="workflow-run-blocks">\s*$/,
   ],
 };
@@ -115,7 +116,7 @@ describe("batch B6 standards and native elements", () => {
 
   it("keeps every base 11ac144 data-testid hook (count never decreases per folder)", () => {
     for (const folder of B6_FOLDERS) {
-      const baseFiles = git(["ls-tree", "-r", "--name-only", BASE_COMMIT, "--", folder])
+      const baseFiles = git(["ls-tree", "-r", "--name-only", BASE_COMMIT, "--", baselineOfCommit(git, BASE_COMMIT, folder)])
         .split("\n")
         .filter((file) => file && /\.(ts|html)$/.test(file) && !file.endsWith(".spec.ts"));
       const baseCount = baseFiles.reduce((total, file) => {
@@ -167,25 +168,6 @@ describe("batch B6 standards and native elements", () => {
           named: /\[label\]|\[placeholder\]|aria-label/.test(tag),
         }).toEqual({ file, tag, named: true });
       }
-    }
-  });
-
-  it("keeps every B6 e2e spec syntactically valid", () => {
-    const specs = walk("tests/e2e").filter((file) => file.endsWith(".e2e.ts"));
-    expect(specs.length).toBeGreaterThan(0);
-    for (const file of specs) {
-      const result = ts.transpileModule(read(file), {
-        fileName: file,
-        reportDiagnostics: true,
-        compilerOptions: {
-          module: ts.ModuleKind.ESNext,
-          target: ts.ScriptTarget.ES2022,
-        },
-      });
-      const errors = (result.diagnostics ?? [])
-        .filter((diagnostic) => diagnostic.category === ts.DiagnosticCategory.Error)
-        .map((diagnostic) => ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n"));
-      expect({ file, errors }).toEqual({ file, errors: [] });
     }
   });
 

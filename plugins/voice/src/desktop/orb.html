@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Decaf Harness Microphone</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: transparent;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    body { display: flex; align-items: center; justify-content: center; }
+    #orb-root {
+      width: 44px; height: 44px; flex: none; border-radius: 22px; background: #202124;
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      box-shadow: inset 0 1px rgba(255, 255, 255, 0.05);
+      display: flex; align-items: center; justify-content: center;
+      cursor: grab; position: relative; color: #fff;
+      padding: 0 10px; overflow: hidden; opacity: var(--harness-orb-opacity, 0.9);
+      transition: width 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), background 0.22s ease,
+        border-color 0.22s ease, opacity 0.22s ease;
+    }
+    #orb-root:active { cursor: grabbing; }
+    #orb-root.transcribing { cursor: not-allowed; }
+    @keyframes orb-pop { from { transform: scale(0.9); } to { transform: scale(1); } }
+    #orb-root:hover { background: #26272b; border-color: rgba(255, 255, 255, 0.2); }
+    #orb-root:active { transform: scale(0.95); }
+    #orb-root.recording {
+      border-color: rgba(239, 68, 68, 0.55); background: #26272b;
+      animation: orb-pop 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+    #orb-root.transcribing { border-color: rgba(59, 130, 246, 0.5); }
+    #orb-root.done { border-color: rgba(34, 197, 94, 0.6); }
+    #orb-root.result { border-color: rgba(34, 197, 94, 0.5); }
+    #orb-root.error { border-color: rgba(239, 68, 68, 0.6); }
+    .icon-wrap { position: relative; width: 24px; height: 24px; flex: none; }
+    .icon-wrap > * { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); transition: opacity 0.18s ease; }
+    .icon-mic { width: 20px; height: 20px; fill: none; stroke: #f1f1f1; stroke-width: 2;
+      stroke-linecap: round; stroke-linejoin: round; opacity: 1; }
+    .icon-check { width: 20px; height: 20px; fill: none; stroke: #22c55e; stroke-width: 2.4;
+      stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
+    .wave-svg { position: absolute; left: 11px; top: 50%; transform: translateY(-50%);
+      width: 112px; height: 24px; overflow: visible; opacity: 0; color: #f1f1f1; }
+    .wave-svg line { stroke: currentColor; stroke-width: 3; stroke-linecap: round; }
+    .spinner { width: 16px; height: 16px; border: 2px solid rgba(255, 255, 255, 0.2);
+      border-top-color: #3b82f6; border-radius: 50%; opacity: 0; animation: spin 0.8s linear infinite; }
+    @keyframes spin {
+      from { transform: translate(-50%, -50%) rotate(0deg); }
+      to { transform: translate(-50%, -50%) rotate(360deg); }
+    }
+    .status-text { font-size: 13px; font-weight: 500; margin-left: 8px; white-space: nowrap;
+      overflow: hidden; text-overflow: ellipsis; display: none; }
+    #orb-root.result .status-text, #orb-root.error .status-text { display: block; animation: fade-in 0.18s ease; }
+    @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+    #orb-root.recording .icon-mic { opacity: 0; }
+    #orb-root.recording .wave-svg { opacity: 1; }
+    #orb-root.transcribing .icon-mic { opacity: 0; }
+    #orb-root.transcribing .spinner { opacity: 1; }
+    #orb-root.done .icon-mic { opacity: 0; }
+    #orb-root.done .spinner { opacity: 0; }
+    #orb-root.done .icon-check { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div id="orb-root" data-testid="orb" data-phase="idle" role="button" aria-label="Dictate">
+    <svg class="wave-svg" viewBox="0 0 640 40" preserveAspectRatio="none" aria-hidden="true"></svg>
+    <div class="icon-wrap">
+      <svg class="icon-mic" viewBox="0 0 24 24">
+        <path d="M9 5a3 3 0 0 1 3 -3a3 3 0 0 1 3 3v5a3 3 0 0 1 -3 3a3 3 0 0 1 -3 -3l0 -5" />
+        <path d="M5 10a7 7 0 0 0 14 0" />
+        <path d="M8 21l8 0" />
+        <path d="M12 17l0 4" />
+      </svg>
+      <div class="spinner"></div>
+      <svg class="icon-check" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M5 12.5l4.5 4.5L19 7.5" />
+      </svg>
+    </div>
+    <span class="status-text" id="status-label" role="status"></span>
+  </div>
+  <script>
+    (function () {
+      const orbRoot = document.getElementById("orb-root");
+      const statusLabel = document.getElementById("status-label");
+      const waveSvg = document.querySelector(".wave-svg");
+      const tauri = window.__TAURI__;
+      const invoke = tauri && tauri.core && typeof tauri.core.invoke === "function"
+        ? (command, args) => tauri.core.invoke(command, args)
+        : null;
+      const eventListen = tauri && tauri.event && typeof tauri.event.listen === "function"
+        ? (name, handler) => tauri.event.listen(name, handler)
+        : null;
+      if (!invoke || !eventListen) return;
+
+      const params = new URLSearchParams(location.search);
+      const LOCALE = params.get("locale") || navigator.language || "en";
+      const LANG = LOCALE.toLowerCase().startsWith("pt") ? "pt" : "en";
+      const TEXT = {
+        en: {
+          copied: "Copied", nothing: "Nothing heard", timeout: "No answer in time",
+          denied: "Microphone access denied", missing: "Microphone not available",
+          failed: "Delivery failed", noBackend: "No recognition engine available",
+          reasonPrefix: "Cannot record: ",
+          reasons: {
+            "voice.engine.noModel": "The model is not installed.",
+            "voice.engine.noEngine": "The engine is not installed.",
+            "voice.engine.noEndpoint": "No endpoint is configured.",
+            "voice.engine.unavailable": "The engine does not work on this machine.",
+            "voice.engine.noForOs": "The recording package is not installed.",
+            "voice.engine.noFfmpeg": "FFmpeg is not installed.",
+            "voice.engine.noLanguage": "for-os does not recognise the language.",
+            "voice.engine.noActiveModel": "No Whisper model is active.",
+            "voice.engine.noBrowser": "Browser recognition is not available in the desktop app.",
+          },
+        },
+        pt: {
+          copied: "Copiado", nothing: "Nada ouvido", timeout: "Sem resposta a tempo",
+          denied: "Acesso ao microfone negado", missing: "Microfone indisponível",
+          failed: "Falha ao colar", noBackend: "Nenhum mecanismo de reconhecimento disponível",
+          reasonPrefix: "Não é possível gravar: ",
+          reasons: {
+            "voice.engine.noModel": "O modelo não está instalado.",
+            "voice.engine.noEngine": "O mecanismo não está instalado.",
+            "voice.engine.noEndpoint": "Nenhum endpoint configurado.",
+            "voice.engine.unavailable": "O mecanismo não funciona nesta máquina.",
+            "voice.engine.noForOs": "O pacote de gravação não está instalado.",
+            "voice.engine.noFfmpeg": "FFmpeg não está instalado.",
+            "voice.engine.noLanguage": "O for-os não reconhece o idioma.",
+            "voice.engine.noActiveModel": "Nenhum modelo Whisper está ativo.",
+            "voice.engine.noBrowser": "O reconhecimento do navegador não está disponível no aplicativo desktop.",
+          },
+        },
+      }[LANG];
+
+      function reasonText(key) {
+        if (!key) return TEXT.noBackend;
+        return TEXT.reasons[key] || key;
+      }
+
+      const settings = {
+        shortcutMode: "toggle", device: "", gain: 1, echoCancellation: false,
+        noiseSuppression: false, autoGainControl: true, normalize: true,
+        silenceSeconds: 1.5, noiseGate: 0.01, desktopOpacity: 0.9,
+        desktopDisplay: "floating", desktopAlwaysOnTop: true,
+      };
+      let phase = "idle"; // idle | starting | recording | transcribing | notice
+      let generation = 0;
+      let releasedBeforeOpen = false;
+      let noticeTimer = null;
+      let stream = null;
+      let audioCtx = null;
+      let sourceNode = null;
+      let gainNode = null;
+      let processorNode = null;
+      let muteNode = null;
+      let pcmChunks = [];
+      let totalSamples = 0;
+      let lastAmplitude = 0;
+      let meterTimer = null;
+      let silenceTimer = null;
+      let maxTimer = null;
+      let waveTimer = null;
+      let cueCtx = null;
+
+      // Bars ported from the chat capture row (`plugins/voice/src/ui/components/capture-bar`):
+      // 80 lines in a 640 x 40 viewBox, a new level at the end every 50 ms.
+      const BAR_COUNT = 80;
+      const WAVE_EVERY_MS = 50;
+      const still = (globalThis.matchMedia && globalThis.matchMedia("(prefers-reduced-motion: reduce)").matches) || false;
+      const halfHeight = (level) => 1 + Math.min(1, level * 5) * 17;
+      const waveBars = new Array(BAR_COUNT).fill(halfHeight(0));
+      const barLines = [];
+      for (let i = 0; i < BAR_COUNT; i++) {
+        const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        line.setAttribute("x1", String(i * 8 + 4));
+        line.setAttribute("x2", String(i * 8 + 4));
+        line.setAttribute("stroke", "currentColor");
+        line.setAttribute("stroke-width", "3");
+        line.setAttribute("stroke-linecap", "round");
+        line.setAttribute("opacity", String(0.25 + i / 120));
+        line.setAttribute("y1", "19");
+        line.setAttribute("y2", "21");
+        waveSvg.appendChild(line);
+        barLines.push(line);
+      }
+
+      function renderWave() {
+        for (let i = 0; i < barLines.length; i++) {
+          const line = barLines[i];
+          const bar = waveBars[i];
+          line.setAttribute("y1", String(20 - bar));
+          line.setAttribute("y2", String(20 + bar));
+        }
+      }
+
+      function startWave() {
+        stopWave();
+        waveTimer = setInterval(() => {
+          const next = halfHeight(lastAmplitude);
+          if (still) {
+            waveBars.fill(next);
+          } else {
+            waveBars.shift();
+            waveBars.push(next);
+          }
+          renderWave();
+        }, WAVE_EVERY_MS);
+      }
+
+      function stopWave() {
+        if (waveTimer !== null) {
+          clearInterval(waveTimer);
+          waveTimer = null;
+        }
+        waveBars.fill(halfHeight(0));
+        renderWave();
+      }
+
+      function reportPhase(next) {
+        phase = next;
+        orbRoot.dataset.phase = next;
+        invoke("orb_phase", { phase: next }).catch(() => {});
+      }
+
+      let nativeWidth = 44;
+      let resizeSeq = 0;
+
+      function invokeResize(width) {
+        return Promise.resolve(invoke("orb_resize", { width, height: 44 })).catch(() => {});
+      }
+
+      function widthTransitionEnd() {
+        return new Promise((resolve) => {
+          let settled = false;
+          const finish = () => {
+            if (settled) return;
+            settled = true;
+            orbRoot.removeEventListener("transitionend", onEnd);
+            clearTimeout(timer);
+            resolve();
+          };
+          const onEnd = (event) => {
+            if (event.target === orbRoot && event.propertyName === "width") finish();
+          };
+          orbRoot.addEventListener("transitionend", onEnd);
+          const timer = setTimeout(finish, 340);
+        });
+      }
+
+      // The native window never cuts the pill: it grows before the width
+      // transition starts and shrinks only after the transition ends.
+      async function setPillState(state, text, width) {
+        const target = width || 44;
+        const seq = ++resizeSeq;
+        orbRoot.className = state;
+        statusLabel.textContent = text || "";
+        if (target > nativeWidth) {
+          nativeWidth = target;
+          await invokeResize(target);
+          if (seq !== resizeSeq) return;
+          orbRoot.style.width = target + "px";
+          return;
+        }
+        const shrinking = target < nativeWidth;
+        orbRoot.style.width = target + "px";
+        if (!shrinking) return;
+        await widthTransitionEnd();
+        if (seq !== resizeSeq) return;
+        nativeWidth = target;
+        await invokeResize(target);
+      }
+
+      // Cues are synthesized on their own AudioContext and reach only the
+      // speakers: the capture chain records the microphone stream alone, so
+      // neither cue enters the recorded samples.
+      function playCue(kind) {
+        try {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return;
+          if (!cueCtx) cueCtx = new Ctx();
+          void Promise.resolve(cueCtx.resume && cueCtx.resume()).catch(() => {});
+          const now = cueCtx.currentTime;
+          const length = 0.12;
+          const oscillator = cueCtx.createOscillator();
+          const gain = cueCtx.createGain();
+          oscillator.type = "sine";
+          oscillator.frequency.setValueAtTime(kind === "start" ? 660 : 440, now);
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.exponentialRampToValueAtTime(kind === "start" ? 0.05 : 0.04, now + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + length);
+          oscillator.connect(gain);
+          gain.connect(cueCtx.destination);
+          oscillator.start(now);
+          oscillator.stop(now + length);
+        } catch { /* a cue never breaks recording */ }
+      }
+
+      // Reports idle only after the collapse finished: while the native window
+      // is still shrinking, presses, keys and drags stay ignored like in any
+      // busy phase, so a drag never starts under a pending resize.
+      async function resetToIdle() {
+        clearTimeout(noticeTimer);
+        noticeTimer = null;
+        clearTimers();
+        stopWave();
+        releaseCapture();
+        await setPillState("", "", 44);
+        reportPhase("idle");
+      }
+
+      function showDone() {
+        clearTimeout(noticeTimer);
+        clearTimers();
+        stopWave();
+        releaseCapture();
+        // Success is a check inside the same 44 px orb: no label, no resize, so it does not jump.
+        setPillState("done", "", 44);
+        reportPhase("notice");
+        noticeTimer = setTimeout(() => {
+          if (phase === "notice") resetToIdle();
+        }, 1200);
+      }
+
+      function showNotice(kind, text, width) {
+        clearTimeout(noticeTimer);
+        clearTimers();
+        stopWave();
+        releaseCapture();
+        setPillState(kind, text, width || 180);
+        reportPhase("notice");
+        noticeTimer = setTimeout(() => {
+          if (phase === "notice") resetToIdle();
+        }, 2200);
+      }
+
+      function clearTimers() {
+        clearInterval(meterTimer);
+        clearInterval(silenceTimer);
+        clearTimeout(maxTimer);
+        meterTimer = silenceTimer = maxTimer = null;
+      }
+
+      function releaseCapture() {
+        try { if (processorNode) processorNode.disconnect(); } catch { /* gone */ }
+        try { if (muteNode) muteNode.disconnect(); } catch { /* gone */ }
+        try { if (gainNode) gainNode.disconnect(); } catch { /* gone */ }
+        try { if (sourceNode) sourceNode.disconnect(); } catch { /* gone */ }
+        processorNode = muteNode = gainNode = sourceNode = null;
+        if (stream) {
+          stream.getTracks().forEach((track) => track.stop());
+          stream = null;
+        }
+      }
+
+      async function readSettings() {
+        try {
+          const response = await fetch("/api/voice/settings", { headers: { accept: "application/json" } });
+          if (response.ok) {
+            const row = await response.json();
+            Object.assign(settings, row || {});
+            applyOpacity(settings.desktopOpacity);
+          }
+        } catch { /* defaults stand */ }
+        return settings;
+      }
+
+      function applyOpacity(value) {
+        const number = Number(value);
+        if (Number.isFinite(number)) {
+          document.documentElement.style.setProperty("--harness-orb-opacity", String(Math.min(1, Math.max(0.2, number))));
+        }
+      }
+
+      async function readStatus() {
+        const locale = encodeURIComponent(LOCALE);
+        const response = await fetch(`/api/voice/status?locale=${locale}`, { headers: { accept: "application/json" } });
+        if (!response.ok) {
+          const body = await response.json().catch(() => ({}));
+          throw new Error(body.message || body.error || `HTTP ${response.status}`);
+        }
+        return response.json();
+      }
+
+      async function findMicrophone(saved) {
+        if (!saved) return "";
+        try {
+          const devices = await navigator.mediaDevices.enumerateDevices();
+          const match = devices.find((device) => device.kind === "audioinput" && device.label === saved);
+          return match ? match.deviceId : "";
+        } catch {
+          return "";
+        }
+      }
+
+      async function startRecording() {
+        if (phase !== "idle") return;
+        clearTimeout(noticeTimer);
+        noticeTimer = null;
+        const turn = ++generation;
+        releasedBeforeOpen = false;
+        phase = "starting";
+        orbRoot.dataset.phase = "starting";
+        try {
+          const status = await readStatus();
+          if (turn !== generation) return;
+          if (status && status.enabled === false) {
+            showNotice("error", reasonText(status.fallback), 180);
+            return;
+          }
+          if (status && status.resolved === "browser") {
+            showNotice("error", `${TEXT.reasonPrefix}${reasonText(status.fallback)}`, 220);
+            return;
+          }
+          await readSettings();
+          if (turn !== generation) return;
+          if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
+            showNotice("error", TEXT.missing, 180);
+            return;
+          }
+          const baseAudio = {
+            echoCancellation: Boolean(settings.echoCancellation),
+            noiseSuppression: Boolean(settings.noiseSuppression),
+            autoGainControl: Boolean(settings.autoGainControl),
+          };
+          const deviceId = await findMicrophone(settings.device);
+          const constraints = deviceId
+            ? { audio: { ...baseAudio, deviceId: { exact: deviceId } }, video: false }
+            : { audio: { ...baseAudio }, video: false };
+          let media;
+          try {
+            media = await navigator.mediaDevices.getUserMedia(constraints);
+          } catch (error) {
+            if (deviceId) {
+              try {
+                media = await navigator.mediaDevices.getUserMedia({ audio: { ...baseAudio }, video: false });
+              } catch (fallbackError) {
+                throw fallbackError;
+              }
+            } else {
+              throw error;
+            }
+          }
+          if (turn !== generation || releasedBeforeOpen) {
+            media.getTracks().forEach((track) => track.stop());
+            releasedBeforeOpen = false;
+            if (phase === "starting") resetToIdle();
+            return;
+          }
+          stream = media;
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new Ctx();
+          void Promise.resolve(audioCtx.resume && audioCtx.resume()).catch(() => {});
+          sourceNode = audioCtx.createMediaStreamSource(stream);
+          gainNode = audioCtx.createGain();
+          gainNode.gain.value = Number(settings.gain ?? 1);
+          sourceNode.connect(gainNode);
+          pcmChunks = [];
+          totalSamples = 0;
+          lastAmplitude = 0;
+          processorNode = audioCtx.createScriptProcessor(4096, 1, 1);
+          processorNode.onaudioprocess = (event) => {
+            const input = event.inputBuffer.getChannelData(0);
+            pcmChunks.push(new Float32Array(input));
+            totalSamples += input.length;
+            let sum = 0;
+            for (let i = 0; i < input.length; i++) sum += input[i] * input[i];
+            lastAmplitude = Math.sqrt(sum / input.length);
+          };
+          gainNode.connect(processorNode);
+          muteNode = audioCtx.createGain();
+          muteNode.gain.value = 0;
+          processorNode.connect(muteNode);
+          muteNode.connect(audioCtx.destination);
+
+          setPillState("recording", "", 134);
+          reportPhase("recording");
+          playCue("start");
+          startWave();
+          const gate = Number(settings.noiseGate ?? 0.01);
+          let heard = Date.now();
+          meterTimer = setInterval(() => {
+            if (lastAmplitude > gate) heard = Date.now();
+          }, 150);
+          const silenceMs = Math.max(0, Number(settings.silenceSeconds ?? 1.5)) * 1000;
+          if (silenceMs > 0) {
+            silenceTimer = setInterval(() => {
+              if (Date.now() - heard >= silenceMs) stopRecording();
+            }, 250);
+          }
+          maxTimer = setTimeout(() => stopRecording(), 600000);
+        } catch (error) {
+          if (turn !== generation) return;
+          const denied = error && (error.name === "NotAllowedError" || error.name === "SecurityError");
+          showNotice("error", denied ? TEXT.denied : TEXT.missing, 180);
+        }
+      }
+
+      function buildPcm16(sampleRate) {
+        const merged = new Float32Array(totalSamples);
+        let offset = 0;
+        for (const chunk of pcmChunks) {
+          merged.set(chunk, offset);
+          offset += chunk.length;
+        }
+        pcmChunks = [];
+        const ratio = sampleRate / 16000;
+        const outLength = Math.max(1, Math.floor(merged.length / ratio));
+        const out = new Float32Array(outLength);
+        for (let i = 0; i < outLength; i++) {
+          const position = i * ratio;
+          const index = Math.floor(position);
+          const frac = position - index;
+          const a = merged[index] || 0;
+          const b = merged[index + 1] || 0;
+          out[i] = a + (b - a) * frac;
+        }
+        if (settings.normalize) {
+          let peak = 0;
+          for (const sample of out) peak = Math.max(peak, Math.abs(sample));
+          if (peak > 0 && peak < 0.5) {
+            const scale = Math.min(8, 0.9 / peak);
+            for (let i = 0; i < out.length; i++) out[i] = Math.max(-1, Math.min(1, out[i] * scale));
+          }
+        }
+        return Int16Array.from(out, (sample) => {
+          const value = Math.max(-1, Math.min(1, sample));
+          return Math.round(value * (value < 0 ? 32768 : 32767));
+        });
+      }
+
+      async function stopRecording() {
+        if (phase !== "recording") return;
+        clearTimers();
+        stopWave();
+        playCue("end");
+        const turn = ++generation;
+        setPillState("transcribing", "", 44);
+        reportPhase("transcribing");
+        const context = audioCtx;
+        audioCtx = null;
+        const chunks = totalSamples;
+        const sampleRate = context ? context.sampleRate : 16000;
+        releaseCapture();
+        try {
+          if (!chunks) {
+            showNotice("result", TEXT.nothing, 170);
+            return;
+          }
+          const samples = buildPcm16(sampleRate);
+          const bytes = new Uint8Array(samples.buffer, samples.byteOffset, samples.byteLength);
+          const locale = encodeURIComponent(LOCALE);
+          const abort = new AbortController();
+          const limitMs = Math.max(120000, Math.ceil((samples.length / 16) * 2)) + 30000;
+          const limit = setTimeout(() => abort.abort(), limitMs);
+          let response;
+          try {
+            response = await fetch(`/api/voice/transcriptions?locale=${locale}`, {
+              method: "POST",
+              headers: { "content-type": "application/octet-stream" },
+              body: bytes,
+              signal: abort.signal,
+            });
+          } catch (error) {
+            if (abort.signal.aborted) throw new Error(TEXT.timeout);
+            throw error;
+          } finally {
+            clearTimeout(limit);
+          }
+          if (turn !== generation) return;
+          if (!response.ok) {
+            const body = await response.json().catch(() => ({}));
+            throw new Error(body.message || body.error || `HTTP ${response.status}`);
+          }
+          const answer = await response.json();
+          const text = typeof answer.text === "string" ? answer.text : "";
+          if (!text.trim()) {
+            showNotice("result", TEXT.nothing, 170);
+            return;
+          }
+          const delivered = await invoke("dictation_deliver", { text });
+          if (turn !== generation) return;
+          if (delivered && delivered.pasted) {
+            showDone();
+          } else if (delivered && delivered.clipboard) {
+            showNotice("result", TEXT.copied, 140);
+          } else {
+            showNotice("error", (delivered && delivered.reason) || TEXT.failed, 180);
+          }
+        } catch (error) {
+          if (turn !== generation) return;
+          showNotice("error", (error && error.message) || TEXT.failed, 200);
+        } finally {
+          try { if (context && context.state !== "closed") await context.close(); } catch { /* already closed */ }
+        }
+      }
+
+      function toggleRecording() {
+        if (phase === "transcribing" || phase === "notice" || phase === "starting") return;
+        if (phase === "recording") void stopRecording();
+        else void startRecording();
+      }
+
+      function onKeyPress() {
+        if (phase === "transcribing" || phase === "notice" || phase === "starting") return;
+        if (settings.shortcutMode === "hold") {
+          if (phase === "idle") void startRecording();
+        } else {
+          toggleRecording();
+        }
+      }
+
+      function onKeyRelease() {
+        if (settings.shortcutMode !== "hold") return;
+        if (phase === "recording") void stopRecording();
+        else if (phase === "starting") releasedBeforeOpen = true;
+      }
+
+      // Click or drag with the 4 px threshold: a move over it drags the orb and
+      // never records; a smaller move is a click that toggles the recording.
+      let downX = 0;
+      let downY = 0;
+      let dragging = false;
+      orbRoot.addEventListener("mousedown", (event) => {
+        if (event.button !== 0 || phase === "transcribing" || phase === "notice" || phase === "starting") return;
+        event.preventDefault();
+        try { orbRoot.setPointerCapture(event.pointerId); } catch { /* older webkit */ }
+        downX = event.clientX;
+        downY = event.clientY;
+        dragging = false;
+        const onMove = (moveEvent) => {
+          if (dragging) return;
+          if (Math.abs(moveEvent.clientX - downX) > 4 || Math.abs(moveEvent.clientY - downY) > 4) {
+            dragging = true;
+            invoke("orb_drag_start", { x: downX, y: downY }).catch(() => {});
+          }
+        };
+        const onUp = (upEvent) => {
+          window.removeEventListener("mousemove", onMove);
+          window.removeEventListener("mouseup", onUp);
+          try { orbRoot.releasePointerCapture(upEvent.pointerId); } catch { /* not captured */ }
+          if (dragging) {
+            dragging = false;
+            Promise.resolve(invoke("orb_drag_end"))
+              .then((position) => {
+                if (!position || typeof position.x !== "number" || typeof position.y !== "number") return;
+                return fetch("/api/voice/settings", {
+                  method: "PUT",
+                  headers: { "content-type": "application/json" },
+                  body: JSON.stringify({ desktopX: Math.round(position.x), desktopY: Math.round(position.y) }),
+                });
+              })
+              .catch(() => {});
+          } else {
+            toggleRecording();
+          }
+        };
+        window.addEventListener("mousemove", onMove);
+        window.addEventListener("mouseup", onUp);
+      });
+
+      window.__harnessOrb = {
+        setConfig(config) {
+          if (!config || typeof config !== "object") return;
+          if (typeof config.opacity === "number") applyOpacity(config.opacity);
+          if (typeof config.shortcutMode === "string") settings.shortcutMode = config.shortcutMode;
+          if (typeof config.display === "string") settings.desktopDisplay = config.display;
+          if (typeof config.alwaysOnTop === "boolean") settings.desktopAlwaysOnTop = config.alwaysOnTop;
+        },
+      };
+
+      eventListen("voice-key", (event) => {
+        const action = event && event.payload && event.payload.action;
+        if (action === "press") onKeyPress();
+        else if (action === "release") onKeyRelease();
+      });
+      void readSettings();
+    })();
+  </script>
+</body>
+</html>

@@ -1,19 +1,17 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import * as path from "node:path";
+import { baselineOfCommit } from "./chat-moved-folders";
+import { describe, it, expect } from "vitest";
+import { uiFolders } from "../../../support/ui-folders";
 
 const ROOT = path.resolve(__dirname, "../../../..");
 const BASE_COMMIT = "11ac144";
 
 const B16_FOLDERS = [
-  "src/ui/agent/components/chat-suggested-actions",
-  "src/ui/agent/components/chat-suggestion-dialog",
-  "src/ui/agent/components/chat-telemetry",
-  "src/ui/agent/components/chat-thinking-message",
-  "src/ui/agent/components/chat-tool",
-  "src/ui/agent/components/chat-tool-tracker",
-  "src/ui/agent/components/chat-tool-weather",
-  "src/ui/agent/components/chat-workflow-status",
+  "plugins/chat/src/ui/components/telemetry",
+  "plugins/chat/src/ui/components/thinking-message",
+  "plugins/chat/src/ui/components/tool",
 ];
 
 const BEM_RE = /(?<![\w-])[A-Za-z][\w-]*(?:__|--)[\w-]+/;
@@ -77,7 +75,7 @@ describe("batch B16 standards", () => {
     const components = scopedFiles().filter(
       (file) => /\.(component|page)\.ts$/.test(file) && !file.endsWith(".spec.ts")
     );
-    expect(components.length).toBe(8);
+    expect(components.length).toBe(3);
     for (const file of components) {
       const source = read(file);
       expect(source).toContain("@Dynamic()");
@@ -125,7 +123,7 @@ describe("batch B16 standards", () => {
 
   it("keeps every base 11ac144 data-testid hook (count never decreases per folder)", () => {
     for (const folder of B16_FOLDERS) {
-      const baseFiles = git(["ls-tree", "-r", "--name-only", BASE_COMMIT, "--", folder])
+      const baseFiles = git(["ls-tree", "-r", "--name-only", BASE_COMMIT, "--", baselineOfCommit(git, BASE_COMMIT, folder)])
         .split("\n")
         .filter((file) => file && /\.(ts|html)$/.test(file) && !file.endsWith(".spec.ts"));
       const baseCount = baseFiles.reduce((total, file) => {
@@ -175,59 +173,30 @@ describe("batch B16 standards", () => {
       }
     }
     const thinking = read(
-      "src/ui/agent/components/chat-thinking-message/chat-thinking-message.component.html"
+      "plugins/chat/src/ui/components/thinking-message/thinking-message.component.html"
     );
     expect(thinking).toContain("[ngStyle]=");
     expect(thinking).toContain('data-animated');
-    const tracker = read(
-      "src/ui/agent/components/chat-tool-tracker/chat-tool-tracker.component.html"
-    );
-    expect(tracker).toContain("[ngStyle]=");
-    expect(tracker).toContain('data-slot="progress"');
   });
 
   it("keeps the reviewed AA colour and outline decisions on the B16 themes", () => {
-    const suggested = read("src/ui/agent/components/chat-suggested-actions/theme.ts");
-    expect(suggested).toContain("root: 'dcf-chat-suggested-actions");
-    expect(suggested).toContain("disabled:bg-[var(--dcf-harness-interactive-active)] disabled:text-[var(--dcf-harness-fg-muted)]");
-    const dialog = read("src/ui/agent/components/chat-suggestion-dialog/theme.ts");
-    expect(dialog).toContain("bg-[var(--dcf-harness-color-primary)]");
-    expect(dialog).toContain("bg-[var(--dcf-harness-bg-2)] px-3 py-1 text-sm font-semibold text-[var(--dcf-harness-fg-muted)]");
-    expect(dialog).toContain("text-[var(--dcf-harness-fg-muted)] outline-none hover:bg-[var(--dcf-harness-interactive-hover)]");
-    expect(dialog).not.toContain("dark:hover:bg-teal-500");
-    const telemetry = read("src/ui/agent/components/chat-telemetry/theme.ts");
+    const telemetry = read("plugins/chat/src/ui/components/telemetry/theme.ts");
     expect(telemetry).toContain("succeeded: 'text-[var(--dcf-harness-color-text-success)]'");
     expect(telemetry).toContain("focus-visible:outline-[var(--dcf-harness-alias-border-focus)]");
-    const thinking = read("src/ui/agent/components/chat-thinking-message/theme.ts");
+    const thinking = read("plugins/chat/src/ui/components/thinking-message/theme.ts");
     expect(thinking).toContain("root: 'dcf-chat-thinking-message");
     expect(thinking).not.toContain("state:");
     const thinkingScss = read(
-      "src/ui/agent/components/chat-thinking-message/chat-thinking-message.component.scss"
+      "plugins/chat/src/ui/components/thinking-message/thinking-message.component.scss"
     );
     expect(thinkingScss).toContain("@keyframes dcf-thinking-pulse");
     expect(thinkingScss).toContain("prefers-reduced-motion");
     expect(thinkingScss).toContain("[data-animated='true'] [data-slot='line']");
-    const tool = read("src/ui/agent/components/chat-tool/theme.ts");
+    const tool = read("plugins/chat/src/ui/components/tool/theme.ts");
     expect(tool).toContain("'output-available': 'text-[var(--dcf-harness-color-text-success)]'");
     expect(tool).toContain("'output-denied': 'text-[var(--dcf-harness-color-warning)]'");
     expect(tool).toContain("focus-visible:outline-[var(--dcf-harness-alias-border-focus)]");
     expect(tool).not.toContain("status--busy");
-    const tracker = read("src/ui/agent/components/chat-tool-tracker/theme.ts");
-    expect(tracker).toContain("text-[var(--dcf-harness-color-text-success)]");
-    expect(tracker).toContain("focus-visible:outline-[var(--dcf-harness-alias-border-focus)]");
-    expect(tracker).not.toContain("statusClass");
-    const weather = read("src/ui/agent/components/chat-tool-weather/theme.ts");
-    expect(weather).toContain("border-[var(--dcf-harness-color-danger)] bg-[var(--dcf-harness-bg-2)] p-2 text-sm text-[var(--dcf-harness-color-text-danger)]");
-    expect(weather).not.toContain("variant");
-    expect(weather).not.toContain("state:");
-    const workflow = read("src/ui/agent/components/chat-workflow-status/theme.ts");
-    expect(workflow).toContain("bg-[var(--dcf-harness-bg-2)]");
-    expect(workflow).toContain("bg-[var(--dcf-harness-bg-2)]");
-    expect(workflow).toContain("border-[var(--dcf-harness-color-danger)] bg-[var(--dcf-harness-bg-2)]");
-    expect(workflow).toContain("border-[var(--dcf-harness-color-danger)] bg-[var(--dcf-harness-bg-2)]");
-    expect(workflow).toContain("bg-[var(--dcf-harness-bg-2)]");
-    expect(workflow).toContain("bg-[var(--dcf-harness-bg-2)]");
-    expect(workflow).toContain("focus-visible:outline-[var(--dcf-harness-alias-border-focus)]");
   });
 
   it("keeps AA-safe dark focus outlines and progress fills on the B16 themes", () => {
@@ -251,13 +220,6 @@ describe("batch B16 standards", () => {
         }
       }
     }
-    const suggested = read("src/ui/agent/components/chat-suggested-actions/theme.ts");
-    expect(suggested).toContain(
-      "focus-visible:outline-[var(--dcf-harness-alias-border-focus)]"
-    );
-    const tracker = read("src/ui/agent/components/chat-tool-tracker/theme.ts");
-    expect(tracker).toContain("connectorFill: 'block h-full bg-[var(--dcf-harness-color-primary)]'");
-    expect(tracker).toContain("progressFill: 'block h-full bg-[var(--dcf-harness-color-primary)]'");
   });
 
   it("keeps tests and component specs free of the removed B16 class hooks", () => {
@@ -266,7 +228,7 @@ describe("batch B16 standards", () => {
       ...walk("tests/e2e").filter((file) => file.endsWith(".ts")),
       ...walk("tests/parity").filter((file) => file.endsWith(".ts")),
       ...walk("tests/unit").filter((file) => file.endsWith(".ts") && file !== self),
-      ...walk("src/ui").filter((file) => file.endsWith(".spec.ts")),
+      ...uiFolders().flatMap((folder) => walk(folder)).filter((file) => file.endsWith(".spec.ts")),
     ];
     for (const file of files) {
       const source = read(file);

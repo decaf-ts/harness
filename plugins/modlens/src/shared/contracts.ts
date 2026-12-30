@@ -254,8 +254,8 @@ export interface ModlensImage {
   source: string;
   /** Whether the image came from the filesystem or a remote URL. */
   kind: ModlensImageKind;
-  /** Raw image bytes. */
-  bytes: Buffer;
+  /** Raw image bytes: a Node `Buffer`, typed so that the client, which has no Node types, can read this file. */
+  bytes: Uint8Array & { toString(encoding?: "base64"): string };
   /** Magic-byte-detected MIME type. */
   mimeType: string;
 }
@@ -567,6 +567,8 @@ export interface ModlensBundleContext {
   readonly plugin: { readonly name: string; readonly directory: string };
   /** Track a disposer for teardown. */
   effect(disposer: () => void): void;
+  registerModel(model: any, options?: { always?: boolean }): () => void;
+  registerController?(controller: any, options?: { always?: boolean }): () => void;
 }
 
 /**
@@ -578,6 +580,8 @@ export interface ModlensBundleContext {
 export interface ModlensHarnessBundle {
   /** Bundle name. */
   readonly name: string;
+  /** Registers what stays while the plugin is off: the settings model and routes. */
+  registerAlways?(ctx: ModlensBundleContext): void;
   /** Wire the plugin into the harness context. */
   register(ctx: ModlensBundleContext): void | Promise<void>;
 }

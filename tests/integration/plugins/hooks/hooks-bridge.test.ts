@@ -17,8 +17,9 @@ import {
   writeConfigFile,
   writeHookScript,
 } from "./hooks-support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-jest.setTimeout(120000);
+vi.setConfig({ testTimeout: 120000, hookTimeout: 120000 });
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-hooks-ws-"));
 const harnessHome = mkdtempSync(join(tmpdir(), "harness-hooks-home-"));
@@ -726,7 +727,7 @@ describe("hooks bridge integration", () => {
     ).toBe(false);
   });
 
-  it("C27 hook env is the allowlist", async () => {
+  it("C27 hook env follows the command environment rule", async () => {
     const dir = dirFor("c27");
     const preTool = writeHookScript(dir, "pre-tool.js", "log({ env: process.env });");
     const file = writeConfigFile(dir, "hooks.json", {
@@ -740,7 +741,8 @@ describe("hooks bridge integration", () => {
     process.env.OPENAI_API_KEY = "sk-openai-secret-value";
     process.env.HARNESS__LLM__API_KEY = "sk-harness-secret-value";
     process.env.MY_VAR = "visible-ok";
-    process.env.OUTSIDE_ALLOWLIST_VAR = "must-not-appear";
+    process.env.OUTSIDE_ALLOWLIST_VAR = "visible-by-rule";
+    process.env.SSH_AUTH_SOCK = "/tmp/fake-agent.sock";
     try {
       await configureHooks(
         server,
@@ -755,35 +757,18 @@ describe("hooks bridge integration", () => {
       const env = logged[0].env as Record<string, string>;
       expect(env.HARNESS_SESSION_ID).toBe(result.sessionId);
       expect(env.MY_VAR).toBe("visible-ok");
+      expect(env.OUTSIDE_ALLOWLIST_VAR).toBe("visible-by-rule");
+      expect(env.SSH_AUTH_SOCK).toBe("/tmp/fake-agent.sock");
       expect(env.OPENAI_API_KEY).toBeUndefined();
       expect(env.HARNESS__LLM__API_KEY).toBeUndefined();
-      expect(env.OUTSIDE_ALLOWLIST_VAR).toBeUndefined();
-      const allowed = new Set([
-        "PATH",
-        "HOME",
-        "USER",
-        "LANG",
-        "LC_ALL",
-        "TERM",
-        "TMPDIR",
-        "SHELL",
-        "CLAUDE_PROJECT_DIR",
-        "CLAUDE_PLUGIN_ROOT",
-        "HARNESS_SESSION_ID",
-        "MY_VAR",
-      ]);
-      const serverKeys = new Set(Object.keys(process.env));
-      const shellVariables = new Set(["PWD", "SHLVL", "_"]);
-      const unexpected = Object.keys(env).filter(
-        (key) =>
-          serverKeys.has(key) && !allowed.has(key) && !shellVariables.has(key)
-      );
-      expect(unexpected).toEqual([]);
+      expect(env.PATH).toBeTruthy();
+      expect(env.HOME).toBeTruthy();
     } finally {
       delete process.env.OPENAI_API_KEY;
       delete process.env.HARNESS__LLM__API_KEY;
       delete process.env.MY_VAR;
       delete process.env.OUTSIDE_ALLOWLIST_VAR;
+      delete process.env.SSH_AUTH_SOCK;
     }
   });
 
@@ -1002,5 +987,54 @@ describe("hooks bridge integration", () => {
     expect(editEntries.filter((entry) => entry.payload.tool_name === "Edit")).toHaveLength(
       3
     );
+  });
+
+  it("C39 a hook matcher on a tool alias matches the canonical call and the other way round", async () => {
+    const dir = dirFor("c39");
+    const oldHook = writeHookScript(
+      dir,
+      "old-alias-hook.js",
+      "process.stderr.write('old alias matched'); process.exitCode = 2;"
+    );
+    const canonicalHook = writeHookScript(
+      dir,
+      "canonical-hook.js",
+      "process.stderr.write('canonical matched'); process.exitCode = 2;"
+    );
+    const args = { questions: [{ question: "Proceed?" }] };
+
+    const oldConfig = writeConfigFile(dir, "hooks-old.json", {
+      PreToolUse: [
+        { matcher: "ask_user_question", hooks: [{ type: "command", command: oldHook.command }] },
+      ],
+    });
+    await configureHooks(server, hookConfig([{ path: oldConfig }]));
+    const canonicalCall = await runTurn(baseUrl, "ask canonical", [
+      toolCallTurn("c39-canonical", "ask_user", args),
+      stopTurn(),
+    ]);
+    const canonicalResult = canonicalCall.events.find(
+      (event) => event.type === "tool/result"
+    );
+    expect(canonicalResult?.payload.result.isError).toBe(true);
+    expect(canonicalResult?.payload.result.error.message).toContain("old alias matched");
+    expect(canonicalCall.events.some((event) => event.type === "interaction/question")).toBe(false);
+
+    const canonicalConfig = writeConfigFile(dir, "hooks-canonical.json", {
+      PreToolUse: [
+        { matcher: "ask_user", hooks: [{ type: "command", command: canonicalHook.command }] },
+      ],
+    });
+    await configureHooks(server, hookConfig([{ path: canonicalConfig }]));
+    const aliasCall = await runTurn(baseUrl, "ask alias", [
+      toolCallTurn("c39-alias", "ask_user_question", args),
+      stopTurn(),
+    ]);
+    const aliasResult = aliasCall.events.find(
+      (event) => event.type === "tool/result"
+    );
+    expect(aliasResult?.payload.result.isError).toBe(true);
+    expect(aliasResult?.payload.result.error.message).toContain("canonical matched");
+    expect(aliasCall.events.some((event) => event.type === "interaction/question")).toBe(false);
   });
 });

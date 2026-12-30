@@ -1756,7 +1756,7 @@ export const GUIDE_SCENARIO: StoryboardTutorialScenario<GuideContext> = {
       action: "Click Export CSV.",
       detect: { type: "click", selector: "[data-testid=usage-export-csv]" },
       knobs: ["CSV/JSON", "per-model attribution", "disabled when empty"],
-      plugin: "cost",
+      plugin: "usage",
     }),
     guideStep({
       id: "evals",

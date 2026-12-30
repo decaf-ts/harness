@@ -1,8 +1,8 @@
 import "reflect-metadata";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { SkillRegistryService } from "../../../src/core/skills/SkillRegistryService";
-import { HarnessInspectTool } from "../../../src/plugins/tools/harness-inspect.tool";
+import { SkillRegistryService } from "../../../src/backend/core/skills/SkillRegistryService";
+import { HarnessInspectTool } from "../../../src/backend/plugins/tools/harness-inspect.tool";
 import { removeDir, tempDir } from "../core/tools/support";
 import {
   cleanupWp2Harness,
@@ -11,6 +11,7 @@ import {
   type Wp2Harness,
 } from "./wp2-support";
 import { writeFixturePlugin } from "./wp2-support";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 const REDACTED = "***redacted***";
 const PLUGIN = "d8-redaction-plugin";

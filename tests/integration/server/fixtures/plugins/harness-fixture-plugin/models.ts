@@ -10,7 +10,7 @@ import { prop } from "@decaf-ts/decoration";
 import { uielement, uimodel } from "@decaf-ts/ui-decorators";
 
 /**
- * Global key the plain-ESM bundle reads to find the Jest-transformed models.
+ * Global key the plain-ESM bundle reads to find the test-transformed models.
  * The plugin loader imports bundles through raw Node ESM, which has a separate
  * module registry from the test transform; handing the decorated classes over
  * on `globalThis` keeps decoration metadata in the same registry as the server

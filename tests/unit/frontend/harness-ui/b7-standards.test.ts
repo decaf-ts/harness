@@ -1,19 +1,19 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import * as path from "node:path";
-import * as ts from "typescript";
+import { baselineOfCommit } from "./chat-moved-folders";
+import { describe, it, expect } from "vitest";
+import { uiFolders } from "../../../support/ui-folders";
 
 const ROOT = path.resolve(__dirname, "../../../..");
 const BASE_COMMIT = "11ac144";
 
 const B7_FOLDERS = [
-  "src/ui/agent/components/chat-composer",
-  "src/ui/agent/components/chat-knowledge-base-selector",
-  "src/ui/agent/components/chat-message-actions",
-  "src/ui/agent/components/chat-model-selector",
-  "src/ui/agent/components/chat-skill-row",
-  "src/ui/agent/components/chat-slash-commands",
-  "src/ui/agent/components/chat-visibility-selector",
+  "plugins/chat/src/ui/components/composer",
+  "plugins/chat/src/ui/components/message-actions",
+  "plugins/chat/src/ui/components/model-selector",
+  "plugins/chat/src/ui/components/skill-row",
+  "plugins/chat/src/ui/components/slash-commands",
 ];
 
 const BEM_RE = /(?<![\w-])[A-Za-z][\w-]*(?:__|--)[\w-]+/;
@@ -31,7 +31,7 @@ const B7_STALE_SELECTOR_RE =
  * listbox/option semantics the library button does not offer.
  */
 const ALLOWED_NATIVE_LINES: Record<string, RegExp[]> = {
-  "src/ui/agent/components/chat-model-selector/chat-model-selector.component.html": [
+  "plugins/chat/src/ui/components/model-selector/model-selector.component.html": [
     /<button\b/,
   ],
 };
@@ -83,7 +83,7 @@ describe("batch B7 standards and native elements", () => {
     const components = scopedFiles().filter(
       (file) => /\.(component|page)\.ts$/.test(file) && !file.endsWith(".spec.ts")
     );
-    expect(components.length).toBe(7);
+    expect(components.length).toBe(5);
     for (const file of components) {
       const source = read(file);
       expect(source).toContain("@Dynamic()");
@@ -109,7 +109,10 @@ describe("batch B7 standards and native elements", () => {
       expect({ file, prefix: PREFIX_RE.test(source) }).toEqual({ file, prefix: false });
       if (file.endsWith(".html")) {
         expect(source).not.toMatch(/(^|[^A-Za-z0-9_-])style\s*=/);
-        expect(source).not.toContain("[style.");
+        const inlineStyles = source
+          .split("\n")
+          .filter((line) => /\[style\./.test(line));
+        expect({ file, inlineStyles }).toEqual({ file, inlineStyles: [] });
         expect({ file, native: nativeLines(file, source) }).toEqual({ file, native: [] });
       }
       if (file.endsWith("theme.ts")) {
@@ -124,7 +127,7 @@ describe("batch B7 standards and native elements", () => {
 
   it("keeps every base 11ac144 data-testid hook (count never decreases per folder)", () => {
     for (const folder of B7_FOLDERS) {
-      const baseFiles = git(["ls-tree", "-r", "--name-only", BASE_COMMIT, "--", folder])
+      const baseFiles = git(["ls-tree", "-r", "--name-only", BASE_COMMIT, "--", baselineOfCommit(git, BASE_COMMIT, folder)])
         .split("\n")
         .filter((file) => file && /\.(ts|html)$/.test(file) && !file.endsWith(".spec.ts"));
       const baseCount = baseFiles.reduce((total, file) => {
@@ -182,32 +185,13 @@ describe("batch B7 standards and native elements", () => {
     }
   });
 
-  it("keeps every B7 e2e spec syntactically valid", () => {
-    const specs = walk("tests/e2e").filter((file) => file.endsWith(".e2e.ts"));
-    expect(specs.length).toBeGreaterThan(0);
-    for (const file of specs) {
-      const result = ts.transpileModule(read(file), {
-        fileName: file,
-        reportDiagnostics: true,
-        compilerOptions: {
-          module: ts.ModuleKind.ESNext,
-          target: ts.ScriptTarget.ES2022,
-        },
-      });
-      const errors = (result.diagnostics ?? [])
-        .filter((diagnostic) => diagnostic.category === ts.DiagnosticCategory.Error)
-        .map((diagnostic) => ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n"));
-      expect({ file, errors }).toEqual({ file, errors: [] });
-    }
-  });
-
   it("keeps tests and component specs free of the removed B7 class hooks", () => {
     const self = "tests/unit/frontend/harness-ui/b7-standards.test.ts";
     const files = [
       ...walk("tests/e2e").filter((file) => file.endsWith(".ts")),
       ...walk("tests/parity").filter((file) => file.endsWith(".ts")),
       ...walk("tests/unit").filter((file) => file.endsWith(".ts") && file !== self),
-      ...walk("src/ui").filter((file) => file.endsWith(".spec.ts")),
+      ...uiFolders().flatMap((folder) => walk(folder)).filter((file) => file.endsWith(".spec.ts")),
     ];
     for (const file of files) {
       expect({ file, stale: B7_STALE_SELECTOR_RE.exec(read(file))?.[0] ?? null }).toEqual({

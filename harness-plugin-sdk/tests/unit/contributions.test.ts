@@ -5,6 +5,7 @@
  * deterministic ordering.
  */
 
+import { describe, expect } from "vitest";
 import {
   locale,
   page,

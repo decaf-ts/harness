@@ -15,12 +15,14 @@ import { MemorySettings } from "@decaf-ts/harness-memory/ui";
 import { ModlensSettings } from "@decaf-ts/harness-modlens/ui";
 import { TerminalSettings } from "@decaf-ts/harness-terminal/ui";
 import { WorkflowSettings } from "@decaf-ts/harness-workflow/ui";
+import { describe, it, expect } from "vitest";
 
 interface UiExportCase {
   plugin: string;
   className: string;
   ctor: { name: string };
   panelId: string;
+  slot?: string;
 }
 
 const CASES: UiExportCase[] = [
@@ -35,18 +37,21 @@ const CASES: UiExportCase[] = [
     className: "GenuiSettings",
     ctor: GenuiSettings,
     panelId: "genui.settings",
+    slot: "sidebar.settings",
   },
   {
     plugin: "@decaf-ts/harness-memory",
     className: "MemorySettings",
     ctor: MemorySettings,
     panelId: "memory.settings",
+    slot: "sidebar.settings",
   },
   {
     plugin: "@decaf-ts/harness-modlens",
     className: "ModlensSettings",
     ctor: ModlensSettings,
     panelId: "modlens.settings",
+    slot: "sidebar.settings",
   },
   {
     plugin: "@decaf-ts/harness-terminal",
@@ -65,7 +70,7 @@ const CASES: UiExportCase[] = [
 describe("first-party plugin ./ui settings exports", () => {
   it.each(CASES)(
     "$plugin ./ui exports $className carrying @panel $panelId",
-    ({ className, ctor, panelId }) => {
+    ({ className, ctor, panelId, slot = "sidebar" }) => {
       expect(typeof ctor).toBe("function");
       expect(ctor.name).toBe(className);
 
@@ -76,7 +81,7 @@ describe("first-party plugin ./ui settings exports", () => {
       const match = panels.find((entry) => entry.id === panelId);
       expect(match).toBeDefined();
       expect(match?.id).toBe(panelId);
-      expect(match?.slot).toBe("sidebar");
+      expect(match?.slot).toBe(slot);
       expect(match?.component ?? className).toBe(className);
     },
   );

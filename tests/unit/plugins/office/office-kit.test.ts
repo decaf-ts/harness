@@ -13,6 +13,7 @@ import {
   renderResult,
   RecordingRunner,
 } from "./support";
+import { describe, it, expect } from "vitest";
 
 describe("office kit service (deterministic fake runner)", () => {
   it("renderImages returns exactly the runner's image count and bytes", async () => {

@@ -1,0 +1,74 @@
+<span [class]="elementClass()">
+  @for (token of tokens(); track $index) {
+    @if (token.kind === 'text') {
+      <span [class]="theme.run" data-slot="run">{{ token.value }}</span>
+    } @else if (asReference(token).reference === 'skill') {
+      @if (canPreview(asReference(token))) {
+        <ngx-decaf-button
+          type="button"
+          [unstyled]="true"
+          [className]="theme.chip + ' ' + theme.skill + ' ' + theme.chipAction"
+          [ariaLabel]="asReference(token).raw"
+          [attr.title]="asReference(token).raw"
+          data-slot="chip"
+          data-interactive="true"
+          data-reference-kind="skill"
+          (clickEvent)="openSkill(asReference(token).value)"
+        >
+          <ng-container
+            [ngTemplateOutlet]="chipContent"
+            [ngTemplateOutletContext]="{ $implicit: asReference(token) }"
+          />
+        </ngx-decaf-button>
+      } @else {
+        <span
+          [class]="theme.chip + ' ' + theme.skill"
+          data-slot="chip"
+          data-reference-kind="skill"
+          [attr.title]="asReference(token).raw"
+          [attr.aria-label]="asReference(token).raw"
+        >
+          <ng-container
+            [ngTemplateOutlet]="chipContent"
+            [ngTemplateOutletContext]="{ $implicit: asReference(token) }"
+          />
+        </span>
+      }
+    } @else if (asReference(token).reference === 'agent') {
+      <span
+        [class]="theme.link"
+        data-slot="link"
+        data-reference-kind="agent"
+        [attr.data-agent-call-name]="asReference(token).value"
+        [attr.title]="asReference(token).raw"
+      >{{ asReference(token).label }}</span>
+    } @else if (asReference(token).reference === 'file') {
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="theme.link + ' ' + theme.linkAction"
+        [harnessInnerAria]="{
+          'data-slot': 'link',
+          'data-reference-kind': 'file',
+          title: asReference(token).raw
+        }"
+        (clickEvent)="openReference(asReference(token))"
+        (keydown)="onLinkKeydown($event, asReference(token))"
+      >{{ asReference(token).raw }}</ngx-decaf-button>
+    } @else {
+      <span
+        [class]="theme.link"
+        data-slot="link"
+        data-reference-kind="folder"
+        [attr.title]="asReference(token).raw"
+      >{{ asReference(token).raw }}</span>
+    }
+  }
+</span>
+
+<ng-template #chipContent let-chip>
+  <ngx-decaf-harness-chat-icon name="sparkles" [size]="13" />
+  <span [class]="theme.label" data-slot="label">
+    {{ chip.label }}
+  </span>
+</ng-template>

@@ -1,17 +1,18 @@
 import "reflect-metadata";
 import { Injectables } from "@decaf-ts/injectable-decorators";
-import { EventBus } from "../../../../src/core/events/EventBus";
+import { EventBus } from "../../../../src/backend/core/events/EventBus";
 import { HarnessError } from "../../../../src/shared/errors";
-import type { SessionLogService } from "../../../../src/core/session/SessionLogService";
+import type { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
 import {
   LLM_FALLBACK_CHANNEL,
   LLM_FALLBACK_EVENT_TYPE,
   LlmRoutingService,
-} from "../../../../src/core/ai/routing/LlmRoutingService";
+} from "../../../../src/backend/core/ai/routing/LlmRoutingService";
 import type {
   LlmModelProviderDescriptor,
   LlmSelection,
-} from "../../../../src/core/ai/models";
+} from "../../../../src/backend/core/ai/models";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const provider = (
   id: string,
@@ -55,7 +56,7 @@ describe("LlmRoutingService (unit)", () => {
       frames.push(payload);
     });
     sessions = {
-      append: jest.fn(
+      append: vi.fn(
         async (sessionId: string, type: string, payload: any) => {
           appended.push({ sessionId, type, payload });
           return payload;
@@ -354,6 +355,65 @@ describe("LlmRoutingService (unit)", () => {
       expect(result.triggers).toEqual([]);
       expect(appended).toHaveLength(0);
       expect(frames).toHaveLength(0);
+    });
+  });
+
+  describe("executeWithFallback with reserves", () => {
+    it("tries the primary selection, then each reserve in order without repeats", async () => {
+      service.setGlobalPolicy({});
+      const attempted: string[] = [];
+      const result = await service.executeWithFallback({
+        selection: { provider: "global", model: "g1", role: "primary" },
+        reserves: [
+          { provider: "global", model: "g1" },
+          { provider: "agent", model: "a1" },
+          { provider: "agent", model: "a1" },
+          { provider: "global", model: "g2" },
+        ],
+        execute: async (sel) => {
+          attempted.push(selection(sel));
+          if (sel.model !== "g2") throw new Error("provider unavailable");
+          return "served";
+        },
+      });
+
+      expect(attempted).toEqual([
+        "primary:global/g1",
+        "cheap:agent/a1",
+        "fallback:global/g2",
+      ]);
+      expect(result.result).toBe("served");
+      expect(result.selection).toMatchObject({
+        provider: "global",
+        model: "g2",
+      });
+      expect(result.triggers).toHaveLength(2);
+      expect(result.triggers[0].from).toMatchObject({
+        provider: "global",
+        model: "g1",
+      });
+      expect(result.triggers[1].to).toMatchObject({
+        provider: "global",
+        model: "g2",
+      });
+    });
+
+    it("replaces the role chain when reserves are supplied", async () => {
+      expect(() => service.chain("primary")).toThrow(HarnessError);
+      const attempted: string[] = [];
+      const result = await service.executeWithFallback({
+        selection: { provider: "global", model: "g1", role: "primary" },
+        reserves: [{ provider: "agent", model: "a1" }],
+        execute: async (sel) => {
+          attempted.push(selection(sel));
+          if (sel.role === "primary") throw new Error("provider unavailable");
+          return "served";
+        },
+      });
+
+      expect(attempted).toEqual(["primary:global/g1", "cheap:agent/a1"]);
+      expect(result.result).toBe("served");
+      expect(result.triggers).toHaveLength(1);
     });
   });
 

@@ -4,6 +4,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { bootHarness, request, serverUrl } from "./server-support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-workspace-raw-"));
 const harnessHome = mkdtempSync(join(tmpdir(), "harness-workspace-raw-home-"));
@@ -30,7 +31,7 @@ process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__AUTH__TOKEN = "";
 process.env.HARNESS__TOOLS__FS__MAX_READ_BYTES = "16";
 
-jest.setTimeout(60000);
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 });
 
 describe("workspace raw file endpoint hardening (B4)", () => {
   let server: Awaited<ReturnType<typeof bootHarness>>;

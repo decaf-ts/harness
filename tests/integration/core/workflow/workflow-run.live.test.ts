@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Service } from "@decaf-ts/core";
-import type { HarnessServer } from "../../../../src/server/bootstrap";
+import type { HarnessServer } from "../../../../src/backend/server/bootstrap";
 import {
   bootHarness,
   openSseStream,
@@ -14,6 +14,8 @@ import {
   waitForSseFrame,
   type SseFrame,
 } from "../../server/server-support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import type { MockInstance } from "vitest";
 
 const repoRoot = process.cwd();
 
@@ -44,7 +46,7 @@ for (const key of Object.keys(process.env)) {
   if (/^PLUGINS__(ENABLED|DISABLED)(__|$)/.test(key)) delete process.env[key];
 }
 
-jest.setTimeout(180000);
+vi.setConfig({ testTimeout: 180000, hookTimeout: 180000 });
 
 const liveDescribe = hasLiveCredentials ? describe : describe.skip;
 
@@ -92,7 +94,7 @@ liveDescribe(
   () => {
     let server: HarnessServer;
     let baseUrl = "";
-    let streamSpy: jest.SpyInstance | undefined;
+    let streamSpy: MockInstance | undefined;
     let workspaceRoot = "";
     let harnessHome = "";
 
@@ -116,29 +118,18 @@ liveDescribe(
         enabledPlugins: [],
       });
       baseUrl = serverUrl(server);
-      // `Service.get("harness-llm")` returns the core seam delegating proxy,
-      // whose get trap binds every accessed method; spying on that proxy yields
-      // a bound wrapper Jest no longer recognizes as a mock. Spy on the
-      // resolved provider service's real stream method instead.
-      const selector = Service.get<{
-        providerService: { stream: (...args: any[]) => any };
-      }>("harness-llm");
-      streamSpy = jest.spyOn(selector.providerService, "stream");
+      const selector = Service.get<{ stream: (...args: any[]) => any }>(
+        "harness-llm"
+      );
+      // Counting spy: calls the real provider stream unchanged.
+      streamSpy = vi.spyOn(selector, "stream");
     });
 
     afterAll(async () => {
-      try {
-        streamSpy?.mockRestore();
-      } finally {
-        try {
-          await server?.close();
-        } finally {
-          if (workspaceRoot)
-            rmSync(workspaceRoot, { recursive: true, force: true });
-          if (harnessHome)
-            rmSync(harnessHome, { recursive: true, force: true });
-        }
-      }
+      streamSpy?.mockRestore();
+      await server?.close();
+      if (workspaceRoot) rmSync(workspaceRoot, { recursive: true, force: true });
+      if (harnessHome) rmSync(harnessHome, { recursive: true, force: true });
     });
 
     it("executes one real llm block end-to-end, streams chunks and a succeeded terminal, with one call", async () => {

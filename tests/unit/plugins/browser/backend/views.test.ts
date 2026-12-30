@@ -1,6 +1,7 @@
 import "reflect-metadata";
 import { BrowserManager } from "../../../../../plugins/browser/src/backend/browser/manager";
 import { BrowserController } from "../../../../../plugins/browser/src/backend/http/BrowserController";
+import { BrowserViewSource } from "../../../../../plugins/browser/src/backend/updates/BrowserSources";
 import { FramePacer } from "../../../../../plugins/browser/src/backend/screencast/core";
 import {
   type IScreencastRegistryOptions,
@@ -16,8 +17,10 @@ import {
   type IBrowserNoChromeInfo,
   type IBrowserViewSink,
   type IBrowserViewSource,
+  browserViewId,
 } from "../../../../../plugins/browser/src/shared/index";
 import { eventually, FakeDriver, type FakePage, type FakeSession, launchConfig, type Reply } from "./fakes";
+import { describe, it, expect, afterEach, vi, type Mocked } from "vitest";
 
 const OPEN = { t: "open", url: "http://site.test/", w: 800, h: 600, dpr: 1 } as const;
 const HARNESS_PORT = 3080;
@@ -57,22 +60,21 @@ function setup(options: { answer?: Reply } & Partial<IScreencastRegistryOptions>
   const settings = { ...launchConfig };
   const runtime = new BrowserRuntimeService();
   runtime.configure({ driver: agent, launchConfig: () => settings });
-  const sessions = new Set(["s1"]);
   const registry = new ScreencastRegistry({
     runtime,
     requireChrome: async () => undefined,
     createManager: () => new BrowserManager({ ...launchConfig, denyDownloads: true, blockPopups: true }, own),
-    sessionExists: async (id) => sessions.has(id),
+    enabled: () => true,
     headless: () => settings.headless,
     allowedLoopback: "",
-    maxViews: 4,
+    harnessPort: () => HARNESS_PORT,
     graceMs: 30_000,
     resolveHost: async () => ["93.184.216.34"],
     ...over,
   });
   const attach = (viewId: string, sessionId?: string): Viewer => {
     const viewer = new Viewer();
-    registry.attach(viewId, viewer, { harnessPort: HARNESS_PORT, ...(sessionId ? { sessionId } : {}) });
+    registry.attach(viewId, viewer, { ...(sessionId ? { sessionId } : {}) });
     return viewer;
   };
   /** Opens a view of its own and returns its page and protocol session. */
@@ -92,14 +94,14 @@ function setup(options: { answer?: Reply } & Partial<IScreencastRegistryOptions>
     return { viewer, page, cdp: page.sessions[1]! };
   };
   const run = (command: BrowserClientCommand): Promise<void> => registry.command("v1", command);
-  return { registry, runtime, agent, own, settings, sessions, attach, openOwned, openShared, run };
+  return { registry, runtime, agent, own, settings, attach, openOwned, openShared, run };
 }
 
 let world: ReturnType<typeof setup>;
 const start = (options?: Parameters<typeof setup>[0]) => (world = setup(options));
 
 afterEach(async () => {
-  jest.useRealTimers();
+  vi.useRealTimers();
   await world?.registry.dispose();
   await world?.runtime.dispose();
 });
@@ -171,16 +173,16 @@ describe("frames", () => {
   it("[C31] forwards a frame at once and acknowledges it one pace later", async () => {
     const { openOwned } = start();
     const { viewer, cdp } = await openOwned({ url: "" as never });
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     frame(cdp, "one", 7);
     expect(viewer.of("frame").at(-1)).toMatchObject({ jpeg: "one", w: 800, h: 600 });
-    jest.advanceTimersByTime(99);
+    vi.advanceTimersByTime(99);
     expect(cdp.of("Page.screencastFrameAck")).toEqual([]);
-    jest.advanceTimersByTime(1);
+    vi.advanceTimersByTime(1);
     expect(cdp.of("Page.screencastFrameAck")).toEqual([{ sessionId: 7 }]);
   });
 
-  it("[C31] keeps the newest 64 frames for a viewer that falls behind", async () => {
+  it("[C31] keeps the newest frame for a viewer that falls behind", async () => {
     const { openOwned } = start();
     const { viewer, cdp } = await openOwned({ url: "" as never });
     viewer.ready = false;
@@ -188,12 +190,11 @@ describe("frames", () => {
     expect(viewer.of("frame").map((event) => event.jpeg)).toEqual(["f0"]);
     viewer.catchUp();
     const received = viewer.of("frame").map((event) => event.jpeg);
-    expect(received).toHaveLength(65);
-    expect([received[1], received.at(-1)]).toEqual(["f37", "f100"]);
+    expect(received).toEqual(["f0", "f100"]);
 
     const pacer = new FramePacer(() => false);
     for (let index = 0; index < 200; index += 1) pacer.push({ data: "", w: 1, h: 1 });
-    expect(pacer.pending).toBe(64);
+    expect(pacer.pending).toBe(1);
     pacer.dispose();
   });
 });
@@ -254,7 +255,7 @@ describe("commands", () => {
   });
 
   it("[C32] refuses a malformed or unknown command without reaching the view", async () => {
-    const source = { command: jest.fn(), open: jest.fn() } as unknown as jest.Mocked<IBrowserViewSource>;
+    const source = { command: vi.fn(), open: vi.fn() } as unknown as Mocked<IBrowserViewSource>;
     const post = controller(source);
     const bad: [string, unknown][] = [
       ["explode", { t: "explode" }],
@@ -302,6 +303,19 @@ describe("commands", () => {
     expect(page.goto).toHaveBeenCalledTimes(2);
   });
 
+  it("[C47] keeps the harness port from the server, not the local port of the request", async () => {
+    const { registry, own } = start({ harnessPort: () => HARNESS_PORT } as Partial<IScreencastRegistryOptions>);
+    const viewer = new Viewer();
+    registry.attach("v1", viewer);
+    const post = controller(registry);
+    // The remote entry hands the request over in the process: its local port is the entry's.
+    expect(await post("v1", "open", OPEN)).toEqual([200, { ok: true }]);
+    const refused = await post("v1", "nav", { t: "nav", url: `http://localhost:${HARNESS_PORT}/browser/settings` });
+    expect(refused).toEqual([423, expect.objectContaining({ error: "BrowserUrlBlockedError", reason: "harness" })]);
+    expect(viewer.of("error").at(-1)).toMatchObject({ code: "url-blocked", message: "harness" });
+    expect(own.browsers[0]!.pages[0]!.goto).toHaveBeenCalledTimes(1);
+  });
+
   it("[C33] refuses a forbidden address on open and leaves a page ready for another one", async () => {
     const { registry, attach, own } = start();
     const viewer = attach("v1");
@@ -314,38 +328,20 @@ describe("commands", () => {
     expect(own.browsers[0]!.pages[0]!.goto).toHaveBeenCalledTimes(1);
   });
 
-  it("answers 410 for a view id that cannot exist, so the panel reports it gone", async () => {
-    const source = { attach: jest.fn() } as unknown as IBrowserViewSource;
-    class TestController extends BrowserController {
-      protected override views(): IBrowserViewSource {
-        return source;
-      }
-    }
-    const answer: [number, any] = [0, undefined];
-    const response = {
-      status: (code: number) => ((answer[0] = code), response),
-      json: (body: unknown) => (answer[1] = body),
-    };
-    new TestController(undefined as never).stream("x".repeat(129), undefined, {}, response as never);
-    expect(answer[0]).toBe(410);
-    expect(answer[1]).toMatchObject({ statusCode: 410, message: "The browser view does not exist" });
+  it("refuses a view id that cannot exist with 410, so the panel reports it gone", async () => {
+    const source = { attach: vi.fn() } as unknown as IBrowserViewSource;
+    const items = new BrowserViewSource(source);
+    await expect(items.check(browserViewId("x".repeat(129)))).rejects.toMatchObject({
+      code: 410,
+    });
+    await expect(items.check(browserViewId("v1"))).resolves.toBeUndefined();
+    await expect(items.check("not a view")).rejects.toMatchObject({ code: 410 });
     expect(source.attach).not.toHaveBeenCalled();
   });
 
-  it("[C34] answers 404 without a stream and 409 for the fifth page", async () => {
-    const { registry, attach } = start();
-    const post = controller(registry);
-    expect((await post("nobody", "back", { t: "back" }))[0]).toBe(404);
-    for (const id of ["a", "b", "c", "d"]) {
-      attach(id);
-      expect((await post(id, "open", OPEN))[0]).toBe(200);
-    }
-    const fifth = attach("e");
-    expect((await post("e", "open", OPEN))[0]).toBe(409);
-    expect(fifth.events).toEqual([
-      { t: "error", code: "too-many", message: expect.any(String) },
-      { t: "close", code: 1013, reason: "too-many" },
-    ]);
+  it("[C34] answers 404 without a stream", async () => {
+    const { registry } = start();
+    expect((await controller(registry)("nobody", "back", { t: "back" }))[0]).toBe(404);
   });
 });
 
@@ -429,10 +425,10 @@ describe("input", () => {
   });
 
   it("[C36] asks for sign-in one question at a time, never logs it, and gives up after 60 s", async () => {
-    const log = jest.fn();
+    const log = vi.fn();
     const { openOwned, run } = start({ log });
     const { viewer, cdp } = await openOwned({ url: "" as never });
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     const challenge = (requestId: string) =>
       cdp.emit("Fetch.authRequired", { requestId, authChallenge: { origin: "http://site.test", realm: requestId } });
     challenge("r1");
@@ -442,7 +438,7 @@ describe("input", () => {
     await run({ t: "auth-answer", username: "ana", password: "hunter2" });
     await run({ t: "auth-cancel" });
     expect(viewer.of("auth").map((event) => event.realm)).toEqual(["r1", "r2", "r3"]);
-    await jest.advanceTimersByTimeAsync(60_000);
+    await vi.advanceTimersByTimeAsync(60_000);
     expect(viewer.of("auth-end")).toHaveLength(1);
     const answers = cdp
       .of("Fetch.continueWithAuth")
@@ -664,11 +660,11 @@ describe("site permissions", () => {
 
   it("[C39] denies a question after 60 s without storing it, and at once without a viewer", async () => {
     const { registry, viewer, run, ask, delivered } = await open();
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     ask(1);
-    await jest.advanceTimersByTimeAsync(59_999);
+    await vi.advanceTimersByTimeAsync(59_999);
     expect(delivered()).toEqual([]);
-    await jest.advanceTimersByTimeAsync(1);
+    await vi.advanceTimersByTimeAsync(1);
     expect(delivered()).toEqual(["1:false"]);
     await run({ t: "perm-list" });
     expect(
@@ -684,12 +680,16 @@ describe("site permissions", () => {
 });
 
 describe("the agent's browser", () => {
-  it("[C41] closes with 4404 when the session does not exist", async () => {
-    const { attach, registry } = start();
-    const viewer = attach("v1", "nobody");
-    await eventually(() => expect(viewer.of("close")).toEqual([{ t: "close", code: 4404, reason: "session-gone" }]));
-    expect(viewer.of("error")[0]?.code).toBe("session-gone");
-    expect(registry.snapshot()).toEqual([]);
+  it("[C41] gives a person who comes first the browser of the session, saved or not", async () => {
+    const { attach, registry, runtime, agent, own } = start();
+    const viewer = attach("v1", "new-conversation");
+    await registry.open("v1", OPEN);
+    expect(own.browsers).toHaveLength(0);
+    expect(viewer.of("close")).toEqual([]);
+    await eventually(() => expect(agent.browsers[0]!.pages[0]!.url()).toBe("http://site.test/"));
+    // The agent's next call finds the tab the person opened.
+    expect(runtime.getManager("new-conversation").listTabs()).toHaveLength(1);
+    expect(runtime.getManager("new-conversation").hasActiveTab()).toBe(true);
   });
 
   it("[C41] shows the active tab through a session of its own and follows the agent", async () => {
@@ -750,36 +750,24 @@ describe("the agent's browser", () => {
     ]);
   });
 
-  it("[C41] brings a panel with a page of its own to the browser the agent opens", async () => {
-    const { registry, runtime, attach } = start();
-    const viewer = attach("v1", "s1");
-    await registry.open("v1", OPEN);
-    expect(registry.snapshot()).toEqual([{ viewId: "v1", mode: "owned", attached: true, sessionId: "s1" }]);
-    runtime.setBusy("s1", true);
-    await runtime.getManager("s1").newTab("http://agent.test/");
-    runtime.setBusy("s1", false);
+  it("[C44] closes with 4404, once, when the session's browser is ended, so the panel does not restart it", async () => {
+    const { openShared, runtime } = start();
+    const { viewer } = await openShared();
+    await runtime.cleanupSession("s1");
     await eventually(() =>
-      expect(viewer.of("close")).toEqual([{ t: "close", code: 1012, reason: "agent-browser-started" }])
+      expect(viewer.of("close")).toEqual([{ t: "close", code: 4404, reason: "gone" }])
     );
-    const again = attach("v1", "s1");
-    await registry.open("v1", OPEN);
-    expect(again.of("state").at(-1)).toMatchObject({ url: "http://agent.test/" });
   });
 
-  it("[C44] closes with 1012 while the session exists and with 4404 when it is gone", async () => {
-    const first = start();
-    const { viewer } = await first.openShared();
-    await first.runtime.cleanupSession("s1");
-    await eventually(() =>
-      expect(viewer.of("close")).toEqual([{ t: "close", code: 1012, reason: "browser-restarted" }])
-    );
-    await first.registry.dispose();
-
-    const second = start();
-    const { viewer: gone } = await second.openShared();
-    second.sessions.delete("s1");
-    await second.runtime.cleanupSession("s1");
-    await eventually(() => expect(gone.of("close")).toEqual([{ t: "close", code: 4404, reason: "session-gone" }]));
+  it("[C45] opens no extra tab for a panel that comes back during a restart", async () => {
+    const { openShared, attach, registry, runtime, settings } = start();
+    await openShared();
+    settings.headless = false;
+    const restarting = runtime.restartAll();
+    attach("v1", "s1");
+    await registry.open("v1", OPEN);
+    await restarting;
+    expect(runtime.peek("s1")!.listTabs().map((tab) => tab.url)).toEqual(["http://agent.test/"]);
   });
 
   it("[C45] closes with 1012 when the browser restarts in another mode", async () => {
@@ -809,7 +797,7 @@ describe("a page of its own", () => {
     expect(own.launches).toHaveLength(1);
     expect(own.launches[0]).toMatchObject({ headless: true, pipe: true, denyDownloads: true });
     expect(viewer.of("tabs")).toEqual([{ t: "tabs", tabs: [] }]);
-    const later = jest.spyOn(globalThis, "setTimeout");
+    const later = vi.spyOn(globalThis, "setTimeout");
     registry.detach("v1", viewer);
     expect(later).toHaveBeenCalledWith(expect.any(Function), 30_000);
     later.mockRestore();
@@ -821,43 +809,15 @@ describe("a page of its own", () => {
     registry.detach("v1", viewer);
     expect(registry.snapshot()[0]).toMatchObject({ attached: true });
 
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     registry.detach("v1", back);
-    await jest.advanceTimersByTimeAsync(29_999);
+    await vi.advanceTimersByTimeAsync(29_999);
     expect(page.isClosed()).toBe(false);
-    await jest.advanceTimersByTimeAsync(1);
+    await vi.advanceTimersByTimeAsync(1);
     expect(page.isClosed()).toBe(true);
     expect(registry.snapshot()).toEqual([]);
-    await jest.advanceTimersByTimeAsync(10);
+    await vi.advanceTimersByTimeAsync(10);
     expect(own.browsers[0]!.connected).toBe(false);
-  });
-
-  it("[C42] gives the place of the oldest page without a viewer to a new one", async () => {
-    const { registry, attach, own } = start();
-    const viewers = new Map<string, Viewer>();
-    for (const id of ["a", "b", "c", "d"]) {
-      viewers.set(id, attach(id));
-      await registry.open(id, OPEN);
-    }
-    // "c" lost its viewer before "b"; "a" and "d" are being looked at.
-    registry.detach("c", viewers.get("c"));
-    registry.detach("b", viewers.get("b"));
-    const views = () => registry.snapshot().map(({ viewId }) => viewId);
-    attach("e");
-    await registry.open("e", OPEN);
-    expect(views()).toEqual(["a", "b", "d", "e"]);
-    attach("f");
-    await registry.open("f", OPEN);
-    expect(views()).toEqual(["a", "d", "e", "f"]);
-    await eventually(() =>
-      expect(own.browsers[0]!.pages.map((page) => page.isClosed())).toEqual([false, true, true, false, false, false])
-    );
-    // Everyone is looked at now: the next one is refused, and nobody loses a page.
-    const late = attach("g");
-    await expect(registry.open("g", OPEN)).rejects.toMatchObject({ code: 409 });
-    expect(late.of("close")).toEqual([{ t: "close", code: 1013, reason: "too-many" }]);
-    expect(views()).toEqual(["a", "d", "e", "f"]);
-    expect(own.browsers).toHaveLength(1);
   });
 
   it("[C42] opens again every time a panel is closed and opened quickly", async () => {
@@ -869,7 +829,7 @@ describe("a page of its own", () => {
       expect(viewer.of("state").length).toBeGreaterThan(0);
       registry.detach(`panel-${index}`, viewer);
     }
-    expect(registry.snapshot()).toHaveLength(4);
+    expect(registry.snapshot()).toHaveLength(8);
     expect(own.browsers).toHaveLength(1);
   });
 
@@ -953,7 +913,9 @@ describe("carrier seam", () => {
     const seen: string[] = [];
     const source: IBrowserViewSource = {
       attach: (viewId, sink) => void sinks.set(viewId, sink),
-      detach: (viewId) => void sinks.delete(viewId),
+      detach: (viewId, sink) => {
+        if (!sink || sinks.get(viewId) === sink) sinks.delete(viewId);
+      },
       open: async () => undefined,
       command: async (viewId, command) => {
         seen.push(command.t);
@@ -970,34 +932,25 @@ describe("carrier seam", () => {
         return source;
       }
     }
-    const written: string[] = [];
-    const closing: (() => void)[] = [];
+    const pieces: unknown[] = [];
+    const items = new BrowserViewSource(source);
+    const stop = await items.open(browserViewId("v1"), async (piece) => void pieces.push(piece));
+    const answer: [number, any] = [0, undefined];
     const response = {
-      writableEnded: false,
-      destroyed: false,
-      writeHead: jest.fn(),
-      write: (chunk: string) => (written.push(chunk), true),
-      end: () => ((response.writableEnded = true), closing.forEach((listener) => listener())),
-      on: (event: string, listener: () => void) => event === "close" && closing.push(listener),
-      off: () => undefined,
-      status: () => response,
-      json: jest.fn(),
+      status: (code: number) => ((answer[0] = code), response),
+      json: (body: unknown) => ((answer[1] = body), response),
     };
     const routes = new CarrierController(undefined as never);
-    routes.stream("v1", undefined, { socket: { localPort: 1 } }, response as never);
-    expect(response.writeHead).toHaveBeenCalledWith(
-      200,
-      expect.objectContaining({ "content-type": "text/event-stream" })
-    );
     await routes.command("v1", "open", OPEN, response as never);
     await routes.command("v1", "back", { t: "back" }, response as never);
-    expect(response.json).toHaveBeenLastCalledWith({ ok: true });
+    expect(answer).toEqual([200, { ok: true }]);
     await source.close("v1");
+    stop();
     expect(seen).toEqual(["open", "back"]);
-    expect(written[0]).toBe(
-      `event: state\ndata: {"t":"state","url":"http://site.test/","title":"","loading":false,"canBack":false,"canForward":false}\n\n`
-    );
-    expect(written[1]).toBe('event: close\ndata: {"t":"close","code":1012,"reason":"done"}\n\n');
+    expect(pieces).toEqual([
+      { t: "state", url: "http://site.test/", title: "", loading: false, canBack: false, canForward: false },
+      { t: "close", code: 1012, reason: "done" },
+    ]);
     expect(sinks.size).toBe(0);
   });
 });

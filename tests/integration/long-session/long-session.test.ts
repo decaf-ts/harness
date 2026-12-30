@@ -8,6 +8,7 @@ import {
   type LongSessionRun,
 } from "./scenario";
 import { writeJsonFile } from "./evidence";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 const EVIDENCE_DIR = resolve(
   __dirname,
@@ -19,7 +20,7 @@ const EVIDENCE_DIR = resolve(
   "long-session"
 );
 
-jest.setTimeout(600_000);
+vi.setConfig({ testTimeout: 600_000, hookTimeout: 600_000 });
 
 // Service appends are INFO-loud. The decaf logger resolves its level lazily from
 // `LEVEL`, so set it before the run (the ESM `Logging` config alone does not

@@ -1,7 +1,12 @@
+import {
+  childEnvironment,
+  isolatedEnvironment,
+} from "../../../../src/backend/core/tools/childEnvironment";
 import { buildHookEnv } from "../../../../plugins/hooks/src/backend/runner/env";
+import { describe, it, expect } from "vitest";
 
 describe("hooks runner env", () => {
-  it("forwards only the door 5 allowlist and refuses denied passthrough names even when listed", () => {
+  it("gives the hook every server variable except filtered and internal names, with tombstones for the rest", () => {
     const env = buildHookEnv({
       sessionId: "sess-1",
       passthrough: [
@@ -14,32 +19,57 @@ describe("hooks runner env", () => {
       ],
       projectDir: "/work",
       pluginRoot: "/plug",
+      childEnvironment,
+      isolatedEnvironment,
       baseEnv: {
         PATH: "/bin",
         HOME: "/home/u",
         MY_VAR: "visible",
+        SSH_AUTH_SOCK: "/run/user/1/ssh-agent.sock",
+        HTTPS_PROXY: "http://proxy.test:3128",
+        AIRFLOW__CORE__DAGS_FOLDER: "/dags",
         OPENAI_API_KEY: "sk-secret",
         HARNESS__LLM__API_KEY: "sk-harness",
         DB_PASSWORD: "pw",
         ACCESS_TOKEN: "tok",
         lower: "no",
-        UNRELATED: "hidden",
+        UNRELATED: "visible-by-rule",
       },
     });
-    expect(env.PATH).toBe("/bin");
-    expect(env.HOME).toBe("/home/u");
-    expect(env.MY_VAR).toBe("visible");
-    expect(env.HARNESS_SESSION_ID).toBe("sess-1");
-    expect(env.CLAUDE_PROJECT_DIR).toBe("/work");
-    expect(env.CLAUDE_PLUGIN_ROOT).toBe("/plug");
-    expect(env.OPENAI_API_KEY).toBeUndefined();
-    expect(env.HARNESS__LLM__API_KEY).toBeUndefined();
-    expect(env.DB_PASSWORD).toBeUndefined();
-    expect(env.ACCESS_TOKEN).toBeUndefined();
-    expect(env.lower).toBeUndefined();
-    expect(env.UNRELATED).toBeUndefined();
-    // Every disallowed name present in the base environment is explicitly
-    // cleared so ProcessManager's `{ ...process.env, ...env }` merge drops it.
-    expect(Object.prototype.hasOwnProperty.call(env, "UNRELATED")).toBe(true);
+    expect(env).toMatchObject({
+      PATH: "/bin",
+      HOME: "/home/u",
+      MY_VAR: "visible",
+      SSH_AUTH_SOCK: "/run/user/1/ssh-agent.sock",
+      HTTPS_PROXY: "http://proxy.test:3128",
+      AIRFLOW__CORE__DAGS_FOLDER: "/dags",
+      UNRELATED: "visible-by-rule",
+      HARNESS_SESSION_ID: "sess-1",
+      CLAUDE_PROJECT_DIR: "/work",
+      CLAUDE_PLUGIN_ROOT: "/plug",
+    });
+    // The runner spreads this map over process.env, so every hidden name must
+    // be present as undefined to drop the server value.
+    for (const name of [
+      "OPENAI_API_KEY",
+      "HARNESS__LLM__API_KEY",
+      "DB_PASSWORD",
+      "ACCESS_TOKEN",
+    ]) {
+      expect(Object.prototype.hasOwnProperty.call(env, name), name).toBe(true);
+      expect(env[name]).toBeUndefined();
+    }
+  });
+
+  it("keeps only the explicit entries, with tombstones, without the host builders", () => {
+    const env = buildHookEnv({
+      sessionId: "sess-2",
+      baseEnv: { PATH: "/bin", UNRELATED: "hidden" },
+    });
+    expect(env).toEqual({
+      PATH: undefined,
+      UNRELATED: undefined,
+      HARNESS_SESSION_ID: "sess-2",
+    });
   });
 });

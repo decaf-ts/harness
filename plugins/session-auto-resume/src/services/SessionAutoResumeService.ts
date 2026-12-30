@@ -73,6 +73,7 @@ export interface SessionLogLike {
     payload: Record<string, any>,
     ...args: any[]
   ): Promise<SessionEventLike>;
+  assertDeviceMayWrite?(sessionId: string, ...args: any[]): Promise<void>;
 }
 
 /**
@@ -273,6 +274,7 @@ export class SessionAutoResumeService extends Service {
   private previousRun: SessionAutoResumePreviousRun = "settled";
   private settleTimer?: ReturnType<typeof setTimeout>;
   private stopping = false;
+  private runAbort = new AbortController();
   private statePersistence?: ModelService<AutoResumeState>;
   private markerPersistence?: ModelService<AutoResumeMarker>;
   private reportPersistence?: ModelService<AutoResumeRun>;
@@ -318,6 +320,74 @@ export class SessionAutoResumeService extends Service {
   }
 
   /**
+   * @description Forget every auto-resume trace of one conversation
+   * @summary Called when the conversation is deleted for good: removes its
+   * in-memory item and queue entry and its durable marker.
+   * @param {string} sessionId - conversation that was deleted.
+   * @param {...any} args - optional decaf context arguments.
+   * @returns {Promise<void>}
+   * @method
+   * @memberOf SessionAutoResumeService
+   */
+  async forgetSession(sessionId: string, ...args: any[]): Promise<void> {
+    if (typeof sessionId !== "string" || sessionId.length === 0) return;
+    this.items.delete(sessionId);
+    const queued = this.queue.indexOf(sessionId);
+    if (queued >= 0) this.queue.splice(queued, 1);
+    this.continued.delete(sessionId);
+    this.startedByService.delete(sessionId);
+    await this.deleteMarker(sessionId);
+    await this.forgetReports(sessionId, ...args);
+    this.publish();
+    void args;
+  }
+
+  /** Removes the deleted conversation from durable run reports and the live report cache. */
+  private async forgetReports(sessionId: string, ...args: any[]): Promise<void> {
+    const changed = new Map<string, SessionAutoResumeEarlierRun>();
+    for (const [runId, report] of this.reports) {
+      const items = report.items.filter((item) => item.sessionId !== sessionId);
+      if (items.length !== report.items.length) {
+        changed.set(runId, { ...report, items });
+      }
+    }
+    const repo = this.reportRepo();
+    const rows = (await repo.select().execute(...args)) as AutoResumeRun[];
+    for (const row of rows) {
+      const items = Array.isArray(row.items)
+        ? row.items.filter((item) => item.sessionId !== sessionId)
+        : [];
+      if (items.length === (row.items?.length ?? 0)) continue;
+      if (items.length === 0) {
+        try {
+          await repo.delete(row.runId, ...args);
+        } catch (error: unknown) {
+          if (!(error instanceof NotFoundError)) throw error;
+        }
+        this.reports.delete(row.runId);
+      } else {
+        this.reports.set(row.runId, {
+          runId: row.runId,
+          startedAt: row.startedAt,
+          items,
+        });
+        await repo.update(
+          new AutoResumeRun({
+            runId: row.runId,
+            startedAt: row.startedAt,
+            items,
+          }),
+          ...args
+        );
+      }
+    }
+    for (const [runId, report] of changed) {
+      if (report.items.length === 0) this.reports.delete(runId);
+      else this.reports.set(runId, report);
+    }
+  }
+
+  /**
    * @description Subscribe to session events and attach the turn tracker
    * @summary Idempotent: a second call detaches the previous subscriptions. The
    * returned disposer removes them. Marker writes happen from the same handler,
@@ -331,6 +401,7 @@ export class SessionAutoResumeService extends Service {
     this.detach();
     this.deps = deps;
     this.stopping = false;
+    this.runAbort = new AbortController();
     try {
       this.coreBus = Service.get(
         SESSION_AUTO_RESUME_BUS_KEY
@@ -421,18 +492,20 @@ export class SessionAutoResumeService extends Service {
   }
 
   /**
-   * @description Stop the service and wait for in-flight workers
-   * @summary Clears the settle timer and detaches subscriptions; a stopped
-   * service writes no further markers, so disabling the plugin leaves stored
-   * markers and reports for the next enable.
-   * @returns {Promise<void>} resolves once workers settle.
+   * @description Stop the service and abort in-flight workers
+   * @summary Clears the settle timer, detaches subscriptions and aborts the
+   * signal of every running restoration. It does not wait for a turn to end:
+   * the turn loop receives the signal and stops on its own; a stopped service
+   * writes no further markers.
+   * @returns {Promise<void>} resolves at once after the abort.
    * @method
    * @memberOf SessionAutoResumeService
    */
   async stop(): Promise<void> {
     this.stopping = true;
+    this.runAbort.abort();
+    this.queue.length = 0;
     this.detach();
-    await Promise.allSettled([...this.workers]);
     this.deps = undefined;
   }
 
@@ -486,6 +559,11 @@ export class SessionAutoResumeService extends Service {
   ): Promise<SessionAutoResumeView> {
     const parsed = normalizeDecision(decision);
     const ctxArgs = callArgs(this.deps?.context, args);
+    for (const sessionId of parsed.resume) {
+      if (typeof this.deps?.sessions?.assertDeviceMayWrite === "function") {
+        await this.deps.sessions.assertDeviceMayWrite(sessionId);
+      }
+    }
     for (const runId of parsed.acknowledge) {
       await this.deleteReport(runId, ...ctxArgs);
     }
@@ -518,6 +596,7 @@ export class SessionAutoResumeService extends Service {
     this.startedByService.clear();
     this.reports.clear();
     this.stopping = false;
+    this.runAbort = new AbortController();
   }
 
   private async handleEvent(event: SessionEventLike): Promise<void> {
@@ -618,10 +697,14 @@ export class SessionAutoResumeService extends Service {
 
   private async resume(sessionId: string): Promise<void> {
     if (this.items.get(sessionId)?.status !== "queued") return;
-    this.updateItem(sessionId, { status: "resuming" });
     const ctxArgs = callArgs(this.deps?.context, []);
+    const signal = this.runAbort.signal;
     try {
-      if (this.stopping || !this.deps) {
+      if (typeof this.deps?.sessions?.assertDeviceMayWrite === "function") {
+        await this.deps.sessions.assertDeviceMayWrite(sessionId);
+      }
+      this.updateItem(sessionId, { status: "resuming" });
+      if (this.stopping || signal.aborted || !this.deps) {
         this.items.delete(sessionId);
         return;
       }
@@ -648,7 +731,7 @@ export class SessionAutoResumeService extends Service {
         });
         return;
       }
-      if (this.stopping || this.continued.has(sessionId)) {
+      if (this.stopping || signal.aborted || this.continued.has(sessionId)) {
         this.items.delete(sessionId);
         return;
       }
@@ -668,15 +751,17 @@ export class SessionAutoResumeService extends Service {
           content: SESSION_AUTO_RESUME_CONTINUATION_TEXT,
           message,
         },
-        model ? { model } : {},
+        { ...(model ? { model } : {}), signal },
         ...ctxArgs
       );
+      if (this.stopping || signal.aborted) return;
       await this.deleteMarker(sessionId);
       this.updateItem(sessionId, { status: "resumed" });
       log.info(`Resumed interrupted session "${sessionId}"`, {
         runId: this.runId,
       });
     } catch (error: unknown) {
+      if (this.stopping || signal.aborted) return;
       const errorCode = codeOf(error);
       try {
         await this.deleteMarker(sessionId);

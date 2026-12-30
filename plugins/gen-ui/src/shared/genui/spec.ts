@@ -1303,7 +1303,7 @@ export interface GenuiDiagram {
   theme?: GenuiDiagramTheme
 }
 
-/* ---------------- v1.6: ECharts ---------------- */
+/* ---------------- v1.6: echart presets ---------------- */
 
 /** Preset chart kinds the `echart` node can build from `data`/`series` without
  * a full ECharts option. Each maps to a themed option template. */
@@ -1311,28 +1311,17 @@ export type EChartPreset =
   | 'bar' | 'line' | 'area' | 'pie' | 'scatter'
   | 'radar' | 'gauge' | 'funnel' | 'treemap' | 'sankey' | 'graph' | 'heatmap' | 'bigline' | 'wordCloud'
 
-/** ECharts node: renders a full ECharts chart. Two modes:
+/** `echart` node: a chart preset drawn by the Apex components, from `data`/`series`/`links`.
  *
- * 1. **Full option** (`option` set): the model provides a standard ECharts
- *    `EChartsCoreOption` object directly. This is the escape hatch for
- *    custom chart types, complex series, or advanced features (dataZoom,
- *    visualMap, etc.).
- * 2. **Preset shorthand** (`preset` + `data`/`series`): the model provides
- *    the same simple `data`/`series` shape as the `chart` node, and the
- *    component builds a themed ECharts option automatically. This is the
- *    easy upgrade path: change `type: 'chart'` to `type: 'echart'` and add
- *    `preset`.
- *
- * The echarts engine is lazy-loaded (lib/assets/echarts.js) only when an
- * `echart` node appears in a spec. */
+ * The type name and the `option` field stay because saved conversations hold them: a node with only a raw
+ * `option` shows a notice instead of a chart. */
 export interface GenuiEChart {
   type: 'echart'
   /** Optional title shown above the chart. */
   title?: string
   /** Chart height in pixels (default 300). */
   height?: number
-  /** Preset: builds the ECharts option from `data`/`series` when `option`
-   * is absent. */
+  /** Chart preset; `bar` when absent. */
   preset?: EChartPreset
   /** Simple data for preset mode (same shape as `chart.data`). */
   data?: GenuiChartDatum[]
@@ -1342,8 +1331,7 @@ export interface GenuiEChart {
   links?: Array<{ from: string; to: string; value?: number }>
   /** Explicit categorical palette (hex) for preset mode. */
   palette?: string[]
-  /** Full ECharts option object. When present, `preset`/`data`/`series` are
-   * ignored. This is a pass-through to `echarts.setOption`. */
+  /** Raw option of saved conversations; no longer drawn. */
   option?: Record<string, unknown>
 }
 
@@ -1412,7 +1400,7 @@ export function wrapSingleComponentRoot(value: unknown): GenuiSpec | null {
   const node: Record<string, unknown> = { ...(value as Record<string, unknown>) }
   // The hoisted title moves to the wrapper, so the component must not keep a
   // copy the schema would flag as an unknown field.
-  if (title !== undefined) delete node.title
+  if (title !== undefined) delete node['title']
   return {
     items: [node as unknown as GenuiNode],
     ...(title !== undefined ? { title } : {}),

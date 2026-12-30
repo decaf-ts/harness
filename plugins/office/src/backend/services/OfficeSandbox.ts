@@ -178,6 +178,12 @@ export class ProcessOfficeSandboxRunner implements OfficeSandboxRunner {
    */
   async run(request: OfficeSandboxInput): Promise<OfficeSandboxOutput> {
     request.signal?.throwIfAborted();
+    if (!this.env) {
+      throw new OfficeSandboxError(
+        "the office sandbox environment builder is not configured",
+        "unavailable"
+      );
+    }
     await fs.mkdir(this.baseDirectory, { recursive: true, mode: 0o700 });
     const scratch = await fs.mkdtemp(join(this.baseDirectory, `run-${randomUUID()}-`));
     try {

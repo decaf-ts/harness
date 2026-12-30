@@ -24,6 +24,7 @@ import {
 } from "../../../../plugins/browser/src/backend/services/BrowserInstallService";
 import { BrowserInstallError, type IBrowserInstallEvent } from "../../../../plugins/browser/src/shared/index";
 import { eventually } from "./backend/fakes";
+import { describe, it, expect, afterEach, afterAll, vi, type Mock } from "vitest";
 
 const root = mkdtempSync(join(tmpdir(), "browser-install-"));
 afterAll(() => rm(root, { recursive: true, force: true }));
@@ -50,11 +51,12 @@ class FakeInstaller implements IChromeInstaller {
 
   async install(options: IChromeInstallOptions): Promise<void> {
     this.found = await readdir(options.directory);
-    this.runs.push(options);
     await writeFile(join(options.directory, "partial.zip"), "");
     await new Promise<void>((resolve, reject) => {
       this.settle = { resolve, reject };
       options.signal.addEventListener("abort", () => reject(new Error("stopped")), { once: true });
+      // A test that sees the run always finds its settle hooks armed.
+      this.runs.push(options);
     });
   }
   get last(): IChromeInstallOptions {
@@ -75,12 +77,12 @@ function setup(options: Partial<IBrowserInstallOptions> & { env?: Record<string,
   const home = join(root, `home-${(homes += 1)}`);
   const installer = new FakeInstaller();
   const versions: IVersionCheck[] = [{ version: CHROMIUM_VERSION, output: "" }];
-  const chrome = { found: false, resolve: async () => (chrome.found ? { chrome: {} } : {}), invalidate: jest.fn() };
+  const chrome = { found: false, resolve: async () => (chrome.found ? { chrome: {} } : {}), invalidate: vi.fn() };
   const privileged: { argv: readonly string[]; signal: AbortSignal; settle: (outcome: PrivilegeOutcome) => void }[] =
     [];
   const service = new BrowserInstallService();
   service.configure({
-    config: resolveBrowserConfig({ HARNESS__HOME: home, ...env }),
+    config: resolveBrowserConfig(env, undefined, home),
     installer,
     chrome,
     cli: "/plugins/playwright-core/cli.js",
@@ -111,7 +113,7 @@ function setup(options: Partial<IBrowserInstallOptions> & { env?: Record<string,
 }
 
 afterEach(async () => {
-  jest.useRealTimers();
+  vi.useRealTimers();
   await new BrowserInstallService().dispose();
 });
 
@@ -199,7 +201,7 @@ describe("install job", () => {
           called();
           return searching;
         },
-        invalidate: jest.fn(),
+        invalidate: vi.fn(),
       },
     });
     const starting = service.start();
@@ -215,7 +217,7 @@ describe("install job", () => {
   it.each(["dispose", "cancel"] as const)("[C53] downloads nothing after a %s during the search", async (how) => {
     let found: () => void = () => undefined;
     const searching = new Promise<object>((resolve) => (found = () => resolve({})));
-    const { service, installer, directory } = setup({ chrome: { resolve: () => searching, invalidate: jest.fn() } });
+    const { service, installer, directory } = setup({ chrome: { resolve: () => searching, invalidate: vi.fn() } });
     const start = service.start();
     const shared = service.start();
     await new Promise((resolve) => setTimeout(resolve, 10));
@@ -231,7 +233,7 @@ describe("install job", () => {
     "[C53] asks for no permission after a %s before the root step",
     async (how) => {
       let read: () => void = () => undefined;
-      const osRelease = jest.fn(() => new Promise<undefined>((resolve) => (read = () => resolve(undefined))));
+      const osRelease = vi.fn(() => new Promise<undefined>((resolve) => (read = () => resolve(undefined))));
       const { service, installer, privileged, directory, begin } = setup({
         osRelease,
         checkVersion: async () => ({ output: MISSING }),
@@ -399,8 +401,8 @@ describe("linux libraries", () => {
     [1, "failed"],
     ["error", "unavailable"],
   ])("[C58] reads the end %s of pkexec as %s", async (end, outcome) => {
-    const child = Object.assign(new EventEmitter(), { kill: jest.fn() });
-    const start = jest.fn(() => child as unknown as ChildProcess);
+    const child = Object.assign(new EventEmitter(), { kill: vi.fn() });
+    const start = vi.fn(() => child as unknown as ChildProcess);
     const run = new PkexecRunner(start).run(["dnf", "install"], { signal: new AbortController().signal });
     if (end === "error") child.emit("error", new Error("ENOENT"));
     else child.emit("close", end);
@@ -408,13 +410,30 @@ describe("linux libraries", () => {
     expect(start).toHaveBeenCalledWith("pkexec", ["dnf", "install"], { stdio: "ignore" });
   });
 
-  it("[C53] stops pkexec without waiting for it", async () => {
-    const child = Object.assign(new EventEmitter(), { kill: jest.fn() });
+  it("[C53] stops pkexec while the dialog waits and holds the job until close after authorization", async () => {
+    const child = Object.assign(new EventEmitter(), { kill: vi.fn() });
     const abort = new AbortController();
     const run = new PkexecRunner(() => child as unknown as ChildProcess).run(["true"], { signal: abort.signal });
     abort.abort();
-    expect(await run).toBe("declined");
     expect(child.kill).toHaveBeenCalledWith("SIGTERM");
+    child.emit("close", null);
+    expect(await run).toBe("declined");
+
+    const root = Object.assign(new EventEmitter(), {
+      kill: () => {
+        root.emit("error", Object.assign(new Error("EPERM"), { code: "EPERM" }));
+        return false;
+      },
+    });
+    const later = new AbortController();
+    const authorized = new PkexecRunner(() => root as unknown as ChildProcess).run(["true"], {
+      signal: later.signal,
+    });
+    later.abort();
+    // A refused signal does not end the root command; its own close does.
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    root.emit("close", 0);
+    expect(await authorized).toBe("installed");
   });
 });
 
@@ -426,7 +445,7 @@ describe("playwright installer", () => {
     await writeFile(cli, script);
     const seen: unknown[] = [];
     const env = { PATH: process.env["PATH"], DEEPSEEK_API_KEY: "secret", HARNESS__AUTH__TOKEN: "secret" };
-    const start = jest.fn(spawn as never) as jest.Mock;
+    const start = vi.fn(spawn as never) as Mock;
     const done = new PlaywrightInstaller(cli, start as never, env).install({
       directory,
       maxBytes: options.maxBytes ?? 1e9,
@@ -476,21 +495,21 @@ describe("playwright installer", () => {
   });
 
   it("[C53] kills a download that ignores the stop for 5 s", async () => {
-    jest.useFakeTimers();
-    const child = Object.assign(new EventEmitter(), { kill: jest.fn() });
+    vi.useFakeTimers();
+    const child = Object.assign(new EventEmitter(), { kill: vi.fn() });
     const abort = new AbortController();
     const done = new PlaywrightInstaller("/cli.js", () => child as unknown as ChildProcess, {}).install({
       directory: root,
       maxBytes: 1,
       signal: abort.signal,
-      onProgress: jest.fn(),
-      onExtracting: jest.fn(),
+      onProgress: vi.fn(),
+      onExtracting: vi.fn(),
     });
     abort.abort();
     expect(child.kill.mock.calls).toEqual([["SIGTERM"]]);
-    jest.advanceTimersByTime(4_999);
+    vi.advanceTimersByTime(4_999);
     expect(child.kill).toHaveBeenCalledTimes(1);
-    jest.advanceTimersByTime(1);
+    vi.advanceTimersByTime(1);
     expect(child.kill.mock.calls).toEqual([["SIGTERM"], ["SIGKILL"]]);
     child.emit("close", null);
     await expect(done).rejects.toThrow();

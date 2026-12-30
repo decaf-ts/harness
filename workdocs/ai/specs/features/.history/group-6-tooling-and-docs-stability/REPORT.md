@@ -240,7 +240,7 @@ beyond the current shell API), `typescript` (typed config, no new dependency),
 - C6 probe — `src/frontend/src/__lint_probe.ts` with `@decaf-ts/integrations/graph`: `npm run lint` exit 1, `no-restricted-imports` error on the restricted import; probe file removed (`No such file or directory`).
 - Run fe-top — `cd src/frontend && npx ng test --watch=false --include='**/shell/top/top.component.spec.ts'`: `Application bundle generation complete`, `Test Files 1 passed (1)`, `Tests 2 passed (2)`, exit 0; no NG0203 or unsupported `buildTarget` error.
 - Run fe-shell — `cd src/frontend && npx ng test --watch=false --include='**/shell/root-shell.component.spec.ts'`: `Application bundle generation complete`, `Test Files 1 passed (1)`, `Tests 13 passed (13)`, exit 0; no chart resolution error.
-- Frontend development build — `cd src/frontend && npx ng build --configuration development --output-path /home/demerson/.claude/jobs/b9e2f284/tmp/ngbuild-group6`: `Application bundle generation complete. [14.184 seconds]`, exit 0, `compute-engine` and `apexcharts-esm` lazy chunks built from declared deps; scratch output left in place per owner rule (no directory removal inside `bash -c`).
+- Frontend development build — `cd src/frontend && npx ng build --configuration development --output-path <temporary folder>/ngbuild-group6`: `Application bundle generation complete. [14.184 seconds]`, exit 0, `compute-engine` and `apexcharts-esm` lazy chunks built from declared deps; scratch output left in place per owner rule (no directory removal inside `bash -c`).
 
 ### Static and contract checks
 

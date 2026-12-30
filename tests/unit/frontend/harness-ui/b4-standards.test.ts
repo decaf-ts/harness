@@ -1,16 +1,13 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import * as path from "node:path";
+import { describe, it, expect } from "vitest";
+import { baselineOfCommit } from "./chat-moved-folders";
 
 const ROOT = path.resolve(__dirname, "../../../..");
 const BASE_COMMIT = "11ac144";
 
-const B4_FOLDERS = [
-  "src/ui/harness/studio",
-  "src/ui/harness/studio/harness-agent-editor",
-  "src/ui/harness/studio/harness-agent-library",
-  "src/ui/harness/studio/harness-agent-test-bench",
-];
+const B4_FOLDERS = ["plugins/agents/src/ui/components"];
 
 const BEM_RE = /(?<![\w-])[A-Za-z][\w-]*(?:__|--)[\w-]+/;
 const STATE_RE = /(?<![\w-])(?:is|has)-[\w-]+/;
@@ -62,8 +59,14 @@ function nativeLines(file: string, source: string): string[] {
 
 describe("batch B4 standards and native elements", () => {
   it("keeps a theme.ts in every B4 component folder", () => {
-    for (const folder of B4_FOLDERS) {
-      expect(existsSync(path.join(ROOT, `${folder}/theme.ts`))).toBe(true);
+    const folders = new Set(
+      scopedFiles()
+        .filter((file) => /\.(component|page)\.ts$/.test(file) && !file.endsWith(".spec.ts"))
+        .map((file) => path.dirname(file))
+    );
+    expect(folders.size).toBeGreaterThan(0);
+    for (const folder of [...folders].sort()) {
+      expect(existsSync(path.join(ROOT, `${folder}/theme.ts`)), `${folder}/theme.ts`).toBe(true);
     }
   });
 
@@ -105,7 +108,7 @@ describe("batch B4 standards and native elements", () => {
 
   it("keeps every base 11ac144 data-testid hook (count never decreases per folder)", () => {
     for (const folder of B4_FOLDERS) {
-      const baseFiles = git(["ls-tree", "-r", "--name-only", BASE_COMMIT, "--", folder])
+      const baseFiles = git(["ls-tree", "-r", "--name-only", BASE_COMMIT, "--", baselineOfCommit(git, BASE_COMMIT, folder)])
         .split("\n")
         .filter((file) => file && /\.(ts|html)$/.test(file) && !file.endsWith(".spec.ts"));
       const baseCount = baseFiles.reduce((total, file) => {

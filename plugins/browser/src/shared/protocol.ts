@@ -1,10 +1,9 @@
 /**
  * @module harness-browser/shared/protocol
  * @description Frame, event and command protocol types shared by the browser panel and backend.
- * @summary A browser view is addressed by its view id alone (`/browser/view/:viewId/stream` for
- * the SSE stream and `/browser/view/:viewId/:command` for command POSTs). The session is an
- * optional association carried as the `?sessionId=...` query parameter when a session is open;
- * the panel works without it.
+ * @summary A browser view is addressed by its view id alone: its events travel as pieces of the
+ * `BrowserView` updates item and commands go to `/browser/view/:viewId/:command`. The session is
+ * an optional association carried in the item when a session is open; the panel works without it.
  */
 import type { BrowserPermissionSetting } from "./permissions.js";
 
@@ -42,6 +41,12 @@ export interface IBrowserTab {
 export interface IBrowserTabsEvent {
   readonly t: "tabs";
   readonly tabs: readonly IBrowserTab[];
+}
+
+/** One tab of the browser of a session, as `GET /browser/sessions/:sessionId/tabs` lists it. */
+export interface IBrowserSessionTab extends IBrowserTab {
+  /** Whether it has no loaded page; it loads when it is selected. */
+  readonly stopped: boolean;
 }
 
 /** Agent-busy event. */
@@ -274,6 +279,9 @@ export interface IBrowserCloseEvent {
   readonly noChrome?: IBrowserNoChromeInfo;
 }
 
+/** Event carried by the view's updates item: a view event or the close that ends it. */
+export type BrowserViewEvent = BrowserServerEvent | IBrowserCloseEvent;
+
 /** Any server event pushed to the panel. */
 export type BrowserServerEvent =
   | IBrowserStateEvent
@@ -486,3 +494,11 @@ export interface IBrowserFrameHeader {
 
 /** Permission data needed by protocol types. */
 export type { BrowserPermissionSetting };
+
+/** What the panel menu needs to know about the host. */
+export interface IBrowserHostSettings {
+  /** True while the browser runs without a visible window. */
+  readonly headless: boolean;
+  /** False on a host that cannot show a window. */
+  readonly display: boolean;
+}

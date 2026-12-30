@@ -1,0 +1,201 @@
+{
+  "harness": {
+    "workspace": {
+      "info": {
+        "label": "Session info",
+        "failed": "This could not be loaded.",
+        "environment": "Environment",
+        "conversation": "Conversation",
+        "cost": "Cost",
+        "on": "On",
+        "off": "Off",
+        "onSettings": "{entry} is on. Open its settings",
+        "offSettings": "{entry} is off. Open its settings",
+        "state": {
+          "active": "Active",
+          "archived": "Archived"
+        },
+        "title": "Title",
+        "id": "Session id",
+        "stateLabel": "State",
+        "updated": "Updated",
+        "model": "Model",
+        "provider": "Provider",
+        "effort": "Reasoning",
+        "approval": "Approval mode",
+        "providerDefault": "Provider default",
+        "totalCost": "Total cost",
+        "inputTokens": "Input tokens",
+        "outputTokens": "Output tokens",
+        "calls": "Calls",
+        "budget": "Budget",
+        "budgetState": {
+          "unset": "No limit set",
+          "ok": "Within budget",
+          "warning": "Warning threshold reached",
+          "hard-stop": "Hard stop reached"
+        },
+        "budgetUsage": "Budget usage",
+        "budgetSpent": "{spent} of {limit} spent",
+        "noBudget": "No budget limit configured.",
+        "folder": "Name",
+        "path": "Path",
+        "instructions": "Instructions",
+        "instructionsFailed": "The instruction files could not be loaded.",
+        "connectors": {
+          "title": "Connectors",
+          "none": "No connectors configured.",
+          "configuration": "The connector settings cannot be read.",
+          "more": "Show {count} more",
+          "state": {
+            "connecting": "Connecting",
+            "connected": "Connected",
+            "failed": "Failed",
+            "off": "Off"
+          },
+          "reason": {
+            "timeout": "It took too long to answer.",
+            "connection": "It could not be reached.",
+            "protocol": "It answered in a way we do not understand.",
+            "refused": "It refused the access.",
+            "unavailable": "Connectors are not available in this installation.",
+            "unknown": "It did not start."
+          }
+        },
+        "tasks": {
+          "title": "Background tasks",
+          "command": "Command",
+          "agent": "Agent",
+          "stop": "Stop",
+          "stopping": "Stopping",
+          "stopName": "Stop {name}",
+          "stoppingName": "Stopping {name}",
+          "refused": "It could not be stopped. Try again.",
+          "ended": "{count} ended"
+        }
+      },
+      "split": {
+        "close": "Close pane",
+        "closeHint": "Close pane ({keys})",
+        "showOther": "Show the other pane",
+        "resize": "Resize panes",
+        "unsentKept": "What you had not sent is in the new conversation of {workspace}."
+      }
+    },
+    "sessionsList": {
+      "session": {
+        "openIn": "Open in",
+        "newWindow": "New window",
+        "splitView": "Split view",
+        "pin": "Pin",
+        "unpin": "Unpin",
+        "markUnread": "Mark as unread",
+        "markRead": "Mark as read",
+        "rename": "Rename",
+        "fork": "Fork",
+        "export": "Export",
+        "delete": "Delete",
+        "unread": "Unread",
+        "forkFailed": "The conversation could not be forked.",
+        "noWorkspace": "This conversation has no workspace to open."
+      },
+      "rename": {
+        "title": "Rename conversation",
+        "label": "Title",
+        "action": "Rename",
+        "pending": "Renaming…"
+      },
+      "delete": {
+        "confirm": {
+          "title": "Delete this conversation for good?",
+          "description": "“{title}” will be deleted for good. This cannot be undone, and its files and attachments go with it. If it is open, what was typed and not sent moves to a new conversation. Forks of it stay. Archive keeps it and Export saves a copy.",
+          "action": "Delete for good",
+          "actionStop": "Stop the work and delete",
+          "pending": "Deleting…",
+          "running": "Work is still running. Press Stop the work and delete to stop it first."
+        }
+      }
+    },
+    "workspaces": {
+      "projects": {
+        "new": "New workspace",
+        "refresh": "Refresh workspaces",
+        "search": "Search by name or folder",
+        "sort": "Order",
+        "sortActivity": "Last activity",
+        "sortName": "Name",
+        "active": "{count} active",
+        "archived": "{count} archived",
+        "lastActivity": "Last activity {date}",
+        "menu": "Actions for {name}",
+        "menuLabel": "Workspace actions",
+        "open": "Open",
+        "newConversation": "New conversation",
+        "rename": "Rename",
+        "openIn": "Open in",
+        "copyPath": "Copy path",
+        "remove": "Remove from the list",
+        "copied": "Path copied",
+        "removeTitle": "Remove workspace from the list",
+        "removeMessage": "Remove “{title}” from the list? The folder and its files stay on disk. The conversations are kept, but they no longer appear under a workspace. This cannot be undone.",
+        "renameTitle": "Rename workspace",
+        "renameLabel": "Name",
+        "renameAction": "Rename",
+        "loading": "Loading workspaces…",
+        "loadError": "Could not read the workspaces.",
+        "empty": "No workspaces yet.",
+        "noResults": "No workspace matches the search."
+      },
+      "archived": {
+        "search": "Search by title",
+        "filter": "Workspace",
+        "allWorkspaces": "All workspaces",
+        "noWorkspace": "No workspace",
+        "open": "Open",
+        "restore": "Restore",
+        "delete": "Delete",
+        "deleteAll": "Delete all",
+        "deleteConfirmTitle": "Delete {count} archived conversations for good?",
+        "deleteConfirmMessage": "Delete {count} archived conversations for good? This cannot be undone. Their files and attachments go with them.",
+        "loadError": "Could not read the archived conversations.",
+        "empty": "No archived conversations.",
+        "noResults": "No archived conversation matches the search.",
+        "deleteSummary": "{deleted} deleted, {left} left.",
+        "refresh": "Refresh archived conversations",
+        "menu": "Actions for {name}",
+        "menuLabel": "Conversation actions",
+        "deleteConfirmMessageOf": "Delete {count} archived conversations of {name} for good? This cannot be undone. Their files and attachments go with them.",
+        "count": "{count} archived",
+        "showMore": "Show more",
+        "settings": "Preferences"
+      }
+    }
+  },
+  "onboarding": {
+    "workspace": {
+      "title": "Create your first workspace",
+      "description": "Choose the folder where the AI will work.",
+      "folder": {
+        "label": "Folder",
+        "placeholder": "/path/to/folder",
+        "empty": "Choose a folder.",
+        "protected": "This folder is protected. Choose the folder of a project.",
+        "notFound": "This folder does not exist, or it is a file.",
+        "description": "You can create a workspace later, on the home screen."
+      },
+      "name": {
+        "label": "Name",
+        "placeholder": "e.g. My project"
+      },
+      "status": {
+        "creating": "Creating the workspace…"
+      }
+    }
+  },
+  "settings": {
+    "menu": {
+      "projects": "Projects",
+      "archived": "Archived conversations"
+    }
+  }
+}

@@ -167,6 +167,7 @@ export class WorkflowPotetoCheckpointService extends Service {
     );
     this.assertSession(sessionId);
     this.assertTurn(input.turn);
+    await this.assertDeviceMayWrite(sessionId);
     const settings = await this.settings(...args);
     const observation: PotetoCheckpointObservation = {
       turn: input.turn,
@@ -206,6 +207,7 @@ export class WorkflowPotetoCheckpointService extends Service {
     const { log } = (await this.logCtx(args, "reset", true)).for(this.reset);
     this.assertSession(sessionId);
     this.assertTurn(turn);
+    await this.assertDeviceMayWrite(sessionId);
     const settings = await this.settings(...args);
     const state = resetCheckpointAfterCompaction(turn);
     this.states.set(sessionId, state);
@@ -220,6 +222,18 @@ export class WorkflowPotetoCheckpointService extends Service {
    */
   clear(sessionId: string): void {
     if (sessionId) this.states.delete(sessionId);
+  }
+
+  private async assertDeviceMayWrite(sessionId: string): Promise<void> {
+    let sessions: any;
+    try {
+      sessions = Service.get("harness-sessions");
+    } catch {
+      return;
+    }
+    if (typeof sessions?.assertDeviceMayWrite === "function") {
+      await sessions.assertDeviceMayWrite(sessionId);
+    }
   }
 
   private assertSession(sessionId: string): void {

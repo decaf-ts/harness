@@ -6,11 +6,12 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { Service } from "@decaf-ts/core";
 import { Injectables } from "@decaf-ts/injectable-decorators";
-import "../../../../src/core/workspace/WorkspaceRegistry";
-import { WorkspaceDirectoryPicker } from "../../../../src/core/workspace/WorkspaceDirectoryPicker";
-import { WorkspaceError } from "../../../../src/core/workspace/errors";
-import type { WorkspaceRegistry } from "../../../../src/core/workspace/WorkspaceRegistry";
+import "../../../../src/backend/core/workspace/WorkspaceRegistry";
+import { WorkspaceDirectoryPicker } from "../../../../src/backend/core/workspace/WorkspaceDirectoryPicker";
+import { WorkspaceError } from "../../../../src/backend/core/workspace/errors";
+import type { WorkspaceRegistry } from "../../../../src/backend/core/workspace/WorkspaceRegistry";
 import { removeDir, tempDir } from "../tools/support";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 async function rejection(promise: Promise<unknown>): Promise<any> {
   try {
@@ -137,6 +138,27 @@ describe("WorkspaceDirectoryPicker policy enforcement (B3)", () => {
     const created = await picker.createDirectory(allowedA, "inside-child");
     expect(created).toBe(join(allowedA, "inside-child"));
     expect(existsSync(created)).toBe(true);
+  });
+
+  it("does not mark or follow a linked repository outside the allowed roots", async () => {
+    await mkdir(join(outside, ".git"), { recursive: true });
+    const link = join(allowedA, "escape-repo");
+    await symlink(outside, link, "dir");
+
+    const listing = await picker.list(allowedA);
+    const linked = listing.entries.find((entry) => entry.name === "escape-repo");
+    expect(linked?.type).not.toBe("directory");
+    expect(linked?.git).toBeUndefined();
+
+    const outsideRepo = join(outside, ".git");
+    const outsideError = await rejection(picker.list(outside));
+    expect((outsideError as WorkspaceError).reason).toBe("WORKSPACE_PATH_NOT_ALLOWED");
+    expect((outsideError as WorkspaceError).code).toBe(403);
+
+    const linkedError = await rejection(picker.list(link));
+    expect((linkedError as WorkspaceError).reason).toBe("WORKSPACE_PATH_NOT_ALLOWED");
+    expect((linkedError as WorkspaceError).code).toBe(403);
+    expect(existsSync(outsideRepo)).toBe(true);
   });
 
   it("rejects a symlink inside an allowed root that points outside the policy", async () => {

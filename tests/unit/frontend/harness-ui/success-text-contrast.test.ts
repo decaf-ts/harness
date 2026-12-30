@@ -10,22 +10,19 @@
  */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { describe, it, expect } from "vitest";
 
 const ROOT = resolve(__dirname, "../../../..");
-const TOKENS = readFileSync(resolve(ROOT, "src/ui/harness/styles/tokens.css"), "utf8").replace(
+const TOKENS = readFileSync(resolve(ROOT, "plugins/core/src/ui/styles/tokens.css"), "utf8").replace(
   /\/\*[\s\S]*?\*\//g,
   ""
 );
 const MESSAGE_THEME = readFileSync(
-  resolve(ROOT, "src/ui/agent/components/chat-message/theme.ts"),
-  "utf8"
-);
-const APPROVAL_THEME = readFileSync(
-  resolve(ROOT, "src/ui/agent/components/chat-approval/theme.ts"),
+  resolve(ROOT, "plugins/chat/src/ui/components/message/theme.ts"),
   "utf8"
 );
 const COMPOSER_THEME = readFileSync(
-  resolve(ROOT, "src/ui/agent/components/chat-composer/theme.ts"),
+  resolve(ROOT, "plugins/chat/src/ui/components/composer/theme.ts"),
   "utf8"
 );
 
@@ -97,9 +94,6 @@ describe("success-coloured text contrast", () => {
     expect(MESSAGE_THEME).toMatch(
       /succeeded:\s*'text-\[var\(--dcf-harness-color-text-success\)\]'/
     );
-    expect(APPROVAL_THEME).toMatch(
-      /approved:\s*'bg-\[var\(--dcf-harness-bg-2\)\] text-\[var\(--dcf-harness-color-text-success\)\]'/
-    );
     for (const palette of ["light", "dark"] as const) {
       expectAA(
         `${palette} approval chip`,
@@ -136,6 +130,13 @@ describe("success-coloured text contrast", () => {
         `${palette} composer success foreground`,
         contrast(ink(palette), token(palette, bgToken[1]))
       );
+    }
+  });
+
+  it("offers no composer background whose ink was calculated for another fill", () => {
+    const background = COMPOSER_THEME.slice(COMPOSER_THEME.indexOf("background:"));
+    for (const name of ["secondary", "warning", "info", "medium"]) {
+      expect(background, name).not.toMatch(new RegExp(`\\b${name}:\\s*'`));
     }
   });
 });

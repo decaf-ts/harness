@@ -58,12 +58,12 @@ syntax:
 | Key | Default | Meaning |
 |:--|:--|:--|
 | `genui.fence.section` | `full` | `full`, `minimal`, or `false` |
-| `genui.fence.feedback` | `true` | Enqueue one repair turn when a fence cannot render |
+| `genui.fence.feedback` | `true` | Enqueue one repair turn when a fence cannot render, or is drawn with a `progress` held at 0 or 100 |
 | `genui.tools.renderUi` | `true` | Register `render_ui` |
 | `genui.tools.validate` | `true` | Register `validate_decaf_ui` |
 | `genui.actions.enabled` | `true` | Accept `POST /genui/actions` |
-| `genui.assets.enabled` | `true` | Serve lazy engine assets |
-| `genui.assets.directory` | `dist/assets` | Flat `.js` files inside the plugin package |
+| `genui.assets.enabled` | `true` | Serve lazy engine assets from installed engines |
+| `genui.assets.directory` | `dist/assets` | Legacy flat `.js` fallback folder inside the plugin package |
 | `genui.surface.enabled` | `true` | Register the `/genui` controller |
 
 ## Wire use
@@ -75,11 +75,7 @@ syntax:
   `{ sessionId, name, payload }`; the relay appends a durable `genui/action`
   event and enqueues `[genui-action] <name> <payload>` exactly as the composer
   would, so the model receives it as ordinary user input with provenance.
-- Lazy engine bundles are fetched from `GET /genui/assets/:file?rev=...`. The
-  plugin build (`node scripts/build-assets.mjs`) copies the engine packages that
-  are installed in the repository into `dist/assets` as `echarts.js`,
-  `mermaid.js`, `three.js` and `maplibre.js`; an engine whose package is not
-  installed is skipped and keeps answering 404.
+- Lazy engine bundles are fetched from `GET /genui/assets/:file?rev=...`. The server start downloads nothing. The first time a drawing needs one engine (Mermaid, Three.js or MapLibre), the renderer asks `POST /genui/assets/:engine/ensure` on the same controller and access rule as the drawing asset route (REST auth, no loopback restriction, so a remote authenticated user is not left without a drawing); the server downloads only that engine once (`plugins/gen-ui/src/shared/engines.ts`), pinned by version and SHA-512 into `<harness home>/externals/genui/<engine>/<version>/`, verified against `INSTALLED.json` on every serve. Concurrent drawings, tabs and servers on the same folder join the single install. An engine already in the installed folder, the legacy package folder or the Files `mermaid` extra is used with no download. While it comes the drawing shows its preparing text and redraws when ready; offline it shows the existing fallback and offers Try again. The settings `/genui/engines` routes and `genui.engines` live stream stay for manual install, cancel and remove; they are local-machine only.
 
 ## Develop
 
@@ -161,3 +157,11 @@ This project is licensed under the [GNU Affero General Public License v3.0 (AGPL
 
 By developers, for developers...
 
+
+## Settings
+
+Settings: one `@table` model, `GenuiSettings`, registered and saved by `harness-genui-settings`
+through `GET`/`PUT /genui/settings`, which answer also while the plugin is off (`registerAlways`).
+While no row is saved the `GENUI__...` environment is in force; once saved, the row wins for the
+fields of the model. The screen is the `HarnessPlugin` of `src/ui` (form, texts en/pt), and
+`decaf.plugin.settings` of `package.json` repeats the `@panel` of the model. `surface` needs a restart, or the plugin off and on.

@@ -4,9 +4,9 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ModelService, Service } from "@decaf-ts/core";
-import type { LlmSelector } from "../../../src/core/llm/LlmSelector";
-import { AgentProfile } from "../../../src/core/studio/models";
-import type { HarnessServer } from "../../../src/server/bootstrap";
+import type { LlmSelector } from "../../../src/backend/core/llm/LlmSelector";
+import { AgentProfile } from "../../../src/backend/core/studio/models";
+import type { HarnessServer } from "../../../src/backend/server/bootstrap";
 import {
   bootHarness,
   postJson,
@@ -14,6 +14,7 @@ import {
   serverUrl,
 } from "./server-support";
 import { removeDir } from "../../unit/core/tools/support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(
   join(tmpdir(), "harness-agent-profile-model-ws-")
@@ -31,7 +32,7 @@ for (const key of Object.keys(process.env)) {
   if (/^PLUGINS__(ENABLED|DISABLED)(__|$)/.test(key)) delete process.env[key];
 }
 
-jest.setTimeout(90000);
+vi.setConfig({ testTimeout: 90000, hookTimeout: 90000 });
 
 interface AgentProfileView {
   id: string;
@@ -96,7 +97,7 @@ describe("SAA-3774/SAA-3775 agent profile model default and route defense", () =
     delete process.env.HARNESS__HOME;
   });
 
-  it("defaults an empty-model create to the server model and its routed run completes done", async () => {
+  it("stores an empty model pair empty and its routed run completes on the default", async () => {
     const selector = Service.get<LlmSelector>("harness-llm");
     const serverModel = selector.modelName;
     expect(serverModel).toBeTruthy();
@@ -105,9 +106,8 @@ describe("SAA-3774/SAA-3775 agent profile model default and route defense", () =
       name: "Defaulted Model",
     });
     expect(created.status).toBe(201);
-    expect(created.body.model).toBeTruthy();
-    expect(created.body.model).toBe(serverModel);
-    expect(created.body.model).toBe("mock-model");
+    expect(created.body.provider).toBe("");
+    expect(created.body.model).toBe("");
 
     const task = await postJson<TaskView>(`${baseUrl}/tasks`, {
       title: "P9-E default model routed run",
@@ -144,9 +144,9 @@ describe("SAA-3774/SAA-3775 agent profile model default and route defense", () =
     expect(persisted.body.runId).toBe(routed.body.runId);
   });
 
-  it("rejects routing a task to a legacy empty-model profile with 4xx, never the old 500", async () => {
-    // Write the row directly through the repository so it bypasses the new
-    // create guard, reproducing a profile persisted before SAA-3774.
+  it("runs a legacy empty-model profile on the default model and never answers 500", async () => {
+    // Write the row directly through the repository so it bypasses create
+    // validation, reproducing a profile persisted before this change.
     const profiles = ModelService.forModel(AgentProfile);
     const now = Date.now();
     const legacy = await profiles.create(
@@ -163,8 +163,14 @@ describe("SAA-3774/SAA-3775 agent profile model default and route defense", () =
     );
     expect(legacy.model).toBe("");
 
+    const stored = await request<AgentProfileView>(
+      `${baseUrl}/agents/${legacy.id}`
+    );
+    expect(stored.status).toBe(200);
+    expect(stored.body.model).toBe("");
+
     const task = await postJson<TaskView>(`${baseUrl}/tasks`, {
-      title: "Legacy empty model route defense",
+      title: "Legacy empty model route",
     });
     expect(task.status).toBe(201);
 
@@ -172,18 +178,18 @@ describe("SAA-3774/SAA-3775 agent profile model default and route defense", () =
       `${baseUrl}/tasks/${task.body.id}/route`,
       { target: "agent", agentProfileId: legacy.id, wait: true }
     );
-
-    // The profile exists, so the only 400 path on this route is the new
-    // AgenticRunService start() guard (INVALID_REQUEST -> HTTP 400). The old
-    // failure surfaced later as a 500 "... without a model" during the run.
-    expect(routed.status).toBe(400);
-    expect(routed.status).not.toBe(500);
-    expect(routed.text).not.toContain("without a model");
+    expect(routed.status).toBe(201);
+    expect(routed.body).toMatchObject({
+      target: "agent",
+      status: "routed",
+      agentProfileId: legacy.id,
+      runStatus: "done",
+    });
 
     const persisted = await request<TaskView>(
       `${baseUrl}/tasks/${task.body.id}`
     );
-    expect(persisted.body.agentProfileId).toBeUndefined();
-    expect(persisted.body.runId).toBeUndefined();
+    expect(persisted.body.agentProfileId).toBe(legacy.id);
+    expect(persisted.body.runId).toBe(routed.body.runId);
   });
 });

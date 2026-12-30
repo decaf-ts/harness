@@ -3,6 +3,7 @@
  * @description {@link IBrowserDriver} over `playwright-core`.
  */
 import type { Browser, BrowserContext, CDPSession, Page } from "playwright-core";
+import { BrowserError } from "../../shared/errors.js";
 import type {
   DriverHandler,
   DriverPageEvent,
@@ -309,6 +310,8 @@ class PlaywrightBrowser implements IDriverBrowser {
  * @category Plugins
  */
 export class PlaywrightDriver implements IBrowserDriver {
+  constructor(private readonly environment?: () => NodeJS.ProcessEnv) {}
+
   /**
    * @description Launch a browser and the context its pages share.
    * @param {IBrowserLaunchOptions} options - launch options.
@@ -316,11 +319,18 @@ export class PlaywrightDriver implements IBrowserDriver {
    * @throws {Error} when the browser does not start; no process is left behind.
    */
   async launch(options: IBrowserLaunchOptions): Promise<IDriverBrowser> {
+    const env = options.env ?? this.environment?.();
+    if (!env) {
+      throw new BrowserError(
+        "the browser environment builder is not configured"
+      );
+    }
     const { chromium } = await import("playwright-core");
     const browser = await chromium.launch({
       executablePath: options.executablePath,
       headless: options.headless,
       args: [...options.args],
+      env: env as Record<string, string>,
       // Playwright turns the sandbox off unless told otherwise.
       chromiumSandbox: !options.args.includes("--no-sandbox"),
       // The harness owns the process signals; its shutdown disposes the browsers.

@@ -21,6 +21,7 @@ import {
   primeMemoryPackage,
   type LibToolRegistry,
 } from "./memory-server-support";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const TERMINAL_PLUGIN = "@decaf-ts/harness-terminal";
 const CONTENT = "ask-approved-memory-row";
@@ -48,7 +49,7 @@ process.env.HARNESS__LLM__PROVIDER = "mock";
 process.env.HARNESS__GUARD = "ask";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 
-jest.setTimeout(60000);
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 });
 
 describe("harness server integration: R1 memory action approval under HARNESS__GUARD=ask", () => {
   const reporter = installReporter("integration-server-memory-guard-ask");

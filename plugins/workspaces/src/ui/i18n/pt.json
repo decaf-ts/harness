@@ -1,0 +1,201 @@
+{
+  "harness": {
+    "workspace": {
+      "info": {
+        "label": "Informação da sessão",
+        "failed": "Não foi possível carregar.",
+        "environment": "Ambiente",
+        "conversation": "Conversa",
+        "cost": "Custo",
+        "on": "Ativada",
+        "off": "Desativada",
+        "onSettings": "{entry}: ativada. Abrir as configurações",
+        "offSettings": "{entry}: desativada. Abrir as configurações",
+        "state": {
+          "active": "Ativa",
+          "archived": "Arquivada"
+        },
+        "title": "Título",
+        "id": "Id da sessão",
+        "stateLabel": "Estado",
+        "updated": "Atualizada",
+        "model": "Modelo",
+        "provider": "Provedor",
+        "effort": "Raciocínio",
+        "approval": "Modo de aprovação",
+        "providerDefault": "Predefinição do provedor",
+        "totalCost": "Custo total",
+        "inputTokens": "Tokens de entrada",
+        "outputTokens": "Tokens de saída",
+        "calls": "Chamadas",
+        "budget": "Orçamento",
+        "budgetState": {
+          "unset": "Sem limite definido",
+          "ok": "Dentro do orçamento",
+          "warning": "Limite de aviso atingido",
+          "hard-stop": "Limite máximo atingido"
+        },
+        "budgetUsage": "Utilização do orçamento",
+        "budgetSpent": "{spent} de {limit} gastos",
+        "noBudget": "Nenhum limite de orçamento configurado.",
+        "folder": "Nome",
+        "path": "Caminho",
+        "instructions": "Instruções",
+        "instructionsFailed": "Não foi possível carregar os arquivos de instruções.",
+        "connectors": {
+          "title": "Conectores",
+          "none": "Nenhum conector configurado.",
+          "configuration": "Não foi possível ler a configuração dos conectores.",
+          "more": "Mostrar mais {count}",
+          "state": {
+            "connecting": "Conectando",
+            "connected": "Conectado",
+            "failed": "Falhou",
+            "off": "Desativado"
+          },
+          "reason": {
+            "timeout": "Demorou demais para responder.",
+            "connection": "Não foi possível alcançá-lo.",
+            "protocol": "Respondeu de um jeito que não entendemos.",
+            "refused": "Recusou o acesso.",
+            "unavailable": "Conectores não estão disponíveis nesta instalação.",
+            "unknown": "Não iniciou."
+          }
+        },
+        "tasks": {
+          "title": "Tarefas em segundo plano",
+          "command": "Comando",
+          "agent": "Agente",
+          "stop": "Parar",
+          "stopping": "Parando",
+          "stopName": "Parar {name}",
+          "stoppingName": "Parando {name}",
+          "refused": "Não foi possível parar. Tente novamente.",
+          "ended": "{count} encerradas"
+        }
+      },
+      "split": {
+        "close": "Fechar painel",
+        "closeHint": "Fechar painel ({keys})",
+        "showOther": "Mostrar o outro painel",
+        "resize": "Redimensionar painéis",
+        "unsentKept": "O que você não enviou está na nova conversa de {workspace}."
+      }
+    },
+    "sessionsList": {
+      "session": {
+        "openIn": "Abrir em",
+        "newWindow": "Nova janela",
+        "splitView": "Visualização dividida",
+        "pin": "Fixar",
+        "unpin": "Desafixar",
+        "markUnread": "Marcar como não lida",
+        "markRead": "Marcar como lida",
+        "rename": "Renomear",
+        "fork": "Bifurcar",
+        "export": "Exportar",
+        "delete": "Excluir",
+        "unread": "Não lida",
+        "forkFailed": "Não foi possível bifurcar a conversa.",
+        "noWorkspace": "Esta conversa não tem um workspace para abrir."
+      },
+      "rename": {
+        "title": "Renomear conversa",
+        "label": "Título",
+        "action": "Renomear",
+        "pending": "Renomeando…"
+      },
+      "delete": {
+        "confirm": {
+          "title": "Excluir esta conversa definitivamente?",
+          "description": "“{title}” será excluída definitivamente. Não dá para desfazer, e os arquivos e anexos vão junto. Se ela estiver aberta, o que foi digitado e não enviado passa para uma nova conversa. As bifurcações dela ficam. Arquivar guarda a conversa e Exportar salva uma cópia.",
+          "action": "Excluir definitivamente",
+          "actionStop": "Parar o trabalho e excluir",
+          "pending": "Excluindo…",
+          "running": "Ainda há trabalho em andamento. Escolha Parar o trabalho e excluir para pará-lo primeiro."
+        }
+      }
+    },
+    "workspaces": {
+      "projects": {
+        "new": "Novo workspace",
+        "refresh": "Atualizar workspaces",
+        "search": "Buscar por nome ou pasta",
+        "sort": "Ordem",
+        "sortActivity": "Última atividade",
+        "sortName": "Nome",
+        "active": "{count} ativas",
+        "archived": "{count} arquivadas",
+        "lastActivity": "Última atividade {date}",
+        "menu": "Ações de {name}",
+        "menuLabel": "Ações do workspace",
+        "open": "Abrir",
+        "newConversation": "Nova conversa",
+        "rename": "Renomear",
+        "openIn": "Abrir em",
+        "copyPath": "Copiar caminho",
+        "remove": "Remover da lista",
+        "copied": "Caminho copiado",
+        "removeTitle": "Remover workspace da lista",
+        "removeMessage": "Remover “{title}” da lista? A pasta e os arquivos continuam no disco. As conversas são mantidas, mas deixam de aparecer sob um workspace. Não dá para desfazer.",
+        "renameTitle": "Renomear workspace",
+        "renameLabel": "Nome",
+        "renameAction": "Renomear",
+        "loading": "Carregando workspaces…",
+        "loadError": "Não foi possível ler os workspaces.",
+        "empty": "Ainda não há workspaces.",
+        "noResults": "Nenhum workspace corresponde à busca."
+      },
+      "archived": {
+        "search": "Buscar por título",
+        "filter": "Workspace",
+        "allWorkspaces": "Todos os workspaces",
+        "noWorkspace": "Sem workspace",
+        "open": "Abrir",
+        "restore": "Restaurar",
+        "delete": "Excluir",
+        "deleteAll": "Excluir tudo",
+        "deleteConfirmTitle": "Excluir {count} conversas arquivadas definitivamente?",
+        "deleteConfirmMessage": "Excluir {count} conversas arquivadas definitivamente? Não dá para desfazer. Os arquivos e anexos vão junto.",
+        "loadError": "Não foi possível ler as conversas arquivadas.",
+        "empty": "Não há conversas arquivadas.",
+        "noResults": "Nenhuma conversa arquivada corresponde à busca.",
+        "deleteSummary": "{deleted} excluídas, {left} restantes.",
+        "refresh": "Atualizar conversas arquivadas",
+        "menu": "Ações de {name}",
+        "menuLabel": "Ações da conversa",
+        "deleteConfirmMessageOf": "Excluir {count} conversas arquivadas de {name} definitivamente? Não dá para desfazer. Os arquivos e anexos vão junto.",
+        "count": "{count} arquivadas",
+        "showMore": "Mostrar mais",
+        "settings": "Preferências"
+      }
+    }
+  },
+  "onboarding": {
+    "workspace": {
+      "title": "Crie seu primeiro workspace",
+      "description": "Escolha a pasta onde a IA vai trabalhar.",
+      "folder": {
+        "label": "Pasta",
+        "placeholder": "/caminho/da/pasta",
+        "empty": "Escolha uma pasta.",
+        "protected": "Esta pasta é protegida. Escolha a pasta de um projeto.",
+        "notFound": "Esta pasta não existe ou é um arquivo.",
+        "description": "Você pode criar um workspace depois, na tela inicial."
+      },
+      "name": {
+        "label": "Nome",
+        "placeholder": "ex.: Meu projeto"
+      },
+      "status": {
+        "creating": "Criando o workspace…"
+      }
+    }
+  },
+  "settings": {
+    "menu": {
+      "projects": "Projetos",
+      "archived": "Conversas arquivadas"
+    }
+  }
+}

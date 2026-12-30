@@ -1,0 +1,269 @@
+import "reflect-metadata";
+import { HarnessError } from "../../../shared/errors";
+
+export type BudgetScope = "company" | "project";
+export type BudgetState = "unset" | "ok" | "warning" | "hard-stop";
+
+export interface BudgetLayer {
+  limit: number;
+  currency: string;
+  warningThreshold: number;
+  hardStopThreshold: number;
+  providerCaps: Record<string, number>;
+  updatedAt: string | null;
+}
+
+export interface PersistedBudgetState {
+  company: BudgetLayer | null;
+  projects: Record<string, BudgetLayer>;
+}
+
+export interface BudgetProviderUsage {
+  provider: string;
+  cap: number | null;
+  spent: number;
+  currency: string;
+  usageRatio: number | null;
+  state: BudgetState;
+}
+
+export interface HarnessBudgetView {
+  scope: BudgetScope;
+  projectId: string | null;
+  limit: number;
+  currency: string;
+  warningThreshold: number;
+  hardStopThreshold: number;
+  providerCaps: Record<string, number>;
+  spent: number;
+  spentCurrency: string;
+  warningAt: number;
+  hardStopAt: number;
+  usageRatio: number;
+  state: BudgetState;
+  providerUsage: BudgetProviderUsage[];
+  updatedAt: string | null;
+}
+
+export interface BudgetScopeInput {
+  scope?: unknown;
+  projectId?: unknown;
+  scopeId?: unknown;
+}
+
+export interface BudgetUpdateInput extends BudgetScopeInput {
+  limit?: unknown;
+  currency?: unknown;
+  warningThreshold?: unknown;
+  hardStopThreshold?: unknown;
+  providerCaps?: unknown;
+}
+
+export interface ResolvedBudgetScope {
+  scope: BudgetScope;
+  projectId: string | null;
+}
+
+export const DEFAULT_BUDGET_LIMIT = 0;
+export const DEFAULT_BUDGET_CURRENCY = "USD";
+export const DEFAULT_BUDGET_WARNING_THRESHOLD = 0.8;
+export const DEFAULT_BUDGET_HARD_STOP_THRESHOLD = 1;
+
+const CURRENCY_PATTERN = /^[A-Za-z]{3}$/;
+
+export function budgetValidationError(message: string): HarnessError {
+  return new HarnessError(message, "ValidationError", 400);
+}
+
+function text(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim().length
+    ? value.trim()
+    : undefined;
+}
+
+function finite(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value)
+    ? value
+    : undefined;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return (
+    !!value && typeof value === "object" && !Array.isArray(value)
+  );
+}
+
+export function defaultBudgetLayer(): BudgetLayer {
+  return {
+    limit: DEFAULT_BUDGET_LIMIT,
+    currency: DEFAULT_BUDGET_CURRENCY,
+    warningThreshold: DEFAULT_BUDGET_WARNING_THRESHOLD,
+    hardStopThreshold: DEFAULT_BUDGET_HARD_STOP_THRESHOLD,
+    providerCaps: {},
+    updatedAt: null,
+  };
+}
+
+function parseProviderCaps(value: unknown): Record<string, number> {
+  if (!isRecord(value)) return {};
+  const caps: Record<string, number> = {};
+  for (const [rawKey, rawValue] of Object.entries(value)) {
+    const key = rawKey.trim();
+    const cap = finite(rawValue);
+    if (key && cap !== undefined && cap >= 0) caps[key] = cap;
+  }
+  return caps;
+}
+
+function parseLayer(value: unknown): BudgetLayer | null {
+  if (!isRecord(value)) return null;
+  const limit = finite(value.limit);
+  const currency = text(value.currency);
+  if (limit === undefined || limit < 0) return null;
+  if (!currency || !CURRENCY_PATTERN.test(currency)) return null;
+  const warningThreshold =
+    finite(value.warningThreshold) ?? DEFAULT_BUDGET_WARNING_THRESHOLD;
+  const hardStopThreshold =
+    finite(value.hardStopThreshold) ?? DEFAULT_BUDGET_HARD_STOP_THRESHOLD;
+  if (warningThreshold <= 0 || hardStopThreshold <= 0) return null;
+  if (warningThreshold > hardStopThreshold) return null;
+  return {
+    limit,
+    currency: currency.toUpperCase(),
+    warningThreshold,
+    hardStopThreshold,
+    providerCaps: parseProviderCaps(value.providerCaps),
+    updatedAt: text(value.updatedAt) ?? null,
+  };
+}
+
+export function parseBudgetState(value: unknown): PersistedBudgetState {
+  const record = isRecord(value) ? value : {};
+  const projects: Record<string, BudgetLayer> = {};
+  if (isRecord(record.projects)) {
+    for (const [rawId, entry] of Object.entries(record.projects)) {
+      const id = rawId.trim();
+      const layer = parseLayer(entry);
+      if (id && layer) projects[id] = layer;
+    }
+  }
+  return {
+    company: parseLayer(record.company),
+    projects,
+  };
+}
+
+export function resolveBudgetScope(
+  input: BudgetScopeInput | null | undefined
+): ResolvedBudgetScope {
+  const source = isRecord(input) ? input : {};
+  const rawScope = text(source.scope)?.toLowerCase();
+  const projectId = text(source.projectId) ?? text(source.scopeId);
+  let scope: BudgetScope;
+  if (!rawScope) {
+    scope = projectId ? "project" : "company";
+  } else if (rawScope === "company" || rawScope === "project") {
+    scope = rawScope;
+  } else {
+    throw budgetValidationError(
+      'Budget scope must be "company" or "project"'
+    );
+  }
+  if (scope === "project") {
+    if (!projectId) {
+      throw budgetValidationError(
+        "Project-scoped budgets require a projectId"
+      );
+    }
+    return { scope, projectId };
+  }
+  return { scope: "company", projectId: null };
+}
+
+export function normalizeProviderCaps(value: unknown): Record<string, number> {
+  if (!isRecord(value)) {
+    throw budgetValidationError(
+      "providerCaps must be an object mapping provider ids to non-negative numbers"
+    );
+  }
+  const caps: Record<string, number> = {};
+  for (const [rawKey, rawValue] of Object.entries(value)) {
+    const key = rawKey.trim();
+    if (!key) {
+      throw budgetValidationError(
+        "providerCaps keys must be non-empty provider ids"
+      );
+    }
+    const cap = finite(rawValue);
+    if (cap === undefined || cap < 0) {
+      throw budgetValidationError(
+        `Provider cap for "${key}" must be a non-negative finite number`
+      );
+    }
+    caps[key] = cap;
+  }
+  return caps;
+}
+
+export function normalizeBudgetLayer(
+  input: BudgetUpdateInput,
+  existing: BudgetLayer
+): BudgetLayer {
+  const limit = finite(input.limit);
+  if (limit === undefined || limit <= 0) {
+    throw budgetValidationError(
+      "Budget limit must be a positive finite number"
+    );
+  }
+  const currency = text(input.currency);
+  if (!currency || !CURRENCY_PATTERN.test(currency)) {
+    throw budgetValidationError(
+      "Budget currency must be a three-letter ISO 4217 code"
+    );
+  }
+  const warningThreshold =
+    input.warningThreshold === undefined
+      ? existing.warningThreshold
+      : finite(input.warningThreshold);
+  if (warningThreshold === undefined || warningThreshold <= 0) {
+    throw budgetValidationError(
+      "warningThreshold must be a positive finite number"
+    );
+  }
+  const hardStopThreshold =
+    input.hardStopThreshold === undefined
+      ? existing.hardStopThreshold
+      : finite(input.hardStopThreshold);
+  if (hardStopThreshold === undefined || hardStopThreshold <= 0) {
+    throw budgetValidationError(
+      "hardStopThreshold must be a positive finite number"
+    );
+  }
+  if (warningThreshold > hardStopThreshold) {
+    throw budgetValidationError(
+      "warningThreshold must not exceed hardStopThreshold"
+    );
+  }
+  const providerCaps =
+    input.providerCaps === undefined
+      ? { ...existing.providerCaps }
+      : normalizeProviderCaps(input.providerCaps);
+  return {
+    limit,
+    currency: currency.toUpperCase(),
+    warningThreshold,
+    hardStopThreshold,
+    providerCaps,
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+export function ratioState(
+  ratio: number,
+  warningThreshold: number,
+  hardStopThreshold: number
+): BudgetState {
+  if (ratio >= hardStopThreshold) return "hard-stop";
+  if (ratio >= warningThreshold) return "warning";
+  return "ok";
+}

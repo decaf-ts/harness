@@ -16,6 +16,7 @@ import {
   serverUrl,
 } from "./server-support";
 import { bootHarnessFromLib, libService } from "./terminal-server-support";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const RAW_SECRET = "sk-abcdef123456";
 const RAW_BEARER = "abc.def.ghi";
@@ -41,7 +42,7 @@ for (const key of Object.keys(process.env)) {
   if (/^PLUGINS__(ENABLED|DISABLED)(__|$)/.test(key)) delete process.env[key];
 }
 
-jest.setTimeout(120000);
+vi.setConfig({ testTimeout: 120000, hookTimeout: 120000 });
 
 interface SuiteView {
   id: string;

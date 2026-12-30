@@ -15,3 +15,5 @@ export * from "./services/ModlensVisionService";
 export * from "./skill/ModlensSkillProvider";
 export * from "./tools/read-image.tool";
 export * from "./util/spawn";
+export * from "./http/ModlensSettingsController";
+export * from "./services/ModlensSettingsService";

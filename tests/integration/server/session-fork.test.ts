@@ -17,6 +17,7 @@ import { join } from "node:path";
 import { postJson, request, serverUrl } from "./server-support";
 import { bootHarnessFromLib } from "./terminal-server-support";
 import { removeDir } from "../../unit/core/tools/support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-fork-ws-"));
 const harnessHome = mkdtempSync(join(tmpdir(), "harness-fork-home-"));
@@ -30,7 +31,7 @@ for (const key of Object.keys(process.env)) {
   if (/^PLUGINS__(ENABLED|DISABLED)(__|$)/.test(key)) delete process.env[key];
 }
 
-jest.setTimeout(90_000);
+vi.setConfig({ testTimeout: 90_000, hookTimeout: 90_000 });
 
 interface LibSessionEvent {
   id: string;

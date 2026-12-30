@@ -1,0 +1,120 @@
+<ngx-decaf-harness-modal
+  [(open)]="shown"
+  [title]="'agents.tree.new.title' | translate"
+  size="default"
+  (closeEvent)="requestClose()"
+  data-testid="hierarchy-new-modal"
+>
+  <div class="flex flex-col gap-4 text-sm text-[var(--dcf-harness-fg)]" data-testid="hierarchy-new-form">
+    @if (state.error(); as message) {
+      <ngx-decaf-alert data-testid="hierarchy-new-error" color="danger" [closable]="false" [animated]="false" [translatable]="false" [message]="message"></ngx-decaf-alert>
+    }
+    @if (state.issues().length) {
+      <ngx-decaf-alert
+        data-testid="hierarchy-new-issues"
+        color="danger"
+        [closable]="false"
+        [animated]="false"
+        [translatable]="false"
+        [header]="'agents.tree.issues.title' | translate"
+        [message]="''"
+      >
+        <ul class="m-0 flex list-none flex-col gap-0.5 p-0">
+          @for (issue of state.issues(); track issue.code + issue.message) {
+            <li [attr.data-issue-code]="issue.code">{{ issue.message }}</li>
+          }
+        </ul>
+      </ngx-decaf-alert>
+    }
+    <div #nameField class="flex flex-col gap-1.5">
+      <ngx-decaf-label [for]="uid() + '-name'" label="agents.tree.field.name" [required]="true"></ngx-decaf-label>
+      <ngx-decaf-input
+        type="text"
+        [for]="uid() + '-name'"
+        [name]="'name'"
+        data-testid="hierarchy-new-name"
+        autocomplete="off"
+        [value]="name()"
+        (inputEvent)="name.set(textOf($event))"
+        (keydown.enter)="submit()"
+      ></ngx-decaf-input>
+    </div>
+    <div class="flex flex-col gap-1.5">
+      <ngx-decaf-label [for]="uid() + '-root'" label="agents.tree.field.root" [required]="true"></ngx-decaf-label>
+      @if (state.agentsError(); as message) {
+        <ngx-decaf-alert
+          data-testid="hierarchy-new-agents-error"
+          color="danger"
+          [closable]="false"
+          [animated]="false"
+          [translatable]="false"
+          [message]="'agents.loadError' | translate: { reason: message }"
+          [buttons]="agentsRetryButtons()"
+        ></ngx-decaf-alert>
+      }
+      @if (hasAgents()) {
+        <ngx-decaf-select
+          [for]="uid() + '-root'"
+          [name]="'root'"
+          data-testid="hierarchy-new-root"
+          [options]="agentOptions()"
+          [value]="rootAgentId()"
+          [translatable]="false"
+          [placeholder]="'agents.tree.add.agentPlaceholder' | translate"
+          [disableClear]="true"
+          (changeEvent)="rootAgentId.set(textOf($event))"
+        ></ngx-decaf-select>
+        <p class="m-0 text-xs leading-4 text-[var(--dcf-harness-fg-muted)]">{{ "agents.tree.field.rootHelp" | translate }}</p>
+      } @else if (!state.agentsError()) {
+        <p class="m-0 text-sm text-[var(--dcf-harness-fg-muted)]" role="status" data-testid="hierarchy-new-no-agents">
+          {{ "agents.tree.noAgents" | translate }}
+        </p>
+      }
+    </div>
+    <div class="flex flex-col gap-1.5">
+      <ngx-decaf-label [for]="uid() + '-description'" label="agents.tree.field.description"></ngx-decaf-label>
+      <ngx-decaf-text-area
+        [rows]="2"
+        [for]="uid() + '-description'"
+        [name]="'description'"
+        data-testid="hierarchy-new-description"
+        [value]="description()"
+        (inputEvent)="description.set(textOf($event))"
+      ></ngx-decaf-text-area>
+    </div>
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div class="flex flex-col gap-1.5">
+        <ngx-decaf-label [for]="uid() + '-max-depth'" label="agents.tree.field.maxDepth"></ngx-decaf-label>
+        <ngx-decaf-input
+          type="number"
+          min="1"
+          [for]="uid() + '-max-depth'"
+          [name]="'maxDepth'"
+          data-testid="hierarchy-new-max-depth"
+          [value]="maxDepth()"
+          (inputEvent)="maxDepth.set(numberOf($event, 3))"
+        ></ngx-decaf-input>
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <ngx-decaf-label [for]="uid() + '-max-nodes'" label="agents.tree.field.maxNodes"></ngx-decaf-label>
+        <ngx-decaf-input
+          type="number"
+          min="1"
+          [for]="uid() + '-max-nodes'"
+          [name]="'maxNodes'"
+          data-testid="hierarchy-new-max-nodes"
+          [value]="maxNodes()"
+          (inputEvent)="maxNodes.set(numberOf($event, 32))"
+        ></ngx-decaf-input>
+      </div>
+    </div>
+  </div>
+  <div dcfModalFooter>
+    <ngx-decaf-button type="button" fill="outline" size="small" data-testid="hierarchy-new-cancel" [disabled]="state.saving()" (clickEvent)="close()">
+      {{ "agents.tree.action.cancel" | translate }}
+    </ngx-decaf-button>
+    <ngx-decaf-button type="button" color="primary" size="small" data-testid="hierarchy-new-create" [disabled]="!canCreate()" (clickEvent)="submit()">
+      {{ "agents.tree.action.create" | translate }}
+    </ngx-decaf-button>
+  </div>
+</ngx-decaf-harness-modal>

@@ -3,7 +3,8 @@ import {
   findCycle,
   topologicalOrder,
   type DirectedEdge,
-} from "../../../../src/core/task/graph";
+} from "../../../../src/backend/core/task/graph";
+import { describe, it, expect } from "vitest";
 
 const edges = (...pairs: Array<[string, string]>): DirectedEdge[] =>
   pairs.map(([from, to]) => ({ from, to }));

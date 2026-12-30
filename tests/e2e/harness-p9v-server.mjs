@@ -18,6 +18,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { PLUGIN_DIRS } from "./plugin-dirs.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, "../..");
@@ -30,7 +31,7 @@ const DEFAULT_PLUGINS = [
   "@decaf-ts/harness-board",
   "@decaf-ts/harness-board-github",
   "@decaf-ts/harness-board-jira",
-  "@decaf-ts/harness-cost",
+  "@decaf-ts/harness-usage",
   "@decaf-ts/harness-creator",
   "@decaf-ts/harness-dummy",
   "@decaf-ts/harness-evals",
@@ -44,7 +45,7 @@ const DEFAULT_PLUGINS = [
   "@decaf-ts/harness-projects",
   "@decaf-ts/harness-providers",
   "@decaf-ts/harness-runners",
-  "@decaf-ts/harness-studio-agents",
+  "@decaf-ts/harness-agents",
   "@decaf-ts/harness-studio-workflows",
   "@decaf-ts/harness-terminal",
   "@decaf-ts/harness-workflow",
@@ -110,13 +111,14 @@ if (LLM_LIVE) {
 if (WITH_AI_KEY) process.env.CREATOR__WITH_AI__KEY = WITH_AI_KEY;
 
 const { startHarnessServer } = await import(
-  pathToFileURL(join(ROOT, "lib", "esm", "server", "index.js")).href
+  pathToFileURL(join(ROOT, "lib", "esm", "backend", "server", "index.js")).href
 );
 
 // Pass the allowlist explicitly: the array-shaped `PLUGINS__ENABLED__N` env
 // proxy reports `length: 0`, so the option is the reliable channel.
 const server = await startHarnessServer({
   enabledPlugins: PLUGINS,
+  pluginDirs: PLUGIN_DIRS,
   pluginRoots: [join(ROOT, "node_modules")],
   persistence: { adapter: "ram", alias: "saa-3803-live-ui" },
 });

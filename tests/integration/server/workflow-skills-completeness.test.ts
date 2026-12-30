@@ -15,6 +15,7 @@ import {
   WORKFLOW_PLUGIN,
   workflowSkillsRoot,
 } from "./workflow-server-support";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-workflow-skills-"));
 const homeRoot = mkdtempSync(join(tmpdir(), "harness-workflow-skills-home-"));
@@ -25,7 +26,7 @@ process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 process.env.HOME = homeRoot;
 
-jest.setTimeout(45000);
+vi.setConfig({ testTimeout: 45000, hookTimeout: 45000 });
 
 /**
  * Bundled skill trees contributed by the workflow plugin. Mirrors

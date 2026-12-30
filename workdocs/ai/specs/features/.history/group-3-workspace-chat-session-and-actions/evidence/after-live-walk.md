@@ -2,7 +2,7 @@
 
 Worktree `.claude/worktrees/genui`, branch `task/genui-2f58d598`. API `http://127.0.0.1:3987`,
 web `http://127.0.0.1:4210`, isolated `HARNESS__HOME` and `PERSISTENCE__ROOT` under
-`/home/demerson/.claude/jobs/e055733e/tmp/group3-walk`, workspace root under the same scratch
+`<temporary folder>/group3-walk`, workspace root under the same scratch
 (`Group3 Walk`, `workspace-1fb1d4b3-4f53-445e-a69f-15d6c3d68b2e`). Real `custom` provider/model
 `pdm` loaded from `/home/demerson/development/pdm/harness/.env.local` through temporary symlink
 `.env.genui-walk` (key never printed or written). `PLUGINS__ENABLED__0=@decaf-ts/harness-terminal`

@@ -19,7 +19,7 @@ export const CREATOR_SETTINGS_ID = "creator";
   collapsible: true,
   props: { modelId: CREATOR_SETTINGS_ID },
 })
-@uimodel("ngx-decaf-crud-form", { class: "dcfh-creator-settings-model" })
+@uimodel("ngx-decaf-crud-form", { class: "dcf-creator-settings-model" })
 @model()
 export class CreatorSettingsModel extends Model {
   constructor(data?: ModelArg<CreatorSettingsModel>) {

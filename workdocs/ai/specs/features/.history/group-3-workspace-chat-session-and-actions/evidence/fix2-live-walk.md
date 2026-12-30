@@ -2,7 +2,7 @@
 
 Worktree `.claude/worktrees/genui`, branch `task/genui-2f58d598`. API `http://127.0.0.1:3987`,
 web `http://127.0.0.1:4210` (Angular dev server), isolated `HARNESS__HOME`/`PERSISTENCE__ROOT`/
-`HARNESS__WORKSPACES__ROOTS` under `/home/demerson/.claude/jobs/e055733e/tmp/fix2-walk`,
+`HARNESS__WORKSPACES__ROOTS` under `<temporary folder>/fix2-walk`,
 workspace `Fix2 Walk` (`workspace-9672704e-86f8-4321-a8e2-bb19ef2a5caf`), session
 `agent-chat-1797848333591-1`. Real `custom`/`pdm` env loaded from
 `/home/demerson/development/pdm/harness/.env.local` into the API process only (key never printed).

@@ -4,6 +4,7 @@
  * and list-filter matching.
  */
 
+import { describe, expect } from "vitest";
 import {
   InboxItem,
   matchesInboxFilter,

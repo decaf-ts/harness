@@ -1,6 +1,14 @@
-name: 'Test Coverage'
+name: 'CI'
 
-# Thin caller of decaf-ts/reusable-actions/.github/workflows/jest-coverage.yaml.
+# The single pull-request build + test + coverage run.
+#
+# This is the ONLY place a PR is built and tested. Nothing downstream re-runs
+# the build or the test suite for the same commit: release-on-merge-pr only
+# bumps the version and pushes the tag, release-on-tag only gates and creates
+# the GitHub Release, and publish-on-release.yaml (on the release event) runs
+# the single release build/test pass that acts as the publish gate. Keeping one
+# build/test per event keeps CI cost and wall-clock time down and avoids the
+# "tested a stale build" class of bug.
 
 on:
   pull_request:
@@ -8,7 +16,71 @@ on:
     branches: [ master, main ]
   workflow_dispatch:
 
+concurrency:
+  group: ci-${{ github.repository }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  coverage:
-    uses: decaf-ts/reusable-actions/.github/workflows/jest-coverage.yaml@master
-    secrets: inherit
+  build-test:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      statuses: write
+      checks: write
+      pull-requests: write
+    # No explicit skip-CI check needed: GitHub natively skips push/pull_request runs
+    # whose commit message ends with [skip ci] before any job would even start.
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    steps:
+      - name: Set up Node.js
+        uses: decaf-ts/reusable-actions/actions/node-setup@master
+        with:
+          node-version: "24"
+
+      - name: Prepare integration-test infra
+        run: npm run prepare-it-tests --if-present
+
+      # Build once. The coverage run below executes the full test suite against
+      # this build, so there is no separate test job to keep in sync.
+      - run: npm run build:prod
+
+      - run: npm run coverage
+
+      - name: Tests ✅
+        if: ${{ success() }}
+        run: |
+          curl --request POST --url https://api.github.com/repos/${{ github.repository }}/statuses/${{ github.sha }} --header 'authorization: Bearer ${{ secrets.GITHUB_TOKEN }}' --header 'content-type: application/json' --data '{
+            "context": "tests",
+            "state": "success",
+            "description": "Tests passed",
+            "target_url": "https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          }'
+      - name: Tests 🚨
+        if: ${{ failure() }}
+        run: |
+          curl --request POST --url https://api.github.com/repos/${{ github.repository }}/statuses/${{ github.sha }} --header 'authorization: Bearer ${{ secrets.GITHUB_TOKEN }}' --header 'content-type: application/json' --data '{
+            "context": "tests",
+            "state": "failure",
+            "description": "Tests failed",
+            "target_url": "https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          }'
+
+      - uses: artiomtr/jest-coverage-report-action@v2
+        # The report action only supports pull_request events; skip it on
+        # workflow_dispatch runs so manual dispatches don't fail the job.
+        if: github.event_name == 'pull_request'
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          # report-only: coverage enforcement happens in `npm run coverage`
+          # via the coverage thresholds (the command exits non-zero when not met)
+          threshold: 0
+          # Read the JSON report `npm run coverage` writes instead of running a
+          # test command. `base-coverage-file` points at the same file so the
+          # action never checks out the base branch and never runs a test
+          # command there, including on the first pull request, when the base
+          # branch still has the previous runner. Head and base read the same
+          # report, so the pull request comment always shows no change; it is
+          # a report of the head coverage, not a base comparison.
+          coverage-file: workdocs/reports/data/report.json
+          base-coverage-file: workdocs/reports/data/report.json
+          skip-step: all

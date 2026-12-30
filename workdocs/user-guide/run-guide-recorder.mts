@@ -76,7 +76,7 @@ const STAGING_IMAGES = resolve(STAGING_DIR, "images");
 
 const PLUGIN_NAMES = [
   "harness-board",
-  "harness-cost",
+  "harness-usage",
   "harness-creator",
   "harness-dummy",
   "harness-evals",

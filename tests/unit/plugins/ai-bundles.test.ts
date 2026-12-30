@@ -1,32 +1,31 @@
 import "reflect-metadata";
 import { Context, Service } from "@decaf-ts/core";
 import { Injectables } from "@decaf-ts/injectable-decorators";
-import { EventBus, SESSION_EVENT_CHANNEL } from "../../../src/core/events/EventBus";
-import { ContributionRegistry } from "../../../src/plugins/contributions/ContributionRegistry";
-import { createPluginContext } from "../../../src/plugins/contributions/context";
-import type { BundleContext } from "../../../src/plugins/types";
-import { AI_CONTRIBUTION_KINDS } from "../../../src/core/ai/models";
-import { LlmRoutingService } from "../../../src/core/ai/routing/LlmRoutingService";
-import { CostService } from "../../../src/core/cost/CostService";
-import "../../../src/core/ai/routing/LlmRoutingService";
-import "../../../src/core/cost/CostService";
-import { aiBundle } from "../../../src/plugins/builtin/ai.bundle";
-import { LlmSelector } from "../../../src/core/llm/LlmSelector";
+import { EventBus, SESSION_EVENT_CHANNEL } from "../../../src/backend/core/events/EventBus";
+import { ContributionRegistry } from "../../../src/backend/plugins/contributions/ContributionRegistry";
+import { createPluginContext } from "../../../src/backend/plugins/contributions/context";
+import type { BundleContext } from "../../../src/backend/plugins/types";
+import { AI_CONTRIBUTION_KINDS } from "../../../src/backend/core/ai/models";
+import { LlmRoutingService } from "../../../src/backend/core/ai/routing/LlmRoutingService";
+import { CostService } from "../../../src/backend/core/cost/CostService";
+import "../../../src/backend/core/ai/routing/LlmRoutingService";
+import "../../../src/backend/core/cost/CostService";
+import { aiBundle } from "../../../src/backend/plugins/builtin/ai.bundle";
+import { LlmSelector } from "../../../src/backend/core/llm/LlmSelector";
 import { LLM_MODEL_CATALOG } from "../../../src/shared/llm/models";
 import { HarnessError } from "../../../src/shared/errors";
 import {
   BUILTIN_MODEL_PRICING,
   priceKey,
-} from "../../../src/core/ai/pricing";
-import providersBundle, {
-  PROVIDERS_PAGE_ID,
-} from "../../../plugins/providers/src/index";
+} from "../../../src/backend/core/ai/pricing";
+import providersBundle from "../../../plugins/providers/src/index";
 import runnersBundle, {
   RUNNERS_PAGE_ID,
   RUNNER_CONTRIBUTIONS,
 } from "../../../plugins/runners/src/index";
-import costBundle, { USAGE_PAGE_ID } from "../../../plugins/cost/src/index";
+import usageBundle, { USAGE_PAGE_ID } from "../../../plugins/usage/src/index";
 import { nextTick } from "../core/helpers";
+import { describe, it, expect, afterEach, vi } from "vitest";
 
 interface Contribution {
   kind: string;
@@ -101,26 +100,21 @@ function aiEvent(): Record<string, any> {
 }
 
 describe("AI plugin bundles (unit)", () => {
-  describe("providers.*, runners.*, cost composability", () => {
-    it("registers the three page contributions with the FE contract ids", () => {
+  describe("providers.*, runners.*, usage composability", () => {
+    it("registers the two page contributions with the FE contract ids, none for providers", () => {
       const contributions = new ContributionRegistry();
       const providers = activate(providersBundle, "providers", contributions);
       const runners = activate(runnersBundle, "runners", contributions);
-      const cost = activate(costBundle, "cost", contributions);
+      const usage = activate(usageBundle, "usage", contributions);
 
       expect(pageIds(contributions)).toEqual([
-        PROVIDERS_PAGE_ID,
         RUNNERS_PAGE_ID,
         USAGE_PAGE_ID,
       ]);
 
       const pages = contributions.contributionsOfKind("page");
       const byId = Object.fromEntries(pages.map((page) => [page.id, page]));
-      expect(byId.providers).toMatchObject({
-        path: "/providers",
-        component: "HarnessProvidersPage",
-        pluginId: "providers",
-      });
+      expect(contributions.contributions("providers")).toEqual([]);
       expect(byId.runners).toMatchObject({
         path: "/runners",
         component: "HarnessRunnersPage",
@@ -128,17 +122,17 @@ describe("AI plugin bundles (unit)", () => {
       });
       expect(byId.usage).toMatchObject({
         path: "/usage",
-        component: "HarnessUsagePage",
-        pluginId: "cost",
+        component: "DcfHarnessUsageScreensComponent",
+        pluginId: "usage",
       });
 
       providers.dispose();
       runners.dispose();
-      cost.dispose();
+      usage.dispose();
       expect(contributions.contributions()).toEqual([]);
     });
 
-    it("disposing the cost plugin removes only its contribution and leaves core untouched", () => {
+    it("disposing the usage plugin removes only its contribution and leaves core untouched", () => {
       const contributions = new ContributionRegistry();
       const coreDispose = contributions.register(
         {
@@ -153,13 +147,13 @@ describe("AI plugin bundles (unit)", () => {
 
       const providers = activate(providersBundle, "providers", contributions);
       const runners = activate(runnersBundle, "runners", contributions);
-      const cost = activate(costBundle, "cost", contributions);
+      const usage = activate(usageBundle, "usage", contributions);
 
-      expect(pageIds(contributions)).toEqual(["providers", "runners", "usage"]);
+      expect(pageIds(contributions)).toEqual(["runners", "usage"]);
 
       // The runners bundle contributes its page plus the four agent-runner
       // descriptors the Runners screen renders (native, opencode, claude-code,
-      // codex). Disabling cost must leave all of them intact.
+      // codex). Disabling usage must leave all of them intact.
       const runnerContributions = contributions.contributions("runners");
       expect(runnerContributions).toHaveLength(1 + RUNNER_CONTRIBUTIONS.length);
       expect(
@@ -178,11 +172,11 @@ describe("AI plugin bundles (unit)", () => {
           .sort()
       ).toEqual(["claude-code", "codex", "native", "opencode"]);
 
-      cost.dispose();
+      usage.dispose();
 
-      expect(pageIds(contributions)).toEqual(["providers", "runners"]);
+      expect(pageIds(contributions)).toEqual(["runners"]);
       expect(contributions.contributions("core")).toHaveLength(1);
-      expect(contributions.contributions("providers")).toHaveLength(1);
+      expect(contributions.contributions("providers")).toEqual([]);
       expect(contributions.contributions("runners")).toHaveLength(
         1 + RUNNER_CONTRIBUTIONS.length
       );
@@ -214,10 +208,10 @@ describe("AI plugin bundles (unit)", () => {
         "providers",
         contributions
       );
-      expect(pageIds(contributions)).toEqual(["providers", "runners"]);
+      expect(pageIds(contributions)).toEqual(["runners"]);
 
       runners.dispose();
-      expect(pageIds(contributions)).toEqual(["providers"]);
+      expect(pageIds(contributions)).toEqual([]);
 
       providersAgain.dispose();
       expect(contributions.contributions()).toEqual([]);
@@ -331,7 +325,7 @@ describe("AI plugin bundles (unit)", () => {
       const effects: Array<() => void> = [];
       aiBundle.register({
         bus,
-        sessions: { append: jest.fn(async () => undefined) },
+        sessions: { append: vi.fn(async () => undefined) },
         context: new Context(),
         effect: (disposer: () => void) => effects.push(disposer),
       } as unknown as BundleContext);
@@ -350,7 +344,7 @@ describe("AI plugin bundles (unit)", () => {
       const effects2: Array<() => void> = [];
       aiBundle.register({
         bus: bus2,
-        sessions: { append: jest.fn(async () => undefined) },
+        sessions: { append: vi.fn(async () => undefined) },
         context: new Context(),
         effect: (disposer: () => void) => effects2.push(disposer),
       } as unknown as BundleContext);
@@ -390,7 +384,7 @@ describe("AI plugin bundles (unit)", () => {
       const effects: Array<() => void> = [];
       aiBundle.register({
         bus,
-        sessions: { append: jest.fn(async () => undefined) },
+        sessions: { append: vi.fn(async () => undefined) },
         context: new Context(),
         llm,
         effect: (disposer: () => void) => effects.push(disposer),
@@ -484,4 +478,5 @@ describe("AI plugin bundles (unit)", () => {
       }
     });
   });
+
 });

@@ -3,7 +3,7 @@
 Reviewer run, 2026-12-21, worktree `.claude/worktrees/genui`, head `a67816a`.
 API `http://127.0.0.1:3987`, web `http://127.0.0.1:4210` (Angular dev server), isolated
 `HARNESS__HOME`/`PERSISTENCE__ROOT`/`HARNESS__TOOLS__WORKSPACE_ROOT` under
-`/home/demerson/.claude/jobs/5258da63/tmp/review-head-walk`, workspace `Review Head Walk`
+`<temporary folder>/review-head-walk`, workspace `Review Head Walk`
 (`workspace-5320fa3e-66c5-4b1c-ab9c-183e1742e0ae`). API started with
 `node --env-file=/home/demerson/development/pdm/harness/.env.local` (`custom`, model `pdm`;
 key never printed), `PLUGINS__ENABLED__0=@decaf-ts/harness-terminal`,

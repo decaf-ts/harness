@@ -1,0 +1,108 @@
+<div [class]="resolvedTheme().root + ' ' + className()" data-testid="agents-list">
+  @if (state.loadError(); as message) {
+    <ngx-decaf-alert
+      data-testid="agents-load-error"
+      color="danger"
+      [closable]="false"
+      [animated]="false"
+      [translatable]="false"
+      [message]="'agents.loadError' | translate: { reason: message }"
+      [buttons]="retryButtons()"
+      [className]="'flex-wrap [&>.alert-content]:min-w-[min(100%,14rem)]'"
+    ></ngx-decaf-alert>
+  } @else if (state.loading() && !state.agents().length) {
+    <div [class]="resolvedTheme().loading">
+      <ngx-decaf-spinner name="crescent" color="primary" data-testid="agents-loading" [label]="'main.loading' | translate" />
+    </div>
+  } @else if (!state.agents().length) {
+    <ngx-decaf-harness-settings-empty
+      data-testid="agents-empty"
+      icon="robot"
+      [title]="'agents.empty'"
+      subtitle="agents.emptyHint"
+    />
+  }
+
+  @if (state.agents().length) {
+    <ngx-decaf-input
+      type="search"
+      [name]="uid() + '-search'"
+      [harnessInnerAria]="{ 'aria-label': ('agents.search' | translate) }"
+      [placeholder]="'agents.search' | translate"
+      [className]="resolvedTheme().search"
+      data-testid="agents-search"
+      [value]="state.search()"
+      (inputEvent)="onSearch($event)"
+    ></ngx-decaf-input>
+  }
+
+  @if (state.agents().length && !groups().length) {
+    <p [class]="resolvedTheme().noMatch" role="status" data-testid="agents-no-match">
+      {{ "agents.noMatch" | translate }}
+    </p>
+  }
+
+  @if (groups().length) {
+    <div [class]="resolvedTheme().rows" data-testid="agents-list-rows">
+      <div
+        [class]="resolvedTheme().tabs"
+        role="tablist"
+        aria-orientation="vertical"
+        [attr.aria-label]="'agents.list.label' | translate"
+      >
+        @for (group of groups(); track group.department) {
+          <p [class]="resolvedTheme().group" aria-hidden="true">
+            @if (group.department) {
+              {{ group.department }}
+            } @else {
+              {{ "agents.list.department.none" | translate }}
+            }
+          </p>
+          @for (agent of group.agents; track agent.id) {
+            @let selected = agent.id === state.selectedId();
+            @let publication = stateOf(agent);
+            <ngx-decaf-button
+              type="button"
+              class="block! w-full"
+              [unstyled]="true"
+              [className]="selected ? resolvedTheme().tab + ' ' + resolvedTheme().selected : resolvedTheme().tab"
+              [tabIndex]="selected ? 0 : -1"
+              [harnessInnerAria]="{ role: 'tab', 'aria-selected': selected, 'aria-controls': state.panelId }"
+              [attr.data-testid]="'agents-row-' + agent.id"
+              (clickEvent)="state.select(agent.id)"
+              (keydown)="handleKey($event, indexOf(agent))"
+            >
+              <span [class]="resolvedTheme().avatar" aria-hidden="true">{{ initials(agent.name) }}</span>
+              <span [class]="resolvedTheme().body">
+                <span [class]="resolvedTheme().name" [attr.title]="nameOf(agent)">{{ agent.name }}</span>
+                <span [class]="resolvedTheme().stateLine">
+                  <span [class]="resolvedTheme().dot[publication]" [attr.data-state]="publication" aria-hidden="true"></span>
+                  <span [class]="resolvedTheme().stateText" data-testid="agents-row-state">
+                    @switch (publication) {
+                      @case ("changed") {
+                        {{ "agents.listState.changed" | translate }}
+                      }
+                      @case ("published") {
+                        {{ "agents.listState.published" | translate: { n: agent.publishedRevision ?? 0 } }}
+                      }
+                      @default {
+                        {{ "agents.listState.draft" | translate }}
+                      }
+                    }
+                  </span>
+                </span>
+                <span class="sr-only">
+                  @if (group.department) {
+                    {{ group.department }}
+                  } @else {
+                    {{ "agents.list.department.none" | translate }}
+                  }
+                </span>
+              </span>
+            </ngx-decaf-button>
+          }
+        }
+      </div>
+    </div>
+  }
+</div>

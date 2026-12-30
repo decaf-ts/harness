@@ -302,6 +302,13 @@ export interface OfficeBundleContext {
   effect(disposer: () => void): void;
   /** Metadata of the installed plugin package. */
   readonly plugin: OfficeInstalledPlugin;
+  /** Host command environment builders (capability services). */
+  readonly commandEnvironment?: {
+    readonly isolatedEnvironment: (
+      overrides?: Record<string, string | undefined>,
+      options?: Record<string, unknown>
+    ) => Record<string, string | undefined>;
+  };
 }
 
 /**

@@ -1,18 +1,21 @@
 ---
 name: harness-provider
-description: Contribute a native LLM provider, model list, and settings schema to the decaf harness with @llmProvider. Use when adding provider ids, models, provider settings fields, base URLs, or a selectable provider service to a harness plugin.
+description: Contribute a native LLM provider, model list, and settings schema to the decaf harness. Use when adding provider ids, models, provider settings fields, base URLs, or a selectable provider service to a harness plugin.
 ---
 
 # Harness LLM providers
 
 Use this when a request adds or changes a model provider in the running harness.
-`@llmProvider` metadata **is** the registration: export the decorated class from
-the plugin entry; loader v2 scans it, registers the descriptor with
-`LlmSelector`, and publishes it (without the service and without secrets) on
+A provider is a descriptor (`id`, `models`, settings) with a service: register it from the plugin bundle with
+`registerLlmProvider` (section 3). The server publishes the descriptor (without the service and without secrets) on
 `GET /plugins/ui-contributions` -> `llmProviders`.
 
-`deepseek` and `mock` ship built in. `openai` ships as the first in-box
-contributed provider.
+The core ships only `mock` (and `custom`, the slot of the user's own address). Vendor providers are not built
+in: a user registers an OpenAI-compatible endpoint in the providers settings, with no code. Write a plugin only for
+what that cannot do.
+
+Write it in the harness repository or install the package with `harness_plugins`: the creator console refuses
+proposals that import `@decaf-ts/harness/llm`.
 
 > Loading this skill does not grant permission to install or enable a plugin.
 > Enabling runs code with process trust and access to LLM credentials.
@@ -20,12 +23,11 @@ contributed provider.
 ## 1. Import surface
 
 ```ts
-import { llmProvider } from "@decaf-ts/harness";
+import type { BaseLlmService, LlmCore, LlmServiceConfig } from "@decaf-ts/harness/llm"; // types only
 ```
 
-The same package exports `collectLlmProviderContributions`,
-`isLlmProviderDecorated`, and the descriptor/settings types. The decorator is
-the only required import for a metadata/settings contribution.
+`@decaf-ts/harness` also exports the `llmProvider` decorator, which takes the options of section 2 (section 3 says
+when it can be used).
 
 ## 2. Options
 
@@ -37,11 +39,11 @@ the only required import for a metadata/settings contribution.
 | `label` | no | Display name for settings |
 | `baseUrl` | no | Default provider endpoint; config may override |
 | `order` | no | Settings sort order; lower first |
-| `settings` | no | `{ fields: LlmProviderSettingField[] }` rendered by the settings screen |
+| `settings` | no | `{ fields: LlmProviderSettingField[] }` published in the catalog; the web client draws no form from it today |
 
 Settings field types: `string`, `number`, `boolean`, `select`, `secret`.
-Use `secret` for keys; set `envVar` so the host can source the value without
-persisting it. Never put a key value in the manifest, skill, model, or a prompt.
+Use `secret` for keys. `envVar` only declares the variable: the host reads no value from it (it hides the name from
+child processes), so the service reads it (section 3). Never put a key value in the manifest, skill, model, or a prompt.
 
 | Field | Required | Meaning |
 |---|---|---|
@@ -51,96 +53,80 @@ persisting it. Never put a key value in the manifest, skill, model, or a prompt.
 | `required` | no | Settings validation |
 | `default` | no | Initial value |
 | `options` | no | `[{ value, label? }]` for `select` |
-| `envVar` | no | Environment variable that supplies the value |
+| `envVar` | no | Name of the variable the service reads; a declaration only |
 | `placeholder`, `description` | no | UI hints |
 
 ## 3. Template: provider with settings
 
+Import the types with `import type` only: the runtime module arrives in the bundle context as `llmCore`, so there
+is one credential resolver. Register the descriptor and the service from the bundle.
+
 ```ts
-// src/backend/notes-provider.ts (first-party in-tree plugin)
-import { llmProvider } from "@decaf-ts/harness";
-// In-tree plugins import the base classes from the harness source tree.
-// A published plugin imports the host's exported base class instead.
-import {
-  BaseLlmService,
-  DeepSeekHttpClient,
-  resolveLlmConfig,
-  type LlmServiceConfig,
-} from "../../../../src/core/llm/LlmService.js";
+// src/backend/notes-provider.ts
+import type { BaseLlmService, LlmCore, LlmServiceConfig } from "@decaf-ts/harness/llm";
 
 export const NOTES_PROVIDER_ID = "notes";
 export const NOTES_MODELS = ["notes-mini", "notes-large"] as const;
 
-@llmProvider({
-  id: NOTES_PROVIDER_ID,
-  label: "Notes",
-  models: [...NOTES_MODELS],
-  defaultModel: "notes-mini",
-  baseUrl: "https://llm.example/v1",
-  order: 100,
-  settings: {
-    fields: [
-      {
-        key: "baseUrl",
-        label: "Base URL",
-        type: "string",
-        default: "https://llm.example/v1",
-        envVar: "NOTES_LLM_BASE_URL",
-      },
-      {
-        key: "apiKey",
-        label: "API key",
-        type: "secret",
-        required: true,
-        envVar: "NOTES_LLM_API_KEY",
-      },
-      {
-        key: "model",
-        label: "Model",
-        type: "select",
-        default: "notes-mini",
-        options: NOTES_MODELS.map((model) => ({ value: model, label: model })),
-      },
-    ],
-  },
-})
-export class NotesLlmService extends BaseLlmService {
-  protected readonly providerId = NOTES_PROVIDER_ID;
+export function createNotesLlmService(core: LlmCore): new () => BaseLlmService {
+  return class NotesLlmService extends core.BaseLlmService {
+    protected readonly providerId: string = NOTES_PROVIDER_ID;
 
-  protected resolveConfig(explicit?: LlmServiceConfig): LlmServiceConfig {
-    const resolved = resolveLlmConfig(NOTES_PROVIDER_ID, explicit);
-    return {
-      ...resolved,
-      provider: NOTES_PROVIDER_ID,
-      baseUrl: resolved.baseUrl || "https://llm.example/v1",
-      model: resolved.model || "notes-mini",
-    };
-  }
+    protected resolveConfig(explicit?: LlmServiceConfig): LlmServiceConfig {
+      const resolved = core.resolveLlmConfig(NOTES_PROVIDER_ID, explicit);
+      return {
+        ...resolved,
+        provider: NOTES_PROVIDER_ID,
+        baseUrl: resolved.baseUrl || "https://llm.example/v1",
+        // The host reads no value for `envVar`: the service does.
+        apiKey: resolved.apiKey ?? process.env.NOTES_LLM_API_KEY,
+        model: resolved.model || "notes-mini",
+      };
+    }
 
-  protected createClient(config: LlmServiceConfig) {
-    return new DeepSeekHttpClient(config); // OpenAI-compatible transport
-  }
+    protected createClient(config: LlmServiceConfig) {
+      return new core.ChatCompletionsClient(config); // OpenAI-compatible transport
+    }
+  };
 }
 ```
 
-Export the class from the plugin entry (`src/index.ts`); the loader scan finds
-it. The package manifest (`package.json#decaf.plugin`) must list `llm` in
-`capabilities` for the scan to register it (`llm-provider` is accepted as a
-shorthand alias). Nothing needs to call `registerLlmProvider` for the decorator
-path.
+```ts
+// in register(context) of the bundle
+// The server context of the harness also carries these two.
+const host = context as unknown as { llmCore?: LlmCore; registerLlmProvider?(contribution: object): () => void };
+if (host.llmCore && host.registerLlmProvider) {
+  context.effect(
+    host.registerLlmProvider({
+      kind: "llm-provider",
+      id: NOTES_PROVIDER_ID,
+      label: "Notes",
+      models: [...NOTES_MODELS],
+      defaultModel: "notes-mini",
+      baseUrl: "https://llm.example/v1",
+      settings: {
+        fields: [{ key: "apiKey", label: "API key", type: "secret", required: true, envVar: "NOTES_LLM_API_KEY" }],
+      },
+      service: createNotesLlmService(host.llmCore),
+    })
+  );
+}
+```
 
-A metadata-only contribution is valid for listing models/settings, but the
-provider becomes selectable only when the decorated class implements the
-harness LLM service contract (`BaseLlmService`). The decorator always attaches
-the decorated class as `service`.
+The package manifest (`package.json#decaf.plugin`) must list `llm` in `capabilities` (`llm-provider` is accepted
+as a shorthand alias). `@llmProvider` on an exported class registers the same descriptor without a bundle call,
+only when `@decaf-ts/harness` resolves as a value import from the built plugin.
+
+A metadata-only contribution is valid for listing models and settings; the provider becomes selectable only with a
+`service` that implements `BaseLlmService`.
 
 ## 4. Key-sourcing rules
 
-- Schema in code, value in the environment: `settings.fields[].envVar` plus
-  `type: "secret"`. Aliases such as `OPENAI_API_KEY` follow the same rule.
-- Precedence is explicit config > environment > settings default; the host
-  never writes a key back or logs it. `harness_inspect` redacts secret-shaped
-  config values.
+- Name in the descriptor, value in the environment: `settings.fields[].envVar` plus `type: "secret"` declare the
+  variable, and `resolveConfig` reads it. A key variable alone lists no provider.
+- `resolveLlmConfig` gives the explicit key, else the harness key when the provider and address are those of the
+  environment; the service falls back to its own variable. The host never writes a key back or logs it.
+  `harness_inspect` redacts secret-shaped config values.
 - The catalog publishes `id`, `models`, `label`, `defaultModel`, `baseUrl`,
   `order`, `pluginId`, and `settings` only. Never `service`, never a key.
 - Do not hard-code a key, token, or password in the skill example, plugin
@@ -150,7 +136,7 @@ the decorated class as `service`.
 
 Prompt: *"Add a Notes provider with two models and an API-key setting."*
 
-Deliver `src/backend/notes-provider.ts` (section 3), import it from the entry,
+Deliver `src/backend/notes-provider.ts` and the registration (section 3),
 rebuild, install + enable. `GET /plugins/ui-contributions` gains:
 
 ```json
@@ -165,9 +151,8 @@ rebuild, install + enable. `GET /plugins/ui-contributions` gains:
 }] }
 ```
 
-With `NOTES_LLM_API_KEY` set, `LlmSelector.providers()` lists `notes`,
-`models("notes")` returns both models, and `selectProvider("notes")` boots the
-service. Disable removes the descriptor and restores the previous entry.
+`LlmSelector.providers()` lists `notes`, `models("notes")` returns both models, and
+`selectProvider("notes")` boots the service, which sends the key of `NOTES_LLM_API_KEY`. Disable removes the descriptor and restores the previous entry.
 
 ## 6. Verify cheaply
 

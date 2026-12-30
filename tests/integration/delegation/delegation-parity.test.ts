@@ -18,8 +18,9 @@ import {
   runDelegationParityScenario,
   type DelegationParityTranscript,
 } from "./scenario";
+import { describe, expect, it, vi } from "vitest";
 
-jest.setTimeout(180_000);
+vi.setConfig({ testTimeout: 180_000, hookTimeout: 180_000 });
 
 // Service appends are INFO-loud; keep the parity run quiet and deterministic.
 process.env.LEVEL = "error";

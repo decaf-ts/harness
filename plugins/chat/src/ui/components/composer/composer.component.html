@@ -1,0 +1,140 @@
+<form
+  [class]="elementClass()"
+  [attr.data-uid]="uid()"
+  [attr.data-testid]="'chat-composer'"
+  [attr.data-running]="running()"
+  [attr.aria-busy]="running()"
+  (submit)="onFormSubmit($event)"
+>
+  <ng-content select="[chatComposerTop]" />
+  <ngx-decaf-label
+    [class.absolute]="labelOutOfFlow()"
+    [for]="textareaId()"
+    [label]="ariaLabel() || 'component.agent.composer.label'"
+    [className]="resolvedTheme().label"
+  />
+  <div
+    [class]="mentionTheme.wrap"
+    (click)="onComposerClick($event)"
+    (mousemove)="onComposerMouseMove($event)"
+    (mouseleave)="onComposerMouseLeave()"
+  >
+    @if (hasMentions()) {
+      <div
+        #mentionLayer
+        [class]="mentionTheme.layer"
+        [class.hidden]="composing()"
+        aria-hidden="true"
+        data-testid="composer-mention-layer"
+      >
+        <div [class]="resolvedTheme().input + ' ' + mentionTheme.text">
+          @for (segment of layerSegments(); track $index) {
+            @if (segment.mention; as mention) {
+              @if (mention.kind === 'agent') {
+                <span
+                  [class]="mentionTheme.mention"
+                  [attr.data-mention-agent]="mention.callName"
+                  [attr.data-agent-name]="mention.name"
+                  [attr.title]="mention.name"
+                >{{ segment.text }}</span>
+              } @else {
+                <span
+                  [class]="mentionTheme.mention"
+                  [attr.data-mention-path]="mention.relative"
+                  [attr.data-hover]="mention.relative === hoveredMention() ? 'true' : null"
+                >{{ segment.text }}</span>
+              }
+            } @else {
+              <span>{{ segment.text }}</span>
+            }
+          }
+          @if (trailingNewline()) {
+            <span aria-hidden="true">&#8203;</span>
+          }
+        </div>
+      </div>
+    }
+    <div [class]="mentionTheme.field">
+      <ngx-decaf-text-area
+        #textarea
+        data-testid="chat-composer-input"
+        [for]="textareaId()"
+        [value]="draft()"
+        [rows]="minRows()"
+        [autoGrow]="false"
+        [label]="''"
+        [placeholder]="(placeholder() ?? 'component.agent.composer.promptPlaceholder') | translate"
+        [disabled]="inputDisabled()"
+        [className]="inputClass()"
+        (inputEvent)="onInputValue($event.value)"
+        (keydown)="onKeydown($event)"
+      />
+    </div>
+  </div>
+  <div [class]="resolvedTheme().actions" data-testid="chat-composer-actions">
+    <div [class]="resolvedTheme().start" data-role="start">
+      <ng-content select="[chatComposerStart]" />
+    </div>
+    <div [class]="resolvedTheme().end" data-role="end">
+      <ng-content select="[chatComposerEnd]" />
+      <span
+        [class]="resolvedTheme().hint"
+        data-testid="chat-composer-hint"
+        aria-live="polite"
+      >
+        {{ hintKey() | translate }}
+      </span>
+      @if (running()) {
+        <ngx-decaf-button
+          type="button"
+          [className]="resolvedTheme().stop + (stopping() ? ' ' + resolvedTheme().stopping : '')"
+          [unstyled]="true"
+          [disabled]="!canStop()"
+          [aria-label]="stopLabel() | translate"
+          [attr.title]="stopLabel() | translate"
+          [attr.data-stopping]="stopping() ? 'true' : null"
+          data-action="stop"
+          (clickEvent)="requestStop()"
+        >
+          @if (resolvedTheme().stopGlyph) {
+            <span [class]="resolvedTheme().stopGlyph" aria-hidden="true"></span>
+          } @else {
+            <ngx-decaf-harness-chat-icon
+              name="stop"
+              [size]="16"
+              aria-hidden="true"
+            />
+          }
+          <span class="sr-only">
+            {{ stopLabel() | translate }}
+          </span>
+        </ngx-decaf-button>
+      } @else {
+        <ngx-decaf-button
+          type="button"
+          [className]="resolvedTheme().send"
+          [unstyled]="true"
+          [disabled]="!canSend()"
+          [aria-label]="sendLabel() | translate"
+          [attr.title]="sendLabel() | translate"
+          data-action="send"
+          (clickEvent)="submit()"
+        >
+          @if (resolvedTheme().sendGlyph) {
+            <span [class]="resolvedTheme().sendGlyph" aria-hidden="true"></span>
+          } @else {
+            <ngx-decaf-harness-chat-icon
+              name="arrow-up"
+              [size]="16"
+              aria-hidden="true"
+            />
+          }
+          <span class="sr-only">
+            {{ sendLabel() | translate }}
+          </span>
+        </ngx-decaf-button>
+      }
+    </div>
+  </div>
+  <ng-content />
+</form>

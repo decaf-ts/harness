@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import * as path from "node:path";
+import { describe, it, expect, beforeAll } from "vitest";
 
 const CARD = "[class~=bg-white][class~=border]:not(input, textarea, select, button, .dcf-searchbar-shell)";
 const NEUTRAL = "[class~=border-gray-200]";

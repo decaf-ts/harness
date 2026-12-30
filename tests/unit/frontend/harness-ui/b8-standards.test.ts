@@ -1,17 +1,15 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import * as path from "node:path";
+import { baselineOfCommit } from "./chat-moved-folders";
+import { describe, it, expect } from "vitest";
+import { uiFolders } from "../../../support/ui-folders";
 
 const ROOT = path.resolve(__dirname, "../../../..");
 const BASE_COMMIT = "11ac144";
 
 const B8_FOLDERS = [
-  "src/ui/agent/components/chat-artifact",
-  "src/ui/agent/components/chat-artifact-document",
-  "src/ui/agent/components/chat-artifact-editor",
-  "src/ui/agent/components/chat-attachment-part",
-  "src/ui/agent/components/chat-attachment-preview",
-  "src/ui/agent/components/chat-tool-orders",
+  "plugins/chat/src/ui/components/attachment-preview",
 ];
 
 const BEM_RE = /(?<![\w-])[A-Za-z][\w-]*(?:__|--)[\w-]+/;
@@ -76,7 +74,7 @@ describe("batch B8 standards and native elements", () => {
     const components = scopedFiles().filter(
       (file) => /\.(component|page)\.ts$/.test(file) && !file.endsWith(".spec.ts")
     );
-    expect(components.length).toBe(6);
+    expect(components.length).toBe(1);
     for (const file of components) {
       const source = read(file);
       expect(source).toContain("@Dynamic()");
@@ -120,7 +118,7 @@ describe("batch B8 standards and native elements", () => {
 
   it("keeps every base 11ac144 data-testid hook (count never decreases per folder)", () => {
     for (const folder of B8_FOLDERS) {
-      const baseFiles = git(["ls-tree", "-r", "--name-only", BASE_COMMIT, "--", folder])
+      const baseFiles = git(["ls-tree", "-r", "--name-only", BASE_COMMIT, "--", baselineOfCommit(git, BASE_COMMIT, folder)])
         .split("\n")
         .filter((file) => file && /\.(ts|html)$/.test(file) && !file.endsWith(".spec.ts"));
       const baseCount = baseFiles.reduce((total, file) => {
@@ -198,7 +196,7 @@ describe("batch B8 standards and native elements", () => {
       ...walk("tests/e2e").filter((file) => file.endsWith(".ts")),
       ...walk("tests/parity").filter((file) => file.endsWith(".ts")),
       ...walk("tests/unit").filter((file) => file.endsWith(".ts") && file !== self),
-      ...walk("src/ui").filter((file) => file.endsWith(".spec.ts")),
+      ...uiFolders().flatMap((folder) => walk(folder)).filter((file) => file.endsWith(".spec.ts")),
     ];
     for (const file of files) {
       const source = read(file);

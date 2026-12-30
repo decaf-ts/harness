@@ -1,17 +1,93 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="dcf-palette-dark has-dark-mode">
   <head>
     <meta charset="utf-8" />
     <title>Decaf Harness</title>
     <base href="/" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="light dark" />
+    <meta name="color-scheme" content="dark light" />
+    <style>
+      /* Dark is the default theme: paint the page dark before the stylesheets and Angular boot.
+         The palette class and the library stylesheet own `color-scheme`; body takes none of its own. */
+      html { background: var(--dcf-harness-bg, #ffffff); }
+      html.dcf-palette-dark { background: var(--dcf-harness-bg, #18191a); }
+      /* Static splash of the browser entry, drawn before the application stylesheets load.
+         The desktop application has its own Tauri splash: HARNESS_DESKTOP hides this one before the first paint. */
+      #harness-splash {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+        background: var(--dcf-harness-bg, #fafafa);
+        color: var(--dcf-harness-card-foreground, #18191a);
+        font-family: Montserrat, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      }
+      html.dcf-palette-dark #harness-splash {
+        background: var(--dcf-harness-bg, #18191a);
+        color: var(--dcf-harness-card-foreground, #f5f5f5);
+      }
+      html.harness-desktop #harness-splash { display: none !important; }
+      #harness-splash img { width: 74px; height: 74px; }
+      #harness-splash p { margin: 0; font-size: 18px; font-weight: 500; letter-spacing: 0.01em; }
+      #harness-splash .harness-splash-spinner {
+        width: 14px;
+        height: 14px;
+        border: 1.5px solid currentColor;
+        border-top-color: transparent;
+        border-radius: 50%;
+        animation: harness-splash-spin 0.8s linear infinite;
+      }
+      @keyframes harness-splash-spin { to { transform: rotate(360deg); } }
+      @media (prefers-reduced-motion: reduce) {
+        #harness-splash .harness-splash-spinner { animation: none; }
+      }
+    </style>
+    <script>
+      // Paint the stored theme before the first frame: nothing stored is the dark default,
+      // `system` follows the operating system, and light or dark keep their choice.
+      (function () {
+        var root = document.documentElement;
+        var stored = null;
+        try {
+          stored = localStorage.getItem("dcf-color-scheme");
+        } catch (error) {
+          stored = null;
+        }
+        var dark = true;
+        if (stored === "light") dark = false;
+        else if (stored === "dark") dark = true;
+        else if (stored === "system") {
+          dark = !!(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        }
+        root.classList.toggle("dcf-palette-dark", dark);
+      })();
+    </script>
+    <script>
+      // The desktop application has its own opening window: never draw the browser splash there.
+      if (globalThis.HARNESS_DESKTOP === true) document.documentElement.classList.add("harness-desktop");
+    </script>
     <script>
       globalThis.ENV = globalThis.ENV || { NODE_ENV: "development" };
       if (!globalThis.process) globalThis.process = { env: globalThis.ENV };
     </script>
   </head>
   <body>
+    <div id="harness-splash" role="status" aria-label="Decaf Harness">
+      <img src="assets/harness/icons/decaf.svg" alt="" width="74" height="74" />
+      <p>Decaf Harness</p>
+      <span class="harness-splash-spinner" aria-hidden="true"></span>
+    </div>
+    <script>
+      // Fail-safe: the splash leaves even when the application script never loads or never answers.
+      setTimeout(function () {
+        var splash = document.getElementById("harness-splash");
+        if (splash) splash.remove();
+      }, 10000);
+    </script>
     <ngx-harness-root></ngx-harness-root>
   </body>
 </html>

@@ -1,6 +1,6 @@
 {
   "name": "@decaf-ts/harness-memory",
-  "version": "0.3.0",
+  "version": "0.3.1-0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/decaf-ts/harness.git"
@@ -56,14 +56,14 @@
     },
     "./ui": {
       "import": {
-        "types": "./lib/types/ui/index.d.mts",
-        "default": "./lib/esm/ui/index.js"
+        "types": "./lib/types/shared/index.d.mts",
+        "default": "./lib/esm/shared/index.js"
       },
       "require": {
-        "types": "./lib/types/ui/index.d.cts",
-        "default": "./lib/cjs/ui/index.cjs"
+        "types": "./lib/types/shared/index.d.cts",
+        "default": "./lib/cjs/shared/index.cjs"
       },
-      "default": "./lib/esm/ui/index.js"
+      "default": "./lib/esm/shared/index.js"
     },
     "./package.json": "./package.json"
   },
@@ -83,7 +83,26 @@
         "skills",
         "events"
       ],
-      "entry": "./lib/esm/index.js"
+      "entry": "./lib/esm/index.js",
+      "onboarding": {
+        "order": 30,
+        "optional": true,
+        "selected": true,
+        "title": {
+          "en": "Memory",
+          "pt": "Mem\u00f3ria"
+        },
+        "description": {
+          "en": "Remembers between conversations",
+          "pt": "Lembra entre conversas"
+        }
+      },
+      "settings": {
+        "id": "memory.settings",
+        "title": "Memory",
+        "description": "Configure layered memory providers and strategy.",
+        "order": 60
+      }
     }
   },
   "scripts": {
@@ -97,16 +116,15 @@
     "build:prod": "build-scripts --prod --buildMode build",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "npm run test:all",
-    "test:unit": "jest --testPathPatterns=\"/tests/unit\" --passWithNoTests --detectOpenHandles",
-    "test:integration": "jest --testPathPatterns=\"/tests/(integration)\" --passWithNoTests --detectOpenHandles",
-    "test:all": "jest --testPathPatterns=\"/tests\" --passWithNoTests --detectOpenHandles",
+    "test:unit": "vitest run --root ../.. plugins/memory/tests/unit --passWithNoTests",
+    "test:integration": "vitest run --root ../.. plugins/memory/tests/integration --passWithNoTests",
+    "test:all": "vitest run --root ../.. plugins/memory/tests --passWithNoTests",
     "test:dist": "TEST_TARGET=lib npm run test:all && TEST_TARGET=dist npm run test:all",
     "test:circular": "dpdm -T --no-warning --no-tree ./src/index.ts",
-    "coverage": "rimraf ./workdocs/reports/data/*.json && npm run test:all -- --coverage --config=./workdocs/reports/jest.coverage.config.cjs",
     "lint": "eslint .",
     "lint-fix": "eslint --fix .",
-    "prepare-pr": "npm run lint-fix && npm run build:prod && npm run coverage && npm run docs",
-    "prepare-release": "npm run lint-fix && npm run build:prod && npm run coverage && npm run test:dist && npm run docs",
+    "prepare-pr": "npm run lint-fix && npm run build:prod && npm run docs",
+    "prepare-release": "npm run lint-fix && npm run build:prod && npm run test:dist && npm run docs",
     "docs": "npx rimraf ./docs && mkdir docs && build-scripts --docs",
     "set-git-auth": "decaf utils credentials git-helper",
     "flash-forward": "npx npm-check-updates -u && npm run do-install",
@@ -117,15 +135,16 @@
     "publish-docs": "docker run -it --rm --user $(id -u):$(id -g) -v \"$(pwd)/workdocs/confluence:/content\" -e ATLASSIAN_API_TOKEN=\"$(DECAF_BANNER=false decaf utils credentials get --name confluence --logLevel error)\" ghcr.io/markdown-confluence/publish:latest"
   },
   "dependencies": {
-    "@decaf-ts/core": "^1.1.2",
-    "@decaf-ts/db-decorators": "^1.0.0",
-    "@decaf-ts/decoration": "^1.0.0",
-    "@decaf-ts/decorator-validation": "^1.26.2",
-    "@decaf-ts/logging": "^1.0.0",
-    "@decaf-ts/ui-decorators": "^1.8.2",
+    "@decaf-ts/core": "^1.1.3-1",
+    "@decaf-ts/db-decorators": "^1.0.3-0",
+    "@decaf-ts/decoration": "^1.0.1-0",
+    "@decaf-ts/decorator-validation": "^1.26.3-0",
+    "@decaf-ts/logging": "^1.0.1-0",
+    "@decaf-ts/ui-decorators": "^1.8.3-0",
     "reflect-metadata": "^0.2.2",
-    "@decaf-ts/for-nest": "^1.2.0",
-    "@nestjs/common": "^12.5.1"
+    "@decaf-ts/for-nest": "^1.2.1-0",
+    "@nestjs/common": "^12.5.1",
+    "@decaf-ts/harness-plugin-sdk": "^0.5.1-0"
   },
   "engines": {
     "node": ">=20.0.0"
@@ -133,8 +152,8 @@
   "license": "AGPL-3.0",
   "module": "./lib/esm/index.js",
   "devDependencies": {
-    "@decaf-ts/for-testing": "^1.4.0",
-    "@decaf-ts/utils": "^2.3.0"
+    "@decaf-ts/for-testing": "^1.4.1-0",
+    "@decaf-ts/utils": "^2.3.1-0"
   },
   "author": "Tiago Venceslau",
   "bugs": {
@@ -152,5 +171,33 @@
     "llm",
     "typescript",
     "ts"
-  ]
+  ],
+  "peerDependencies": {
+    "@angular/core": "^21.2.17",
+    "@decaf-ts/harness-core": "^0.1.1-0",
+    "@angular/common": "^21.2.17",
+    "@decaf-ts/for-angular": "^1.7.3-2",
+    "@decaf-ts/harness": "^0.5.4-0",
+    "@ngx-translate/core": "^17.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@angular/core": {
+      "optional": true
+    },
+    "@decaf-ts/harness-core": {
+      "optional": true
+    },
+    "@angular/common": {
+      "optional": true
+    },
+    "@decaf-ts/for-angular": {
+      "optional": true
+    },
+    "@decaf-ts/harness": {
+      "optional": true
+    },
+    "@ngx-translate/core": {
+      "optional": true
+    }
+  }
 }

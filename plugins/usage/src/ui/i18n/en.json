@@ -1,0 +1,114 @@
+{
+  "harness": {
+    "ai": {
+      "usage": {
+        "title": "Usage and cost",
+        "subtitle": "Tokens and spend of the last 92 days, by provider, model, project, task and agent.",
+        "overview": "Overview",
+        "showMore": "Show more",
+        "calls": "Calls",
+        "error": "Could not load usage records.",
+        "moreError": "Could not load more calls.",
+        "exportError": "Could not export the calls.",
+        "empty": "No usage records yet.",
+        "widgets": "Usage widgets",
+        "tableCaption": "Token usage and cost per model call",
+        "createdAt": "Created",
+        "provider": "Provider",
+        "model": "Model",
+        "project": "Project",
+        "task": "Task",
+        "agent": "Agent",
+        "run": "Run",
+        "session": "Session",
+        "inputTokens": "Input tokens",
+        "outputTokens": "Output tokens",
+        "cost": "Cost",
+        "priceUnknown": "Price unknown",
+        "total": "Total",
+        "tokens": "Tokens",
+        "cacheSavings": "Cache tokens",
+        "cacheTokens": "cache tokens read and written",
+        "savedByCache": "Saved by cache",
+        "today": "Today",
+        "todayHint": "spend so far today",
+        "monthToDate": "Month to date",
+        "monthToDateHint": "spend this month",
+        "budgetUsed": "of budget used",
+        "projected": "Projected month-end",
+        "projectedHint": "at the current daily rate",
+        "breakdown": "Break down by",
+        "scope": {
+          "day": "Day",
+          "month": "Month",
+          "quarter": "Quarter"
+        },
+        "costPerCall": "Cost / call",
+        "perCall": "per model call",
+        "budget": "Budget",
+        "hardStop": "hard stop",
+        "ask": "ask first",
+        "attribution": "Cost attribution",
+        "attributionHint": "Project → model, with calls, tokens and per-call cost",
+        "providerLimits": "Provider usage limits",
+        "dailySpend": "Daily spend",
+        "budgetLine": "budget line",
+        "day": "day",
+        "actualSpend": "actual spend",
+        "dailyBudget": "daily budget",
+        "dailySpendByProject": "Daily spend by project",
+        "costDrilldown": "Cost per project → task → agent",
+        "drilldownHint": "Expand any project to break the spend down by task and agent",
+        "byProject": "By project",
+        "byModel": "By model",
+        "perRunCap": "Per agent run",
+        "hardStopAtCap": "Hard stop at cap",
+        "askBeforeExpensive": "Ask before expensive tool",
+        "alertAt": "Alert at",
+        "fallbackCheaper": "Fallback to cheaper model",
+        "on": "On",
+        "off": "Off",
+        "export": "Export",
+        "exportCsv": "Export CSV",
+        "exportJson": "Export JSON",
+        "tab": "Usage",
+        "tokensIn": "in",
+        "tokensOut": "out",
+        "tokensShort": "tok",
+        "account": {
+          "title": "Account",
+          "plan": "Plan",
+          "balance": "Balance",
+          "left": "{percent}% left",
+          "resets": "Renews {date}",
+          "readAt": "Numbers read {date}",
+          "window": {
+            "5h": "5 hours",
+            "week": "Week",
+            "weekModel": "Week, {model}",
+            "window": "Window",
+            "quota": "Quota"
+          },
+          "status": {
+            "unauthorized": "The provider refused the key.",
+            "rate-limited": "The provider asked to wait before asking again.",
+            "timeout": "The provider took too long to answer.",
+            "blocked": "The provider address is not allowed.",
+            "unreadable": "The answer of the provider could not be read.",
+            "unavailable": "The account is not available now."
+          }
+        }
+      }
+    }
+  },
+  "settings": {
+    "menu": {
+      "usage": "Usage"
+    },
+    "off": {
+      "about": {
+        "usage": "Shows what the AI calls cost, attributed by provider, model, project, task and agent."
+      }
+    }
+  }
+}

@@ -7,9 +7,10 @@ import {
   sessionEventTypes,
   type SessionEventTypeDefinition,
 } from "../../../src/shared/session/models";
-import { SessionLogService } from "../../../src/core/session/SessionLogService";
-import { EventBus } from "../../../src/core/events/EventBus";
+import { SessionLogService } from "../../../src/backend/core/session/SessionLogService";
+import { EventBus } from "../../../src/backend/core/events/EventBus";
 import { HarnessError } from "../../../src/shared/errors";
+import { describe, it, expect } from "vitest";
 
 describe("SessionEventTypeRegistry", () => {
   it("seeds the built-in session event types", () => {

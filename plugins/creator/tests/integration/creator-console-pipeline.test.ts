@@ -10,7 +10,9 @@
  * live network, registry, or provider call.
  */
 
-jest.mock("@nestjs/common", () => {
+import { describe, expect, vi } from "vitest";
+vi.mock("@decaf-ts/for-nest", () => ({ expose: () => () => undefined }));
+vi.mock("@nestjs/common", () => {
   const methodDecorator = () => (
     _target: unknown,
     _property: string,
@@ -49,7 +51,7 @@ import {
 } from "../../src/backend/console/errors.js";
 import { REDACTED } from "../../src/backend/console/redaction.js";
 import { normalizeRegistry } from "../../src/backend/console/planner.js";
-import { CreatorRequest } from "../../src/backend/console/models.js";
+import { CreatorRequest } from "../../src/backend/models/CreatorRequest.js";
 import { CreatorRequestsController } from "../../src/backend/console/http/CreatorRequestsController.js";
 import type {
   CreatorPluginOperations,

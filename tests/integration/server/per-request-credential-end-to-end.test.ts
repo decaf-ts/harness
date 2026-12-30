@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Service } from "@decaf-ts/core";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { LlmCredentialError } from "../../../src/core/credentials";
+import { LlmCredentialError } from "../../../src/backend/core/credentials";
 import {
   installReporter,
   newReport,
@@ -13,6 +13,7 @@ import {
   submitReport,
 } from "../../unit/core/tools/support";
 import { bootHarness, postJson, serverUrl } from "./server-support";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const ORG_SECRET = "sk-h1-organization-secret";
 const PROJECT_SECRET = "sk-h1-project-secret";
@@ -26,7 +27,7 @@ const dataRoot = mkdtempSync(join(tmpdir(), "harness-f5-data-"));
 
 // Immutable environment must be installed before the bootstrap module (and its
 // LlmEnvironment accumulator) is first imported. `bootHarness` lazily imports
-// `src/server/bootstrap` inside the test, after this module body has run.
+// `src/backend/server/bootstrap` inside the test, after this module body has run.
 process.env.HARNESS__HOME = harnessHome;
 process.env.HARNESS__LLM__PROVIDER = "deepseek";
 process.env.HARNESS__LLM__API_KEY = "${credential:LLM_KEY}";
@@ -41,7 +42,7 @@ for (const key of Object.keys(process.env)) {
   if (/^PLUGINS__(ENABLED|DISABLED)(__|$)/.test(key)) delete process.env[key];
 }
 
-jest.setTimeout(90000);
+vi.setConfig({ testTimeout: 90000, hookTimeout: 90000 });
 
 interface RecordedCall {
   url: string;
@@ -64,7 +65,7 @@ function captureConsole(): { messages: string[]; restore: () => void } {
   const messages: string[] = [];
   const methods = ["log", "info", "warn", "error", "debug"] as const;
   const spies = methods.map((method) =>
-    jest.spyOn(console, method).mockImplementation((...args: unknown[]) => {
+    vi.spyOn(console, method).mockImplementation((...args: unknown[]) => {
       messages.push(
         args
           .map((entry) =>

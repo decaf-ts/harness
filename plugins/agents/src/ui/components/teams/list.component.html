@@ -1,0 +1,78 @@
+<div [class]="classes.root + ' ' + className()" data-testid="teams-list">
+  @if (state.loadError(); as message) {
+    <ngx-decaf-alert
+      data-testid="hierarchy-load-error"
+      color="danger"
+      [closable]="false"
+      [animated]="false"
+      [translatable]="false"
+      [message]="state.loadErrorKey() | translate: { reason: message }"
+      [buttons]="retryButtons()"
+      [className]="'flex-wrap [&>.alert-content]:min-w-[min(100%,14rem)]'"
+    ></ngx-decaf-alert>
+  } @else if (state.loading() && !state.hierarchies().length) {
+    <div [class]="classes.loading">
+      <ngx-decaf-spinner name="crescent" color="primary" data-testid="hierarchy-loading" [label]="'main.loading' | translate" />
+    </div>
+  } @else if (!state.hierarchies().length) {
+    <ngx-decaf-harness-settings-empty
+      data-testid="hierarchy-empty"
+      icon="sitemap"
+      [title]="'agents.tree.empty.title'"
+      subtitle="agents.tree.empty.text"
+    />
+  }
+
+  @if (state.hierarchies().length) {
+    <ngx-decaf-input
+      type="search"
+      [name]="uid() + '-search'"
+      [harnessInnerAria]="{ 'aria-label': ('agents.tree.search' | translate) }"
+      [placeholder]="'agents.tree.search' | translate"
+      [className]="classes.search"
+      data-testid="hierarchy-search"
+      [value]="state.search()"
+      (inputEvent)="onSearch($event)"
+    ></ngx-decaf-input>
+  }
+
+  @if (state.hierarchies().length && !teams().length) {
+    <p [class]="classes.noMatch" role="status" data-testid="hierarchy-no-match">
+      {{ "agents.tree.noMatch" | translate }}
+    </p>
+  }
+
+  @if (teams().length) {
+    <div [class]="classes.rows" data-testid="teams-list-rows">
+      <div
+        [class]="classes.tabs"
+        role="tablist"
+        aria-orientation="vertical"
+        [attr.aria-label]="'agents.tree.list.label' | translate"
+      >
+        @for (team of teams(); track team.id) {
+          @let selected = isCurrent(team);
+          <ngx-decaf-button
+            type="button"
+            class="block! w-full"
+            [unstyled]="true"
+            [className]="selected ? classes.tab + ' ' + classes.selected : classes.tab"
+            [tabIndex]="selected ? 0 : -1"
+            [harnessInnerAria]="{ role: 'tab', 'aria-selected': selected, 'aria-controls': state.panelId }"
+            data-testid="hierarchy-item"
+            [attr.data-hierarchy-id]="team.id"
+            (clickEvent)="state.requestSelect(team)"
+            (keydown)="handleKey($event, indexOf(team))"
+          >
+            <span [class]="classes.body">
+              <span [class]="classes.name" [attr.title]="team.name">{{ team.name }}</span>
+              <span [class]="classes.stateText">
+                {{ "agents.tree.list.agents" | translate: { n: team.nodeCount } }}
+              </span>
+            </span>
+          </ngx-decaf-button>
+        }
+      </div>
+    </div>
+  }
+</div>

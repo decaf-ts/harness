@@ -45,11 +45,63 @@ export interface LlmMessage {
 }
 
 /**
+ * @description Message field holding what a provider needs to take its own answer back
+ * @summary Signed or encrypted reasoning, kept with the assistant message in the durable log.
+ * It is opaque, tagged by the adapter with provider id, format and model, and it never leaves
+ * the harness: {@link withoutProviderReplay} removes it from everything that goes out.
+ * @const PROVIDER_REPLAY_FIELD
+ * @category Session
+ */
+export const PROVIDER_REPLAY_FIELD = "providerReplay";
+
+/**
+ * @description Copy of a value with every {@link PROVIDER_REPLAY_FIELD} removed
+ * @summary Looks through arrays and plain or model objects. A value without the field is
+ * returned as it is, the same reference; the input is never changed.
+ * @param {T} value - an event, a payload, a request or a message.
+ * @return {T} the value without the field.
+ * @function withoutProviderReplay
+ * @category Session
+ */
+export function withoutProviderReplay<T>(value: T): T {
+  if (!value || typeof value !== "object") return value;
+  if (Array.isArray(value)) {
+    const items = value.map((item) => withoutProviderReplay(item));
+    return items.some((item, index) => item !== value[index]) ? (items as T) : value;
+  }
+  const proto = Object.getPrototypeOf(value);
+  const source = value as Record<string, unknown>;
+  let changed = Object.prototype.hasOwnProperty.call(source, PROVIDER_REPLAY_FIELD);
+  const entries: [string, unknown][] = [];
+  for (const key of Object.keys(source)) {
+    if (key === PROVIDER_REPLAY_FIELD) continue;
+    const next = withoutProviderReplay(source[key]);
+    if (next !== source[key]) changed = true;
+    entries.push([key, next]);
+  }
+  if (!changed) return value;
+  return Object.assign(Object.create(proto), Object.fromEntries(entries)) as T;
+}
+
+/**
  * @description Allowed lifecycle states for a harness session
  * @const SESSION_STATUSES
  * @category Session
  */
 export const SESSION_STATUSES = ["active", "archived"] as const;
+
+/**
+ * @description Origins of a session whose turns another agent started and waits for
+ * @summary Such a session never asks the user, and a stop of its parent stops it. A fork, a rewind and the
+ * conversation of a schedule are on their own.
+ * @const DELEGATED_SESSION_ORIGINS
+ * @category Session
+ */
+export const DELEGATED_SESSION_ORIGINS: ReadonlySet<string> = new Set([
+  "subagent",
+  "agentic",
+  "workflow",
+]);
 
 /**
  * @description Lifecycle state of a harness session
@@ -76,7 +128,7 @@ export type SessionStatus = (typeof SESSION_STATUSES)[number];
  * ```
  */
 @table("harness_sessions")
-@uimodel("div", { class: "dcfh-session" })
+@uimodel("div", { class: "dcf-session" })
 @model()
 export class Session extends Model {
   constructor(data?: ModelArg<Session>) {
@@ -127,6 +179,10 @@ export class Session extends Model {
   @prop()
   provider?: string;
 
+  /** Reasoning effort of the last message; unset keeps the provider's default. */
+  @prop()
+  reasoningEffort?: string;
+
   /**
    * Context project for the session, when the session belongs to one.
    * A session is scoped to a project, a workspace, or nothing.
@@ -176,6 +232,30 @@ export class Session extends Model {
    */
   @prop()
   inheritedEventCount?: number;
+
+  /**
+   * True when a remote device opened the conversation. Such a conversation,
+   * and every child it has, stays at the highest mode a device may use.
+   */
+  @prop()
+  deviceOrigin?: boolean;
+
+  /**
+   * Agent profile whose conversation this is, when one owns it. Written when
+   * the conversation is created and never changed; every later turn asks
+   * `AgentProfileService.runtimeOfSession` for its text, model, tools, skills, mode
+   * and limits.
+   */
+  @prop()
+  agentProfileId?: string;
+
+  /**
+   * Agent revision frozen for this conversation: a published one, or, below zero,
+   * the content an agent never published had when the run started. Absent means
+   * the draft, also after a version is published.
+   */
+  @prop()
+  agentRevision?: number;
 }
 
 /**
@@ -198,7 +278,7 @@ export class Session extends Model {
  * ```
  */
 @table("harness_session_events")
-@uimodel("div", { class: "dcfh-session-event" })
+@uimodel("div", { class: "dcf-session-event" })
 @model()
 export class SessionEvent extends Model {
   constructor(data?: ModelArg<SessionEvent>) {

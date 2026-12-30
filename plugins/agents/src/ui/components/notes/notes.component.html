@@ -1,0 +1,42 @@
+<ngx-decaf-harness-modal
+  [(open)]="shown"
+  [title]="'agents.notes.title' | translate"
+  size="large"
+  (closeEvent)="requestClose()"
+  data-testid="agents-notes-modal"
+>
+  @if (shown()) {
+    <div [class]="resolvedTheme().form + ' ' + className()">
+      <ngx-decaf-harness-text-editor
+        testId="agents-notes-memory"
+        label="agents.field.memory"
+        language="markdown"
+        height="md"
+        [documentId]="(state.current()?.id ?? '') + ':memory'"
+        [value]="memory()"
+        [error]="state.fieldErrorOf(state.current()?.id ?? '', 'memory')"
+        [help]="'agents.field.memoryHelp' | translate"
+        (valueChange)="memory.set($event)"
+      ></ngx-decaf-harness-text-editor>
+      <ngx-decaf-harness-text-editor
+        testId="agents-notes-handoff"
+        label="agents.field.handoff"
+        language="markdown"
+        height="md"
+        [documentId]="(state.current()?.id ?? '') + ':handoff'"
+        [value]="handoff()"
+        [error]="state.fieldErrorOf(state.current()?.id ?? '', 'handoff')"
+        [help]="'agents.field.handoffHelp' | translate"
+        (valueChange)="handoff.set($event)"
+      ></ngx-decaf-harness-text-editor>
+    </div>
+  }
+  <div dcfModalFooter>
+    <ngx-decaf-button type="button" fill="outline" size="small" data-testid="agents-notes-cancel" [disabled]="saving()" (clickEvent)="cancel()">
+      {{ "agents.action.cancel" | translate }}
+    </ngx-decaf-button>
+    <ngx-decaf-button type="button" color="primary" size="small" data-testid="agents-notes-save" [disabled]="saving()" (clickEvent)="save()">
+      {{ "agents.action.save" | translate }}
+    </ngx-decaf-button>
+  </div>
+</ngx-decaf-harness-modal>

@@ -9,8 +9,8 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { ToolExecutionContext } from "../../../src/core/tools/Tool";
-import { HarnessPtyService } from "../../../src/core/tools/builtin/pty.service";
+import type { ToolExecutionContext } from "../../../src/backend/core/tools/Tool";
+import { HarnessPtyService } from "../../../src/backend/core/tools/builtin/pty.service";
 import { TerminalPtyService } from "../../../plugins/terminal/src/backend/pty/TerminalPtyService";
 import {
   PtySessionService,

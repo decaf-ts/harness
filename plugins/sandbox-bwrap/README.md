@@ -16,6 +16,15 @@ registration and the core policy falls back to logical-only.
 > PID namespace) only. It does **not** isolate the network: a confined command
 > can still open sockets unless the host adds its own network policy. Do not
 > treat this runner as a network sandbox.
+>
+> **`build` profile and the AppArmor rule.** The `build` profile
+> (`profile: "build"` / `minimalRoot: true`, used by the `creator` plugin to run
+> a confined build with `--unshare-net`) creates a network namespace and brings
+> its loopback up; under the AppArmor rule that ships with the desktop app that
+> needs `capability net_admin,` in the program profile. The packaged rule does
+> not grant it because `creator` is not in the desktop pack; add that line to
+> the local override (`/etc/apparmor.d/local/decaf-harness-bwrap`) if a host
+> uses the `build` profile with that rule.
 
 ## Enable
 
@@ -42,8 +51,12 @@ npm run mmpm
   `plugins.roots` (`PLUGINS__ROOTS__N`, …) and `~/.decaf-harness/plugins`
   instead. See [plugin loading modes](../../workdocs/plugin-loading-modes.md).
 - `HARNESS__SANDBOX__MODE` is the deployment default resolved by the core base
-  bundle (`read-only` when unset). The plugin itself reads no environment
-  variables; it confines whatever resolved policy the core service hands it.
+  bundle (`read-only` when unset). The plugin confines whatever resolved policy
+  the core service hands it.
+- `SANDBOX_BWRAP__PROGRAM` selects the Bubblewrap executable used for the
+  availability probe and for every confined command (default `bwrap`). It is
+  read through `Environment.accumulate`; an explicit `program` option passed to
+  the provider or bundle overrides it.
 
 Install the system dependency on the host:
 
@@ -72,6 +85,11 @@ namespace with `/proc`, and `--die-with-parent`. `workspace-write` additionally
 adds an ephemeral `/tmp` and a writable bind for the canonical workspace root
 and each validated additional writable root. Symlinked writable grants are
 rejected; pass the physical directory.
+
+A protected directory of the policy (the harness data) inside a writable root is
+mounted read-only after the writable binds, and every directory between the two
+is bound onto itself so that a command cannot rename it away. A writable root
+nested inside a protected directory stays writable.
 
 The runner is fail-closed at every step:
 

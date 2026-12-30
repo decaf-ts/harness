@@ -1,0 +1,57 @@
+<div #region [class]="two() ? theme.root : theme.alone" [attr.data-testid]="two() ? 'workspace-panes' : null">
+  @for (pane of drawn(); track pane.id) {
+    <div
+      [class]="two() ? theme.pane : theme.alone"
+      [ngStyle]="two() ? { 'flex-grow': shareOf(pane.index) } : null"
+      [attr.role]="two() ? 'region' : null"
+      [attr.aria-label]="two() ? pane.title : null"
+      [attr.aria-current]="two() && pane.focused ? 'true' : null"
+      [attr.data-pane-index]="pane.index"
+    >
+      @if (two()) {
+        <div [class]="theme.heading">
+          <span [class]="pane.focused ? theme.titleFocused : theme.titleOther">{{ pane.title }}</span>
+          @if (narrow()) {
+            <ngx-decaf-button
+              type="button"
+              [unstyled]="true"
+              [className]="theme.action"
+              [ariaLabel]="text('harness.workspace.split.showOther')"
+              [attr.title]="text('harness.workspace.split.showOther')"
+              data-testid="workspace-panes-show-other"
+              (clickEvent)="showOther()"
+            >
+              <ngx-decaf-icon name="layout-columns" [size]="14" aria-hidden="true" />
+            </ngx-decaf-button>
+          }
+          <ngx-decaf-button
+            type="button"
+            [unstyled]="true"
+            [className]="theme.action"
+            [ariaLabel]="text('harness.workspace.split.close') + ': ' + pane.title"
+            [attr.title]="closeHint()"
+            [attr.data-testid]="'workspace-pane-close-' + pane.index"
+            (clickEvent)="closePane(pane.index)"
+          >
+            <ngx-decaf-icon name="x" [size]="12" aria-hidden="true" />
+          </ngx-decaf-button>
+        </div>
+      }
+      <div [class]="two() ? theme.body : theme.alone">
+        <ng-container [ngComponentOutlet]="chat" [ngComponentOutletEnvironmentInjector]="pane.injector" />
+      </div>
+    </div>
+    @if ($first && !$last) {
+      <div [class]="theme.divider" data-testid="workspace-panes-divider">
+        <ngx-decaf-harness-resize-handle
+          edge="end"
+          [value]="firstWidth()"
+          [min]="minWidth"
+          [max]="maxWidth()"
+          [label]="text('harness.workspace.split.resize')"
+          (valueChange)="handleResize($event)"
+        />
+      </div>
+    }
+  }
+</div>

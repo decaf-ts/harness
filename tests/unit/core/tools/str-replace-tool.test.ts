@@ -2,10 +2,10 @@ import "reflect-metadata";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { FileSystemError } from "../../../../src/core/tools/FileSystemService";
-import { FsEditTool } from "../../../../src/core/tools/builtin/fs.tool";
-import { StrReplaceTool } from "../../../../src/core/tools/builtin/str-replace.tool";
-import type { ToolExecutionContext } from "../../../../src/core/tools/Tool";
+import { FileSystemError } from "../../../../src/backend/core/tools/FileSystemService";
+import { FsEditTool } from "../../../../src/backend/core/tools/builtin/fs.tool";
+import { StrReplaceTool } from "../../../../src/backend/core/tools/builtin/str-replace.tool";
+import type { ToolExecutionContext } from "../../../../src/backend/core/tools/Tool";
 import { captureRejection } from "../helpers";
 import {
   installReporter,
@@ -14,6 +14,7 @@ import {
   submitReport,
   tempDir,
 } from "./support";
+import { describe, beforeEach, afterEach } from "vitest";
 
 describe("str_replace and fs_edit over a real fixture workspace", () => {
   const reporter = installReporter("unit-str-replace-edit");

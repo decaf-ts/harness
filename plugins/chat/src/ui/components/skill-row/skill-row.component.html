@@ -1,0 +1,75 @@
+<section
+  [class]="elementClass()"
+  [attr.data-state]="view().state"
+  data-testid="chat-skill-row"
+>
+  <ngx-decaf-button
+    type="button"
+    class="flex w-full [&>div]:w-full"
+    [unstyled]="true"
+    [className]="theme.trigger"
+    [disabled]="!view().expandable"
+    [ariaExpanded]="view().expandable ? expanded() : undefined"
+    [ariaControls]="view().expandable ? contentId() : undefined"
+    data-action="trigger"
+    (clickEvent)="handleTrigger()"
+  >
+    <span [class]="theme.icon" data-slot="icon" aria-hidden="true">
+      <ngx-decaf-icon name="wand" [size]="16" />
+    </span>
+    <span [class]="theme.label" data-slot="label">
+      {{ 'agent.chat.skill.title' | translateFallback: 'Skill' }}
+    </span>
+    <span
+      [ngClass]="[view().state === 'error' ? theme.nameError : theme.name, running() ? theme.highlight : '']"
+      [attr.data-running]="running() ? 'true' : null"
+      [attr.data-error]="view().state === 'error' ? 'true' : null"
+      data-slot="name"
+    >
+      {{ summary() }}
+    </span>
+    @if (view().expandable) {
+      <span
+        [ngClass]="[theme.chevron, expanded() ? theme.chevronOpen : '']"
+        data-slot="chevron"
+        aria-hidden="true"
+      >
+        <ngx-decaf-icon name="chevron-right" [size]="14" />
+      </span>
+    }
+  </ngx-decaf-button>
+
+  @if (view().state === 'running' || view().state === 'error') {
+    <span [class]="theme.status" data-slot="status">
+      {{ 'agent.chat.skill.state.' + view().state | translateFallback: view().state }}
+    </span>
+  }
+
+  @if (expanded() && view().expandable) {
+    <ngx-decaf-card
+      size="blank"
+      [borders]="true"
+      [enableDarkMode]="enableDarkMode()"
+      [ngClass]="theme.cardHost"
+      [className]="theme.card"
+      [uid]="contentId()"
+      role="region"
+      data-slot="instructions"
+      [attr.aria-label]="'agent.chat.skill.instructions' | translateFallback: 'Instructions'"
+    >
+      <div [class]="theme.cardContent">
+        <div [class]="theme.cardHeader" data-slot="instructions-header">
+          <span>{{ 'agent.chat.skill.title' | translateFallback: 'Skill' }}</span>
+          <ngx-decaf-badge color="light" shape="rounded" [className]="theme.chip">
+            <span [class]="theme.chipText" data-slot="chip">{{ view().title }}</span>
+          </ngx-decaf-badge>
+        </div>
+        <pre
+          [class]="view().state === 'error' ? theme.bodyError : theme.body"
+          data-slot="body"
+          tabindex="0"
+        >{{ view().instructions }}</pre>
+      </div>
+    </ngx-decaf-card>
+  }
+</section>

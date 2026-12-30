@@ -1,0 +1,79 @@
+<ngx-decaf-harness-modal
+  [(open)]="shown"
+  [title]="(creating() ? 'agents.rules.editor.new' : 'agents.rules.editor.edit') | translate"
+  size="large"
+  (closeEvent)="requestClose()"
+  data-testid="agents-rule-editor-modal"
+>
+  @if (shown()) {
+    <div [class]="resolvedTheme().form + ' ' + className()" data-testid="agents-rule-editor">
+      <div [class]="resolvedTheme().field">
+        <ngx-decaf-label [for]="uid() + '-name'" label="agents.rules.field.name" [required]="true"></ngx-decaf-label>
+        <ngx-decaf-input
+          type="text"
+          [for]="uid() + '-name'"
+          [name]="'rule-name'"
+          [className]="resolvedTheme().control"
+          data-modal-autofocus
+          data-testid="agents-rule-name"
+          autocomplete="off"
+          [value]="name()"
+          [error]="!!(refused().name || nameRefusal())"
+          (changeEvent)="commitName($event)"
+        ></ngx-decaf-input>
+        @if (refused().name || nameRefusal(); as message) {
+          <p [class]="resolvedTheme().error" role="alert" data-testid="agents-rule-name-error">{{ message }}</p>
+        }
+      </div>
+      <div [class]="resolvedTheme().field">
+        <ngx-decaf-label [for]="uid() + '-text'" label="agents.rules.field.text" [required]="true"></ngx-decaf-label>
+        <ngx-decaf-text-area
+          [rows]="8"
+          [for]="uid() + '-text'"
+          [name]="'rule-text'"
+          [className]="resolvedTheme().control"
+          data-testid="agents-rule-text"
+          [value]="text()"
+          [error]="!!(refused().text || textRefusal())"
+          (changeEvent)="commitText($event)"
+        ></ngx-decaf-text-area>
+        @if (refused().text || textRefusal(); as message) {
+          <p [class]="resolvedTheme().error" role="alert" data-testid="agents-rule-text-error">{{ message }}</p>
+        }
+        <p [class]="resolvedTheme().help">{{ "agents.rules.field.textHelp" | translate: { max: textMax } }}</p>
+      </div>
+      @if (!creating()) {
+        <div [class]="resolvedTheme().checks">
+          <ngx-decaf-checkbox
+            [name]="uid() + '-on'"
+            [switcher]="true"
+            label="agents.rules.field.on"
+            data-testid="agents-rule-on"
+            [checked]="on()"
+            (changeEvent)="commitOn($event)"
+          ></ngx-decaf-checkbox>
+          <ngx-decaf-checkbox
+            [name]="uid() + '-global'"
+            [switcher]="true"
+            label="agents.rules.field.global"
+            data-testid="agents-rule-global"
+            [checked]="global()"
+            (changeEvent)="commitGlobal($event)"
+          ></ngx-decaf-checkbox>
+          <p [class]="resolvedTheme().help">{{ "agents.rules.field.globalHelp" | translate }}</p>
+        </div>
+      }
+      @if (generalError(); as message) {
+        <p [class]="resolvedTheme().error" role="alert" data-testid="agents-rule-editor-error">{{ message }}</p>
+      }
+    </div>
+  }
+  <div dcfModalFooter>
+    <ngx-decaf-button type="button" fill="outline" size="small" data-testid="agents-rule-cancel" [disabled]="saving()" (clickEvent)="cancel()">
+      {{ "agents.action.cancel" | translate }}
+    </ngx-decaf-button>
+    <ngx-decaf-button type="button" color="primary" size="small" data-testid="agents-rule-save" [disabled]="saving()" (clickEvent)="save()">
+      {{ "agents.action.save" | translate }}
+    </ngx-decaf-button>
+  </div>
+</ngx-decaf-harness-modal>

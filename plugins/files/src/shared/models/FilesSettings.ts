@@ -8,9 +8,15 @@ import {
   model,
 } from "@decaf-ts/decorator-validation";
 import { prop } from "@decaf-ts/decoration";
-import { uielement, uimodel } from "@decaf-ts/ui-decorators";
+import { hidden, uielement, uimodel } from "@decaf-ts/ui-decorators";
 import { panel } from "@decaf-ts/ui-decorators/plugin";
 import type { FileIgnoreRuleInput, WorkspaceIgnoreFiles } from "../contracts";
+import {
+  excludedPatternsText,
+  ignoreRulesText,
+  workspaceIgnoreRulesText,
+} from "../ignore-rules";
+import { defaultAtFileSettings } from "../defaults";
 
 /**
  * @description Primary key of the settings singleton row
@@ -28,9 +34,12 @@ export const FILES_SETTINGS_ID = "files";
  * {@link FilesSettingsService}. `id` is the fixed {@link FILES_SETTINGS_ID};
  * every other field maps to a mutable setting. `ignoreFilesConfigured`
  * distinguishes an explicitly saved empty global list from the built-in
- * defaults, and `updatedAt` is a millisecond timestamp refreshed on each update.
+ * defaults, `openInPlace` is off so a file opens in a tab of its own by default, and
+ * `updatedAt` is a millisecond timestamp refreshed on each update.
  * The class carries additive `@uimodel`/`@uielement` metadata so the files
- * settings surface can render it through the shared decaf model renderer.
+ * settings surface can render it through the shared decaf model renderer. The
+ * form edits the list fields as text, converted by `filesFormValues` and
+ * `filesSettingsUpdates`; the row keeps lists.
  * @param {ModelArg<FilesSettings>} [data] - optional initial property bag.
  * @class FilesSettings
  * @extends Model
@@ -63,7 +72,7 @@ export const FILES_SETTINGS_ID = "files";
   collapsible: true,
   props: { modelId: "files" },
 })
-@uimodel("ngx-decaf-crud-form", { class: "dcfh-files-settings-model" })
+@uimodel("ngx-decaf-crud-form", { class: "dcf-files-settings-model" })
 @model()
 export class FilesSettings extends Model {
   static readonly description =
@@ -71,19 +80,20 @@ export class FilesSettings extends Model {
 
   constructor(data?: ModelArg<FilesSettings>) {
     super(data);
+    // `Model` ignores what `super` gets: after this constructor, `@model()` writes the given `data`
+    // over the defaults and skips what is `undefined`.
+    Object.assign(this, { id: FILES_SETTINGS_ID }, defaultAtFileSettings());
   }
 
   /** Fixed singleton id; always {@link FILES_SETTINGS_ID}. */
   @pk()
-  @uielement("ngx-decaf-crud-field", {
-    label: "harness.files.settings.id.label",
-    hidden: ["create", "update", "read", "delete"],
-  })
+  @hidden()
+  @uielement("ngx-decaf-harness-settings-item", { label: "harness.files.settings.id.label" })
   id!: string;
 
   /** Whether `@path` mentions are active. */
   @prop()
-  @uielement("ngx-decaf-checkbox", {
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "harness.files.settings.enabled.label",
     switcher: true,
   })
@@ -92,14 +102,16 @@ export class FilesSettings extends Model {
   /** Global file-ignore rules. */
   @prop()
   @list([String, Object])
-  @uielement("ngx-decaf-crud-field", {
+  @ignoreRulesText()
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "harness.files.settings.ignoreFiles.label",
+    type: "text",
   })
   ignoreFiles!: FileIgnoreRuleInput[];
 
   /** Whether `ignoreFiles` was explicitly saved rather than defaulted. */
   @prop()
-  @uielement("ngx-decaf-checkbox", {
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "harness.files.settings.ignoreFilesConfigured.label",
     switcher: true,
   })
@@ -108,22 +120,83 @@ export class FilesSettings extends Model {
   /** Per-workspace ignore rules. */
   @prop()
   @list([String, Object])
-  @uielement("ngx-decaf-crud-field", {
+  @workspaceIgnoreRulesText()
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "harness.files.settings.workspaceIgnoreFiles.label",
+    type: "text",
   })
   workspaceIgnoreFiles!: WorkspaceIgnoreFiles[];
 
   /** Whether pasted `@` tokens are ignored. */
   @prop()
-  @uielement("ngx-decaf-checkbox", {
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "harness.files.settings.ignorePastedMentions.label",
     switcher: true,
   })
   ignorePastedMentions!: boolean;
 
+  /** Glob patterns left out of the tree and the search. */
+  @prop()
+  @list([String])
+  @excludedPatternsText()
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "harness.files.settings.excludedPatterns.label",
+    type: "text",
+  })
+  excludedPatterns?: string[];
+
+  /** Whether chains of single folders show as one row. */
+  @prop()
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "harness.files.settings.compactFolders.label",
+    switcher: true,
+  })
+  compactFolders?: boolean;
+
+  /** Whether the editor marks the lines git sees as changed. */
+  @prop()
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "harness.files.settings.gitGutter.label",
+    switcher: true,
+  })
+  gitGutter?: boolean;
+
+  /** Ids of the applications pinned to the first level of the row menus. */
+  @prop()
+  @list([String])
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "harness.files.settings.pinnedApps.label",
+    type: "text",
+  })
+  pinnedApps?: string[];
+
+  /** Whether a file opens in place in the tab instead of in a tab of its own. */
+  @prop()
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "harness.files.settings.openInPlace.label",
+    switcher: true,
+  })
+  openInPlace?: boolean;
+
+  /** Whether a file clicked in the tree opens in a pane beside it; on by default. */
+  @prop()
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "harness.files.settings.splitView.label",
+    switcher: true,
+  })
+  splitView?: boolean;
+
+  /** Whether closing or leaving a file with unsaved text asks to discard it; off keeps the text. */
+  @prop()
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "harness.files.settings.askUnsaved.label",
+    switcher: true,
+  })
+  askUnsaved?: boolean;
+
   /** Millisecond timestamp of the last update. */
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "harness.files.settings.updatedAt.label",
     type: "number",
   })

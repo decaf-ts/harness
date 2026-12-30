@@ -1,0 +1,29 @@
+@if (info.failed() || !info.status() || summary()) {
+  <ngx-decaf-harness-info-group
+    title="harness.git.info.changes"
+    data-testid="info-changes"
+    [failed]="info.failed()"
+    [loading]="!info.status() && !info.failed()"
+    (retryEvent)="info.reload()"
+  >
+    @if (summary(); as changes) {
+      @if (changes.files) {
+        <div [class]="rows.row">
+          <span [class]="rows.label">{{ (changes.truncated ? 'harness.git.info.filesMoreThan' : 'harness.git.info.files') | translate: { count: changes.files } }}</span>
+          <span [class]="rows.value">
+            @if (changes.truncated) {
+              {{ 'harness.git.info.moreThan' | translate }}
+            }
+            <span [class]="theme.added">+{{ changes.added }}</span>&ngsp;
+            <span [class]="theme.removed">−{{ changes.removed }}</span>
+          </span>
+        </div>
+      } @else {
+        <div [class]="rows.row" data-testid="info-clean">
+          <span [class]="rows.label">{{ 'harness.git.info.clean' | translate }}</span>
+        </div>
+      }
+      <ngx-decaf-harness-git-pull-request-button [workspaceId]="workspaceId()" />
+    }
+  </ngx-decaf-harness-info-group>
+}

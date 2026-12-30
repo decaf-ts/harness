@@ -6,6 +6,7 @@ import {
 } from "../../../../plugins/files/src/backend/open";
 import { validateWorkspaceOpenBody } from "../../../../plugins/files/src/backend/services/FileOpenService";
 import { FilesOpenError } from "../../../../plugins/files/src/shared/errors";
+import { describe, test, expect } from "vitest";
 
 describe("files open workspace path validation", () => {
   test("validateWorkspaceRelativePath refuses absolute parent NUL long and empty paths", () => {

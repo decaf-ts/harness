@@ -7,6 +7,7 @@ import {
   readSingleGitHubHeader,
   verifyGithubSignature,
 } from "../../../../plugins/webhook/src/backend/github/signature";
+import { describe, it, expect } from "vitest";
 
 function signature(secret: string, body: Buffer | string): string {
   const raw = typeof body === "string" ? Buffer.from(body, "utf8") : body;

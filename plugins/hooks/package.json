@@ -1,6 +1,6 @@
 {
   "name": "@decaf-ts/harness-hooks",
-  "version": "0.1.0",
+  "version": "0.1.1-0",
   "description": "Claude Code and Codex command hooks for the decaf harness: lifecycle bridges, process runner, trust store and the Hooks settings section",
   "type": "module",
   "main": "./dist/index.js",
@@ -34,6 +34,7 @@
       "localUserOnly": true,
       "capabilities": [
         "controllers",
+        "models",
         "services",
         "events",
         "tools"
@@ -86,7 +87,12 @@
               "items": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": ["id", "scope", "dialect", "path"],
+                "required": [
+                  "id",
+                  "scope",
+                  "dialect",
+                  "path"
+                ],
                 "properties": {
                   "id": {
                     "type": "string",
@@ -96,11 +102,17 @@
                   },
                   "scope": {
                     "type": "string",
-                    "enum": ["user", "project"]
+                    "enum": [
+                      "user",
+                      "project"
+                    ]
                   },
                   "dialect": {
                     "type": "string",
-                    "enum": ["claude-code", "codex"]
+                    "enum": [
+                      "claude-code",
+                      "codex"
+                    ]
                   },
                   "path": {
                     "type": "string",
@@ -114,7 +126,7 @@
           }
         },
         "defaults": {
-          "enabled": false,
+          "enabled": true,
           "defaultTimeoutSec": 600,
           "stderrSummaryMaxChars": 500,
           "maxStopContinuations": 3,
@@ -122,12 +134,6 @@
           "projectDir": "",
           "pluginRoot": "",
           "sources": [
-            {
-              "id": "user-claude-code",
-              "scope": "user",
-              "dialect": "claude-code",
-              "path": "~/.claude/settings.json"
-            },
             {
               "id": "project-claude-code",
               "scope": "project",
@@ -152,8 +158,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "clean": "rm -rf dist",
-    "test": "jest --runInBand --config jest.config.cjs",
-    "test:unit": "jest --runInBand --config jest.config.cjs --testPathPatterns=\"/tests/unit\" --passWithNoTests",
+    "test": "vitest run --root ../.. plugins/hooks/tests --passWithNoTests",
+    "test:unit": "vitest run --root ../.. plugins/hooks/tests/unit --passWithNoTests",
     "lint": "eslint ."
   },
   "keywords": [
@@ -172,22 +178,23 @@
     "url": "git+https://github.com/decaf-ts/harness.git"
   },
   "dependencies": {
-    "@decaf-ts/core": "^1.1.2",
-    "@decaf-ts/db-decorators": "^1.0.0",
-    "@decaf-ts/decoration": "^1.0.0",
-    "@decaf-ts/decorator-validation": "^1.26.2",
-    "@decaf-ts/ui-decorators": "^1.8.2",
+    "@decaf-ts/core": "^1.1.3-1",
+    "@decaf-ts/db-decorators": "^1.0.3-0",
+    "@decaf-ts/decoration": "^1.0.1-0",
+    "@decaf-ts/decorator-validation": "^1.26.3-0",
+    "@decaf-ts/harness-plugin-sdk": "^0.5.1-0",
+    "@decaf-ts/ui-decorators": "^1.8.3-0",
     "reflect-metadata": "^0.2.2"
   },
   "peerDependencies": {
     "@angular/common": "^21.2.17",
     "@angular/core": "^21.2.17",
-    "@decaf-ts/for-angular": "^1.7.2",
-    "@decaf-ts/for-nest": "^1.2.0",
-    "@decaf-ts/harness": "^0.5.0",
-    "@decaf-ts/harness-plugin-sdk": "^0.5.0",
-    "@decaf-ts/integrations": "^1.8.1",
-    "@decaf-ts/logging": "^1.0.0",
+    "@decaf-ts/for-angular": "^1.7.3-2",
+    "@decaf-ts/for-nest": "^1.2.1-0",
+    "@decaf-ts/harness": "^0.5.4-0",
+    "@decaf-ts/harness-core": "^0.1.1-0",
+    "@decaf-ts/integrations": "^1.8.2-1",
+    "@decaf-ts/logging": "^1.0.1-0",
     "@nestjs/common": "^12.5.1",
     "@ngx-translate/core": "^17.0.0"
   },
@@ -207,7 +214,7 @@
     "@decaf-ts/harness": {
       "optional": true
     },
-    "@decaf-ts/harness-plugin-sdk": {
+    "@decaf-ts/harness-core": {
       "optional": true
     },
     "@decaf-ts/integrations": {

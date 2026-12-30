@@ -1,0 +1,91 @@
+@if (open()) {
+  <div
+    [class]="elementClass()"
+    [attr.data-uid]="uid()"
+  >
+    <div
+      #list
+      [id]="listId()"
+      [class]="filtered().length > 0 ? resolvedTheme().list : resolvedTheme().emptyList"
+      data-testid="chat-slash-commands"
+      [attr.role]="filtered().length > 0 ? 'listbox' : 'group'"
+      tabindex="0"
+      [attr.aria-label]="
+        ariaLabel() || ('component.agent.slash_commands.label' | translate)
+      "
+      [attr.aria-activedescendant]="activeDescendant()"
+      (keydown)="onKeydown($event)"
+    >
+      @if (filtered().length > 0) {
+        @for (command of filtered(); track command.id ?? command.name; let index = $index) {
+          @if (sectionHeading(index); as headingKey) {
+            <div
+              [class]="resolvedTheme().sectionTitle"
+              role="presentation"
+              data-testid="chat-slash-section"
+              [attr.data-section]="headingKey"
+            >
+              {{ headingKey | translate }}
+            </div>
+          }
+          <ngx-decaf-button
+            type="button"
+            [unstyled]="true"
+            [className]="
+              activeIndex() === index ? resolvedTheme().optionActive : resolvedTheme().option
+            "
+            [tabIndex]="-1"
+            [attr.data-testid]="'chat-slash-command-' + command.name"
+            [harnessInnerAria]="{
+              id: optionId(index),
+              role: 'option',
+              'aria-selected': activeIndex() === index ? 'true' : 'false',
+              'data-command-index': '' + index,
+              'data-command': command.name
+            }"
+            (mousemove)="setActive(index)"
+            (clickEvent)="selectCommand(command)"
+          >
+            <span [class]="resolvedTheme().glyph" data-slot="glyph" [attr.data-glyph]="glyphOf(command)" aria-hidden="true">
+              <ngx-decaf-icon [name]="glyphOf(command)" [size]="14" />
+            </span>
+            <span [class]="resolvedTheme().rowText" data-slot="text">
+              <span [class]="resolvedTheme().titleRow">
+                <span [class]="resolvedTheme().name" data-slot="title">{{ titleOf(command) }}</span>
+                @if (aliasOf(command); as alias) {
+                  <span [class]="resolvedTheme().alias" data-slot="alias">{{ alias }}</span>
+                }
+                @if (command.scope) {
+                  <ngx-decaf-badge size="small" shape="rounded" fill="light" color="light" data-slot="scope">
+                    {{ 'settings.commands.scope.' + command.scope | translate }}
+                  </ngx-decaf-badge>
+                }
+                @if (command.pluginId) {
+                  <span
+                    [class]="resolvedTheme().plugin"
+                    data-slot="plugin"
+                    [attr.data-plugin]="command.pluginId"
+                    [attr.title]="command.pluginId"
+                  >
+                    {{ command.pluginId }}
+                  </span>
+                }
+              </span>
+              @if (command.description) {
+                <span [class]="resolvedTheme().description" data-slot="description">{{ command.description }}</span>
+              }
+            </span>
+          </ngx-decaf-button>
+        }
+      } @else {
+        <div role="status" aria-live="polite" [class]="resolvedTheme().empty" data-testid="chat-slash-empty">
+          <ngx-decaf-empty-state
+            [title]="emptyLabelKey"
+            [showIcon]="false"
+            [className]="resolvedTheme().emptyState"
+          />
+        </div>
+      }
+    </div>
+  </div>
+}

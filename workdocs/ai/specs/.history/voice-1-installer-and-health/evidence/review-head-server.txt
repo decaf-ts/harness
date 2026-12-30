@@ -1,0 +1,30 @@
+# Server tests at cfd80d78 (code of b2f63af0), 2026-12-23
+
+npm run build: exit 0; npm --prefix plugins/voice run build: exit 0
+
+## C18 to C21, as committed
+    ✕ C18 answers the health rows (1 ms)
+    ✕ C19 only the machine repairs itself
+    ✕ C21 ignores what the request brings
+    ✕ C20 repairs only a row that has a repair
+Tests:       4 failed, 4 total
+    [InternalError][500] No Service found for harness-external-installer
+
+## The same test, with the one import added by hand to the ignored build output lib/ (then put back)
+    ✓ C18 answers the health rows (16 ms)
+    ✓ C19 only the machine repairs itself (22 ms)
+    ✓ C21 ignores what the request brings (33 ms)
+    ✓ C20 repairs only a row that has a repair (13 ms)
+Tests:       4 passed, 4 total
+
+## Outside the step: tests/integration/server/files-extras.test.ts
+1 failed, 1 total: No Service found for harness-external-installer
+
+# Second round, at db25bc80 (fix 7ea26c27), nothing patched
+    ✓ C18 answers the health rows (21 ms)
+    ✓ C19 only the machine repairs itself (18 ms)
+    ✓ C21 ignores what the request brings (33 ms)
+    ✓ C20 repairs only a row that has a repair (16 ms)
+Tests:       4 passed, 4 total
+    ✓ C59 extras routes keep installs local and files verified (85 ms)
+Tests:       1 passed, 1 total

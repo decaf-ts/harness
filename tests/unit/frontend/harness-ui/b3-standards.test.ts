@@ -1,19 +1,24 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import * as path from "node:path";
+import { describe, it, expect } from "vitest";
+import { baselineOfCommit } from "./chat-moved-folders";
 
 const ROOT = path.resolve(__dirname, "../../../..");
 const BASE_COMMIT = "11ac144";
 
+/** The plan table moved into the chat plugin: its base is the folder it left. */
+const PLAN_TABLE = "plugins/chat/src/ui/components/plan-table";
+const atBase = (folder: string): string => (folder === PLAN_TABLE ? "src/ui/harness/chat/harness-plan-table" : folder);
+
 const B3_FOLDERS = [
-  "src/ui/harness/chat/harness-plan-table",
-  "src/ui/harness/integrations",
-  "src/ui/harness/providers",
-  "src/ui/harness/providers/harness-provider-manager",
-  "src/ui/harness/recovery/harness-recoverable-group",
-  "src/ui/harness/recovery/harness-recovery-card",
-  "src/ui/harness/runners",
-  "src/ui/harness/usage",
+  PLAN_TABLE,
+  "plugins/projects/src/ui/components/harness-integrations",
+  "plugins/session-auto-resume/src/ui/components/harness-recoverable-group",
+  "plugins/session-auto-resume/src/ui/components/harness-recovery-card",
+  "plugins/runners/src/ui/components/harness-runners",
+  // The usage screens moved into `plugins/usage/src/ui`; their rules live in
+  // `tests/unit/structure/usage-plugin-structure.test.ts` now.
 ];
 
 const BEM_RE = /(?<![\w-])[A-Za-z][\w-]*(?:__|--)[\w-]+/;
@@ -22,25 +27,17 @@ const PREFIX_RE = /(?<![\w-])(?:ct|pe|dsw|dsl|dcfh)-[\w-]+/;
 const NATIVE_RE = /<(button|input|textarea|select|label|option|table|img|fieldset|legend)\b/;
 
 /**
- * Documented native leftovers: the five rich data tables (plan steps, integration
- * status/field mappings, provider model catalog, usage ledger, cost attribution)
- * keep a native `<table>` because their row shapes and cell tones do not fit the
- * model-driven `ngx-decaf-table` without data-shape work (flagged in the B3 report).
+ * Documented native leftovers: the rich data tables (plan steps, integration
+ * status/field mappings) keep a native `<table>` because their row shapes and cell
+ * tones do not fit the model-driven `ngx-decaf-table` without data-shape work
+ * (flagged in the B3 report). The usage ledger and cost attribution tables moved
+ * into `plugins/usage/src/ui` with their screens.
  */
 const ALLOWED_NATIVE_LINES: Record<string, RegExp[]> = {
-  "src/ui/harness/chat/harness-plan-table/harness-plan-table.component.html": [
+  [`${PLAN_TABLE}/plan-table.component.html`]: [
     /^\s*<table \[class\]="theme\.table">\s*$/,
   ],
-  "src/ui/harness/integrations/harness-integrations.page.html": [
-    /^\s*<table \[class\]="theme\.table">\s*$/,
-  ],
-  "src/ui/harness/providers/harness-providers.page.html": [
-    /^\s*<table \[class\]="theme\.table">\s*$/,
-  ],
-  "src/ui/harness/usage/harness-usage.page.html": [
-    /^\s*<table \[class\]="theme\.table">\s*$/,
-  ],
-  "src/ui/harness/usage/harness-cost-attribution.page.html": [
+  "plugins/projects/src/ui/components/harness-integrations/harness-integrations.page.html": [
     /^\s*<table \[class\]="theme\.table">\s*$/,
   ],
 };
@@ -126,7 +123,7 @@ describe("batch B3 standards and native elements", () => {
 
   it("keeps every base 11ac144 data-testid hook (count never decreases per folder)", () => {
     for (const folder of B3_FOLDERS) {
-      const baseFiles = git(["ls-tree", "-r", "--name-only", BASE_COMMIT, "--", folder])
+      const baseFiles = git(["ls-tree", "-r", "--name-only", BASE_COMMIT, "--", baselineOfCommit(git, BASE_COMMIT, atBase(folder))])
         .split("\n")
         .filter((file) => file && /\.(ts|html)$/.test(file) && !file.endsWith(".spec.ts"));
       const baseCount = baseFiles.reduce((total, file) => {

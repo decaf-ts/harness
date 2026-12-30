@@ -6,6 +6,7 @@
  * wipe contract, and wrong-key secret hygiene.
  */
 
+import { describe, expect } from "vitest";
 import crypto from "node:crypto";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";

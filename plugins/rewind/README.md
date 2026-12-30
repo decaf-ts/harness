@@ -77,6 +77,10 @@ are recorded on the source `session/rewind` event, not returned over HTTP.
   source, `origin: "rewind"`, and `inheritedEventCount` equal to the number of
   copied prefix events. Its `session/end-seed` event sits at `seq =
   inheritedEventCount`, marking where live writes begin.
+- **Child stays in the workspace.** When the source belongs to a workspace and
+  the host exposes `harness-workspace-registry`, the child is attached to it, so
+  "archive all" and the workspace activity include it. A failure to attach is
+  logged and does not fail the rewind; repeating the rewind attaches it.
 - **Source is preserved and archived.** The source log is never modified by the
   fork; it stays readable. It is then marked `archived` and, when the host
   exposes `harness-workspace-registry`, archived there too. A
@@ -107,7 +111,7 @@ All failures are decaf `BaseError` subclasses and are returned as
 
 ## Related
 
-- Core primitive: `harness/src/core/session/fork.ts` (`findRewindBoundary`,
+- Core primitive: `harness/src/backend/core/session/fork.ts` (`findRewindBoundary`,
   `forkSession`, `forkBeforeMessage`) and `harness/src/shared/session/models.ts`
   (`session/end-seed`, `session/rewind`).
 - Plugin parity/upstream mapping: `harness/PARITY.md` §2 session-event

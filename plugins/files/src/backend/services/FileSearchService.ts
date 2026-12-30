@@ -1,10 +1,15 @@
 import "reflect-metadata";
+import {
+  compileExcludedPatterns,
+  DEFAULT_EXCLUDED_PATTERNS,
+} from "../../shared/excluded-patterns";
 import { resolve } from "node:path";
 import {
   Service,
   service,
   type MaybeContextualArg,
 } from "@decaf-ts/core";
+import { NotFoundError } from "@decaf-ts/db-decorators";
 import type {
   WorkspaceIndex,
 } from "../../shared/contracts";
@@ -73,8 +78,19 @@ export interface FileSearchRequest {
  */
 @service("harness-files-search")
 export class FileSearchService extends Service {
+  private childEnvironment?: () => NodeJS.ProcessEnv;
+
   constructor() {
     super();
+  }
+
+  /**
+   * @description Set the host command environment builder
+   * @param {function(): NodeJS.ProcessEnv} [childEnvironment] - builder from the plugin context.
+   * @return {void}
+   */
+  configureEnvironment(childEnvironment?: () => NodeJS.ProcessEnv): void {
+    this.childEnvironment = childEnvironment;
   }
 
   /**
@@ -174,7 +190,7 @@ export class FileSearchService extends Service {
    * {@link parseWorkspaceSearchParams}, resolves the workspace root through
    * `harness-workspace-registry` (`requireRoot`), and delegates to
    * {@link searchWorkspace} with the approved budgets. Unlike {@link search},
-   * it does not read the persisted picker settings: `files.enabled`,
+   * it reads only `excludedPatterns` of the persisted settings: `files.enabled`,
    * `ignoreDirs`, the `@` ignore rules and the 5000-entry picker cap do not
    * apply. An unknown workspace propagates the registry's 404.
    * @param {string} workspaceId - registered workspace id.
@@ -196,9 +212,18 @@ export class FileSearchService extends Service {
     ).for(this.workspaceSearch);
     const parsed = parseWorkspaceSearchParams(params);
     const root = await resolveRegisteredWorkspaceRoot(workspaceId);
+    const { excludedPatterns = DEFAULT_EXCLUDED_PATTERNS } =
+      await this.settings().get(...args);
     const result = await searchWorkspace(root, {
       ...parsed,
+      excluded: compileExcludedPatterns(
+        excludedPatterns,
+        process.platform === "win32"
+      ),
       warn: (message) => log.warn(message),
+      ...(this.childEnvironment
+        ? { childEnvironment: () => this.childEnvironment!() }
+        : {}),
     });
     log.info("Searched workspace paths", {
       workspaceId,
@@ -231,13 +256,14 @@ export class FileSearchService extends Service {
 
   /**
    * @description Validate and load the session that requested a file search.
-   * @summary Rejects blank ids with {@link FilesNotFoundError} and wraps
-   * unknown-session failures in the same error type while preserving an
-   * already-typed error.
+   * @summary Rejects blank ids with {@link FilesNotFoundError} and maps only a
+   * missing session row to the same error type; an already-typed files error is
+   * preserved and any other session read failure propagates unchanged.
    * @param {string} sessionId - the durable session id to load.
    * @param {...MaybeContextualArg<any>} args - trailing decaf context arguments.
    * @returns {Promise<any>} the loaded session record.
    * @throws {FilesNotFoundError} when the id is empty or the session is unknown.
+   * @throws {Error} when the session read fails for another reason.
    * @method
    */
   private async assertSession(
@@ -251,9 +277,13 @@ export class FileSearchService extends Service {
       return await this.sessions().getSession(sessionId, ...args);
     } catch (error: unknown) {
       if (error instanceof FilesNotFoundError) throw error;
-      throw new FilesNotFoundError(
-        `Unknown session "${sessionId}"`
-      );
+      if (
+        error instanceof NotFoundError &&
+        error.constructor?.name === "SessionNotFoundError"
+      ) {
+        throw new FilesNotFoundError(`Unknown session "${sessionId}"`);
+      }
+      throw error;
     }
   }
 

@@ -30,14 +30,79 @@ function boundaryBlock(files, patterns, message) {
   };
 }
 
+/**
+ * `no-restricted-imports` does not see `import()`: the same specifier rule for it.
+ *
+ * @param {string} regex - import-specifier regular expression, as in `boundaryBlock`.
+ * @param {string} message - the boundary explanation shown on a violation.
+ * @returns {Array} the `no-restricted-syntax` rule entry.
+ */
+function dynamicImportRule(regex, message) {
+  return ["error", { selector: `ImportExpression[source.value=/${regex.replaceAll("/", "\\u002F")}/]`, message }];
+}
+
+// `src/ui` is browser code: never a back-end folder, by relative path or package entry.
+// The story mock app and its test catalog helpers mirror the frontend shell on purpose.
+// It reads the chat engine token from the light entry of the chat plugin, as the application does.
+const chatStories =
+  "^@decaf-ts/harness-chat(?!/shared$)(?!/ui/shell$)(?:/|$)|(?:^|/)plugins/chat/src/(?:ui|backend)(?:/|$)";
+const chatStoriesMessage =
+  "the story mock app and its test support may import only @decaf-ts/harness-chat/shared and @decaf-ts/harness-chat/ui/shell";
+const uiBackendBoundary = [
+  { regex: "^(?:\\.\\./)+(?:src/)?backend(?:/|$)" },
+  { group: ["@decaf-ts/harness-*/backend"] },
+];
+const uiFrontendBoundary = [{ regex: "^(?:\\.\\./)+(?:src/)?frontend(?:/|$)" }];
+const uiBoundaryMessage =
+  "src/ui may import only plugin shared/ui entries, @decaf-ts/harness/shared and external packages";
+
+/**
+ * The `no-restricted-imports` rule of `src/ui`: its boundary patterns and, when given, the chat contracts rule.
+ *
+ * @param {Array} patterns - boundary patterns for this folder kind.
+ * @param {string} [chatRegex] - the chat imports this block refuses.
+ * @param {string} [chatMessage] - the explanation shown for those imports.
+ * @returns {Array} the `no-restricted-imports` rule entry.
+ */
+function uiBoundaryRule(patterns, chatRegex, chatMessage) {
+  return [
+    "error",
+    {
+      patterns: [
+        ...patterns.map((pattern) => ({
+          ...pattern,
+          caseSensitive: true,
+          message: uiBoundaryMessage,
+        })),
+        ...(chatRegex
+          ? [
+              {
+                regex: chatRegex,
+                caseSensitive: true,
+                message: chatMessage,
+              },
+            ]
+          : []),
+      ],
+    },
+  ];
+}
+
 export default [
   { files: ["**/*.{js,mjs,cjs,ts}"] },
   {
     ignores: [
       "lib",
       "bin",
+      "build",
+      "**/build",
+      "**/build/**",
       "dist",
       "**/dist",
+      "**/angular-lib",
+      "**/angular-lib/**",
+      "**/.dsh-screens",
+      "**/.dsh-screens/**",
       "docs",
       "**/.angular",
       "**/.angular/**",
@@ -54,10 +119,18 @@ export default [
       "tests/bundling/**/*",
       "tests/web/**/*",
       "src/**/*.js",
+      "desktop/pack",
+      "desktop/.cache",
+      "desktop/splash/dist",
+      "desktop/src-tauri/target",
+      "desktop/**/node_modules",
     ],
   },
   { languageOptions: { globals: globals.browser, parserOptions: { tsconfigRootDir: import.meta.dirname } } },
-  { files: ["bench/**/*.mjs"], languageOptions: { globals: { ...globals.node } } },
+  {
+    files: ["bench/**/*.mjs", "tests/integration/server/fixtures/**/*.mjs", "desktop/**/*.mjs"],
+    languageOptions: { globals: { ...globals.node } },
+  },
   {
     // Node-executed CommonJS fixtures and bins: `require`, `process`,
     // `__dirname`, `Buffer`, etc. are language-level globals here.
@@ -125,55 +198,67 @@ export default [
     ignores: ["src/shared/*.ts"],
   },
   boundaryBlock(
-    "src/core/**/*.ts",
+    "src/backend/core/**/*.ts",
     [
       {
         regex:
-          "^(?:\\.\\./)+(?:src/)?(?:server|plugins|sdk|acp|cli|bin)(?:/|$)",
+          "^(?:\\.\\./)+(?:src/)?(?:backend/)?(?:server|plugins|sdk|acp|cli|bin)(?:/|$)",
       },
       { group: ["@decaf-ts/harness-*"] },
     ],
-    "src/core may import only src/shared and external packages"
+    "src/backend/core may import only src/shared and external packages"
   ),
   boundaryBlock(
-    "src/plugins/**/*.ts",
-    [{ regex: "^(?:\\.\\./)+(?:src/)?(?:server|sdk|acp|cli)(?:/|$)" }],
-    "src/plugins may import src/core and src/shared, not src/server, src/sdk, src/acp or src/cli"
+    "src/backend/plugins/**/*.ts",
+    [{ regex: "^(?:\\.\\./)+(?:src/)?(?:backend/)?(?:server|sdk|acp|cli)(?:/|$)" }],
+    "src/backend/plugins may import src/backend/core and src/shared, not src/backend/server, src/backend/sdk, src/backend/acp or src/backend/cli"
   ),
   boundaryBlock(
-    "src/server/**/*.ts",
-    [{ regex: "^(?:\\.\\./)+(?:src/)?(?:sdk|acp|cli)(?:/|$)" }],
-    "src/server may import src/plugins, src/core and src/shared, not src/sdk, src/acp or src/cli"
+    "src/backend/server/**/*.ts",
+    [{ regex: "^(?:\\.\\./)+(?:src/)?(?:backend/)?(?:sdk|acp|cli)(?:/|$)" }],
+    "src/backend/server may import src/backend/plugins, src/backend/core and src/shared, not src/backend/sdk, src/backend/acp or src/backend/cli"
   ),
   boundaryBlock(
-    "src/sdk/**/*.ts",
-    [{ regex: "^(?:\\.\\./)+(?:src/)?(?:acp|cli)(?:/|$)" }],
-    "src/sdk may import src/server, src/plugins, src/core and src/shared, not src/acp or src/cli"
+    "src/backend/sdk/**/*.ts",
+    [{ regex: "^(?:\\.\\./)+(?:src/)?(?:backend/)?(?:acp|cli)(?:/|$)" }],
+    "src/backend/sdk may import src/backend/server, src/backend/plugins, src/backend/core and src/shared, not src/backend/acp or src/backend/cli"
   ),
   boundaryBlock(
-    "src/acp/**/*.ts",
-    [{ regex: "^(?:\\.\\./)+(?:src/)?(?:core|server|plugins)(?:/|$)" }],
-    "src/acp may import only src/sdk and src/shared"
+    "src/backend/acp/**/*.ts",
+    [{ regex: "^(?:\\.\\./)+(?:src/)?(?:backend/)?(?:core|server|plugins)(?:/|$)" }],
+    "src/backend/acp may import only src/backend/sdk and src/shared"
   ),
   boundaryBlock(
-    "src/cli/**/*.ts",
-    [{ regex: "^(?:\\.\\./)+(?:src/)?(?:core|plugins)(?:/|$)" }],
-    "src/cli may import src/server, src/sdk, src/acp and src/shared, not src/core or src/plugins"
+    "src/backend/cli/**/*.ts",
+    [{ regex: "^(?:\\.\\./)+(?:src/)?(?:backend/)?(?:core|plugins)(?:/|$)" }],
+    "src/backend/cli may import src/backend/server, src/backend/sdk, src/backend/acp and src/shared, not src/backend/core or src/backend/plugins"
   ),
   // The Angular app lives at `src/frontend/src/app`, so a three-level climb
-  // from the app root (`../../../core`) already lands in the repository
+  // from the app root (`../../../backend`) already lands in the repository
   // `src/`; the literal `src/` segment is therefore optional after the climb.
-  // `plugins` stays out of the blanket ban: `../../plugins/...` is app-local
-  // (`src/frontend/src/app/plugins`) and the approved
-  // `plugins/creator/src/shared` import climbs to the repository root. The
-  // explicit `src/plugins` form is unambiguous and stays banned.
+  // Every back-end folder sits under `backend`, so that one name covers them
+  // all; `../../plugins/...` stays app-local (`src/frontend/src/app/plugins`)
+  // and the approved `plugins/creator/src/shared` import stays allowed.
   boundaryBlock(
     "src/frontend/src/**/*.ts",
     [
-      { regex: "^(?:\\.\\./)+(?:src/)?(?:core|server|sdk|acp|cli)(?:/|$)" },
-      { regex: "^(?:\\.\\./)+src/plugins(?:/|$)" },
+      { regex: "^(?:\\.\\./)+(?:src/)?backend(?:/|$)" },
       { group: ["@decaf-ts/harness-*/backend"] },
     ],
     "the frontend may import only @decaf-ts/harness/shared, plugin shared/ui entries and @decaf-ts/harness-plugin-sdk"
   ),
+  // What still belongs to no plugin: the story mock app and its test support,
+  // which mirror the frontend shell on purpose.
+  boundaryBlock(
+    "plugins/*/src/ui/**/*.ts",
+    uiFrontendBoundary,
+    "plugin ui may import only its own shared/ui entries, the core UI entries and external packages, never src/frontend"
+  ),
+  {
+    files: ["src/ui/stories/**/*.ts", "src/ui/testing/**/*.ts"],
+    rules: {
+      "no-restricted-imports": uiBoundaryRule(uiBackendBoundary, chatStories, chatStoriesMessage),
+      "no-restricted-syntax": dynamicImportRule(chatStories, chatStoriesMessage),
+    },
+  },
 ];

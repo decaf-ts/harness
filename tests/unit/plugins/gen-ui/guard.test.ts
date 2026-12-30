@@ -5,8 +5,8 @@ import {
   processGenuiSpec,
   repairGenuiSpec,
   validateGenuiSpec,
-} from "../../../../plugins/gen-ui/src/genui/guard";
-import { GENUI_LIMITS } from "../../../../plugins/gen-ui/src/genui/runtime/limits";
+} from "../../../../plugins/gen-ui/src/shared/genui/guard";
+import { GENUI_LIMITS } from "../../../../plugins/gen-ui/src/shared/genui/runtime/limits";
 
 const text = (content: string) => ({ type: "text", content });
 
@@ -20,6 +20,8 @@ function depthOf(value: unknown): number {
   return 1 + children.reduce<number>((max, entry) => Math.max(max, depthOf(entry)), 0);
 }
 
+import { resolveFence } from "../../../../plugins/gen-ui/src/shared/fence-resolve";
+import { describe, expect, it } from "vitest";
 describe("gen-ui guard: valid and repaired specs", () => {
   it("keeps a valid spec and reports matching declared/rendered counts", () => {
     const processed = processGenuiSpec({
@@ -76,6 +78,22 @@ describe("gen-ui guard: valid and repaired specs", () => {
     expect(processed.errors.some((error) => error.includes("unknown type 'definitely-not-a-component'"))).toBe(true);
     expect(processed.spec?.items).toHaveLength(1);
     expect(isRenderableProcess(processed)).toBe(false);
+  });
+
+  it("pads the cell types to one per column and degrades unknown ones to text", () => {
+    const processed = processGenuiSpec({
+      items: [
+        {
+          type: "table",
+          columns: ["a", "b", "c", "d", "e"],
+          rows: [["1", 2, 3, 4, 5]],
+          types: ["num", "nope", "delta"],
+        },
+      ],
+    });
+
+    const table = processed.spec?.items[0] as { types?: string[] };
+    expect(table.types).toEqual(["num", "text", "delta", "text", "text"]);
   });
 
   it("normalizes component field aliases before repair", () => {
@@ -200,5 +218,90 @@ describe("gen-ui guard: resource limits", () => {
       ],
     });
     expect(countGenuiNodes(spec)).toBe(5);
+  });
+});
+
+describe("the span of a gantt", () => {
+  const errors = (spec: object) => resolveFence(JSON.stringify(spec), { settled: true }).processed?.errors ?? [];
+  const tasks = (start: string, end: string) => ({ type: "gantt", rows: [{ label: "a", start, end }] });
+
+  it.each([
+    tasks("1926-01-01", "2026-01-01"),
+    tasks("08:00", "20:00"),
+  ])("accepts up to 100 years, inclusive: %j", (spec) => {
+    expect(errors(spec)).toEqual([]);
+  });
+
+  it.each([
+    tasks("1926-01-01", "2026-01-02"),
+    tasks("0226-01-01 08:00", "2026-01-05 08:00"),
+    { type: "gantt", axis: { start: "0226-01-01", end: "2026-12-31" }, rows: [{ label: "a", start: "2026-01-01", end: "2026-01-05" }] },
+    {
+      type: "gantt",
+      rows: [
+        { label: "a", start: "2026-01-01", end: "2026-01-05" },
+        { group: "g", axis: { start: "1800-01-01", end: "1800-02-01" }, items: [{ label: "b", start: "1800-01-01", end: "1800-01-02" }] },
+      ],
+    },
+  ])("refuses more and says why: %j", (spec) => {
+    expect(errors(spec)).toEqual([expect.stringMatching(/^items\[0\] spans more than 100 years \(\d{4}-\d\d-\d\d to \d{4}-\d\d-\d\d\)/)]);
+  });
+});
+
+describe("gantt dates the library misreads", () => {
+  const spec = (start: string, end = start) => ({ items: [{ type: "gantt", rows: [{ label: "a", start, end }] }] });
+
+  it.each(["1930-01-01", "1965-01-01", "1966-10-23", "2001-09-17", "2002-01-01"])("accepts %s", (day) => {
+    expect(validateGenuiSpec(spec(day)).errors).toEqual([]);
+  });
+
+  it.each(["1966-10-24", "1967-01-01", "2000-01-01", "2001-09-12", "2001-09-16"])("refuses %s, naming it", (day) => {
+    const named = day.slice(0, 10);
+    expect(validateGenuiSpec(spec(day)).errors).toEqual([
+      expect.stringMatching(new RegExp(`^items\\[0\\] has dates the chart cannot draw \\(${named} to ${named}\\).*use a table`)),
+    ]);
+  });
+});
+
+describe("gantt dates the library misreads, with a time of day", () => {
+  it("refuses them too", () => {
+    const rows = [{ label: "a", start: "2000-01-01 08:00", end: "2000-01-01 09:00" }];
+    expect(validateGenuiSpec({ items: [{ type: "gantt", rows }] }).errors).toEqual([expect.stringContaining("cannot draw (2000-01-01 to 2000-01-01)")]);
+  });
+});
+
+describe("gantt dates before the year 100", () => {
+  const spec = (start: string, end = start) => ({ items: [{ type: "gantt", rows: [{ label: "a", start, end }] }] });
+
+  it("accepts 0100-01-01", () => {
+    expect(validateGenuiSpec(spec("0100-01-01")).errors).toEqual([]);
+  });
+
+  it.each([
+    ["0099-12-31", "0099-12-31"],
+    ["0050-01-01", "0050-01-05"],
+    ["0099-12-20", "0100-01-10"],
+    ["0099-12-31 08:00", "0099-12-31 09:00"],
+  ])("refuses %s to %s, only for that reason", (start, end) => {
+    const first = start.slice(0, 10);
+    expect(validateGenuiSpec(spec(start, end)).errors).toEqual([
+      expect.stringMatching(new RegExp(`^items\\[0\\] has dates the chart cannot draw \\(${first} to .*before 0100-01-01.*use a table`)),
+    ]);
+  });
+});
+
+describe("table empty cells", () => {
+  it("accepts a null cell as an empty cell and keeps the cells after it in place", () => {
+    const processed = processGenuiSpec({
+      items: [{ type: "table", columns: ["Name", "Empty", "Amount"], rows: [["a", "", 10], ["b", null, ""], ["c", "", 20]], total: true }],
+    });
+    expect(processed.errors).toEqual([]);
+    const table = processed.spec?.items[0] as { rows: unknown[][] };
+    expect(table.rows).toEqual([["a", "", 10], ["b", "", ""], ["c", "", 20]]);
+  });
+
+  it("still refuses a cell that is neither text, a finite number, a computed ref nor null", () => {
+    const processed = processGenuiSpec({ items: [{ type: "table", columns: ["a"], rows: [["x", { bad: true }]] }] });
+    expect(processed.errors).toEqual(["items[0].rows[0][1] must be a string, finite number or null"]);
   });
 });

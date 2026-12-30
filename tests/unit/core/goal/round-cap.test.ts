@@ -1,5 +1,5 @@
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import type { GoalView } from "../../../../src/core/goal/types";
+import type { GoalView } from "../../../../src/backend/core/goal/types";
 import {
   admitGoalRound,
   bootGoalHarness,
@@ -9,6 +9,7 @@ import {
   submitReport,
   type GoalHarness,
 } from "./support";
+import { describe, beforeEach, afterEach } from "vitest";
 
 const ref = (goal: GoalView | { id: string; revision: number }) => ({
   id: goal.id,

@@ -1,4 +1,5 @@
 export * from "./bundle";
+export * from "./helpers/identity";
 export * from "./providers/local";
 export * from "./services/LayeredMemoryService";
 export * from "./http/MemorySkillController";
@@ -13,3 +14,5 @@ export * from "./skill/MemorySkillProvider";
 export * from "./strategies/default-three-tier";
 export * from "./tools/view-action.tool";
 export * from "./tools/view-route.tool";
+export * from "./http/MemorySettingsController";
+export * from "./services/MemorySettingsService";

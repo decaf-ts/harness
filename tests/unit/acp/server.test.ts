@@ -6,21 +6,22 @@ import {
   newReport,
   submitReport,
 } from "../core/tools/support";
-import { EventBus } from "../../../src/core/events/EventBus";
-import type { LlmStreamChunk } from "../../../src/core/llm/LlmService";
-import type { HarnessSdkRuntime } from "../../../src/sdk/server";
+import { EventBus } from "../../../src/backend/core/events/EventBus";
+import type { LlmStreamChunk } from "../../../src/backend/core/llm/LlmService";
+import type { HarnessSdkRuntime } from "../../../src/backend/sdk/server";
 import {
   JsonRpcLineTransport,
   JsonRpcResponseError,
   SDK_RPC_ERRORS,
-} from "../../../src/sdk/protocol";
+} from "../../../src/backend/sdk/protocol";
 import {
   ACP_PROTOCOL_VERSION,
   ACP_RPC_ERRORS,
   ACP_SERVER_NAME,
   type AcpSessionUpdateNotification,
-} from "../../../src/acp/protocol";
-import { AcpJsonRpcServer } from "../../../src/acp/server";
+} from "../../../src/backend/acp/protocol";
+import { AcpJsonRpcServer } from "../../../src/backend/acp/server";
+import { describe } from "vitest";
 
 interface Frame {
   jsonrpc?: string;
@@ -39,7 +40,13 @@ interface Notification {
 interface FakeState {
   closeCount: number;
   runTurnCalls: number;
+  finishReason: string;
   selected: Array<{ provider?: string; model?: string }>;
+  cancelledTurns: Array<{ sessionId: string; reason: unknown }>;
+  pausedGoals: Array<{
+    sessionId: string;
+    ref: { id: string; revision: number };
+  }>;
 }
 
 interface FakeRuntime {
@@ -75,7 +82,10 @@ function fakeRuntime(): FakeRuntime {
   const state: FakeState = {
     closeCount: 0,
     runTurnCalls: 0,
+    finishReason: "stop",
     selected: [],
+    cancelledTurns: [],
+    pausedGoals: [],
   };
 
   const runtime = {
@@ -91,6 +101,19 @@ function fakeRuntime(): FakeRuntime {
         created.push(data.sessionId);
         return { ...data };
       },
+      cancelRunningTurns(sessionId: string, reason?: unknown) {
+        state.cancelledTurns.push({ sessionId, reason });
+        return 1;
+      },
+    },
+    goals: {
+      async get() {
+        return { id: "goal-1", revision: 2, phase: "active" };
+      },
+      async pause(sessionId: string, ref: { id: string; revision: number }) {
+        state.pausedGoals.push({ sessionId, ref });
+        return {};
+      },
     },
     agents: {
       async runTurn(
@@ -105,7 +128,7 @@ function fakeRuntime(): FakeRuntime {
         options.onChunk?.({ type: "text-delta", text: prompt });
         return {
           turnId: "turn-1",
-          finishReason: "stop",
+          finishReason: state.finishReason,
           cancelled: false,
           response: {
             message: {
@@ -491,6 +514,91 @@ describe("ACP JSON-RPC server protocol (unit)", () => {
         status: 200,
         data: { errors: "invalidRequest/methodNotFound/invalidParams" },
       });
+    }
+  );
+
+  void itReportsOnFailure(
+    "STEP 4 - session/cancel and session/close stop the running turns and pause the active goal",
+    async () => {
+      const report = newReport();
+      const fake = fakeRuntime();
+      const link = connect(fake.runtime);
+      try {
+        await link.clientTransport.request("initialize", {
+          protocolVersion: 1,
+        });
+        const session = (await link.clientTransport.request("session/new", {
+          cwd: process.cwd(),
+          mcpServers: [],
+        })) as Record<string, any>;
+        const sessionId = session.sessionId as string;
+
+        await link.clientTransport.request("session/cancel", { sessionId });
+        report.assertToBe(
+          1,
+          fake.state.cancelledTurns.length,
+          "cancel stops the running turns"
+        );
+        report.assertToBe(
+          sessionId,
+          fake.state.cancelledTurns[0]?.sessionId,
+          "cancel targets the session"
+        );
+        report.assertToEqual(
+          [{ sessionId, ref: { id: "goal-1", revision: 2 } }],
+          fake.state.pausedGoals,
+          "cancel pauses the active goal"
+        );
+
+        await link.clientTransport.request("session/close", { sessionId });
+        report.assertToBe(
+          2,
+          fake.state.cancelledTurns.length,
+          "close stops the running turns"
+        );
+        report.assertToEqual(
+          [
+            { sessionId, ref: { id: "goal-1", revision: 2 } },
+            { sessionId, ref: { id: "goal-1", revision: 2 } },
+          ],
+          fake.state.pausedGoals,
+          "close pauses the active goal"
+        );
+      } finally {
+        link.close();
+      }
+      await submitReport(reporter, report, { status: 200, data: { ok: true } });
+    }
+  );
+
+  void itReportsOnFailure(
+    "STEP 5 - a prompt cut by the step limit reports max_turn_requests",
+    async () => {
+      const report = newReport();
+      const fake = fakeRuntime();
+      fake.state.finishReason = "max-steps";
+      const link = connect(fake.runtime);
+      try {
+        await link.clientTransport.request("initialize", {
+          protocolVersion: 1,
+        });
+        const session = (await link.clientTransport.request("session/new", {
+          cwd: process.cwd(),
+          mcpServers: [],
+        })) as Record<string, any>;
+        const prompt = (await link.clientTransport.request("session/prompt", {
+          sessionId: session.sessionId,
+          prompt: [{ type: "text", text: "keep going" }],
+        })) as Record<string, any>;
+        report.assertToBe(
+          "max_turn_requests",
+          prompt.stopReason,
+          "step limit maps to the ACP max_turn_requests stop reason"
+        );
+      } finally {
+        link.close();
+      }
+      await submitReport(reporter, report, { status: 200, data: { ok: true } });
     }
   );
 });

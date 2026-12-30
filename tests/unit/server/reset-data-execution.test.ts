@@ -3,8 +3,9 @@ import { randomUUID } from "node:crypto";
 import { access, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 
-jest.setTimeout(60000);
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 });
 
 const previousLlmProvider = process.env.HARNESS__LLM__PROVIDER;
 const previousGuard = process.env.HARNESS__GUARD;
@@ -56,7 +57,7 @@ describe("F4 - --reset-data execution before boot", () => {
 
   async function bootFs(root: string, commandLine: string[]) {
     const { bootstrapHarnessServer } = await import(
-      "../../../src/server/bootstrap"
+      "../../../src/backend/server/bootstrap"
     );
     const server = await bootstrapHarnessServer({
       profile: "base",

@@ -1,0 +1,117 @@
+<section
+  [class]="elementClass()"
+  [attr.aria-label]="'settings.genui.engines.title' | translate"
+  data-testid="genui-engines"
+>
+  <div [class]="theme.section">
+    @if (offline()) {
+      <p [class]="theme.notice" role="status" data-testid="genui-engines-offline">
+        {{ "settings.genui.engines.needsPlugin" | translate }}
+      </p>
+    } @else {
+      <p [class]="theme.description">
+        {{ "settings.genui.engines.description" | translate }}
+      </p>
+      @if (loadError(); as reason) {
+        <p [class]="theme.failure" role="alert" data-testid="genui-engines-error">
+          {{ "settings.genui.engines.loadFailed" | translate: { reason: reason } }}
+        </p>
+      }
+    }
+  </div>
+  @if (!offline()) {
+    <ul [class]="rowsClass + ' ' + theme.list" data-testid="genui-engines-list">
+      @for (engine of rows(); track engine.id) {
+        <li [attr.data-testid]="'genui-engine-' + engine.id">
+          <ngx-decaf-harness-settings-item
+            [theme]="rowTheme"
+            [label]="engine.nameKey"
+            [helperText]="engine.descriptionKey"
+          >
+            <p itemText [class]="theme.meta">
+              <span>{{ "settings.genui.engines.size" | translate }}: {{ formatSize(engine.bytes) }}</span>
+              <span aria-hidden="true"> · </span>
+              <span>{{ "settings.genui.engines.host" | translate }}: {{ engine.host }}</span>
+              <span aria-hidden="true"> · </span>
+              <span>{{ "settings.genui.engines.licence" | translate }}: {{ engine.licence }}</span>
+            </p>
+            <div [class]="theme.side">
+              <span [class]="theme.state" data-testid="genui-engine-state">
+                {{ stateKey(engine) | translate }}
+                @if (engine.step; as step) {
+                  <span>: {{ step | translate }}</span>
+                }
+              </span>
+              <div [class]="theme.actions">
+                @if (engine.installing) {
+                  <ngx-decaf-button
+                    type="button"
+                    [unstyled]="true"
+                    [className]="theme.secondary"
+                    [attr.data-testid]="'genui-engine-cancel-' + engine.id"
+                    (clickEvent)="handleCancel(engine.id)"
+                  >
+                    {{ "settings.genui.engines.action.cancel" | translate }}
+                  </ngx-decaf-button>
+                } @else {
+                  @if (engine.state === "absent" || engine.state === "damaged") {
+                    <ngx-decaf-button
+                      type="button"
+                      [unstyled]="true"
+                      [className]="theme.primary"
+                      [disabled]="anyJob()"
+                      [attr.data-testid]="'genui-engine-install-' + engine.id"
+                      (clickEvent)="handleInstall(engine.id)"
+                    >
+                      {{
+                        (engine.state === "damaged"
+                          ? "settings.genui.engines.action.reinstall"
+                          : "settings.genui.engines.action.install"
+                        ) | translate
+                      }}
+                    </ngx-decaf-button>
+                  }
+                  @if (engine.state === "installed") {
+                    <ngx-decaf-button
+                      type="button"
+                      [unstyled]="true"
+                      [className]="theme.secondary"
+                      [disabled]="anyJob()"
+                      [attr.data-testid]="'genui-engine-remove-' + engine.id"
+                      (clickEvent)="handleRemove(engine.id)"
+                    >
+                      {{ "settings.genui.engines.action.remove" | translate }}
+                    </ngx-decaf-button>
+                  }
+                }
+              </div>
+              @if (engine.progress !== undefined && engine.installing) {
+                <div [class]="theme.progress" role="status" aria-live="polite">
+                  <span [class]="theme.srOnly">{{ "settings.genui.engines.state.installing" | translate }}</span>
+                  <ngx-decaf-progress
+                    class="block w-full"
+                    size="small"
+                    [value]="engine.progress"
+                    [indeterminate]="engine.progress === undefined"
+                    [ariaLabel]="'settings.genui.engines.state.installing' | translate"
+                    [attr.data-testid]="'genui-engine-progress-' + engine.id"
+                  />
+                </div>
+              }
+              @if (engine.failureKey; as failureKey) {
+                <p [class]="theme.failure" role="alert" data-testid="genui-engine-failure">
+                  {{ failureKey | translate }}
+                </p>
+              }
+              @if (rowError(engine.id); as reason) {
+                <p [class]="theme.failure" role="alert" data-testid="genui-engine-action-error">
+                  {{ "settings.genui.engines.actionFailed" | translate: { reason: reason } }}
+                </p>
+              }
+            </div>
+          </ngx-decaf-harness-settings-item>
+        </li>
+      }
+    </ul>
+  }
+</section>

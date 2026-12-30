@@ -3,12 +3,13 @@ import { existsSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
+import { expect, it, vi } from "vitest";
 
-jest.setTimeout(180000);
+vi.setConfig({ testTimeout: 180000, hookTimeout: 180000 });
 
 const ROOT = resolve(__dirname, "../../..");
 const LAUNCHER = resolve(ROOT, "bin/harness.cjs");
-const BUILT_CLI = resolve(ROOT, "lib/cjs/cli/bin.cjs");
+const BUILT_CLI = resolve(ROOT, "lib/cjs/backend/cli/bin.cjs");
 const HAS_BUILT_CLI = existsSync(BUILT_CLI);
 
 interface ProcessResult {
@@ -57,7 +58,7 @@ function runProcess(
 const smokeTest = HAS_BUILT_CLI ? it : it.skip;
 
 smokeTest(
-  "build-gated smoke: node bin/harness.cjs run ... --json returns parseable JSON (skipped when lib/cjs/cli/bin.cjs is absent)",
+  "build-gated smoke: node bin/harness.cjs run ... --json returns parseable JSON (skipped when lib/cjs/backend/cli/bin.cjs is absent)",
   async () => {
     const rawApiKey = `smoke-secret-${randomUUID()}`;
     const result = await runProcess(

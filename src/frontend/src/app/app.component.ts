@@ -1,14 +1,16 @@
 import {
+  DestroyRef,
   ChangeDetectionStrategy,
   Component,
   inject,
   signal,
 } from "@angular/core";
+import { DOCUMENT } from "@angular/common";
+import { installConfirmModalFocus } from "./utils/confirm-modal";
 import { DcfTranslatePipe } from "@decaf-ts/for-angular";
 import { IonRouterOutlet } from "@ionic/angular";
-import { SLOT_REGISTRY, SlotOutletComponent } from "@harness/slots";
-import { HarnessPreferencesService } from "@harness/ui";
-import { ShellMenuFooterComponent } from "./components/menu-footer/shell-menu-footer.component";
+import { SLOT_REGISTRY, DcfHarnessSlotOutletComponent } from "@decaf-ts/harness-core/ui/slots";
+import { HarnessPreferencesService } from "@decaf-ts/harness-core/ui/common";
 import { appTheme } from "./app.theme";
 import { MenuService } from "./services/menu.service";
 import {
@@ -29,8 +31,7 @@ const OUTLET_SLOTS: readonly ShellSlot[] = SHELL_SLOTS.filter(
   imports: [
     RootShellComponent,
     ShellSlotDirective,
-    SlotOutletComponent,
-    ShellMenuFooterComponent,
+    DcfHarnessSlotOutletComponent,
     DcfTranslatePipe,
     IonRouterOutlet,
   ],
@@ -46,6 +47,7 @@ export class AppComponent {
   private readonly slotRevision = signal(0);
 
   constructor() {
+    inject(DestroyRef).onDestroy(installConfirmModalFocus(inject(DOCUMENT)));
     for (const slot of OUTLET_SLOTS) {
       this.registry.subscribe(`shell.${slot}`, () =>
         this.slotRevision.update((value) => value + 1)
@@ -63,14 +65,5 @@ export class AppComponent {
   protected hasSlotEntries(slot: ShellSlot): boolean {
     this.slotRevision();
     return this.registry.entriesOfSlot(`shell.${slot}`).length > 0;
-  }
-
-  /**
-   * @description Handles the shell logout action.
-   * @summary TODO(auth): call the future auth/logout handler here; no auth service exists yet.
-   * @returns {void}
-   */
-  protected handleLogout(): void {
-    // TODO(auth): clear the session and navigate to /login once the auth flow lands.
   }
 }

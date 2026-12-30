@@ -1,0 +1,21 @@
+@for (entry of entries(); track entry.id) {
+  @if (!isPluginActive(entry.pluginId) || !entry.loadComponent) {
+    @if (entry.settingsKey) {
+      <div [class]="(place() === 'group' ? theme.group + ' ' : '') + rows.row" [attr.data-testid]="'info-line-' + entry.id">
+        <span [class]="rows.label">{{ entry.labelKey | translate }}</span>
+        <a
+          [href]="settingsHref(entry)"
+          [class]="rows.link"
+          [attr.aria-label]="(isPluginActive(entry.pluginId) ? 'harness.workspace.info.onSettings' : 'harness.workspace.info.offSettings') | translate: { entry: (entry.labelKey | translate) }"
+          (click)="handleSettings($event, entry)"
+        >{{ (isPluginActive(entry.pluginId) ? 'harness.workspace.info.on' : 'harness.workspace.info.off') | translate }}</a>
+      </div>
+    }
+  } @else if (componentFailed(entry)) {
+    <ngx-decaf-harness-info-group [title]="entry.labelKey" [failed]="true" (retryEvent)="retryComponent(entry)" />
+  } @else if (componentOf(entry); as type) {
+    <ng-container *ngComponentOutlet="type; inputs: inputsOf(entry); environmentInjector: entry.injector" />
+  } @else {
+    <ngx-decaf-harness-info-group [title]="entry.labelKey" [loading]="true" />
+  }
+}

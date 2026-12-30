@@ -7,15 +7,17 @@
  */
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { PersistentBashTool } from "../../../src/core/tools/builtin/bash.tool";
+import { configureCommandEnvironmentFilter } from "../../../src/backend/core/tools/childEnvironment";
+import { PersistentBashTool } from "../../../src/backend/core/tools/builtin/bash.tool";
 import {
   createHarnessPty,
   createWorkspace,
   describePosix,
   toolContext,
 } from "./support";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-jest.setTimeout(40_000);
+vi.setConfig({ testTimeout: 40_000, hookTimeout: 40_000 });
 
 describePosix("PersistentBashTool over the PTY runtime", () => {
   const sessionId = "bash-session";
@@ -39,6 +41,8 @@ describePosix("PersistentBashTool over the PTY runtime", () => {
   });
 
   afterEach(async () => {
+    configureCommandEnvironmentFilter(undefined);
+    delete process.env["TEST_FILTER_VAR"];
     await pty.dispose();
     await cleanupWorkspace();
   });
@@ -83,6 +87,23 @@ describePosix("PersistentBashTool over the PTY runtime", () => {
     );
     expect(recovered.content).toContain("after-timeout");
     expect(recovered.meta?.timedOut).toBe(false);
+  });
+
+  it("restarts the shell when the command environment filter changes", async () => {
+    process.env["TEST_FILTER_VAR"] = "visible";
+    const context = toolContext(workspaceRoot, workingDirectory, sessionId);
+    const first = await tool.execute(
+      { command: 'echo "FILTER=${TEST_FILTER_VAR:-unset}"' },
+      context
+    );
+    expect(first.content).toContain("FILTER=visible");
+
+    configureCommandEnvironmentFilter(["TEST_FILTER_VAR"]);
+    const second = await tool.execute(
+      { command: 'echo "FILTER=${TEST_FILTER_VAR:-unset}"' },
+      context
+    );
+    expect(second.content).toContain("FILTER=unset");
   });
 
   it("resets the persistent shell", async () => {

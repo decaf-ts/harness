@@ -15,8 +15,9 @@ import { randomUUID } from "node:crypto";
 import { Adapter, ModelService } from "@decaf-ts/core";
 import { RamAdapter } from "@decaf-ts/core/ram";
 import { Injectables } from "@decaf-ts/injectable-decorators";
-import { EvalService } from "../../../../src/core/eval/EvalService";
-import { EvalRun } from "../../../../src/core/eval/models";
+import { EvalService } from "../../../../src/backend/core/eval/EvalService";
+import { EvalRun } from "../../../../src/backend/core/eval/models";
+import { describe, it, expect, beforeEach, afterEach, vi, type Mock } from "vitest";
 
 const LLM_KEY = Symbol.for("harness-llm");
 const RAW_SECRET = "sk-abcdef123456";
@@ -39,7 +40,7 @@ describe("EvalService error redaction (SAA-3590 / SAA-3595)", () => {
   let adapter: RamAdapter;
   let alias: string;
   let service: EvalService;
-  let stream: jest.Mock;
+  let stream: Mock;
 
   beforeEach(async () => {
     alias = `eval-redaction-${randomUUID()}`;
@@ -47,7 +48,7 @@ describe("EvalService error redaction (SAA-3590 / SAA-3595)", () => {
     await adapter.initialize();
     Adapter.setCurrent(alias);
 
-    stream = jest.fn(async () => {
+    stream = vi.fn(async () => {
       throw new Error(FAILURE_MESSAGE);
     });
     clearLlmStub();

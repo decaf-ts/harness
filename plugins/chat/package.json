@@ -1,0 +1,136 @@
+{
+  "name": "@decaf-ts/harness-chat",
+  "version": "0.1.1-0",
+  "description": "The chat of the decaf harness: the conversation, the composer and their elements",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./shared": {
+      "types": "./dist/shared/index.d.ts",
+      "default": "./dist/shared/index.js"
+    },
+    "./backend": {
+      "types": "./dist/backend/index.d.ts",
+      "default": "./dist/backend/index.js"
+    },
+    "./ui": {
+      "types": "./dist/shared/index.d.ts",
+      "default": "./dist/shared/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "decaf": {
+    "plugin": {
+      "apiVersion": 2,
+      "id": "chat",
+      "capabilities": [
+        "panels"
+      ],
+      "entry": "./dist/index.js",
+      "onboarding": {
+        "order": 10,
+        "title": {
+          "en": "Chat",
+          "pt": "Chat"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "clean": "rm -rf dist",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --root ../.. plugins/chat/tests --passWithNoTests",
+    "test:unit": "vitest run --root ../.. plugins/chat/tests/unit --passWithNoTests",
+    "lint": "eslint ."
+  },
+  "keywords": [
+    "decaf",
+    "plugin",
+    "chat"
+  ],
+  "license": "AGPL-3.0",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/decaf-ts/harness.git"
+  },
+  "peerDependencies": {
+    "@ai-sdk/angular": "^3.0.172",
+    "@angular/common": "^21.2.17",
+    "@angular/core": "^21.2.17",
+    "@angular/router": "^21.2.17",
+    "@decaf-ts/as-graph": "^0.13.1-1",
+    "@decaf-ts/for-angular": "^1.7.3-2",
+    "@decaf-ts/harness": "^0.5.4-0",
+    "@decaf-ts/harness-core": "^0.1.1-0",
+    "@decaf-ts/integrations": "^1.8.2-1",
+    "@decaf-ts/logging": "^1.0.1-0",
+    "@decaf-ts/ui-decorators": "^1.8.3-0",
+    "@ngx-translate/core": "^17.0.0",
+    "reflect-metadata": "^0.2.2",
+    "ai": "^7.0.0",
+    "rxjs": "^7.8.2"
+  },
+  "peerDependenciesMeta": {
+    "@ai-sdk/angular": {
+      "optional": true
+    },
+    "@angular/common": {
+      "optional": true
+    },
+    "@angular/core": {
+      "optional": true
+    },
+    "@angular/router": {
+      "optional": true
+    },
+    "@decaf-ts/as-graph": {
+      "optional": true
+    },
+    "@decaf-ts/for-angular": {
+      "optional": true
+    },
+    "@decaf-ts/harness": {
+      "optional": true
+    },
+    "@decaf-ts/harness-core": {
+      "optional": true
+    },
+    "@decaf-ts/integrations": {
+      "optional": true
+    },
+    "@decaf-ts/logging": {
+      "optional": true
+    },
+    "@decaf-ts/ui-decorators": {
+      "optional": true
+    },
+    "@ngx-translate/core": {
+      "optional": true
+    },
+    "reflect-metadata": {
+      "optional": true
+    },
+    "ai": {
+      "optional": true
+    },
+    "rxjs": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "6.0.3"
+  }
+}

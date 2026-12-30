@@ -1,4 +1,5 @@
-jest.mock("@nestjs/common", () => {
+import { describe, expect, vi } from "vitest";
+vi.mock("@nestjs/common", () => {
   const methodDecorator = () => (
     _target: unknown,
     _property: string,
@@ -8,6 +9,7 @@ jest.mock("@nestjs/common", () => {
     Controller: () => (target: unknown) => target,
     Get: () => methodDecorator(),
     Post: () => methodDecorator(),
+    HttpCode: () => methodDecorator(),
     Put: () => methodDecorator(),
     Delete: () => methodDecorator(),
     Param: () => () => undefined,
@@ -15,8 +17,9 @@ jest.mock("@nestjs/common", () => {
   };
 });
 
-jest.mock("@decaf-ts/for-nest", () => ({
+vi.mock("@decaf-ts/for-nest", () => ({
   DecafRequestContext: class DecafRequestContext {},
+  expose: () => () => undefined,
 }));
 
 import "reflect-metadata";
@@ -24,25 +27,19 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Adapter } from "@decaf-ts/core";
 import {
-  PROVIDERS_PAGE_ID,
   bundles,
+  cliBundle,
   providersBundle,
 } from "../../src/index.js";
-import { HarnessProviderSettings } from "../../src/models/provider.model";
-import { HarnessProviderDefault } from "../../src/models/provider-default.model";
-import { ProvidersController } from "../../src/http/ProvidersController";
+import { CustomProvider } from "../../src/shared/models/CustomProvider";
+import { ProviderDefault } from "../../src/shared/models/ProviderDefault";
+import { ProvidersController } from "../../src/backend/http/ProvidersController";
 import {
   FakeBus,
   FakeSessions,
   bootRam,
   resetProviderPersistenceCaches,
 } from "./support";
-
-interface Contribution {
-  kind: string;
-  id: string;
-  [key: string]: unknown;
-}
 
 class FakeLlm {
   providersCatalog = new Map<string, Record<string, any>>();
@@ -68,11 +65,11 @@ class FakeLlm {
   }
 
   setProviderOverride(): void {
-    // no-op for the page/backend wiring test
+    // no-op for the backend wiring test
   }
 
   clearProviderOverride(): void {
-    // no-op for the page/backend wiring test
+    // no-op for the backend wiring test
   }
 
   setDefaultSelectionStore(
@@ -107,11 +104,9 @@ interface FakeContext {
   context?: unknown;
   models: unknown[];
   controllers: unknown[];
-  registered: Contribution[];
   effects: Array<() => void>;
   registerModel?(model: unknown): () => void;
   registerController?(controller: unknown): () => void;
-  registerContribution?(contribution: Contribution): () => void;
   effect(disposer: () => void): void;
 }
 
@@ -121,7 +116,6 @@ function makeContext(
   const { backend = false, withLlm = true } = options;
   const models: unknown[] = [];
   const controllers: unknown[] = [];
-  const registered: Contribution[] = [];
   const effects: Array<() => void> = [];
 
   const ctx: FakeContext = {
@@ -130,17 +124,9 @@ function makeContext(
     sessions: new FakeSessions(),
     models,
     controllers,
-    registered,
     effects,
     effect(disposer: () => void): void {
       effects.push(disposer);
-    },
-    registerContribution(contribution: Contribution): () => void {
-      registered.push(contribution);
-      return () => {
-        const index = registered.indexOf(contribution);
-        if (index >= 0) registered.splice(index, 1);
-      };
     },
   };
   if (withLlm) ctx.llm = new FakeLlm();
@@ -169,30 +155,16 @@ function disable(ctx: FakeContext): void {
 }
 
 describe("providers plugin bundle", () => {
-  it("identifies itself and exports the single providers bundle", () => {
+  it("identifies itself and exports the providers bundle, then the one of the CLIs", () => {
     expect(providersBundle.name).toBe("providers");
-    expect(bundles).toEqual([providersBundle]);
-    expect(PROVIDERS_PAGE_ID).toBe("providers");
+    expect(bundles).toEqual([providersBundle, cliBundle]);
   });
 
-  it("registers the providers page contribution synchronously on a page-only context", () => {
+  it("does nothing on a context with no server surface", () => {
     const ctx = makeContext();
 
-    const result = providersBundle.register(ctx as never);
-
-    expect(result).toBeUndefined();
-    expect(ctx.registered).toHaveLength(1);
-    expect(ctx.registered[0]).toMatchObject({
-      kind: "page",
-      id: PROVIDERS_PAGE_ID,
-      path: "/providers",
-      title: "Providers",
-      component: "HarnessProvidersPage",
-      order: 20,
-    });
-
-    disable(ctx);
-    expect(ctx.registered).toEqual([]);
+    expect(providersBundle.register(ctx as never)).toBeUndefined();
+    expect(ctx.effects).toEqual([]);
   });
 
   it("registers the backend models, controller, and lifecycle when the server surface exists", async () => {
@@ -202,16 +174,14 @@ describe("providers plugin bundle", () => {
 
       await providersBundle.register(ctx as never);
 
-      expect(ctx.models).toEqual([HarnessProviderSettings, HarnessProviderDefault]);
+      expect(ctx.models).toEqual([CustomProvider, ProviderDefault]);
       expect(ctx.controllers).toEqual([ProvidersController]);
-      expect(ctx.registered.map((entry) => entry.kind)).toEqual(["page"]);
       expect(ctx.effects.length).toBeGreaterThan(0);
       expect(ctx.llm!.store).toBeDefined();
 
       disable(ctx);
       expect(ctx.models).toEqual([]);
       expect(ctx.controllers).toEqual([]);
-      expect(ctx.registered).toEqual([]);
       expect(ctx.llm!.store).toBeUndefined();
     } finally {
       await adapter.shutdown();
@@ -232,7 +202,6 @@ describe("providers plugin bundle", () => {
       "events",
       "llm",
       "models",
-      "panels",
       "services",
     ]);
     expect(manifest.dependencies).not.toHaveProperty("@decaf-ts/as-graph");

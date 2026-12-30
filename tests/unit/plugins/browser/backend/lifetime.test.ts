@@ -8,6 +8,7 @@ import { resolveBrowserConfig } from "../../../../../plugins/browser/src/backend
 import { BrowserRuntimeService } from "../../../../../plugins/browser/src/backend/services/BrowserRuntimeService";
 import { ChromeResolverService } from "../../../../../plugins/browser/src/backend/services/ChromeResolverService";
 import { eventually, FakeDriver, FakePage, launchConfig, type Reply } from "./fakes";
+import { describe, it, expect, vi } from "vitest";
 
 const OPEN = { t: "open", url: "", w: 800, h: 600, dpr: 1 } as const;
 
@@ -32,10 +33,9 @@ function world(options: { answer?: Reply } & Partial<IScreencastRegistryOptions>
     runtime,
     requireChrome: async () => undefined,
     createManager: () => new BrowserManager({ ...launchConfig, denyDownloads: true }, own),
-    sessionExists: async () => true,
+    enabled: () => true,
     headless: () => true,
     allowedLoopback: "",
-    maxViews: 4,
     graceMs: 30_000,
     resolveHost: async () => ["93.184.216.34"],
     ...over,
@@ -88,7 +88,7 @@ class GatedDriver extends FakeDriver {
       browser.newPage = async () => {
         const page = await create();
         const goto = page.goto.bind(page);
-        page.goto = jest.fn(async (url: string, options?: { waitUntil?: "domcontentloaded" }) => {
+        page.goto = vi.fn(async (url: string, options?: { waitUntil?: "domcontentloaded" }) => {
           this.reached();
           await this.step.wait();
           return goto(url, options);
@@ -122,17 +122,19 @@ describe("a view that ends while it is opening", () => {
     }
   );
 
-  it.each(ENDS)("[C44] starts no browser when the %s during the session check", async (end) => {
-    const session = gate();
-    const { registry, own, attach, ends } = world({ sessionExists: () => session.wait().then(() => true) });
+  it.each(ENDS)("[C44] starts no browser when the %s during a restart wait", async (end) => {
+    const restart = gate();
+    const { registry, runtime, agent, own, attach, ends } = world();
+    vi.spyOn(runtime, "settled").mockImplementation(restart.wait);
     attach("s1");
     const opening = registry.open("v1", OPEN);
     await settle();
     await ends[end]();
-    session.open();
+    restart.open();
     await opening;
     await settle();
-    expect(own.launches).toHaveLength(0);
+    expect([...own.launches, ...agent.launches]).toHaveLength(0);
+    vi.restoreAllMocks();
   });
 
   it("[C44] starts no browser when it is closed while the executable is looked for", async () => {
@@ -150,17 +152,19 @@ describe("a view that ends while it is opening", () => {
     expect(driver.launches).toHaveLength(0);
   });
 
-  it.each(ENDS)("[C44] leaves the agent's browser alone when the %s during the session check", async (end) => {
-    const session = gate();
-    const { registry, runtime, attach, ends } = world({ sessionExists: () => session.wait().then(() => true) });
+  it.each(ENDS)("[C44] leaves the agent's browser alone when the %s during a restart wait", async (end) => {
+    const restart = gate();
+    const { registry, runtime, attach, ends } = world();
+    vi.spyOn(runtime, "settled").mockImplementation(restart.wait);
     const manager = runtime.getManager("s1");
     await manager.newTab();
     attach("s1");
     const opening = registry.open("v1", OPEN);
     await settle();
     await ends[end]();
-    session.open();
+    restart.open();
     await opening;
+    vi.restoreAllMocks();
     expect(followers(manager)).toBe(0);
     expect(manager.listTabs()).toHaveLength(1);
     await runtime.dispose();
@@ -186,7 +190,8 @@ describe("a view that ends while it is opening", () => {
     await opening;
     await settle();
     expect(cdp.detached).toBe(true);
-    expect([followers(manager), page.count("domcontentloaded"), cdp.count("Runtime.bindingCalled")]).toEqual([0, 0, 0]);
+    // The one page listener left is the manager's own, which tracks the title.
+    expect([followers(manager), page.count("domcontentloaded"), cdp.count("Runtime.bindingCalled")]).toEqual([0, 1, 0]);
     // Nothing is asked of a page the view already left.
     expect(cdp.of("Fetch.enable")).toEqual([]);
     expect(page.isClosed()).toBe(false);
@@ -241,37 +246,6 @@ describe("a view that ends while it is opening", () => {
     await settle();
     expect(agent.browsers[0]!.pages).toHaveLength(1);
     expect(runtime.peek("s1")!.listTabs()).toEqual([]);
-    await registry.dispose();
-  });
-
-  it("[C44] leaves a view that moved to another session when the old session ends", async () => {
-    const ending = gate();
-    const known = new Set(["s1", "s2"]);
-    let calls = 0;
-    let reached!: () => void;
-    const waiting = new Promise<void>((resolve) => (reached = resolve));
-    const { registry, runtime, attach } = world({
-      sessionExists: async (id) => {
-        calls += 1;
-        if (calls === 3) {
-          reached();
-          await ending.wait();
-        }
-        return known.has(id);
-      },
-    });
-    await runtime.getManager("s1").newTab("http://agent.test/");
-    attach("s1");
-    await registry.open("v1", OPEN);
-    const cleaning = runtime.cleanupSession("s1");
-    await waiting;
-    const next = { send: () => true, close: jest.fn() };
-    registry.attach("v1", next, { sessionId: "s2" });
-    await cleaning;
-    ending.open();
-    await settle();
-    expect(next.close).not.toHaveBeenCalled();
-    expect(registry.snapshot()).toEqual([{ viewId: "v1", mode: "shared", attached: true, sessionId: "s2" }]);
     await registry.dispose();
   });
 
@@ -380,7 +354,7 @@ describe("the discovery of a stopped plugin", () => {
       arch: "x64",
       env: {},
       homedir: "/home/u",
-      config: { ...resolveBrowserConfig({}, "/home/u"), executablePath: "/first" },
+      config: { ...resolveBrowserConfig({}, "/home/u", "/home/u/.decaf-harness"), executablePath: "/first" },
       settings: async () => ({ noSandbox: false }),
       fs: { list: () => [], exists: () => false },
       probe: {

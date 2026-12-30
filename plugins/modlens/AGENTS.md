@@ -82,11 +82,11 @@ workflows, the installer flow, `skillPin`, and zh-CN locales.
 
 - v2 manifest: `apiVersion: 2`, `id: "modlens"`, `entry: "./lib/esm/index.js"`,
   capabilities `panels`, `models`, `tools`, `services`, `skills`.
-- The `@panel({ id: "modlens.settings", slot: "sidebar", … })` decorator on
-  `ModlensSettings` is the plugin's client contribution; the loader v2 entry
-  scan publishes it to the server catalog and the client plane renders it from
-  the shared model decoration. The settings model mirrors
-  `ModlensEnvironment.modlens` read-only and never includes provider API keys.
+- Settings: one `@table` model, `ModlensSettings`, registered and saved by `harness-modlens-settings`
+  through `GET`/`PUT /modlens/settings`, which answer also while the plugin is off (`registerAlways`).
+  While no row is saved the `MODLENS__...` environment is in force; once saved, the row wins for the
+  fields of the model. The screen is the `HarnessPlugin` of `src/ui` (form, texts en/pt), and
+  `decaf.plugin.settings` of `package.json` repeats the `@panel` of the model. Provider keys, addresses and commands stay in the environment; keys are never stored nor returned.
 - The imperative registrations (vision tool, bundled skill provider,
   `modlens:vision-bridge` prompt section) stay in the `modlensBundle` escape
   hatch because they are not model metadata; each is pushed through
@@ -114,7 +114,7 @@ Test files never live under this package. The harness test tree is
 - A panel targets a host slot through `PanelContribution.slot`; there is no
   `@slot` decorator. The validated panel→slot and slot-control model (add /
   replace / remove / order / width / weight, contribution keys, precedence and
-  known gaps) is `PARITY.md` §4.3 and `src/plugins/AGENTS.md` "Panels, slots,
+  known gaps) is `PARITY.md` §4.3 and `src/backend/plugins/AGENTS.md` "Panels, slots,
   and cross-plugin extension".
 - Authoring helpers live in the workspace SDK at `harness/harness-plugin-sdk`
   (`@decaf-ts/harness-plugin-sdk`); this package's v2 manifest entry now points

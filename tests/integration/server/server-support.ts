@@ -1,11 +1,15 @@
 import "reflect-metadata";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { Service } from "@decaf-ts/core";
+import { Adapter, Repository, Service } from "@decaf-ts/core";
+import { DecafCoreModule } from "@decaf-ts/for-nest";
+import { DecorationKeys, Metadata } from "@decaf-ts/decoration";
+import { Injectables } from "@decaf-ts/injectable-decorators";
 import type {
   HarnessBootstrapOptions,
   HarnessServer,
-} from "../../../src/server/bootstrap";
+} from "../../../src/backend/server/bootstrap";
+import { setResolvedHarnessHome } from "../../../src/backend/core/home/locations";
 import { waitFor } from "../../unit/core/tools/support";
 
 /**
@@ -15,6 +19,15 @@ export const SERVER_FIXTURES_ROOT = join(
   process.cwd(),
   "tests/integration/server/fixtures"
 );
+
+/**
+ * Every plugin folder of the repository, for `pluginDirs`. The server does not find `plugins/dummy` by itself,
+ * as it is marked `decaf.plugin.reference`; giving `pluginDirs` replaces its own search, so all of them go.
+ */
+export function allPluginDirs(): string[] {
+  const root = join(process.cwd(), "plugins");
+  return readdirSync(root).map((name) => join(root, name));
+}
 
 /**
  * Root scanned by the plugin loader; every fixture package lives one level in.
@@ -69,6 +82,41 @@ export function seedWorkspaceSkill(
 }
 
 /**
+ * Clears the live service instances, the adapter and repository caches, the
+ * cached persistence boot and the model flavour buckets so the next bootstrap
+ * builds a fresh process-like graph. Service registrations stay in place; only
+ * runtime instances, adapters and previous boots' model flavour entries are
+ * discarded.
+ */
+export function resetHarnessProcessState(): void {
+  const registry = Injectables.getRegistry() as unknown as {
+    cache: Record<symbol, { instance?: unknown }>;
+  };
+  for (const entry of Object.values(registry.cache ?? {})) {
+    entry.instance = undefined;
+  }
+  const repositories = (Repository as unknown as {
+    _cache?: Record<string, unknown>;
+  })._cache;
+  for (const key of Object.keys(repositories ?? {})) delete repositories[key];
+  const adapters = (Adapter as unknown as {
+    _cache?: Record<string, unknown>;
+  })._cache;
+  for (const key of Object.keys(adapters ?? {})) delete adapters[key];
+  (DecafCoreModule as unknown as { _persistence?: unknown })._persistence =
+    undefined;
+  const flavourBuckets = (
+    Metadata as unknown as {
+      _metadata?: Record<symbol, Record<string, unknown>>;
+    }
+  )._metadata?.[Symbol.for(DecorationKeys.FLAVOUR)];
+  for (const flavour of Object.keys(flavourBuckets ?? {})) {
+    Metadata.set(DecorationKeys.FLAVOUR, flavour, []);
+  }
+  setResolvedHarnessHome(undefined);
+}
+
+/**
  * Boots and listens with the harness bootstrap module imported after the
  * caller has installed the immutable environment variables.
  */
@@ -76,7 +124,7 @@ export async function bootHarness(
   options: HarnessBootstrapOptions
 ): Promise<HarnessServer> {
   const { bootstrapHarnessServer } = await import(
-    "../../../src/server/bootstrap"
+    "../../../src/backend/server/bootstrap"
   );
   const server = await bootstrapHarnessServer(options);
   return server.listen();
@@ -112,7 +160,7 @@ export async function sessionsApi(
   server: HarnessServer
 ): Promise<SessionsApiLike> {
   const { SessionsApiService } = await import(
-    "../../../src/server/services/SessionsApiService"
+    "../../../src/backend/server/services/SessionsApiService"
   );
   return server.app.get(SessionsApiService) as unknown as SessionsApiLike;
 }
@@ -234,10 +282,13 @@ function parseSseFrame(raw: string): SseFrame | undefined {
  * Opens the harness SSE endpoint over real loopback HTTP and incrementally
  * parses frames. Callers must `close()` the stream.
  */
-export async function openSseStream(url: string): Promise<SseStream> {
+export async function openSseStream(
+  url: string,
+  headers: Record<string, string> = {}
+): Promise<SseStream> {
   const controller = new AbortController();
   const response = await fetch(url, {
-    headers: { accept: "text/event-stream" },
+    headers: { accept: "text/event-stream", ...headers },
     signal: controller.signal,
   });
   const frames: SseFrame[] = [];

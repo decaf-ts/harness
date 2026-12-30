@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { describe, it, expect } from "vitest";
 
 const ROOT = resolve(__dirname, "../../../..");
 /** Below this a text is close to its background; WCAG AA (4.5) is a separate goal. */
@@ -7,7 +8,7 @@ const MIN_CONTRAST = 2;
 
 type Palette = Record<string, string>;
 
-const css = readFileSync(join(ROOT, "src/ui/harness/styles/tokens.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+const css = readFileSync(join(ROOT, "plugins/core/src/ui/styles/tokens.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 const light: Palette = {};
 const darkOverrides: Palette = {};
 for (const [, selector, body] of css.matchAll(/([^{}]+)\{([^}]*)\}/g)) {
@@ -88,5 +89,19 @@ describe("theme text and background colours", () => {
       /\binset-0\b[^'"`\n]*\sbg-\[var\(--dcf-harness-fg\)\]/.test(readFileSync(join(ROOT, file), "utf8"))
     );
     expect(found).toEqual([]);
+  });
+});
+
+describe("settings row of a plugin that is off", () => {
+  const theme = readFileSync(join(ROOT, "plugins/core/src/ui/components/settings/item/theme.ts"), "utf8");
+
+  it("fades no text and keeps label and helper at WCAG AA on the card surfaces", () => {
+    expect(theme).not.toMatch(/opacity-/);
+    for (const slot of ["offLabel", "helper"]) {
+      const token = new RegExp(`\\b${slot}: "[^"]*text-\\[var\\(--dcf-harness-([\\w-]+)\\)\\]`).exec(theme)?.[1] ?? "";
+      for (const palette of Object.values(palettes))
+        for (const surface of ["card-background", "color-bg-elevated"])
+          expect(contrast(palette, token, surface), `${slot} on ${surface}`).toBeGreaterThanOrEqual(4.5);
+    }
   });
 });

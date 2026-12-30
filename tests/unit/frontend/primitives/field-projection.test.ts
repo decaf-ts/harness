@@ -1,8 +1,8 @@
 import "reflect-metadata";
-// The published `@decaf-ts/for-angular/primitives` bundle is ESM-only while
-// ts-jest compiles this file to CommonJS, so the decorators and the projection
-// code would use two separate decaf metadata registries. Pin the pure module
-// from the committed fixture so it shares the harness's CJS decorator registry.
+// The published `@decaf-ts/for-angular/primitives` bundle is ESM-only and brings
+// its own decaf metadata registry, so the decorators and the projection code
+// would use two separate stores. Pin the pure module from the committed fixture
+// so it shares the harness's decorator metadata registry.
 import {
   Model,
   model,
@@ -17,6 +17,7 @@ import {
   projectDecoratedModel,
   resolveDecoratedModelHeading,
 } from "../../../fixtures/for-angular/primitives/field-projection";
+import { describe, it, expect } from "vitest";
 
 @uimodel("test-surface", { title: "Runtime Panel" })
 @model()

@@ -9,9 +9,10 @@
  * under test. No server is booted.
  */
 
-let mockCapturedModuleOptions: Record<string, any> | undefined;
+import { describe, expect, vi } from "vitest";
+const state = vi.hoisted(() => ({ options: undefined as Record<string, any> | undefined }));
 
-jest.mock("@nestjs/common", () => {
+vi.mock("@nestjs/common", () => {
   const methodDecorator = () => (
     _target: unknown,
     _property?: string,
@@ -33,6 +34,7 @@ jest.mock("@nestjs/common", () => {
     Sse: methodDecorator,
     HttpCode: () => paramDecorator,
     Body: paramDecorator,
+    Inject: paramDecorator,
     Param: paramDecorator,
     Query: paramDecorator,
     Headers: paramDecorator,
@@ -48,7 +50,7 @@ jest.mock("@nestjs/common", () => {
   };
 });
 
-jest.mock("@decaf-ts/for-nest", () => {
+vi.mock("@decaf-ts/for-nest", () => {
   function Service(...args: any[]) {
     void args;
     return (target: unknown, key?: string, index?: number) => {
@@ -60,34 +62,42 @@ jest.mock("@decaf-ts/for-nest", () => {
   }
   (Service as any).get = () => undefined;
   return {
+    // server models reached by the module import use it as a decorator
+    expose: () => () => undefined,
     DecafCoreModule: {
       forRoot: () => ({}),
     },
     getModuleFor: () => ({
       forRoot: (_flavour: string, options: Record<string, any>) => {
-        mockCapturedModuleOptions = options;
+        state.options = options;
         return {};
       },
     }),
     DecafRequestContext: class DecafRequestContext {},
+    // the updates entry of the server module extends and configures these
+    EventsController: class {},
+    EventsSubscriptionController: class {},
+    ObserverSubscriptionRegistry: class {},
+    DecafStreamModule: { forFlavours: () => ({ module: class {} }) },
+    OBSERVER_EVENTS_OPTIONS: "observer-events-options",
     Service,
   };
 });
 
 import "reflect-metadata";
-import { createHarnessServerModule } from "../../../../src/server/module.js";
+import { createHarnessServerModule } from "../../../../src/backend/server/module.js";
 
 describe("creator console generated-route exposure", () => {
   it("keeps CreatorRequest and CreatorAuditEvent off the generated CRUD routes", () => {
-    mockCapturedModuleOptions = undefined;
+    state.options = undefined;
 
     createHarnessServerModule({
       decaf: {} as any,
       flavour: "test",
     });
 
-    expect(mockCapturedModuleOptions).toBeDefined();
-    expect(mockCapturedModuleOptions?.controllerExposure).toMatchObject({
+    expect(state.options).toBeDefined();
+    expect(state.options?.controllerExposure).toMatchObject({
       CreatorRequest: false,
       CreatorAuditEvent: false,
     });

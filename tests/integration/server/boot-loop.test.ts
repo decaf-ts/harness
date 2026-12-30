@@ -38,6 +38,7 @@ import {
   waitForSseFrame,
   type SessionsApiLike,
 } from "./server-support";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-server-workspace-"));
 process.env.HARNESS__LLM__PROVIDER = "mock";
@@ -45,7 +46,7 @@ process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 installFixtureModels();
 
-jest.setTimeout(30000);
+vi.setConfig({ testTimeout: 30000, hookTimeout: 30000 });
 
 describe("harness server integration: boot, sessions, settings, skills, plugins, SSE", () => {
   const reporter = installReporter("integration-server-boot-loop");

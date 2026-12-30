@@ -14,6 +14,7 @@ import {
   playwrightCacheRoot,
   systemPaths,
 } from "../../../../plugins/browser/src/backend/platform";
+import { describe, it, expect } from "vitest";
 
 const LINUX = { platform: "linux", arch: "x64", env: { PATH: "/custom/bin:relative" }, homedir: "/home/u" };
 const DARWIN = { platform: "darwin", arch: "arm64", env: {}, homedir: "/Users/u" };

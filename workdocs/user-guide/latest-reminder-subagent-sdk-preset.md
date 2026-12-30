@@ -7,7 +7,7 @@ and limiting each one.
 
 ## Latest reminder
 
-`LatestReminderService` (`src/core/context/latest-reminder.ts`) appends one
+`LatestReminderService` (`src/backend/core/context/latest-reminder.ts`) appends one
 durable, source-attributed reminder line for the newest user message in an LLM
 request. The line records the calendar date, weekday, platform, and language,
 is wrapped in a `<system-reminder>` frame, and is re-projected into the request
@@ -54,7 +54,7 @@ as a `system`-role message-producing event and returns a reversible disposer.
 
 ## Subagent continuation
 
-`SubagentService` (`src/core/subagent/SubagentService.ts`) offers three ways to
+`SubagentService` (`src/backend/core/subagent/SubagentService.ts`) offers three ways to
 talk to a child:
 
 - `spawn(parentSessionId, prompt)` — a fresh-context child (`spawn` provider).

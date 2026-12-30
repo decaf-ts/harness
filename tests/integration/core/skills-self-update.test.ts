@@ -2,8 +2,8 @@ import "reflect-metadata";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { SkillRegistryService } from "../../../src/core/skills/SkillRegistryService";
-import { SkillFsProvider } from "../../../src/core/skills/SkillFsProvider";
+import { SkillRegistryService } from "../../../src/backend/core/skills/SkillRegistryService";
+import { SkillFsProvider } from "../../../src/backend/core/skills/SkillFsProvider";
 import {
   installReporter,
   newReport,
@@ -13,6 +13,7 @@ import {
   waitForFsWatch,
   waitForWatchedChange,
 } from "../../unit/core/tools/support";
+import { afterEach, beforeEach, describe } from "vitest";
 
 describe("integration: skills self-update through a real filesystem provider", () => {
   const reporter = installReporter("integration-skills-self-update");

@@ -1,14 +1,15 @@
 import "reflect-metadata";
-import { EventBus } from "../../../../src/core/events/EventBus";
+import { EventBus } from "../../../../src/backend/core/events/EventBus";
 import {
   HARNESS_IDENTITY_SECTION,
   SYSTEM_PROMPT_ASSEMBLE_EVENT,
   SYSTEM_PROMPT_CHANGE_EVENT,
   SystemPromptService,
   TOOL_ORDER_REST,
-} from "../../../../src/core/prompt/SystemPromptService";
+} from "../../../../src/backend/core/prompt/SystemPromptService";
 import { HarnessError } from "../../../../src/shared/errors";
 import { captureRejection, nextTick } from "../helpers";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 describe("SystemPromptService", () => {
   let bus: EventBus;
@@ -211,6 +212,23 @@ describe("SystemPromptService", () => {
       "b",
       "c",
     ]);
+  });
+
+  it("keeps a tool when toolNames names its hidden alias", async () => {
+    track(
+      prompts.tools(() => ({
+        schemas: [
+          { name: "ask_user", description: "Ask", parameters: { type: "object" } },
+          { name: "other", description: "Other", parameters: { type: "object" } },
+        ],
+        knownNames: ["ask_user", "other"],
+        aliases: { ask_user_question: "ask_user" },
+      }))
+    );
+    const narrowed = await prompts.assemble({
+      toolNames: ["ask_user_question"],
+    });
+    expect(narrowed.tools.map((tool) => tool.name)).toEqual(["ask_user"]);
   });
 
   it("orders tools with the rest marker", async () => {

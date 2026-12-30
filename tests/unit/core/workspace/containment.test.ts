@@ -5,9 +5,9 @@ import { mkdir, rename, symlink, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { WorkspaceRegistry } from "../../../../src/core/workspace/WorkspaceRegistry";
-import { WorkspaceFiles } from "../../../../src/core/workspace/WorkspaceFiles";
-import { WorkspaceError } from "../../../../src/core/workspace/errors";
+import { WorkspaceRegistry } from "../../../../src/backend/core/workspace/WorkspaceRegistry";
+import { WorkspaceFiles } from "../../../../src/backend/core/workspace/WorkspaceFiles";
+import { WorkspaceError } from "../../../../src/backend/core/workspace/errors";
 import { captureRejection } from "../helpers";
 import {
   installReporter,
@@ -16,6 +16,7 @@ import {
   submitReport,
   tempDir,
 } from "../tools/support";
+import { describe, beforeEach, afterEach } from "vitest";
 
 describe("WorkspaceRegistry allowed-root containment (SAA-2867 F-2)", () => {
   const reporter = installReporter("unit-workspace-containment");

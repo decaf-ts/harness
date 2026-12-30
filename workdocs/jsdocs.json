@@ -26,14 +26,14 @@
       "./plugins/sandbox-bwrap/src",
       "./plugins/board-jira/src",
       "./plugins/board-github/src",
-      "./plugins/cost/src",
+      "./plugins/usage/src",
       "./plugins/audit/src",
       "./plugins/inbox/src",
       "./plugins/extensions-marketplace/src"
     ],
     "exclude": [
-      "./src/cli/bin.ts",
-      "./src/server/bootstrap.ts",
+      "./src/backend/cli/bin.ts",
+      "./src/backend/server/bootstrap.ts",
       "./src/frontend"
     ],
     "includePattern": "\\.(jsx|js|ts|tsx)$"

@@ -19,6 +19,7 @@ import { removeDir } from "../../unit/core/tools/support";
 import { postJson, request, serverUrl } from "./server-support";
 import { bootHarnessFromLib } from "./terminal-server-support";
 import { PLUGIN_FIXTURES_ROOT } from "./plugins-v2-support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 /** A first-party plugin that declares `exports["./ui"]` in its manifest. */
 const UI_PLUGIN = "@decaf-ts/harness-files";
@@ -40,7 +41,7 @@ for (const key of Object.keys(process.env)) {
   if (/^PLUGINS__(ENABLED|DISABLED)(__|$)/.test(key)) delete process.env[key];
 }
 
-jest.setTimeout(90000);
+vi.setConfig({ testTimeout: 90000, hookTimeout: 90000 });
 
 describe("harness server integration: plugin ./ui module route (SAA-3566)", () => {
   let server: Awaited<ReturnType<typeof bootHarnessFromLib>>;

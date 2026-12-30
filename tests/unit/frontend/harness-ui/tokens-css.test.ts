@@ -1,13 +1,16 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import * as path from "node:path";
+import { describe, it, expect } from "vitest";
+import { uiFolders } from "../../../support/ui-folders";
+import { baselineOf } from "./chat-moved-folders";
 
 const ROOT = path.resolve(__dirname, "../../../..");
-const TOKENS_REL = "src/ui/harness/styles/tokens.css";
-const VARS_REL = "src/ui/harness/styles/variables.css";
-const README_REL = "src/ui/harness/styles/README.md";
+const TOKENS_REL = "plugins/core/src/ui/styles/tokens.css";
+const VARS_REL = "plugins/core/src/ui/styles/variables.css";
+const README_REL = "plugins/core/src/ui/styles/README.md";
 const ANGULAR_REL = "src/frontend/angular.json";
-const TOKEN_MAP_REL = "src/ui/harness/styles/TOKEN-MAP.md";
+const TOKEN_MAP_REL = "plugins/core/src/ui/styles/TOKEN-MAP.md";
 const COMPILE_STYLES_REL = "tests/unit/frontend/harness-ui/compile-global-styles.mjs";
 const BASE_COMMIT = "11ac144";
 
@@ -188,10 +191,26 @@ const tokensDark = tokensBlocks.find(
 );
 if (!tokensRoot || !tokensDark)
   throw new Error("tokens.css must define :root and .dcf-palette-dark");
-const lightTokens = new Map(tokensRoot.decls.map((d) => [d.name, d.value]));
-const darkTokens = new Map(tokensDark.decls.map((d) => [d.name, d.value]));
+const BRIDGE_NAME = "--dcf-background-color";
+const BRIDGE_VALUE = "var(--dcf-harness-bg)";
+const isHarnessName = (name: string): boolean =>
+  /^--dcf-harness-[a-z0-9_-]+$/.test(name);
+const harnessDecls = (block: Block) =>
+  block.decls.filter((decl) => isHarnessName(decl.name));
+const bridgeDecls = (block: Block) =>
+  block.decls.filter((decl) => decl.name === BRIDGE_NAME);
+const lightTokens = new Map(harnessDecls(tokensRoot).map((d) => [d.name, d.value]));
+const darkTokens = new Map(harnessDecls(tokensDark).map((d) => [d.name, d.value]));
 
 const varDecls = collectDecls(varsCss);
+/**
+ * Palette tokens emitted by `ThemePaletteService` at runtime for the side menu; `tokens.css` keeps
+ * the static fallbacks.
+ */
+const RUNTIME_PALETTE_TOKENS = new Set([
+  "--dcf-harness-color-menu-text",
+  "--dcf-harness-color-menu-muted",
+]);
 const varsByName = new Map<string, string[]>();
 for (const decl of varDecls) {
   const list = varsByName.get(decl.name) ?? [];
@@ -393,73 +412,48 @@ function assertContrastAtLeast(
 const WCAG_PAIRS: Array<{ label: string; fg: string; bg: string }> = [
   {
     label: "text-primary on background",
-    fg: "--dcf-alias-text-primary",
-    bg: "--dcf-alias-surface-canvas",
+    fg: "--dcf-harness-fg",
+    bg: "--dcf-harness-bg",
   },
   {
     label: "text-primary on card",
-    fg: "--dcf-alias-text-primary",
-    bg: "--dcf-alias-surface-layer-2",
+    fg: "--dcf-harness-fg",
+    bg: "--dcf-harness-bg-1",
   },
   {
     label: "text-primary on popover",
-    fg: "--dcf-alias-text-primary",
-    bg: "--dcf-alias-surface-elevated",
+    fg: "--dcf-harness-fg",
+    bg: "--dcf-harness-color-bg-elevated",
   },
   {
     label: "text-primary on sidebar",
-    fg: "--dcf-alias-text-primary",
-    bg: "--dcf-alias-surface-rail",
+    fg: "--dcf-harness-fg",
+    bg: "--dcf-harness-color-bg-sidebar",
   },
   {
     label: "text-secondary on background",
-    fg: "--dcf-alias-text-secondary",
-    bg: "--dcf-alias-surface-canvas",
+    fg: "--dcf-harness-fg-muted",
+    bg: "--dcf-harness-bg",
   },
   {
     label: "text-secondary on card",
-    fg: "--dcf-alias-text-secondary",
-    bg: "--dcf-alias-surface-layer-2",
+    fg: "--dcf-harness-fg-muted",
+    bg: "--dcf-harness-bg-1",
   },
   {
     label: "text-tertiary on background",
-    fg: "--dcf-alias-text-tertiary",
-    bg: "--dcf-alias-surface-canvas",
+    fg: "--dcf-harness-fg-muted",
+    bg: "--dcf-harness-bg",
   },
   {
     label: "text-tertiary on card",
-    fg: "--dcf-alias-text-tertiary",
-    bg: "--dcf-alias-surface-layer-2",
+    fg: "--dcf-harness-fg-muted",
+    bg: "--dcf-harness-bg-1",
   },
   {
     label: "text-on-accent on primary",
-    fg: "--dcf-alias-text-on-accent",
+    fg: "--dcf-harness-color-primary-contrast",
     bg: "--dcf-harness-color-primary",
-  },
-  {
-    label: "text-on-danger on danger",
-    fg: "--dcf-alias-text-on-danger",
-    bg: "--dcf-harness-color-danger",
-  },
-  {
-    label: "state-success-strong on background",
-    fg: "--dcf-alias-state-success-strong",
-    bg: "--dcf-alias-surface-canvas",
-  },
-  {
-    label: "state-warning-strong on background",
-    fg: "--dcf-alias-state-warning-strong",
-    bg: "--dcf-alias-surface-canvas",
-  },
-  {
-    label: "state-danger-strong on background",
-    fg: "--dcf-alias-state-danger-strong",
-    bg: "--dcf-alias-surface-canvas",
-  },
-  {
-    label: "state-info-strong on background",
-    fg: "--dcf-alias-state-info-strong",
-    bg: "--dcf-alias-surface-canvas",
   },
 ];
 
@@ -471,67 +465,67 @@ const HARNESS_PAIRS: Array<{ label: string; fg: string; bg: string }> = [
   },
   {
     label: "text-primary on card",
-    fg: "--dcf-harness-alias-text-primary",
-    bg: "--dcf-harness-alias-surface-layer-2",
+    fg: "--dcf-harness-fg",
+    bg: "--dcf-harness-bg-1",
   },
   {
     label: "text-primary on popover",
-    fg: "--dcf-harness-alias-text-primary",
-    bg: "--dcf-harness-alias-surface-elevated",
+    fg: "--dcf-harness-fg",
+    bg: "--dcf-harness-color-bg-elevated",
   },
   {
     label: "text-primary on sidebar",
-    fg: "--dcf-harness-alias-text-primary",
-    bg: "--dcf-harness-alias-surface-rail",
+    fg: "--dcf-harness-fg",
+    bg: "--dcf-harness-color-bg-sidebar",
   },
   {
     label: "text-secondary on background",
-    fg: "--dcf-harness-alias-text-secondary",
-    bg: "--dcf-harness-alias-surface-canvas",
+    fg: "--dcf-harness-fg-muted",
+    bg: "--dcf-harness-bg",
   },
   {
     label: "text-secondary on card",
-    fg: "--dcf-harness-alias-text-secondary",
-    bg: "--dcf-harness-alias-surface-layer-2",
+    fg: "--dcf-harness-fg-muted",
+    bg: "--dcf-harness-bg-1",
   },
   {
     label: "text-tertiary on background",
-    fg: "--dcf-harness-alias-text-tertiary",
-    bg: "--dcf-harness-alias-surface-canvas",
+    fg: "--dcf-harness-fg-muted",
+    bg: "--dcf-harness-bg",
   },
   {
     label: "text-tertiary on card",
-    fg: "--dcf-harness-alias-text-tertiary",
-    bg: "--dcf-harness-alias-surface-layer-2",
+    fg: "--dcf-harness-fg-muted",
+    bg: "--dcf-harness-bg-1",
   },
   {
     label: "text-on-accent on primary",
-    fg: "--dcf-harness-alias-text-on-accent",
+    fg: "--dcf-harness-color-primary-contrast",
     bg: "--dcf-harness-color-primary",
   },
   {
-    label: "text-on-danger on danger",
-    fg: "--dcf-harness-alias-text-on-danger",
-    bg: "--dcf-harness-color-danger",
+    label: "text-warning on popover",
+    fg: "--dcf-harness-color-text-warning",
+    bg: "--dcf-harness-color-bg-elevated",
   },
 ];
 
 const STRONG_STATES = [
   {
     label: "state-success-strong on background",
-    state: "--dcf-harness-alias-state-success",
+    state: "--dcf-harness-color-success",
   },
   {
     label: "state-warning-strong on background",
-    state: "--dcf-harness-alias-state-warning",
+    state: "--dcf-harness-color-warning",
   },
   {
     label: "state-danger-strong on background",
-    state: "--dcf-harness-alias-state-danger",
+    state: "--dcf-harness-color-danger",
   },
   {
     label: "state-info-strong on background",
-    state: "--dcf-harness-alias-state-info",
+    state: "--dcf-harness-color-info",
   },
 ];
 
@@ -557,11 +551,18 @@ describe("[C1] angular.json styles and compiled cascade order", () => {
       config.projects["harness-client"].architect.build.options.styles;
     expect(styles).toEqual([
       "src/tailwind.css",
-      "../ui/harness/styles/variables.css",
+      "../../plugins/core/src/ui/styles/variables.css",
       "src/global.scss",
       "src/theme/variables.scss",
+      // The only for-angular entry: the ApexCharts component override the
+      // usage charts draw with (`@decaf-ts/harness-usage/ui`, plugins/usage/src/ui).
+      "node_modules/@decaf-ts/for-angular/assets/theme/overrides/apexcharts.scss",
     ]);
-    expect(styles.some((entry) => entry.includes("for-angular"))).toBe(false);
+    expect(
+      styles.filter(
+        (entry) => entry.includes("for-angular") && !entry.includes("apexcharts")
+      )
+    ).toEqual([]);
   });
 
   it("compiles for-angular primaries, then harness tokens, then mapped overrides in order", () => {
@@ -577,10 +578,25 @@ describe("[C1] angular.json styles and compiled cascade order", () => {
     expect(forAngular).toBeLessThan(harness);
     expect(harness).toBeLessThan(override);
   });
+
+  it("places the harness page colour bridge after the library declarations", () => {
+    const compiled = compiledStyles();
+    const libraryLight = compiled.lastIndexOf("--dcf-background-color: white");
+    const libraryDark = compiled.lastIndexOf(
+      "--dcf-background-color: var(--dcf-color-gray-9)"
+    );
+    const bridge = compiled.indexOf(
+      "--dcf-background-color: var(--dcf-harness-bg)"
+    );
+    expect(libraryLight).toBeGreaterThanOrEqual(0);
+    expect(libraryDark).toBeGreaterThanOrEqual(0);
+    expect(bridge).toBeGreaterThan(libraryLight);
+    expect(bridge).toBeGreaterThan(libraryDark);
+  });
 });
 
-describe("[C2] variables.css starts with the four imports in order", () => {
-  it("has the for-angular sheets first, then tokens.css and menu.css, as the first non-comment statements", () => {
+describe("[C2] variables.css starts with the three imports in order", () => {
+  it("has the for-angular sheets first, then tokens.css, as the first non-comment statements", () => {
     const clean = stripComments(varsCss).trimStart();
     const imports = Array.from(clean.matchAll(/^@import\s+[^;]+;/gm), (m) =>
       normalize(m[0])
@@ -589,7 +605,6 @@ describe("[C2] variables.css starts with the four imports in order", () => {
       '@import url("@decaf-ts/for-angular/assets/main.no-core.scss");',
       '@import url("@decaf-ts/for-angular/assets/theme/overrides/ionic.scss");',
       '@import "./tokens.css";',
-      '@import "./menu.css";',
     ]);
     expect(clean.indexOf(imports[0])).toBe(0);
     expect(clean.indexOf(imports[1])).toBeGreaterThan(
@@ -598,15 +613,12 @@ describe("[C2] variables.css starts with the four imports in order", () => {
     expect(clean.indexOf(imports[2])).toBeGreaterThan(
       clean.indexOf(imports[1])
     );
-    expect(clean.indexOf(imports[3])).toBeGreaterThan(
-      clean.indexOf(imports[2])
-    );
   });
 });
 
 describe("[C3] every Table A variable is overridden by var(--dcf-harness-<slug>)", () => {
-  it("covers all 125 Table A for-angular names with Rule N1 slugs and no literals", () => {
-    expect(tableA).toHaveLength(125);
+  it("covers all 51 Table A for-angular names with Rule N1 slugs and no literals", () => {
+    expect(tableA).toHaveLength(51);
     for (const row of tableA) {
       expect(row.name).toBe(n1Slug(row.fed));
       const declarations = varsByName.get(row.fed);
@@ -617,19 +629,29 @@ describe("[C3] every Table A variable is overridden by var(--dcf-harness-<slug>)
       }
     }
     const distinctNames = new Set(tableA.map((row) => row.name));
-    expect(distinctNames.size).toBe(118);
+    expect(distinctNames.size).toBe(44);
   });
 });
 
 describe("[C4] token namespaces and host references", () => {
-  it("tokens.css declares only --dcf-harness-* custom properties", () => {
+  it("tokens.css declares only --dcf-harness-* custom properties plus the page colour bridge", () => {
     const allNames = [...tokensRoot.decls, ...tokensDark.decls].map(
       (decl) => decl.name
     );
     expect(allNames.length).toBeGreaterThan(0);
-    for (const name of allNames) {
-      expect(name).toMatch(/^--dcf-harness-[a-z0-9_-]+$/);
-    }
+    const nonHarness = allNames.filter(
+      (name) => !isHarnessName(name) && name !== BRIDGE_NAME
+    );
+    expect(nonHarness).toEqual([]);
+  });
+
+  it("bridges --dcf-background-color to --dcf-harness-bg in light and dark", () => {
+    expect(bridgeDecls(tokensRoot)).toEqual([
+      { name: BRIDGE_NAME, value: BRIDGE_VALUE },
+    ]);
+    expect(bridgeDecls(tokensDark)).toEqual([
+      { name: BRIDGE_NAME, value: BRIDGE_VALUE },
+    ]);
   });
 
   it("variables.css mapped Table A declarations reference no host tokens", () => {
@@ -647,11 +669,11 @@ describe("[C4] token namespaces and host references", () => {
 describe("[C5] light theme resolved variables", () => {
   it("resolves the five named variables to the user-suggestion light values", () => {
     const expected: Record<string, [number, number, number]> = {
-      "--dcf-alias-surface-canvas": [0.985, 0, 0],
-      "--dcf-card-background": [1, 0, 0],
-      "--dcf-content-background": [0.985, 0, 0],
-      "--dcf-color-primary": [0.24, 0, 0],
-      "--dcf-alias-text-primary": [0.18, 0, 0],
+      "--dcf-harness-alias-surface-canvas": [0.985, 0, 0],
+      "--dcf-harness-card-background": [1, 0, 0],
+      "--dcf-harness-content-background": [0.985, 0, 0],
+      "--dcf-harness-color-primary": [0.24, 0, 0],
+      "--dcf-harness-alias-text-primary": [0.18, 0, 0],
     };
     for (const [name, tuple] of Object.entries(expected)) {
       expect(oklchTuple(resolveVarValue(name, "light"))).toEqual(tuple);
@@ -662,11 +684,11 @@ describe("[C5] light theme resolved variables", () => {
 describe("[C6] dark theme resolved variables", () => {
   it("resolves the five named variables to the dark palette values", () => {
     const expected: Record<string, [number, number, number]> = {
-      "--dcf-alias-surface-canvas": [0.21, 0.002, 250],
-      "--dcf-card-background": [0.25, 0.002, 250],
-      "--dcf-content-background": [0.21, 0.002, 250],
-      "--dcf-color-primary": [0.9, 0.002, 250],
-      "--dcf-alias-text-primary": [0.97, 0.002, 250],
+      "--dcf-harness-alias-surface-canvas": [0.21, 0.002, 250],
+      "--dcf-harness-card-background": [0.25, 0.002, 250],
+      "--dcf-harness-content-background": [0.21, 0.002, 250],
+      "--dcf-harness-color-primary": [0.9, 0.002, 250],
+      "--dcf-harness-alias-text-primary": [0.97, 0.002, 250],
     };
     for (const [name, tuple] of Object.entries(expected)) {
       expect(oklchTuple(resolveVarValue(name, "dark"))).toEqual(tuple);
@@ -694,45 +716,24 @@ describe("[C7] WCAG contrast of the named text/surface pairs", () => {
   );
 });
 
-describe("[C8] disabled and tertiary text aliases", () => {
-  it("maps tertiary text to muted-foreground and disabled text to text-passive values", () => {
-    expect(varsByName.get("--dcf-alias-text-tertiary")).toEqual([
-      "var(--dcf-harness-alias-text-tertiary)",
-    ]);
-    expect(varsByName.get("--dcf-alias-text-disabled")).toEqual([
-      "var(--dcf-harness-alias-text-disabled)",
-    ]);
+describe("[C8] tertiary text token", () => {
+  it("maps tertiary text to fg-muted in both themes", () => {
     expect(
-      oklchTuple(resolveVarValue("--dcf-alias-text-tertiary", "light"))
+      oklchTuple(resolveVarValue("--dcf-harness-fg-muted", "light"))
     ).toEqual([0.48, 0, 0]);
     expect(
-      oklchTuple(resolveVarValue("--dcf-alias-text-tertiary", "dark"))
+      oklchTuple(resolveVarValue("--dcf-harness-fg-muted", "dark"))
     ).toEqual([0.72, 0.002, 250]);
-    expect(
-      oklchTuple(resolveVarValue("--dcf-alias-text-disabled", "light"))
-    ).toEqual([0.62, 0, 0]);
-    expect(
-      oklchTuple(resolveVarValue("--dcf-alias-text-disabled", "dark"))
-    ).toEqual([0.48, 0, 0]);
   });
 });
 
-describe("[C9] alias text tokens never resolve to low-contrast status colours", () => {
-  it("keeps success and in-review colours out of light alias text values", () => {
+describe("[C9] text tokens never resolve to low-contrast status colours", () => {
+  it("keeps success and in-review colours out of the harness text tokens", () => {
     const success = resolveColor("var(--dcf-harness-color-success)", "light");
-    const inReview = resolveColor(
-      "var(--dcf-harness-color-status-in-review)",
-      "light"
-    );
-    const aliasNames = Array.from(varsByName.keys()).filter((name) =>
-      name.startsWith("--dcf-alias-text-")
-    );
-    expect(aliasNames.length).toBeGreaterThan(0);
-    for (const name of aliasNames) {
-      const value = (varsByName.get(name) ?? []).join(" ");
-      expect(value).not.toMatch(/color-success|color-status-in-review/);
+    const names = ["--dcf-harness-alias-text-primary", "--dcf-harness-fg", "--dcf-harness-fg-muted"];
+    for (const name of names) {
       const rgb = resolveColor(`var(${name})`, "light");
-      for (const forbidden of [success, inReview]) {
+      for (const forbidden of [success]) {
         const distance = Math.max(
           ...rgb.map((channel, index) => Math.abs(channel - forbidden[index]))
         );
@@ -770,14 +771,14 @@ describe("[C11] default dynamic font mapping", () => {
     const config = JSON.parse(read(ANGULAR_REL));
     const styles: string[] =
       config.projects["harness-client"].architect.build.options.styles;
-    expect(styles.indexOf("../ui/harness/styles/variables.css")).toBeLessThan(
+    expect(styles.indexOf("../../plugins/core/src/ui/styles/variables.css")).toBeLessThan(
       styles.indexOf("src/theme/variables.scss")
     );
   });
 });
 
 describe("[C12] app theme stylesheets untouched against base", () => {
-  it("keeps variables.scss at base and only allows added plugin UI @source lines in tailwind.css", () => {
+  it("keeps variables.scss at base, removes only the old ui source and allows only plugin UI @source lines in tailwind.css", () => {
     expect(
       git(["rev-parse", "--verify", `${BASE_COMMIT}^{commit}`]).trim().length
     ).toBeGreaterThan(0);
@@ -797,8 +798,9 @@ describe("[C12] app theme stylesheets untouched against base", () => {
       "--",
       "src/frontend/src/tailwind.css",
     ]);
+    // The CLIs are a second entry of the providers plugin, with a screen of their own in `src/cli/ui`.
     const pluginUiSource =
-      /^@source "(?:\.\.\/\.\.\/\.\.\/plugins\/[a-z0-9][a-z0-9._-]*\/src\/ui|\.\.\/\.\.\/ui\/[a-z0-9][a-z0-9._-]*)\/\*\*\/\*\.\{html,ts\}";$/;
+      /^@source "(?:\.\.\/\.\.\/\.\.\/plugins\/(?:[a-z0-9][a-z0-9._-]*\/src|providers\/src\/cli)\/ui|\.\.\/\.\.\/ui\/[a-z0-9][a-z0-9._-]*)\/\*\*\/\*\.\{html,ts\}";$/;
     const removed: string[] = [];
     const added: string[] = [];
     for (const line of diff.split("\n")) {
@@ -806,7 +808,10 @@ describe("[C12] app theme stylesheets untouched against base", () => {
       if (line.startsWith("-")) removed.push(line.slice(1));
       else if (line.startsWith("+")) added.push(line.slice(1));
     }
-    expect(removed).toEqual([]);
+    const oldUiSource = /^@source "\.\.\/\.\.\/ui\/[a-z0-9][a-z0-9._-]*\/\*\*\/\*\.\{html,ts\}";$/;
+    for (const line of removed) {
+      expect(line).toMatch(oldUiSource);
+    }
     for (const line of added) {
       expect(line).toMatch(pluginUiSource);
     }
@@ -836,26 +841,22 @@ describe("[C14] owner precondition and token rename state", () => {
       git([
         "ls-files",
         "--error-unmatch",
-        "src/ui/harness/styles/variables.css",
+        "plugins/core/src/ui/styles/variables.css",
       ])
     ).not.toThrow();
     const status = git([
       "status",
       "--porcelain",
-      "src/ui/harness/styles",
-      "src/ui/agent/components/agent-composer-shell",
-      "src/ui/agent/components/agent-session-header",
-      "src/ui/agent/components/agent-settings-drawer",
-      "src/ui/agent/components/agent-sidebar",
+      "plugins/core/src/ui/styles",
     ]).trim();
     expect(status).toBe("");
   });
 
-  it("renames tokens.css to 553 distinct --dcf-harness-* names with no legacy declarations", () => {
+  it("renames tokens.css to 120 distinct --dcf-harness-* names with no legacy declarations", () => {
     expect(tokensCss.includes("--dcfh-")).toBe(false);
-    expect(lightTokens.size).toBe(553);
+    expect(lightTokens.size).toBe(120);
     const allNames = new Set([...lightTokens.keys(), ...darkTokens.keys()]);
-    expect(allNames.size).toBe(553);
+    expect(allNames.size).toBe(120);
     for (const name of allNames) {
       expect(name.startsWith("--dcf-harness-")).toBe(true);
     }
@@ -867,35 +868,22 @@ describe("[C14] owner precondition and token rename state", () => {
 });
 
 describe("[C25] no references to the library checkout or upstream snapshot", () => {
-  it("finds zero forbidden path references under src/ui and src/frontend/src", () => {
+  it("finds zero forbidden path references under src/ui, the plugin screens and src/frontend/src", () => {
     const forbidden = [
-      "/home/demerson/development/pdm/decaf/for-angular",
-      "upstream/deepseek",
+      /\/home\/[^/\s"']+\/[^\s"']*for-angular/,
+      /upstream\/deepseek/,
     ];
     const files = [
-      ...listedFiles(path.join(ROOT, "src/ui"), [
-        ".ts",
-        ".html",
-        ".scss",
-        ".css",
-        ".md",
-        ".json",
-      ]),
-      ...listedFiles(path.join(ROOT, "src/frontend/src"), [
-        ".ts",
-        ".html",
-        ".scss",
-        ".css",
-        ".md",
-        ".json",
-      ]),
+      ...[...uiFolders(), "src/frontend/src"].flatMap((folder) =>
+        listedFiles(path.join(ROOT, folder), [".ts", ".html", ".scss", ".css", ".md", ".json"])
+      ),
     ];
     const hits: string[] = [];
     for (const file of files) {
       const content = readFileSync(file, "utf8");
       for (const needle of forbidden) {
-        if (content.includes(needle))
-          hits.push(`${path.relative(ROOT, file)}: ${needle}`);
+        if (needle.test(content))
+          hits.push(`${path.relative(ROOT, file)}: ${needle.source}`);
       }
     }
     expect(hits).toEqual([]);
@@ -919,22 +907,23 @@ describe("[C26] declared and referenced harness names join", () => {
     );
     expect(orphans).toEqual([]);
     const dangling = Array.from(referenced).filter(
-      (name) => !declared.has(name)
+      (name) => !declared.has(name) && !RUNTIME_PALETTE_TOKENS.has(name)
     );
     expect(dangling).toEqual([]);
   });
 });
 
-describe("[C27] tokens.css declares the 553 harness names from Tables A and B", () => {
+describe("[C27] tokens.css declares the 120 harness names from Tables A and B", () => {
   it("matches the Table A + Table B union, light values on :root, no bare --dcf-* or --dcfh-*", () => {
-    expect(tableB).toHaveLength(436);
-    expect(expectedTokens.size).toBe(553);
+    expect(tableB).toHaveLength(77);
+    expect(expectedTokens.size).toBe(120);
     expect(new Set(lightTokens.keys())).toEqual(new Set(expectedTokens.keys()));
     for (const [name, expected] of expectedTokens) {
       expect(canon(lightTokens.get(name) ?? "")).toBe(canon(expected.light));
     }
     for (const decl of [...tokensRoot.decls, ...tokensDark.decls]) {
-      expect(decl.name).toMatch(/^--dcf-harness-/);
+      expect(decl.name === BRIDGE_NAME || isHarnessName(decl.name)).toBe(true);
+      if (decl.name === BRIDGE_NAME) expect(decl.value).toBe(BRIDGE_VALUE);
     }
   });
 });
@@ -951,6 +940,10 @@ describe("[C28] mapped harness tokens resolve light and dark values", () => {
     }
     expect(referenced.size).toBeGreaterThan(0);
     for (const name of referenced) {
+      if (RUNTIME_PALETTE_TOKENS.has(name)) {
+        expect(varsCss).toContain(`var(${name},`);
+        continue;
+      }
       const expected = expectedTokens.get(name);
       expect(expected).toBeDefined();
       if (!expected) continue;
@@ -998,10 +991,44 @@ describe("[C29] mapped WCAG pairs pass AA from resolved harness tokens", () => {
   });
 });
 
+describe("[C31] text scale follows the font size setting", () => {
+  it("compiles the text steps from --dcf-font-size with no harness size override", () => {
+    const compiled = compiledStyles();
+    expect(compiled).not.toContain("--dcf-harness-text-");
+    expect(compiled).toMatch(/--text-sm: ?var\(--dcf-font-size\)/);
+    expect(compiled).toMatch(/--text-theme-sm: ?var\(--dcf-font-size\)/);
+    expect(compiled).toMatch(
+      /--text-theme-sm--line-height: ?calc\(var\(--dcf-font-size\) \* 20 \/ 14\)/
+    );
+  });
+});
+
+describe("[C32] no class string reads an undeclared harness token", () => {
+  it("finds every var(--dcf-harness-*) without a fallback whose token tokens.css does not declare", () => {
+    const declared = new Set([...lightTokens.keys(), ...darkTokens.keys()]);
+    const files = [
+      ...listedFiles(path.join(ROOT, "src/ui"), [".ts", ".html"]),
+      ...listedFiles(path.join(ROOT, "src/frontend/src"), [".ts", ".html"]),
+      ...listedFiles(path.join(ROOT, "plugins"), [".ts", ".html"]),
+    ].filter((file) => !/\.(spec|test)\.ts$/.test(file) && !file.includes(`${path.sep}dist${path.sep}`));
+    const hits: string[] = [];
+    for (const file of files) {
+      for (const match of readFileSync(file, "utf8").matchAll(
+        /var\(\s*(--dcf-harness-[a-z0-9_-]+)\s*(,)?/g
+      )) {
+        if (!match[2] && !declared.has(match[1]))
+          hits.push(`${path.relative(ROOT, file)}: ${match[1]}`);
+      }
+    }
+    expect(hits).toEqual([]);
+  });
+});
+
 describe("[C30] Table C unchanged and Table A overrides only reference harness tokens", () => {
   it("leaves Table C declarations identical to base 11ac144 without harness overrides", () => {
-    expect(tableCNames).toHaveLength(204);
-    const baseCss = git(["show", `${BASE_COMMIT}:${VARS_REL}`]);
+    expect(tableCNames).toHaveLength(9);
+    const baseVars = `${baselineOf(VARS_REL.replace(/\/[^/]+$/, ""))}/${VARS_REL.split("/").pop()}`;
+    const baseCss = git(["show", `${BASE_COMMIT}:${baseVars}`]);
     const currentByName = new Map<string, string[]>();
     for (const decl of varDecls) {
       const list = currentByName.get(decl.name) ?? [];

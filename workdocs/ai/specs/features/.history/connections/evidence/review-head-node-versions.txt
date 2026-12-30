@@ -1,0 +1,18 @@
+# C32 alone, `-t "C32"`, in the working tree (files of step 0 equal 24500163), on three versions that package.json (">=22.0.0") allows
+
+typeof http.createServer().shouldUpgradeCallback: v22.17.0 undefined; v22.22.0 function; v22.23.2 function; v24.18.1 function
+
+## v22.17.0
+Error: waitFor timed out after 10000ms
+Error: waitFor timed out after 5000ms
+ ✓ |main| tests/integration/server/updates.test.ts > sse > C32 a connection of its own receives the same item, and closing it leaves the other open 472ms
+ × |main| tests/integration/server/updates.test.ts > websocket > C32 a connection of its own receives the same item, and closing it leaves the other open 15028ms
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed | 27 skipped (29)
+WARN LiveDoor - The live channel is off: this Node's HTTP server has no shouldUpgradeCallback, so attaching it would answer every upgrade (h2c) with 404
+
+## v22.23.2
+ ✓ |main| tests/integration/server/updates.test.ts > sse > C32 a connection of its own receives the same item, and closing it leaves the other open 469ms
+ ✓ |main| tests/integration/server/updates.test.ts > websocket > C32 a connection of its own receives the same item, and closing it leaves the other open 458ms
+ Test Files  1 passed (1)
+      Tests  2 passed | 27 skipped (29)

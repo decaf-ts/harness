@@ -1,0 +1,213 @@
+<div
+  [class]="elementClass()"
+  role="region"
+  [attr.aria-label]="'harness.sessionsList.aria' | translate"
+  [attr.aria-busy]="loading()"
+  data-testid="sessions-list"
+>
+  @if (store.error(); as message) {
+    <ngx-decaf-empty-state
+      [class]="theme.emptyState"
+      [translatable]="false"
+      [showIcon]="false"
+      [title]="message"
+      [subtitle]="'harness.sessionsList.loadError' | translate"
+      [buttonText]="'harness.workspace.common.retry' | translate"
+      data-testid="sessions-list-error"
+      (buttonEvent)="store.refresh()"
+    />
+  } @else if (store.loading() && !store.workspaces().length && !store.sessions().length) {
+    <div [class]="theme.state" role="status" aria-live="polite" data-testid="sessions-list-loading">
+      <ngx-decaf-spinner name="crescent" color="primary" />
+      <span>{{ 'harness.sessionsList.loading' | translate }}</span>
+    </div>
+  } @else {
+    @if (store.scopedGroup(); as group) {
+      @if (!treeDrawn()) {
+      <div [ngClass]="[theme.header, theme.headerFixed]" data-testid="sessions-list-header">
+        <ngx-decaf-harness-workspaces-folder [sessionGroup]="group" />
+        @if (showOrchestration() && group.workspaceId) {
+          <ngx-decaf-button
+            type="button"
+            [unstyled]="true"
+            [className]="theme.orchestrationButton"
+            data-testid="sessions-list-orchestration"
+            (clickEvent)="store.handleOrchestrationClick(group.workspaceId)"
+          >
+            {{ 'harness.sessionsList.orchestration' | translate }}
+          </ngx-decaf-button>
+        }
+        <div [class]="theme.headerActions">
+          @if (viewEntry(); as view) {
+            @let label = ('harness.sessionsList.view.files' | translate);
+            <ngx-decaf-button
+              type="button"
+              [unstyled]="true"
+              [className]="theme.iconButton"
+              [ariaLabel]="label"
+              [attr.title]="label"
+              data-testid="sessions-list-view-toggle"
+              (clickEvent)="handleToggleView()"
+            >
+              <ngx-decaf-icon [name]="view.icon" [size]="16" aria-hidden="true" />
+            </ngx-decaf-button>
+          }
+          <ngx-decaf-harness-workspaces-filter [showSearch]="headerActions()" (toggleSearch)="handleToggleSearch()" />
+          @if (headerActions()) {
+            <ngx-decaf-button
+              type="button"
+              [unstyled]="true"
+              [className]="theme.iconButton"
+              [ariaLabel]="'harness.sessionsList.actions.refresh.aria' | translate"
+              data-testid="sessions-list-refresh"
+              (clickEvent)="store.refresh()"
+            >
+              <ngx-decaf-icon name="refresh" [size]="16" aria-hidden="true" />
+            </ngx-decaf-button>
+            <ngx-decaf-button
+              type="button"
+              [unstyled]="true"
+              [className]="theme.iconButtonCompact"
+              [ariaLabel]="store.newSessionAria(group)"
+              data-testid="sessions-list-new"
+              (clickEvent)="store.handleNewSession(group.workspaceId)"
+            >
+              <ngx-decaf-icon name="message-circle-plus" [size]="16" aria-hidden="true" />
+            </ngx-decaf-button>
+          }
+        </div>
+      </div>
+
+      @if (store.searchExpanded()) {
+        <ngx-decaf-harness-workspaces-filter part="box" />
+      }
+      }
+
+      <div [class]="theme.list">
+        @if (store.searching()) {
+          <ng-container [ngTemplateOutlet]="searchResultsPanel" />
+        } @else if (shownView() && group.workspaceId) {
+          <ngx-decaf-harness-workspaces-view
+            [entry]="shownView()!"
+            [workspaceId]="group.workspaceId"
+            [workspacePath]="group.path"
+            [title]="group.title"
+            [focusRequest]="viewFocus()"
+            (closeEvent)="handleCloseView()"
+          />
+        } @else {
+          <ngx-decaf-harness-workspaces-pinned [sessionGroup]="group" />
+
+          <ngx-decaf-harness-workspaces-conversations [sessionGroup]="group" />
+        }
+      </div>
+    } @else if (!store.groups().length) {
+      <p [class]="theme.empty" role="status" aria-live="polite" data-testid="sessions-list-empty">
+        {{ 'harness.sessionsList.empty.none' | translate }}
+      </p>
+    } @else {
+      <div [class]="theme.list">
+        @for (group of store.groups(); track store.groupKey(group); let first = $first) {
+          @if (!store.searching() || first) {
+            <div [class]="theme.group" [attr.data-testid]="'sessions-list-group-' + store.groupKey(group)">
+              <div [class]="theme.groupHeader">
+                <ngx-decaf-harness-workspaces-folder [sessionGroup]="group" />
+                @if (showOrchestration() && group.workspaceId) {
+                  <ngx-decaf-button
+                    type="button"
+                    [unstyled]="true"
+                    [className]="theme.orchestrationButton"
+                    [attr.data-testid]="'sessions-list-orchestration-' + store.groupKey(group)"
+                    (clickEvent)="store.handleOrchestrationClick(group.workspaceId)"
+                  >
+                    {{ 'harness.sessionsList.orchestration' | translate }}
+                  </ngx-decaf-button>
+                }
+                <div [class]="theme.groupActions">
+                  @if (first) {
+                    <ngx-decaf-harness-workspaces-filter (toggleSearch)="handleToggleSearch()" />
+                    <ngx-decaf-button
+                      type="button"
+                      [unstyled]="true"
+                      [className]="theme.iconButton"
+                      [ariaLabel]="'harness.sessionsList.actions.refresh.aria' | translate"
+                      data-testid="sessions-list-refresh"
+                      (clickEvent)="store.refresh()"
+                    >
+                      <ngx-decaf-icon name="refresh" [size]="16" aria-hidden="true" />
+                    </ngx-decaf-button>
+                  }
+                  @if (!group.ungrouped && group.workspaceId) {
+                    <ngx-decaf-button
+                      type="button"
+                      [unstyled]="true"
+                      [className]="theme.iconButtonCompact"
+                      [ariaLabel]="store.newSessionAria(group)"
+                      [attr.data-testid]="'sessions-list-new-' + store.groupKey(group)"
+                      (clickEvent)="store.handleNewSession(group.workspaceId)"
+                    >
+                      <ngx-decaf-icon name="message-circle-plus" [size]="16" aria-hidden="true" />
+                    </ngx-decaf-button>
+                  }
+                  @if (first && group.workspaceId) {
+                    <ngx-decaf-button
+                      type="button"
+                      [unstyled]="true"
+                      [className]="theme.iconButton"
+                      [ariaLabel]="'harness.sessionsList.actions.switchWorkspace.aria' | translate"
+                      data-testid="sessions-list-switch"
+                      (clickEvent)="store.handleWorkspaceSwitch(group.workspaceId)"
+                    >
+                      <ngx-decaf-icon name="switch-horizontal" [size]="16" aria-hidden="true" />
+                    </ngx-decaf-button>
+                  }
+                </div>
+              </div>
+
+              @if (first && store.searchExpanded()) {
+                <ngx-decaf-harness-workspaces-filter part="box" />
+              }
+
+              @if (first && store.searching()) {
+                <ng-container [ngTemplateOutlet]="searchResultsPanel" />
+              } @else if (!store.isGroupFolded(group)) {
+                <ngx-decaf-harness-workspaces-conversations [sessionGroup]="group" />
+              }
+            </div>
+          }
+        }
+      </div>
+    }
+  }
+</div>
+
+<ng-template #searchResultsPanel>
+  <div data-testid="sessions-list-search-panel">
+    @if (store.searchResults(); as found) {
+      @if (found.results.length) {
+        <div
+          role="list"
+          [attr.aria-label]="'harness.sessionsList.search.results.aria' | translate"
+          data-testid="sessions-list-search-results"
+        >
+          @for (row of found.results; track row.sessionId) {
+            <ngx-decaf-harness-workspaces-row [sessionRow]="row" [searchResult]="true" />
+          }
+        </div>
+        @if (found.hasMore) {
+          <p [class]="theme.searchStatus" role="status" aria-live="polite" data-testid="sessions-list-search-more">
+            {{ 'harness.sessionsList.search.hasMore' | translate: { n: searchResultLimit() } }}
+          </p>
+        }
+      } @else {
+        <p [class]="theme.searchEmpty" role="status" aria-live="polite" data-testid="sessions-list-search-empty">
+          {{ (store.searchError() ? 'harness.sessionsList.loadError' : 'harness.sessionsList.search.noMatches') | translate }}
+        </p>
+      }
+    }
+  </div>
+</ng-template>
+
+<ngx-decaf-harness-workspaces-archive-dialog />
+<ngx-decaf-harness-workspaces-rename-dialog />
+<ngx-decaf-harness-workspaces-delete-dialog />

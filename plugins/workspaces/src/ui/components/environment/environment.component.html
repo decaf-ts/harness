@@ -1,0 +1,38 @@
+<ngx-decaf-harness-info-group title="harness.workspace.info.environment" data-testid="info-environment">
+  <div [class]="theme.rows">
+    @if (folder(); as workspace) {
+      <div [class]="rows.row">
+        <span [class]="rows.label">{{ 'harness.workspace.info.folder' | translate }}</span>
+        <span [class]="rows.value" [attr.title]="workspace.title || workspace.workspaceId">{{ workspace.title || workspace.workspaceId }}</span>
+      </div>
+      <div [class]="rows.row">
+        <span [class]="rows.label">{{ 'harness.workspace.info.path' | translate }}</span>
+        <span [class]="rows.mono" [attr.title]="workspace.path">{{ workspace.path }}</span>
+      </div>
+    } @else if (workspaceId()) {
+      <span [class]="rows.mono">{{ workspaceId() }}</span>
+    }
+    <ngx-decaf-harness-workspaces-info-entries place="environment" [values]="values()" />
+    @if (!isCli()) {
+      @if (failed()) {
+        <div [class]="rows.row" role="alert">
+          <span [class]="rows.label">{{ 'harness.workspace.info.instructionsFailed' | translate }}</span>
+          <button type="button" [class]="rows.link + ' ' + theme.plain" (click)="load()">{{ 'harness.workspace.rightPanel.retry' | translate }}</button>
+        </div>
+      } @else if (instructions().length) {
+        <div [class]="rows.label">{{ 'harness.workspace.info.instructions' | translate }}</div>
+        <ul [class]="theme.files">
+          @for (file of instructions(); track $index) {
+            <li [class]="rows.row">
+              @if (file.path && canOpen()) {
+                <button type="button" [class]="rows.link + ' ' + theme.plain" [attr.title]="file.path" (click)="handleOpen(file.path)">{{ file.name }}</button>
+              } @else {
+                <span [class]="rows.mono" [attr.title]="file.path ?? file.name">{{ file.name }}</span>
+              }
+            </li>
+          }
+        </ul>
+      }
+    }
+  </div>
+</ngx-decaf-harness-info-group>

@@ -3,12 +3,13 @@ import { randomUUID } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { HarnessServer } from "../../../../src/server/bootstrap";
+import type { HarnessServer } from "../../../../src/backend/server/bootstrap";
 import { postJson, serverUrl } from "../../server/server-support";
 import {
   bootHarnessFromLib,
   libService,
 } from "../../server/terminal-server-support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const repoRoot = process.cwd();
 let persistenceRoot = "";
@@ -50,7 +51,7 @@ for (const key of Object.keys(process.env)) {
   if (/^PLUGINS__(ENABLED|DISABLED)(__|$)/.test(key)) delete process.env[key];
 }
 
-jest.setTimeout(300000);
+vi.setConfig({ testTimeout: 300000, hookTimeout: 300000 });
 
 const AUTO_RESUME_PLUGIN = "@decaf-ts/harness-session-auto-resume";
 const CONTINUATION_SOURCE = "session-auto-resume";

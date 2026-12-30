@@ -15,6 +15,7 @@ import {
   teardownSubagentGraph,
   type SubagentTestGraph,
 } from "../../unit/core/subagent/support";
+import { afterEach, beforeEach, describe } from "vitest";
 
 describe("integration: subagent child survives a restart", () => {
   const reporter: TestReporter = installReporter(

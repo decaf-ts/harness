@@ -1,8 +1,8 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Adapter } from "@decaf-ts/core";
-import { EventBus } from "../../../../src/core/events/EventBus";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
+import { EventBus } from "../../../../src/backend/core/events/EventBus";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
 import { SessionEvent } from "../../../../src/shared/session/models";
 import {
   TURN_INTERRUPTED_EVENT,
@@ -12,7 +12,8 @@ import {
   toSessionTurnTail,
   turnBoundaryState,
   type TurnTailEvent,
-} from "../../../../src/core/session/turnTracking";
+} from "../../../../src/backend/core/session/turnTracking";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 function event(
   type: string,
@@ -221,6 +222,42 @@ describe("turn tracking against a real RAM session log", () => {
 
     dispose();
     await sessions.append(session.sessionId, "turn/start", {});
+    expect(tracking.isTurnInProgress(session.sessionId)).toBe(false);
+  });
+
+  it("keeps tracking for the server when a plugin that also attached is turned off", async () => {
+    const session = await sessions.createSession({ title: "Shared" });
+    const server = tracking.attach(bus);
+    await sessions.append(session.sessionId, "turn/start", {});
+    // A plugin attaches its own view of the bus, not the bus of the server.
+    const plugin = tracking.attach({ register: bus.register.bind(bus) } as typeof bus);
+    expect(tracking.isTurnInProgress(session.sessionId)).toBe(true);
+    plugin();
+    plugin();
+    expect(tracking.isTurnInProgress(session.sessionId)).toBe(true);
+    await sessions.append(session.sessionId, "turn/end", { status: "done" });
+    expect(tracking.isTurnInProgress(session.sessionId)).toBe(false);
+    server();
+    await sessions.append(session.sessionId, "turn/start", {});
+    expect(tracking.isTurnInProgress(session.sessionId)).toBe(false);
+  });
+
+  it("keeps a session running while another turn of the same session is still open", async () => {
+    const session = await sessions.createSession({ title: "Overlapping" });
+    tracking.attach(bus);
+
+    await sessions.append(session.sessionId, "turn/start", { turnId: "turn-long" });
+    await sessions.append(session.sessionId, "turn/start", { turnId: "turn-short" });
+    await sessions.append(session.sessionId, "turn/end", {
+      turnId: "turn-short",
+      status: "done",
+    });
+    expect(tracking.isTurnInProgress(session.sessionId)).toBe(true);
+
+    await sessions.append(session.sessionId, "turn/end", {
+      turnId: "turn-long",
+      status: "done",
+    });
     expect(tracking.isTurnInProgress(session.sessionId)).toBe(false);
   });
 });

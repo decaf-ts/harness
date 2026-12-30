@@ -11,6 +11,7 @@ import type { BrowserChromeSource, IBrowserNoChromeInfo, IBrowserSearchedCandida
 import type { IBrowserSettings } from "../../shared/settings.js";
 import { ChromeProbe, type IChromeProbe } from "../browser/chrome-probe.js";
 import { PlaywrightDriver } from "../browser/playwright-driver.js";
+import { withContext } from "../context.js";
 import { type IBrowserConfig, resolveBrowserConfig } from "../config.js";
 import {
   chromeCandidates,
@@ -86,8 +87,10 @@ export class ChromeResolverService extends Service {
   /**
    * @description Set the collaborators and forget the last result.
    * @param {IChromeResolverOptions} [options] - overrides; the defaults read the host.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    */
-  configure(options: IChromeResolverOptions = {}): void {
+  configure(options: IChromeResolverOptions = {}, ...args: MaybeContextualArg<any>): void {
+    this.logCtx(withContext(args), this.configure).log.debug("Configured the browser discovery");
     this.life.abort(stopped());
     this.life = new AbortController();
     this.options = options;
@@ -96,14 +99,22 @@ export class ChromeResolverService extends Service {
     this.invalidate();
   }
 
-  /** Ends the search that runs: no further candidate is launched. */
-  dispose(): void {
+  /**
+   * Ends the search that runs: no further candidate is launched.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   */
+  dispose(...args: MaybeContextualArg<any>): void {
+    this.logCtx(withContext(args), this.dispose).log.debug("Stopping the browser discovery");
     this.life.abort(stopped());
     this.invalidate();
   }
 
-  /** Forgets the browser found, so that the next call checks the candidates again. */
-  invalidate(): void {
+  /**
+   * Forgets the browser found, so that the next call checks the candidates again.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   */
+  invalidate(...args: MaybeContextualArg<any>): void {
+    this.logCtx(withContext(args), this.invalidate).log.debug("Forgot the browser found");
     this.passed = undefined;
     this.running = undefined;
   }
@@ -150,8 +161,10 @@ export class ChromeResolverService extends Service {
    * @description Build the payload that explains the no-chrome state.
    * @param {IBrowserSearchedCandidate[]} searched - candidates checked.
    * @returns {IBrowserNoChromeInfo} platform facts, candidates and install options.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    */
-  noChrome(searched: readonly IBrowserSearchedCandidate[]): IBrowserNoChromeInfo {
+  noChrome(searched: readonly IBrowserSearchedCandidate[], ...args: MaybeContextualArg<any>): IBrowserNoChromeInfo {
+    this.logCtx(withContext(args), this.noChrome).log.silly("Explaining the missing browser");
     const { platform, arch } = this.host();
     const download = installDownload(platform, arch, this.settledConfig().installMaxBytes);
     return {

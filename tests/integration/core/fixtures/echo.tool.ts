@@ -2,7 +2,7 @@ import {
   Tool,
   type JsonSchema,
   type ToolOutput,
-} from "../../../../src/core/tools/Tool";
+} from "../../../../src/backend/core/tools/Tool";
 
 export class EchoTool extends Tool {
   readonly name = "echo";

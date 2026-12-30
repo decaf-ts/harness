@@ -2,7 +2,7 @@
 
 Worktree `.claude/worktrees/genui`, branch `task/genui-2f58d598`, head `aa62a6c` (walk ran on the
 same code plus the row-hover template commit). API `127.0.0.1:3987`, web `127.0.0.1:4210`, isolated
-`PERSISTENCE__ROOT` and `HARNESS__HOME` under the job scratch directory (`/home/demerson/.claude/jobs/a05f7941/tmp/genui-walk`,
+`PERSISTENCE__ROOT` and `HARNESS__HOME` under the job scratch directory (`<temporary folder>/genui-walk`,
 removed with the job session scratch), real `custom` provider / model `pdm` loaded from the main
 checkout `.env.local` through a temporary `.env.genui-walk` symlink (removed), key never printed or
 written. `src/frontend/node_modules -> ../../node_modules` symlink created for the run and removed;

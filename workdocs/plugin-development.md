@@ -4,16 +4,15 @@ This is the developer-facing plugin API for `@decaf-ts/harness`. It covers the
 package manifest, the authoring SDK, `BundleContext`, the extension points, the
 lifecycle, and the panel/slot model. For the surrounding architecture read
 [`workdocs/architecture.md`](./architecture.md); for code-adjacent invariants
-read `src/plugins/AGENTS.md` and `PARITY.md` §4.3.
+read `src/backend/plugins/AGENTS.md` and `PARITY.md` §4.3.
 
 ## What a plugin is
 
 A harness plugin is an npm package whose `package.json` declares a
 `decaf.plugin` manifest. The package exports a module (the `entry`) that
 the loader scans for decorator contributions, plugin definitions, and bundle
-objects. The loader activates only packages in the effective allowlist (which includes
-the default-enabled `gen-ui` and `open-with` plugins unless disabled), and
-every registration a plugin makes is reversible.
+objects. The loader activates only packages that are allowlisted, and every
+registration a plugin makes is reversible.
 
 Version 2 is the standard manifest:
 
@@ -43,17 +42,20 @@ Version 2 is the standard manifest:
 | `dependsOn` | no | Dependency ranges; **enforced** for ordering and activation gating. Semver ranges are validated, activation follows deterministic topological order, missing dependencies leave the plugin `pending` (`missingDependencies`), and cycles report the cycle path. Service `inject` is reactive. |
 | `compatibility` | no | `compatibility.harness` (or `engines.harness`) semver range checked against the running harness alongside `apiVersion` `1\|2`; failures are reported in status and block activation/placement. |
 | `config` | no | JSON-schema-style config declaration (bounded JSON: depth/node/key/array/string limits); runtime values arrive as `ctx.config` and update via `updateConfig`/`onConfigChange`. |
+| `settings` | no | `{ id, title, description?, order? }`, a copy of the `@panel` of the settings model. Lists the settings section of the plugin in the settings page, on or off. |
+| `onboarding` | no | `{ order?, optional?, selected?, title: { en, pt? }, description?: { en, pt? } }`: how the onboarding window's plugin step lists the plugin. No `optional` means information only, no `selected` means not ticked; absent means not listed. `title.en` is required (at most 40 characters), a description at most 80; an invalid block is ignored with one warning. |
+| `reference` | no | `true` marks an example to copy. Scanning a folder skips it, so it is never installed or listed; only a directory given in `pluginDirs` loads it. A copy must remove it. |
 | `bundles` | v1 | Legacy list of imperative bundle entrypoints. Supported as an escape hatch. |
 
-The 30 shipped packages under `plugins/*` are working v2 examples. They split
+The shipped packages under `plugins/*` are working v2 examples. They split
 into the six parity capability ports (`terminal`, `workflow`, `files`, `gen-ui`,
-`memory`, `modlens`), event integration (`hooks`, `webhook`), the merged
-`creator` skill plugin, the backend-only `office` tools plugin, extension
-surfaces (`audit`, `inbox`, `projects`, `workspaces`, `cost`, `runners`,
-`studio-agents`, `studio-workflows`, `evals`, `extensions-marketplace`, `board`,
-`board-github`, `board-jira`, `open-with`), AI-plane and session plugins
-(`browser`, `providers`, `rewind`, `session-auto-resume`, `sandbox-bwrap`), and
-the `dummy` acceptance demo. All use `apiVersion: 2`; most
+`memory`, `modlens`), the merged `creator` skill plugin, the backend-only
+`office` tools plugin, extension surfaces (`audit`, `inbox`, `projects`,
+`workspaces`, `usage`, `runners`, `studio-agents`, `studio-workflows`, `evals`,
+`extensions-marketplace`, `board`, `board-github`, `board-jira`), AI-plane and
+session plugins (`browser`, `providers`, `rewind`, `session-auto-resume`,
+`sandbox-bwrap`, `voice`), the `chat`, `core`, `git`, `commands`, `skills`,
+`hooks`, `webhook` and `open-in-app` plugins, and `dummy`, a reference to copy that is never installed (`reference`). All use `apiVersion: 2`; most
 point at `entry: "./lib/esm/index.js"`, while `browser`, `creator`, and `dummy`
 build to `entry: "./dist/index.js"`. For what each package adds and how to
 enable it, see the [plugin catalog](./plugin-catalog.md).
@@ -72,11 +74,8 @@ are resolved:
 
 Activation is still allowlist-only in every mode with disabled-wins
 precedence: the effective boot allowlist is
-`(plugins.enabled ∪ patch.plugins.enable ∪ defaults) − plugins.disabled − patch.plugins.disable`,
-folded before `activateAll()`. The defaults are `DEFAULT_ENABLED_PLUGINS`
-(`@decaf-ts/harness-genui`, `@decaf-ts/harness-open-with`), merged with
-`PLUGINS__ENABLED__<n>` and CLI flags unless a caller passes an explicit
-`enabledPlugins` boot option (which replaces env + defaults). Add the package name to `PLUGINS__ENABLED__<n>`
+`(plugins.enabled ∪ patch.plugins.enable) − plugins.disabled − patch.plugins.disable`,
+folded before `activateAll()`. Add the package name to `PLUGINS__ENABLED__<n>`
 (or the patch overlay's `plugins.enable`), and remember both `plugins.disabled`
 and the patch overlay's `plugins.disable` win. `npm run mmpm`
 boots every built plugin from source with a clean data directory, which is the
@@ -96,7 +95,7 @@ depends only on the standalone plugin API packages
 (`@decaf-ts/ui-decorators/plugin` and `@decaf-ts/integrations/plugins`), never
 on the harness runtime.
 
-`@decaf-ts/harness-plugin-sdk@0.5.0` at `harness/harness-plugin-sdk` is a thin
+`@decaf-ts/harness-plugin-sdk@0.3.0` at `harness/harness-plugin-sdk` is a thin
 harness adapter: it re-exports `@decaf-ts/integrations/plugins/sdk` and adds the
 harness-specific pieces below. It still never depends on the harness runtime,
 so plugin packages can be type-checked and tested without booting the server.
@@ -135,6 +134,9 @@ URL-userinfo credentials with `[REDACTED]` while preserving `${env:NAME}` /
 `MONKEY` are not treated as secrets.
 
 ### Scaffolding a plugin
+
+The creator console scaffolds a plugin in the current structure, without a screen (`plugins/creator/README.md`). For a
+plugin with a screen, copy `plugins/dummy`. The command-line scaffolder below still writes the older structure.
 
 `@decaf-ts/integrations/plugins/cli` ships the `create-decaf-plugin` /
 `decaf-plugin` bins. They resolve the v2 plugin template and write a package
@@ -196,7 +198,9 @@ a second definition path.
 Decorate decaf model classes and let the v2 entry scan collect them:
 
 ```ts
-import { model, pk, prop } from "@decaf-ts/decorator-validation";
+import { pk, table } from "@decaf-ts/core";
+import { Model, model } from "@decaf-ts/decorator-validation";
+import { prop } from "@decaf-ts/decoration";
 import { uimodel, uielement } from "@decaf-ts/ui-decorators";
 import { panel } from "@decaf-ts/ui-decorators/plugin";
 
@@ -210,9 +214,10 @@ import { panel } from "@decaf-ts/ui-decorators/plugin";
   width: "md",
   props: { modelId: "notes" },
 })
-@uimodel("ngx-decaf-notes-settings")
+@table("harness_notes_settings")
+@uimodel("ngx-decaf-crud-form")
 @model()
-export class NotesSettings {
+export class NotesSettings extends Model {
   @pk()
   id!: string;
 
@@ -223,7 +228,10 @@ export class NotesSettings {
 ```
 
 The loader's v2 scan finds `@panel` on the class and registers a
-`PanelContribution`. No imperative call is needed.
+`PanelContribution`. No imperative call is needed for the panel. The table is a
+persisted model: register it with `ctx.effect(ctx.registerModel(NotesSettings))`
+and save it through a service. A plugin has one settings model; a new option is
+a field of it.
 
 Every contribution — decorator or bundle — must declare a human
 `title`/`label` and a `description`. The engine auto-renders all of them in the
@@ -285,6 +293,9 @@ sanitized the same way and truncated to 500 characters.
 | `agents` | turn/step loop. |
 | `llm` | LLM provider selector. |
 | `secrets` | Encrypted provider-credential store (`ProviderSecretStoreLike`: `store`, `retrieve`, `exists`, `delete`), gated by the `services` capability; lets a plugin provision, rotate, or delete provider API keys without receiving stored values back. |
+| `installer` | Optional installer (`ExternalInstaller`), gated by the `services` capability: fixed plans registered in code and started by id, into `<harness home>/externals`. |
+| `gpu` | Optional graphics card drivers (`GpuDrivers`), gated by the `services` capability: `card()`, and `attach(consumer)` to install the CUDA/Vulkan packs the consumer declares, with load check and fallback. |
+| `commandEnvironment` | Optional builders of the environment of a command (`CommandEnvironment`), gated by the `services` capability: `childEnvironment(entries)` for Node's `spawn` and a PTY, `isolatedEnvironment(childEnvironment(entries))` for a packaged runner that spreads what it receives over `process.env`. |
 | `plugins` | optional live `PluginLoaderService`. |
 | `plugin` | `InstalledPlugin` identity. |
 | `pluginId` / `apiVersion` | manifest identity and negotiated API version. |
@@ -298,7 +309,7 @@ sanitized the same way and truncated to 500 characters.
 | `registerModel(Model)` | register a persisted model; the gateway mounts its generated REST routes live at any point in the plugin lifecycle (disable/enable/update are live). |
 | `registerController(controller)` | mount a plugin Nest controller live through `PluginHttpRegistry`; disabling the plugin (including its `disabling` transition) makes its routes answer `404` on the next request. |
 | `registerRoute(descriptor)` | mount a plain `{ method, path, handler }` HTTP route live; it can be added or removed at runtime, and disabling the plugin (including while its effects unwind) makes it answer `404`. |
-| `enableSse()` | mount the SSE bridge for plugins that stream frames. |
+| `enableSse()` | mount the SSE bridge for plugins that stream frames. Not for new code: register a source of updates in `harness-update-sources`. |
 | `registerPanel/Page/FlowStep/Theme/LocaleNamespace(contribution)` | register a declarative contribution imperatively. |
 | `registerLlmProvider(contribution)` | register an LLM provider with `LlmSelector` and the catalog. |
 | `registerService(key, service)` | register a plugin-provided service value. |
@@ -311,7 +322,7 @@ no plugin needs to describe its own surfaces twice.
 
 **HTTP route auth and reserved prefixes.** `registerRoute` and
 `registerController` are both served by `PluginHttpRegistry`
-(`src/plugins/PluginHttpRegistry.ts`), which runs before the Nest router. The
+(`src/backend/plugins/PluginHttpRegistry.ts`), which runs before the Nest router. The
 harness owns `/host`, `/sse`, and `/events`: an exact reserved root is rejected
 at registration (`PluginRouteError`, `400`), and a route under a reserved prefix
 is authenticated by the middleware because the REST guard exempts `/host` and
@@ -347,7 +358,7 @@ through `ctx.effect(...)`.
 | Themes | Register a `ThemeContribution` as data (`@theme` for compatibility, or `ctx.registerTheme`); the visuals live in CSS (see [Theming](#theming-data--css)). |
 | Locales | `@locale` decorator or `ctx.registerLocaleNamespace`. |
 | Services | decaf `@service("key")` on the class, `ctx.services.provide(key, value)`, or `ctx.registerService(key, value)`. Allowed core seams (`tools`, `prompts`, `llm`, `sessions`, `agents`) can be replaced reversibly with `ctx.services.replace(...)`; protected seams are refused. |
-| Config | Declare a manifest `config` schema; read `ctx.config` and subscribe with `ctx.onConfigChange(listener)`. Runtime updates use `harness_plugins update_config` or `POST /plugins/:id/config`. |
+| Config | Declare a manifest `config` schema; read `ctx.config` and subscribe with `ctx.onConfigChange(listener)`. Runtime updates use `harness_plugins update_config` or `POST /plugins/:id/config`. For the deployment only: what the user edits on a screen is a field of the plugin's settings model. |
 | Message actions | Register a `message-action` contribution (`MESSAGE_ACTION_KIND`) with `messageActionKindDefinition()`; the host renders it in the per-message overflow menu and emits the selected action. See [`user-guide/rewind.md`](./user-guide/rewind.md#message-action-contribution-contract-plugin-authors). |
 | Assets | Server-served plugin UI/theme assets: `GET /plugins/:id/ui/index.js` and `GET /plugins/:id/theme/:file`; plugins with own assets serve them from their controllers. The pre-merge client `PluginAssetResolver` (`shared:`/`ui:`/`backend:`/`assets:`/`theme:`/`locale:` resolution) is not ported into the merged shell. |
 
@@ -407,14 +418,23 @@ merged shell there is no plugin panel outlet (`decaf-slot`), page outlet
 (`decaf-page-outlet`), `/plugin-demo` page, or desktop overlay
 (`decaf-desktop-overlay`) — those pre-merge client surfaces were not ported.
 The merged client routes are the fixed `AppRoutes` set (`/login`, `/home`,
-`/workspace`, `/settings`, `/settings/:plugin`), and the host shell slots
-(`shell.top|main|bottom|footer|right|absolute` in `@harness/slots`) are filled
+`/workspace`, `/usage`, `/settings`, `/settings/:plugin`), and the host shell slots
+(`shell.top|main|bottom|footer|right|absolute` in `@decaf-ts/harness-core/ui/slots`, sources in `plugins/core/src/ui/slots`) are filled
 by `@uislot` page models through `PageSlotsService` and rendered by
-`SlotOutletComponent`. Plugin catalog contributions are consumed by
-`ContributionCatalog` and the workspace right-panel registry; a contributed
+`DcfHarnessSlotOutletComponent`. Plugin catalog contributions are consumed by
+`ContributionCatalog` and the side panel registry (`plugins/side-panel/src/ui/registry.ts`); a contributed
 component payload has no generic client renderer yet in the merged shell.
 
-There is no `@slot` decorator, no slot registry, and no `DynamicModelBuilding`
+In the browser a slot belongs to the plugin that owns the page, which declares it with
+`registerPanelSlots`; the skill `harness-plugin`, "Where each side registers", has both
+sides with examples (`plugins/workspaces/src/ui`, `plugins/dummy/src/ui`). A plugin owns
+its UI under its own `src/ui` (`plugin.ts`, `panels.ts`, the light `shell.ts` entry and the
+`./ui` export), as `plugins/voice/src/ui` and `plugins/open-in-app/src/ui` do. What every
+plugin takes besides settings comes from `@decaf-ts/harness-core/ui/common`
+(`plugins/core/src/ui/common.ts`); settings components and the full core UI come from
+`@decaf-ts/harness-core/ui`; the plugin class is in `@decaf-ts/harness-core/ui/shell`.
+
+There is no `@slot` decorator and no `DynamicModelBuilding`
 class. The panel body is a decorated decaf model rendered through:
 
 `@uimodel`/`@uilayout`/`@uielement`/`@uilayoutprop` → `ModelRendererComponent`
@@ -602,7 +622,7 @@ builds.
 - `PARITY.md` §1 — upstream admission mapping.
 - `PARITY.md` §4.3 — validated extension surfaces, panel/slot model, precedence.
 - `PARITY.md` §8 — Cordis gap-closure traceability (G-01…G-17, matrix rows 1–25).
-- `src/plugins/AGENTS.md` — loader, manifest, `BundleContext`, lifecycle,
+- `src/backend/plugins/AGENTS.md` — loader, manifest, `BundleContext`, lifecycle,
   trust model, and testing rules.
 - `harness-plugin-sdk/src/**` — SDK source and examples.
 - [Plugin catalog](./plugin-catalog.md) — every first-party package and what it
@@ -615,9 +635,12 @@ builds.
 - `plugins/creator` — merged creator skill plugin.
 - `plugins/extensions-marketplace`, `plugins/inbox`, `plugins/audit` — curated
   catalog, attention inbox, and append-only audit.
-- `plugins/board*`, `plugins/projects`, `plugins/workspaces`, `plugins/cost`,
+- `plugins/board*`, `plugins/projects`, `plugins/workspaces`, `plugins/usage`,
   `plugins/runners`, `plugins/studio-*`, `plugins/evals` — extension and
   AI-plane surfaces.
 - `plugins/providers`, `plugins/rewind`, `plugins/session-auto-resume`,
   `plugins/sandbox-bwrap` — providers, rewind, restart recovery, and OS
   sandboxing.
+- `plugins/chat` — the chat, on and locked: components, services and tokens;
+  no table, route or tool.
+- `plugins/voice` — voice dictation for the chat composer, off by default.

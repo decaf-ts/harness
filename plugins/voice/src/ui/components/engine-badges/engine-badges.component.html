@@ -1,0 +1,10 @@
+@if (engines().length) {
+  <span class="sr-only">{{ "voice.badges.applies" | translate: { engines: names() } }}</span>
+  <span class="flex flex-wrap gap-1" aria-hidden="true">
+    @for (engine of engines(); track engine) {
+      <ngx-decaf-badge size="small" shape="rounded" fill="light" color="light" [attr.data-engine]="engine">
+        {{ "voice.badges.engine." + engine | translate }}
+      </ngx-decaf-badge>
+    }
+  </span>
+}

@@ -35,6 +35,8 @@ export const browserSwitchTab: BrowserOperation = {
     const tabId = normalizeTabId(String(args.tabId));
     return context.manager.enqueue(async (isLast) => {
       const tab = await context.manager.switchTab(tabId);
+      // A tab brought back stopped loads when selected: it is observed once it is there.
+      await context.manager.loaded();
       const dom = isLast() ? await getPageDom(context.manager) : skippedDomOutput();
       return {
         title: `Switch to ${tabId}`,
@@ -66,6 +68,7 @@ export const browserCloseTab: BrowserOperation = {
           );
       }
       for (const id of targets) await context.manager.closeTab(id);
+      await context.manager.loaded();
       let domOutput = "";
       let observation;
       if (context.manager.hasActiveTab()) {

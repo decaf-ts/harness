@@ -2,23 +2,25 @@ import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Adapter } from "@decaf-ts/core";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { EventBus } from "../../../../src/core/events/EventBus";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
-import { SystemPromptService } from "../../../../src/core/prompt/SystemPromptService";
-import { PlanModeService } from "../../../../src/core/plan/PlanModeService";
-import { ExitPlanModeTool } from "../../../../src/core/plan/tools";
-import type { InteractionService } from "../../../../src/core/interaction/InteractionService";
+import { EventBus } from "../../../../src/backend/core/events/EventBus";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
+import { SystemPromptService } from "../../../../src/backend/core/prompt/SystemPromptService";
+import { PlanModeService } from "../../../../src/backend/core/plan/PlanModeService";
+import { ExitPlanModeTool } from "../../../../src/backend/core/plan/tools";
+import type { InteractionService } from "../../../../src/backend/core/interaction/InteractionService";
 import {
   PLAN_APPROVE_LABEL,
   PLAN_KEEP_PLANNING_LABEL,
   PLAN_REVIEW_ID,
-} from "../../../../src/core/plan/types";
-import type { ToolExecutionContext, ToolOutput } from "../../../../src/core/tools/Tool";
+} from "../../../../src/backend/core/plan/types";
+import type { ToolExecutionContext, ToolOutput } from "../../../../src/backend/core/tools/Tool";
 import {
   installReporter,
   newReport,
   submitReport,
 } from "../tools/support";
+import { InteractionCancelledError, QuestionUnavailableError } from "../../../../src/backend/core/interaction/errors";
+import { describe, beforeEach, afterEach } from "vitest";
 
 interface RecordedAsk {
   sessionId: string;
@@ -32,12 +34,14 @@ class FakeInteractions {
   readonly calls: RecordedAsk[] = [];
   answer: { answers: Array<{ id?: string; selected: string[]; custom?: string }> } =
     { answers: [] };
+  error?: Error;
 
   async askQuestions(
     sessionId: string,
     questions: RecordedAsk["questions"]
   ): Promise<{ answers: Array<{ id?: string; selected: string[]; custom?: string }> }> {
     this.calls.push({ sessionId, questions });
+    if (this.error) throw this.error;
     return this.answer;
   }
 }
@@ -274,6 +278,63 @@ describe("ExitPlanModeTool (unit)", () => {
         status: 200,
         data: { keepPlanning, approveWithCustom, multiSelect, state },
       });
+    }
+  );
+
+  void itReportsOnFailure(
+    "stays in plan mode at once when nobody can review the plan",
+    async () => {
+      await planMode.enter(sessionId);
+      interactions.error = new QuestionUnavailableError();
+      const output = (await tool.execute(
+        { plan: "# Plan\n\nCarry it out" },
+        context
+      )) as ToolOutput;
+      const state = await planMode.get(sessionId);
+      const report = newReport();
+      report.assertToBe("PLAN_REVIEW_UNAVAILABLE", output.error?.code, "error code");
+      report.assertToContain(output.content, "complete plan as your final answer", "what to do instead");
+      report.assertToEqual({ active: true, entered: true }, state, "plan mode stays on");
+      await submitReport(reporter, report, { status: 200, data: { output, state } });
+    }
+  );
+
+  void itReportsOnFailure(
+    "reports the server stop with its own plan-review text",
+    async () => {
+      await planMode.enter(sessionId);
+      interactions.error = new (InteractionCancelledError as any)(
+        "Harness question interaction ended: server stopped",
+        "stopped"
+      );
+      const output = (await tool.execute(
+        { plan: "# Plan\n\nCarry it out" },
+        context
+      )) as ToolOutput;
+      const state = await planMode.get(sessionId);
+      const report = newReport();
+      report.assertToBe(true, output.isError, "stop isError");
+      report.assertToBe(
+        "PLAN_REVIEW_INTERRUPTED",
+        output.error?.code,
+        "stop error code"
+      );
+      report.assertToContain(
+        output.content,
+        "server stopped",
+        "stop text names the server stop"
+      );
+      report.assertToBe(
+        false,
+        output.content.includes("dismissed"),
+        "stop text is not the user dismissal"
+      );
+      report.assertToEqual(
+        { active: true, entered: true },
+        state,
+        "plan mode stays active after the server stop"
+      );
+      await submitReport(reporter, report, { status: 200, data: { output } });
     }
   );
 });

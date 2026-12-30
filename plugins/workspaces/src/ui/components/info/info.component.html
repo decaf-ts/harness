@@ -1,0 +1,40 @@
+<div (focusout)="handleFocusOut($event)">
+  <button
+    #trigger
+    type="button"
+    [class]="theme.button"
+    data-testid="session-info-toggle"
+    aria-haspopup="dialog"
+    [attr.aria-expanded]="open()"
+    [attr.aria-controls]="open() ? panelId : null"
+    [disabled]="!sessionId()"
+    [attr.aria-label]="'harness.workspace.info.label' | translate"
+    [attr.title]="sessionId() ? ('harness.workspace.info.label' | translate) : null"
+    (click)="handleToggle()"
+  >
+    <ngx-decaf-icon name="list" size="small" aria-hidden="true" />
+  </button>
+  @if (open()) {
+    <div
+      #panel
+      role="dialog"
+      tabindex="-1"
+      data-testid="session-info"
+      [id]="panelId"
+      [class]="theme.panel"
+      [attr.aria-label]="'harness.workspace.info.label' | translate"
+      [dcfOverlayPanel]="open()"
+      [overlayAnchor]="trigger"
+      overlayAlign="end"
+      [overlayMatchWidth]="false"
+    >
+      <div [class]="theme.clip">
+        <div [class]="theme.list">
+          @for (id of conversations(); track id) {
+            <ngx-decaf-harness-workspaces-info-entries place="group" [values]="values()" />
+          }
+        </div>
+      </div>
+    </div>
+  }
+</div>

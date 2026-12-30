@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { resolveFence } from "../../shared/fence-resolve";
+import { heldProgressErrors } from "../../shared/genui/guard";
 import { isGenuiFenceLanguage } from "../../shared/fence-language";
 import { droppedNodeFailure } from "../tools/genui-diagnostic";
 
@@ -45,8 +46,11 @@ export interface ExtractedFence {
   readonly index: number;
 }
 
+/** First line of the detail of a fence that is drawn with a value held at its limit. */
+const HELD_VALUE = "error=value_out_of_range";
+
 /**
- * @description One fence the guard refuses to render
+ * @description One fence the guard refuses to render, or draws with a value held at its limit
  * @interface FenceFailure
  * @category Plugins
  * @memberOf module:harness-genui
@@ -114,7 +118,11 @@ function fenceFailureDetail(fence: ExtractedFence): string | null {
   if (resolution.unconsumedText !== undefined) {
     return "error=unconsumed_content\nrequired=close_fence_before_following_content\npreserve_unconsumed_content=true";
   }
-  if (resolution.spec !== null) return null;
+  if (resolution.spec !== null) {
+    const held = resolution.processed ? heldProgressErrors(resolution.processed) : [];
+    if (held.length === 0) return null;
+    return [HELD_VALUE, "rendered=true", ...held.map((error) => `diagnostic=${JSON.stringify(error)}`)].join("\n");
+  }
   if (!fence.closed) return "error=unterminated_fence\nrequired=closing_fence";
   if (resolution.processed !== null) {
     const dropped = droppedNodeFailure(resolution.processed, resolution.value);
@@ -134,7 +142,8 @@ function fenceFailureDetail(fence: ExtractedFence): string | null {
 /**
  * @description Validate every fence the way the renderer would
  * @param {string} text - the assistant message text.
- * @return {Array<FenceFailure>} fences that would stay a raw code block.
+ * @return {Array<FenceFailure>} fences that would stay a raw code block, and fences that are drawn with a
+ * `progress` value held at 0 or 100.
  * @function fenceFailures
  * @category Plugins
  * @memberOf module:harness-genui
@@ -155,8 +164,9 @@ export function fenceFailures(text: string): FenceFailure[] {
 }
 
 /**
- * @description Build the correction input for unrenderable fences
- * @param {Array<FenceFailure>} failures - the rejected fences.
+ * @description Build the correction input for the reported fences
+ * @summary `status` is `rendered_with_held_values` when every reported fence was drawn, else `render_failed`.
+ * @param {Array<FenceFailure>} failures - the reported fences.
  * @return {string} the message text steered to the model.
  * @function fenceCorrectionText
  * @category Plugins
@@ -179,7 +189,10 @@ export function fenceCorrectionText(
   )
     ? "resend_corrected_fence_and_preserved_text"
     : "resend_corrected_fence_only";
-  return `${marker}\n\n[genui-fence-repair]\nstatus=render_failed\nfences=${failures.length}\nnext=${next}\nrepeat_rendered_content=false\nreply_language=conversation\n\n${body}\n`;
+  const status = failures.every((failure) => failure.detail.startsWith(HELD_VALUE))
+    ? "rendered_with_held_values"
+    : "render_failed";
+  return `${marker}\n\n[genui-fence-repair]\nstatus=${status}\nfences=${failures.length}\nnext=${next}\nrepeat_rendered_content=false\nreply_language=conversation\n\n${body}\n`;
 }
 
 /**

@@ -1,0 +1,28 @@
+@if (failed() || !answer() || (answer() && (answer()!.running.length || answer()!.ended))) {
+  <ngx-decaf-harness-info-group title="harness.workspace.info.tasks.title" data-testid="info-tasks" [failed]="failed()" [loading]="!answer() && !failed()" (retryEvent)="load()">
+    <ul #list tabindex="-1" [class]="theme.list">
+      @for (task of answer()?.running ?? []; track task.id) {
+        <li>
+          <div [class]="theme.row">
+            <span [class]="theme.name" [attr.title]="task.label">{{ task.label }}</span>
+            <span [class]="rows.muted">{{ (task.kind === 'subagent' ? 'harness.workspace.info.tasks.agent' : 'harness.workspace.info.tasks.command') | translate }}</span>
+            <span [class]="rows.muted">{{ elapsed(task) }}</span>
+            <button
+              type="button"
+              [class]="theme.stop"
+              [attr.aria-disabled]="isStopping(task) ? 'true' : null"
+              [attr.aria-label]="(isStopping(task) ? 'harness.workspace.info.tasks.stoppingName' : 'harness.workspace.info.tasks.stopName') | translate: { name: task.label }"
+              (click)="stop(task)"
+            >{{ (isStopping(task) ? 'harness.workspace.info.tasks.stopping' : 'harness.workspace.info.tasks.stop') | translate }}</button>
+          </div>
+          @if (refused().has(task.id)) {
+            <div [class]="theme.error" role="alert">{{ 'harness.workspace.info.tasks.refused' | translate }}</div>
+          }
+        </li>
+      }
+    </ul>
+    @if (answer()?.ended) {
+      <div [class]="rows.muted">{{ 'harness.workspace.info.tasks.ended' | translate: { count: answer()!.ended } }}</div>
+    }
+  </ngx-decaf-harness-info-group>
+}

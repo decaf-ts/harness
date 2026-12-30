@@ -4,12 +4,13 @@ import { existsSync } from "node:fs";
 import { spawn, type ChildProcess } from "node:child_process";
 import { resolve } from "node:path";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
+import { describe, expect, it, vi } from "vitest";
 
-jest.setTimeout(240000);
+vi.setConfig({ testTimeout: 240000, hookTimeout: 240000 });
 
 const ROOT = resolve(__dirname, "../../..");
 const LAUNCHER = resolve(ROOT, "bin/harness.cjs");
-const BUILT_CLI = resolve(ROOT, "lib/cjs/cli/bin.cjs");
+const BUILT_CLI = resolve(ROOT, "lib/cjs/backend/cli/bin.cjs");
 // Booting through the real launcher needs the compiled CLI; report it as a
 // build-gated skip on a fresh checkout before `npm run build`, never as a
 // false failure of this sub-phase.

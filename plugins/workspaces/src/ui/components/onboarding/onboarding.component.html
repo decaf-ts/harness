@@ -1,0 +1,31 @@
+<div [class]="theme.content">
+  <div [class]="theme.field">
+    <ngx-decaf-harness-folder-field
+      [label]="'onboarding.workspace.folder.label'"
+      [placeholder]="'onboarding.workspace.folder.placeholder'"
+      [helperText]="'onboarding.workspace.folder.description'"
+      [required]="true"
+      [testId]="'onboarding-workspace-folder'"
+      [value]="service.folder()"
+      [errorText]="service.error() ? ((service.error()?.key ?? '') | translate: (service.error()?.params ?? {})) : ''"
+      [browserOpen]="browserOpen()"
+      (browserOpenChange)="browserOpen.set($event)"
+      (inputEvent)="handleFolderInput($event.value)"
+    ></ngx-decaf-harness-folder-field>
+  </div>
+  <div [class]="theme.field">
+    <ngx-decaf-label
+      [for]="nameInputId"
+      [label]="'onboarding.workspace.name.label'"
+    ></ngx-decaf-label>
+    <ngx-decaf-input
+      [for]="nameInputId"
+      [name]="nameInputId"
+      type="text"
+      data-testid="onboarding-workspace-name"
+      [value]="service.name()"
+      [placeholder]="'onboarding.workspace.name.placeholder'"
+      (inputEvent)="handleNameInput($event.value)"
+    ></ngx-decaf-input>
+  </div>
+</div>

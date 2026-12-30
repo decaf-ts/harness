@@ -1,0 +1,68 @@
+<ngx-decaf-harness-settings-card
+  title="dummy.notes.title"
+  [className]="className()"
+  [loading]="handler.on() && !handler.values() && !handler.error()"
+  [error]="handler.error()"
+  errorTitle="dummy.notes.loadFailed"
+  (retryEvent)="handler.read()"
+>
+  @let rows = handler.values() ?? [];
+  @if (!handler.on() || handler.values()) {
+    <form novalidate (submit)="handleAdd($event)">
+      <ngx-decaf-harness-settings-item [theme]="addTheme" label="dummy.notes.new" helperText="dummy.notes.newHint">
+        <ngx-decaf-input
+          type="text"
+          name="dummy-note"
+          autocomplete="off"
+          [maxlength]="maxLength"
+          [value]="text()"
+          [disabled]="!handler.on()"
+          (inputEvent)="text.set($event.value ?? '')"
+        />
+        <ngx-decaf-button type="submit" color="primary" data-testid="dummy-note-add" [disabled]="locked() || !text().trim()">
+          {{ "dummy.notes.add" | translate }}
+        </ngx-decaf-button>
+      </ngx-decaf-harness-settings-item>
+    </form>
+    @if (rows.length) {
+      <ngx-decaf-harness-settings-rows #list [rows]="rows">
+        @for (note of rows | slice: 0 : list.count(); track note.id) {
+          <div role="listitem" data-testid="dummy-note">
+            <ngx-decaf-harness-settings-item [theme]="rowTheme" [literal]="true" [label]="note.text">
+              <ngx-decaf-button
+                type="button"
+                fill="clear"
+                color="medium"
+                size="small"
+                data-testid="dummy-note-delete"
+                [ariaLabel]="('dummy.notes.delete' | translate) + ': ' + note.text"
+                [disabled]="locked()"
+                (clickEvent)="asking.set(note)"
+              >
+                <ngx-decaf-icon name="trash" size="small" aria-hidden="true" />
+              </ngx-decaf-button>
+            </ngx-decaf-harness-settings-item>
+          </div>
+        }
+      </ngx-decaf-harness-settings-rows>
+    } @else {
+      <ngx-decaf-harness-settings-empty
+        data-testid="dummy-notes-empty"
+        icon="notes"
+        title="dummy.notes.empty"
+        subtitle="dummy.notes.emptyHint"
+      />
+    }
+  }
+</ngx-decaf-harness-settings-card>
+
+<ngx-decaf-harness-settings-delete-dialog
+  title="dummy.notes.confirm.title"
+  text="dummy.notes.confirm.body"
+  confirmLabel="dummy.notes.confirm.delete"
+  [name]="asking()?.text ?? ''"
+  [open]="!!asking()"
+  (openChange)="$event || asking.set(null)"
+  [busy]="handler.busy()"
+  (confirmEvent)="handleDelete()"
+/>

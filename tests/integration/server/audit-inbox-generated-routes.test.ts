@@ -26,8 +26,9 @@ import { InboxItem } from "../../../plugins/inbox/src/models/inbox-item.model.js
 import { AuditController } from "../../../plugins/audit/src/http/AuditController.js";
 import { InboxController } from "../../../plugins/inbox/src/http/InboxController.js";
 import { Session } from "../../../src/shared/session/models.js";
-import { registerAdapterModel } from "../../../src/plugins/PluginLoaderService.js";
-import { createHarnessServerModule } from "../../../src/server/module.js";
+import { registerAdapterModel } from "../../../src/backend/plugins/PluginLoaderService.js";
+import { createHarnessServerModule } from "../../../src/backend/server/module.js";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const ALIAS = `audit-inbox-routes-${randomUUID()}`;
 

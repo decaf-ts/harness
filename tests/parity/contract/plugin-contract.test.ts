@@ -1,4 +1,3 @@
-import { describe, expect, it } from "@jest/globals";
 import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -16,6 +15,7 @@ import {
   type ContributionChange,
 } from "../../integration/server/plugins-v2-support";
 import { loadPlugins } from "../lib/evidence.mjs";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-parity-contract-"));
 const harnessHome = mkdtempSync(join(tmpdir(), "harness-parity-contract-home-"));
@@ -25,7 +25,7 @@ process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 process.env.HARNESS__HOME = harnessHome;
 
-jest.setTimeout(180_000);
+vi.setConfig({ testTimeout: 180_000, hookTimeout: 180_000 });
 
 const plugins = loadPlugins();
 
@@ -96,7 +96,7 @@ describe("phase-8 per-plugin REST/SSE contract parity", () => {
         });
       }
 
-      const stream = await openSseStream(`${baseUrl}/sse/catalog/stream`);
+      const stream = await openSseStream(`${baseUrl}/sse/events/stream`);
       try {
         expect(stream.response.status).toBe(200);
         const before = (await request<CatalogBody>(`${baseUrl}/plugins/ui-contributions`))

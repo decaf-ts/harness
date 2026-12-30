@@ -2,7 +2,7 @@
  * @module components/root-shell/right/theme
  * @description Theme of the shell right sidebar (movable panel).
  */
-import { shellResizeBorder } from '../resize-handle/theme';
+import { shellResizeBorder } from '@decaf-ts/harness-core/ui/common';
 import type { ShellDockPosition } from '../types';
 
 /**

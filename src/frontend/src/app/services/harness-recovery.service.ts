@@ -1,25 +1,26 @@
 import { Injectable, computed, inject, signal } from "@angular/core";
 import { Logging } from "@decaf-ts/logging";
+import { HARNESS_UPDATES, type HarnessUpdates } from "@decaf-ts/harness-core/ui/shell";
+import type {
+  SessionAutoResumeDecision,
+  SessionAutoResumeItem,
+  SessionAutoResumeView,
+} from "@decaf-ts/harness-session-auto-resume/ui";
 import {
+  HARNESS_RECOVERY_PLUGIN_ID,
+  RECOVERY_UPDATES,
   recoveryHasWork,
   recoveryUndecidedItems,
-  type SessionAutoResumeDecision,
-  type SessionAutoResumeItem,
-  type SessionAutoResumeView,
-} from "@harness/ui";
-import { HARNESS_RECOVERY_PLUGIN_ID } from "./harness-recovery.contract";
+} from "./harness-recovery.contract";
 import { asError } from "../utils/errors";
-import {
-  HarnessApiClient,
-  type HarnessEventStream,
-} from "./harness-api.client";
+import { HarnessApiClient } from "./harness-api.client";
 
 /**
  * @description Shared client state for the session auto-resume recovery card
  * @summary Owns the plugin gate, the recovery view, the in-flight decision
- * flag, the last error, and the live view stream, so the sidebar **Recoverable**
- * group (app shell) and the inline recovery card (chat page) share one fetch and
- * one stream.
+ * flag, the last error, and the observation of the `Recovery` item of the
+ * updates entry, so the sidebar **Recoverable** group (app shell) and the
+ * inline recovery card (chat page) share one fetch and one reader.
  *
  * **Plugin gate.** `ensureStarted()` probes the `session-auto-resume` plugin
  * exactly once with `isPluginEnabled` (idempotent; repeat calls share one start
@@ -34,11 +35,12 @@ import {
  * `error` set). They are called only from a user action; the service never
  * continues a session on its own.
  *
- * **Live stream lifecycle.** After the first successful fetch it opens the
- * plugin's SSE stream (`startRecoveryStream`) and replaces `view` with every
- * whole frame it receives. A stream error is debug-logged and leaves the last
- * good view intact; `dispose()` aborts the stream, clears it, and ignores later
- * frames. Fetch/refresh failures are debug-logged and never clear the view.
+ * **Updates lifecycle.** After the first successful fetch it observes the
+ * `Recovery` item (`all`) through the updates entry and calls `refresh()` at
+ * each change, so the view is read again by its route. A failed refresh is
+ * debug-logged and leaves the last good view intact; `dispose()` stops the
+ * observation and ignores later answers. Fetch/refresh failures are
+ * debug-logged and never clear the view.
  * @class HarnessRecoveryService
  * @example
  * ```typescript
@@ -57,6 +59,7 @@ import {
  *   participant Svc as HarnessRecoveryService
  *   participant Api as HarnessApiClient
  *   participant Plugin as session-auto-resume
+ *   participant Updates as updates entry
  *   Host->>Svc: ensureStarted()
  *   activate Svc
  *   Svc->>Api: isPluginEnabled(id)
@@ -72,16 +75,15 @@ import {
  *     deactivate Plugin
  *     Api-->>Svc: view
  *     deactivate Api
- *     Svc->>Api: startRecoveryStream(handlers)
- *     activate Api
- *     Api->>Plugin: GET /session-auto-resume/stream
- *     activate Plugin
- *     Plugin-->>Api: view frames
- *     Api-->>Svc: onView(view)
- *     deactivate Plugin
- *     deactivate Api
+ *     Svc->>Updates: observe(Recovery, all)
+ *     activate Updates
+ *     Updates-->>Svc: changed()
+ *     Svc->>Api: autoResumeView()
+ *     Api->>Plugin: GET /session-auto-resume
+ *     Plugin-->>Api: SessionAutoResumeView
+ *     Api-->>Svc: view
  *   else disabled
- *     Svc-->>Host: no view, no stream
+ *     Svc-->>Host: no view, no observation
  *   end
  *   deactivate Svc
  *   Host->>Svc: resume(sessionId)
@@ -102,9 +104,10 @@ import {
 @Injectable({ providedIn: "root" })
 export class HarnessRecoveryService {
   private readonly api = inject(HarnessApiClient);
+  private readonly updates: HarnessUpdates = inject(HARNESS_UPDATES);
   private readonly log = Logging.for("HarnessRecoveryService");
   private startPromise?: Promise<void>;
-  private stream?: HarnessEventStream;
+  private stopObserving?: () => void;
   private disposed = false;
 
   /** Whether the `session-auto-resume` plugin is installed, enabled, and healthy. */
@@ -125,7 +128,7 @@ export class HarnessRecoveryService {
   readonly hasWork = computed(() => recoveryHasWork(this.view()));
 
   /**
-   * Probe the plugin once, load the view, and follow the live stream.
+   * Probe the plugin once, load the view, and follow the `Recovery` item.
    * @summary Idempotent: repeated calls share one start promise. Callers invoke
    * it from `ngOnInit`; it is a no-op after the first start.
    * @return {Promise<void>} resolves once the initial probe/fetch settles.
@@ -138,9 +141,9 @@ export class HarnessRecoveryService {
 
   /**
    * Re-read the recovery view while the plugin stays enabled.
-   * @summary Called after navigation and after a decision; the live stream
-   * normally keeps the view current, so a failure here is logged at debug level
-   * and never clears the last good view.
+   * @summary Called after navigation, after a decision and at each change the
+   * updates entry tells; a failure here is logged at debug level and never
+   * clears the last good view.
    * @return {Promise<void>} resolves when the refresh attempt settles.
    * @method
    */
@@ -186,7 +189,7 @@ export class HarnessRecoveryService {
   }
 
   /**
-   * Dismiss every undecided session (the `off` outcome for the current backlog).
+   * Dismiss every undecided session.
    * @return {Promise<boolean>} true when the server accepted the decision.
    * @method
    */
@@ -205,7 +208,7 @@ export class HarnessRecoveryService {
   }
 
   /**
-   * Abort the live stream and stop accepting updates.
+   * Stop observing the `Recovery` item and ignore later answers.
    * @summary Called from the app shell's destroy path; the root service usually
    * lives as long as the app, so this is a defensive cleanup.
    * @return {void}
@@ -213,8 +216,8 @@ export class HarnessRecoveryService {
    */
   dispose(): void {
     this.disposed = true;
-    this.stream?.controller.abort();
-    this.stream = undefined;
+    this.stopObserving?.();
+    this.stopObserving = undefined;
   }
 
   private decideUndecided(kind: "resume" | "dismiss"): Promise<boolean> {
@@ -258,27 +261,18 @@ export class HarnessRecoveryService {
   }
 
   private openStream(): void {
-    if (!this.enabled() || this.disposed || this.stream) return;
+    if (!this.enabled() || this.disposed || this.stopObserving) return;
     try {
-      const stream = this.api.startRecoveryStream({
-        onView: (view) => {
-          if (!this.disposed && this.enabled()) this.view.set(view);
+      this.stopObserving = this.updates.observe(
+        RECOVERY_UPDATES,
+        "all",
+        () => {
+          if (!this.disposed && this.enabled()) void this.refresh();
         },
-        onError: (error) => {
-          this.log.debug(
-            `Recovery stream unavailable: ${asError(error).message}`,
-          );
-        },
-      });
-      this.stream = stream;
-      void stream.ready.catch((error: unknown) => {
-        this.log.debug(
-          `Recovery stream did not connect: ${asError(error).message}`,
-        );
-      });
+      );
     } catch (error: unknown) {
       this.log.debug(
-        `Recovery stream could not start: ${asError(error).message}`,
+        `Recovery updates could not be observed: ${asError(error).message}`,
       );
     }
   }

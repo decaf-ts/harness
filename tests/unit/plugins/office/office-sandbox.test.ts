@@ -9,6 +9,7 @@ import {
   OfficeSandboxError,
 } from "../../../../plugins/office/src/shared/errors";
 import { removeDir } from "../../core/tools/support";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 async function rejection(promise: Promise<unknown>): Promise<unknown> {
   try {

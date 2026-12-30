@@ -1,23 +1,18 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Adapter } from "@decaf-ts/core";
-import { EventBus } from "../../../../src/core/events/EventBus";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
-import { ToolRegistry } from "../../../../src/core/tools/ToolRegistry";
-import { AgentLoopService } from "../../../../src/core/agent/AgentLoopService";
-import { MockLlmService } from "../../../../src/core/llm/MockLlmService";
+import { EventBus } from "../../../../src/backend/core/events/EventBus";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
+import { TurnTrackingService } from "../../../../src/backend/core/session/turnTracking";
+import { ToolRegistry } from "../../../../src/backend/core/tools/ToolRegistry";
+import { AgentLoopService } from "../../../../src/backend/core/agent/AgentLoopService";
+import { MockLlmService } from "../../../../src/backend/core/llm/MockLlmService";
 import { SessionEvent } from "../../../../src/shared/session/models";
 import { projectSessionTurns } from "../../../../src/shared/session/projections";
-import {
-  mergeActionTranscript,
-  sessionTranscript,
-} from "../../../../src/ui/harness/workspaces/harness-session-transcript";
-import {
-  durableEventFromFrame,
-  mergeTurnEvent,
-  turnTelemetryByMessage,
-} from "../../../../src/ui/harness/workspaces/workspace-turn-state";
-import type { WorkspaceLiveFrame } from "../../../../src/ui/harness/workspaces/workspace-turn-state";
+import { mergeActionTranscript, sessionTranscript } from "../../../../plugins/workspaces/src/ui/helpers/harness-session-transcript";
+import { durableEventFromFrame, mergeTurnEvent, turnTelemetryByMessage } from "../../../../plugins/core/src/ui/workspace/workspace-turn-state";
+import type { WorkspaceLiveFrame } from "../../../../plugins/core/src/ui/workspace/workspace-turn-state";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 describe("Agent turn activity events", () => {
   let bus: EventBus;
@@ -85,6 +80,30 @@ describe("Agent turn activity events", () => {
       error: { name: "Error", message: "provider unavailable" },
       ts: durable.ts,
     });
+  });
+
+  it("does not leave the session running when a handler of its events throws", async () => {
+    const tracking = new TurnTrackingService();
+    const detach = tracking.attach(bus);
+    const session = await sessions.createSession({ model: "mock-model" });
+    const seen: string[] = [];
+    // Registered after the tracker, so the tracker sees the start; the end never reaches the log.
+    bus.register("session/event", "emit", (event: SessionEvent) => {
+      seen.push(event.type);
+      if (event.type === "turn/start") throw new Error("broken handler");
+    });
+    try {
+      await expect(
+        new AgentLoopService().runTurn(session.sessionId, "hello", {
+          llm: { modelName: "mock-model", stream: vi.fn() } as never,
+          model: "mock-model",
+        })
+      ).rejects.toThrow("broken handler");
+      expect(seen).toEqual(["turn/start"]);
+      expect(tracking.isTurnInProgress(session.sessionId)).toBe(false);
+    } finally {
+      detach();
+    }
   });
 
   it("emits agent frames carrying the appended event timestamp", async () => {
@@ -243,6 +262,23 @@ describe("Workspace turn activity live parity", () => {
     const live = turnTelemetryByMessage(liveCandidates, turns);
     expect([...live.keys()]).toEqual(["sdk-1", "sdk-2"]);
     expect(live.has("sdk-old")).toBe(false);
+  });
+
+  it("gives the line of a retried message to its own turn, not to the failed one with the same text", () => {
+    const turn = (inputId: string, status: "failed" | "completed", startedAt: number) => ({
+      turnId: `turn-${inputId}`,
+      inputId,
+      status,
+      startedAt,
+      usage: { inputTokens: 0, outputTokens: 0 },
+      steps: 1,
+      entries: [{ kind: "input" as const, seq: startedAt, title: "Input", text: "Same prompt" }],
+    });
+    const lines = turnTelemetryByMessage(
+      [{ id: "sdk-2", durableId: "u2", role: "user", content: "Same prompt", createdAt: new Date(1000).toISOString() }],
+      [turn("u1", "failed", 1000), turn("u2", "completed", 5000)]
+    );
+    expect(lines.get("sdk-2")?.status).toBe("completed");
   });
 
   it("preserves the clicked block identity and provenance across the GenUI action turn end", () => {

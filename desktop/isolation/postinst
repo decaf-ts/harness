@@ -1,0 +1,47 @@
+#!/bin/sh
+# Install the AppArmor rule for the packaged Bubblewrap program, when the
+# system can apply it. Any missing piece is left silently: the application
+# still opens and its confined commands fail closed with the usual notice.
+set -eu
+
+RULE="decaf-harness-bwrap"
+SOURCE="/usr/share/decaf-harness/apparmor/$RULE"
+TARGET="/etc/apparmor.d/$RULE"
+
+# configure puts the rule; the abort-* calls leave the package installed and
+# must put it back after a removal or upgrade that was given up.
+case "${1:-}" in
+  configure|abort-upgrade|abort-remove|abort-deconfigure) ;;
+  *) exit 0 ;;
+esac
+[ -r "$SOURCE" ] || exit 0
+[ -d /etc/apparmor.d ] || exit 0
+[ -r /sys/module/apparmor/parameters/enabled ] || exit 0
+[ "$(cat /sys/module/apparmor/parameters/enabled 2>/dev/null || true)" = "Y" ] || exit 0
+[ -f /etc/apparmor.d/abi/4.0 ] || exit 0
+PARSER="$(command -v apparmor_parser 2>/dev/null || true)"
+[ -n "$PARSER" ] || exit 0
+
+# Keep a copy of the rule already on disk: an update whose text the parser
+# refuses must leave the older rule loaded and its file in place, so prerm
+# can still unload it later.
+BACKUP=""
+if [ -f "$TARGET" ]; then
+  BACKUP="$(mktemp "${TMPDIR:-/tmp}/decaf-harness-bwrap.XXXXXX" 2>/dev/null || true)"
+  [ -n "$BACKUP" ] || exit 0
+  cp "$TARGET" "$BACKUP" 2>/dev/null || { rm -f "$BACKUP"; exit 0; }
+fi
+if cp "$SOURCE" "$TARGET" 2>/dev/null && "$PARSER" -r "$TARGET" >/dev/null 2>&1; then
+  if [ -n "$BACKUP" ]; then
+    rm -f "$BACKUP"
+  fi
+  echo "Installed AppArmor rule $TARGET"
+  exit 0
+fi
+if [ -n "$BACKUP" ]; then
+  cp "$BACKUP" "$TARGET" 2>/dev/null || true
+  rm -f "$BACKUP"
+else
+  rm -f "$TARGET"
+fi
+exit 0

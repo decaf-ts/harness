@@ -11,6 +11,7 @@ import {
   submitReport,
 } from "../../unit/core/tools/support";
 import { bootHarness, boundPort, serverUrl } from "./server-support";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 delete process.env.HARNESS__GUARD;
 delete process.env.HARNESS__GUARD__MODE;
@@ -20,7 +21,7 @@ const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-cors-workspace-"));
 process.env.HARNESS__LLM__PROVIDER = "mock";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 
-jest.setTimeout(30000);
+vi.setConfig({ testTimeout: 30000, hookTimeout: 30000 });
 
 interface RawResponse {
   status: number;

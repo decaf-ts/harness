@@ -8,16 +8,17 @@
  */
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { PersistentBashTool } from "../../../src/core/tools/builtin/bash.tool";
-import { ShellService } from "../../../src/core/tools/shell.service";
+import { PersistentBashTool } from "../../../src/backend/core/tools/builtin/bash.tool";
+import { ShellService } from "../../../src/backend/core/tools/shell.service";
 import {
   createHarnessPty,
   createWorkspace,
   describePosix,
   toolContext,
 } from "./support";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-jest.setTimeout(40_000);
+vi.setConfig({ testTimeout: 40_000, hookTimeout: 40_000 });
 
 describePosix("PersistentBashTool over the shell seam", () => {
   const sessionId = "bash-shell-session";

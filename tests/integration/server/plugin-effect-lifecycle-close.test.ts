@@ -5,8 +5,8 @@ import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import type { PluginStatus } from "../../../src/plugins/types";
-import type { HarnessServer } from "../../../src/server/bootstrap";
+import type { PluginStatus } from "../../../src/backend/plugins/types";
+import type { HarnessServer } from "../../../src/backend/server/bootstrap";
 import {
   installReporter,
   newReport,
@@ -16,6 +16,7 @@ import {
   waitFor,
 } from "../../unit/core/tools/support";
 import { request, serverUrl } from "./server-support";
+import { afterAll, describe, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(
   join(tmpdir(), "harness-effect-close-ws-")
@@ -29,7 +30,7 @@ process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 process.env.HARNESS__HOME = harnessHome;
 
-jest.setTimeout(60000);
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 });
 
 interface EffectState {
   order: string[];
@@ -151,7 +152,7 @@ async function bootServer(
   name: string
 ): Promise<HarnessServer> {
   const { bootstrapHarnessServer } = await import(
-    "../../../src/server/bootstrap"
+    "../../../src/backend/server/bootstrap"
   );
   const server = await bootstrapHarnessServer({
     profile: "base",

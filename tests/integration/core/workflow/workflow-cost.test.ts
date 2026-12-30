@@ -1,14 +1,15 @@
 import "reflect-metadata";
-import { EventBus } from "../../../../src/core/events/EventBus";
-import { CostService } from "../../../../src/core/cost/CostService";
-import type { SessionLogService } from "../../../../src/core/session/SessionLogService";
-import type { WorkflowDocument } from "../../../../src/core/workflow/types";
+import { EventBus } from "../../../../src/backend/core/events/EventBus";
+import { CostService } from "../../../../src/backend/core/cost/CostService";
+import type { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
+import type { WorkflowDocument } from "../../../../src/backend/core/workflow/types";
 import {
   bootStudioWorkflowUnit,
   stubCost,
   stubLlm,
   type StudioWorkflowUnit,
 } from "./support";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 function costDocument(): WorkflowDocument {
   return {
@@ -133,7 +134,7 @@ describe("Workflow per-block cost attribution", () => {
     const bus = new EventBus();
     bus.clear();
     const sessions = {
-      append: jest.fn(async () => undefined),
+      append: vi.fn(async () => undefined),
     } as unknown as SessionLogService;
     const service = new CostService();
     service.initialize({

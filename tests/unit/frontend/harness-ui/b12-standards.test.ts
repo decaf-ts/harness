@@ -1,14 +1,17 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import * as path from "node:path";
+import { describe, it, expect } from "vitest";
+import { baselineOfCommit } from "./chat-moved-folders";
+import { uiFolders } from "../../../support/ui-folders";
 
 const ROOT = path.resolve(__dirname, "../../../..");
 const BASE_COMMIT = "11ac144";
 
 const B12_FOLDERS = [
-  "src/ui/harness/graph/run-graph-mini",
-  "src/ui/harness/memory/harness-memory-skills",
-  "src/ui/harness/workspaces/harness-workspaces-list",
+  "plugins/core/src/ui/undrawn/run-graph-mini",
+  "plugins/memory/src/ui/components/harness-memory-skills",
+  "plugins/workspaces/src/ui/components/harness-workspaces-list",
 ];
 
 const BEM_RE = /(?<![\w-])[A-Za-z][\w-]*(?:__|--)[\w-]+/;
@@ -22,7 +25,7 @@ const B12_STALE_SELECTOR_RE =
  * controls, table and buttons. B12 is standards-only and `evidence/ELEMENTS.md`
  * does not list this folder for native-element swaps.
  */
-const STANDARDS_ONLY_NATIVE_FOLDERS = ["src/ui/harness/memory/harness-memory-skills"];
+const STANDARDS_ONLY_NATIVE_FOLDERS = ["plugins/memory/src/ui/components/harness-memory-skills"];
 
 function read(rel: string): string {
   return readFileSync(path.join(ROOT, rel), "utf8");
@@ -110,7 +113,7 @@ describe("batch B12 standards", () => {
 
   it("keeps every base 11ac144 data-testid hook (count never decreases per folder)", () => {
     for (const folder of B12_FOLDERS) {
-      const baseFiles = git(["ls-tree", "-r", "--name-only", BASE_COMMIT, "--", folder])
+      const baseFiles = git(["ls-tree", "-r", "--name-only", BASE_COMMIT, "--", baselineOfCommit(git, BASE_COMMIT, folder)])
         .split("\n")
         .filter((file) => file && /\.(ts|html)$/.test(file) && !file.endsWith(".spec.ts"));
       const baseCount = baseFiles.reduce((total, file) => {
@@ -162,22 +165,22 @@ describe("batch B12 standards", () => {
   });
 
   it("keeps the reviewed non-BEM hooks, scss rule map and AA colour decisions on B12", () => {
-    const graph = read("src/ui/harness/graph/run-graph-mini/theme.ts");
+    const graph = read("plugins/core/src/ui/undrawn/run-graph-mini/theme.ts");
     expect(graph).toContain("root: 'dcf-harness-run-graph-mini");
     expect(graph).not.toContain("__");
     expect(graph).toContain("stroke-gray-500");
     expect(graph).toContain("stroke-gray-600");
-    const memory = read("src/ui/harness/memory/harness-memory-skills/theme.ts");
+    const memory = read("plugins/memory/src/ui/components/harness-memory-skills/theme.ts");
     expect(memory).toContain("root: 'dcf-harness-memory-skills");
     expect(memory).toContain("disabled:bg-gray-50 disabled:text-gray-500");
     expect(memory).not.toContain("hms");
-    const list = read("src/ui/harness/workspaces/harness-workspaces-list/theme.ts");
+    const list = read("plugins/workspaces/src/ui/components/harness-workspaces-list/theme.ts");
     expect(list).toContain("root: 'dcf-harness-workspaces-list");
     expect(list).toContain("dcf-harness-workspaces-grid");
     expect(list).toContain("animate-[dcf-harness-workspaces-enter_160ms_ease-out_both]");
     expect(list).not.toContain("dcfh-");
     const listScss = read(
-      "src/ui/harness/workspaces/harness-workspaces-list/harness-workspaces-list.component.scss"
+      "plugins/workspaces/src/ui/components/harness-workspaces-list/harness-workspaces-list.component.scss"
     );
     expect(listScss).toContain(".dcf-harness-workspaces-grid .dcf-list-rows > ion-list");
     expect(listScss).toContain("@keyframes dcf-harness-workspaces-enter");
@@ -194,17 +197,17 @@ describe("batch B12 standards", () => {
         errorText400: false,
       });
     }
-    const graph = read("src/ui/harness/graph/run-graph-mini/theme.ts");
+    const graph = read("plugins/core/src/ui/undrawn/run-graph-mini/theme.ts");
     expect(graph).toContain(
-      "stateError: 'm-0 text-[0.82rem] text-error-600 dark:text-error-300'"
+      "stateError: 'm-0 text-[length:calc(var(--dcf-font-size)*13.12/14)] text-error-600 dark:text-error-300'"
     );
     expect(graph).toContain("dark:focus-visible:outline-primary-300");
-    const memory = read("src/ui/harness/memory/harness-memory-skills/theme.ts");
+    const memory = read("plugins/memory/src/ui/components/harness-memory-skills/theme.ts");
     expect(memory).toContain("dark:focus-visible:outline-primary-300");
     expect(memory).toContain("dark:bg-primary-500/[0.12] dark:text-primary-200");
     expect(memory).toContain("dark:focus-within:outline-primary-300");
     expect(memory.match(/dark:text-error-300/g)?.length).toBe(4);
-    const list = read("src/ui/harness/workspaces/harness-workspaces-list/theme.ts");
+    const list = read("plugins/workspaces/src/ui/components/harness-workspaces-list/theme.ts");
     expect(list.match(/dark:text-error-300/g)?.length).toBe(2);
   });
 
@@ -214,7 +217,7 @@ describe("batch B12 standards", () => {
       ...walk("tests/e2e").filter((file) => file.endsWith(".ts")),
       ...walk("tests/parity").filter((file) => file.endsWith(".ts")),
       ...walk("tests/unit").filter((file) => file.endsWith(".ts") && file !== self),
-      ...walk("src/ui").filter((file) => file.endsWith(".spec.ts")),
+      ...uiFolders().flatMap((folder) => walk(folder)).filter((file) => file.endsWith(".spec.ts")),
     ];
     for (const file of files) {
       const source = read(file);

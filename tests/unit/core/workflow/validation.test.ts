@@ -6,18 +6,19 @@ import {
   blockClass,
   isBlockKind,
   isLlmBlock,
-} from "../../../../src/core/workflow/types";
+} from "../../../../src/backend/core/workflow/types";
 import type {
   WorkflowBlock,
   WorkflowDocument,
   WorkflowEdge,
-} from "../../../../src/core/workflow/types";
+} from "../../../../src/backend/core/workflow/types";
 import {
   blockKindList,
   contentSignature,
   deriveBlockMix,
   validateWorkflowDocument,
-} from "../../../../src/core/workflow/validation";
+} from "../../../../src/backend/core/workflow/validation";
+import { describe, it, expect } from "vitest";
 
 const block = (
   id: string,

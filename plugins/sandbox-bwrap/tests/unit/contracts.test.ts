@@ -3,6 +3,7 @@
  * @summary Unit coverage for the Bubblewrap profile argv builders and the
  * denial/runner-failure classification contracts.
  */
+import { beforeAll, describe, expect } from "vitest";
 import "reflect-metadata";
 import {
   itReportsOnFailure,
@@ -185,4 +186,51 @@ describe("SAA-4357-T - sandbox-bwrap profile and classification", () => {
       await reportObjects(reporter, report, { failure });
     }
   );
+});
+
+describe("protected directories in a writable root", () => {
+  it("mounts them read-only after the binds and keeps a nested root writable", () => {
+    const args = bwrapProfileArgs({
+      mode: "workspace-write",
+      workspaceRoot: "/w",
+      additionalWritableRoots: ["/w/a/data/own"],
+      protectedRoots: ["/w/a/data", "/elsewhere"],
+    });
+    expect(args.slice(args.indexOf("--bind-try"))).toEqual([
+      "--bind-try",
+      "/w/a",
+      "/w/a",
+      "--ro-bind-try",
+      "/w/a/data",
+      "/w/a/data",
+      "--bind",
+      "/w/a/data/own",
+      "/w/a/data/own",
+    ]);
+  });
+
+  it("never opens a protected directory again for one inside or around it", () => {
+    const mounts = (protectedRoots: string[], additionalWritableRoots?: string[]) => {
+      const args = bwrapProfileArgs({
+        mode: "workspace-write",
+        workspaceRoot: "/w",
+        ...(additionalWritableRoots ? { additionalWritableRoots } : {}),
+        protectedRoots,
+      });
+      return args.slice(args.indexOf("--ro-bind-try")).join(" ");
+    };
+    for (const siblings of [["/w/h/data", "/w/h/home"], ["/w/h/home", "/w/h/data"]]) {
+      const args = bwrapProfileArgs({ mode: "workspace-write", workspaceRoot: "/w", protectedRoots: siblings });
+      expect(args.slice(args.indexOf("--bind-try"))).toEqual([
+        "--bind-try", "/w/h", "/w/h",
+        ...siblings.flatMap((path) => ["--ro-bind-try", path, path]),
+      ]);
+    }
+    for (const order of [["/w/a", "/w/a/b/c"], ["/w/a/b/c", "/w/a"]]) {
+      expect(mounts(order)).toBe("--ro-bind-try /w/a /w/a");
+      expect(mounts(order, ["/w/a/b"])).toBe(
+        "--ro-bind-try /w/a /w/a --bind /w/a/b /w/a/b --ro-bind-try /w/a/b/c /w/a/b/c"
+      );
+    }
+  });
 });

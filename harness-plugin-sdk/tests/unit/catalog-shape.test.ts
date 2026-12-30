@@ -5,6 +5,7 @@
  * deterministic ordering across repeated builds.
  */
 
+import { describe, expect } from "vitest";
 import type {
   FlowStepContribution,
   LocaleNamespaceContribution,

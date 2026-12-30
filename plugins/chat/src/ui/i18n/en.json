@@ -1,0 +1,116 @@
+{
+  "component": {
+    "agent": {
+      "attachment_preview": {
+        "label": "Attachments"
+      },
+      "chat_telemetry": {
+        "completion_tokens": "Completion tokens",
+        "empty": "No roundtrips yet.",
+        "function_id": "Function",
+        "milliseconds_short": "ms",
+        "prompt_tokens": "Prompt tokens",
+        "replayed": "Replayed",
+        "runtime_context": "Runtime context",
+        "seconds_short": "s",
+        "status": {
+          "cancelled": "Cancelled",
+          "failed": "Failed",
+          "queued": "Queued",
+          "running": "Running",
+          "succeeded": "Succeeded"
+        },
+        "title": "Run telemetry",
+        "tokens_short": "tokens",
+        "total_tokens": "Total tokens",
+        "trace_id": "Trace"
+      },
+      "chat_tool": {
+        "hide_details": "Hide details",
+        "input": "Input",
+        "output": "Output",
+        "show_details": "Show details",
+        "state": {
+          "input-available": "Input ready",
+          "input-streaming": "Preparing input…",
+          "output-available": "Completed",
+          "output-denied": "Denied",
+          "output-error": "Failed"
+        }
+      },
+      "composer": {
+        "hint": "Enter to send, Shift+Enter for a new line",
+        "label": "Message",
+        "promptPlaceholder": "Type your prompt here...",
+        "running_hint": "Agent is responding…",
+        "send": "Send",
+        "stop": "Stop response"
+      },
+      "conversation": {
+        "aria": "Conversation",
+        "download": "Download transcript",
+        "empty": "Start the conversation by sending a message.",
+        "scroll_to_bottom": "Scroll to the newest message"
+      },
+      "greeting": {
+        "link": "Learn more",
+        "message": "Ask a question, attach a file, or pick a suggestion to get started.",
+        "title": "How can I help?"
+      },
+      "message": {
+        "actions": "Agent actions",
+        "role": {
+          "assistant": "Assistant",
+          "error": "Error",
+          "system": "System",
+          "user": "User"
+        },
+        "streaming": "Streaming…",
+        "tool": {
+          "status": {
+            "failed": "Failed",
+            "queued": "Queued",
+            "running": "Running",
+            "succeeded": "Succeeded"
+          }
+        },
+        "toolDetails": "Tool details"
+      },
+      "messageActions": {
+        "more": "More message actions"
+      },
+      "model_selector": {
+        "effort": "Effort",
+        "label": "Model",
+        "model": "Model",
+        "no_matching": "No models found",
+        "other": "Other",
+        "provider_default": "Provider default",
+        "search": "Search models",
+        "trigger": "Select model"
+      }
+    }
+  },
+  "agents": {
+    "call": {
+      "group": "Agents",
+      "files": "Files"
+    }
+  },
+  "harness": {
+    "chat": {
+      "fileLink": {
+        "outsideWorkspace": "This file is not in this workspace: {path}"
+      },
+      "plan": {
+        "state": {
+          "completed": "done",
+          "in_progress": "running",
+          "pending": "queued"
+        },
+        "stateLabel": "State",
+        "step": "Step"
+      }
+    }
+  }
+}

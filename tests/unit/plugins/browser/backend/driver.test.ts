@@ -1,4 +1,5 @@
 import { PlaywrightSession } from "../../../../../plugins/browser/src/backend/browser/playwright-driver";
+import { describe, it, expect } from "vitest";
 
 class FakeCdp {
   readonly sent: string[] = [];

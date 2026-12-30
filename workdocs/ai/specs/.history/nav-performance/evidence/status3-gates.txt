@@ -1,0 +1,26 @@
+Review of the light cache/warm/splash delivery (662a81ee0..HEAD): gates run 2026-12-30
+
+npx tsc -p tsconfig.json --noEmit                      -> exit 0, 0 errors
+(cd src/frontend && npx tsc -p tsconfig.app.json --noEmit) -> exit 0, 0 errors
+npx eslint <touched source files>                     -> exit 0, 0 errors, 12 pre-existing no-explicit-any warnings (harness-api.client.ts)
+npx vitest run tests/unit/plugins/core/read-cache.test.ts tests/unit/plugins/core/connection.test.ts -> 2 files, 19 passed
+npx vitest run tests/unit/structure/{plugin-structure,settings-layouts,persistent-connections,import-boundaries,remote-policy}.test.ts -> 5 files, 158 passed
+NO_COLOR=1 npm run test:frontend -- start, plugin, notices.service, open-in-app.client, cli.service, settings-section specs -> 10 files, 59 passed
+NO_COLOR=1 npm run test:frontend -- browser feed/install-flow, git worktrees, open-in-app button, providers provide/models, workspaces projects/workspace.service specs -> 8 files, 94 passed
+cargo test --manifest-path desktop/src-tauri/Cargo.toml -> 67 passed (3 suites)
+  (page_ready_rules_refuse_other_window_and_origin_and_keep_hidden_starts_hidden ok)
+
+Probes written by the reviewer (evidence/, untracked):
+- evidence/review-off-plugin-warm-probe.spec.ts
+  cd src/frontend && NO_COLOR=1 npx ng test harness-client --watch=false \
+    --ts-config=../../workdocs/ai/specs/nav-performance/evidence/tsconfig.review-off-plugin-probe.json \
+    --include='../../../workdocs/ai/specs/nav-performance/evidence/review-off-plugin-warm-probe.spec.ts'
+  -> 1 failed: expect(load).not.toHaveBeenCalled() // Number of calls: 1
+- evidence/review-provider-default-probe.spec.ts
+  cd src/frontend && NO_COLOR=1 npx ng test harness-client --watch=false \
+    --ts-config=../../workdocs/ai/specs/nav-performance/evidence/tsconfig.review-provider-default-probe.json \
+    --include='../../../workdocs/ai/specs/nav-performance/evidence/review-provider-default-probe.spec.ts'
+  -> 2 failed: expected { provider: 'p', model: 'm' } to be undefined (remove and update)
+
+Sensitive-data scan of diff, REPORT.md, REVIEW.md, plan.md, checks.md, evidence/*.ts: none.
+Not run (owner decision on the page): Playwright browser-splash specs, smoke-linux.sh, live scenario.

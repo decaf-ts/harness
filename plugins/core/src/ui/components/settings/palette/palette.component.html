@@ -1,0 +1,51 @@
+<ngx-decaf-harness-settings-item
+  label="settings.theme.label"
+  [className]="theme.row"
+  data-testid="theme-settings"
+>
+  <div [class]="theme.controls">
+    <div [class]="theme.menu">
+      <ngx-decaf-button
+        expand="block"
+        [unstyled]="true"
+        [className]="theme.trigger"
+        [ariaLabel]="('settings.theme.palette' | translate) + ': ' + presetLabel()"
+        [aria-expanded]="open()"
+        data-testid="theme-palette-trigger"
+        (clickEvent)="open.set(!open())"
+      >
+        <span [class]="theme.name">{{ presetLabel() }}</span>
+        <span [class]="theme.swatch" [attr.data-dcf-swatch]="palette.preset()" aria-hidden="true">
+          <span [class]="theme.primary"></span>
+          <span [class]="theme.success"></span>
+          <span [class]="theme.danger"></span>
+        </span>
+        <ngx-decaf-icon name="chevron-down" [size]="14" aria-hidden="true" />
+      </ngx-decaf-button>
+      <ngx-decaf-dropdown
+        [isOpen]="open()"
+        [ariaLabel]="'settings.theme.palette' | translate"
+        [baseClassName]="theme.panel"
+        data-testid="theme-palette-menu"
+        (closeEvent)="open.set(false)"
+      >
+        @for (preset of palettes; track preset.id) {
+          <ngx-decaf-dropdown-item
+            [baseClassName]="palette.preset() === preset.id ? theme.itemCurrent : theme.item"
+            [checked]="palette.preset() === preset.id"
+            [attr.data-testid]="'theme-palette-' + preset.id"
+            (clickEvent)="palette.setPreset(preset.id)"
+          >
+            <span [class]="theme.name">{{ preset.label }}</span>
+            <span [class]="theme.swatch" [attr.data-dcf-swatch]="preset.id" aria-hidden="true">
+              <span [class]="theme.primary"></span>
+              <span [class]="theme.success"></span>
+              <span [class]="theme.danger"></span>
+            </span>
+          </ngx-decaf-dropdown-item>
+        }
+      </ngx-decaf-dropdown>
+    </div>
+    <ngx-decaf-harness-theme-mode />
+  </div>
+</ngx-decaf-harness-settings-item>

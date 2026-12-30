@@ -1,20 +1,21 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Adapter } from "@decaf-ts/core";
-import { EventBus } from "../../../../src/core/events/EventBus";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
-import { SystemPromptService } from "../../../../src/core/prompt/SystemPromptService";
-import { ToolRegistry } from "../../../../src/core/tools/ToolRegistry";
+import { EventBus } from "../../../../src/backend/core/events/EventBus";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
+import { SystemPromptService } from "../../../../src/backend/core/prompt/SystemPromptService";
+import { ToolRegistry } from "../../../../src/backend/core/tools/ToolRegistry";
 import {
   AgentLoopService,
   DEFAULT_MAX_STOP_CONTINUATIONS,
   TURN_STOP_DECISION_EVENT,
   type AgentTurnStopDecision,
   type AgentTurnStopPayload,
-} from "../../../../src/core/agent/AgentLoopService";
-import { MockLlmService } from "../../../../src/core/llm/MockLlmService";
-import { Tool, type ToolExecutionContext, type ToolOutput } from "../../../../src/core/tools/Tool";
+} from "../../../../src/backend/core/agent/AgentLoopService";
+import { MockLlmService } from "../../../../src/backend/core/llm/MockLlmService";
+import { Tool, type ToolExecutionContext, type ToolOutput } from "../../../../src/backend/core/tools/Tool";
 import type { SessionEvent } from "../../../../src/shared/session/models";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 class PingTool extends Tool {
   override readonly name = "ping";
@@ -149,8 +150,35 @@ describe("AgentLoopService turn stop decision", () => {
     );
   });
 
+  it("ends the turn without a model call when agent/pre-step rejects", async () => {
+    const mock = await bootMock([{ text: "not used", finishReason: "stop" }]);
+    cleanups.push(
+      bus.register("agent/pre-step", "waterfall", async () =>
+        ({ kind: "reject" }) as never
+      )
+    );
+
+    const result = await loop.runTurn(sessionId, "blocked input", {
+      llm: mock,
+      model: "mock-model",
+    });
+
+    expect(result.cancelled).toBe(true);
+    expect(result.finishReason).toBe("aborted");
+    expect(result.steps).toBe(0);
+    const events = await sessions.history(sessionId);
+    expect(events.some((event) => event.type === "request/header")).toBe(false);
+    expect(events.some((event) => event.type === "assistant/message")).toBe(false);
+    const end = events.find((event) => event.type === "turn/end");
+    expect(end?.payload).toMatchObject({
+      status: "cancelled",
+      finishReason: "aborted",
+      steps: 0,
+    });
+  });
+
   it("ends after the default cap of forced continuations", async () => {
-    const warning = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+    const warning = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const responses = Array.from(
       { length: DEFAULT_MAX_STOP_CONTINUATIONS + 2 },
       (_value, index) => ({ text: `answer ${index}`, finishReason: "stop" })

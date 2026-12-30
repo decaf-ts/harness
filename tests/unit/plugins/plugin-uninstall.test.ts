@@ -1,13 +1,14 @@
 import "reflect-metadata";
 import { access, mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { EventBus } from "../../../src/core/events/EventBus";
+import { EventBus } from "../../../src/backend/core/events/EventBus";
 import { PluginLoadError } from "../../../src/shared/errors";
-import { ToolRegistry } from "../../../src/core/tools/ToolRegistry";
-import { PluginLoaderService } from "../../../src/plugins/PluginLoaderService";
-import type { BundleContext, InstalledPlugin } from "../../../src/plugins/types";
+import { ToolRegistry } from "../../../src/backend/core/tools/ToolRegistry";
+import { PluginLoaderService } from "../../../src/backend/plugins/PluginLoaderService";
+import type { BundleContext, InstalledPlugin } from "../../../src/backend/plugins/types";
 import { removeDir, tempDir } from "../core/tools/support";
 import { writeBundlePlugin } from "./fixture-support";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 const PLUGIN_TOOL = "wp8_uninstall_probe_tool";
 const PLUGIN_ROUTE = "/wp8-uninstall-probe";

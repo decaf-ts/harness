@@ -6,6 +6,7 @@
  * bindings, and the injected-client backward-compatibility path.
  */
 
+import { describe, expect, vi } from "vitest";
 import "reflect-metadata";
 import type { GithubServiceConfig } from "@decaf-ts/integrations/devops/github";
 import type { BoardIntakeScope } from "../../src/contracts.js";
@@ -305,11 +306,11 @@ describe("GitHub board source provider intake (unit)", () => {
       captured.push(args.map((value) => String(value)).join(" "));
     };
     const spies = [
-      jest.spyOn(console, "log").mockImplementation(capture),
-      jest.spyOn(console, "info").mockImplementation(capture),
-      jest.spyOn(console, "warn").mockImplementation(capture),
-      jest.spyOn(console, "error").mockImplementation(capture),
-      jest.spyOn(process.stdout, "write").mockImplementation((chunk) => {
+      vi.spyOn(console, "log").mockImplementation(capture),
+      vi.spyOn(console, "info").mockImplementation(capture),
+      vi.spyOn(console, "warn").mockImplementation(capture),
+      vi.spyOn(console, "error").mockImplementation(capture),
+      vi.spyOn(process.stdout, "write").mockImplementation((chunk) => {
         captured.push(String(chunk));
         return true;
       }),

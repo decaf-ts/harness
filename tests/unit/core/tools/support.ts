@@ -15,7 +15,7 @@ import {
   type ToolCall,
   type ToolExecutionContext,
   type ToolOutput,
-} from "../../../../src/core/tools/Tool";
+} from "../../../../src/backend/core/tools/Tool";
 
 /**
  * Installs a suite-scoped reported-test reporter. Every test in the suite
@@ -83,6 +83,7 @@ export class ProbeTool extends Tool {
     additionalProperties: true,
   };
   override readonly requiresApproval: boolean;
+  override readonly runsAlongside: boolean;
   calls = 0;
 
   constructor(
@@ -91,10 +92,11 @@ export class ProbeTool extends Tool {
       args: Record<string, any>,
       context: ToolExecutionContext
     ) => ToolOutput | string | Promise<ToolOutput | string>,
-    options: { requiresApproval?: boolean } = {}
+    options: { requiresApproval?: boolean; runsAlongside?: boolean } = {}
   ) {
     super();
     this.requiresApproval = options.requiresApproval ?? false;
+    this.runsAlongside = options.runsAlongside ?? false;
   }
 
   async execute(

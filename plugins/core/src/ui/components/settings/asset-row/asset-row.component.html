@@ -1,0 +1,24 @@
+<div
+  [class]="theme.root"
+  data-testid="branding-asset-row"
+  [attr.data-target]="target()"
+>
+  <ngx-decaf-file-input
+    [name]="'branding-' + target()"
+    [formControl]="uploadControl"
+    operation="update"
+    [accept]="['image/*']"
+    [maxFileSize]="maxFileSize()"
+    valueType="base64"
+    [disabled]="busy()"
+    [attr.data-testid]="'branding-asset-upload-' + target()"
+    (changeEvent)="handleUploadChange($event)"
+  />
+  @if (error(); as message) {
+    <p
+      [class]="theme.error"
+      role="alert"
+      data-testid="branding-asset-error"
+    >{{ message | translate }}</p>
+  }
+</div>

@@ -21,6 +21,7 @@ import {
   PROVIDERS_PLUGIN,
   providersPluginDirectory,
 } from "./providers-server-support";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-providers-ws-"));
 const harnessHome = mkdtempSync(join(tmpdir(), "harness-providers-home-"));
@@ -40,7 +41,7 @@ for (const key of Object.keys(process.env)) {
 }
 process.env.HARNESS__PROVIDERS__ENV_CREDENTIALS = "PROVIDERS_TEST_KEY";
 
-jest.setTimeout(90000);
+vi.setConfig({ testTimeout: 90000, hookTimeout: 90000 });
 
 interface ProviderView {
   id: string;
@@ -119,7 +120,11 @@ describe("harness server integration: providers plugin boot, CRUD, selection, de
       const pages = server.contributions
         .contributionsOfKind("page")
         .map((entry) => entry.id);
-      report.assertToContain(pages, "providers", "providers page contribution");
+      report.assertToBe(
+        false,
+        pages.includes("providers"),
+        "no providers page contribution (providers live in Settings)"
+      );
 
       const list = await request<ProviderView[]>(`${baseUrl}/providers`);
       report.assertToBe(200, list.status, "GET /providers status");
@@ -260,9 +265,9 @@ describe("harness server integration: providers plugin boot, CRUD, selection, de
       );
       report.assertToBe(200, tokenSettings.status, "token settings accepted");
       report.assertToBe(
-        "custom-b",
+        "custom-a",
         tokenSettings.body.defaultModel,
-        "settings model applied"
+        "the first enabled model stays the default"
       );
       report.assertToBe(
         "${credential:PROVIDERS_TEST_KEY}",
@@ -338,30 +343,30 @@ describe("harness server integration: providers plugin boot, CRUD, selection, de
   );
 
   void itReportsOnFailure(
-    "STEP 4 - the test route refuses loopback and removal unregisters the provider",
+    "STEP 4 - the test route refuses a link-local address and removal unregisters the provider",
     async () => {
       const report = newReport();
       const llm = await libLlm();
 
       const loopback = await postJson<ProviderView>(`${baseUrl}/providers`, {
-        id: "loopback-dev",
-        label: "Loopback dev",
-        baseUrl: "https://127.0.0.1:9/v1",
+        id: "link-local-dev",
+        label: "Link-local dev",
+        baseUrl: "http://169.254.0.8/v1",
         models: ["dev-model"],
         defaultModel: "dev-model",
       });
-      report.assertToBe(201, loopback.status, "loopback provider created");
+      report.assertToBe(201, loopback.status, "link-local provider created");
       const tested = await postJson(
-        `${baseUrl}/providers/loopback-dev/test`,
+        `${baseUrl}/providers/link-local-dev/test`,
         {}
       );
-      report.assertToBe(403, tested.status, "loopback connection test blocked");
+      report.assertToBe(403, tested.status, "link-local connection test blocked");
       report.assertToBe(
         false,
         tested.text.includes("sk-live-LEAK"),
         "connection-test failure is secret safe"
       );
-      await request(`${baseUrl}/providers/loopback-dev`, { method: "DELETE" });
+      await request(`${baseUrl}/providers/link-local-dev`, { method: "DELETE" });
 
       const removed = await request(
         `${baseUrl}/providers/custom-openai`,

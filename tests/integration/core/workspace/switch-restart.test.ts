@@ -4,8 +4,8 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Adapter } from "@decaf-ts/core";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { WorkspaceRegistry } from "../../../../src/core/workspace/WorkspaceRegistry";
-import { WorkspaceFiles } from "../../../../src/core/workspace/WorkspaceFiles";
+import { WorkspaceRegistry } from "../../../../src/backend/core/workspace/WorkspaceRegistry";
+import { WorkspaceFiles } from "../../../../src/backend/core/workspace/WorkspaceFiles";
 import {
   installReporter,
   newReport,
@@ -13,6 +13,7 @@ import {
   submitReport,
   tempDir,
 } from "../../../unit/core/tools/support";
+import { afterEach, describe } from "vitest";
 
 describe("integration: workspace switch and fs restart persistence", () => {
   const reporter = installReporter("integration-workspace-switch-restart");

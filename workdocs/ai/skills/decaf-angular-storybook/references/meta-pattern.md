@@ -1,20 +1,20 @@
 # Meta pattern reference — `getStoryMeta` shells + canonical story set
 
-Complete story-file skeleton: [template.md](template.md) (the copy-paste artifact). Helper:
+A story file lives beside its component; `src/stories/` keeps only the shared helpers and the stories of no single component (`configure`, `form-elements-gallery`, `dashboard.page`, `model-builder.page`). Complete story-file skeleton: [template.md](template.md) (the copy-paste artifact). Helper:
 `src/stories/utils/story-meta.ts`; Dark mode frame: `src/stories/utils/dark-mode.ts`.
 
 ```ts
 import type { Meta, StoryObj } from '@storybook/angular-vite';
 import { fn } from 'storybook/test';
-import { DcfButtonComponent } from '../lib/components/button/button.component';
-import { DcfThemeToggleButtonComponent } from '../lib/components/utils/theme-toggle/theme-toggle-button.component';
-import { darkModeTemplate, enterDarkMode } from './utils/dark-mode';
-import { getStoryMeta } from './utils/story-meta';
+import { DcfButtonComponent } from './button.component';
+import { darkStory } from 'src/stories/utils/dark-mode';
+import { getStoryMeta } from 'src/stories/utils/story-meta';
 
 const meta: Meta<DcfButtonComponent> = {
   title: 'Components/Button',
   component: DcfButtonComponent, // the REAL component — no host classes
-  ...getStoryMeta([DcfThemeToggleButtonComponent], [], { // story-local children in imports
+  ...getStoryMeta([], [], { // story-local children in imports
+    parameters: { dcfFrame: 'default' },
     args: { /* Meta defaults; outputs wired with fn() */ },
     argTypes: { /* select/inline-radio per union input */ },
   }),
@@ -59,29 +59,13 @@ type Story = StoryObj<DcfButtonComponent>;
    ```
 
 3. **`States`** — boolean/expand inputs side by side (`strong`, `expand="block"`, `expand="full"`,
-   `disabled`), inside a padded dashed frame when width matters.
+   `disabled`).
 
-4. **`DarkMode`** — closing story, export `DarkMode`, `name: 'Dark mode'`. ENTERS in dark:
-   `enterDarkMode()` forces the palette on mount (same contract as the toolbar global), and the
-   content is framed by the full-canvas-width `darkModeTemplate(inner, '<Component> Theme Colors')`
-   card, which carries the in-canvas theme toggle button:
+4. **`DarkMode`** — closing story, built by `darkStory`: it enters in dark and the frame carries the theme button:
 
    ```ts
    export const DarkMode: Story = {
-     name: 'Dark mode',
-     decorators: [enterDarkMode()],
-     render: () =>
-       darkModeTemplate(`
-         @for (fill of ['outline', 'clear', 'light', 'solid']; track fill) {
-           <div>
-             <h4 class="mb-2 text-xs font-semibold uppercase tracking-wider text-gray-400">{{ fill }} fills</h4>
-             <div class="flex flex-wrap items-center gap-2">
-               <ngx-decaf-button [fill]="fill" color="primary">Primary</ngx-decaf-button>
-               <!-- ... -->
-             </div>
-           </div>
-         }
-       `, 'Button Theme Colors'),
+     ...darkStory(storySections({ Outline: '<ngx-decaf-button fill="outline">Primary</ngx-decaf-button>' })),
    };
    ```
 

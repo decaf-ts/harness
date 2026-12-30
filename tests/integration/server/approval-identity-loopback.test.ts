@@ -9,6 +9,7 @@ import {
   libService,
   type LibToolRegistry,
 } from "./terminal-server-support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(
   join(tmpdir(), "harness-approval-identity-ws-")
@@ -37,7 +38,7 @@ process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 process.env.HARNESS__HOME = harnessHome;
 process.env.HARNESS__APPROVAL__BROKER = "true";
 
-jest.setTimeout(60000);
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 });
 
 describe("harness server integration: human-only approval identity (SAA-4861)", () => {
   let server: Awaited<ReturnType<typeof bootHarnessFromLib>>;
@@ -115,7 +116,11 @@ describe("harness server integration: human-only approval identity (SAA-4861)", 
     return { sessionId, id: String(pending[0].id), execution };
   }
 
-  it("denies plain loopback self-approval, then accepts a single-use nonce from an authenticated human flow", async () => {
+  it("denies anonymous approval once a credential is configured, then accepts a single-use nonce", async () => {
+    const approvalToken = "saa-4861-loopback-approval-token";
+    const approvalActor = "saa-4861-human";
+    process.env.HARNESS__APPROVAL__TOKEN = approvalToken;
+    process.env.HARNESS__APPROVAL__ACTOR = approvalActor;
     const first = await pendingApproval("human-only allow", "human-allow-1");
 
     const snapshot = await request<Record<string, any>>(
@@ -146,10 +151,6 @@ describe("harness server integration: human-only approval identity (SAA-4861)", 
     );
     expect(wrongTokenSession.status).toBe(401);
 
-    const approvalToken = "saa-4861-loopback-approval-token";
-    const approvalActor = "saa-4861-human";
-    process.env.HARNESS__APPROVAL__TOKEN = approvalToken;
-    process.env.HARNESS__APPROVAL__ACTOR = approvalActor;
     const staticHeaders = { "x-harness-approval-token": approvalToken };
 
     const issued = await postJson<Record<string, any>>(

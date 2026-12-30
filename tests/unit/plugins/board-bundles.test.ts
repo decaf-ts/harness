@@ -1,9 +1,9 @@
 import "reflect-metadata";
 import { Service } from "@decaf-ts/core";
 import { Injectables } from "@decaf-ts/injectable-decorators";
-import "../../../src/core/board/BoardSourceRegistry";
-import type { BoardSourceRegistry } from "../../../src/core/board/BoardSourceRegistry";
-import { ContributionRegistry } from "../../../src/plugins/contributions/ContributionRegistry";
+import "../../../src/backend/core/board/BoardSourceRegistry";
+import type { BoardSourceRegistry } from "../../../src/backend/core/board/BoardSourceRegistry";
+import { ContributionRegistry } from "../../../src/backend/plugins/contributions/ContributionRegistry";
 import boardBundle from "../../../plugins/board/src/index";
 import boardJiraBundle from "../../../plugins/board-jira/src/index";
 import boardGithubBundle from "../../../plugins/board-github/src/index";
@@ -11,6 +11,7 @@ import projectsBundle from "../../../plugins/projects/src/index";
 import workspacesBundle from "../../../plugins/workspaces/src/index";
 import { JiraBoardSourceProvider } from "../../../plugins/board-jira/src/provider";
 import { GithubBoardSourceProvider } from "../../../plugins/board-github/src/provider";
+import { describe, it, expect, beforeEach } from "vitest";
 
 interface Contribution {
   kind: string;
@@ -37,6 +38,8 @@ function activate(
   const effects: Array<() => void> = [];
   const ctx = {
     pluginId,
+    registerModel: () => () => undefined,
+    registerController: () => () => undefined,
     effect(disposer: () => void): void {
       effects.push(disposer);
     },

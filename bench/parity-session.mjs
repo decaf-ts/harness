@@ -19,7 +19,7 @@
  *   node bench/parity-session.mjs [--rust-bin PATH] [--build] [--keep]
  *
  * Exit codes: 0 = parity, 2 = parity failures found, 3 = harness error.
- * This script is intentionally standalone (not a Jest test) so the existing
+ * This script is intentionally standalone (not a Vitest test) so the existing
  * Node suites stay runnable on machines without a Rust toolchain; the Rust
  * core is not part of the Node build graph.
  */
@@ -31,8 +31,8 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Adapter } from "@decaf-ts/core";
-import { SessionLogService } from "../lib/esm/core/session/SessionLogService.js";
-import { deriveMessageFromEvent } from "../lib/esm/core/session/models.js";
+import { SessionLogService } from "../lib/esm/backend/core/session/SessionLogService.js";
+import { deriveMessageFromEvent } from "../lib/esm/backend/core/session/models.js";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SESSION_ID = "parity-session";

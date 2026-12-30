@@ -1,23 +1,25 @@
 import "reflect-metadata";
 import { ModelService } from "@decaf-ts/core";
-import { LlmSelector } from "../../../../src/core/llm/LlmSelector";
-import { HarnessSecretStore } from "../../../../src/core/credentials/secretStore";
-import type { CredentialBindingService } from "../../../../src/core/scoping/CredentialBindingService";
-import { providerSecretName } from "../../../../src/core/scoping/providerSecretNamespace";
-import { ProvidersService } from "../../../../plugins/providers/src/services/ProvidersService";
-import { PROVIDER_TESTED_EVENT } from "../../../../plugins/providers/src/events";
-import { HarnessProviderSettings } from "../../../../plugins/providers/src/models/provider.model";
+import { LlmSelector } from "../../../../src/backend/core/llm/LlmSelector";
+import { HarnessSecretStore } from "../../../../src/backend/core/credentials/secretStore";
+import type { CredentialBindingService } from "../../../../src/backend/core/scoping/CredentialBindingService";
+import { providerSecretName } from "../../../../src/backend/core/scoping/providerSecretNamespace";
+import { ProvidersService } from "../../../../plugins/providers/src/backend/services/ProvidersService";
+import { PROVIDER_TESTED_EVENT } from "../../../../plugins/providers/src/shared/contracts";
+import { CustomProvider } from "../../../../plugins/providers/src/shared/models/CustomProvider";
 import {
   FakeBus,
   resetProviderPersistenceCaches,
 } from "../../../../plugins/providers/tests/unit/support";
 import { bootScopingUnit, type ScopingUnit } from "../scoping/support";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Mock } from "vitest";
 
-let mockFetchImpl: jest.Mock | undefined;
+let mockFetchImpl: Mock | undefined;
 let mockCapturedEgressOptions: Record<string, any> | undefined;
 
-jest.mock("@decaf-ts/integrations/web", () => {
-  const actual = jest.requireActual("@decaf-ts/integrations/web");
+vi.mock("@decaf-ts/integrations/web", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@decaf-ts/integrations/web")>();
   return {
     ...actual,
     egressFetch: (
@@ -65,10 +67,10 @@ async function bootProviders(): Promise<ProviderHarness> {
   return { unit, credentials, secrets, llm, bus, service };
 }
 
-async function storedRow(id: string): Promise<HarnessProviderSettings> {
-  return (await ModelService.forModel(HarnessProviderSettings).read(
+async function storedRow(id: string): Promise<CustomProvider> {
+  return (await ModelService.forModel(CustomProvider).read(
     id
-  )) as HarnessProviderSettings;
+  )) as CustomProvider;
 }
 
 describe("integration: pdm.ai connection test success with stored encrypted secret", () => {
@@ -77,7 +79,7 @@ describe("integration: pdm.ai connection test success with stored encrypted secr
   beforeEach(async () => {
     process.env.HARNESS__SECRETS__KEY_SECRET = "test-only-model-master-key";
     process.env.HARNESS__PROVIDERS__ALLOWED_HOSTS = TARGET_HOST;
-    mockFetchImpl = jest.fn(async () => {
+    mockFetchImpl = vi.fn(async () => {
       return new Response(
         JSON.stringify({
           object: "list",
@@ -97,7 +99,7 @@ describe("integration: pdm.ai connection test success with stored encrypted secr
   afterEach(async () => {
     harness.service.dispose();
     await harness.unit.dispose();
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     resetProviderPersistenceCaches();
     mockFetchImpl = undefined;
     mockCapturedEgressOptions = undefined;
@@ -120,7 +122,7 @@ describe("integration: pdm.ai connection test success with stored encrypted secr
     expect(created).toMatchObject({
       id: "pdm.ai",
       baseUrl: BASE_URL,
-      models: ["pdm-flash", "pdm-pro"],
+      models: [{ id: "pdm-flash" }, { id: "pdm-pro" }],
       defaultModel: "pdm-flash",
       credentialRef: CREDENTIAL_REF,
       hasCredential: true,
@@ -146,8 +148,8 @@ describe("integration: pdm.ai connection test success with stored encrypted secr
     expect(mockFetchImpl).toHaveBeenCalledTimes(1);
     mockFetchImpl!.mockClear();
     bus.reset();
-    const existsSpy = jest.spyOn(secrets, "exists");
-    const retrieveSpy = jest.spyOn(secrets, "retrieve");
+    const existsSpy = vi.spyOn(secrets, "exists");
+    const retrieveSpy = vi.spyOn(secrets, "retrieve");
 
     const result = await service.test("pdm.ai");
 

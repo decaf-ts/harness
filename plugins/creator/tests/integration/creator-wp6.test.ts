@@ -1,3 +1,4 @@
+import { describe, expect, vi } from "vitest";
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { promises as fs } from "node:fs";
@@ -25,7 +26,7 @@ import type {
   CreatorPluginStatus,
 } from "../../src/backend/console/types.js";
 import { ModelService } from "@decaf-ts/core";
-import { CreatorRequest } from "../../src/backend/console/models.js";
+import { CreatorRequest } from "../../src/backend/models/CreatorRequest.js";
 import { sanitizedBuildEnv } from "../../src/backend/console/build.js";
 import {
   HARNESS_IMPROVE_TOOL_NAME,
@@ -215,7 +216,7 @@ const directSandbox = {
 };
 
 describe("creator WP6 pipeline", () => {
-  jest.setTimeout(120000);
+  vi.setConfig({ testTimeout: 120000, hookTimeout: 120000 });
 
   it("materializes files proposals, persists only hashes, and builds them", async () => {
     const harness = await boot("files");
@@ -634,20 +635,27 @@ describe("creator WP6 pipeline", () => {
     }
   });
 
-  it("defaults the sandbox root under HARNESS__HOME and supports env overrides", () => {
+  it("defaults the sandbox root under the harness home given by the host and supports env overrides", () => {
     expect(
-      creatorSandboxRoot({ HARNESS__HOME: "/tmp/harness-home" })
+      creatorSandboxRoot({ HARNESS__HOME: "/tmp/ignored" }, "/tmp/harness-home")
     ).toBe("/tmp/harness-home/creator-sandbox");
     expect(
-      creatorSandboxRoot({
-        HARNESS__HOME: "/tmp/harness-home",
-        CREATOR__CONSOLE__SANDBOX_ROOT: "/tmp/explicit",
-      })
+      creatorSandboxRoot(
+        {
+          HARNESS__HOME: "/tmp/ignored",
+          CREATOR__CONSOLE__SANDBOX_ROOT: "/tmp/explicit",
+        },
+        "/tmp/harness-home"
+      )
     ).toBe("/tmp/explicit");
-    const settings = resolveCreatorConsoleSettings({
-      HARNESS__HOME: "/tmp/harness-home",
-      CREATOR__CONSOLE__BUILD_TIMEOUT_MS: "1234",
-    });
+    const settings = resolveCreatorConsoleSettings(
+      {
+        HARNESS__HOME: "/tmp/ignored",
+        CREATOR__CONSOLE__BUILD_TIMEOUT_MS: "1234",
+      },
+      {},
+      "/tmp/harness-home"
+    );
     expect(settings.sandboxRoot).toBe("/tmp/harness-home/creator-sandbox");
     expect(settings.buildTimeoutMs).toBe(1234);
     expect(settings.allowDependencyInstall).toBe(false);

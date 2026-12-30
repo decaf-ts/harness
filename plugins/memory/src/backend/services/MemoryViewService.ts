@@ -17,11 +17,10 @@ import type {
   MemoryViewFragment,
   MemoryViewRoute,
 } from "../../shared/contracts";
+import { digestJson, newMemoryId } from "../helpers/identity";
 import {
   DEFAULT_MEMORY_VIEW_BUDGET,
   MEMORY_QUOTED_RULE,
-  digestJson,
-  newMemoryId,
   truncateText,
 } from "../../shared/defaults";
 import {

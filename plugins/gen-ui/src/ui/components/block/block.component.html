@@ -1,0 +1,29 @@
+<section
+  [class]="elementClass()"
+  data-slot="root"
+  [attr.data-genui-block]="state.context().blockId"
+  [attr.data-genui-spec]="state.context().specId"
+>
+  @if (spec().title && !docked()) {
+    <header [class]="theme.header" data-slot="header">
+      <ngx-decaf-badge
+        data-slot="badge"
+        fill="light"
+        size="small"
+      >{{ t("panel.badge") }}</ngx-decaf-badge>
+      <h3 [class]="theme.title" data-slot="title">{{ spec().title }}</h3>
+    </header>
+  }
+
+  @if (spec().panel) {
+    <p [class]="theme.panelHint" data-slot="panel-hint">{{ t("block.panelFallback") }}</p>
+  } @else {
+    <div [class]="theme.items" data-slot="items" [ngStyle]="{ gap: (spec().gap ?? 16) + 'px' }">
+      @for (item of spec().items; track $index) {
+        <ngx-decaf-harness-gen-ui-node [node]="item" [state]="state" [depth]="0" />
+      }
+    </div>
+  }
+
+  <ngx-decaf-harness-gen-ui-action-provenance />
+</section>

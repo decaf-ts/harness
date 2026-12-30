@@ -8,11 +8,13 @@
  */
 export * from "./types.js";
 export * from "./errors.js";
-export * from "./models.js";
+export * from "../models/CreatorRequest.js";
+export * from "../models/CreatorAuditEvent.js";
 export * from "./config.js";
 export * from "./redaction.js";
 export * from "./planner.js";
 export * from "./sandbox.js";
+export * from "./scaffold.js";
 export * from "./build.js";
 export * from "./policy.js";
 export * from "./CreatorPipelineService.js";

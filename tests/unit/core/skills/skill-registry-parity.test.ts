@@ -6,7 +6,8 @@ import {
   type SkillContent,
   type SkillLayer,
   type SkillProvider,
-} from "../../../../src/core/skills/SkillRegistryService";
+} from "../../../../src/backend/core/skills/SkillRegistryService";
+import { describe, it, expect } from "vitest";
 
 function rankedProvider(
   name: string,

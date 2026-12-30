@@ -1,22 +1,23 @@
 import "reflect-metadata";
 import { ModelService } from "@decaf-ts/core";
 import { Injectables } from "@decaf-ts/injectable-decorators";
-import { LlmSelector } from "../../../../src/core/llm/LlmSelector";
-import { HarnessSecretStore } from "../../../../src/core/credentials/secretStore";
-import type { CredentialBindingService } from "../../../../src/core/scoping/CredentialBindingService";
-import { providerSecretName } from "../../../../src/core/scoping/providerSecretNamespace";
-import { ProvidersService } from "../../../../plugins/providers/src/services/ProvidersService";
-import { HarnessProviderSettings } from "../../../../plugins/providers/src/models/provider.model";
+import { LlmSelector } from "../../../../src/backend/core/llm/LlmSelector";
+import { HarnessSecretStore } from "../../../../src/backend/core/credentials/secretStore";
+import type { CredentialBindingService } from "../../../../src/backend/core/scoping/CredentialBindingService";
+import { providerSecretName } from "../../../../src/backend/core/scoping/providerSecretNamespace";
+import { ProvidersService } from "../../../../plugins/providers/src/backend/services/ProvidersService";
+import { CustomProvider } from "../../../../plugins/providers/src/shared/models/CustomProvider";
 import type {
   ProviderUpdateRequest,
   ProviderWriteRequest,
-} from "../../../../plugins/providers/src/contracts";
-import { ProviderValidationError } from "../../../../plugins/providers/src/errors";
+} from "../../../../plugins/providers/src/shared/contracts";
+import { ProviderValidationError } from "../../../../plugins/providers/src/shared/errors";
 import {
   FakeBus,
   resetProviderPersistenceCaches,
 } from "../../../../plugins/providers/tests/unit/support";
 import { bootScopingUnit, type ScopingUnit } from "../scoping/support";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const SECRET_INITIAL = "sk-test-validation-ordering-initial-0000";
 const SECRET_ROTATION = "sk-test-validation-ordering-rotation-1111";
@@ -68,20 +69,20 @@ async function bootProviders(): Promise<ValidationHarness> {
   return { unit, credentials, secrets, llm, bus, service };
 }
 
-async function storedRow(id: string): Promise<HarnessProviderSettings> {
-  return (await ModelService.forModel(HarnessProviderSettings).read(
+async function storedRow(id: string): Promise<CustomProvider> {
+  return (await ModelService.forModel(CustomProvider).read(
     id
-  )) as HarnessProviderSettings;
+  )) as CustomProvider;
 }
 
 function spyCredentialWrites(harness: ValidationHarness) {
   return {
-    storeSecret: jest.spyOn(harness.secrets, "store"),
-    deleteSecret: jest.spyOn(harness.secrets, "delete"),
-    listBindings: jest.spyOn(harness.credentials, "list"),
-    createBinding: jest.spyOn(harness.credentials, "create"),
-    updateBinding: jest.spyOn(harness.credentials, "update"),
-    deleteBinding: jest.spyOn(harness.credentials, "delete"),
+    storeSecret: vi.spyOn(harness.secrets, "store"),
+    deleteSecret: vi.spyOn(harness.secrets, "delete"),
+    listBindings: vi.spyOn(harness.credentials, "list"),
+    createBinding: vi.spyOn(harness.credentials, "create"),
+    updateBinding: vi.spyOn(harness.credentials, "update"),
+    deleteBinding: vi.spyOn(harness.credentials, "delete"),
   };
 }
 
@@ -108,7 +109,7 @@ describe("integration: provider validation happens before credential provisionin
   afterEach(async () => {
     harness.service.dispose();
     await harness.unit.dispose();
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     resetProviderPersistenceCaches();
     delete process.env.HARNESS__SECRETS__KEY_SECRET;
   });
@@ -117,12 +118,12 @@ describe("integration: provider validation happens before credential provisionin
     [string, Partial<ProviderWriteRequest> & Record<string, unknown>]
   > = [
     ["an invalid provider id", { id: "Bad ID" }],
-    ["a non-https base URL", { baseUrl: "http://insecure.example.com/v1" }],
+    ["a base URL of another scheme", { baseUrl: "ftp://insecure.example.com/v1" }],
     ["a malformed base URL", { baseUrl: "not a url" }],
     ["a default model not in the model list", { defaultModel: "missing-model" }],
     ["an invalid enabled flag", { enabled: "yes" }],
     ["a negative order", { order: -1 }],
-    ["an empty model list", { models: [] }],
+    ["a model list that is not a list", { models: 5 as unknown as string[] }],
   ];
 
   it.each(INVALID_CREATE_CASES)(
@@ -136,7 +137,7 @@ describe("integration: provider validation happens before credential provisionin
 
       expectNoCredentialWrites(spies);
       await expect(
-        ModelService.forModel(HarnessProviderSettings).select().execute()
+        ModelService.forModel(CustomProvider).select().execute()
       ).resolves.toEqual([]);
       expect(harness.bus.events).toEqual([]);
     },
@@ -156,14 +157,14 @@ describe("integration: provider validation happens before credential provisionin
 
     expectNoCredentialWrites(spies);
     await expect(
-      ModelService.forModel(HarnessProviderSettings).select().execute()
+      ModelService.forModel(CustomProvider).select().execute()
     ).resolves.toEqual([]);
   });
 
   const INVALID_UPDATE_CASES: Array<[string, ProviderUpdateRequest]> = [
     [
-      "a non-https base URL",
-      { baseUrl: "http://insecure.example.com/v1", apiKey: SECRET_ROTATION },
+      "a base URL of another scheme",
+      { baseUrl: "ftp://insecure.example.com/v1", apiKey: SECRET_ROTATION },
     ],
     [
       "a malformed base URL",
@@ -185,8 +186,8 @@ describe("integration: provider validation happens before credential provisionin
       { order: -1, apiKey: SECRET_ROTATION },
     ],
     [
-      "an empty model list",
-      { models: [], apiKey: SECRET_ROTATION },
+      "a model list that is not a list",
+      { models: 5 as unknown as string[], apiKey: SECRET_ROTATION },
     ],
     [
       "both apiKey and credentialRef",

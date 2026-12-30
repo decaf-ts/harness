@@ -315,7 +315,7 @@ export class OfficeKitService extends Service {
   initialize(
     deps: OfficeKitServiceDeps,
     ...args: MaybeContextualArg<any>
-  ): () => void {
+  ): () => Promise<void> {
     void args;
     if (!deps || typeof deps !== "object") {
       throw new OfficeValidationError("office kit dependencies are required");
@@ -339,9 +339,7 @@ export class OfficeKitService extends Service {
     this.disposed = false;
     this.deps = deps;
     this.queue = new OfficeQueue(deps.maxConcurrent, deps.maxQueued);
-    return () => {
-      void this.dispose();
-    };
+    return () => this.dispose();
   }
 
   /**

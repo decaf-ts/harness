@@ -1,0 +1,206 @@
+<section [class]="theme.root" data-testid="studio-agentic-page" [attr.aria-busy]="busy()">
+  <header [class]="theme.header">
+    <div [class]="theme.heading">
+      <ngx-decaf-card-title content="agents.run.title" [translatable]="true" ariaLevel="1"></ngx-decaf-card-title>
+      <p [class]="theme.subtitle" data-testid="agentic-hierarchy">
+        {{ hierarchyName() || ("agents.run.subtitle" | translate) }}
+      </p>
+    </div>
+    <ngx-decaf-button type="button" fill="outline" size="small" [routerLink]="backHref" data-testid="agentic-back-to-agents">
+      {{ "agents.run.backAgents" | translate }}
+    </ngx-decaf-button>
+  </header>
+
+  @if (!agents().length && !loadingAgents()) {
+    <p [class]="theme.usage" role="status" aria-live="polite" data-testid="agentic-no-agents">
+      {{ "agents.run.noAgents" | translate }}
+    </p>
+  }
+
+  <ngx-decaf-card [theme]="cardTheme" [className]="theme.card">
+    <form [class]="theme.fields" (submit)="$event.preventDefault(); start()">
+      <div [class]="theme.field">
+        <ngx-decaf-label [for]="fieldId('orchestrator')" label="agents.run.field.orchestrator"></ngx-decaf-label>
+        <ngx-decaf-select
+          [for]="fieldId('orchestrator')"
+          [name]="'orchestrator'"
+          [className]="theme.control"
+          data-testid="agentic-orchestrator"
+          [options]="agentOptions()"
+          [value]="orchestratorId()"
+          [translatable]="false"
+          [placeholder]="'agents.run.field.orchestratorPlaceholder' | translate"
+          [disabled]="isRunning() || teamLocked()"
+          [disableClear]="true"
+          (changeEvent)="orchestratorId.set(textOf($event))"
+        ></ngx-decaf-select>
+      </div>
+
+      @if (workspaces().length) {
+        <div [class]="theme.field">
+          <ngx-decaf-label [for]="fieldId('workspace')" label="agents.run.field.workspace"></ngx-decaf-label>
+          <ngx-decaf-select
+            [for]="fieldId('workspace')"
+            [name]="'workspace'"
+            [className]="theme.control"
+            data-testid="agentic-workspace"
+            [options]="workspaceOptions()"
+            [value]="workspaceId()"
+            [translatable]="false"
+            [placeholder]="'agents.run.field.workspacePlaceholder' | translate"
+            [disabled]="isRunning()"
+            [disableClear]="true"
+            (changeEvent)="workspaceId.set(textOf($event))"
+          ></ngx-decaf-select>
+        </div>
+      }
+
+      <div [class]="theme.full">
+        <ngx-decaf-label [for]="fieldId('request')" label="agents.run.field.request"></ngx-decaf-label>
+        <ngx-decaf-text-area
+          [rows]="3"
+          [for]="fieldId('request')"
+          [name]="'request'"
+          [className]="theme.control"
+          data-testid="agentic-request"
+          [value]="request()"
+          [placeholder]="'agents.run.placeholder.request' | translate"
+          [disabled]="isRunning()"
+          (inputEvent)="request.set(textOf($event))"
+        ></ngx-decaf-text-area>
+      </div>
+
+      <div [class]="theme.requestRow + ' sm:col-span-2'">
+        <div [class]="theme.stateLine">
+          @if (run(); as activeRun) {
+            <span [class]="theme.dot + ' ' + (theme.dotTone[activeRun.status] || theme.dotTone['default'])" aria-hidden="true"></span>
+            <span [class]="theme.status" data-testid="agentic-status" role="status" aria-live="polite" [attr.data-status]="activeRun.status">
+              {{ statusKey() | translate }}
+            </span>
+            <span [class]="theme.usage" data-testid="agentic-usage">
+              {{ "agents.run.usage.line" | translate: { input: number(activeRun.usage.inputTokens), output: number(activeRun.usage.outputTokens) } }}
+            </span>
+          }
+        </div>
+        <div [class]="theme.actions">
+          @if (isRunning()) {
+            <ngx-decaf-button type="button" fill="outline" size="small" data-testid="agentic-stop" [disabled]="canceling()" (clickEvent)="stop()">
+              {{ "agents.run.action.stop" | translate }}
+            </ngx-decaf-button>
+          }
+          <ngx-decaf-button type="submit" color="primary" size="small" data-testid="agentic-run" [disabled]="!canRun()">
+            {{ "agents.run.action.run" | translate }}
+          </ngx-decaf-button>
+        </div>
+      </div>
+    </form>
+  </ngx-decaf-card>
+
+  <div [class]="theme.alerts">
+    @if (streamLost()) {
+      <ngx-decaf-alert data-testid="agentic-stream-lost" color="warning" [closable]="false" [animated]="false" [translatable]="false" [message]="'agents.run.stream.lost' | translate"></ngx-decaf-alert>
+    }
+    @if (warning(); as message) {
+      <ngx-decaf-alert data-testid="agentic-warning" color="warning" [closable]="false" [animated]="false" [translatable]="false" [message]="message"></ngx-decaf-alert>
+    }
+    @if (run()?.budgetExceeded) {
+      <ngx-decaf-alert data-testid="agentic-budget-exceeded" color="warning" [closable]="false" [animated]="false" [translatable]="false" [message]="'agents.run.budget.exceeded' | translate"></ngx-decaf-alert>
+    }
+    @if (displayError(); as message) {
+      <ngx-decaf-alert data-testid="agentic-error" color="danger" [closable]="false" [animated]="false" [translatable]="false" [header]="'agents.run.error.title' | translate" [message]="message"></ngx-decaf-alert>
+    }
+    @if (approval.prompt(); as prompt) {
+      <ngx-decaf-harness-approval-question
+        [prompt]="prompt"
+        testId="agentic-approval"
+        (submitEvent)="approval.submit($event)"
+        (cancelEvent)="approval.cancel()"
+      ></ngx-decaf-harness-approval-question>
+    }
+  </div>
+
+  @if (approvals().length) {
+    <section data-testid="agentic-approvals" [attr.aria-label]="'agents.run.approvals.title' | translate">
+      <h2 [class]="theme.sectionTitle">{{ "agents.run.approvals.title" | translate }}</h2>
+      <ngx-decaf-card [theme]="cardTheme" [className]="'p-0!'">
+        <ul class="m-0 flex list-none flex-col p-0">
+          @for (waiting of approvals(); track waiting.id) {
+            <li class="flex min-w-0 items-center justify-between gap-3 border-b border-[var(--dcf-harness-color-border)] px-4 py-3 last:border-b-0" data-testid="agentic-approval-waiting">
+              <div class="flex min-w-0 flex-col">
+                <span class="min-w-0 truncate text-sm font-medium">{{ waiting.tool }}</span>
+                @if (waiting.reason) {
+                  <span class="min-w-0 break-words text-xs text-[var(--dcf-harness-fg-muted)]">{{ waiting.reason }}</span>
+                }
+              </div>
+              @if (approvalLink(waiting); as link) {
+                <ngx-decaf-button
+                  type="button"
+                  fill="outline"
+                  size="small"
+                  [routerLink]="link.commands"
+                  [queryParams]="link.queryParams"
+                  data-testid="agentic-approval-link"
+                >
+                  {{ "agents.run.approvals.open" | translate }}
+                </ngx-decaf-button>
+              }
+            </li>
+          }
+        </ul>
+      </ngx-decaf-card>
+    </section>
+  }
+
+  @if (!run()) {
+    <ngx-decaf-card>
+      <ngx-decaf-harness-settings-empty
+        data-testid="agentic-idle"
+        icon="sitemap"
+        [title]="'agents.run.empty.title'"
+        subtitle="agents.run.empty.text"
+      />
+    </ngx-decaf-card>
+  } @else {
+    <div [class]="theme.body">
+      <section [class]="theme.agentsPanel" data-testid="agentic-delegation-tree" [attr.aria-label]="'agents.run.agents' | translate">
+        <h2 [class]="theme.sectionTitle">{{ "agents.run.agents" | translate }}</h2>
+        <ngx-decaf-card [theme]="cardTheme" [className]="'p-1!'">
+          <ul class="m-0 flex list-none flex-col gap-1 p-0" role="tree">
+            @for (row of delegationRows(); track row.sessionId) {
+              @let selected = row.sessionId === selectedSessionId();
+              @let state = agentState(row);
+              <li role="treeitem" [attr.aria-level]="row.level + 1" [attr.aria-selected]="selected" [attr.data-depth]="row.depth" [attr.data-agent-id]="row.agentId" [attr.data-session-id]="row.sessionId" [ngStyle]="{ 'padding-inline-start': row.level * 16 + 'px' }">
+                <ngx-decaf-button
+                  type="button"
+                  class="block! w-full"
+                  [unstyled]="true"
+                  [className]="selected ? theme.row + ' ' + theme.rowSelected : theme.row"
+                  data-testid="agentic-delegation"
+                  [attr.data-session-id]="row.sessionId"
+                  (clickEvent)="selectSession(row.sessionId)"
+                >
+                  <span [class]="theme.avatar" aria-hidden="true">{{ initials(row.label) }}</span>
+                  <span [class]="theme.agentBody">
+                    <span [class]="theme.rowName" data-slot="node-label" [attr.title]="row.label">{{ row.label }}</span>
+                    <span [class]="theme.rowState">
+                      <span [class]="theme.dot + ' ' + (theme.dotTone[state] || theme.dotTone['default'])" aria-hidden="true"></span>
+                      <span [attr.data-testid]="'agentic-delegation-state-' + row.sessionId" [attr.data-status]="state">{{ agentStatusKey(state) | translate }}</span>
+                    </span>
+                  </span>
+                </ngx-decaf-button>
+              </li>
+            }
+          </ul>
+        </ngx-decaf-card>
+      </section>
+
+      <div [class]="theme.conversationPanel">
+        <ngx-decaf-harness-agents-run-conversation
+          [transcript]="transcript()"
+          [loading]="loadingConversation()"
+          [selectedSession]="selectedSession()"
+        ></ngx-decaf-harness-agents-run-conversation>
+      </div>
+    </div>
+  }
+</section>

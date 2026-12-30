@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en" class="dcf-palette-dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src ipc: http://ipc.localhost; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Decaf Harness</title>
+    <link rel="stylesheet" href="./tokens.css" />
+    <link rel="stylesheet" href="./splash.css" />
+  </head>
+  <body>
+    <main class="dcf-splash-card" id="card" data-testid="card" data-tauri-drag-region>
+      <section class="dcf-splash-main" data-tauri-drag-region>
+        <button
+          class="dcf-splash-icon-button"
+          type="button"
+          data-testid="close-window"
+          data-action="close"
+          aria-label="Close"
+          title="Close"
+        >
+          <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" focusable="false">
+            <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+          </svg>
+        </button>
+        <div class="dcf-splash-brand" data-tauri-drag-region>
+          <img
+            class="dcf-splash-logo"
+            data-testid="logo"
+            src="./decaf.svg"
+            alt=""
+            width="74"
+            height="74"
+            draggable="false"
+            data-tauri-drag-region
+          />
+          <h1 class="dcf-splash-name" data-testid="name" data-text="name">Decaf Harness</h1>
+        </div>
+        <div class="dcf-splash-status-row" data-tauri-drag-region>
+          <span class="dcf-splash-spinner" data-testid="spinner" aria-hidden="true"></span>
+          <p class="dcf-splash-status" data-testid="status" role="status" aria-live="polite">Preparing</p>
+        </div>
+        <div
+          class="dcf-splash-progress"
+          data-testid="progress"
+          role="progressbar"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow="0"
+          hidden
+        >
+          <div class="dcf-splash-progress-fill" data-testid="progress-fill"></div>
+        </div>
+        <div class="dcf-splash-actions" data-testid="actions" hidden>
+          <button
+            class="dcf-splash-button dcf-splash-button-primary"
+            type="button"
+            data-testid="retry"
+            data-action="retry"
+          >
+            Try again
+          </button>
+          <button
+            class="dcf-splash-button dcf-splash-button-quiet"
+            type="button"
+            data-testid="close-app"
+            data-action="close"
+          >
+            Close
+          </button>
+        </div>
+        <button
+          class="dcf-splash-link"
+          type="button"
+          data-testid="details-toggle"
+          data-action="details"
+          aria-expanded="false"
+          aria-controls="splash-details"
+        >
+          Show details
+        </button>
+      </section>
+      <section class="dcf-splash-details" id="splash-details" data-testid="details" hidden>
+        <div class="dcf-splash-log" data-testid="log-box">
+          <header class="dcf-splash-log-head">
+            <span class="dcf-splash-log-title" data-testid="log-heading">Startup log</span>
+            <button class="dcf-splash-copy" type="button" data-testid="copy" data-action="copy">Copy</button>
+          </header>
+          <div
+            class="dcf-splash-log-lines"
+            data-testid="log-lines"
+            role="region"
+            aria-label="Startup log"
+            tabindex="0"
+          ></div>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="./splash.js"></script>
+  </body>
+</html>

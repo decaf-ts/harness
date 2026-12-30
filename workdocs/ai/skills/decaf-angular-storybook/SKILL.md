@@ -1,6 +1,6 @@
 ---
 name: decaf-angular-storybook
-description: Project rules for writing and updating Storybook stories in src/stories so each story set covers every feature of its component. Use when the user says "criar story", "story do componente", "atualizar a story", "storybook", "stories", "autodocs", or when a component is created, migrated or its inputs/outputs/variants change. Do NOT use for unit tests (*.spec.ts), component structure (decaf-angular-component) or styling decisions (decaf-angular-styling).
+description: Project rules for writing and updating Storybook stories, which live beside their component, so each story set covers every feature of its component. Use when the user says "criar story", "story do componente", "atualizar a story", "storybook", "stories", "autodocs", or when a component is created, migrated or its inputs/outputs/variants change. Do NOT use for unit tests (*.spec.ts), component structure (decaf-angular-component) or styling decisions (decaf-angular-styling).
 ---
 
 # decaf-angular-storybook
@@ -16,12 +16,11 @@ A component is not done until its story is present, current and rendering.
 | `frontend-design` | Only when the story adds visual states or a new visual layout           |
 
 Component rules live in `decaf-angular-component`, visual rules in `decaf-angular-styling`, specs in `decaf-angular-testing`.
-Stories live in `src/stories/<name>.stories.ts` for `src/lib` components, and in
-`src/stories/<package>/<name>.stories.ts` (flat inside the package folder, where
-`<package>` is the folder name under `src/`, e.g. `agent`, `diagrams`, `gen-ui`,
-`kanban`) for independent packages; never beside the component. Shared helpers
-stay in `src/stories/` and `src/stories/utils/`; moved stories import them as
-`../<name>` or `../utils/<name>`. Run: `npm run storybook` /
+**A story lives beside its component** (`<component folder>/<name>.stories.ts`, next to the spec; owner decision
+2026-12-24); the generator writes it together with the component. `src/stories/` keeps the shared helpers
+(`utils/`, imported as `src/stories/utils/<name>`), the story models (`models/`), the seed and setup files, and the
+stories that show no single component (`configure`, `form-elements-gallery`, `dashboard.page`,
+`model-builder.page`); `src/stories/utils/stories-contract.spec.ts` enforces it. Run: `npm run storybook` /
 `npx ng run for-angular:storybook`.
 
 ## Coverage rule — every functionality, no exceptions
@@ -38,6 +37,7 @@ variant/union value, every state, every content slot. Then map each to a story:
 | Content projection slots / child components                                             | `ComposedContent` with the full projected structure                                                                                                                                                                          |
 | Empty / missing / long-content edge cases                                               | `Empty`, `LongContent`                                                                                                                                                                                                       |
 | Dark palette                                                                            | The closing `Dark mode` story ENTERS in dark (story decorator forces `dcf-palette-dark` on mount) and carries the in-canvas toggle. Other stories verify dark via the toolbar Theme toggle and must not add their own toggle |
+| Public `theme` input                                                                    | `theme` in Meta `args` as `undefined` (object control) and one story binding `[theme]="theme"`                                                                                                                                  |
 | Data-driven components (list, table, crud, filter, pagination)                          | A host story with deterministic mock data covering both paging modes and each item variant                                                                                                                                   |
 
 Nothing in the component may be un-exercised by some story. A new input added later means a story
@@ -75,14 +75,14 @@ When the work is a migration, also follow the Migrate mode of `decaf-angular-com
 
 Before writing any story for a migrated component, look for one upstream, in this order:
 
-1. `/home/demerson/development/pdm/decaf/decaf-ts/for-angular/src/stories/<name>.stories.ts`
-2. `/home/demerson/development/saaskit/utils/src/frontend/src/stories/`
+1. the upstream `for-angular` repository, in its stories folder (`<name>.stories.ts`)
+2. a consumer application sample: `src/frontend/src/stories/`
 
 Both are read-only.
 
 | Upstream state  | Action                                                                                                                                                                                                                                                                                                                                     |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| A story exists  | Bring it into `src/stories/` and continue from it: keep its stories, names, args and structure, and fix only what the port requires (Angular 21 / Ionic 9 APIs, `Dcf*` names and `ngx-decaf-*` selectors, imports, decorators, stale or broken bindings, the traps below). Never rewrite it from scratch and never drop an upstream story. |
+| A story exists  | Bring it beside the component and continue from it: keep its stories, names, args and structure, and fix only what the port requires (Angular 21 / Ionic 9 APIs, `Dcf*` names and `ngx-decaf-*` selectors, imports, decorators, stale or broken bindings, the traps below). Never rewrite it from scratch and never drop an upstream story. |
 | No story exists | Write a new one following the coverage rule below                                                                                                                                                                                                                                                                                          |
 
 After the port, audit the story against the migrated component's `.ts`: every `input()`/`model()`,
@@ -109,7 +109,7 @@ replace placeholders, delete what does not apply). New components ship in this s
 touching an existing story file, migrate its meta to this shape in the same change.
 **Before writing the meta, read `references/meta-pattern.md`** — the `getStoryMeta` signature,
 the canonical story set (Default + Fills/Colors/Sizes/Shapes/States galleries + `DarkMode`
-closing via `darkModeTemplate`), both shell cases (page shell vs component shell vs none), and
+closing via `darkStory`), both shell cases (page shell vs component shell vs none), and
 the non-negotiables (parameters only through `extra`, no host components, RAM seed, icon NAMES
 not inline SVG, i18n keys).
 
@@ -142,7 +142,7 @@ template })` — the template is the story, no class.
     shell, e.g. menus).
 - **Repo-driven data through the volatile RAM seed, never per-story mocks.** `import './setup'` at
   the top of the story file registers the plain `RamAdapter` (`ram` flavour, no `localStorage`) and
-  seeds `stories/ram-seed.ts` (idempotent per page session). `SessionRamAdapter` is the demo APP
+  seeds `src/stories/ram-seed.ts` (idempotent per page session). `SessionRamAdapter` is the demo APP
   adapter (persists to `SessionRamAdapter.storage`, `localStorage` unless replaced) — stories use the volatile one so every reload starts from
   the canonical seed. Seeded records must satisfy the model's validation rules (e.g. `CategoryModel`
   requires `sets` — the upstream seed needs that field added). Data-driven components take
@@ -155,26 +155,16 @@ template })` — the template is the story, no class.
 
 ## Canvas layout — one standard for every story
 
+- **One frame for every new story** (owner decision 2026-12-24): title (component), subtitle (story), line, content. It is
+  drawn by `getStoryMeta` from `parameters: { dcfFrame: 'small' | 'default' | 'full' }`: `small` 448 px for form fields,
+  `default` 1200 px, `full` for tables, charts and boards. The story writes no outer container, padding, border or title.
+  Variations go through `storySections({ Label: items })` and the closing story through `darkStory(template, props)`. No
+  frame only for a whole page and for what opens over the page; such a file is listed in `NO_FRAME` of the contract
+  spec with its reason. In the docs page the Storybook canvas is the frame.
 - **The canvas shell is owned by `getStoryMeta(shell)`.** Stories never wrap content in
   `<ion-app>`, `ion-content` or their own page containers.
-- **Two cases, one helper** (`darkModeTemplate` in `src/stories/utils/dark-mode.ts`):
-  - **Sample components** (buttons, rows, cards, headers, inputs, chips, popovers) use the framed
-    theme card: `darkModeTemplate(template, title)` — full canvas width, padding, border and the
-    heading with subtext owned by the helper.
-  - **Surface/page components** (chat surfaces, shells, docks, canvases, pages) use the full-bleed
-    layout: `darkModeTemplate(template, title, { frame: false })` — only a slim transparent header
-    row (title + theme toggle) above the content, no background, border, rounding or padding.
-    Give the component height with the smallest wrapper (`w-full h-[calc(100vh-6rem)]`) so it fills
-    the canvas; the helper wrapper is already `w-full h-full flex flex-col gap-4`.
-- **No double frame, ever.** A framed card around a component that paints its own card/surface
-  (own background, border or radius) is a defect: switch that story to `frame: false`. A surface
-  story must show exactly one card — the component's own.
-- **Story templates must NOT add their own `p-*` root wrappers.** A narrow max-width is allowed
-  only when the component's own contract is narrow (an input, a chip, a small popover) and must
-  never clip or overflow the component.
-- **The closing `Dark mode` story uses `enterDarkMode()`** from
-  `src/stories/utils/dark-mode.ts` (`decorators: [enterDarkMode()]`) plus the in-canvas toggle —
-  never a hand-rolled decorator.
+- **The closing `Dark mode` story is `darkStory(...)`** from `src/stories/utils/dark-mode.ts`: it enters in dark and
+  carries the theme button. A surface that fills the canvas passes `{ frame: false }` as third argument: slim header, no card. Never hand-roll the decorator; `darkModeTemplate` is not called outside `src/stories`.
 - **Responsive gate for every story:** no horizontal overflow at 1280 px and 390 px
   (`scrollWidth === clientWidth` on the canvas), light and dark.
 - Narrow frames made the component surface shrink and the dark card overflow (owner report,
@@ -218,15 +208,15 @@ template })` — the template is the story, no class.
   confirm zone actually patched the async source before assuming the host is zoneless.
 - **An arg named like a component member** (`readOnly`, `shellModel`) spread into `props`
   overwrites the member and fails with `X is not a function`: delete it from the copied props or
-  rename the arg (`src/stories/kanban/kanban.stories.ts`).
+  rename the arg (`src/kanban/components/kanban-board/kanban.stories.ts`).
 - **`initializeModel()` called from a story host outside an injection context** throws `NG0203`:
   pass the host `Injector`.
 - **A component that moves its host to `<body>`** (storyboard tutorial) is outside `canvasElement`:
   query `canvasElement.ownerDocument.body` in `play`.
 - **No external URLs in stories**: use files from `src/assets`, served at `/assets`. Single
-  exception (owner decision 2026-12-16): `src/stories/gen-ui/genui-map.stories.ts` loads the
-  MapLibre engine build and a public style from pinned CDN URLs, because the map cannot show real
-  tiles without them. No other story may add an external URL.
+  exception (owner decision 2026-12-16): `plugins/gen-ui/src/ui/components/map/genui-map.stories.ts` loads a
+  public MapLibre style, because the map cannot show real tiles without it (the engine itself comes from the
+  Gen UI asset route). No other story may add an external URL.
 - Stories that render lists or forms need engine wiring, but GLOBAL pieces (environment, i18n,
   dynamic registry) come from `preview.ts` — only story-specific providers (db adapter, seed) go in
   the helper's `providers` argument. Without the adapter/seed `initialize()` breaks and the list
@@ -256,6 +246,7 @@ template })` — the template is the story, no class.
   bound two-way (`[(collapsed)]="collapsed"`) and story buttons write them with
   `(click)="collapsed.set(true); fixed.set(false)"` (semicolon-chained sets, no `if`).
 - After editing a stories file, Storybook HMR takes ~10s to rebuild — reload and wait before
+- **Never add Ionic standalone components (`IonCard`, `IonContent`, ...) to the shared meta imports** (`getStoryMeta([...])`): it emptied the displayed text of prefilled `ion-select` fields in the Ionic gallery (2026-12-23, `select.stories.ts`). Scope them to the one story that needs them with `moduleMetadata: { imports: [...] }` in its `render`.
   measuring/asserting anything, or you probe a stale bundle.
 
 ## Page stories use `views`
@@ -264,7 +255,7 @@ Page stories configure list/CRUD through the route `views` contract (`views: { l
 `decaf-angular-pages/references/route-views-and-handlers.md`), never the removed `listProps` / `formProps` / `component` / `renderers` keys.
 `fullscreen` defaults to `false` (container + card + title); `true` mounts the renderer with no padding. Set it in the
 story `args` explicitly; `ion-content` is always fullscreen and is not what the input drives.
-`npm run storybook:build` (output to a temp dir) is a required gate: `tsconfig.app.json` excludes `src/stories`, so a green app build proves
+`npm run storybook:build` (output to a temp dir) is a required gate: `tsconfig.app.json` excludes `*.stories.ts`, so a green app build proves
 nothing about stories.
 
 ## Probing every story for console errors

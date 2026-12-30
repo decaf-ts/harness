@@ -5,7 +5,8 @@ import {
   createStreamAuthGuard,
   isLoopbackAddress,
   tokensMatch,
-} from "../../../src/server/bootstrap";
+} from "../../../src/backend/server/bootstrap";
+import { describe, it, expect, vi, type Mock } from "vitest";
 
 interface FakeResponse {
   statusCode: number;
@@ -65,9 +66,9 @@ function run(
     next: (error?: unknown) => void
   ) => void,
   req: IncomingMessage
-): { status: number; next: jest.Mock; response: FakeResponse } {
+): { status: number; next: Mock; response: FakeResponse } {
   const response = fakeResponse();
-  const next = jest.fn();
+  const next = vi.fn();
   guard(req, response as unknown as ServerResponse, next);
   return { status: response.statusCode, next, response };
 }
@@ -115,7 +116,7 @@ describe("createStreamAuthGuard: CORS preflight is not this guard's job", () => 
     const guard = createStreamAuthGuard("127.0.0.1", "s3cret-token");
     const result = run(
       guard,
-      fakeRequest({ url: "/sse/catalog/stream", method: "OPTIONS" })
+      fakeRequest({ url: "/sse/events/stream", method: "OPTIONS" })
     );
     expect(result.status).toBe(401);
     expect(result.next).not.toHaveBeenCalled();
@@ -123,7 +124,7 @@ describe("createStreamAuthGuard: CORS preflight is not this guard's job", () => 
 
   it("rejects an unauthenticated GET on a stream path", () => {
     const guard = createStreamAuthGuard("127.0.0.1", "s3cret-token");
-    const result = run(guard, fakeRequest({ url: "/sse/catalog/stream" }));
+    const result = run(guard, fakeRequest({ url: "/sse/events/stream" }));
     expect(result.status).toBe(401);
     expect(result.next).not.toHaveBeenCalled();
   });

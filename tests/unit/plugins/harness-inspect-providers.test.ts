@@ -6,13 +6,13 @@ import { HarnessError } from "../../../src/shared/errors";
 import {
   SkillRegistryService,
   type SkillProvider,
-} from "../../../src/core/skills/SkillRegistryService";
-import { INSPECTOR_PROVIDER_IDS } from "../../../src/plugins/inspect/types";
-import { PluginHttpRegistry } from "../../../src/plugins/PluginHttpRegistry";
+} from "../../../src/backend/core/skills/SkillRegistryService";
+import { INSPECTOR_PROVIDER_IDS } from "../../../src/backend/plugins/inspect/types";
+import { PluginHttpRegistry } from "../../../src/backend/plugins/PluginHttpRegistry";
 import {
   HarnessInspectTool,
   HARNESS_INSPECT_PARAMETERS,
-} from "../../../src/plugins/tools/harness-inspect.tool";
+} from "../../../src/backend/plugins/tools/harness-inspect.tool";
 import { ProbeTool, removeDir, tempDir } from "../core/tools/support";
 import {
   cleanupWp2Harness,
@@ -20,6 +20,7 @@ import {
   makeContextFactory,
   type Wp2Harness,
 } from "./wp2-support";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 const ACTIVE_PLUGIN = "wp7-inspect-active";
 const INACTIVE_PLUGIN = "wp7-inspect-inactive";

@@ -1,10 +1,11 @@
+import { afterAll, beforeAll, describe } from "vitest";
 import "reflect-metadata";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { Adapter } from "@decaf-ts/core";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
 import {
   exerciseResumeRestart,
   SilentSessionBus,

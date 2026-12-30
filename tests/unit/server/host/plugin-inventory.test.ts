@@ -2,8 +2,9 @@ import "reflect-metadata";
 import {
   toHostPluginInventory,
   type HostPluginInventorySnapshot,
-} from "../../../../src/server/host/PluginInventoryService";
-import type { PluginStatus } from "../../../../src/plugins/types";
+} from "../../../../src/backend/server/host/PluginInventoryService";
+import type { PluginStatus } from "../../../../src/backend/plugins/types";
+import { describe, it, expect } from "vitest";
 
 const STATUSES: readonly PluginStatus[] = [
   {

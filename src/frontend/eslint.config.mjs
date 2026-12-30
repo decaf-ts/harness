@@ -9,7 +9,6 @@ export default tseslint.config(
       "**/*.spec.*",
       "**/cli-module.*",
       "src/tests/**",
-      "src/app/**",
       "src/stories/**/*.ts",
       "src/polyfills.ts",
       "src/zone-flags.ts",
@@ -49,9 +48,27 @@ export default tseslint.config(
       "no-restricted-imports": [
         "error",
         {
-          name: "@decaf-ts/integrations/graph",
-          message:
-            "Use @decaf-ts/integrations/graph/shared instead. The bare export pulls in the execution engine (backend-only).",
+          paths: [
+            {
+              name: "@decaf-ts/integrations/graph",
+              message:
+                "Use @decaf-ts/integrations/graph/shared instead. The bare export pulls in the execution engine (backend-only).",
+            },
+          ],
+          patterns: [
+            {
+              regex: "^(?:\\.\\./)+(?:src/)?backend(?:/|$)",
+              caseSensitive: true,
+              message:
+                "the frontend may import only @decaf-ts/harness/shared, plugin shared/ui entries and @decaf-ts/harness-plugin-sdk",
+            },
+            {
+              group: ["@decaf-ts/harness-*/backend"],
+              caseSensitive: true,
+              message:
+                "the frontend may import only @decaf-ts/harness/shared, plugin shared/ui entries and @decaf-ts/harness-plugin-sdk",
+            },
+          ],
         },
       ],
     },

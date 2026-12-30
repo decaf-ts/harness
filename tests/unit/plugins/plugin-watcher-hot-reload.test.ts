@@ -2,19 +2,19 @@ import "reflect-metadata";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { EventBus } from "../../../src/core/events/EventBus";
-import { HarnessRegistry } from "../../../src/core/registry/HarnessRegistry";
-import { SkillRegistryService } from "../../../src/core/skills/SkillRegistryService";
+import { EventBus } from "../../../src/backend/core/events/EventBus";
+import { HarnessRegistry } from "../../../src/backend/core/registry/HarnessRegistry";
+import { SkillRegistryService } from "../../../src/backend/core/skills/SkillRegistryService";
 import {
   PluginLoaderService,
   isIgnoredPluginWatchPath,
-} from "../../../src/plugins/PluginLoaderService";
-import { PluginWatcherService } from "../../../src/plugins/PluginWatcherService";
+} from "../../../src/backend/plugins/PluginLoaderService";
+import { PluginWatcherService } from "../../../src/backend/plugins/PluginWatcherService";
 import type {
   BundleContext,
   InstalledPlugin,
-} from "../../../src/plugins/types";
-import { HarnessInspectTool } from "../../../src/plugins/tools/harness-inspect.tool";
+} from "../../../src/backend/plugins/types";
+import { HarnessInspectTool } from "../../../src/backend/plugins/tools/harness-inspect.tool";
 import {
   installReporter,
   newReport,
@@ -37,6 +37,7 @@ import {
   writeWp43Plugin,
   type Wp43Harness,
 } from "./wp43-support";
+import { describe, beforeEach, afterEach } from "vitest";
 
 async function pluginStatus(harness: Wp43Harness, name: string) {
   return (await harness.loader.status()).find((entry) => entry.name === name);
@@ -690,7 +691,7 @@ describe("plugin watcher hot reload (WP4.3)", () => {
     async () => {
       const report = newReport();
       const { resolveHarnessBootConfig } = await import(
-        "../../../src/server/bootstrap"
+        "../../../src/backend/server/bootstrap"
       );
       const keys = ["HARNESS__PLUGINS__WATCH", "PLUGINS__WATCH"];
       const previous = new Map(keys.map((key) => [key, process.env[key]]));
@@ -1000,7 +1001,6 @@ describe("plugin watcher hot reload (WP4.3)", () => {
       });
     }
   );
-
   void itReportsOnFailure(
     "STEP 10 - failed reload retry against unchanged source re-attempts and succeeds after a transient failure clears",
     async () => {

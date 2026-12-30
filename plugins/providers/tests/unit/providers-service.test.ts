@@ -1,32 +1,34 @@
+import { afterAll, afterEach, beforeEach, describe, expect } from "vitest";
 import "reflect-metadata";
 import { mkdtempSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createServer, type AddressInfo, type Socket } from "node:net";
 import { randomUUID } from "node:crypto";
 import { Adapter, ModelService } from "@decaf-ts/core";
 import { RamAdapter } from "@decaf-ts/core/ram";
 import { FilesystemAdapter } from "@decaf-ts/core/fs";
-import type { LlmSelector } from "../../../../src/core/llm/LlmSelector";
-import { ProvidersService } from "../../src/services/ProvidersService";
+import type { LlmSelector } from "../../../../src/backend/core/llm/LlmSelector";
+import { ProvidersService } from "../../src/backend/services/ProvidersService";
 import {
   ProviderConflictError,
   ProviderNotFoundError,
   ProviderValidationError,
-} from "../../src/errors";
+} from "../../src/shared/errors";
 import {
   PROVIDER_ADDED_EVENT,
   PROVIDER_CATALOG_CHANGED_EVENT,
   PROVIDER_DEFAULT_CHANGED_EVENT,
   PROVIDER_REMOVED_EVENT,
   PROVIDER_UPDATED_EVENT,
-} from "../../src/events";
-import { HarnessProviderSettings } from "../../src/models/provider.model";
+} from "../../src/shared/contracts";
+import { CustomProvider } from "../../src/shared/models/CustomProvider";
 import {
-  HarnessProviderDefault,
+  ProviderDefault,
   PROVIDER_DEFAULT_ID,
-} from "../../src/models/provider-default.model";
-import type { ProviderWriteRequest } from "../../src/contracts";
+} from "../../src/shared/models/ProviderDefault";
+import type { ProviderWriteRequest } from "../../src/shared/contracts";
 import {
   FakeBus,
   FakeSessions,
@@ -48,15 +50,15 @@ function request(overrides: Partial<ProviderWriteRequest> = {}): ProviderWriteRe
   };
 }
 
-async function rawRow(id: string): Promise<HarnessProviderSettings> {
-  return ModelService.forModel(HarnessProviderSettings).read(id) as Promise<HarnessProviderSettings>;
+async function rawRow(id: string): Promise<CustomProvider> {
+  return ModelService.forModel(CustomProvider).read(id) as Promise<CustomProvider>;
 }
 
-async function rawDefault(): Promise<HarnessProviderDefault | undefined> {
+async function rawDefault(): Promise<ProviderDefault | undefined> {
   try {
-    return (await ModelService.forModel(HarnessProviderDefault).read(
+    return (await ModelService.forModel(ProviderDefault).read(
       PROVIDER_DEFAULT_ID
-    )) as HarnessProviderDefault;
+    )) as ProviderDefault;
   } catch {
     return undefined;
   }
@@ -93,7 +95,7 @@ describe("ProvidersService descriptor validation and CRUD", () => {
       id: "custom-openai",
       label: "Custom OpenAI",
       baseUrl: BASE_URL,
-      models: ["model-a", "model-b"],
+      models: [{ id: "model-a" }, { id: "model-b" }],
       defaultModel: "model-a",
       enabled: true,
       hasCredential: false,
@@ -109,7 +111,7 @@ describe("ProvidersService descriptor validation and CRUD", () => {
     const updated = await service.update("custom-openai", { label: "Renamed" });
     expect(updated.label).toBe("Renamed");
     expect(updated.baseUrl).toBe(BASE_URL);
-    expect(updated.models).toEqual(["model-a", "model-b"]);
+    expect(updated.models).toEqual([{ id: "model-a" }, { id: "model-b" }]);
     expect(updated.defaultModel).toBe("model-a");
 
     const removed = await service.remove("custom-openai");
@@ -175,7 +177,7 @@ describe("ProvidersService descriptor validation and CRUD", () => {
     expect(created.id).toBe("custom-provider");
   });
 
-  it.each(["deepseek", "mock"])(
+  it.each(["mock"])(
     "rejects the reserved built-in id %s with a conflict",
     async (id) => {
       await expect(service.create(request({ id }))).rejects.toBeInstanceOf(
@@ -183,6 +185,15 @@ describe("ProvidersService descriptor validation and CRUD", () => {
       );
     }
   );
+
+  it("refuses an id that names an object member, on create and on delete", async () => {
+    await expect(service.create(request({ id: "constructor" }))).rejects.toBeInstanceOf(
+      ProviderValidationError
+    );
+    await expect(service.remove("constructor")).rejects.toBeInstanceOf(
+      ProviderValidationError
+    );
+  });
 
   it("rejects a duplicate enabled provider id with a conflict", async () => {
     await service.create(request());
@@ -192,7 +203,7 @@ describe("ProvidersService descriptor validation and CRUD", () => {
   });
 
   it.each([
-    ["plain http", "http://api.example.com/v1"],
+    ["another scheme", "ftp://api.example.com/v1"],
     ["embedded credentials", "https://user:pass@api.example.com/v1"],
     ["query string", "https://api.example.com/v1?key=1"],
     ["fragment", "https://api.example.com/v1#frag"],
@@ -203,25 +214,67 @@ describe("ProvidersService descriptor validation and CRUD", () => {
     );
   });
 
-  it("requires at least one unique model and rejects empty lists", async () => {
-    await expect(service.create(request({ models: [] }))).rejects.toBeInstanceOf(
-      ProviderValidationError
+  it("stores the scheme and the address apart and reads them back whole", async () => {
+    const baseUrl = "http://127.0.0.1:11434/v1";
+    const created = await service.create(request({ baseUrl }));
+    expect(created.baseUrl).toBe(baseUrl);
+    expect(await rawRow(created.id)).toMatchObject({ scheme: "http", baseUrl: "127.0.0.1:11434/v1" });
+
+    const renamed = await service.update(created.id, { label: "Local" });
+    expect(renamed.baseUrl).toBe(baseUrl);
+    expect(await rawRow(created.id)).toMatchObject({ scheme: "http", baseUrl: "127.0.0.1:11434/v1" });
+
+    // A restart: a new selector and service over the same rows.
+    service.dispose();
+    llm = newSelector();
+    service = new ProvidersService();
+    await service.attach({ llm, bus, sessions });
+    expect(llm.hasProvider(created.id)).toBe(true);
+    expect((await service.get(created.id)).baseUrl).toBe(baseUrl);
+  });
+
+  it("reads a row whose stored address still has its scheme", async () => {
+    const created = await service.create(request());
+    const row = await rawRow(created.id);
+    await ModelService.forModel(CustomProvider).update(
+      new CustomProvider({ ...row, scheme: undefined, baseUrl: "http://old.example.com/v1" })
+    );
+    expect((await service.get(created.id)).baseUrl).toBe("http://old.example.com/v1");
+  });
+
+  it("asks for the key again when only the scheme changes", async () => {
+    const created = await service.create(request());
+    const row = await rawRow(created.id);
+    await ModelService.forModel(CustomProvider).update(
+      new CustomProvider({ ...row, credentialRef: "${credential:EXAMPLE_KEY}" })
     );
     await expect(
-      service.create(request({ models: ["  ", ""] }))
+      service.update(created.id, { baseUrl: "http://api.example.com/v1" })
+    ).rejects.toThrow("enter its API key again");
+    expect(await rawRow(created.id)).toMatchObject({ scheme: "https", baseUrl: "api.example.com/v1" });
+  });
+
+  it("accepts a provider without models and keeps each model once", async () => {
+    const none = await service.create(
+      request({ id: "bare", models: ["  ", ""], defaultModel: undefined })
+    );
+    expect(none.models).toEqual([]);
+    expect(none.defaultModel).toBeUndefined();
+    await expect(
+      service.create(request({ models: 5 as unknown as string[] }))
     ).rejects.toBeInstanceOf(ProviderValidationError);
 
     const created = await service.create(
       request({ models: ["model-a", "model-a", " model-b "] })
     );
-    expect(created.models).toEqual(["model-a", "model-b"]);
+    expect(created.models).toEqual([{ id: "model-a" }, { id: "model-b" }]);
   });
 
   it("accepts a comma/newline separated model string and rejects non-string entries", async () => {
     const created = await service.create(
       request({ models: "model-a,model-b\nmodel-c" as unknown as string[] })
     );
-    expect(created.models).toEqual(["model-a", "model-b", "model-c"]);
+    expect(created.models).toEqual([{ id: "model-a" }, { id: "model-b" }, { id: "model-c" }]);
 
     await expect(
       service.create(
@@ -276,7 +329,7 @@ describe("ProvidersService descriptor validation and CRUD", () => {
     expect(updated).toMatchObject({
       label: "Custom OpenAI",
       baseUrl: BASE_URL,
-      models: ["model-a", "model-b"],
+      models: [{ id: "model-a" }, { id: "model-b" }],
       defaultModel: "model-a",
       order: 9,
       credentialRef: "${credential:OPENAI_KEY}",
@@ -309,6 +362,32 @@ describe("ProvidersService descriptor validation and CRUD", () => {
     expect(payload).not.toContain("OPENAI_KEY");
     expect(payload).not.toContain("credential:");
   });
+
+  it("saves quickly against a silent host and keeps its fast models", async () => {
+    const sockets: Socket[] = [];
+    const server = createServer((socket) => sockets.push(socket));
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    const { port } = server.address() as AddressInfo;
+    process.env.HARNESS__PROVIDERS__ALLOWED_HOSTS = "127.0.0.1";
+    try {
+      const baseUrl = `https://127.0.0.1:${port}/v1`;
+      const started = Date.now();
+      await service.create(request({ baseUrl }));
+      expect(Date.now() - started).toBeLessThan(3_000);
+      expect(sockets.length).toBe(1);
+
+      const row = await rawRow("custom-openai");
+      await ModelService.forModel(CustomProvider).update(
+        new CustomProvider({ ...row, fastModels: ["model-a"] })
+      );
+      await service.update("custom-openai", { label: "Renamed" });
+      expect((await rawRow("custom-openai")).fastModels).toEqual(["model-a"]);
+    } finally {
+      delete process.env.HARNESS__PROVIDERS__ALLOWED_HOSTS;
+      sockets.forEach((socket) => socket.destroy());
+      server.close();
+    }
+  }, 30_000);
 
   it("maps an unknown id to ProviderNotFoundError", async () => {
     await expect(service.get("missing")).rejects.toBeInstanceOf(
@@ -402,7 +481,8 @@ describe("ProvidersService secret redaction", () => {
       values: { apiKey: "${credential:FORM_KEY}", model: "model-b" },
     });
     expect(saved.credentialRef).toBe("${credential:FORM_KEY}");
-    expect(saved.defaultModel).toBe("model-b");
+    // The order of the list sets the default; a submitted one is only checked.
+    expect(saved.defaultModel).toBe("model-a");
   });
 
   // saveSettings maps an empty apiKey to a cleared credential reference, so the
@@ -444,7 +524,7 @@ describe("ProvidersService secret redaction", () => {
       expect(views).toContain("${credential:PROVIDERS_UNIT_SECRET}");
 
       const persisted = JSON.stringify(
-        (await ModelService.forModel(HarnessProviderSettings)
+        (await ModelService.forModel(CustomProvider)
           .select()
           .execute()) as unknown[]
       );
@@ -537,7 +617,7 @@ describe("ProvidersService default selection", () => {
     await service.setDefault("custom-openai", "model-a");
 
     await service.update("custom-openai", {
-      models: ["model-b", "model-c"],
+      models: [{ id: "model-b" }, { id: "model-c" }],
       defaultModel: "model-b",
     });
 
@@ -547,8 +627,8 @@ describe("ProvidersService default selection", () => {
 
   it("clears an invalid persisted default safely on boot and accepts a new one", async () => {
     service.dispose();
-    await ModelService.forModel(HarnessProviderDefault).create(
-      new HarnessProviderDefault({
+    await ModelService.forModel(ProviderDefault).create(
+      new ProviderDefault({
         id: PROVIDER_DEFAULT_ID,
         provider: "ghost",
         model: "model-x",
@@ -679,7 +759,7 @@ describe("ProvidersService default persistence survives a restart (fs)", () => {
       id: "custom-openai",
       credentialRef: "${credential:OPENAI_KEY}",
       hasCredential: true,
-      models: ["model-a", "model-b"],
+      models: [{ id: "model-a" }, { id: "model-b" }],
     });
     expect(llm2.hasProvider("custom-openai")).toBe(true);
     expect(llm2.defaultSelectionSnapshot).toEqual({

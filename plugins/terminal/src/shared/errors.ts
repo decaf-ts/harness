@@ -61,20 +61,6 @@ export class TerminalRequestCancelledError extends InternalError {
 }
 
 /**
- * @description Raised when a user-question request is made without a provider
- * holding the exclusive question seat
- * @param {string | Error | unknown} msg - the failure message or cause.
- * @class QuestionSeatOccupiedError
- * @extends InternalError
- * @category Plugins
- */
-export class QuestionSeatOccupiedError extends InternalError {
-  constructor(msg: string | Error | unknown) {
-    super(msg, "QuestionSeatOccupiedError", 409);
-  }
-}
-
-/**
  * @description Raised when an interactive approval cannot be obtained, so the
  * tool guard must fail closed
  * @summary Used for disabled approvals, a missing session id, timeouts, aborts,
@@ -87,6 +73,75 @@ export class QuestionSeatOccupiedError extends InternalError {
 export class ApprovalUnavailableError extends InternalError {
   constructor(msg: string | Error | unknown) {
     super(msg, "ApprovalUnavailableError", 503);
+  }
+}
+
+/**
+ * @description Raised when a session already has the maximum number of live
+ * user terminals (`terminal-limit`, 409)
+ * @param {string | Error | unknown} msg - the failure message or cause.
+ * @class TerminalLimitError
+ * @extends TerminalError
+ * @category Plugins
+ */
+export class TerminalLimitError extends TerminalError {
+  constructor(msg: string | Error | unknown) {
+    super(msg, "TerminalLimitError", 409);
+  }
+}
+
+/**
+ * @description Raised when the configured or resolved shell executable cannot
+ * be found (`shell-not-found`, 422)
+ * @param {string | Error | unknown} msg - the failure message or cause.
+ * @class ShellNotFoundError
+ * @extends TerminalError
+ * @category Plugins
+ */
+export class ShellNotFoundError extends TerminalError {
+  constructor(msg: string | Error | unknown) {
+    super(msg, "ShellNotFoundError", 422);
+  }
+}
+
+/**
+ * @description Raised when the native terminal backend cannot be loaded
+ * (`terminal-unavailable`, 503)
+ * @param {string | Error | unknown} msg - the failure message or cause.
+ * @class TerminalUnavailableError
+ * @extends TerminalError
+ * @category Plugins
+ */
+export class TerminalUnavailableError extends TerminalError {
+  constructor(msg: string | Error | unknown) {
+    super(msg, "TerminalUnavailableError", 503);
+  }
+}
+
+/**
+ * @description Raised when input is sent to a terminal whose program ended
+ * (`terminal-exited`, 409)
+ * @param {string | Error | unknown} msg - the failure message or cause.
+ * @class TerminalExitedError
+ * @extends TerminalError
+ * @category Plugins
+ */
+export class TerminalExitedError extends TerminalError {
+  constructor(msg: string | Error | unknown) {
+    super(msg, "TerminalExitedError", 409);
+  }
+}
+
+/**
+ * @description Raised when a live terminal id is unknown to the server
+ * @param {string | Error | unknown} msg - the failure message or cause.
+ * @class TerminalNotFoundError
+ * @extends NotFoundError
+ * @category Plugins
+ */
+export class TerminalNotFoundError extends NotFoundError {
+  constructor(msg: string | Error | unknown) {
+    super(msg);
   }
 }
 

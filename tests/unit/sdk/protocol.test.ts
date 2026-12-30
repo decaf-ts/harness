@@ -13,7 +13,8 @@ import {
   SdkVersionMismatchError,
   isProtocolVersionCompatible,
   negotiateProtocolVersion,
-} from "../../../src/sdk/protocol";
+} from "../../../src/backend/sdk/protocol";
+import { describe } from "vitest";
 
 interface Frame {
   jsonrpc?: string;

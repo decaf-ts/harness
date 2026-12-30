@@ -33,7 +33,7 @@
     },
     "better-docs": {
       "name": "harness-plugin-sdk",
-      "title": "Thin harness adapter over @decaf-ts/integrations/plugins/sdk: re-exports the generic authoring SDK and adds only the harness BundleContext test mock, endpoint-shaped catalog re-exports, and harness assertions.",
+      "title": "Thin harness adapter over @decaf-ts/integrations/plugins/sdk: re-exports the generic authoring SDK and adds only the harness BundleContext test mock, endpoint-shaped catalog re-exports, harness assertions, and the base class of the live streams of a plugin.",
       "hideGenerator": true,
       "useLongnameInNav": false,
       "navLinks": [

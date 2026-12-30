@@ -6,15 +6,24 @@ import { join } from "node:path";
 import { Context, Service } from "@decaf-ts/core";
 import { Logging } from "@decaf-ts/logging";
 import { Injectables } from "@decaf-ts/injectable-decorators";
-import "../../../../src/core/workspace/WorkspaceRegistry";
-import type { WorkspaceRegistry } from "../../../../src/core/workspace/WorkspaceRegistry";
+import "../../../../src/backend/core/workspace/WorkspaceRegistry";
+import type { WorkspaceRegistry } from "../../../../src/backend/core/workspace/WorkspaceRegistry";
 import {
   FileWatchService,
   normalizeWatchDirs,
   type FileWatchFn,
   type FileWatchStream,
 } from "../../../../plugins/files/src/backend/services/FileWatchService";
+import { FolderUpdateSource } from "../../../../plugins/files/src/backend/updates/FolderUpdateSource";
+import {
+  WORKSPACE_FILES_CHANGE_LIMITS,
+  WORKSPACE_FOLDER_UPDATES,
+  workspaceFolderId,
+} from "../../../../plugins/files/src/shared/workspace-files";
+import { UpdateSourceService } from "../../../../src/backend/core/updates/UpdateSourceService";
+import { updateTopic } from "../../../../src/shared/updates";
 import { removeDir, tempDir } from "../../core/tools/support";
+import { describe, test, expect, beforeEach, afterEach } from "vitest";
 
 function resetService(key: string): void {
   const cache = (
@@ -167,6 +176,20 @@ describe("file watch service", () => {
     expect(stats.closed.get(sharedPath) ?? 0).toBe(closedBefore);
     sharedB.close();
     expect(stats.closed.get(sharedPath) ?? 0).toBe(closedBefore + 1);
+  });
+
+  test("C17 a workspace takes 1024 watched folders and 65 pages of one folder count as one", async () => {
+    expect(WORKSPACE_FILES_CHANGE_LIMITS.maxStreamsPerWorkspace).toBe(1024);
+    const updates = new UpdateSourceService();
+    const takeBack = updates.register(new FolderUpdateSource(service, context));
+    const topic = updateTopic(WORKSPACE_FOLDER_UPDATES, workspaceFolderId(workspaceId, "."));
+    for (let page = 0; page < 65; page++) updates.follow(`page-${page}`, [topic]);
+    await wait(200);
+    // One stream is taken by the 65 pages, so 1023 more fit.
+    for (let index = 0; index < 1023; index++) await open(".");
+    await expect(open(".")).rejects.toMatchObject({ code: 429 });
+    takeBack();
+    updates.stop();
   });
 
   test("normalizeWatchDirs validates relative directories and caps them at 64", () => {

@@ -1,108 +1,74 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import * as path from "node:path";
+import { describe, it, expect } from "vitest";
 
+/** The look of the side menu is the library's: the harness only gives it colour tokens. */
 const ROOT = path.resolve(__dirname, "../../../..");
-const MENU_REL = "src/ui/harness/styles/menu.css";
-const VARS_REL = "src/ui/harness/styles/variables.css";
-const TOKENS_REL = "src/ui/harness/styles/tokens.css";
+const STYLES_REL = "plugins/core/src/ui/styles";
 
-function read(rel: string): string {
-  return readFileSync(path.join(ROOT, rel), "utf8");
-}
+const read = (rel: string): string => readFileSync(path.join(ROOT, rel), "utf8");
+const code = (css: string): string => css.replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, "");
 
-const menuCss = read(MENU_REL);
-const varsCss = read(VARS_REL);
-const tokensCss = read(TOKENS_REL);
+const sheets = [
+  ...readdirSync(path.join(ROOT, STYLES_REL))
+    .filter((name) => name.endsWith(".css"))
+    .map((name) => `${STYLES_REL}/${name}`),
+  "src/frontend/src/global.scss",
+];
 
-describe("harness menu overrides", () => {
-  it("is imported by variables.css after tokens.css and after the for-angular sheets", () => {
-    const tokensImport = varsCss.indexOf('@import "./tokens.css";');
-    const menuImport = varsCss.indexOf('@import "./menu.css";');
-    const forAngularImport = varsCss.indexOf("@decaf-ts/for-angular/assets/theme/overrides/ionic.scss");
-    expect(tokensImport).toBeGreaterThanOrEqual(0);
-    expect(menuImport).toBeGreaterThan(tokensImport);
-    expect(tokensImport).toBeGreaterThan(forAngularImport);
+describe("side menu look", () => {
+  it("has no menu stylesheet of its own", () => {
+    expect(sheets).not.toContain(`${STYLES_REL}/menu.css`);
+    expect(code(read(`${STYLES_REL}/variables.css`))).not.toContain("menu.css");
   });
 
-  it("uses no hex or rgb colour literals", () => {
-    expect(menuCss).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
-    expect(menuCss).not.toMatch(/\b(?:rgb|rgba|hsl|hsla)\s*\(/i);
-  });
-
-  it("uses prefers-color-scheme nowhere", () => {
-    expect(menuCss.toLowerCase()).not.toContain("prefers-color-scheme");
-  });
-
-  it("does not name the reference repository or product", () => {
-    const rejectedNames = [
-      "YWdlbnQtb3JjaGVzdHJhdG9y",
-      "b3JjaGVzdHJhdG9y",
-    ].map((encoded) => Buffer.from(encoded, "base64").toString("utf8"));
-    for (const name of rejectedNames) {
-      expect(menuCss.toLowerCase()).not.toContain(name);
+  it("restyles no element of the library menu", () => {
+    for (const sheet of sheets) {
+      // The scrollbar skin of the application names the two menu scrollers only to leave them alone,
+      // and the width handle stops the library menu easing while it is dragged.
+      const css = code(read(sheet))
+        .replace(/:where\(:not\(\.dcf-menu-nav, \.dcf-menu-footer\)\)/g, "")
+        .replace(/\.dcf-menu-nav,\s*\.dcf-menu-footer\s*\{\s*scrollbar-color: auto;\s*\}/, "")
+        .replace(/\.dcf-harness-sidebar-resizing ngx-decaf-imenu > ion-menu\s*\{\s*transition: none;\s*\}/, "");
+      expect({ sheet, hit: css.match(/ngx-decaf-imenu|\.dcf-menu-[a-z-]+/)?.[0] }).toEqual({ sheet, hit: undefined });
     }
   });
 
-  it("documents its !important declarations and keeps them to the allowed width/height overrides", () => {
-    const importantLines = menuCss
-      .split("\n")
-      .map((line) => line.trim())
-      .filter(
-        (line) =>
-          line.includes("!important;") &&
-          !line.startsWith("*") &&
-          !line.startsWith("/*") &&
-          !line.startsWith("//")
-      );
-    expect(importantLines.length).toBeGreaterThan(0);
-    for (const line of importantLines) {
-      expect(line).toMatch(/^\s*(?:width|height):\s*var\(--dcf-harness-[a-z0-9_-]+\)\s*!important;\s*$/);
-    }
-    expect(menuCss).toContain("!important justification:");
+  it("gives the menu its two colours by token", () => {
+    const vars = code(read(`${STYLES_REL}/variables.css`));
+    expect(vars).toContain("--dcf-menu-background: var(--dcf-harness-color-bg-sidebar);");
+    expect(vars).toContain("--dcf-menu-text: var(--dcf-harness-color-menu-text, var(--dcf-harness-fg));");
   });
 
-  it("uses only var(--dcf-...) tokens defined in tokens.css or the for-angular sheets", () => {
-    const forAngularSheets = [
-      "node_modules/@decaf-ts/for-angular/assets/theme/variables.scss",
-      "node_modules/@decaf-ts/for-angular/assets/main.no-core.scss",
-      "node_modules/@decaf-ts/for-angular/assets/tailwind.theme.css",
-      "node_modules/@decaf-ts/for-angular/assets/theme/overrides/ionic.scss",
-    ].map(read);
-    const defined = new Set<string>();
-    for (const source of [tokensCss, ...forAngularSheets]) {
-      for (const match of source.matchAll(/(--dcf-[a-z0-9_-]+)\s*:/gi)) {
-        defined.add(match[1]);
-      }
+  it("draws every rail button of ours as a square and fills the open footer rows", () => {
+    // `w-full` in a centred column resolves to the width of the glyph: a rail button takes its own size.
+    const app = "src/frontend/src/app/components";
+    const footer = read(`${app}/menu-footer/theme.ts`);
+    const actions = read("plugins/workspaces/src/ui/components/actions/theme.ts");
+    const square = /(?:size|w)-\(--dcf-control-height\)/;
+    const slot = (source: string, name: string): string =>
+      source.match(new RegExp(`\\b${name}:\\s*["']([^"']*)["']`))?.[1] ?? "";
+    for (const classes of [
+      slot(footer, "actionCollapsed"),
+      slot(footer, "optionCollapsed"),
+      slot(footer, "optionActiveCollapsed"),
+      slot(actions, "actionRail"),
+    ]) {
+      expect(classes).toMatch(square);
+      expect(classes).toContain("shrink-0");
+      expect(classes).not.toContain("w-full");
     }
-    const used = Array.from(menuCss.matchAll(/var\(\s*(--dcf-[a-z0-9_-]+)/gi), (m) => m[1]);
-    expect(used.length).toBeGreaterThan(0);
-    const missing = Array.from(new Set(used)).filter((name) => !defined.has(name));
-    expect(missing).toEqual([]);
-  });
-
-  it("scopes every selector under ngx-decaf-imenu", () => {
-    const withoutComments = menuCss.replace(/\/\*[\s\S]*?\*\//g, "");
-    const selectors: string[] = [];
-    const clean = withoutComments.replace(/@media[^{]+\{/g, "");
-    const blocks = clean.split("}");
-    for (const block of blocks) {
-      const open = block.lastIndexOf("{");
-      if (open < 0) continue;
-      const selectorList = block.slice(0, open).trim();
-      if (!selectorList) continue;
-      // split on top-level commas only: `:has(a, b)` keeps its inner comma
-      for (const selector of selectorList.split(/,(?![^(]*\))/)) {
-        selectors.push(selector.trim());
-      }
+    // The language button is not `unstyled`: its own inline padding would squeeze the glyph in the square.
+    expect(slot(footer, "icon")).toContain("p-0!");
+    // The host of the library button is `inline-flex`: in a block wrapper it shrinks to its content.
+    for (const name of ["flex", "w-full"]) {
+      expect(slot(footer, "language")).toContain(`[&_ngx-decaf-button]:${name}`);
     }
-    expect(selectors.length).toBeGreaterThan(0);
-    for (const selector of selectors) {
-      expect({
-        selector,
-        scoped:
-          selector.startsWith("ngx-decaf-imenu") ||
-          selector.startsWith("ion-split-pane:has(ngx-decaf-imenu"),
-      }).toEqual({ selector, scoped: true });
-    }
+    expect(slot(footer, "language")).toContain("[&_ngx-decaf-button>div]:w-full");
+    expect(slot(footer, "actionHost")).toBe("[&>div]:w-full [&>div>button]:w-full");
+    expect(slot(footer, "logoutHost")).toContain("[&>div]:w-full [&>div>button]:w-full");
+    const template = read(`${app}/menu-footer/shell-menu-footer.component.html`);
+    expect(template.match(/collapsed\(\) \? '' : theme\.actionHost/g)).toHaveLength(1);
+    expect(template.match(/collapsed\(\) \? '' : theme\.logoutHost/g)).toHaveLength(1);
   });
 });

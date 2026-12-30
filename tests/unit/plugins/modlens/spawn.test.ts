@@ -10,6 +10,7 @@ import {
   sleep,
   tempDir,
 } from "../../core/tools/support";
+import { describe, it, expect } from "vitest";
 
 function node(args: string[]): {
   command: string;

@@ -1,0 +1,70 @@
+<div [class]="resolvedTheme().root">
+  <ngx-decaf-button
+    type="button"
+    fill="clear"
+    color="medium"
+    size="small"
+    [className]="resolvedTheme().trigger"
+    [disabled]="disabled()"
+    [ariaLabel]="currentKey() | translate"
+    [ariaExpanded]="open()"
+    [ariaHasPopup]="'menu'"
+    data-testid="workspace-approval-trigger"
+    (clickEvent)="handleToggle()"
+  >
+    <span
+      [class]="resolvedTheme().triggerTooltip"
+      [ngx-decaf-tooltip]="{ text: open() ? '' : (currentKey() | translate), limit: 0, position: 'top' }"
+    >
+      <ngx-decaf-icon
+        [name]="isDanger(current()) ? 'shield-exclamation' : 'shield-check'"
+        [class]="isDanger(current()) ? resolvedTheme().triggerIconDanger : ''"
+        [size]="18"
+      />
+    </span>
+    <span [class]="resolvedTheme().triggerLabel">{{ currentKey() | translate }}</span>
+    <ngx-decaf-icon name="chevron-down" [size]="14" [class]="resolvedTheme().triggerChevron" />
+  </ngx-decaf-button>
+  <ngx-decaf-dropdown
+    [isOpen]="open()"
+    [ariaLabel]="'harness.workspace.approval.label' | translate"
+    [baseClassName]="resolvedTheme().panel"
+    data-testid="workspace-approval-menu"
+    (closeEvent)="open.set(false)"
+  >
+    @for (mode of modes; track mode) {
+      <button
+        type="button"
+        role="menuitemradio"
+        [attr.aria-checked]="mode === current() ? 'true' : 'false'"
+        [attr.aria-label]="'harness.workspace.approval.mode.' + mode | translate"
+        [class]="mode === current() ? resolvedTheme().itemActive : resolvedTheme().item"
+        [attr.data-testid]="'workspace-approval-mode-' + mode"
+        (click)="handleSelect(mode)"
+      >
+        <span
+          [class]="isDanger(mode) ? resolvedTheme().itemIconDanger : resolvedTheme().itemIcon"
+          aria-hidden="true"
+        >
+          <span [class]="modeGlyphClass(mode)" aria-hidden="true"></span>
+        </span>
+        <span [class]="resolvedTheme().itemBody">
+          <span [class]="isDanger(mode) ? resolvedTheme().itemTitleDanger : resolvedTheme().itemTitle">
+            {{ 'harness.workspace.approval.mode.' + mode | translate }}
+          </span>
+          <span [class]="isDanger(mode) ? resolvedTheme().itemDescriptionDanger : resolvedTheme().itemDescription">
+            {{ 'harness.workspace.approval.description.' + mode | translate }}
+          </span>
+        </span>
+        @if (mode === current()) {
+          <span [class]="resolvedTheme().itemCheck" aria-hidden="true"></span>
+        }
+      </button>
+    }
+    @if (!enforced()) {
+      <p [class]="resolvedTheme().note" data-testid="workspace-approval-unenforced">
+        {{ 'harness.workspace.approval.unenforced' | translate }}
+      </p>
+    }
+  </ngx-decaf-dropdown>
+</div>

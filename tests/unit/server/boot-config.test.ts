@@ -5,6 +5,7 @@ import {
   newReport,
   submitReport,
 } from "../core/tools/support";
+import { describe } from "vitest";
 
 interface Failure {
   name?: string;
@@ -41,7 +42,7 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
     async () => {
       const report = newReport();
       const { resolveHarnessBootConfig } = await import(
-        "../../../src/server/bootstrap"
+        "../../../src/backend/server/bootstrap"
       );
 
       const resolved = resolveHarnessBootConfig({
@@ -92,7 +93,7 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
     async () => {
       const report = newReport();
       const { resolveHarnessBootConfig } = await import(
-        "../../../src/server/bootstrap"
+        "../../../src/backend/server/bootstrap"
       );
 
       const failure = capture(() =>
@@ -121,7 +122,7 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
     async () => {
       const report = newReport();
       const { resolveHarnessBootConfig } = await import(
-        "../../../src/server/bootstrap"
+        "../../../src/backend/server/bootstrap"
       );
 
       const fractional = capture(() =>
@@ -184,7 +185,7 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
     async () => {
       const report = newReport();
       const { resolveHarnessBootConfig } = await import(
-        "../../../src/server/bootstrap"
+        "../../../src/backend/server/bootstrap"
       );
 
       const badPort = capture(() =>
@@ -251,7 +252,7 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
     async () => {
       const report = newReport();
       const { parseHarnessCommandLine } = await import(
-        "../../../src/server/bootstrap"
+        "../../../src/backend/server/bootstrap"
       );
 
       const parsed = parseHarnessCommandLine([
@@ -337,7 +338,7 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
     async () => {
       const report = newReport();
       const { parseHarnessCommandLine } = await import(
-        "../../../src/server/bootstrap"
+        "../../../src/backend/server/bootstrap"
       );
 
       const equals = parseHarnessCommandLine([
@@ -394,7 +395,7 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
     async () => {
       const report = newReport();
       const { parseHarnessCommandLine } = await import(
-        "../../../src/server/bootstrap"
+        "../../../src/backend/server/bootstrap"
       );
 
       const unknownHarness = capture(() =>
@@ -442,7 +443,7 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
     async () => {
       const report = newReport();
       const { resolveHarnessBootConfig } = await import(
-        "../../../src/server/bootstrap"
+        "../../../src/backend/server/bootstrap"
       );
 
       const resolved = resolveHarnessBootConfig({
@@ -484,7 +485,22 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
         "explicit persistence root wins"
       );
       report.assertToEqual(
-        ["@decaf-ts/harness-genui", "@decaf-ts/harness-open-with", "cli-plugin"],
+        [
+          "@decaf-ts/harness-genui",
+          "@decaf-ts/harness-open-in-app",
+          "@decaf-ts/harness-files",
+          "@decaf-ts/harness-git",
+          "@decaf-ts/harness-core",
+          "@decaf-ts/harness-commands",
+          "@decaf-ts/harness-skills",
+          "@decaf-ts/harness-providers",
+          "@decaf-ts/harness-workspaces",
+          "@decaf-ts/harness-usage",
+          "@decaf-ts/harness-chat",
+          "@decaf-ts/harness-side-panel",
+          "@decaf-ts/harness-agents",
+          "cli-plugin",
+        ],
         resolved.enabledPlugins,
         "command-line plugin lists still apply and keep the default plugins"
       );
@@ -498,7 +514,7 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
     async () => {
       const report = newReport();
       const { resolveHarnessBootConfig } = await import(
-        "../../../src/server/bootstrap"
+        "../../../src/backend/server/bootstrap"
       );
 
       const failure = await captureAsync(async () =>
@@ -526,38 +542,88 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
     async () => {
       const report = newReport();
       const { resolveHarnessBootConfig } = await import(
-        "../../../src/server/bootstrap"
+        "../../../src/backend/server/bootstrap"
       );
       const previous = process.env.PLUGINS__ENABLED__0;
       try {
         delete process.env.PLUGINS__ENABLED__0;
         const unset = resolveHarnessBootConfig({ commandLine: [] });
         report.assertToEqual(
-          ["@decaf-ts/harness-genui", "@decaf-ts/harness-open-with"],
+          [
+            "@decaf-ts/harness-genui",
+            "@decaf-ts/harness-open-in-app",
+            "@decaf-ts/harness-files",
+            "@decaf-ts/harness-git",
+            "@decaf-ts/harness-core",
+            "@decaf-ts/harness-commands",
+            "@decaf-ts/harness-skills",
+            "@decaf-ts/harness-providers",
+            "@decaf-ts/harness-workspaces",
+            "@decaf-ts/harness-usage",
+            "@decaf-ts/harness-chat",
+            "@decaf-ts/harness-side-panel",
+            "@decaf-ts/harness-agents",
+          ],
           unset.enabledPlugins,
           "default plugins present with no env list"
         );
-        const configModule = await import("../../../src/core/config");
+        const configModule = await import("../../../src/backend/core/config");
         report.assertToBe(
           true,
           configModule.DEFAULT_ENABLED_PLUGINS.includes(
-            "@decaf-ts/harness-open-with"
+            "@decaf-ts/harness-open-in-app"
           ),
-          "DEFAULT_ENABLED_PLUGINS contains the open-with plugin"
+          "DEFAULT_ENABLED_PLUGINS contains the open-in-app plugin"
         );
         report.assertToEqual(
-          ["@decaf-ts/harness-genui", "@decaf-ts/harness-open-with"],
+          [
+            "@decaf-ts/harness-core",
+            "@decaf-ts/harness-workspaces",
+            "@decaf-ts/harness-chat",
+            "@decaf-ts/harness-side-panel",
+            "@decaf-ts/harness-agents",
+          ],
+          [...configModule.LOCKED_PLUGINS],
+          "LOCKED_PLUGINS holds the plugins the screens need"
+        );
+        report.assertToEqual(
+          [
+            "@decaf-ts/harness-genui",
+            "@decaf-ts/harness-open-in-app",
+            "@decaf-ts/harness-files",
+            "@decaf-ts/harness-git",
+            "@decaf-ts/harness-core",
+            "@decaf-ts/harness-commands",
+            "@decaf-ts/harness-skills",
+            "@decaf-ts/harness-providers",
+            "@decaf-ts/harness-workspaces",
+            "@decaf-ts/harness-usage",
+            "@decaf-ts/harness-chat",
+            "@decaf-ts/harness-side-panel",
+            "@decaf-ts/harness-agents",
+          ],
           configModule.resolveEnabledPlugins([], []),
-          "resolveEnabledPlugins returns both defaults"
+          "resolveEnabledPlugins returns the defaults"
         );
 
-        process.env.PLUGINS__ENABLED__0 = "@decaf-ts/harness-files";
+        process.env.PLUGINS__ENABLED__0 = "my-plugin";
         const withOther = resolveHarnessBootConfig({ commandLine: [] });
         report.assertToEqual(
           [
             "@decaf-ts/harness-genui",
-            "@decaf-ts/harness-open-with",
+            "@decaf-ts/harness-open-in-app",
             "@decaf-ts/harness-files",
+            "@decaf-ts/harness-git",
+            "@decaf-ts/harness-core",
+            "@decaf-ts/harness-commands",
+            "@decaf-ts/harness-skills",
+            "@decaf-ts/harness-providers",
+            "@decaf-ts/harness-workspaces",
+            "@decaf-ts/harness-usage",
+            "@decaf-ts/harness-chat",
+            "@decaf-ts/harness-side-panel",
+            "@decaf-ts/harness-agents",
+            "my-plugin",
           ],
           withOther.enabledPlugins,
           "PLUGINS__ENABLED__0 adds to the defaults"
@@ -566,7 +632,21 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
         process.env.PLUGINS__ENABLED__0 = "";
         const emptySlot = resolveHarnessBootConfig({ commandLine: [] });
         report.assertToEqual(
-          ["@decaf-ts/harness-genui", "@decaf-ts/harness-open-with"],
+          [
+            "@decaf-ts/harness-genui",
+            "@decaf-ts/harness-open-in-app",
+            "@decaf-ts/harness-files",
+            "@decaf-ts/harness-git",
+            "@decaf-ts/harness-core",
+            "@decaf-ts/harness-commands",
+            "@decaf-ts/harness-skills",
+            "@decaf-ts/harness-providers",
+            "@decaf-ts/harness-workspaces",
+            "@decaf-ts/harness-usage",
+            "@decaf-ts/harness-chat",
+            "@decaf-ts/harness-side-panel",
+            "@decaf-ts/harness-agents",
+          ],
           emptySlot.enabledPlugins,
           "empty template slot yields exactly the defaults"
         );
@@ -583,11 +663,133 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
   );
 
   void itReportsOnFailure(
+    "C47 the files plugin is enabled by default",
+    async () => {
+      const report = newReport();
+      const { resolveEnabledPlugins } = await import("../../../src/backend/core/config");
+      report.assertToEqual(
+        [
+          "@decaf-ts/harness-genui",
+          "@decaf-ts/harness-open-in-app",
+          "@decaf-ts/harness-files",
+          "@decaf-ts/harness-git",
+          "@decaf-ts/harness-core",
+          "@decaf-ts/harness-commands",
+          "@decaf-ts/harness-skills",
+          "@decaf-ts/harness-providers",
+          "@decaf-ts/harness-workspaces",
+          "@decaf-ts/harness-usage",
+          "@decaf-ts/harness-chat",
+          "@decaf-ts/harness-side-panel",
+          "@decaf-ts/harness-agents",
+        ],
+        resolveEnabledPlugins([], []),
+        "the default plugins, in order"
+      );
+      await submitReport(reporter, report, { status: 200, data: {} });
+    }
+  );
+
+  void itReportsOnFailure(
+    "reads a plugin that changed its name under its old one",
+    async () => {
+      const report = newReport();
+      const { resolveHarnessBootConfig } = await import(
+        "../../../src/backend/server/bootstrap"
+      );
+      const old = "@decaf-ts/harness-settings";
+      const current = "@decaf-ts/harness-core";
+      const previous = {
+        enabled: process.env.PLUGINS__ENABLED__0,
+        disabled: process.env.PLUGINS__DISABLED__0,
+      };
+      try {
+        delete process.env.PLUGINS__ENABLED__0;
+        delete process.env.PLUGINS__DISABLED__0;
+
+        process.env.PLUGINS__ENABLED__0 = old;
+        const envEnabled = resolveHarnessBootConfig({ commandLine: [] });
+        report.assertToBe(
+          false,
+          envEnabled.enabledPlugins.includes(old),
+          "environment: the old enabled name is not kept"
+        );
+        report.assertToBe(
+          1,
+          envEnabled.enabledPlugins.filter((name) => name === current).length,
+          "environment: the old enabled name gives the new one once"
+        );
+
+        delete process.env.PLUGINS__ENABLED__0;
+        process.env.PLUGINS__DISABLED__0 = old;
+        const envDisabled = resolveHarnessBootConfig({ commandLine: [] });
+        report.assertToEqual(
+          [current],
+          envDisabled.disabledPlugins,
+          "environment: the old disabled name gives the new one"
+        );
+
+        delete process.env.PLUGINS__DISABLED__0;
+        const cliEnabled = resolveHarnessBootConfig({
+          commandLine: ["--enable-plugin", old],
+        });
+        report.assertToBe(
+          false,
+          cliEnabled.enabledPlugins.includes(old),
+          "command line: the old enabled name is not kept"
+        );
+        report.assertToBe(
+          1,
+          cliEnabled.enabledPlugins.filter((name) => name === current).length,
+          "command line: the old enabled name gives the new one once"
+        );
+
+        const cliDisabled = resolveHarnessBootConfig({
+          commandLine: ["--disable-plugin", old],
+        });
+        report.assertToEqual(
+          [current],
+          cliDisabled.disabledPlugins,
+          "command line: the old disabled name gives the new one"
+        );
+
+        process.env.PLUGINS__ENABLED__0 = old;
+        process.env.PLUGINS__DISABLED__0 = old;
+        const together = resolveHarnessBootConfig({
+          commandLine: [
+            "--enable-plugin",
+            current,
+            "--disable-plugin",
+            `${old},${current}`,
+          ],
+        });
+        report.assertToBe(
+          1,
+          together.enabledPlugins.filter((name) => name === current).length,
+          "old and new enabled names together count once"
+        );
+        report.assertToEqual(
+          [current],
+          together.disabledPlugins,
+          "old and new disabled names together count once"
+        );
+      } finally {
+        if (previous.enabled === undefined) delete process.env.PLUGINS__ENABLED__0;
+        else process.env.PLUGINS__ENABLED__0 = previous.enabled;
+        if (previous.disabled === undefined) delete process.env.PLUGINS__DISABLED__0;
+        else process.env.PLUGINS__DISABLED__0 = previous.disabled;
+      }
+
+      await submitReport(reporter, report, { status: 200, data: {} });
+    }
+  );
+
+  void itReportsOnFailure(
     "STEP 11 - an explicit enabledPlugins list still replaces the defaults",
     async () => {
       const report = newReport();
       const { resolveHarnessBootConfig } = await import(
-        "../../../src/server/bootstrap"
+        "../../../src/backend/server/bootstrap"
       );
 
       const resolved = resolveHarnessBootConfig({

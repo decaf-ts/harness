@@ -9,6 +9,7 @@ import {
   isWebhookPath,
   WEBHOOK_PATH_PATTERN,
 } from "@decaf-ts/harness-plugin-sdk/webhook-path";
+import { isPlainObject, valueOrDefault } from "@decaf-ts/harness-plugin-sdk/utils";
 import type { WebhookSettings } from "./contracts.js";
 
 export { WEBHOOK_PATH_PATTERN };
@@ -20,6 +21,10 @@ export const WEBHOOK_SECRET_ENV_PATTERN = /^[A-Z_][A-Z0-9_]*$/;
 export const WEBHOOK_MIN_BODY_BYTES = 1024;
 /** Largest accepted body ceiling in bytes. */
 export const WEBHOOK_MAX_BODY_BYTES = 26_214_400;
+/** Longest accepted source id and secret variable name. */
+export const WEBHOOK_MAX_NAME_LENGTH = 128;
+/** Longest accepted route path. */
+export const WEBHOOK_MAX_PATH_LENGTH = 256;
 
 /** Marker the server uses for redacted values in config snapshots. */
 export const WEBHOOK_REDACTED_VALUE = "***redacted***";
@@ -59,10 +64,6 @@ export interface WebhookValidationResult {
   readonly errors: Record<string, WebhookValidationErrorCode>;
 }
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === "object" && !Array.isArray(value);
-}
-
 /**
  * @description Merge a stored configuration over the defaults
  * @param {unknown} [raw] - stored or partial configuration.
@@ -79,18 +80,11 @@ export function normalizeWebhookSettings(raw: unknown): WebhookSettings {
       : fallback;
   };
   return {
-    enabled:
-      typeof record['enabled'] === "boolean"
-        ? record['enabled']
-        : DEFAULT_WEBHOOK_SETTINGS.enabled,
+    enabled: valueOrDefault(record['enabled'], DEFAULT_WEBHOOK_SETTINGS.enabled),
     source: textValue("source", DEFAULT_WEBHOOK_SETTINGS.source),
     path: textValue("path", DEFAULT_WEBHOOK_SETTINGS.path),
     secretEnv: textValue("secretEnv", DEFAULT_WEBHOOK_SETTINGS.secretEnv),
-    maxBodyBytes:
-      typeof record['maxBodyBytes'] === "number" &&
-      !isRedactedWebhookValue(record['maxBodyBytes'])
-        ? record['maxBodyBytes']
-        : DEFAULT_WEBHOOK_SETTINGS.maxBodyBytes,
+    maxBodyBytes: valueOrDefault(record['maxBodyBytes'], DEFAULT_WEBHOOK_SETTINGS.maxBodyBytes),
   };
 }
 
@@ -118,16 +112,18 @@ export function validateWebhookSettings(value: unknown): WebhookValidationResult
   }
   if (
     typeof value['source'] !== "string" ||
-    !WEBHOOK_SOURCE_PATTERN.test(value['source'])
+    !WEBHOOK_SOURCE_PATTERN.test(value['source']) ||
+    value['source'].length > WEBHOOK_MAX_NAME_LENGTH
   ) {
     errors["source"] = "invalid-source";
   }
-  if (typeof value['path'] !== "string" || !isWebhookPath(value['path'])) {
+  if (typeof value['path'] !== "string" || !isWebhookPath(value['path']) || value['path'].length > WEBHOOK_MAX_PATH_LENGTH) {
     errors["path"] = "invalid-path";
   }
   if (
     typeof value['secretEnv'] !== "string" ||
-    !WEBHOOK_SECRET_ENV_PATTERN.test(value['secretEnv'])
+    !WEBHOOK_SECRET_ENV_PATTERN.test(value['secretEnv']) ||
+    value['secretEnv'].length > WEBHOOK_MAX_NAME_LENGTH
   ) {
     errors["secretEnv"] = "invalid-secret-env";
   }

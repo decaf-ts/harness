@@ -162,6 +162,7 @@ export class WorkflowPotetoService extends Service {
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @return {Promise<WorkflowPotetoStatus>} the updated state.
    * @throws {WorkflowValidationError} when the session id is empty or the flag is not boolean.
+   * @throws {SessionNotFoundError} `404` when the conversation does not exist or was deleted.
    * @category Plugins
    */
   async setEnabled(
@@ -178,6 +179,13 @@ export class WorkflowPotetoService extends Service {
     if (typeof enabled !== "boolean") {
       throw new WorkflowValidationError("A poteto switch requires a boolean");
     }
+    const guarded = this.sessions as WorkflowSessionLog & {
+      assertDeviceMayWrite?(id: string): Promise<void>;
+    };
+    if (typeof guarded.assertDeviceMayWrite === "function") {
+      await guarded.assertDeviceMayWrite(sessionId);
+    }
+    await this.sessions.getSession(sessionId, ...args);
     this.overrides.set(sessionId, enabled);
     await this.persist(sessionId, enabled, ...args);
     await this.sessions.append(
@@ -237,6 +245,30 @@ export class WorkflowPotetoService extends Service {
     this.defaultEnabled = enabled;
     log.info("Updated the poteto workflow default", { enabled });
     return { enabled, source: "default" };
+  }
+
+  /**
+   * @description Remove the poteto selection of a deleted conversation
+   * @summary Called on `workspace/session-deleted`: clears the in-memory
+   * override and deletes the durable row keyed by the conversation id. A
+   * missing row is ignored.
+   * @param {string} sessionId - conversation that was deleted.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf context arguments.
+   * @return {Promise<void>}
+   * @method
+   * @memberOf WorkflowPotetoService
+   */
+  async deleteSession(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<void> {
+    if (typeof sessionId !== "string" || sessionId.length === 0) return;
+    this.overrides.delete(sessionId);
+    try {
+      await this.repo().delete(sessionId, ...args);
+    } catch (error: unknown) {
+      if (!(error instanceof NotFoundError)) throw error;
+    }
   }
 
   private repo(): ModelService<WorkflowPotetoMode> {

@@ -1,30 +1,33 @@
 import "reflect-metadata";
 import { ModelService } from "@decaf-ts/core";
 import { Injectables } from "@decaf-ts/injectable-decorators";
-import { LlmSelector } from "../../../../src/core/llm/LlmSelector";
-import { HarnessSecretStore } from "../../../../src/core/credentials/secretStore";
-import type { CredentialBindingService } from "../../../../src/core/scoping/CredentialBindingService";
-import { ScopeError } from "../../../../src/core/scoping/errors";
-import { CredentialBinding } from "../../../../src/core/scoping/models";
-import { providerSecretName } from "../../../../src/core/scoping/providerSecretNamespace";
-import { ScopedCredentialResolver } from "../../../../src/core/scoping/ScopedCredentialResolver";
-import { ProvidersService } from "../../../../plugins/providers/src/services/ProvidersService";
-import { testProviderConnection } from "../../../../plugins/providers/src/services/connection-test";
-import { HarnessProviderSettings } from "../../../../plugins/providers/src/models/provider.model";
+import { LlmSelector } from "../../../../src/backend/core/llm/LlmSelector";
+import { HarnessSecretStore } from "../../../../src/backend/core/credentials/secretStore";
+import type { CredentialBindingService } from "../../../../src/backend/core/scoping/CredentialBindingService";
+import { ScopeError } from "../../../../src/backend/core/scoping/errors";
+import { CredentialBinding } from "../../../../src/backend/core/scoping/models";
+import { providerSecretName } from "../../../../src/backend/core/scoping/providerSecretNamespace";
+import { ScopedCredentialResolver } from "../../../../src/backend/core/scoping/ScopedCredentialResolver";
+import { ProvidersService } from "../../../../plugins/providers/src/backend/services/ProvidersService";
+import { testProviderConnection } from "../../../../plugins/providers/src/backend/services/connection-test";
+import { CustomProvider } from "../../../../plugins/providers/src/shared/models/CustomProvider";
+import { CustomProviderModel } from "../../../../plugins/providers/src/shared/models/CustomProviderModel";
 import {
   ProviderValidationError,
   ProvidersError,
-} from "../../../../plugins/providers/src/errors";
+} from "../../../../plugins/providers/src/shared/errors";
 import {
   FakeBus,
   resetProviderPersistenceCaches,
 } from "../../../../plugins/providers/tests/unit/support";
 import { bootScopingUnit, type ScopingUnit } from "../scoping/support";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Mock } from "vitest";
 
 // Saving a provider lists its models through the egress policy. Answer that request here, so the
 // suite never leaves the machine; a test that passes its own `fetchImpl` keeps it.
-jest.mock("@decaf-ts/integrations/web", () => {
-  const actual = jest.requireActual("@decaf-ts/integrations/web");
+vi.mock("@decaf-ts/integrations/web", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@decaf-ts/integrations/web")>();
   return {
     ...actual,
     egressFetch: (
@@ -96,13 +99,14 @@ function request(overrides: ProviderRequestLike): ProviderRequestLike {
   };
 }
 
-function oldRow(id: string, credentialRef: string): HarnessProviderSettings {
+function oldRow(id: string, credentialRef: string): CustomProvider {
   const now = Date.now();
-  return new HarnessProviderSettings({
+  return new CustomProvider({
     id,
     label: id,
     baseUrl: BASE_URL,
-    models: ["model-a"],
+    protocol: "openai-completions",
+    models: [new CustomProviderModel({ id: "model-a" })],
     defaultModel: "model-a",
     enabled: true,
     credentialRef,
@@ -150,8 +154,8 @@ function resolveFor(service: ProvidersService) {
     ).resolveCredential(reference, providerId, expectedBindingId);
 }
 
-function okFetch(): jest.Mock {
-  return jest.fn(
+function okFetch(): Mock {
+  return vi.fn(
     async () =>
       new Response(JSON.stringify({ data: [] }), {
         status: 200,
@@ -172,10 +176,10 @@ function resetServiceSingleton(key: string): void {
   }
 }
 
-async function storedRow(id: string): Promise<HarnessProviderSettings> {
-  return (await ModelService.forModel(HarnessProviderSettings).read(
+async function storedRow(id: string): Promise<CustomProvider> {
+  return (await ModelService.forModel(CustomProvider).read(
     id
-  )) as HarnessProviderSettings;
+  )) as CustomProvider;
 }
 
 async function bootProviders(): Promise<RegressionHarness> {
@@ -204,7 +208,7 @@ describe("integration: provider credential security regressions (SAA-4577)", () 
   afterEach(async () => {
     harness.service.dispose();
     await harness.unit.dispose();
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     resetProviderPersistenceCaches();
     delete process.env.HARNESS__SECRETS__KEY_SECRET;
     delete process.env.HARNESS__PROVIDERS__ENV_CREDENTIALS;
@@ -218,7 +222,7 @@ describe("integration: provider credential security regressions (SAA-4577)", () 
 
       // Provider B persists a reference to A's future, predictable secret name
       // before A ever onboards. The name alone must never authorize a read.
-      await ModelService.forModel(HarnessProviderSettings).create(
+      await ModelService.forModel(CustomProvider).create(
         oldRow("provider-b", token(PREDICTABLE_A_NAME))
       );
 
@@ -263,7 +267,7 @@ describe("integration: provider credential security regressions (SAA-4577)", () 
         organizationId: OTHER_ORGANIZATION,
       });
       expect(foreign.organizationId).toBe(OTHER_ORGANIZATION);
-      await ModelService.forModel(HarnessProviderSettings).create(
+      await ModelService.forModel(CustomProvider).create(
         oldRow("provider-b", token(name))
       );
 
@@ -284,7 +288,7 @@ describe("integration: provider credential security regressions (SAA-4577)", () 
       ).rejects.toBeInstanceOf(ProviderValidationError);
 
       const rows = await ModelService.forModel(
-        HarnessProviderSettings
+        CustomProvider
       ).select().execute();
       expect(rows.find((row) => row.id === "provider-d")).toBeUndefined();
     });
@@ -358,8 +362,8 @@ describe("integration: provider credential security regressions (SAA-4577)", () 
       const { service, secrets } = harness;
       const reservedName = providerSecretName("pdm.ai");
       await secrets.store(reservedName, "sk-test-pdm-ai-alias-target");
-      const existsSpy = jest.spyOn(secrets, "exists");
-      const retrieveSpy = jest.spyOn(secrets, "retrieve");
+      const existsSpy = vi.spyOn(secrets, "exists");
+      const retrieveSpy = vi.spyOn(secrets, "retrieve");
 
       await createLegacyBinding({
         id: "legacy-alias",
@@ -415,15 +419,9 @@ describe("integration: provider credential security regressions (SAA-4577)", () 
         key: collisionName,
         secretRef: `secretRef:${collisionName}`,
       });
-      await ModelService.forModel(HarnessProviderSettings).create(
-        oldRow("pdm.ai", token(ownerName))
-      );
-      await ModelService.forModel(HarnessProviderSettings).create(
-        oldRow("pdm-ai", token(collisionName))
-      );
-      const existsSpy = jest.spyOn(secrets, "exists");
-      const retrieveSpy = jest.spyOn(secrets, "retrieve");
-      const fetchSpy = jest.spyOn(globalThis, "fetch");
+      const existsSpy = vi.spyOn(secrets, "exists");
+      const retrieveSpy = vi.spyOn(secrets, "retrieve");
+      const fetchSpy = vi.spyOn(globalThis, "fetch");
 
       const resolve = resolveFor(service);
       await expect(
@@ -460,6 +458,15 @@ describe("integration: provider credential security regressions (SAA-4577)", () 
           request({ id: "pdm-ai", credentialRef: token(collisionName) })
         )
       ).rejects.toBeInstanceOf(ProviderValidationError);
+
+      // Seeded after the refused creates: with a row in place `create` refuses the
+      // duplicate id first and never reaches the binding guard.
+      await ModelService.forModel(CustomProvider).create(
+        oldRow("pdm.ai", token(ownerName))
+      );
+      await ModelService.forModel(CustomProvider).create(
+        oldRow("pdm-ai", token(collisionName))
+      );
 
       await expect(service.test("pdm.ai")).rejects.toBeInstanceOf(
         ProviderValidationError
@@ -505,7 +512,7 @@ describe("integration: provider credential security regressions (SAA-4577)", () 
         provider: "attacker",
       });
       const secretResolver = {
-        resolve: jest.fn(async () => "should-not-resolve"),
+        resolve: vi.fn(async () => "should-not-resolve"),
       };
       const resolver = new ScopedCredentialResolver(
         unit.effective,
@@ -545,8 +552,8 @@ describe("integration: provider credential security regressions (SAA-4577)", () 
         secretRef: `secretRef:${collisionName}`,
       });
       const secretResolver = {
-        resolve: jest.fn(async () => "should-not-resolve"),
-        refresh: jest.fn(async () => "should-not-refresh"),
+        resolve: vi.fn(async () => "should-not-resolve"),
+        refresh: vi.fn(async () => "should-not-refresh"),
       };
       const resolver = new ScopedCredentialResolver(
         unit.effective,
@@ -635,7 +642,7 @@ describe("integration: provider credential security regressions (SAA-4577)", () 
       ).rejects.toBeInstanceOf(ProviderValidationError);
 
       const secretResolver = {
-        resolve: jest.fn(async () => "should-not-resolve"),
+        resolve: vi.fn(async () => "should-not-resolve"),
       };
       const resolver = new ScopedCredentialResolver(
         unit.effective,
@@ -674,7 +681,7 @@ describe("integration: provider credential security regressions (SAA-4577)", () 
       await expect(resolve(token(pdmName), "pdm.ai")).resolves.toBe(apiKey);
 
       const resolver = new ScopedCredentialResolver(unit.effective, {
-        resolve: jest.fn(async () => apiKey),
+        resolve: vi.fn(async () => apiKey),
       });
       await expect(
         resolver.resolveForProvider(token(pdmName), "pdm.ai")
@@ -719,7 +726,7 @@ describe("integration: provider credential security regressions (SAA-4577)", () 
 
       const resolve = resolveFor(service);
       const secretResolver = {
-        resolve: jest.fn(async (reference: string) => {
+        resolve: vi.fn(async (reference: string) => {
           const name = reference
             .replace(/^\$\{credential:/, "")
             .replace(/\}$/, "");

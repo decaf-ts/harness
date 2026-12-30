@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { tempDir, removeDir } from "../core/tools/support";
+import { describe, it, expect, vi } from "vitest";
 
 const nodeRequire = createRequire(join(process.cwd(), "package.json"));
 const modulePath = join(
@@ -61,10 +62,10 @@ describe("install-skills: pinned artifact digest (F6)", () => {
   });
 
   it("does not run the installer when merely required", () => {
-    const exitSpy = jest
+    const exitSpy = vi
       .spyOn(process, "exit")
       .mockImplementation((() => undefined) as never);
-    const errorSpy = jest.spyOn(console, "error").mockImplementation(() => undefined);
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
     try {
       const loaded = loadModule();
       expect(exitSpy).not.toHaveBeenCalled();

@@ -1,0 +1,137 @@
+<div [class]="resolvedTheme().cards + ' ' + className()" data-testid="agents-rules">
+  <ngx-decaf-harness-settings-card
+    title="agents.rules.list.title"
+    [loading]="state.loading()"
+    [error]="state.loadError()"
+    errorTitle="agents.rules.loadFailed"
+    (retryEvent)="state.load()"
+  >
+    @if (!state.loadError()) {
+      @if (state.rules().length) {
+        <ngx-decaf-harness-settings-rows #list [rows]="state.rules()">
+          @for (rule of state.rules(); track rule.id) {
+            <div role="listitem" data-testid="agents-rule-row" [attr.data-rule]="rule.id">
+              <ngx-decaf-harness-settings-item [theme]="rowTheme" [literal]="true" [label]="rule.name">
+                <div itemText [class]="resolvedTheme().rowMain">
+                  <p [class]="resolvedTheme().text" data-testid="agents-rule-text">{{ rule.text }}</p>
+                </div>
+                <div [class]="resolvedTheme().controls">
+                  @if (rule.global) {
+                    <ngx-decaf-badge size="small" shape="rounded" fill="light" color="light" data-testid="agents-rule-global-mark">
+                      {{ "agents.rules.global" | translate }}
+                    </ngx-decaf-badge>
+                  }
+                  <ngx-decaf-checkbox
+                    [name]="uid() + '-toggle-' + rule.id"
+                    [switcher]="true"
+                    [harnessInnerAria]="{ 'aria-label': toggleLabel(rule) }"
+                    [checked]="rule.on"
+                    data-testid="agents-rule-toggle"
+                    (changeEvent)="toggle(rule, $event)"
+                  ></ngx-decaf-checkbox>
+                  @if (rule.builtin && rule.text !== defaultText) {
+                    <ngx-decaf-button
+                      type="button"
+                      fill="outline"
+                      color="default"
+                      size="small"
+                      data-testid="agents-rule-restore"
+                      [ariaLabel]="('agents.rules.restore' | translate) + ' · ' + rule.name"
+                      (clickEvent)="restore(rule)"
+                    >
+                      {{ "agents.rules.restore" | translate }}
+                    </ngx-decaf-button>
+                  }
+                  <ngx-decaf-button
+                    type="button"
+                    fill="outline"
+                    color="default"
+                    size="small"
+                    data-testid="agents-rule-edit"
+                    [ariaLabel]="('agents.rules.edit' | translate) + ' · ' + rule.name"
+                    (clickEvent)="openEdit(rule)"
+                  >
+                    {{ "agents.rules.edit" | translate }}
+                  </ngx-decaf-button>
+                  <ngx-decaf-button
+                    type="button"
+                    fill="outline"
+                    color="danger"
+                    size="small"
+                    data-testid="agents-rule-delete"
+                    [disabled]="rule.builtin"
+                    [ariaLabel]="('agents.rules.delete' | translate) + ' · ' + rule.name"
+                    (clickEvent)="askDelete(rule)"
+                  >
+                    {{ "agents.rules.delete" | translate }}
+                  </ngx-decaf-button>
+                </div>
+              </ngx-decaf-harness-settings-item>
+            </div>
+          }
+        </ngx-decaf-harness-settings-rows>
+        <p [class]="resolvedTheme().size" data-testid="agents-rules-size">
+          {{ "agents.rules.size" | translate: { chars: size().chars, tokens: size().tokens } }}
+        </p>
+      } @else {
+        <ngx-decaf-harness-settings-empty
+          data-testid="agents-rules-empty"
+          title="agents.rules.empty"
+          subtitle="agents.rules.emptyHint"
+          icon="document"
+        />
+      }
+      @if (state.actionError(); as message) {
+        <p [class]="resolvedTheme().error" role="alert" data-testid="agents-rules-action-error">{{ message }}</p>
+      }
+    }
+  </ngx-decaf-harness-settings-card>
+
+  <ngx-decaf-harness-settings-card
+    title="agents.rules.questionCard.title"
+    [loading]="switchLoading()"
+    [error]="switchError()"
+    errorTitle="agents.rules.loadFailed"
+    (retryEvent)="loadSwitch()"
+  >
+    @if (!switchError()) {
+      <div data-testid="agents-rules-switch-card">
+        <ngx-decaf-harness-settings-item
+          [theme]="rowTheme"
+          label="agents.rules.questionCard.label"
+          helperText="agents.rules.questionCard.help"
+        >
+          <ngx-decaf-checkbox
+            [name]="uid() + '-question-card'"
+            [switcher]="true"
+            [harnessInnerAria]="{ 'aria-label': ('agents.rules.questionCard.label' | translate) }"
+            [checked]="switchOn()"
+            [disabled]="switchSaving()"
+            data-testid="agents-rules-question-card"
+            (changeEvent)="commitSwitch($event)"
+          ></ngx-decaf-checkbox>
+        </ngx-decaf-harness-settings-item>
+        @if (switchSaveError(); as message) {
+          <p [class]="resolvedTheme().error" role="alert" data-testid="agents-rules-switch-error">{{ message }}</p>
+        }
+      </div>
+    }
+  </ngx-decaf-harness-settings-card>
+</div>
+
+<ngx-decaf-harness-agents-rule-editor
+  [open]="editorOpen()"
+  [rule]="editing()"
+  (closed)="editorClosed()"
+></ngx-decaf-harness-agents-rule-editor>
+
+<ngx-decaf-harness-settings-delete-dialog
+  [open]="deleteOpen()"
+  (openChange)="deleteOpen.set($event)"
+  [busy]="deleting()"
+  title="agents.rules.deleteTitle"
+  text="agents.rules.deleteText"
+  [name]="pendingName()"
+  confirmLabel="agents.rules.deleteConfirm"
+  (confirmEvent)="confirmDelete()"
+/>

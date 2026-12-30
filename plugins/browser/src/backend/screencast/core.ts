@@ -23,14 +23,12 @@ import type {
   IBrowserWheelCommand,
 } from "../../shared/protocol.js";
 
-/** Close code: the session does not exist. */
-export const CLOSE_SESSION_GONE = 4404;
 /** Close code: the server has no browser. */
 export const CLOSE_NO_CHROME = 4503;
 /** Close code: the browser restarted or closed, the panel connects again. */
 export const CLOSE_RESTARTED = 1012;
 /** Close code: too many views are open. */
-export const CLOSE_BUSY = 1013;
+export const CLOSE_GONE = 4404;
 /** Close code: the browser did not start. */
 export const CLOSE_FAILED = 1011;
 
@@ -64,8 +62,8 @@ export interface ISourceFrame {
  * @description Paces the frames between Chromium and one viewer.
  * @summary A frame is sent as soon as the viewer can take it. Chromium is acknowledged one pace
  * interval after a frame arrived, whether it was sent or not, so it renders no faster than the
- * pace. A viewer that does not keep up has at most 64 frames waiting; beyond that the oldest is
- * dropped, because only the newest picture matters.
+ * pace. A viewer that does not keep up has one frame waiting, the newest: each newer frame replaces
+ * the waiting one, because only the newest picture matters.
  * @param {Function} send - sends one frame; false means the viewer is full until {@link resume}.
  * @param {number} [paceMs] - pace interval.
  * @class FramePacer

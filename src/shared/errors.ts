@@ -29,6 +29,43 @@ export class HarnessError extends InternalError {
 }
 
 /**
+ * @description Error (500) raised when a persistence table lock cannot be read or written
+ * @summary The file system refused it, for example on a full disk or without
+ * permission. The message names the file and the cause.
+ * @class PersistenceLockError
+ * @category Errors
+ * @example
+ * ```typescript
+ * throw new PersistenceLockError("The persistence lock could not be taken");
+ * ```
+ */
+export class PersistenceLockError extends HarnessError {
+  constructor(msg: string | Error | unknown) {
+    super(msg, "PersistenceLockError", 500);
+  }
+}
+
+/**
+ * @description Error (503) raised when a persistence table lock stays held past the wait limit
+ * @summary The same lock file stayed for the whole wait window and its owner is
+ * not proven dead (a stuck server, another host or container, or a file that
+ * names no owner), or other servers kept the table busy for a minute. The write
+ * fails instead of hanging forever; the message names the file and, in the first
+ * case, says when it is safe to delete it by hand.
+ * @class PersistenceLockTimeoutError
+ * @category Errors
+ * @example
+ * ```typescript
+ * throw new PersistenceLockTimeoutError("Timed out waiting for persistence lock");
+ * ```
+ */
+export class PersistenceLockTimeoutError extends HarnessError {
+  constructor(msg: string | Error | unknown) {
+    super(msg, "PersistenceLockTimeoutError", 503);
+  }
+}
+
+/**
  * @description Error (404) raised when a session cannot be located
  * @summary Extends {@link NotFoundError}; used by the session log whenever a
  * caller references a session id that has no persisted {@link Session} row.
@@ -113,6 +150,95 @@ export class PluginLoadError extends InternalError {
 }
 
 /**
+ * @description Error (409) raised when a plugin switch is refused because the configuration of the server keeps it off
+ * @summary Thrown when the boot kill-switch (`plugins.disabled`) refuses to turn a
+ * plugin on. The message carries no path, secret or stack, and its class name is
+ * the reason the screen translates.
+ * @class PluginDisabledByConfigError
+ * @category Errors
+ * @example
+ * ```ts
+ * throw new PluginDisabledByConfigError('Plugin "x" was not changed: it is turned off by the configuration of the server');
+ * ```
+ */
+export class PluginDisabledByConfigError extends HarnessError {
+  constructor(msg: string | Error | unknown) {
+    super(msg, "PluginDisabledByConfigError", 409);
+  }
+}
+
+/**
+ * @description Error (409) raised when a plugin switch is refused because the server does not trust the plugin
+ * @summary Thrown when activation leaves the plugin off without a dependency or
+ * configuration reason. The class name is the reason the screen translates.
+ * @class PluginNotTrustedError
+ * @category Errors
+ * @example
+ * ```ts
+ * throw new PluginNotTrustedError('Plugin "x" was not changed: the server does not trust it');
+ * ```
+ */
+export class PluginNotTrustedError extends HarnessError {
+  constructor(msg: string | Error | unknown) {
+    super(msg, "PluginNotTrustedError", 409);
+  }
+}
+
+/**
+ * @description Error (409) raised when a plugin switch names a plugin that is not installed
+ * @summary Thrown when the plugin was uninstalled or is not present in the loader;
+ * distinct from {@link PluginNotTrustedError}. The class name is the reason the
+ * screen translates.
+ * @class PluginNotInstalledError
+ * @category Errors
+ * @example
+ * ```ts
+ * throw new PluginNotInstalledError('Plugin "x" was not changed: it is not installed');
+ * ```
+ */
+export class PluginNotInstalledError extends HarnessError {
+  constructor(msg: string | Error | unknown) {
+    super(msg, "PluginNotInstalledError", 409);
+  }
+}
+
+/**
+ * @description Error (409) raised when a plugin switch is refused because the plugin waits for another plugin or service
+ * @summary Thrown when activation stays pending on an unmet `dependsOn` plugin or
+ * `inject` service. The message names what it waits for; the class name is the
+ * reason the screen translates.
+ * @class PluginMissingDependencyError
+ * @category Errors
+ * @example
+ * ```ts
+ * throw new PluginMissingDependencyError('Plugin "x" was not changed: it waits for: dep');
+ * ```
+ */
+export class PluginMissingDependencyError extends HarnessError {
+  constructor(msg: string | Error | unknown) {
+    super(msg, "PluginMissingDependencyError", 409);
+  }
+}
+
+/**
+ * @description Error (409) raised when an operator toggle did not change the plugin for another reason
+ * @summary Used when a disable leaves the plugin on or another refusal has no
+ * more specific reason. The class name survives the production masking of the
+ * server so the screen can tell it apart.
+ * @class PluginToggleRefusedError
+ * @category Errors
+ * @example
+ * ```ts
+ * throw new PluginToggleRefusedError('Plugin "x" was not changed: it is still on');
+ * ```
+ */
+export class PluginToggleRefusedError extends HarnessError {
+  constructor(msg: string | Error | unknown) {
+    super(msg, "PluginToggleRefusedError", 409);
+  }
+}
+
+/**
  * @description Error (409) raised when two plugin owners register the same route
  * @summary Extends {@link HarnessError}; the message names both owners so the
  * collision is actionable.
@@ -150,6 +276,24 @@ export class PluginManagementError extends HarnessError {
     super(msg, "PluginManagementError", 500);
     this.originalError = originalError;
     this.restoreError = restoreError;
+  }
+}
+
+/**
+ * @description Error (403) raised when an admitted device calls a route outside the one device list
+ * @summary The route is not in `src/shared/remote/device-routes.ts` (or is terminal-only while
+ * "Terminal on devices" is off); `RemotePolicy` refuses it to a remote visitor unless the visitor was admitted
+ * with the terminal switch on.
+ * @class ComputerOnlyError
+ * @category Errors
+ * @example
+ * ```typescript
+ * throw new ComputerOnlyError("Only this computer may start remote control");
+ * ```
+ */
+export class ComputerOnlyError extends HarnessError {
+  constructor(msg: string = "This action is only available on this computer") {
+    super(msg, "ComputerOnlyError", 403);
   }
 }
 

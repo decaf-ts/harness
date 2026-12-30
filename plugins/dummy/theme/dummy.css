@@ -10,8 +10,3 @@
 [data-plugin-id="dummy"] {
   --ds-plugin-dummy-accent: #7c5cff;
 }
-
-[data-plugin-id="dummy"] .dummy-card {
-  border: 1px solid var(--dsw-alias-border-l3);
-  border-radius: 8px;
-}

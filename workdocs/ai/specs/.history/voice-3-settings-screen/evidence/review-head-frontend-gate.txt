@@ -1,0 +1,189 @@
+> @decaf-ts/harness@0.5.0 test:frontend
+> node bin/vite-runner.mjs ../../../plugins/voice/src/ui/**/*.spec.ts src/app/pages/settings/**/*.spec.ts src/app/plugins/**/*.spec.ts
+Wrote <clean copy of HEAD>/src/frontend/src/app/plugins/plugins.generated.ts
+vite-runner: harness-client, 66.2 GB free, 8 worker(s)
+Using Vitest configuration file: <clean copy of HEAD>/src/frontend/src/vitest.config.ts
+❯ Building...
+✔ Building...
+Initial chunk files                                 | Names                                            |  Raw size
+chunk-R55SAQHV.js                                   | -                                                |   3.03 MB |
+styles.css                                          | styles                                           | 546.54 kB |
+chunk-FX3CRM34.js                                   | -                                                | 402.44 kB |
+chunk-IEWINUMB.js                                   | -                                                | 293.42 kB |
+spec-app-plugins-plugin-texts.js                    | spec-app-plugins-plugin-texts                    | 171.19 kB |
+chunk-JOK7SPQG.js                                   | -                                                | 160.79 kB |
+chunk-IFZLWCBT.js                                   | -                                                | 142.04 kB |
+chunk-NJXVB6A4.js                                   | -                                                | 133.97 kB |
+chunk-F5YQINXO.js                                   | -                                                | 115.93 kB |
+chunk-G2FTBELH.js                                   | -                                                | 109.36 kB |
+chunk-QZ5DQIOO.js                                   | -                                                | 102.10 kB |
+chunk-4YNCFE32.js                                   | -                                                | 101.94 kB |
+spec-app-pages-settings-plugin-settings.registry.js | spec-app-pages-settings-plugin-settings.registry |  99.05 kB |
+polyfills.js                                        | polyfills                                        |  90.01 kB |
+chunk-URJ4I7D5.js                                   | -                                                |  87.46 kB |
+chunk-FGL2376Y.js                                   | -                                                |  47.98 kB |
+chunk-6XWFOJK5.js                                   | -                                                |  39.29 kB |
+chunk-RIBSNQGH.js                                   | -                                                |  34.03 kB |
+spec-VoiceLayoutModel.js                            | spec-VoiceLayoutModel                            |  28.99 kB |
+spec-mic-button.component.js                        | spec-mic-button.component                        |  21.14 kB |
+chunk-RFWMX24Y.js                                   | -                                                |  20.65 kB |
+chunk-TFRMYI7B.js                                   | -                                                |  18.92 kB |
+chunk-TDPNOCYE.js                                   | -                                                |  18.90 kB |
+chunk-Z5IWWZVW.js                                   | -                                                |  18.74 kB |
+chunk-2REX5LL3.js                                   | -                                                |  18.38 kB |
+spec-app-plugins-plugin-activity.provider.js        | spec-app-plugins-plugin-activity.provider        |  12.63 kB |
+spec-app-plugins-plugin-panels.js                   | spec-app-plugins-plugin-panels                   |   9.52 kB |
+chunk-KQXDSPDT.js                                   | -                                                |   9.26 kB |
+chunk-N7QZWEDV.js                                   | -                                                |   8.26 kB |
+chunk-I75ESECS.js                                   | -                                                |   6.48 kB |
+chunk-6EW7X6R2.js                                   | -                                                |   6.37 kB |
+chunk-CU4C475O.js                                   | -                                                |   5.26 kB |
+chunk-ZBRLYHAK.js                                   | -                                                |   5.15 kB |
+spec-dictation.js                                   | spec-dictation                                   |   5.01 kB |
+chunk-OBHKYTPT.js                                   | -                                                |   3.91 kB |
+chunk-53QVH5Y2.js                                   | -                                                |   3.78 kB |
+chunk-4SM4POWZ.js                                   | -                                                |   3.28 kB |
+chunk-NBSJMSKN.js                                   | -                                                |   3.01 kB |
+chunk-5U7VIR7X.js                                   | -                                                |   2.94 kB |
+chunk-ARIJWYZ4.js                                   | -                                                |   2.60 kB |
+chunk-V6CB5WAU.js                                   | -                                                |   2.44 kB |
+spec-plugin.js                                      | spec-plugin                                      |   2.26 kB |
+spec-app-plugins-open-with.registration.js          | spec-app-plugins-open-with.registration          |   1.45 kB |
+setup-test-setup.js                                 | setup-test-setup                                 |   1.41 kB |
+init-testbed.js                                     | init-testbed                                     |   1.38 kB |
+vitest-mock-patch.js                                | vitest-mock-patch                                | 974 bytes |
+chunk-XMOWXVUN.js                                   | -                                                | 816 bytes |
+chunk-PGGWE54Z.js                                   | -                                                | 511 bytes |
+                                                    | Initial total                                    |   5.95 MB
+Lazy chunk files                                    | Names                                            |  Raw size
+chunk-4TX4RVZU.js                                   | HooksLayoutModel                                 | 231.31 kB |
+chunk-J6AJTTV6.js                                   | panel-component                                  | 210.55 kB |
+chunk-NMUUR5BH.js                                   | VoiceLayoutModel                                 | 144.67 kB |
+chunk-TE52N2EY.js                                   | screens-component                                | 138.85 kB |
+chunk-OD2KXLAN.js                                   | SkillsLayoutModel                                |  77.73 kB |
+chunk-IQA2WMW3.js                                   | dev-fake-feed                                    |  16.29 kB |
+chunk-5SG67HST.js                                   | xterm-stub                                       |   2.20 kB |
+chunk-M6UGATIL.js                                   | -                                                |   1.41 kB |
+chunk-LTKFENDT.js                                   | CommandsLayoutModel                              | 580 bytes |
+chunk-RTTSGKB6.js                                   | branch-component                                 | 512 bytes |
+chunk-EJSY2MAC.js                                   | changes-component                                | 480 bytes |
+chunk-IEW3QQGK.js                                   | ProvidersTabsLayoutModel                         | 424 bytes |
+chunk-IEUD5DSF.js                                   | diff-component                                   | 348 bytes |
+chunk-OHFEQMS2.js                                   | mic-button-component                             | 314 bytes |
+chunk-WAVH22FX.js                                   | terminal-component                               | 308 bytes |
+...and 2 more lazy chunks files. Use "--verbose" to show all the files.
+Application bundle generation complete. [22.726 seconds] - 2026-12-23T16:44:12.695Z
+ RUN  v4.1.12 <clean copy of HEAD>/src/frontend
+Warning: A vi.mock("@xterm/xterm") call in "<clean copy of HEAD>/src/frontend/src/app/plugins/plugin-panels.spec.ts" is not at the top level of the module. Although it appears nested, it will be hoisted and executed before any tests run. Move it to the top level to reflect its actual execution order. This will become an error in a future version.
+See: https://vitest.dev/guide/mocking/modules#how-it-works
+Warning: A vi.mock("@xterm/addon-fit") call in "<clean copy of HEAD>/src/frontend/src/app/plugins/plugin-panels.spec.ts" is not at the top level of the module. Although it appears nested, it will be hoisted and executed before any tests run. Move it to the top level to reflect its actual execution order. This will become an error in a future version.
+See: https://vitest.dev/guide/mocking/modules#how-it-works
+ ✓  harness-client  ../../plugins/voice/src/ui/helpers/dictation.spec.ts > DictationRun > C24 loses only the piece that failed 271ms
+ ✓  harness-client  ../../plugins/voice/src/ui/helpers/dictation.spec.ts > DictationRun > C18 records with the chosen filters 10ms
+ ✓  harness-client  ../../plugins/voice/src/ui/helpers/dictation.spec.ts > DictationRun > C25 releases the microphone 54ms
+ ✓  harness-client  ../../plugins/voice/src/ui/helpers/dictation.spec.ts > DictationRun > C22 ends in silence or at the limit 3ms
+stdout | src/app/pages/settings/plugin-settings.registry.spec.ts
+decaf's angular rendering engine loaded
+stdout | src/app/plugins/plugin-panels.spec.ts
+decaf's angular rendering engine loaded
+stdout | src/app/plugins/open-with.registration.spec.ts
+decaf's angular rendering engine loaded
+stdout | src/app/plugins/plugin-activity.provider.spec.ts
+decaf's angular rendering engine loaded
+stdout | ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts
+decaf's angular rendering engine loaded
+stdout | src/app/plugins/plugin-texts.spec.ts
+decaf's angular rendering engine loaded
+stdout | ../../plugins/voice/src/ui/components/mic-button/mic-button.component.spec.ts
+decaf's angular rendering engine loaded
+stdout | ../../plugins/voice/src/ui/plugin.spec.ts
+decaf's angular rendering engine loaded
+ ✓  harness-client  src/app/plugins/open-with.registration.spec.ts > open-with topbar registration > registers the open-with split button in the workspace topbar registry 1ms
+ ✓  harness-client  src/app/plugins/plugin-activity.provider.spec.ts > DcfHarnessPluginActivity > reads the statuses at start and publishes the enabled plugins 14ms
+ ✓  harness-client  src/app/plugins/plugin-activity.provider.spec.ts > DcfHarnessPluginActivity > reads once more when a frame-triggered read returns the same answer 4ms
+ ✓  harness-client  src/app/plugins/plugin-activity.provider.spec.ts > DcfHarnessPluginActivity > a frame-triggered read that changed the answer reads no second time 2ms
+ ✓  harness-client  src/app/plugins/plugin-activity.provider.spec.ts > DcfHarnessPluginActivity > a frame of another channel is ignored 2ms
+ ✓  harness-client  src/app/plugins/plugin-activity.provider.spec.ts > DcfHarnessPluginActivity > reads again on window focus 2ms
+ ✓  harness-client  src/app/plugins/plugin-activity.provider.spec.ts > DcfHarnessPluginActivity > reads the settings sections with the statuses, and a failed read keeps the last ones 8ms
+ ✓  harness-client  src/app/plugins/plugin-activity.provider.spec.ts > DcfHarnessPluginActivity > publishes the statuses of the settings toggle 1ms
+ ✓  harness-client  ../../plugins/voice/src/ui/components/mic-button/mic-button.component.spec.ts > the voice mic button > renders the usable button with its phase, and polls the status 73ms
+ ✓  harness-client  ../../plugins/voice/src/ui/components/mic-button/mic-button.component.spec.ts > the voice mic button > a click starts from the status the server gives at boot, with nothing recorded before 16ms
+ ✓  harness-client  src/app/plugins/plugin-texts.spec.ts > texts of the plugins > are all there after each language switch, under those of the application 60ms
+ ✓  harness-client  src/app/plugins/plugin-texts.spec.ts > texts of the plugins > say the same things about the terminal in both languages, and no longer in the application 3ms
+ ✓  harness-client  src/app/plugins/plugin-texts.spec.ts > texts of the plugins > keeps the texts of the providers in the plugin, in both languages 2ms
+ ✓  harness-client  src/app/plugins/plugin-texts.spec.ts > texts of the plugins > keeps the texts of the custom commands in the plugin, in both languages 2ms
+ ✓  harness-client  src/app/plugins/plugin-texts.spec.ts > texts of the plugins > every label of the terminal settings is one of its texts 1ms
+ ✓  harness-client  src/app/plugins/plugin-texts.spec.ts > texts of the plugins > C16 the pin mark names its values in the syntax the application fills 0ms
+ ✓  harness-client  ../../plugins/voice/src/ui/plugin.spec.ts > takes the microphone seat of the composer while the plugin is on 40ms
+ ✓  harness-client  ../../plugins/voice/src/ui/components/mic-button/mic-button.component.spec.ts > the voice mic button > starts on a click and shows the recording state 12ms
+ ✓  harness-client  ../../plugins/voice/src/ui/components/mic-button/mic-button.component.spec.ts > the voice mic button > stops on the next click and puts the transcript at the caret 13ms
+ ✓  harness-client  ../../plugins/voice/src/ui/components/mic-button/mic-button.component.spec.ts > the voice mic button > shows preparing while the model is prepared, and keeps the button disabled 9ms
+ ✓  harness-client  ../../plugins/voice/src/ui/components/mic-button/mic-button.component.spec.ts > the voice mic button > is disabled with the reason while dictation is off 9ms
+ ✓  harness-client  ../../plugins/voice/src/ui/components/mic-button/mic-button.component.spec.ts > the voice mic button > is disabled with the reason when the engine is unavailable 8ms
+ ✓  harness-client  ../../plugins/voice/src/ui/components/mic-button/mic-button.component.spec.ts > the voice mic button > shows the failure reason in the tooltip after a refused start 13ms
+ ✓  harness-client  ../../plugins/voice/src/ui/components/mic-button/mic-button.component.spec.ts > the voice mic button > the key starts and a second key ends the recording, and repeat is ignored 12ms
+ ✓  harness-client  ../../plugins/voice/src/ui/components/mic-button/mic-button.component.spec.ts > the voice mic button > a key held down records until it is let go 9ms
+ ✓  harness-client  ../../plugins/voice/src/ui/components/mic-button/mic-button.component.spec.ts > the voice mic button > a quick release keeps the recording, so the next press ends it 8ms
+ ✓  harness-client  ../../plugins/voice/src/ui/components/mic-button/mic-button.component.spec.ts > the voice mic button > escape cancels the recording this component started 9ms
+ ✓  harness-client  ../../plugins/voice/src/ui/plugin.spec.ts > gives the settings a layout, and no model form 101ms
+ ✓  harness-client  src/app/plugins/plugin-panels.spec.ts > panels a plugin declares > ignores a slot the application does not have 17ms
+ ✓  harness-client  src/app/plugins/plugin-panels.spec.ts > panels a plugin declares > gives the git panels to the right panel and to the chat footer, and takes them back 4ms
+ ✓  harness-client  src/app/plugins/plugin-panels.spec.ts > panels a plugin declares > loads the component each git panel names 26ms
+ ✓  harness-client  src/app/plugins/plugin-panels.spec.ts > panels a plugin declares > gives the terminal panel to the right panel, with the functions its class carries 26ms
+ ✓  harness-client  src/app/plugins/plugin-panels.spec.ts > panels a plugin declares > gives the terminal to the bottom part of the page, and only its name and settings while the plugin is off 3ms
+ ✓  harness-client  src/app/plugins/plugin-panels.spec.ts > panels a plugin declares > C1 the terminal card mounts the terminal panel 134ms
+ ✓  harness-client  ../../plugins/voice/src/ui/components/mic-button/mic-button.component.spec.ts > the voice mic button > a key released while it is preparing cancels the pending start 8ms
+ ✓  harness-client  ../../plugins/voice/src/ui/components/mic-button/mic-button.component.spec.ts > the voice mic button > a short tap during preparing still records 7ms
+ ✓  harness-client  ../../plugins/voice/src/ui/components/mic-button/mic-button.component.spec.ts > the voice mic button > losing the window while it is preparing cancels the pending start 7ms
+ ✓  harness-client  ../../plugins/voice/src/ui/components/mic-button/mic-button.component.spec.ts > the voice mic button > losing the window clears the key held 7ms
+ ✓  harness-client  ../../plugins/voice/src/ui/components/mic-button/mic-button.component.spec.ts > the voice mic button > ignores its own key events, so the click is the only start from the button 18ms
+ ✓  harness-client  ../../plugins/voice/src/ui/components/mic-button/mic-button.component.spec.ts > the voice mic button > escape leaves the key to an open dialog, menu or popup 8ms
+ ✓  harness-client  ../../plugins/voice/src/ui/components/mic-button/mic-button.component.spec.ts > the voice mic button > escape does nothing while idle and lets the event go on 7ms
+ ✓  harness-client  ../../plugins/voice/src/ui/components/mic-button/mic-button.component.spec.ts > the voice mic button > a key down with ctrl, alt, shift or meta is not the shortcut 8ms
+ ✓  harness-client  ../../plugins/voice/src/ui/components/mic-button/mic-button.component.spec.ts > the voice mic button > two tabs: only the one that started delivers the cap text, once, with no error in the other 14ms
+ ✓  harness-client  ../../plugins/voice/src/ui/components/mic-button/mic-button.component.spec.ts > the voice mic button > two tabs: when the other tab polls first, the text still lands in the one that started 13ms
+ ✓  harness-client  ../../plugins/voice/src/ui/components/mic-button/mic-button.component.spec.ts > the voice mic button > a refused start claims nothing, and a pending text of another tab waits for a press 9ms
+ ✓  harness-client  ../../plugins/voice/src/ui/components/mic-button/mic-button.component.spec.ts > the voice mic button > a recording of another tab shows busy, sends nothing, and ends without an error here 9ms
+ ✓  harness-client  ../../plugins/voice/src/ui/components/mic-button/mic-button.component.spec.ts > the voice mic button > delivers the text by itself when the recording it drew ends by the limit 8ms
+ ✓  harness-client  ../../plugins/voice/src/ui/components/mic-button/mic-button.component.spec.ts > the voice mic button > a press while a text is pending delivers it instead of starting 8ms
+ ✓  harness-client  ../../plugins/voice/src/ui/components/mic-button/mic-button.component.spec.ts > the voice mic button > a key press while a text is pending delivers it instead of starting 8ms
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+ ✓  harness-client  src/app/pages/settings/plugin-settings.registry.spec.ts > terminal settings section > is the form of its model, and a save sends only what changed since the last answer 67ms
+ ✓  harness-client  src/app/pages/settings/plugin-settings.registry.spec.ts > webhooks settings section > maps the ingress switch to `enabled` and never sends the rules 2ms
+ ✓  harness-client  src/app/pages/settings/plugin-settings.registry.spec.ts > workspace settings block > asks the providers plugin for the models, and stores the default with no preferences given 2ms
+ ✓  harness-client  src/app/pages/settings/plugin-settings.registry.spec.ts > providers settings section > is the layout of its plugin, which reads no settings route and saves nothing 3ms
+ ✓  harness-client  src/app/pages/settings/plugin-settings.registry.spec.ts > commands settings section > is registered once, by its plugin, at the address it had 2ms
+ ✓  harness-client  src/app/pages/settings/plugin-settings.registry.spec.ts > workflow settings section > reads the cadence as three fields and saves it nested, with a blank budget cleared 1ms
+ ✓  harness-client  src/app/pages/settings/plugin-settings.registry.spec.ts > settings menu > lists a plugin with a settings model only when the catalogue does 0ms
+ ✓  harness-client  src/app/pages/settings/plugin-settings.registry.spec.ts > settings menu > keeps each plugin section in its place 0ms
+ ✓  harness-client  ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > C1 draws the cards in order 327ms
+ ✓  harness-client  ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > C2 lists the engines 115ms
+ ✓  harness-client  ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > C3 shows the remote fields only for the remote engine 690ms
+ ✓  harness-client  ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > C4 keeps the limits for every engine 540ms
+ ✓  harness-client  ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > C5 saves the field that changed 171ms
+ ✓  harness-client  ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > C5 sends the remote engine again once it has an address 121ms
+ ✓  harness-client  ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > C6 restores one card 107ms
+ ✓  harness-client  ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > C7 takes a function key 101ms
+ ✓  harness-client  ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > C8 says that it is reading and that it failed 169ms
+ ✓  harness-client  ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > C9 has every text in the two languages 158ms
+ ✓  harness-client  ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > C10 draws the card only when there is one 167ms
+ ✓  harness-client  ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > C11 shows the driver being installed 1102ms
+ ✓  harness-client  ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > C12 downloads, activates and removes a model 177ms
+ ✓  harness-client  ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > C13 an active model chooses its engine 427ms
+ ✓  harness-client  ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > C14 draws the health rows 102ms
+ ✓  harness-client  ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > C15 gives the command when the password was not given 182ms
+ ✓  harness-client  ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > C16 asks only while something runs 124ms
+ ✓  harness-client  ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > C17 lists the microphones 83ms
+ ✓  harness-client  ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > C17 saves each control of the microphone 193ms
+ ✓  harness-client  ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > C19 does not open the microphone by itself 81ms
+ ✓  harness-client  ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > C20 tests the chosen engine 312ms
+ ✓  harness-client  ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > C21 tests the recognition of the browser 119ms
+ ✓  harness-client  ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > C23 says what is wrong with the microphone 615ms
+ ✓  harness-client  ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > C25 releases the microphone on Escape and when the section closes 127ms
+ ✓  harness-client  ../../plugins/voice/src/ui/layout/VoiceLayoutModel.spec.ts > voice section of the settings > C26 never writes in the chat 109ms
+ Test Files  9 passed (9)
+      Tests  86 passed (86)
+   Start at  13:44:12
+   Duration  11.42s (transform 13.68s, setup 2.18s, import 31.72s, tests 7.63s, environment 3.59s)
+vite-runner memory (8 workers): min: 0.6 GB, avg: 3.2 GB, max: 7.2 GB

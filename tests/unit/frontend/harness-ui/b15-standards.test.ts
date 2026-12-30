@@ -1,19 +1,17 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import * as path from "node:path";
+import { baselineOfCommit } from "./chat-moved-folders";
+import { describe, it, expect } from "vitest";
+import { uiFolders } from "../../../support/ui-folders";
 
 const ROOT = path.resolve(__dirname, "../../../..");
 const BASE_COMMIT = "11ac144";
 
 const B15_FOLDERS = [
-  "src/ui/agent/components/chat-message",
-  "src/ui/agent/components/chat-message-editor",
-  "src/ui/agent/components/chat-nested-agent",
-  "src/ui/agent/components/chat-notification",
-  "src/ui/agent/components/chat-progress",
-  "src/ui/agent/components/chat-reasoning",
-  "src/ui/agent/components/chat-reference-text",
-  "src/ui/agent/components/chat-structured-object",
+  "plugins/chat/src/ui/components/message",
+  "plugins/chat/src/ui/components/reasoning",
+  "plugins/chat/src/ui/components/reference-text",
 ];
 
 const BEM_RE = /(?<![\w-])[A-Za-z][\w-]*(?:__|--)[\w-]+/;
@@ -77,7 +75,7 @@ describe("batch B15 standards (agent chat message family)", () => {
     const components = scopedFiles().filter(
       (file) => /\.(component|page)\.ts$/.test(file) && !file.endsWith(".spec.ts")
     );
-    expect(components.length).toBe(8);
+    expect(components.length).toBe(3);
     for (const file of components) {
       const source = read(file);
       expect(source).toContain("@Dynamic()");
@@ -121,7 +119,7 @@ describe("batch B15 standards (agent chat message family)", () => {
 
   it("keeps every base 11ac144 data-testid hook (count never decreases per folder)", () => {
     for (const folder of B15_FOLDERS) {
-      const baseFiles = git(["ls-tree", "-r", "--name-only", BASE_COMMIT, "--", folder])
+      const baseFiles = git(["ls-tree", "-r", "--name-only", BASE_COMMIT, "--", baselineOfCommit(git, BASE_COMMIT, folder)])
         .split("\n")
         .filter((file) => file && /\.(ts|html)$/.test(file) && !file.endsWith(".spec.ts"));
       const baseCount = baseFiles.reduce((total, file) => {
@@ -172,17 +170,10 @@ describe("batch B15 standards (agent chat message family)", () => {
         }
       }
     }
-    const editor = read("src/ui/agent/components/chat-message-editor/chat-message-editor.component.html");
-    expect(editor).toContain('data-action="save"');
-    expect(editor).toContain('data-action="cancel"');
-    const structured = read("src/ui/agent/components/chat-structured-object/chat-structured-object.component.html");
-    expect(structured).toContain("[ngStyle]=");
-    const progress = read("src/ui/agent/components/chat-progress/chat-progress.component.html");
-    expect(progress).toContain("[ngStyle]=");
   });
 
   it("keeps the reviewed AA colour decisions on the B15 themes", () => {
-    const message = read("src/ui/agent/components/chat-message/theme.ts");
+    const message = read("plugins/chat/src/ui/components/message/theme.ts");
     expect(message).toContain("text-[var(--dcf-harness-fg-muted)]");
     expect(message).toContain("text-[var(--dcf-harness-fg-muted)]");
     expect(message).toContain("toolSummary");
@@ -191,24 +182,14 @@ describe("batch B15 standards (agent chat message family)", () => {
     expect(message).not.toMatch(/opacity-\d/);
     expect(message).toContain("succeeded: 'text-[var(--dcf-harness-color-text-success)]'");
     expect(message).toContain("failed: 'text-[var(--dcf-harness-color-text-danger)]'");
-    const nested = read("src/ui/agent/components/chat-nested-agent/theme.ts");
-    expect(nested).toContain("border-[var(--dcf-harness-color-primary)] bg-[var(--dcf-harness-interactive-active)]");
-    const progress = read("src/ui/agent/components/chat-progress/theme.ts");
-    expect(progress).toContain("border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-2)]");
-    expect(progress).toContain("bg-[var(--dcf-harness-color-primary)]");
-    expect(progress).toContain("bg-[var(--dcf-harness-bg-2)]");
-    expect(progress).toContain("bg-[var(--dcf-harness-color-success)]");
-    expect(progress).toContain("bg-[var(--dcf-harness-color-success)]");
-    const notification = read("src/ui/agent/components/chat-notification/theme.ts");
-    expect(notification).toContain("border-[var(--dcf-harness-color-danger)]");
-    const reasoning = read("src/ui/agent/components/chat-reasoning/theme.ts");
+    const reasoning = read("plugins/chat/src/ui/components/reasoning/theme.ts");
     expect(reasoning).toContain("text-[var(--dcf-harness-fg-muted)]");
     expect(reasoning).toContain("text-[var(--dcf-harness-color-text-success)]");
     expect(reasoning).toContain("border-[var(--dcf-harness-color-border)] pl-3");
     expect(reasoning).toContain("focus-visible:outline-[var(--dcf-harness-alias-border-focus)]");
-    const reference = read("src/ui/agent/components/chat-reference-text/theme.ts");
+    const reference = read("plugins/chat/src/ui/components/reference-text/theme.ts");
     expect(reference).toContain("border-[var(--dcf-harness-color-primary)] text-[var(--dcf-harness-fg)]");
-    expect(reference).toContain("border-dashed border-[var(--dcf-harness-color-border)]");
+    expect(reference).toContain("text-[var(--dcf-harness-color-brand-primary-shade)]");
   });
 
   it("keeps dark primary accents on the AA-safe primary-300 step across every B15 theme", () => {
@@ -218,15 +199,6 @@ describe("batch B15 standards (agent chat message family)", () => {
         failing: false,
       });
     }
-    const structured = read(
-      "src/ui/agent/components/chat-structured-object/theme.ts"
-    );
-    expect(structured).toContain(
-      "emptyIcon: 'shrink-0 text-[var(--dcf-harness-fg)]'"
-    );
-    expect(structured).toContain(
-      "border-[var(--dcf-harness-color-primary)] text-[var(--dcf-harness-fg)]"
-    );
   });
 
   it("keeps tests and component specs free of the removed B15 class hooks", () => {
@@ -235,7 +207,7 @@ describe("batch B15 standards (agent chat message family)", () => {
       ...walk("tests/e2e").filter((file) => file.endsWith(".ts")),
       ...walk("tests/parity").filter((file) => file.endsWith(".ts")),
       ...walk("tests/unit").filter((file) => file.endsWith(".ts") && file !== self),
-      ...walk("src/ui").filter((file) => file.endsWith(".spec.ts")),
+      ...uiFolders().flatMap((folder) => walk(folder)).filter((file) => file.endsWith(".spec.ts")),
     ];
     for (const file of files) {
       const source = read(file);

@@ -13,4 +13,4 @@ export type {
   HarnessBundle,
   HarnessPluginManifest,
   PluginStatus,
-} from "./plugins/types";
+} from "./backend/plugins/types";

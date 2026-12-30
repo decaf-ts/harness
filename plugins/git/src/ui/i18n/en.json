@@ -1,0 +1,393 @@
+{
+  "harness": {
+    "git": {
+      "settings": {
+        "enabled": {
+          "label": "Enabled"
+        },
+        "autoIsolate": {
+          "label": "Isolate new sessions in a worktree",
+          "description": "Auto-isolate every new session of a git workspace into a fresh managed worktree."
+        },
+        "autoBaseline": {
+          "label": "Worktree baseline",
+          "description": "Baseline for auto-created worktrees: the checkout's current HEAD or the remote default branch.",
+          "options": {
+            "current": "Current HEAD",
+            "default": "Remote default branch"
+          }
+        },
+        "worktreesPath": {
+          "label": "Worktree folder",
+          "description": "Relative to the repository root, or absolute for a repo-keyed family layout."
+        },
+        "agentTool": {
+          "label": "Agent worktree tool",
+          "description": "Register the model-facing git_worktree tool; off keeps git off the model-visible surface."
+        },
+        "commitAiEnabled": {
+          "label": "Generate commit messages and pull request texts with AI",
+          "description": "Shows the Generate buttons in the Git commit box and the pull request dialog; when off, no model is ever called."
+        },
+        "commitModel": {
+          "label": "Model for commit messages and pull request texts",
+          "description": "Lists the models the harness has registered; \"Harness default\" uses the default model of the harness.",
+          "options": {
+            "default": "Harness default"
+          }
+        }
+      },
+      "time": {
+        "now": "just now",
+        "minutes": "{n} minutes ago",
+        "hours": "{n} hours ago",
+        "yesterday": "yesterday"
+      },
+      "selector": {
+        "search": "Search branches",
+        "empty": "No matching branches",
+        "detached": "Detached HEAD",
+        "dirty": "Uncommitted changes: {count} files",
+        "create": "Create and switch to new branch…",
+        "graph": "Git Graph",
+        "aria": "Branch",
+        "createDialog": {
+          "title": "Create and switch to new branch",
+          "description": "Create a new local branch from the current HEAD and switch to it immediately.",
+          "nameLabel": "Branch name",
+          "placeholder": "For example, feature/git-branch-switcher",
+          "confirm": "Create and switch",
+          "cancel": "Cancel"
+        },
+        "graphDialog": {
+          "title": "Git Graph",
+          "subtitle": "{count} commits across {lanes} lanes",
+          "loading": "Loading…",
+          "loadMore": "Load more",
+          "close": "Close",
+          "empty": "No commits",
+          "time": {
+            "justNow": "just now",
+            "minutesAgo": "{count} minutes ago",
+            "hoursAgo": "{count} hours ago",
+            "daysAgo": "{count} days ago"
+          }
+        },
+        "error": {
+          "conflictsPresent": "The repository still has unresolved conflicts. Resolve them before switching branches.",
+          "operationInProgress": "Another Git operation is still in progress. Finish it before switching branches.",
+          "branchInOtherWorktree": "That branch is already checked out in another worktree.",
+          "trackedOverwrite": "Switch failed because tracked files would be overwritten: {paths}.",
+          "untrackedOverwrite": "Switch failed because untracked files would be overwritten: {paths}.",
+          "moreFiles": "{count} more files",
+          "pathsSeparator": ", ",
+          "targetBranchNotFound": "The target branch does not exist locally.",
+          "invalidBranchName": "The branch name is invalid. Enter a different name.",
+          "branchAlreadyExists": "That branch already exists. Choose another name.",
+          "workspaceUnknown": "This directory is not a registered workspace.",
+          "internal": "The operation failed. Please try again.",
+          "requestFailed": "Branch operation failed: {error}",
+          "invalidWorktreeName": "The worktree name is invalid. Enter a different name.",
+          "worktreeAlreadyExists": "A worktree or branch with that name already exists. Choose another name.",
+          "worktreeDirty": "The worktree has uncommitted changes or commits that exist only there; they will be lost.",
+          "worktreeNotFound": "That worktree was not found (it may already be gone).",
+          "worktreeIsMain": "The primary checkout cannot be removed.",
+          "baseRefNotFound": "The base branch or revision does not exist.",
+          "worktreeUnavailable": "A worktree cannot be created for this workspace.",
+          "worktreeCreateFailed": "Could not create the worktree: {error}",
+          "worktreeRegisterFailed": "The worktree was created, but its workspace could not be registered: {error}"
+        },
+        "toast": {
+          "switchSuccess": "Switched to branch {branchName}"
+        },
+        "worktree": {
+          "create": "Start a new session in a worktree…",
+          "manage": "Manage worktrees…",
+          "dialog": {
+            "title": "Start a new session in a worktree",
+            "description": "Create an isolated worktree at the location configured in the Git settings on a new wt/<name> branch, and open a new session in it. The current checkout is untouched.",
+            "nameLabel": "Worktree name",
+            "namePlaceholder": "For example, fix-login-race",
+            "baseLabel": "Base branch",
+            "confirm": "Create and start session",
+            "cancel": "Cancel"
+          },
+          "manager": {
+            "branchKept": "The worktree was removed, but branch \"{branch}\" was kept: git refused to delete it.",
+            "title": "Worktree Manager",
+            "loading": "Loading…",
+            "empty": "No managed worktrees",
+            "main": "main checkout",
+            "detached": "detached HEAD",
+            "remove": "Remove",
+            "forceConfirm": "Removing this worktree loses what is listed below. Force-remove it?",
+            "forceYes": "Force remove",
+            "loss": {
+              "uncommitted-files": "Uncommitted files",
+              "own-commits": "Commits that exist only there"
+            },
+            "deleteBranch": "Also delete the branch",
+            "close": "Close"
+          },
+          "toggle": {
+            "label": "Worktree",
+            "description": "Create a new isolated worktree for this conversation when the first message is sent."
+          }
+        }
+      },
+      "panel": {
+        "label": "Changes",
+        "description": "Review, stage and commit what changed",
+        "diff": "Diff"
+      },
+      "lens": {
+        "git": "Git",
+        "session": "Session"
+      },
+      "kind": {
+        "read": "Read",
+        "write": "Write",
+        "edit": "Edit"
+      },
+      "staged": "Staged",
+      "unstaged": "Unstaged",
+      "refresh": "Refresh",
+      "loading": "Loading…",
+      "failed": "error",
+      "all": "All",
+      "worktree": "Worktree",
+      "repository": "Repository",
+      "branch": "Branch",
+      "notRepo": "This directory is not a git repository",
+      "truncated": "Too many changes; showing the first 2,000 entries",
+      "changes": "Changes",
+      "commitPlaceholder": "Commit message (Ctrl+Enter)",
+      "generate": {
+        "label": "Generate",
+        "running": "Generating…",
+        "tip": "Generate a commit message from the staged changes with AI",
+        "unavailable": "Commit message generation is unavailable: the harness LLM service was not found"
+      },
+      "commit": "Commit",
+      "stageAll": "Stage all",
+      "unstageAll": "Unstage all",
+      "noChanges": "No changes",
+      "history": "History",
+      "historyError": "Failed to load more history",
+      "loadMore": "Load more",
+      "checkoutError": "Branch switch failed",
+      "targetChanged": "The branch changed while the question was open. Nothing was done.",
+      "copyFullHash": "Copy full hash",
+      "graph": {
+        "title": "Commit graph",
+        "allBranches": "All branches",
+        "filter": "Filter branch",
+        "empty": "No commits found",
+        "more": "Load more commits",
+        "parents": "Parents"
+      },
+      "menu": {
+        "label": "Actions",
+        "openEditor": "Open editor",
+        "stage": "Stage {name}",
+        "unstage": "Unstage {name}",
+        "stageItem": "Stage",
+        "unstageItem": "Unstage",
+        "copyRelative": "Copy relative path",
+        "copyAbsolute": "Copy absolute path",
+        "viewDiff": "View commit diff",
+        "copyShortHash": "Copy short hash",
+        "copySubject": "Copy subject"
+      },
+      "discard": {
+        "title": "Discard changes",
+        "message": "This discards the worktree changes of \"{path}\" (not recoverable)."
+      },
+      "revert": {
+        "title": "Revert commit",
+        "message": "Create a new commit on the current branch that reverts \"{subject}\"."
+      },
+      "cherryPick": {
+        "title": "Cherry-pick commit",
+        "message": "Apply the changes of \"{subject}\" to the current branch."
+      },
+      "diff": {
+        "resize": "Resize preview",
+        "openTab": "Open in a diff tab",
+        "close": "Close preview",
+        "source": "Source",
+        "reading": "Reading",
+        "render": "Render",
+        "loadError": "Failed to load diff",
+        "priorUnknown": "Prior content is outside the loaded window; shown as all-added",
+        "empty": "No text changes",
+        "fold": "{count} lines…click to expand",
+        "tooLarge": "The file is too large to preview.",
+        "foldUnavailable": "Context unavailable",
+        "binary": "Binary",
+        "added": "Added",
+        "deleted": "Deleted",
+        "renamed": "Renamed",
+        "expand": "Expand {count} more rows"
+      },
+      "redaction": {
+        "banner": "Redacted",
+        "on": "Redacting",
+        "off": "Redaction off"
+      },
+      "session": {
+        "loadError": "Session file records are unavailable right now",
+        "empty": "No file operations in this session yet",
+        "filterEmpty": "No operations of this kind",
+        "running": "running"
+      },
+      "info": {
+        "branch": "Branch",
+        "branchFailed": "The branch could not be read.",
+        "changes": "Changes",
+        "clean": "No changes",
+        "files": "Files changed: {count}",
+        "filesMoreThan": "Files changed: more than {count}",
+        "moreThan": "more than"
+      },
+      "pullRequest": {
+        "label": "Pull request",
+        "create": "Create PR",
+        "open": "Open PR #{number}",
+        "close": "Close",
+        "cancel": "Cancel",
+        "copy": "Copy",
+        "copied": "Copied",
+        "checkAgain": "Check again",
+        "unknown": "Something went wrong. Try again.",
+        "command": {
+          "noRemote": "git remote add origin <address>",
+          "ghLogin": "gh auth login --hostname {host}",
+          "ghStatus": "gh auth status",
+          "gitPull": "git pull"
+        },
+        "dialog": {
+          "title": "Create a pull request",
+          "description": "Review what will be pushed and where before the pull request is created.",
+          "loading": "Reading the branch…",
+          "host": "Host",
+          "repository": "Repository",
+          "branch": "Branch",
+          "base": "Base branch",
+          "uncommitted": "Files not committed",
+          "commits": "Commits to push: {count}",
+          "nothingToPush": "Nothing to push",
+          "titleLabel": "Title",
+          "descriptionLabel": "Description",
+          "draft": "Create as draft",
+          "generate": {
+            "label": "Generate",
+            "running": "Generating…",
+            "tip": "Fill the title and the description from the commits and the diff with AI"
+          }
+        },
+        "confirm": {
+          "create": "Create PR",
+          "pushBranch": "Push the branch and create PR",
+          "pushOne": "Push 1 commit and create PR",
+          "pushCommits": "Push {count} commits and create PR",
+          "sending": "Sending…"
+        },
+        "result": {
+          "created": "Pull request #{number} created.",
+          "existing": "Pull request #{number} already exists.",
+          "changed": "The branch changed while you were confirming. Review the new state and confirm again.",
+          "pushed": "The commits were already pushed."
+        },
+        "notice": {
+          "created": "Pull request #{number} created.",
+          "existing": "Pull request #{number} already exists."
+        },
+        "errors": {
+          "titleRequired": "Enter a title for the pull request.",
+          "titleLong": "The title can have at most 256 characters.",
+          "descriptionLong": "The description can have at most 65,536 characters.",
+          "baseInvalid": "The base branch is not valid. Enter a branch name that exists on GitHub.",
+          "readFailed": "The state could not be read. Try again.",
+          "generateFailed": "Could not generate the texts. Try again."
+        },
+        "code": {
+          "detached": "No branch is checked out. Create a branch with the selector below the chat, then try again.",
+          "no-remote": "This folder has no remote repository. Add one with the command below, then try again.",
+          "remote-not-github": "The remote is not a GitHub repository that gh knows. For a GitHub Enterprise host, sign gh in to that host, then try again.",
+          "gh-missing": "GitHub CLI (gh) is not installed. Install it from https://cli.github.com, then check again.",
+          "gh-signed-out": "gh is not signed in to this host. Sign in, then try again.",
+          "github-unreachable": "GitHub did not answer. Check your connection, then check again.",
+          "repository-not-found": "The signed-in account cannot see this repository. Check which account gh uses with the command below.",
+          "base-not-found": "The base branch was not found on GitHub. With an empty repository there is no default branch yet: push the first branch by hand.",
+          "on-base": "The branch is the base branch itself. Create a branch with the selector below the chat; the commits go with it.",
+          "behind": "GitHub has commits of this branch that are not on this computer. Run git pull, then check again.",
+          "no-commits": "The branch has no commits that the base does not have. Commit the files in the Changes tab first.",
+          "changed": "The branch changed while you were confirming. Review the new state and confirm again.",
+          "push-signed-out": "The push was refused because git has no credentials for the remote. Sign git in to the remote, then try again.",
+          "push-refused": "The push was refused by the remote or by a repository hook. Check the branch and the hooks, then try again.",
+          "push-timeout": "The push took too long and was stopped. Try again when the remote answers.",
+          "draft-unsupported": "This repository does not accept draft pull requests. Turn the draft option off and try again.",
+          "not-allowed": "Your account is not allowed to create pull requests in this repository.",
+          "create-failed": "GitHub refused to create the pull request. Try again."
+        }
+      },
+      "worktrees": {
+        "hint": "The worktree folder and the isolation of new sessions are in the Git settings.",
+        "gitSettings": "Open Git settings",
+        "filter": "Workspace",
+        "allWorkspaces": "All workspaces",
+        "search": "Search by branch or folder",
+        "noResults": "No worktree matches the search.",
+        "refresh": "Refresh worktrees",
+        "menu": "Actions for {name}",
+        "menuLabel": "Worktree actions",
+        "removeUnused": "Remove the unused ones",
+        "unusedTitle": "Remove unused worktrees",
+        "unusedIntro": "These worktrees have no uncommitted changes, no commits of their own and no conversation:",
+        "unusedConfirm": "Remove {count}",
+        "openConversation": "Open conversation",
+        "openIn": "Open in",
+        "copyPath": "Copy path",
+        "copied": "Path copied",
+        "remove": "Remove",
+        "branchDetached": "Detached HEAD",
+        "changes": "{count} uncommitted",
+        "madeByConversation": "From conversation “{title}”",
+        "madeByAgent": "Made by the agent tool",
+        "madeByPerson": "Made by a person",
+        "lastUse": "Last used {date}",
+        "neverUsed": "Not used yet",
+        "removeLossesTitle": "Remove this worktree and lose changes?",
+        "removeLossesMessage": "Removing “{branch}” loses: {losses}. Remove it anyway?",
+        "lossUncommitted": "uncommitted files",
+        "lossOwnCommits": "commits that exist only there",
+        "removed": "Worktree removed",
+        "removedKeptBranch": "The worktree was removed, but branch \"{branch}\" was kept: git refused to delete it.",
+        "unusedRemoved": "Removed {count} unused worktrees.",
+        "unusedSkipped": "{count} worktrees could not be removed.",
+        "loadError": "Could not read the worktrees.",
+        "empty": "No worktrees yet.",
+        "removedBranchStays": "Worktree removed; branch \"{branch}\" stays.",
+        "unusedBranchesStay": "The worktree branches stay.",
+        "removeConfirmTitle": "Remove this worktree?",
+        "removeConfirmMessage": "Remove “{branch}” from {path}? This deletes the folder.",
+        "removeConfirmWithConversation": "Remove “{branch}” from {path}? It holds the conversation “{conversation}”; its folder is deleted.",
+        "removeConfirmUnknownConversations": "Remove “{branch}” from {path}? The conversations could not be read, so a conversation may still use it; its folder is deleted.",
+        "runningConversation": "A conversation is running in this worktree. Stop it first.",
+        "makerUnknown": "Conversations could not be read",
+        "sessionsUnknown": "The worktree conversations could not be read, so Remove the unused ones is off."
+      }
+    }
+  },
+  "settings": {
+    "menu": {
+      "worktrees": "Worktrees"
+    },
+    "off": {
+      "about": {
+        "git": "Brings the Changes and Diff tabs, the branch selector, the isolation of new sessions and the Worktrees section."
+      }
+    }
+  }
+}

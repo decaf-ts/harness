@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { WorkspaceRegistry } from "../../../../src/core/workspace";
+import { WorkspaceRegistry } from "../../../../src/backend/core/workspace";
 import {
   installReporter,
   newReport,
@@ -9,6 +9,7 @@ import {
   submitReport,
   tempDir,
 } from "../tools/support";
+import { describe, afterEach } from "vitest";
 
 describe("WorkspaceRegistry activity descriptor without dependencies", () => {
   const reporter = installReporter("unit-workspace-activity-surface");

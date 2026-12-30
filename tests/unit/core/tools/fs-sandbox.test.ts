@@ -11,16 +11,17 @@ import {
   FsEditTool,
   FsWriteTool,
   isFileSystemError,
-} from "../../../../src/core/tools/builtin/fs.tool";
+} from "../../../../src/backend/core/tools/builtin/fs.tool";
 import {
   sandboxDenialMarker,
   type SandboxExecutionPolicy,
   type SandboxPolicyResolver,
-} from "../../../../src/core/tools/SandboxPolicy";
-import type { ToolExecutionContext } from "../../../../src/core/tools/Tool";
+} from "../../../../src/backend/core/tools/SandboxPolicy";
+import type { ToolExecutionContext } from "../../../../src/backend/core/tools/Tool";
 import { HarnessError } from "../../../../src/shared/errors";
 import { captureRejection } from "../helpers";
 import { removeDir, tempDir } from "./support";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 function policyResolver(
   policy: SandboxExecutionPolicy
@@ -137,6 +138,42 @@ describe("filesystem tools enforce the resolved sandbox policy", () => {
       "escapes the workspace root"
     );
     expect(await exists(outside)).toBe(false);
+  });
+
+  it("workspace-write keeps relative result paths when the workspace root itself is a link", async () => {
+    const realRoot = join(workspaceRoot, "real-workspace");
+    await mkdir(realRoot, { recursive: true });
+    const linkedRoot = join(workspaceRoot, "linked-workspace");
+    await symlink(realRoot, linkedRoot);
+    const resolver = policyResolver({
+      mode: "workspace-write",
+      workspaceRoot: linkedRoot,
+    });
+    const linkedContext: ToolExecutionContext = {
+      ...context,
+      workspaceRoot: linkedRoot,
+      workingDirectory: join(
+        linkedRoot,
+        ".harness/sessions/fs-sandbox-session"
+      ),
+    };
+    const writer = new FsWriteTool({ workspaceRoot: linkedRoot, sandbox: resolver });
+    const editor = new FsEditTool({ workspaceRoot: linkedRoot, sandbox: resolver });
+
+    const written = await writer.execute(
+      { path: "notes/linked.txt", content: "alpha" },
+      linkedContext
+    );
+    expect(written.meta?.relativePath).toBe("notes/linked.txt");
+
+    const edited = await editor.execute(
+      { path: "notes/linked.txt", old_string: "alpha", new_string: "beta" },
+      linkedContext
+    );
+    expect(edited.meta?.relativePath).toBe("notes/linked.txt");
+    expect(await readFile(join(realRoot, "notes/linked.txt"), "utf8")).toBe(
+      "beta"
+    );
   });
 
   it("workspace-write enforces the policy workspace root and additional writable roots", async () => {

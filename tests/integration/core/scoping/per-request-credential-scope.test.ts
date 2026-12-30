@@ -3,9 +3,9 @@ import { inspect } from "node:util";
 import {
   environmentPerRequestScopedCredentialResolver,
   environmentScopedCredentialResolver,
-} from "../../../../src/core/scoping/ScopedCredentialResolver";
-import { ScopeError } from "../../../../src/core/scoping/errors";
-import { DEFAULT_ORGANIZATION_ID } from "../../../../src/core/scoping/models";
+} from "../../../../src/backend/core/scoping/ScopedCredentialResolver";
+import { ScopeError } from "../../../../src/backend/core/scoping/errors";
+import { DEFAULT_ORGANIZATION_ID } from "../../../../src/backend/core/scoping/models";
 import { bootScopingUnit, type ScopingUnit } from "./support";
 import {
   ReportExpect,
@@ -14,6 +14,7 @@ import {
   reportObjects,
   setReporter,
 } from "@decaf-ts/for-testing";
+import { afterEach, beforeEach, describe, vi } from "vitest";
 
 const PROJECT_SECRET = "sk-integration-project-secret";
 const WORKSPACE_SECRET = "sk-integration-workspace-secret";
@@ -57,7 +58,7 @@ function captureConsole(): { messages: string[]; restore: () => void } {
   const messages: string[] = [];
   const methods = ["log", "info", "warn", "error", "debug"] as const;
   const spies = methods.map((method) =>
-    jest.spyOn(console, method).mockImplementation((...args: unknown[]) => {
+    vi.spyOn(console, method).mockImplementation((...args: unknown[]) => {
       messages.push(
         args
           .map((entry) =>

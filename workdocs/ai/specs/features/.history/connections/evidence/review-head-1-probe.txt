@@ -1,0 +1,54 @@
+Step 1, review. Clean copy of 03133faa (4819db4c only adds text), git plugin built there; real server, real DcfHarnessConnectionService and ConnectionAdapter, poll 60 ms, a token configured.
+A page is a document whose hidden is set by hand. 'told' = a commit made by a shell reached the page within 2.5 s. open = update connections in the server, polls = Git polls.
+
+== at the head
+P1 {"state":{"open":1,"polls":2},"heard":[true,true],"hidden":{"open":0,"polls":0}}
+ ✓ P1 sse hide and show many times: no item lost, no connection behind 7048ms
+P2 {"open":0,"polls":0,"times":false,"told":false}
+P2 after a later hide and show true
+ × P2 sse first item asked during a short hide is followed once the page is seen 6010ms
+P3 {"rest":{"open":0,"polls":0},"open":1,"polls":[true],"told":true}
+ ✓ P3 sse page changes workspace while hidden 2228ms
+ ✓ P4 sse changes workspace on the same connection 1329ms
+ ✓ P4 websocket changes workspace on the same connection 1332ms
+ × P5 sse a folder with no repository, then git init outside 4579ms
+ × P5 websocket a folder with no repository, then git init outside 4588ms
+ ✓ P6 sse plugin off and on: the item asked again is told 1134ms
+ ✓ P6 websocket plugin off and on: the item asked again is told 1102ms
+P7 sse {"toldAfterOffOn":false,"toldAfterHideShow":true}
+ × P7 sse plugin off and on, the page never saw it off 4627ms
+P7 websocket {"toldAfterOffOn":false,"toldAfterHideShow":false}
+ × P7 websocket plugin off and on, the page never saw it off 7080ms
+P8 {"start":2,"afterReturn":2}
+ ✓ P8 messages for one return to the page 2629ms
+
+P9 hide ["POST /updates/subscribe 401 token=false","POST /updates/unsubscribe 201 token=true"]
+P9 return ["POST /updates/subscribe 201 token=true"] 1
+
+P5: by reading, the list of repositories of a folder is kept 60 s (workspace-gate.ts:35), and the probe waits 4 s. The stream of before fails the same probe.
+
+== the same two questions to the stream of before (d4ad391e, GitClient.subscribeChanges)
+OLD P5 false
+OLD P7 false
+
+== P1 to P3 with the condition of F1 changed to: this.document.hidden && this.hiddenTimer === undefined
+P1 {"state":{"open":1,"polls":2},"heard":[true,true],"hidden":{"open":0,"polls":0}}
+P2 {"open":1,"polls":1,"times":true,"told":true}
+P2 after a later hide and show true
+P3 {"rest":{"open":0,"polls":0},"open":1,"polls":[true],"told":true}
+      Tests  3 passed | 10 skipped (13)
+
+== P2, the steps
+  it("P2 sse first item asked during a short hide is followed once the page is seen", async () => {
+    const { d, updates } = tab(SSE);
+    d.set(true);
+    const a = follow(updates, "a");
+    await wait(100);
+    d.set(false);
+    await wait(1500);
+    const state = { open: seen.open.size, polls: branches.events.size, times: a.times > 0, told: await told(a, "a") };
+    console.log("P2", JSON.stringify(state));
+    d.set(true); await wait(400); d.set(false);
+    console.log("P2 after a later hide and show", await told(a, "a"));
+    expect(state).toEqual({ open: 1, polls: 1, times: true, told: true });
+  });

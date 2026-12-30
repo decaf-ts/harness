@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const allowedRoot = mkdtempSync(join(tmpdir(), "harness-saa-2867-ws-allowed-"));
 const outsideRoot = mkdtempSync(join(tmpdir(), "harness-saa-2867-ws-outside-"));
@@ -20,7 +21,7 @@ process.env.HARNESS__GUARD = "auto";
 // exercises path containment, not auth.
 process.env.HARNESS__AUTH__TOKEN = "";
 
-jest.setTimeout(45000);
+vi.setConfig({ testTimeout: 45000, hookTimeout: 45000 });
 
 describe("SAA-2867 F-2 integration: POST /workspaces enforces the boot allowlist", () => {
   let reporter: any;

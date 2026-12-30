@@ -1,17 +1,18 @@
 import { join } from "node:path";
-import type { HarnessServer } from "../../../src/server/bootstrap";
+import type { HarnessServer } from "../../../src/backend/server/bootstrap";
 import { removeDir } from "../../unit/core/tools/support";
 import { BROWSER_PLUGIN, bootBrowser, browserHome, CHROME, libService, pretendHost } from "./browser-plugin-support";
 import { postJson, putJson, request, serverUrl } from "./server-support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const home = browserHome();
 const externals = join(home, "externals");
 
-jest.setTimeout(90_000);
+vi.setConfig({ testTimeout: 90_000, hookTimeout: 90_000 });
 
 /** Every route of the plugin: method and path. */
 const ROUTES: [string, string][] = [
-  ["GET", "/browser/view/v1/stream"],
+  ["GET", "/browser/sessions/v1/tabs"],
   ["POST", "/browser/view/v1/back"],
   ["GET", "/browser/settings"],
   ["PUT", "/browser/settings"],
@@ -67,6 +68,11 @@ describe("harness server integration: browser plugin enabled", () => {
     expect(listed.body.find((entry) => entry.name === BROWSER_PLUGIN)?.enabled).toBe(true);
   });
 
+  it("[C47] tells the browser plugin the port the server bound", async () => {
+    const views = await libService<any>("harness-browser-views");
+    expect(views.registry.options.harnessPort()).toBe(Number(new URL(baseUrl).port));
+  });
+
   it("[C3] serves the settings, their defaults and the display of the host", async () => {
     const settings = await libService("harness-browser-settings");
     const { status, body } = await request(`${baseUrl}/browser/settings`);
@@ -99,6 +105,18 @@ describe("harness server integration: browser plugin enabled", () => {
     expect(body.settings).toEqual(body.defaults);
     const inside = join(home, "browser", "shots");
     expect((await putJson(`${baseUrl}/browser/settings`, { settings: { outputDir: inside } })).status).toBe(200);
+  });
+
+  it("[C4] generates no route for the settings model", async () => {
+    const { status, body } = await request<{ error: string }>(`${baseUrl}/harness-browser-settings/browser`);
+    expect([status, JSON.stringify(body)]).toEqual([404, expect.stringContaining("Cannot GET")]);
+  });
+
+  it("generates no route for the stored tabs, and lists those of a session", async () => {
+    const generated = await request<{ error: string }>(`${baseUrl}/harness-browser-tabs/x`);
+    expect([generated.status, JSON.stringify(generated.body)]).toEqual([404, expect.stringContaining("Cannot GET")]);
+    const listed = await request(`${baseUrl}/browser/sessions/unknown/tabs`);
+    expect([listed.status, listed.body]).toEqual([200, { tabs: [] }]);
   });
 
   it("[C48] explains the no-chrome state with platform, candidates and install options", async () => {
@@ -151,11 +169,20 @@ describe("harness server integration: browser plugin enabled", () => {
     await putJson(`${baseUrl}/browser/settings`, { settings: { enabled: true } });
   });
 
-  it("[C2] answers 404 on every browser route once the plugin is disabled", async () => {
+  it("[C2] once disabled, answers 404 on every browser route but the settings, which still save", async () => {
     const toggle = (action: string) => postJson(`${baseUrl}/plugins/${encodeURIComponent(BROWSER_PLUGIN)}/${action}`, {});
     await toggle("disable");
-    expect(await statuses(baseUrl)).toEqual(ROUTES.map(() => 404));
+    const settings = ([, path]: [string, string]) => path === "/browser/settings";
+    expect((await statuses(baseUrl)).filter((_, index) => !settings(ROUTES[index]))).toEqual(
+      ROUTES.filter((route) => !settings(route)).map(() => 404)
+    );
+    const saved = await putJson(`${baseUrl}/browser/settings`, { settings: { enabled: false, viewportWidth: 1600 } });
+    expect([saved.status, saved.body.settings]).toEqual([200, expect.objectContaining({ viewportWidth: 1600 })]);
+    expect((await request(`${baseUrl}/browser/settings`)).body.settings).toMatchObject({ enabled: false, viewportWidth: 1600 });
     await toggle("enable");
-    expect((await request(`${baseUrl}/browser/settings`)).status).toBe(200);
+    // Off, save, on: the plugin is back with its tools, whatever was saved.
+    expect((await request(`${baseUrl}/browser/settings`)).body.settings).toMatchObject({ enabled: true, viewportWidth: 1600 });
+    const tools = await libService("harness-tools");
+    expect(tools.list().map((tool: { name: string }) => tool.name)).toContain("browser_goto");
   });
 });

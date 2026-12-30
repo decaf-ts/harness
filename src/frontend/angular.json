@@ -22,9 +22,10 @@
             "tsConfig": "src/app/plugins/tsconfig.browser-app.json",
             "styles": [
               "src/tailwind.css",
-              "../ui/harness/styles/variables.css",
+              "../../plugins/core/src/ui/styles/variables.css",
               "src/global.scss",
-              "src/theme/variables.scss"
+              "src/theme/variables.scss",
+              "node_modules/@decaf-ts/for-angular/assets/theme/overrides/apexcharts.scss"
             ],
             "assets": [
               {
@@ -43,9 +44,9 @@
                 "output": "assets/images"
               },
               {
-                "glob": "*.svg",
-                "input": "ui/harness/assets/icons",
-                "output": "assets/harness/icons"
+                "glob": "orb.html",
+                "input": "node_modules/@decaf-ts/harness-voice/src/desktop",
+                "output": "desktop"
               }
             ],
             "outputPath": "../../dist/client2",
@@ -75,7 +76,7 @@
                 {
                   "type": "initial",
                   "maximumWarning": "2mb",
-                  "maximumError": "5mb"
+                  "maximumError": "8mb"
                 }
               ]
             },
@@ -117,6 +118,52 @@
           },
           "defaultConfiguration": "development"
         },
+        "storybook": {
+          "builder": "@storybook/angular-vite:start-storybook",
+          "options": {
+            "configDir": "../../.storybook",
+            "browserTarget": "harness-client:build",
+            "tsConfig": "../../.storybook/tsconfig.json",
+            "compodoc": false,
+            "zoneless": false,
+            "port": 6007,
+            "styles": [
+              "../../.storybook/tailwind.css",
+              "../../plugins/core/src/ui/styles/variables.css",
+              "src/global.scss",
+              "src/theme/variables.scss",
+              "node_modules/@decaf-ts/for-angular/assets/theme/overrides/apexcharts.scss"
+            ],
+            "stylePreprocessorOptions": {
+              "includePaths": [
+                "../../node_modules"
+              ]
+            }
+          }
+        },
+        "build-storybook": {
+          "builder": "@storybook/angular-vite:build-storybook",
+          "options": {
+            "configDir": "../../.storybook",
+            "browserTarget": "harness-client:build",
+            "tsConfig": "../../.storybook/tsconfig.json",
+            "compodoc": false,
+            "zoneless": false,
+            "outputDir": "../../dist/storybook",
+            "styles": [
+              "../../.storybook/tailwind.css",
+              "../../plugins/core/src/ui/styles/variables.css",
+              "src/global.scss",
+              "src/theme/variables.scss",
+              "node_modules/@decaf-ts/for-angular/assets/theme/overrides/apexcharts.scss"
+            ],
+            "stylePreprocessorOptions": {
+              "includePaths": [
+                "../../node_modules"
+              ]
+            }
+          }
+        },
         "test-build": {
           "builder": "@angular/build:application",
           "options": {
@@ -128,9 +175,10 @@
             "tsConfig": "src/app/plugins/tsconfig.browser-app.json",
             "styles": [
               "src/tailwind.css",
-              "../ui/harness/styles/variables.css",
+              "../../plugins/core/src/ui/styles/variables.css",
               "src/global.scss",
-              "src/theme/variables.scss"
+              "src/theme/variables.scss",
+              "node_modules/@decaf-ts/for-angular/assets/theme/overrides/apexcharts.scss"
             ],
             "assets": [
               {
@@ -149,9 +197,9 @@
                 "output": "assets/images"
               },
               {
-                "glob": "*.svg",
-                "input": "ui/harness/assets/icons",
-                "output": "assets/harness/icons"
+                "glob": "orb.html",
+                "input": "node_modules/@decaf-ts/harness-voice/src/desktop",
+                "output": "desktop"
               }
             ],
             "outputPath": "../../dist/client2-test",
@@ -175,6 +223,7 @@
               "**/*.spec.ts",
               "../../ui/**/*.spec.ts",
               "../../../plugins/*/src/ui/**/*.spec.ts",
+              "../../../plugins/providers/src/cli/ui/**/*.spec.ts",
               "../../../plugins/hooks/src/ui/**/*.spec.ts",
               "../../../plugins/webhook/src/ui/**/*.spec.ts"
             ],

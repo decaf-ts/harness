@@ -7,6 +7,7 @@
  * moved into `@decaf-ts/harness-plugin-sdk`.
  */
 
+import { afterEach, describe, expect } from "vitest";
 import {
   mkdirSync,
   mkdtempSync,

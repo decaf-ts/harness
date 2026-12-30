@@ -1,0 +1,47 @@
+<form
+  novalidate
+  [class]="resolvedTheme().root + ' ' + className()"
+  [attr.data-testid]="testId()"
+  (submit)="$event.preventDefault(); submit()"
+>
+  @if (prompt().secret === "pin") {
+    <ngx-decaf-harness-pin
+      #pinInput
+      [name]="uid() + '-approval-pin'"
+      [length]="prompt().pinLength"
+      [label]="pinLabel()"
+      [attr.data-testid]="testId() + '-pin'"
+    ></ngx-decaf-harness-pin>
+  } @else {
+    <ngx-decaf-label [for]="tokenId()" label="harness.approval.token"></ngx-decaf-label>
+    <ngx-decaf-input
+      type="password"
+      [for]="tokenId()"
+      [name]="uid() + '-approval-token'"
+      autocomplete="off"
+      [value]="typed()"
+      [attr.data-testid]="testId() + '-token'"
+      (inputEvent)="typed.set(textOf($event))"
+    ></ngx-decaf-input>
+  }
+  <div [class]="resolvedTheme().actions">
+    <ngx-decaf-button
+      type="button"
+      color="primary"
+      size="small"
+      [attr.data-testid]="testId() + '-submit'"
+      (clickEvent)="submit()"
+    >
+      {{ "harness.approval.save" | translate }}
+    </ngx-decaf-button>
+    <ngx-decaf-button
+      type="button"
+      fill="clear"
+      size="small"
+      [attr.data-testid]="testId() + '-cancel'"
+      (clickEvent)="cancel()"
+    >
+      {{ "harness.approval.cancel" | translate }}
+    </ngx-decaf-button>
+  </div>
+</form>

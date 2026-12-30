@@ -1,0 +1,14 @@
+{
+  "extends": "../../../../../src/frontend/tsconfig.spec.json",
+  "include": [
+    "../../../../../src/frontend/src/**/*.d.ts",
+    "../../../../../src/frontend/src/test-providers.ts",
+    "../../../../../src/frontend/src/test-setup.ts",
+    "../../../../../src/frontend/src/polyfills.ts",
+    "../../../../../src/frontend/src/zone-flags.ts",
+    "../../../../../node_modules/vitest/globals.d.ts",
+    "../../../../../node_modules/@decaf-ts/**/*.d.ts",
+    "./review-scroll-probe.spec.ts"
+  ],
+  "exclude": ["../../../../../node_modules", "../../../../../dist"]
+}

@@ -1,6 +1,6 @@
 /**
  * Regression tests for the SAA-3453 persistent-bash recovery fixes
- * (`src/core/tools/builtin/bash.tool.ts`), requested by SAA-3458.
+ * (`src/backend/core/tools/builtin/bash.tool.ts`), requested by SAA-3458.
  *
  * Scenario A: a write that lands on a session the runtime still reports as
  * `running` but that has actually closed (the stdin pipe errors with `EPIPE`)
@@ -17,8 +17,8 @@
 import { existsSync } from "node:fs";
 import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { PersistentBashTool } from "../../../src/core/tools/builtin/bash.tool";
-import { HarnessPtyService } from "../../../src/core/tools/builtin/pty.service";
+import { PersistentBashTool } from "../../../src/backend/core/tools/builtin/bash.tool";
+import { HarnessPtyService } from "../../../src/backend/core/tools/builtin/pty.service";
 import type {
   PtyReadViewLike,
   PtyRuntimeLike,
@@ -26,7 +26,7 @@ import type {
   PtySessionViewLike,
   PtySignalViewLike,
   PtySpawnRequestLike,
-} from "../../../src/core/tools/builtin/pty.service";
+} from "../../../src/backend/core/tools/builtin/pty.service";
 import {
   PtySessionService,
   createShellPtyBackend,
@@ -37,8 +37,9 @@ import {
   describePosix,
   toolContext,
 } from "./support";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-jest.setTimeout(40_000);
+vi.setConfig({ testTimeout: 40_000, hookTimeout: 40_000 });
 
 /** Build the real harness PTY runtime (portable shell backend). */
 function realPtyRuntime(): PtyRuntimeLike {

@@ -1,0 +1,58 @@
+<div
+  [class]="elementClass()"
+  [attr.data-uid]="uid()"
+  data-testid="harness-command-popup-select"
+  [attr.aria-label]="title()"
+>
+  <div [class]="resolvedTheme().search">
+    <ngx-decaf-input
+      #searchInput
+      type="search"
+      [name]="uid() + '-search'"
+      [for]="searchId()"
+      [className]="resolvedTheme().searchField"
+      [placeholder]="searchPlaceholder()"
+      [value]="search()"
+      data-testid="harness-command-popup-search"
+      (inputEvent)="handleSearch($event.value)"
+      (keydown)="onKeydown($event)"
+    />
+  </div>
+  @if (filtered().length > 0) {
+    <ul
+      [id]="listId()"
+      [class]="resolvedTheme().list"
+      role="listbox"
+      [attr.aria-label]="title()"
+      data-testid="harness-command-popup-list"
+    >
+      @for (option of filtered(); track option.id; let index = $index) {
+        <li
+          [id]="optionId(index)"
+          role="option"
+          [attr.aria-selected]="index === activeIndex() ? 'true' : 'false'"
+          [attr.data-option-id]="option.id"
+          [class]="index === activeIndex() ? resolvedTheme().optionActive : resolvedTheme().option"
+          data-testid="harness-command-popup-option"
+          (mousedown)="$event.preventDefault()"
+          (mousemove)="setActive(index)"
+          (click)="choose(option)"
+        >
+          <span [class]="resolvedTheme().optionBody">
+            <span [class]="resolvedTheme().optionLabel" data-slot="label">{{ option.label }}</span>
+            @if (option.detail) {
+              <span [class]="resolvedTheme().optionDetail" data-slot="detail">{{ option.detail }}</span>
+            }
+          </span>
+          @if (option.active) {
+            <span [class]="resolvedTheme().check" data-slot="check" aria-hidden="true"></span>
+          }
+        </li>
+      }
+    </ul>
+  } @else {
+    <p [class]="resolvedTheme().empty" role="status" data-testid="harness-command-popup-empty">
+      {{ options().length === 0 ? emptyLabel() : noResultsLabel() }}
+    </p>
+  }
+</div>

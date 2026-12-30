@@ -1,0 +1,59 @@
+<section
+  [class]="resolvedTheme().root"
+  [attr.aria-labelledby]="title() ? titleId() : null"
+>
+  @if (title(); as text) {
+    <h2
+      [id]="titleId()"
+      [class]="resolvedTheme().title"
+      data-testid="settings-card-title"
+    >
+      {{ text | translate }}
+    </h2>
+  }
+  <ngx-decaf-card
+    [className]="resolvedTheme().card + ' ' + className()"
+    [theme]="cardTheme"
+  >
+    <div [class]="resolvedTheme().body" data-testid="settings-card-body">
+      @if (row(); as plugin) {
+        <ngx-decaf-harness-settings-switch
+          data-testid="settings-active"
+          [on]="!!state?.on()"
+          [busy]="plugin.busy"
+          (toggleEvent)="plugin.toggle($event)"
+        />
+      }
+      @if (loading()) {
+        <div [class]="resolvedTheme().state" data-testid="settings-card-loading">
+          <ngx-decaf-spinner name="crescent" color="primary" [label]="'main.loading' | translate" />
+        </div>
+      } @else {
+        <ng-content />
+      }
+      @if (error(); as message) {
+        <div [class]="resolvedTheme().state">
+          <ngx-decaf-alert
+            data-testid="settings-card-error"
+            color="danger"
+            [header]="errorTitle() | translate"
+            [message]="message | translate"
+            [translatable]="false"
+            [closable]="false"
+            [animated]="false"
+          >
+            <ngx-decaf-button
+              type="button"
+              fill="outline"
+              size="small"
+              data-testid="settings-card-retry"
+              (clickEvent)="retryEvent.emit()"
+            >
+              {{ "settings.retry" | translate }}
+            </ngx-decaf-button>
+          </ngx-decaf-alert>
+        </div>
+      }
+    </div>
+  </ngx-decaf-card>
+</section>

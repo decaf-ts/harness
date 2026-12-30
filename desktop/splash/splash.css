@@ -1,0 +1,385 @@
+/*
+ * Opening window of the desktop app.
+ *
+ * Every colour is a `--dcf-harness-*` token from tokens.css. The card is
+ * always dark: the `.dcf-palette-dark` class is on the page markup from the
+ * first paint, whatever the theme of the system. No literal colour, no media
+ * query for the scheme, no radius in px.
+ */
+
+@font-face {
+  font-family: "Montserrat";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./montserrat-regular.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Montserrat";
+  font-style: normal;
+  font-weight: 300;
+  font-display: swap;
+  src: url("./montserrat-light.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Montserrat";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("./montserrat-medium.woff2") format("woff2");
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  font-family: "Montserrat", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--dcf-harness-card-foreground);
+  -webkit-font-smoothing: antialiased;
+}
+
+button {
+  font-family: inherit;
+}
+
+button:focus-visible {
+  outline: 2px solid var(--dcf-harness-alias-border-focus);
+  outline-offset: 2px;
+}
+
+.dcf-splash-card {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  width: 440px;
+  min-height: 300px;
+  border: 1px solid var(--dcf-harness-color-border);
+  border-radius: var(--dcf-harness-radius-xl);
+  background: radial-gradient(110% 80% at 50% 0%, var(--dcf-harness-bg-1) 0%, var(--dcf-harness-bg) 72%);
+  color: var(--dcf-harness-card-foreground);
+  overflow: hidden;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+
+.dcf-splash-main {
+  position: relative;
+  display: flex;
+  flex: 0 0 300px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 300px;
+  padding: 24px 32px;
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+
+.dcf-splash-icon-button {
+  position: absolute;
+  top: 13px;
+  right: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--dcf-harness-radius-lg);
+  background: transparent;
+  color: var(--dcf-harness-decaf-muted-color);
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+  transition:
+    background-color 120ms var(--dcf-harness-ease-out),
+    color 120ms var(--dcf-harness-ease-out);
+}
+
+.dcf-splash-icon-button:hover {
+  background: var(--dcf-harness-interactive-hover);
+  color: var(--dcf-harness-card-foreground);
+}
+
+.dcf-splash-brand {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+
+.dcf-splash-logo {
+  display: block;
+  width: 74px;
+  height: 74px;
+  -webkit-user-drag: none;
+}
+
+.dcf-splash-name {
+  margin: 0;
+  font-size: 25px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: var(--dcf-harness-card-foreground);
+  text-align: center;
+}
+
+.dcf-splash-status-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  max-width: 100%;
+  margin-top: 26px;
+}
+
+.dcf-splash-spinner {
+  flex: 0 0 auto;
+  width: 13px;
+  height: 13px;
+  border: 1.5px solid color-mix(in oklch, var(--dcf-harness-decaf-muted-color) 25%, transparent);
+  border-top-color: var(--dcf-harness-color-brand-primary);
+  border-radius: 50%;
+  animation: dcf-splash-spin 0.8s linear infinite;
+}
+
+@keyframes dcf-splash-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.dcf-splash-status {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--dcf-harness-decaf-muted-color);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.dcf-splash-card.dcf-splash-failed .dcf-splash-status {
+  color: var(--dcf-harness-color-text-danger);
+}
+
+.dcf-splash-progress {
+  width: 200px;
+  height: 3px;
+  margin-top: 14px;
+  border-radius: var(--dcf-harness-radius-sm);
+  background: var(--dcf-harness-bg-2);
+  overflow: hidden;
+}
+
+.dcf-splash-progress-fill {
+  width: 100%;
+  height: 100%;
+  border-radius: var(--dcf-harness-radius-sm);
+  background: var(--dcf-harness-color-primary);
+  transform: scaleX(0);
+  transform-origin: left center;
+}
+
+.dcf-splash-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.dcf-splash-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  padding: 0 14px;
+  border-radius: var(--dcf-harness-radius-lg);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
+.dcf-splash-button:disabled {
+  cursor: default;
+}
+
+.dcf-splash-button-primary {
+  border: 1px solid var(--dcf-harness-color-primary);
+  background: var(--dcf-harness-color-primary);
+  color: var(--dcf-harness-color-primary-contrast);
+}
+
+.dcf-splash-button-quiet {
+  border: 1px solid var(--dcf-harness-decaf-border-color);
+  background: transparent;
+  color: var(--dcf-harness-card-foreground);
+}
+
+.dcf-splash-button-quiet:hover {
+  background: var(--dcf-harness-interactive-hover);
+}
+
+.dcf-splash-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 24px;
+  margin-top: 14px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--dcf-harness-radius-lg);
+  background: transparent;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--dcf-harness-decaf-muted-color);
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
+.dcf-splash-link:hover {
+  color: var(--dcf-harness-card-foreground);
+}
+
+.dcf-splash-details {
+  flex: 0 0 200px;
+  height: 200px;
+  padding: 16px;
+}
+
+.dcf-splash-log {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  border: 1px solid var(--dcf-harness-color-border);
+  border-radius: var(--dcf-harness-radius-lg);
+  background: var(--dcf-harness-alias-code-bg);
+  overflow: hidden;
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
+.dcf-splash-log-head {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 6px 5px 10px;
+  border-bottom: 1px solid var(--dcf-harness-border-1);
+}
+
+.dcf-splash-log-title {
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--dcf-harness-decaf-muted-color);
+}
+
+.dcf-splash-copy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 24px;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: var(--dcf-harness-radius-sm);
+  background: transparent;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--dcf-harness-decaf-muted-color);
+  cursor: pointer;
+}
+
+.dcf-splash-copy:hover {
+  background: var(--dcf-harness-interactive-hover);
+  color: var(--dcf-harness-card-foreground);
+}
+
+.dcf-splash-log-lines {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 8px 10px;
+  overflow-y: auto;
+  font-family: var(--dcf-harness-font-mono);
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--dcf-harness-alias-code-text);
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.dcf-splash-log-lines:focus-visible {
+  outline: 2px solid var(--dcf-harness-alias-border-focus);
+  outline-offset: -2px;
+}
+
+.dcf-splash-log-line {
+  margin: 0;
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--dcf-harness-alias-code-text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.dcf-splash-log-line[data-level="error"] {
+  color: var(--dcf-harness-color-text-danger);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dcf-splash-spinner {
+    animation: none;
+  }
+
+  .dcf-splash-icon-button {
+    transition: none;
+  }
+}

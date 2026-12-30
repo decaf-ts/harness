@@ -1,0 +1,61 @@
+<div class="flex min-w-0 flex-col">
+  <h2 class="m-0 mb-3 text-sm leading-5 font-medium text-[var(--dcf-harness-fg-muted)]" data-testid="agentic-conversation-title">
+    {{ title() }}
+  </h2>
+  <ngx-decaf-card [className]="theme.card" [theme]="cardTheme">
+    <div
+      #transcriptEl
+      [class]="conversationTheme.transcript"
+      data-testid="agentic-transcript"
+      role="log"
+      aria-live="polite"
+      aria-relevant="additions"
+    >
+      @if (loading()) {
+        <p [class]="conversationTheme.empty" role="status" aria-live="polite">
+          {{ "agents.run.conversation.loading" | translate }}
+        </p>
+      } @else if (!transcript().length) {
+        <p [class]="conversationTheme.empty" role="status" aria-live="polite" data-testid="agentic-transcript-empty">
+          {{ "agents.run.conversation.empty" | translate }}
+        </p>
+      }
+      @for (entry of transcript(); track entry.id) {
+        @switch (entry.kind) {
+          @case ("message") {
+            <article [class]="conversationTheme.message" [attr.data-role]="entry.role" data-testid="agentic-message">
+              <span [class]="conversationTheme.role">{{ speaker(entry) }}</span>
+              <p [class]="conversationTheme.text">{{ entry.text }}</p>
+            </article>
+          }
+          @case ("tool-call") {
+            <div [class]="conversationTheme.tool" data-testid="agentic-tool-call">
+              <span [class]="conversationTheme.role">{{ "agents.run.tool.call" | translate }} {{ entry.name }}</span>
+              @if (entry.text) {
+                <pre [class]="conversationTheme.code">{{ entry.text }}</pre>
+              }
+            </div>
+          }
+          @case ("tool-result") {
+            <div [class]="conversationTheme.tool" data-testid="agentic-tool-result">
+              <span [class]="conversationTheme.role">{{ "agents.run.tool.result" | translate }} {{ entry.name }}</span>
+              @if (entry.text) {
+                <pre [class]="conversationTheme.code">{{ entry.text }}</pre>
+              }
+            </div>
+          }
+          @case ("delegation") {
+            <p [class]="conversationTheme.marker" data-testid="agentic-delegation-marker">
+              {{ "agents.run.delegation.marker" | translate }} {{ entry.text }}
+            </p>
+          }
+          @case ("status") {
+            <p [class]="conversationTheme.marker" data-testid="agentic-child-status">
+              {{ "agents.run.child.status" | translate }}: {{ childStatusKey(entry.status ?? entry.text) | translate }}
+            </p>
+          }
+        }
+      }
+    </div>
+  </ngx-decaf-card>
+</div>

@@ -2,17 +2,17 @@ import "reflect-metadata";
 import net from "node:net";
 import { randomUUID } from "node:crypto";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { HEADLESS_PROFILE, executeHeadless } from "../../../src/cli";
+import { HEADLESS_PROFILE, executeHeadless } from "../../../src/backend/cli";
 import {
   BUILTIN_PROFILES,
   baseBundle,
   includesWebSurface,
   resolveProfile,
-} from "../../../src/plugins/builtin/profiles";
-import { providerBundle } from "../../../src/plugins/builtin/provider.bundle";
-import { aiBundle } from "../../../src/plugins/builtin/ai.bundle";
+} from "../../../src/backend/plugins/builtin/profiles";
+import { aiBundle } from "../../../src/backend/plugins/builtin/ai.bundle";
+import { describe, it, expect, vi } from "vitest";
 
-jest.setTimeout(120000);
+vi.setConfig({ testTimeout: 120000, hookTimeout: 120000 });
 
 async function suppressStdout<T>(work: () => Promise<T>): Promise<T> {
   const originalOut = process.stdout.write;
@@ -41,7 +41,6 @@ describe("unit: headless one-shot profile", () => {
     expect(profile.name).toBe("headless");
     expect(profile.bundles).toEqual([
       baseBundle.name,
-      providerBundle.name,
       aiBundle.name,
     ]);
 
@@ -58,7 +57,7 @@ describe("unit: headless one-shot profile", () => {
   void itReportsOnFailure(
     "runs one agent turn and exits without binding a TCP listener",
     async () => {
-      const listen = jest.spyOn(net.Server.prototype, "listen");
+      const listen = vi.spyOn(net.Server.prototype, "listen");
       try {
         // No explicit profile: executeHeadless must default to `headless` and
         // still complete a full turn without opening a server or port.

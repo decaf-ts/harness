@@ -7,6 +7,10 @@
 import { spawn } from 'child_process';
 import { readdirSync, readFileSync } from 'fs';
 import { freemem } from 'os';
+import { fileURLToPath } from 'url';
+import { main as writePluginList } from './plugin-list.mjs';
+
+writePluginList(fileURLToPath(new URL('..', import.meta.url)));
 
 const GB = 1024 ** 3;
 const affordable = Math.max(1, Math.floor(freemem() / (5 * GB)));

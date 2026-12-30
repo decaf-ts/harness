@@ -8,9 +8,10 @@ import {
 import {
   checkManifestCompatibility,
   PluginLoaderService,
-} from "../../../src/plugins/PluginLoaderService";
-import type { BundleContext, InstalledPlugin } from "../../../src/plugins/types";
+} from "../../../src/backend/plugins/PluginLoaderService";
+import type { BundleContext, InstalledPlugin } from "../../../src/backend/plugins/types";
 import { removeDir, tempDir } from "../core/tools/support";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 const HARNESS_VERSION = "0.4.0";
 

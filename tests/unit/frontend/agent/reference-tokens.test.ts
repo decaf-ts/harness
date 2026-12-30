@@ -1,11 +1,12 @@
 // The published `@decaf-ts/for-angular/agent` bundle pulls the full Angular +
-// Ionic runtime (and two decaf metadata registries) into a plain ts-jest run,
+// Ionic runtime (and two decaf metadata registries) into a plain unit test run,
 // so the pure module is pinned from the committed fixture instead.
 import {
   hasReferenceTokens,
   parseReferenceTokens,
   referenceBasename,
 } from "../../../fixtures/for-angular/agent/components/chat-reference-text/reference-tokens";
+import { describe, it, expect } from "vitest";
 
 function joinValues(text: string): string {
   return parseReferenceTokens(text)

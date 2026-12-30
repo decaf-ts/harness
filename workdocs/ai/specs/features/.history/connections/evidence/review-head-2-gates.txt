@@ -1,0 +1,37 @@
+Review step 2 - clean copy
+copy: <temporary folder>/clean-1e84a649-QdkuM8
+real: <temporary folder>/clean-1e84a649-QdkuM8
+node_modules before links: <temporary folder>/clean-1e84a649-QdkuM8/node_modules
+git metadata added read-only later: git init + git fetch origin refactoring + git reset --mixed FETCH_HEAD; tests that call git lsfiles/ls-tree/ls-diff need it
+
+== tsc server ==
+exit recorded: 0
+== tsc app ==
+exit recorded: 0
+== eslint ==
+
+✖ 44 problems (0 errors, 44 warnings)
+
+
+== Run entry ==
+ Test Files  1 passed (1)
+      Tests  38 passed | 2 skipped (40)
+== Run notices ==
+ Test Files  5 passed (5)
+      Tests  35 passed (35)
+== Run git (baseline) ==
+ Test Files  3 passed (3)
+      Tests  49 passed (49)
+== C24 notices.service.spec ==
+[2m Test Files [22m [1m[32m1 passed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[32m16 passed[39m[22m[90m (16)[39m
+== Angular specs touched ==
+[2m Test Files [22m [1m[32m5 passed[39m[22m[90m (5)[39m
+[2m      Tests [22m [1m[32m90 passed[39m[22m[90m (90)[39m
+== Baseline unit (with git metadata in copy) ==
+ Test Files  45 passed (45)
+      Tests  657 passed (657)
+(in the plain git-archive copy: 45 files, 649 passed, 8 failed, all git ls-files/ls-tree/diff: chat-docs, chat-move, chat-unused, terminal-plugin-structure, usage-plugin-structure)
+== Baseline frontend plugin+git ==
+[2m Test Files [22m [1m[32m16 passed[39m[22m[90m (16)[39m
+[2m      Tests [22m [1m[32m87 passed[39m[22m[90m (87)[39m

@@ -15,7 +15,8 @@ import {
   renderPersona,
   validatePresetDefinition,
   type PresetDefinition,
-} from "../../../../src/core/preset";
+} from "../../../../src/backend/core/preset";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 function preset(
   id: string,

@@ -1,10 +1,12 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
 import { Adapter, ModelService, Repository } from "@decaf-ts/core";
 import { RamAdapter } from "@decaf-ts/core/ram";
-import { LlmSelector } from "../../../../src/core/llm/LlmSelector";
-import { HarnessProviderSettings } from "../../src/models/provider.model";
-import { HarnessProviderDefault } from "../../src/models/provider-default.model";
+import { LlmSelector } from "../../../../src/backend/core/llm/LlmSelector";
+import { CustomProvider } from "../../src/shared/models/CustomProvider";
+import { ProviderDefault } from "../../src/shared/models/ProviderDefault";
 
 /**
  * Structural event bus used to capture the lifecycle events the providers
@@ -78,7 +80,7 @@ export function resetProviderPersistenceCaches(): void {
   for (const key of Object.keys(repositories ?? {})) {
     delete repositories[key];
   }
-  for (const model of [HarnessProviderSettings, HarnessProviderDefault]) {
+  for (const model of [CustomProvider, ProviderDefault]) {
     try {
       const service = ModelService.forModel(model);
       (service as unknown as { _repository?: unknown })._repository = undefined;
@@ -91,4 +93,79 @@ export function resetProviderPersistenceCaches(): void {
 /** A real LlmSelector: no boot, so no provider request is ever made. */
 export function newSelector(): LlmSelector {
   return new LlmSelector();
+}
+
+/** One request a {@link accountServer} received. */
+export interface SeenRequest {
+  method?: string;
+  url?: string;
+  authorization?: string;
+}
+
+/**
+ * A provider on this machine, reached by the real transport. The listing that a save asks for is
+ * answered apart, so `seen` has only the requests about the account.
+ */
+export async function accountServer(): Promise<{
+  baseUrl: string;
+  seen: SeenRequest[];
+  /** What the next requests get; a test replaces it. */
+  answer: { with: (request: IncomingMessage, response: ServerResponse) => void };
+  close(): Promise<void>;
+}> {
+  const seen: SeenRequest[] = [];
+  const answer = {
+    with: (_request: IncomingMessage, response: ServerResponse): void =>
+      void response.end(JSON.stringify({ left: 7 })),
+  };
+  const server = createServer((request, response) => {
+    if (request.url?.endsWith("/models")) return void response.end('{"data":[]}');
+    const { method, url, headers } = request;
+    seen.push({ method, url, authorization: headers.authorization });
+    answer.with(request, response);
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  return {
+    baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`,
+    seen,
+    answer,
+    close: () =>
+      new Promise((resolve) => {
+        server.close(() => resolve());
+        server.closeAllConnections();
+      }),
+  };
+}
+
+/** Secret store in memory. `reads` counts the keys read; `hold` stops the next read until called. */
+export class FakeSecrets {
+  readonly stored = new Map<string, string>();
+  reads = 0;
+  private gate?: Promise<void>;
+
+  hold(): () => void {
+    let release!: () => void;
+    this.gate = new Promise((resolve) => (release = resolve));
+    return release;
+  }
+
+  async exists(name: string): Promise<boolean> {
+    return this.stored.has(name);
+  }
+
+  async store(name: string, value: string): Promise<void> {
+    this.stored.set(name, value);
+  }
+
+  async retrieve(name: string): Promise<string> {
+    this.reads += 1;
+    const gate = this.gate;
+    this.gate = undefined;
+    await gate;
+    return this.stored.get(name) as string;
+  }
+
+  async delete(name: string): Promise<void> {
+    this.stored.delete(name);
+  }
 }

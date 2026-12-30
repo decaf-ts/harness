@@ -1,6 +1,6 @@
 {
   "name": "@decaf-ts/harness-audit",
-  "version": "0.2.0",
+  "version": "0.2.1-0",
   "description": "Harness audit plugin: append-only activity trail projected from core events, read controllers, page and rail badge",
   "type": "module",
   "main": "./lib/cjs/index.cjs",
@@ -44,26 +44,26 @@
     "build:prod": "build-scripts --prod --buildMode build",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "npm run test:all",
-    "test:unit": "jest --testPathPatterns=\"/tests/unit\" --passWithNoTests --detectOpenHandles",
-    "test:integration": "jest --testPathPatterns=\"/tests/(integration)\" --passWithNoTests --detectOpenHandles",
-    "test:all": "jest --testPathPatterns=\"/tests\" --passWithNoTests --detectOpenHandles",
+    "test:unit": "vitest run --root ../.. plugins/audit/tests/unit --passWithNoTests",
+    "test:integration": "vitest run --root ../.. plugins/audit/tests/integration --passWithNoTests",
+    "test:all": "vitest run --root ../.. plugins/audit/tests --passWithNoTests",
     "lint": "eslint .",
     "lint-fix": "eslint --fix .",
     "prepare-it-tests": "echo \"prepare-it-tests: no infra to boot\""
   },
   "dependencies": {
-    "@decaf-ts/core": "^1.1.2",
-    "@decaf-ts/db-decorators": "^1.0.0",
-    "@decaf-ts/decoration": "^1.0.0",
-    "@decaf-ts/decorator-validation": "^1.26.2",
-    "@decaf-ts/for-nest": "^1.2.0",
-    "@decaf-ts/logging": "^1.0.0",
+    "@decaf-ts/core": "^1.1.3-1",
+    "@decaf-ts/db-decorators": "^1.0.3-0",
+    "@decaf-ts/decoration": "^1.0.1-0",
+    "@decaf-ts/decorator-validation": "^1.26.3-0",
+    "@decaf-ts/for-nest": "^1.2.1-0",
+    "@decaf-ts/logging": "^1.0.1-0",
     "@nestjs/common": "^12.5.1",
     "reflect-metadata": "^0.2.2"
   },
   "devDependencies": {
-    "@decaf-ts/for-testing": "^1.4.0",
-    "@decaf-ts/utils": "^2.3.0"
+    "@decaf-ts/for-testing": "^1.4.1-0",
+    "@decaf-ts/utils": "^2.3.1-0"
   },
   "engines": {
     "node": ">=20.0.0"

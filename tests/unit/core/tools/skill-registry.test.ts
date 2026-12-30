@@ -7,8 +7,8 @@ import {
   SkillRegistryService,
   type SkillProvider,
   type SkillSummary,
-} from "../../../../src/core/skills/SkillRegistryService";
-import { SkillFsProvider } from "../../../../src/core/skills/SkillFsProvider";
+} from "../../../../src/backend/core/skills/SkillRegistryService";
+import { SkillFsProvider } from "../../../../src/backend/core/skills/SkillFsProvider";
 import { captureRejection } from "../helpers";
 import {
   installReporter,
@@ -20,13 +20,14 @@ import {
   waitForFsWatch,
   waitForWatchedChange,
 } from "./support";
+import { describe, beforeEach, afterEach } from "vitest";
 
 /**
  * Worst-case wall clock for STEP 5's real `fs.watch` assertions:
  * `waitForFsWatch` allows 15 s to acquire the kernel watcher, then each of the
  * added/edited reloads allows 10 s inside `waitForWatchedChange`, plus the
- * registration settle. Jest's 5 s default fires before those bounded helper
- * budgets can surface their descriptive failures under load, so the step
+ * registration settle. A short runner default would fire before those bounded
+ * helper budgets can surface their descriptive failures under load, so the step
  * timeout is sized to them (with slack) rather than masking a hang: the helpers
  * still fail the step at their own budget with an explicit message.
  */

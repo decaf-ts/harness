@@ -60,7 +60,7 @@ export type TerminalInteractionStatus =
  * @description Persisted question or approval interaction
  * @summary Stored in `harness_terminal_interactions` and managed by
  * `TerminalInteractionService`. Questions settle through the web surface or the
- * `ask_user_question` round-trip; approvals settle through the interactive
+ * legacy user-question round-trip, now served by the core `ask_user`; approvals settle through the interactive
  * tool guard. Rows are never deleted by the plugin, so settled interactions
  * remain queryable. The class carries additive `@uimodel`/`@uielement`
  * metadata so the settings drawer and terminal page can render it through the
@@ -85,7 +85,7 @@ export type TerminalInteractionStatus =
  * ```
  */
 @table(TERMINAL_INTERACTIONS_TABLE)
-@uimodel("ngx-decaf-crud-form", { class: "dcfh-terminal-interaction-model" })
+@uimodel("ngx-decaf-crud-form", { class: "dcf-terminal-interaction-model" })
 @model()
 export class TerminalInteraction extends Model {
   static readonly description =

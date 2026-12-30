@@ -5,7 +5,7 @@ import {
   SubagentListTool,
   SubagentMessageTool,
   SubagentToolError,
-} from "../../../../src/core/tools/builtin/subagent.tools";
+} from "../../../../src/backend/core/tools/builtin/subagent.tools";
 import {
   AbortAwareLlm,
   FakeSubagentLlm,
@@ -16,6 +16,7 @@ import {
   type SubagentTestGraph,
 } from "../subagent/support";
 import { toolContext } from "./support";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 async function createParent(graph: SubagentTestGraph, title: string) {
   return graph.sessions.createSession({ title, model: "mock-model" });

@@ -12,6 +12,7 @@
 import { execFileSync } from "node:child_process";
 import * as path from "node:path";
 import { JSDOM } from "jsdom";
+import { describe, it, expect } from "vitest";
 
 function compiledCss(): string {
   return execFileSync(process.execPath, [path.join(__dirname, "compile-global-styles.mjs")], {

@@ -2,11 +2,12 @@ import "reflect-metadata";
 import {
   HOST_DESKTOP_SECRET_HEADER,
   decideHostAccess,
-} from "../../../../src/server/host/access";
+} from "../../../../src/backend/server/host/access";
 import {
   resolveHostConfig,
   resolveHostMode,
-} from "../../../../src/server/host/config";
+} from "../../../../src/backend/server/host/config";
+import { describe, it, expect } from "vitest";
 
 describe("harness host access decision (token, desktop secret and loopback)", () => {
   it("allows a loopback caller when neither a token nor a desktop secret is configured", () => {

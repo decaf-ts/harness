@@ -1,0 +1,37 @@
+build/part-before: 5180631 bytes of JavaScript in 72 chunks, 1537 files
+build/part-after: 5184260 bytes of JavaScript in 74 chunks, 1533 files; +3629
+  +4821  preferences/harness-preferences.service.ts
+  +4033  mentions/utils.ts
+  +3211  api/cost-types.ts
+  +1956  workspace/workspace-turn-state.ts
+  +1733  workspace/composer-insert.service.ts
+  +1524  services/session-list.store.ts
+  +1490  api/types.ts
+  +1451  list/list.component.ts
+  +1303  services/workspace.service.ts
+  +826  plugin/plugin-activity.ts
+  +567  directives/harness-inner-aria.directive.ts
+  +554  plugin/lazy-component.ts
+  +393  rename-dialog/rename-dialog.component.ts
+  +372  api/harness-api.service.ts
+  +355  workspace/genui-action-events.ts
+  +269  sidebar/sidebar.component.ts
+  +219  i18n/en.json
+  +216  i18n/pt.json
+  +215  transport/feed.ts
+  +213  shared/updates.ts
+  -201  workspaces/workspace-new-session.registry.ts
+  -227  item/theme.ts
+  -332  node_modules/ai/dist/index.js
+  -357  workspaces/genui-action-events.ts
+  -555  plugins/lazy-component.ts
+  -568  harness-rail/harness-inner-aria.directive.ts
+  -829  plugins/plugin-activity.ts
+  -1022  ai/cost-client.ts
+  -1739  workspaces/composer-insert.service.ts
+  -1956  workspaces/workspace-turn-state.ts
+  -2353  group/group.component.ts
+  -2573  ai/types.ts
+  -2890  delete-dialog/delete-dialog.component.ts
+  -3345  files/utils.ts
+  -4846  settings/harness-preferences.service.ts

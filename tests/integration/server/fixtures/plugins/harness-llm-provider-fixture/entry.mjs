@@ -10,9 +10,9 @@
 import { llmProvider } from "../../../../../../lib/esm/shared/llm/decorators.js";
 import {
   BaseLlmService,
-  DeepSeekHttpClient,
+  ChatCompletionsClient,
   resolveLlmConfig,
-} from "../../../../../../lib/esm/core/llm/LlmService.js";
+} from "../../../../../../lib/esm/backend/core/llm/LlmService.js";
 
 export const FIXTURE_PROVIDER_ID = "fixture-contributed";
 
@@ -30,7 +30,7 @@ export class FixtureContributedLlmService extends BaseLlmService {
   }
 
   createClient(config) {
-    return new DeepSeekHttpClient(config);
+    return new ChatCompletionsClient(config);
   }
 }
 

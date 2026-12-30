@@ -1,16 +1,16 @@
 import "reflect-metadata";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { SystemPromptService } from "../../../src/core/prompt/SystemPromptService";
-import { ToolRegistry } from "../../../src/core/tools/ToolRegistry";
-import { PluginLoaderService } from "../../../src/plugins/PluginLoaderService";
-import { PluginWatcherService } from "../../../src/plugins/PluginWatcherService";
-import { CommandRegistry } from "../../../src/plugins/commands/CommandRegistry";
-import { ContributionRegistry } from "../../../src/plugins/contributions/ContributionRegistry";
+import { SystemPromptService } from "../../../src/backend/core/prompt/SystemPromptService";
+import { ToolRegistry } from "../../../src/backend/core/tools/ToolRegistry";
+import { PluginLoaderService } from "../../../src/backend/plugins/PluginLoaderService";
+import { PluginWatcherService } from "../../../src/backend/plugins/PluginWatcherService";
+import { CommandRegistry } from "../../../src/backend/plugins/commands/CommandRegistry";
+import { ContributionRegistry } from "../../../src/backend/plugins/contributions/ContributionRegistry";
 import type {
   BundleContext,
   InstalledPlugin,
-} from "../../../src/plugins/types";
+} from "../../../src/backend/plugins/types";
 
 export interface Wp43Harness {
   loader: PluginLoaderService;

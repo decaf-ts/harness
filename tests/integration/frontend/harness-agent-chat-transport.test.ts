@@ -1,15 +1,19 @@
 import "reflect-metadata";
 import "@angular/compiler";
 import "zone.js";
+import { DOCUMENT } from "@angular/common";
 import {
   NgZone,
   PendingTasks,
   createEnvironmentInjector,
   type EnvironmentInjector,
+  ɵChangeDetectionScheduler as ChangeDetectionScheduler,
+  ɵINJECTOR_SCOPE as INJECTOR_SCOPE,
 } from "@angular/core";
 import {
   provideHttpClient,
   withFetch,
+  withInterceptors,
   withNoXsrfProtection,
   ɵREQUESTS_CONTRIBUTE_TO_STABILITY as REQUESTS_CONTRIBUTE_TO_STABILITY,
 } from "@angular/common/http";
@@ -26,7 +30,7 @@ import { GraphExecutionEventType } from "@decaf-ts/as-graph/shared";
 import type {
   AgentChatRunDescriptor,
   AgentChatTransportHandlers,
-} from "@harness/agent";
+} from "@decaf-ts/harness-chat/shared";
 import type { GraphRunEventEnvelope } from "@decaf-ts/as-graph/shared";
 import { HarnessError } from "../../../src/shared/errors";
 import {
@@ -34,15 +38,22 @@ import {
   type HarnessSessionEvent,
 } from "../../../src/frontend/src/app/services/harness-api.client";
 import { HarnessAgentChatTransport } from "../../../src/frontend/src/app/transport/harness-agent-chat.transport";
+import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "../../../plugins/core/src/ui/api/harness-api.service";
+import { HarnessPreferencesService } from "../../../plugins/core/src/ui/preferences/harness-preferences.service";
+import { harnessApiBaseInterceptor } from "../../../src/frontend/src/app/services/harness-api-base.interceptor";
+import { WorkspaceService } from "../../../plugins/workspaces/src/ui/services/workspace.service";
 import {
   HarnessLoopbackServer,
   delay,
   type SseFrameSpec,
 } from "./harness-loopback-server";
+import { afterEach, beforeEach, describe, vi } from "vitest";
 
-jest.setTimeout(30000);
+vi.setConfig({ testTimeout: 30000, hookTimeout: 30000 });
 
 const SESSION_ID = "fixture-session";
+/** Message id the loopback server answers to `POST /messages`; its turn carries it as `inputId`. */
+const OWN_ID = "user-durable";
 
 function installReporter(suite: string): TestReporter {
   const reporter = new TestReporter(suite);
@@ -63,9 +74,16 @@ async function submit(report: ReportExpect, evidence: Record<string, unknown> = 
 function createInjector(baseUrl: string): { injector: EnvironmentInjector; transport: HarnessAgentChatTransport } {
   (globalThis as Record<string, unknown>)["HARNESS_API_BASE_URL"] = baseUrl;
   const zone = new NgZone({ enableLongStackTrace: false });
+  const document = Object.assign(new EventTarget(), {
+    visibilityState: "visible",
+    hidden: false,
+    baseURI: "https://harness.example/app/",
+  });
   const injector = createEnvironmentInjector(
     [
+      { provide: INJECTOR_SCOPE, useValue: "root" },
       { provide: NgZone, useValue: zone },
+      { provide: ChangeDetectionScheduler, useValue: { notify: () => undefined, runningTick: false } },
       { provide: REQUESTS_CONTRIBUTE_TO_STABILITY, useValue: false },
       {
         provide: PendingTasks,
@@ -74,7 +92,15 @@ function createInjector(baseUrl: string): { injector: EnvironmentInjector; trans
           run: (fn: () => Promise<unknown>) => void fn(),
         },
       },
-      provideHttpClient(withFetch(), withNoXsrfProtection()),
+      provideHttpClient(withFetch(), withNoXsrfProtection(), withInterceptors([harnessApiBaseInterceptor])),
+      { provide: DOCUMENT, useValue: document },
+      { provide: HARNESS_UI_API_BASE, useValue: baseUrl },
+      { provide: HARNESS_UI_API_TOKEN, useValue: () => undefined },
+      {
+        provide: HarnessPreferencesService,
+        useValue: { loaded: Promise.resolve(), general: () => ({ connection: "sse" }) },
+      },
+      { provide: WorkspaceService, useValue: null },
       { provide: HarnessApiClient, useClass: HarnessApiClient },
       { provide: HarnessAgentChatTransport, useClass: HarnessAgentChatTransport },
     ],
@@ -151,51 +177,57 @@ function request(sessionId = SESSION_ID) {
   };
 }
 
-/** Frames mirroring one completed harness turn, including a duplicate live `session/event`. */
+/** One durable event of the loopback script. */
+function durable(type: string, payload: Record<string, unknown> = {}, seq?: number): SseFrameSpec {
+  return {
+    channel: "session/event",
+    data: { type, payload, ...(seq !== undefined ? { seq } : {}) },
+  };
+}
+
+/** The text pieces of one step of the loopback script. */
+function pieces(stepId: string, ...chunks: Array<Record<string, unknown>>): SseFrameSpec[] {
+  return chunks.map((chunk) => ({ channel: "llm/stream", data: { stepId, chunk } }));
+}
+
+/** Frames mirroring one completed harness turn: durable events and live text pieces. */
 function completedTurnFrames(sessionId = SESSION_ID): SseFrameSpec[] {
+  void sessionId;
   return [
-    { channel: "turn/start", data: { turnId: "turn-1", model: "mock-model", agentId: "tester", sessionId } },
-    {
-      channel: "session/event",
-      data: {
-        type: "turn/start",
-        payload: { turnId: "turn-1", model: "mock-model" },
-        sessionId,
+    durable("turn/start", { turnId: "turn-1", model: "mock-model", agentId: "tester", inputId: OWN_ID }),
+    durable("step/start", { stepId: "step-1", step: 0, turnId: "turn-1" }),
+    durable("user/message", { id: OWN_ID, role: "user", content: "Hello harness" }),
+    ...pieces(
+      "step-1",
+      { type: "text-delta", text: "Hello " },
+      { type: "reasoning-delta", text: "thinking" },
+      { type: "text-delta", text: "harness" }
+    ),
+    durable("assistant/message", {
+      stepId: "step-1",
+      message: {
+        id: "assistant-1",
+        role: "assistant",
+        content: [
+          { type: "reasoning", text: "thinking" },
+          { type: "text", text: "Hello harness" },
+        ],
       },
-    },
-    { channel: "step/start", data: { stepId: "step-1", step: "llm", sessionId } },
-    { channel: "llm/stream", data: { chunk: { type: "text-delta", text: "Hello " }, sessionId } },
-    { channel: "llm/stream", data: { chunk: { type: "reasoning-delta", text: "thinking" }, sessionId } },
-    { channel: "llm/stream", data: { chunk: { type: "text-delta", text: "harness" }, sessionId } },
-    {
-      channel: "assistant/message",
-      data: {
-        message: {
-          content: [
-            { type: "reasoning", text: "thinking" },
-            { type: "text", text: "Hello harness" },
-          ],
-        },
-        sessionId,
-      },
-    },
-    { channel: "tool/call", data: { call: { name: "fs.read" }, arguments: { path: "README.md" }, sessionId } },
-    {
-      channel: "tool/result",
-      data: { result: { name: "fs.read", isError: false, output: "ok" }, sessionId },
-    },
-    { channel: "step/end", data: { stepId: "step-1", step: "llm", finishReason: "stop", sessionId } },
-    { channel: "agent/turn-stopping", data: { steps: 1, finishReason: "stop", sessionId } },
-    {
-      channel: "turn/end",
-      data: {
-        status: "completed",
-        steps: 1,
-        finishReason: "stop",
-        usage: { inputTokens: 3, outputTokens: 2, totalTokens: 5 },
-        sessionId,
-      },
-    },
+    }),
+    durable("tool/call", { call: { name: "fs.read" }, arguments: { path: "README.md" }, stepId: "step-1" }),
+    durable("tool/result", {
+      result: { name: "fs.read", isError: false, output: "ok" },
+      stepId: "step-1",
+    }),
+    durable("step/end", { stepId: "step-1", step: 0, finishReason: "stop", turnId: "turn-1" }),
+    durable("agent/turn-stopping", { steps: 1, finishReason: "stop", turnId: "turn-1" }),
+    durable("turn/end", {
+      turnId: "turn-1",
+      status: "completed",
+      steps: 1,
+      finishReason: "stop",
+      usage: { inputTokens: 3, outputTokens: 2, totalTokens: 5 },
+    }),
   ];
 }
 
@@ -214,7 +246,7 @@ function durableEvents(sessionId = SESSION_ID): HarnessSessionEvent[] {
       sessionId,
       seq: 1,
       type: "llm/stream",
-      payload: { chunk: { type: "text-delta", text: "Replayed " } },
+      payload: { chunk: { type: "text-delta", text: "Replayed " }, stepId: "step-replay" },
       ts: 1700000000010,
     },
     {
@@ -222,7 +254,7 @@ function durableEvents(sessionId = SESSION_ID): HarnessSessionEvent[] {
       sessionId,
       seq: 2,
       type: "assistant/message",
-      payload: { message: { content: [{ type: "text", text: "Replayed answer" }] } },
+      payload: { message: { content: [{ type: "text", text: "Replayed answer" }] }, stepId: "step-replay" },
       ts: 1700000000020,
     },
     {
@@ -251,13 +283,12 @@ describe("HarnessAgentChatTransport contract over a real loopback harness server
   });
 
   void itReportsOnFailure(
-    "STEP 1 - send opens the stream first, enqueues the message, and folds a completed turn into standard envelopes",
+    "STEP 1 - send follows the conversation and enqueues the message, and folds a completed turn into standard envelopes",
     async () => {
       const report = new ReportExpect();
       server.behavior = {
         sessionExists: false,
         frames: completedTurnFrames(),
-        closeStreamAfterFrames: true,
       };
       const { injector, transport } = createInjector(server.baseUrl);
       const seen = collector();
@@ -265,21 +296,26 @@ describe("HarnessAgentChatTransport contract over a real loopback harness server
         const descriptor = await transport.send(request(), seen.handlers);
         const terminal = await seen.terminal;
 
-        const streamIndex = server.requests.findIndex((entry) => entry.path.startsWith("/events/stream"));
+        const historyIndex = server.requests.findIndex((entry) => entry.path.startsWith(`/sessions/${SESSION_ID}/history`));
         const messageIndex = server.requests.findIndex(
           (entry) => entry.method === "POST" && entry.path === `/sessions/${SESSION_ID}/messages`
         );
 
         report.assertToBe(true, descriptor.runId.startsWith(`harness:${SESSION_ID}:`), "run id is harness-scoped");
-        report.assertToContain(descriptor.eventsUrl, `sessionId=${SESSION_ID}`, "descriptor events url carries the session id");
-        report.assertToBe(0, server.requests[0].method === "GET" ? 0 : 1, "session lookup precedes the stream");
-        report.assertToBe(true, streamIndex >= 0, "send opened the SSE stream");
-        report.assertToBe(true, messageIndex > streamIndex, "message enqueue happens after the stream is open");
+        report.assertToBe(false, "eventsUrl" in descriptor, "descriptor carries no events url nobody opens");
+        report.assertToBe(true, historyIndex >= 0, "the follower read the history route");
+        report.assertToBe(
+          true,
+          server.requests.some((entry) => entry.path.startsWith("/updates")),
+          "the conversation was followed through the updates entry"
+        );
+        report.assertToBe(true, messageIndex >= 0, "the message was enqueued");
 
         const types = seen.events.map((envelope) => envelope.type);
         report.assertToBe(GraphExecutionEventType.WORKFLOW_STARTED, types[0], "first envelope is workflow.started");
+        report.assertToBe(OWN_ID, (seen.events[0].payload as { inputId?: string }).inputId, "the start names the message the turn answers");
         report.assertToBe(GraphExecutionEventType.WORKFLOW_COMPLETED, terminal.type, "turn end folds to workflow.completed");
-        report.assertToBe(1, types.filter((type) => type === GraphExecutionEventType.WORKFLOW_STARTED).length, "session/event duplicate is ignored");
+        report.assertToBe(1, types.filter((type) => type === GraphExecutionEventType.WORKFLOW_STARTED).length, "durable turn/start folds once");
         report.assertToBe(1, types.filter((type) => type === GraphExecutionEventType.NODE_QUEUED).length, "step/start folds once");
         report.assertToBe(4, types.filter((type) => type === GraphExecutionEventType.NODE_OUTPUT).length, "live deltas and the assistant message fold to node.output");
         report.assertToBe(3, types.filter((type) => type === GraphExecutionEventType.GRAPH_RUN_LOG).length, "tool call/result and turn-stopping fold to run logs");
@@ -308,7 +344,6 @@ describe("HarnessAgentChatTransport contract over a real loopback harness server
 
         await submit(report, {
           runId: descriptor.runId,
-          eventsUrl: descriptor.eventsUrl,
           types,
           terminal: terminal.type,
           requests: server.requests.map((entry) => `${entry.method} ${entry.path}`),
@@ -369,8 +404,7 @@ describe("HarnessAgentChatTransport contract over a real loopback harness server
       const cancelPath = `/sessions/${SESSION_ID}/turns/current/cancel`;
       server.behavior = {
         sessionExists: false,
-        frames: [{ channel: "turn/start", data: { turnId: "turn-cancel", sessionId: SESSION_ID } }],
-        closeStreamAfterFrames: false,
+        frames: [durable("turn/start", { turnId: "turn-cancel", inputId: OWN_ID })],
         cancelDelayMs: 60,
       };
       const { injector, transport } = createInjector(server.baseUrl);
@@ -394,13 +428,18 @@ describe("HarnessAgentChatTransport contract over a real loopback harness server
         const types = seen.events.map((envelope) => envelope.type);
         report.assertToBe(GraphExecutionEventType.WORKFLOW_CANCELLED, terminal.type, "cancel settles workflow.cancelled");
         report.assertToBe("cancelled", (terminal.payload as Record<string, unknown>)["status"], "terminal payload marks the run cancelled");
-        report.assertToBe(true, types.includes(GraphExecutionEventType.WORKFLOW_STARTED), "the live start frame was folded before cancellation");
+        report.assertToBe(true, types.includes(GraphExecutionEventType.WORKFLOW_STARTED), "the turn start was folded before cancellation");
         report.assertToBe(1, seen.terminals.length, "cancel delivers exactly one terminal");
         report.assertToBe(0, seen.errors.length, "client cancellation is not surfaced as a stream error");
         report.assertToBe(
           true,
           server.requests.some((entry) => entry.method === "POST" && entry.path === cancelPath),
           "Stop posts the server cancel route"
+        );
+        report.assertToBe(
+          OWN_ID,
+          (server.requests.find((entry) => entry.path === cancelPath)?.body as { messageId?: string })?.messageId,
+          "Stop names the message this tab sent"
         );
         report.assertToBe(
           true,
@@ -410,16 +449,15 @@ describe("HarnessAgentChatTransport contract over a real loopback harness server
         report.assertToBeGreaterThan(
           50,
           cancelElapsed,
-          "Stop awaits the server cancel response before aborting the stream"
+          "Stop awaits the server cancel response before settling"
         );
         await delay(20);
-        report.assertToBe(0, seen.errors.length, "the aborted stream does not emit a late stream error");
+        report.assertToBe(0, seen.errors.length, "the cancelled run does not emit a late error");
 
         // Failure path: a rejected server cancel still stops the local run.
         server.behavior = {
           sessionExists: false,
-          frames: [{ channel: "turn/start", data: { turnId: "turn-cancel-fail", sessionId: SESSION_ID } }],
-          closeStreamAfterFrames: false,
+          frames: [durable("turn/start", { turnId: "turn-cancel-fail", inputId: OWN_ID })],
           cancelStatus: 500,
         };
         const failedSeen = collector();
@@ -447,38 +485,44 @@ describe("HarnessAgentChatTransport contract over a real loopback harness server
   );
 
   void itReportsOnFailure(
-    "STEP 4 - a stream closed before the terminal surfaces a harness BaseError through onError",
+    "STEP 4 - a refused conversation ends the run with one error and one failed terminal",
     async () => {
       const report = new ReportExpect();
-      server.behavior = {
-        sessionExists: false,
-        frames: [{ channel: "turn/start", data: { turnId: "turn-cut", sessionId: SESSION_ID } }],
-        closeStreamAfterFrames: true,
-      };
+      server.behavior = { history: durableEvents().slice(0, 3), historyPageStatus: 404 };
       const { injector, transport } = createInjector(server.baseUrl);
       const seen = collector();
       try {
-        const descriptor = await transport.send(request(), seen.handlers);
-        const error = await seen.error;
-        await delay(10);
-
-        report.assertToBe(true, error instanceof BaseError, "the surfaced error is a decaf BaseError");
-        report.assertToBe(true, error instanceof HarnessError, "the surfaced error is a harness HarnessError");
-        report.assertToContain((error as Error).message, "EventStreamClosedError", "the error names the cut stream");
-        // Only a terminal ends the chat turn: without one the UI keeps running after the cut.
-        report.assertToBe(1, seen.terminals.length, "a closed stream settles exactly one terminal");
-        report.assertToBe(
-          GraphExecutionEventType.WORKFLOW_FAILED,
-          seen.terminals[0]?.type,
-          "the closed stream terminal is workflow.failed"
+        await transport.replay(
+          { runId: "refused", eventsUrl: `/events/stream?sessionId=${SESSION_ID}&after=-1` },
+          seen.handlers
         );
-        report.assertToBe(1, seen.errors.length, "the stream close is surfaced exactly once");
-        report.assertToContain(descriptor.eventsUrl, "sessionId=", "the descriptor still identifies the session");
+        const terminal = await seen.terminal;
+        await delay(700);
+
+        report.assertToBe(GraphExecutionEventType.WORKFLOW_FAILED, terminal.type, "the run ends as failed");
+        report.assertToBe(1, seen.terminals.length, "a refused conversation settles exactly one terminal");
+        report.assertToBe(
+          true,
+          String((terminal.payload as Record<string, unknown>)["message"]).includes("history failed"),
+          "the failed terminal carries the reason of the server"
+        );
+        report.assertToBe(
+          true,
+          server.requests.some(
+            (entry) => entry.method === "GET" && entry.path === `/sessions/${SESSION_ID}/history?after=2`
+          ),
+          "the follower asked the history after the last event read"
+        );
+        report.assertToBe(
+          1,
+          server.requests.filter((entry) => entry.method === "GET" && entry.path.startsWith(`/sessions/${SESSION_ID}/history`)).length,
+          "a 4xx is not retried"
+        );
 
         await submit(report, {
-          errorMessage: (error as Error).message,
-          errorCode: (error as BaseError).code,
-          types: seen.events.map((envelope) => envelope.type),
+          terminal: terminal.type,
+          message: (terminal.payload as Record<string, unknown>)["message"],
+          requests: server.requests.map((entry) => `${entry.method} ${entry.path}`),
         });
       } finally {
         injector.destroy();
@@ -524,73 +568,30 @@ describe("HarnessAgentChatTransport contract over a real loopback harness server
   );
 
   void itReportsOnFailure(
-    "STEP 6 - a rejected SSE connection surfaces through onError and rejects send with the harness error hierarchy",
-    async () => {
-      const report = new ReportExpect();
-      server.behavior = { sessionExists: false, streamStatus: 503 };
-      const { injector, transport } = createInjector(server.baseUrl);
-      const seen = collector();
-      try {
-        const rejection = await transport.send(request(), seen.handlers).then(
-          () => {
-            throw new Error("Expected send to reject when the SSE connection is rejected");
-          },
-          (error: unknown) => error
-        );
-        const streamError = await seen.error;
-
-        report.assertToBe(true, streamError instanceof BaseError, "onError receives a decaf BaseError");
-        report.assertToBe(true, streamError instanceof HarnessError, "onError receives a harness HarnessError");
-        report.assertToContain((streamError as Error).message, "EventStreamError", "the stream rejection names the SSE failure");
-        report.assertToBe(503, (streamError as BaseError).code, "the stream rejection keeps the HTTP status");
-        report.assertToBe(true, rejection instanceof HarnessError, "send rejects with the harness error");
-        report.assertToBe(0, seen.terminals.length, "a rejected stream never folds a terminal");
-
-        await submit(report, {
-          onErrorMessage: (streamError as Error).message,
-          rejectionMessage: (rejection as Error).message,
-          errorCode: (streamError as BaseError).code,
-        });
-      } finally {
-        injector.destroy();
-      }
-    }
-  );
-
-  void itReportsOnFailure(
     "STEP 7 - a live turn carries the durable ids of its user message and of its last assistant message",
     async () => {
       const report = new ReportExpect();
-      const assistant = (seq: number, text: string): SseFrameSpec[] => {
-        const payload = { message: { content: [{ type: "text", text }] } };
-        return [
+      const assistant = (seq: number, text: string): SseFrameSpec[] => [
+        durable(
+          "assistant/message",
           {
-            channel: "session/event",
-            data: { id: `${SESSION_ID}:${seq}`, seq, type: "assistant/message", payload, sessionId: SESSION_ID },
+            stepId: `step-${seq}`,
+            message: { id: `assistant-${seq}`, role: "assistant", content: [{ type: "text", text }] },
           },
-          { channel: "assistant/message", data: { ...payload, sessionId: SESSION_ID } },
-        ];
-      };
-      const user = (seq: number, id: string, content: string): SseFrameSpec => ({
-        channel: "session/event",
-        data: {
-          id: `${SESSION_ID}:${seq}`,
-          seq,
-          type: "user/message",
-          payload: { id, role: "user", content },
-          sessionId: SESSION_ID,
-        },
-      });
+          seq
+        ),
+      ];
+      const user = (seq: number, id: string, content: string): SseFrameSpec =>
+        durable("user/message", { id, role: "user", content }, seq);
       server.behavior = {
         frames: [
           user(1, "user-of-another-client", "Something else"),
-          { channel: "turn/start", data: { turnId: "turn-1", sessionId: SESSION_ID } },
+          durable("turn/start", { turnId: "turn-1", inputId: OWN_ID }),
           user(3, "user-durable", "Hello harness"),
           ...assistant(5, "step one"),
           ...assistant(9, "step two"),
-          { channel: "turn/end", data: { status: "done", sessionId: SESSION_ID } },
+          durable("turn/end", { turnId: "turn-1", status: "done" }),
         ],
-        closeStreamAfterFrames: true,
       };
       const { injector, transport } = createInjector(server.baseUrl);
       const seen = collector();
@@ -607,6 +608,59 @@ describe("HarnessAgentChatTransport contract over a real loopback harness server
         report.assertToEqual(["user-durable"], stored, "durable id of the sent user message only");
         report.assertToEqual([`${SESSION_ID}:5`, `${SESSION_ID}:9`], ids, "durable assistant event ids");
         await submit(report, { stored, ids });
+      } finally {
+        injector.destroy();
+      }
+    }
+  );
+
+  void itReportsOnFailure(
+    "STEP 8 - another tab's running turn is not folded: the run shows its own turn only",
+    async () => {
+      const report = new ReportExpect();
+      const turn = (turnId: string, inputId: string, text: string): SseFrameSpec[] => [
+        durable("turn/start", { turnId, inputId }),
+        durable("step/start", { stepId: `${turnId}:0`, step: 0, turnId }),
+        ...pieces(`${turnId}:0`, { type: "text-delta", text }),
+        durable("turn/end", { turnId, status: "completed" }),
+      ];
+      server.behavior = {
+        // the stream joins the foreign turn half way through: its turn/start is missing
+        frames: [...turn("turn-a", "user-a", "reply to A").slice(1), ...turn("turn-b", OWN_ID, "reply to mine")],
+      };
+      const { injector, transport } = createInjector(server.baseUrl);
+      const seen = collector();
+      try {
+        await transport.send(request(), seen.handlers);
+        const terminal = await seen.terminal;
+        const events = JSON.stringify(seen.events);
+        report.assertToBe(false, events.includes("reply to A"), "the foreign reply is not shown");
+        report.assertToBe(true, events.includes("reply to mine"), "the own reply is shown");
+        report.assertToBe("turn-b", terminal.nodeId, "the run ends at its own turn/end");
+        await submit(report, { types: seen.events.map((envelope) => envelope.type) });
+      } finally {
+        injector.destroy();
+      }
+    }
+  );
+
+  void itReportsOnFailure(
+    "STEP 9 - leaving while the message is on its way still sends it, and cancels nothing",
+    async () => {
+      const report = new ReportExpect();
+      server.behavior = { sessionExists: true, frames: completedTurnFrames() };
+      const { injector, transport } = createInjector(server.baseUrl);
+      const seen = collector();
+      try {
+        const sending = transport.send(request(), seen.handlers);
+        transport.detach();
+        await sending;
+        await delay(30);
+        const paths = server.requests.map((entry) => `${entry.method} ${entry.path}`);
+        report.assertToBe(true, paths.includes(`POST /sessions/${SESSION_ID}/messages`), "the message is sent");
+        report.assertToBe(false, paths.some((path) => path.endsWith("/cancel")), "the turn is not cancelled");
+        report.assertToBe(0, seen.events.length + seen.terminals.length + seen.errors.length, "nobody reads it here");
+        await submit(report, { paths });
       } finally {
         injector.destroy();
       }

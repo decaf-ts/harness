@@ -1,0 +1,46 @@
+{
+  "node": {
+    "version": "24.24.0",
+    "platform": "linux-x64",
+    "url": "https://nodejs.org/dist/v24.24.0/node-v24.24.0-linux-x64.tar.xz",
+    "file": "node-v24.24.0-linux-x64.tar.xz",
+    "sha256": "e18f625c59096773a08eabc889e41a9b44a265478ca3ad36441b66f8216dde17"
+  },
+  "npm": {
+    "ciArgs": ["ci", "--omit=dev", "--omit=optional", "--ignore-scripts"]
+  },
+  "bubblewrap": {
+    "version": "0.9.0-1ubuntu0.3",
+    "url": "https://launchpad.net/ubuntu/+archive/primary/+files/bubblewrap_0.9.0-1ubuntu0.3_amd64.deb",
+    "file": "bubblewrap_0.9.0-1ubuntu0.3_amd64.deb",
+    "sha256": "2461f1beee9cb04c8942739fe1a2b37e7b7c2a3d518f0779dc75f9245baa3094",
+    "binary": "usr/bin/bwrap",
+    "sources": [
+      {
+        "file": "bubblewrap_0.9.0.orig.tar.xz",
+        "url": "https://launchpad.net/ubuntu/+archive/primary/+sourcefiles/bubblewrap/0.9.0-1ubuntu0.3/bubblewrap_0.9.0.orig.tar.xz",
+        "sha256": "c6347eaced49ac0141996f46bba3b089e5e6ea4408bc1c43bab9f2d05dd094e1"
+      },
+      {
+        "file": "bubblewrap_0.9.0-1ubuntu0.3.debian.tar.xz",
+        "url": "https://launchpad.net/ubuntu/+archive/primary/+sourcefiles/bubblewrap/0.9.0-1ubuntu0.3/bubblewrap_0.9.0-1ubuntu0.3.debian.tar.xz",
+        "sha256": "4d6c71db380bb69d19a09501bd5caec92e46bf54c7f505805e75687daf783939"
+      },
+      {
+        "file": "bubblewrap_0.9.0-1ubuntu0.3.dsc",
+        "url": "https://launchpad.net/ubuntu/+archive/primary/+sourcefiles/bubblewrap/0.9.0-1ubuntu0.3/bubblewrap_0.9.0-1ubuntu0.3.dsc",
+        "sha256": "c8e38ca3ed20c269fc7e79a069fb329c0928ad7efaca098b07b50f7283599f24"
+      }
+    ]
+  },
+  "carried": [
+    {
+      "name": "@decaf-ts/for-nest",
+      "reason": "node_modules carries runtime controller routing (RuntimeControllerInvoker) not yet in the published 1.2.0 tarball"
+    },
+    {
+      "name": "@decaf-ts/integrations",
+      "reason": "node_modules carries the embedded-IPv6 link-local address fix (web/allowlist.js) not yet in the published 1.8.1 tarball"
+    }
+  ]
+}

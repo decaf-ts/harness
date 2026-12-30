@@ -1,6 +1,6 @@
 {
   "name": "@decaf-ts/harness-terminal",
-  "version": "0.2.0",
+  "version": "0.2.1-0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/decaf-ts/harness.git"
@@ -82,7 +82,26 @@
         "controllers",
         "events"
       ],
-      "entry": "./lib/esm/index.js"
+      "entry": "./lib/esm/index.js",
+      "onboarding": {
+        "order": 10,
+        "optional": true,
+        "selected": true,
+        "title": {
+          "en": "Terminal",
+          "pt": "Terminal"
+        },
+        "description": {
+          "en": "A terminal inside the app",
+          "pt": "Terminal dentro do app"
+        }
+      },
+      "settings": {
+        "id": "terminal.settings",
+        "title": "Terminal",
+        "description": "Configure terminal interaction and approval behavior.",
+        "order": 60
+      }
     }
   },
   "scripts": {
@@ -96,16 +115,15 @@
     "build:prod": "build-scripts --prod --buildMode build",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "npm run test:all",
-    "test:unit": "jest --testPathPatterns=\"/tests/unit\" --passWithNoTests --detectOpenHandles",
-    "test:integration": "jest --testPathPatterns=\"/tests/(integration)\" --passWithNoTests --detectOpenHandles",
-    "test:all": "jest --testPathPatterns=\"/tests\" --passWithNoTests --detectOpenHandles",
+    "test:unit": "vitest run --root ../.. plugins/terminal/tests/unit --passWithNoTests",
+    "test:integration": "vitest run --root ../.. plugins/terminal/tests/integration --passWithNoTests",
+    "test:all": "vitest run --root ../.. plugins/terminal/tests --passWithNoTests",
     "test:dist": "TEST_TARGET=lib npm run test:all && TEST_TARGET=dist npm run test:all",
     "test:circular": "dpdm -T --no-warning --no-tree ./src/index.ts",
-    "coverage": "rimraf ./workdocs/reports/data/*.json && npm run test:all -- --coverage --config=./workdocs/reports/jest.coverage.config.cjs",
     "lint": "eslint .",
     "lint-fix": "eslint --fix .",
-    "prepare-pr": "npm run lint-fix && npm run build:prod && npm run coverage && npm run docs",
-    "prepare-release": "npm run lint-fix && npm run build:prod && npm run coverage && npm run test:dist && npm run docs",
+    "prepare-pr": "npm run lint-fix && npm run build:prod && npm run docs",
+    "prepare-release": "npm run lint-fix && npm run build:prod && npm run test:dist && npm run docs",
     "docs": "npx rimraf ./docs && mkdir docs && build-scripts --docs",
     "set-git-auth": "decaf utils credentials git-helper",
     "flash-forward": "npx npm-check-updates -u && npm run do-install",
@@ -116,26 +134,29 @@
     "publish-docs": "docker run -it --rm --user $(id -u):$(id -g) -v \"$(pwd)/workdocs/confluence:/content\" -e ATLASSIAN_API_TOKEN=\"$(DECAF_BANNER=false decaf utils credentials get --name confluence --logLevel error)\" ghcr.io/markdown-confluence/publish:latest"
   },
   "dependencies": {
-    "@decaf-ts/core": "^1.1.2",
-    "@decaf-ts/db-decorators": "^1.0.0",
-    "@decaf-ts/decoration": "^1.0.0",
-    "@decaf-ts/decorator-validation": "^1.26.2",
-    "@decaf-ts/ui-decorators": "^1.8.2",
+    "@decaf-ts/core": "^1.1.3-1",
+    "@decaf-ts/db-decorators": "^1.0.3-0",
+    "@decaf-ts/decoration": "^1.0.1-0",
+    "@decaf-ts/decorator-validation": "^1.26.3-0",
+    "@decaf-ts/harness-plugin-sdk": "^0.5.1-0",
+    "@decaf-ts/ui-decorators": "^1.8.3-0",
     "reflect-metadata": "^0.2.2"
   },
   "peerDependencies": {
     "@angular/common": "^21.2.17",
     "@angular/core": "^21.2.17",
-    "@decaf-ts/for-angular": "^1.7.2",
-    "@decaf-ts/for-nest": "^1.2.0",
-    "@decaf-ts/harness": "^0.5.0",
-    "@decaf-ts/harness-plugin-sdk": "^0.5.0",
-    "@decaf-ts/integrations": "^1.8.1",
-    "@decaf-ts/logging": "^1.0.0",
+    "@decaf-ts/for-angular": "^1.7.3-2",
+    "@decaf-ts/for-nest": "^1.2.1-0",
+    "@decaf-ts/harness": "^0.5.4-0",
+    "@decaf-ts/harness-core": "^0.1.1-0",
+    "@decaf-ts/harness-side-panel": "^0.1.1-0",
+    "@decaf-ts/integrations": "^1.8.2-1",
+    "@decaf-ts/logging": "^1.0.1-0",
     "@nestjs/common": "^12.5.1",
     "@ngx-translate/core": "^17.0.0",
     "@xterm/addon-fit": "^0.11.0",
-    "@xterm/xterm": "^6.0.0"
+    "@xterm/xterm": "^6.0.0",
+    "node-pty": "^1.1.0"
   },
   "peerDependenciesMeta": {
     "@angular/common": {
@@ -153,7 +174,10 @@
     "@decaf-ts/harness": {
       "optional": true
     },
-    "@decaf-ts/harness-plugin-sdk": {
+    "@decaf-ts/harness-core": {
+      "optional": true
+    },
+    "@decaf-ts/harness-side-panel": {
       "optional": true
     },
     "@decaf-ts/integrations": {
@@ -173,16 +197,19 @@
     },
     "@xterm/xterm": {
       "optional": true
+    },
+    "node-pty": {
+      "optional": true
     }
   },
   "engines": {
-    "node": ">=20.0.0"
+    "node": "^22.21.0 || >=24.9.0"
   },
   "license": "AGPL-3.0",
   "module": "./lib/esm/index.js",
   "devDependencies": {
-    "@decaf-ts/for-testing": "^1.4.0",
-    "@decaf-ts/utils": "^2.3.0"
+    "@decaf-ts/for-testing": "^1.4.1-0",
+    "@decaf-ts/utils": "^2.3.1-0"
   },
   "author": "Tiago Venceslau",
   "bugs": {

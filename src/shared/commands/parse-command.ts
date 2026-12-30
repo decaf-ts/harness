@@ -6,12 +6,12 @@ import type { CommandDescriptor } from "./types";
 
 /**
  * @description Valid command name pattern
- * @summary Lowercase letter, then up to 31 lowercase letters, digits or
- * hyphens.
+ * @summary Lowercase letter, then up to 63 lowercase letters, digits,
+ * underscores or hyphens.
  * @const COMMAND_NAME_PATTERN
  * @category Commands
  */
-const COMMAND_NAME_PATTERN = /^[a-z][a-z0-9-]{0,31}$/;
+export const COMMAND_NAME_PATTERN = /^[a-z][a-z0-9_-]{0,63}$/;
 
 /**
  * @description Candidate slash-command line pattern
@@ -22,7 +22,7 @@ const COMMAND_NAME_PATTERN = /^[a-z][a-z0-9-]{0,31}$/;
  * @category Commands
  */
 const COMMAND_LINE_PATTERN =
-  /^\/([A-Za-z][A-Za-z0-9-]{0,31})(?=$|[\t\n\r ])/;
+  /^\/([A-Za-z][A-Za-z0-9_-]{0,63})(?=$|[\t\n\r ])/;
 
 /**
  * @description Syntactically valid slash command before catalogue resolution
@@ -41,7 +41,7 @@ export interface ParsedCommand {
 /**
  * @description Parse an exact slash command without normalizing its trailing input
  * @summary The line must start with `/` followed by a valid command name
- * (`^[a-z][a-z0-9-]{0,31}$` case-insensitively) and then the end of the line or
+ * ({@link COMMAND_NAME_PATTERN}, case-insensitively) and then the end of the line or
  * whitespace. The name is lowercased; `rawInput` is the untouched suffix,
  * separator included.
  * @param {string} line - complete candidate command line.

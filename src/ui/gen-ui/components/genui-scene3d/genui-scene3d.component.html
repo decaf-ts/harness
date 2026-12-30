@@ -1,8 +1,0 @@
-@if (failed()) {
-  <p [class]="theme.empty" data-slot="empty">{{ failureText }}</p>
-} @else {
-  @if (title()) {
-    <figcaption [class]="theme.title" data-slot="title">{{ title() }}</figcaption>
-  }
-  <div #host [class]="elementClass()" data-slot="root" role="img" [attr.aria-label]="title() ?? '3D scene'"></div>
-}

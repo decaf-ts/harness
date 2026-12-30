@@ -1,0 +1,168 @@
+INFO HarnessServerBootstrap - Booting harness persistence {"adapter":"ram","alias":"git-pull-request","root":"memory"}
+
+INFO ram adapter - Created ram persistence adapter persistence adapter
+
+INFO DecafCoreModule.bootPersistence - persistence layer created successfully!
+
+INFO MockLlmService.initialize - Initializing mock LLM service {"model":"mock-model","baseUrl":"mock://llm","hasApiKey":false,"hasCredentialReference":false}
+
+INFO MockLlmService.initialize - Initializing mock LLM service {"model":"mock-model","baseUrl":"mock://llm","hasApiKey":false,"hasCredentialReference":false}
+
+INFO LlmSelector.initialize - Selected mock LLM provider {"model":"mock-model","responses":0}
+
+INFO SessionLogService.initialize - Initializing harness session log {"adapter":"ram","alias":"ram"}
+
+create ram adapter.anonymous - {"model":"Settings","operation":"create"}
+
+INFO SkillRegistryService.configure - Configured skill preferences {"customRoots":0,"excludedSkills":0,"watch":true}
+INFO HarnessServerBootstrap - Mounting harness profile "base" {"bundles":["base","ai"]}
+INFO ToolRegistry.configure - Configured harness tool registry {"guardMode":"auto","workspaceRoot":"/tmp/harness-git-pr-Q5O55w","maxConcurrent":1}
+
+INFO SandboxPolicyService.configure - Configured harness sandbox policy {"mode":"read-only","workspaceRoot":"/tmp/harness-git-pr-Q5O55w","additionalWritableRoots":[]}
+
+INFO SpillStore.initialize - Initialized harness spill store {"root":"/tmp/harness-git-pr-Q5O55w/.harness/spill","retentionDays":30,"previewChars":240}
+INFO SkillRegistryService.registerProvider - Registered skill provider "filesystem" {"layers":["project","project-agents","custom","user","user-agents"],"watch":true}
+INFO SkillCatalogPublisher.initialize - Skill catalog publisher subscribed to skills/change
+INFO SkillInvocationService.initialize - Skill invocation handler registered on user/message (emit)
+INFO TokenMeterService.initialize - Token meter subscribed to session/event
+INFO BasicCompactionService.initialize - Initialized harness compaction service {"strategy":"basic","enabled":true,"keepRecentMessages":6}
+INFO SpillPolicy.initialize - Initialized harness spill policy {"enabled":true,"maxInlineTokens":12500}
+INFO ToolResultPruner.initialize - Initialized harness tool-result pruner {"enabled":true,"trigger":"compaction","thresholdChars":8192,"headChars":4096,"tailChars":1024}
+INFO SubagentService.initialize - Initialized subagent seam {"providers":["spawn","fork"],"maxDepth":1,"defaultProvider":"spawn"}
+
+INFO TeamTaskService.initialize - Initializing harness team task service {"adapter":"fs","alias":"ram"}
+
+INFO InteractionService.initialize - Initializing harness interaction service {"adapter":"fs","alias":"ram"}
+
+INFO PermissionPresetService.initialize - Initializing harness permission preset service {"adapter":"fs","alias":"ram","defaultPreset":"read-only"}
+
+INFO ToolRegistry.configure - Configured harness tool registry {"guardMode":"auto","workspaceRoot":"/tmp/harness-git-pr-Q5O55w","maxConcurrent":1}
+INFO PlanModeService.initialize - Initialized harness plan mode {"sectionChars":406}
+INFO GoalService.initialize - Initialized harness goal service {"defaultMaxGoalRounds":256}
+INFO GoalRoundDriverService.initialize - Initialized harness goal-round driver {"auto":true}
+INFO PresetRegistry.initialize - Initialized the harness preset registry {"presets":2,"default":"standard"}
+
+create ram adapter.anonymous - {"model":"WorkspaceRegistryState","operation":"create"}
+
+INFO LlmRoutingService.initialize - LLM routing subscribed
+INFO CostService.initialize - Cost service subscribed to session/event
+
+
+INFO PluginLoaderService.discover - Discovered 35 harness plugin(s)
+
+
+INFO PluginLoaderService.activate - Resolved bundle "chat" from plugin "@decaf-ts/harness-chat"
+
+INFO PluginLoaderService.activate - Registered plugin "@decaf-ts/harness-chat" {"bundles":["chat"],"contributions":1,"definitions":0,"llmProviders":0}
+
+
+INFO PluginLoaderService.activate - Resolved bundle "core" from plugin "@decaf-ts/harness-core"
+
+INFO PluginLoaderService.activate - Registered plugin "@decaf-ts/harness-core" {"bundles":["core"],"contributions":0,"definitions":0,"llmProviders":0}
+
+
+INFO PluginLoaderService.activate - Resolved bundle "git" from plugin "@decaf-ts/harness-git"
+
+create ram adapter.anonymous - {"model":"GitSettings","operation":"create"}
+
+INFO HarnessGitPlugin - Registered git harness bundle
+
+INFO PluginLoaderService.activate - Registered plugin "@decaf-ts/harness-git" {"bundles":["git"],"contributions":1,"definitions":0,"llmProviders":0}
+
+
+INFO PluginLoaderService.activate - Resolved bundle "workspaces" from plugin "@decaf-ts/harness-workspaces"
+
+INFO PluginLoaderService.activate - Registered plugin "@decaf-ts/harness-workspaces" {"bundles":["workspaces"],"contributions":0,"definitions":0,"llmProviders":0}
+
+
+INFO PluginLoaderService.discover - Discovered 35 harness plugin(s)
+
+INFO ram adapter - Created harness-updates persistence adapter (ram) persistence adapter
+INFO DecafModelModule.ram.forRoot - Generating controllers for flavour...
+INFO DecafModelModule.ram.forRoot - Generated 10 controllers
+
+INFO HarnessServerBootstrap - Harness server listening on http://127.0.0.1:0 {"profile":"base"}
+
+create ram adapter.anonymous - {"model":"WorkspaceRecord","operation":"create"}
+
+update ram adapter.anonymous - {"model":"WorkspaceRegistryState","operation":"update"}
+
+INFO WorkspaceRegistry.create - Created workspace "workspace-4fb891f7-47cb-4082-b282-97b2c229a329" at "/tmp/harness-git-pr-Q5O55w/pull-request"
+
+INFO GitPullRequestService.create - Created a pull request {"number":5}
+
+ ✓ |main| tests/integration/server/git-pull-request.test.ts > harness server integration: git pull request > PR19 creates a pull request by the routes 427ms
+create ram adapter.anonymous - {"model":"WorkspaceRecord","operation":"create"}
+
+update ram adapter.anonymous - {"model":"WorkspaceRegistryState","operation":"update"}
+
+INFO WorkspaceRegistry.create - Created workspace "workspace-6b7a9f31-3013-4cc6-8b52-5e59e1664112" at "/tmp/harness-git-pr-Q5O55w/suggest"
+
+read ram adapter.anonymous - {"model":"GitSettings","operation":"read","id":"git"}
+
+INFO GitCommitMessageService.suggestPullRequest - Suggested a pull request text {"model":"mock-model"}
+
+read ram adapter.anonymous - {"model":"GitSettings","operation":"read","id":"git"}
+
+read ram adapter.anonymous - {"model":"GitSettings","operation":"read","id":"git"}
+
+read ram adapter.anonymous - {"model":"GitSettings","operation":"read","id":"git"}
+
+read ram adapter.anonymous - {"model":"GitSettings","operation":"read","id":"git"}
+
+read ram adapter.anonymous - {"model":"GitSettings","operation":"read","id":"git"}
+
+read ram adapter.anonymous - {"model":"GitSettings","operation":"read","id":"git"}
+
+update ram adapter.anonymous - {"model":"GitSettings","operation":"update"}
+
+INFO GitSettingsService.update - Updated git settings {"fields":["commitAiEnabled"]}
+
+INFO PluginLoaderService.updateConfig - Updated plugin config {"plugin":"@decaf-ts/harness-git","changedKeys":["commitAiEnabled"],"volatile":true,"persisted":true,"config":{"autoIsolate":false,"autoBaseline":"current","worktreesPath":".harness/worktrees","agentTool":false,"commitAiEnabled":false,"commitModel":"default"}}
+
+read ram adapter.anonymous - {"model":"GitSettings","operation":"read","id":"git"}
+
+read ram adapter.anonymous - {"model":"GitSettings","operation":"read","id":"git"}
+
+update ram adapter.anonymous - {"model":"GitSettings","operation":"update"}
+
+INFO GitSettingsService.update - Updated git settings {"fields":["commitAiEnabled"]}
+
+INFO PluginLoaderService.updateConfig - Updated plugin config {"plugin":"@decaf-ts/harness-git","changedKeys":["commitAiEnabled"],"volatile":true,"persisted":true,"config":{"autoIsolate":false,"autoBaseline":"current","worktreesPath":".harness/worktrees","agentTool":false,"commitAiEnabled":true,"commitModel":"default"}}
+
+ ✓ |main| tests/integration/server/git-pull-request.test.ts > harness server integration: git pull request > PR22 suggests the texts of a pull request 224ms
+INFO PluginLoaderService.discover - Discovered 35 harness plugin(s)
+
+
+
+
+
+INFO ram adapter.shutdown - Shutting down...
+
+INFO ram adapter.shutdown - attempting to gracefully shutdown task runner
+
+WARN TaskEngine<ram>.stop - stop method called when task engine was not running
+
+INFO ToolRegistry.configure - Configured harness tool registry {"guardMode":"auto","workspaceRoot":"/tmp/harness-git-pr-Q5O55w","maxConcurrent":1}
+
+INFO TaskEngine<ram>.stop - Graceful shutdown completed before expiry. concluded 0 tasks
+
+INFO DecafCoreModule.onApplicationShutdown - Shutting down ram adapter
+
+INFO MemoryBlobStoreService.shutdown - Shutting down...
+
+INFO LocalBlobStoreService.shutdown - Shutting down...
+
+INFO MockLlmService.shutdown - Shutting down...
+
+INFO LlmSelector.shutdown - Shutting down...
+
+INFO MockLlmService.shutdown - Shutting down...
+
+INFO HarnessServerBootstrap - Harness server stopped
+
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  14:33:39
+   Duration  2.62s (transform 36ms, setup 15ms, import 506ms, tests 2.01s, environment 0ms)

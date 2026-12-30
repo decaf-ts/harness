@@ -6,8 +6,8 @@ import { join } from "node:path";
 import type {
   HarnessBootstrapOptions,
   HarnessServer,
-} from "../../../src/server/bootstrap";
-import type { PluginStatus } from "../../../src/plugins/types";
+} from "../../../src/backend/server/bootstrap";
+import type { PluginStatus } from "../../../src/backend/plugins/types";
 import {
   installReporter,
   newReport,
@@ -20,8 +20,10 @@ import {
   EXTRA_PLUGIN,
   PLUGIN_FIXTURES_ROOT,
   request,
+  resetHarnessProcessState,
   serverUrl,
 } from "./server-support";
+import { afterAll, describe, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-status-shape-ws-"));
 const harnessHome = mkdtempSync(join(tmpdir(), "harness-status-shape-home-"));
@@ -33,14 +35,15 @@ process.env.HARNESS__HOME = harnessHome;
 
 const createdRoots: string[] = [];
 
-jest.setTimeout(60000);
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 });
 
 async function coldBoot(
   options: HarnessBootstrapOptions
 ): Promise<HarnessServer> {
-  jest.resetModules();
+  resetHarnessProcessState();
+  vi.resetModules();
   const { bootstrapHarnessServer } = await import(
-    "../../../src/server/bootstrap"
+    "../../../src/backend/server/bootstrap"
   );
   const server = await bootstrapHarnessServer(options);
   return server.listen();

@@ -358,7 +358,7 @@ export async function mockHarnessApi(
       });
     }
 
-    if (path === "/terminal/interactions" && method === "GET") {
+    if ((path === "/terminal/interactions" || path === "/interactions") && method === "GET") {
       return json(route, 200, []);
     }
 

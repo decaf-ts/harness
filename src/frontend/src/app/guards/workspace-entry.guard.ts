@@ -20,7 +20,13 @@ export const workspaceEntryGuard: CanActivateFn = (route): UrlTree => {
   const workspaceId = route.queryParamMap.get('workspaceId');
   if (!workspaceId) return router.createUrlTree(['/home']);
   const sessionId = route.queryParamMap.get('sessionId');
+  const split = route.queryParamMap.get('split');
+  const splitWorkspace = route.queryParamMap.get('splitWorkspace');
   return router.createUrlTree(['/workspace', workspaceId], {
-    queryParams: sessionId ? { sessionId } : {},
+    queryParams: {
+      ...(sessionId ? { sessionId } : {}),
+      ...(split ? { split } : {}),
+      ...(splitWorkspace ? { splitWorkspace } : {}),
+    },
   });
 };

@@ -5,7 +5,8 @@
  * category filtering, and the 404 mapping for unknown entries.
  */
 
-jest.mock("@nestjs/common", () => {
+import { afterEach, describe, expect, vi } from "vitest";
+vi.mock("@nestjs/common", () => {
   const methodDecorator = () => (
     _target: unknown,
     _property: string,
@@ -20,7 +21,7 @@ jest.mock("@nestjs/common", () => {
   };
 });
 
-jest.mock("@decaf-ts/for-nest", () => ({
+vi.mock("@decaf-ts/for-nest", () => ({
   DecafRequestContext: class DecafRequestContext {},
 }));
 
@@ -48,7 +49,7 @@ function installPluginLoader(
   statuses: Array<{ name: string; enabled: boolean }>
 ): void {
   const loader = {
-    status: jest.fn(async () => statuses),
+    status: vi.fn(async () => statuses),
   };
   Injectables.register(loader, Symbol.for("harness-plugins"), { singleton: true }, true);
 }
@@ -163,7 +164,7 @@ describe("MarketplaceController with a live plugin loader", () => {
   it("wraps an unexpected loader failure in a marketplace error", async () => {
     Injectables.register(
       {
-        status: jest.fn(async () => {
+        status: vi.fn(async () => {
           throw new Error("loader unavailable");
         }),
       },

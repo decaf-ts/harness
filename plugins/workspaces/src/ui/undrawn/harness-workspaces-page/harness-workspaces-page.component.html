@@ -1,0 +1,407 @@
+<section [class]="elementClass()" data-testid="workspaces-page">
+  <header [class]="theme.header" data-testid="workspaces-header">
+    <h1 [class]="theme.title">
+      {{ 'harness.workspaces.title' | translate }}
+    </h1>
+    <div [class]="theme.headerActions">
+      @if (createNotice(); as notice) {
+        <p [class]="theme.notice" role="status" aria-live="polite" data-testid="new-workspace-success">
+          {{ notice }}
+        </p>
+      }
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="theme.buttonPrimary"
+        data-testid="new-workspace-open"
+        (clickEvent)="startCreate()"
+      >
+        {{ 'harness.workspaces.new' | translate }}
+      </ngx-decaf-button>
+    </div>
+  </header>
+
+  <ngx-decaf-harness-new-workspace-dialog
+    [(open)]="createOpen"
+    (createdEvent)="handleWorkspaceCreated($event)"
+  ></ngx-decaf-harness-new-workspace-dialog>
+
+  @if (error()) {
+    <div [ngClass]="theme.stateError" role="alert" aria-live="assertive" data-testid="workspaces-error">
+      <p>{{ error() }}</p>
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="theme.button"
+        data-testid="workspaces-retry"
+        (clickEvent)="loadWorkspaces()"
+      >
+        {{ 'harness.common.retry' | translate }}
+      </ngx-decaf-button>
+    </div>
+  } @else {
+    @if (activeId()) {
+      <section
+        [class]="theme.resources"
+        data-testid="workspace-resources"
+        [attr.aria-label]="'harness.workspaces.resources' | translate"
+      >
+        <div [class]="theme.projects">
+          <h2 [class]="theme.sectionTitle">
+            {{ 'harness.workspaces.projects.title' | translate }}
+          </h2>
+          @if (projectsLoading()) {
+            <p [class]="theme.empty" role="status" aria-live="polite">
+              {{ 'harness.workspaces.projects.loading' | translate }}
+            </p>
+          } @else if (projectsError()) {
+            <div role="alert" aria-live="assertive" [ngClass]="theme.stateError">
+              <p>{{ projectsError() }}</p>
+              <ngx-decaf-button
+                type="button"
+                [unstyled]="true"
+                [className]="theme.button"
+                data-testid="workspace-projects-retry"
+                (clickEvent)="loadProjects()"
+              >
+                {{ 'harness.common.retry' | translate }}
+              </ngx-decaf-button>
+            </div>
+          } @else if (!projects().length) {
+            <p [class]="theme.empty" role="status" aria-live="polite" data-testid="workspace-projects-empty">
+              {{ 'harness.workspaces.projects.empty' | translate }}
+            </p>
+          } @else {
+            <ul [class]="theme.projectList" role="list">
+              @for (project of projects(); track project.id) {
+                <li [class]="theme.project" [attr.data-testid]="'workspace-project-' + project.id">
+                  <span [class]="theme.projectName">{{ project.name }}</span>
+                  <span [class]="theme.projectKey">{{ project.key }}</span>
+                </li>
+              }
+            </ul>
+          }
+        </div>
+        <ngx-decaf-harness-scoped-credentials
+          scopeKind="workspace"
+          [scopeId]="activeId()"
+        ></ngx-decaf-harness-scoped-credentials>
+        <ngx-decaf-harness-scoped-integrations
+          scopeKind="workspace"
+          [scopeId]="activeId()"
+        ></ngx-decaf-harness-scoped-integrations>
+      </section>
+    }
+    @if (hasActivity()) {
+      <section
+        [class]="theme.activity"
+        data-testid="workspace-activity"
+        [attr.aria-label]="'harness.workspaces.activity.title' | translate"
+      >
+        <header [class]="theme.activityHeader">
+          <h2 [class]="theme.sectionTitle">
+            {{ 'harness.workspaces.activity.title' | translate }}
+          </h2>
+          @if (indexSummary(); as index) {
+            <span
+              [class]="theme.indexTag"
+              data-testid="workspace-index-tag"
+              [attr.data-indexing]="index.complete ? 'complete' : 'running'"
+            >
+              <span
+                [ngClass]="index.complete ? theme.indexDot : theme.indexDotRunning"
+                aria-hidden="true"
+              ></span>
+              <span>
+                {{
+                  (index.complete
+                    ? 'harness.workspaces.activity.indexComplete'
+                    : 'harness.workspaces.activity.indexing'
+                  ) | translate
+                }}
+                · {{ index.indexed }}/{{ index.limit }}
+                @if (!index.complete) {
+                  · {{ index.inFlight }}/{{ index.concurrency }}
+                }
+              </span>
+            </span>
+          }
+          @if (activeSessions().length) {
+            <ngx-decaf-button
+              type="button"
+              [unstyled]="true"
+              [className]="theme.buttonQuiet"
+              data-testid="workspace-archive-selected"
+              [disabled]="archiveBusy() || !selectedSessionIds().size"
+              (clickEvent)="archiveSelected()"
+            >
+              {{ 'harness.workspaces.activity.archiveSelected' | translate }}
+              @if (selectedSessionIds().size) {
+                ({{ selectedSessionIds().size }})
+              }
+            </ngx-decaf-button>
+          }
+        </header>
+
+        @if (archiveError()) {
+          <div
+            role="alert" aria-live="assertive"
+            [ngClass]="theme.stateError"
+            data-testid="workspace-activity-error"
+          >
+            <p>{{ archiveError() }}</p>
+            @if (archiveForceAvailable()) {
+              <ngx-decaf-button
+                type="button"
+                [unstyled]="true"
+                [className]="theme.button"
+                data-testid="workspace-archive-force"
+                [disabled]="archiveBusy()"
+                (clickEvent)="archiveSelected(true)"
+              >
+                {{ 'harness.workspaces.activity.archiveStop' | translate }}
+              </ngx-decaf-button>
+            }
+          </div>
+        } @else if (archiveNotice()) {
+          <p [class]="theme.notice" role="status" aria-live="polite" data-testid="workspaces-archive-notice">
+            {{ 'harness.workspaces.activity.archivedNotice' | translate }}
+          </p>
+        }
+
+        @if (activeSessions().length) {
+          <ul role="list" [class]="theme.sessionList">
+            @for (row of activeSessions(); track row.sessionId) {
+              <li
+                [class]="theme.session"
+                [attr.data-testid]="'workspace-session-' + row.sessionId"
+                [attr.data-state]="row.state"
+              >
+                <ngx-decaf-checkbox
+                  [for]="sessionCheckId(row)"
+                  [name]="sessionCheckId(row)"
+                  [className]="theme.sessionCheck"
+                  data-testid="workspaces-session-check"
+                  [checked]="selectedSessionIds().has(row.sessionId)"
+                  [harnessInnerAria]="{ 'aria-label': row.title }"
+                  (changeEvent)="toggleSession(row.sessionId)"
+                ></ngx-decaf-checkbox>
+                <span [class]="theme.sessionTitle">{{ row.title }}</span>
+                <span [ngClass]="theme.sessionStateTone[row.state]" [attr.data-state]="row.state">
+                  {{ 'harness.workspaces.activity.state.' + row.state | translate }}
+                </span>
+                @if (row.agent || row.model) {
+                  <span [class]="theme.sessionMeta">{{ row.agent || row.model }}</span>
+                }
+                @if (row.lastActivityAt) {
+                  <span [class]="theme.sessionMeta">{{ formatActivityTime(row.lastActivityAt) }}</span>
+                }
+                @if (row.activity.length) {
+                  <span [class]="theme.sessionMeta">{{ activityKinds(row) }}</span>
+                }
+                <span [class]="theme.sessionActions">
+                  <ngx-decaf-button
+                    type="button"
+                    [unstyled]="true"
+                    [className]="theme.buttonQuiet"
+                    [attr.data-testid]="'workspace-session-open-' + row.sessionId"
+                    (clickEvent)="openSession(row.sessionId)"
+                  >
+                    {{ 'harness.workspaces.activity.open' | translate }}
+                  </ngx-decaf-button>
+                  <ngx-decaf-button
+                    type="button"
+                    [unstyled]="true"
+                    [className]="theme.buttonQuiet"
+                    [attr.data-testid]="'workspace-session-archive-' + row.sessionId"
+                    [disabled]="archiveBusy()"
+                    (clickEvent)="archiveSession(row.sessionId)"
+                  >
+                    {{ 'harness.workspaces.activity.archive' | translate }}
+                  </ngx-decaf-button>
+                </span>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p [class]="theme.empty" role="status" aria-live="polite" data-testid="workspace-activity-empty">
+            {{ 'harness.workspaces.activity.empty' | translate }}
+          </p>
+        }
+
+        @if (archivedSessions().length) {
+          <details [class]="theme.archived" data-testid="workspace-archived">
+            <summary [class]="theme.archivedSummary">
+              {{ 'harness.workspaces.activity.archived' | translate }}
+              ({{ archivedSessions().length }})
+            </summary>
+            <ul role="list" [class]="theme.sessionList">
+              @for (row of archivedSessions(); track row.sessionId) {
+                <li
+                  [ngClass]="theme.sessionArchived"
+                  [attr.data-testid]="'workspace-archived-session-' + row.sessionId"
+                  data-state="archived"
+                >
+                  <span [class]="theme.sessionTitle">{{ row.title }}</span>
+                  <span [ngClass]="theme.sessionStateTone.archived" data-state="archived">
+                    {{ 'harness.workspaces.activity.state.archived' | translate }}
+                  </span>
+                  <ngx-decaf-button
+                    type="button"
+                    [unstyled]="true"
+                    [className]="theme.buttonQuiet"
+                    [attr.data-testid]="'workspace-session-restore-' + row.sessionId"
+                    [disabled]="archiveBusy()"
+                    (clickEvent)="restoreSession(row.sessionId)"
+                  >
+                    {{ 'harness.workspaces.activity.restore' | translate }}
+                  </ngx-decaf-button>
+                </li>
+              }
+            </ul>
+          </details>
+        }
+      </section>
+    }
+
+    <div [class]="theme.layout">
+      <nav [class]="theme.listPane" data-testid="workspaces-list" [attr.aria-label]="'harness.workspaces.list.aria' | translate">
+        @if (loading()) {
+          <p [class]="theme.empty" role="status" aria-live="polite" data-testid="workspaces-list-state">
+            {{ 'harness.workspaces.loading' | translate }}
+          </p>
+        } @else if (!workspaces().length) {
+          <p [class]="theme.empty" role="status" aria-live="polite" data-testid="workspaces-list-state">
+            {{ 'harness.workspaces.empty' | translate }}
+          </p>
+        } @else {
+          <ul [class]="theme.entries" role="list">
+            @for (workspace of workspaces(); track workspace.workspaceId) {
+              <li>
+                <ngx-decaf-button
+                  type="button"
+                  [unstyled]="true"
+                  [className]="workspace.workspaceId === activeId() ? theme.workspaceActive : theme.workspaceItem"
+                  [attr.data-testid]="'workspace-' + workspace.workspaceId"
+                  [harnessInnerAria]="{
+                    'aria-current': workspace.workspaceId === activeId() ? 'true' : null,
+                  }"
+                  (clickEvent)="selectWorkspace(workspace)"
+                >
+                  <span [class]="theme.workspaceTitle">{{ workspace.title }}</span>
+                  <span [class]="theme.path">{{ workspace.path }}</span>
+                </ngx-decaf-button>
+              </li>
+            }
+          </ul>
+        }
+      </nav>
+
+      <section [class]="theme.filesPane" data-testid="workspaces-files" [attr.aria-label]="'harness.workspaces.files.aria' | translate">
+        @if (!activeId()) {
+          <p [class]="theme.empty" role="status" aria-live="polite">
+            {{ 'harness.workspaces.pick' | translate }}
+          </p>
+        } @else if (filesError()) {
+          <div role="alert" aria-live="assertive" [ngClass]="theme.stateError" data-testid="workspaces-files-error">
+            <p>{{ filesError() }}</p>
+            <ngx-decaf-button
+              type="button"
+              [unstyled]="true"
+              [className]="theme.button"
+              (clickEvent)="reloadFiles()"
+            >
+              {{ 'harness.common.retry' | translate }}
+            </ngx-decaf-button>
+          </div>
+        } @else {
+          <div [class]="theme.filesHeader">
+            <span [class]="theme.path" data-testid="workspaces-files-path">{{ currentPath() }}</span>
+            <ngx-decaf-button
+              type="button"
+              [unstyled]="true"
+              [className]="theme.buttonQuiet"
+              data-testid="workspace-new-session"
+              (clickEvent)="openNewSession()"
+            >
+              {{ 'harness.workspaces.session.new' | translate }}
+            </ngx-decaf-button>
+          </div>
+          @if (filesLoading()) {
+            <p [class]="theme.empty" role="status" aria-live="polite" data-testid="workspaces-files-state">
+              {{ 'harness.workspaces.filesLoading' | translate }}
+            </p>
+          } @else if (!files().length) {
+            <p [class]="theme.empty" role="status" aria-live="polite" data-testid="workspaces-files-state">
+              {{ 'harness.workspaces.filesEmpty' | translate }}
+            </p>
+          } @else {
+            <ul [class]="theme.entries" role="list">
+              @for (entry of files(); track entry.path) {
+                <li>
+                  <ngx-decaf-button
+                    type="button"
+                    [unstyled]="true"
+                    [className]="entry.type === 'directory' ? theme.entryDirectory : theme.entry"
+                    data-testid="workspaces-entry"
+                    (clickEvent)="openEntry(entry)"
+                  >
+                    <span aria-hidden="true" [class]="theme.entryIcon">
+                      {{ entry.type === 'directory' ? '▸' : '·' }}
+                    </span>
+                    <span>{{ entry.name }}</span>
+                  </ngx-decaf-button>
+                </li>
+              }
+            </ul>
+          }
+        }
+      </section>
+
+      <section [class]="theme.editor" data-testid="workspaces-editor" [attr.aria-label]="'harness.workspaces.editor' | translate">
+        <div [class]="theme.filesHeader">
+          <span [class]="theme.path" data-testid="workspaces-editor-path">{{ activeFilePath() ?? currentPath() }}</span>
+        </div>
+        @if (fileError()) {
+          <div [ngClass]="theme.stateError" role="alert" aria-live="assertive" data-testid="workspaces-editor-error">
+            <p>{{ fileError() }}</p>
+            <ngx-decaf-button
+              type="button"
+              [unstyled]="true"
+              [className]="theme.button"
+              (clickEvent)="reloadActiveFile()"
+            >
+              {{ 'harness.common.retry' | translate }}
+            </ngx-decaf-button>
+          </div>
+        } @else if (fileLoading()) {
+          <p [class]="theme.empty" role="status" aria-live="polite" data-testid="workspaces-editor-state">
+            {{ 'harness.workspaces.fileLoading' | translate }}
+          </p>
+        } @else if (activeFilePath()) {
+          <div [class]="theme.editorSurface" data-testid="workspaces-editor-surface">
+            <ngx-decaf-harness-file-preview
+              [path]="activeFilePath()!"
+              [kind]="previewKind()"
+              [text]="fileContent()"
+              [imageUrl]="fileImageUrl()"
+            />
+          </div>
+        } @else {
+          <div [ngClass]="theme.editorSurfaceEmpty" data-testid="workspaces-editor-empty">
+            <p [class]="theme.empty" role="status" aria-live="polite">
+              {{ 'harness.workspaces.editorPlaceholder' | translate }}
+            </p>
+          </div>
+        }
+        <div [class]="theme.terminal" [attr.aria-label]="'harness.workspaces.terminal' | translate">
+          <ngx-decaf-terminal-surface
+            [interactions]="terminalInteractions()"
+            [title]="'harness.workspaces.terminal' | translate"
+            [disabled]="true"
+          ></ngx-decaf-terminal-surface>
+        </div>
+      </section>
+    </div>
+  }
+</section>

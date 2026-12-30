@@ -1,0 +1,15 @@
+:host {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+/* The shared editor host fills the tab; its root and frame are flex columns. */
+:host ngx-decaf-harness-text-editor {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}

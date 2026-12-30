@@ -104,7 +104,10 @@ export const auditBundle: HarnessBundle = {
       "harness-audit-projection"
     );
     projection.attach({ bus: ctx.bus, context: ctx.context });
-    ctx.effect(() => projection.detach());
+    ctx.effect(() => {
+      projection.detach();
+      return projection.drain();
+    });
 
     contribute(ctx, {
       kind: "page",

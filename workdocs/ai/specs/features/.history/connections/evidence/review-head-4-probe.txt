@@ -1,0 +1,58 @@
+Review step 4 - probes in the clean copy of 8119c389 (real server, real entry, real canvas and
+agentic page; no browser)
+
+== 1. agentic run with a child whose seq is lower than the parent's, cut in the middle ==
+Temporary copy of tests/integration/frontend/run-updates.test.ts as review-probe-4.test.ts, adding
+the two assertions below (child max seq < root max seq, against the server session logs).
+PROBE4 agentic-cut childSeqs=[0,1,2,3,4,5,6,7,8,9,10,11,12] rootSeqs=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24]   (sse)
+PROBE4 agentic-failed-read childSeqs=[0,1,2,3,4,5,6,7,8,9,10,11,12] rootSeqs=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24]   (sse)
+PROBE4 agentic-cut childSeqs=[0,1,2,3,4,5,6,7,8,9,10,11,12] rootSeqs=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24]   (websocket)
+PROBE4 agentic-failed-read childSeqs=[0,1,2,3,4,5,6,7,8,9,10,11,12] rootSeqs=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24]   (websocket)
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+Page entries: assertAgenticEntries passed on both tests and both carriers (each `${sessionId}:${seq}`
+once, none missing).
+
+== 2. the three with a token configured, and the answer without it ==
+Temporary tests/integration/server/review-probe-4-token.test.ts: server booted from lib with
+HARNESS__AUTH__TOKEN=probe-four-token and the session-auto-resume plugin enabled.
+PROBE4 recovery {"noTokenTold":0,"toldWithToken":2,"beforeDecide":1,
+ "refusedSubscribe":{"statusCode":401,"message":"A valid bearer token is required for harness REST routes","error":"Unauthorized"},
+ "refusedStream":401,
+ "acceptedSubscribe":{"fingerprint":"conn:982...","topics":["Recovery.*.all.*"]},
+ "streamWithToken":200,
+ "workflowNoToken":401,"workflowWithToken":404,
+ "agenticNoToken":401,"agenticWithToken":404}
+Workflow and agentic with the token: run-updates.test.ts (10 passed, C40/C41, HARNESS__AUTH__TOKEN set).
+ConnectionAdapter without a token logs 401 from /updates/subscribe and /updates?cid= and retries; the
+item observer is never told.
+
+== 3. remote device allowlist (device-routes) ==
+node --input-type=module importing ./lib/esm/shared/remote/device-routes.js:
+PROBE4 device topics {
+  Session: true, Notice: true, WorkspaceFolder: true, GitWorkspace: true,
+  FilesExtra: true, GenuiEngine: true, SessionTasks: true,
+  WorkflowRun: false, AgenticRun: false, Recovery: false
+}
+PROBE4 live streams [ 'agentic.run', 'workflow.run', 'recovery' ]
+(src/shared/remote/device-routes.ts:349-364; commit 08f0de12 added the three old stream names and
+the earlier sources; 6dac8473/8e7ce59f deleted the streams and did not touch this file)
+
+== 4. lost claim: streamFrom cursor and agentic/state ==
+git show d9fee458:tests/integration/frontend/live-phase2.test.ts | grep -n "streamFrom\|agentic/state"
+422:        expect(items.some((item) => item.type === "agentic/state")).toBe(true);
+427:          streamFrom(
+442:          service.streamFrom(runId, cursor).subscribe({
+454:        expect(replayed[0]?.type).toBe("agentic/state");
+At head:
+grep -rn "streamFrom\|agentic/state" tests  (no match)
+src/backend/core/agentic/AgenticRunService.ts:739  return this.streamFrom(runId, undefined, ...args);
+src/backend/core/agentic/AgenticRunService.ts:850  streamFrom(
+src/backend/core/agentic/AgenticRunService.ts:874  if (after !== undefined && typeof frame.seq === "number" && frame.seq <= after) return;
+src/backend/core/agentic/AgenticRunService.ts:900  type: "agentic/state",
+src/backend/server/controllers/agentic.controller.ts:81-94  @Sse(":runId/stream") -> stream(runId) (no after)
+
+== 5. workflow canvas stories ==
+At head: src/stories.spec.ts 15 failed / 462 passed / 3 skipped; every canvas story fails with
+NG0201 No provider found for `InjectionToken HARNESS_PAGE_UPDATES`.
+At base d9fee458: src/stories.spec.ts 477 passed / 3 skipped.

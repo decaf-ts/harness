@@ -2,13 +2,14 @@ import "reflect-metadata";
 import {
   BoundedRegexExecutor,
   REGEX_TIMEOUT_MS,
-} from "../../../../src/core/eval/bounded-regex";
+} from "../../../../src/backend/core/eval/bounded-regex";
+import { describe, it, expect, afterAll } from "vitest";
 
 describe("BoundedRegexExecutor", () => {
   const executor = new BoundedRegexExecutor();
 
   afterAll(async () => {
-    // Terminate the reusable worker so Jest can exit cleanly even if the
+    // Terminate the reusable worker so Vitest can exit cleanly even if the
     // executor is still holding one.
     await (executor as any).dropWorker((executor as any).worker);
   });

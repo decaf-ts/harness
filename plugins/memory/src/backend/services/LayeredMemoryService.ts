@@ -16,13 +16,12 @@ import type {
   MemoryTarget,
   MemoryWriteInput,
 } from "../../shared/contracts";
+import { digestJson, newMemoryId } from "../helpers/identity";
 import {
-  digestJson,
   isMemoryImportance,
   isMemoryLayer,
   isMemoryTarget,
   isPersistedLayer,
-  newMemoryId,
   optionalText,
   requireBranches,
   requireSkillName,
@@ -45,6 +44,49 @@ const IMPORTANCE_RANK: Record<MemoryImportance, number> = {
   normal: 1,
   low: 2,
 };
+
+/**
+ * @description Leave out the stored skills the agent of a conversation was not given
+ * @summary A skill kept in memory is still a skill: a conversation reads it only
+ * when its agent has it, as the skill catalogue and the `skill` tool decide
+ * (`harness-agent-profiles`). With no conversation, no agent or none chosen every
+ * record stays; an agent that cannot be read has no skill.
+ * @param {MemoryRecord[]} records - records about to be shown.
+ * @param {string} [sessionId] - conversation that reads them.
+ * @param {...MaybeContextualArg<any>} args - contextual arguments.
+ * @returns {Promise<MemoryRecord[]>} the records the conversation may read.
+ */
+async function withChosenSkills(
+  records: MemoryRecord[],
+  sessionId: string | undefined,
+  ...args: MaybeContextualArg<any>
+): Promise<MemoryRecord[]> {
+  if (!sessionId || !records.some((entry) => entry.kind === "skill")) {
+    return records;
+  }
+  let profiles: {
+    skillsForSession(
+      sessionId: string,
+      ...args: MaybeContextualArg<any>
+    ): Promise<readonly string[] | undefined>;
+  };
+  try {
+    profiles = Service.get<any>("harness-agent-profiles") as typeof profiles;
+  } catch {
+    return records;
+  }
+  let chosen: readonly string[] | undefined;
+  try {
+    chosen = await profiles.skillsForSession(sessionId, ...args);
+  } catch {
+    chosen = [];
+  }
+  return chosen
+    ? records.filter(
+        (entry) => entry.kind !== "skill" || chosen.includes(entry.name)
+      )
+    : records;
+}
 
 /**
  * @description Detach a persisted entry into a plain {@link MemoryRecord}
@@ -130,7 +172,8 @@ export class LayeredMemoryService extends Service {
   /**
    * @description List the records of one layer, newest first
    * @summary Working records are read from the in-process map; persisted
-   * records are read through the model service. An unknown layer is rejected.
+   * records are read through the model service. A stored skill is shown to a
+   * conversation only when its agent has it. An unknown layer is rejected.
    * @param {MemoryLayer} layer - layer to read.
    * @param {string} [sessionId] - session id required for working memory.
    * @param {...MaybeContextualArg<any>} args - contextual arguments forwarded to persistence.
@@ -152,7 +195,11 @@ export class LayeredMemoryService extends Service {
     const records =
       layer === "working"
         ? [...(this.working.get(sessionId ?? "") ?? [])]
-        : (await this.persisted(layer, ...args)).map(toRecord);
+        : await withChosenSkills(
+            (await this.persisted(layer, ...args)).map(toRecord),
+            sessionId,
+            ...args
+          );
     log.debug(`Read ${records.length} ${layer} memory record(s)`);
     return records.sort((left, right) => right.updatedAt - left.updatedAt);
   }
@@ -416,10 +463,16 @@ export class LayeredMemoryService extends Service {
     );
     const user = working.filter((entry) => entry.target === "user");
     const memory = working.filter((entry) => entry.target === "memory");
-    const project = (await this.persisted("project", ...args)).map(toRecord);
-    const crossSession = (
-      await this.persisted("cross-session", ...args)
-    ).map(toRecord);
+    const project = await withChosenSkills(
+      (await this.persisted("project", ...args)).map(toRecord),
+      sessionId,
+      ...args
+    );
+    const crossSession = await withChosenSkills(
+      (await this.persisted("cross-session", ...args)).map(toRecord),
+      sessionId,
+      ...args
+    );
     const snapshot: MemorySnapshot = {
       sessionId,
       revision: digestJson({

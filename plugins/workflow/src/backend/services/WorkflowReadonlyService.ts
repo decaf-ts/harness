@@ -14,6 +14,9 @@ import { WorkflowError } from "../../shared/errors";
  */
 export const WORKFLOW_TOOL_PRE_EXECUTE_EVENT = "tools/pre-execute";
 
+/** Bail channel that says why a call was not offered to its turn. */
+export const WORKFLOW_TOOL_NOT_OFFERED_EVENT = "tools/not-offered";
+
 /**
  * @description Tools treated as write-capable by default
  * @summary Denied for read-only sessions. The harness `fs_write` and `shell`
@@ -75,11 +78,15 @@ export class WorkflowReadonlyService extends Service {
   install(...args: MaybeContextualArg<any>): () => void {
     const { log } = this.logCtx(withWorkflowContext(args), this.install);
     if (this.disposer) return this.disposer;
-    this.disposer = this.bus.register<PreExecutePayload>(
+    const guard = (payload: PreExecutePayload) => this.guard(payload);
+    // The same answer for a call the narrowed list of the child already refuses.
+    const disposers = [
       WORKFLOW_TOOL_PRE_EXECUTE_EVENT,
-      "bail",
-      (payload) => this.guard(payload)
+      WORKFLOW_TOOL_NOT_OFFERED_EVENT,
+    ].map((event) =>
+      this.bus.register<PreExecutePayload>(event, "bail", guard)
     );
+    this.disposer = () => disposers.forEach((dispose) => dispose());
     log.info("Installed the workflow read-only tool guard");
     let disposed = false;
     return () => {
@@ -172,7 +179,16 @@ export class WorkflowReadonlyService extends Service {
    * @category Plugins
    */
   isWriteTool(name: string): boolean {
-    return this.writeTools().has(name);
+    return this.writeTools().has(this.canonicalName(name));
+  }
+
+  /** Resolve a configured or called name through registered tool aliases. */
+  private canonicalName(name: string): string {
+    try {
+      return this.tools?.get(name)?.name ?? name;
+    } catch {
+      return name;
+    }
   }
 
   private writeTools(): Set<string> {
@@ -184,14 +200,18 @@ export class WorkflowReadonlyService extends Service {
             .map((name) => name.trim())
             .filter(Boolean)
         : [];
-    return new Set([...DEFAULT_READONLY_WRITE_TOOLS, ...extra]);
+    return new Set(
+      [...DEFAULT_READONLY_WRITE_TOOLS, ...extra].map((name) =>
+        this.canonicalName(name)
+      )
+    );
   }
 
   private guard(payload: PreExecutePayload): PreExecutePayload | undefined {
     const sessionId = payload.sessionId;
     if (!sessionId || !this.sessions.has(sessionId)) return undefined;
     const name = payload.call?.name ?? payload.tool?.name ?? "";
-    if (!this.writeTools().has(name) && !name.startsWith("pstack_")) {
+    if (!this.isWriteTool(name) && !name.startsWith("pstack_")) {
       return undefined;
     }
     return {

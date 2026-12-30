@@ -44,6 +44,8 @@ tools, skill provider, controller, and bundle, and `src/ui/` exposes the shared
 decorated models to the client contribution plane. The `@panel`-decorated
 `WorkflowSettings` model contributes the `workflow.settings` sidebar panel
 through loader v2; the imperative registrations remain in `workflowBundle`.
+Settings > Workflow draws the stored `WorkflowPreferences` row, declared by
+`WorkflowPlugin` in `src/ui/plugin.ts`.
 
 ## What it provides
 
@@ -112,7 +114,7 @@ Configuration is read with `Environment.accumulate` under `WORKFLOW__...`:
 | `WORKFLOW__POTETO__CHECKPOINT__TRIGGER_TURNS` | `10` | Turns after which the first checkpoint fires without pressure. |
 | `WORKFLOW__POTETO__CHECKPOINT__REPEAT_TURNS` | `10` | Turns between reminders after the first checkpoint. |
 | `WORKFLOW__READONLY__ENABLED` | `true` | Install the read-only tool guard. |
-| `WORKFLOW__READONLY__WRITE_TOOLS` | empty | Extra write-capable tool names, comma-separated. |
+| `WORKFLOW__READONLY__WRITE_TOOLS` | empty | Extra write-capable tool names (or hidden aliases), comma-separated. |
 | `WORKFLOW__SURFACE__ENABLED` | `true` | Mount `/workflow`. |
 
 ## HTTP contract

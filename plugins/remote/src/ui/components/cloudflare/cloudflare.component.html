@@ -1,0 +1,67 @@
+<ngx-decaf-harness-settings-card [title]="quick() ? 'remote.cloudflare.titleQuick' : 'remote.cloudflare.title'" data-testid="remote-cloudflare">
+  @if (!quick()) {
+    <ngx-decaf-harness-settings-item label="remote.cloudflare.token">
+      @if (saved()) {
+        <span itemText data-testid="remote-token-saved" [class]="theme.saved">{{ "remote.cloudflare.saved" | translate }}</span>
+      }
+      <div [class]="theme.side">
+        <ngx-decaf-input
+          name="remote-tunnel-token"
+          type="password"
+          [value]="token()"
+          [placeholder]="'remote.cloudflare.tokenPlaceholder' | translate"
+          [harnessInnerAria]="{ 'aria-label': ('remote.cloudflare.token' | translate) }"
+          data-testid="remote-token"
+          (inputEvent)="setToken($event)"
+        />
+        <ngx-decaf-button type="button" size="small" data-testid="remote-token-save" (clickEvent)="saveToken()">
+          {{ "remote.cloudflare.saveToken" | translate }}
+        </ngx-decaf-button>
+      </div>
+    </ngx-decaf-harness-settings-item>
+
+    <div [class]="theme.block">
+      <h3 [class]="theme.heading">{{ "remote.cloudflare.steps.title" | translate }}</h3>
+      <ol [class]="theme.steps">
+        <li>{{ "remote.cloudflare.steps.one" | translate }}</li>
+        <li>
+          {{ "remote.cloudflare.steps.two" | translate }}
+          <code data-testid="remote-service-url" [class]="theme.code">{{ serviceUrl() }}</code>
+          <ngx-decaf-button type="button" size="small" fill="outline" data-testid="remote-service-copy" (clickEvent)="copy()">
+            {{ "remote.cloudflare.copy" | translate }}
+          </ngx-decaf-button>
+          @if (copied()) {
+            <span data-testid="remote-service-copied" role="status" [class]="theme.note">{{ "remote.cloudflare.copied" | translate }}</span>
+          }
+        </li>
+        <li>{{ "remote.cloudflare.steps.three" | translate }}</li>
+      </ol>
+    </div>
+  }
+
+  @if (download(); as box) {
+    <div data-testid="remote-download" [class]="theme.block">
+      <h3 [class]="theme.heading">{{ "remote.cloudflare.download.title" | translate }}</h3>
+      <p data-testid="remote-download-version" [class]="theme.note">{{ "remote.cloudflare.download.version" | translate: { version: box.version } }}</p>
+      <p data-testid="remote-download-source" [class]="theme.note">{{ "remote.cloudflare.download.source" | translate: { source: box.source } }}</p>
+      <p data-testid="remote-download-size" [class]="theme.note">{{ "remote.cloudflare.download.size" | translate: { size: sizeLabel(box.bytes) } }}</p>
+      @if (box.code; as code) {
+        <p data-testid="remote-download-error" role="alert" [class]="theme.error">{{ errorKey(code) | translate }}</p>
+      }
+      @if (busy()) {
+        <p data-testid="remote-download-progress" role="status" [class]="theme.note">{{ "remote.cloudflare.download.progress" | translate: { percent: percent() } }}</p>
+        <div [class]="theme.side">
+          <ngx-decaf-button type="button" size="small" fill="outline" data-testid="remote-download-cancel" (clickEvent)="cancelDownload()">
+            {{ "remote.cloudflare.download.cancel" | translate }}
+          </ngx-decaf-button>
+        </div>
+      } @else {
+        <div [class]="theme.side">
+          <ngx-decaf-button type="button" size="small" data-testid="remote-download-start" (clickEvent)="downloadProgram()">
+            {{ "remote.cloudflare.download.download" | translate }}
+          </ngx-decaf-button>
+        </div>
+      }
+    </div>
+  }
+</ngx-decaf-harness-settings-card>

@@ -27,6 +27,7 @@ import {
   type LibEventBus,
   type LibSessionsApi,
 } from "./files-server-support";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const SECRET_BODY = "HIDDEN_FILE_BODY_DO_NOT_LEAK";
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-files-boot-"));
@@ -48,7 +49,7 @@ process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 process.env.HOME = homeRoot;
 
-jest.setTimeout(60000);
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 });
 
 describe("harness server integration: files plugin activation, search, settings and request rewrite", () => {
   const reporter = installReporter("integration-server-files-boot");

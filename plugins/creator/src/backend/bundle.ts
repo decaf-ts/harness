@@ -24,7 +24,8 @@ import {
   CREATOR_PIPELINE_SERVICE_KEY,
   CreatorPipelineService,
 } from "./console/CreatorPipelineService.js";
-import { CreatorAuditEvent, CreatorRequest } from "./console/models.js";
+import { CreatorAuditEvent } from "./models/CreatorAuditEvent.js";
+import { CreatorRequest } from "./models/CreatorRequest.js";
 import type { CreatorPluginOperations } from "./console/types.js";
 import { createHarnessImproveTool } from "./tools/harness-improve.tool.js";
 
@@ -52,6 +53,8 @@ export const CREATOR_PLUGIN_ID = "creator";
 export interface CreatorBundleContext extends BackendPluginContext {
   /** Installed plugin package, present under the harness loader. */
   readonly plugin?: { readonly directory?: string };
+  /** Global folder of the harness resolved by the host (`HARNESS__HOME`, choice or default). */
+  readonly harnessHome?: string;
   /** Harness decaf context forwarded to skill providers. */
   readonly context?: unknown;
   /** Harness plugin loader, used by the creator console apply/rollback stages. */
@@ -232,6 +235,7 @@ async function registerConsole(
         decafContext: context.context,
         environment,
         settings: options.console,
+        harnessHome: context.harnessHome,
       })
       .catch((error: unknown) => {
         log.warn("Creator boot reconciliation failed", {
@@ -239,6 +243,26 @@ async function registerConsole(
         });
       });
     context.effect(() => pipeline.reset());
+    // A failed update of the loader restores a scaffold without its link: put it back before the next restart.
+    const { bus } = context as unknown as {
+      bus?: { register(event: string, mode: "emit", handler: () => Promise<void>, ...args: unknown[]): () => void };
+    };
+    if (bus) {
+      context.effect(
+        bus.register(
+          "plugin.catalog",
+          "emit",
+          () =>
+            pipeline.relink().catch((error: unknown) => {
+              log.warn("Creator could not link a scaffolded plugin again", {
+                error: error instanceof Error ? error.message : String(error),
+              });
+            }),
+          context.context,
+          { description: "Links a scaffolded plugin again after a failed update of the loader." }
+        )
+      );
+    }
     for (const model of [CreatorRequest, CreatorAuditEvent]) {
       context.effect(surface.registerModel.call(context, model));
     }

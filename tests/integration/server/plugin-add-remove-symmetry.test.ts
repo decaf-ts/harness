@@ -15,7 +15,22 @@ import {
   request,
   serverUrl,
 } from "./server-support";
+import { LOCKED_PLUGINS } from "../../../src/backend/core/config";
 import { bootHarnessFromLib, libService } from "./terminal-server-support";
+import { CHAT_SKILL_SOURCE_PANEL } from "./plugins-v2-support";
+
+/** The settings section panel the locked side-panel plugin keeps in the catalogue. */
+const SIDE_PANEL_SETTINGS_PANEL = {
+  id: "side-panel.settings",
+  pluginId: "side-panel",
+  slot: "sidebar",
+  title: "sidePanel.settings.title",
+  description: "sidePanel.settings.description",
+  order: 20,
+  kind: "panel",
+  component: "SidePanelSettings",
+};
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-symmetry-ws-"));
 const harnessHome = mkdtempSync(join(tmpdir(), "harness-symmetry-home-"));
@@ -29,7 +44,7 @@ for (const key of Object.keys(process.env)) {
   if (/^PLUGINS__(ENABLED|DISABLED)(__|$)/.test(key)) delete process.env[key];
 }
 
-jest.setTimeout(240000);
+vi.setConfig({ testTimeout: 240000, hookTimeout: 240000 });
 
 interface RealPlugin {
   name: string;
@@ -39,7 +54,8 @@ interface RealPlugin {
 }
 
 /**
- * Enumerates every real workspace plugin package under `plugins/*`.
+ * Enumerates every real workspace plugin package under `plugins/*`. The examples marked
+ * `decaf.plugin.reference` are left out: no server discovers them.
  *
  * The regression is intentionally data-driven: a newly added plugin package
  * must be covered by add/remove symmetry without editing this test.
@@ -54,10 +70,10 @@ function realPlugins(): RealPlugin[] {
       readFileSync(join(directory, "package.json"), "utf8")
     ) as {
       name?: string;
-      decaf?: { plugin?: { id?: string; capabilities?: string[] } };
+      decaf?: { plugin?: { id?: string; capabilities?: string[]; reference?: boolean } };
     };
     const manifest = pkg.decaf?.plugin;
-    if (!pkg.name || !manifest) continue;
+    if (!pkg.name || !manifest || manifest.reference === true) continue;
     plugins.push({
       name: pkg.name,
       id: manifest.id ?? pkg.name,
@@ -73,9 +89,23 @@ function realPlugins(): RealPlugin[] {
  * their plugin is disabled. The list is exact, so any other entry left behind fails the test.
  */
 const ALWAYS_SERVED: readonly string[] = [
+  "browser:controller:BrowserSettingsController",
   "browser:model:BrowserSettings",
   "files:controller:FilesSettingsController",
   "files:model:FilesSettings",
+  "genui:controller:GenuiSettingsController",
+  "genui:model:GenuiSettings",
+  "git:controller:GitSettingsController",
+  "git:model:GitSettings",
+  "memory:controller:MemorySettingsController",
+  "memory:model:MemorySettings",
+  "modlens:controller:ModlensSettingsController",
+  "modlens:model:ModlensSettings",
+  "terminal:controller:TerminalSettingsController",
+  "voice:controller:VoiceSettingsController",
+  "voice:model:VoiceSettings",
+  "webhook:controller:WebhookSettingsController",
+  "webhook:model:WebhookSettingsForm",
   "workflow:controller:WorkflowSettingsController",
   "workflow:model:WorkflowPreferences",
 ];
@@ -268,11 +298,18 @@ describe("harness server integration: plugin add/remove catalog symmetry", () =>
           status?.id,
           `plugin ${plugin.name} reports manifest id`
         );
+        const locked = LOCKED_PLUGINS.includes(plugin.name);
         report.assertToBe(
-          false,
+          locked,
           status?.enabled,
-          `plugin ${plugin.name} starts disabled`
+          `plugin ${plugin.name} starts on only when it is locked`
         );
+        if (locked) {
+          const refused = await postJson(
+            `${baseUrl}/plugins/${encodeURIComponent(plugin.name)}/disable`
+          );
+          report.assertToBe(409, refused.status, `disable ${plugin.name} is refused`);
+        }
       }
 
       await submitReport(reporter, report, {
@@ -286,7 +323,7 @@ describe("harness server integration: plugin add/remove catalog symmetry", () =>
     "STEP 2 - for every plugin, enable adds only its contributions and disable removes exactly those with monotonic revisions",
     async () => {
       const report = newReport();
-      const plugins = realPlugins();
+      const plugins = realPlugins().filter(({ name }) => !LOCKED_PLUGINS.includes(name));
       const keptKeys: string[] = [];
 
       for (const plugin of plugins) {
@@ -491,16 +528,24 @@ describe("harness server integration: plugin add/remove catalog symmetry", () =>
           .sort(),
         "built-in command contributions remain"
       );
-      report.assertToEqual([], catalog.panels, "no panels remain");
-      report.assertToEqual([], catalog.pages, "no pages remain");
+      report.assertToEqual(
+        [SIDE_PANEL_SETTINGS_PANEL, CHAT_SKILL_SOURCE_PANEL],
+        catalog.panels,
+        "only the panels of the locked chat and side-panel plugins remain"
+      );
+      report.assertToEqual(
+        ["workspaces"],
+        catalog.pages.map((page) => page.id),
+        "only the page of the locked workspaces plugin remains"
+      );
       report.assertToEqual([], catalog.theme, "no themes remain");
       report.assertToEqual([], catalog.locales, "no locales remain");
       report.assertToEqual([], catalog.flow, "no flow contributions remain");
       report.assertToEqual([], catalog.generators, "no generators remain");
       report.assertToEqual(
-        ["openai"],
+        [],
         catalog.llmProviders.map((provider) => provider.id),
-        "only the built-in openai provider remains"
+        "no provider remains"
       );
       await submitReport(reporter, report, {
         status: 200,

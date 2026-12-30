@@ -1,14 +1,17 @@
 import "reflect-metadata";
 import { join } from "node:path";
 import { activateBrowser } from "../../../../../plugins/browser/src/backend/bundle";
+import { UpdateSourceService } from "../../../../../src/backend/core/updates/UpdateSourceService";
 import { resolveBrowserConfig } from "../../../../../plugins/browser/src/backend/config";
 import { BrowserRuntimeService } from "../../../../../plugins/browser/src/backend/services/BrowserRuntimeService";
 import { BrowserSettingsService } from "../../../../../plugins/browser/src/backend/services/BrowserSettingsService";
 import type { IBrowserSettings } from "../../../../../plugins/browser/src/shared/index";
 import { eventually, FakeDriver } from "./fakes";
+import { describe, it, expect } from "vitest";
 
 /** An activation over a pretended harness, with the stored settings given. */
 async function activate(stored: Partial<IBrowserSettings> = {}) {
+  new UpdateSourceService();
   let row: Partial<IBrowserSettings> | undefined = stored;
   const driver = new FakeDriver();
   const tools: string[] = [];
@@ -38,7 +41,7 @@ async function activate(stored: Partial<IBrowserSettings> = {}) {
       effect: (disposer) => void effects.push(disposer),
     },
     {
-      config: resolveBrowserConfig({ HARNESS__HOME: "/nowhere", BROWSER__EXECUTABLE_PATH: "/opt/chrome" }),
+      config: resolveBrowserConfig({ BROWSER__EXECUTABLE_PATH: "/opt/chrome" }, undefined, "/nowhere"),
       settingsStore: { read: async () => row, write: async (next) => void (row = next) },
       probe: { probe: async () => ({ outcome: "ok", version: "1" }) },
       driver,
@@ -53,13 +56,12 @@ async function activate(stored: Partial<IBrowserSettings> = {}) {
 }
 
 describe("browser bundle", () => {
-  it("[C9] adds no tool and no prompt section while the settings turn the browser off", async () => {
+  it("[C9] has its tools once active, also with a stored `enabled: false`, which it turns back on", async () => {
     const { tools, sections, controllers, settings, unwind } = await activate({ enabled: false });
-    expect([tools, sections]).toEqual([[], []]);
-    expect(controllers).toHaveLength(1);
-    await settings.update({ enabled: true });
     expect(tools).toHaveLength(17);
-    expect(sections).toEqual(["tool:skt-browser"]);
+    expect(sections).toEqual(["tool:dcf-browser"]);
+    expect(controllers).toHaveLength(1);
+    expect((await settings.get()).enabled).toBe(true);
     await settings.update({ enabled: false });
     expect(tools).toHaveLength(17);
     await unwind();

@@ -1,0 +1,128 @@
+/**
+ * @module harness-agents/ui/components/notes
+ * @description The window "Notes and handoff": the two long Markdown texts of an agent.
+ * @summary Notes go to the system text under `Memory:`; handoff says what the agent must give back.
+ * Each is a `ngx-decaf-harness-text-editor` with Edit and Preview. Save stores both in one PATCH;
+ * Cancel closes without saving; Escape, the mask and the close button ask when something changed.
+ */
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  linkedSignal,
+  model,
+  output,
+  signal,
+  untracked,
+} from "@angular/core";
+import {
+  DcfButtonComponent,
+  DcfTranslatePipe,
+  Dynamic,
+  generateRandomValue,
+} from "@decaf-ts/for-angular";
+import type { IDecafComponent } from "@decaf-ts/for-angular";
+import { DcfHarnessTextEditorComponent } from "@decaf-ts/harness-core/ui";
+import { DcfHarnessConfirmService, DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
+import { TranslateService } from "@ngx-translate/core";
+import { DcfHarnessAgentsService } from "../../services/agents.service";
+import { harnessAgentsNotesTheme, type IHarnessAgentsNotesTheme } from "./theme";
+
+/**
+ * @description Notes and handoff window (`ngx-decaf-harness-agents-notes`)
+ * @class DcfHarnessAgentsNotesComponent
+ * @category Harness UI
+ */
+@Dynamic()
+@Component({
+  selector: "ngx-decaf-harness-agents-notes",
+  standalone: true,
+  imports: [DcfButtonComponent, DcfHarnessModalComponent, DcfHarnessTextEditorComponent, DcfTranslatePipe],
+  templateUrl: "./notes.component.html",
+  styleUrl: "./notes.component.scss",
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class DcfHarnessAgentsNotesComponent implements IDecafComponent {
+  /** Theme override, merged one level over the default slots. */
+  readonly theme = input<Partial<IHarnessAgentsNotesTheme>>();
+  protected readonly resolvedTheme = computed<IHarnessAgentsNotesTheme>(() => ({
+    ...harnessAgentsNotesTheme,
+    ...(this.theme() ?? {}),
+  }));
+  /** Caller-provided classes. */
+  readonly className = input("");
+  /** Unique component instance id. */
+  readonly uid = input(`dcf-harness-agents-notes-${generateRandomValue()}`);
+  /** Application locale. */
+  readonly locale = model("");
+  /** Whether the component is refreshing. */
+  readonly refreshing = model(false);
+  /** Whether the component follows the dark palette of the media service. */
+  readonly enableDarkMode = input(true);
+
+  /** Whether the window is open (the owner gives it). */
+  readonly open = input(false);
+  /** The window closed: saved, cancelled or discarded. */
+  readonly closed = output<void>();
+
+  protected readonly state = inject(DcfHarnessAgentsService);
+  private readonly translate = inject(TranslateService);
+  private readonly confirm = inject(DcfHarnessConfirmService);
+
+  protected readonly shown = linkedSignal(() => this.open());
+  protected readonly memory = signal("");
+  protected readonly handoff = signal("");
+  protected readonly saving = signal(false);
+
+  /** Whether what the window holds differs from what the agent has. */
+  protected readonly dirty = computed(() => {
+    const agent = this.state.current();
+    if (!agent) return false;
+    return this.memory() !== (agent.memory ?? "") || this.handoff() !== (agent.handoff ?? "");
+  });
+
+  constructor() {
+    effect(() => {
+      if (!this.open()) return;
+      untracked(() => {
+        const agent = this.state.current();
+        this.memory.set(agent?.memory ?? "");
+        this.handoff.set(agent?.handoff ?? "");
+        this.saving.set(false);
+        this.shown.set(true);
+      });
+    });
+  }
+
+  /** Saves the two texts in one PATCH. */
+  protected async save(): Promise<void> {
+    const agent = this.state.current();
+    if (!agent || this.saving()) return;
+    this.saving.set(true);
+    const saved = await this.state.save(agent.id, { memory: this.memory(), handoff: this.handoff() });
+    this.saving.set(false);
+    if (saved) this.close();
+  }
+
+  /** Cancel: closes without saving and without a question. */
+  protected cancel(): void {
+    this.close();
+  }
+
+  /** Escape, the mask or the close button: asks when something changed. */
+  protected async requestClose(): Promise<void> {
+    if (this.saving()) return;
+    if (!this.dirty()) return this.close();
+    const accepted = await this.confirm.discard();
+    if (accepted) this.close();
+    else this.shown.set(true);
+  }
+
+  private close(): void {
+    this.shown.set(false);
+    this.closed.emit();
+  }
+}

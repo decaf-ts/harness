@@ -1,14 +1,15 @@
 import "reflect-metadata";
 import { inspect } from "node:util";
 import { CredentialResolver } from "@decaf-ts/integrations/secrets";
-import { DeepSeekLlmService } from "../../../../src/core/llm/DeepSeekLlmService";
+import { ChatCompletionsLlmService } from "../../../support/llm-adapters";
 import {
   LLM_STREAM_CHANNEL,
   type LlmStreamChunk,
-} from "../../../../src/core/llm/LlmService";
-import { LlmCredentialError } from "../../../../src/core/credentials";
+} from "../../../../src/backend/core/llm/LlmService";
+import { LlmCredentialError } from "../../../../src/backend/core/credentials";
 import { LlmServiceError } from "../../../../src/shared/errors";
-import { EventBus } from "../../../../src/core/events/EventBus";
+import { EventBus } from "../../../../src/backend/core/events/EventBus";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const PROVIDER = "deepseek";
 const MODEL = "deepseek-chat";
@@ -51,7 +52,7 @@ function captureConsole(): { messages: string[]; restore: () => void } {
   const messages: string[] = [];
   const methods = ["log", "info", "warn", "error", "debug"] as const;
   const spies = methods.map((method) =>
-    jest.spyOn(console, method).mockImplementation((...args: unknown[]) => {
+    vi.spyOn(console, method).mockImplementation((...args: unknown[]) => {
       messages.push(
         args
           .map((entry) =>
@@ -90,7 +91,7 @@ describe("LLM credentials seam (DeepSeek provider)", () => {
   it("uses the resolved credential without exposing it in headers, logs, or stream chunks", async () => {
     const calls: RecordedCall[] = [];
     const resolver = new CredentialResolver(credentialStore(SECRET));
-    const service = new DeepSeekLlmService();
+    const service = new ChatCompletionsLlmService();
     const captured = captureConsole();
     const busChunks: LlmStreamChunk[] = [];
     const subscription = bus
@@ -124,7 +125,7 @@ describe("LLM credentials seam (DeepSeek provider)", () => {
 
   it("fails closed without issuing a request when a reference has no resolver", async () => {
     const calls: RecordedCall[] = [];
-    const service = new DeepSeekLlmService();
+    const service = new ChatCompletionsLlmService();
 
     let error: unknown;
     try {
@@ -149,7 +150,7 @@ describe("LLM credentials seam (DeepSeek provider)", () => {
 
   it("fails closed without issuing a request when resolution throws", async () => {
     const calls: RecordedCall[] = [];
-    const service = new DeepSeekLlmService();
+    const service = new ChatCompletionsLlmService();
     const resolver: {
       resolve: () => Promise<string>;
     } = {
@@ -181,7 +182,7 @@ describe("LLM credentials seam (DeepSeek provider)", () => {
 
   it("fails closed without issuing a request when resolution returns an empty value", async () => {
     const calls: RecordedCall[] = [];
-    const service = new DeepSeekLlmService();
+    const service = new ChatCompletionsLlmService();
     const resolver = new CredentialResolver(credentialStore("   "));
 
     let error: unknown;
@@ -216,7 +217,7 @@ describe("LLM credentials seam (DeepSeek provider)", () => {
       },
       { cacheTtlMs: 60_000 }
     );
-    const service = new DeepSeekLlmService();
+    const service = new ChatCompletionsLlmService();
 
     await service.boot({
       provider: PROVIDER,

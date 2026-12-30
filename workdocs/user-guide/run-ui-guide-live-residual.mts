@@ -78,7 +78,7 @@ const PLUGINS = [
   "@decaf-ts/harness-board",
   "@decaf-ts/harness-board-github",
   "@decaf-ts/harness-board-jira",
-  "@decaf-ts/harness-cost",
+  "@decaf-ts/harness-usage",
   "@decaf-ts/harness-creator",
   "@decaf-ts/harness-dummy",
   "@decaf-ts/harness-evals",
@@ -281,7 +281,7 @@ async function main(): Promise<void> {
   await mkdir(LIVE_DIR, { recursive: true });
 
   const indexModule = await import(
-    pathToFileURL(join(HARNESS_ROOT, "lib", "esm", "server", "index.js")).href
+    pathToFileURL(join(HARNESS_ROOT, "lib", "esm", "backend", "server", "index.js")).href
   );
   server = await indexModule.startHarnessServer({
     enabledPlugins: PLUGINS,

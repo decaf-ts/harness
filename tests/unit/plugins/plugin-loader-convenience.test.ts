@@ -3,10 +3,11 @@ import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { PluginLoadError } from "../../../src/shared/errors";
-import { PluginLoaderService } from "../../../src/plugins/PluginLoaderService";
-import type { BundleContext, InstalledPlugin } from "../../../src/plugins/types";
+import { PluginLoaderService } from "../../../src/backend/plugins/PluginLoaderService";
+import type { BundleContext, InstalledPlugin } from "../../../src/backend/plugins/types";
 import { removeDir } from "../core/tools/support";
 import { createPluginRoot, writeBundlePlugin } from "./fixture-support";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const factory = (plugin: InstalledPlugin): BundleContext =>
   ({
@@ -84,7 +85,7 @@ describe("PluginLoaderService convenience behaviours (F7)", () => {
 
     const captured: string[] = [];
     const originalInstall = (loader as any).installPackage;
-    (loader as any).installPackage = jest.fn(
+    (loader as any).installPackage = vi.fn(
       async (spec: string): Promise<InstalledPlugin> => {
         captured.push(spec);
         return {

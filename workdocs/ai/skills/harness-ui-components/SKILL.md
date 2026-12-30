@@ -1,129 +1,120 @@
 ---
 name: harness-ui-components
-description: Where harness UI components live and how to lay them out (plugin-owned UI in plugins/<id>/src/ui, core UI in src/ui), including plugin screens and panels. Use when creating, placing or changing a UI component, screen or panel - "create a component", "plugin screen", "add a panel", "criar componente", "tela do plugin", "novo painel", "onde fica o componente". Do NOT use for component internals of the decaf library (decaf-angular-component), styling details (decaf-angular-styling), or plugin backend and registration (harness-plugin).
+description: Make any harness UI component - search before creating, pick the plugin that owns it, name it, lay out its folder, style it, and reuse menus, dialogs and transport. Use when creating, placing or changing a component, screen or panel - "create a component", "plugin screen", "add a panel", "criar componente", "tela do plugin", "novo painel", "onde fica o componente". Do NOT use for settings pages and settings models (harness-settings), how a plugin declares itself or its backend (harness-plugin), component internals of the decaf library (decaf-angular-component), or styling details (decaf-angular-styling).
 ---
 
 # Harness UI components
 
-Owner rule (`workdocs/ai/project/instructions.md`, Decisions, 2026-12-21): **a
-plugin owns its UI.** A component that belongs to a plugin's capability lives in
-that plugin, next to its backend; only the product core (shell, chat, settings,
-theme, agent, slots, ...) lives in `src/ui`. `src/frontend` is only the app shell.
-This wins over page or plugin skills that say otherwise. Move an existing
-component only when a task asks (the migration of `src/ui/harness` is planned in
-`workdocs/ai/analisys/ANALYSIS-21-12-2026-plugin-owned-ui-packaging.md`).
+**Mandatory order**, root `AGENTS.md`, "Creating or changing a plugin": this skill before any file, then `../harness-plugin/references/decorators.md`, and the structure test when done.
 
-## Choose the folder
+**This skill answers: how do I make a component?** What a plugin is and how it declares itself: `harness-plugin`. How to make a settings page: `harness-settings`. Which shared harness component goes in a screen and which inputs and outputs it takes: `harness-ui` (`../harness-ui/SKILL.md`).
+
+Owner rule (`workdocs/ai/project/instructions.md`, Decisions): **a plugin owns its UI.** `src/frontend` is only the app shell. This wins over page or plugin skills that say otherwise.
+
+| You are about to | Read first |
+|:--|:--|
+| Write any component | [which-component](./references/which-component.md): what we already have, when to wrap, when a new one is allowed |
+| Add a menu, a selector, a confirmation or a large panel | [menus-and-dialogs](./references/menus-and-dialogs.md) |
+| Load or save data | [transport](./references/transport.md) |
+| Write a component, a layout or a handler: its decorators | skill `harness-plugin`, [decorators](../harness-plugin/references/decorators.md) |
+| Attach a panel to a slot | skill `harness-plugin`, "Where each side registers" |
+| Show or edit something the server keeps | skill `harness-plugin`, `references/feature-end-to-end.md`: the model is the one in `src/shared`, never another one here |
+
+## Search before writing (mandatory)
+
+No component is written before these four searches, in this order. Stop at the first that serves:
+
+1. **The screen itself.** Look at the screen you are changing and its neighbours: something similar there is the one to use. Same element, other content.
+2. **The harness.** `plugins/*/src/ui`, `plugins/core/src/ui` (shared components are exported by `@decaf-ts/harness-core/ui/common` or `@decaf-ts/harness-core/ui`) and what is still in `src/ui`.
+3. **The library.** `@decaf-ts/for-angular` and its entries.
+4. **What an existing one becomes when wrapped**: the base element inside, our part on top.
+
+Only then a new one, after telling the owner its name, what it shows and why the four searches failed. The report lists what was reused and where.
+
+## Where it goes
 
 | The component | Folder | Import |
 |:--|:--|:--|
-| Belongs to a plugin's capability (board, projects, workspaces, terminal, ...) | `plugins/<id>/src/ui/components/<name>/` | `@decaf-ts/harness-<id>/ui` |
-| Product core, no plugin owns it, used across the product | `src/ui/<entry>/` (today: agent, files, gen-ui, slots) | `@harness/<entry>` |
-| Product core screen or panel, until the core migration lands | `src/ui/harness/<area>/<name>/` | `@harness/ui` |
+| Belongs to a plugin's capability (the normal case) | `plugins/<id>/src/ui/components/<name>/` | `@decaf-ts/harness-<id>/ui` |
+| Serves many plugins | `plugins/core/src/ui/components/<name>/` (or `undrawn/<name>/` when no route, slot or template draws it yet); `components/settings/` only for what was made for settings | `@decaf-ts/harness-core/ui/common` when every plugin takes it, else `@decaf-ts/harness-core/ui` |
 
-Plugin tree (`plugins/<id>/src/`):
+`plugins/core` holds the settings components, the PIN, the plugin shell, the slots (`@decaf-ts/harness-core/ui/slots`, sources in `plugins/core/src/ui/slots`, outlet in `components/slot-outlet/`), the shared components, services and contracts of `@decaf-ts/harness-core/ui/common` (`plugins/core/src/ui/common.ts`), the undrawn components (`plugins/core/src/ui/undrawn`) and the token stylesheets (`plugins/core/src/ui/styles`). `ui/common` takes no settings component, and the light entries `ui/slots`, `ui/menu` and `ui/markdown` import nothing of the core outside their folders. Putting another kind in core widens what `plugins/core/AGENTS.md` says it holds, so tell the owner first.
 
 ```
-shared/     isomorphic contracts, DTOs, models; no node:*, @nestjs/*, @angular/*
-backend/    Node/Nest services, controllers, tools, bundle
-ui/         Angular only
-  public-api.ts (or index.ts)     the ./ui entry
-  components/<name>/              one folder per component (shape below)
-  transport/                      injection token + default HTTP client
-  helpers/  testing/
+plugins/<id>/src/
+  shared/     isomorphic contracts, DTOs, models; no node:*, @nestjs/*, @angular/*
+  backend/    server side
+  ui/         Angular only
+    plugin.ts, panels.ts, shell.ts   what the application loads at start: no component
+    public-api.ts                 the ./ui entry
+    components/<name>/            one folder per component
+    transport/                    injection token + default HTTP client
+    services/  helpers/  i18n/
 ```
 
-- `ui/` imports only `../shared`, `@decaf-ts/harness/shared`, the core
-  `@harness/*` entries and `@decaf-ts/for-angular*`. Never `../backend`, never
-  another plugin's `ui/`.
-- A component that talks to a server receives its transport through an
-  injection token (interface in `shared/`, token and default client in
-  `ui/transport/`); it never hardcodes the harness URL.
-- Core `src/ui` never imports a plugin.
-- A new `src/ui` root entry needs the owner's word.
+- `ui/` imports `../shared`, `@decaf-ts/harness/shared`, `@decaf-ts/harness-core/ui/common`, the core entries (`/ui`, `/shell`, `/slots`, `/menu`, `/markdown`), the `@harness/*` entries still under `src/ui`, `@decaf-ts/for-angular*` and another plugin's `ui`. Never a `backend/`, never `src/frontend`: take API base, token and ids as inputs or injection tokens.
+- What must last goes through the transport to the server (skill `harness-plugin`, `references/persistence.md`). Browser storage is only for the look of this browser and unsaved drafts; tabs and panes of the right panel live in the memory of the page.
 
-Wiring a plugin `ui/` into the app today (reference: `plugins/terminal/src/ui`,
-imported as `@decaf-ts/harness-terminal/ui`; its layout is guarded by
-`tests/unit/structure/terminal-plugin-structure.test.ts`). The app compiles the
-source, with no type shim:
+## Colours of a state
+
+Keyboard focus (`focus-visible:outline-*` and the focus rings of menus, selectors and rows) takes `--dcf-harness-color-brand-primary` - the theme's brand purple, replaced by every palette. The focus border of the composer and of form fields stays the grey `--dcf-harness-alias-border-focus` (a decision the owner left open, TICKET-23-12-2026-01).
+
+## Folder and names
+
+Copy the structure of `plugins/core/src/ui/components/settings/tabs/`: `<name>.component.ts` (`@Dynamic()`, standalone, `OnPush`, `templateUrl`, `styleUrl`), `.component.html`, `.component.scss`, `theme.ts` (`I...Theme` interface and a `as const satisfies` class map), `.component.spec.ts` (`decaf-angular-testing`), `README.md`, and one `export { ... } from` line in `public-api.ts`.
+
+- **Folder and files** never repeat `harness` or the plugin name: inside a plugin a component is named only by what it is (`card`, `list`, `item`).
+- **Class**: `Dcf` + `Harness` + the plugin as its folder is named (`Providers`, not `Provider`) + what it is + type (`Component`, `Directive`, `Service`, `Pipe`, `Guard`). `plugins/core` leaves `Core` out and takes the grouping folder, if any.
+- The `Page` suffix is only for routed pages (`src/frontend`); a screen built as a component is a `Component`. A routed page is a page model, `src/frontend/src/app/pages/<name>/<Name>Page.ts` with the class `<Name>Page`; the suffix `PageModel` is not used in new files.
+- **Selector**: the kebab name with `ngx-decaf-` instead of `Dcf`. Interfaces and theme constants take no `Dcf`.
+
+| File | Class | Selector |
+|:--|:--|:--|
+| `plugins/providers/src/ui/components/list/list.component.ts` | `DcfHarnessProvidersListComponent` | `ngx-decaf-harness-providers-list` |
+| `plugins/core/src/ui/components/settings/card/card.component.ts` | `DcfHarnessSettingsCardComponent` | `ngx-decaf-harness-settings-card` |
+
+These rules apply to what is created now and win over the `decaf-*` skills for names. The selector of a component of a plugin always follows them, an older one too: the structure test refuses another. Other older names stay, as does what is still in `src/ui`: they are public API, so never rename them as a side task and never copy them.
+
+## Wiring a new plugin `ui/`
+
+The app compiles the source. References: `plugins/dummy/src/ui` (the smallest; only an example, so it is not in the files below) and `plugins/terminal/src/ui`, imported as `@decaf-ts/harness-terminal/ui`, guarded by `tests/unit/structure/plugin-structure.test.ts`.
 
 | File | Add |
 |:--|:--|
-| `src/frontend/tsconfig.json`, `src/frontend/tsconfig.spec.json`, `src/frontend/src/app/plugins/tsconfig.browser-app.json` (the Angular build) | `"@decaf-ts/harness-<id>/ui": ["../../plugins/<id>/src/ui/public-api.ts"]` in `paths` (each file has its own list) |
-| `src/frontend/src/app/plugins/tsconfig.browser-app.json` | the plugin `src/ui/**/*.ts` and `src/shared/**/*.ts` globs in `include`, `src/ui/**/*.spec.ts` in `exclude` |
-| `src/frontend/tsconfig.spec.json` | the plugin `src/ui/**/*.spec.ts` glob in `include` (typecheck) |
-| `src/frontend/angular.json`, `test` options | `../../../plugins/<id>/src/ui/**/*.spec.ts` in `include`, or the runner never lists the specs |
+| `src/frontend/tsconfig.json`, `src/frontend/tsconfig.spec.json`, `src/frontend/src/app/plugins/tsconfig.browser-app.json` | in each `paths`: `@decaf-ts/harness-<id>/ui` to `src/ui/public-api.ts`, `.../ui/shell` to `src/ui/shell.ts` and `.../shared` to `src/shared/index.ts` |
+| `src/frontend/src/app/plugins/tsconfig.browser-app.json` | the plugin `src/ui/**/*.ts` and `src/shared/**/*.ts` in `include`, `src/ui/**/*.spec.ts` in `exclude` |
 | `src/frontend/src/tailwind.css` | `@source "../../../plugins/<id>/src/ui/**/*.{html,ts}";` |
-| `plugins/<id>/tsconfig.json` | `src/ui` in `exclude`: the plugin `tsc` build cannot compile the Angular entry |
+| `plugins/<id>/tsconfig.json` | `src/ui` in `exclude` |
 | `plugins/<id>/package.json` | Angular, `@decaf-ts/for-angular` and other ui-only packages as optional peers |
 
-`browser` still uses the older wiring: an `index.ts` entry and the type shim
-`src/frontend/src/app/plugins/browser-ui.d.ts`. Do not copy it. The ng-packagr
-build of plugin `ui/` entries is not available yet; until then the package `./ui`
-subpath serves the `shared` build, without the component.
+The specs need no wiring: `tsconfig.spec.json` and `angular.json` already take `plugins/*/src/ui/**/*.spec.ts`.
 
-## What stays outside the component folders
+Example of what a plugin owns: the chat. `plugins/chat` holds every element of the conversation
+(`ngx-decaf-harness-chat` and its parts, such as `ngx-decaf-harness-chat-composer`, in
+`src/ui/components/<name>/`), its services and tokens, and the contracts others may read
+(`@decaf-ts/harness-chat/shared`). The page that places it binds it: `plugins/workspaces/src/ui/components/chat/`.
 
-| File | Place |
-|:--|:--|
-| Routes, menu, registrations, providers (transport), boot wiring, i18n | `src/frontend` |
-| Plugin backend, shared models, registration metadata | `plugins/<id>/src/{backend,shared}` |
+## What stays in `src/ui`
 
-Code in `src/ui` or `plugins/*/src/ui` never imports from `src/frontend`: take API
-base, token and ids as inputs or injection tokens.
-
-## Folder shape
-
-Copy the structure of `src/ui/harness/chat/harness-rewind-confirm` (its class name
-predates the Naming rule below: name the new class by that rule, not by the example):
-
-- `<name>.component.ts`: `@Dynamic()`, standalone, `OnPush`, selector
-  `ngx-decaf-harness-...`, `templateUrl`, `styleUrl`.
-- `<name>.component.html`, `<name>.component.scss`.
-- `theme.ts`: `I...Theme` interface plus a `const ... as const satisfies I...Theme` class map.
-- `<name>.component.spec.ts`: see `decaf-angular-testing`.
-- `README.md`.
-- One `export { ... } from` line in the entry's `public-api.ts` (`plugins/<id>/src/ui`
-  or the `src/ui` entry).
-
-## Naming
-
-Owner rule, 2026-12-21. Applies to every class created from now on under
-`src/ui` and `plugins/*/src/ui`:
-
-- Prefix: `DcfHarness` (`DcfHarnessBoardPageComponent`,
-  `DcfHarnessTerminalComponent`), never a bare `Harness*`, `Genui*`, `AtFile*`
-  or an unprefixed name.
-- Suffix by Angular type: `Component`, `Directive`, `Service`, `Pipe`, `Guard`.
-  A screen built as a component in `src/ui` is still a `Component`
-  (`DcfHarnessBoardPageComponent`, not `HarnessBoardPage`); the `Page` suffix
-  belongs to routed pages in `src/frontend` (`decaf-angular-pages`).
-- File and selector keep the kebab name without the prefix:
-  `harness-board-page.component.ts`, `ngx-decaf-harness-board-page`.
-- Interfaces, types and theme constants take no `Dcf`: `I<Name>Theme`,
-  `<name>Theme` (`decaf-angular-component`).
-
-Do not rename existing classes to this rule (no retroactive rename yet): they
-are public API, and the rename is planned as its own task. Existing names on
-2026-12-21: 41 `Harness*`, 16 `Genui*`, 4 `AtFile*`, plus `TerminalComponent`,
-`SlotOutletComponent`, `OpenWithButtonComponent`, `BrowserPanelComponent`,
-`GraphCanvas`, `RunGraphMini`; 15 of them also lack the type suffix. The
-`DcfChat*`/`DcfAgent*` classes already comply and stay as they are.
+Every screen lives in the plugin that owns it (`plugins/<id>/src/ui`, `@decaf-ts/harness-<id>/ui`) or in the shared core plugin (`plugins/core/src/ui`: `@decaf-ts/harness-core/ui/common`, `@decaf-ts/harness-core/ui`, and slots in `plugins/core/src/ui/slots` / `@decaf-ts/harness-core/ui/slots`; styles in `plugins/core/src/ui/styles`). `src/ui` holds only what belongs to no plugin: the Storybook mock app (`stories/`, `@harness/stories/*`) and test support (`testing/`, `@harness/testing/*`). Never import through `@decaf-ts/for-angular/...` library entries. Do not add a new capability to `src/ui`, and a new root entry needs the owner's word.
 
 ## Styling
 
-- Tailwind utilities only, in `theme.ts` or the template. No BEM or semantic class
-  names, no `styles:` metadata, no `style` attributes, no hex/rgb.
-- Colours: `var(--dcf-harness-*)` tokens from `src/ui/harness/styles/tokens.css`
-  (they flip under `.dcf-palette-dark`), or Tailwind palette tokens with the
-  `dark:` pair. Never `prefers-color-scheme`.
+- Tailwind utilities only, in `theme.ts` or the template. No BEM or semantic class names, no `styles:` metadata, no `style` attributes, no hex/rgb.
+- Colours: `var(--dcf-harness-*)` tokens of `plugins/core/src/ui/styles/tokens.css` (they flip under `.dcf-palette-dark`), or Tailwind palette tokens with the `dark:` pair. Never `prefers-color-scheme`.
 - New classes and hooks use the `dcf-` prefix. Library components before native elements.
+- **A library component is changed only through variables** (`plugins/core/src/ui/styles/variables.css` or `tokens.css`): never restyle an input, select, checkbox, button, card, menu or `ion-*` element. When no variable serves, the change belongs in the library.
 
 ## Before reporting done
 
-- Component is in the folder the table above gives, exported from its entry, and
-  `src/frontend` imports it by `@decaf-ts/harness-<id>/ui` or the `@harness/*` alias.
-- The spec actually ran: check its name in the runner output
-  (`npm run test:frontend`). `src/frontend/tsconfig.spec.json` does not include
-  every `src/ui/harness` spec.
-- Frontend typecheck and `npm run lint` pass; UI checked with a screenshot.
+- No model or interface repeats one of `src/shared`; no component repeats one we have; every new one was told to the owner.
+- `tests/unit/structure/plugin-structure.test.ts` passes: export, template, spec, README, `@Dynamic`, selector and wiring of each
+  component. Its table of pending work only goes down, and a new plugin starts at zero. How to run only it: skill `harness-plugin`,
+  [decorators](../harness-plugin/references/decorators.md), The test.
+- **A new or changed component leaves with its documentation, in the same change:** its `README.md` (what it is, inputs, outputs,
+  handlers, behaviour, gotchas) and the skill that names it: the list of shared components here, and the slots, settings or
+  models of `harness-plugin` and `harness-settings` when it touches them. No skill covers it: add it to the closest one, or
+  create one. An internal fix that changes nothing for who uses it needs neither.
+- The spec ran: check its name in the output of `npm run test:frontend`.
+- Frontend typecheck and `npm run lint` pass.
+- Looked at in the running application, light and dark, wide and 390 px; report it in words and delete the screenshot.

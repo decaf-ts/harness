@@ -3,14 +3,15 @@ import { join } from "node:path";
 import {
   ShellTool,
   type ShellToolConfig,
-} from "../../../../src/core/tools/builtin/shell.tool";
+} from "../../../../src/backend/core/tools/builtin/shell.tool";
 import type {
   SandboxConfinedArgvLike,
   SandboxExecutionPolicy,
   SandboxPolicyResolver,
-} from "../../../../src/core/tools/SandboxPolicy";
-import type { ToolExecutionContext } from "../../../../src/core/tools/Tool";
+} from "../../../../src/backend/core/tools/SandboxPolicy";
+import type { ToolExecutionContext } from "../../../../src/backend/core/tools/Tool";
 import { removeDir, tempDir } from "./support";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 interface ConfinementCall {
   argv: string[];

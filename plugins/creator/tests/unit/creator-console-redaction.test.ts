@@ -5,6 +5,7 @@
  * inference, plan hashing, and sandbox path/diff safety.
  */
 
+import { describe, expect } from "vitest";
 import { promises as fs } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

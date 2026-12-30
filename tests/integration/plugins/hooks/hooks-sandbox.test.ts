@@ -14,8 +14,9 @@ import {
   writeConfigFile,
   writeHookScript,
 } from "./hooks-support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-jest.setTimeout(120000);
+vi.setConfig({ testTimeout: 120000, hookTimeout: 120000 });
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-hooks-sandbox-ws-"));
 const outsideDir = mkdtempSync(join(tmpdir(), "harness-hooks-sandbox-out-"));

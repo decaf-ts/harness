@@ -1,0 +1,107 @@
+@let group = sessionGroup();
+@if (store.scoped()) {
+  <div [class]="theme.workspaceSelector">
+    @if (store.canSwitchWorkspace()) {
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [class]="theme.workspaceTriggerHost"
+        [className]="theme.workspaceTrigger"
+        [ariaLabel]="'harness.sessionsList.workspace.selector.aria' | translate"
+        [ariaExpanded]="store.workspaceMenuOpen()"
+        [ariaHasPopup]="'menu'"
+        [harnessInnerAria]="{
+          'aria-controls': store.workspaceMenuOpen() ? store.workspaceMenuId() : null,
+          title: group.title,
+        }"
+        [attr.title]="group.title"
+        data-testid="sessions-list-workspace-trigger"
+        (clickEvent)="handleToggleWorkspaceMenu()"
+      >
+        <span [class]="theme.folder" aria-hidden="true">
+          <ngx-decaf-icon name="folder" [size]="16" aria-hidden="true" />
+        </span>
+        <span [class]="theme.headerTitle" [attr.title]="group.title" data-testid="sessions-list-workspace-title">{{ group.title }}</span>
+        <span [class]="theme.selectorChevron" aria-hidden="true">
+          <ngx-decaf-icon name="chevron-down" [size]="14" aria-hidden="true" />
+        </span>
+      </ngx-decaf-button>
+      <ngx-decaf-dropdown
+        [id]="store.workspaceMenuId()"
+        [isOpen]="store.workspaceMenuOpen()"
+        [ariaLabel]="'harness.sessionsList.workspace.selector.aria' | translate"
+        [baseClassName]="theme.workspaceMenu"
+        data-testid="sessions-list-workspace-menu"
+        (closeEvent)="store.workspaceMenuOpen.set(false)"
+      >
+        <div [class]="theme.workspaceSearchWrap">
+          <span [class]="theme.workspaceSearchIcon" aria-hidden="true">
+            <ngx-decaf-icon name="search" [size]="14" aria-hidden="true" />
+          </span>
+          <ngx-decaf-input
+            type="search"
+            size="small"
+            name="workspace-search"
+            [className]="theme.workspaceSearchField"
+            [placeholder]="'harness.projects.workspace.search'"
+            [value]="store.workspaceSearch()"
+            [harnessInnerAria]="{ 'aria-label': ('harness.projects.workspace.search' | translate) }"
+            data-testid="sessions-list-workspace-search"
+            (inputEvent)="store.workspaceSearch.set(($event.value ?? '').toString())"
+            (keydown)="handleWorkspaceSearchKeydown($event)"
+          />
+        </div>
+        <div [class]="theme.workspaceDivider"></div>
+        <div [class]="theme.workspaceList" (keydown)="handleWorkspaceListKeydown($event)">
+          @for (option of store.filteredWorkspaceOptions(); track option.workspaceId) {
+            <ngx-decaf-dropdown-item
+              [baseClassName]="theme.workspaceItem"
+              [checked]="option.workspaceId === group.workspaceId"
+              [ariaLabel]="option.label"
+              [attr.data-testid]="'sessions-list-workspace-option-' + option.workspaceId"
+              (clickEvent)="store.handleSelectWorkspaceOption(option)"
+            >
+              <span [class]="theme.workspaceItemLabel" [attr.title]="option.path">{{ option.label }}</span>
+              @if (option.workspaceId === group.workspaceId) {
+                <span [class]="theme.workspaceItemCheck" aria-hidden="true">
+                  <ngx-decaf-icon name="check" [size]="14" aria-hidden="true" />
+                </span>
+              }
+            </ngx-decaf-dropdown-item>
+          } @empty {
+            <p [class]="theme.searchEmpty" role="status" aria-live="polite" data-testid="sessions-list-workspace-empty">
+              {{ 'harness.workspaces.list.emptyFiltered' | translate }}
+            </p>
+          }
+        </div>
+      </ngx-decaf-dropdown>
+    } @else {
+      <span [class]="theme.folder" aria-hidden="true">
+        <ngx-decaf-icon name="folder" [size]="16" aria-hidden="true" />
+      </span>
+      <span [class]="theme.headerTitle" data-testid="sessions-list-workspace-title">{{ group.title }}</span>
+    }
+  </div>
+} @else {
+  <ngx-decaf-button
+    type="button"
+    [unstyled]="true"
+    [className]="theme.groupToggle"
+    [ariaExpanded]="!store.isGroupFolded(group)"
+    [attr.data-testid]="'sessions-list-group-toggle-' + store.groupKey(group)"
+    (clickEvent)="store.handleGroupHeaderClick(group)"
+  >
+    <span [class]="[theme.folder, 'group-hover:hidden']" aria-hidden="true">
+      <ngx-decaf-icon name="folder" [size]="16" aria-hidden="true" />
+    </span>
+    <span
+      [ngClass]="[theme.groupChevron, 'hidden group-hover:flex', store.isGroupFolded(group) ? '' : 'rotate-90']"
+      aria-hidden="true"
+    >
+      <ngx-decaf-icon name="chevron-right" [size]="14" aria-hidden="true" />
+    </span>
+    <span [class]="theme.groupTitle" [attr.data-testid]="'sessions-list-group-title-' + store.groupKey(group)">
+      {{ group.ungrouped ? ('harness.sessionsList.group.ungrouped' | translate) : group.title }}
+    </span>
+  </ngx-decaf-button>
+}

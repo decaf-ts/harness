@@ -11,8 +11,8 @@
  * processes and diffs the emitted transcripts to prove cross-process
  * determinism (see `harness/workdocs/parity/apps/`).
  *
- * The scenario needs the compiled CLI (`lib/cjs/cli/bin.cjs`) and compiled SDK
- * stdio runtime (`lib/cjs/sdk/server.cjs`); on a checkout before `npm run
+ * The scenario needs the compiled CLI (`lib/cjs/backend/cli/bin.cjs`) and compiled SDK
+ * stdio runtime (`lib/cjs/backend/sdk/server.cjs`); on a checkout before `npm run
  * build` the suite is reported as skipped, never a false failure.
  */
 import { mkdir, writeFile } from "node:fs/promises";
@@ -23,9 +23,10 @@ import {
   runAppsParityScenario,
   type AppsParityTranscript,
 } from "./scenario";
-import { SDK_PROTOCOL_VERSION, SDK_SERVER_NAME } from "../../../src/sdk/protocol";
+import { SDK_PROTOCOL_VERSION, SDK_SERVER_NAME } from "../../../src/backend/sdk/protocol";
+import { describe, expect, it, vi } from "vitest";
 
-jest.setTimeout(600_000);
+vi.setConfig({ testTimeout: 600_000, hookTimeout: 600_000 });
 
 // Service appends are INFO-loud; keep the parity run quiet and deterministic.
 process.env.LEVEL = "error";

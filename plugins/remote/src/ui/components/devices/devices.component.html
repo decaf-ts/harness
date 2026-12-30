@@ -1,0 +1,42 @@
+@if (page.state(); as current) {
+  <section data-testid="remote-devices" [class]="theme.root" [attr.aria-labelledby]="titleId">
+    <div [class]="theme.head">
+      <h2 [id]="titleId" [class]="theme.title">{{ "remote.panel.devices" | translate }}</h2>
+      @if (current.devices.length > 0) {
+        <ngx-decaf-button type="button" size="small" fill="outline" data-testid="remote-put-out-all" (clickEvent)="page.putOutAll()">
+          {{ "remote.panel.putOutAll" | translate }}
+        </ngx-decaf-button>
+      }
+    </div>
+    <ngx-decaf-harness-settings-card>
+      @if (current.devices.length === 0) {
+        <ngx-decaf-harness-settings-empty data-testid="remote-empty" title="remote.panel.empty" />
+      } @else {
+        <ul [class]="rowsClass">
+          @for (device of current.devices; track device.id) {
+            <li data-testid="remote-device">
+              <ngx-decaf-harness-settings-item [theme]="rowTheme" [label]="device.label" [literal]="true">
+                <div itemText [class]="theme.details">
+                  <span>{{ "remote.panel.way" | translate }}: {{ "remote.panel.ways." + device.way | translate }}</span>
+                  <span>{{ "remote.panel.enteredBy" | translate }}: {{ "remote.panel.owners." + device.enteredBy | translate }}</span>
+                  <span>{{ "remote.panel.entered" | translate }}: {{ when(device.createdAt) }}</span>
+                  <span>{{ "remote.panel.lastSeen" | translate }}: {{ when(device.lastSeenAt) }}</span>
+                </div>
+                <ngx-decaf-button
+                  type="button"
+                  size="small"
+                  fill="outline"
+                  data-testid="remote-put-out"
+                  [ariaLabel]="('remote.panel.putOut' | translate) + ': ' + device.label"
+                  (clickEvent)="page.putOut(device.id)"
+                >
+                  {{ "remote.panel.putOut" | translate }}
+                </ngx-decaf-button>
+              </ngx-decaf-harness-settings-item>
+            </li>
+          }
+        </ul>
+      }
+    </ngx-decaf-harness-settings-card>
+  </section>
+}

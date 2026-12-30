@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { builtinModules } from "node:module";
 import { join, posix } from "node:path";
 import ts from "typescript";
+import { describe, it, expect } from "vitest";
 
 /** Source files by path relative to `plugins/browser/src`. */
 type Sources = Record<string, string>;
@@ -27,9 +28,12 @@ const TREE: Record<string, readonly string[]> = {
     "index.ts",
     "bundle.ts",
     "config.ts",
+    "context.ts",
     "platform.ts",
+    "models/",
     "http/",
     "services/",
+    "updates/",
     "install/",
     "browser/",
     "cdp/",
@@ -38,7 +42,7 @@ const TREE: Record<string, readonly string[]> = {
     "tools/",
     "memory/",
   ],
-  "backend/http/": ["BrowserController.ts"],
+  "backend/http/": ["BrowserController.ts", "BrowserSettingsController.ts"],
   "backend/services/": [
     "BrowserSettingsService.ts",
     "ChromeResolverService.ts",
@@ -46,24 +50,30 @@ const TREE: Record<string, readonly string[]> = {
     "BrowserRuntimeService.ts",
     "BrowserViewRegistryService.ts",
     "BrowserRecallService.ts",
+    "BrowserTabService.ts",
   ],
+  "backend/models/": ["BrowserTabRecord.ts"],
+  "backend/updates/": ["BrowserSources.ts"],
   "backend/install/": ["installer.ts", "playwright-installer.ts", "privilege-runner.ts"],
   "ui/": [
-    "index.ts",
+    "public-api.ts",
     "components/",
     "transport/",
     "helpers/",
-    "models/",
-    "browser-panel.component.ts",
-    "browser-panel.component.html",
-    "browser-panel.component.scss",
-    "browser-panel.component.spec.ts",
-    "browser-feed.ts",
+    "i18n/",
+    "plugin.ts",
+    "plugin.spec.ts",
+    "panels.ts",
+    "shell.ts",
     "dev-fake-feed.ts",
-    "theme.ts",
   ],
-  "ui/transport/": ["browser-install-feed.ts"],
-  "ui/models/": ["BrowserSettings.ts"],
+  "ui/i18n/": ["en.json", "pt.json"],
+  "ui/transport/": [
+    "feed.ts",
+    "install-feed.ts",
+    "pick-chat.ts",
+    "settings-client.ts",
+  ],
 };
 
 /** Packages each layer may import; relative imports are checked against `layers`. */
@@ -81,6 +91,11 @@ const IMPORTS: Record<string, { layers: string[]; allows: (name: string, spec: b
     allows: (name, spec) =>
       // reflect-metadata is the decorator runtime of the existing settings model.
       /^(@angular\/|@ngx-translate\/core$|rxjs(\/|$)|@harness\/|reflect-metadata$)/.test(name) ||
+      // The core plugin is shared; a spec also turns on the owner of the slots.
+      /^@decaf-ts\/harness-core\/(ui(\/.+)?|shared)$/.test(name) ||
+      // The side panel is shared too: its components, light entry and shared contracts.
+      /^@decaf-ts\/harness-side-panel\/(ui(\/.+)?|shared)$/.test(name) ||
+      (spec && name === "@decaf-ts/harness-workspaces/ui/shell") ||
       (/^@decaf-ts\//.test(name) && !/^@decaf-ts\/harness-/.test(name)) ||
       (spec && name === "vitest"),
   },
@@ -128,12 +143,13 @@ function treeProblems(sources: Sources): string[] {
     expected.push("theme.ts", "README.md");
     for (const file of expected.filter((entry) => !files.includes(entry))) problems.add(`${folder}: misses ${file}`);
     for (const file of files.filter((entry) => !expected.includes(entry))) problems.add(`${folder}/${file}: not in the tree`);
-    const className = `Dcf${pascal(name)}Component`;
-    if (!className.startsWith("DcfHarnessBrowser")) problems.add(`${folder}: not named harness-browser-*`);
+    if (/harness|browser/.test(name)) problems.add(`${folder}: repeats the plugin name`);
+    // The panel keeps the class name it had before the short folder names.
+    const className = name === "panel" ? "BrowserPanelComponent" : `DcfHarnessBrowser${pascal(name)}Component`;
     if (!new RegExp(`export class ${className}\\b`).test(sources[`${folder}/${name}.component.ts`] ?? "")) {
       problems.add(`${folder}: misses the class ${className}`);
     }
-    if (!(sources["ui/index.ts"] ?? "").includes(className)) problems.add(`ui/index.ts: does not export ${className}`);
+    if (!(sources["ui/public-api.ts"] ?? "").includes(className)) problems.add(`ui/public-api.ts: does not export ${className}`);
   }
   return [...problems];
 }
@@ -169,12 +185,12 @@ describe("browser plugin structure", () => {
     expect(treeProblems(sources)).toEqual([]);
     expect(missingEntries(sources)).toEqual([]);
 
-    const name = "harness-browser-sample";
+    const name = "sample";
     const folder = `ui/components/${name}`;
     const synthetic: Sources = {
       "ui/foo.component.ts": "",
       "shared/platform.ts": "",
-      "ui/index.ts": "export { DcfHarnessBrowserSampleComponent } from './x';",
+      "ui/public-api.ts": "export { DcfHarnessBrowserSampleComponent } from './x';",
       [`${folder}/${name}.component.ts`]: "export class DcfHarnessBrowserSampleComponent {}",
       [`${folder}/${name}.component.html`]: "",
       [`${folder}/${name}.component.scss`]: "",
@@ -198,12 +214,17 @@ describe("browser plugin structure", () => {
         "ui/x.ts": 'export * from "../backend/index.js";',
         "backend/x.ts": 'import type { Type } from "@angular/core";',
         "ui/helpers/y.ts": 'const load = () => import("playwright-core");',
+        "ui/core.ts":
+          'import "@decaf-ts/harness-core/ui"; import "@decaf-ts/harness-core/ui/markdown"; import "@decaf-ts/harness-core/shared";',
+        "ui/git.ts": 'import "@decaf-ts/harness-git/ui"; import "@decaf-ts/harness-core/backend";',
       })
     ).toEqual([
       "shared/x.ts -> node:path",
       "ui/x.ts -> ../backend/index.js",
       "backend/x.ts -> @angular/core",
       "ui/helpers/y.ts -> playwright-core",
+      "ui/git.ts -> @decaf-ts/harness-git/ui",
+      "ui/git.ts -> @decaf-ts/harness-core/backend",
     ]);
   });
 });

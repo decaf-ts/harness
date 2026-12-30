@@ -12,7 +12,6 @@ import type {
 import {
   BWRAP_BUILD_DEFAULT_RUNTIME_ROOTS,
   BWRAP_DENIAL_SIGNATURES,
-  BWRAP_PROGRAM,
   BWRAP_RUNNER_FAILURE_RULES,
   bwrapBuildProfileArgs,
   bwrapBuildRunnerArgv,
@@ -20,6 +19,7 @@ import {
   bwrapRunnerArgv,
   isConfinedBwrapMode,
 } from "../shared/contracts";
+import { resolveBwrapProgram } from "../shared/config";
 import {
   SandboxBwrapInvalidPolicyError,
   SandboxBwrapInvalidRootError,
@@ -49,7 +49,10 @@ export interface BwrapProbe {
  * @category Plugins
  */
 export interface BwrapSandboxProviderConfig {
-  /** Bubblewrap executable name or absolute path. Defaults to `bwrap`. */
+  /**
+   * Bubblewrap executable name or absolute path. Overrides
+   * `SANDBOX_BWRAP__PROGRAM`; when neither is set, `bwrap` is used.
+   */
   program?: string;
   /** Probe timeout in milliseconds. Defaults to 5000. */
   probeTimeoutMs?: number;
@@ -171,10 +174,7 @@ export class BwrapSandboxProvider implements SandboxBwrapProviderContract {
   private readonly availability = new Map<string, boolean>();
 
   constructor(config: BwrapSandboxProviderConfig = {}) {
-    this.program =
-      typeof config.program === "string" && config.program.length > 0
-        ? config.program
-        : BWRAP_PROGRAM;
+    this.program = resolveBwrapProgram(config.program);
     this.probeTimeoutMs = config.probeTimeoutMs ?? 5_000;
     assertPositiveFinite("probeTimeoutMs", this.probeTimeoutMs);
     this.platform = config.platform ?? process.platform;
@@ -232,8 +232,12 @@ export class BwrapSandboxProvider implements SandboxBwrapProviderContract {
       policy.mode === "workspace-write"
         ? (policy.additionalWritableRoots ?? []).map(canonicalWritableRoot)
         : undefined;
+    const protectedRoots = (policy.protectedRoots ?? []).map((root) =>
+      existsSync(root) ? canonicalPath(root) : root
+    );
     const normalized: SandboxBwrapPolicy = {
       ...policy,
+      ...(protectedRoots.length ? { protectedRoots } : {}),
       workspaceRoot,
       ...(additionalWritableRoots === undefined ||
       additionalWritableRoots.length === 0
@@ -259,11 +263,14 @@ export class BwrapSandboxProvider implements SandboxBwrapProviderContract {
     return {
       argv: buildProfile
         ? [
-            ...bwrapBuildRunnerArgv(this.normalizeBuildPolicy(normalized)),
+            ...bwrapBuildRunnerArgv(
+              this.normalizeBuildPolicy(normalized),
+              this.program
+            ),
             "--",
             ...resolvedArgv,
           ]
-        : [...bwrapRunnerArgv(normalized), "--", ...resolvedArgv],
+        : [...bwrapRunnerArgv(normalized, this.program), "--", ...resolvedArgv],
       enforcement: "full",
       denialSignatures: [...BWRAP_DENIAL_SIGNATURES],
       runnerFailureRules: [...BWRAP_RUNNER_FAILURE_RULES],

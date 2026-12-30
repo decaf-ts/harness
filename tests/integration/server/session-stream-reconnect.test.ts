@@ -19,6 +19,7 @@ import {
   waitForSseFrame,
   type SseFrame,
 } from "./server-support";
+import { afterAll, describe, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-saa-2649-workspace-"));
 const dataRoot = mkdtempSync(join(tmpdir(), "harness-saa-2649-data-"));
@@ -30,7 +31,7 @@ process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 delete process.env.HARNESS__AUTH__TOKEN;
 
-jest.setTimeout(60000);
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 });
 
 const bootBase = {
   profile: "web",

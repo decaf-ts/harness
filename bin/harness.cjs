@@ -9,8 +9,8 @@ const { pathToFileURL } = require("node:url");
 // @decaf-ts/integrations 1.6.0 resolves a cache-busted plugin entry with
 // require(file://...), which cannot load ESM. The ESM CLI loads the same
 // program without that dual-format path.
-const esm = join(__dirname, "..", "lib", "esm", "cli", "bin.js");
-const cjs = join(__dirname, "..", "lib", "cjs", "cli", "bin.cjs");
+const esm = join(__dirname, "..", "lib", "esm", "backend", "cli", "bin.js");
+const cjs = join(__dirname, "..", "lib", "cjs", "backend", "cli", "bin.cjs");
 
 if (existsSync(esm)) {
   void import(pathToFileURL(esm).href).catch((error) => {

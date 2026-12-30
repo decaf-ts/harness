@@ -1,0 +1,68 @@
+Review step 4 - gates in a clean copy of 8119c389 (git archive in a temp dir outside the repo;
+own node_modules, angular-lib, plugins/*/node_modules and .git hard-linked inside the copy;
+harness-plugin-sdk, root and every plugin built there). Base d9fee458 in a second clean copy for
+the stories comparison. No browser.
+
+npx tsc -p tsconfig.json --noEmit: exit 0
+(cd src/frontend && npx tsc -p tsconfig.app.json --noEmit): exit 0
+(cd src/frontend && npx tsc -p tsconfig.spec.json --noEmit): exit 0
+eslint (line of checks.md): exit 0
+  ✖ 41 problems (0 errors, 41 warnings)
+builds: harness-plugin-sdk exit 0; npm run build exit 0; plugins/session-auto-resume exit 0; build:plugins exit 0
+
+== Run runs (C40-C42) ==
+✓ tests/integration/server/session-auto-resume-plugin.test.ts > serves the recovery view, decision, and event stream, and disable unwinds routes and the session subscription
+✓ tests/integration/server/session-auto-resume-plugin.test.ts > updates: a change of the recovery is told, and the service reads the view again; with the plugin off the item is refused
+✓ tests/integration/frontend/run-updates.test.ts > on sse > workflow: follows a run through its gate and end across a cut, each seq once 1257ms
+✓ tests/integration/frontend/run-updates.test.ts > on sse > workflow: a failed read does not let a live event pass the ones it missed 2229ms
+✓ tests/integration/frontend/run-updates.test.ts > on sse > agentic: follows a run and its child across a cut, each pair once 1253ms
+✓ tests/integration/frontend/run-updates.test.ts > on sse > agentic: a failed read does not let a live event pass the ones it missed 1071ms
+✓ tests/integration/frontend/run-updates.test.ts > on websocket > workflow: follows a run through its gate and end across a cut, each seq once 1123ms
+✓ tests/integration/frontend/run-updates.test.ts > on websocket > workflow: a failed read does not let a live event pass the ones it missed 2120ms
+✓ tests/integration/frontend/run-updates.test.ts > on websocket > agentic: follows a run and its child across a cut, each pair once 1071ms
+✓ tests/integration/frontend/run-updates.test.ts > on websocket > agentic: a failed read does not let a live event pass the ones it missed 1073ms
+ Test Files  2 passed (2)
+      Tests  10 passed (10)
+
+== Run zero ==
+ × tests/unit/structure/own-texts.test.ts > our texts: en > has a text that is not blank for every key that our code uses
+ × tests/unit/structure/own-texts.test.ts > our texts: pt > has a text that is not blank for every key that our code uses
+AssertionError: expected [ …(2) ] to deeply equal []
++ "settings.workspace.deleteConversations.description"
++ "settings.workspace.deleteConversations.label"
+ Test Files  1 failed | 34 passed (35)
+      Tests  2 failed | 559 passed (561)
+(the two keys come from base d9fee458 plugins/workspaces/src/shared/models/WorkspaceSettings.ts:253-254, not from step 4)
+
+== Related suites ==
+tests/integration/frontend/live-phase2.test.ts
+tests/integration/server/updates.test.ts
+tests/integration/core/workflow/workflow-run-stream.test.ts
+tests/integration/core/studio/agentic-run.test.ts
+ Test Files  4 passed (4)
+      Tests  57 passed | 4 skipped (61)
+
+== Affected Angular specs ==
+harness-fixtures.spec.ts, workflow-live-run.spec.ts, harness-api.service.spec.ts,
+harness-recovery.types.spec.ts, harness-agentic-run.page.spec.ts,
+harness-workflow-canvas.component.spec.ts
+ Test Files  6 passed (6)
+      Tests  91 passed (91)
+
+== src/stories.spec.ts at head 8119c389 ==
+× src/stories.spec.ts > stories > src/ui/harness/workflow/harness-workflow-canvas/harness-workflow-canvas.stories.ts > AddBlock
+  (and CanvasScroll, DarkMode, Default, Empty, Error, InvalidValidation, LastUsed, Loading, Publish, RecordedRun, Run, Save, SelectNode, ValidValidation)
+ɵNotFound: NG0201: No provider found for `InjectionToken HARNESS_PAGE_UPDATES`. Source: Standalone[StorybookWrapperComponent].
+ Test Files  1 failed (1)
+      Tests  15 failed | 462 passed | 3 skipped (480)
+
+== src/stories.spec.ts at base d9fee458 (second clean copy) ==
+ Test Files  1 passed (1)
+      Tests  477 passed | 3 skipped (480)
+
+== code-reviewer scripts ==
+pr_analyzer: 46 files, complexity 7; risks medium only + one critical hardcoded_secrets
+  tests/integration/frontend/run-updates.test.ts (the invented loopback test token)
+code_quality_checker on the 32 changed .ts source files: new RunSources.ts 100/A; low scores only on
+  pre-existing large files (bootstrap.ts 1042-line function, harness-api.client.ts, god classes)
+review_report_generator: 0/100 BLOCK (critical test-token flag + structural heuristics)

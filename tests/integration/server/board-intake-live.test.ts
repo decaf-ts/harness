@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { bootHarnessFromLib } from "./terminal-server-support";
 import { serverUrl } from "./server-support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 /**
  * SAA-3820 — FLOW-18 live board intake against a real provider source.
@@ -67,7 +68,7 @@ process.env.LOGGING__LEVEL = "error";
 // board provider resolves it exactly like a scoped production pull.
 if (TOKEN) process.env[TOKEN.name] = TOKEN.value;
 
-jest.setTimeout(180_000);
+vi.setConfig({ testTimeout: 180_000, hookTimeout: 180_000 });
 
 const evidence: Record<string, any> = {
   issue: "SAA-3820",

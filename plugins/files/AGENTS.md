@@ -3,7 +3,7 @@
 ## Purpose
 
 Harness-internal plugin package (`harness/plugins/files`) porting the
-audit-required capability surface of upstream `dsh-at-file` 0.7.0 (SAA-2008
+audit-required capability surface of the at-file capability (SAA-2008
 verdict: CLEAN). It lets the web composer reference workspace paths with
 `@path` tokens while sending only the path and kind to the model — never file
 content. It loads through `PluginLoaderService` from the v2
@@ -15,19 +15,39 @@ allowlist.
 
 - `src/shared/` — the `@panel`-decorated `FilesSettings` model, pure contracts,
   defaults, environment config, errors, paste helpers, the exclusion-rule rules
-  (`search-rules.ts`) and the workspace files wire contracts
-  (`workspace-files.ts`). Imported by both the backend and the client.
+  (`search-rules.ts`), the excluded-pattern matcher, the fixed extras list with
+  pinned SHA-512 values (`extras.ts`), quote and workspace-files wire types.
+  Imported by both the backend and the client.
 - `src/backend/` — bounded walker (`files.ts`), mention rewrite (`mention.ts`),
-  `FileSearchService` (picker index and workspace search), `FilesSettingsService`,
-  `FileOpenService` (open/reveal/download), `FileWatchService` (non-recursive
-  per-directory watches), `FilesController`, `FilesWorkspaceController`, and the
-  `filesBundle` registration for the imperative seams.
+  `ConfinedFiles` and `text-encoding` (proved-folder reads and saves),
+  `extra-archive` (pinned download and archive reading), `FileSearchService`,
+  `FileTreeService`, `FileContentService`, `FileMutationService`,
+  `FileUploadService`, `FileWatchService`, `FilePreviewService`,
+  `FilesExtrasService`, `FileQuotesService`, `FileOpenService`,
+  `FilesSettingsService`, the HTTP controllers (`FilesController`,
+  `FilesWorkspaceController`, `FilesExtrasController`, `FilesQuotesController`,
+  `FilesPreviewController`, `FilesSettingsController`) and the `filesBundle`
+  registration for the imperative seams.
 - `src/ui/` — the plugin-owned Angular UI entry (`@decaf-ts/harness-files/ui`):
-  the shared model re-export for the contribution plane, `HarnessWorkspaceFilesTab`
-  (`components/harness-workspace-files-tab/`), pure helpers (`helpers/`), and the
-  transport seam (`transport/`: `WORKSPACE_FILES_TRANSPORT` with the default
-  `DcfHarnessWorkspaceFilesService`, `provideWorkspaceFilesTransport`, and the
-  optional `WORKSPACE_FILES_CHAT`). It imports no host service.
+  the shared model re-export for the contribution plane,
+  `HarnessWorkspaceFilesTab` (`components/tab/`, which
+  keeps the tree, view and upload inside it), `DcfHarnessFileEditorComponent`
+  (`components/editor/`, drawn over the shared `ngx-decaf-harness-text-editor` of the core plugin;
+  it keeps the draft, save, quotes, revealed lines and scroll memory, and `provideHarnessFiles()`
+  answers `HARNESS_EDITOR_LANGUAGES` with the `languages` extra), `DcfHarnessFileFrameComponent`
+  (`components/frame/`, `sandbox="allow-scripts"` document frame
+  for Word, PowerPoint, spreadsheets and rich PDF), `DcfHarnessFilesExtrasComponent`
+  (`components/extras/`, the extras list shown under the Files
+  settings form), pure helpers (`helpers/`: tree and grammars,
+  document frame protocol, drafts, uploads, markdown media, search preferences)
+  and the transport seams (`transport/`: `WORKSPACE_FILES_TRANSPORT`,
+  `WORKSPACE_FILES_EXTRAS`, optional `WORKSPACE_FILES_CHAT` and
+  `WORKSPACE_FILES_TABS`). `FilesPlugin` (`plugin.ts`, `panels.ts`) declares the
+  tab and the file tree of the Workspace side menu (the same component with `treeOnly`), `provideHarnessFiles()` (`provide.ts`, `services/`) answers the chat, other
+  plugins and the generated UI with the plugin on or off, `FILES_SECTION`
+  (`helpers/settings-section.ts`) is the settings group, texts are in `i18n/`. The chat service
+  (`services/chat.service.ts`) reads the open conversation through `HARNESS_WORKSPACE_PAGE`,
+  the contract the application binds to `WorkspaceService`.
 - Root-level `contracts.ts`, `defaults.ts`, `errors.ts`, `files.ts`,
   `mention.ts`, `paste.ts`, `config.ts`, `models/`, `services/`, `http/`, and
   `bundle.ts` are thin re-export shims kept for existing deep-import consumers
@@ -45,14 +65,28 @@ allowlist.
   `/files` controller and `FilesWorkspaceController`. Every registration is
   pushed through `ctx.effect`, so a disable unwinds all of it.
 - The workspace files routes are mounted at `/workspaces`: `GET
-  :workspaceId/files/search`, `GET :workspaceId/files/changes` (SSE, at most 64
-  named directories and 8 streams per workspace) and `GET
-  :workspaceId/files/download` (up to `files.download.maxBytes`, 32 MiB).
-  `POST /files/open` also accepts `workspaceId` for a confined per-file open or
-  reveal; `POST /open-with/launch-path` belongs to the open-with plugin.
-- The app registers the right-panel entry `files.panel` in
-  `src/frontend/src/app/plugins/files-panel.registration.ts` with host inputs
-  `workspaceId`, `workspacePath`, `defaultEditor` and `shortcut: "Mod+P"`.
+  :workspaceId/files/tree`, `.../search`, `.../changes` (SSE, at most 64 named
+  directories and 64 streams per workspace), `.../download` (up to
+  `files.download.maxBytes`, 32 MiB), `GET/PUT .../content`,
+  `GET .../content/page`, `POST .../create`, `.../rename`, `.../delete` and
+  `.../upload`. Extras live under `/files/extras*` (`GET /files/extras/job`
+  answers the present install job) and quote chips under
+  `/files/sessions/:sessionId/quotes` (`SessionQuotes` rows leave on
+  `workspace/session-deleted` through `FileQuotesService.deleteSession`); `PUT/GET /files/settings` stays always
+  mounted; `POST /files/open` also accepts `workspaceId`; the preview ticket
+  route is `/files-preview/:ticket/<path>` (`POST .../files/preview` issues it);
+  `POST /open-in-app/launch-path` belongs to the open-in-app plugin. The install
+  job is the `FilesExtra` update item `all` (`updates/FilesExtraSource.ts`): each
+  change travels as a piece of the updates entry, and the screen reads the job
+  by its route.
+- The Files settings section renders the existing `FilesSettings` model through
+  the shared renderer and shows `DcfHarnessFilesExtrasComponent` below the form.
+  `openInPlace` defaults to off (one right-panel tab per file); on, a file opens
+  in place inside the Files tab.
+  `splitView` defaults to on: a file clicked in the tree tab opens in a pane at its
+  right when there is room (a pane beside, or 560 px).
+- The right-panel entry `files.panel` is a `@panel` of `src/ui/panels.ts`, with host inputs
+  `workspaceId`, `workspacePath` and `shortcut: "Mod+P"`.
 
 ## Boundaries
 
@@ -60,9 +94,11 @@ allowlist.
   rewrite, bounded walker, config, errors, workspace files routes, and its
   Angular workspace files tab plus transport seam.
 - Does not own the harness seams it consumes (`BundleContext`, `EventBus`,
-  `ToolRegistry`, `SessionLogService`, the `agent/request` hook). The core
-  `@path` picker/dock/settings widgets remain in `src/ui/files` of the harness
-  (`@harness/files`); the workspace files tab lives in this package's `src/ui/`.
+  `ToolRegistry`, `SessionLogService`, the `agent/request` hook). The `@path`
+  picker, dock and settings widgets live under `src/ui/undrawn/` and are exported
+  by `@decaf-ts/harness-files/ui`; the `@path` helpers and types live in
+  `plugins/core/src/ui/mentions` (`@decaf-ts/harness-core/ui/common`); the workspace
+  files tab lives in `src/ui/components/tab/`.
 - `harness/upstream/plugins/**` is reference-only. Never modify it, never
   import from it, and never reference `upstream/` from shipped code.
 - Keep the upstream→decaf parity map in `../../PARITY.md` §4.1 current when
@@ -88,8 +124,14 @@ allowlist.
   no bytes. `POST /files/open` re-resolves the canonical target right before the
   launch; the external opener opens the path afterwards, so the check-to-open
   window belongs to that program.
-- No `eval`, no `new Function`, no schemastery, no network calls, no secret
-  reads; schemas stay in code.
+- Writes happen only inside a registered workspace, on a user action, through
+  `backend/confined-files.ts` (the proved folder). No tool is registered for
+  them. Without `/proc` the folder is checked before and after the work, a weaker
+  window.
+- No `eval`, no `new Function`, no schemastery, no secret reads; schemas stay in
+  code. No network call except the download of an extra, started by a user of
+  this machine, from `registry.npmjs.org` and `cdn.sheetjs.com`, without
+  redirects and compared with a pinned SHA-512 before it is opened.
 
 ## Conventions
 
@@ -115,7 +157,7 @@ Test files never live under this package. The harness test tree is
 - A panel targets a host slot through `PanelContribution.slot`; there is no
   `@slot` decorator. The validated panel→slot and slot-control model (add /
   replace / remove / order / width / weight, contribution keys, precedence and
-  known gaps) is `PARITY.md` §4.3 and `src/plugins/AGENTS.md` "Panels, slots,
+  known gaps) is `PARITY.md` §4.3 and `src/backend/plugins/AGENTS.md` "Panels, slots,
   and cross-plugin extension".
 - Authoring helpers live in the workspace SDK at `harness/harness-plugin-sdk`
   (`@decaf-ts/harness-plugin-sdk`); this package's v2 manifest entry now points

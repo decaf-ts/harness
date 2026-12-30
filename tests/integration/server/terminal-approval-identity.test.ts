@@ -15,9 +15,9 @@ import { postJson, request, serverUrl } from "./server-support";
 import {
   bootHarnessFromLib,
   libService,
-  type LibQuestionsService,
   type LibToolRegistry,
 } from "./terminal-server-support";
+import { afterAll, afterEach, beforeAll, describe, vi } from "vitest";
 
 const TERMINAL_PLUGIN = "@decaf-ts/harness-terminal";
 const workspaceRoot = mkdtempSync(
@@ -53,7 +53,7 @@ process.env.HARNESS__LLM__PROVIDER = "mock";
 process.env.HARNESS__GUARD = "ask";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 
-jest.setTimeout(60000);
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 });
 
 interface ProbeTool {
   name: string;
@@ -180,24 +180,6 @@ describe("harness server integration: terminal approval identity remediation (SA
     return rows.find((row) => row.kind === "approval")!;
   }
 
-  async function pendingQuestion(
-    sessionId: string
-  ): Promise<Record<string, any>> {
-    const rows = await waitFor(
-      async () =>
-        (
-          await request<Array<Record<string, any>>>(
-            `${baseUrl}/terminal/interactions?sessionId=${sessionId}`
-          )
-        ).body,
-      (body) =>
-        Array.isArray(body) &&
-        body.some((row) => row.kind === "question"),
-      8000
-    );
-    return rows.find((row) => row.kind === "question")!;
-  }
-
   async function startApproval(title: string, callId: string) {
     const sessionId = await createSession(title);
     const execution = registry.execute(sessionId, [
@@ -235,7 +217,8 @@ describe("harness server integration: terminal approval identity remediation (SA
     "STEP 1 - unauthenticated approval answer returns 401 and never runs the tool",
     async () => {
       const report = newReport();
-      clearApprovalEnv();
+      // A configured credential is what makes an anonymous answer a refusal.
+      configureStaticCredential();
       const callsBefore = probe.calls;
       const { interaction, execution } = await startApproval(
         "identity unauthenticated answer",
@@ -717,7 +700,7 @@ describe("harness server integration: terminal approval identity remediation (SA
     "STEP 6 - unauthenticated approval cancel is rejected 401 and authenticated cancel records the actor",
     async () => {
       const report = newReport();
-      clearApprovalEnv();
+      configureStaticCredential();
       const callsBefore = probe.calls;
       const { sessionId, interaction, execution } = await startApproval(
         "identity approval cancel",
@@ -785,77 +768,6 @@ describe("harness server integration: terminal approval identity remediation (SA
           cancelled: cancelled.body,
           decision: decision?.payload ?? {},
           result,
-        },
-      });
-    }
-  );
-
-  void itReportsOnFailure(
-    "STEP 7 - question-kind answer and cancel still work unauthenticated",
-    async () => {
-      const report = newReport();
-      clearApprovalEnv();
-      const sessionId = await createSession("identity question unauthenticated");
-      const questions = await libService<LibQuestionsService>(
-        "harness-terminal-questions"
-      );
-
-      const firstAsk = questions.ask(sessionId, {
-        questions: [{ question: "Answer without credentials?" }],
-      });
-      const firstQuestion = await pendingQuestion(sessionId);
-      report.assertToBe("question", firstQuestion.kind, "first question kind");
-      const answered = await postJson<Record<string, any>>(
-        `${baseUrl}/terminal/interactions/${firstQuestion.id}/answer`,
-        { answer: { answers: [{ selected: ["yes"] }] } }
-      );
-      report.assertToBe(201, answered.status, "unauthenticated question answer status");
-      report.assertToBe("answered", answered.body.status, "question answered");
-      const firstResult = await firstAsk;
-      report.assertToEqual(
-        [{ selected: ["yes"] }],
-        firstResult.answers,
-        "question answers returned"
-      );
-
-      let questionCancelError: unknown;
-      const secondAsk = questions
-        .ask(sessionId, {
-          questions: [{ question: "Cancel without credentials?" }],
-        })
-        .catch((error: unknown) => {
-          questionCancelError = error;
-          return { answers: [] };
-        });
-      const secondQuestion = await pendingQuestion(sessionId);
-      report.assertToBe("question", secondQuestion.kind, "second question kind");
-      const cancelled = await postJson<Record<string, any>>(
-        `${baseUrl}/terminal/interactions/${secondQuestion.id}/cancel`,
-        { reason: "cancelled without credentials" }
-      );
-      report.assertToBe(201, cancelled.status, "unauthenticated question cancel status");
-      report.assertToBe("cancelled", cancelled.body.status, "question cancelled");
-      report.assertToBe(
-        "cancelled without credentials",
-        cancelled.body.reason,
-        "question cancel reason"
-      );
-      await secondAsk;
-      report.assertToBeDefined(
-        questionCancelError,
-        "question cancellation rejects the pending ask"
-      );
-
-      await submitReport(reporter, report, {
-        status: 200,
-        data: {
-          answered: answered.body,
-          cancelled: cancelled.body,
-          firstResult,
-          questionCancelError:
-            questionCancelError instanceof Error
-              ? questionCancelError.message
-              : String(questionCancelError),
         },
       });
     }

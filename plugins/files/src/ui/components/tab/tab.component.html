@@ -1,0 +1,956 @@
+<section
+  [class]="elementClass()"
+  data-testid="workspace-files"
+  (keydown)="handleRootKeydown($event)"
+>
+  @if (headerShown()) {
+  @if (treeHeaderShown()) {
+  <div [class]="theme.treeHeader" data-testid="workspace-files-tree-header">
+    <span [class]="theme.treeHeaderIcon" aria-hidden="true">
+      <ngx-decaf-icon name="folder" [size]="16" aria-hidden="true" />
+    </span>
+    <span [class]="theme.headerTitle" [attr.title]="treeTitle()" data-testid="workspace-files-tree-title">{{ treeTitle() }}</span>
+    <span #moreAnchor [class]="theme.tooltipHost">
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="theme.iconButton"
+        [ariaLabel]="'harness.workspaces.files.moreActions' | translate"
+        [attr.title]="'harness.workspaces.files.moreActions' | translate"
+        [ariaHasPopup]="'menu'"
+        [ariaExpanded]="moreMenuOpen()"
+        [ariaControls]="uid() + '-more'"
+        data-testid="workspace-files-more"
+        (clickEvent)="moreMenuOpen.set(!moreMenuOpen())"
+      >
+        <ngx-decaf-icon name="dots" [size]="16" aria-hidden="true" />
+      </ngx-decaf-button>
+    </span>
+    <ngx-decaf-harness-menu
+      [open]="moreMenuOpen()"
+      [anchor]="moreAnchor"
+      [uid]="uid() + '-more'"
+      label="harness.workspaces.files.moreActions"
+      testId="workspace-files-more-menu"
+      [items]="moreItems()"
+      (selectEvent)="handleMoreItem($event)"
+      (closeEvent)="moreMenuOpen.set(false)"
+    />
+    <ngx-decaf-button
+      type="button"
+      [unstyled]="true"
+      [className]="theme.iconButton"
+      [ariaLabel]="'harness.sessionsList.view.close' | translate"
+      [attr.title]="'harness.sessionsList.view.close' | translate"
+      data-testid="sessions-list-view-close"
+      (clickEvent)="closeEvent.emit()"
+    >
+      <ngx-decaf-icon name="x" [size]="16" aria-hidden="true" />
+    </ngx-decaf-button>
+  </div>
+  }
+  <header [class]="treeOnly() ? theme.headerMenu : theme.header" data-testid="workspace-files-header">
+    @if (!filesPluginDisabled()) {
+      <div [class]="treeOnly() ? theme.searchFieldMenu : theme.searchField">
+        <ngx-decaf-searchbar
+          [debounce]="0"
+          [showShortcutBadge]="false"
+          [showCancelButton]="'never'"
+          [placeholder]="searchPlaceholderKey() | translate"
+          data-testid="workspace-files-search"
+          (searchEvent)="handleSearchEvent($event)"
+        />
+      </div>
+    }
+    @if (treeOnly() && !treeHeaderShown()) {
+    <span #moreAnchor [class]="theme.tooltipHost">
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="theme.iconButton"
+        [ariaLabel]="'harness.workspaces.files.moreActions' | translate"
+        [attr.title]="'harness.workspaces.files.moreActions' | translate"
+        [ariaHasPopup]="'menu'"
+        [ariaExpanded]="moreMenuOpen()"
+        [ariaControls]="uid() + '-more'"
+        data-testid="workspace-files-more"
+        (clickEvent)="moreMenuOpen.set(!moreMenuOpen())"
+      >
+        <ngx-decaf-icon name="dots" [size]="16" aria-hidden="true" />
+      </ngx-decaf-button>
+    </span>
+    <ngx-decaf-harness-menu
+      [open]="moreMenuOpen()"
+      [anchor]="moreAnchor"
+      [uid]="uid() + '-more'"
+      label="harness.workspaces.files.moreActions"
+      testId="workspace-files-more-menu"
+      [items]="moreItems()"
+      (selectEvent)="handleMoreItem($event)"
+      (closeEvent)="moreMenuOpen.set(false)"
+    />
+    } @else if (!treeOnly()) {
+    <div [class]="theme.headerActions">
+      @if (!filesPluginDisabled()) {
+      <span
+        [class]="theme.tooltipHost"
+        [ngx-decaf-tooltip]="{
+          text: ((showHidden()
+            ? 'harness.workspaces.files.actions.hideHidden'
+            : 'harness.workspaces.files.actions.showHidden') | translate),
+          limit: 0,
+          position: 'bottom'
+        }"
+      >
+        <ngx-decaf-button
+          type="button"
+          [unstyled]="true"
+          [className]="theme.iconButton"
+          [ariaLabel]="(showHidden()
+            ? 'harness.workspaces.files.actions.hideHidden'
+            : 'harness.workspaces.files.actions.showHidden') | translate"
+          [ariaPressed]="showHidden()"
+          data-testid="workspace-files-hidden-toggle"
+          (clickEvent)="handleToggleHidden()"
+        >
+          <ngx-decaf-icon [name]="showHidden() ? 'eye' : 'eye-off'" [size]="16" aria-hidden="true" />
+        </ngx-decaf-button>
+      </span>
+      <span
+        [class]="theme.tooltipHost"
+        [ngx-decaf-tooltip]="{ text: ('harness.workspaces.files.settings.toggle' | translate), limit: 0, position: 'bottom' }"
+      >
+        <ngx-decaf-button
+          type="button"
+          [unstyled]="true"
+          [className]="theme.iconButton"
+          [ariaLabel]="'harness.workspaces.files.settings.toggle' | translate"
+          [ariaExpanded]="searchSettingsOpen()"
+          data-testid="workspace-files-search-settings-toggle"
+          (clickEvent)="handleToggleSearchSettings()"
+        >
+          <ngx-decaf-icon name="info-circle" [size]="16" aria-hidden="true" />
+        </ngx-decaf-button>
+      </span>
+      }
+      <span
+        #sortAnchor
+        [class]="theme.tooltipHost"
+        [ngx-decaf-tooltip]="{ text: ('harness.workspaces.files.sort.label' | translate), limit: 0, position: 'bottom' }"
+      >
+        <ngx-decaf-button
+          type="button"
+          [unstyled]="true"
+          [className]="theme.iconButton"
+          [ariaLabel]="'harness.workspaces.files.sort.label' | translate"
+          [ariaHasPopup]="'menu'"
+          [ariaExpanded]="sortMenuOpen()"
+          [ariaControls]="uid() + '-sort'"
+          data-testid="workspace-files-sort"
+          (clickEvent)="handleToggleSortMenu()"
+        >
+          <ngx-decaf-icon name="arrows-sort" [size]="16" aria-hidden="true" />
+        </ngx-decaf-button>
+      </span>
+      <ngx-decaf-harness-menu
+        [open]="sortMenuOpen()"
+        [anchor]="sortAnchor"
+        [uid]="uid() + '-sort'"
+        label="harness.workspaces.files.sort.label"
+        testId="workspace-files-sort-menu"
+        [items]="sortItems()"
+        (selectEvent)="handleSort($event.id)"
+        (closeEvent)="sortMenuOpen.set(false)"
+      />
+      <span
+        [class]="theme.tooltipHost"
+        [ngx-decaf-tooltip]="{ text: ('harness.workspaces.files.actions.reload' | translate), limit: 0, position: 'bottom' }"
+      >
+        <ngx-decaf-button
+          type="button"
+          [unstyled]="true"
+          [className]="theme.iconButton"
+          [ariaLabel]="'harness.workspaces.files.actions.reload' | translate"
+          data-testid="workspace-files-reload"
+          (clickEvent)="handleReload()"
+        >
+          <ngx-decaf-icon name="refresh" [size]="16" aria-hidden="true" />
+        </ngx-decaf-button>
+      </span>
+      @if (!filesPluginDisabled()) {
+        <ngx-decaf-button
+          type="button"
+          [unstyled]="true"
+          [className]="theme.iconButton"
+          [ariaLabel]="'harness.workspaces.files.upload.files' | translate"
+          [attr.title]="'harness.workspaces.files.upload.files' | translate"
+          [disabled]="!!uploading() || !workspaceId()"
+          data-testid="workspace-files-upload"
+          (clickEvent)="pickUpload('.', false)"
+        >
+          <ngx-decaf-icon name="upload" [size]="16" aria-hidden="true" />
+        </ngx-decaf-button>
+        <ngx-decaf-button
+          type="button"
+          [unstyled]="true"
+          [className]="theme.iconButton"
+          [ariaLabel]="'harness.workspaces.files.upload.folder' | translate"
+          [attr.title]="'harness.workspaces.files.upload.folder' | translate"
+          [disabled]="!!uploading() || !workspaceId()"
+          data-testid="workspace-files-upload-folder"
+          (clickEvent)="pickUpload('.', true)"
+        >
+          <ngx-decaf-icon name="folder-up" [size]="16" aria-hidden="true" />
+        </ngx-decaf-button>
+      }
+    </div>
+    }
+    @if (!filesPluginDisabled()) {
+      <input #filePicker type="file" multiple hidden data-testid="workspace-files-picker" (change)="handlePicked($event)" />
+      <input #folderPicker type="file" webkitdirectory hidden (change)="handlePicked($event)" />
+    }
+  </header>
+  }
+
+  @if (uploading(); as upload) {
+    <div [class]="theme.uploadLine" role="status" aria-live="polite" data-testid="workspace-files-uploading">
+      <span [class]="theme.alertText">
+        {{ 'harness.workspaces.files.upload.progress' | translate: { done: upload.done, total: upload.total, name: upload.name } }}
+      </span>
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="theme.retryButton"
+        data-testid="workspace-files-upload-cancel"
+        (clickEvent)="handleCancelUpload()"
+      >
+        {{ 'harness.workspaces.files.upload.cancel' | translate }}
+      </ngx-decaf-button>
+    </div>
+  } @else if (uploadResult(); as result) {
+    <p [class]="theme.uploadLine" [attr.role]="result.failed ? 'alert' : 'status'" data-testid="workspace-files-upload-result">
+      {{ result.key | translate: result.params }}
+    </p>
+  }
+
+  @if (alertMessage(); as alert) {
+    <div [class]="theme.alert" role="alert" data-testid="workspace-files-alert">
+      <span [class]="theme.alertText">{{ alert.actionKey | translate }}: {{ alert.reason }}</span>
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="theme.iconButton"
+        [ariaLabel]="'harness.workspaces.files.closeAlert' | translate"
+        data-testid="workspace-files-alert-close"
+        (clickEvent)="handleCloseAlert()"
+      >
+        <ngx-decaf-icon name="x" [size]="14" aria-hidden="true" />
+      </ngx-decaf-button>
+    </div>
+  }
+
+  @if (searchSettingsOpen()) {
+    <section
+      [class]="theme.settingsPanel"
+      role="region"
+      [attr.aria-label]="'harness.workspaces.files.settings.title' | translate"
+      data-testid="workspace-files-search-settings"
+    >
+      <header [class]="theme.settingsHeader">
+        <span [class]="theme.settingsTitle">
+          {{ 'harness.workspaces.files.settings.title' | translate }}
+        </span>
+        <ngx-decaf-button
+          type="button"
+          [unstyled]="true"
+          [className]="theme.iconButton"
+          [ariaLabel]="'harness.workspaces.files.settings.close' | translate"
+          data-testid="workspace-files-settings-close"
+          (clickEvent)="handleCloseSearchSettings()"
+        >
+          <ngx-decaf-icon name="x" [size]="14" aria-hidden="true" />
+        </ngx-decaf-button>
+      </header>
+      <div
+        [class]="theme.settingsAddRow"
+        (keydown.enter)="handleAddRule($event)"
+      >
+        <ngx-decaf-input
+          type="text"
+          name="workspace-files-rule-input"
+          [value]="newRuleText()"
+          [placeholder]="'harness.workspaces.files.settings.addPlaceholder' | translate"
+          [harnessInnerAria]="{ 'aria-label': ('harness.workspaces.files.settings.addPlaceholder' | translate) }"
+          data-testid="workspace-files-rule-input"
+          (inputEvent)="handleNewRuleInput($event)"
+        />
+        <ngx-decaf-button
+          type="button"
+          [unstyled]="true"
+          [className]="theme.settingsAddButton"
+          data-testid="workspace-files-rule-add"
+          (clickEvent)="handleAddRule()"
+        >
+          {{ 'harness.workspaces.files.settings.add' | translate }}
+        </ngx-decaf-button>
+      </div>
+      @if (ruleErrorKey(); as errorKey) {
+        <p
+          [class]="theme.settingsError"
+          role="alert"
+          data-testid="workspace-files-rule-error"
+        >
+          {{ errorKey | translate }}
+        </p>
+      }
+      <ul [class]="theme.settingsList" data-testid="workspace-files-rule-list">
+        @for (rule of preferences().rules; track rule.path; let index = $index) {
+          <li [class]="theme.settingsRow" data-testid="workspace-files-rule-row">
+            <ngx-decaf-checkbox
+              [name]="uid() + '-rule-' + index"
+              [for]="uid() + '-rule-' + index"
+              [switcher]="true"
+              [checked]="rule.enabled"
+              [label]="rule.path"
+              [translatable]="false"
+              data-testid="workspace-files-rule-toggle"
+              (changeEvent)="handleToggleRule(rule)"
+            />
+            <ngx-decaf-button
+              type="button"
+              [unstyled]="true"
+              [className]="theme.iconButton"
+              [ariaLabel]="('harness.workspaces.files.settings.remove' | translate: { path: rule.path })"
+              data-testid="workspace-files-rule-remove"
+              (clickEvent)="handleRemoveRule(rule)"
+            >
+              <ngx-decaf-icon name="x" [size]="14" aria-hidden="true" />
+            </ngx-decaf-button>
+          </li>
+        }
+      </ul>
+      <div [class]="theme.settingsCheck">
+        <ngx-decaf-checkbox
+          [name]="uid() + '-respect-gitignore'"
+          [for]="uid() + '-respect-gitignore'"
+          [switcher]="true"
+          [checked]="preferences().respectGitignore"
+          [label]="('harness.workspaces.files.settings.respectGitignore' | translate)"
+          [translatable]="false"
+          data-testid="workspace-files-respect-gitignore"
+          (changeEvent)="handleToggleGitignore()"
+        />
+      </div>
+      @if (settingsRulesChanged()) {
+        <ngx-decaf-button
+          type="button"
+          [unstyled]="true"
+          [className]="theme.restoreButton"
+          data-testid="workspace-files-restore-rules"
+          (clickEvent)="handleRestoreRules()"
+        >
+          {{ 'harness.workspaces.files.settings.restore' | translate }}
+        </ngx-decaf-button>
+      }
+    </section>
+  }
+
+  <div [class]="theme.body" data-testid="workspace-files-body">
+    @if (treeShown()) {
+      <div
+        [class]="treePaneClass()"
+        [ngStyle]="treePaneStyle()"
+        data-testid="workspace-files-tree-pane"
+        (dragover)="handleDrag($event)"
+        (dragleave)="dropFolder.set(null)"
+        (drop)="handleDrop($event)"
+        (contextmenu)="handleTreeContextMenu($event)"
+      >
+        @if (currentFile() && layoutMode() === 'cover') {
+        <div [class]="theme.treeToolbar">
+            <span
+              [class]="theme.tooltipHost"
+              [ngx-decaf-tooltip]="{
+                text: ('harness.workspaces.files.closeTree' | translate),
+                limit: 0,
+                position: 'bottom'
+              }"
+            >
+              <ngx-decaf-button
+                type="button"
+                [unstyled]="true"
+                [className]="theme.iconButton"
+                [ariaLabel]="'harness.workspaces.files.closeTree' | translate"
+                data-testid="workspace-files-tree-close"
+                (clickEvent)="handleToggleTree()"
+              >
+                <ngx-decaf-icon name="x" [size]="16" aria-hidden="true" />
+              </ngx-decaf-button>
+            </span>
+        </div>
+        }
+        @if (!workspaceId()) {
+          <p
+            [class]="theme.state"
+            role="status"
+            aria-live="polite"
+            data-testid="workspace-files-state"
+          >
+            {{ 'harness.workspaces.files.pick' | translate }}
+          </p>
+        } @else if (searchText().trim()) {
+          <div [class]="theme.searchResults" data-testid="workspace-files-search-results">
+            <p
+              [class]="theme.resultsLine"
+              role="status"
+              aria-live="polite"
+              data-testid="workspace-files-results"
+            >
+              {{ 'harness.workspaces.files.results' | translate: { count: searchResult()?.count ?? 0 } }}
+            </p>
+            @if (searching()) {
+              <p
+                [class]="theme.state"
+                role="status"
+                aria-live="polite"
+                data-testid="workspace-files-search-state"
+              >
+                {{ 'harness.workspaces.files.search.searching' | translate }}
+              </p>
+            } @else if (searchError(); as reason) {
+              <div
+                [class]="theme.stateError"
+                role="alert"
+                data-testid="workspace-files-search-error"
+              >
+                <p>
+                  {{ 'harness.workspaces.files.search.failed' | translate: { reason: reason } }}
+                </p>
+                <ngx-decaf-button
+                  type="button"
+                  [unstyled]="true"
+                  [className]="theme.retryButton"
+                  data-testid="workspace-files-search-retry"
+                  (clickEvent)="handleRetrySearch()"
+                >
+                  {{ 'harness.workspaces.files.retry' | translate }}
+                </ngx-decaf-button>
+              </div>
+            } @else if (searchResult(); as result) {
+              @if (result.count === 0) {
+                <div [class]="theme.searchEmpty" data-testid="workspace-files-search-empty">
+                  <p [class]="theme.state">
+                    {{ 'harness.workspaces.files.search.noMatches' | translate }}
+                  </p>
+                  <p [class]="theme.filterHint" data-testid="workspace-files-filter-hint">
+                    <ngx-decaf-icon name="info-circle" [size]="14" aria-hidden="true" />
+                    <span>
+                      @for (key of filterHintKeys(); track key; let index = $index) {
+                        @if (index > 0) {<span>, </span>}
+                        <span>{{ key | translate }}</span>
+                      }
+                    </span>
+                  </p>
+                </div>
+              } @else {
+                <ul
+                  [class]="theme.treeList"
+                  role="list"
+                  data-testid="workspace-files-search-list"
+                >
+                  <ng-container
+                    [ngTemplateOutlet]="searchLevelTpl"
+                    [ngTemplateOutletContext]="{ $implicit: '.', level: 0 }"
+                  ></ng-container>
+                </ul>
+              }
+              @if (result.truncated) {
+                <p
+                  [class]="theme.levelNote"
+                  role="status"
+                  data-testid="workspace-files-search-truncated"
+                >
+                  {{ 'harness.workspaces.files.search.truncated' | translate }}
+                </p>
+              }
+              @if (result.incomplete) {
+                <p
+                  [class]="theme.levelNote"
+                  role="status"
+                  data-testid="workspace-files-search-incomplete"
+                >
+                  {{ 'harness.workspaces.files.search.incomplete' | translate }}
+                </p>
+              }
+            }
+          </div>
+        } @else {
+          <ul
+            [class]="theme.treeList"
+            role="list"
+            data-testid="workspace-files-list"
+          >
+            @if (!treeOnly()) {
+            <li [class]="theme.treeItem">
+              <div
+                [class]="theme.rootRow"
+                tabindex="0"
+                data-testid="workspace-files-root"
+                (contextmenu)="handleRootContextMenu($event)"
+                (keydown)="handleRootRowKeydown($event)"
+              >
+                <ngx-decaf-icon name="folder-open" [size]="16" aria-hidden="true" />
+                <span [class]="theme.rowLabel" [attr.title]="workspacePath()">{{ rootName() }}</span>
+                <ng-container
+                  [ngTemplateOutlet]="rowTailTpl"
+                  [ngTemplateOutletContext]="{ $implicit: rootEntry() }"
+                ></ng-container>
+              </div>
+            </li>
+            }
+            <ng-container
+              [ngTemplateOutlet]="levelTpl"
+              [ngTemplateOutletContext]="{ $implicit: '.', level: treeOnly() ? 0 : 1 }"
+            ></ng-container>
+          </ul>
+        }
+      </div>
+    }
+
+    @if (currentFile() && treeShown() && layoutMode() === 'side') {
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        tabindex="0"
+        [class]="theme.separator"
+        [ngStyle]="separatorStyle()"
+        [attr.aria-label]="'harness.workspaces.files.resizeTree' | translate"
+        [attr.aria-valuemin]="geometry().min"
+        [attr.aria-valuemax]="geometry().max"
+        [attr.aria-valuenow]="treeWidth()"
+        data-testid="workspace-files-separator"
+        (keydown)="handleSeparatorKeydown($event)"
+        (pointerdown)="handleSeparatorPointerDown($event)"
+      ></div>
+    }
+
+    @if (currentFile(); as file) {
+      <section
+        [class]="theme.filePane"
+        data-testid="workspace-files-file-view"
+        [attr.aria-label]="('harness.workspaces.files.fileView' | translate) + ': ' + file.path"
+      >
+        @if (!editorShown()) {
+          <header [class]="theme.fileHeader">
+            <ng-container [ngTemplateOutlet]="filePathTpl" />
+            <ng-container [ngTemplateOutlet]="fileControlsTpl" />
+          </header>
+        }
+        <div [class]="theme.fileBody">
+          @if (fileLoading()) {
+            <p
+              [class]="theme.state"
+              role="status"
+              aria-live="polite"
+              data-testid="workspace-files-file-loading"
+            >
+              {{ 'harness.workspaces.fileLoading' | translate }}
+            </p>
+          } @else if (fileError(); as reason) {
+            <div
+              [class]="theme.stateError"
+              role="alert"
+              data-testid="workspace-files-file-error"
+            >
+              <p>
+                {{ 'harness.workspaces.files.fileError' | translate: { reason: reason } }}
+              </p>
+              <ngx-decaf-button
+                type="button"
+                [unstyled]="true"
+                [className]="theme.retryButton"
+                data-testid="workspace-files-file-retry"
+                (clickEvent)="handleRetryFile()"
+              >
+                {{ 'harness.workspaces.files.retry' | translate }}
+              </ngx-decaf-button>
+            </div>
+          } @else if (fileNoticeKey(); as notice) {
+            <p [class]="theme.state" role="status" data-testid="workspace-files-file-notice">
+              {{ notice | translate }}
+            </p>
+            <div [class]="theme.fileActions">
+              <ngx-decaf-button
+                type="button"
+                [unstyled]="true"
+                [className]="theme.retryButton"
+                data-testid="workspace-files-file-download"
+                (clickEvent)="handleFileAction('download')"
+              >
+                {{ 'harness.workspaces.files.menu.download' | translate }}
+              </ngx-decaf-button>
+              <ngx-decaf-button
+                type="button"
+                [unstyled]="true"
+                [className]="theme.retryButton"
+                data-testid="workspace-files-file-open-default"
+                (clickEvent)="handleFileAction('openDefault')"
+              >
+                {{ 'harness.workspaces.files.menu.openDefault' | translate }}
+              </ngx-decaf-button>
+            </div>
+          } @else if (shownFrame(); as frame) {
+            <ngx-decaf-harness-file-frame
+              [viewer]="frame.viewer"
+              [files]="frame.files"
+              [data]="frame.data"
+              [filename]="frame.filename"
+              (downloadEvent)="handleFileAction('download')"
+              (browserViewerEvent)="handlePdfBrowser()"
+            />
+          } @else if (missingExtra(); as extra) {
+            <p [class]="theme.state" role="status" data-testid="workspace-files-file-missing-extra">
+              {{ missingExtraKey(extrasState()[extra]) | translate: { extra: (extraNameKey(extra) | translate) } }}
+            </p>
+            <div [class]="theme.fileActions">
+              <a
+                [class]="theme.retryButton"
+                href="/settings/files"
+                data-testid="workspace-files-file-open-settings"
+              >
+                {{ 'harness.workspaces.files.editor.openSettings' | translate }}
+              </a>
+              <ngx-decaf-button
+                type="button"
+                [unstyled]="true"
+                [className]="theme.retryButton"
+                data-testid="workspace-files-file-download"
+                (clickEvent)="handleFileAction('download')"
+              >
+                {{ 'harness.workspaces.files.menu.download' | translate }}
+              </ngx-decaf-button>
+            </div>
+          } @else if (filePdfUrl(); as pdf) {
+            <iframe [class]="theme.fileFrame" [src]="pdf" [title]="file.path" data-testid="workspace-files-pdf"></iframe>
+          } @else if (paged(); as page) {
+            <div [class]="theme.pagedBar" data-testid="workspace-files-paged">
+              <span [class]="theme.alertText" role="status">
+                {{ (pagedFull() ? 'harness.workspaces.files.editor.rowLimit' : 'harness.workspaces.files.editor.tooLarge') | translate }}
+              </span>
+              <ngx-decaf-button
+                type="button"
+                [unstyled]="true"
+                [className]="theme.retryButton"
+                [disabled]="page.eof || page.loading || pagedFull()"
+                data-testid="workspace-files-load-all"
+                (clickEvent)="loadPages(true)"
+              >
+                {{ 'harness.workspaces.files.editor.loadAll' | translate }}
+              </ngx-decaf-button>
+              <ngx-decaf-button
+                type="button"
+                [unstyled]="true"
+                [className]="theme.retryButton"
+                data-testid="workspace-files-file-download"
+                (clickEvent)="handleFileAction('download')"
+              >
+                {{ 'harness.workspaces.files.menu.download' | translate }}
+              </ngx-decaf-button>
+            </div>
+            <ngx-decaf-harness-file-preview
+              [path]="file.path"
+              [kind]="fileKind()"
+              [text]="fileText()"
+              (endReached)="loadPages()"
+            />
+          } @else if (fileContent(); as content) {
+            <ngx-decaf-harness-file-editor
+              [workspaceId]="workspaceId() ?? ''"
+              [path]="file.path"
+              [root]="workspacePath()"
+              [file]="content"
+              [reveal]="revealLines()"
+              (openPath)="openPathFromView($event)"
+              [leading]="filePathTpl"
+              [trailing]="fileControlsTpl"
+            />
+          } @else {
+            <ngx-decaf-harness-file-preview
+              [path]="file.path"
+              [kind]="fileKind()"
+              [text]="fileText()"
+              [imageUrl]="fileImageUrl()"
+            />
+          }
+        </div>
+      </section>
+    }
+  </div>
+
+  <ngx-decaf-harness-menu
+    [open]="!!contextMenu()"
+    [point]="contextMenu()?.point ?? null"
+    [uid]="uid() + '-menu'"
+    label="harness.workspaces.files.menu.label"
+    testId="workspace-files-menu"
+    [items]="menuItems()"
+    (selectEvent)="handleMenuItem($event)"
+    (actionEvent)="handleMenuAction($event)"
+    (closeEvent)="handleCloseMenu()"
+  />
+
+  <ng-template #filePathTpl>
+    <input
+      type="text"
+      spellcheck="false"
+      [class]="theme.filePath"
+      [value]="currentFile()?.path"
+      [attr.title]="currentFile()?.path"
+      [attr.aria-label]="'harness.workspaces.files.pathField' | translate"
+      data-testid="workspace-files-file-path"
+      (keydown.enter)="handlePathEnter($event)"
+      (keydown.escape)="$event.stopPropagation(); handlePathReset($event)"
+      (blur)="handlePathReset($event)"
+    />
+  </ng-template>
+
+  <ng-template #fileControlsTpl>
+    <ngx-decaf-button
+      type="button"
+      [unstyled]="true"
+      [className]="theme.iconButton"
+      [ariaLabel]="'harness.workspaces.files.actions.reload' | translate"
+      [attr.title]="'harness.workspaces.files.actions.reload' | translate"
+      data-testid="workspace-files-file-reload"
+      (clickEvent)="handleRetryFile()"
+    >
+      <ngx-decaf-icon name="refresh" [size]="16" aria-hidden="true" />
+    </ngx-decaf-button>
+    @if (openRequest() && setSplit()) {
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="theme.iconButton"
+        [ariaLabel]="(split() ? 'harness.workspaces.files.splitOff' : 'harness.workspaces.files.splitOn') | translate"
+        [attr.title]="(split() ? 'harness.workspaces.files.splitOff' : 'harness.workspaces.files.splitOn') | translate"
+        [ariaPressed]="split() === true"
+        [disabled]="split() === null"
+        data-testid="workspace-files-split"
+        (clickEvent)="handleToggleSplit()"
+      >
+        <ngx-decaf-icon [name]="split() ? 'square' : 'layout-columns'" [size]="16" aria-hidden="true" />
+      </ngx-decaf-button>
+    }
+    <ngx-decaf-button
+      type="button"
+      [unstyled]="true"
+      [className]="theme.iconButton"
+      [ariaLabel]="'harness.workspaces.files.toggleNavigator' | translate"
+      [attr.title]="'harness.workspaces.files.toggleNavigator' | translate"
+      [ariaExpanded]="treeVisible()"
+      data-testid="workspace-files-tree-toggle"
+      (clickEvent)="handleToggleTree()"
+    >
+      <ngx-decaf-icon [name]="treeVisible() ? 'folder-open' : 'folder'" [size]="16" aria-hidden="true" />
+    </ngx-decaf-button>
+    @if (!hostedInTabs) {
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="theme.iconButton"
+        [ariaLabel]="'harness.workspaces.files.closeFile' | translate"
+        data-testid="workspace-files-file-close"
+        (clickEvent)="handleCloseFile()"
+      >
+        <ngx-decaf-icon name="x" [size]="16" aria-hidden="true" />
+      </ngx-decaf-button>
+    }
+  </ng-template>
+
+  <ng-template #rowTailTpl let-entry>
+    @if (copiedPath() === entry.path) {
+      <span [class]="theme.copied" role="status" data-testid="workspace-files-copied">
+        {{ 'harness.workspaces.files.copied' | translate }}
+      </span>
+    } @else if (canUseChat()) {
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="theme.chatButton"
+        [disabled]="!canMention(entry)"
+        [ariaLabel]="'harness.workspaces.files.addRowToChat' | translate: { name: entry.name }"
+        [attr.title]="'harness.workspaces.files.menu.addToChat' | translate"
+        data-testid="workspace-files-row-chat"
+        (clickEvent)="handleAddToChat(entry, $event)"
+      >
+        <ngx-decaf-icon name="at" [size]="14" aria-hidden="true" />
+      </ngx-decaf-button>
+    }
+  </ng-template>
+
+  <ng-template #rowButtonTpl let-entry let-level="level">
+    <ngx-decaf-button
+      type="button"
+      [unstyled]="true"
+      [className]="rowClass(entry)"
+      [class]="theme.rowHost"
+      [disabled]="isRowDisabled(entry)"
+      [ariaExpanded]="entryAriaExpanded(entry)"
+      [ariaLabel]="entry.name"
+      data-testid="workspace-files-entry"
+      [attr.data-path]="entry.path"
+      [attr.title]="entry.name"
+      [attr.data-entry-type]="entry.type"
+      [ngStyle]="{ '--dcf-files-level': level }"
+      [attr.aria-current]="isCurrentFile(entry) ? 'true' : null"
+      (clickEvent)="handleEntryActivate(entry)"
+      (contextmenu)="handleEntryContextMenu($event, entry)"
+      (keydown)="handleEntryKeydown($event, entry)"
+    >
+      <span [class]="theme.chevron">
+        @if (entry.type === 'directory') {
+          <ngx-decaf-icon
+            name="chevron-right"
+            [size]="12"
+            aria-hidden="true"
+            [class]="isDirectoryExpanded(entry) ? theme.chevronOpen : ''"
+          />
+        }
+      </span>
+      <ngx-decaf-icon
+        [name]="rowIcon(entry)"
+        [size]="16"
+        [class]="rowTone(entry)"
+        aria-hidden="true"
+      />
+      <span [class]="theme.rowLabel">
+        @for (part of rowLabelParts(entry); track $index) {
+          @if (part.match) {
+            <mark [class]="theme.rowMark">{{ part.text }}</mark>
+          } @else {
+            <span>{{ part.text }}</span>
+          }
+        }
+      </span>
+      @if (entry.broken) {
+        <ngx-decaf-icon name="link-off" [size]="14" [class]="theme.linkMark" aria-hidden="true" />
+        <span [class]="theme.srOnly">{{ 'harness.workspaces.files.brokenLink' | translate }}</span>
+      } @else if (entry.link) {
+        <ngx-decaf-icon name="link" [size]="14" [class]="theme.linkMark" aria-hidden="true" />
+        <span [class]="theme.srOnly">{{ 'harness.workspaces.files.link' | translate }}</span>
+      }
+    </ngx-decaf-button>
+  </ng-template>
+
+  <ng-template #nameTpl let-level="level">
+    @if (naming(); as field) {
+      <div [class]="theme.nameRow" [ngStyle]="{ '--dcf-files-level': level }">
+        <input
+          type="text"
+          spellcheck="false"
+          [class]="theme.nameField"
+          [value]="field.initial"
+          [attr.aria-label]="'harness.workspaces.files.nameField' | translate"
+          [attr.aria-invalid]="field.errorKey ? 'true' : null"
+          data-testid="workspace-files-name"
+          (keydown)="handleNameKeydown($event)"
+          (blur)="handleNameBlur($event)"
+        />
+        @if (field.errorKey; as errorKey) {
+          <span [class]="theme.settingsError" role="alert">{{ errorKey | translate }}</span>
+        }
+      </div>
+    }
+  </ng-template>
+
+  <ng-template #levelTpl let-path let-level="level">
+    @if (naming() && naming()!.mode !== 'rename' && naming()!.path === path) {
+      <li [class]="theme.treeItem">
+        <ng-container [ngTemplateOutlet]="nameTpl" [ngTemplateOutletContext]="{ level: level }"></ng-container>
+      </li>
+    }
+    @for (entry of rowsFor(path); track entry.path) {
+      <li [class]="theme.treeItem">
+        @if (naming()?.mode === 'rename' && naming()?.path === entry.path) {
+          <ng-container [ngTemplateOutlet]="nameTpl" [ngTemplateOutletContext]="{ level: level }"></ng-container>
+        }
+        <div [class]="theme.rowWrap" [hidden]="naming()?.mode === 'rename' && naming()?.path === entry.path">
+          <ng-container
+            [ngTemplateOutlet]="rowButtonTpl"
+            [ngTemplateOutletContext]="{ $implicit: entry, level: level }"
+          ></ng-container>
+          <ng-container
+            [ngTemplateOutlet]="rowTailTpl"
+            [ngTemplateOutletContext]="{ $implicit: entry }"
+          ></ng-container>
+        </div>
+        @if (entry.type === 'directory' && isExpanded(entry.path)) {
+          <ul [class]="theme.treeSublist" role="list">
+            <ng-container
+              [ngTemplateOutlet]="levelTpl"
+              [ngTemplateOutletContext]="{ $implicit: entry.path, level: level + 1 }"
+            ></ng-container>
+          </ul>
+        }
+      </li>
+    }
+    @switch (levelStateFor(path)) {
+      @case ('loading') {
+        <li [class]="theme.levelState" role="status" aria-live="polite" data-testid="workspace-files-level-state">
+          {{ 'harness.workspaces.files.level.loading' | translate }}
+        </li>
+      }
+      @case ('empty') {
+        <li [class]="theme.levelState" role="status" aria-live="polite" data-testid="workspace-files-level-state">
+          {{ 'harness.workspaces.files.level.empty' | translate }}
+        </li>
+      }
+      @case ('hidden-only') {
+        <li [class]="theme.levelState" role="status" aria-live="polite" data-testid="workspace-files-level-state">
+          {{ 'harness.workspaces.files.level.hiddenOnly' | translate }}
+        </li>
+      }
+      @case ('error') {
+        @if (levelErrorFor(path); as error) {
+          <li [class]="theme.levelError" role="alert" data-testid="workspace-files-level-state">
+            @if (error.kind === 'other') {
+              <span>{{ 'harness.workspaces.files.error.other' | translate: { message: error.message } }}</span>
+            } @else {
+              <span>{{ levelErrorKey(error) | translate }}</span>
+            }
+          </li>
+        }
+      }
+    }
+    @if (levelStateFor(path) === 'ready' && recordFor(path)?.truncated) {
+      <li [class]="theme.levelNote" role="status" data-testid="workspace-files-truncated">
+        {{ 'harness.workspaces.files.level.truncated' | translate }}
+      </li>
+    }
+  </ng-template>
+
+  <ng-template #searchLevelTpl let-path let-level="level">
+    @for (entry of searchChildrenFor(path); track entry.path) {
+      <li [class]="theme.treeItem">
+        <div [class]="theme.rowWrap">
+          <ng-container
+            [ngTemplateOutlet]="rowButtonTpl"
+            [ngTemplateOutletContext]="{ $implicit: entry, level: level }"
+          ></ng-container>
+          <ng-container
+            [ngTemplateOutlet]="rowTailTpl"
+            [ngTemplateOutletContext]="{ $implicit: entry }"
+          ></ng-container>
+        </div>
+        @if (entry.type === 'directory') {
+          <ul [class]="theme.treeSublist" role="list">
+            <ng-container
+              [ngTemplateOutlet]="searchLevelTpl"
+              [ngTemplateOutletContext]="{ $implicit: entry.path, level: level + 1 }"
+            ></ng-container>
+          </ul>
+        }
+      </li>
+    }
+  </ng-template>
+</section>

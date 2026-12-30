@@ -84,6 +84,7 @@ export interface IBrowserTool {
 export interface IBrowserToolHost {
   readonly runtime: {
     getManager(sessionId: string): BrowserManager;
+    restore(sessionId: string, check: (url: string) => Promise<string>): Promise<void>;
     setBusy(sessionId: string, busy: boolean): void;
     /** Aborted when the session or the plugin ends. */
     lifetime(sessionId: string): AbortSignal;
@@ -331,6 +332,16 @@ export class BrowserTool extends BaseBrowserTool {
       ]);
       signal.throwIfAborted();
       const manager = this.host.runtime.getManager(sessionId);
+      // The stored tabs come back before the tool looks, so that it neither misses nor repeats them.
+      const restored = this.host.runtime.restore(sessionId, async (url) => {
+        access.guard.check(url);
+        return url;
+      });
+      // A slow page is bound by the time limit of the call like any other.
+      await untilAborted(
+        restored.then(() => manager.loaded()),
+        signal
+      );
       if (targetUrl === undefined && manager.hasActiveTab()) targetUrl = manager.getActiveTab().page.url();
       if (SITE_TOOLS.has(this.name) && !isGuideOnly(this.name, args)) access.guard.check(targetUrl);
       if (REFERENCE_TOOLS.has(this.name)) this.assertFresh(manager);

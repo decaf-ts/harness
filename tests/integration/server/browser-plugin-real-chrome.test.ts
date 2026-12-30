@@ -1,13 +1,14 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import type { HarnessServer } from "../../../src/server/bootstrap";
+import type { HarnessServer } from "../../../src/backend/server/bootstrap";
 import { removeDir } from "../../unit/core/tools/support";
-import { bootBrowser, browserHome, libService, openStream } from "./browser-plugin-support";
+import { bootBrowser, browserHome, libService, openView } from "./browser-plugin-support";
 import { postJson, putJson, serverUrl } from "./server-support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const home = browserHome();
 
-jest.setTimeout(120_000);
+vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 });
 
 const PAGE = `<!doctype html><title>Shop</title><h1>Shop</h1><button onclick="this.textContent='Sold'">Buy</button>
 <img alt="pic" width="80" height="60" src="data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAACAkQBADs=">`;
@@ -22,6 +23,7 @@ describe("harness server integration: real browser", () => {
   let server: HarnessServer;
   let site: Server;
   let base = "";
+  let root = "";
   let siteUrl = "";
   let found = false;
   const requests: string[] = [];
@@ -36,6 +38,7 @@ describe("harness server integration: real browser", () => {
     siteUrl = `http://127.0.0.1:${(site.address() as AddressInfo).port}/`;
     server = await bootBrowser({ alias: "browser-real" });
     base = `${serverUrl(server)}/browser`;
+    root = serverUrl(server);
     // A container without user namespaces cannot run the Chromium sandbox; the page is our own.
     await putJson(`${base}/settings`, { settings: { approvalMode: "off", noSandbox: Boolean(process.env.CI) } });
     const status = await (await fetch(`${base}/chrome/status`)).json();
@@ -65,8 +68,9 @@ describe("harness server integration: real browser", () => {
     expect(observation.output).toMatch(/\[view:[a-j]+\]<img/);
     const [, button] = /\[(\d+)\]<button/.exec(observation.output)!;
 
-    const stream = await openStream(`${base}/view/real/stream?sessionId=${sessionId}`);
+    const stream = openView(root, "real", sessionId);
     try {
+      await new Promise((resolve) => setTimeout(resolve, 50));
       const open = { t: "open", url: "", w: 640, h: 480, dpr: 1 };
       expect((await postJson(`${base}/view/real/open`, open)).status).toBe(200);
       expect(await stream.until("state")).toMatchObject({ url: siteUrl, title: "Shop" });
@@ -85,8 +89,9 @@ describe("harness server integration: real browser", () => {
 
   it("[C30] opens a page of its own for a viewer without a session", async () => {
     if (!found) return;
-    const stream = await openStream(`${base}/view/own/stream`);
+    const stream = openView(root, "own");
     try {
+      await new Promise((resolve) => setTimeout(resolve, 50));
       const open = { t: "open", url: siteUrl.replace("127.0.0.1", "localhost"), w: 640, h: 480, dpr: 1 };
       expect((await postJson(`${base}/view/own/open`, open)).status).toBe(200);
       expect(await stream.until("state", (event) => event["title"] === "Shop")).toMatchObject({
@@ -106,14 +111,17 @@ describe("harness server integration: real browser", () => {
     // The page of the previous test still waits for its viewer.
     for (const { viewId } of views.snapshot()) await views.close(viewId);
     // The site stands for the harness: an address no view may reach.
-    const refused = await openStream(`${base}/view/windows/stream`);
+    const refused = openView(root, "windows");
+    const options = (views.registry as unknown as { options: { harnessPort?: () => number | undefined } }).options;
+    const serverPort = options.harnessPort;
     try {
+      await new Promise((resolve) => setTimeout(resolve, 50));
       const open = { t: "open", url: `${siteUrl}windows`, w: 640, h: 480, dpr: 1 };
       expect((await postJson(`${base}/view/windows/open`, open)).status).toBe(200);
       await refused.until("state", (event) => event["title"] === "Windows");
       const entry = views.registry.entries.get("windows");
       const { manager } = views.registry;
-      entry.harnessPort = Number(new URL(siteUrl).port);
+      options.harnessPort = () => Number(new URL(siteUrl).port);
       const { page } = entry.view.tab;
       const ways: [string, string][] = [
         ["form", "document.getElementById('get').submit()"],
@@ -127,18 +135,18 @@ describe("harness server integration: real browser", () => {
       ];
       for (const [name, script] of ways) {
         // A refused navigation leaves an error page: each way starts from the page again.
-        entry.harnessPort = undefined;
+        options.harnessPort = () => undefined;
         await page.goto(`${siteUrl}windows`, { waitUntil: "domcontentloaded" });
-        entry.harnessPort = Number(new URL(siteUrl).port);
+        options.harnessPort = () => Number(new URL(siteUrl).port);
         requests.length = 0;
-        const errors = refused.events.filter((event) => event.event === "error").length;
+        const errors = refused.pieces.filter((event: any) => event.t === "error").length;
         await page.page.evaluate(script);
         await new Promise((resolve) => setTimeout(resolve, 700));
         // A link inside a frame stays in its frame, which the policy does not cover.
         const reached = requests.filter((url) => !url.includes("favicon") && url !== "/inner");
         expect([name, reached, manager.listTabs().length]).toEqual([name, [], 1]);
         if (name !== "inner") {
-          expect([name, refused.events.filter((event) => event.event === "error").length > errors]).toEqual([
+          expect([name, refused.pieces.filter((event: any) => event.t === "error").length > errors]).toEqual([
             name,
             true,
           ]);
@@ -147,6 +155,7 @@ describe("harness server integration: real browser", () => {
       await views.close("windows");
       expect([manager.isStarted(), views.registry.manager]).toEqual([false, undefined]);
     } finally {
+      options.harnessPort = serverPort;
       refused.close();
     }
   });

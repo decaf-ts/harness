@@ -5,11 +5,24 @@ import {
   newReport,
   submitReport,
 } from "../tools/support";
-import { LlmSelector } from "../../../../src/core/llm/LlmSelector";
+import { LlmSelector } from "../../../../src/backend/core/llm/LlmSelector";
 import {
-  DEFAULT_LLM_MODELS,
+  MOCK_LLM_MODEL,
   resolveConfiguredLlmProvider,
-} from "../../../../src/core/llm/LlmService";
+} from "../../../../src/backend/core/llm/LlmService";
+import { Injectables } from "@decaf-ts/injectable-decorators";
+import { describe, beforeAll, afterAll, vi } from "vitest";
+
+async function withIsolatedModules<T>(fn: () => Promise<T>): Promise<T> {
+  const registry = Injectables.getRegistry();
+  Injectables.reset();
+  vi.resetModules();
+  try {
+    return await fn();
+  } finally {
+    Injectables.setRegistry(registry);
+  }
+}
 
 interface Failure {
   code?: number;
@@ -26,6 +39,14 @@ function capture(action: () => unknown): Failure | undefined {
 }
 
 describe("LlmSelector: default model selection and fallback", () => {
+  const configured = process.env.HARNESS__LLM__PROVIDER;
+  beforeAll(() => {
+    process.env.HARNESS__LLM__PROVIDER = "mock";
+  });
+  afterAll(() => {
+    if (configured === undefined) delete process.env.HARNESS__LLM__PROVIDER;
+    else process.env.HARNESS__LLM__PROVIDER = configured;
+  });
   const reporter = installReporter("unit-llm-default-selection");
 
   void itReportsOnFailure(
@@ -92,7 +113,7 @@ describe("LlmSelector: default model selection and fallback", () => {
 
       selector.setDefaultSelection({ provider: "mock" });
       report.assertToEqual(
-        { provider: "mock", model: DEFAULT_LLM_MODELS.mock },
+        { provider: "mock", model: MOCK_LLM_MODEL },
         selector.defaultSelectionSnapshot,
         "provider-only selection uses the provider default model"
       );
@@ -126,7 +147,7 @@ describe("LlmSelector: default model selection and fallback", () => {
       );
       report.assertToBe(
         undefined,
-        selector.defaultSelectionProblem("mock", DEFAULT_LLM_MODELS.mock),
+        selector.defaultSelectionProblem("mock", MOCK_LLM_MODEL),
         "declared model is valid"
       );
 
@@ -142,7 +163,7 @@ describe("LlmSelector: default model selection and fallback", () => {
       const withDefault = new LlmSelector();
       withDefault.setDefaultSelection({
         provider: "mock",
-        model: DEFAULT_LLM_MODELS.mock,
+        model: MOCK_LLM_MODEL,
       });
       const toDefault = withDefault.resolveSelection({
         provider: "mock",
@@ -151,7 +172,7 @@ describe("LlmSelector: default model selection and fallback", () => {
       report.assertToBe("default", toDefault.source, "falls back to the default");
       report.assertToBe("mock", toDefault.provider, "default provider");
       report.assertToBe(
-        DEFAULT_LLM_MODELS.mock,
+        MOCK_LLM_MODEL,
         toDefault.model,
         "default model"
       );
@@ -159,7 +180,7 @@ describe("LlmSelector: default model selection and fallback", () => {
       const noRequest = withDefault.resolveSelection();
       report.assertToBe("mock", noRequest.provider, "no request uses the provider");
       report.assertToBe(
-        DEFAULT_LLM_MODELS.mock,
+        MOCK_LLM_MODEL,
         noRequest.model,
         "no request uses the provider default model"
       );
@@ -183,7 +204,7 @@ describe("LlmSelector: default model selection and fallback", () => {
         "configured provider"
       );
       report.assertToBe(
-        DEFAULT_LLM_MODELS[configuredProvider],
+        MOCK_LLM_MODEL,
         toProviderDefault.model,
         "provider default model"
       );
@@ -214,17 +235,17 @@ describe("LlmSelector: default model selection and fallback", () => {
 
       selector.setDefaultSelection({
         provider: "mock",
-        model: DEFAULT_LLM_MODELS.mock,
+        model: MOCK_LLM_MODEL,
       });
       report.assertToBe(
-        DEFAULT_LLM_MODELS.mock,
+        MOCK_LLM_MODEL,
         selector.modelName,
         "matching default wins over the client model"
       );
 
       selector.setDefaultSelection({
-        provider: "deepseek",
-        model: DEFAULT_LLM_MODELS.deepseek,
+        provider: "custom",
+        model: "some-model",
       });
       report.assertToBe(
         "custom-client-model",
@@ -246,12 +267,12 @@ describe("LlmSelector: default model selection and fallback", () => {
       const previous = process.env.HARNESS__LLM__PROVIDER;
       process.env.HARNESS__LLM__PROVIDER = "ghost-provider";
       try {
-        await jest.isolateModulesAsync(async () => {
+        await withIsolatedModules(async () => {
           const { LlmSelector: IsolatedSelector } = await import(
-            "../../../../src/core/llm/LlmSelector"
+            "../../../../src/backend/core/llm/LlmSelector"
           );
           const { resolveConfiguredLlmProvider: isolatedResolve } = await import(
-            "../../../../src/core/llm/LlmService"
+            "../../../../src/backend/core/llm/LlmService"
           );
           const selector = new IsolatedSelector();
           report.assertToBe(
@@ -312,7 +333,7 @@ describe("LlmSelector: default model selection and fallback", () => {
         );
         report.assertToBe(
           "mock-model",
-          DEFAULT_LLM_MODELS.mock,
+          MOCK_LLM_MODEL,
           "catalog default remains mock-model"
         );
 
@@ -391,8 +412,8 @@ describe("LlmSelector: default model selection and fallback", () => {
       );
       report.assertToContain(
         String(problem ?? ""),
-        "not offered",
-        "DeepSeek-V4.1-Flash is outside the registered provider catalog"
+        "unknown LLM provider",
+        "a provider that was only booted is not registered"
       );
       const resolved = selector.resolveSelection();
       report.assertToBe("deepseek", resolved.provider, "resolved provider");

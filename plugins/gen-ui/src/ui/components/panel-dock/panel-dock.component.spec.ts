@@ -1,0 +1,233 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { ElementRef, isSignal, signal } from '@angular/core';
+import type { WritableSignal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { NgxMediaService, NgxRenderingEngine } from '@decaf-ts/for-angular';
+import { TranslateModule } from '@ngx-translate/core';
+import { GenuiI18nService } from '../../services/genui-i18n';
+import { provideGenui } from '../../helpers/genui.config';
+import { GenuiPanelService } from '../../services/genui-panel.service';
+import { type GenuiRenderContext } from '../../helpers/render-context';
+import { DcfHarnessGenUiPanelDockComponent } from './panel-dock.component';
+import { genuiPanelDockTheme } from './theme';
+
+const CONTEXT: GenuiRenderContext = {
+  sessionId: 'session-1',
+  blockId: 'block-1',
+  specId: 'spec-1',
+};
+
+function mount(context: GenuiRenderContext = CONTEXT): ComponentFixture<DcfHarnessGenUiPanelDockComponent> {
+  const fixture = TestBed.createComponent(DcfHarnessGenUiPanelDockComponent);
+  fixture.componentRef.setInput('context', context);
+  fixture.detectChanges();
+  fixture.detectChanges();
+  return fixture;
+}
+
+function el(fixture: ComponentFixture<DcfHarnessGenUiPanelDockComponent>): HTMLElement {
+  return fixture.nativeElement as HTMLElement;
+}
+
+let mediaDark: WritableSignal<boolean>;
+
+/** Media-service stub: records the dark signal and toggles the class on the host. */
+function mediaProvider(): { provide: unknown; useValue: unknown } {
+  mediaDark = signal(false);
+  return {
+    provide: NgxMediaService,
+    useValue: {
+      isDarkModeSignal: mediaDark,
+      toggleClass: (host: ElementRef<HTMLElement>, name: string, enabled: boolean) =>
+        host.nativeElement.classList.toggle(name, enabled),
+    },
+  };
+}
+
+describe('DcfHarnessGenUiPanelDockComponent', () => {
+  let panels: GenuiPanelService;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [DcfHarnessGenUiPanelDockComponent, TranslateModule.forRoot()],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideGenui({ autoRelay: false }),
+        mediaProvider(),
+      ],
+    });
+    panels = TestBed.inject(GenuiPanelService);
+  });
+
+  afterEach(() => {
+    TestBed.resetTestingModule();
+  });
+
+  it('renders the empty state when the session has no panel', () => {
+    const fixture = mount();
+
+    expect(el(fixture).querySelector('[data-slot="empty"]')).not.toBeNull();
+    expect(el(fixture).querySelector('ngx-decaf-harness-gen-ui-block')).toBeNull();
+  });
+
+  it('renders the published panel title and body', () => {
+    panels.publish(CONTEXT.sessionId, {
+      title: 'Session panel',
+      items: [{ type: 'callout', content: 'panel body' }],
+    });
+    const fixture = mount();
+
+    expect(el(fixture).querySelector('[data-slot="title"]')?.textContent?.trim()).toBe('Session panel');
+    expect(el(fixture).querySelector('ngx-decaf-harness-gen-ui-block')).not.toBeNull();
+    expect(el(fixture).querySelector('ngx-decaf-alert')?.textContent).toContain('panel body');
+  });
+
+  it('clears the panel and emits closed on close', () => {
+    panels.publish(CONTEXT.sessionId, { items: [{ type: 'text', content: 'body' }] });
+    const fixture = mount();
+    let closed = 0;
+    fixture.componentInstance.closed.subscribe(() => (closed += 1));
+
+    (el(fixture).querySelector('[data-slot="close"] button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(closed).toBe(1);
+    expect(panels.forSession(CONTEXT.sessionId)).toBeNull();
+    expect(el(fixture).querySelector('[data-slot="empty"]')).not.toBeNull();
+  });
+
+  describe('component contract', () => {
+    // Independent expected values: a changed theme value must fail the DOM assertions below, not
+    // only agree with itself through the constant.
+    const SLOTS = [
+      ['root', 'aside', 'dcf-genui-panel'],
+      ['header', 'header', null],
+      ['badge', 'ngx-decaf-badge', null],
+      ['title', 'h3', null],
+      ['close', 'ngx-decaf-button', null],
+      ['body', 'div', null],
+      ['empty', 'p', null],
+    ] as const;
+
+    it('declares only non-BEM utility slots with the root hook on the root', () => {
+      expect(Object.keys(genuiPanelDockTheme).sort()).toEqual([
+        'body',
+        'empty',
+        'header',
+        'root',
+        'title',
+      ]);
+      expect(genuiPanelDockTheme.root).toContain('dcf-genui-panel');
+      for (const [slot, value] of Object.entries(genuiPanelDockTheme)) {
+        // No BEM hooks and no custom property in a class string - the one sanctioned read is
+        // var(--dcf-font-size), the application-wide base font size the text scale follows.
+        expect(value, slot).not.toMatch(/__|(?<!var\()--/);
+        expect(value, slot).not.toMatch(/^genui-panel/);
+      }
+    });
+
+    it.each(SLOTS)('renders the %s slot in the DOM at its data-slot hook', (slot, tag, hook) => {
+      const fixture = mount();
+      const node = el(fixture).querySelector(`[data-slot="${slot}"]`);
+
+      expect(node).not.toBeNull();
+      expect(node?.tagName.toLowerCase()).toBe(tag);
+      if (hook !== null) {
+        expect(node?.classList.contains(hook)).toBe(true);
+      }
+      if (slot === 'root' || slot === 'header' || slot === 'title' || slot === 'body') {
+        const classes = genuiPanelDockTheme[slot].split(' ').filter(Boolean);
+        for (const token of classes) {
+          expect(node?.classList.contains(token), `${slot}: ${token}`).toBe(true);
+        }
+      }
+    });
+
+    it('GU12: a docked block draws one frame and one title, those of the dock', () => {
+      panels.publish(CONTEXT.sessionId, { title: 'Session panel', items: [{ type: 'text', content: 'panel body' }] });
+      const fixture = mount();
+      const framed = Array.from(el(fixture).querySelectorAll('[data-slot="root"]')).filter((node) =>
+        node.classList.contains('border')
+      );
+
+      expect(framed.map((node) => node.tagName.toLowerCase())).toEqual(['aside']);
+      const titles = Array.from(el(fixture).querySelectorAll('[data-slot="title"]'));
+      expect(titles.map((node) => node.textContent?.trim())).toEqual(['Session panel']);
+      expect(el(fixture).querySelector('ngx-decaf-harness-gen-ui-block [data-slot="header"]')).toBeNull();
+    });
+
+    it('names the close control with the localized close label', () => {
+      const fixture = mount();
+
+      expect(el(fixture).querySelector(`[data-slot="close"] button`)?.getAttribute('aria-label')).toBe(
+        'Close panel'
+      );
+    });
+
+    it('renders the body slot around the docked block when a panel is published', () => {
+      panels.publish(CONTEXT.sessionId, { items: [{ type: 'text', content: 'panel body' }] });
+      const fixture = mount();
+      const body = el(fixture).querySelector(`[data-slot="body"]`);
+
+      expect(body).not.toBeNull();
+      expect(body?.querySelector('ngx-decaf-harness-gen-ui-block')).not.toBeNull();
+      expect(el(fixture).querySelector(`[data-slot="empty"]`)).toBeNull();
+    });
+
+    it('exposes the IDecafComponent surface, a generated uid and the caller class merge', () => {
+      const fixture = mount();
+      const component = fixture.componentInstance;
+
+      for (const name of ['className', 'uid', 'locale', 'refreshing', 'enableDarkMode'] as const) {
+        expect(isSignal(component[name]), name).toBe(true);
+      }
+      expect(isSignal(component.elementClass)).toBe(true);
+      expect(component.uid()).toMatch(/^dcf-genui-panel-dock-/);
+      expect(component.elementClass()).toContain(genuiPanelDockTheme.root);
+
+      fixture.componentRef.setInput('className', 'caller-class');
+      fixture.detectChanges();
+      const root = el(fixture).querySelector(`[data-slot="root"]`)!;
+      expect(root.classList.contains('caller-class')).toBe(true);
+      expect(root.classList.contains('dcf-genui-panel')).toBe(true);
+    });
+
+    it('toggles the dark palette class from the media signal', () => {
+      const fixture = mount();
+      const host = el(fixture);
+
+      expect(host.classList.contains('dcf-palette-dark')).toBe(false);
+      mediaDark.set(true);
+      fixture.detectChanges();
+      expect(host.classList.contains('dcf-palette-dark')).toBe(true);
+      fixture.componentRef.setInput('enableDarkMode', false);
+      fixture.detectChanges();
+      expect(host.classList.contains('dcf-palette-dark')).toBe(false);
+    });
+
+    it('registers with the rendering engine under its tag', () => {
+      expect(NgxRenderingEngine.components('ngx-decaf-harness-gen-ui-panel-dock').constructor).toBe(
+        DcfHarnessGenUiPanelDockComponent
+      );
+    });
+
+    it('renders the Portuguese panel labels after the locale override', () => {
+      TestBed.inject(GenuiI18nService).setLocale('pt');
+      const fixture = mount();
+      const component = fixture.componentInstance;
+
+      expect(component.title).toBe('Painel GenUI');
+      expect(component.badge).toBe('Painel');
+      expect(component.closeLabel).toBe('Fechar painel');
+      expect(component.emptyText).toBe('O painel está vazio.');
+      expect(el(fixture).querySelector(`[data-slot="badge"]`)?.textContent?.trim()).toBe('Painel');
+      expect(el(fixture).querySelector(`[data-slot="empty"]`)?.textContent?.trim()).toBe(
+        'O painel está vazio.'
+      );
+    });
+  });
+});

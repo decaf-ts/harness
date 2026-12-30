@@ -1,11 +1,13 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import * as path from "node:path";
+import { describe, it, expect } from "vitest";
+import { baselineOfCommit } from "./chat-moved-folders";
 
 const ROOT = path.resolve(__dirname, "../../../..");
 const BASE_COMMIT = "11ac144";
 
-const B9_FOLDERS = ["src/ui/gen-ui/components/genui-node"];
+const B9_FOLDERS = ["plugins/gen-ui/src/ui/components/node"];
 
 const BEM_RE = /(?<![\w-])[A-Za-z][\w-]*(?:__|--)[\w-]+/;
 const STATE_RE = /(?<![\w-])(?:is|has)-[\w-]+/;
@@ -23,7 +25,7 @@ const B9_STALE_SELECTOR_RE =
  * `scope` attributes.
  */
 const ALLOWED_NATIVE_LINES: Record<string, RegExp[]> = {
-  "src/ui/gen-ui/components/genui-node/genui-node.component.html": [
+  "plugins/gen-ui/src/ui/components/node/node.component.html": [
     /^\s*<table \[class\]="theme\.table"[^>]*>\s*$/,
   ],
 };
@@ -53,7 +55,7 @@ function scopedFiles(): string[] {
 }
 
 function codeFiles(): string[] {
-  return scopedFiles().filter((file) => /\.(ts|html|scss)$/.test(file) && !file.endsWith(".spec.ts"));
+  return scopedFiles().filter((file) => /\.(ts|html|scss)$/.test(file) && !/\.(spec|stories)\.ts$/.test(file));
 }
 
 function nativeLines(file: string, source: string): string[] {
@@ -117,7 +119,7 @@ describe("batch B9 standards and native elements", () => {
 
   it("keeps every base 11ac144 data-testid hook (count never decreases per folder)", () => {
     for (const folder of B9_FOLDERS) {
-      const baseFiles = git(["ls-tree", "-r", "--name-only", BASE_COMMIT, "--", folder])
+      const baseFiles = git(["ls-tree", "-r", "--name-only", BASE_COMMIT, "--", baselineOfCommit(git, BASE_COMMIT, "src/ui/gen-ui/components/genui-node")])
         .split("\n")
         .filter((file) => file && /\.(ts|html)$/.test(file) && !file.endsWith(".spec.ts"));
       const baseCount = baseFiles.reduce((total, file) => {
@@ -173,25 +175,25 @@ describe("batch B9 standards and native elements", () => {
   });
 
   it("keeps the steps row flex layout slot bound on every step item", () => {
-    const theme = read("src/ui/gen-ui/components/genui-node/theme.ts");
+    const theme = read("plugins/gen-ui/src/ui/components/node/theme.ts");
     expect(theme).toMatch(/readonly stepsItem: string;/);
     expect(theme).toMatch(/stepsItem:\s*'[^']*\bflex\b[^']*\bitems-start\b[^']*\bgap-2\b[^']*'/);
-    const html = read("src/ui/gen-ui/components/genui-node/genui-node.component.html");
+    const html = read("plugins/gen-ui/src/ui/components/node/node.component.html");
     expect(html).toMatch(/<li \[class\]="theme\.stepsItem" \[attr\.data-state\]=/);
   });
 
   it("keeps the authored date-picker default as the single-date fallback", () => {
-    const html = read("src/ui/gen-ui/components/genui-node/genui-node.component.html");
+    const html = read("plugins/gen-ui/src/ui/components/node/node.component.html");
     const single = /<ngx-decaf-input\b[^>]*data-testid="genui-date"[^>]*>/s.exec(html)?.[0] ?? "";
     expect(single).toContain('[value]="fieldValue(dateKey(node(), \'\')) || (n().value ?? \'\')"');
     expect(single).toContain("[name]=\"dateKey(node(), '')\"");
   });
 
   it("keeps the tinted-surface slots on AA-safe full-contrast ink", () => {
-    const theme = read("src/ui/gen-ui/components/genui-node/theme.ts");
+    const theme = read("plugins/gen-ui/src/ui/components/node/theme.ts");
     expect(theme).toMatch(/heroSubtitle:\s*'[^']*\btext-gray-600\b[^']*\bdark:text-gray-300\b[^']*'/);
     expect(theme).not.toMatch(/heroSubtitle:\s*'[^']*dark:text-gray-400\b/);
-    expect(theme).toMatch(/blocksCellSub:\s*'[^']*text-\[0\.6rem\][^']*'/);
+    expect(theme).toMatch(/blocksCellSub:\s*'text-xs'/);
     expect(theme).not.toMatch(/blocksCellSub:\s*'[^']*opacity-70/);
     expect(theme).not.toMatch(/iconTones:\s*\{[^}]*muted:\s*'text-gray-500/);
   });

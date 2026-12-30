@@ -34,11 +34,7 @@ function installFetch(
       return handler(url, init);
     }
   );
-  Object.defineProperty(globalThis, "fetch", {
-    value: fetchMock,
-    configurable: true,
-    writable: true,
-  });
+  vi.stubGlobal("fetch", fetchMock);
   return calls;
 }
 
@@ -56,6 +52,7 @@ const SETTINGS: WebhookSettings = {
 
 describe("WebhookSettingsClient", () => {
   afterEach(() => {
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
@@ -91,19 +88,14 @@ describe("WebhookSettingsClient", () => {
 
     expect(calls.map((call) => [call.url, call.init?.method])).toEqual([
       ["http://127.0.0.1:3999/webhooks/settings", "GET"],
-      [
-        `http://127.0.0.1:3999/plugins/${encodeURIComponent(WEBHOOK_PLUGIN_PACKAGE)}/config`,
-        "POST",
-      ],
+      ["http://127.0.0.1:3999/webhooks/settings", "POST"],
       [
         `http://127.0.0.1:3999/plugins/${encodeURIComponent(WEBHOOK_PLUGIN_PACKAGE)}/enable`,
         "POST",
       ],
       ["http://127.0.0.1:3999/plugins", "GET"],
     ]);
-    expect(JSON.parse(String(calls[1].init?.body))).toEqual({
-      config: SETTINGS,
-    });
+    expect(JSON.parse(String(calls[1].init?.body))).toEqual(SETTINGS);
     expect(calls[2].init?.body).toBeUndefined();
     for (const call of calls) {
       expect(headersOf(call)["Authorization"]).toBe("Bearer tok-123");

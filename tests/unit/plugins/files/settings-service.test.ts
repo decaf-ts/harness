@@ -1,5 +1,10 @@
 import "reflect-metadata";
-import { Adapter } from "@decaf-ts/core";
+import { Adapter, ModelService } from "@decaf-ts/core";
+import {
+  FILES_SETTINGS_ID,
+  FilesSettings,
+} from "../../../../plugins/files/src/shared/models/FilesSettings";
+import type { AtFileSettingsUpdate } from "../../../../plugins/files/src/shared/contracts";
 import { Injectables } from "@decaf-ts/injectable-decorators";
 import { FilesystemAdapter } from "@decaf-ts/core/fs";
 import { readdir } from "node:fs/promises";
@@ -10,6 +15,7 @@ import {
 } from "../../../../plugins/files/src/defaults";
 import { FilesValidationError } from "../../../../plugins/files/src/errors";
 import { removeDir, tempDir } from "../../core/tools/support";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 const MODEL_SERVICE_ALIAS = "FilesSettingsService";
 
@@ -56,6 +62,13 @@ describe("FilesSettingsService over a real filesystem adapter", () => {
       ignoreFilesConfigured: false,
       workspaceIgnoreFiles: [],
       ignorePastedMentions: true,
+      excludedPatterns: [".DS_Store", "Thumbs.db"],
+      compactFolders: false,
+      gitGutter: true,
+      pinnedApps: [],
+      openInPlace: false,
+      splitView: true,
+      askUnsaved: false,
     });
     await expect(service.get()).resolves.toEqual(settings);
     expect(defaultAtFileSettings()).toMatchObject({ enabled: true });
@@ -191,5 +204,59 @@ describe("FilesSettingsService over a real filesystem adapter", () => {
     });
 
     Adapter.unregister(secondAlias);
+  });
+
+  it("C13 files settings carry patterns folders gutter and pins", async () => {
+    const service = new FilesSettingsService();
+    // A row written before the four fields existed reads as the defaults.
+    await ModelService.forModel(FilesSettings).create(
+      new FilesSettings({
+        id: FILES_SETTINGS_ID,
+        enabled: true,
+        ignoreFiles: [],
+        ignoreFilesConfigured: false,
+        workspaceIgnoreFiles: [],
+        ignorePastedMentions: true,
+        updatedAt: Date.now(),
+      })
+    );
+    expect(await service.get()).toMatchObject({
+      excludedPatterns: [".DS_Store", "Thumbs.db"],
+      compactFolders: false,
+      gitGutter: true,
+      pinnedApps: [],
+      openInPlace: false,
+      splitView: true,
+      askUnsaved: false,
+    });
+
+    await service.update({ field: "excludedPatterns", value: [] });
+    await service.update({ field: "compactFolders", value: true });
+    await service.update({ field: "gitGutter", value: false });
+    await service.update({ field: "pinnedApps", value: ["code"] });
+    await service.update({ field: "openInPlace", value: true });
+    expect(await service.get()).toMatchObject({
+      excludedPatterns: [],
+      compactFolders: true,
+      gitGutter: false,
+      pinnedApps: ["code"],
+      openInPlace: true,
+      splitView: true,
+    });
+
+    const refused: unknown[] = [
+      { field: "excludedPatterns", value: Array(65).fill("a") },
+      { field: "excludedPatterns", value: ["a".repeat(257)] },
+      { field: "excludedPatterns", value: ["a", 1] },
+      { field: "pinnedApps", value: [1] },
+      { field: "gitGutter", value: "yes" },
+      { field: "openInPlace", value: "yes" },
+      { field: "unknown", value: true },
+    ];
+    for (const update of refused) {
+      await expect(
+        service.update(update as AtFileSettingsUpdate)
+      ).rejects.toBeInstanceOf(FilesValidationError);
+    }
   });
 });

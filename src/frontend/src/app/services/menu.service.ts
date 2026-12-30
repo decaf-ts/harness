@@ -1,18 +1,18 @@
 /**
  * @module app/services/shell-menu
  * @description Agnostic shell menu bridge.
- * @summary Lets any component push menu items or a header component to the root shell sidebar
+ * @summary Lets any component push menu items, a top above them or the left part of a page to the side menu
  * without the shell or the service knowing where they come from. `undefined` leaves the normal
  * route-driven menu in charge.
  */
 import { Injectable, signal } from '@angular/core';
+import { toObservable } from '@angular/core/rxjs-interop';
 import type { Type } from '@angular/core';
 import type { IDcfMenuItem } from '@decaf-ts/for-angular';
 import type { Signal } from '@angular/core';
 
 /**
- * @description Holds the menu items and optional header component currently pushed to the root
- * shell sidebar.
+ * @description Holds the menu items and the optional left part currently pushed to the side menu.
  * @class MenuService
  * @memberOf module:app/services/menu
  */
@@ -20,19 +20,24 @@ import type { Signal } from '@angular/core';
 export class MenuService {
   /** Pushed menu items; `undefined` falls back to the route-driven menu. */
   private readonly menuItems = signal<IDcfMenuItem[] | undefined>(undefined);
-  /** Header component projected into the menu header area; `null` keeps the shell brand logo. */
-  private readonly menuHeader = signal<Type<unknown> | null>(null);
-  /** Whether the shell must suppress the rail width transition for the current frame. */
-  private readonly instantLayout = signal(false);
-  /** Generation token so overlapping {@link MenuService.suppressLayoutTransition} calls keep the flag until the last frame. */
-  private suppressGeneration = 0;
-
+  /** Left part of the page drawn in the middle of the menu; `null` keeps the items. */
+  private readonly menuMain = signal<Type<unknown> | null>(null);
+  /** Part drawn above the items, which stay; `null` draws none. */
+  private readonly menuTop = signal<Type<unknown> | null>(null);
+  /** Whether the page on screen lets the side menu be resized from its edge. */
+  private readonly menuResizable = signal(false);
   /** Read-only view of {@link MenuService.menuItems}. */
   readonly items: Signal<IDcfMenuItem[] | undefined> = this.menuItems.asReadonly();
-  /** Read-only view of {@link MenuService.menuHeader}. */
-  readonly header: Signal<Type<unknown> | null> = this.menuHeader.asReadonly();
-  /** Read-only view of {@link MenuService.instantLayout}; the shell disables the rail width transition while true. */
-  readonly layoutInstant: Signal<boolean> = this.instantLayout.asReadonly();
+  /** Changes of {@link MenuService.items}, for the refresh handler of the library menu. */
+  readonly itemsChange = toObservable(this.items);
+  /** Read-only view of {@link MenuService.menuMain}. */
+  readonly main: Signal<Type<unknown> | null> = this.menuMain.asReadonly();
+
+  /** Read-only view of {@link MenuService.menuTop}. */
+  readonly top: Signal<Type<unknown> | null> = this.menuTop.asReadonly();
+
+  /** Read-only view of the page option that lets the side menu be resized. */
+  readonly resizableMenu: Signal<boolean> = this.menuResizable.asReadonly();
 
   /**
    * @description Pushes the given items to the shell sidebar.
@@ -44,20 +49,30 @@ export class MenuService {
   }
 
   /**
-   * @description Publishes a component into the shell menu header area.
-   * @param {Type<unknown> | null} component - Header component, or `null` to restore the logo.
+   * @description Publishes a component into the middle of the menu.
+   * @param {Type<unknown> | null} component - Left part of the page, or `null` to restore the items.
    * @returns {void}
    */
-  setHeader(component: Type<unknown> | null): void {
-    this.menuHeader.set(component);
+  setMain(component: Type<unknown> | null): void {
+    this.menuMain.set(component);
   }
 
   /**
-   * @description Restores the brand logo in the menu header area.
+   * @description Publishes a component above the items of the menu.
+   * @param {Type<unknown> | null} component - Top of the menu, or `null` to remove it. It takes a `collapsed` input.
    * @returns {void}
    */
-  clearHeader(): void {
-    this.menuHeader.set(null);
+  setTop(component: Type<unknown> | null): void {
+    this.menuTop.set(component);
+  }
+
+  /**
+   * @description Tells the shell whether the page on screen lets the side menu be resized.
+   * @param {boolean} on - Whether the menu edge can be dragged.
+   * @returns {void}
+   */
+  setResizableMenu(on: boolean): void {
+    this.menuResizable.set(on);
   }
 
   /**
@@ -66,25 +81,5 @@ export class MenuService {
    */
   clear(): void {
     this.menuItems.set(undefined);
-  }
-
-  /**
-   * @description Suppresses the rail width transition for two animation frames so a programmatic
-   * rail change (such as a page entry forcing the menu expanded and pinned) paints at its final
-   * width instead of animating open.
-   * @returns {void}
-   */
-  suppressLayoutTransition(): void {
-    const generation = ++this.suppressGeneration;
-    this.instantLayout.set(true);
-    if (typeof requestAnimationFrame !== 'function') {
-      this.instantLayout.set(false);
-      return;
-    }
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => {
-        if (generation === this.suppressGeneration) this.instantLayout.set(false);
-      })
-    );
   }
 }

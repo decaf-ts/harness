@@ -6,14 +6,15 @@ import { join } from "node:path";
 import { Adapter } from "@decaf-ts/core";
 import {
   SessionLogService,
-} from "../../../src/core/session/SessionLogService";
+} from "../../../src/backend/core/session/SessionLogService";
 import type { SessionEvent } from "../../../src/shared/session/models";
 import {
   EventBus,
   SESSION_EVENT_CHANNEL,
-} from "../../../src/core/events/EventBus";
-import { SessionNotFoundError } from "../../../src/shared/errors";
+} from "../../../src/backend/core/events/EventBus";
+import { HarnessError, SessionNotFoundError } from "../../../src/shared/errors";
 import { captureRejection, nextTick } from "./helpers";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 describe("SessionLogService (RAM adapter)", () => {
   let bus: EventBus;
@@ -280,7 +281,7 @@ describe("SessionLogService (RAM adapter)", () => {
         events: { create: (...args: any[]) => Promise<SessionEvent> };
       }
     ).events;
-    const create = jest.spyOn(events, "create");
+    const create = vi.spyOn(events, "create");
     create.mockRejectedValueOnce(new Error("simulated persistence failure"));
     try {
       await expect(
@@ -321,27 +322,23 @@ describe("SessionLogService (RAM adapter)", () => {
     expect((readError as SessionNotFoundError).code).toBe(404);
   });
 
-  it("append auto-opens an unknown session and makes it readable", async () => {
+  it("append refuses an unknown session and does not open it", async () => {
     const sessionId = `auto-${randomUUID()}`;
 
-    const event = await service.append(sessionId, "user/message", {
-      id: "auto-message",
-      role: "user",
-      content: "auto opened",
-    });
+    const appendError = await captureRejection(
+      service.append(sessionId, "user/message", {
+        id: "auto-message",
+        role: "user",
+        content: "must not open",
+      })
+    );
+    expect(appendError).toBeInstanceOf(SessionNotFoundError);
+    expect((appendError as SessionNotFoundError).code).toBe(404);
 
-    expect(event.seq).toBe(0);
-    expect(event.id).toBe(`${sessionId}:0`);
-
-    const session = await service.getSession(sessionId);
-    expect(session.sessionId).toBe(sessionId);
-    expect(session.status).toBe("active");
-
-    const history = await service.history(sessionId);
-    expect(history.map((entry) => entry.id)).toEqual([`${sessionId}:0`]);
-
-    const messages = await service.deriveMessages(sessionId);
-    expect(messages.map((message) => message.id)).toEqual(["auto-message"]);
+    const readError = await captureRejection(service.getSession(sessionId));
+    expect(readError).toBeInstanceOf(SessionNotFoundError);
+    const sessions = await service.listSessions();
+    expect(sessions.some((entry) => entry.sessionId === sessionId)).toBe(false);
   });
 
   it("dispatches every appended event on the session/event channel", async () => {
@@ -369,6 +366,52 @@ describe("SessionLogService (RAM adapter)", () => {
   it("exposes the configured adapter alias", () => {
     expect(service.adapterAlias).toContain("harness-sessions-test-");
   });
+  it("reads the persisted log once and serves later reads from the maintained cache", async () => {
+    const session = await service.createSession({ title: "cached" });
+    const sessionId = session.sessionId;
+    await service.append(sessionId, "user/message", { id: "u-1", role: "user", content: "one" });
+    await service.append(sessionId, "assistant/message", {
+      message: { id: "a-1", role: "assistant", content: "two" },
+    });
+    const events = (service as any).events as { select: (...args: any[]) => any };
+    const originalSelect = events.select.bind(events);
+    let selects = 0;
+    events.select = (...args: any[]) => {
+      selects += 1;
+      return originalSelect(...args);
+    };
+    await service.history(sessionId);
+    await service.history(sessionId);
+    await service.deriveMessages(sessionId);
+    await service.append(sessionId, "user/message", { id: "u-2", role: "user", content: "three" });
+    const history = await service.history(sessionId);
+    expect(selects).toBe(1);
+    expect(history.map((event) => event.seq)).toEqual([0, 1, 2]);
+  });
+
+  it("refuses a delegated child when its parent row cannot be read", async () => {
+    const parent = await service.createSession({
+      title: "parent",
+      workspaceId: "workspace-parent",
+    });
+    const failure = new HarnessError("storage busy", "StorageBusy", 503);
+    const read = vi.spyOn(service, "getSession").mockRejectedValue(failure);
+    try {
+      await expect(
+        service.createSession({
+          title: "child",
+          origin: "subagent",
+          parentSessionId: parent.sessionId,
+        })
+      ).rejects.toBe(failure);
+      expect((await service.listSessions()).map((row) => row.sessionId)).toEqual([
+        parent.sessionId,
+      ]);
+    } finally {
+      read.mockRestore();
+    }
+  });
+
 });
 
 describe("SessionLogService sequence recovery", () => {
@@ -453,4 +496,5 @@ describe("SessionLogService sequence recovery", () => {
     );
     expect((await service.getSession(sessionId)).sessionId).toBe(sessionId);
   });
+
 });

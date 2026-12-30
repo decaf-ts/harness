@@ -1,3 +1,5 @@
+> 2026-12-23: no longer holds for the chat, which is its own plugin (`plugins/chat`), not part of one `plugins/harness-ui` (`STATE.md`, AD-074).
+
 # Plugin-owned UI packaging (terminal as pilot)
 
 - Date: 2026-12-21

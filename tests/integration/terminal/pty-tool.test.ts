@@ -4,7 +4,7 @@
  * Exercises the full open/write/read/screen/list/close lifecycle through the
  * tool surface and proves sessions disappear from `list` after close.
  */
-import { PtyTool } from "../../../src/core/tools/builtin/pty.tool";
+import { PtyTool } from "../../../src/backend/core/tools/builtin/pty.tool";
 import {
   createHarnessPty,
   createWorkspace,
@@ -12,8 +12,9 @@ import {
   pollUntil,
   toolContext,
 } from "./support";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-jest.setTimeout(30_000);
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
 
 describePosix("PtyTool over the PTY runtime", () => {
   const sessionId = "pty-tool-session";

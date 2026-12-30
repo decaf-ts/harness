@@ -1,4 +1,17 @@
+import type { ILastUsedModels } from "@decaf-ts/harness/shared";
 import { HttpClient, HttpErrorResponse } from "@angular/common/http";
+import type {
+  HarnessGeneralValues,
+  HarnessWorkspaceValues,
+  SessionDeleteValue,
+  SessionForkValue,
+  SessionRenameValue,
+  WorkspaceApprovalRequest,
+  WorkspaceBaselineView,
+  WorkspacePinValue,
+  WorkspaceSessionPermission,
+  WorkspaceUnreadValue,
+} from "@decaf-ts/harness-core/ui/common";
 import { Injectable, inject } from "@angular/core";
 import type {
   FlowStepContribution,
@@ -13,24 +26,35 @@ import type {
   TerminalInteractionSnapshot,
   TerminalQuestionResult,
 } from "@decaf-ts/for-angular/terminal";
-import type {
-  SessionAutoResumeDecision,
-  SessionAutoResumeView,
-} from "@harness/ui";
+import type { SessionAutoResumeDecision, SessionAutoResumeView } from "@decaf-ts/harness-session-auto-resume/ui";
 import { HARNESS_RECOVERY_DESCRIPTOR } from "./harness-recovery.contract";
 import { Logging } from "@decaf-ts/logging";
 import { firstValueFrom } from "rxjs";
-import { HarnessError } from "@decaf-ts/harness/shared";
+import {
+  HarnessError,
+  READ_ITEM,
+} from "@decaf-ts/harness/shared";
 import type {
   BrandingTarget,
   CommandDescriptor,
   CommandExecution,
   CommandSubmitAttachment,
   FeedbackCategory,
+  GoalRef,
+  GoalView,
   LlmProviderDescriptor,
+  SessionPartialText,
   SkillCatalogEntry,
   SkillSourceView,
 } from "@decaf-ts/harness/shared";
+import type { AtFileSettings, AtFileSettingsUpdate } from "@decaf-ts/harness-files/ui";
+import { generalSettingsValues } from "@decaf-ts/harness-core/ui/shell";
+import { DcfHarnessNoticesService } from "@decaf-ts/harness-core/ui/shell";
+import { HARNESS_READS } from "@decaf-ts/harness-core/ui/shell";
+import type { HarnessReads } from "@decaf-ts/harness/shared";
+import type { GeneralSettingsValues } from "@decaf-ts/harness-core/ui/shell";
+import { workspaceSettingsValues } from "@decaf-ts/harness-workspaces/ui/shell";
+import type { WorkspaceSettingsValues } from "@decaf-ts/harness-workspaces/ui/shell";
 import { asError } from "../utils/errors";
 import { chatMessageBody } from "../transport/chat-message-body";
 import type { ChatMessageAttachment, ChatMessageModelSelection } from "../transport/chat-message-body";
@@ -46,6 +70,8 @@ export interface HarnessSession {
   model: string;
   /** Provider id associated with the session when known. */
   provider?: string;
+  /** Reasoning effort of the last message, when one was chosen. */
+  reasoningEffort?: string;
   status: string;
   /** Project scope when the session belongs to a project. */
   projectId?: string;
@@ -86,26 +112,6 @@ export interface HarnessGraphSignal {
   teamIds: string[];
 }
 
-/** One application discovered by the open-with plugin. */
-export interface HarnessOpenWithApp {
-  id: string;
-  name: string;
-  kind: "file-manager" | "terminal" | "editor";
-  icon: string | null;
-}
-
-/** Catalog response returned by `GET /open-with/apps`. */
-export interface HarnessOpenWithApps {
-  apps: HarnessOpenWithApp[];
-}
-
-/** Result of a successful `POST /open-with/launch`. */
-export interface HarnessOpenWithLaunch {
-  opened: true;
-  appId: string;
-  appName: string;
-}
-
 /** Request body for `POST /sessions/:id/rewind` (P1-2). */
 export interface HarnessRewindRequest {
   /** Durable id of the `user/message` event to retract. */
@@ -114,8 +120,8 @@ export interface HarnessRewindRequest {
 
 /** Request body for `POST /sessions/:id/fork`. */
 export interface HarnessForkRequest {
-  /** Durable id of the `assistant/message` or `user/message` event to fork at. */
-  messageId: string;
+  /** Durable id of the `assistant/message` or `user/message` event to fork at; without it the fork ends after the last finished turn. */
+  messageId?: string;
   /** Optional child title; defaults to the source title. */
   title?: string;
 }
@@ -308,6 +314,8 @@ export interface HarnessSessionHistoryPage {
   records: HarnessSessionEvent[];
   hasMore: boolean;
   cursor: number;
+  /** The text written so far by the running step, only on the last page while it writes. */
+  partial?: SessionPartialText;
 }
 
 /**
@@ -339,6 +347,8 @@ export interface HarnessPluginStatus {
   directory: string;
   bundles: readonly string[];
   enabled: boolean;
+  /** Part of the application: it cannot be turned off. */
+  locked?: boolean;
   error?: string;
   approvalChannel?: "interactive" | "unavailable";
 }
@@ -386,8 +396,20 @@ export interface HarnessPluginDetail {
   contributions: HarnessPluginContributionView[];
   catalogue: HarnessPluginCatalogueEntry[];
   catalogueTruncated: boolean;
-  versions: Array<{ version: string; current: boolean }>;
+  versions: { version: string; current: boolean }[];
   error?: string;
+}
+
+/** One settings section the server publishes, of a plugin that is on or off. */
+export interface HarnessSettingsSection {
+  /** Manifest id of the plugin, matched with `HarnessPlugin.id`. */
+  pluginId: string;
+  /** Id of the `@panel` of its settings model. */
+  id: string;
+  title: string;
+  description?: string;
+  order?: number;
+  enabled: boolean;
 }
 
 /** The revisioned client-plane contribution catalog. */
@@ -398,6 +420,8 @@ export interface HarnessContributionCatalog {
   flow: FlowStepContribution[];
   theme: ThemeContribution[];
   locales: LocaleNamespaceContribution[];
+  /** Absent from a server older than this client. */
+  settings?: HarnessSettingsSection[];
   llmProviders?: LlmProviderDescriptor[];
   byKind?: Record<string, readonly unknown[]>;
 }
@@ -417,15 +441,6 @@ export interface HarnessSettingsDocument {
   updatedAt: string | Date;
 }
 
-/** Files plugin settings as returned by `GET /files/settings`. */
-export interface HarnessFilesSettings {
-  enabled: boolean;
-  ignoreFiles: Array<any>;
-  ignoreFilesConfigured?: boolean;
-  workspaceIgnoreFiles: Array<any>;
-  ignorePastedMentions?: boolean;
-}
-
 /** One indexed workspace entry returned by `GET /files/search`. */
 export interface HarnessFileEntry {
   path: string;
@@ -437,30 +452,6 @@ export interface HarnessFileEntry {
 export interface HarnessWorkspaceIndex {
   files: HarnessFileEntry[];
   truncated: boolean;
-}
-
-/** Poteto checkpoint cadence returned by `GET /workflow/settings`. */
-export interface HarnessWorkflowCheckpoint {
-  contextPercent: number;
-  triggerTurns: number;
-  repeatTurns: number;
-}
-
-/** Workflow preferences as returned by `GET /workflow/settings`. */
-export interface HarnessWorkflowPreferences {
-  potetoDefault: boolean;
-  restrictSubagentModels: boolean;
-  checkpoint: HarnessWorkflowCheckpoint;
-  budget?: string;
-  updatedAt: number;
-}
-
-/** Partial workflow preferences update accepted by `PUT /workflow/settings`. */
-export interface HarnessWorkflowPreferencesPatch {
-  potetoDefault?: boolean;
-  budget?: string | null;
-  restrictSubagentModels?: boolean;
-  checkpoint?: Partial<HarnessWorkflowCheckpoint>;
 }
 
 /** with-ai unlock state as returned by `GET /creator/status`. */
@@ -811,27 +802,6 @@ export interface HarnessApprovalResponseInput {
   at?: number;
 }
 
-/** Stream event published when an approval request is opened. */
-export interface HarnessApprovalRequestedEvent {
-  id: string;
-  request: HarnessApprovalRequest;
-  tool?: HarnessApprovalTool;
-}
-
-/** Stream event published when an approval request is resolved. */
-export interface HarnessApprovalResolvedEvent extends HarnessApprovalRequestedEvent {
-  decision: HarnessApprovalDecision;
-}
-
-/** Callback handlers accepted by {@link HarnessApiClient.startApprovalStream}. */
-export interface HarnessApprovalStreamHandlers {
-  onRequested?(event: HarnessApprovalRequestedEvent): void;
-  onResolved?(event: HarnessApprovalResolvedEvent): void;
-  onFrame?(frame: HarnessSseFrame): void;
-  onError(error: unknown): void;
-  onClose?(): void;
-}
-
 /**
  * Raised when the creator unlock endpoint rejects a key with `WRONG_KEY`.
  *
@@ -853,35 +823,6 @@ export interface HarnessSseFrame {
   id?: string;
   channel: string;
   data: Record<string, any>;
-}
-
-/** Options for opening the live frame stream. */
-export interface HarnessEventStreamHandlers {
-  onFrame(frame: HarnessSseFrame): void;
-  onError(error: unknown): void;
-  onClose?(): void;
-}
-
-/** A started event stream and the promise that settles once it is connected. */
-export interface HarnessEventStream {
-  controller: AbortController;
-  ready: Promise<void>;
-}
-
-/**
- * Callbacks for the session-auto-resume live recovery-view stream.
- * @summary The plugin publishes whole `SessionAutoResumeView` frames, so a
- * missed frame is recoverable from the next one; the caller should render each
- * frame as the current view and keep the last one on error.
- * @interface HarnessRecoveryStreamHandlers
- */
-export interface HarnessRecoveryStreamHandlers {
-  /** Receives each whole recovery view the plugin publishes. */
-  onView(view: SessionAutoResumeView): void;
-  /** Receives a mapped transport error; the stream may still close afterwards. */
-  onError(error: unknown): void;
-  /** Called when the stream closes normally or after an error. */
-  onClose?(): void;
 }
 
 /**
@@ -949,27 +890,64 @@ export function resolveHarnessApiBase(
   return environmentApiBase(api) || DEFAULT_API_BASE;
 }
 
+/** Local-storage key of the token saved by the login form. */
+const HARNESS_API_TOKEN_STORAGE_KEY = "harness.api-token";
+
 /**
  * Resolve the bearer token for authenticated harness event streams.
  *
  * Reads the `HARNESS_API_TOKEN` global (set by the embedding page or build),
- * mirroring the server's `HARNESS__AUTH__TOKEN`. The returned value is sent as
- * `Authorization: Bearer <token>` on SSE fetches; when it is unset the client
- * omits the header and relies on the server's loopback trust.
+ * mirroring the server's `HARNESS__AUTH__TOKEN`. When the global is unset, it
+ * falls back to the token saved by the login form in local storage. The
+ * returned value is sent as `Authorization: Bearer <token>` on SSE fetches;
+ * when it is unset the client omits the header and relies on the server's
+ * loopback trust.
  * @return {string | undefined} the configured token, when present.
  */
 export function resolveHarnessApiToken(): string | undefined {
   const scope = globalThis as unknown as Record<string, unknown>;
   const configured = scope["HARNESS_API_TOKEN"];
-  return typeof configured === "string" && configured.length > 0
-    ? configured
-    : undefined;
+  if (typeof configured === "string" && configured.length > 0) {
+    return configured;
+  }
+  try {
+    const stored = globalThis.localStorage?.getItem(
+      HARNESS_API_TOKEN_STORAGE_KEY,
+    );
+    return typeof stored === "string" && stored.length > 0 ? stored : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Store or clear the bearer token used by the client.
+ * @param {string | undefined} token - The token to use, or `undefined` to clear it.
+ * @return {void}
+ */
+export function setHarnessApiToken(token: string | undefined): void {
+  const scope = globalThis as unknown as Record<string, unknown>;
+  const value = token?.trim();
+  if (value) {
+    scope["HARNESS_API_TOKEN"] = value;
+  } else {
+    delete scope["HARNESS_API_TOKEN"];
+  }
+  try {
+    if (value) globalThis.localStorage?.setItem(HARNESS_API_TOKEN_STORAGE_KEY, value);
+    else globalThis.localStorage?.removeItem(HARNESS_API_TOKEN_STORAGE_KEY);
+  } catch {
+    // Storage may be unavailable (private mode or a sandboxed frame): the global still works.
+  }
 }
 
 /** Header carrying a human approval token or single-use nonce. */
 export const HARNESS_APPROVAL_TOKEN_HEADER = "x-harness-approval-token";
 /** Header carrying the desktop session secret for human approval actions. */
 export const HARNESS_DESKTOP_SECRET_HEADER = "x-harness-desktop-secret";
+
+/** Header carrying the optional confirmation PIN. */
+export const HARNESS_APPROVAL_PIN_HEADER = "x-harness-approval-pin";
 
 /** Kind of approval credential the client can enter or resolve. */
 export type HarnessApprovalCredentialKind =
@@ -987,6 +965,8 @@ export interface HarnessApprovalCredential {
   apiToken?: string;
   /** One-time approval nonce sent as `x-harness-approval-token`. */
   nonce?: string;
+  /** Confirmation PIN typed for this one call; never stored. */
+  pin?: string;
 }
 
 /** Server-issued short-lived single-use approval session token. */
@@ -1136,12 +1116,24 @@ function approvalCredentialHeaders(
 export class HarnessApiClient {
   private readonly http = inject(HttpClient);
   private readonly log = Logging.for("HarnessApiClient");
+  private readonly notices = inject(DcfHarnessNoticesService, { optional: true });
+  /** The in-memory read cache of the page, shared with the clients and the plugins. */
+  readonly reads: HarnessReads = inject(HARNESS_READS);
   private pluginStatusesPromise: Promise<HarnessPluginStatus[]> | null = null;
   readonly baseUrl = resolveHarnessApiBase();
+  /** Defaults of the core plugin, for the core screens (`HarnessPreferencesApi`). */
+  readonly generalDefaults: HarnessGeneralValues = generalSettingsValues();
+  /** Defaults of the workspaces plugin, for the core screens. */
+  readonly workspaceDefaults: HarnessWorkspaceValues = workspaceSettingsValues();
 
   /** List sessions newest first. */
   async listSessions(): Promise<HarnessSession[]> {
     return this.request<HarnessSession[]>("GET", "/sessions");
+  }
+
+  /** The models the user used last, by workspace and by provider. */
+  async lastUsedModels(): Promise<ILastUsedModels> {
+    return this.request<ILastUsedModels>("GET", "/sessions/last-used-models");
   }
 
   /** Read aggregate cost totals for the usage meter. */
@@ -1183,11 +1175,6 @@ export class HarnessApiClient {
     return this.request<HarnessRoutingPlan>("PUT", "/ai/routing", { policy });
   }
 
-  /** List the configured LLM providers and their models. */
-  async aiProviders(): Promise<LlmProviderDescriptor[]> {
-    return this.request<LlmProviderDescriptor[]>("GET", "/ai/providers");
-  }
-
   /**
    * @description Create (or return an existing) durable session.
    * @summary Accepts initial provider/model selection and optional
@@ -1206,63 +1193,6 @@ export class HarnessApiClient {
     workspaceId?: string;
   }): Promise<HarnessSession> {
     return this.request<HarnessSession>("POST", "/sessions", input);
-  }
-
-  /**
-   * @description Read the global default provider and model.
-   * @summary Calls `GET /providers/default` quietly; returns `null` when no
-   * complete default selection is stored.
-   * @returns {Promise<Object|null>} an object with `provider` and `model`, or
-   * `null`.
-   * @method
-   */
-  async providerDefault(): Promise<{ provider: string; model: string } | null> {
-    const value = await this.request<{
-      provider?: string;
-      model?: string;
-    } | null>("GET", "/providers/default", undefined, { quiet: true });
-    if (!value || !value.provider || !value.model) return null;
-    return { provider: value.provider, model: value.model };
-  }
-
-  /**
-   * @description Store the global default provider and model
-   * @summary Calls `PUT /providers/default` with the provider id and optional
-   * model id; the providers plugin validates the selection.
-   * @param {string} provider - provider id.
-   * @param {string} [model] - model id.
-   * @returns {Promise<Object>} the persisted default.
-   * @method
-   */
-  async setProviderDefault(
-    provider: string,
-    model?: string,
-  ): Promise<{ provider: string; model?: string }> {
-    return this.request<{ provider: string; model?: string }>(
-      "PUT",
-      "/providers/default",
-      model ? { provider, model } : { provider },
-    );
-  }
-
-  /**
-   * @description Persist provider-specific settings values
-   * @summary Calls `PUT /providers/:id/settings` with the provider id and the values keyed by
-   * field; the providers plugin validates and merges them into the stored provider.
-   * @param {string} providerId - provider id, URL-encoded in the path.
-   * @param {Record<string, unknown>} values - setting values keyed by field.
-   * @returns {Promise<unknown>} the updated provider returned by the server.
-   * @method
-   */
-  async saveProviderSettings(
-    providerId: string,
-    values: Record<string, unknown>,
-  ): Promise<unknown> {
-    return this.request<unknown>(
-      "PUT",
-      `/providers/${encodeURIComponent(providerId)}/settings`,
-      { providerId, values },
-    );
   }
 
   /**
@@ -1309,31 +1239,6 @@ export class HarnessApiClient {
   }
 
   /**
-   * @description List user-configured custom providers.
-   * @summary Calls `GET /providers` quietly and returns an empty array when the
-   * response is not an array.
-   * @returns {Promise<Array<Object>>} persisted provider records.
-   * @method
-   */
-  async listCustomProviders(): Promise<
-    Array<{
-      id: string;
-      label?: string;
-      models: string[];
-      defaultModel?: string;
-      enabled?: boolean;
-    }>
-  > {
-    const value = await this.request<unknown>(
-      "GET",
-      "/providers",
-      undefined,
-      { quiet: true },
-    );
-    return Array.isArray(value) ? (value as any[]) : [];
-  }
-
-  /**
    * @description List registered workspaces.
    * @summary Calls `GET /workspaces` quietly and returns an empty array on a
    * non-array response.
@@ -1341,7 +1246,7 @@ export class HarnessApiClient {
    * @method
    */
   async listWorkspaces(): Promise<
-    Array<{ workspaceId: string; title: string; path: string }>
+    { workspaceId: string; title: string; path: string }[]
   > {
     const value = await this.request<unknown>(
       "GET",
@@ -1350,6 +1255,123 @@ export class HarnessApiClient {
       { quiet: true },
     );
     return Array.isArray(value) ? (value as any[]) : [];
+  }
+
+  /**
+   * @description Read the workspace registry baseline
+   * @summary Calls `GET /workspaces/baseline` quietly: the workspaces with their activity and
+   * the registry marks (archived, pinned, unread).
+   * @returns {Promise<WorkspaceBaselineView>} the baseline snapshot.
+   * @method
+   */
+  async workspaceBaseline(): Promise<WorkspaceBaselineView> {
+    const raw = await this.request<Record<string, unknown>>(
+      "GET",
+      "/workspaces/baseline",
+      undefined,
+      { quiet: true },
+    );
+    const ids = (value: unknown): string[] =>
+      Array.isArray(value)
+        ? value.filter((id): id is string => typeof id === "string" && id.length > 0)
+        : [];
+    return {
+      items: Array.isArray(raw?.["items"]) ? (raw["items"] as WorkspaceBaselineView["items"]) : [],
+      workspaceIds: ids(raw?.["workspaceIds"]),
+      archivedSessionIds: ids(raw?.["archivedSessionIds"]),
+      pinnedSessionIds: ids(raw?.["pinnedSessionIds"]),
+      unreadSessionIds: ids(raw?.["unreadSessionIds"]),
+      ...(typeof raw?.["activeWorkspaceId"] === "string"
+        ? { activeWorkspaceId: raw["activeWorkspaceId"] }
+        : {}),
+    };
+  }
+
+  /** Pin a session to the top of its list. */
+  async pinSession(sessionId: string): Promise<WorkspacePinValue> {
+    const raw = await this.request<{ pinnedSessionIds?: unknown }>(
+      "POST",
+      `/workspaces/sessions/${encodeURIComponent(sessionId)}/pin`,
+      {},
+    );
+    return {
+      pinnedSessionIds: Array.isArray(raw?.pinnedSessionIds)
+        ? raw.pinnedSessionIds.filter((id): id is string => typeof id === "string")
+        : [],
+    };
+  }
+
+  /** Unpin a session. */
+  async unpinSession(sessionId: string): Promise<WorkspacePinValue> {
+    const raw = await this.request<{ pinnedSessionIds?: unknown }>(
+      "POST",
+      `/workspaces/sessions/${encodeURIComponent(sessionId)}/unpin`,
+      {},
+    );
+    return {
+      pinnedSessionIds: Array.isArray(raw?.pinnedSessionIds)
+        ? raw.pinnedSessionIds.filter((id): id is string => typeof id === "string")
+        : [],
+    };
+  }
+
+  /** Mark a session as unread. */
+  async markSessionUnread(sessionId: string): Promise<WorkspaceUnreadValue> {
+    const raw = await this.request<{ unreadSessionIds?: unknown }>(
+      "POST",
+      `/workspaces/sessions/${encodeURIComponent(sessionId)}/unread`,
+      {},
+    );
+    return {
+      unreadSessionIds: Array.isArray(raw?.unreadSessionIds)
+        ? raw.unreadSessionIds.filter((id): id is string => typeof id === "string")
+        : [],
+    };
+  }
+
+  /** Mark a session as read. */
+  async markSessionRead(sessionId: string): Promise<WorkspaceUnreadValue> {
+    const raw = await this.request<{ unreadSessionIds?: unknown }>(
+      "POST",
+      `/workspaces/sessions/${encodeURIComponent(sessionId)}/read`,
+      {},
+    );
+    return {
+      unreadSessionIds: Array.isArray(raw?.unreadSessionIds)
+        ? raw.unreadSessionIds.filter((id): id is string => typeof id === "string")
+        : [],
+    };
+  }
+
+  /** Rename a session; the server cleans the title and cuts it at 120 bytes. */
+  async renameSession(sessionId: string, title: string): Promise<SessionRenameValue> {
+    const raw = await this.request<{ title?: unknown }>(
+      "PATCH",
+      `/sessions/${encodeURIComponent(sessionId)}`,
+      { title },
+    );
+    return {
+      sessionId,
+      title: typeof raw?.title === "string" ? raw.title : title,
+    };
+  }
+
+  /** Delete a conversation for good; `stopActivity` stops what runs first. */
+  async deleteSession(
+    sessionId: string,
+    options: { stopActivity?: boolean } = {},
+  ): Promise<SessionDeleteValue> {
+    const query = options.stopActivity === true ? "?stopActivity=true" : "";
+    const raw = await this.request<{ removed?: unknown }>(
+      "DELETE",
+      `/sessions/${encodeURIComponent(sessionId)}${query}`,
+    );
+    return {
+      sessionId,
+      removed: Array.isArray(raw?.removed)
+        ? raw.removed.filter((id): id is string => typeof id === "string")
+        : [sessionId],
+    };
   }
 
   /**
@@ -1382,7 +1404,7 @@ export class HarnessApiClient {
    * @method
    */
   async listProjects(): Promise<
-    Array<{ id: string; name: string; key: string }>
+    { id: string; name: string; key: string }[]
   > {
     const value = await this.request<unknown>(
       "GET",
@@ -1504,39 +1526,46 @@ export class HarnessApiClient {
     }
   }
 
-  /** Enqueue a user message on a session, optionally carrying the curated model selection. */
+  /**
+   * Enqueue a user message on a session, optionally carrying the curated model selection.
+   * @return {Promise<string>} the id of the user message; its turn carries it as `inputId`.
+   */
   async sendMessage(
     sessionId: string,
     content: string,
     selection?: ChatMessageModelSelection,
     attachments?: readonly ChatMessageAttachment[],
-  ): Promise<void> {
-    await this.request<unknown>(
+  ): Promise<string> {
+    const receipt = await this.request<{ messageId: string }>(
       "POST",
       `/sessions/${encodeURIComponent(sessionId)}/messages`,
       chatMessageBody(content, selection, attachments),
     );
+    return receipt.messageId;
   }
 
   /**
-   * Ask the server to cancel the session's currently running turn.
+   * Ask the server to cancel a turn of the session.
    * @summary Calls `POST /sessions/:id/turns/current/cancel` with an optional
-   * `{ reason }` body and normalizes the response to `{ sessionId, cancelled }`.
+   * `{ reason, messageId }` body and normalizes the response to `{ sessionId, cancelled }`.
    * The endpoint returns `cancelled: false` for an idle session and `404` for an
    * unknown session.
    * @param {string} sessionId - the session whose running turn to cancel.
    * @param {string} [reason] - optional abort reason forwarded to the server.
+   * @param {string} [messageId] - id of the message whose turn to cancel, running or
+   * queued; without it the running turn is cancelled.
    * @return {Promise<{ sessionId: string; cancelled: boolean }>} the normalized cancel result.
    * @method
    */
   async cancelTurn(
     sessionId: string,
     reason?: string,
+    messageId?: string,
   ): Promise<{ sessionId: string; cancelled: boolean }> {
     const raw = await this.request<Record<string, unknown>>(
       "POST",
       `/sessions/${encodeURIComponent(sessionId)}/turns/current/cancel`,
-      { ...(reason ? { reason } : {}) },
+      { ...(reason ? { reason } : {}), ...(messageId ? { messageId } : {}) },
     );
     return {
       sessionId:
@@ -1583,12 +1612,16 @@ export class HarnessApiClient {
    */
   async forkSession(
     sessionId: string,
-    request: HarnessForkRequest,
-  ): Promise<HarnessForkResult> {
+    request: HarnessForkRequest = {},
+  ): Promise<SessionForkValue> {
+    const body: HarnessForkRequest = {};
+    if (typeof request.messageId === "string" && request.messageId.length > 0)
+      body.messageId = request.messageId;
+    if (request.title !== undefined) body.title = request.title;
     const raw = await this.request<Record<string, any>>(
       "POST",
       `/sessions/${encodeURIComponent(sessionId)}/fork`,
-      request,
+      body,
     );
     return {
       sessionId:
@@ -1645,62 +1678,17 @@ export class HarnessApiClient {
   }
 
   /**
-   * Open the plugin's live recovery-view stream (`GET /session-auto-resume/stream`).
-   * @summary Builds the URL from `HARNESS_RECOVERY_DESCRIPTOR.streamPath` and
-   * the client base, then consumes the plugin's SSE controller, which emits
-   * whole `SessionAutoResumeView` frames — a missed frame is recoverable from
-   * the next one. Callers fetch {@link autoResumeView} once first, then follow
-   * this stream for progress. The returned `controller` aborts the stream; the
-   * `ready` promise settles once connected (or rejects on the first transport
-   * error).
-   * @param {HarnessRecoveryStreamHandlers} handlers - view, error, and close callbacks.
-   * @return {HarnessEventStream} the started stream and its ready promise.
-   * @method
-   */
-  startRecoveryStream(
-    handlers: HarnessRecoveryStreamHandlers,
-  ): HarnessEventStream {
-    const controller = new AbortController();
-    const url = `${this.baseUrl}${recoveryRoutePath(
-      HARNESS_RECOVERY_DESCRIPTOR.streamPath,
-    )}`;
-    let settle: { resolve: () => void; reject: (error: unknown) => void } | null = null;
-    const ready = new Promise<void>((resolve, reject) => {
-      settle = {
-        resolve: () => {
-          if (!settle) return;
-          settle = null;
-          resolve();
-        },
-        reject: (error) => {
-          if (!settle) return;
-          settle = null;
-          reject(error);
-        },
-      };
-    });
-    void this.consumeStream(
-      url,
-      controller,
-      {
-        onFrame: (frame) =>
-          handlers.onView(frame.data as unknown as SessionAutoResumeView),
-        onError: handlers.onError,
-        onClose: handlers.onClose,
-      },
-      () => settle?.resolve(),
-      (error) => settle?.reject(error),
-    );
-    return { controller, ready };
-  }
-
-  /**
    * List plugin-contributed slash commands.
    * @summary `GET /commands` joins the live contribution catalogue with the
    * handler registry, so a disabled plugin's command is already absent.
    */
-  async listCommands(): Promise<HarnessCommandDescriptor[]> {
-    return this.request<HarnessCommandDescriptor[]>("GET", "/commands");
+  async listCommands(
+    workspaceId?: string
+  ): Promise<HarnessCommandDescriptor[]> {
+    const query = workspaceId
+      ? `?workspaceId=${encodeURIComponent(workspaceId)}`
+      : "";
+    return this.request<HarnessCommandDescriptor[]>("GET", `/commands${query}`);
   }
 
   /** Dispatch one plugin slash command inside a conversation. */
@@ -1816,48 +1804,16 @@ export class HarnessApiClient {
   }
 
   /**
-   * @description Open the live plugin catalog SSE stream
-   * @summary Consumes `GET /catalog/stream` with the client's bearer token and
-   * emits each `plugin.catalog` frame to the handler.
-   * @param {{ onFrame?: (frame: HarnessSseFrame) => void; onError?: (error: unknown) => void; onClose?: () => void }} handlers - frame callbacks.
-   * @return {HarnessEventStream} stream controller and readiness promise.
+   * @description Download the archive of a session and save it in this browser
+   * @summary The one implementation of the export act: the menu of a conversation and the
+   * `/export` command both call it through `HARNESS_WORKSPACE_API`.
+   * @param {string} sessionId - the session to export.
+   * @return {Promise<void>} resolves once the download started.
    * @method
    */
-  startCatalogStream(handlers: {
-    onFrame?: (frame: HarnessSseFrame) => void;
-    onError?: (error: unknown) => void;
-    onClose?: () => void;
-  }): HarnessEventStream {
-    const controller = new AbortController();
-    const url = `${this.baseUrl}/catalog/stream`;
-    let settle: { resolve: () => void; reject: (error: unknown) => void } | null =
-      null;
-    const ready = new Promise<void>((resolve, reject) => {
-      settle = {
-        resolve: () => {
-          if (!settle) return;
-          settle = null;
-          resolve();
-        },
-        reject: (error) => {
-          if (!settle) return;
-          settle = null;
-          reject(error);
-        },
-      };
-    });
-    void this.consumeStream(
-      url,
-      controller,
-      {
-        onFrame: (frame) => handlers.onFrame?.(frame),
-        onError: (error) => handlers.onError?.(error),
-        onClose: handlers.onClose,
-      },
-      () => settle?.resolve(),
-      (error) => settle?.reject(error),
-    );
-    return { controller, ready };
+  async exportSession(sessionId: string): Promise<void> {
+    const { filename, blob } = await this.downloadSessionExport(sessionId);
+    saveBlob(filename, blob);
   }
 
   /** Read a session's durable event history. */
@@ -1865,6 +1821,57 @@ export class HarnessApiClient {
     return this.request<HarnessSessionEvent[]>(
       "GET",
       `/sessions/${encodeURIComponent(sessionId)}/events`,
+    );
+  }
+
+  /** Read the current goal of a session with its activation, or `null`. */
+  async goal(sessionId: string): Promise<GoalView | null> {
+    const goal = await this.goalRequest<GoalView | null>(
+      "GET",
+      `/sessions/${encodeURIComponent(sessionId)}/goal`,
+      undefined,
+      true,
+    );
+    return goal && typeof goal === "object" ? goal : null;
+  }
+
+  /** Replace the current goal's objective, compare-and-set on `ref`. */
+  async editGoal(
+    sessionId: string,
+    ref: GoalRef,
+    objective: string,
+  ): Promise<GoalView> {
+    return this.goalRequest<GoalView>(
+      "POST",
+      `/sessions/${encodeURIComponent(sessionId)}/goal/edit`,
+      { ...ref, objective },
+    );
+  }
+
+  /** Pause the current goal, compare-and-set on `ref`. */
+  async pauseGoal(sessionId: string, ref: GoalRef): Promise<GoalView> {
+    return this.goalRequest<GoalView>(
+      "POST",
+      `/sessions/${encodeURIComponent(sessionId)}/goal/pause`,
+      { ...ref },
+    );
+  }
+
+  /** Resume the current goal, compare-and-set on `ref`. */
+  async resumeGoal(sessionId: string, ref: GoalRef): Promise<GoalView> {
+    return this.goalRequest<GoalView>(
+      "POST",
+      `/sessions/${encodeURIComponent(sessionId)}/goal/resume`,
+      { ...ref },
+    );
+  }
+
+  /** Clear the current goal with a tombstone, compare-and-set on `ref`. */
+  async clearGoal(sessionId: string, ref: GoalRef): Promise<GoalRef> {
+    return this.goalRequest<GoalRef>(
+      "POST",
+      `/sessions/${encodeURIComponent(sessionId)}/goal/clear`,
+      { ...ref },
     );
   }
 
@@ -1906,6 +1913,38 @@ export class HarnessApiClient {
     return this.request<HarnessSettingsDocument>("PUT", "/settings", { values });
   }
 
+  /** Read the general settings, from the cache when held; rejects with `404` while the core plugin is off. */
+  async generalSettings(): Promise<GeneralSettingsValues> {
+    return this.reads.read(READ_ITEM.GeneralSettings, "/general-settings", () =>
+      this.request<GeneralSettingsValues>("GET", "/general-settings", undefined, { quiet: true })
+    );
+  }
+
+  /** Save some general settings; the others keep their value. Drops the held general settings, also on refusal. */
+  async saveGeneralSettings(values: Partial<GeneralSettingsValues>): Promise<GeneralSettingsValues> {
+    try {
+      return await this.request<GeneralSettingsValues>("PUT", "/general-settings", values);
+    } finally {
+      this.reads.drop(READ_ITEM.GeneralSettings);
+    }
+  }
+
+  /** Read the workspace settings of the workspaces plugin, from the cache when held. */
+  async workspaceSettings(): Promise<WorkspaceSettingsValues> {
+    return this.reads.read(READ_ITEM.WorkspaceSettings, "/workspace-settings", () =>
+      this.request<WorkspaceSettingsValues>("GET", "/workspace-settings", undefined, { quiet: true })
+    );
+  }
+
+  /** Save some workspace settings; the others keep their value. Drops the held workspace settings, also on refusal. */
+  async saveWorkspaceSettings(values: Partial<WorkspaceSettingsValues>): Promise<WorkspaceSettingsValues> {
+    try {
+      return await this.request<WorkspaceSettingsValues>("PUT", "/workspace-settings", values);
+    } finally {
+      this.reads.drop(READ_ITEM.WorkspaceSettings);
+    }
+  }
+
   /** List installed plugins. */
   async plugins(
     options: { quiet?: boolean } = {},
@@ -1917,13 +1956,17 @@ export class HarnessApiClient {
    * Read the installed plugin statuses, sharing one in-flight request.
    *
    * Optional-plugin surfaces probe this before calling their own routes so a
-   * disabled plugin never produces an orphan request (D-P6-A/B). The cache only
-   * spans the in-flight request (concurrent page probes share it) and clears as
-   * soon as it settles, so a later navigation sees enable/disable changes.
+   * disabled plugin never produces an orphan request (D-P6-A/B). The answer is
+   * held by the page's read cache (`READ_ITEM.Plugins`, shared with
+   * `DcfHarnessNoticesService`) until a plugin toggle, a connection resync or a
+   * reload drops it, so a later navigation makes no request.
    */
   async pluginStatuses(): Promise<HarnessPluginStatus[]> {
+    if (this.notices) {
+      return (await this.notices.pluginStatuses()) as HarnessPluginStatus[];
+    }
     if (!this.pluginStatusesPromise) {
-      const pending = this.plugins({ quiet: true });
+      const pending = this.reads.read(READ_ITEM.Plugins, "/plugins", () => this.plugins({ quiet: true }));
       this.pluginStatusesPromise = pending;
       const clear = (): void => {
         if (this.pluginStatusesPromise === pending) {
@@ -1974,6 +2017,9 @@ export class HarnessApiClient {
 
   /** Enable or disable one plugin. */
   async setPluginEnabled(id: string, enabled: boolean): Promise<HarnessPluginStatus> {
+    if (this.notices) {
+      return (await this.notices.setPluginEnabled(id, enabled)) as HarnessPluginStatus;
+    }
     return this.request<HarnessPluginStatus>(
       "POST",
       `/plugins/${encodeURIComponent(id)}/${enabled ? "enable" : "disable"}`,
@@ -2002,10 +2048,14 @@ export class HarnessApiClient {
         `/plugins/ui-contributions${query}`,
       );
     }
+    const token = resolveHarnessApiToken();
     let response: Response;
     try {
       response = await fetchImpl(url, {
-        headers: { Accept: "application/json" },
+        headers: {
+          Accept: "application/json",
+          ...(token && { Authorization: `Bearer ${token}` }),
+        },
         cache: "no-store",
       });
     } catch (error) {
@@ -2059,8 +2109,8 @@ export class HarnessApiClient {
    */
   async filesSettings(
     options: { quiet?: boolean } = {},
-  ): Promise<HarnessFilesSettings> {
-    return this.request<HarnessFilesSettings>(
+  ): Promise<AtFileSettings> {
+    return this.request<AtFileSettings>(
       "GET",
       "/files/settings",
       undefined,
@@ -2070,49 +2120,12 @@ export class HarnessApiClient {
 
   /** Update one files settings field through `PUT /files/settings`. */
   async saveFilesSetting(
-    field: "enabled" | "ignoreFiles" | "ignorePastedMentions" | "workspaceIgnoreFiles",
+    field: AtFileSettingsUpdate["field"],
     value: unknown,
-  ): Promise<HarnessFilesSettings> {
-    return this.request<HarnessFilesSettings>("PUT", "/files/settings", {
+  ): Promise<AtFileSettings> {
+    return this.request<AtFileSettings>("PUT", "/files/settings", {
       field,
       value,
-    });
-  }
-
-  /**
-   * @description List the applications discovered on the machine
-   * @summary Calls `GET /open-with/apps`; callers catch a disabled or failed
-   * plugin (`404`) and treat it as an empty catalog. Pass `quiet` to keep an
-   * expected `404` out of the application log (the settings form does).
-   * @param {{ quiet?: boolean }} [options] - request options.
-   * @returns {Promise<HarnessOpenWithApps>} discovered apps in menu order.
-   * @method
-   */
-  async openWithApps(
-    options: { quiet?: boolean } = {},
-  ): Promise<HarnessOpenWithApps> {
-    return this.request<HarnessOpenWithApps>(
-      "GET",
-      "/open-with/apps",
-      undefined,
-      options,
-    );
-  }
-
-  /**
-   * @description Launch a discovered application in a registered workspace
-   * @param {string} workspaceId - registered workspace id.
-   * @param {string} appId - discovered application id.
-   * @returns {Promise<HarnessOpenWithLaunch>} the launch receipt.
-   * @method
-   */
-  async openWithLaunch(
-    workspaceId: string,
-    appId: string,
-  ): Promise<HarnessOpenWithLaunch> {
-    return this.request<HarnessOpenWithLaunch>("POST", "/open-with/launch", {
-      workspaceId,
-      appId,
     });
   }
 
@@ -2183,29 +2196,6 @@ export class HarnessApiClient {
   /** Absolute content URL for one attachment. */
   attachmentContentUrl(id: string): string {
     return `${this.baseUrl}/attachments/${encodeURIComponent(id)}/content`;
-  }
-
-  /** Read the persisted workflow preferences. */
-  async workflowPreferences(): Promise<HarnessWorkflowPreferences> {
-    return this.request<HarnessWorkflowPreferences>("GET", "/workflow/settings");
-  }
-
-  /**
-   * @description Persist a partial workflow preferences update.
-   * @summary Calls `PUT /workflow/settings` with the given patch (`potetoDefault`, `budget`,
-   * `restrictSubagentModels` and nested `checkpoint` numbers) and returns the merged snapshot.
-   * @param {HarnessWorkflowPreferencesPatch} patch - Fields to update.
-   * @returns {Promise<HarnessWorkflowPreferences>} the updated preferences.
-   * @method
-   */
-  async updateWorkflowPreferences(
-    patch: HarnessWorkflowPreferencesPatch,
-  ): Promise<HarnessWorkflowPreferences> {
-    return this.request<HarnessWorkflowPreferences>(
-      "PUT",
-      "/workflow/settings",
-      patch,
-    );
   }
 
   /**
@@ -2518,6 +2508,61 @@ export class HarnessApiClient {
     );
   }
 
+  /** Read the approval mode of a session, started or not. */
+  async sessionPermission(sessionId: string): Promise<WorkspaceSessionPermission> {
+    return this.request<WorkspaceSessionPermission>(
+      "GET",
+      `/sessions/${encodeURIComponent(sessionId)}/permission`,
+      undefined,
+      { quiet: true },
+    );
+  }
+
+  /**
+   * @description Choose the approval mode of a session
+   * @summary Narrowing needs no credential. When the server refuses with 401 the
+   * request is repeated once with the configured human credential, if there is one.
+   * @param {string} sessionId - the session, started or not.
+   * @param {string} mode - `agent`, `edits`, `auto` or `full`.
+   * @return {Promise<WorkspaceSessionPermission>} the mode now applied.
+   * @throws {HarnessError} with status 401 when widening without a valid credential.
+   * @method
+   */
+  async selectSessionPermission(
+    sessionId: string,
+    mode: "agent" | "edits" | "auto" | "full",
+    access?: HarnessApprovalAccessInput,
+  ): Promise<WorkspaceSessionPermission> {
+    const path = `/sessions/${encodeURIComponent(sessionId)}/permission`;
+    if (access?.credential?.pin) {
+      const headers = await this.approvalAuthHeaders(access.credential);
+      return this.request<WorkspaceSessionPermission>("POST", path, { mode }, { headers, quiet: true });
+    }
+    try {
+      return await this.request<WorkspaceSessionPermission>("POST", path, { mode }, { quiet: true });
+    } catch (error) {
+      if ((error as { code?: number }).code !== 401) throw error;
+      const headers = await this.approvalAuthHeaders();
+      if (!Object.keys(headers).length) throw error;
+      return this.request<WorkspaceSessionPermission>("POST", path, { mode }, { headers });
+    }
+  }
+
+  /** What the page has to type after a refused decision: the PIN, the configured token or nothing. */
+  async approvalAccess(): Promise<{ secret: "pin" | "token" | null; pinLength?: number }> {
+    return this.request<{ secret: "pin" | "token" | null; pinLength?: number }>("GET", "/approvals/access");
+  }
+
+  /** Pending tool approvals of a session and of its children. */
+  async sessionApprovals(sessionId: string): Promise<WorkspaceApprovalRequest[]> {
+    return this.request<WorkspaceApprovalRequest[]>(
+      "GET",
+      `/sessions/${encodeURIComponent(sessionId)}/approvals`,
+      undefined,
+      { quiet: true },
+    );
+  }
+
   /** List pending human approvals from the web approval broker. */
   async approvals(): Promise<HarnessApprovalRequest[]> {
     return this.request<HarnessApprovalRequest[]>("GET", "/approvals");
@@ -2555,6 +2600,92 @@ export class HarnessApiClient {
       `/approvals/${encodeURIComponent(id)}`,
       payload,
       { headers },
+    );
+  }
+
+  /**
+   * List the pending core interactions, optionally for one session.
+   * @summary Covers the questions of `ask_user` and `exit_plan_mode` and any
+   * approval opened on the core interaction service, independent of plugins.
+   */
+  async pendingInteractions(
+    sessionId?: string,
+    options: { quiet?: boolean } = {},
+  ): Promise<TerminalInteractionSnapshot[]> {
+    const query = sessionId ? `?sessionId=${encodeURIComponent(sessionId)}` : "";
+    const response = await this.request<TerminalInteractionSnapshot[]>(
+      "GET",
+      `/interactions${query}`,
+      undefined,
+      options,
+    );
+    return Array.isArray(response) ? response : [];
+  }
+
+  /** Read one core interaction snapshot. */
+  async interaction(id: string): Promise<TerminalInteractionSnapshot> {
+    return this.request<TerminalInteractionSnapshot>(
+      "GET",
+      `/interactions/${encodeURIComponent(id)}`,
+    );
+  }
+
+  /**
+   * @description Answer a core question or record a core approval decision
+   * @summary Approval-kind requests mint or reuse a human approval credential
+   * header; question answers are posted unchanged without a credential.
+   * @param {string} id The interaction id.
+   * @param {TerminalQuestionResult | TerminalApprovalDecision} answer The question answer or approval decision.
+   * @param {string} [reason] Optional reason recorded with the decision.
+   * @param {TerminalInteractionAccessInput} [access] Kind and optional credential override.
+   * @return {Promise<TerminalInteractionSnapshot>} the settled interaction snapshot.
+   */
+  async answerInteraction(
+    id: string,
+    answer: TerminalQuestionResult | TerminalApprovalDecision,
+    reason?: string,
+    access?: TerminalInteractionAccessInput & { quiet?: boolean },
+  ): Promise<TerminalInteractionSnapshot> {
+    const approval =
+      access?.kind === "approval" || isTerminalApprovalDecision(answer);
+    const headers = approval
+      ? await this.approvalAuthHeaders(access?.credential)
+      : undefined;
+    const payloadAnswer = approval
+      ? { approved: (answer as TerminalApprovalDecision).approved }
+      : answer;
+    return this.request<TerminalInteractionSnapshot>(
+      "POST",
+      `/interactions/${encodeURIComponent(id)}/answer`,
+      { answer: payloadAnswer, ...(reason ? { reason } : {}) },
+      { ...(headers ? { headers } : {}), quiet: access?.quiet },
+    );
+  }
+
+  /**
+   * @description Cancel a pending core interaction
+   * @summary Resolves the interaction kind from the snapshot when omitted,
+   * minting a human approval credential for approval-kind cancellations.
+   * @param {string} id The interaction id.
+   * @param {string} [reason] Optional cancellation reason.
+   * @param {TerminalInteractionAccessInput} [access] Kind and optional credential override.
+   * @return {Promise<TerminalInteractionSnapshot>} the cancelled interaction snapshot.
+   */
+  async cancelInteraction(
+    id: string,
+    reason?: string,
+    access?: TerminalInteractionAccessInput & { quiet?: boolean },
+  ): Promise<TerminalInteractionSnapshot> {
+    const kind = access?.kind ?? (await this.interaction(id)).kind;
+    const headers =
+      kind === "approval"
+        ? await this.approvalAuthHeaders(access?.credential)
+        : undefined;
+    return this.request<TerminalInteractionSnapshot>(
+      "POST",
+      `/interactions/${encodeURIComponent(id)}/cancel`,
+      reason ? { reason } : {},
+      { ...(headers ? { headers } : {}), quiet: access?.quiet },
     );
   }
 
@@ -2615,6 +2746,7 @@ export class HarnessApiClient {
     return this.request<TerminalInteractionSnapshot>(
       "POST",
       `/terminal/interactions/${encodeURIComponent(id)}/answer`,
+      { answer: payloadAnswer, ...(reason ? { reason } : {}) },
       { ...(headers ? { headers } : {}), quiet: access?.quiet },
     );
   }
@@ -2649,192 +2781,6 @@ export class HarnessApiClient {
     );
   }
 
-  /**
-   * Open the live SSE frame stream for one session.
-   *
-   * When {@link resolveHarnessApiToken} returns a token, the fetch sends it as
-   * `Authorization: Bearer`; an authenticated server also requires the
-   * `sessionId` query parameter, which is omitted only for an unfiltered stream.
-   */
-  startEventStream(
-    sessionId: string | undefined,
-    handlers: HarnessEventStreamHandlers,
-  ): HarnessEventStream {
-    const controller = new AbortController();
-    const params = new URLSearchParams();
-    if (sessionId) params.set("sessionId", sessionId);
-    const query = params.toString();
-    const url = `${this.baseUrl}/events/stream${query ? `?${query}` : ""}`;
-    let settle: { resolve: () => void; reject: (error: unknown) => void } | null = null;
-    const ready = new Promise<void>((resolve, reject) => {
-      settle = {
-        resolve: () => {
-          if (!settle) return;
-          settle = null;
-          resolve();
-        },
-        reject: (error) => {
-          if (!settle) return;
-          settle = null;
-          reject(error);
-        },
-      };
-    });
-    void this.consumeStream(url, controller, handlers, () => settle?.resolve(), (error) => settle?.reject(error));
-    return { controller, ready };
-  }
-
-  /**
-   * Open the live SSE stream for tool approval requested/resolved events.
-   * @param {HarnessApprovalStreamHandlers} handlers - event callbacks and abort hooks.
-   * @return {HarnessEventStream} stream controller and readiness promise.
-   * @method
-   */
-  startApprovalStream(
-    handlers: HarnessApprovalStreamHandlers,
-  ): HarnessEventStream {
-    const controller = new AbortController();
-    const url = `${this.baseUrl}/sse/approvals/stream`;
-    let settle: { resolve: () => void; reject: (error: unknown) => void } | null = null;
-    const ready = new Promise<void>((resolve, reject) => {
-      settle = {
-        resolve: () => {
-          if (!settle) return;
-          settle = null;
-          resolve();
-        },
-        reject: (error) => {
-          if (!settle) return;
-          settle = null;
-          reject(error);
-        },
-      };
-    });
-    void this.consumeStream(
-      url,
-      controller,
-      {
-        onFrame: (frame) => {
-          handlers.onFrame?.(frame);
-          if (frame.channel === "approval/resolved") {
-            const event = normalizeApprovalResolved(frame.data);
-            if (event) handlers.onResolved?.(event);
-            return;
-          }
-          if (frame.channel === "approval/requested") {
-            const event = normalizeApprovalRequested(frame.data);
-            if (event) handlers.onRequested?.(event);
-          }
-        },
-        onError: handlers.onError,
-        onClose: handlers.onClose,
-      },
-      () => settle?.resolve(),
-      (error) => settle?.reject(error),
-    );
-    return { controller, ready };
-  }
-
-  /**
-   * Open the reconnect-capable session SSE stream at an optional cursor.
-   *
-   * The server replays durable events after `after` and then follows live
-   * traffic, so a reconnecting client resumes without duplication or loss.
-   */
-  async openSessionStream(
-    sessionId: string,
-    cursor: number | undefined,
-    signal: AbortSignal,
-  ): Promise<Response> {
-    const params = new URLSearchParams();
-    if (cursor !== undefined) params.set("after", String(cursor));
-    const query = params.toString();
-    const url = `${this.baseUrl}/sessions/${encodeURIComponent(sessionId)}/stream${query ? `?${query}` : ""}`;
-    const headers: Record<string, string> = {
-      Accept: "text/event-stream",
-    };
-    const token = resolveHarnessApiToken();
-    if (token) headers["Authorization"] = `Bearer ${token}`;
-    if (cursor !== undefined) headers["Last-Event-ID"] = `${sessionId}:${cursor}`;
-    try {
-      return await fetch(url, {
-        headers,
-        signal,
-        cache: "no-store",
-      });
-    } catch (error) {
-      throw this.mapError(error, "Failed to open the harness session stream");
-    }
-  }
-
-  private async consumeStream(
-    url: string,
-    controller: AbortController,
-    handlers: HarnessEventStreamHandlers,
-    onConnected: () => void,
-    onConnectFailed: (error: unknown) => void,
-  ): Promise<void> {
-    let response: Response;
-    try {
-      const headers: Record<string, string> = {
-        Accept: "text/event-stream",
-      };
-      const token = resolveHarnessApiToken();
-      if (token) headers["Authorization"] = `Bearer ${token}`;
-      response = await fetch(url, {
-        headers,
-        signal: controller.signal,
-        cache: "no-store",
-      });
-    } catch (error) {
-      const mapped = controller.signal.aborted
-        ? new HarnessError("Harness event stream was aborted", "EventStreamAbortedError", 499)
-        : this.mapError(error, "Failed to connect to the harness event stream");
-      onConnectFailed(mapped);
-      if (!controller.signal.aborted) handlers.onError(mapped);
-      return;
-    }
-    if (!response.ok || !response.body) {
-      const error = new HarnessError(
-        `Harness event stream rejected with status ${response.status}`,
-        "EventStreamError",
-        response.status,
-      );
-      onConnectFailed(error);
-      handlers.onError(error);
-      return;
-    }
-    onConnected();
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = "";
-    try {
-      while (!controller.signal.aborted) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        let boundary = buffer.indexOf("\n\n");
-        while (boundary >= 0) {
-          const chunk = buffer.slice(0, boundary);
-          buffer = buffer.slice(boundary + 2);
-          const frame = parseSseChunk(chunk);
-          if (frame) handlers.onFrame(frame);
-          boundary = buffer.indexOf("\n\n");
-        }
-      }
-    } catch (error) {
-      if (!controller.signal.aborted) {
-        handlers.onError(this.mapError(error, "Harness event stream failed"));
-      }
-    } finally {
-      try {
-        reader.releaseLock();
-      } catch {
-        // The stream may already be closed; releasing is best effort.
-      }
-      handlers.onClose?.();
-    }
-  }
 
   private async approvalAuthHeaders(
     credential?: HarnessApprovalCredential,
@@ -2843,6 +2789,14 @@ export class HarnessApiClient {
     if (resolved.nonce) {
       return { [HARNESS_APPROVAL_TOKEN_HEADER]: resolved.nonce };
     }
+    if (credential?.pin) {
+      return {
+        ...approvalCredentialHeaders(resolved),
+        [HARNESS_APPROVAL_PIN_HEADER]: credential.pin,
+      };
+    }
+    // Nothing to prove with: the server of this computer takes the decision as it is.
+    if (!hasStaticApprovalCredential(resolved)) return {};
     const session = await this.approvalSession(credential);
     const token =
       typeof session?.token === "string" ? session.token.trim() : "";
@@ -2861,7 +2815,7 @@ export class HarnessApiClient {
   }
 
   private async request<T>(
-    method: "GET" | "POST" | "PUT" | "DELETE",
+    method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
     path: string,
     body?: unknown,
     options: {
@@ -2888,6 +2842,13 @@ export class HarnessApiClient {
           httpOptions
             ? this.http.put<T>(url, body ?? {}, httpOptions)
             : this.http.put<T>(url, body ?? {}),
+        );
+      }
+      if (method === "PATCH") {
+        return await firstValueFrom(
+          httpOptions
+            ? this.http.patch<T>(url, body ?? {}, httpOptions)
+            : this.http.patch<T>(url, body ?? {}),
         );
       }
       if (method === "DELETE") {
@@ -2922,6 +2883,26 @@ export class HarnessApiClient {
     }
     const detail = error instanceof Error ? error.message : String(error);
     return new HarnessError(`${message}: ${detail}`, "HarnessClientError", 500);
+  }
+
+  /** Goal calls keep only the server message (with its reason), which the strip shows inline. */
+  private async goalRequest<T>(
+    method: "GET" | "POST",
+    path: string,
+    body?: unknown,
+    quiet = false,
+  ): Promise<T> {
+    try {
+      return await this.request<T>(method, path, body, quiet ? { quiet: true } : undefined);
+    } catch (error) {
+      if (error instanceof HarnessError) {
+        const match = /Harness REST [A-Z]+ .* failed: ([\s\S]*) \(HTTP \d+\)$/.exec(
+          error.message,
+        );
+        if (match) throw new HarnessError(match[1], error.name, error.code);
+      }
+      throw error;
+    }
   }
 }
 
@@ -2999,64 +2980,6 @@ function normalizeApprovalDecision(value: unknown): HarnessApprovalDecision | nu
   };
 }
 
-function normalizeApprovalRequested(
-  data: Record<string, any> | undefined,
-): HarnessApprovalRequestedEvent | null {
-  if (!data) return null;
-  const request = normalizeApprovalRequest(data["request"] ?? data);
-  if (!request) return null;
-  const id = typeof data["id"] === "string" && data["id"] ? data["id"] : request.id;
-  return {
-    id,
-    request: { ...request, id },
-    tool: normalizeApprovalTool(data["tool"], request.tool),
-  };
-}
-
-function normalizeApprovalResolved(
-  data: Record<string, any> | undefined,
-): HarnessApprovalResolvedEvent | null {
-  const requested = normalizeApprovalRequested(data);
-  if (!requested) return null;
-  const decision = normalizeApprovalDecision(data?.["decision"]);
-  if (!decision) return null;
-  return {
-    ...requested,
-    decision: { ...decision, id: decision.id || requested.id },
-  };
-}
-
-/** Parse one raw SSE event block into a harness frame. */
-export function parseSseChunk(raw: string): HarnessSseFrame | null {
-  const lines = raw.split("\n");
-  let channel = "message";
-  let id: string | undefined;
-  const dataLines: string[] = [];
-  for (const line of lines) {
-    if (!line || line.startsWith(":")) continue;
-    const separator = line.indexOf(":");
-    const field = separator >= 0 ? line.slice(0, separator) : line;
-    const value = separator >= 0 ? line.slice(separator + 1).replace(/^ /, "") : "";
-    if (field === "event") channel = value;
-    else if (field === "data") dataLines.push(value);
-    else if (field === "id" && value.length) id = value;
-  }
-  if (!dataLines.length) return null;
-  const payload = dataLines.join("\n");
-  try {
-    const parsed = JSON.parse(payload);
-    const data =
-      parsed && typeof parsed === "object" && !Array.isArray(parsed)
-        ? (parsed as Record<string, any>)
-        : { value: parsed };
-    return id ? { id, channel, data } : { channel, data };
-  } catch {
-    return id
-      ? { id, channel, data: { value: payload } }
-      : { channel, data: { value: payload } };
-  }
-}
-
 function extractHttpDetail(error: HttpErrorResponse): string {
   const body = error.error;
   if (typeof body === "string" && body.length > 0) return body;
@@ -3074,6 +2997,21 @@ function extractHttpDetail(error: HttpErrorResponse): string {
     if (code) return code;
   }
   return error.message;
+}
+
+/** Trigger a browser download for a fetched blob under the server's file name. */
+function saveBlob(filename: string, blob: Blob): void {
+  if (typeof document === "undefined" || typeof URL === "undefined") return;
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.rel = "noopener";
+  anchor.style.display = "none";
+  document.body.append(anchor);
+  anchor.click();
+  anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
 function isHarnessFileLike(

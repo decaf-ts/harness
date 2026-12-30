@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Adapter } from "@decaf-ts/core";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { ScheduleService } from "../../../../src/core/schedule/ScheduleService";
+import { ScheduleService } from "../../../../src/backend/core/schedule/ScheduleService";
 import {
   installReporter,
   newReport,
@@ -10,6 +10,7 @@ import {
   submitReport,
   tempDir,
 } from "../tools/support";
+import { describe, afterEach } from "vitest";
 
 const NOW = Date.UTC(2026, 0, 1, 0, 0, 0);
 const ONE_DAY = 86_400_000;

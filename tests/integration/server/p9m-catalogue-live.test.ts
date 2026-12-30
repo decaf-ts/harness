@@ -4,6 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { bootHarnessFromLib } from "./terminal-server-support";
 import { postJson, request, serverUrl } from "./server-support";
+import { LOCKED_PLUGINS } from "../../../src/backend/core/config";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 /**
  * SAA-3622 P9-M — independent, live plugin-list + live catalogue validation.
@@ -22,6 +24,9 @@ import { postJson, request, serverUrl } from "./server-support";
  * It also classifies each plugin's contribution side (backend-only,
  * frontend-only, combined) from its live catalogue surfaces and records the
  * matrix to `workdocs/screenshots/p9m/live-catalogue.json`.
+ *
+ * Every plugin is disabled again afterwards, except the `LOCKED_PLUGINS`, whose
+ * disable request must be refused with 409.
  */
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-p9m-ws-"));
@@ -36,7 +41,7 @@ for (const key of Object.keys(process.env)) {
   if (/^PLUGINS__(ENABLED|DISABLED)(__|$)/.test(key)) delete process.env[key];
 }
 
-jest.setTimeout(240_000);
+vi.setConfig({ testTimeout: 240_000, hookTimeout: 240_000 });
 
 interface RealPlugin {
   name: string;
@@ -101,8 +106,11 @@ const BACKEND_SURFACES = new Set([
   "llm-provider",
 ]);
 
-/** Enumerates every real workspace plugin package under `plugins/*`. */
-function realPlugins(): RealPlugin[] {
+/**
+ * Enumerates the workspace plugin packages under `plugins/*`: the live ones, or the examples marked
+ * `decaf.plugin.reference`, which no server discovers.
+ */
+function realPlugins(reference = false): RealPlugin[] {
   const root = join(process.cwd(), "plugins");
   const plugins: RealPlugin[] = [];
   for (const entry of readdirSync(root, { withFileTypes: true })) {
@@ -110,10 +118,11 @@ function realPlugins(): RealPlugin[] {
     const directory = join(root, entry.name);
     const pkg = JSON.parse(readFileSync(join(directory, "package.json"), "utf8")) as {
       name?: string;
-      decaf?: { plugin?: { id?: string } };
+      decaf?: { plugin?: { id?: string; reference?: boolean } };
     };
     const manifest = pkg.decaf?.plugin;
     if (!pkg.name || !manifest) continue;
+    if ((manifest.reference === true) !== reference) continue;
     plugins.push({ name: pkg.name, id: manifest.id ?? pkg.name, directory });
   }
   return plugins.sort((left, right) => left.name.localeCompare(right.name));
@@ -275,20 +284,12 @@ describe("P9-M live plugin catalogue (SAA-3622)", () => {
       if (!status) throw new Error(`${plugin.name} must be discovered`);
       expect(status?.id).toBe(plugin.id);
     }
-  });
 
-  it("P6 encapsulation matrix covers exactly the live plugin inventory", () => {
-    const live = realPlugins()
-      .map((plugin) => plugin.name)
-      .sort();
-    const spec = readFileSync(
-      join(process.cwd(), "tests/e2e/phase2-plugin-matrix.e2e.ts"),
-      "utf8"
-    );
-    const covered = [...spec.matchAll(/^ {4}name: "([^"]+)"/gm)]
-      .map((match) => match[1])
-      .sort();
-    expect(covered).toEqual(live);
+    const references = realPlugins(true).map((plugin) => plugin.name);
+    expect(references.length).toBeGreaterThan(0);
+    expect(
+      statuses.body.map((entry) => entry.name).filter((name) => references.includes(name))
+    ).toEqual([]);
   });
 
   it("renders every live catalogue contribution and nothing stale, for every plugin", async () => {
@@ -405,7 +406,8 @@ describe("P9-M live plugin catalogue (SAA-3622)", () => {
       });
 
       const disabled = await postJson(`${baseUrl}/plugins/${encodeURIComponent(plugin.name)}/disable`);
-      if (![200, 201].includes(disabled.status)) {
+      const accepted = LOCKED_PLUGINS.includes(plugin.name) ? [409] : [200, 201];
+      if (!accepted.includes(disabled.status)) {
         throw new Error(`disable ${plugin.name} returned ${disabled.status}: ${disabled.text}`);
       }
     }

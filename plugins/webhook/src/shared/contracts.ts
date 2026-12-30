@@ -3,20 +3,18 @@
  * @description Wire contracts of the webhook plugin shared by the backend and
  * the Webhooks settings section.
  */
+import type { WebhookSettingsForm } from "./models/WebhookSettingsForm.js";
 
-/** Persisted webhook plugin configuration. The secret value is never stored. */
-export interface WebhookSettings {
-  /** Master switch: while false the ingress answers 404. */
+/**
+ * Webhook plugin settings: the fields of {@link WebhookSettingsForm}. The secret value is never stored.
+ */
+export type WebhookSettings = Pick<
+  WebhookSettingsForm,
+  "source" | "path" | "secretEnv" | "maxBodyBytes"
+> & {
+  /** Master switch, `ingress` in the model: while false the ingress answers 404. */
   enabled: boolean;
-  /** Configured adapter instance id carried to rules. */
-  source: string;
-  /** Exact route path: `/webhooks/github/<segment>`. */
-  path: string;
-  /** Name of the server environment variable holding the shared secret. */
-  secretEnv: string;
-  /** Raw body ceiling in bytes (1 024-26 214 400). */
-  maxBodyBytes: number;
-}
+};
 
 /** Response body of `GET /webhooks/settings`. */
 export interface WebhookSettingsResponse {
@@ -100,8 +98,8 @@ export interface WebhookPluginStatus {
 export interface WebhookSettingsTransport {
   /** Read the effective settings and registered rule ids. */
   settings(): Promise<WebhookSettingsResponse>;
-  /** Save the plugin configuration through the config route. */
-  saveConfig(config: WebhookSettings): Promise<WebhookPluginStatus>;
+  /** Save the settings; they apply without a restart. */
+  saveConfig(config: WebhookSettings): Promise<WebhookSettingsResponse>;
   /** Enable the webhook plugin (used when the toggle turns it on while off). */
   enablePlugin(): Promise<WebhookPluginStatus>;
   /** Read the webhook plugin status, including its saved configuration. */

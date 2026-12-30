@@ -1,0 +1,106 @@
+# @decaf-ts/harness-usage
+
+Usage and cost surface for the decaf harness. The plugin adds the Usage & Cost
+page and the widget descriptors that break token usage and spend down by model
+and by agent.
+
+## What it does
+
+The page turns the harness usage data into a readable cost view. It contributes
+the screen and the widget registry entries; token metering, persistence, and
+budget configuration live in harness core, so usage data stays queryable when
+the plugin is disabled.
+
+## Accounts
+
+`GET /usage/accounts` lists what is left at every provider and CLI that is on, and `GET /usage/accounts/:id` one of
+them (`404` for an unknown id). `?refresh=1` asks the providers again. Both use the same token as `/providers`,
+and no answer carries a key: the providers plugin makes the request and keeps each answer for five minutes.
+
+```json
+{ "accounts": [{ "id": "zai", "label": "Z.ai", "kind": "key", "status": "ok", "plan": "pro",
+  "windows": [{ "kind": "5h", "usedPercent": 40, "remainingPercent": 60, "resetsAt": null }],
+  "alert": "normal", "fetchedAt": 1766448000000, "stale": false }] }
+```
+
+| Host of the provider | What is read |
+| --- | --- |
+| `api.z.ai`, `open.bigmodel.cn`, `api.kimi.com`, `opencode.ai`, `ollama.com` | quota windows and plan |
+| `api.deepseek.com`, `openrouter.ai`, `api.moonshot.cn`, `api.moonshot.ai`, `api.orcarouter.ai` | balance |
+
+Any other host is `unsupported` and receives no request. `alert` is `critical` with 5% left or less and `warning`
+with 20% or less; for a balance, 5 and 20 CNY, or 1 and 5 in another currency. While the providers plugin is off
+the list is empty.
+
+A CLI that is on (a program installed on the computer, `/cli` routes of the providers plugin) is in the same
+list, with `"kind": "cli"` and the id of its provider (`<cli>-cli`):
+
+```json
+{ "id": "claude-cli", "label": "Claude Code", "kind": "cli", "status": "ok", "plan": "max",
+  "windows": [{ "kind": "5h", "usedPercent": 40, "remainingPercent": 60, "resetsAt": null },
+    { "kind": "week", "model": "Opus", "usedPercent": 10, "remainingPercent": 90, "resetsAt": null }],
+  "alert": "normal", "fetchedAt": 1766448000000, "stale": false }
+```
+
+Its program gives the quota: no address of a provider is called. A window of one model has `model`. A CLI
+that is not installed is `unavailable`, one that is signed out is `unauthorized`.
+
+## What it contributes
+
+- **Usage & Cost page** at `/usage` — token usage and spend across models and
+  agents.
+- **Usage section** of the settings (`/settings/usage`, key `usage`, group `data`) — the same screens as the page,
+  in the settings menu.
+- **Usage widget** `usage.by-model` — cost and token totals grouped by provider
+  model.
+- **Usage widget** `usage.by-agent` — cost and token totals grouped by agent or
+  persona.
+- **Account group** of the session info box (slot `workspace.info.group`) — what is left at the provider of the
+  conversation, read from `GET /usage/accounts/:id` with no `refresh`: plan, balance or quotas with their renewal and
+  age. Known quota names (`week`, `window`, `quota`) are translated; a long label is cut before the number.
+
+The client collects these open `usageWidget` contributions through
+`byKind.usageWidget` and renders them on the same screen. The live
+`GET /plugins/:id/detail` catalogue lists the exact contribution ids this
+package registers at runtime; this README covers intent and usage.
+
+## Configuration
+
+The plugin reads no environment variables. Budget and model configuration are
+served by the harness settings/usage surfaces in core.
+
+## Enable and disable
+
+The package is a `plugins/*` npm-workspace package with a `decaf.plugin` v2
+manifest. Build it, then allowlist it at boot:
+
+```bash
+# from harness/
+npm run build
+npm run build:plugins
+
+# boot every built plugin from compiled source in place
+npm run mmpm
+
+# or boot the web server with only this plugin allowlisted
+PLUGINS__ENABLED__0=@decaf-ts/harness-usage node bin/harness.cjs web
+```
+
+The default `PLUGINS__MODE=auto` resolves to `source`, so the built package is
+read from `plugins/usage` in place and needs no npm-workspace symlink.
+`PLUGINS__MODE=npm` loads npm-installed modules instead. Disabling the plugin
+removes the page, its widgets and `/usage/accounts`; metered usage stays in core. See
+[plugin loading modes](../../workdocs/plugin-loading-modes.md) and the
+[plugin catalog](../../workdocs/plugin-catalog.md).
+
+## Prerequisites
+
+- A server boot with the token-meter/usage surfaces in core.
+- The package built before boot, or an equivalent npm-installed copy.
+
+## Troubleshooting
+
+- **The Usage & Cost page is missing** — the plugin is not enabled. Add its
+  package name to `PLUGINS__ENABLED__N` and reboot, or enable it from Extensions.
+- **Widgets are empty** — no token usage has been recorded yet, or the usage
+  service is not wired into the running profile.

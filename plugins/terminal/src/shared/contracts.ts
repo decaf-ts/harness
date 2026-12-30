@@ -1,8 +1,22 @@
 import type { Context } from "@decaf-ts/core";
+import type { TerminalQuestionAnswer, TerminalQuestionItem } from "./interactions";
+import type {
+  TerminalAttachRequest,
+  TerminalInfo,
+  TerminalPinScope,
+  TerminalResizeResult,
+  TerminalSettingsData,
+  TerminalSettingsPatch,
+  TerminalSkipWaitResult,
+  TerminalStatus,
+  TerminalStreamOptions,
+  TerminalTranscript,
+  TerminalWatchRequest,
+} from "./live";
 
 /**
  * @description Minimal event-bus surface used by the terminal plugin
- * @summary Keeps the plugin decoupled from `src/core/events`: bundles receive
+ * @summary Keeps the plugin decoupled from `src/backend/core/events`: bundles receive
  * the harness `EventBus` through the bundle context and the terminal services
  * only need dispatch.
  * @interface TerminalEventBus
@@ -18,6 +32,19 @@ export interface TerminalEventBus {
    * @returns {Promise<C>} the payload after listeners ran.
    */
   dispatch<C>(event: string, payload: C, ...args: any[]): Promise<C>;
+  /**
+   * @param {string} event - channel name.
+   * @param {"emit" | "serial" | "parallel" | "waterfall" | "bail"} mode - dispatch mode of the channel.
+   * @param {(...args: any[]) => unknown} handler - listener to register.
+   * @param {...any} args - optional contextual arguments.
+   * @returns {function(): void} disposer that removes the listener.
+   */
+  register?(
+    event: string,
+    mode: "emit" | "serial" | "parallel" | "waterfall" | "bail",
+    handler: (...args: any[]) => unknown,
+    ...args: any[]
+  ): () => void;
 }
 
 /**
@@ -42,6 +69,35 @@ export interface TerminalSessionLog {
     payload?: Record<string, any>,
     ...args: any[]
   ): Promise<any>;
+  /**
+   * @param {string} sessionId - durable session id.
+   * @param {...any} args - optional contextual arguments.
+   * @returns {Promise<unknown>} the session row; rejects with `404` when there is none.
+   */
+  getSession?(sessionId: string, ...args: any[]): Promise<unknown>;
+}
+
+/**
+ * @description The secret answers of the sessions, kept by the harness in memory
+ * @summary The core service `harness-session-secrets`. The plugin keeps no copy.
+ * @interface TerminalSessionSecrets
+ * @category Plugins
+ * @memberOf module:harness-terminal
+ */
+export interface TerminalSessionSecrets {
+  /** Keeps the secret answers and returns the answers that may be stored. */
+  capture(
+    sessionId: string,
+    questions: readonly TerminalQuestionItem[],
+    answers: readonly TerminalQuestionAnswer[],
+    ...args: any[]
+  ): Promise<TerminalQuestionAnswer[]>;
+  /** What to tell the model about the secret answers; empty when none is. */
+  note(answers: readonly TerminalQuestionAnswer[]): string;
+  /** The variables of a session, for the environment of a command of its agent. */
+  environment(sessionId: string): Record<string, string>;
+  /** Hides the secrets of the session, and of the sessions related to it, in the output of one process. */
+  scrubber(sessionId: string): Promise<{ push(text: string): string; flush(): string }>;
 }
 
 /**
@@ -57,8 +113,7 @@ export interface TerminalToolRegistrySettings {
 
 /**
  * @description Minimal tool-registry surface used by the terminal plugin
- * @summary The bundle registers {@link AskUserQuestionTool} and swaps the
- * approval handler through this surface.
+ * @summary The bundle swaps the approval handler through this surface.
  * @interface TerminalToolRegistry
  * @category Plugins
  * @memberOf module:harness-terminal
@@ -99,6 +154,39 @@ export interface TerminalInstalledPlugin {
 }
 
 /**
+ * @description Builder of a command environment from the core filter
+ * @summary Structural type of `childEnvironment` of the host, received in
+ * `BundleContext.commandEnvironment`.
+ * @typedef {function} TerminalEnvironmentBuilder
+ * @category Plugins
+ * @memberOf module:harness-terminal
+ */
+export type TerminalEnvironmentBuilder = (
+  overrides?: Record<string, string | undefined>,
+  options?: {
+    source?: Record<string, string | undefined>;
+    filter?: readonly string[];
+    allowlist?: readonly string[];
+  }
+) => Record<string, string | undefined>;
+
+/**
+ * @description Builder of the whole server environment minus internal names
+ * @summary Structural type of `environmentWithoutInternalNames` of the host,
+ * received in `BundleContext.commandEnvironment`; the editable command filter
+ * does not apply to it.
+ * @typedef {function} TerminalWholeEnvironmentBuilder
+ * @category Plugins
+ * @memberOf module:harness-terminal
+ */
+export type TerminalWholeEnvironmentBuilder = (
+  overrides?: Record<string, string | undefined>,
+  options?: {
+    source?: Record<string, string | undefined>;
+  }
+) => Record<string, string | undefined>;
+
+/**
  * @description Runtime handed to a terminal bundle registration
  * @summary Mirrors the subset of the harness `BundleContext` the terminal
  * plugin uses. Every registration must return a disposer and be pushed through
@@ -118,6 +206,13 @@ export interface TerminalBundleContext {
   readonly tools: TerminalToolRegistry;
   /** The installed plugin being registered. */
   readonly plugin: TerminalInstalledPlugin;
+  /** The host's builders of a terminal environment (capability `services`). */
+  readonly commandEnvironment?: {
+    /** Filtered environment builder, used by an agent terminal with an empty filter. */
+    readonly childEnvironment: TerminalEnvironmentBuilder;
+    /** Whole server environment minus internal names, used by a terminal of the user. */
+    readonly environmentWithoutInternalNames: TerminalWholeEnvironmentBuilder;
+  };
   /**
    * @param {any} model - persisted model class to register with the adapter.
    * @returns {function(): void} disposer that unregisters the model.
@@ -134,9 +229,10 @@ export interface TerminalBundleContext {
   enableSse?(): () => void;
   /**
    * @param {any} controller - Nest controller class to mount.
+   * @param {Object} [options] - `always` keeps it mounted after the plugin is turned off.
    * @returns {function(): void} disposer that unmounts the controller.
    */
-  registerController?(controller: any): () => void;
+  registerController?(controller: any, options?: { always?: boolean }): () => void;
 }
 
 /**
@@ -151,6 +247,12 @@ export interface TerminalBundleContext {
 export interface TerminalHarnessBundle {
   /** Bundle name, `"terminal"`. */
   readonly name: string;
+  /**
+   * Registers what stays mounted after the plugin is turned off.
+   * @param {TerminalBundleContext} ctx - the bundle runtime.
+   * @returns {void | Promise<void>}
+   */
+  registerAlways?(ctx: TerminalBundleContext): void | Promise<void>;
   /**
    * @param {TerminalBundleContext} ctx - the bundle runtime.
    * @returns {void | Promise<void>}
@@ -248,63 +350,117 @@ export interface TerminalPtyAckFrame {
 
 /**
  * @description Transport the terminal panel drives a PTY session through
- * @summary Implement it to give the terminal another backend; the default implementation calls the
- * `/terminal/pty/sessions` routes.
+ * @summary Implement it to give the terminal another backend. The live methods drive the
+ * `/terminal/live/:client` routes (one updates item per page plus ordered commands).
  * @interface TerminalPtyTransport
  * @category Plugins
  * @memberOf module:harness-terminal
  */
 export interface TerminalPtyTransport {
   /**
-   * Open a new persistent PTY session for one owner.
-   * @param {string} owner - PTY owner resolved from the host session id.
-   * @param {object} [request] - Optional spawn request body; sent as `{}` when absent.
-   * @returns {Promise<TerminalPtySnapshotFrame>} Initial snapshot frame.
+   * @description Follows the terminals of one page client
+   * @summary Observes the `Terminal` updates item of the page and dispatches every piece to
+   * `options.onEvent` until `options.signal` aborts or the connection is lost.
+   * @param {string} client - page client id.
+   * @param {TerminalStreamOptions} options - callbacks and abort signal.
+   * @returns {Promise<void>} resolves when the stream ends; rejects with the reason of a loss.
    */
-  open(
-    owner: string,
-    request?: Record<string, unknown>
-  ): Promise<TerminalPtySnapshotFrame>;
+  stream(client: string, options: TerminalStreamOptions): Promise<void>;
   /**
-   * Read the current rendered screen of a session.
-   * @param {string} owner - PTY owner.
-   * @param {string} id - Backend PTY session id.
-   * @returns {Promise<TerminalPtySnapshotFrame>} Current snapshot frame.
+   * @description Attach one terminal tab to its shell
+   * @param {string} client - page client id.
+   * @param {TerminalAttachRequest} request - terminal id, scope and optional size.
+   * @returns {Promise<TerminalInfo>} the attached terminal.
    */
-  reconnect(owner: string, id: string): Promise<TerminalPtySnapshotFrame>;
+  attach(
+    client: string,
+    request: TerminalAttachRequest
+  ): Promise<TerminalInfo>;
   /**
-   * Write raw input to a session.
-   * @param {string} owner - PTY owner.
-   * @param {string} id - Backend PTY session id.
-   * @param {string} data - Raw bytes from the emulator data event.
-   * @param {boolean} [submit] - Whether the backend appends a newline; defaults to `false`.
-   * @returns {Promise<TerminalPtyAckFrame>} Acknowledgement frame.
+   * @description Read what one terminal printed without attaching a page to its shell
+   * @param {string} client - page client id.
+   * @param {string} id - terminal id.
+   * @returns {Promise<TerminalTranscript>} the terminal description and its kept transcript.
    */
-  input(
-    owner: string,
-    id: string,
-    data: string,
-    submit?: boolean
-  ): Promise<TerminalPtyAckFrame>;
+  transcript(client: string, id: string): Promise<TerminalTranscript>;
   /**
-   * Resize the PTY screen grid.
-   * @param {string} owner - PTY owner.
-   * @param {string} id - Backend PTY session id.
-   * @param {number} cols - Integer column count.
-   * @param {number} rows - Integer row count.
-   * @returns {Promise<TerminalPtyStateFrame>} State frame after the resize.
+   * @description Write raw input to one terminal
+   * @param {string} client - page client id.
+   * @param {string} id - terminal id.
+   * @param {string} data - raw input bytes.
+   * @returns {Promise<void>} resolves once accepted.
    */
-  resize(
-    owner: string,
+  liveInput(client: string, id: string, data: string): Promise<void>;
+  /**
+   * @description Resize one terminal's process terminal
+   * @param {string} client - page client id.
+   * @param {string} id - terminal id.
+   * @param {number} cols - requested columns.
+   * @param {number} rows - requested rows.
+   * @returns {Promise<TerminalResizeResult>} dimensions applied after clamping.
+   */
+  liveResize(
+    client: string,
     id: string,
     cols: number,
     rows: number
-  ): Promise<TerminalPtyStateFrame>;
+  ): Promise<TerminalResizeResult>;
   /**
-   * Close a session and terminate its process.
-   * @param {string} owner - PTY owner.
-   * @param {string} id - Backend PTY session id.
-   * @returns {Promise<TerminalPtyStateFrame>} Exited state frame.
+   * @description Park one terminal so its process stays alive without a client
+   * @param {string} client - page client id.
+   * @param {string} id - terminal id.
+   * @returns {Promise<void>} resolves once parked.
    */
-  close(owner: string, id: string): Promise<TerminalPtyStateFrame>;
+  livePark(client: string, id: string): Promise<void>;
+  /**
+   * @description Close one terminal and kill its process
+   * @param {string} client - page client id.
+   * @param {string} id - terminal id.
+   * @returns {Promise<void>} resolves once closed, also when already gone.
+   */
+  liveClose(client: string, id: string): Promise<void>;
+  /**
+   * @description Tell the server which workspace or session the page shows
+   * @param {string} client - page client id.
+   * @param {TerminalWatchRequest} request - watched scope.
+   * @returns {Promise<void>} resolves once the scope is stored; a `list` event follows.
+   */
+  watch(client: string, request: TerminalWatchRequest): Promise<void>;
+  /**
+   * @description End the active agent waits of one terminal
+   * @param {string} client - page client id.
+   * @param {string} id - terminal id.
+   * @returns {Promise<TerminalSkipWaitResult>} number of waits skipped.
+   */
+  skipWait(client: string, id: string): Promise<TerminalSkipWaitResult>;
+  /**
+   * @description Pin or unpin one terminal
+   * @param {string} client - page client id.
+   * @param {string} id - terminal id.
+   * @param {TerminalPinScope | null} scope - pin scope, or `null` to unpin.
+   * @returns {Promise<TerminalInfo>} the terminal after the change.
+   */
+  pin(
+    client: string,
+    id: string,
+    scope: TerminalPinScope | null
+  ): Promise<TerminalInfo>;
+  /**
+   * @description Read the backend availability and resolved shell
+   * @returns {Promise<TerminalStatus>} status of the native terminal backend.
+   */
+  status(): Promise<TerminalStatus>;
+  /**
+   * @description Read the persisted terminal settings
+   * @returns {Promise<TerminalSettingsData>} current settings.
+   */
+  getSettings(): Promise<TerminalSettingsData>;
+  /**
+   * @description Save a settings patch
+   * @param {TerminalSettingsPatch} patch - fields to change.
+   * @returns {Promise<TerminalSettingsData>} settings after the change.
+   */
+  saveSettings(
+    patch: TerminalSettingsPatch
+  ): Promise<TerminalSettingsData>;
 }

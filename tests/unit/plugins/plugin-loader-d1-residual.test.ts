@@ -7,6 +7,7 @@ import {
   readdir,
   symlink,
   writeFile,
+  utimes,
 } from "node:fs/promises";
 import { parse, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -23,6 +24,7 @@ import {
   runWp43Tool,
   type Wp43Harness,
 } from "./wp43-support";
+import { describe, beforeEach, afterEach } from "vitest";
 
 interface SnapshotRecord {
   root: string;
@@ -468,6 +470,9 @@ export const bundles = [{
         join(stalePackageRoot, "node_modules"),
         "dir"
       );
+      // No user marker: only age tells the prune that nobody uses it.
+      const longAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+      await utimes(oldRoot, longAgo, longAgo);
 
       report.assertToBe(
         true,

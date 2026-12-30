@@ -7,18 +7,19 @@ import {
   normalizeSkillCatalogUpdate,
   renderInitialSkillCatalog,
   renderSkillCatalogUpdate,
-} from "../../../../src/core/skills/SkillCatalogPublisher";
-import { SkillFsProvider } from "../../../../src/core/skills/SkillFsProvider";
+} from "../../../../src/backend/core/skills/SkillCatalogPublisher";
+import { SkillFsProvider } from "../../../../src/backend/core/skills/SkillFsProvider";
 import {
   SkillError,
   SkillRegistryService,
   type SkillSummary,
-} from "../../../../src/core/skills/SkillRegistryService";
+} from "../../../../src/backend/core/skills/SkillRegistryService";
 import {
   SkillTool,
   renderSkillContent,
-} from "../../../../src/core/tools/builtin/skill.tool";
+} from "../../../../src/backend/core/tools/builtin/skill.tool";
 import { removeDir, tempDir } from "../tools/support";
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
 
 function entry(
   name: string,

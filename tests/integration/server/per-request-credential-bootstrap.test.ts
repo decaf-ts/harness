@@ -5,8 +5,8 @@ import { join } from "node:path";
 import {
   clearDefaultLlmCredentialResolver,
   getDefaultLlmCredentialResolver,
-} from "../../../src/core/credentials";
-import { PerRequestScopedCredentialResolver } from "../../../src/core/scoping/ScopedCredentialResolver";
+} from "../../../src/backend/core/credentials";
+import { PerRequestScopedCredentialResolver } from "../../../src/backend/core/scoping/ScopedCredentialResolver";
 import {
   installReporter,
   newReport,
@@ -14,6 +14,7 @@ import {
   submitReport,
 } from "../../unit/core/tools/support";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
+import { afterAll, describe, vi } from "vitest";
 
 const homeRoot = mkdtempSync(join(tmpdir(), "harness-credential-boot-home-"));
 
@@ -21,7 +22,7 @@ process.env.HARNESS__HOME = homeRoot;
 process.env.HARNESS__LLM__PROVIDER = "mock";
 process.env.HARNESS__GUARD = "auto";
 
-jest.setTimeout(40000);
+vi.setConfig({ testTimeout: 40000, hookTimeout: 40000 });
 
 describe("harness bootstrap: per-request LLM credential resolver", () => {
   const reporter = installReporter("integration-per-request-credential-bootstrap");
@@ -35,7 +36,7 @@ describe("harness bootstrap: per-request LLM credential resolver", () => {
     "registers the per-request resolver as the default LLM credential seam",
     async () => {
       const { bootstrapHarnessServer } = await import(
-        "../../../src/server/bootstrap"
+        "../../../src/backend/server/bootstrap"
       );
       const server = await bootstrapHarnessServer({
         profile: "base",

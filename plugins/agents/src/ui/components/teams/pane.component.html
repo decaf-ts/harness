@@ -1,0 +1,362 @@
+@if (state.selected(); as team) {
+  <div [class]="theme.root" data-testid="hierarchy-metadata">
+    <div [class]="theme.header">
+      <div [class]="theme.heading">
+        <h3 [class]="theme.name" [attr.title]="teamName()" data-testid="hierarchy-title">{{ team.name }}</h3>
+        <p [class]="theme.summary" data-testid="hierarchy-summary">
+          {{ "agents.tree.summary" | translate: { n: team.nodeCount, max: team.maxNodes, levels: state.levels() } }}
+        </p>
+      </div>
+      <div [class]="theme.actions">
+        <ngx-decaf-button
+          type="button"
+          fill="outline"
+          size="small"
+          [routerLink]="['/studio/team-run']"
+          [queryParams]="{ team: team.id }"
+          data-testid="hierarchy-team-run-link"
+        >
+          {{ "agents.tree.action.run" | translate }}
+        </ngx-decaf-button>
+        <div #menuAnchor>
+          <ngx-decaf-button
+            type="button"
+            fill="clear"
+            color="medium"
+            size="small"
+            data-testid="hierarchy-menu"
+            [ariaLabel]="'agents.actions.menuNamed' | translate: { name: team.name }"
+            [ariaHasPopup]="'menu'"
+            [ariaExpanded]="menuOpen()"
+            [ariaControls]="uid + '-menu'"
+            (clickEvent)="menuOpen.set(!menuOpen())"
+          >
+            <ngx-decaf-icon name="dots" size="small" aria-hidden="true" />
+          </ngx-decaf-button>
+          <ngx-decaf-harness-menu
+            [open]="menuOpen()"
+            [anchor]="menuAnchor"
+            [uid]="uid + '-menu'"
+            label="agents.actions.menuNamed"
+            [labelParams]="{ name: team.name }"
+            testId="hierarchy"
+            [items]="menuItems()"
+            (selectEvent)="handleMenuItem($event)"
+            (closeEvent)="closeMenu()"
+          />
+        </div>
+      </div>
+    </div>
+
+    <div [class]="theme.notices" data-testid="hierarchy-notices">
+      @if (state.error(); as message) {
+        <ngx-decaf-alert data-testid="hierarchy-error" color="danger" [closable]="false" [animated]="false" [translatable]="false" [message]="message"></ngx-decaf-alert>
+      }
+      @if (state.issues().length) {
+        <ngx-decaf-alert
+          data-testid="hierarchy-issues"
+          color="danger"
+          [closable]="false"
+          [animated]="false"
+          [translatable]="false"
+          [header]="'agents.tree.issues.title' | translate"
+          [message]="''"
+        >
+          <ul [class]="theme.issues">
+            @for (issue of state.issues(); track issue.code + issue.message) {
+              <li [attr.data-issue-code]="issue.code">{{ issue.message }}</li>
+            }
+          </ul>
+        </ngx-decaf-alert>
+      }
+      <span [class]="theme.status" role="status" aria-live="polite" data-testid="hierarchy-status">
+        {{ state.message() ? (state.message()! | translate) : "" }}
+      </span>
+    </div>
+
+    <section [class]="theme.section" data-testid="hierarchy-tree">
+      <h2 [class]="theme.sectionHeading">{{ "agents.tree.tree.title" | translate }}</h2>
+      <ngx-decaf-harness-agents-team-graph
+        [hierarchy]="team"
+        [agents]="state.agents()"
+        [selectedNodeId]="state.selectedNodeId()"
+        (selectNode)="state.requestChooseNode($event)"
+      ></ngx-decaf-harness-agents-team-graph>
+      @if (state.resolvedError(); as message) {
+        <div [class]="theme.notices" data-testid="hierarchy-resolve-error">
+          <ngx-decaf-alert
+            color="danger"
+            [closable]="false"
+            [animated]="false"
+            [translatable]="false"
+            [message]="message"
+            [buttons]="resolveRetryButtons()"
+          ></ngx-decaf-alert>
+        </div>
+      }
+    </section>
+
+    <div [class]="theme.addRow" data-testid="hierarchy-add">
+      <div [class]="theme.addField">
+        <ngx-decaf-label [for]="uid + '-add-agent'" label="agents.tree.add.agent"></ngx-decaf-label>
+        <ngx-decaf-select
+          [for]="uid + '-add-agent'"
+          [name]="'addAgent'"
+          [className]="theme.control"
+          data-testid="hierarchy-add-agent"
+          [options]="addableOptions()"
+          [value]="addAgentId()"
+          [translatable]="false"
+          [placeholder]="'agents.tree.add.agentPlaceholder' | translate"
+          [disableClear]="true"
+          (changeEvent)="addAgentId.set(textOf($event))"
+        ></ngx-decaf-select>
+      </div>
+      <div [class]="theme.addField">
+        <ngx-decaf-label [for]="uid + '-add-parent'" label="agents.tree.add.parent"></ngx-decaf-label>
+        <ngx-decaf-select
+          [for]="uid + '-add-parent'"
+          [name]="'addParent'"
+          [className]="theme.control"
+          data-testid="hierarchy-add-parent"
+          [options]="parentOptions()"
+          [value]="addParentId()"
+          [controlled]="true"
+          [translatable]="false"
+          [placeholder]="'agents.tree.add.parent' | translate"
+          [disableClear]="true"
+          (changeEvent)="state.requestChooseNode(textOf($event) || undefined)"
+        ></ngx-decaf-select>
+      </div>
+      <div [class]="theme.addButton">
+        <ngx-decaf-button
+          type="button"
+          fill="outline"
+          data-testid="hierarchy-add-child"
+          [disabled]="!addAgentId() || state.busy()"
+          (clickEvent)="addChild()"
+        >
+          {{ "agents.tree.add.button" | translate }}
+        </ngx-decaf-button>
+      </div>
+    </div>
+
+    @if (node(); as chosen) {
+      <section [class]="theme.section" data-testid="hierarchy-node-panel">
+        <div [class]="theme.chosenHead">
+          <div class="flex min-w-0 flex-1 flex-col">
+            <h3 [class]="theme.chosenTitle" [attr.title]="nodeName()" [attr.data-testid]="'hierarchy-node-title'" [attr.data-node-id]="chosen.id">{{ nodeName() }}</h3>
+            <p [class]="theme.chosenMeta" data-testid="hierarchy-node-level">{{ levelText(chosen) }}</p>
+          </div>
+          <div [class]="theme.chosenActions">
+            @if (chosen.parentNodeId) {
+              <ngx-decaf-button
+                type="button"
+                fill="outline"
+                size="small"
+                [className]="theme.iconButton"
+                data-testid="hierarchy-node-up"
+                [attr.data-node-id]="chosen.id"
+                [disabled]="!canMove(chosen, -1) || state.busy()"
+                [ariaLabel]="'agents.tree.tree.moveUp' | translate"
+                (clickEvent)="move(chosen, -1)"
+              >
+                <ngx-decaf-icon name="arrow-up" size="small" aria-hidden="true" />
+              </ngx-decaf-button>
+              <ngx-decaf-button
+                type="button"
+                fill="outline"
+                size="small"
+                [className]="theme.iconButton"
+                data-testid="hierarchy-node-down"
+                [attr.data-node-id]="chosen.id"
+                [disabled]="!canMove(chosen, 1) || state.busy()"
+                [ariaLabel]="'agents.tree.tree.moveDown' | translate"
+                (clickEvent)="move(chosen, 1)"
+              >
+                <ngx-decaf-icon name="arrow-down" size="small" aria-hidden="true" />
+              </ngx-decaf-button>
+              <ngx-decaf-button
+                type="button"
+                color="danger"
+                fill="outline"
+                size="small"
+                data-testid="hierarchy-node-remove"
+                [attr.data-node-id]="chosen.id"
+                [disabled]="state.busy()"
+                (clickEvent)="removeNodeOpen.set(true)"
+              >
+                {{ "agents.tree.remove.confirm" | translate }}
+              </ngx-decaf-button>
+            }
+          </div>
+        </div>
+
+        @if (facts().length) {
+          <dl [class]="theme.facts" data-testid="hierarchy-node-facts">
+            @for (fact of facts(); track fact.term) {
+              <div [class]="theme.factList">
+                <dt [class]="theme.factTerm">{{ fact.term | translate }}</dt>
+                <dd [class]="theme.factValue">{{ fact.value }}</dd>
+              </div>
+            }
+          </dl>
+        }
+
+        <div [class]="theme.fields + ' mt-4'">
+          <div [class]="theme.field">
+            <ngx-decaf-label [for]="uid + '-node-label'" label="agents.tree.field.label"></ngx-decaf-label>
+            <ngx-decaf-input
+              type="text"
+              [for]="uid + '-node-label'"
+              [name]="'nodeLabel'"
+              [className]="theme.control"
+              data-testid="hierarchy-node-label-input"
+              [attr.data-node-id]="chosen.id"
+              [value]="state.labelDraft()"
+              [placeholder]="state.agentName(chosen.agentProfileId)"
+              (inputEvent)="state.labelDraft.set(textOf($event))"
+            ></ngx-decaf-input>
+          </div>
+        </div>
+        <div [class]="theme.field + ' mt-4'">
+          <ngx-decaf-harness-text-editor
+            testId="hierarchy-node-instructions-input"
+            label="agents.tree.field.instructions"
+            language="markdown"
+            height="xs"
+            [documentId]="(state.selected()?.id ?? '') + ':' + chosen.id"
+            [value]="state.instructionsDraft()"
+            [help]="'agents.tree.field.instructionsHelp' | translate"
+            (valueChange)="state.instructionsDraft.set($event)"
+          ></ngx-decaf-harness-text-editor>
+        </div>
+        <div [class]="theme.saveRow">
+          <ngx-decaf-button
+            type="button"
+            color="primary"
+            size="small"
+            data-testid="hierarchy-node-save"
+            [attr.data-node-id]="chosen.id"
+            [disabled]="!state.nodeDirty() || state.busy()"
+            (clickEvent)="saveNode()"
+          >
+            {{ "agents.tree.action.save" | translate }}
+          </ngx-decaf-button>
+        </div>
+      </section>
+    }
+
+    <section [class]="theme.section" data-testid="hierarchy-team-details">
+      <h2 [class]="theme.sectionHeading">{{ "agents.tree.data" | translate }}</h2>
+      <div [class]="theme.fields">
+        <div [class]="theme.field">
+          <ngx-decaf-label [for]="uid + '-name'" label="agents.tree.field.name" [required]="true"></ngx-decaf-label>
+          <ngx-decaf-input
+            type="text"
+            [for]="uid + '-name'"
+            [name]="'editName'"
+            [className]="theme.control"
+            data-testid="hierarchy-name"
+            [value]="state.name()"
+            (inputEvent)="state.name.set(textOf($event))"
+          ></ngx-decaf-input>
+        </div>
+        <div [class]="theme.field">
+          <ngx-decaf-label [for]="uid + '-root'" label="agents.tree.field.root" [required]="true"></ngx-decaf-label>
+          <ngx-decaf-select
+            [for]="uid + '-root'"
+            [name]="'editRoot'"
+            [className]="theme.control"
+            data-testid="hierarchy-root"
+            [options]="agentOptions()"
+            [value]="state.rootAgentId()"
+            [translatable]="false"
+            [placeholder]="'agents.tree.field.root' | translate"
+            [disableClear]="true"
+            (changeEvent)="state.rootAgentId.set(textOf($event))"
+          ></ngx-decaf-select>
+          <p [class]="theme.help">{{ "agents.tree.field.rootHelp" | translate }}</p>
+        </div>
+      </div>
+      <div [class]="theme.field + ' mt-4'">
+        <ngx-decaf-label [for]="uid + '-description'" label="agents.tree.field.description"></ngx-decaf-label>
+        <ngx-decaf-text-area
+          [rows]="2"
+          [for]="uid + '-description'"
+          [name]="'editDescription'"
+          [className]="theme.control"
+          data-testid="hierarchy-description"
+          [value]="state.description()"
+          (inputEvent)="state.description.set(textOf($event))"
+        ></ngx-decaf-text-area>
+      </div>
+      <div [class]="theme.fields + ' mt-4'">
+        <div [class]="theme.field">
+          <ngx-decaf-label [for]="uid + '-max-depth'" label="agents.tree.field.maxDepth"></ngx-decaf-label>
+          <ngx-decaf-input
+            type="number"
+            min="1"
+            [for]="uid + '-max-depth'"
+            [name]="'editMaxDepth'"
+            [className]="theme.control"
+            data-testid="hierarchy-max-depth"
+            [value]="state.maxDepth()"
+            (inputEvent)="state.maxDepth.set(numberOf($event, state.maxDepth()))"
+          ></ngx-decaf-input>
+        </div>
+        <div [class]="theme.field">
+          <ngx-decaf-label [for]="uid + '-max-nodes'" label="agents.tree.field.maxNodes"></ngx-decaf-label>
+          <ngx-decaf-input
+            type="number"
+            min="1"
+            [for]="uid + '-max-nodes'"
+            [name]="'editMaxNodes'"
+            [className]="theme.control"
+            data-testid="hierarchy-max-nodes"
+            [value]="state.maxNodes()"
+            (inputEvent)="state.maxNodes.set(numberOf($event, state.maxNodes()))"
+          ></ngx-decaf-input>
+        </div>
+      </div>
+      <div [class]="theme.saveRow">
+        @if (state.teamDirty()) {
+          <span [class]="theme.dirty" data-testid="hierarchy-dirty" role="status" aria-live="polite">
+            {{ "agents.tree.metadata.unsaved" | translate }}
+          </span>
+        }
+        <ngx-decaf-button
+          type="button"
+          color="primary"
+          size="small"
+          data-testid="hierarchy-save"
+          [disabled]="!state.teamDirty() || state.busy()"
+          (clickEvent)="state.saveMetadata()"
+        >
+          {{ "agents.tree.action.save" | translate }}
+        </ngx-decaf-button>
+      </div>
+    </section>
+
+    <ngx-decaf-harness-settings-delete-dialog
+      [open]="deleteTeamOpen()"
+      (openChange)="deleteTeamOpen.set($event)"
+      [busy]="state.busy()"
+      title="agents.tree.delete.title"
+      text="agents.tree.delete.text"
+      [name]="teamName()"
+      confirmLabel="agents.tree.delete.confirm"
+      (confirmEvent)="confirmDeleteTeam()"
+    />
+    <ngx-decaf-harness-settings-delete-dialog
+      [open]="removeNodeOpen()"
+      (openChange)="removeNodeOpen.set($event)"
+      [busy]="state.busy()"
+      title="agents.tree.remove.title"
+      text="agents.tree.remove.text"
+      [name]="nodeName()"
+      confirmLabel="agents.tree.remove.confirm"
+      (confirmEvent)="confirmRemove()"
+    />
+  </div>
+}

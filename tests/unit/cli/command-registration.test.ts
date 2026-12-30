@@ -1,7 +1,8 @@
 import "reflect-metadata";
 import { Command } from "commander";
-import { createHarnessCli } from "../../../src/cli";
-import harnessCliModule from "../../../src/cli/cli-module";
+import { createHarnessCli } from "../../../src/backend/cli";
+import harnessCliModule from "../../../src/backend/cli/cli-module";
+import { describe, it, expect } from "vitest";
 
 const EXPECTED_COMMANDS = [
   "serve",

@@ -3,7 +3,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { bootHarnessFromLib, libService } from "./terminal-server-support";
-import { serverUrl } from "./server-support";
+import { allPluginDirs, serverUrl } from "./server-support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 /**
  * SAA-3800 — live route coverage for the P9-V residual matrix rows.
@@ -34,7 +35,7 @@ const ALL_PLUGINS = [
   "@decaf-ts/harness-board",
   "@decaf-ts/harness-board-github",
   "@decaf-ts/harness-board-jira",
-  "@decaf-ts/harness-cost",
+  "@decaf-ts/harness-usage",
   "@decaf-ts/harness-creator",
   "@decaf-ts/harness-dummy",
   "@decaf-ts/harness-evals",
@@ -48,7 +49,7 @@ const ALL_PLUGINS = [
   "@decaf-ts/harness-projects",
   "@decaf-ts/harness-providers",
   "@decaf-ts/harness-runners",
-  "@decaf-ts/harness-studio-agents",
+  "@decaf-ts/harness-agents",
   "@decaf-ts/harness-studio-workflows",
   "@decaf-ts/harness-terminal",
   "@decaf-ts/harness-workflow",
@@ -85,7 +86,7 @@ if (LLM_LIVE) {
 }
 if (WITH_AI_KEY) process.env.CREATOR__WITH_AI__KEY = WITH_AI_KEY;
 
-jest.setTimeout(300_000);
+vi.setConfig({ testTimeout: 300_000, hookTimeout: 300_000 });
 
 interface RowResult {
   rowId: string;
@@ -229,6 +230,7 @@ describe("SAA-3800 live route coverage (real built backend, all plugins)", () =>
       host: "127.0.0.1",
       patchPath: false,
       pluginRoots: [join(ROOT, "node_modules")],
+      pluginDirs: allPluginDirs(),
       enabledPlugins: ALL_PLUGINS,
     });
     base = serverUrl(server);
@@ -664,7 +666,7 @@ describe("SAA-3800 live route coverage (real built backend, all plugins)", () =>
 
   it("drives SSE streams", async () => {
     await sse("API-SseController-56", "/sse/events/stream");
-    await sse("API-SseController-57", "/sse/catalog/stream");
+    await sse("API-SseController-57", "/updates?cid=coverage");
     await sse("API-SseController-58", "/sse/interactions/stream");
     await sse("API-RootSseController-59", "/events/stream");
     await sse("API-RootSseController-60", "/interactions/stream");

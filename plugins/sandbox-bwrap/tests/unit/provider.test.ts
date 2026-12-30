@@ -3,6 +3,7 @@
  * @summary Unit coverage for the fail-closed availability detection, the
  * pass-through mode, and writable-root validation of the Bubblewrap provider.
  */
+import { beforeAll, describe } from "vitest";
 import "reflect-metadata";
 import { mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";

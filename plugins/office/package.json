@@ -1,6 +1,6 @@
 {
   "name": "@decaf-ts/harness-office",
-  "version": "0.2.0",
+  "version": "0.2.1-0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/decaf-ts/harness.git"
@@ -67,7 +67,19 @@
         "tools",
         "services"
       ],
-      "entry": "./lib/esm/index.js"
+      "entry": "./lib/esm/index.js",
+      "onboarding": {
+        "order": 60,
+        "optional": true,
+        "title": {
+          "en": "Office",
+          "pt": "Office"
+        },
+        "description": {
+          "en": "Word, Excel and PowerPoint. Needs LibreOffice",
+          "pt": "Word, Excel e PowerPoint. Precisa do LibreOffice"
+        }
+      }
     }
   },
   "scripts": {
@@ -81,16 +93,15 @@
     "build:prod": "build-scripts --prod --buildMode build",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "npm run test:all",
-    "test:unit": "jest --testPathPatterns=\"/tests/unit\" --passWithNoTests --detectOpenHandles",
-    "test:integration": "jest --testPathPatterns=\"/tests/(integration)\" --passWithNoTests --detectOpenHandles",
-    "test:all": "jest --testPathPatterns=\"/tests\" --passWithNoTests --detectOpenHandles",
+    "test:unit": "vitest run --root ../.. plugins/office/tests/unit --passWithNoTests",
+    "test:integration": "vitest run --root ../.. plugins/office/tests/integration --passWithNoTests",
+    "test:all": "vitest run --root ../.. plugins/office/tests --passWithNoTests",
     "test:dist": "TEST_TARGET=lib npm run test:all && TEST_TARGET=dist npm run test:all",
     "test:circular": "dpdm -T --no-warning --no-tree ./src/index.ts",
-    "coverage": "rimraf ./workdocs/reports/data/*.json && npm run test:all -- --coverage --config=./workdocs/reports/jest.coverage.config.cjs",
     "lint": "eslint .",
     "lint-fix": "eslint --fix .",
-    "prepare-pr": "npm run lint-fix && npm run build:prod && npm run coverage && npm run docs",
-    "prepare-release": "npm run lint-fix && npm run build:prod && npm run coverage && npm run test:dist && npm run docs",
+    "prepare-pr": "npm run lint-fix && npm run build:prod && npm run docs",
+    "prepare-release": "npm run lint-fix && npm run build:prod && npm run test:dist && npm run docs",
     "docs": "npx rimraf ./docs && mkdir docs && build-scripts --docs",
     "set-git-auth": "decaf utils credentials git-helper",
     "flash-forward": "npx npm-check-updates -u && npm run do-install",
@@ -98,10 +109,10 @@
     "prepare-it-tests": "echo \"prepare-it-tests: no infra to boot\""
   },
   "dependencies": {
-    "@decaf-ts/core": "^1.1.2",
-    "@decaf-ts/db-decorators": "^1.0.0",
-    "@decaf-ts/integrations": "^1.8.1",
-    "@decaf-ts/logging": "^1.0.0",
+    "@decaf-ts/core": "^1.1.3-1",
+    "@decaf-ts/db-decorators": "^1.0.3-0",
+    "@decaf-ts/integrations": "^1.8.2-1",
+    "@decaf-ts/logging": "^1.0.1-0",
     "reflect-metadata": "^0.2.2"
   },
   "engines": {
@@ -110,8 +121,8 @@
   "license": "AGPL-3.0",
   "module": "./lib/esm/index.js",
   "devDependencies": {
-    "@decaf-ts/for-testing": "^1.4.0",
-    "@decaf-ts/utils": "^2.3.0"
+    "@decaf-ts/for-testing": "^1.4.1-0",
+    "@decaf-ts/utils": "^2.3.1-0"
   },
   "author": "Tiago Venceslau",
   "bugs": {

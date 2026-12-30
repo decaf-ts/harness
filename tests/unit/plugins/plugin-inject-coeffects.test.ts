@@ -3,7 +3,7 @@ import { itReportsOnFailure } from "@decaf-ts/for-testing";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { HarnessError } from "../../../src/shared/errors";
-import type { PluginStatus } from "../../../src/plugins/types";
+import type { PluginStatus } from "../../../src/backend/plugins/types";
 import {
   installReporter,
   newReport,
@@ -19,6 +19,7 @@ import {
   writeFixturePlugin,
   type Wp2Harness,
 } from "./wp2-support";
+import { describe, beforeEach, afterEach } from "vitest";
 
 interface InjectState {
   activations: Record<string, number>;

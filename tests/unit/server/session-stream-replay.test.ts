@@ -6,9 +6,9 @@ import { itReportsOnFailure } from "@decaf-ts/for-testing";
 import {
   EventBus,
   SESSION_EVENT_CHANNEL,
-} from "../../../src/core/events/EventBus";
-import { SessionLogService } from "../../../src/core/session/SessionLogService";
-import { SseBridgeService } from "../../../src/server/events/sse";
+} from "../../../src/backend/core/events/EventBus";
+import { SessionLogService } from "../../../src/backend/core/session/SessionLogService";
+import { SseBridgeService } from "../../../src/backend/server/events/sse";
 import {
   installReporter,
   newReport,
@@ -16,8 +16,9 @@ import {
   submitReport,
   waitFor,
 } from "../core/tools/support";
+import { describe, beforeEach, afterEach, vi } from "vitest";
 
-jest.setTimeout(20000);
+vi.setConfig({ testTimeout: 20000, hookTimeout: 20000 });
 
 describe("SAA-2649 unit: session event stream replay and dedupe", () => {
   const reporter = installReporter("unit-server-saa-2649-stream-replay");

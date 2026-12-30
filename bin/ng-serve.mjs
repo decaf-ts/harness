@@ -9,36 +9,55 @@
  *    root, falling back to `.env.local` with a warning when that file is
  *    absent; with no flag the default is `.env.local`. A missing `.env.local`
  *    is left to `bin/patch-env.mjs`, which then uses the template defaults.
- * 2. Resolve the API port (`HARNESS__PORT` from the environment or the loaded
+ * 2. Build what is missing or older than its source (`bin/stale-builds.mjs`: the
+ *    plugin SDK, the server, then each plugin), naming each part; a failed build
+ *    exits 1 and starts nothing. `environment.ts` is put back after each build.
+ *    A build that failed or was cut (SIGINT, SIGTERM) leaves its outputs dated 0,
+ *    so the next start builds that part again.
+ *    Skipped with `--no-build`.
+ * 3. Resolve the API port (`HARNESS__PORT` from the environment or the loaded
  *    env file, default 3080) and the web dev-server port
  *    (`src/frontend/angular.json` serve port, default 4210). A free port is used
  *    as is; a port held by a process started from this repository is
  *    terminated and reused; a foreign holder moves the service to the next
  *    free port within 20. Every decision is logged, and no free port exits 3.
- * 3. Apply the frontend environment patch from the selected file, with the
- *    resolved API port (skipped with `--no-patch`).
- * 4. Spawn the `concurrently` command, loading the same env file in the API
- *    process, forwarding SIGINT/SIGTERM, and exiting with the child's code.
+ * 4. Apply the frontend environment patch from the selected file, with the
+ *    resolved API port (skipped with `--no-patch`), and write the list of the
+ *    client plugins (`bin/plugin-list.mjs`).
+ * 5. Remove the Angular build cache (`src/frontend/.angular`, and a root
+ *    `.angular` when present) so a library re-synced under an unchanged
+ *    version is never served from a stale cache; skipped with `--keep-cache`.
+ *    A removal failure only logs a warning.
+ * 6. Spawn the `concurrently` command, loading the same env file in the API
+ *    process, forwarding SIGINT/SIGTERM/SIGHUP, and exiting with the child's code.
  *    `HARNESS__CORS__ORIGINS` is merged from the process environment (which
  *    wins over the env file) and the resolved loopback web origins, and passed
  *    through the child environment rather than the shell command.
- * 5. Three seconds after spawning, open the frontend URL in the first Chrome
+ * 7. Three seconds after spawning, open the frontend URL in the first Chrome
  *    binary found on PATH; `HARNESS__OPEN_BROWSER` set to `false`, `0`, `no` or
  *    `off` skips it. The timer never delays the servers, and a browser that
  *    fails to start only logs the manual URL.
  */
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import {
   accessSync,
   constants,
   existsSync,
   readFileSync,
   readlinkSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
 } from "node:fs";
 import { createServer } from "node:net";
 import { delimiter, isAbsolute, join, resolve, sep } from "node:path";
 
+import devHome from "./dev-home.cjs";
 import { main as patchEnv, parseEnvFile } from "./patch-env.mjs";
+import { main as writePluginList } from "./plugin-list.mjs";
+import { buildParts, isStale } from "./stale-builds.mjs";
+
+const { devHarnessHome } = devHome;
 
 const root = process.cwd();
 const args = process.argv.slice(2);
@@ -382,13 +401,75 @@ function openBrowser(webPort, fileValues) {
   }
 }
 
+/**
+ * Remove the Angular build cache folders. Never throws: a failure is a warning.
+ * @param {string[]} directories - absolute cache folders to remove when present.
+ * @returns {void}
+ */
+function clearAngularCache(directories) {
+  for (const directory of directories) {
+    if (!existsSync(directory)) continue;
+    try {
+      rmSync(directory, { recursive: true, force: true });
+      console.log(`harness: removed Angular cache ${directory}`);
+    } catch (error) {
+      console.warn(
+        `harness: could not remove Angular cache ${directory}: ${error.message}`,
+      );
+    }
+  }
+}
+
+/**
+ * Build each part whose build is missing or old. The build of the server patches `environment.ts`
+ * with its own values, so the file is put back however the build ends. A build that failed or was
+ * cut by SIGINT or SIGTERM dates the outputs of the part 0, as `tsc` writes them even when it
+ * fails: the next start builds it again. A failure or a cut exits 1.
+ * @returns {Promise<void>}
+ */
+async function buildStale() {
+  const environment = join(root, "src", "frontend", "src", "environments", "environment.ts");
+  let cut = false;
+  // The listeners keep this process alive on a cut, so it can clean up after the build.
+  const onSignal = () => (cut = true);
+  const signals = ["SIGINT", "SIGTERM"];
+  for (const signal of signals) process.on(signal, onSignal);
+  for (const part of buildParts(root)) {
+    if (!isStale(part)) continue;
+    console.log(`harness: building ${part.name} (missing or older than its source)`);
+    const saved = existsSync(environment) ? readFileSync(environment) : null;
+    const child = spawn("npm", part.args, { cwd: root, stdio: "inherit" });
+    // A signal sent to this process only still has to end the build.
+    const forward = (signal) => child.kill(signal);
+    for (const signal of signals) process.on(signal, forward);
+    const status = await new Promise((done) => {
+      child.on("error", () => done(1));
+      child.on("close", done);
+    });
+    for (const signal of signals) process.off(signal, forward);
+    if (saved) writeFileSync(environment, saved);
+    if (status !== 0 || cut) {
+      for (const output of part.outputs) if (existsSync(output)) utimesSync(output, 0, 0);
+      console.error(`harness: the build of ${part.name} ${cut ? "was cut" : "failed"}; nothing was started`);
+      process.exit(1);
+    }
+  }
+  for (const signal of signals) process.off(signal, onSignal);
+}
+
+let skipBuild = false;
 let skipPatch = false;
+let keepCache = false;
 let envName;
 
 for (let index = 0; index < args.length; index += 1) {
   const arg = args[index];
-  if (arg === "--no-patch") {
+  if (arg === "--no-build") {
+    skipBuild = true;
+  } else if (arg === "--no-patch") {
     skipPatch = true;
+  } else if (arg === "--keep-cache") {
+    keepCache = true;
   } else if (arg === "--env") {
     envName = args[index + 1];
     index += 1;
@@ -410,10 +491,13 @@ if (!existsSync(join(root, envFile))) {
 console.log(`harness: using env file ${envFile}`);
 
 /**
- * Resolve both ports, patch the frontend environment, and start the servers.
+ * Build what is old, resolve both ports, patch the frontend environment, and start the servers.
  * @returns {Promise<void>}
  */
 async function main() {
+  // First: a failed build must not cost the server that is running.
+  if (!skipBuild) await buildStale();
+
   const envPath = join(root, envFile);
   const fileValues = existsSync(envPath)
     ? parseEnvFile(readFileSync(envPath, "utf8"))
@@ -431,22 +515,53 @@ async function main() {
   if (!skipPatch) {
     patchEnv(envFile, { HARNESS__PORT: String(apiPort) });
   }
+  writePluginList();
+
+  if (!keepCache) {
+    clearAngularCache([
+      join(root, "src", "frontend", ".angular"),
+      join(root, ".angular"),
+    ]);
+  }
 
   const apiCommand = `HARNESS__PORT=${apiPort} node --env-file-if-exists=${envFile} bin/harness.cjs web`;
   const webCommand = `cd src/frontend && ng serve${webPort === configuredWebPort ? "" : ` --port ${webPort}`}`;
-  const command = `concurrently -k -n api,web "${apiCommand}" "${webCommand}"`;
+  // `exec`: a signal has to reach concurrently, not a shell that ends and leaves it.
+  const exec = process.platform === "win32" ? "" : "exec ";
+  const command = `${exec}concurrently -k -n api,web "${apiCommand}" "${webCommand}"`;
+
+  const childEnv = {
+    ...process.env,
+    HARNESS__CORS__ORIGINS: corsOrigins(fileValues, webPort),
+  };
+  // The env file is loaded by Node into the API process, and process values
+  // win over it there: set the development default folder only when neither
+  // names one. `HARNESS__HOME` still wins over it and locks the folder.
+  if (
+    !process.env.HARNESS__DEFAULT_HOME?.trim() &&
+    !fileValues.HARNESS__DEFAULT_HOME?.trim()
+  ) {
+    childEnv.HARNESS__DEFAULT_HOME = devHarnessHome();
+  }
 
   const child = spawn(command, {
     shell: true,
     stdio: "inherit",
-    env: {
-      ...process.env,
-      HARNESS__CORS__ORIGINS: corsOrigins(fileValues, webPort),
-    },
+    env: childEnv,
   });
 
-  for (const signal of ["SIGINT", "SIGTERM"]) {
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
     process.on(signal, () => child.kill(signal));
+  }
+  // npm passes a SIGTERM to its shell only, which ends without telling this process.
+  if (process.env.npm_lifecycle_event) {
+    const parent = process.ppid;
+    const orphaned = setInterval(() => {
+      if (process.ppid === parent) return;
+      clearInterval(orphaned);
+      child.kill("SIGTERM");
+    }, 250);
+    orphaned.unref();
   }
 
   child.on("error", (error) => {

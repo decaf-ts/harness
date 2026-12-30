@@ -8,6 +8,7 @@ import {
   Param,
   Post,
   Query,
+  Res,
 } from "@nestjs/common";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
 import { Service } from "@decaf-ts/core";
@@ -21,13 +22,18 @@ import { TerminalSurfaceService } from "../services/TerminalSurfaceService";
 import { TerminalPtyService } from "../pty/TerminalPtyService";
 import type { TerminalPtySpawnRequest } from "../pty/types";
 import type {
+  TerminalAttachRequest,
+  TerminalStatus,
+  TerminalWatchRequest,
+} from "../../shared/live";
+import type {
   TerminalApprovalAuthorization,
   TerminalInteractionSnapshot,
   TerminalInteractionSubmission,
 } from "../../shared/interactions";
-
+import { TerminalLiveService } from "../services/TerminalLiveService";
 interface ApprovalAccessServiceLike {
-  verify(headers?: ApprovalAccessHeaders): ApprovalAccessGrant;
+  verify(headers?: ApprovalAccessHeaders): Promise<ApprovalAccessGrant>;
 }
 
 function surface(): TerminalSurfaceService {
@@ -38,16 +44,24 @@ function pty(): TerminalPtyService {
   return Service.get<TerminalPtyService>("harness-terminal-pty");
 }
 
+function live(): TerminalLiveService {
+  return Service.get<TerminalLiveService>("harness-terminal-live");
+}
+
+interface LiveHttpResponse {
+  status(code: number): { json(value: unknown): void };
+}
+
 /**
  * Verify a human approval credential through the server-side approval access
- * service. Loopback alone is never authentication; a missing verifier fails
- * closed with 401.
+ * service. The verifier decides what a loopback request
+ * needs; a missing verifier fails closed with 401.
  * @param {ApprovalAccessHeaders} headers - approval access headers carrying the human credential or nonce.
  * @returns {TerminalApprovalAuthorization} the verified actor and credential source.
  */
-function verifyApproval(
+async function verifyApproval(
   headers: ApprovalAccessHeaders | undefined
-): TerminalApprovalAuthorization {
+): Promise<TerminalApprovalAuthorization> {
   let service: ApprovalAccessServiceLike | undefined;
   try {
     const candidate = Service.get<any>(
@@ -66,7 +80,7 @@ function verifyApproval(
       401
     );
   }
-  const grant = service.verify(headers ?? {});
+  const grant = await service.verify(headers ?? {});
   const actor =
     grant && typeof grant.actor === "string" ? grant.actor.trim() : "";
   if (!grant || grant.allowed !== true || !actor) {
@@ -198,7 +212,7 @@ export class TerminalController {
   ): Promise<TerminalInteractionSnapshot> {
     const current = await surface().snapshot(id, this.context);
     const authorization =
-      current.kind === "approval" ? verifyApproval(headers) : undefined;
+      current.kind === "approval" ? await verifyApproval(headers) : undefined;
     if (!body || typeof body !== "object" || !body.answer || typeof body.answer !== "object") {
       throw new TerminalError(
         "An answer submission requires an answer object",
@@ -228,8 +242,190 @@ export class TerminalController {
   ): Promise<TerminalInteractionSnapshot> {
     const current = await surface().snapshot(id, this.context);
     const authorization =
-      current.kind === "approval" ? verifyApproval(headers) : undefined;
+      current.kind === "approval" ? await verifyApproval(headers) : undefined;
     return surface().cancel(id, body?.reason, authorization, this.context);
+  }
+
+  /**
+   * @description Attach one terminal tab, starting or reusing its shell
+   * @param {string} client - page client id.
+   * @param {TerminalAttachRequest} body - terminal id, scope and optional size.
+   * @param {LiveHttpResponse} response - response receiving `200 TerminalInfo`.
+   * @returns {Promise<void>} resolves once the terminal attached.
+   */
+  @Post("live/:client/attach")
+  async attach(
+    @Param("client") client: string,
+    @Body() body: TerminalAttachRequest,
+    @Res() response: LiveHttpResponse
+  ): Promise<void> {
+    response
+      .status(200)
+      .json(await live().attach(client, body, this.context));
+  }
+
+  /**
+   * @description Read what one terminal printed without attaching a page to its shell
+   * @param {string} client - page client id.
+   * @param {string} id - terminal id.
+   * @param {LiveHttpResponse} response - response receiving `200 TerminalTranscript`.
+   * @returns {void}
+   */
+  @Get("live/:client/transcript/:id")
+  liveTranscript(
+    @Param("client") client: string,
+    @Param("id") id: string,
+    @Res() response: LiveHttpResponse
+  ): void {
+    response.status(200).json(live().transcript(client, id, this.context));
+  }
+
+  /**
+   * @description Write raw input to one terminal
+   * @param {string} client - page client id.
+   * @param {object} body - `{ id, data }`.
+   * @param {LiveHttpResponse} response - response receiving `200 { ok: true }`.
+   * @returns {Promise<void>} resolves once accepted.
+   */
+  @Post("live/:client/input")
+  async liveInput(
+    @Param("client") client: string,
+    @Body() body: { id?: string; data?: string },
+    @Res() response: LiveHttpResponse
+  ): Promise<void> {
+    await live().input(
+      client,
+      body?.id as string,
+      body?.data as string,
+      this.context
+    );
+    response.status(200).json({ ok: true });
+  }
+
+  /**
+   * @description Resize one terminal
+   * @param {string} client - page client id.
+   * @param {object} body - `{ id, cols, rows }`.
+   * @param {LiveHttpResponse} response - response receiving `200 { cols, rows }`.
+   * @returns {Promise<void>} resolves once resized.
+   */
+  @Post("live/:client/resize")
+  async liveResize(
+    @Param("client") client: string,
+    @Body() body: { id?: string; cols?: number; rows?: number },
+    @Res() response: LiveHttpResponse
+  ): Promise<void> {
+    const result = await live().resize(
+      client,
+      body?.id as string,
+      body?.cols as number,
+      body?.rows as number,
+      this.context
+    );
+    response.status(200).json(result);
+  }
+
+  /**
+   * @description Park one terminal so its process stays alive without a client
+   * @param {string} client - page client id.
+   * @param {object} body - `{ id }`.
+   * @param {LiveHttpResponse} response - response receiving `200 { ok: true }`.
+   * @returns {void}
+   */
+  @Post("live/:client/park")
+  livePark(
+    @Param("client") client: string,
+    @Body() body: { id?: string },
+    @Res() response: LiveHttpResponse
+  ): void {
+    live().park(client, body?.id as string, this.context);
+    response.status(200).json({ ok: true });
+  }
+
+  /**
+   * @description Close one terminal and kill its process
+   * @param {string} client - page client id.
+   * @param {object} body - `{ id }`.
+   * @param {LiveHttpResponse} response - response receiving `200 { ok: true }`.
+   * @returns {Promise<void>} resolves once closed.
+   */
+  @Post("live/:client/close")
+  async liveClose(
+    @Param("client") client: string,
+    @Body() body: { id?: string },
+    @Res() response: LiveHttpResponse
+  ): Promise<void> {
+    await live().close(client, body?.id as string, this.context);
+    response.status(200).json({ ok: true });
+  }
+
+  /**
+   * @description Store the workspace or session the page shows
+   * @param {string} client - page client id.
+   * @param {TerminalWatchRequest} body - watched scope.
+   * @param {LiveHttpResponse} response - response receiving `200 { ok: true }`.
+   * @returns {void}
+   */
+  @Post("live/:client/watch")
+  liveWatch(
+    @Param("client") client: string,
+    @Body() body: TerminalWatchRequest,
+    @Res() response: LiveHttpResponse
+  ): void {
+    live().watch(client, body ?? {}, this.context);
+    response.status(200).json({ ok: true });
+  }
+
+  /**
+   * @description End the active agent waits of one terminal
+   * @param {string} client - page client id.
+   * @param {object} body - `{ id }`.
+   * @param {LiveHttpResponse} response - response receiving `200 { skipped }`.
+   * @returns {void}
+   */
+  @Post("live/:client/skip-wait")
+  liveSkipWait(
+    @Param("client") client: string,
+    @Body() body: { id?: string },
+    @Res() response: LiveHttpResponse
+  ): void {
+    response
+      .status(200)
+      .json(live().skipWait(client, body?.id as string, this.context));
+  }
+
+  /**
+   * @description Pin or unpin one terminal
+   * @param {string} client - page client id.
+   * @param {object} body - `{ id, scope }`.
+   * @param {LiveHttpResponse} response - response receiving `200 TerminalInfo`.
+   * @returns {void}
+   */
+  @Post("live/:client/pin")
+  livePin(
+    @Param("client") client: string,
+    @Body() body: { id?: string; scope?: "workspace" | "global" | null },
+    @Res() response: LiveHttpResponse
+  ): void {
+    response
+      .status(200)
+      .json(
+        live().pin(
+          client,
+          body?.id as string,
+          body?.scope as "workspace" | "global" | null,
+          this.context
+        )
+      );
+  }
+
+  /**
+   * @description Report native terminal availability, shell and repair command
+   * @returns {Promise<TerminalStatus>} backend status.
+   */
+  @Get("status")
+  terminalStatus(): Promise<TerminalStatus> {
+    return live().status(this.context);
   }
 
   /**

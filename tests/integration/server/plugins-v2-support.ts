@@ -57,6 +57,30 @@ export const LLM_PROVIDER_FIXTURE = "harness-llm-provider-fixture";
 /** Provider id contributed by the `@llmProvider` fixture. */
 export const LLM_PROVIDER_FIXTURE_ID = "fixture-contributed";
 
+/** The panel the locked chat plugin contributes to the catalog. */
+export const CHAT_SKILL_SOURCE_PANEL = {
+  id: "skill.source",
+  pluginId: "chat",
+  slot: "sidebar.right.pane.tab",
+  title: "Skill source preview",
+  description: "Shows the source of a skill opened from a skill chip in the chat.",
+  order: 40,
+  kind: "panel",
+  component: "ChatSkillSourcePanel",
+};
+
+/** The settings panel the locked side-panel plugin contributes to the catalog. */
+export const SIDE_PANEL_SETTINGS_PANEL = {
+  id: "side-panel.settings",
+  pluginId: "side-panel",
+  slot: "sidebar",
+  title: "sidePanel.settings.title",
+  description: "sidePanel.settings.description",
+  order: 20,
+  kind: "panel",
+  component: "SidePanelSettings",
+};
+
 export interface CatalogBody {
   catalogRevision: number;
   panels: Array<Record<string, any>>;
@@ -65,6 +89,7 @@ export interface CatalogBody {
   theme: Array<Record<string, any>>;
   locales: Array<Record<string, any>>;
   llmProviders?: Array<Record<string, any>>;
+  settings?: Array<Record<string, any>>;
 }
 
 export interface ContributionChange {

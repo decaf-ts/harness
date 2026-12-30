@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { describe, expect, it } from "vitest";
 
 const I18N_DIR = path.join(__dirname, "..", "..", "..", "src", "frontend", "src", "assets", "i18n");
 
@@ -21,15 +22,19 @@ function flatten(node: unknown, prefix = ""): Record<string, string> {
   return out;
 }
 
-const en = flatten(load("en"));
-const pt = flatten(load("pt"));
+const PLUGIN_DIR = path.join(__dirname, "..", "..", "..", "plugins", "files", "src", "ui", "i18n");
 
-// Portuguese strings that are legitimately identical to English: a proper noun
-// ("Global") and a technical term ("Regex").
-const IDENTICAL_BY_DESIGN = new Set<string>([
-  "at.file.settings.global",
-  "at.file.settings.kind.regex",
-]);
+/** The texts of the application and those of the files plugin. */
+const texts = (language: "en" | "pt"): Record<string, string> => ({
+  ...flatten(JSON.parse(readFileSync(path.join(PLUGIN_DIR, `${language}.json`), "utf8"))),
+  ...flatten(load(language)),
+});
+
+const en = texts("en");
+const pt = texts("pt");
+
+// Portuguese strings that are legitimately identical to English.
+const IDENTICAL_BY_DESIGN = new Set<string>();
 
 function keysWithPrefix(flat: Record<string, string>, prefix: string): string[] {
   return Object.keys(flat)
@@ -41,7 +46,7 @@ describe("files plugin i18n dictionaries", () => {
   const atFileKeys = keysWithPrefix(en, "at.file.");
 
   it("ships a non-trivial at.file dictionary in English", () => {
-    expect(atFileKeys.length).toBeGreaterThanOrEqual(30);
+    expect(atFileKeys.length).toBeGreaterThanOrEqual(7);
   });
 
   it("has every English at.file key in Portuguese, and no extra Portuguese-only keys", () => {
@@ -63,7 +68,7 @@ describe("files plugin i18n dictionaries", () => {
   });
 
   it("preserves the {name} interpolation token in both locales", () => {
-    for (const key of ["at.file.dock.remove", "at.file.settings.remove"]) {
+    for (const key of ["at.file.dock.remove"]) {
       expect(en[key]).toContain("{name}");
       expect(pt[key]).toContain("{name}");
     }

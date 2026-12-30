@@ -6,7 +6,7 @@ import {
   InstructionContextLoader,
   INSTRUCTION_SECTION_ORDER_BASE,
   INSTRUCTION_SECTION_ORDER_STEP,
-} from "../../../../src/core/context/index";
+} from "../../../../src/backend/core/context/index";
 import {
   installReporter,
   newReport,
@@ -14,6 +14,7 @@ import {
   submitReport,
   tempDir,
 } from "../tools/support";
+import { describe, afterEach } from "vitest";
 
 describe("InstructionContextLoader", () => {
   const reporter = installReporter("unit-context-instructions");

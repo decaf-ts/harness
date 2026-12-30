@@ -1,0 +1,113 @@
+<ngx-decaf-harness-chat [host]="chatHost">
+  <div chatComposerHeader class="contents">
+    @if (isEmptyConversation()) {
+      <div [class]="theme.composerRow" data-testid="workspace-composer-row">
+        <div [class]="theme.composerRowStart">
+          @if (conversation.activeWorkspace(); as workspace) {
+            <div #workspaceAnchor [class]="theme.workspaceSelector">
+              <ngx-decaf-button
+                type="button"
+                [unstyled]="true"
+                [class]="theme.workspaceTriggerHost"
+                [className]="theme.workspaceTrigger"
+                [ariaLabel]="('harness.sessionsList.actions.switchWorkspace.aria' | translate) + ': ' + workspace.title"
+                [ariaExpanded]="workspaceMenuOpen()"
+                [ariaHasPopup]="'menu'"
+                [ariaControls]="workspaceMenuId"
+                [attr.title]="workspace.title"
+                data-testid="workspace-composer-workspace-trigger"
+                (clickEvent)="handleToggleWorkspaceMenu()"
+              >
+                <span [class]="theme.workspaceFolder" aria-hidden="true">
+                  <ngx-decaf-icon name="folder" [size]="14" aria-hidden="true" />
+                </span>
+                <span [class]="theme.workspaceTitle" data-testid="workspace-composer-workspace-title">{{ workspace.title }}</span>
+                <span [class]="theme.workspaceChevron" aria-hidden="true">
+                  <ngx-decaf-icon name="chevron-down" [size]="12" aria-hidden="true" />
+                </span>
+              </ngx-decaf-button>
+              <ngx-decaf-harness-menu
+                [open]="workspaceMenuOpen()"
+                [anchor]="workspaceAnchor"
+                placement="top"
+                [uid]="workspaceMenuId"
+                label="harness.workspaces.list.searchPlaceholder"
+                testId="workspace-composer-workspace"
+                panelTestId="workspace-composer-workspace-menu"
+                [searchable]="workspaceSearchable()"
+                [items]="workspaceMenuItems()"
+                [theme]="composerMenuTheme"
+                (selectEvent)="handleMenuItem($event)"
+                (closeEvent)="workspaceMenuOpen.set(false)"
+              />
+            </div>
+          }
+          @if (branchSeat(); as seat) {
+            <ng-container [ngComponentOutlet]="seat.type" [ngComponentOutletInputs]="branchSeatInputs()" [ngComponentOutletEnvironmentInjector]="seat.entry.injector" />
+          }
+        </div>
+        <div [class]="theme.composerRowEnd">
+          @if (worktreeSeat(); as seat) {
+            <ng-container [ngComponentOutlet]="seat.type" [ngComponentOutletInputs]="worktreeSeatInputs()" [ngComponentOutletEnvironmentInjector]="seat.entry.injector" />
+          }
+        </div>
+      </div>
+    }
+  </div>
+  <div chatComposerNotice class="contents">
+    @if (isEmptyConversation()) {
+      @if (conversation.newSessionIsolating()) {
+        <p [class]="theme.worktreeStatus" role="status" data-testid="workspace-worktree-status">
+          {{ 'harness.workspace.composer.creatingWorktree' | translate }}
+        </p>
+      }
+      @if (conversation.newSessionIsolationError(); as message) {
+        <p [class]="theme.worktreeError" role="alert" data-testid="workspace-worktree-error">{{ message }}</p>
+      }
+    }
+  </div>
+  <ng-container chatComposerEnd>
+    <ngx-decaf-harness-workspace-approval-selector [class.hidden]="micExpanded()" [disabled]="running()" />
+    @if (micSeat(); as seat) {
+      <ng-container [ngComponentOutlet]="seat.type" [ngComponentOutletInputs]="micSeatInputs()" [ngComponentOutletEnvironmentInjector]="seat.entry.injector" />
+    } @else {
+      <ngx-decaf-harness-chat-mic-button />
+    }
+  </ng-container>
+  <ng-container chatFooter>
+  @if (!isEmptyConversation() && conversation.activeWorkspace(); as workspace) {
+    <div [class]="theme.footer" data-testid="workspace-footer">
+      <span [class]="theme.footerItem" data-testid="workspace-footer-folder">
+        <span [class]="theme.footerIcon" aria-hidden="true"><ngx-decaf-icon name="folder" [size]="14" /></span>
+        <span [class]="theme.footerLabel">{{ workspace.title }}</span>
+      </span>
+      @if (branchSeat(); as seat) {
+        <span [class]="theme.footerSeat">
+          <ng-container [ngComponentOutlet]="seat.type" [ngComponentOutletInputs]="branchSeatInputs()" [ngComponentOutletEnvironmentInjector]="seat.entry.injector" />
+        </span>
+      } @else if (conversation.branch(); as branch) {
+        <span
+          [class]="theme.footerItem"
+          data-testid="workspace-footer-branch"
+          [attr.title]="branch"
+          [attr.aria-label]="('harness.workspace.footer.branch' | translate) + ': ' + branch"
+        >
+          <span [class]="theme.footerIcon" aria-hidden="true"><ngx-decaf-icon name="git-branch" [size]="14" /></span>
+          <span [class]="theme.footerBranch" data-slot="branch" [attr.title]="branch">{{ truncatedBranch(branch) }}</span>
+        </span>
+      }
+      @for (counter of footerCounters(); track counter.id) {
+        <span
+          [class]="theme.footerItem"
+          [attr.data-testid]="'workspace-footer-' + counter.id"
+          [attr.title]="'harness.workspace.footer.' + counter.title | translate: { count: counter.label }"
+        >
+          <span [class]="theme.footerIcon" aria-hidden="true"><ngx-decaf-icon [name]="counter.icon" [size]="14" /></span>
+          <span [class]="theme.footerCounterLabel">{{ 'harness.workspace.footer.' + counter.id | translate: { count: counter.label } }}</span>
+          <span [class]="theme.footerCounterValue" aria-hidden="true">{{ counter.label }}</span>
+        </span>
+      }
+    </div>
+  }
+  </ng-container>
+</ngx-decaf-harness-chat>

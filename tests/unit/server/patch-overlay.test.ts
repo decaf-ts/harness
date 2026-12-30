@@ -9,6 +9,7 @@ import {
   submitReport,
   tempDir,
 } from "../core/tools/support";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 const log = {
   info: () => undefined,
@@ -45,12 +46,50 @@ describe("harness patch overlay: atomic round-trip and plugin enable/disable", (
     await removeDir(directory);
   });
 
+  it("reads the old package name of the core plugin as the new one", async () => {
+    const { readHarnessPatch } = await import("../../../src/backend/server/patch");
+    const old = "@decaf-ts/harness-settings";
+    await writeFile(
+      patchPath,
+      JSON.stringify({ plugins: { enable: [old, "@decaf-ts/harness-core", "plugin-a"], disable: [old] } })
+    );
+    expect((await readHarnessPatch(patchPath, log))?.plugins).toEqual({
+      enable: ["@decaf-ts/harness-core", "plugin-a"],
+      disable: ["@decaf-ts/harness-core"],
+    });
+  });
+
+  it("keeps Open with off under its new name", async () => {
+    const { patchSetPluginEnabled, readHarnessPatch, writeHarnessPatch } = await import(
+      "../../../src/backend/server/patch"
+    );
+    const old = "@decaf-ts/harness-open-with";
+    const current = "@decaf-ts/harness-open-in-app";
+
+    await writeFile(patchPath, JSON.stringify({ plugins: { disable: [old] } }));
+    expect((await readHarnessPatch(patchPath, log))?.plugins).toEqual({ disable: [current] });
+
+    await writeFile(patchPath, JSON.stringify({ plugins: { enable: [old] } }));
+    expect((await readHarnessPatch(patchPath, log))?.plugins).toEqual({ enable: [current] });
+
+    await writeFile(patchPath, JSON.stringify({ plugins: { uninstalled: [old] } }));
+    expect((await readHarnessPatch(patchPath, log))?.plugins).toEqual({ uninstalled: [current] });
+
+    // Turned on again in Settings: the file holds only the new name.
+    await writeFile(patchPath, JSON.stringify({ plugins: { disable: [old] } }));
+    const stored = (await readHarnessPatch(patchPath, log))!;
+    await writeHarnessPatch(patchPath, patchSetPluginEnabled(stored, current, true));
+    const raw = await readFile(patchPath, "utf8");
+    expect(raw).not.toContain(old);
+    expect(JSON.parse(raw).plugins).toEqual({ enable: [current] });
+  });
+
   void itReportsOnFailure(
     "STEP 1 - writeHarnessPatch -> readHarnessPatch deep-equals the normalized overlay and writes stable JSON",
     async () => {
       const report = newReport();
       const { readHarnessPatch, writeHarnessPatch } = await import(
-        "../../../src/server/patch"
+        "../../../src/backend/server/patch"
       );
 
       const input = {
@@ -119,7 +158,7 @@ describe("harness patch overlay: atomic round-trip and plugin enable/disable", (
     async () => {
       const report = newReport();
       const { readHarnessPatch, updateHarnessPatch, writeHarnessPatch } =
-        await import("../../../src/server/patch");
+        await import("../../../src/backend/server/patch");
 
       await writeHarnessPatch(patchPath, { settings: { guard: "never" } });
       const updated = await updateHarnessPatch(
@@ -154,7 +193,7 @@ describe("harness patch overlay: atomic round-trip and plugin enable/disable", (
     "STEP 3 - patchSetPluginEnabled moves a name between lists and disable wins",
     async () => {
       const report = newReport();
-      const { patchSetPluginEnabled } = await import("../../../src/server/patch");
+      const { patchSetPluginEnabled } = await import("../../../src/backend/server/patch");
 
       const enabledPatch = { plugins: { enable: ["plugin-a"], disable: [] } };
       const disabled = patchSetPluginEnabled(enabledPatch, "plugin-a", false);
@@ -215,7 +254,7 @@ describe("harness patch overlay: atomic round-trip and plugin enable/disable", (
     async () => {
       const report = newReport();
       const { readHarnessPatch, writeHarnessPatch } = await import(
-        "../../../src/server/patch"
+        "../../../src/backend/server/patch"
       );
 
       await writeFile(patchPath, "not json {", "utf8");
@@ -310,7 +349,7 @@ describe("harness patch overlay: atomic round-trip and plugin enable/disable", (
         patchSetPluginUninstalled,
         readHarnessPatch,
         writeHarnessPatch,
-      } = await import("../../../src/server/patch");
+      } = await import("../../../src/backend/server/patch");
 
       const written = await writeHarnessPatch(patchPath, {
         plugins: {

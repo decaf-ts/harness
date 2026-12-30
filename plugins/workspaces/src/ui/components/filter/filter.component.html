@@ -1,0 +1,49 @@
+@if (part() === 'actions') {
+  @if (showSearch()) {
+    <ngx-decaf-button
+      type="button"
+      [unstyled]="true"
+      [className]="theme.searchButton"
+      [ariaLabel]="'harness.sessionsList.search.sessions.aria' | translate"
+      [ariaExpanded]="store.searchExpanded()"
+      [disabled]="store.searchDisabled()"
+      data-testid="sessions-list-search"
+      (clickEvent)="toggleSearch.emit()"
+    >
+      <ngx-decaf-icon name="search" [size]="14" aria-hidden="true" />
+    </ngx-decaf-button>
+  }
+} @else {
+  <div [class]="theme.searchBox" data-testid="sessions-list-search-box">
+    <ngx-decaf-label
+      [for]="store.searchInputId()"
+      [label]="'harness.sessionsList.search.sessions.aria' | translate"
+      className="sr-only"
+    ></ngx-decaf-label>
+    <ngx-decaf-input
+      [for]="store.searchInputId()"
+      [name]="'sessions-list-search'"
+      type="text"
+      [className]="theme.searchInput"
+      [placeholder]="'harness.sessionsList.search.placeholder'"
+      [value]="store.queryInput()"
+      [maxlength]="500"
+      [harnessInnerAria]="{ 'aria-label': ('harness.sessionsList.search.sessions.aria' | translate) }"
+      data-testid="sessions-list-search-input"
+      (inputEvent)="store.handleSearchInputValue(($event.value ?? '').toString())"
+      (keydown)="store.handleSearchKeydown($event)"
+    ></ngx-decaf-input>
+    @if (store.queryInput().length > 0) {
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="theme.searchClear"
+        [ariaLabel]="'harness.sessionsList.search.clear' | translate"
+        data-testid="sessions-list-search-clear"
+        (clickEvent)="handleSearchClear()"
+      >
+        <ngx-decaf-icon name="x" [size]="14" aria-hidden="true" />
+      </ngx-decaf-button>
+    }
+  </div>
+}

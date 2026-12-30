@@ -12,7 +12,6 @@ import {
   CreatorRateLimitError,
   CreatorUnlockError,
 } from "../unlock/errors.js";
-
 interface CreatorUnlockBody {
   key?: unknown;
 }

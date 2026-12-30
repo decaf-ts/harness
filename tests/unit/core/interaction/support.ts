@@ -1,8 +1,8 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
-import { EventBus } from "../../../../src/core/events/EventBus";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
-import { registerInteractionEventTypes } from "../../../../src/core/events/interaction-events";
+import { EventBus } from "../../../../src/backend/core/events/EventBus";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
+import { registerInteractionEventTypes } from "../../../../src/backend/core/events/interaction-events";
 
 /**
  * Registers the durable interaction session-event vocabulary. `append` warns

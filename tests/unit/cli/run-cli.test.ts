@@ -1,6 +1,7 @@
 import "reflect-metadata";
 import { Readable } from "node:stream";
-import { runCli } from "../../../src/cli";
+import { runCli } from "../../../src/backend/cli";
+import { describe, it, expect } from "vitest";
 
 interface CapturedRun<T> {
   result: T;
@@ -10,7 +11,7 @@ interface CapturedRun<T> {
 
 /**
  * Runs `runCli` while capturing the process output streams so Commander help
- * and usage text neither leaks into the Jest report nor races the assertion.
+ * and usage text neither leaks into the Vitest report nor races the assertion.
  */
 async function capture<T>(work: () => Promise<T>): Promise<CapturedRun<T>> {
   const stdout: string[] = [];

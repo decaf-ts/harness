@@ -1,6 +1,6 @@
 /**
  * @module harness-browser/shared/url-policy
- * @description Pure URL policy mirrored from dsh `screencast-core.ts` and `client/browser.ts`.
+ * @description Pure URL policy.
  */
 import { BROWSER_ALWAYS_ALLOWED_LOOPBACK } from "./constants.js";
 
@@ -173,7 +173,8 @@ const unresolvedResolver: BrowserHostResolver = async () => {
  * @param {string} raw - candidate URL.
  * @param {string} allowedLoopback - comma-separated loopback allowlist.
  * @param {BrowserHostResolver} [resolve] - DNS resolver (fail-closed when absent).
- * @param {number} [harnessPort] - running harness server port.
+ * @param {number} [harnessPort] - running harness server port, told by the server; absent only
+ * outside a listening server.
  * @returns {Promise<BrowserUrlVerdict>} verdict.
  * @function urlPolicy
  */

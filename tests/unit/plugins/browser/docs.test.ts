@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
+import { describe, it, expect } from "vitest";
 
 const ROOT = join(__dirname, "../../../..");
 const PLUGIN = join(ROOT, "plugins/browser");
@@ -59,7 +60,7 @@ describe("browser documentation", () => {
     "[C46] %s names the routes, the configuration, the download and the deferred carrier",
     (_name, text) => {
       for (const fact of [
-        "/browser/view/:viewId/stream",
+        "/browser/view/:viewId/:command",
         "/browser/chrome/install",
         ...CONFIG,
         "pkexec",
@@ -73,7 +74,7 @@ describe("browser documentation", () => {
 
   it("[C46] documents the recall tool and the ported installer", () => {
     expect(docs[0]![1]).toContain("`browser_recall`");
-    expect(docs[2]![1]).toContain("| `chrome-install.ts` |");
+    expect(docs[2]![1]).toContain("`install/**`, `BrowserInstallService`");
   });
 
   it.each(docs)("[C64] %s tells the discovery order and the seam of the views", (_name, text) => {

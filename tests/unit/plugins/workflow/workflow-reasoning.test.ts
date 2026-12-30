@@ -1,15 +1,16 @@
 import "reflect-metadata";
-import { EventBus } from "../../../../src/core/events/EventBus";
+import { EventBus } from "../../../../src/backend/core/events/EventBus";
 import {
   buildOpenAiRequestBody,
   type LlmRequest,
   type LlmServiceConfig,
-} from "../../../../src/core/llm/LlmService";
+} from "../../../../src/backend/core/llm/LlmService";
 import {
   WORKFLOW_REASONING_EFFORT_EVENT,
   WorkflowReasoningService,
 } from "../../../../plugins/workflow/src/backend/services/WorkflowReasoningService";
 import * as subagentModule from "../../../../plugins/workflow/src/backend/services/WorkflowSubagentService";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 const deepseekConfig: LlmServiceConfig = {
   provider: "deepseek",

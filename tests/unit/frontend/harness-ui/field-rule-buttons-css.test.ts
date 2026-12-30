@@ -1,10 +1,11 @@
 import { execFileSync } from "node:child_process";
 import * as path from "node:path";
 import { JSDOM } from "jsdom";
+import { describe, it, expect, beforeAll } from "vitest";
 
 // Real class strings of the two screens that lost their fill: projects page primary/ghost
-// buttons (src/ui/harness/projects/harness-projects-page/theme.ts) and the library select box
-// (`combo` + workspace picker theme.select, src/ui/harness/projects/harness-workspace-picker/theme.ts).
+// buttons (plugins/projects/src/ui/components/harness-projects-page/theme.ts) and the library select box
+// (`combo` + workspace picker theme.select, plugins/projects/src/ui/components/harness-workspace-picker/theme.ts).
 const PRIMARY_BUTTON =
   "inline-flex min-h-9 cursor-pointer items-center justify-center rounded-[0.625rem] border border-primary-600 bg-primary-500 px-3 font-[inherit] text-white";
 const GHOST_BUTTON =

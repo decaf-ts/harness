@@ -3,8 +3,8 @@ import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { PluginLoaderService } from "../../../src/plugins/PluginLoaderService";
-import type { BundleContext } from "../../../src/plugins/types";
+import { PluginLoaderService } from "../../../src/backend/plugins/PluginLoaderService";
+import type { BundleContext } from "../../../src/backend/plugins/types";
 import {
   installReporter,
   newReport,
@@ -14,6 +14,7 @@ import {
   tempDir,
   waitFor,
 } from "../core/tools/support";
+import { describe, beforeEach, afterEach, vi } from "vitest";
 
 interface EffectState {
   order: string[];
@@ -78,7 +79,7 @@ function captureConsoleErrors(): {
   restore: () => void;
 } {
   const lines: string[] = [];
-  const spy = jest
+  const spy = vi
     .spyOn(console, "error")
     .mockImplementation((...args: unknown[]) => {
       lines.push(

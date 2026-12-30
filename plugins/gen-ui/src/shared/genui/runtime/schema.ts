@@ -94,6 +94,8 @@ export const ECHART_PRESETS = [
   'bar', 'line', 'area', 'pie', 'scatter',
   'radar', 'gauge', 'funnel', 'treemap', 'sankey', 'graph', 'heatmap', 'bigline', 'wordCloud',
 ] as const
+/** Presets offered to the model. The others of {@link ECHART_PRESETS} are only kept for saved conversations. */
+export const OFFERED_ECHART_PRESETS = ['bar', 'line', 'area', 'bigline', 'pie', 'radar', 'gauge'] as const
 /** Oversized single-number stat (one per fence as the visual anchor). */
 export const STAT_SIZES = ['hero'] as const
 /** Progress shapes: a track (default) or a circular gauge. */
@@ -454,7 +456,7 @@ const RAW_COMPONENT_SCHEMAS: Readonly<Record<string, ComponentSchema>> = {
   echart: schema([], { ...nodeFields, title: 'string', height: 'number', preset: 'string', data: 'array', series: 'array', links: 'array', palette: 'array', option: 'object' }, {}, {
     // `links` alone is valid: the sankey/graph presets are edge-driven.
     oneOfRequired: [['option', 'data', 'series', 'links']],
-    enums: { preset: ECHART_PRESETS },
+    enums: { preset: OFFERED_ECHART_PRESETS },
   }),
   'file-tree': schema(['items'], { ...nodeFields, items: 'array' }, { nodes: 'items' }, { nested: { items: fileTreeNodeSchema } }),
   grid: schema(['items'], { ...nodeFields, cols: 'number', items: 'nodes' }, { columns: 'cols' }),
@@ -536,4 +538,27 @@ export const GENUI_NATIVE_TYPES: ReadonlySet<string> = new Set(Object.keys(COMPO
 /** Look up only registered components, never Object.prototype properties. */
 export function getComponentSchema(type: string): ComponentSchema | undefined {
   return Object.hasOwn(COMPONENT_SCHEMAS, type) ? COMPONENT_SCHEMAS[type] : undefined
+}
+
+/**
+ * @description Mermaid diagram kinds the renderer asks the engine to draw
+ * @summary A source whose first token is not in this set fails closed with a localized message.
+ * @const MERMAID_DIAGRAM_KINDS
+ * @memberOf module:harness-genui
+ */
+export const MERMAID_DIAGRAM_KINDS: ReadonlySet<string> = new Set([
+  'flowchart', 'graph', 'sequenceDiagram', 'classDiagram', 'stateDiagram', 'stateDiagram-v2', 'erDiagram', 'journey',
+  'gantt', 'pie', 'mindmap', 'timeline', 'quadrantChart', 'gitGraph', 'requirementDiagram', 'C4Context',
+  'sankey-beta', 'block-beta', 'packet-beta', 'architecture-beta',
+])
+
+/**
+ * @description Test whether a node type belongs to the renderer vocabulary
+ * @param {string} type The declared node `type` value.
+ * @returns {boolean} `true` when the type has a whitelisted renderer.
+ * @function
+ * @memberOf module:harness-genui
+ */
+export function isGenuiNativeType(type: string): boolean {
+  return GENUI_NATIVE_TYPES.has(type)
 }

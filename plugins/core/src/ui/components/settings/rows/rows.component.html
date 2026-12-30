@@ -1,0 +1,37 @@
+<!-- No box by default: the page scrolls. A list in a window gives one in "theme.scroller". -->
+<div #scroller [class]="boxClass()" data-testid="settings-rows-scroller">
+  <ngx-decaf-list
+    #list
+    type="infinite"
+    lines="none"
+    [customSource]="true"
+    [data]="data()"
+    [limit]="pageSize()"
+    [showSearchbar]="false"
+    [showRefresher]="false"
+    [className]="resolvedTheme().list + ' ' + className()"
+  >
+    <ng-content />
+  </ngx-decaf-list>
+  @if (moreError(); as message) {
+    <div [class]="resolvedTheme().state">
+      <ngx-decaf-alert
+        data-testid="settings-rows-error"
+        color="danger"
+        [header]="'settings.rows.moreError' | translate"
+        [message]="message | translate"
+        [translatable]="false"
+        [closable]="false"
+        [animated]="false"
+      >
+        <ngx-decaf-button type="button" fill="outline" size="small" data-testid="settings-rows-retry" (clickEvent)="moreEvent.emit()">
+          {{ "settings.retry" | translate }}
+        </ngx-decaf-button>
+      </ngx-decaf-alert>
+    </div>
+  } @else if (waiting()) {
+    <div [class]="resolvedTheme().state" data-testid="settings-rows-loading">
+      <ngx-decaf-spinner name="crescent" color="primary" [label]="'main.loading' | translate" />
+    </div>
+  }
+</div>

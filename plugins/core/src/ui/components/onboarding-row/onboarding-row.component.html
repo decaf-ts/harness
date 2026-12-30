@@ -1,0 +1,11 @@
+<div [class]="theme.root" data-testid="onboarding-row">
+  <ngx-decaf-button
+    type="button"
+    size="small"
+    fill="outline"
+    data-testid="onboarding-open"
+    (clickEvent)="open()"
+  >
+    {{ "onboarding.settings.open" | translate }}
+  </ngx-decaf-button>
+</div>

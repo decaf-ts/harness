@@ -1,0 +1,14 @@
+# persistent-connections.test.ts, each break made in a copy of 24500163 outside the tree
+
+clean copy                                               16 passed
+nameless client class of DcfHarnessLiveStream            1 failed: the old live classes only get fewer (expected 12 to be 11)
+client class of DcfHarnessLiveStream with no name field  3 failed: the same one, and the two tag tests
+new WebSocket in plugins/dummy/src/ui                    5 failed: both socket tests, client openers, tags
+new EventSource in plugins/dummy/src/ui                  5 failed: the same
+fetch of an event stream in plugins/dummy/src/ui         3 failed: client openers, tags
+override readonly connection in files plugin.ts          1 failed: writes its connection only in the constructor
+override readonly connection in dummy plugin.ts          1 failed: the same
+new ConnectionAdapter("sse", ...) in plugins/dummy       16 passed (not caught; see note 1 of REVIEW.md)
+
+Messages: "Open no connection: the screen calls `HARNESS_UPDATES.observe` and the server registers a source in `harness-update-sources` (skill harness-plugin, references/updates.md)."
+"Give the connection to the constructor, `super({ connection: { type, own } })`, or write nothing to share (skill harness-plugin, references/updates.md)."

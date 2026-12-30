@@ -2,8 +2,8 @@
 
 `@decaf-ts/harness` is the first-party full-stack AI agent application built on
 decaf-ts. It is a client-server product — a `for-nest` backend, a `for-angular`
-web client, shared pure-TS contracts, and a framework-free core runtime shared
-by both — plus a plugin engine that extends all of them. This document describes
+web client, pure-TS contracts shared by both, and a framework-free, back-end-only
+core runtime — plus a plugin engine that extends all of them. This document describes
 how the package is put together and how a plugin participates in it. It is kept
 current in place.
 
@@ -11,10 +11,10 @@ This is the architecture view. The code-adjacent details live in:
 
 - `PARITY.md` — upstream-to-decaf transformation map; §4.3 is the validated
   extension-surface / panel / slot model.
-- `src/core/AGENTS.md`, `src/server/AGENTS.md`, `src/plugins/AGENTS.md` —
+- `src/backend/core/AGENTS.md`, `src/backend/server/AGENTS.md`, `src/backend/plugins/AGENTS.md` —
   module maps and invariants for each layer.
-- `src/ui/slots/README.md`, `src/ui/harness/README.md` — the shared UI slot
-  registry/outlet and the harness screen library.
+- `plugins/core/src/ui/slots/README.md`, `plugins/core/src/ui/undrawn/README.md`, `plugins/core/src/ui/styles/README.md` — the shared UI slot
+  registry/outlet, the undrawn components and the token stylesheets.
 - [`workdocs/plugin-development.md`](./plugin-development.md) — the developer
   plugin API with examples.
 
@@ -26,10 +26,10 @@ source dependency points at it.
 | Layer | Location | Responsibility |
 |:--|:--|:--|
 | Shared contracts | `src/shared` | Pure TypeScript shared by every layer: `HarnessError` hierarchy, `Session`/`SessionEvent` models and event-type registry, token/statistics projections, and `@llmProvider` decoration. No `node:*`, `@nestjs/*` or `@angular/*` imports; published at `@decaf-ts/harness/shared`. |
-| Core runtime | `src/core` | Framework-free runtime shared by server and client: event bus, capability locator, append-only session log and state/projection folds, LLM seam, tool contract/registry/guarded pipeline, system-prompt assembly, agent turn/step loop, and the skill registry. |
-| Server | `src/server` | `for-nest` application layer: HTTP routing, request-scoped decaf contexts, persistence boot order, SSE bridge, settings, plugin/profile/patch composition, and the `PluginHttpRegistry` gateway (live plugin controllers, runtime routes, and generated model routes). |
-| Client | `src/frontend`, `src/ui` | `for-angular` Angular CLI application (`src/frontend`, outside the library program) over shared UI libraries in `src/ui` (`@harness/slots`, `@harness/ui`, `@harness/agent`, `@harness/gen-ui`): root shell regions, `@uislot` page models, workspace page (tabs, sidebar, chat/composer, tabbed right panel), settings page, `AgentChatTransport` implementation, and plugin contribution plumbing. |
-| Plugins | `src/plugins`, `plugins/*`, `harness-plugin-sdk` | Manifest types, the loader with `source`/`npm`/`auto` resolution, the contribution catalog, built-in profile bundles, the 30 first-party packages under `plugins/*` (see the [plugin catalog](./plugin-catalog.md)), and the harness adapter over `@decaf-ts/integrations/plugins/sdk` (which also owns the canonical `./skills` `BundledSkillProvider`). |
+| Core runtime | `src/backend/core` | Framework-free, back-end-only runtime (server, CLI, SDK and plugin back ends): event bus, capability locator, append-only session log and state/projection folds, LLM seam, tool contract/registry/guarded pipeline, system-prompt assembly, agent turn/step loop, and the skill registry. |
+| Server | `src/backend/server` | `for-nest` application layer: HTTP routing, request-scoped decaf contexts, persistence boot order, SSE bridge, settings, plugin/profile/patch composition, and the `PluginHttpRegistry` gateway (live plugin controllers, runtime routes, and generated model routes). |
+| Client | `src/frontend`, `plugins/*/src/ui`, `src/ui` | `for-angular` Angular CLI application (`src/frontend`, outside the library program) over the slot contract of the core plugin (`@decaf-ts/harness-core/ui/slots`), its shared entry (`@decaf-ts/harness-core/ui/common`), the plugin UI (`@decaf-ts/harness-<id>/ui`) and what belongs to no plugin in `src/ui` (`@harness/stories/*`, `@harness/testing/*`): root shell regions, `@uislot` page models, workspace page (tabs, sidebar, chat/composer, tabbed right panel), settings page, `AgentChatTransport` implementation, and plugin contribution plumbing. |
+| Plugins | `src/backend/plugins`, `plugins/*`, `harness-plugin-sdk` | Manifest types, the loader with `source`/`npm`/`auto` resolution, the contribution catalog, built-in profile bundles, the 27 first-party packages under `plugins/*` (see the [plugin catalog](./plugin-catalog.md)), and the harness adapter over `@decaf-ts/integrations/plugins/sdk` (which also owns the canonical `./skills` `BundledSkillProvider`). |
 
 ```mermaid
 %%{init: {'theme':'base','themeVariables':{'primaryColor':'#e8f1fb','primaryTextColor':'#17324d','primaryBorderColor':'#8bb8e8','lineColor':'#5b7f9e','secondaryColor':'#f6eefb','tertiaryColor':'#eaf7ef'}}}%%
@@ -38,11 +38,11 @@ graph TD
     Shell["Root shell · @uislot pages · transport"]
     CReg["ContributionCatalog<br/>plugins · theme · locale · panels"]
   end
-  subgraph Server["Server · for-nest (src/server)"]
+  subgraph Server["Server · for-nest (src/backend/server)"]
     Boot["bootstrapHarnessServer"]
     Nest["HarnessServerModule<br/>controllers · SSE · settings"]
   end
-  subgraph Core["Core · framework-free (src/core)"]
+  subgraph Core["Core · framework-free (src/backend/core)"]
     Bus["EventBus"]
     Reg["HarnessRegistry"]
     Sess["SessionLogService"]
@@ -89,7 +89,7 @@ never imports `for-nest`, `for-angular`, or `upstream/`.
 
 ## Boot and runtime topology
 
-`bootstrapHarnessServer()` in `src/server/bootstrap.ts` performs an explicit,
+`bootstrapHarnessServer()` in `src/backend/server/bootstrap.ts` performs an explicit,
 ordered boot. There is no implicit dependency injection across layers: the
 loader, the profile bundles, and the patch overlay each receive the already
 constructed service graph.
@@ -169,21 +169,23 @@ unmounts them live at any point in the plugin lifecycle (`enable`, `disable`,
 
 ## Core runtime
 
-Core is framework-free and safe to import from both processes. Every capability
+Core is framework-free and back-end only: the server, the CLI, the SDK and the
+back end of the plugins use it, and no front-end file imports it. What both sides
+use is `src/shared`. Every capability
 is a decaf `@service("key")` and is located through `HarnessRegistry` or the
 service-key convention.
 
 | Capability | Service key | Module |
 |:--|:--|:--|
-| Event bus | `harness-event-bus` | `src/core/events/EventBus.ts` |
-| Capability locator | `harness-registry` | `src/core/registry/HarnessRegistry.ts` |
-| Session log | `harness-sessions` | `src/core/session/SessionLogService.ts` |
-| Tools | `harness-tools` | `src/core/tools/ToolRegistry.ts` |
-| Skills | `harness-skills` | `src/core/skills/SkillRegistryService.ts` |
-| Skill catalog publisher | `harness-skill-catalog` | `src/core/skills/SkillCatalogPublisher.ts` |
-| Prompts | `harness-prompts` | `src/core/prompt/SystemPromptService.ts` |
-| Agents | `harness-agents` | `src/core/agent/AgentLoopService.ts` |
-| LLM | `harness-llm` | `src/core/llm/LlmSelector.ts` |
+| Event bus | `harness-event-bus` | `src/backend/core/events/EventBus.ts` |
+| Capability locator | `harness-registry` | `src/backend/core/registry/HarnessRegistry.ts` |
+| Session log | `harness-sessions` | `src/backend/core/session/SessionLogService.ts` |
+| Tools | `harness-tools` | `src/backend/core/tools/ToolRegistry.ts` |
+| Skills | `harness-skills` | `src/backend/core/skills/SkillRegistryService.ts` |
+| Skill catalog publisher | `harness-skill-catalog` | `src/backend/core/skills/SkillCatalogPublisher.ts` |
+| Prompts | `harness-prompts` | `src/backend/core/prompt/SystemPromptService.ts` |
+| Agents | `harness-agents` | `src/backend/core/agent/AgentLoopService.ts` |
+| LLM | `harness-llm` | `src/backend/core/llm/LlmSelector.ts` |
 
 Key invariants:
 
@@ -207,10 +209,10 @@ Key invariants:
   tool (`fs`, `glob`, `grep`, `shell`, `str_replace`, `apply_patch`,
   `bash_persistent`, `pty`, `job_create`) enforces the resolved root.
 - **The LLM is a service seam, not an adapter.** `BaseLlmService extends
-  ClientBasedService<LlmClient, LlmServiceConfig>`; `DeepSeekLlmService` and
-  `MockLlmService` are product providers selected through `LlmSelector`, and
-  plugins add providers through the same seam.
-- **Errors are decaf `BaseError` subclasses** from `src/core/errors.ts`
+  ClientBasedService<LlmClient, LlmServiceConfig>`; `LlmSelector` picks the service.
+  The one adapter, `ChatCompletionsLlmService`, belongs to `@decaf-ts/harness-providers`;
+  core keeps only `MockLlmService`, and plugins add providers through the same seam.
+- **Errors are decaf `BaseError` subclasses** from `src/backend/core/errors.ts`
   (`HarnessError`, `SessionNotFoundError`, `ToolExecutionError`,
   `LlmServiceError`, `PluginLoadError`); no raw `Error` escapes a service
   boundary and there is no `console.*`.
@@ -220,7 +222,7 @@ Key invariants:
 An LLM provider key configured as a `${credential:KEY}` reference is resolved per
 request through the credential-binding hierarchy. `BaseLlmService.stream` passes
 the request's `LlmCredentialScope` to `PerRequestScopedCredentialResolver`
-(`src/core/scoping/ScopedCredentialResolver.ts`), which walks project →
+(`src/backend/core/scoping/ScopedCredentialResolver.ts`), which walks project →
 workspace → organization inside the request's tenant and hands the winning
 binding's `secretRef` to the secret store. The resolved key is used for that
 call only and never logged. Bindings are managed by `CredentialBindingService`
@@ -280,28 +282,28 @@ architecture is unchanged — they compose through the same `HarnessRegistry`,
 
 | Capability | Module | Notes |
 |:--|:--|:--|
-| Auth / remote-method guard, credentials | `src/server/auth/remote-method.guard.ts`, `src/core/credentials/` | Bearer/loopback authorization for remote methods; credential references only (values stay external) |
-| Attachments | `src/core/attachment/` (`AttachmentService`, `AttachmentStore`), `src/server/controllers/attachments.controller.ts` | Content-addressed durable attachments, upload route, image normalization, request projection |
-| Deliverables (`present`) | `src/core/deliverables/` (`DeliverableService`, `ledger.ts`) | Deliverable model plus workspace-change ledger |
-| Plan mode, goal, schedule, presets | `src/core/plan/`, `src/core/goal/`, `src/core/schedule/`, `src/core/preset/` | Logged plan state + tools, event-sourced same-session goal, durable host-wide schedules, per-agent presets |
-| Workspace registry | `src/core/workspace/` (`WorkspaceRegistry`, `WorkspaceFiles`, `WorkspaceDirectoryPicker`), `src/server/controllers/workspace*.controller.ts` | Durable host-wide workspaces with canonical `realpath` and allowed/forbidden-root policy (`HARNESS__WORKSPACES__ROOTS`; `403` on protected, outside, or symlink-escaped paths), a bounded picker that defaults to the first allowed root, bounded browse, and a raster-only raw preview endpoint (`415` for SVG/other types) with hardened headers; SVG renders as code/text in the UI |
-| Session lifecycle | `src/core/session/` (`SessionQueryService`, `titles.ts`, `projections.ts`, `checkpoints.ts`, `working-directory.ts`, `CompactionService`) | Query/stats, titles, projection cache, semantic checkpoints, durable cwd, and compaction |
-| Execution: sandbox, subprocess, jobs | `src/core/tools/SandboxPolicy.ts`, `src/core/tools/SubprocessService.ts`, `src/core/tools/builtin/job.service.ts`, `src/server/controllers/jobs.controller.ts` | Per-call sandbox policy, managed process seam, background-job registry with HTTP observation |
-| MCP, LSP, web | `src/core/tools/McpToolBridge.ts`, `src/core/tools/builtin/lsp.tool.ts`, `src/core/tools/builtin/web-*.ts` | MCP tool bridge, LSP navigation, and the unified web tools |
-| Subagents and teams | `src/core/subagent/`, `src/core/team/` | Spawn/fork providers with depth caps, and the agent-team task DAG |
-| Context loaders, interactions | `src/core/context/`, `src/core/interaction/` | Instructions/file-reference/time/snapshot precedence, ask-user and permission presets |
-| ACP and SDK | `src/acp/` (`protocol`/`server`/`client`), `src/sdk/` (`protocol`/`server`/`client`) | Agent-client protocol bridge and the public programmatic SDK |
-| CLI and host shell | `src/cli/` + `bin/harness.cjs` + `apps/cli`, `src/server/host/` | `harness serve/web/run/session/model/skills/plugin/config`; host shell, static serving, plugin inventory, open-in-app |
+| Auth / remote-method guard, credentials | `src/backend/server/auth/remote-method.guard.ts`, `src/backend/core/credentials/` | Bearer/loopback authorization for remote methods; credential references only (values stay external) |
+| Attachments | `src/backend/core/attachment/` (`AttachmentService`, `AttachmentStore`), `src/backend/server/controllers/attachments.controller.ts` | Content-addressed durable attachments, upload route, image normalization, request projection |
+| Deliverables (`present`) | `src/backend/core/deliverables/` (`DeliverableService`, `ledger.ts`) | Deliverable model plus workspace-change ledger |
+| Plan mode, goal, schedule, presets | `src/backend/core/plan/`, `src/backend/core/goal/`, `src/backend/core/schedule/`, `src/backend/core/preset/` | Logged plan state + tools, event-sourced same-session goal, durable host-wide schedules, per-agent presets |
+| Workspace registry | `src/backend/core/workspace/` (`WorkspaceRegistry`, `WorkspaceFiles`, `WorkspaceDirectoryPicker`), `src/backend/server/controllers/workspace*.controller.ts` | Durable host-wide workspaces with canonical `realpath` and allowed/forbidden-root policy (`HARNESS__WORKSPACES__ROOTS`; `403` on protected, outside, or symlink-escaped paths), a bounded picker that defaults to the first allowed root, bounded browse, and a raster-only raw preview endpoint (`415` for SVG/other types) with hardened headers; SVG renders as code/text in the UI |
+| Session lifecycle | `src/backend/core/session/` (`SessionQueryService`, `titles.ts`, `projections.ts`, `checkpoints.ts`, `working-directory.ts`, `CompactionService`) | Query/stats, titles, projection cache, semantic checkpoints, durable cwd, and compaction |
+| Execution: sandbox, subprocess, jobs | `src/backend/core/tools/SandboxPolicy.ts`, `src/backend/core/tools/SubprocessService.ts`, `src/backend/core/tools/builtin/job.service.ts`, `src/backend/server/controllers/jobs.controller.ts` | Per-call sandbox policy, managed process seam, background-job registry with HTTP observation |
+| MCP, LSP, web | `src/backend/core/tools/McpToolBridge.ts`, `src/backend/core/tools/builtin/lsp.tool.ts`, `src/backend/core/tools/builtin/web-*.ts` | MCP tool bridge, LSP navigation, and the unified web tools |
+| Subagents and teams | `src/backend/core/subagent/`, `src/backend/core/team/` | Spawn/fork providers with depth caps, and the agent-team task DAG |
+| Context loaders, interactions | `src/backend/core/context/`, `src/backend/core/interaction/` | Instructions/file-reference/time/snapshot precedence, ask-user and permission presets |
+| ACP and SDK | `src/backend/acp/` (`protocol`/`server`/`client`), `src/backend/sdk/` (`protocol`/`server`/`client`) | Agent-client protocol bridge and the public programmatic SDK |
+| CLI and host shell | `src/backend/cli/` + `bin/harness.cjs` + `apps/cli`, `src/backend/server/host/` | `harness serve/web/run/session/model/skills/plugin/config`; host shell, static serving, plugin inventory, open-in-app |
 | Plugins | `plugins/*`, `harness-plugin-sdk` | First-party plugins (parity capabilities, extension surfaces, AI-plane Providers/Runners/Usage, Studio agents/workflows, evals, board/integrations, projects, workspaces), the backend-only `office` tools plugin, and the merged `creator` skill plugin |
-| Runtime plugin HTTP routes | `src/plugins/PluginHttpRegistry.ts` | Pre-router `registerRoute` mounting, disabled-plugin controller gating, reserved `/host`/`/sse`/`/events` auth |
-| Evals and prompt comparison | `src/core/eval/`, `src/server/controllers/evals.controller.ts`, `plugins/evals/` | Suites, frozen datasets, `POST /evals/:id/run` and `/evals/prompt/compare`, per-case graders, run/compare caps (including the combined invocation cap and time budget), ReDoS-safe regex grading (pre-flight unsafe-pattern rejection plus bounded worker-thread execution with a 50 ms per-test timeout), and redacted errors |
-| AI budget and caps | `src/server/controllers/budget.controller.ts`, `src/server/services/BudgetService.ts`, `src/server/models/budget.model.ts`, `src/ui/harness` (cost/usage surfaces) | Persisted company/project spend limit, currency, warning/hard-stop thresholds, and per-provider caps via `GET`/`PUT /ai/budget` |
+| Runtime plugin HTTP routes | `src/backend/plugins/PluginHttpRegistry.ts` | Pre-router `registerRoute` mounting, disabled-plugin controller gating, reserved `/host`/`/sse`/`/events` auth |
+| Evals and prompt comparison | `src/backend/core/eval/`, `src/backend/server/controllers/evals.controller.ts`, `plugins/evals/` | Suites, frozen datasets, `POST /evals/:id/run` and `/evals/prompt/compare`, per-case graders, run/compare caps (including the combined invocation cap and time budget), ReDoS-safe regex grading (pre-flight unsafe-pattern rejection plus bounded worker-thread execution with a 50 ms per-test timeout), and redacted errors |
+| AI budget and caps | `src/backend/server/controllers/budget.controller.ts`, `src/backend/server/services/BudgetService.ts`, `src/backend/server/models/budget.model.ts`, `plugins/usage/src/ui` (cost/usage surfaces) | Persisted company/project spend limit, currency, warning/hard-stop thresholds, and per-provider caps via `GET`/`PUT /ai/budget` |
 | Extension surfaces (marketplace, creator console, inbox, audit) | `plugins/extensions-marketplace`, `plugins/inbox`, `plugins/audit`, `plugins/creator/src/backend/console/` | Curated catalog with installed fallback, approval-gated creator request → plan → sandbox → diff → approve → apply/rollback pipeline with secret-reference redaction, attention inbox, and append-only audit trail; the merged client shell renders workspace/home/settings routes and does not yet mount the old deep-link surface pages |
-| Board intake and project attribution | `src/core/board/` (`BoardService`, `BoardSourceRegistry`), `plugins/board*` | Project/workspace-scoped Jira and GitHub intake resolves the effective enabled integration, stamps the scope project on imported tasks, and reconciles legacy unscoped rows without overwriting an existing attribution |
+| Board intake and project attribution | `src/backend/core/board/` (`BoardService`, `BoardSourceRegistry`), `plugins/board*` | Project/workspace-scoped Jira and GitHub intake resolves the effective enabled integration, stamps the scope project on imported tasks, and reconciles legacy unscoped rows without overwriting an existing attribution |
 
 ## Board intake and project attribution
 
-`BoardService.intake(sourceId, scope)` (`src/core/board/BoardService.ts`) pulls
+`BoardService.intake(sourceId, scope)` (`src/backend/core/board/BoardService.ts`) pulls
 external rows from a registered board source and upserts them by
 `(source, externalId)`. A call is scoped only when it supplies at least one of
 `organizationId`, `projectId`, or `workspaceId` (for example
@@ -356,14 +358,14 @@ sequenceDiagram
 
 ## Server layer
 
-`src/server` is a `for-nest` application, not a second runtime. It owns HTTP,
+`src/backend/server` is a `for-nest` application, not a second runtime. It owns HTTP,
 request context, persistence composition, and the SSE bridge.
 
-- `src/core/config.ts` defines the immutable `Environment.accumulate` shape, grouped as
+- `src/backend/core/config.ts` defines the immutable `Environment.accumulate` shape, grouped as
   `harness` (including `harness.llm`), top-level `llm`, `persistence`, `logging`,
   and `plugins`, with `GROUP__KEY` overrides (`HARNESS__PORT`, `LLM__MODEL`,
   `PERSISTENCE__ADAPTER`, `PLUGINS__ENABLED__0`, …). `HARNESS__APPROVAL__BROKER`
-  is read as raw env by the web-app bundle (`src/plugins/builtin/web-app.bundle.ts`),
+  is read as raw env by the web-app bundle (`src/backend/plugins/builtin/web-app.bundle.ts`),
   `creator.console` is the separate `CreatorEnvironment`
   (`plugins/creator/src/backend/console/config.ts`), and
   `pluginStylesheetOrigins` is a client env field
@@ -385,7 +387,7 @@ request context, persistence composition, and the SSE bridge.
   module for plugins that ship no client bundle. The intent-level counterpart
   is the [plugin catalog](./plugin-catalog.md); the authoring rules are in
   [plugin development](./plugin-development.md#plugin-detail-and-the-generated-contribution-catalogue).
-- Plugin HTTP routes: `PluginHttpRegistry` (`src/plugins/PluginHttpRegistry.ts`)
+- Plugin HTTP routes: `PluginHttpRegistry` (`src/backend/plugins/PluginHttpRegistry.ts`)
   mounts `ctx.registerRoute` descriptors and gates plugin-owned controllers
   before the Nest router. The harness reserves `/host`, `/sse`, and `/events`:
   an exact reserved root cannot be registered, a route under a reserved prefix
@@ -404,20 +406,23 @@ request context, persistence composition, and the SSE bridge.
 
 `src/frontend` is a standalone Angular CLI application built on `for-angular`
 (outside the root `tsconfig.json` library program; it is type-checked and built
-with its own `tsconfig.app.json`). The harness-owned UI libraries live in
-`src/ui` and are imported through path aliases:
+with its own `tsconfig.app.json`). The harness-owned UI libraries live in the plugins
+(`plugins/*/src/ui`) and, for what belongs to no plugin, in `src/ui` (`agent/`, `stories/` and
+`testing/`); they are imported through path aliases:
 
-- `@harness/slots` (`src/ui/slots`) — framework-neutral `SlotRegistry`
+- `@decaf-ts/harness-core/ui/slots` (`plugins/core/src/ui/slots`) — framework-neutral `SlotRegistry`
   (kinds `single`, `keyed`, `list`, `chain`, `hoc`) plus the Angular
-  `SlotOutletComponent` that resolves and mounts the payload of a slot key.
-- `@harness/ui` (`src/ui/harness`) — harness screens and panels (workspaces
-  list, board, projects, providers/runners/cost, evals, studio agents and
-  workflows, integrations, command palette, chat cards).
-- `@harness/agent` (`src/ui/agent`) — chat conversation, composer, and message
-  primitives.
-- `@harness/gen-ui` (`src/ui/gen-ui`) — generated-UI building blocks.
+  `DcfHarnessSlotOutletComponent` that resolves and mounts the payload of a slot key.
+- `@decaf-ts/harness-core/ui/common` (`plugins/core/src/ui/common.ts`) — what every plugin
+  takes from the core besides settings: API types, attachments, mentions, lazy loading and
+  active plugins, preferences, theme services, workspace contracts, modal, resize handle,
+  theme mode, artifact diff and code block. `@decaf-ts/harness-core/ui`
+  (`plugins/core/src/ui/public-api.ts`) adds the components and re-exports `common`.
+- Screen and panel components are in the plugin that owns them (`plugins/<id>/src/ui`, imported as
+  `@decaf-ts/harness-<id>/ui`) or in the shared core plugin (`plugins/core/src/ui`).
+- `@decaf-ts/harness-genui/ui` (`plugins/gen-ui/src/ui`) — generated-UI building blocks.
 
-The module invariants are in the `src/ui/*/README.md` files; the Angular app
+The module invariants are in the plugin and `src/ui` READMEs; the Angular app
 composes these libraries and owns routing, shell layout, and transport.
 
 - `app/app.config.ts` wires Ionic, the decaf rendering engine, the HTTP client
@@ -428,57 +433,69 @@ composes these libraries and owns routing, shell layout, and transport.
 - **Routes (`app/AppRoutes.ts`).** Each page is a lazy `@uipage` whose `model`
   loads a `DcfPageComponent`; `AppRoutes` is an `@uiroutes` class:
   `/` redirects to `/login`; `/login` renders `LoginForm`
-  (`showMenu`/`showHeader` off); `/home` renders `HomePageModel`;
-  `/workspace` renders `WorkspacePageModel`; `/settings` and
-  `/settings/:plugin` both render `SettingsPageModel`. `HomePageModel` and
-  `SettingsPageModel` are menu entries; the workspace page is the full
+  (`showMenu`/`showHeader` off); `/home` renders `HomePage`;
+  `/workspace` renders `WorkspacePage`; `/settings` and
+  `/settings/:plugin` both render `SettingsPage`. `HomePage` and
+  `SettingsPage` are menu entries; the workspace page is the full
   three-region workspace shell. Note that the login form's submit handler and
   the logout action are placeholders in this merge snapshot — the app
   currently authenticates REST/SSE via the configured `HARNESS_API_TOKEN`
   interceptor.
 - **`@uislot` page models and shell regions.** A page model declares its page
   parts with `@uislot(Component, slot?, props?, options?)`
-  (`app/slots/slot.decorator.ts`). Five region names map onto the root shell:
+  (`plugins/core/src/ui/slots/layout-model.ts`). Five region names map onto the root shell:
   `top`, `left`, `main`, `right`, `bottom` (plus `footer`/`absolute` on the
-  shell itself). For `main`, the decorator adds the model metadata (`@uielement`
-  + `@uilayoutprop` with the slot as layout) so the decaf rendering engine draws
-  the page body; the other regions are recorded and published at runtime by
+  shell itself). For `main`, the decorator writes `@uielement` (or `@uichild` for
+  a model), with the width in its props, so the decaf rendering engine draws the
+  page body; the other regions are recorded and published at runtime by
   `PageSlotsService` (`app/services/page-slots.service.ts`), which reads the
   active routed model on `NavigationEnd`, registers each component into
   `SLOT_REGISTRY` under `shell.<region>`, publishes a `left` part through
   `MenuService` (expanding/fixing the shell menu while the page is active), and
   disposes every registration on `NavigationStart`. `AppComponent` renders each
-  shell region with `SlotOutletComponent` and hides regions with no entries.
-- **Workspace page.** `WorkspacePageModel` composes the root shell through
+  shell region with `DcfHarnessSlotOutletComponent` and hides regions with no entries.
+- **Workspace page.** `WorkspacePage` composes the root shell through
   `@uislot`: topbar, sidebar, `main` chat, and right panel. The topbar is the
   session tab bar (`WorkspaceTopbarComponent`); the sidebar hosts the session
-  list; `WorkspaceChatComponent` projects `AgentChatService` into the
-  `@harness/agent` conversation/composer and hosts model/reasoning/approval
-  selectors and the `@` file-reference picker; the right panel is a tabbed
-  host (`app/components/shell/right/`) fed by `rightPanelEntries()` in
-  `app/plugins/right-panel.registration.ts` (ordered, signal-reactive entries;
-  `workspace-inspector.registration.ts` and `browser-panel.registration.ts`
-  register the workspace inspector and browser panel on import). Shared page
+  list; `WorkspaceChatComponent` projects `AgentChatService` into the chat plugin's conversation/composer
+  and hosts model/reasoning/approval
+  selectors and the `@` file-reference picker; the right panel is the tabbed
+  host of `plugins/side-panel` (mounted from `@decaf-ts/harness-side-panel/ui`),
+  fed by `rightPanelEntries()` in `plugins/side-panel/src/ui/registry.ts` (ordered, signal-reactive entries);
+  the Workspaces plugin registers the page the panel follows, and the plugins register their panels in `/ui/shell`.
+  The session info is not a tab: an icon of the top bar, between its two buttons
+  (region `actions`), opens a floating box of `plugins/workspaces`. Shared page
   state lives in `WorkspacePageService`.
-- **Home and settings pages.** `HomePageModel` renders the
-  `@harness/ui` workspaces list under `main`; `SettingsPageModel` binds `left`
+- **Home and settings pages.** `HomePage` renders the
+  `@decaf-ts/harness-workspaces/ui` workspaces list under `main`; `SettingsPage` binds `left`
   to `SettingsMenuComponent` and `main` to `MainComponent`, which selects a
   settings model from the static `PLUGIN_SETTINGS` registry
   (`pages/settings/plugin-settings.registry.ts` — plugin key, decorated settings
   model, and enable/disable persistence) and renders it through the decaf
   renderer. `/settings/:plugin` deep-links the same page to a plugin's entry.
-- **Transport.** `app/transport/` implements `AgentChatTransport`; raw harness
-  SSE frames stay internal and are folded into the for-angular chat vocabulary.
+- **Transport.** `app/transport/` implements `AgentChatTransport`; the client
+  transport keeps the AI-SDK-compatible message/stream vocabulary while SSE frames
+  stay internal. A conversation is followed through the `Session` item of the
+  updates entry (`HarnessSessionFollower`,
+  `src/frontend/src/app/transport/session.follower.ts`): it observes with
+  `{ hidden: true }`, reads `GET /sessions/:id/history?after=<last seq>` on each
+  change, and hands each durable event once and each text piece once (the text
+  found in `partial` included); the chat folds them into the for-angular
+  vocabulary. `send` posts the message at once and folds the turn whose durable
+  `turn/start` carries its message id; `replay` keeps its log, its overlapping
+  turns and the calls of other turns out; an idle conversation is not followed,
+  and `HARNESS_SESSION_FOLLOWER` (`@decaf-ts/harness-core/ui/common`) binds
+  `WorkspaceService` to the core contract, where it follows a drawn action's turn.
   Plugin catalog changes are surfaced through the same client
   (`HarnessApiClient.pluginsUiContributions` / `GET /plugins/ui-contributions`).
 - **Plugin UI plane.** The server publishes the revisioned contribution catalog
   (`@panel`/`@page`/`@flow`/`@theme`/`@locale` metadata) from
-  `src/plugins/contributions/ContributionRegistry.ts` through
+  `src/backend/plugins/contributions/ContributionRegistry.ts` through
   `GET /plugins/ui-contributions` (with revision comparison via `?rev=`). The
   client mirrors the declaration/contribution model in
   `app/runtime/contributions/` (`ContributionCatalog`: ordered registration,
-  priority shadowing/dedupe, nested anchors, theme isolation) and the
-  `app/plugins/` right-panel registry. Anything rendered dynamically is
+  priority shadowing/dedupe, nested anchors, theme isolation); the side panel
+  registry lives in `plugins/side-panel/src/ui/registry.ts`. Anything rendered dynamically is
   registered through the Angular dynamic-component plumbing so production
   tree-shaking keeps the constructors.
 
@@ -516,13 +533,13 @@ A harness plugin is an npm package whose `package.json` carries
 | `config` | Optional bounded JSON config schema; values arrive as `ctx.config` and update at runtime via `harness_plugins update_config` or `POST /plugins/:id/config` (`onConfigChange`). |
 | `bundles` (v1) | Legacy imperative entrypoint list. Still supported as the escape hatch; each module is imported directly and decorator metadata is not scanned. |
 
-The 30 first-party plugins under `plugins/*` use the same v2 manifest shape; the
-six parity capability plugins (`terminal`, `workflow`, `files`, `gen-ui`,
-`memory`, `modlens`) point at `entry: "./lib/esm/index.js"`. The standalone
-`office` plugin (`@decaf-ts/harness-office`, id `office`) is backend-only (three
-model-facing Office tools plus services), absent-safe, and built (like the rest)
-by `npm run build:plugins`; it can also be built alone with
-`npm --prefix plugins/office run build`. The merged `@decaf-ts/harness-creator` skill plugin uses
+The six parity capability plugins (`terminal`, `workflow`, `files`, `gen-ui`,
+`memory`, `modlens`) use `apiVersion: 2` and `entry: "./lib/esm/index.js"`. The
+standalone `office` plugin (`@decaf-ts/harness-office`, id `office`) uses the
+same manifest shape and entry; it is backend-only (three model-facing Office
+tools plus services), absent-safe, and built with
+`npm --prefix plugins/office run build` rather than the parity
+`build:plugins` script. The merged `@decaf-ts/harness-creator` skill plugin uses
 the same manifest shape with `entry: "./dist/index.js"` and contributes bundled
 skill providers plus a theme. It packs the five first-party `skills/creator`
 trees, `theme`, and the gated encrypted `content/decaf` payload; the dev-only
@@ -576,7 +593,7 @@ collects three kinds of exports:
 - **Decorator contributions** from `@panel`, `@page`, `@flow`, `@theme`, and
   `@locale` (`@decaf-ts/ui-decorators/plugin`) plus `@llmProvider`
   (`@decaf-ts/harness`), via `collectModuleContributions` and
-  `collectLlmProviderContributions` in `src/plugins/contributions/context.ts`.
+  `collectLlmProviderContributions` in `src/backend/plugins/contributions/context.ts`.
 - **Plugin definitions** created with `definePlugin` / `defineBundle`.
 - **Bundle objects** exporting `{ name, register }`, as a `bundles` array, a
   default export, or named exports.
@@ -587,7 +604,7 @@ disposer through `ctx.effect(...)`; an unpushed registration leaks on disable.
 
 ### Contribution registry, catalog, and slots
 
-`ContributionRegistry` (`src/plugins/contributions/ContributionRegistry.ts`) is
+`ContributionRegistry` (`src/backend/plugins/contributions/ContributionRegistry.ts`) is
 the server-plane catalog. It stores panels, pages, flow steps, themes, locale
 namespaces, and LLM-provider descriptors, assigns a monotonic
 `catalogRevision`, and publishes a delta on the `plugin.catalog` EventBus
@@ -599,7 +616,7 @@ channel.
   frames to the client.
 - The client `ContributionCatalog` (`src/frontend/src/app/runtime/contributions/`)
   reconciles by revision and remounts only what changed; the Angular shell also
-  keeps a right-panel registry (`app/plugins/right-panel.registration.ts`) for
+  keeps the side panel registry (`plugins/side-panel/src/ui/registry.ts`) for
   workspace tabs.
 
 Keys and precedence:
@@ -618,13 +635,13 @@ skill-provider names throw rather than override.
 `SlotContribution` type. The host has two slot systems: the plugin v1
 vocabulary (`sidebar`, `dock`, `chat-region`, `pages`, `desktop.overlay`;
 dotted targets resolve to the root outlet) and the framework-neutral
-`SlotRegistry` in `src/ui/slots` (`@harness/slots`, kinds `single`, `keyed`,
+`SlotRegistry` in `plugins/core/src/ui/slots` (`@decaf-ts/harness-core/ui/slots`, kinds `single`, `keyed`,
 `list`, `chain`, `hoc`) whose root shell regions are `shell.top`, `shell.main`,
 `shell.bottom`, `shell.footer`, `shell.right` (a `list` slot), and
 `shell.absolute`. Page models bind components into those shell regions with
 the `@uislot(Component, slot?, props?, options?)` decorator
-(`src/frontend/src/app/slots/slot.decorator.ts`), rendered through
-`SlotOutletComponent`. The workspace right panel is a separate ordered,
+(`plugins/core/src/ui/slots/layout-model.ts`), rendered through
+`DcfHarnessSlotOutletComponent`. The workspace right panel is a separate ordered,
 signal-reactive registry (`registerRightPanelEntry`).
 
 **A panel body is a decorated model.** `@uimodel`/`@uilayout`/`@uielement`/
@@ -680,7 +697,7 @@ must still be attached before the Nest module snapshot). The
 public registry browser, and has no REST install route; installs still go
 through the approval-gated `harness_plugins` tool or the creator console. The
 vm-based dynamic runner remains dropped; plugins run in-process. All of this is
-recorded with code references in `PARITY.md` §4.3 and `src/plugins/AGENTS.md`.
+recorded with code references in `PARITY.md` §4.3 and `src/backend/plugins/AGENTS.md`.
 
 ### Trust model
 
@@ -727,13 +744,14 @@ parallel runtime.
   plain route at runtime through the same gateway (pre-router, removable while
   running, `404` while disabled). `/host`, `/sse`, and `/events` are reserved
   and authenticated by the registry middleware. `ctx.enableSse()` mounts the SSE
-  bridge for plugins that stream live frames.
+  bridge for plugins that stream live frames. Not for new code: what arrives by
+  itself is a source of `harness-update-sources`.
 - **Environment and errors.** Plugin config uses `Environment.accumulate` with
   grouped `GROUP__KEY` variables; failures are decaf `BaseError` subclasses and
   are logged through the contextual logger, never `console.*`.
 - **SDK isolation.** The generic authoring SDK is
   `@decaf-ts/integrations/plugins/sdk`; the scaffolder is
-  `@decaf-ts/integrations/plugins/cli`. `@decaf-ts/harness-plugin-sdk@0.5.0` at
+  `@decaf-ts/integrations/plugins/cli`. `@decaf-ts/harness-plugin-sdk@0.3.0` at
   `harness/harness-plugin-sdk` is a thin adapter that re-exports the generic SDK
   and adds the canonical `./skills` `BundledSkillProvider` /
   `createBundledSkillProvider` (moved out of `@decaf-ts/integrations` in
@@ -756,13 +774,13 @@ parallel runtime.
 
 | Topic | Authoritative file |
 |:--|:--|
-| Boot order, persistence, transport guards | `harness/src/server/bootstrap.ts`, `harness/src/server/AGENTS.md` |
-| Core services and invariants | `harness/src/core/AGENTS.md`, `harness/src/core/**` |
+| Boot order, persistence, transport guards | `harness/src/backend/server/bootstrap.ts`, `harness/src/backend/server/AGENTS.md` |
+| Core services and invariants | `harness/src/backend/core/AGENTS.md`, `harness/src/backend/core/**` |
 | Client app, shell, routes, page slots | `harness/src/frontend/src/app/AppRoutes.ts`, `harness/src/frontend/src/app/slots/**`, `harness/src/frontend/src/app/services/page-slots.service.ts` |
-| Shared UI libraries (slots, harness screens, agent, gen-ui) | `harness/src/ui/slots/README.md`, `harness/src/ui/harness/README.md`, `harness/src/ui/**` |
-| Client contribution plane and right-panel registry | `harness/src/frontend/src/app/runtime/contributions/**`, `harness/src/frontend/src/app/plugins/right-panel.registration.ts` |
-| Manifest, loader, lifecycle, trust | `harness/src/plugins/types.ts`, `harness/src/plugins/PluginLoaderService.ts`, `harness/src/plugins/AGENTS.md` |
-| Plugin HTTP routes, reserved prefixes, route auth | `harness/src/plugins/PluginHttpRegistry.ts`, `harness/src/server/bootstrap.ts` |
-| Catalog, keys, slots, precedence | `harness/src/plugins/contributions/ContributionRegistry.ts`, `harness/PARITY.md` §4.3 |
-| Per-plugin detail + settings | `harness/src/server/controllers/plugin-detail.ts`, `harness/src/frontend/src/app/pages/settings/plugin-settings.registry.ts` |
+| Shared UI libraries (slots, core common, undrawn components, remaining screens) | `plugins/core/src/ui/slots/README.md`, `plugins/core/src/ui/undrawn/README.md`, `plugins/core/src/ui/styles/README.md`, `plugins/core/src/ui/**`, `harness/src/ui/**` |
+| Client contribution plane and side panel registry | `harness/src/frontend/src/app/runtime/contributions/**`, `harness/plugins/side-panel/src/ui/registry.ts` |
+| Manifest, loader, lifecycle, trust | `harness/src/backend/plugins/types.ts`, `harness/src/backend/plugins/PluginLoaderService.ts`, `harness/src/backend/plugins/AGENTS.md` |
+| Plugin HTTP routes, reserved prefixes, route auth | `harness/src/backend/plugins/PluginHttpRegistry.ts`, `harness/src/backend/server/bootstrap.ts` |
+| Catalog, keys, slots, precedence | `harness/src/backend/plugins/contributions/ContributionRegistry.ts`, `harness/PARITY.md` §4.3 |
+| Per-plugin detail + settings | `harness/src/backend/server/controllers/plugin-detail.ts`, `harness/src/frontend/src/app/pages/settings/plugin-settings.registry.ts` |
 | Developer plugin API | `harness/workdocs/plugin-development.md`, `integrations/src/plugins/sdk/**`, `integrations/src/plugins/cli/**`, `harness/harness-plugin-sdk/src/**` |

@@ -25,6 +25,7 @@ import {
   type CapturedLlmRequest,
   type LibToolRegistry,
 } from "./memory-server-support";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const SECRET_KEY = "accessToken";
 const SECRET_REFERENCE = "vault://memory/secretive#accessToken";
@@ -35,7 +36,7 @@ process.env.HARNESS__LLM__PROVIDER = "mock";
 process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 
-jest.setTimeout(60000);
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 });
 
 function secretiveProvider(): Record<string, any> {
   const sourceKey = "source:secretive-test:secret-source";

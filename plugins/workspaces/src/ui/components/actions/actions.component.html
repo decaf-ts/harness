@@ -1,0 +1,84 @@
+@if (listMode()) {
+  <div
+    [class]="theme.listRoot"
+    role="group"
+    [attr.aria-label]="'shell.menuActions.label' | translate"
+    data-testid="shell-menu-actions"
+  >
+    @for (action of actions(); track action.id) {
+      <ngx-decaf-button
+        type="button"
+        expand="full"
+        [unstyled]="true"
+        [className]="theme.listAction"
+        class="[&>div]:w-full [&>div>button]:w-full"
+        [attr.data-testid]="'shell-menu-action-row-' + action.id"
+        (clickEvent)="handleAction(action)"
+      >
+        <ngx-decaf-icon [name]="action.icon" [class]="theme.listIcon" size="1em" aria-hidden="true" />
+        <span [class]="theme.listLabel">{{ action.labelKey | translate }}</span>
+        @if (shortcutText(action); as keys) {
+          <span [class]="theme.listShortcut">{{ keys }}</span>
+        }
+      </ngx-decaf-button>
+    }
+  </div>
+} @else {
+<div
+  [class]="collapsed() ? theme.rootRail : theme.root"
+  role="group"
+  [attr.aria-label]="'shell.menuActions.label' | translate"
+  data-testid="shell-menu-actions"
+>
+  @for (action of inlineActions(); track action.id) {
+    <ngx-decaf-button
+      type="button"
+      [unstyled]="true"
+      [className]="actionClass()"
+      [ariaLabel]="action.labelKey | translate"
+      [ngx-decaf-tooltip]="action.labelKey | translate"
+      [attr.data-testid]="'shell-menu-action-' + action.id"
+      (clickEvent)="handleAction(action)"
+    >
+      <ngx-decaf-icon [name]="action.icon" [class]="theme.icon" size="1em" aria-hidden="true" />
+    </ngx-decaf-button>
+  }
+  @if (overflowActions().length > 0) {
+    <div class="relative flex">
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="actionClass()"
+        [ariaLabel]="'shell.menuActions.overflow' | translate"
+        [attr.aria-haspopup]="'menu'"
+        [attr.aria-expanded]="overflowOpen()"
+        [attr.aria-controls]="overflowMenuId"
+        [ngx-decaf-tooltip]="'shell.menuActions.overflow' | translate"
+        data-testid="shell-menu-actions-overflow"
+        (clickEvent)="handleOverflowToggle()"
+      >
+        <ngx-decaf-icon name="dots" [class]="theme.icon" size="1em" aria-hidden="true" />
+      </ngx-decaf-button>
+      <ngx-decaf-dropdown
+        [id]="overflowMenuId"
+        [isOpen]="overflowOpen()"
+        [ariaLabel]="'shell.menuActions.overflow' | translate"
+        (closeEvent)="handleOverflowClose()"
+      >
+        @for (action of overflowActions(); track action.id) {
+          <ngx-decaf-dropdown-item
+            [route]="action.route ?? ''"
+            [ariaLabel]="action.labelKey | translate"
+            [baseClassName]="theme.overflowItem"
+            [attr.data-testid]="'shell-menu-action-overflow-' + action.id"
+            (clickEvent)="handleAction(action)"
+          >
+            <ngx-decaf-icon [name]="action.icon" [class]="theme.icon" size="1em" aria-hidden="true" />
+            <span>{{ action.labelKey | translate }}</span>
+          </ngx-decaf-dropdown-item>
+        }
+      </ngx-decaf-dropdown>
+    </div>
+  }
+</div>
+}

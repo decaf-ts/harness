@@ -9,12 +9,23 @@
  * without importing the Node runtime.
  */
 export * from "./errors";
+export * from "./environment";
 export * from "./constants";
 export * from "./commands";
+export * from "./updates";
+export * from "./notices";
+export * from "./goal";
 export * from "./session/models";
+export * from "./session/info";
+export * from "./session/page";
+export type * from "./session/lastUsed";
 export * from "./session/projections";
 export { projectSessionTurns, formatTurnDuration } from "./session/projections";
 export * from "./llm/decorators";
 export * from "./llm/models";
 export * from "./settings";
+export * from "./home";
 export * from "./skills";
+export * from "./agents";
+export * from "./externals";
+export * from "./file-link";

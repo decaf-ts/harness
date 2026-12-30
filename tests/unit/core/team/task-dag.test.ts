@@ -1,25 +1,27 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
-import { Adapter } from "@decaf-ts/core";
-import { EventBus } from "../../../../src/core/events/EventBus";
+import { Adapter, ModelService, Repository } from "@decaf-ts/core";
+import { TeamTask } from "../../../../src/backend/core/team/models";
+import { EventBus } from "../../../../src/backend/core/events/EventBus";
 import {
   TEAM_TASK_CHANGE_CHANNEL,
   TeamTaskService,
-} from "../../../../src/core/team/TeamTaskService";
-import { TeamError, TeamRunError } from "../../../../src/core/team/errors";
+} from "../../../../src/backend/core/team/TeamTaskService";
+import { TeamError, TeamRunError } from "../../../../src/backend/core/team/errors";
 import {
   assertTaskGraphCandidate,
   assertTeamNodeGraph,
   TeamTaskGraphError,
-} from "../../../../src/core/team/task-graph";
-import { TeamRunner } from "../../../../src/core/team/TeamRunner";
+} from "../../../../src/backend/core/team/task-graph";
+import { TeamRunner } from "../../../../src/backend/core/team/TeamRunner";
 import type {
   TeamNode,
   TeamNodeExecutionContext,
   TeamNodeExecutor,
   TeamNodeResult,
   TeamTaskChange,
-} from "../../../../src/core/team/types";
+} from "../../../../src/backend/core/team/types";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 function node(id: string, blockedBy: string[] = []): TeamNode {
   return {
@@ -273,5 +275,114 @@ describe("agent team task DAG (unit)", () => {
     expect(byId.get("f2")?.status).toBe("pending");
 
     await tick(100);
+  });
+
+  it("keeps task ids team-local so two teams can reuse the same id", async () => {
+    const a = await teams.createTask({
+      teamId: "team-a",
+      id: "A",
+      subject: "Team A node",
+      description: "first team",
+    });
+    const b = await teams.createTask({
+      teamId: "team-b",
+      id: "A",
+      subject: "Team B node",
+      description: "second team",
+    });
+
+    expect(a.teamId).toBe("team-a");
+    expect(b.teamId).toBe("team-b");
+    expect((await teams.getTask("team-a", "A")).subject).toBe("Team A node");
+    expect((await teams.getTask("team-b", "A")).subject).toBe("Team B node");
+    expect((await teams.listTasks("team-a")).map((task) => task.id)).toEqual([
+      "A",
+    ]);
+    expect((await teams.listTasks("team-b")).map((task) => task.id)).toEqual([
+      "A",
+    ]);
+
+    const wait = teams.waitForChange("A", {
+      teamId: "team-b",
+      afterRevision: b.revision,
+      timeoutMs: 2000,
+    });
+    await tick(10);
+    await teams.updateTask({
+      teamId: "team-b",
+      taskId: "A",
+      expectedRevision: b.revision,
+      action: "claim",
+      actorId: "tester",
+    });
+    expect((await wait).teamId).toBe("team-b");
+  });
+
+  it("claims and updates a task saved under the old raw-id key", async () => {
+    Repository.forModel(TeamTask, alias);
+    Adapter.setCurrent(alias);
+    const raw = new TeamTask({
+      id: "old-1",
+      teamId: "team-old",
+      revision: 1,
+      subject: "Old task",
+      description: "saved before team-scoped keys",
+      status: "pending",
+      blockedBy: [],
+      writeScopes: [],
+      createdAt: 1,
+      updatedAt: 1,
+    });
+    await ModelService.forModel<TeamTask, ModelService<TeamTask>>(
+      TeamTask
+    ).create(raw);
+
+    expect((await teams.listTasks("team-old")).map((task) => task.id)).toEqual(
+      ["old-1"]
+    );
+    expect((await teams.getTask("team-old", "old-1")).subject).toBe("Old task");
+    const claimed = await teams.updateTask({
+      teamId: "team-old",
+      taskId: "old-1",
+      expectedRevision: 1,
+      action: "claim",
+      actorId: "tester",
+    });
+    expect(claimed.id).toBe("old-1");
+    expect(claimed.status).toBe("in_progress");
+    const edited = await teams.updateTask({
+      teamId: "team-old",
+      taskId: "old-1",
+      expectedRevision: 2,
+      action: "edit",
+      actorId: "tester",
+      subject: "Renamed task",
+    });
+    expect(edited.subject).toBe("Renamed task");
+    expect(
+      (
+        await teams.waitForChange("old-1", {
+          teamId: "team-old",
+          afterRevision: 2,
+        })
+      ).id
+    ).toBe("old-1");
+  });
+
+  it("adopts the flavour of an existing adapter alias when no adapter kind is named", async () => {
+    const adopted = new TeamTaskService();
+    try {
+      await adopted.initialize({ alias, waitTimeoutMs: 500 });
+      const created = await adopted.createTask({
+        teamId: "team-adopt",
+        id: "A",
+        subject: "Adopted alias task",
+        description: "stored in the session adapter",
+      });
+      expect(created.id).toBe("A");
+      expect(adopted.adapterAlias).toBe(alias);
+    } finally {
+      adopted.dispose();
+    }
   });
 });

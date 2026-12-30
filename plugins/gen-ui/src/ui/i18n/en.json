@@ -1,0 +1,94 @@
+{
+  "settings": {
+    "genui": {
+      "id": {
+        "label": "Id"
+      },
+      "enabled": {
+        "label": "Enabled"
+      },
+      "fenceSection": {
+        "label": "Fence section",
+        "description": "How much the prompt teaches the decaf-ui block."
+      },
+      "fenceFeedback": {
+        "label": "Fence feedback",
+        "description": "Ask the model once to fix a block that cannot be drawn."
+      },
+      "renderUi": {
+        "label": "Render UI tool",
+        "description": "Register the render_ui tool."
+      },
+      "validate": {
+        "label": "Validate tool",
+        "description": "Register the validate_decaf_ui tool."
+      },
+      "actions": {
+        "label": "Action relay",
+        "description": "Send clicks of a drawn screen back to the model."
+      },
+      "assets": {
+        "label": "Lazy assets",
+        "description": "Serve the renderer bundles from this plugin."
+      },
+      "surface": {
+        "label": "HTTP surface",
+        "description": "Mount the /genui action and asset routes. Needs a restart, or the plugin turned off and on."
+      },
+      "fenceSections": {
+        "full": "Full",
+        "minimal": "Minimal",
+        "off": "Off"
+      },
+      "engines": {
+        "title": "Rendering engines",
+        "description": "Mermaid, Three.js and MapLibre are downloaded the first time a drawing needs each engine. Offline, the diagram source, the schematic map and the scene notice stay.",
+        "needsPlugin": "The engines need the Gen UI plugin. Enable it above to install them.",
+        "loadFailed": "Could not read the engines: {reason}",
+        "actionFailed": "Action failed: {reason}",
+        "size": "Size",
+        "host": "Host",
+        "licence": "Licence",
+        "state": {
+          "absent": "Not installed",
+          "installing": "Installing",
+          "installed": "Installed",
+          "damaged": "Damaged",
+          "failed": "Failed"
+        },
+        "step": {
+          "downloading": "downloading",
+          "verifying": "verifying",
+          "installing": "installing"
+        },
+        "action": {
+          "install": "Install",
+          "reinstall": "Install again",
+          "cancel": "Cancel",
+          "remove": "Remove"
+        },
+        "failure": {
+          "integrity": "The archive did not match its pinned integrity. Nothing was kept.",
+          "network": "The host could not be reached. Nothing was kept.",
+          "timeout": "The install took too long. Nothing was kept.",
+          "failed": "The install failed. Nothing was kept.",
+          "toolarge": "The engine is over the size limit. Nothing was kept."
+        },
+        "item": {
+          "mermaid": {
+            "name": "Mermaid",
+            "description": "Draws Mermaid diagrams in replies."
+          },
+          "three": {
+            "name": "Three.js",
+            "description": "Draws 3D scenes in replies."
+          },
+          "maplibre": {
+            "name": "MapLibre",
+            "description": "Draws live maps, with its control stylesheet."
+          }
+        }
+      }
+    }
+  }
+}

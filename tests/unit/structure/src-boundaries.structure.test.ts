@@ -1,5 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
+import { describe, it, expect } from "vitest";
+import { uiFolders } from "../../support/ui-folders";
 
 const ROOT = resolve(__dirname, "../../..");
 
@@ -107,10 +109,10 @@ describe("src-boundaries structure", () => {
 
   it("C2 the moved modules no longer exist at the old paths", () => {
     for (const path of [
-      "src/core/errors.ts",
-      "src/core/session/models.ts",
-      "src/core/session/projections.ts",
-      "src/core/llm/decorators.ts",
+      "src/backend/core/errors.ts",
+      "src/backend/core/session/models.ts",
+      "src/backend/core/session/projections.ts",
+      "src/backend/core/llm/decorators.ts",
     ]) {
       expect({ path, exists: existsSync(join(ROOT, path)) }).toEqual({
         path,
@@ -119,10 +121,10 @@ describe("src-boundaries structure", () => {
     }
   });
 
-  it("C13 config lives in src/core/config.ts with its helpers", async () => {
-    expect(existsSync(join(ROOT, "src/server/env.ts"))).toBe(false);
-    expect(existsSync(join(ROOT, "src/core/config.ts"))).toBe(true);
-    const config = await import("../../../src/core/config");
+  it("C13 config lives in src/backend/core/config.ts with its helpers", async () => {
+    expect(existsSync(join(ROOT, "src/backend/server/env.ts"))).toBe(false);
+    expect(existsSync(join(ROOT, "src/backend/core/config.ts"))).toBe(true);
+    const config = await import("../../../src/backend/core/config");
     for (const name of [
       "env",
       "HarnessServerEnvironment",
@@ -163,7 +165,7 @@ describe("src-boundaries structure", () => {
   });
 
   it("C18 root tsconfig and jest config do not cite src/client", () => {
-    for (const path of ["tsconfig.json", "jest.config.cjs"]) {
+    for (const path of ["tsconfig.json", "tsconfig.vitest.json", "vitest.config.ts", "vitest.coverage.config.ts", "vitest.package-coverage.config.ts"]) {
       expect({ path, cites: read(path).includes("src/client") }).toEqual({
         path,
         cites: false,
@@ -178,25 +180,24 @@ describe("src-boundaries structure", () => {
     });
   });
 
-  it("C20 the CLI entry lives in src/cli/bin.ts", () => {
+  it("C20 the CLI entry lives in src/backend/cli/bin.ts", () => {
     expect(existsSync(join(ROOT, "apps/cli"))).toBe(false);
     expect(existsSync(join(ROOT, "src/bin"))).toBe(false);
-    expect(existsSync(join(ROOT, "src/cli/bin.ts"))).toBe(true);
+    expect(existsSync(join(ROOT, "src/backend/cli/bin.ts"))).toBe(true);
   });
 
   it("C22 Angular unit specs are .spec.ts beside their source", () => {
     expect(existsSync(join(ROOT, "tests/unit/client"))).toBe(false);
-    // The harness UI components moved to src/ui; their specs live beside them.
-    const specs = [...walk("src/frontend/src"), ...walk("src/ui")].filter(
+    // The harness UI components live in the plugin that owns them; their specs live beside them.
+    const specs = [...walk("src/frontend/src"), ...uiFolders().flatMap((folder) => walk(folder))].filter(
       (path) => path.endsWith(".spec.ts")
     );
     expect(specs.length).toBeGreaterThan(50);
     // Explicit exception: a spec that deliberately covers a cross-component
-    // concern (the chat icon sprite and the gen-ui palette stylesheet are shared,
-    // so they have no single sibling source).
+    // concern (the behaviour of a whole settings section: card, group, page
+    // and tabs together, so it has no single sibling source).
     const CROSS_COMPONENT_SPECS = new Set([
-      "src/ui/agent/components/chat-icons-sprite.spec.ts",
-      "src/ui/gen-ui/components/genui-palette.spec.ts",
+      "plugins/core/src/ui/components/settings/layout-contract.spec.ts",
     ]);
     for (const spec of specs) {
       if (CROSS_COMPONENT_SPECS.has(spec)) continue;
@@ -252,12 +253,12 @@ describe("src-boundaries structure", () => {
     }
     const source = read("src/index.ts");
     expect(source).toContain('export * from "./shared";');
-    expect(source).toContain('from "./plugins/types";');
+    expect(source).toContain('from "./backend/plugins/types";');
     expect(source).not.toContain('"@decaf-ts/harness"');
   });
 
-  it("C27 package version is 0.5.0", () => {
-    expect(readJson("package.json").version).toBe("0.5.0");
+  it("C27 package version is 0.5.3", () => {
+    expect(readJson("package.json").version).toBe("0.5.3");
   });
 
   it("C28 @example imports from the package root name exported symbols only", async () => {
@@ -314,7 +315,7 @@ describe("src-boundaries structure", () => {
   it("C29 docs describe shared and frontend without the old paths", () => {
     for (const path of [
       "AGENTS.md",
-      "src/core/AGENTS.md",
+      "src/backend/core/AGENTS.md",
       "PARITY.md",
       "README.md",
     ]) {

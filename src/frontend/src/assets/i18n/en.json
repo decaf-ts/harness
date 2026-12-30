@@ -1,27 +1,56 @@
 {
+  "goal": {
+    "phase": {
+      "active": "Ongoing Goal",
+      "active.disarmed": "Inactive Goal",
+      "paused": "Paused Goal",
+      "blocked": "Blocked Goal"
+    },
+    "objective": {
+      "aria": "Goal objective"
+    },
+    "action": {
+      "save": "Save goal",
+      "cancel": "Cancel edit",
+      "pause": "Pause goal",
+      "resume": "Resume goal",
+      "edit": "Edit goal",
+      "clear": "Clear goal"
+    }
+  },
+  "message": {
+    "trigger": {
+      "goal": "Continuing goal",
+      "schedule": "Automation task",
+      "request": "Execution requested",
+      "explanation": "This notification triggered this response."
+    }
+  },
   "rewind": {
     "action": "Retract this message",
     "actionDescription": "Forks the conversation before this message and archives the source session",
     "confirm": {
-      "title": "Retract this message?",
-      "body": "This forks the conversation before the message and archives the source session.",
+      "title": "Roll back to this reply?",
+      "body": "The conversation continues from this point. Everything after it is left out.",
       "forkAt": {
-        "label": "Fork at",
-        "value": "The completed turn boundary before this message"
+        "label": "Kept",
+        "value": "Everything saved up to this reply. If the reply was stopped, the part that was not saved is lost"
       },
       "child": {
-        "label": "Child",
-        "value": "A new session opens in place"
+        "label": "New session",
+        "value": "Opens in the place of this one"
       },
       "source": {
-        "label": "Source",
-        "value": "Archived but still readable"
+        "label": "This session",
+        "value": "Archived and still readable. Its side panel tabs close and what they run ends"
       },
-      "running": {
-        "label": "Running turn",
-        "value": "Cancelled before the fork"
+      "files": {
+        "label": "Files",
+        "value": "Changes already made to files stay as they are"
       },
-      "confirm": "Retract and continue",
+      "reply": "Chosen reply",
+      "changed": "The conversation changed while the question was open. Nothing was rolled back.",
+      "confirm": "Roll back and continue",
       "cancel": "Cancel"
     },
     "error": "The message could not be retracted"
@@ -68,6 +97,28 @@
     }
   },
   "harness": {
+    "menu": {
+      "empty": "No matches"
+    },
+    "pin": {
+      "current": "Current PIN",
+      "next": "New PIN",
+      "repeat": "Repeat the new PIN",
+      "continue": "Continue",
+      "wrong": "Wrong PIN.",
+      "paused": "Too many wrong PINs; wait a minute and try again.",
+      "failed": "The PIN could not be saved."
+    },
+    "approval": {
+      "pin": "Confirmation PIN",
+      "token": "Approval credential",
+      "save": "Approve",
+      "cancel": "Cancel"
+    },
+    "discard": {
+      "title": "Discard changes?",
+      "message": "What you typed will be lost."
+    },
     "commands": {
       "add": "Add files or run commands",
       "popup": {
@@ -75,7 +126,8 @@
         "search": "Search…",
         "searchAria": "Filter options",
         "empty": "No options",
-        "noResults": "No matching options"
+        "noResults": "No matching options",
+        "loading": "Loading…"
       },
       "section": {
         "add": "Add",
@@ -102,7 +154,8 @@
         "compact": "Compact older conversation history",
         "permission": "Switch the permission preset (sandbox mode + approval policy)",
         "model": "Select the model for this conversation",
-        "export": "Download this Session log as a ZIP archive"
+        "export": "Download this Session log as a ZIP archive",
+        "context": "Show the context window reading"
       },
       "unknown": "Unknown command: /{name}",
       "attachmentsUnsupported": "This command does not accept attachments.",
@@ -135,7 +188,8 @@
           "success": "Done",
           "error": "Failed"
         }
-      }
+      },
+      "noContext": "No context reading yet."
     },
     "modal": {
       "close": "Close",
@@ -152,19 +206,6 @@
       "newFolder": "New folder name",
       "createFolder": "Create folder",
       "chooseOnDisk": "Choose on disk"
-    },
-    "openWith": {
-      "open": "Open",
-      "main": {
-        "aria": "Open workspace folder"
-      },
-      "menu": {
-        "aria": "Choose an application to open the workspace folder",
-        "copyPath": "Copy path"
-      },
-      "copied": "Workspace path copied",
-      "copyFailed": "Could not copy the workspace path",
-      "launchFailed": "Failed to launch {app}: {reason}"
     },
     "workspace": {
       "common": {
@@ -203,64 +244,49 @@
           "agent": "Use agent permissions",
           "edits": "Accept edits",
           "auto": "Auto-approve",
+          "full": "Bypass permissions (YOLO mode)",
+          "read-only": "Read only"
+        },
+        "trigger": {
           "full": "Bypass permissions"
         },
         "description": {
           "agent": "Follows the agent's own permission settings",
           "edits": "File edits apply without asking",
           "auto": "Approves routine actions and asks about risky ones",
-          "full": "Never asks before acting"
+          "full": "Never asks before acting",
+          "read-only": "Files can be read, not changed."
         },
-        "allow_once": "Allow once",
-        "deny": "Deny"
+        "unenforced": "Commands are not isolated on this server: confined modes refuse them. The agent can ask to run one call without isolation.",
+        "escalation_unconfined": "This call will run without isolation, with full access. Approving covers this call only.",
+        "escalation_wider": "This call will run in a wider mode. Approving covers this call only.",
+        "escalation_reason": "Justification given by the model:",
+        "token_label": "Approval token printed by the server when it started",
+        "token_save": "Save token",
+        "pin_label": "Confirmation PIN",
+        "pin_save": "Confirm PIN"
       },
-      "inspector": {
-        "title": "Session info",
-        "workspace": "Workspace",
-        "workspaceName": "Name",
-        "path": "Path",
-        "noWorkspace": "No workspace selected.",
-        "session": "Session",
-        "sessionTitle": "Title",
-        "sessionId": "Session id",
-        "state": "State",
-        "updated": "Updated",
-        "noSession": "No session selected.",
-        "model": "Model and reasoning",
-        "modelName": "Model",
-        "provider": "Provider",
-        "effort": "Reasoning",
-        "approval": "Approval mode",
-        "providerDefault": "Provider default",
-        "noModel": "No model selected.",
-        "noModels": "No models available from the provider catalogue.",
-        "usage": "Usage",
-        "usageError": "Usage data could not be loaded.",
-        "usageLoading": "Loading usage…",
-        "totalCost": "Total cost",
-        "inputTokens": "Input tokens",
-        "outputTokens": "Output tokens",
-        "calls": "Calls",
-        "budget": "Budget",
-        "budgetState": {
-          "unset": "No limit set",
-          "ok": "Within budget",
-          "warning": "Warning threshold reached",
-          "hard-stop": "Hard stop reached"
-        },
-        "budgetUsage": "Budget usage",
-        "budgetSpent": "{spent} of {limit} spent",
-        "noBudget": "No budget limit configured.",
-        "branch": "Branch",
-        "branchUnavailable": "Git branch data is not exposed by the API yet.",
-        "account": "Account",
-        "accountUnavailable": "No account data is available."
+      "bottom": {
+        "noWorkspace": "No workspace selected."
       },
       "rightPanel": {
+        "loading": "Loading...",
+        "loadFailed": "This panel could not be loaded.",
+        "retry": "Retry",
         "newTab": "New tab",
         "tabList": "Right panel tabs",
         "addTab": "Open a new tab",
         "closeTab": "Close {title}",
+        "unsaved": "Unsaved changes",
+        "closeUnsaved": {
+          "title": "Close tab with unsaved changes?",
+          "message": "This tab has changes that are not saved."
+        },
+        "tabMenu": "Tab menu",
+        "close": "Close",
+        "closeOthers": "Close others",
+        "closeAll": "Close all",
+        "recentlyClosed": "Recently closed",
         "open": "Open",
         "searchLabel": "Search panel plugins",
         "noEntries": "No panels match the search.",
@@ -270,33 +296,6 @@
         },
         "noTabs": "No open tabs.",
         "noTabsHint": "Open a tab from the launcher.",
-        "inspector": {
-          "description": "Session info, model and usage."
-        },
-        "browser": {
-          "label": "Browser",
-          "description": "Browse websites and preview apps."
-        },
-        "files": {
-          "label": "Files",
-          "description": "Select a file from the navigation."
-        },
-        "terminal": {
-          "label": "Terminal",
-          "description": "Run commands and view output.",
-          "starting": "Starting terminal…",
-          "connected": "Connected",
-          "disconnected": "Disconnected",
-          "exited": "Exited",
-          "failed": "Terminal failed",
-          "new": "New terminal",
-          "reconnect": "Reconnect",
-          "emulatorLabel": "Terminal"
-        },
-        "review": {
-          "label": "Review",
-          "description": "Review code changes and diffs."
-        },
         "sites": {
           "label": "Sites",
           "description": "View sites, deployments, and usage."
@@ -308,12 +307,20 @@
         "stub": {
           "title": "Not available yet.",
           "hint": "This panel has no plugin installed."
-        }
+        },
+        "resizePanes": "Resize panes",
+        "enableToUse": "Enable to use",
+        "enableToUseAria": "Enable to use {entry}. Opens the {entry} settings."
       },
       "route": {
-        "unknownWorkspace": "Workspace “{id}” was not found. Choose a workspace from the list."
+        "unknownWorkspace": "Workspace “{id}” was not found. Choose a workspace from the list.",
+        "removedWorkspace": "Workspace “{id}” was removed. Choose a workspace from the list."
       },
       "composer": {
+        "reference": {
+          "remove": "Remove element {n}",
+          "removeChip": "Remove {label}"
+        },
         "placeholder": "Type your prompt here...",
         "attach": "Attach a file",
         "removeAttachment": "Remove attachment",
@@ -325,6 +332,7 @@
         "search": "Search agents and models",
         "defaultTag": "Default",
         "fastMode": "Fast mode",
+        "fastModeHint": "Faster responses at a higher price",
         "autoCompact": "Auto-compact",
         "autoCompactAuto": "Auto",
         "autoCompact200k": "200k",
@@ -333,7 +341,13 @@
         "micDisabled": "Voice input (coming soon)",
         "send": "Send",
         "stop": "Stop",
+        "stopping": "Stopping…",
+        "creatingWorktree": "Creating worktree…",
+        "conversationChanged": "The conversation changed before the message left. Nothing was sent.",
+        "attachmentsUnavailable": "Some draft attachments are no longer available; add them again",
+        "queueAttachmentsUnavailable": "A queued message lost its attachment after the reload; add it again before sending.",
         "queued": "Queued message",
+        "cli": "CLI",
         "manageProviders": "Manage providers",
         "addFavourite": "Add to favourites",
         "removeFavourite": "Remove from favourites"
@@ -360,31 +374,32 @@
         "title": "What do you want to work on?"
       },
       "turn": {
-        "error_title": "The turn failed",
-        "error_unknown": "The turn ended without a result.",
-        "retry": "Retry"
+        "error_unknown": "The turn ended without a result."
       },
+      "no_provider": "No AI provider is configured.",
+      "no_provider_link": "Add a provider",
       "mock_notice": "Mock provider: answers are not real",
+      "vision_notice": "This model does not read images",
       "footer": {
         "branch": "Branch",
         "turns": "Turns: {count}",
-        "input": "Input tokens: {count}",
-        "output": "Output tokens: {count}"
+        "input": "Input: {count}",
+        "inputTitle": "Input tokens: {count}",
+        "output": "Output: {count}",
+        "outputTitle": "Output tokens: {count}"
       },
       "chat": {
+        "resize": "Resize conversation width",
         "error": {
           "title": "The agent ran into a problem",
           "retry": "Retry",
           "interrupted": "The turn was interrupted before it finished.",
+          "stop_unconfirmed": "The server did not confirm the stop. The work may still be running. Try again.",
           "rollback_unavailable": "This reply is not saved in the session yet. Reload the page and try again."
         }
       }
     },
     "ai": {
-      "providers": {
-        "settingsReadOnly": "These settings come from the provider configuration and cannot be changed here.",
-        "saving": "Saving…"
-      },
       "budget": {
         "title": "Budgets & caps",
         "subtitle": "Set the spend limit, warning and hard-stop thresholds, and per-provider caps. The usage meter reads the persisted budget from the server.",
@@ -433,6 +448,94 @@
           "hint": "Edit the primary, cheap, and fallback model chain in the routing editor.",
           "open": "Open routing editor"
         }
+      },
+      "runners": {
+        "assign": "Assign",
+        "assigned": "Assigned",
+        "assigning": "Assigning…",
+        "assignment": "Assignment",
+        "authState": {
+          "authenticated": "Authenticated",
+          "missing": "Missing credentials",
+          "notRequired": "No credentials required",
+          "unknown": "Unknown"
+        },
+        "capabilities": "Capabilities",
+        "count": "Runners",
+        "credentials": "Credentials",
+        "empty": "No agent runners are registered.",
+        "error": "Could not load runners.",
+        "health": "Health",
+        "healthState": {
+          "degraded": "Degraded",
+          "healthy": "Healthy",
+          "unavailable": "Unavailable"
+        },
+        "loading": "Loading runners…",
+        "missingCredentials": "Credential missing",
+        "noCapabilities": "No declared capabilities",
+        "notAssigned": "Not assigned",
+        "notRegistered": "Not registered",
+        "order": "Order",
+        "plugin": "Plugin",
+        "presentCredentials": "Credential present",
+        "refresh": "Refresh",
+        "refreshing": "Refreshing…",
+        "register": "Register",
+        "registered": "Registered",
+        "registering": "Registering…",
+        "registration": "Registration",
+        "retry": "Retry",
+        "routing": {
+          "agent": "Agent definition",
+          "board": "Board card / session",
+          "model": "Model routing",
+          "runner": "Runner selection",
+          "stream": "Event stream → transcript",
+          "tools": "Tools & workspace"
+        },
+        "routingHint": "Runner is chosen per session, task or workflow block",
+        "routingTitle": "How a run is routed",
+        "spec": {
+          "mode": "Mode",
+          "modeCli": "CLI",
+          "modeNative": "In-process",
+          "no": "No",
+          "resume": "Resume",
+          "streaming": "Streaming",
+          "tools": "Tools",
+          "yes": "Yes"
+        },
+        "subtitle": "Agent runners available for task execution.",
+        "test": {
+          "check": {
+            "auth": "Credentials",
+            "plugin": "Plugin",
+            "registration": "Registration"
+          },
+          "hint": "Live check of each runner from its plugin, credential, and registration state",
+          "state": {
+            "fail": "Blocked",
+            "pass": "Ready",
+            "pending": "Not registered",
+            "warn": "Degraded"
+          },
+          "title": "Runner readiness",
+          "value": {
+            "authMissing": "missing",
+            "authReady": "ready",
+            "authUnknown": "unknown",
+            "notRegistered": "not registered",
+            "pluginDisabled": "disabled",
+            "pluginEnabled": "enabled",
+            "pluginMissing": "not installed",
+            "pluginUnknown": "unknown",
+            "registered": "registered"
+          }
+        },
+        "title": "Runners",
+        "unassign": "Unassign",
+        "unassigning": "Unassigning…"
       }
     },
     "app": {
@@ -479,7 +582,6 @@
       "studio": "Studio",
       "evals": "Evals",
       "usage": "Usage",
-      "providers": "Providers",
       "runners": "Runners",
       "routing": "Routing"
     },
@@ -567,7 +669,10 @@
     },
     "chat": {
       "title": "Decaf Harness",
-      "providerConfigured": "Provider “{provider}” configured and set as the default provider.",
+      "plan": {
+        "title": "Plan",
+        "empty": "The plan is empty."
+      },
       "context": {
         "scope": "Session context",
         "none": "No context",
@@ -575,6 +680,13 @@
         "workspace": "Workspace",
         "pickProject": "Select a project",
         "pickWorkspace": "Select a workspace"
+      },
+      "decisions": {
+        "chosen": "Chosen",
+        "discuss": "Discuss",
+        "empty": "No decisions for this session.",
+        "recommended": "recommended",
+        "title": "Decisions"
       }
     },
     "composer": {
@@ -655,7 +767,6 @@
       },
       "saving": "Saving…",
       "saved": "Settings saved.",
-      "cancel": "Cancel",
       "saveFailed": "Settings could not be saved.",
       "retry": "Retry"
     },
@@ -801,13 +912,13 @@
         "audit": "Audit"
       },
       "description": {
+        "agents": "Agent roster, its settings, and the limits of team runs and the test bench.",
         "audit": "Audit trail of plugin and creator changes with an exportable log.",
         "board": "Task board, intake sources, and agent/workflow routing.",
         "board-github": "Imports GitHub issues into board tasks and mirrors progress.",
         "board-jira": "Imports Jira issues into board tasks and mirrors agent progress.",
         "cost": "Cost attribution and budget meters per project, task, and agent.",
         "creator": "Request, plan, approve, apply, and roll back plugin changes.",
-        "dummy": "Reference plugin used to exercise install, enable, and update flows.",
         "evals": "Suite management, run execution, results, and prompt comparison.",
         "extensions-marketplace": "Curated marketplace catalog with approval-gated installs.",
         "files": "Workspace path search and @path references for the composer.",
@@ -819,7 +930,6 @@
         "projects": "Multi-project management with scope, credentials, and defaults.",
         "providers": "Model providers, routing policy, and per-provider caps.",
         "runners": "Harness runners and runner health for agent execution.",
-        "studio-agents": "Agent library, editor, identity, tools, memory, and test bench.",
         "studio-workflows": "Workflow library and the single mixed-block editor.",
         "terminal": "Agent questions, approvals, and the interactive shell surface.",
         "workflow": "Skills, models, roles, subagents, presets, and readonly planning.",
@@ -867,39 +977,7 @@
       "live": "Live",
       "offline": "Offline",
       "answered": "Answer sent.",
-      "cancelled": "Interaction cancelled.",
-      "interaction": {
-        "id": {
-          "label": "Interaction id"
-        },
-        "sessionId": {
-          "label": "Session"
-        },
-        "kind": {
-          "label": "Kind"
-        },
-        "status": {
-          "label": "Status"
-        },
-        "payload": {
-          "label": "Payload"
-        },
-        "answer": {
-          "label": "Answer"
-        },
-        "reason": {
-          "label": "Reason"
-        },
-        "createdAt": {
-          "label": "Created at"
-        },
-        "updatedAt": {
-          "label": "Updated at"
-        },
-        "expiresAt": {
-          "label": "Expires at"
-        }
-      }
+      "cancelled": "Interaction cancelled."
     },
     "atFile": {
       "header": "at-file",
@@ -907,31 +985,11 @@
       "loading": "Indexing workspace paths…",
       "error": "Workspace paths are unavailable.",
       "empty": "No matching workspace paths",
-      "truncated": "The workspace index is truncated; refine the query."
-    },
-    "files": {
-      "settings": {
-        "id": {
-          "label": "Files settings id"
-        },
-        "enabled": {
-          "label": "Path mentions"
-        },
-        "ignoreFiles": {
-          "label": "Ignored files"
-        },
-        "ignoreFilesConfigured": {
-          "label": "Ignore list configured"
-        },
-        "workspaceIgnoreFiles": {
-          "label": "Workspace ignore rules"
-        },
-        "ignorePastedMentions": {
-          "label": "Ignore pasted mentions"
-        },
-        "updatedAt": {
-          "label": "Updated at"
-        }
+      "truncated": "The workspace index is truncated; refine the query.",
+      "drill": {
+        "hint": "Browse folder",
+        "aria": "Browse folder {name}",
+        "key": "Tab"
       }
     },
     "memory": {
@@ -969,6 +1027,89 @@
         "updatedAt": {
           "label": "Updated at"
         }
+      },
+      "skills": {
+        "blocker": {
+          "eval": "Confirm the eval step before applying.",
+          "evolution": "Acknowledge the evolution opt-out before applying.",
+          "invalid-name": "Enter a valid kebab-case skill name.",
+          "no-sources": "Select at least one skill to merge.",
+          "preview": "The operation is blocked; resolve the preview warnings.",
+          "root": "Acknowledge the custom skill root before applying.",
+          "scope": "Review the scope boundaries before applying.",
+          "unchanged-name": "The new name matches the current name."
+        },
+        "cancel": "Cancel",
+        "close": "Close",
+        "col": {
+          "actions": "Actions",
+          "layer": "Layer",
+          "links": "Links",
+          "name": "Skill",
+          "root": "Root",
+          "version": "Version"
+        },
+        "empty": "No memory-backed skills are discovered yet.",
+        "error": "Memory skills unavailable: {message}",
+        "evolution": {
+          "hint": "Turning this off opts every memory skill out of evolution. Individual skills can still declare disable-evolution.",
+          "optOutBadge": "evolution off",
+          "toggle": "Allow memory skills to evolve"
+        },
+        "hint": "Rename or merge memory-backed skills with a link-rewrite preview, review their scope, and choose where they live.",
+        "history": {
+          "action": "History",
+          "empty": "No rename or merge history for this skill.",
+          "from": "from",
+          "title": "History for {name}",
+          "undo": "Undo"
+        },
+        "merge": {
+          "action": "Merge",
+          "apply": "Merge skills",
+          "confirmEval": "I confirmed the eval step for the merged skill.",
+          "confirmEvolution": "I acknowledge that an affected skill opted out of evolution.",
+          "confirmScope": "I reviewed the merged scope boundaries.",
+          "evalCount": "{count} saved eval cases",
+          "evalTitle": "Eval step",
+          "inScope": "In scope",
+          "noScope": "No scope boundaries declared.",
+          "noSources": "No other skills are available to merge.",
+          "outOfScope": "Out of scope",
+          "scopeTitle": "Scope",
+          "sources": "Skills to merge into this one",
+          "title": "Merge into {name}"
+        },
+        "preview": {
+          "after": "After",
+          "before": "Before",
+          "changed": "Will change",
+          "noLinks": "No discovery links point at these skills.",
+          "readOnly": "Read-only",
+          "state": "State",
+          "summary": "{changed} changed · {unchanged} unchanged · {readOnly} read-only",
+          "title": "Before / after link rewrite",
+          "unchanged": "Unchanged"
+        },
+        "refresh": "Refresh discovery",
+        "rename": {
+          "action": "Rename",
+          "apply": "Rename skill",
+          "hint": "Lowercase letters, digits, and single dashes (for example, release-checklist).",
+          "label": "New skill name",
+          "title": "Rename {name}"
+        },
+        "root": {
+          "button": "Skill root",
+          "deduped": "De-duplicated roots",
+          "hint": "An absolute or ~/ path. The plugin de-duplicates it against the built-in roots with realpath; symlinks and escapes outside it are rejected.",
+          "invalid": "Enter an absolute or ~/ path without NUL characters.",
+          "label": "Custom skill root",
+          "save": "Save root",
+          "title": "Custom skill root"
+        },
+        "tableCaption": "Memory-backed skills with their layer, root, link count, and version.",
+        "title": "Memory skills"
       }
     },
     "workflow": {
@@ -978,32 +1119,6 @@
         },
         "routes": {
           "label": "Model routes"
-        },
-        "updatedAt": {
-          "label": "Updated at"
-        }
-      },
-      "preferences": {
-        "id": {
-          "label": "Workflow preferences id"
-        },
-        "potetoDefault": {
-          "label": "Poteto default"
-        },
-        "budget": {
-          "label": "Budget"
-        },
-        "restrictSubagentModels": {
-          "label": "Restrict subagent models"
-        },
-        "checkpointContextPercent": {
-          "label": "Checkpoint context percent"
-        },
-        "checkpointTriggerTurns": {
-          "label": "Checkpoint trigger turns"
-        },
-        "checkpointRepeatTurns": {
-          "label": "Checkpoint repeat turns"
         },
         "updatedAt": {
           "label": "Updated at"
@@ -1025,18 +1140,150 @@
           "tools": "Tools (comma separated)",
           "runner": "Runner",
           "persona": "Persona"
-        }
+        },
+        "agent": "Agent",
+        "command": "Command",
+        "condition": "Condition",
+        "empty": "Select a block to edit it",
+        "label": "Label",
+        "message": "Message",
+        "model": "Model",
+        "options": "Decision options (comma separated)",
+        "pickAgent": "Select an agent",
+        "prompt": "Prompt",
+        "remove": "Remove block",
+        "title": "Block inspector"
       },
       "stage": {
         "tone": {
-          "branch": "Branch"
-        }
+          "branch": "Branch",
+          "agent": "Agent",
+          "deterministic": "Deterministic",
+          "human": "Human",
+          "llm": "LLM"
+        },
+        "gate": "gate",
+        "held": "gate",
+        "label": "Workflow canvas",
+        "legend": "Block types",
+        "scrollHint": "Scroll the canvas horizontally and vertically to reach every block.",
+        "selectNode": "select this block",
+        "selected": "selected"
       },
       "meta": {
         "nodes": "nodes",
         "gates": "human gates",
         "cap": "cap",
         "perRun": "/ run"
+      },
+      "action": {
+        "new": "New workflow",
+        "publish": "Publish",
+        "save": "Save",
+        "validate": "Validate"
+      },
+      "badge": {
+        "deterministic": "Deterministic",
+        "llm": "LLM",
+        "mixed": "Mixed"
+      },
+      "class": {
+        "control": "Control",
+        "deterministic": "Deterministic",
+        "llm": "LLM"
+      },
+      "edges": {
+        "add": "Connect",
+        "always": "Always",
+        "from": "From block",
+        "remove": "Remove",
+        "title": "Connections",
+        "to": "To block"
+      },
+      "field": {
+        "name": "Name"
+      },
+      "palette": {
+        "add": "Add block",
+        "agent": {
+          "description": "Delegate to a Studio agent",
+          "label": "Agent"
+        },
+        "branch": {
+          "description": "Conditional routing",
+          "label": "Branch"
+        },
+        "command": {
+          "description": "Deterministic command",
+          "label": "Command"
+        },
+        "hint": "Pick a block to add it to the canvas.",
+        "human": {
+          "description": "Pause for a human decision",
+          "label": "Human gate"
+        },
+        "llm": {
+          "description": "A model call",
+          "label": "LLM"
+        },
+        "merge": {
+          "description": "Join parallel paths",
+          "label": "Merge"
+        },
+        "notify": {
+          "description": "Emit a notification",
+          "label": "Notify"
+        },
+        "parallel": {
+          "description": "Fan out",
+          "label": "Parallel"
+        },
+        "title": "Block palette",
+        "trigger": {
+          "description": "Workflow entry point",
+          "label": "Trigger"
+        }
+      },
+      "run": {
+        "block": "Block",
+        "cancel": "Cancel",
+        "cancelling": "Cancelling…",
+        "cost": "Cost",
+        "duration": "Duration",
+        "elapsed": "Elapsed",
+        "error": "Error",
+        "finished": "Finished",
+        "gate": "Awaiting decision at",
+        "input": "Run input",
+        "live": "Live",
+        "logs": "Block logs",
+        "output": "Output",
+        "start": "Run",
+        "started": "Started",
+        "starting": "Starting…",
+        "status": "Status",
+        "title": "Run",
+        "tokens": "Tokens",
+        "total": "Total cost",
+        "waiting": "Waiting for the first block…"
+      },
+      "runs": {
+        "empty": "No runs yet",
+        "hint": "Select a run to inspect its blocks, cost and logs",
+        "load": "Load",
+        "title": "Runs"
+      },
+      "title": "Workflows",
+      "toolbar": {
+        "addBlock": "Add block",
+        "addLabel": "Block to add",
+        "hint": "Add a block here or from the palette, then select any block to edit it in the inspector.",
+        "noSelection": "No block selected",
+        "selectLabel": "Select block"
+      },
+      "validation": {
+        "invalid": "Workflow has issues",
+        "valid": "Workflow is valid"
       }
     },
     "creator": {
@@ -1277,6 +1524,16 @@
         "project": "Project",
         "workspace": "Workspace",
         "task": "Task root"
+      },
+      "activities": "Activities",
+      "activityStatus": {
+        "attention": "Action required",
+        "running": "Running",
+        "waiting": "Waiting",
+        "done": "Done",
+        "failed": "Failed",
+        "canceled": "Canceled",
+        "inactive": "Inactive"
       }
     },
     "inspector": {
@@ -1369,7 +1626,6 @@
       "noFailures": "No failing cases.",
       "gateNoDrop": "no metric dropped beyond the threshold",
       "costPerRun": "Cost / run",
-      "pending": "pending",
       "playground": "playground",
       "saveAsSuite": "Save as suite",
       "runComparison": "Run comparison",
@@ -1394,7 +1650,8 @@
       "leadingVariant": "Leading variant",
       "baseline": "Baseline",
       "costDelta": "Cost delta",
-      "vsBaseline": "vs baseline"
+      "vsBaseline": "vs baseline",
+      "loading": "Loading evals…"
     },
     "integrations": {
       "title": "Integrations",
@@ -1594,7 +1851,30 @@
         "routed": "Routed to",
         "status": "Status",
         "child": "{title} — {status}"
-      }
+      },
+      "action": {
+        "done": "Mark done",
+        "resume": "Resume",
+        "review": "Send to review",
+        "run": "Run",
+        "start": "Start"
+      },
+      "empty": "No tasks on this board yet.",
+      "intake": "Intake from",
+      "loading": "Loading board…",
+      "moveRejected": "Could not move the task: {reason}",
+      "selection": "Selected task",
+      "sources": "Board sources",
+      "status": {
+        "backlog": "Backlog",
+        "blocked": "Blocked",
+        "cancelled": "Cancelled",
+        "done": "Done",
+        "in_progress": "In progress",
+        "in_review": "In review",
+        "todo": "To do"
+      },
+      "title": "Board"
     },
     "projects": {
       "workspace": {
@@ -1659,10 +1939,88 @@
       "card": {
         "current": "current",
         "running": "running",
-        "spend": "spend"
+        "spend": "spend",
+        "noBranch": "No branch",
+        "noDescription": "No description",
+        "noWorkspace": "No workspace",
+        "openTasks": "Open tasks",
+        "workspace": "Workspace"
+      },
+      "createTitle": "Create project",
+      "editNamed": "Edit {name}",
+      "editTitle": "Edit project",
+      "empty": "No projects yet.",
+      "field": {
+        "branch": "Branch",
+        "description": "Description",
+        "key": "Key",
+        "name": "Name",
+        "project": "Project",
+        "visibility": "Visibility",
+        "workspace": "Workspace"
+      },
+      "loading": "Loading projects…",
+      "new": "New project",
+      "settingsTitle": "Project settings",
+      "summary": {
+        "blocked": "Blocked",
+        "done": "Done",
+        "open": "Open tasks",
+        "projects": "Projects",
+        "title": "Project summary"
+      },
+      "title": "Projects",
+      "visibility": {
+        "private": "Private",
+        "public": "Public",
+        "team": "Team"
       }
     },
     "workspaces": {
+      "session": {
+        "priceUnknown": "Price unknown",
+        "assistant": "Agent",
+        "back": "All workspaces",
+        "changedFiles": "Changed files",
+        "changedFilesEmpty": "No file changes are recorded for this session.",
+        "checks": "Checks",
+        "checksEmpty": "No checks are recorded for this session.",
+        "cost": "Cost this session",
+        "costEmpty": "No cost is recorded for this session.",
+        "diff": "Diff",
+        "inspector": "Inspector",
+        "loading": "Loading session…",
+        "new": "New session",
+        "openChat": "Open in chat",
+        "pending": "In progress",
+        "reasoning": "Reasoning",
+        "select": "Select a session to read its transcript.",
+        "sessionTotal": "Session total",
+        "sessions": "Sessions",
+        "sessionsEmpty": "No sessions are recorded for this workspace.",
+        "tab": {
+          "checks": "Checks",
+          "files": "Files",
+          "graph": "Run graph",
+          "usage": "Usage"
+        },
+        "title": "Workspace",
+        "tokens": {
+          "input": "Input",
+          "output": "Output",
+          "reasoning": "Reasoning"
+        },
+        "tool": {
+          "done": "done",
+          "error": "failed",
+          "pending": "running"
+        },
+        "toolInput": "Tool input",
+        "toolOutput": "Tool output",
+        "transcript": "Transcript",
+        "transcriptEmpty": "This session has no messages yet.",
+        "user": "You"
+      },
       "resources": "Workspace resources",
       "projects": {
         "title": "Assigned projects",
@@ -1670,7 +2028,8 @@
         "empty": "No projects are assigned to this workspace."
       },
       "list": {
-        "searchPlaceholder": "Search workspaces by title or path…",
+        "aria": "Workspaces",
+        "searchPlaceholder": "Search workspaces",
         "loading": "Loading workspaces…",
         "empty": "No workspaces yet.",
         "emptyFiltered": "No workspaces match the search.",
@@ -1727,82 +2086,59 @@
       },
       "field": {
         "titlePlaceholder": "e.g. My project",
-        "pathRequired": "Enter the folder path of the workspace."
+        "pathRequired": "Enter the folder path of the workspace.",
+        "browse": "Browse folders",
+        "create": "Create workspace",
+        "createFolder": "Create folder",
+        "newFolder": "New folder name",
+        "noProject": "No project",
+        "path": "Folder path",
+        "pathPlaceholder": "/absolute/path/to/folder",
+        "project": "Project",
+        "title": "Workspace name",
+        "useFolder": "Use this folder"
       },
       "fileLoading": "Loading file…",
       "preview": {
-        "image": "Image preview"
+        "image": "Image preview",
+        "contents": "Contents",
+        "invalidRecord": "Invalid record"
       },
+      "activity": {
+        "archive": "Archive",
+        "archiveSelected": "Archive selected",
+        "archiveStop": "Stop activity and archive",
+        "archived": "Archived",
+        "archivedNotice": "Sessions archived.",
+        "empty": "No active sessions in this workspace.",
+        "indexComplete": "Indexed",
+        "indexing": "Indexing",
+        "open": "Open",
+        "restore": "Restore",
+        "state": {
+          "archived": "Archived",
+          "idle": "Idle",
+          "running": "Running",
+          "waiting": "Waiting"
+        },
+        "title": "Active sessions"
+      },
+      "createHint": "A workspace is a folder on this computer that agents can access.",
+      "createTitle": "Create workspace",
+      "created": "Workspace “{title}” created.",
+      "editor": "File editor",
+      "editorPlaceholder": "Select a file to open it here.",
+      "empty": "No workspaces available.",
       "files": {
-        "results": "Results: {count}",
-        "pick": "Pick a workspace to browse its files.",
-        "retry": "Retry",
-        "copied": "Path copied",
-        "actions": {
-          "reload": "Reload files",
-          "search": "Search files",
-          "showHidden": "Show hidden files",
-          "hideHidden": "Hide hidden files"
-        },
-        "searchPlaceholder": "Search files and folders",
-        "settings": {
-          "toggle": "Search settings",
-          "title": "Search exclusions",
-          "close": "Close search settings",
-          "addPlaceholder": "Exclude a file or folder path",
-          "add": "Add",
-          "remove": "Remove {path}",
-          "respectGitignore": "Respect ignore files (.gitignore, etc.)",
-          "restore": "Restore defaults",
-          "invalid": {
-            "empty": "Enter a file or folder path.",
-            "nul": "A path cannot contain NUL characters.",
-            "absolute": "Use a path relative to the workspace, not an absolute path.",
-            "parent": "A path cannot contain . or .. segments.",
-            "glob": "Use a literal path; wildcard patterns are not supported."
-          }
-        },
-        "level": {
-          "loading": "Loading…",
-          "empty": "This folder is empty.",
-          "hiddenOnly": "Only hidden entries are in this folder.",
-          "truncated": "More entries exist than the server listed."
-        },
-        "error": {
-          "notFound": "Not found",
-          "outside": "Outside the workspace",
-          "notDirectory": "Not a directory",
-          "other": "Read failed: {message}"
-        },
-        "search": {
-          "searching": "Searching…",
-          "failed": "Search failed: {reason}",
-          "noMatches": "No matches",
-          "truncated": "More matches exist than the search returned.",
-          "incomplete": "Some folders could not be read.",
-          "filters": {
-            "hidden": "hidden entries included",
-            "excluded": "excluded paths applied",
-            "ignored": "ignored files respected"
-          }
-        },
-        "resizeTree": "Resize the file tree",
-        "fileView": "File view",
-        "toggleNavigator": "Toggle file tree",
-        "closeTree": "Close file tree",
-        "closeFile": "Close file",
-        "fileError": "Could not open the file: {reason}",
-        "menu": {
-          "label": "File actions",
-          "open": "Open",
-          "showInFolder": "Show in folder",
-          "openIn": "Open in {app}",
-          "copyPath": "Copy path",
-          "addToChat": "Add to chat",
-          "download": "Download",
-          "saveAs": "Save as..."
-        }
-      }
+        "aria": "Files"
+      },
+      "filesEmpty": "This folder is empty.",
+      "filesLoading": "Loading files…",
+      "loading": "Loading workspaces…",
+      "new": "New workspace",
+      "pick": "Select a workspace to browse its files.",
+      "terminal": "Terminal",
+      "title": "Workspaces"
     },
     "credentials": {
       "title": "Credentials",
@@ -1839,8 +2175,11 @@
       },
       "validation": {
         "key": "A credential key is required.",
-        "secretRef": "Use a reference like secretRef:NAME or ${credential:NAME}; raw secrets are rejected."
-      }
+        "secretRef": "Use a reference like secretRef:NAME or ${credential:NAME}; raw secrets are rejected.",
+        "keyFormat": "Keys may only contain letters, digits, dot, underscore, colon, and hyphen, up to 120 characters.",
+        "provider": "Provider ids may only contain lowercase letters, digits, dot, underscore, and hyphen, up to 120 characters."
+      },
+      "removeConfirm": "Remove the credential binding “{key}” from this scope?"
     },
     "intBindings": {
       "title": "Integrations",
@@ -1866,63 +2205,10 @@
         "workspaceOverride": "Workspace override"
       },
       "validation": {
-        "provider": "A provider id is required."
-      }
-    },
-    "studio": {
-      "list": {
-        "filter": "Filter agents",
-        "agents": "Agents",
-        "note": "Agents are reusable across sessions and workflows."
+        "provider": "A provider id is required.",
+        "providerFormat": "Provider ids may only contain lowercase letters, digits, dot, underscore, and hyphen, up to 120 characters."
       },
-      "panel": {
-        "identity": "Identity",
-        "persona": "Persona / system prompt",
-        "model": "Model & budget",
-        "tools": "Tools & permissions",
-        "memory": "Memory scope",
-        "handoff": "Handoff rules"
-      },
-      "field": {
-        "description": "Description",
-        "temperature": "Temperature",
-        "maxTokens": "Max tokens",
-        "costCap": "Cost cap"
-      },
-      "tools": {
-        "empty": "No tools enabled."
-      },
-      "memory": {
-        "none": "none",
-        "session": "session",
-        "project": "project",
-        "cross": "cross-session"
-      },
-      "handoff": {
-        "reviews": "Reviews to"
-      },
-      "test": {
-        "dryRun": "dry run",
-        "sample": "Sample task — the agent runs in isolation, no workspace writes."
-      }
-    },
-    "firstProvider": {
-      "checking": "Checking configured providers…",
-      "step": "Step 1 of 4",
-      "title": "Configure your first provider",
-      "subtitle": "Connect pdm.ai so the harness can run chats with a model. The API key is encrypted on the server and never shown again.",
-      "steps": {
-        "provider": "Configure pdm.ai provider",
-        "project": "Create a project",
-        "workspace": "Create a workspace folder",
-        "session": "Open a session and reference a file with @"
-      },
-      "actions": {
-        "provider": "Open provider setup",
-        "project": "Open project form",
-        "workspace": "Open workspace folder form",
-        "session": "Open workspace sessions"
-      }
+      "removeConfirm": "Remove the integration binding for “{provider}” from this scope?"
     },
     "sessionsList": {
       "aria": "Workspace sessions",
@@ -1966,8 +2252,7 @@
       },
       "sessions": {
         "empty": "No Historic Yet",
-        "expand": "Show {n} more sessions",
-        "collapse": "Show less"
+        "more": "Show more"
       },
       "empty": {
         "none": "No sessions yet"
@@ -1977,7 +2262,39 @@
       },
       "session": {
         "new": "New Session",
-        "forked": "Forked session"
+        "forked": "Forked session",
+        "actions": {
+          "aria": "Session “{name}” actions"
+        },
+        "archive": "Archive session"
+      },
+      "archive": {
+        "confirm": {
+          "title": "Stop and archive this session?",
+          "description": "“{title}” still has work in progress. Archiving stops it first; you can restore the session later in Settings > Archived conversations, and the stopped work will not resume on its own.",
+          "activity": "Work that will be stopped",
+          "turn": "The turn in progress",
+          "subagents": {
+            "one": "{n} running subagent: {names}",
+            "other": "{n} running subagents: {names}"
+          },
+          "jobs": {
+            "one": "{n} background job: {names}",
+            "other": "{n} background jobs: {names}"
+          },
+          "schedules": {
+            "one": "{n} scheduled reminder: {names}",
+            "other": "{n} scheduled reminders: {names}"
+          },
+          "other": {
+            "one": "{n} other item of work ({kind})",
+            "other": "{n} other items of work ({kind})"
+          },
+          "listSeparator": ", ",
+          "action": "Stop and archive",
+          "pending": "Stopping and archiving…",
+          "cancel": "Cancel"
+        }
       },
       "status": {
         "running": "Running",
@@ -1990,7 +2307,86 @@
         "days": "{n}d",
         "months": "{n}mo",
         "years": "{n}y"
+      },
+      "view": {
+        "files": "Show files",
+        "sessions": "Show sessions",
+        "close": "Close files"
       }
+    },
+    "common": {
+      "cancel": "Cancel",
+      "close": "Close",
+      "confirm": "Confirm",
+      "dismiss": "Dismiss",
+      "edit": "Edit",
+      "retry": "Retry",
+      "save": "Save",
+      "saved": "Saved"
+    },
+    "graph": {
+      "announce": {
+        "dropped": "Dropped {title} in its new position.",
+        "edge": "{title} is already at the edge of its layer.",
+        "movedDown": "Moved {title} down.",
+        "movedUp": "Moved {title} up.",
+        "picked": "Picked up {title}. Use the arrow keys to reorder and Enter to drop.",
+        "released": "Released {title}."
+      },
+      "canvas": "Task dependency graph",
+      "cycle": "Dependency cycle detected",
+      "empty": "No tasks to display.",
+      "fullTitle": "Full title",
+      "help": "Use Tab to focus a task, Space to pick it up, the arrow keys to reorder, Enter to drop it, and Escape to release it.",
+      "helpToggle": "Keyboard help",
+      "inspector": {
+        "children": "Subtasks",
+        "close": "Close inspector",
+        "dependents": "Blocks",
+        "dependsOn": "Depends on",
+        "layer": "Layer",
+        "owner": "Owner",
+        "parent": "Parent",
+        "priority": "Priority",
+        "status": "Status",
+        "title": "Task inspector"
+      },
+      "legend": {
+        "decomposes": "Solid line: decomposes",
+        "depends": "Dashed line: depends",
+        "title": "Edge legend"
+      },
+      "loading": "Loading graph…",
+      "miniSummary": "{nodes} nodes, {edges} edges",
+      "miniTitle": "Task graph",
+      "nodeLabel": "{title}, status {status}",
+      "priority": {
+        "critical": "Critical",
+        "high": "High",
+        "low": "Low",
+        "medium": "Medium"
+      },
+      "status": {
+        "backlog": "Backlog",
+        "blocked": "Blocked",
+        "cancelled": "Cancelled",
+        "done": "Done",
+        "in_progress": "In progress",
+        "in_review": "In review",
+        "todo": "To do"
+      },
+      "title": "Task graph",
+      "validate": "Validate graph",
+      "zoom": {
+        "group": "Canvas zoom",
+        "in": "Zoom in",
+        "out": "Zoom out",
+        "reset": "Reset zoom"
+      }
+    },
+    "textEditor": {
+      "edit": "Edit",
+      "preview": "Preview"
     }
   },
   "at": {
@@ -2007,69 +2403,10 @@
       },
       "composer": {
         "error": "Workspace paths are unavailable."
-      },
-      "settings": {
-        "title": "Workspace file mentions",
-        "subtitle": "Type @ to search and reference a workspace path; only the path is sent, never the file content.",
-        "enabled": "Enable @ file mentions",
-        "enabledDesc": "Turning this off hides the @ picker and reference dock and stops marking selected paths.",
-        "ignorePastedMentions": "Ignore @ mentions in pasted text",
-        "ignorePastedMentionsDesc": "Pasted @ tokens stay plain text and are not treated as workspace references.",
-        "scope": "Filter scope",
-        "global": "Global",
-        "workspace": "Workspace",
-        "globalDesc": "Applied to every workspace.",
-        "workspaceDesc": "Applied only to the selected workspace, alongside the global rules.",
-        "empty": "There are no file filters in this scope.",
-        "ruleType": "Rule type",
-        "kind": {
-          "exact": "Exact",
-          "regex": "Regex"
-        },
-        "caseSensitive": "Case-sensitive",
-        "caseInsensitive": "Case-insensitive",
-        "caseSensitiveOption": "Case-sensitive",
-        "namePlaceholder": "For example, desktop.ini",
-        "regexPlaceholder": "For example, ^test-",
-        "ignoreFiles": "File filters",
-        "add": "Add",
-        "remove": "Remove {name}",
-        "restoreDefaults": "Restore defaults",
-        "clearWorkspace": "Clear this workspace",
-        "saving": "Saving…"
       }
     }
   },
   "agent": {
-    "sidebar": {
-      "newSession": "New session",
-      "sessions": "Sessions",
-      "plugins": "Plugin status",
-      "collapse": "Collapse sidebar",
-      "expand": "Expand sidebar",
-      "plugin": {
-        "active": "Active",
-        "inactive": "Inactive",
-        "error": "Error"
-      }
-    },
-    "session": {
-      "menu": "Session actions",
-      "status": {
-        "idle": "Idle",
-        "running": "Running",
-        "done": "Done",
-        "error": "Error"
-      }
-    },
-    "composer": {
-      "permissions": "Permissions"
-    },
-    "settings": {
-      "title": "Settings",
-      "empty": "No settings available",
-      "close": "Close settings"
-    },
     "terminal": {
       "surface": {
         "title": "Terminal",
@@ -2097,20 +2434,23 @@
         "cancel": "Cancel"
       },
       "approval": {
-        "title": "Approval required",
-        "subtitle": "The agent is waiting for your decision before it continues.",
-        "pending": "Awaiting decision",
-        "tool": "Tool",
+        "title": "Permission required",
+        "pending": "Awaiting approval",
         "unknownTool": "Unknown tool",
-        "description": "Description",
-        "reason": "Reason",
-        "command": "Command",
-        "arguments": "Arguments",
-        "denyHint": "Deny is the default. Allow only if you trust this action.",
         "actions": "Approval actions",
-        "allowOnce": "Allow once",
-        "reject": "Reject",
-        "cancel": "Cancel"
+        "options": "Decision",
+        "choices": "Choices",
+        "allow": "Allow",
+        "allowHint": "Allow only this time",
+        "always": "Always allow this command",
+        "alwaysHint": "Do not ask again for matching commands in this project",
+        "switchTo": "Allow and switch to",
+        "switchHint": "Also applies to new sessions in this project.",
+        "deny": "Deny",
+        "denyHint": "Reject it for now",
+        "confirm": "Confirm",
+        "insteadPlaceholder": "Tell the model what to do instead…",
+        "navHint": "Use Tab / arrow keys to choose, then press Enter to confirm"
       }
     },
     "chat": {
@@ -2148,13 +2488,10 @@
     "submit": "Sign in"
   },
   "shell": {
-    "toggleFooter": "Toggle footer",
+    "toggleFooter": "Bottom panel",
+    "closeFooter": "Close bottom panel",
     "menuFooter": {
       "label": "Shell tools",
-      "theme": "Theme",
-      "themeLight": "Light",
-      "themeDark": "Dark",
-      "themeSystem": "System",
       "settings": "Settings",
       "logout": "Log out"
     },
@@ -2163,9 +2500,25 @@
       "overflow": "More actions",
       "brand": "Decaf Harness"
     },
-    "expandSidebar": "Expand sidebar"
+    "expandSidebar": "Expand sidebar",
+    "resizeSidebar": "Resize side menu"
   },
   "settings": {
+    "active": {
+      "label": "Active",
+      "off": "This plugin is off. Turn it on to use it.",
+      "on": "This plugin is on and ready to use."
+    },
+    "failure": {
+      "save": "Could not save.",
+      "load": "Could not read the settings again.",
+      "offline": "The server did not answer."
+    },
+    "card": {
+      "failed": "Something failed.",
+      "loadFailed": "The settings could not be read."
+    },
+    "cancel": "Cancel",
     "theme": {
       "label": "Theme",
       "palette": "Color palette",
@@ -2174,7 +2527,8 @@
       "light": "Light",
       "dark": "Dark"
     },
-    "backToMenu": "Back to main menu",
+    "search": "Search settings",
+    "searchEmpty": "No settings found",
     "pluginMenu": "Installed plugins",
     "loading": "Loading plugins…",
     "loadError": "Could not load the installed plugins.",
@@ -2184,6 +2538,11 @@
     "selectPluginHint": "Choose a plugin from the list to view its settings.",
     "notFound": "Plugin not found",
     "notFoundHint": "No installed plugin matches this id.",
+    "off": {
+      "about": {
+        "providers": "Registers the AI providers and runs the messages on them."
+      }
+    },
     "fields": {
       "id": "Id",
       "version": "Version",
@@ -2193,32 +2552,8 @@
       "enabled": "Enabled",
       "disabled": "Disabled"
     },
-    "skills": {
-      "catalogDescriptionMaxLength": {
-        "label": "Catalog description limit",
-        "description": "Maximum characters of a skill description shown in the model catalog (3 to 2000)."
-      },
-      "excludedSkills": {
-        "label": "Excluded skills",
-        "description": "Comma-separated skill names hidden from the catalog, the skill tool and /name."
-      },
-      "customRoots": {
-        "label": "Custom skill roots",
-        "description": "Comma-separated absolute folders scanned for skills."
-      },
-      "watch": {
-        "label": "Watch skill folders",
-        "description": "Reload skills when a skill file changes."
-      }
-    },
     "menu": {
-      "appearance": "Appearance",
-      "workspace": "Workspace",
-      "branding": "Branding",
-      "skills": "Skills",
-      "providers": "Providers",
-      "hooks": "Hooks",
-      "webhooks": "Webhooks"
+      "general": "General"
     },
     "workspace": {
       "defaultEditor": {
@@ -2231,7 +2566,7 @@
       },
       "sidebarCollapse": {
         "label": "Collapsed sidebar",
-        "description": "How the sidebar appears when collapsed.",
+        "description": "How the sidebar appears when collapsed. Applies to the Workspace page only.",
         "options": {
           "icons": "Icons",
           "hidden": "Hidden"
@@ -2252,6 +2587,37 @@
       "turnRailThreshold": {
         "label": "Turn rail after",
         "description": "The turn marks beside the chat show once a session has more turns than this. 0 always shows them."
+      },
+      "autoArchive": {
+        "label": "Auto-archive old sessions",
+        "description": "Periodically archive sessions whose last activity is older than the retention window; pinned and running sessions are never affected."
+      },
+      "archiveRetention": {
+        "label": "Archive retention",
+        "description": "A session becomes eligible for auto-archive only after its last update is older than this window.",
+        "options": {
+          "7": "Archive after 7 days",
+          "14": "Archive after 14 days",
+          "30": "Archive after 30 days",
+          "60": "Archive after 60 days",
+          "90": "Archive after 90 days"
+        }
+      },
+      "deleteConversations": {
+        "label": "Delete conversations for good",
+        "description": "When on, a conversation can be deleted for good from its menu. This cannot be undone. Off by default."
+      },
+      "approvalPin": {
+        "label": "Enable PIN",
+        "help": "The PIN confirms it is you when you allow or deny what the agent asks to run, and when you widen the approval mode.",
+        "lengthLabel": "PIN length",
+        "lengthHelp": "Digits of the next PIN you create. A saved PIN keeps its length.",
+        "pinLabel": "Approval PIN",
+        "saved": "A PIN is saved.",
+        "none": "No PIN saved.",
+        "create": "Create PIN",
+        "update": "Update PIN",
+        "disable": "Turn off PIN"
       }
     },
     "branding": {
@@ -2285,239 +2651,142 @@
       },
       "uploadError": "The image could not be uploaded."
     },
-    "hooks": {
-      "title": "Hooks",
-      "hint": "Run Claude Code and Codex command hooks at the harness lifecycle events.",
-      "loading": "Loading hooks settings...",
-      "loadError": "Could not load hooks settings: {message}",
-      "retry": "Retry",
-      "offHint": "Hooks are off. Hook files are checked once hooks are enabled.",
-      "saveError": "Could not save hooks settings: {message}",
-      "saved": "Hooks settings saved.",
-      "enabled": "Enable hooks",
-      "timeout": "Default timeout (seconds)",
-      "timeoutHint": "Whole number from 1 to 600 seconds.",
-      "stderrCap": "Stderr summary (characters)",
-      "stderrCapHint": "Whole number from 100 to 10000 characters.",
-      "continuations": "Max stop continuations",
-      "continuationsHint": "Whole number from 0 to 10.",
-      "passthrough": "Environment passthrough",
-      "passthroughHint": "Uppercase variable names, one per line or comma separated. HARNESS__ variables, keys, tokens, secrets and passwords are refused.",
-      "projectDir": "Project directory",
-      "projectDirHint": "Directory for ${CLAUDE_PROJECT_DIR}; empty uses the session directory.",
-      "pluginRoot": "Plugin root",
-      "pluginRootHint": "Directory for ${CLAUDE_PLUGIN_ROOT}; empty leaves it unset.",
-      "sourcesTitle": "Hook sources",
-      "addSource": "Add source",
-      "cancel": "Cancel",
-      "scopeLabel": "Scope",
-      "dialectLabel": "Dialect",
-      "pathLabel": "Path",
-      "pathHint": "Path to the hooks file, with ~ or <workspace> placeholders.",
-      "empty": "No hook sources. Add a Claude Code or Codex hooks file.",
-      "trust": "Trust this file",
-      "remove": "Remove",
-      "removeQuestion": "Remove this hook source?",
-      "commandsLabel": "Commands in this file",
-      "eventsCount": "{count} events",
-      "skippedCount": "{count} skipped",
-      "sourceError": "Source error: {message}",
-      "save": "Save",
-      "scope": {
-        "user": "User",
-        "project": "Project"
+    "general": {
+      "tabs": {
+        "general": "Generals",
+        "theme": "Theme"
       },
-      "dialect": {
-        "claudeCode": "Claude Code",
-        "codex": "Codex"
-      },
-      "status": {
-        "loaded": "Loaded",
-        "untrusted": "Untrusted",
-        "missing": "Missing",
-        "invalid": "Invalid"
-      },
-      "errors": {
-        "invalid-boolean": "Must be a checkbox value.",
-        "invalid-timeout": "Use a whole number from 1 to 600.",
-        "invalid-stderr-cap": "Use a whole number from 100 to 10000.",
-        "invalid-continuations": "Use a whole number from 0 to 10.",
-        "invalid-passthrough": "Use uppercase environment variable names; HARNESS__ variables, keys, tokens, secrets and passwords are refused.",
-        "invalid-path": "Use a non-empty path without control characters.",
-        "invalid-source": "Every source needs an id, scope, dialect and valid path.",
-        "invalid-sources": "Every source needs a valid id, scope, dialect and path."
+      "sections": {
+        "preferences": "Preferences",
+        "appearance": "Appearance",
+        "branding": "Branding",
+        "texts": "Application texts",
+        "workspace": "Workspace",
+        "files": "File mentions",
+        "desktop": "Desktop app"
       }
     },
-    "webhooks": {
-      "title": "Webhooks",
-      "hint": "Configure the signed GitHub webhook ingress and inspect the registered rule ids.",
-      "loading": "Loading webhooks settings...",
-      "loadError": "Could not load webhooks settings: {message}",
-      "retry": "Retry",
-      "offHint": "The webhook plugin is off. Enable it to open the GitHub ingress route and list rules.",
-      "saveError": "Could not save webhooks settings: {message}",
-      "saved": "Webhook settings saved.",
-      "enabled": "Enable GitHub webhook",
-      "source": "Source id",
-      "sourceHint": "Adapter instance id carried to rules.",
-      "path": "Path",
-      "pathHint": "Exact route path with one segment after /webhooks/github/.",
-      "secretEnv": "Secret environment variable",
-      "secretEnvHint": "Name of the server environment variable holding the shared secret. The value is never stored or shown.",
-      "maxBodyBytes": "Max body (bytes)",
-      "maxBodyHint": "Raw body ceiling from 1024 to 26214400 bytes.",
-      "rulesTitle": "Registered rules",
-      "noRules": "No rules registered.",
-      "save": "Save",
-      "errors": {
-        "invalid-boolean": "Must be a checkbox value.",
-        "invalid-source": "Use letters, digits, dots, underscores or dashes.",
-        "invalid-path": "Use /webhooks/github/ and one segment of letters, digits, dot, underscore or dash.",
-        "invalid-secret-env": "Use an uppercase environment variable name.",
-        "invalid-max-body": "Use a whole number from 1024 to 26214400."
+    "preferences": {
+      "sessionPermission": {
+        "label": "Default session permission",
+        "description": "Choose the default permission mode for new sessions",
+        "options": {
+          "server": "Server default"
+        }
+      },
+      "language": {
+        "label": "Language",
+        "options": {
+          "default": "Default",
+          "en": "English",
+          "pt": "Português"
+        }
+      },
+      "fontSize": {
+        "label": "Font size",
+        "description": "Text size of the whole application, in pixels, in windows narrower than 2400 pixels."
+      },
+      "wideFontSize": {
+        "label": "Font size on wide screens",
+        "description": "Text size of the whole application, in pixels, in windows 2400 pixels wide or more."
+      },
+      "sideMenu": {
+        "label": "Side menu",
+        "description": "How the side menu opens, on every page",
+        "options": {
+          "button": "Toggle with the button",
+          "hover": "Open on hover",
+          "open": "Always open"
+        }
+      },
+      "workDetail": {
+        "label": "Work details",
+        "description": "Choose how much detail to show for tool calls",
+        "options": {
+          "standard": "Standard",
+          "detailed": "Detailed",
+          "verbose": "Verbose"
+        }
+      },
+      "busySend": {
+        "label": "Send behaviour while busy",
+        "description": "What Enter and the Send button do while the agent is running; Cmd/Ctrl+Enter does the other",
+        "options": {
+          "queue": "Queue",
+          "interrupt": "Stop and send"
+        }
+      },
+      "connection": {
+        "label": "Connection",
+        "description": "What carries the updates of the page, such as files that change. Applies after the page is loaded again.",
+        "options": {
+          "sse": "Server-sent events",
+          "websocket": "WebSocket"
+        }
+      },
+      "commandEnvFilter": {
+        "label": "Environment variables hidden from commands",
+        "description": "Names separated by commas, spaces or semicolons. A variable whose name contains one of these pieces is not given to commands. A piece that matches PATH or HOME hides it from commands. Leave the list empty to hide none. The harness's own internal variables are always hidden."
       }
+    },
+    "desktop": {
+      "closeToTray": {
+        "label": "Close to the tray",
+        "description": "Closing the main window keeps the app in the tray and the agents working. Where the desktop has no tray, closing ends the app."
+      },
+      "startWithComputer": {
+        "label": "Start with the computer",
+        "description": "Opens Decaf Harness when you log in, hidden in the tray while closing to the tray is on."
+      },
+      "videoAcceleration": {
+        "label": "Video acceleration",
+        "description": "Composites the window with the graphics card; the DMABUF renderer stays off either way. Turning it on or off restarts the app and stops what is running: agent replies, terminals and recordings.",
+        "confirm": {
+          "title": "Restart to apply video acceleration?",
+          "message": "The app will restart to apply the change. Whatever is running stops: agent replies, terminals and recordings.",
+          "action": "Save and restart"
+        },
+        "restartFailed": "The change was saved, but the app could not restart. Restart it yourself to apply it."
+      }
+    },
+    "groups": {
+      "basics": "Basics",
+      "agents": "AI and agents",
+      "tools": "Tools",
+      "data": "Data and statistics"
     }
   },
   "main": {
     "loading": "Loading…",
     "pluginToggleError": "Could not update the plugin state.",
+    "pluginRefusal": {
+      "disabledByConfig": "The plugin is turned off by the configuration of the server.",
+      "notTrusted": "The server does not trust the plugin.",
+      "notInstalled": "The plugin is not installed.",
+      "waiting": "The plugin waits for another plugin or service.",
+      "failedToStart": "The plugin failed to start.",
+      "unknown": "The server did not change the plugin."
+    },
     "pluginEnabledToast": "Plugin {name} enabled.",
     "pluginDisabledToast": "Plugin {name} disabled.",
     "settingsSavedToast": "Settings saved.",
     "settingsSaveError": "Could not save the settings."
   },
-  "browser": {
-    "address": "Address",
-    "placeholder": "Enter a URL, e.g. example.com",
-    "start": "Enter a URL to start browsing",
-    "toolbar": "Browser toolbar",
-    "tabs": "Browser tabs",
-    "tabNew": "New tab",
-    "tabClose": "Close tab",
-    "back": "Back",
-    "forward": "Forward",
-    "reload": "Reload",
-    "agentBusy": "Agent using the browser",
-    "freeSize": "Free size: set the page width and height",
-    "inspect": "Inspect: click a page element to send it to the chat",
-    "more": "More options",
-    "fullscreen": "Fullscreen",
-    "preset": "Viewport",
-    "presetCustom": "Custom",
-    "presetPhone": "Phone",
-    "presetTablet": "Tablet",
-    "presetDesktop": "Desktop",
-    "width": "Width",
-    "height": "Height",
-    "zoom": "Zoom",
-    "zoomFit": "Fit to window",
-    "invalid": "Invalid URL",
-    "blockedScheme": "Blocked: only http/https links are supported",
-    "blockedLoopback": "Blocked: local or internal addresses are not allowed in the browser",
-    "blockedHarness": "Blocked: the harness server port is not reachable from the browser",
-    "screencastNoChrome": "No Chrome, Chromium or Edge was found on the server.",
-    "screencastLaunchFailed": "The server browser failed to start.",
-    "screencastClosed": "The browser was closed.",
-    "connectionLost": "The connection to the server browser was lost.",
-    "tooMany": "This server already shows as many browser views as it allows. Close one of them and this one opens by itself.",
-    "unauthorized": "The server refused access to the browser",
-    "unauthorizedHint": "Check the access token of this client, then open the panel again.",
-    "reconnecting": "Reconnecting to the server browser…",
-    "retry": "Retry",
-    "install": {
-      "title": "This server has no browser",
-      "description": "The server needs one to show pages here.",
-      "confirm": "{browser} {version} from {host}, using up to {size} on the server's disk.",
-      "unavailable": "There is no browser to download for this system. Install one by hand:",
-      "download": "Download browser",
-      "checkAgain": "Check again",
-      "state": {
-        "downloading": "Downloading the browser…",
-        "extracting": "Unpacking the browser…",
-        "verifying": "Checking the browser…",
-        "installingDeps": "Installing system libraries…"
-      },
-      "librariesTitle": "System libraries are missing",
-      "librariesRunning": "The server is asking for permission to run this command. Confirm it in the dialog on the server's screen.",
-      "librariesManual": "The browser was downloaded, but it needs system libraries that are missing. Run this command on the server, then check again.",
-      "failure": {
-        "failed": "The download did not finish. Check the server's connection and try again.",
-        "verify": "The downloaded browser did not start, so it was removed. Try again.",
-        "timeout": "The download took too long and was stopped. Try again.",
-        "tooLarge": "The browser is larger than the server allows. Raise BROWSER__INSTALL_MAX_BYTES or install it by hand.",
-        "unsupported": "There is no browser to download for this system. Install one by hand.",
-        "request": "The server did not answer. Try again."
-      },
-      "advanced": "Install it by hand",
-      "commandsHint": "Run one of these commands on the server:",
-      "pathHint": "If a browser is already installed, set BROWSER__EXECUTABLE_PATH to its path and restart the server.",
-      "copy": "Copy command",
-      "copied": "Command copied"
-    },
-    "selectOptions": "Options",
-    "dialogOk": "OK",
-    "dialogCancel": "Cancel",
-    "dialogLeave": "This page has unsaved changes.",
-    "authTitle": "Sign-in required",
-    "authUser": "Username",
-    "authPass": "Password",
-    "authSignIn": "Sign in",
-    "sitePermissions": "Site permissions",
-    "perm": {
-      "loading": "Loading site permissions…",
-      "close": "Close",
-      "setSuffix": "permissions set",
-      "reset": "Reset site permissions",
-      "ask": "Ask",
-      "allow": "Allow",
-      "block": "Block",
-      "fail": "Could not change {permission}",
-      "unsupported": "Not supported by this Chrome",
-      "modalNote": "Also applies to this conversation's agent",
-      "insecureNote": "Insecure origin: Chrome only allows these permissions on secure origins (https or localhost).",
-      "insecureRow": "Not available on insecure origins",
-      "askWants": "{origin} wants to use {permission}",
-      "rows": {
-        "cameraMicrophone": "camera and microphone",
-        "clipboard": "clipboard reading",
-        "location": "location",
-        "notifications": "notifications",
-        "midi": "MIDI devices",
-        "midiSysex": "MIDI devices",
-        "idleDetection": "idle detection",
-        "speakerSelection": "audio output selection",
-        "windowManagement": "window management",
-        "storageAccess": "storage access",
-        "topLevelStorageAccess": "storage access",
-        "keyboardLock": "keyboard lock",
-        "fileSystem": "file access"
-      },
-      "desc": {
-        "midiSysex": "MIDI with SysEx messages",
-        "topLevelStorage": "top-level storage access"
-      }
-    },
-    "settings": {
-      "id": "Id",
-      "enabled": "Enabled",
-      "chromePath": "Chrome path",
-      "headless": "Headless",
-      "noSandbox": "Disable sandbox (unsafe)",
-      "approvalMode": "Approval mode (off, mutating, always)",
-      "viewportWidth": "Viewport width",
-      "viewportHeight": "Viewport height",
-      "toolTimeoutMs": "Tool timeout (ms)",
-      "maxWaitSeconds": "Max wait (s)",
-      "scriptMaxLines": "Script max lines",
-      "scriptMaxBytes": "Script max bytes",
-      "outputDir": "Output directory",
-      "maxContextDeltas": "Max context deltas"
-    },
-    "backendUnavailable": "Browser viewer unavailable",
-    "backendUnavailableHint": "The harness server has no browser backend running. Enable the browser plugin with its Chromium backend to view pages here."
-  },
   "component": {
+    "crud_wizard": {
+      "steps": "Steps"
+    },
     "agent": {
+      "attachment_input": {
+        "add": "Attach",
+        "files_label": "Attach files",
+        "paste_hint": "Drop or paste files here",
+        "invalid_type": "Some files are not supported.",
+        "invalid_size": "File is too large. The maximum size is 20 MB.",
+        "invalid_image": "Image could not be opened. Choose another file.",
+        "drop_title": "Drop files to attach",
+        "drop_hint": "Images and text files only"
+      },
       "slash_commands": {
         "label": "Slash commands",
         "empty": "No matching commands"
@@ -2526,7 +2795,8 @@
         "copy_user": "Copy message",
         "copy_assistant": "Copy message as markdown",
         "copied": "Copied",
-        "yesterday": "Yesterday"
+        "yesterday": "Yesterday",
+        "interrupted": "Interrupted"
       },
       "messageActions": {
         "label": "Message actions",
@@ -2537,20 +2807,6 @@
         "voteDown": "Bad response",
         "edit": "Edit message",
         "delete": "Delete message"
-      },
-      "chat_approval": {
-        "title": "Approval required",
-        "run": "Run",
-        "payload": "Suspended payload",
-        "empty_payload": "No payload was provided.",
-        "actions": "Approval actions",
-        "approve": "Approve",
-        "reject": "Reject",
-        "status": {
-          "pending": "Awaiting approval",
-          "approved": "Approved",
-          "rejected": "Rejected"
-        }
       },
       "codeBlock": {
         "label": "Code",
@@ -2566,7 +2822,9 @@
         "label": "Thinking"
       },
       "conversation": {
-        "jump_to_latest": "Jump to latest"
+        "jump_to_latest": "Jump to latest",
+        "new_messages_jump_to_latest": "New messages, jump to latest",
+        "answering_jump_to_latest": "The assistant is answering, jump to latest"
       },
       "chat_telemetry": {
         "turn": {
@@ -2577,7 +2835,6 @@
           "announce_working": "Working",
           "announce_completed": "Completed",
           "announce_stopped": "Stopped",
-          "announce_failed": "Failed",
           "panel": "Turn details",
           "injected_context": "Injected context",
           "loaded": "loaded",
@@ -2601,7 +2858,170 @@
       "chat_navigation": {
         "aria": "Chat navigation",
         "jump": "Jump to message {index}: {title}"
+      },
+      "artifact_diff": {
+        "label": "Differences",
+        "caption": "Changes",
+        "added": "Added lines",
+        "removed": "Removed lines",
+        "mode": "View mode",
+        "side_by_side": "Side by side",
+        "inline": "Inline",
+        "previous": "Previous",
+        "current": "Current",
+        "no_changes": "No changes",
+        "added_line": "added",
+        "removed_line": "removed"
+      },
+      "chat_reasoning": {
+        "streaming": "Thinking…",
+        "title": "Reasoning"
       }
+    },
+    "chart": {
+      "loading": "Loading chart…",
+      "empty": "No data to display",
+      "load_error": "The chart could not be loaded",
+      "total": "Total",
+      "table_truncated": "Showing {shown} of {total} rows",
+      "aria_label": "{type} chart",
+      "type": {
+        "bar": "Bar",
+        "line": "Line",
+        "pie": "Pie",
+        "radial": "Radial",
+        "funnel": "Funnel",
+        "heatmap": "Heatmap",
+        "radar": "Radar",
+        "scatter": "Scatter",
+        "treemap": "Treemap"
+      },
+      "a11y": {
+        "legend_item": "Legend item",
+        "visible": "visible",
+        "hidden": "hidden",
+        "zoomed_in": "Zoomed in",
+        "zoomed_out": "Zoomed out",
+        "zoom_reset": "Zoom reset",
+        "panned_left": "Panned left",
+        "panned_right": "Panned right"
+      }
+    },
+    "add_properties": {
+      "add": "Add {name}",
+      "cancel": "Cancel",
+      "delete": "Delete",
+      "new_prop_value": "New value",
+      "prop_name": "Property name",
+      "prop_value": "Value",
+      "property_value_placeholder": "Enter a value",
+      "save": "Save"
+    },
+    "alert": {
+      "close": "Close"
+    },
+    "empty_state": {
+      "button_create": "Create"
+    },
+    "input_field": {
+      "clear": "Clear"
+    },
+    "loading": {
+      "loading": "Loading…"
+    },
+    "multi_select": {
+      "remove_option": "Remove {option}",
+      "toggle_options": "Toggle options"
+    },
+    "pagination": {
+      "page_label": "Page {number}"
+    },
+    "pin": {
+      "digit": "Digit {0} of {1}",
+      "mismatch": "The codes do not match"
+    },
+    "range": {
+      "aria_label": "Range"
+    },
+    "select": {
+      "clear": "Clear selection",
+      "no_results": "No results",
+      "search": "Search"
+    },
+    "spinner": {
+      "loading": "Loading"
+    },
+    "time_picker": {
+      "clear": "Clear time"
+    },
+    "toast": {
+      "close": "Close"
+    },
+    "gantt": {
+      "label": "Project timeline",
+      "empty": "No tasks to display",
+      "loading": "Loading timeline",
+      "retry": "Retry",
+      "task_column": "Task",
+      "progress_column": "Progress",
+      "toolbar": "Timeline scale",
+      "edit_task": "Edit {title}",
+      "edit_task_unselected": "Select a task to edit",
+      "keyboard_help": "Focus a task bar. Enter or Space selects, E edits, Escape closes details, Alt+Arrow moves, Alt+Shift+Arrow resizes, and [ or ] changes progress.",
+      "keyboard_help_readonly": "This timeline is read only. Focus a task bar. Enter or Space selects, E opens the details, and Escape closes them.",
+      "keyboard_help_disabled": "This timeline is disabled and cannot be changed. Focus a task bar. Enter or Space selects, E opens the details, and Escape closes them.",
+      "view_day": "Day",
+      "view_week": "Week",
+      "view_month": "Month",
+      "view_quarter": "Quarter",
+      "view_year": "Year",
+      "view_hour": "Hour",
+      "close": "Close",
+      "detail_start": "Start date",
+      "detail_end": "End date",
+      "detail_progress": "Progress (%)",
+      "detail_rejected": "Change rejected: {reason}",
+      "issues": "Timeline data warnings",
+      "bar_label": "{title}, {start} to {end}, {progress}{milestone}{tooltip}",
+      "bar_progress": "{value} percent complete",
+      "bar_milestone": "milestone",
+      "progress_value": "{value}%",
+      "progress_unknown": "No progress recorded",
+      "duration_days": "{value} d",
+      "duration_hours": "{hours}h {minutes}m",
+      "group_ungrouped": "No group",
+      "date_unknown": "No date",
+      "announcement_scale": "{scale} scale",
+      "announcement_moving": "Moving {title}",
+      "announcement_retry": "Retry requested",
+      "announcement_date_changed": "{title} {action} to {start} through {end}",
+      "announcement_progress_changed": "{title} progress {value} percent",
+      "announcement_date_rejected": "{title} date change rejected: {reason}",
+      "announcement_progress_rejected": "{title} progress change rejected: {reason}",
+      "announcement_selected": "{title} selected",
+      "announcement_edit_requested": "Edit requested for {title}",
+      "announcement_editing": "Editing {title}",
+      "move": "moved",
+      "resize": "resized",
+      "reason_disabled": "disabled",
+      "reason_readonly": "read only",
+      "reason_invalid-date": "invalid date",
+      "reason_milestone": "milestone",
+      "reason_dependency-violation": "dependency violation",
+      "reason_unknown-task": "unknown task",
+      "reason_unchanged": "unchanged",
+      "reason_invalid-progress": "invalid progress"
+    }
+  },
+  "errors": {
+    "not_found": "No records found with <span class=\"font-bold\">{0}: {1} in {2}</span>."
+  },
+  "theme": {
+    "toggle": "Toggle theme"
+  },
+  "desktop": {
+    "isolation": {
+      "refused": "Commands are refused in the confined modes: the isolation program cannot create its namespace. Load the AppArmor rule (sudo apparmor_parser -r /etc/apparmor.d/decaf-harness-bwrap), or reinstall decaf-harness to create it, then restart the app."
     }
   }
 }

@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
 
 // These must be assigned before the CLI (and therefore the immutable server
 // environment) module is first evaluated, so the test proves the environment
@@ -8,13 +9,13 @@ const RAW_AUTH_TOKEN = "tok-123";
 process.env.HARNESS__LLM__API_KEY = RAW_API_KEY;
 process.env.HARNESS__AUTH__TOKEN = RAW_AUTH_TOKEN;
 
-type CliModule = typeof import("../../../src/cli");
+type CliModule = typeof import("../../../src/backend/cli");
 let cli: CliModule;
 
 beforeAll(async () => {
   // Dynamic import is deliberate: a top-level static import would run before
   // the environment assignments above and cache the default environment.
-  cli = await import("../../../src/cli");
+  cli = await import("../../../src/backend/cli");
 });
 
 afterAll(() => {

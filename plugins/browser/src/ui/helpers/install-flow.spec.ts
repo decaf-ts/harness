@@ -3,8 +3,10 @@
  * @description The no-chrome screen without Angular: view model, flow and HTTP feed.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { HarnessUpdates } from "@decaf-ts/harness-core/ui/shell";
+import { BROWSER_INSTALL_UPDATES } from "../../shared/constants.js";
 import type { IBrowserInstallEvent, IBrowserNoChromeInfo } from "../../shared/protocol.js";
-import { createHttpBrowserInstallFeed } from "../transport/browser-install-feed.js";
+import { createHttpBrowserInstallFeed } from "../transport/install-feed.js";
 import { createInstallFlow, type IInstallView, installView } from "./install-flow.js";
 
 const INFO: IBrowserNoChromeInfo = {
@@ -27,45 +29,65 @@ const IDLE: IBrowserInstallEvent = { t: "install", state: "idle" };
 
 const STARTED = { t: "install", state: "downloading", progress: 0 };
 
-/** A pretended server: streams stay open until the test ends them, commands are recorded. */
+/** A pretended server: the commands answer from its state, and the events arrive through the entry. */
 class FakeServer {
-  readonly streams: FakeStream[] = [];
   readonly calls: { method: string; url: string; authorization: string | null }[] = [];
-  /** Answers the next requests of a method with this instead of a stream or `202`. */
+  /** Present state the `GET /browser/chrome/install` route answers. */
+  state: IBrowserInstallEvent = IDLE;
+  /** Answers the next requests of a method with this instead of the route or `202`. */
   readonly answers = new Map<string, () => Response | Promise<Response>>();
   readonly fetch = vi.fn(async (url: string, init: RequestInit = {}): Promise<Response> => {
     const method = init.method ?? "GET";
     this.calls.push({ method, url, authorization: new Headers(init.headers).get("authorization") });
     const answer = this.answers.get(method);
     if (answer) return answer();
-    if (method !== "GET") return new Response(JSON.stringify(STARTED), { status: 202 });
-    const stream = new FakeStream(init.signal!);
-    this.streams.push(stream);
-    return stream.response;
+    if (method === "GET") return new Response(JSON.stringify(this.state), { status: 200 });
+    if (method === "DELETE") return new Response(JSON.stringify(this.state), { status: 200 });
+    return new Response(JSON.stringify(STARTED), { status: 202 });
   });
 }
 
-class FakeStream {
-  private controller!: ReadableStreamDefaultController<Uint8Array>;
-  readonly response = new Response(
-    new ReadableStream<Uint8Array>({ start: (controller) => void (this.controller = controller) }),
-    { headers: { "content-type": "text/event-stream" } }
-  );
-  constructor(readonly signal: AbortSignal) {}
-  emit(event: string, data: unknown): void {
-    this.controller.enqueue(new TextEncoder().encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
-  }
-  end(): void {
-    this.controller.close();
-  }
+interface Observation {
+  name: string;
+  id: string;
+  changed: (piece?: unknown) => void;
+  options?: { lost?: () => void };
+  stopped: boolean;
+}
+
+/** The updates entry of the test: what the server would tell the `BrowserInstall` item. */
+function fakeUpdates() {
+  const observed: Observation[] = [];
+  const updates: HarnessUpdates = {
+    read: (_name, _key, load) => load(),
+    drop: () => undefined,
+    observe: (name, id, changed, options) => {
+      const entry: Observation = { name, id, changed, options, stopped: false };
+      observed.push(entry);
+      return () => {
+        entry.stopped = true;
+      };
+    },
+  };
+  const last = (): Observation => observed.at(-1)!;
+  return {
+    updates,
+    observed,
+    last,
+    read: () => last().changed(),
+    piece: (event: IBrowserInstallEvent) => last().changed(event),
+    lost: () => last().options?.lost?.(),
+  };
 }
 
 describe("no-chrome install flow", () => {
   let server: FakeServer;
+  let entry: ReturnType<typeof fakeUpdates>;
   const methods = (): string[] => server.calls.map((call) => call.method);
 
   beforeEach(() => {
     server = new FakeServer();
+    entry = fakeUpdates();
     vi.stubGlobal("fetch", server.fetch);
   });
   afterEach(() => {
@@ -77,17 +99,29 @@ describe("no-chrome install flow", () => {
   function screen() {
     const views: IInstallView[] = [installView(INFO, IDLE)];
     const ready = vi.fn();
-    const feed = createHttpBrowserInstallFeed({ baseUrl: "http://harness.test/", token: "t0ken" });
+    const feed = createHttpBrowserInstallFeed({
+      baseUrl: "http://harness.test/",
+      token: "t0ken",
+      updates: entry.updates,
+    });
     const flow = createInstallFlow(feed, { onEvent: (event) => views.push(installView(INFO, event)), onReady: ready });
     const last = (): IInstallView => views.at(-1)!;
-    /** Sends one state on the newest stream, and waits until the screen shows it. */
-    const receive = async (event: Omit<IBrowserInstallEvent, "t">, stream = 1): Promise<void> => {
-      await vi.waitFor(() => expect(server.streams).toHaveLength(stream));
+    const from = entry.observed.length;
+    /** Sends one state as a piece on the newest observation, and waits until the screen shows it. */
+    const receive = async (event: Omit<IBrowserInstallEvent, "t">, observed = from + 1): Promise<void> => {
+      await vi.waitFor(() => expect(entry.observed).toHaveLength(observed));
       const seen = views.length;
-      server.streams.at(-1)!.emit("install", { t: "install", ...event });
+      const full = { t: "install", ...event } as IBrowserInstallEvent;
+      server.state = full;
+      entry.piece(full);
       await vi.waitFor(() => expect(views.length).toBeGreaterThan(seen));
     };
-    return { flow, ready, views, last, receive };
+    /** Asks the newest observation to read the present state by its route. */
+    const read = async (): Promise<void> => {
+      await vi.waitFor(() => expect(entry.observed.length).toBeGreaterThan(0));
+      entry.read();
+    };
+    return { flow, ready, views, last, receive, read, feed };
   }
 
   it("[C59] offers the download with its version, host and size, and requests nothing before the click", () => {
@@ -104,17 +138,21 @@ describe("no-chrome install flow", () => {
       commands: INFO.install.commands,
     });
     expect(server.calls).toEqual([]);
+    expect(entry.observed).toEqual([]);
     const install = { commands: INFO.install.commands, note: "" };
     expect(installView({ ...INFO, install }, IDLE)).not.toHaveProperty("confirmation");
   });
 
-  it("[C60] sends one POST, follows one stream, cancels with DELETE and reports ready once", async () => {
-    const { flow, ready, last, receive } = screen();
+  it("[C60] sends one POST, follows one item, reads the state by its route, cancels with DELETE and reports ready once", async () => {
+    const { flow, ready, last, receive, read } = screen();
     flow.download();
     flow.download();
     expect(last()).toMatchObject({ running: true, statusKey: "browser.install.state.downloading" });
-    await receive({ state: "downloading", progress: 0.42 });
-    expect(last().percent).toBe(42);
+    await vi.waitFor(() => expect(entry.observed).toHaveLength(1));
+    expect(entry.last()).toMatchObject({ name: BROWSER_INSTALL_UPDATES, id: "all" });
+    server.state = { t: "install", state: "downloading", progress: 0.42 };
+    await read();
+    await vi.waitFor(() => expect(last().percent).toBe(42));
     const url = "http://harness.test/browser/chrome/install";
     expect(server.calls).toEqual([
       { method: "POST", url, authorization: "Bearer t0ken" },
@@ -133,28 +171,67 @@ describe("no-chrome install flow", () => {
     expect(methods()).toEqual(["POST", "GET", "DELETE"]);
     await receive({ state: "idle" });
     expect(last()).toMatchObject({ running: false, downloadKey: "browser.install.download" });
-    expect(server.streams[0]!.signal.aborted).toBe(true);
+    expect(entry.last().stopped).toBe(true);
 
     flow.download();
     await receive({ state: "ready" }, 2);
-    server.streams[1]!.emit("install", { t: "install", state: "ready" });
+    entry.piece({ t: "install", state: "ready" });
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(ready).toHaveBeenCalledTimes(1);
   });
 
-  it("connects again when the stream drops, and gives up when the server refuses it", async () => {
+  it("a failed read is ignored when a piece came after it, and is tried again otherwise", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    const { flow, last, receive } = screen();
+    const { flow, last, receive, read } = screen();
+    flow.download();
+    await receive({ state: "downloading", progress: 0.4 });
+    let rejectRead!: (response: Response) => void;
+    server.answers.set("GET", () => new Promise<Response>((resolve) => {
+      rejectRead = resolve;
+    }));
+    await read();
+    rejectRead(new Response("{}", { status: 503 }));
+    await Promise.resolve();
+    await Promise.resolve();
+    entry.piece({ t: "install", state: "downloading", progress: 0.5 });
+    await vi.waitFor(() => expect(last().percent).toBe(50));
+    await vi.advanceTimersByTimeAsync(20);
+    expect(last()).toMatchObject({ percent: 50 });
+    expect(last().failureKey).toBeUndefined();
+    expect(entry.last().stopped).toBe(false);
+
+    // A read that fails with no newer piece starts the item's read again.
+    let attempts = 0;
+    server.answers.set("GET", () => {
+      attempts += 1;
+      return attempts === 1
+        ? new Response("{}", { status: 503 })
+        : new Response(JSON.stringify({ t: "install", state: "downloading", progress: 0.7 }), { status: 200 });
+    });
+    await read();
+    await Promise.resolve();
+    await Promise.resolve();
+    await vi.advanceTimersByTimeAsync(500);
+    await vi.waitFor(() => expect(last().percent).toBe(70));
+    expect(attempts).toBe(2);
+    expect(last().failureKey).toBeUndefined();
+    expect(entry.last().stopped).toBe(false);
+  });
+
+  it("connects again when the connection is lost, and gives up when the server refuses it", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { flow, last, receive, read } = screen();
     flow.download();
     await receive({ state: "downloading", progress: 0.2 });
-    server.streams[0]!.end();
+    entry.lost();
     await vi.advanceTimersByTimeAsync(600);
     await receive({ state: "extracting" }, 2);
     expect(last().statusKey).toBe("browser.install.state.extracting");
-    // The token stopped being valid: one more try, and no other.
+    // The token stopped being valid: the read by route answers 401 and the screen gives up.
     server.answers.set("GET", () => new Response("{}", { status: 401 }));
-    server.streams[1]!.end();
+    entry.lost();
     await vi.advanceTimersByTimeAsync(600);
+    await read();
     await vi.waitFor(() => expect(last().failureKey).toBe("browser.install.failure.request"));
     const { length } = server.calls;
     await vi.advanceTimersByTimeAsync(60_000);
@@ -166,11 +243,25 @@ describe("no-chrome install flow", () => {
     const { flow, last, receive } = screen();
     flow.download();
     await receive({ state: "downloading", progress: 0.2 });
-    server.answers.set("GET", () => Promise.reject(new TypeError("down")));
-    server.streams[0]!.end();
-    await vi.advanceTimersByTimeAsync(5_000);
-    expect(last().running).toBe(true);
-    await vi.advanceTimersByTimeAsync(60_000);
+    // Each new observation is told the connection is lost again: the delays run out and the screen fails.
+    for (const [delay, count] of [
+      [500, 2],
+      [1000, 3],
+      [2000, 4],
+      [4000, 5],
+      [8000, 6],
+      [8000, 7],
+      [8000, 8],
+      [8000, 9],
+    ] as const) {
+      entry.lost();
+      await vi.advanceTimersByTimeAsync(delay - 1);
+      expect(last().running).toBe(true);
+      await vi.advanceTimersByTimeAsync(1);
+      await vi.waitFor(() => expect(entry.observed).toHaveLength(count));
+    }
+    entry.lost();
+    await vi.advanceTimersByTimeAsync(1_000);
     expect(last().failureKey).toBe("browser.install.failure.request");
   });
 
@@ -195,7 +286,7 @@ describe("no-chrome install flow", () => {
     server.answers.set("POST", () => Promise.reject(new Error("offline")));
     flow.download();
     await vi.waitFor(() => expect(last().failureKey).toBe("browser.install.failure.request"));
-    expect(server.streams).toHaveLength(1);
+    expect(entry.observed).toHaveLength(1);
     expect(ready).not.toHaveBeenCalled();
   });
 
@@ -210,7 +301,6 @@ describe("no-chrome install flow", () => {
     expect(running.libraries).toEqual({ command, manual: false });
     for (const result of ["declined", "unavailable", "failed"] as const) {
       const { flow, ready, last, receive } = screen();
-      server.streams.length = 0;
       flow.download();
       await receive({ state: "ready", deps: { status: result, manualCommand } });
       expect(last().libraries).toEqual({ command: manualCommand, manual: true });

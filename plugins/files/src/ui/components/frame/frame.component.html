@@ -1,0 +1,101 @@
+<section
+  [class]="elementClass()"
+  [attr.aria-label]="'harness.files.document.label' | translate"
+  data-testid="workspace-files-document"
+>
+  @if (viewer() === 'pdf' && state() !== 'failed') {
+    <div [class]="theme.toolbar" role="toolbar" [attr.aria-label]="'harness.files.document.pdfToolbar' | translate">
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="theme.toolButton"
+        [ariaLabel]="'harness.files.document.zoomOut' | translate"
+        [disabled]="zoom() <= minZoom"
+        data-testid="workspace-files-pdf-zoom-out"
+        (clickEvent)="handleZoom(-25)"
+      >
+        &minus;
+      </ngx-decaf-button>
+      <span [class]="theme.zoomLabel" role="status" data-testid="workspace-files-pdf-zoom">{{ zoom() }}%</span>
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="theme.toolButton"
+        [ariaLabel]="'harness.files.document.zoomIn' | translate"
+        [disabled]="zoom() >= maxZoom"
+        data-testid="workspace-files-pdf-zoom-in"
+        (clickEvent)="handleZoom(25)"
+      >
+        +
+      </ngx-decaf-button>
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="theme.toolButton"
+        [ariaPressed]="fit()"
+        data-testid="workspace-files-pdf-fit"
+        (clickEvent)="handleFit()"
+      >
+        {{ 'harness.files.document.fitWidth' | translate }}
+      </ngx-decaf-button>
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="theme.toolButton"
+        data-testid="workspace-files-pdf-browser"
+        (clickEvent)="browserViewerEvent.emit()"
+      >
+        {{ 'harness.files.document.browserViewer' | translate }}
+      </ngx-decaf-button>
+    </div>
+  }
+  @if (state() === 'failed') {
+    <p [class]="theme.failure" role="alert" data-testid="workspace-files-document-failure">
+      {{ 'harness.files.document.failed' | translate: { reason: failure() } }}
+    </p>
+    <div [class]="theme.actions">
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="theme.actionButton"
+        data-testid="workspace-files-document-download"
+        (clickEvent)="downloadEvent.emit()"
+      >
+        {{ 'harness.workspaces.files.menu.download' | translate }}
+      </ngx-decaf-button>
+    </div>
+  } @else {
+    @if (link(); as address) {
+      <div [class]="theme.linkBar" role="status" data-testid="workspace-files-document-link">
+        <span [class]="theme.linkAddress" [title]="address">{{ address }}</span>
+        @if (openable()) {
+          <ngx-decaf-button
+            type="button"
+            [unstyled]="true"
+            [className]="theme.actionButton"
+            data-testid="workspace-files-document-link-open"
+            (clickEvent)="handleOpenLink()"
+          >
+            {{ 'harness.files.document.openLink' | translate }}
+          </ngx-decaf-button>
+        }
+        <ngx-decaf-button
+          type="button"
+          [unstyled]="true"
+          [className]="theme.toolButton"
+          [ariaLabel]="'harness.files.document.dismissLink' | translate"
+          data-testid="workspace-files-document-link-close"
+          (clickEvent)="link.set('')"
+        >
+          &times;
+        </ngx-decaf-button>
+      </div>
+    }
+    @if (state() === 'loading') {
+      <p [class]="theme.state" role="status" aria-live="polite" data-testid="workspace-files-document-loading">
+        {{ 'harness.workspaces.fileLoading' | translate }}
+      </p>
+    }
+    <div #host [class]="theme.frameHost"></div>
+  }
+</section>

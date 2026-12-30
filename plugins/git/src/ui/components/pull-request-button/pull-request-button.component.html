@@ -1,0 +1,31 @@
+@if (existing(); as pr) {
+  <div [class]="rows.row" data-testid="git-pull-request">
+    <span [class]="rows.label">{{ 'harness.git.pullRequest.label' | translate }}</span>
+    @if (pr.url; as url) {
+      <a
+        [class]="rows.link"
+        [href]="url"
+        target="_blank"
+        rel="noopener noreferrer"
+        data-testid="git-pull-request-open"
+      >{{ 'harness.git.pullRequest.open' | translate: { number: pr.number } }}</a>
+    } @else {
+      <span [class]="rows.value" data-testid="git-pull-request-open">
+        {{ 'harness.git.pullRequest.open' | translate: { number: pr.number } }}
+      </span>
+    }
+  </div>
+} @else if (shown()) {
+  <div [class]="rows.row" data-testid="git-pull-request">
+    <span [class]="rows.label">{{ 'harness.git.pullRequest.label' | translate }}</span>
+    <ngx-decaf-button
+      type="button"
+      color="primary"
+      fill="outline"
+      size="small"
+      [class]="theme.action"
+      data-testid="git-pull-request-create"
+      (clickEvent)="open()"
+    >{{ 'harness.git.pullRequest.create' | translate }}</ngx-decaf-button>
+  </div>
+}

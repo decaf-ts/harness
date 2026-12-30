@@ -1,0 +1,73 @@
+<div [class]="resolvedTheme().root + ' ' + className()">
+  @if (state.loadError(); as message) {
+    <ngx-decaf-alert
+      data-testid="provider-load-error"
+      color="danger"
+      [closable]="false"
+      [animated]="false"
+      [translatable]="false"
+      [message]="(state.program?.loadError ?? 'harness.ai.providers.loadError') | translate: { message: message }"
+    >
+      <ngx-decaf-button type="button" fill="outline" size="small" data-testid="provider-retry" (clickEvent)="state.load()">
+        {{ "settings.retry" | translate }}
+      </ngx-decaf-button>
+    </ngx-decaf-alert>
+  }
+
+  @if (state.loading() && !state.entries().length) {
+    <ngx-decaf-spinner
+      name="crescent"
+      color="primary"
+      data-testid="provider-loading"
+      [label]="'main.loading' | translate"
+    />
+  } @else if (!state.entries().length && !state.loadError()) {
+    <ngx-decaf-harness-settings-empty
+      data-testid="provider-empty"
+      [title]="'harness.ai.providers.noProviders'"
+      subtitle="harness.ai.providers.noProvidersHint"
+      [showIcon]="false"
+    />
+  }
+
+  <div
+    [class]="resolvedTheme().tabs"
+    role="tablist"
+    aria-orientation="vertical"
+    [attr.aria-label]="(state.program?.listLabel ?? 'harness.ai.providers.listTitle') | translate"
+    [attr.hidden]="state.entries().length ? null : ''"
+  >
+    @for (provider of state.entries(); track provider.id; let index = $index) {
+      @let selected = provider.id === state.selectedId();
+      @let status = state.status(provider);
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="selected ? resolvedTheme().tab + ' ' + resolvedTheme().selected : resolvedTheme().tab"
+        class="block! w-full"
+        [tabIndex]="selected ? 0 : -1"
+        [harnessInnerAria]="{ role: 'tab', 'aria-selected': selected, 'aria-controls': state.panelId }"
+        [attr.data-testid]="'provider-tab-' + provider.id"
+        (clickEvent)="state.select(provider.id)"
+        (keydown)="handleKey($event, index)"
+      >
+        @let mark = markOf(provider);
+        @if (mark.kind === "image") {
+          <img
+            [ngClass]="mark.darkSrc ? resolvedTheme().mark + ' dark:hidden' : resolvedTheme().mark"
+            [src]="mark.src"
+            alt=""
+          />
+          @if (mark.darkSrc) {
+            <img [ngClass]="resolvedTheme().mark + ' hidden dark:block'" [src]="mark.darkSrc" alt="" />
+          }
+        } @else if (mark.kind === "icon") {
+          <ngx-decaf-icon [name]="mark.name" size="small" aria-hidden="true" />
+        }
+        <span [ngClass]="resolvedTheme().name" data-name>{{ provider.label }}</span>
+        <span [ngClass]="resolvedTheme().dot[status]" [attr.data-status]="status" aria-hidden="true"></span>
+        <span class="sr-only">{{ "harness.ai.providers.status." + status | translate }}</span>
+      </ngx-decaf-button>
+    }
+  </div>
+</div>

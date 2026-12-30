@@ -9,10 +9,13 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { bootHarnessFromLib, libService } from "./terminal-server-support";
+import { allPluginDirs } from "./server-support";
 import { P9V_ROWS, type P9VRow } from "./fixtures/p9v-plug-rows";
+import { LOCKED_PLUGINS } from "../../../src/backend/core/config";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 /**
- * SAA-3802 — live e2e for the 122 residual P9-V `PLUG-*` contribution rows.
+ * SAA-3802 — live e2e for the 116 residual P9-V `PLUG-*` contribution rows.
  *
  * Boots the REAL harness from the built `lib/esm` tree with every workspace
  * plugin enabled (the production shape) and proves each residual contribution
@@ -43,7 +46,7 @@ const ALL_PLUGINS = [
   "@decaf-ts/harness-board",
   "@decaf-ts/harness-board-github",
   "@decaf-ts/harness-board-jira",
-  "@decaf-ts/harness-cost",
+  "@decaf-ts/harness-usage",
   "@decaf-ts/harness-creator",
   "@decaf-ts/harness-dummy",
   "@decaf-ts/harness-evals",
@@ -57,7 +60,7 @@ const ALL_PLUGINS = [
   "@decaf-ts/harness-projects",
   "@decaf-ts/harness-providers",
   "@decaf-ts/harness-runners",
-  "@decaf-ts/harness-studio-agents",
+  "@decaf-ts/harness-agents",
   "@decaf-ts/harness-studio-workflows",
   "@decaf-ts/harness-terminal",
   "@decaf-ts/harness-workflow",
@@ -103,7 +106,7 @@ if (LLM_LIVE) {
 }
 if (WITH_AI_KEY) process.env.CREATOR__WITH_AI__KEY = WITH_AI_KEY;
 
-jest.setTimeout(600_000);
+vi.setConfig({ testTimeout: 600_000, hookTimeout: 600_000 });
 
 interface CatalogueEntry {
   surface: string;
@@ -345,9 +348,6 @@ async function snapshotRegistries(): Promise<Registries> {
     "harness-board-sources"
   );
   const sse = await libService<{ isEnabled: boolean }>("harness-sse");
-  const questions = await libService<{ incumbent(): string | undefined }>(
-    "harness-terminal-questions"
-  );
   const settings = tools.settings() ?? {};
   return {
     tools: new Set(tools.list().map((tool) => tool.name)),
@@ -361,7 +361,6 @@ async function snapshotRegistries(): Promise<Registries> {
     ),
     boardSources: new Set(board.list().map((source) => source.id)),
     sseEnabled: sse.isEnabled,
-    questionIncumbent: questions.incumbent(),
     approvalHandler: typeof settings.approvalHandler === "function",
   };
 }
@@ -620,6 +619,7 @@ describe("SAA-3802 live plugin contributions (real built backend, all plugins)",
       host: "127.0.0.1",
       patchPath: false,
       pluginRoots: [join(ROOT, "node_modules")],
+      pluginDirs: allPluginDirs(),
       enabledPlugins: ALL_PLUGINS,
     });
     base = `http://127.0.0.1:${(server.app.getHttpServer().address() as any).port}`;
@@ -697,7 +697,7 @@ describe("SAA-3802 live plugin contributions (real built backend, all plugins)",
   });
 
   it("covers every residual row with a live enabled use", async () => {
-    expect(P9V_ROWS.length).toBe(122);
+    expect(P9V_ROWS.length).toBe(116);
     for (const row of P9V_ROWS) {
       try {
         const detail = await pluginDetail(row.plugin);
@@ -765,6 +765,10 @@ describe("SAA-3802 live plugin contributions (real built backend, all plugins)",
     }
 
     for (const [plugin, rows] of byPlugin) {
+      if (LOCKED_PLUGINS.includes(plugin)) {
+        await send("POST", `/plugins/${encodeURIComponent(plugin)}/disable`, undefined, [409]);
+        continue;
+      }
       const disabled = await send(
         "POST",
         `/plugins/${encodeURIComponent(plugin)}/disable`

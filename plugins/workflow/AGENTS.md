@@ -36,6 +36,11 @@ only when the package name is in the plugin allowlist.
   scan publishes it to the server catalog and the client plane renders it from
   the shared model decoration. The settings model mirrors
   `WorkflowEnvironment.workflow` read-only.
+- The Settings > Workflow page is another model, the stored
+  `WorkflowPreferences` (`@panel` `workflow.preferences`, repeated in
+  `decaf.plugin.settings`), given as `settings` by `WorkflowPlugin`
+  (`src/ui/plugin.ts`) over `GET`/`PUT /workflow/settings`, which answer while
+  the plugin is off.
 - The imperative registrations (persisted models, three skill providers, tools,
   read-only guard, poteto prompt section, controller, SSE) stay in the
   `workflowBundle` escape hatch because they are not model metadata; each is
@@ -67,6 +72,10 @@ only when the package name is in the plugin allowlist.
   `ctx.registerModel` by the bundle.
 - Read-only enforcement is a real guard, not prompt text: the plugin installs a
   `tools/pre-execute` bail handler and narrows the child tool schema.
+- `WorkflowPotetoService.setEnabled` refuses an unknown conversation (`404`
+  through `sessions.getSession`) before writing the override or row; the bundle
+  removes the durable `WorkflowPotetoMode` row (and the live checkpoint/read-only
+  entries) on `workspace/session-deleted`.
 - The provider must name the active harness provider; the harness LLM seam
   selects one provider at boot.
 
@@ -81,7 +90,7 @@ Test files never live under this package. The harness test tree is
 - A panel targets a host slot through `PanelContribution.slot`; there is no
   `@slot` decorator. The validated panel→slot and slot-control model (add /
   replace / remove / order / width / weight, contribution keys, precedence and
-  known gaps) is `PARITY.md` §4.3 and `src/plugins/AGENTS.md` "Panels, slots,
+  known gaps) is `PARITY.md` §4.3 and `src/backend/plugins/AGENTS.md` "Panels, slots,
   and cross-plugin extension".
 - Authoring helpers live in the workspace SDK at `harness/harness-plugin-sdk`
   (`@decaf-ts/harness-plugin-sdk`); this package's v2 manifest entry now points

@@ -1,10 +1,11 @@
 import "reflect-metadata";
-import { EventBus } from "../../../src/core/events/EventBus";
+import { EventBus } from "../../../src/backend/core/events/EventBus";
 import { HarnessError } from "../../../src/shared/errors";
 import type { LlmProviderContribution } from "../../../src/shared/llm/decorators";
-import { ContributionRegistry } from "../../../src/plugins/contributions/ContributionRegistry";
-import { createPluginContext } from "../../../src/plugins/contributions/context";
-import type { BundleContext } from "../../../src/plugins/types";
+import { ContributionRegistry } from "../../../src/backend/plugins/contributions/ContributionRegistry";
+import { createPluginContext } from "../../../src/backend/plugins/contributions/context";
+import type { BundleContext } from "../../../src/backend/plugins/types";
+import { describe, it, expect, vi, type Mock } from "vitest";
 
 function panel(id: string, pluginId?: string): any {
   return {
@@ -42,16 +43,16 @@ function capture(fn: () => unknown): unknown {
 interface Fixture {
   base: BundleContext;
   catalog: ContributionRegistry;
-  plugins: { status: jest.Mock };
-  llm: { registerProvider: jest.Mock };
+  plugins: { status: Mock };
+  llm: { registerProvider: Mock };
 }
 
 function makeFixture(): Fixture {
   const bus = new EventBus();
   const catalog = new ContributionRegistry(bus);
-  const plugins = { status: jest.fn(async () => []) };
+  const plugins = { status: vi.fn(async () => []) };
   const llm = {
-    registerProvider: jest.fn(() => () => undefined),
+    registerProvider: vi.fn(() => () => undefined),
   };
   const base = {
     bus,

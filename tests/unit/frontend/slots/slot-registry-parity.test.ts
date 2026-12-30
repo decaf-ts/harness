@@ -3,7 +3,7 @@ import {
   SLOT_ROOT,
   SlotRegistry,
   normalizeSlotTheme,
-} from "@harness/slots";
+} from "@decaf-ts/harness-core/ui/slots";
 import {
   SLOT_SCOPE_ATTRIBUTE,
   SLOT_THEME_ATTRIBUTE,
@@ -11,7 +11,8 @@ import {
   slotThemesMatch,
   slotThemeScope,
   slotThemeToken,
-} from "@harness/slots";
+} from "@decaf-ts/harness-core/ui/slots";
+import { describe, it, expect, vi } from "vitest";
 
 function disposeAll(disposers: Array<() => void>): void {
   for (const dispose of disposers) dispose();
@@ -338,7 +339,7 @@ describe("SlotRegistry observation", () => {
     const registry = new SlotRegistry();
     registry.declare("feed", { kind: "list" });
 
-    const listener = jest.fn();
+    const listener = vi.fn();
     const unsubscribe = registry.subscribe("feed", listener);
     const versionBefore = registry.getVersion("feed");
     const epochBefore = registry.declarationEpoch("feed");

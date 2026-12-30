@@ -5,9 +5,9 @@
     {
       "type": "node",
       "request": "launch",
-      "name": "Run All Jest Tests with Coverage",
-      "program": "${workspaceFolder}/node_modules/jest/bin/jest.js",
-      "args": ["--testPathPattern=/tests", "--detectOpenHandles"],
+      "name": "Run All Vitest Tests with Coverage",
+      "program": "${workspaceFolder}/node_modules/vitest/vitest.mjs",
+      "args": ["run", "--coverage", "--config", "vitest.coverage.config.ts"],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
       "internalConsoleOptions": "neverOpen",
@@ -65,12 +65,8 @@
       "name": "Integration Tests",
       "type": "node",
       "request": "launch",
-      "runtimeExecutable": "npx",
-      "runtimeArgs": [
-        "jest",
-        "--testPathPattern=/tests/integration",
-        "--detectOpenHandles"
-      ],
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "test:integration"],
       "console": "integratedTerminal"
     },
     {
@@ -101,12 +97,8 @@
       "name": "Unit Tests",
       "type": "node",
       "request": "launch",
-      "runtimeExecutable": "npx",
-      "runtimeArgs": [
-        "jest",
-        "--testPathPattern=/tests/unit",
-        "--detectOpenHandles"
-      ],
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "test:unit"],
       "env": {
         "NODE_ENV": "test"
       },

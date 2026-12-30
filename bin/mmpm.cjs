@@ -28,6 +28,7 @@ const { existsSync, readFileSync, readdirSync, rmSync, mkdirSync } = require(
 );
 const { join, resolve } = require("node:path");
 const { pathToFileURL } = require("node:url");
+const { devHarnessHome } = require("./dev-home.cjs");
 
 const harnessRoot = resolve(__dirname, "..");
 const pluginRoot = join(harnessRoot, "plugins");
@@ -43,7 +44,7 @@ function readJson(path) {
 
 function pluginEntryExists(directory, manifest) {
   const plugin = manifest?.decaf?.plugin;
-  if (!plugin) return false;
+  if (!plugin || plugin.reference === true) return false;
   const candidates = Array.isArray(plugin.bundles)
     ? plugin.bundles.filter((value) => typeof value === "string")
     : [plugin.entry, manifest.main].filter(
@@ -127,6 +128,9 @@ function setEnv(name, value, overwrite = false) {
   }
 }
 
+if (!process.env.HARNESS__DEFAULT_HOME?.trim()) {
+  process.env.HARNESS__DEFAULT_HOME = devHarnessHome();
+}
 setEnv("PLUGINS__MODE", loadingMode, true);
 setEnv("PLUGINS__ROOTS__0", nodeModulesRoot);
 setEnv("PLUGINS__SOURCE_ROOTS__0", pluginRoot);
@@ -139,10 +143,10 @@ enabledNames.forEach((name, index) => {
 
 // Prefer the ESM build: plugins are ESM packages, and the CJS integrations
 // loader resolves a cache-busted plugin entry with require(file://...), which
-// cannot load ESM-only plugin entries (for example the creator and dummy
-// plugins). The ESM entry is what `bin/harness.cjs` boots too.
-const esmServer = join(harnessRoot, "lib", "esm", "server", "index.js");
-const cjsServer = join(harnessRoot, "lib", "cjs", "server", "index.cjs");
+// cannot load ESM-only plugin entries (for example the creator
+// plugin). The ESM entry is what `bin/harness.cjs` boots too.
+const esmServer = join(harnessRoot, "lib", "esm", "backend", "server", "index.js");
+const cjsServer = join(harnessRoot, "lib", "cjs", "backend", "server", "index.cjs");
 const serverModule = existsSync(esmServer) ? esmServer : cjsServer;
 if (!existsSync(serverModule)) {
   process.stderr.write(
@@ -190,12 +194,7 @@ async function main() {
     ].join("\n")
   );
 
-  const shutdown = async () => {
-    await server.close();
-    process.exit(0);
-  };
-  process.on("SIGINT", () => void shutdown());
-  process.on("SIGTERM", () => void shutdown());
+  void serverExports.closeOnSignal(server);
 }
 
 main().catch((error) => {

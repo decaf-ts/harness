@@ -6,6 +6,7 @@ import {
   MEMORY_CUSTOM_SKILL_PROVIDER_NAME,
   MemoryCustomSkillRootProvider,
 } from "../../../../plugins/memory/src/backend/skill/MemoryCustomSkillRootProvider";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 const FRONTMATTER_SKILL = [
   "---",

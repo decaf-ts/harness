@@ -1,15 +1,17 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Injectables } from "@decaf-ts/injectable-decorators";
-import { EventBus } from "../../../../src/core/events/EventBus";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
+import { EventBus } from "../../../../src/backend/core/events/EventBus";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
 import type { Session } from "../../../../src/shared/session/models";
 
 const TERMINAL_SINGLETONS = [
   "harness-terminal-interactions",
-  "harness-terminal-questions",
   "harness-terminal-approvals",
   "harness-terminal-surface",
+  "harness-terminal-live",
+  "harness-terminal-settings",
+  "harness-terminal-pty",
 ] as const;
 
 /**

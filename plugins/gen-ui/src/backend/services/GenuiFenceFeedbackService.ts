@@ -167,7 +167,7 @@ export class GenuiFenceFeedbackService extends Service {
     const used = state?.corrections ?? 0;
     if (used >= MAX_CORRECTIONS_PER_SEQUENCE) {
       ctxLog.warn(
-        `Fence feedback budget exhausted for session "${sessionId}"; leaving the reply as a code block`
+        `Fence feedback budget exhausted for session "${sessionId}"; leaving the reply as it is`
       );
       return false;
     }

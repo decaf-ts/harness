@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { Adapter } from "@decaf-ts/core";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
 import { HarnessError } from "../../../../src/shared/errors";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
 import {
   DEFAULT_SESSION_TITLE_MAX_BYTES,
   SESSION_TITLE_EVENT,
@@ -16,7 +16,7 @@ import {
   normalizeSessionTitle,
   registerSessionTitleEventType,
   truncateTitleUtf8,
-} from "../../../../src/core/session/titles";
+} from "../../../../src/backend/core/session/titles";
 import {
   SessionEvent,
   SessionEventTypeRegistry,
@@ -26,6 +26,7 @@ import {
   newReport,
   submitReport,
 } from "../tools/support";
+import { describe, beforeEach, afterEach } from "vitest";
 
 const SESSION_ID = "title-session";
 
@@ -283,7 +284,7 @@ describe("session title derivation and persistence", () => {
   );
 
   void itReportsOnFailure(
-    "renames with a pinned user event that survives re-folding and never mutates the session row",
+    "renames with a pinned user event that survives re-folding and updates the stored session row",
     async () => {
       const report = newReport();
       const created = await sessions.createSession({ title: "Initial title" });
@@ -335,9 +336,9 @@ describe("session title derivation and persistence", () => {
 
       const row = await sessions.getSession(created.sessionId);
       report.assertToBe(
-        "Initial title",
+        "Deployment rollback review",
         row.title,
-        "the mutable session row title is never rewritten"
+        "the stored session row carries the renamed title"
       );
 
       await submitReport(reporter, report, { status: 200, data: {} });

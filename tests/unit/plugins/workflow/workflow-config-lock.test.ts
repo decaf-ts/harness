@@ -17,6 +17,7 @@ import { withWorkflowConfigLock } from "../../../../plugins/workflow/src/backend
 import { WorkflowError } from "../../../../plugins/workflow/src/shared/errors";
 import { WorkflowPreferencesService } from "../../../../plugins/workflow/src/backend/services/WorkflowPreferencesService";
 import { WorkflowPreferences } from "../../../../plugins/workflow/src/shared/models/WorkflowPreferences";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 function defaultConfigLockPath(): string {
   const digest = createHash("sha256")

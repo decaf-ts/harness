@@ -4,8 +4,9 @@ import {
   REQUEST_SNAPSHOT_MAX_BYTES,
   REQUEST_SNAPSHOT_MAX_STRING_CHARS,
   buildRequestHeaderPayload,
-} from "../../../../src/core/agent/requestSnapshot";
-import type { LlmRequest } from "../../../../src/core/llm/LlmService";
+} from "../../../../src/backend/core/agent/requestSnapshot";
+import type { LlmRequest } from "../../../../src/backend/core/llm/LlmService";
+import { describe, it, expect, vi } from "vitest";
 
 function sha256(value: string): string {
   return createHash("sha256").update(value).digest("hex");
@@ -42,6 +43,45 @@ function inputFor(request: LlmRequest, overrides: Record<string, any> = {}) {
     committedSystem: "committed system prompt",
     ...overrides,
   };
+}
+
+function snapshotBytes(messages: Array<{ id: string; role: string; content: string }>): number {
+  return Buffer.byteLength(
+    JSON.stringify({ model: "pdm", messages, toolNames: [] }),
+    "utf8"
+  );
+}
+
+/** Fill messages with chars so the plain snapshot JSON is exactly targetBytes. */
+function messagesAtSnapshotBytes(
+  targetBytes: number,
+  char: string,
+  count = 10
+): Array<{ id: string; role: string; content: string }> {
+  const messages = Array.from({ length: count }, (_, index) => ({
+    id: `m-${index}`,
+    role: "user",
+    content: "",
+  }));
+  let remaining = targetBytes - snapshotBytes(messages);
+  const unit = Buffer.byteLength(char, "utf8");
+  for (const message of messages) {
+    if (remaining <= 0) break;
+    const chars = Math.min(4096, Math.floor(remaining / unit));
+    if (chars <= 0) break;
+    message.content = char.repeat(chars);
+    remaining -= chars * unit;
+  }
+  if (remaining > 0) {
+    const last = messages[messages.length - 1];
+    if (last.content.length + remaining <= 4096) {
+      last.content += "a".repeat(remaining);
+      remaining = 0;
+    }
+  }
+  expect(remaining).toBe(0);
+  expect(snapshotBytes(messages)).toBe(targetBytes);
+  return messages;
 }
 
 describe("request/header snapshot builder", () => {
@@ -394,4 +434,137 @@ describe("request/header snapshot builder", () => {
     expect(request.sessionId).toBe("session-raw");
     expect(payload.request.messages?.[0].content).not.toBe(content);
   });
+
+  it("does not re-serialize the whole snapshot for every truncated message", () => {
+    const count = 300;
+    const messages = Array.from({ length: count }, (_, index) => ({
+      id: `m-${index}`,
+      role: "user",
+      content: `${index}:${"a".repeat(800)}`,
+    }));
+    const request = baseRequest({ messages: messages as any });
+    const original = JSON.stringify;
+    let stringifiedChars = 0;
+    const spy = vi.spyOn(JSON, "stringify").mockImplementation(
+      (value: any, replacer?: any, space?: any) => {
+        const encoded = original(value, replacer, space);
+        if (typeof encoded === "string") stringifiedChars += encoded.length;
+        return encoded;
+      }
+    );
+    let payload: ReturnType<typeof buildRequestHeaderPayload>;
+    try {
+      payload = buildRequestHeaderPayload(inputFor(request));
+    } finally {
+      spy.mockRestore();
+    }
+    const modelChars = count * (800 + 100);
+    expect(payload.request.messages?.length).toBeGreaterThan(0);
+    expect(stringifiedChars).toBeLessThan(modelChars * 10);
+  });
+
+  it("keeps a snapshot exactly at the byte limit and truncates one byte over it", () => {
+    const limitInput = (messages: Array<{ id: string; role: string; content: string }>) =>
+      buildRequestHeaderPayload(
+        inputFor({ model: "pdm", messages: messages as any, tools: [] }, { committedSystem: undefined })
+      );
+
+    const exact = messagesAtSnapshotBytes(REQUEST_SNAPSHOT_MAX_BYTES, "a");
+    const atLimit = limitInput(exact);
+    expect(atLimit.request).not.toHaveProperty("truncated");
+    expect(atLimit.request.messages).toEqual(exact);
+    expect(Buffer.byteLength(JSON.stringify(atLimit.request), "utf8")).toBe(
+      REQUEST_SNAPSHOT_MAX_BYTES
+    );
+
+    const over = messagesAtSnapshotBytes(REQUEST_SNAPSHOT_MAX_BYTES + 1, "a");
+    const truncated = limitInput(over);
+    expect(Buffer.byteLength(JSON.stringify(truncated.request), "utf8")).toBeLessThanOrEqual(
+      REQUEST_SNAPSHOT_MAX_BYTES
+    );
+    expect(truncated.request.truncated).toBe(true);
+  });
+
+  it("counts UTF-8 bytes, not characters, at the byte limit", () => {
+    const messages = messagesAtSnapshotBytes(REQUEST_SNAPSHOT_MAX_BYTES + 1, "界");
+    const payload = buildRequestHeaderPayload(
+      inputFor({ model: "pdm", messages: messages as any, tools: [] }, { committedSystem: undefined })
+    );
+    expect(Buffer.byteLength(JSON.stringify(payload.request), "utf8")).toBeLessThanOrEqual(
+      REQUEST_SNAPSHOT_MAX_BYTES
+    );
+    expect(payload.request.truncated).toBe(true);
+  });
+
+  it("keeps a smaller optional field when a larger one is dropped", () => {
+    const extra: Record<string, string> = {};
+    for (let index = 0; index < 10; index += 1) {
+      extra[`blob${index}`] = "e".repeat(4000);
+    }
+    const payload = buildRequestHeaderPayload(
+      inputFor(
+        baseRequest({ messages: [], extra, temperature: 0.5, tools: [] }),
+        { committedSystem: undefined }
+      )
+    );
+    expect(Buffer.byteLength(JSON.stringify(payload.request), "utf8")).toBeLessThanOrEqual(
+      REQUEST_SNAPSHOT_MAX_BYTES
+    );
+    expect(payload.request).not.toHaveProperty("extra");
+    expect(payload.request.temperature).toBe(0.5);
+  });
+
+  it("fits the byte limit when omittedMessages has two digits", () => {
+    const messages = Array.from({ length: 15 }, (_, index) => ({
+      id: `m-${index}`,
+      role: "user",
+      content: "x".repeat(REQUEST_SNAPSHOT_MAX_STRING_CHARS),
+    }));
+    const extra: Record<string, string> = {};
+    for (let index = 0; index < 7; index += 1) {
+      extra[`b${index}`] = "e".repeat(REQUEST_SNAPSHOT_MAX_STRING_CHARS);
+    }
+    let sawTwoDigits = false;
+    for (let length = 3000; length <= 3600; length += 1) {
+      const payload = buildRequestHeaderPayload(
+        inputFor(
+          baseRequest({
+            messages: messages as any,
+            extra: { ...extra, v: "v".repeat(length) },
+            tools: [],
+          }),
+          { committedSystem: undefined }
+        )
+      );
+      const bytes = Buffer.byteLength(JSON.stringify(payload.request), "utf8");
+      expect(bytes).toBeLessThanOrEqual(REQUEST_SNAPSHOT_MAX_BYTES);
+      if ((payload.request.omittedMessages ?? 0) >= 10) sawTwoDigits = true;
+    }
+    expect(sawTwoDigits).toBe(true);
+  });
+
+  it("fits the byte limit when dropping one of two messages removes the comma", () => {
+    const extra: Record<string, string> = {};
+    for (let index = 0; index < 7; index += 1) {
+      extra[`b${index}`] = "e".repeat(REQUEST_SNAPSHOT_MAX_STRING_CHARS);
+    }
+    extra.v = "e".repeat(3809);
+    const messages = [
+      { id: "m-0", role: "user", content: "x".repeat(REQUEST_SNAPSHOT_MAX_STRING_CHARS) },
+      { id: "m-1", role: "user", content: "y".repeat(REQUEST_SNAPSHOT_MAX_STRING_CHARS) },
+    ];
+    const payload = buildRequestHeaderPayload(
+      inputFor(
+        { model: "pdm", messages: messages as any, tools: [], extra },
+        { committedSystem: undefined }
+      )
+    );
+    expect(Buffer.byteLength(JSON.stringify(payload.request), "utf8")).toBe(
+      REQUEST_SNAPSHOT_MAX_BYTES
+    );
+    expect(payload.request.messages).toHaveLength(1);
+    expect(payload.request.messages?.[0].id).toBe("m-1");
+    expect(payload.request.omittedMessages).toBe(1);
+  });
+
 });

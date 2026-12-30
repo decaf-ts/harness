@@ -6,24 +6,13 @@
  * placeholder expansion and the single validator that disables `Save` in the UI
  * and matches the manifest JSON schema on the server.
  */
+import { isPlainObject, valueOrDefault } from "@decaf-ts/harness-plugin-sdk/utils";
 import type {
   HookSourceConfig,
   HookSourceScope,
   HookDialect,
   HooksSettings,
 } from "./contracts.js";
-
-/** Environment variable names a hook process inherits (door 5). */
-export const HOOK_ENV_ALLOWLIST: readonly string[] = [
-  "PATH",
-  "HOME",
-  "USER",
-  "LANG",
-  "LC_ALL",
-  "TERM",
-  "TMPDIR",
-  "SHELL",
-];
 
 /** Environment variable names always provided to a hook process (door 5). */
 export const HOOK_ENV_PROVIDED: readonly string[] = [
@@ -35,14 +24,11 @@ export const HOOK_ENV_PROVIDED: readonly string[] = [
 /** Pattern every passthrough variable name must match. */
 export const ENV_PASSTHROUGH_PATTERN = /^[A-Z_][A-Z0-9_]*$/;
 
-/** Default hook sources: user and project Claude Code settings files. */
+/**
+ * Default hook sources: the project Claude Code settings file (runs only once
+ * trusted). The user files of other tools are import candidates, not sources.
+ */
 export const DEFAULT_HOOK_SOURCES: readonly HookSourceConfig[] = [
-  {
-    id: "user-claude-code",
-    scope: "user",
-    dialect: "claude-code",
-    path: "~/.claude/settings.json",
-  },
   {
     id: "project-claude-code",
     scope: "project",
@@ -53,7 +39,7 @@ export const DEFAULT_HOOK_SOURCES: readonly HookSourceConfig[] = [
 
 /** Default hooks plugin configuration (matches the manifest defaults). */
 export const DEFAULT_HOOKS_SETTINGS: HooksSettings = {
-  enabled: false,
+  enabled: true,
   defaultTimeoutSec: 600,
   stderrSummaryMaxChars: 500,
   maxStopContinuations: 3,
@@ -79,10 +65,6 @@ export interface HooksValidationResult {
   readonly valid: boolean;
   /** Error code keyed by the settings field path that failed. */
   readonly errors: Record<string, HooksValidationErrorCode>;
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === "object" && !Array.isArray(value);
 }
 
 /**
@@ -209,33 +191,15 @@ export function normalizeHooksSettings(raw: unknown): HooksSettings {
     ? (record['sources'] as HookSourceConfig[])
     : DEFAULT_HOOKS_SETTINGS.sources;
   return {
-    enabled:
-      typeof record['enabled'] === "boolean"
-        ? record['enabled']
-        : DEFAULT_HOOKS_SETTINGS.enabled,
-    defaultTimeoutSec:
-      typeof record['defaultTimeoutSec'] === "number"
-        ? record['defaultTimeoutSec']
-        : DEFAULT_HOOKS_SETTINGS.defaultTimeoutSec,
-    stderrSummaryMaxChars:
-      typeof record['stderrSummaryMaxChars'] === "number"
-        ? record['stderrSummaryMaxChars']
-        : DEFAULT_HOOKS_SETTINGS.stderrSummaryMaxChars,
-    maxStopContinuations:
-      typeof record['maxStopContinuations'] === "number"
-        ? record['maxStopContinuations']
-        : DEFAULT_HOOKS_SETTINGS.maxStopContinuations,
+    enabled: valueOrDefault(record['enabled'], DEFAULT_HOOKS_SETTINGS.enabled),
+    defaultTimeoutSec: valueOrDefault(record['defaultTimeoutSec'], DEFAULT_HOOKS_SETTINGS.defaultTimeoutSec),
+    stderrSummaryMaxChars: valueOrDefault(record['stderrSummaryMaxChars'], DEFAULT_HOOKS_SETTINGS.stderrSummaryMaxChars),
+    maxStopContinuations: valueOrDefault(record['maxStopContinuations'], DEFAULT_HOOKS_SETTINGS.maxStopContinuations),
     envPassthrough: Array.isArray(record['envPassthrough'])
       ? [...(record['envPassthrough'] as string[])]
       : [...DEFAULT_HOOKS_SETTINGS.envPassthrough],
-    projectDir:
-      typeof record['projectDir'] === "string"
-        ? record['projectDir']
-        : DEFAULT_HOOKS_SETTINGS.projectDir,
-    pluginRoot:
-      typeof record['pluginRoot'] === "string"
-        ? record['pluginRoot']
-        : DEFAULT_HOOKS_SETTINGS.pluginRoot,
+    projectDir: valueOrDefault(record['projectDir'], DEFAULT_HOOKS_SETTINGS.projectDir),
+    pluginRoot: valueOrDefault(record['pluginRoot'], DEFAULT_HOOKS_SETTINGS.pluginRoot),
     sources: sources.map((source) => ({ ...source })),
   };
 }

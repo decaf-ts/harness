@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Adapter } from "@decaf-ts/core";
-import { SubagentError } from "../../../../src/core/subagent/errors";
+import { SubagentError } from "../../../../src/backend/core/subagent/errors";
 import { removeDir, tempDir } from "../tools/support";
 import {
   AbortAwareLlm,
@@ -12,6 +12,7 @@ import {
   waitUntil,
   type SubagentTestGraph,
 } from "./support";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 function userTextOf(
   messages: Array<{ role: string; content: unknown }>
@@ -149,6 +150,68 @@ describe("SubagentService lifecycle (RAM session log)", () => {
     expect(
       childHistory.filter((event) => event.type === "subagent/descriptor")
     ).toHaveLength(1);
+  });
+
+  it("refuses agent options before opening a child", async () => {
+    const parent = await createParent();
+    const sessionsBefore = (await graph.sessions.listSessions()).length;
+
+    const forkFailure = await captureRejection(
+      graph.subagents.fork({
+        parentSessionId: parent.sessionId,
+        prompt: "forked with agent",
+        agentProfileId: "agent-1",
+      })
+    );
+    expect(forkFailure).toBeInstanceOf(SubagentError);
+    expect((forkFailure as SubagentError).subagentCode).toBe("INVALID_REQUEST");
+
+    for (const [field, value] of [
+      ["model", "m"],
+      ["systemPrompt", "prompt"],
+      ["maxDepth", 2],
+    ] as const) {
+      const failure = await captureRejection(
+        graph.subagents.start({
+          parentSessionId: parent.sessionId,
+          prompt: "bad agent options",
+          agentProfileId: "agent-1",
+          [field]: value,
+        })
+      );
+      expect(failure).toBeInstanceOf(SubagentError);
+      expect((failure as SubagentError).subagentCode).toBe("INVALID_REQUEST");
+    }
+    expect((await graph.sessions.listSessions()).length).toBe(sessionsBefore);
+  });
+
+  it("removes the child when establishing it fails", async () => {
+    const parent = await createParent();
+    const sessionsBefore = (await graph.sessions.listSessions()).length;
+    const original = graph.sessions.append.bind(graph.sessions);
+    graph.sessions.append = (async (sessionId: string, type: string, ...rest: any[]) => {
+      if (type === "subagent/descriptor") {
+        throw new Error("descriptor write failed");
+      }
+      return original(sessionId, type, ...rest);
+    }) as typeof graph.sessions.append;
+    try {
+      const failure = await captureRejection(
+        graph.subagents.spawn({
+          parentSessionId: parent.sessionId,
+          prompt: "fails after creation",
+        })
+      );
+      expect(failure).toBeInstanceOf(SubagentError);
+      expect((failure as SubagentError).subagentCode).toBe("CHILD_FAILED");
+    } finally {
+      graph.sessions.append = original;
+    }
+    expect((await graph.sessions.listSessions()).length).toBe(sessionsBefore);
+    const parentEvents = await graph.sessions.history(parent.sessionId);
+    expect(
+      parentEvents.filter((event) => event.type === "subagent/child")
+    ).toHaveLength(0);
   });
 
   it("rejects a nested spawn beyond maxDepth without creating a child", async () => {

@@ -11,6 +11,7 @@ import {
   sleep,
   submitReport,
 } from "../../unit/core/tools/support";
+import { describe, expect, it, vi } from "vitest";
 
 /**
  * F7 regression: the eval regex grader runs a client-supplied pattern against a
@@ -21,7 +22,7 @@ import {
  *
  * The eval server is booted in a child process (the same built `lib/esm` entry
  * the existing HTTP eval suite uses) so this test can observe a pinned event
- * loop without hanging the Jest worker: the parent measures wall time, probes a
+ * loop without hanging the test worker: the parent measures wall time, probes a
  * concurrent `/evals` request, then kills the pinned child. After remediation
  * the same assertions prove the run is bounded (<100 ms) and the loop stays
  * responsive.
@@ -32,7 +33,7 @@ const ROOT = resolve(__dirname, "../../..");
 // run against a patched build while validating the regression harness itself.
 const BUILT_BOOTSTRAP = process.env.SAA3603_BOOTSTRAP_PATH
   ? resolve(process.env.SAA3603_BOOTSTRAP_PATH)
-  : resolve(ROOT, "lib/esm/server/bootstrap.js");
+  : resolve(ROOT, "lib/esm/backend/server/bootstrap.js");
 // Booting the built tree is how production and the sibling eval HTTP suite run;
 // report an unbuilt checkout as a build-gated skip instead of a false failure.
 const HAS_BUILT_LIB = existsSync(BUILT_BOOTSTRAP);
@@ -52,7 +53,7 @@ const BOOT_TIMEOUT_MS = 90000;
 /** Delay before the probe so the run request reaches the pinned loop first. */
 const PROBE_DELAY_MS = 75;
 
-jest.setTimeout(180000);
+vi.setConfig({ testTimeout: 180000, hookTimeout: 180000 });
 
 /** 4096-char non-matching actual: the full capped `MAX_REGEX_ACTUAL` window. */
 const NON_MATCHING_ACTUAL = "a".repeat(MAX_REGEX_ACTUAL - 1) + "!";

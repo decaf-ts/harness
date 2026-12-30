@@ -19,6 +19,12 @@ import {
 } from "../../shared/defaults";
 import { asFilesError, FilesValidationError } from "../../shared/errors";
 import {
+  DEFAULT_EXCLUDED_PATTERNS,
+  excludedPatternProblem,
+  MAX_EXCLUDED_PATTERN_LENGTH,
+  MAX_EXCLUDED_PATTERNS,
+} from "../../shared/excluded-patterns";
+import {
   FILES_SETTINGS_ID,
   FilesSettings,
 } from "../../shared/models/FilesSettings";
@@ -98,6 +104,13 @@ export class FilesSettingsService extends Service {
         patch.workspaceIgnoreFiles ?? current.workspaceIgnoreFiles,
       ignorePastedMentions:
         patch.ignorePastedMentions ?? current.ignorePastedMentions,
+      excludedPatterns: patch.excludedPatterns ?? current.excludedPatterns,
+      compactFolders: patch.compactFolders ?? current.compactFolders,
+      gitGutter: patch.gitGutter ?? current.gitGutter,
+      pinnedApps: patch.pinnedApps ?? current.pinnedApps,
+      openInPlace: patch.openInPlace ?? current.openInPlace,
+      splitView: patch.splitView ?? current.splitView,
+      askUnsaved: patch.askUnsaved ?? current.askUnsaved,
       updatedAt: Date.now(),
     });
     const updated = await this.repo().update(next, ...ctxArgs);
@@ -146,11 +159,44 @@ export class FilesSettingsService extends Service {
             update.value as WorkspaceIgnoreFiles[]
           ),
         };
+      case "compactFolders":
+      case "gitGutter":
+      case "openInPlace":
+      case "splitView":
+      case "askUnsaved": {
+        const { field, value } = update;
+        if (typeof value !== "boolean") {
+          throw new FilesValidationError(`${field} must be a boolean`);
+        }
+        return { [field]: value };
+      }
+      case "excludedPatterns":
+      case "pinnedApps":
+        return { [update.field]: this.strings(update.field, update.value) };
       default:
         throw new FilesValidationError(
           `Unknown files settings field "${(update as { field: string }).field}"`
         );
     }
+  }
+
+  /** At most 64 strings of at most 256 characters; patterns also limit wildcards. */
+  private strings(field: string, value: unknown): string[] {
+    if (!Array.isArray(value) || value.length > MAX_EXCLUDED_PATTERNS) {
+      throw new FilesValidationError(
+        `${field} must be an array of at most ${MAX_EXCLUDED_PATTERNS} strings`
+      );
+    }
+    for (const item of value) {
+      const invalid =
+        field === "excludedPatterns"
+          ? excludedPatternProblem(item)
+          : typeof item !== "string" || item.length > MAX_EXCLUDED_PATTERN_LENGTH;
+      if (invalid) {
+        throw new FilesValidationError(`${field} holds an invalid entry`);
+      }
+    }
+    return [...(value as string[])];
   }
 
   private project(row: FilesSettings): AtFileSettings {
@@ -160,6 +206,13 @@ export class FilesSettingsService extends Service {
       ignoreFilesConfigured: row.ignoreFilesConfigured === true,
       workspaceIgnoreFiles: row.workspaceIgnoreFiles ?? [],
       ignorePastedMentions: row.ignorePastedMentions !== false,
+      excludedPatterns: row.excludedPatterns ?? [...DEFAULT_EXCLUDED_PATTERNS],
+      compactFolders: row.compactFolders === true,
+      gitGutter: row.gitGutter !== false,
+      pinnedApps: row.pinnedApps ?? [],
+      openInPlace: row.openInPlace === true,
+      splitView: row.splitView !== false,
+      askUnsaved: row.askUnsaved === true,
     };
   }
 
@@ -186,15 +239,10 @@ export class FilesSettingsService extends Service {
           "FilesSettingsReadError"
         );
       }
-      const defaults = defaultAtFileSettings();
       return this.repo().create(
         new FilesSettings({
           id: FILES_SETTINGS_ID,
-          enabled: defaults.enabled,
-          ignoreFiles: [...defaults.ignoreFiles],
-          ignoreFilesConfigured: defaults.ignoreFilesConfigured === true,
-          workspaceIgnoreFiles: [...defaults.workspaceIgnoreFiles],
-          ignorePastedMentions: defaults.ignorePastedMentions !== false,
+          ...defaultAtFileSettings(),
           updatedAt: Date.now(),
         }),
         ...args

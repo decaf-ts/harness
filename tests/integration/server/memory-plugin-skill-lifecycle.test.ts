@@ -11,6 +11,7 @@ import {
 } from "./memory-server-support";
 import { postJson, request, serverUrl } from "./server-support";
 import { removeDir } from "../../unit/core/tools/support";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(
   join(tmpdir(), "harness-memory-skills-lifecycle-")
@@ -22,7 +23,7 @@ process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 delete process.env.MEMORY__SKILLS__EVOLUTION;
 delete process.env.MEMORY__SKILLS__CUSTOM_ROOT;
 
-jest.setTimeout(60000);
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 });
 
 const BODY = "# Integration skill\n\nintegration body line";
 const MERGE_A = "# Merge a\n\nmerge a body line";

@@ -1,55 +1,76 @@
 <div [class]="theme.root" data-testid="terminal">
-  <div [class]="needsRecovery() ? theme.notice : theme.live" data-testid="terminal-notice">
-    <p
-      role="status"
-      [class]="state().error ? theme.live : theme.status"
-      data-testid="terminal-status"
-    >
+  <div [class]="noticeShown() ? theme.notice : theme.live" data-testid="terminal-notice">
+    <p role="status" [class]="errorText() || waiting() !== null ? theme.live : theme.status" data-testid="terminal-status">
       {{ statusKey() | translate }}
-      @if (state().status === "exited") {
-        ({{ exitCodeText() }})
+      @if (phase() === "exited" && !link()) {
+        ({{ exitCode() ?? "-" }})
       }
     </p>
-    @if (state().error; as error) {
+    @if (errorText(); as error) {
       <p role="alert" [class]="theme.alert" data-testid="terminal-alert">
         {{ alertKey() | translate }}: {{ error }}
       </p>
     }
-    @if (needsRecovery()) {
-      <div [class]="theme.actions">
-        @if (isDisconnected()) {
-          <ngx-decaf-button
-            type="button"
-            [unstyled]="true"
-            [className]="theme.button"
-            [ariaLabel]="'harness.workspace.rightPanel.terminal.reconnect' | translate"
-            data-testid="terminal-reconnect"
-            (clickEvent)="handleReconnect()"
-          >
-            <ngx-decaf-icon name="refresh" [size]="14" aria-hidden="true" />
-            <span>{{ 'harness.workspace.rightPanel.terminal.reconnect' | translate }}</span>
-          </ngx-decaf-button>
-        }
+    @if (waiting() !== null) {
+      <p role="status" [class]="theme.status" data-testid="terminal-wait">
+        {{ "harness.workspace.rightPanel.terminal.waiting" | translate }}: {{ waiting() }}
+      </p>
+    }
+    @if (phase() === "unavailable" && command()) {
+      <code [class]="theme.command" data-testid="terminal-command">{{ command() }}</code>
+    }
+    <div [class]="theme.actions">
+      @if (phase() === "unavailable" && command()) {
         <ngx-decaf-button
           type="button"
           [unstyled]="true"
           [className]="theme.button"
-          [ariaLabel]="'harness.workspace.rightPanel.terminal.new' | translate"
-          data-testid="terminal-new"
-          (clickEvent)="handleNewTerminal()"
+          [ariaLabel]="'harness.workspace.rightPanel.terminal.copy' | translate"
+          data-testid="terminal-copy"
+          (clickEvent)="handleCopyCommand()"
         >
-          <ngx-decaf-icon name="plus" [size]="14" aria-hidden="true" />
-          <span>{{ 'harness.workspace.rightPanel.terminal.new' | translate }}</span>
+          <ngx-decaf-icon name="copy" [size]="14" aria-hidden="true" />
+          <span>{{ "harness.workspace.rightPanel.terminal.copy" | translate }}</span>
         </ngx-decaf-button>
-      </div>
-    }
+      }
+      @if (waiting() !== null) {
+        <ngx-decaf-button
+          type="button"
+          [unstyled]="true"
+          [className]="theme.button"
+          [ariaLabel]="'harness.workspace.rightPanel.terminal.skipWait' | translate"
+          data-testid="terminal-skip"
+          (clickEvent)="handleSkipWait()"
+        >
+          <span>{{ "harness.workspace.rightPanel.terminal.skipWait" | translate }}</span>
+        </ngx-decaf-button>
+      }
+      @if (action(); as name) {
+        <ngx-decaf-button
+          type="button"
+          [unstyled]="true"
+          [className]="theme.button"
+          [ariaLabel]="'harness.workspace.rightPanel.terminal.' + name | translate"
+          data-testid="terminal-retry"
+          (clickEvent)="handleRetry()"
+        >
+          <ngx-decaf-icon [name]="name === 'new' ? 'plus' : 'refresh'" [size]="14" aria-hidden="true" />
+          <span>{{ "harness.workspace.rightPanel.terminal." + name | translate }}</span>
+        </ngx-decaf-button>
+      }
+    </div>
   </div>
-  <div [class]="theme.screen">
-    <ngx-decaf-terminal-emulator
-      [writable]="writable()"
-      [ariaLabel]="'harness.workspace.rightPanel.terminal.emulatorLabel' | translate"
-      (dataEvent)="handleData($event)"
-      (resizeEvent)="handleResize($event)"
-    />
+  <div #screen [class]="theme.screen" [attr.title]="address()" (wheel)="handleWheel($event)">
+    @if (sized()) {
+      <ngx-decaf-terminal-emulator
+        [writable]="writable()"
+        [scrollback]="scrollback"
+        [fontFamily]="fontFamily()"
+        [fontSize]="fontSize()"
+        [ariaLabel]="'harness.workspace.rightPanel.terminal.emulatorLabel' | translate"
+        (dataEvent)="handleData($event)"
+        (resizeEvent)="handleResize($event)"
+      />
+    }
   </div>
 </div>

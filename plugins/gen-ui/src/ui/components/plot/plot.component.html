@@ -1,0 +1,42 @@
+@if (series().length === 0) {
+  <p [class]="theme.empty" data-slot="empty">{{ fallback }}</p>
+} @else {
+  <figure [class]="elementClass()" data-slot="root">
+    @if (title()) {
+      <figcaption [class]="theme.title" data-slot="title">{{ title() }}</figcaption>
+    }
+    <svg
+      [class]="theme.chart"
+      data-slot="chart"
+      viewBox="0 0 100 60"
+      preserveAspectRatio="none"
+      role="img"
+      [attr.aria-label]="title() ?? 'plot'"
+    >
+      @for (entry of series(); track $index) {
+        @if (entry.kind === 'scatter') {
+          @for (point of entry.points; track $index) {
+            <circle [attr.cx]="point[0]" [attr.cy]="point[1]" r="0.7" fill="currentColor" [class]="entry.tone" [ngStyle]="{ color: entry.color }"></circle>
+          }
+        } @else {
+          <path
+            [attr.d]="entry.path"
+            fill="none"
+            stroke="currentColor"
+            [class]="entry.tone"
+            [ngStyle]="{ color: entry.color }"
+            stroke-width="1.2"
+            vector-effect="non-scaling-stroke"
+          ></path>
+        }
+      }
+    </svg>
+    <ul [class]="theme.legend" data-slot="legend">
+      @for (entry of series(); track $index) {
+        <li [class]="theme.legendItem" data-slot="legend-item">
+          <span [class]="theme.swatch + ' ' + entry.tone" data-slot="swatch" [ngStyle]="{ color: entry.color }"></span>{{ entry.label }}
+        </li>
+      }
+    </ul>
+  </figure>
+}

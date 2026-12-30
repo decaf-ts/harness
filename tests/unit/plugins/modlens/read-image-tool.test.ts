@@ -7,6 +7,7 @@ import { ModlensProviderError } from "../../../../plugins/modlens/src/errors";
 import { redactSecrets } from "../../../../plugins/modlens/src/redact";
 import { ModlensVisionService } from "../../../../plugins/modlens/src/services/ModlensVisionService";
 import { ReadImageTool } from "../../../../plugins/modlens/src/tools/read-image.tool";
+import { describe, it, expect } from "vitest";
 
 const context: ModlensToolExecutionContext = {
   sessionId: "session-1",

@@ -7,6 +7,7 @@ import { FilesystemAdapter } from "@decaf-ts/core/fs";
 import { WorkflowPotetoService } from "../../../../plugins/workflow/src/backend/services/WorkflowPotetoService";
 import { WorkflowPotetoMode } from "../../../../plugins/workflow/src/shared/models/WorkflowPotetoMode";
 import { removeDir, tempDir } from "../../../unit/core/tools/support";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 class AdapterBoundModelService extends ModelService<WorkflowPotetoMode> {
   constructor(repository: unknown) {
@@ -31,6 +32,9 @@ describe("workflow poteto per-session selection survives service restart (fs ada
     },
   };
   const sessions = {
+    async getSession(sessionId: string): Promise<{ sessionId: string }> {
+      return { sessionId };
+    },
     async append(
       sessionId: string,
       type: string,

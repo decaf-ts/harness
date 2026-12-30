@@ -1,0 +1,3 @@
+/* The stylesheet of the application, plus the sources only the stories use classes from. */
+@import '../src/frontend/src/tailwind.css';
+@source "../src/ui/**/*.{html,ts}";

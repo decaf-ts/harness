@@ -10,10 +10,11 @@ import {
 import {
   GENUI_FENCE_LANGUAGE as UI_GENUI_FENCE_LANGUAGE,
   GENUI_FENCE_LANGUAGES as UI_GENUI_FENCE_LANGUAGES,
-} from "../../../../src/ui/gen-ui/fence";
+} from "../../../../plugins/gen-ui/src/ui/helpers/fence";
 import { EN } from "../../../../plugins/gen-ui/src/shared/genui/i18n/en";
 import { ZH } from "../../../../plugins/gen-ui/src/shared/genui/i18n/zh";
 import { P9V_ROWS } from "../../../integration/server/fixtures/p9v-plug-rows";
+import { describe, expect, it } from "vitest";
 
 const ROOT = process.cwd();
 
@@ -39,8 +40,8 @@ const SHIPPED_SOURCE_AND_COPY = [
   "src/frontend/src/assets/i18n/en.json",
   "src/frontend/src/assets/i18n/pt.json",
   "plugins/extensions-marketplace/src/catalog.ts",
-  "src/ui/agent/components/chat-message/chat-message.component.ts",
-  "src/ui/gen-ui/index.ts",
+  "plugins/chat/src/ui/components/message/message.component.ts",
+  "plugins/gen-ui/src/ui/public-api.ts",
 ];
 
 const DOCUMENTATION_FILES = [
@@ -56,9 +57,8 @@ const DOCUMENTATION_FILES = [
   "workdocs/plugin-catalog.md",
   "workdocs/user-guide/storyboard.scenario.ts",
   "workdocs/ui-ux-proposal/mockups/extensions.html",
-  "src/ui/agent/README.md",
-  "src/ui/gen-ui/README.md",
-  "src/ui/gen-ui/components/genui-fence/README.md",
+  "plugins/gen-ui/src/ui/README.md",
+  "plugins/gen-ui/src/ui/components/fence/README.md",
 ];
 
 describe("decaf-ui naming contract", () => {
@@ -73,7 +73,7 @@ describe("decaf-ui naming contract", () => {
   });
 
   it("C12 the p9v contribution fixture names validate_decaf_ui", () => {
-    expect(P9V_ROWS).toHaveLength(122);
+    expect(P9V_ROWS).toHaveLength(116);
     const row = P9V_ROWS.find((entry) => entry.id === "PLUG-gen-ui-49");
     expect(row?.expect).toEqual([{ surface: "tool", id: "validate_decaf_ui" }]);
     expect(row?.name).toBe("validate_decaf_ui");

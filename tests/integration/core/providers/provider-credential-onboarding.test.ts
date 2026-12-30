@@ -1,16 +1,17 @@
 import "reflect-metadata";
 import { ModelService } from "@decaf-ts/core";
-import { LlmSelector } from "../../../../src/core/llm/LlmSelector";
-import { HarnessSecretStore } from "../../../../src/core/credentials/secretStore";
-import type { CredentialBindingService } from "../../../../src/core/scoping/CredentialBindingService";
-import { providerSecretName } from "../../../../src/core/scoping/providerSecretNamespace";
-import { ProvidersService } from "../../../../plugins/providers/src/services/ProvidersService";
-import { HarnessProviderSettings } from "../../../../plugins/providers/src/models/provider.model";
+import { LlmSelector } from "../../../../src/backend/core/llm/LlmSelector";
+import { HarnessSecretStore } from "../../../../src/backend/core/credentials/secretStore";
+import type { CredentialBindingService } from "../../../../src/backend/core/scoping/CredentialBindingService";
+import { providerSecretName } from "../../../../src/backend/core/scoping/providerSecretNamespace";
+import { ProvidersService } from "../../../../plugins/providers/src/backend/services/ProvidersService";
+import { CustomProvider } from "../../../../plugins/providers/src/shared/models/CustomProvider";
 import {
   FakeBus,
   resetProviderPersistenceCaches,
 } from "../../../../plugins/providers/tests/unit/support";
 import { bootScopingUnit, type ScopingUnit } from "../scoping/support";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 // A clearly synthetic value: this is not, and must never be, a real key.
 const TEST_API_KEY = "sk-test-pdm-onboarding-0000";
@@ -52,10 +53,10 @@ async function bootProviders(): Promise<ProviderHarness> {
   return { unit, credentials, secrets, llm, bus, service };
 }
 
-async function storedRow(id: string): Promise<HarnessProviderSettings> {
-  return (await ModelService.forModel(HarnessProviderSettings).read(
+async function storedRow(id: string): Promise<CustomProvider> {
+  return (await ModelService.forModel(CustomProvider).read(
     id
-  )) as HarnessProviderSettings;
+  )) as CustomProvider;
 }
 
 describe("integration: pdm.ai provider credential onboarding", () => {
@@ -82,7 +83,7 @@ describe("integration: pdm.ai provider credential onboarding", () => {
     expect(created).toMatchObject({
       id: "pdm.ai",
       baseUrl: BASE_URL,
-      models: ["pdm-flash"],
+      models: [{ id: "pdm-flash" }],
       defaultModel: "pdm-flash",
       credentialRef: CREDENTIAL_REF,
       hasCredential: true,
@@ -113,7 +114,7 @@ describe("integration: pdm.ai provider credential onboarding", () => {
       await service.get("pdm.ai"),
       await service.list(),
       row,
-      await ModelService.forModel(HarnessProviderSettings).select().execute(),
+      await ModelService.forModel(CustomProvider).select().execute(),
       bus.events,
     ]);
     expect(exposed).not.toContain(TEST_API_KEY);

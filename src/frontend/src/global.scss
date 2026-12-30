@@ -3,6 +3,27 @@
 // Positioning and hover reveal of the `ngx-decaf-tooltip` bubble.
 @use "@decaf-ts/for-angular/assets/theme/utils/tooltip";
 
+// The library paints the bubble gray-950 on a dark page with no edge: hard to tell from the page.
+// Same dark fill and gray-400 edge in both palettes. Unlayered, so it wins over the utilities.
+.dcf-tooltip {
+  background-color: var(--color-gray-950);
+  border: 1px solid var(--color-gray-400);
+  color: var(--color-white);
+}
+
+// The arrow inherits the fill; these two sides of the rotated square carry the edge.
+.dcf-tooltip-top::after {
+  bottom: -5px;
+  border-right: 1px solid var(--color-gray-400);
+  border-bottom: 1px solid var(--color-gray-400);
+}
+
+.dcf-tooltip-bottom::after {
+  top: -5px;
+  border-top: 1px solid var(--color-gray-400);
+  border-left: 1px solid var(--color-gray-400);
+}
+
 html {
   width: 100%;
   height: 100%;
@@ -18,124 +39,73 @@ body {
   overflow: hidden;
 }
 
-// Library menu nav (dcf-menu-nav, the library's scroll container): always reserve the vertical
-// scrollbar gutter so the items keep the same right inset as the library menu with a scrollbar,
-// even when the list has few items and does not overflow. Color-agnostic, both palettes;
-// applies to the expanded and collapsed sidebar alike.
-.dcf-menu-nav {
-  scrollbar-gutter: stable;
-}
-
 // Thin, discreet scrollbars (ported from the dsh global scrollbar skin): thin track, transparent
 // until the pointer or keyboard focus enters the scroll container, then a faint thumb; no
 // visible track. Applies to every scroll container (chat list, sessions, right panel, composer,
-// settings, dialogs). Colors come from the Tailwind gray tokens; gray-500/gray-600 keep the thumb
-// visible on hover/focus in both palettes. Firefox uses scrollbar-width/-color; WebKit uses the
-// pseudo-elements (Chromium ignores the ::-webkit-* rules once scrollbar-width/color are set,
-// hence both paths carry the same look).
-* {
+// settings, dialogs), except the two scrollers of the side menu: they keep the scrollbar of the library, whose rail
+// only fits its items with it. Colors come from the Tailwind gray tokens; gray-500/gray-600 keep the thumb visible on
+// hover/focus in both palettes. Firefox uses scrollbar-width/-color; WebKit uses the pseudo-elements (Chromium ignores
+// the ::-webkit-* rules once scrollbar-width/color are set, hence both paths carry the same look).
+*:where(:not(.dcf-menu-nav, .dcf-menu-footer)) {
   scrollbar-width: thin;
   scrollbar-color: transparent transparent;
 }
 
-*:hover,
-*:focus-within {
+*:where(:not(.dcf-menu-nav, .dcf-menu-footer)):hover,
+*:where(:not(.dcf-menu-nav, .dcf-menu-footer)):focus-within {
   scrollbar-color: var(--color-gray-500) transparent;
 }
 
-*::-webkit-scrollbar {
+*:where(:not(.dcf-menu-nav, .dcf-menu-footer))::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
-*::-webkit-scrollbar-track {
+*:where(:not(.dcf-menu-nav, .dcf-menu-footer))::-webkit-scrollbar-track {
   background: transparent;
 }
 
-*::-webkit-scrollbar-thumb {
+*:where(:not(.dcf-menu-nav, .dcf-menu-footer))::-webkit-scrollbar-thumb {
   background: transparent;
   border-radius: 9999px;
 }
 
-*:hover::-webkit-scrollbar-thumb,
-*:focus-within::-webkit-scrollbar-thumb {
-  background: var(--color-gray-500);
-}
-
-*:hover::-webkit-scrollbar-thumb:hover {
-  background: var(--color-gray-600);
-}
-
-.dcf-palette-dark *:hover,
-.dcf-palette-dark *:focus-within {
-  scrollbar-color: var(--color-gray-500) transparent;
-}
-
-.dcf-palette-dark *:hover::-webkit-scrollbar-thumb,
-.dcf-palette-dark *:focus-within::-webkit-scrollbar-thumb {
-  background: var(--color-gray-500);
-}
-
-.dcf-palette-dark *:hover::-webkit-scrollbar-thumb:hover {
+*:where(:not(.dcf-menu-nav, .dcf-menu-footer)):hover::-webkit-scrollbar-thumb,
+*:where(:not(.dcf-menu-nav, .dcf-menu-footer)):focus-within::-webkit-scrollbar-thumb {
   background: var(--color-gray-400);
 }
 
-// Library imenu panel (`transition-all duration-300` for the rail width animation): restrict it
-// to the width so the rail still animates when collapsing/pinning, but the palette swap is
-// instant like the rest of the app. With `transition-all` the panel background, border and text
-// colour faded over 300 ms while the footer bar, header borders and shell grid switched
-// instantly, leaving the sidebar out of sync and its text mid-contrast during the fade.
-ngx-decaf-imenu aside.dcf-menu-panel {
-  transition-property: width;
+*:where(:not(.dcf-menu-nav, .dcf-menu-footer)):hover::-webkit-scrollbar-thumb:hover {
+  background: var(--color-gray-600);
 }
 
-// Suppress the rail width transition for the entry frame only (page entry forcing the menu
-// expanded and pinned, see MenuService.suppressLayoutTransition): the shell sets
-// `data-menu-instant` on the imenu for two frames, so the sidebar paints at its final width.
-ngx-decaf-imenu[data-menu-instant] aside.dcf-menu-panel {
-  transition-property: none;
+.dcf-palette-dark *:where(:not(.dcf-menu-nav, .dcf-menu-footer)):hover,
+.dcf-palette-dark *:where(:not(.dcf-menu-nav, .dcf-menu-footer)):focus-within {
+  scrollbar-color: var(--color-gray-500) transparent;
 }
 
-// Settings-style form rows: one row per field, separated by a border; the last row has none.
-// The border and the switch track mix the current text colour, so both palettes work.
-.dcf-crud-form-grid > ngx-decaf-col {
-  padding-block: 1rem;
-  border-bottom: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+.dcf-palette-dark *:where(:not(.dcf-menu-nav, .dcf-menu-footer)):hover::-webkit-scrollbar-thumb,
+.dcf-palette-dark *:where(:not(.dcf-menu-nav, .dcf-menu-footer)):focus-within::-webkit-scrollbar-thumb {
+  background: var(--color-gray-400);
+}
 
-  &:first-child {
-    padding-top: 0;
-  }
+.dcf-palette-dark *:where(:not(.dcf-menu-nav, .dcf-menu-footer)):hover::-webkit-scrollbar-thumb:hover {
+  background: var(--color-gray-400);
+}
 
-  &:last-child {
-    border-bottom: 0;
-    padding-bottom: 0;
+// `scrollbar-color` is inherited: without this the side menu takes it from its parent, and Chromium then drops the
+// scrollbar of the library.
+@supports selector(::-webkit-scrollbar) {
+  .dcf-menu-nav,
+  .dcf-menu-footer {
+    scrollbar-color: auto;
   }
 }
 
-// Settings form text-field labels match the sibling switcher labels in `.dcf-crud-form-grid`
-// rows: same text colour, line-height, left inset and baseline, without editing the read-only
-// library label (which carries a bottom margin and a dimmer dark colour). The grid cells pad
-// 24px; the crud-field pads 2px horizontally and the switcher text sits at an 8px inset.
-.dcf-crud-form-grid .dcf-crud-field > ngx-decaf-input > ngx-decaf-label {
-  align-self: flex-start;
-  margin-left: -2px;
-}
-
-.dcf-crud-form-grid .dcf-crud-field > ngx-decaf-input > ngx-decaf-label > label {
-  height: 1.5rem;
-  margin-bottom: 0;
-  padding-left: 0.5rem;
-  line-height: 1.25rem;
-  color: var(--color-gray-700);
-}
-
-.dcf-palette-dark
-  .dcf-crud-form-grid
-  .dcf-crud-field
-  > ngx-decaf-input
-  > ngx-decaf-label
-  > label {
-  color: var(--color-gray-300);
+// Blank library cards (the page wrapper) have no surface, but still clip: menus and select panels
+// were cut at their edge.
+.dcf-card.bg-transparent {
+  overflow: visible;
 }
 
 // Library primary solid buttons (Sign In, Update): the harness primary pair swaps fill and
@@ -162,25 +132,24 @@ ngx-decaf-imenu[data-menu-instant] aside.dcf-menu-panel {
   color: var(--dcf-harness-color-primary-contrast);
 }
 
-// Field row layout: label on the left, control on the right.
-.dcf-crud-field > :is(ngx-decaf-input, ngx-decaf-select, ngx-decaf-textarea) {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-
-  > ngx-decaf-label {
-    flex: 1 1 40%;
-  }
-
-  > :not(ngx-decaf-label) {
-    flex: 1 1 60%;
-    min-width: 0;
-  }
+// The tick and the dash of a ticked library checkbox are an `svg` beside the box, so the rule above does not reach them. A
+// disabled ticked box is gray and keeps the white of the library.
+ngx-decaf-checkbox
+  input[type="checkbox"][class~="checked:bg-primary-500"]:checked:not(
+    :disabled[class~="disabled:checked:bg-gray-500!"]
+  )
+  ~ svg {
+  color: var(--dcf-harness-color-primary-contrast);
 }
 
-// Library switch (checkbox with `switcher`): label text on the left, switch on the right.
+// The library checkbox keeps its own corner (`rounded-md`, 6px): the 8px the harness gives that step
+// turn its 20px box into a blob.
+input[type="checkbox"] {
+  --radius-md: 0.375rem;
+}
+
+// Library switch (checkbox with `switcher`): label text on the left, switch on the right. The
+// library scales track and knob from the field height token, so no size is set here.
 ngx-decaf-checkbox label:has(> input[role="switch"]) {
   display: flex;
   width: 100%;
@@ -190,113 +159,42 @@ ngx-decaf-checkbox label:has(> input[role="switch"]) {
   gap: 1rem;
 }
 
-// Library switch track and knob: both palettes paint the token pair, keeping at least 3:1
-// knob-to-track contrast in the on and off states (primary pair on, medium on off).
-ngx-decaf-checkbox label:has(> input[role="switch"]) > div {
-  background-color: var(--dcf-harness-color-medium);
-}
-
-ngx-decaf-checkbox label:has(> input[role="switch"]:checked) > div {
-  background-color: var(--dcf-harness-color-settings-switch-on);
-}
-
-ngx-decaf-checkbox label:has(> input[role="switch"]) > div > div {
-  background-color: var(--dcf-harness-color-primary-contrast);
-}
-
-// Checkbox rendered as a switch: label text on the left, switch on the right.
-ngx-decaf-checkbox
-  label:has(> div > input[type="checkbox"]:not([role="switch"])) {
-  display: flex;
-  width: 100%;
-  flex-direction: row-reverse;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-// The library wraps the native box in a 20px flex slot; without the track size the slot shrinks
-// the switch to 20px and the checked knob slides outside it.
-ngx-decaf-checkbox div:has(> input[type="checkbox"]:not([role="switch"])) {
-  flex: none;
-  width: 2.75rem;
-  height: 1.5rem;
-}
-
-ngx-decaf-checkbox div > input[type="checkbox"]:not([role="switch"]) {
-  appearance: none;
-  position: relative;
-  width: 2.75rem;
-  height: 1.5rem;
-  border: 0;
-  border-radius: 9999px;
-  background: var(--dcf-harness-color-medium);
-  cursor: pointer;
-  transition: background-color 150ms;
-
-  &::before {
-    content: "";
-    position: absolute;
-    top: 0.1875rem;
-    left: 0.1875rem;
-    width: 1.125rem;
-    height: 1.125rem;
-    border-radius: 9999px;
-    background: var(--dcf-harness-color-primary-contrast);
-    transition: transform 150ms;
-  }
-
-  &:checked {
-    background: var(--dcf-harness-color-settings-switch-on);
-
-    &::before {
-      transform: translateX(1.25rem);
-    }
-  }
-
-  // Partial selection: a bar centred on the active track, so the shape differs from on and off.
-  &:indeterminate {
-    background: var(--dcf-harness-color-settings-switch-on);
-
-    &::before {
-      top: 0.625rem;
-      left: 0.8125rem;
-      height: 0.25rem;
-      transform: none;
-    }
-  }
-
-  // Forced colors drop the token backgrounds and hide track and knob: use system colours. The
-  // negative margin offsets the border, which moves the knob's containing block.
-  @media (forced-colors: active) {
+// Forced colors drop the backgrounds of the library switch: use system colours. The knob's
+// negative margin offsets the track border.
+@media (forced-colors: active) {
+  ngx-decaf-checkbox label:has(> input[role="switch"]) > div {
     border: 1px solid ButtonText;
-    background: ButtonFace;
+    background-color: ButtonFace;
 
-    &::before {
+    > div {
       margin: -1px;
-      background: ButtonText;
+      background-color: ButtonText;
     }
+  }
 
-    &:is(:checked, :indeterminate) {
-      background: Highlight;
+  ngx-decaf-checkbox label:has(> input[role="switch"]:checked) > div {
+    background-color: Highlight;
 
-      &::before {
-        background: HighlightText;
-      }
+    > div {
+      background-color: HighlightText;
     }
   }
 }
 
-// The box checkmark is not needed once the control is a switch.
-ngx-decaf-checkbox
-  div:has(> input[type="checkbox"]:not([role="switch"]))
-  > svg {
-  display: none;
+// Shared enter/leave keyframes for the harness `@` file picker, the chat docks above the composer,
+// workspace cards and main panel (consumed through Angular `animate.enter` / `animate.leave` class bindings).
+@keyframes dcf-dock-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
-// Shared enter/leave keyframes for the harness `@` file picker, workspace cards and main panel
-// (consumed through Angular `animate.enter` / `animate.leave` class bindings).
-@keyframes dcfh-fade-in {
+@keyframes dcf-fade-in {
   from {
     opacity: 0;
   }
@@ -305,7 +203,7 @@ ngx-decaf-checkbox
   }
 }
 
-@keyframes dcfh-fade-rise {
+@keyframes dcf-fade-rise {
   from {
     opacity: 0;
     transform: translateY(6px);
@@ -316,7 +214,18 @@ ngx-decaf-checkbox
   }
 }
 
-@keyframes dcfh-fade-out {
+@keyframes dcf-chat-composer-settle {
+  from {
+    transform: translateY(-14px);
+    opacity: 0.85;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes dcf-fade-out {
   from {
     opacity: 1;
     transform: translateY(0);
@@ -325,15 +234,6 @@ ngx-decaf-checkbox
     opacity: 0;
     transform: translateY(4px);
   }
-}
-
-// Shell sidebar: drop the horizontal divider the library imenu draws above the menu footer
-// (library `menuTheme.footer` carries `border-t border-gray-200 dark:border-gray-700`). Our
-// footer toolbar paints its own solid surface (`bg-white dark:bg-gray-900`); the higher
-// specificity descendant selector overrides the utility without editing the read-only library
-// build. Applies to every route (Workspace, Home, Settings) that renders the imenu.
-ngx-decaf-imenu .dcf-menu-footer {
-  border-top-width: 0;
 }
 
 // Workspace chat route: the page wrapper fills the shell main region without page scroll
@@ -371,13 +271,24 @@ ngx-decaf-page:has([data-testid="workspace-chat"]) {
   }
 }
 
+// Onboarding route: the window covers the whole shell, so the page behind it must not scroll. WebKitGTK (the desktop
+// app) paints the scrollbar of that page over the window.
+ngx-decaf-page:has([data-testid="onboarding-window"]) ion-content {
+  --overflow: hidden;
+}
+
 /* Library surfaces on the app shell that class maps cannot reach: take the harness tokens. */
 app-root-shell ion-split-pane,
 app-root-shell ion-content {
   --ion-background-color: var(--dcf-harness-bg);
 }
 
-ngx-decaf-harness-right-panel ngx-decaf-searchbar [class~="bg-white"] {
+/* While the side-menu width handle is dragged the menu follows the pointer with no easing delay. */
+.dcf-harness-sidebar-resizing ngx-decaf-imenu > ion-menu {
+  transition: none;
+}
+
+ngx-decaf-harness-side-panel-tabs ngx-decaf-searchbar [class~="bg-white"] {
   background-color: var(--dcf-harness-bg-1);
   border-color: var(--dcf-harness-color-border);
   color: var(--dcf-harness-fg);
@@ -409,7 +320,8 @@ $border-tones: error, success, warning, primary, secondary-light;
 
 // Library class maps still paint Tailwind grays (TICKET-21-12-2026-18). These
 // rules are unlayered, so they win over the library utilities once, app-wide
-// (overlays included). Fields, cards and dividers take the composer/menu tokens.
+// (overlays included). Fields, cards and dividers take the composer/menu tokens. The library
+// switch knob is not a surface and keeps its own colour.
 [class~="border-gray-100"],
 [class~="border-gray-200"],
 [class~="border-gray-300"],
@@ -437,12 +349,18 @@ $border-tones: error, success, warning, primary, secondary-light;
 [class~="bg-gray-50"],
 [class~="bg-gray-100"],
 [class~="dark:bg-gray-800"],
-[class~="dark:bg-gray-900"] {
+[class~="dark:bg-gray-900"]:where(:not([role="switch"] + div > div)) {
   background-color: var(--dcf-harness-bg-2);
 }
 
 .dcf-card:not(.bg-transparent),
-[class~="bg-white"][class~="border"]:not(input, textarea, select, button, .dcf-searchbar-shell) {
+[class~="bg-white"][class~="border"]:not(
+    input,
+    textarea,
+    select,
+    button,
+    .dcf-searchbar-shell
+  ) {
   background-color: var(--dcf-harness-card-background);
   border-color: var(--dcf-harness-color-border);
   color: var(--dcf-harness-card-foreground);
@@ -454,12 +372,14 @@ $border-tones: error, success, warning, primary, secondary-light;
 // Fields: inputs, textareas, selects, select triggers and search shells. The class heuristic
 // matches the library select box (`combo` + the caller className); buttons of our themes carry
 // the same classes, so it excludes the native button and anchor `ngx-decaf-button` renders.
-// `:where` keeps the zero-type specificity so the transparent select trigger rule below still wins.
+// `:where` keeps the zero-type specificity.
 input.border:not([type="checkbox"], [type="radio"]),
 textarea.border,
 select,
 .appearance-none.border:not(input, button),
-[class~="cursor-pointer"][class~="min-h-9"][class~="border"]:where(:not(button, a)),
+[class~="cursor-pointer"][class~="min-h-9"][class~="border"]:where(
+    :not(button, a)
+  ),
 .dcf-searchbar-shell {
   background-color: var(--dcf-harness-color-bg-elevated);
   border-color: var(--dcf-harness-color-border);
@@ -470,41 +390,51 @@ select,
   &:not(
       [class*="border-error"],
       [class*="border-success"],
-      :has([role="combobox"][class*="border-error"], [role="combobox"][class*="border-success"])
+      :has(
+        [role="combobox"][class*="border-error"],
+        [role="combobox"][class*="border-success"]
+      )
     ):is(:focus, :focus-within) {
     border-color: var(--dcf-harness-alias-border-focus);
-    --tw-ring-color: color-mix(in oklch, var(--dcf-harness-alias-border-focus) 30%, transparent);
+    --tw-ring-color: color-mix(
+      in oklch,
+      var(--dcf-harness-alias-border-focus) 30%,
+      transparent
+    );
   }
 
   // This unlayered rule also beats the library state utilities, so it paints the state itself.
-  // `:where` keeps the specificity below the transparent select trigger further down.
   &:where([class*="border-error"]) {
     border-color: var(--dcf-harness-color-danger);
-    --tw-ring-color: color-mix(in oklch, var(--dcf-harness-color-danger) 30%, transparent);
+    --tw-ring-color: color-mix(
+      in oklch,
+      var(--dcf-harness-color-danger) 30%,
+      transparent
+    );
   }
 
   &:where([class*="border-success"]) {
     border-color: var(--dcf-harness-color-success);
-    --tw-ring-color: color-mix(in oklch, var(--dcf-harness-color-success) 30%, transparent);
+    --tw-ring-color: color-mix(
+      in oklch,
+      var(--dcf-harness-color-success) 30%,
+      transparent
+    );
   }
 }
 
-// The library select nests a bordered trigger inside a bordered box: one border.
-[class~="min-h-9"][class~="border"] [role="combobox"] {
-  background-color: transparent;
-  border-color: transparent;
+// The open list of a library select: never narrower than its field, and as wide as its longest option up to 24rem,
+// so a select in a narrow control stays readable. The library gives it the width of the field and has no option for
+// this. In a settings row the control is at the right of the card: there it grows to the left.
+ngx-decaf-select [role="combobox"] ~ div:has(> [role="listbox"]) {
+  width: max-content;
+  min-width: 100%;
+  max-width: max(100%, 24rem);
 }
 
-// The box is the only border left, so it shows the state of the select inside it. A multi-select is
-// box and trigger in one element, and the card rule above paints its border.
-[class~="min-h-9"][class~="border"][role="combobox"][class*="border-error"]:not([class~="min-h-9"][class~="border"] *),
-[class~="min-h-9"][class~="border"]:has([role="combobox"][class*="border-error"]) {
-  border-color: var(--dcf-harness-color-danger);
-}
-
-[class~="min-h-9"][class~="border"][role="combobox"][class*="border-success"]:not([class~="min-h-9"][class~="border"] *),
-[class~="min-h-9"][class~="border"]:has([role="combobox"][class*="border-success"]) {
-  border-color: var(--dcf-harness-color-success);
+[data-testid="settings-item"] ngx-decaf-select [role="combobox"] ~ div:has(> [role="listbox"]) {
+  right: 0;
+  left: auto;
 }
 
 input::placeholder,
@@ -515,10 +445,6 @@ textarea::placeholder {
 ion-modal,
 ion-popover {
   --ion-background-color: var(--dcf-harness-card-background);
-}
-
-.dcf-crud-field ngx-decaf-label label {
-  color: var(--dcf-harness-fg) !important;
 }
 
 // Important library utilities cannot be beaten from here: swap their gray.

@@ -17,6 +17,7 @@ import {
 } from "../../../../plugins/files/src/paste";
 import type { MentionMessage as Message } from "../../../../plugins/files/src/contracts";
 import { removeDir, tempDir } from "../../core/tools/support";
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
 
 const signal = new AbortController().signal;
 
@@ -44,6 +45,12 @@ describe("files plugin @mention grammar and confinement", () => {
     await mkdir(join(root, "assets"), { recursive: true });
     await writeFile(join(root, "notes.md"), "notes");
     await writeFile(join(root, "assets", "logo.svg"), "<svg />");
+    await mkdir(join(root, "my docs"), { recursive: true });
+    await writeFile(join(root, "space file.md"), "spaced");
+    await writeFile(join(root, "notes(1)"), "parens");
+    await writeFile(join(root, "close]"), "bracket");
+    await writeFile(join(root, "brace}"), "brace");
+    await writeFile(join(root, "bang!"), "bang");
   });
 
   afterAll(async () => {
@@ -54,6 +61,23 @@ describe("files plugin @mention grammar and confinement", () => {
     expect(
       scanMentions("@a.txt @b/c.ts @a.txt @dir/ @dir/ @ spaced")
     ).toEqual(["a.txt", "b/c.ts", "dir"]);
+  });
+
+  it("scans quoted paths with spaces and keeps them usable by the request rewrite", async () => {
+    expect(scanMentions('see @"my docs/" and @"space file.md" and @"missing file"')).toEqual([
+      "my docs",
+      "space file.md",
+      "missing file",
+    ]);
+    const rewritten = await rewriteRequestMentions(
+      { messages: [user('look at @"my docs/" and @"space file.md"')] },
+      root,
+      signal,
+      true
+    );
+    const text = textOf(rewritten.messages[0]);
+    expect(text).toContain('<workspace-reference path="my docs" kind="directory" />');
+    expect(text).toContain('<workspace-reference path="space file.md" kind="file" />');
   });
 
   it("recognizes the paste marker in tokens", () => {
@@ -143,6 +167,83 @@ describe("files plugin @mention grammar and confinement", () => {
     expect(textOf(messages[2])).toContain(
       '<workspace-reference path="notes.md" kind="file" />'
     );
+  });
+
+  it("retries a token without its trailing punctuation when the raw token does not resolve", async () => {
+    const rewritten = await rewriteRequestMentions(
+      {
+        messages: [
+          user("Explain @notes.md. and @notes.md, and @notes.md? and see @assets/."),
+        ],
+      },
+      root,
+      signal,
+      true
+    );
+
+    expect(textOf(rewritten.messages[0]).match(/<workspace-reference[^>]*>/gu)).toEqual([
+      '<workspace-reference path="notes.md" kind="file" />',
+      '<workspace-reference path="assets" kind="directory" />',
+    ]);
+  });
+
+  it("prefers a workspace entry whose name ends in punctuation before stripping it", async () => {
+    const rewritten = await rewriteRequestMentions(
+      { messages: [user("see @notes(1) and @close] and @brace} and @bang! now")] },
+      root,
+      signal,
+      true
+    );
+
+    expect(textOf(rewritten.messages[0]).match(/<workspace-reference[^>]*>/gu)).toEqual([
+      '<workspace-reference path="notes(1)" kind="file" />',
+      '<workspace-reference path="close]" kind="file" />',
+      '<workspace-reference path="brace}" kind="file" />',
+      '<workspace-reference path="bang!" kind="file" />',
+    ]);
+  });
+
+  it("resolves a quoted pick whose name ends in punctuation", async () => {
+    const rewritten = await rewriteRequestMentions(
+      { messages: [user('see @"notes(1)" and @"close]" now')] },
+      root,
+      signal,
+      true
+    );
+
+    expect(textOf(rewritten.messages[0]).match(/<workspace-reference[^>]*>/gu)).toEqual([
+      '<workspace-reference path="notes(1)" kind="file" />',
+      '<workspace-reference path="close]" kind="file" />',
+    ]);
+  });
+
+  it("requires a start or whitespace before a quoted mention and ignores an @ inside a word", async () => {
+    expect(scanMentions('replace "@" with @notes.md')).toEqual(["notes.md"]);
+    expect(scanMentions("mail a@b.com and @notes.md")).toEqual(["notes.md"]);
+    const rewritten = await rewriteRequestMentions(
+      { messages: [user('replace "@" with @notes.md')] },
+      root,
+      signal,
+      true
+    );
+
+    expect(textOf(rewritten.messages[0])).toContain(
+      '<workspace-reference path="notes.md" kind="file" />'
+    );
+    expect(textOf(rewritten.messages[0])).not.toContain('path=" with');
+  });
+
+  it("injects one reference when a mention also arrives as an attached chip block", async () => {
+    const rewritten = await rewriteRequestMentions(
+      { messages: [user("review @notes.md\n\n@notes.md")] },
+      root,
+      signal,
+      true
+    );
+
+    expect(textOf(rewritten.messages[0]).match(/<workspace-reference[^>]*>/gu)).toEqual([
+      '<workspace-reference path="notes.md" kind="file" />',
+    ]);
   });
 
   it("keeps missing paths as plain prose", async () => {

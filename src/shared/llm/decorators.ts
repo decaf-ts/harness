@@ -45,17 +45,51 @@ export interface LlmProviderSettings {
   fields: LlmProviderSettingField[];
 }
 
+/**
+ * @description What a provider declares for one of its models
+ * @summary Carried by a contribution and by the request configuration, keyed by model id.
+ * @interface LlmModelSettings
+ * @category Llm
+ */
+export interface LlmModelSettings {
+  /** Reasoning levels of the model, low to high. */
+  efforts?: string[];
+  /** Body parameters a level sends instead of `reasoning_effort`, by level. */
+  reasoningParameters?: Record<string, Record<string, unknown>>;
+  /** Longest answer of the model; the request sends it as `max_tokens`. */
+  maxTokens?: number;
+  /** Context window of the model, when the provider states it. */
+  contextWindow?: number;
+  /** Whether the model takes images; absent when unknown. */
+  vision?: boolean;
+}
+
 export interface LlmProviderDescriptor {
   id: string;
   models: string[];
   /** Model ids that advertise a faster service tier; the Fast mode row shows only for these. */
   fastModels?: string[];
+  /**
+   * Reasoning efforts every model of the provider accepts; absent when it takes none, or when
+   * its models declare their own in {@link modelCapabilities}.
+   */
+  efforts?: string[];
+  /** Reasoning efforts, vision and context window of the models that declare them, by model id. */
+  modelCapabilities?: Record<
+    string,
+    Pick<LlmModelSettings, "efforts" | "vision"> & { contextWindow?: number }
+  >;
   label?: string;
   description?: string;
   defaultModel?: string;
   baseUrl?: string;
   order?: number;
   pluginId?: string;
+  /**
+   * True when the provider is a program of this computer that runs its own
+   * tools, so the tool schemas and the tool list of a turn do not reach it.
+   */
+  ownTools?: boolean;
   /**
    * Set on the `GET /ai/providers` list for the active provider so clients can
    * default to its model; omitted on every other descriptor.
@@ -67,6 +101,10 @@ export interface LlmProviderDescriptor {
 export interface LlmProviderContribution extends LlmProviderDescriptor {
   kind: typeof LLM_PROVIDER_CONTRIBUTION_KIND;
   service?: LlmProviderServiceConstructor;
+  /** Context window in tokens of the models that declare one, by model id. */
+  contextWindows?: Record<string, number>;
+  /** Levels, parameters, output limit and vision of the models that declare them, by model id. */
+  modelSettings?: Record<string, LlmModelSettings>;
 }
 
 export type LlmProviderOptions = Omit<LlmProviderDescriptor, "pluginId" | "active">;
@@ -226,6 +264,7 @@ export function llmProvider(options: LlmProviderOptions): ClassDecorator {
     ...(defaultModel ? { defaultModel } : {}),
     ...(options.baseUrl ? { baseUrl: options.baseUrl } : {}),
     ...(typeof options.order === "number" ? { order: options.order } : {}),
+    ...(options.ownTools === true ? { ownTools: true } : {}),
     ...(options.settings ? { settings: normalizeSettings(options.settings) } : {}),
   };
 

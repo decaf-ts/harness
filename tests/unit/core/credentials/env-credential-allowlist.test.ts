@@ -1,11 +1,12 @@
 import "reflect-metadata";
 import { NotFoundError } from "@decaf-ts/db-decorators";
-import { HarnessCredentialStore } from "../../../../src/core/credentials/secretStore";
+import { HarnessCredentialStore } from "../../../../src/backend/core/credentials/secretStore";
 import {
   scopedCredentialResolver,
   type EffectiveCredentialSource,
-} from "../../../../src/core/scoping/ScopedCredentialResolver";
-import { DeepSeekLlmService } from "../../../../src/core/llm/DeepSeekLlmService";
+} from "../../../../src/backend/core/scoping/ScopedCredentialResolver";
+import { ChatCompletionsLlmService } from "../../../support/llm-adapters";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 const ALLOWLIST_ENV = "HARNESS__PROVIDERS__ENV_CREDENTIALS";
 const ENV_NAME = "PAPERCLIP_API_KEY";
@@ -116,7 +117,7 @@ describe("F2 - environment credential fallback honours the operator allowlist", 
         failingStore(new NotFoundError("credential not found"))
       )
     );
-    const service = new DeepSeekLlmService();
+    const service = new ChatCompletionsLlmService();
 
     let bootError: unknown;
     try {
@@ -158,7 +159,7 @@ describe("F2 - environment credential fallback honours the operator allowlist", 
         failingStore(new NotFoundError("credential not found"))
       )
     );
-    const service = new DeepSeekLlmService();
+    const service = new ChatCompletionsLlmService();
 
     await service.boot({
       provider: "deepseek",

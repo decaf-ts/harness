@@ -12,16 +12,19 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  rmSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import { describe, it, expect, afterEach, vi } from "vitest";
 
 const REPO_ROOT = resolve(__dirname, "..", "..", "..");
 const SCRIPT_PATH = join(REPO_ROOT, "bin", "ng-serve.mjs");
 const TEMPLATE_PATH = join(REPO_ROOT, ".env.template");
 
-jest.setTimeout(30000);
+vi.setConfig({ testTimeout: 30000, hookTimeout: 30000 });
 
 const holders: ChildProcess[] = [];
 
@@ -33,6 +36,8 @@ const CONCURRENTLY_STUB = `#!/bin/sh
 {
   for arg in "$@"; do printf 'ARG:%s\\n' "$arg"; done
   printf 'ENV_HARNESS__PORT:%s\\n' "\${HARNESS__PORT:-}"
+  printf 'ENV_HARNESS__HOME:%s\\n' "\${HARNESS__HOME:-}"
+  printf 'ENV_HARNESS__DEFAULT_HOME:%s\\n' "\${HARNESS__DEFAULT_HOME:-}"
   printf 'ENV_HARNESS__CORS__ORIGINS:%s\\n' "\${HARNESS__CORS__ORIGINS:-}"
 } > "$CONCURRENTLY_LOG"
 if [ -n "\${CONCURRENTLY_SLEEP:-}" ] && [ "\${CONCURRENTLY_SLEEP}" != "0" ]; then
@@ -112,13 +117,12 @@ function writeStub(directory: string, name: string, content: string): string {
 /**
  * Build a temp repository root: template, `.env.local` with the API port,
  * `src/frontend/angular.json` with the web port, the client environment
- * output dir (`bin/patch-env.mjs` writes frontend) and the stubs.
+ * output dirs (`bin/patch-env.mjs`, `bin/plugin-list.mjs`) and the stubs.
  */
 function prepareProject(apiPort: number, webPort: number): Project {
   const dir = mkdtempSync(join(tmpdir(), "ng-serve-test-"));
-  mkdirSync(join(dir, "src", "frontend", "src", "environments"), {
-    recursive: true,
-  });
+  for (const output of ["environments", "app/plugins"])
+    mkdirSync(join(dir, "src", "frontend", "src", output), { recursive: true });
   copyFileSync(TEMPLATE_PATH, join(dir, ".env.template"));
   writeFileSync(join(dir, ".env.local"), `HARNESS__PORT=${apiPort}\n`, "utf8");
   writeFileSync(
@@ -149,8 +153,11 @@ function runServe(
 ) {
   const base = { ...process.env };
   delete base.HARNESS__PORT;
+  delete base.HARNESS__HOME;
+  delete base.HARNESS__DEFAULT_HOME;
   delete base.HARNESS__CORS__ORIGINS;
   delete base.HARNESS__OPEN_BROWSER;
+  base.HOME = join(project.dir, "user");
   return spawnSync(process.execPath, [SCRIPT_PATH, ...args], {
     cwd: project.dir,
     encoding: "utf8",
@@ -348,6 +355,54 @@ describe("ng-serve.mjs", () => {
     expect(log).toContain("--env-file-if-exists=.env.local");
     expect(log).toContain("bin/harness.cjs web");
     expect(log).toContain("cd src/frontend && ng serve");
+  });
+
+  it("gives the API process the development default harness home without locking it", async () => {
+    const [apiPort, webPort] = [await findFreePort(), await findFreePort()];
+    const project = prepareProject(apiPort, webPort);
+
+    const result = runServe(project, ["--no-patch"]);
+
+    expect(result.status).toBe(0);
+    const log = concurrentlyLog(project);
+    expect(log).toContain(
+      `ENV_HARNESS__DEFAULT_HOME:${join(project.dir, "user", ".decaf-harness-dev")}\n`,
+    );
+    expect(log).toContain("ENV_HARNESS__HOME:\n");
+  });
+
+  it("leaves HARNESS__HOME to the env file when the file sets it", async () => {
+    const [apiPort, webPort] = [await findFreePort(), await findFreePort()];
+    const project = prepareProject(apiPort, webPort);
+    writeFileSync(
+      join(project.dir, ".env.local"),
+      `HARNESS__PORT=${apiPort}\nHARNESS__HOME=${join(project.dir, "from-file")}\n`,
+      "utf8",
+    );
+
+    const result = runServe(project, ["--no-patch"]);
+
+    expect(result.status).toBe(0);
+    const log = concurrentlyLog(project);
+    expect(log).toContain("ENV_HARNESS__HOME:\n");
+    expect(log).not.toContain(`ENV_HARNESS__HOME:${join(project.dir, "from-file")}`);
+  });
+
+  it("keeps HARNESS__HOME from the process environment over the development default", async () => {
+    const [apiPort, webPort] = [await findFreePort(), await findFreePort()];
+    const project = prepareProject(apiPort, webPort);
+    const configured = join(project.dir, "from-process");
+
+    const result = runServe(project, ["--no-patch"], {
+      HARNESS__HOME: configured,
+    });
+
+    expect(result.status).toBe(0);
+    const log = concurrentlyLog(project);
+    expect(log).toContain(`ENV_HARNESS__HOME:${configured}\n`);
+    expect(log).toContain(
+      `ENV_HARNESS__DEFAULT_HOME:${join(project.dir, "user", ".decaf-harness-dev")}\n`,
+    );
   });
 
   it("falls back to .env.local when --env names a missing file", async () => {
@@ -647,6 +702,149 @@ describe("ng-serve.mjs", () => {
       `harness: chrome not found; open http://127.0.0.1:${webPort} manually`,
     );
     expect(result.stdout).not.toContain("harness: opened");
+  });
+
+  /** Stands for `npm`: notes its arguments, writes `environment.ts` as a build would and the outputs. */
+  const NPM_STUB = `#!/bin/sh
+printf '%s\\n' "$*" >> "$NPM_LOG"
+printf 'left by the build' > src/frontend/src/environments/environment.ts
+case "$1" in
+  --prefix) /bin/touch "$2/dist/index.js" ;;
+  *) /bin/touch lib/index.js ;;
+esac
+# As plain tsc: the output is written, then the build fails or is cut.
+if [ "$*" = "$NPM_CUT" ]; then kill -TERM "$PPID"; /bin/sleep 1; fi
+if [ "$*" = "$NPM_FAIL" ]; then exit 2; fi
+`;
+
+  const HOUR = 3_600_000;
+
+  /** Write a file dated `hours` from now. */
+  function dated(project: Project, path: string, hours: number, content = ""): void {
+    const file = join(project.dir, path);
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, content, "utf8");
+    const at = new Date(Date.now() + hours * HOUR);
+    utimesSync(file, at, at);
+  }
+
+  /**
+   * A project with the server, the plugin SDK and the voice plugin, all built after their sources.
+   * The list of parts is the real `build:plugins` script.
+   */
+  async function builtProject(): Promise<Project> {
+    const project = prepareProject(await findFreePort(), await findFreePort());
+    writeStub(project.stubs, "npm", NPM_STUB);
+    const { scripts } = JSON.parse(readFileSync(join(REPO_ROOT, "package.json"), "utf8"));
+    dated(project, "package.json", -2, JSON.stringify({ main: "./lib/index.js", scripts }));
+    for (const source of ["src/shared/a.ts", "src/backend/a.ts"]) dated(project, source, -2);
+    dated(project, "lib/index.js", -1);
+    for (const part of ["harness-plugin-sdk", "plugins/voice"]) {
+      dated(project, `${part}/package.json`, -2, JSON.stringify({ main: "./dist/index.js" }));
+      dated(project, `${part}/src/index.ts`, -2);
+      dated(project, `${part}/dist/index.js`, -1);
+    }
+    return project;
+  }
+
+  const builds = (project: Project): string[] => {
+    const log = join(project.dir, "npm.log");
+    return existsSync(log) ? readFileSync(log, "utf8").trim().split("\n") : [];
+  };
+  const serve = (project: Project, args: string[] = [], env: Record<string, string> = {}) => {
+    writeFileSync(join(project.dir, "npm.log"), "");
+    return runServe(project, args, { NPM_LOG: join(project.dir, "npm.log"), ...env });
+  };
+  const environmentOf = (project: Project): string =>
+    readFileSync(join(project.dir, "src", "frontend", "src", "environments", "environment.ts"), "utf8");
+
+  it("S8 builds what is older than its source", async () => {
+    const project = await builtProject();
+    const built = (): string[] => {
+      const result = serve(project);
+      expect(result.status).toBe(0);
+      return builds(project).filter(Boolean);
+    };
+    const sdk = "--prefix harness-plugin-sdk run build";
+    const server = "run build";
+    const voice = "--prefix plugins/voice run build";
+
+    expect(built()).toEqual([]);
+    for (const path of ["plugins/voice/src/ui/a.ts", "plugins/voice/src/a.spec.ts", "src/backend/a.test.ts", "src/shared/README.md", "plugins/voice/tests/a.test.ts"]) {
+      dated(project, path, 1);
+    }
+    expect(built()).toEqual([]);
+
+    // Two outputs, one of them older than the source: built.
+    dated(project, "plugins/voice/package.json", -2, JSON.stringify({ main: "./dist/index.js", types: "./dist/index.d.ts" }));
+    dated(project, "plugins/voice/dist/index.d.ts", -3);
+    expect(built()).toEqual([voice]);
+    rmSync(join(project.dir, "plugins/voice/dist/index.d.ts"));
+    dated(project, "plugins/voice/package.json", -2, JSON.stringify({ main: "./dist/index.js" }));
+    dated(project, "plugins/voice/dist/index.js", -1);
+
+    dated(project, "src/backend/a.ts", -0.5);
+    const result = serve(project);
+    expect(result.stdout).toContain("harness: building the server");
+    expect(builds(project)).toEqual([server]);
+    expect(built()).toEqual([]);
+
+    dated(project, "src/backend/a.ts", -2);
+    dated(project, "plugins/voice/package.json", -0.5, JSON.stringify({ main: "./dist/index.js" }));
+    expect(built()).toEqual([voice]);
+
+    // Missing builds: the SDK, then the server, then the plugin.
+    for (const path of ["harness-plugin-sdk/dist/index.js", "lib/index.js", "plugins/voice/dist/index.js"]) {
+      rmSync(join(project.dir, path));
+    }
+    expect(built()).toEqual([sdk, server, voice]);
+  });
+
+  it("S9 does not start on a build that failed", async () => {
+    const project = await builtProject();
+    dated(project, "src/shared/a.ts", -0.5);
+    dated(project, "plugins/voice/src/index.ts", -0.5);
+
+    const failed = serve(project, [], { NPM_FAIL: "run build" });
+    expect(failed.status).not.toBe(0);
+    expect(failed.stderr).toContain("the build of the server failed");
+    expect(builds(project)).toEqual(["run build"]);
+    expect(existsSync(join(project.dir, "concurrently.log"))).toBe(false);
+
+    // The output the failed build wrote does not count: built again, failed again.
+    const again = serve(project, [], { NPM_FAIL: "run build" });
+    expect(again.status).not.toBe(0);
+    expect(builds(project)).toEqual(["run build"]);
+    expect(existsSync(join(project.dir, "concurrently.log"))).toBe(false);
+
+    const skipped = serve(project, ["--no-build"]);
+    expect(skipped.status).toBe(0);
+    expect(builds(project).filter(Boolean)).toEqual([]);
+
+    // Without the patch the file is what it was; with it, what the start writes.
+    const environment = join(project.dir, "src", "frontend", "src", "environments", "environment.ts");
+    writeFileSync(environment, "before the build");
+    expect(serve(project, ["--no-patch"]).status).toBe(0);
+    expect(environmentOf(project)).toBe("before the build");
+    dated(project, "lib/index.js", -1);
+    expect(serve(project).status).toBe(0);
+    expect(environmentOf(project)).toContain("LoggedEnvironment.accumulate");
+  });
+
+  it("S9 puts environment.ts back and builds again after a cut", async () => {
+    const project = await builtProject();
+    dated(project, "src/shared/a.ts", -0.5);
+    const environment = join(project.dir, "src", "frontend", "src", "environments", "environment.ts");
+    writeFileSync(environment, "before the build");
+
+    const cut = serve(project, [], { NPM_CUT: "run build" });
+    expect(cut.status).not.toBe(0);
+    expect(cut.stderr).toContain("the build of the server was cut");
+    expect(environmentOf(project)).toBe("before the build");
+    expect(existsSync(join(project.dir, "concurrently.log"))).toBe(false);
+
+    expect(serve(project, ["--no-patch"]).status).toBe(0);
+    expect(builds(project)).toEqual(["run build"]);
   });
 
   it("skips Chrome when HARNESS__OPEN_BROWSER is false", async () => {

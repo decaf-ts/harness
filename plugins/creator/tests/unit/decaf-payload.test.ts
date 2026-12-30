@@ -5,6 +5,7 @@
  * decrypt round-trip, artifact integrity pin, and encryption-key hygiene.
  */
 
+import { describe, expect } from "vitest";
 import { spawnSync } from "node:child_process";
 import crypto from "node:crypto";
 import { existsSync, readFileSync, readdirSync, rmSync, mkdtempSync } from "node:fs";

@@ -31,6 +31,8 @@ const SESSION_EVENT_CHANNEL = "session/event";
 const WORKFLOW_RUN_CHANNEL = "workflow/run";
 /** Core event channel carrying team task changes. */
 const TEAM_TASK_CHANGE_CHANNEL = "team/task/change";
+/** Core event channel dispatched before a conversation deleted for good leaves its log. */
+const WORKSPACE_SESSION_DELETED_CHANNEL = "workspace/session-deleted";
 
 const DEFAULT_MAX_ROWS = 5_000;
 const PRUNE_EVERY = 64;
@@ -190,7 +192,7 @@ function draftFromSessionEvent(value: unknown): InboxDraft | undefined {
         occurredAt: typeof event.ts === "number" ? event.ts : Date.now(),
       };
     }
-    if (finishReason === "max-tokens") {
+    if (finishReason === "max-tokens" || finishReason === "max-steps") {
       return {
         kind: "turn/max-tokens",
         title: "Turn stopped at the token limit",
@@ -328,12 +330,13 @@ export class InboxProjectionService extends Service {
     const bind = (
       channel: string,
       handler: (payload: unknown) => Promise<void>,
-      description: string
+      description: string,
+      mode: "emit" | "parallel" = "emit"
     ) => {
       try {
         const dispose = deps.bus.register(
           channel,
-          "emit",
+          mode,
           async (payload: unknown) => {
             try {
               await handler(payload);
@@ -380,6 +383,23 @@ export class InboxProjectionService extends Service {
       },
       "Projects pending and completed team tasks into inbox items."
     );
+    bind(
+      WORKSPACE_SESSION_DELETED_CHANNEL,
+      async (payload) => {
+        const sessionId = str(record(payload)?.sessionId);
+        if (!sessionId) return;
+        try {
+          await this.deleteSession(sessionId);
+        } catch (error: unknown) {
+          log.warn("inbox: could not remove the items of a deleted conversation", {
+            sessionId,
+            error: error instanceof Error ? error.message : String(error),
+          });
+        }
+      },
+      "Removes the inbox items of a deleted conversation.",
+      "parallel"
+    );
     log.info("Inbox projection attached", {
       channels: this.disposers.length,
     });
@@ -401,6 +421,30 @@ export class InboxProjectionService extends Service {
         log.warn("Failed to unwind an inbox subscription", {
           error: error instanceof Error ? error.message : String(error),
         });
+      }
+    }
+  }
+
+  /**
+   * @description Remove every inbox item of a deleted conversation
+   * @param {string} sessionId - conversation that was deleted.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf context.
+   * @returns {Promise<void>}
+   */
+  async deleteSession(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    if (typeof sessionId !== "string" || sessionId.length === 0) return;
+    const rows = (await this.repo()
+      .select()
+      .where(Condition.attr<InboxItem>("sessionId").eq(sessionId))
+      .execute(...this.args(args))) as InboxItem[];
+    for (const row of rows) {
+      try {
+        await this.repo().delete(row.id, ...this.args(args));
+      } catch (error: unknown) {
+        if (!(error instanceof NotFoundError)) throw error;
       }
     }
   }

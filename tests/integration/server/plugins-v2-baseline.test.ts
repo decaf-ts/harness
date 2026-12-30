@@ -12,13 +12,16 @@ import {
 import { request, serverUrl } from "./server-support";
 import { bootHarnessFromLib } from "./terminal-server-support";
 import {
+  CHAT_SKILL_SOURCE_PANEL,
   EXISTING_PLUGINS,
   MEMORY_PLUGIN,
   MODLENS_PLUGIN,
+  SIDE_PANEL_SETTINGS_PANEL,
   TERMINAL_PLUGIN,
   WORKFLOW_PLUGIN,
   type CatalogBody,
 } from "./plugins-v2-support";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-plugins-v2-baseline-"));
 const harnessHome = mkdtempSync(join(tmpdir(), "harness-plugins-v2-home-"));
@@ -28,7 +31,7 @@ process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 process.env.HARNESS__HOME = harnessHome;
 
-jest.setTimeout(90000);
+vi.setConfig({ testTimeout: 90000, hookTimeout: 90000 });
 
 describe("harness server integration: plugin loader v2 baseline parity", () => {
   const reporter = installReporter("integration-server-plugins-v2-baseline");
@@ -93,15 +96,29 @@ describe("harness server integration: plugin loader v2 baseline parity", () => {
         catalog.body.catalogRevision,
         "catalog revision"
       );
-      report.assertToEqual([], catalog.body.pages, "no page contributions");
+      report.assertToEqual(
+        ["workspaces"],
+        catalog.body.pages.map((page) => page.id),
+        "only the page of the locked workspaces plugin"
+      );
       report.assertToEqual([], catalog.body.flow, "no flow contributions");
       report.assertToEqual([], catalog.body.theme, "no theme contributions");
       report.assertToEqual([], catalog.body.locales, "no locale contributions");
 
       report.assertToBe(
-        6,
+        9,
         catalog.body.panels.length,
-        "files, gen-ui, memory, modlens, terminal and workflow are the only panel contributors"
+        "the seven plugin panels, the skill source of the locked chat plugin and the settings of the locked side-panel plugin are the only panel contributors"
+      );
+      report.assertToEqual(
+        CHAT_SKILL_SOURCE_PANEL,
+        catalog.body.panels.find((entry) => entry.id === "skill.source"),
+        "the locked chat plugin keeps its skill source panel"
+      );
+      report.assertToEqual(
+        SIDE_PANEL_SETTINGS_PANEL,
+        catalog.body.panels.find((entry) => entry.id === "side-panel.settings"),
+        "the locked side-panel plugin keeps its settings panel"
       );
 
       const filesPanel = catalog.body.panels.find(
@@ -121,7 +138,7 @@ describe("harness server integration: plugin loader v2 baseline parity", () => {
       );
       report.assertToBeDefined(genuiPanel, "genui.settings panel in catalog");
       report.assertToBe("genui", genuiPanel?.pluginId, "gen-ui panel plugin id");
-      report.assertToBe("sidebar", genuiPanel?.slot, "gen-ui panel slot");
+      report.assertToBe("sidebar.settings", genuiPanel?.slot, "gen-ui panel slot");
       report.assertToBe(
         "GenuiSettings",
         genuiPanel?.component,
@@ -137,7 +154,7 @@ describe("harness server integration: plugin loader v2 baseline parity", () => {
         memoryPanel?.pluginId,
         "memory panel plugin id"
       );
-      report.assertToBe("sidebar", memoryPanel?.slot, "memory panel slot");
+      report.assertToBe("sidebar.settings", memoryPanel?.slot, "memory panel slot");
       report.assertToBe(
         "MemorySettings",
         memoryPanel?.component,
@@ -156,7 +173,7 @@ describe("harness server integration: plugin loader v2 baseline parity", () => {
         modlensPanel?.pluginId,
         "modlens panel plugin id"
       );
-      report.assertToBe("sidebar", modlensPanel?.slot, "modlens panel slot");
+      report.assertToBe("sidebar.settings", modlensPanel?.slot, "modlens panel slot");
       report.assertToBe(
         "ModlensSettings",
         modlensPanel?.component,
@@ -199,6 +216,13 @@ describe("harness server integration: plugin loader v2 baseline parity", () => {
         "WorkflowSettings",
         workflowPanel?.component,
         "workflow panel component"
+      );
+
+      // The page of the workflow settings, on the contract; `workflow.settings` above is its older panel.
+      report.assertToBe(
+        "sidebar.settings",
+        catalog.body.panels.find((entry) => entry.id === "workflow.preferences")?.slot,
+        "workflow.preferences panel slot"
       );
 
       const memoryStatus = statuses.find(

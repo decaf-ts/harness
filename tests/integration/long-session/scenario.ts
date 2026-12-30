@@ -4,29 +4,29 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Adapter } from "@decaf-ts/core";
-import { EventBus } from "../../../src/core/events/EventBus";
-import { SessionLogService } from "../../../src/core/session/SessionLogService";
-import { TokenMeterService } from "../../../src/core/llm/TokenMeterService";
-import { BasicCompactionService } from "../../../src/core/session/BasicCompactionService";
-import { registerCompactionEventType } from "../../../src/core/session/compaction";
+import { EventBus } from "../../../src/backend/core/events/EventBus";
+import { SessionLogService } from "../../../src/backend/core/session/SessionLogService";
+import { TokenMeterService } from "../../../src/backend/core/llm/TokenMeterService";
+import { BasicCompactionService } from "../../../src/backend/core/session/BasicCompactionService";
+import { registerCompactionEventType } from "../../../src/backend/core/session/compaction";
 import type { LlmMessage } from "../../../src/shared/session/models";
-import { SpillStore } from "../../../src/core/tools/SpillStore";
-import { SpillPolicy } from "../../../src/core/tools/SpillPolicy";
-import { ToolResultPruner } from "../../../src/core/tools/ToolResultPruner";
+import { SpillStore } from "../../../src/backend/core/tools/SpillStore";
+import { SpillPolicy } from "../../../src/backend/core/tools/SpillPolicy";
+import { ToolResultPruner } from "../../../src/backend/core/tools/ToolResultPruner";
 import {
   defaultToolRegistryConfig,
   ToolRegistry,
-} from "../../../src/core/tools/ToolRegistry";
+} from "../../../src/backend/core/tools/ToolRegistry";
 import {
   TOOL_POST_EXECUTE_EVENT,
   createToolResultPrunerListener,
-} from "../../../src/core/tools/pipeline";
+} from "../../../src/backend/core/tools/pipeline";
 import {
   Tool,
   type JsonSchema,
   type ToolCall,
   type ToolOutput,
-} from "../../../src/core/tools/Tool";
+} from "../../../src/backend/core/tools/Tool";
 
 /**
  * Phase 1.6 (LS-06) long-session parity scenario.

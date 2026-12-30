@@ -17,6 +17,7 @@ import {
   WORKFLOW_PLUGIN,
   type LibSessionsService,
 } from "./workflow-server-support";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-workflow-poteto-"));
 
@@ -25,7 +26,7 @@ process.env.HARNESS__LLM__PROVIDER = "mock";
 process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 
-jest.setTimeout(45000);
+vi.setConfig({ testTimeout: 45000, hookTimeout: 45000 });
 
 interface PotetoService {
   status(sessionId: string): { enabled: boolean; source: string };
@@ -79,6 +80,10 @@ describe("harness server integration: workflow poteto toggle, prompt section and
       report.assertToBe(false, initial.enabled, "default enabled");
       report.assertToBe("default", initial.source, "default source");
 
+      await sessions.createSession({
+        sessionId: "poteto-on-session",
+        title: "Poteto on",
+      });
       const enabled = await poteto.setEnabled("poteto-on-session", true);
       report.assertToBe(true, enabled.enabled, "session enabled");
       report.assertToBe("session", enabled.source, "session source");
@@ -147,6 +152,10 @@ describe("harness server integration: workflow poteto toggle, prompt section and
     async () => {
       const report = newReport();
 
+      await sessions.createSession({
+        sessionId: "poteto-http-session",
+        title: "Poteto over HTTP",
+      });
       const before = await request<Record<string, any>>(
         `${baseUrl}/workflow/sessions/poteto-http-session/poteto`
       );

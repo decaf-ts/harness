@@ -5,10 +5,11 @@ import {
   SKILL_NAME_PATTERN,
   SkillRegistryService,
   type SkillProvider,
-} from "../../../../src/core/skills/SkillRegistryService";
-import { SkillFsProvider } from "../../../../src/core/skills/SkillFsProvider";
+} from "../../../../src/backend/core/skills/SkillRegistryService";
+import { SkillFsProvider } from "../../../../src/backend/core/skills/SkillFsProvider";
 import { BundledSkillProvider } from "@decaf-ts/harness-plugin-sdk";
 import { removeDir, tempDir } from "../../core/tools/support";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 const skillsRoot = join(process.cwd(), "plugins", "workflow", "skills");
 

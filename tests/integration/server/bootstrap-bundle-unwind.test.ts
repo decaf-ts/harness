@@ -4,7 +4,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import type { HarnessServer } from "../../../src/server/bootstrap";
+import type { HarnessServer } from "../../../src/backend/server/bootstrap";
 import {
   installReporter,
   newReport,
@@ -13,9 +13,12 @@ import {
   submitReport,
   waitFor,
 } from "../../unit/core/tools/support";
+import { afterAll, describe, vi } from "vitest";
 
-jest.mock("../../../src/plugins/builtin/index", () => {
-  const actual = jest.requireActual("../../../src/plugins/builtin/index");
+vi.mock("../../../src/backend/plugins/builtin/index", async (importOriginal) => {
+  const actual = await importOriginal<
+    typeof import("../../../src/backend/plugins/builtin/index")
+  >();
   return {
     ...actual,
     resolveBundle: (name: string) => {
@@ -61,7 +64,7 @@ process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 process.env.HARNESS__HOME = harnessHome;
 
-jest.setTimeout(60000);
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 });
 
 interface EffectState {
   order: string[];
@@ -93,7 +96,7 @@ describe("harness server integration: bootstrap bundle unwinders await in revers
       let closeError: unknown;
       try {
         const { bootstrapHarnessServer } = await import(
-          "../../../src/server/bootstrap"
+          "../../../src/backend/server/bootstrap"
         );
         server = await bootstrapHarnessServer({
           profile: "base",

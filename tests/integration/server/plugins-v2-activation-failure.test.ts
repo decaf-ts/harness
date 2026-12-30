@@ -12,11 +12,14 @@ import {
 import { request, serverUrl } from "./server-support";
 import { bootHarnessFromLib } from "./terminal-server-support";
 import {
+  CHAT_SKILL_SOURCE_PANEL,
   FAILING_FIXTURE,
   PLUGIN_FIXTURES_ROOT,
+  SIDE_PANEL_SETTINGS_PANEL,
   libEventBus,
   type CatalogBody,
 } from "./plugins-v2-support";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-plugins-v2-failing-"));
 const harnessHome = mkdtempSync(join(tmpdir(), "harness-plugins-v2-failing-home-"));
@@ -26,7 +29,7 @@ process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 process.env.HARNESS__HOME = harnessHome;
 
-jest.setTimeout(90000);
+vi.setConfig({ testTimeout: 90000, hookTimeout: 90000 });
 
 describe("harness server integration: plugin v2 activation-failure unwind", () => {
   const reporter = installReporter("integration-server-plugins-v2-activation-failure");
@@ -76,8 +79,16 @@ describe("harness server integration: plugin v2 activation-failure unwind", () =
       const catalog = (
         await request<CatalogBody>(`${baseUrl}/plugins/ui-contributions`)
       ).body;
-      report.assertToEqual([], catalog.panels, "no panel leaked after failure");
-      report.assertToEqual([], catalog.pages, "no page leaked after failure");
+      report.assertToEqual(
+        [SIDE_PANEL_SETTINGS_PANEL, CHAT_SKILL_SOURCE_PANEL],
+        catalog.panels,
+        "no panel leaked after failure; the locked chat and side-panel plugins keep their own"
+      );
+      report.assertToEqual(
+        ["workspaces"],
+        catalog.pages.map((page) => page.id),
+        "no page leaked after failure; the locked workspaces plugin keeps its own"
+      );
       report.assertToEqual([], catalog.flow, "no flow leaked after failure");
       report.assertToBe(
         "number",
@@ -107,13 +118,13 @@ describe("harness server integration: plugin v2 activation-failure unwind", () =
         await request<CatalogBody>(`${baseUrl}/plugins/ui-contributions`)
       ).body;
       report.assertToEqual(
-        [],
+        [SIDE_PANEL_SETTINGS_PANEL, CHAT_SKILL_SOURCE_PANEL],
         afterRetry.panels,
-        "retry failure leaves no catalog entry"
+        "retry failure leaves no catalog entry; the locked chat and side-panel plugins keep their own"
       );
       report.assertToEqual(
-        [],
-        afterRetry.pages,
+        ["workspaces"],
+        afterRetry.pages.map((page) => page.id),
         "retry failure leaves no page entry"
       );
       report.assertToBe(

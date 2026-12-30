@@ -97,8 +97,8 @@ describe('ShellRightComponent', () => {
     const { fixture, el, cmp } = create();
     cmp.position.set('floating');
     cmp.floatingPosition.set({ x: 0, y: 0 });
-    cmp.width.set(300);
-    cmp.height.set(200);
+    cmp.floatingWidth.set(300);
+    cmp.floatingHeight.set(200);
     fixture.detectChanges();
     const handles = () => Array.from(el.querySelectorAll<HTMLElement>('[data-testid="shell-resize-handle"]'));
     expect(handles().map((h) => h.dataset['edge'])).toEqual(['end', 'bottom', 'corner']);
@@ -106,21 +106,53 @@ describe('ShellRightComponent', () => {
     const key = (h: HTMLElement, k: string) => h.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
     key(byEdge('end'), 'ArrowRight');
     key(byEdge('bottom'), 'ArrowDown');
-    expect(cmp.width()).toBe(316);
-    expect(cmp.height()).toBe(216);
+    expect(cmp.floatingWidth()).toBe(316);
+    expect(cmp.floatingHeight()).toBe(216);
+    expect([cmp.width(), cmp.height()]).toEqual([320, 260]);
     fixture.detectChanges();
     const corner = byEdge('corner');
     corner.dispatchEvent(pointer('pointerdown', 300, 200));
     corner.dispatchEvent(pointer('pointermove', 340, 230));
     corner.dispatchEvent(pointer('pointerup', 340, 230));
-    expect(cmp.width()).toBe(356);
-    expect(cmp.height()).toBe(246);
+    expect(cmp.floatingWidth()).toBe(356);
+    expect(cmp.floatingHeight()).toBe(246);
     key(byEdge('corner'), 'Home');
-    expect(cmp.width()).toBe(300);
+    expect(cmp.floatingWidth()).toBe(300);
     key(byEdge('end'), 'End');
-    expect(cmp.width()).toBe(innerWidth);
+    expect(cmp.floatingWidth()).toBe(innerWidth);
     cmp.resizable.set(false);
     fixture.detectChanges();
     expect(handles().length).toBe(0);
+  });
+
+  it('clamps a floating window larger than the viewport without touching the docked size', () => {
+    const win = Object.getOwnPropertyDescriptors(window);
+    try {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1024 });
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: 768 });
+      const { fixture, cmp } = create();
+      cmp.position.set('floating');
+      cmp.floatingWidth.set(5000);
+      cmp.floatingHeight.set(5000);
+      cmp.floatingPosition.set({ x: 100, y: 100 });
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.detectChanges();
+      expect(cmp.floatingWidth()).toBe(1024);
+      expect(cmp.floatingHeight()).toBe(768);
+      expect(cmp.floatingPosition()).toEqual({ x: 0, y: 0 });
+      expect([cmp.width(), cmp.height()]).toEqual([320, 260]);
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: 480 });
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: 360 });
+      window.dispatchEvent(new Event('resize'));
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.detectChanges();
+      expect([cmp.floatingWidth(), cmp.floatingHeight()]).toEqual([480, 360]);
+      expect([cmp.width(), cmp.height()]).toEqual([320, 260]);
+    } finally {
+      if (win.innerWidth) Object.defineProperty(window, 'innerWidth', win.innerWidth);
+      if (win.innerHeight) Object.defineProperty(window, 'innerHeight', win.innerHeight);
+    }
   });
 });

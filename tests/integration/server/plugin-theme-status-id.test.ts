@@ -9,8 +9,9 @@ import {
   removeDir,
   submitReport,
 } from "../../unit/core/tools/support";
-import { postJson, request, serverUrl } from "./server-support";
+import { allPluginDirs, postJson, request, serverUrl } from "./server-support";
 import { bootHarnessFromLib, libService } from "./terminal-server-support";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-theme-ws-"));
 const harnessHome = mkdtempSync(join(tmpdir(), "harness-theme-home-"));
@@ -24,7 +25,7 @@ for (const key of Object.keys(process.env)) {
   if (/^PLUGINS__(ENABLED|DISABLED)(__|$)/.test(key)) delete process.env[key];
 }
 
-jest.setTimeout(120000);
+vi.setConfig({ testTimeout: 120000, hookTimeout: 120000 });
 
 interface RawResponse {
   status: number;
@@ -53,6 +54,7 @@ describe("harness server integration: plugin theme route and manifest id status"
       host: "127.0.0.1",
       patchPath: false,
       pluginRoots: [join(process.cwd(), "node_modules")],
+      pluginDirs: allPluginDirs(),
       enabledPlugins: ["@decaf-ts/harness-creator", "@decaf-ts/harness-dummy"],
     });
     baseUrl = serverUrl(server);

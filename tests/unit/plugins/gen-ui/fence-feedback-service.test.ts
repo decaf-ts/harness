@@ -1,16 +1,17 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Injectables } from "@decaf-ts/injectable-decorators";
-import { EventBus } from "../../../../src/core/events/EventBus";
-import { SessionLogService } from "../../../../src/core/session/SessionLogService";
+import { EventBus } from "../../../../src/backend/core/events/EventBus";
+import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
 import {
   GenuiFenceFeedbackService,
   GENUI_FENCE_REPAIR_EVENT,
-} from "../../../../plugins/gen-ui/src/services/GenuiFenceFeedbackService";
+} from "../../../../plugins/gen-ui/src/backend/services/GenuiFenceFeedbackService";
 import {
   FENCE_REPAIR_MARKER_PREFIX,
   fenceFingerprint,
-} from "../../../../plugins/gen-ui/src/fences/feedback";
+} from "../../../../plugins/gen-ui/src/backend/fences/feedback";
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 class RecordingSessionApi {
   readonly messages: Array<{ sessionId: string; content: string }> = [];

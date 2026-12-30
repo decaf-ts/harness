@@ -2,16 +2,17 @@ import "reflect-metadata";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { ToolExecutionContext } from "../../../../src/core/tools/Tool";
-import { ObservationPolicy } from "../../../../src/core/tools/ObservationPolicy";
+import type { ToolExecutionContext } from "../../../../src/backend/core/tools/Tool";
+import { ObservationPolicy } from "../../../../src/backend/core/tools/ObservationPolicy";
 import {
   PatchTool,
   describePatchTargets,
-} from "../../../../src/core/tools/builtin/patch.tool";
+} from "../../../../src/backend/core/tools/builtin/patch.tool";
 import {
   applyPatchFile,
   parsePatch,
 } from "@decaf-ts/integrations";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 function structured(lines: string[]): string {
   return [...lines, ""].join("\n");

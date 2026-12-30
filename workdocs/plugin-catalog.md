@@ -12,11 +12,8 @@ For how the loader finds and activates these packages, read
 [Plugin loading modes](./plugin-loading-modes.md). The short version:
 
 - Every package declares a `decaf.plugin` v2 manifest and activates only when
-  its package name is in the effective allowlist: `PLUGINS__ENABLED__<n>` plus
-  the default-enabled `@decaf-ts/harness-genui` and
-  `@decaf-ts/harness-open-with` (an explicit `enabledPlugins` boot option
-  replaces env and defaults). `plugins.disabled` wins over every enable
-  source.
+  its package name is in `PLUGINS__ENABLED__<n>` (with `plugins.disabled`
+  winning over the allowlist).
 - `PLUGINS__MODE=source` (the default through `auto`) imports the built package
   from `plugins/<name>` in place; `PLUGINS__MODE=npm` imports npm-installed
   modules instead.
@@ -26,29 +23,28 @@ For how the loader finds and activates these packages, read
 - Enabling a plugin grants it full process trust. `harness_plugins` gates
   install, enable, and removal behind approval.
 
-## Capability ports and event integration
+## Capability ports
 
-These eight packages cover the six audited capability ports of the upstream
-DeepSeek harness plus Claude Code/Codex hooks and GitHub webhook ingress; they
-are the heaviest plugins in the tree.
+These six packages port the audited capability surface of the upstream
+DeepSeek harness and are the heaviest plugins in the tree.
 
 | Package | What it adds |
 |:--|:--|
-| `plugins/terminal` | The terminal front door: a model-facing `ask_user_question` tool for structured questions (options, multi-select, secret answers), an interactive tool-approval handler that preserves harness guard modes, and the `/terminal/interactions` surface plus the `ngx-decaf-terminal-*` components for pending decisions. |
+| `plugins/terminal` | The terminal front door: an interactive tool-approval handler that preserves harness guard modes, the `/terminal/interactions` surface for approvals and legacy question rows, and the PTY panel; agent questions live in the core (`ask_user`, `/interactions`). |
 | `plugins/workflow` | Rigorous agent workflows: three read-only bundled skill filesystems (generated pstack, vendored cursor-team-kit, authored), a model-route catalogue, role manifests with configurable routes, subagent delegation with depth limits, three child presets, a real read-only tool guard, and the session-scoped poteto mode with checkpoint reminders. |
 | `plugins/files` | Codex-style `@path` workspace references: bounded workspace path search that sends only a path and kind to the model, never file content, with persisted settings for ignore rules and paste handling. |
 | `plugins/gen-ui` | Declarative inline UI through the ` ```decaf-ui ` fence: guarded rendering of interactive components, `render_ui`/`validate_decaf_ui` tools, the action loop back to the model, lazy engine assets, and the genui skill. |
 | `plugins/memory` | Composable layered memory: working, project, and cross-session layers, a provider registry, View/Route/Action receipts, prompt assembly, and memory-backed skills. |
 | `plugins/modlens` | The vision bridge: typed image evidence from local files and SSRF-guarded remote URLs through inline API providers or agent CLIs, provider failover, and the modlens skill. |
 | `plugins/hooks` | Claude Code and Codex command hooks: lifecycle bridge on the core agent/tool seams, sandboxed runner, sha256 project-file trust, local-only `/hooks` routes and the Hooks settings section. |
-| `plugins/webhook` | Signed GitHub webhook ingress: raw-body HMAC verification on `POST /webhooks/github/<segment>`, fire-and-forget session-creating rules, local-only `/webhooks/settings` and the Webhooks settings section. |
+| `plugins/webhook` | Signed GitHub webhook ingress: raw-body HMAC verification on `POST /webhooks/github/<segment>`, fire-and-forget session-creating rules, local-only `/webhooks/settings` and the webhooks tab of the Git settings page. |
 
 ## Creator and document tooling
 
 | Package | What it adds |
 |:--|:--|
 | `plugins/creator` | Creator mode: the five first-party creator skills (`harness-ui-contrib`, `harness-provider`, `harness-theme`, `harness-plugin-publish`, `creator-mode`), the creator theme, and an optional gated decaf-ts skill subset. Loading-mode independent: the plugin activates in `source`, `npm`, and `auto`; local `source` proposals are confined to the configured source roots. |
-| `plugins/office` | Sandboxed Office document tools: `office_render`, `office_convert`, and `office_recalculate` for Word, Excel, PowerPoint, and OpenDocument files. Absent-safe; included in `build:plugins` and also buildable alone with `npm --prefix plugins/office run build`. |
+| `plugins/office` | Sandboxed Office document tools: `office_render`, `office_convert`, and `office_recalculate` for Word, Excel, PowerPoint, and OpenDocument files. Absent-safe and built outside `build:plugins`. |
 
 ## Extension surfaces
 
@@ -59,10 +55,9 @@ are the heaviest plugins in the tree.
 | `plugins/extensions-marketplace` | The Extensions page and read-only catalog controller listing installable first-party plugins with their live installed/enabled state. Not a public registry browser. |
 | `plugins/projects` | Project creation, review, and workspace association, plus the Projects section in settings. |
 | `plugins/workspaces` | Browsing and switching project workspaces, plus the workspace file tree in the session inspector. |
-| `plugins/open-with` | Default-enabled host integration: machine application discovery (file managers, terminals, editors), `GET /open-with/apps`, `GET /open-with/apps/:id/icon`, `POST /open-with/launch` and `POST /open-with/launch-path` (loopback-only, workspace-confined), the Workspace open-with split button, and the **Default editor** setting. |
-| `plugins/cost` | The Usage & Cost page and widgets that break token usage and spend down by model and by agent. |
+| `plugins/usage` | The Usage & Cost page and widgets that break token usage and spend down by model and by agent, and `GET /usage/accounts` with what is left at each provider (one reader by host). |
 | `plugins/runners` | The Runners page and descriptors for seeing and selecting how agent turns are executed. |
-| `plugins/studio-agents` | The Studio agent library, agent editor tab, orchestrator-to-child hierarchy builder, and live team-run page. |
+| `plugins/agents` | The agents plugin, on and locked (`DEFAULT_ENABLED_PLUGINS`, `LOCKED_PLUGINS`): the `/agents` routes (profiles, versions, publish, restore, test bench, tool roster), and the one `AgentsSettings` row at `/agents/settings` for the limits of team runs and the test bench. The agent record, versions, hierarchy and run engine stay in core. |
 | `plugins/studio-workflows` | The Studio workflow canvas for composing, inspecting, and running mixed-block workflows, plus the block inspector tab. |
 | `plugins/evals` | Eval management and prompt-evaluation pages for running suites, inspecting results, and comparing prompt variants. |
 | `plugins/board` | The agent board: a kanban surface with canonical columns and a local board source for turning intake into delegated agent work. |
@@ -73,17 +68,20 @@ are the heaviest plugins in the tree.
 
 | Package | What it adds |
 |:--|:--|
-| `plugins/browser` | The browser plugin (dsh `skt-browser` port, round 1): shared browser contracts (settings model, defaults/validator, URL policy, permissions, frame/event protocol) and the live `BrowserPanelComponent` registered as `browser.panel` (`order: 100`) in the Workspace right-panel registry (`src/frontend/src/app/plugins/browser-panel.registration.ts`) plus the Browser settings entry; no Chromium backend yet. |
-| `plugins/providers` | User-managed OpenAI-compatible LLM providers: a `/providers` page, persisted provider catalog, REST controller, lifecycle service, and an SSRF-guarded connection test. |
+| `plugins/browser` | The browser plugin (dsh `skt-browser` port, round 1): shared browser contracts (settings model, defaults/validator, URL policy, permissions, frame/event protocol) and the live `BrowserPanelComponent` registered as `browser.panel` (`order: 100`) in the Workspace right-panel registry (`plugins/browser/src/ui/panels.ts`) plus the Browser settings entry; no Chromium backend yet. |
+| `plugins/side-panel` | The side panel of the Workspace, on and locked (`DEFAULT_ENABLED_PLUGINS`, `LOCKED_PLUGINS`): tabs, launcher, split panes and the three settings (`closedTabs`, `openInNewConversation`, `closeWithLastTab`) at `/side-panel/settings`; the page gives its session, workspace and folder with `registerRightPanelPage`. |
+| `plugins/commands` | Custom slash commands, on by default: the command files of the user and of each workspace, their switches, the import from Claude Code, Codex and OpenCode, the `/custom-commands` routes and the Commands section of the settings. |
+| `plugins/providers` | User-managed OpenAI-compatible LLM providers: a settings layout, persisted provider catalog, REST controller, lifecycle service, and an SSRF-guarded connection test — plus the CLIs installed on this computer (`claude` today) as providers, with their profiles, models and quota. |
+| `plugins/voice` | Voice dictation, off by default: the chat microphone records on the machine of the server, transcribes with a local model or a remote endpoint and puts the text at the caret, never sending it. At most 29 seconds, only from the machine itself. |
 | `plugins/rewind` | Conversation rewind: `POST /sessions/:id/rewind` retracts a user message, forks the completed-turn prefix into a child session, archives the source, and records a `session/rewind` event without losing the old conversation. |
 | `plugins/session-auto-resume` | Restart/crash recovery: durably marks sessions whose turn is open, then sends exactly one logged continuation turn on the next start, or lists the session in a recovery card when the policy is `ask`. Includes crash-loop protection and durable per-run reports. |
 | `plugins/sandbox-bwrap` | A Bubblewrap (`bwrap`) OS sandbox runner that turns the harness logical policy (`read-only`, `workspace-write`, `danger-full-access`) into a real filesystem boundary for shell and subprocess tools. |
 
-## Demo and acceptance
+## Reference
 
 | Package | What it adds |
 |:--|:--|
-| `plugins/dummy` | The creator-mode acceptance demo: `GET /dummy/ping` plus a Click me panel. Useful as a minimal complete v2 package, not as product functionality. |
+| `plugins/dummy` | The plugin to copy for a new one: `GET /dummy/ping`, a Click me tab in the right panel of the Workspace page, the `dummy.echo` command, a list of notes (`/dummy/notes`) and a settings page in its two forms, a model and a layout. Reference only (`decaf.plugin.reference`): the server and the application do not find it. |
 
 ## Package READMEs
 

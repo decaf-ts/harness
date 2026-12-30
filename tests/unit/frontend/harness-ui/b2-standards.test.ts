@@ -1,30 +1,49 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import * as path from "node:path";
+import { describe, it, expect } from "vitest";
+import { baselineOfCommit } from "./chat-moved-folders";
 
 const ROOT = path.resolve(__dirname, "../../../..");
 const BASE_COMMIT = "11ac144";
 
 const B2_FOLDERS = [
-  "src/ui/harness/projects/harness-project-settings",
-  "src/ui/harness/projects/harness-projects-page",
-  "src/ui/harness/projects/harness-scoped-credentials",
-  "src/ui/harness/projects/harness-scoped-integrations",
-  "src/ui/harness/projects/harness-workspace-picker",
-  "src/ui/harness/workspaces/harness-workspace-sessions-list",
-  "src/ui/harness/workspaces/harness-workspaces-page",
-  "src/ui/harness/workspaces/harness-new-workspace-dialog",
+  "plugins/projects/src/ui/components/harness-project-settings",
+  "plugins/projects/src/ui/components/harness-projects-page",
+  "plugins/core/src/ui/undrawn/harness-scoped-credentials",
+  "plugins/core/src/ui/undrawn/harness-scoped-integrations",
+  "plugins/projects/src/ui/components/harness-workspace-picker",
+  "plugins/workspaces/src/ui/components/list",
+  "plugins/workspaces/src/ui/undrawn/harness-workspaces-page",
+  "plugins/workspaces/src/ui/components/harness-new-workspace-dialog",
 ];
+
+/**
+ * Folders of this batch created after the base commit: standards only, they have no base hook count of
+ * their own; their hooks count under the folder they were extracted from (`EXTRACTED_FOLDERS`).
+ */
+const LATER_FOLDERS = ["plugins/workspaces/src/ui/components/harness-new-workspace-dialog"];
 
 /**
  * Folders that received markup extracted from a B2 folder after the base commit. Their
  * `data-testid` hooks count for the folder they came from, so a move is not read as a loss.
  */
 const EXTRACTED_FOLDERS: Record<string, string[]> = {
-  "src/ui/harness/workspaces/harness-workspaces-page": [
-    "src/ui/harness/workspaces/harness-new-workspace-dialog",
+  "plugins/workspaces/src/ui/undrawn/harness-workspaces-page": [
+    "plugins/workspaces/src/ui/components/harness-new-workspace-dialog",
+  ],
+  "plugins/workspaces/src/ui/components/list": [
+    "plugins/workspaces/src/ui/components/row",
+    "plugins/workspaces/src/ui/components/filter",
+    "plugins/workspaces/src/ui/components/folder",
+    "plugins/workspaces/src/ui/components/pinned",
+    "plugins/workspaces/src/ui/components/conversations",
+    "plugins/workspaces/src/ui/components/archive-dialog",
   ],
 };
+
+/** Every folder the batch owns: the listed ones and the folders carved out of them (the rules read them all). */
+const ALL_FOLDERS = [...new Set([...B2_FOLDERS, ...Object.values(EXTRACTED_FOLDERS).flat()])];
 
 const BEM_RE = /(?<![\w-])[A-Za-z][\w-]*(?:__|--)[\w-]+/;
 const STATE_RE = /(?<![\w-])(?:is|has)-[\w-]+/;
@@ -37,10 +56,10 @@ const NATIVE_RE = /<(button|input|textarea|select|label|option|table|img|fieldse
  * header keys that do not fit `ngx-decaf-table`).
  */
 const ALLOWED_NATIVE_LINES: Record<string, RegExp[]> = {
-  "src/ui/harness/projects/harness-scoped-integrations/harness-scoped-integrations.component.html": [
+  "plugins/core/src/ui/undrawn/harness-scoped-integrations/harness-scoped-integrations.component.html": [
     /^\s*<option \[value\]="provider"><\/option>\s*$/,
   ],
-  "src/ui/harness/projects/harness-projects-page/harness-projects-page.component.html": [
+  "plugins/projects/src/ui/components/harness-projects-page/harness-projects-page.component.html": [
     /^\s*<table \[class\]="theme\.table" data-testid="projects-table">\s*$/,
   ],
 };
@@ -66,11 +85,11 @@ function walk(rel: string, out: string[] = []): string[] {
 }
 
 function scopedFiles(): string[] {
-  return B2_FOLDERS.flatMap((folder) => walk(folder));
+  return ALL_FOLDERS.flatMap((folder) => walk(folder));
 }
 
 function codeFiles(): string[] {
-  return scopedFiles().filter((file) => /\.(ts|html|scss)$/.test(file));
+  return scopedFiles().filter((file) => /\.(ts|html|scss)$/.test(file) && !file.endsWith(".spec.ts") && !file.endsWith(".stories.ts"));
 }
 
 function nativeLines(file: string, source: string): string[] {
@@ -83,12 +102,12 @@ function nativeLines(file: string, source: string): string[] {
 
 describe("batch B2 standards and native elements", () => {
   it("keeps a theme.ts in every B2 component folder", () => {
-    for (const folder of B2_FOLDERS) {
+    for (const folder of ALL_FOLDERS) {
       expect(existsSync(path.join(ROOT, `${folder}/theme.ts`))).toBe(true);
     }
   });
 
-  it("uses @Dynamic(), an ngx-decaf selector, templateUrl and styleUrl in every B2 component/page", () => {
+  it("uses @Dynamic(), an ngx-decaf selector and templateUrl in every B2 component/page, with styleUrl when it has a stylesheet", () => {
     const components = scopedFiles().filter(
       (file) => /\.(component|page)\.ts$/.test(file) && !file.endsWith(".spec.ts")
     );
@@ -98,7 +117,11 @@ describe("batch B2 standards and native elements", () => {
       expect(source).toContain("@Dynamic()");
       expect(source).toMatch(/selector:\s*['"]ngx-decaf-/);
       expect(source).toMatch(/templateUrl:\s*['"]/);
-      expect(source).toMatch(/styleUrl:\s*['"]/);
+      if (existsSync(path.join(ROOT, file.replace(/\.ts$/, ".scss")))) {
+        expect(source).toMatch(/styleUrl:\s*['"]/);
+      } else {
+        expect(source).not.toMatch(/\bstyleUrl\s*:/);
+      }
       expect(source).not.toMatch(/\btemplate\s*:/);
       expect(source).not.toMatch(/\bstyles\s*:/);
     }
@@ -119,8 +142,8 @@ describe("batch B2 standards and native elements", () => {
   });
 
   it("keeps every base 11ac144 data-testid hook (count never decreases per folder)", () => {
-    for (const folder of B2_FOLDERS) {
-      const baseFiles = git(["ls-tree", "-r", "--name-only", BASE_COMMIT, "--", folder])
+    for (const folder of B2_FOLDERS.filter((name) => !LATER_FOLDERS.includes(name))) {
+      const baseFiles = git(["ls-tree", "-r", "--name-only", BASE_COMMIT, "--", baselineOfCommit(git, BASE_COMMIT, folder)])
         .split("\n")
         .filter((file) => file && /\.(ts|html)$/.test(file) && !file.endsWith(".spec.ts"));
       const baseCount = baseFiles.reduce((total, file) => {
@@ -137,7 +160,7 @@ describe("batch B2 standards and native elements", () => {
   });
 
   it("derives every control id from the component uid instead of fixed dcf ids", () => {
-    for (const folder of B2_FOLDERS) {
+    for (const folder of ALL_FOLDERS) {
       for (const file of walk(folder).filter(
         (candidate) => /\.(component|page)\.ts$/.test(candidate) && !candidate.endsWith(".spec.ts")
       )) {

@@ -2,8 +2,8 @@ import "reflect-metadata";
 import { join } from "node:path";
 import { realpath } from "node:fs/promises";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { ShellTool } from "../../../../src/core/tools/builtin/shell.tool";
-import type { ToolExecutionContext } from "../../../../src/core/tools/Tool";
+import { ShellTool } from "../../../../src/backend/core/tools/builtin/shell.tool";
+import type { ToolExecutionContext } from "../../../../src/backend/core/tools/Tool";
 import { HarnessError } from "../../../../src/shared/errors";
 import { captureRejection } from "../helpers";
 import {
@@ -13,6 +13,7 @@ import {
   submitReport,
   tempDir,
 } from "./support";
+import { describe, beforeEach, afterEach } from "vitest";
 
 describe("built-in shell tool over a real fixture workspace", () => {
   const reporter = installReporter("unit-tool-shell");

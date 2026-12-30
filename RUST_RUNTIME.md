@@ -21,10 +21,10 @@ runtime. So the defensible Rust question is not "port the Python client" but
 
 | Module | Responsibility | decaf-ts counterpart |
 | --- | --- | --- |
-| `src/session.rs` | Append-only memory/JSONL session log, O(1) per-session sequence assignment, restart recovery, transcript fold | `src/core/session/SessionLogService.ts`, `src/core/session/models.ts` (`deriveMessageFromEvent`) |
-| `src/eventbus.rs` | Five dispatch modes (`emit`, `parallel`, `serial`, `waterfall`, `bail`), observers, reversible registration | `src/core/events/EventBus.ts` |
-| `src/prompt.rs` | Ordered sections/contexts/variables/tool-schema assembly + `{{variable}}` interpolation | `src/core/prompt/SystemPromptService.ts` |
-| `src/turn.rs` | Deterministic single-step agent turn: 7 durable appends + live dispatch + transcript fold | `src/core/agent/AgentLoopService.ts` (`runTurn`, no-tool path) |
+| `src/session.rs` | Append-only memory/JSONL session log, O(1) per-session sequence assignment, restart recovery, transcript fold | `src/backend/core/session/SessionLogService.ts`, `src/backend/core/session/models.ts` (`deriveMessageFromEvent`) |
+| `src/eventbus.rs` | Five dispatch modes (`emit`, `parallel`, `serial`, `waterfall`, `bail`), observers, reversible registration | `src/backend/core/events/EventBus.ts` |
+| `src/prompt.rs` | Ordered sections/contexts/variables/tool-schema assembly + `{{variable}}` interpolation | `src/backend/core/prompt/SystemPromptService.ts` |
+| `src/turn.rs` | Deterministic single-step agent turn: 7 durable appends + live dispatch + transcript fold | `src/backend/core/agent/AgentLoopService.ts` (`runTurn`, no-tool path) |
 | `src/main.rs` | `bench` workloads and a minimal JSON-RPC-over-stdio `serve` mode | Python SDK client contract (`initialize`, `session/prompt`, `shutdown`) |
 
 ## 2. Architecture
@@ -134,13 +134,13 @@ Office, plugins are out of scope).
 A change to the TypeScript core is a signal to update the Rust core only if it
 touches the scoped surface. Check these invariants before claiming parity:
 
-1. **Session event shape** — `src/core/session/models.ts` field names and the
+1. **Session event shape** — `src/backend/core/session/models.ts` field names and the
    `id`/`seq` contract.
 2. **Sequence semantics** — monotonic per session, starts at 0, survives
    restart via recovery.
 3. **Transcript fold** — `deriveMessageFromEvent`: message-producing event
    types only; non-user empty messages skipped.
-4. **Event modes** — `src/core/events/EventBus.ts` mode semantics and the
+4. **Event modes** — `src/backend/core/events/EventBus.ts` mode semantics and the
    `session/event` live channel.
 5. **Prompt assembly** — section/context ordering, variable interpolation
    rules, tool admission and `toolOrder` (including the `<unlisted-tools>`

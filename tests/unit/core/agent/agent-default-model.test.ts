@@ -5,6 +5,7 @@ import {
   newReport,
   submitReport,
 } from "../tools/support";
+import { describe } from "vitest";
 
 interface Failure {
   code?: number;
@@ -56,7 +57,7 @@ describe("agent default model: normalization and documented precedence", () => {
         sameAgentModelSelection,
         agentModelSelectionProblem,
         assertValidAgentModelSelection,
-      } = await import("../../../../src/core/agent/agent-default-model");
+      } = await import("../../../../src/backend/core/agent/agent-default-model");
 
       report.assertToEqual(
         { model: "trimmed" },
@@ -175,7 +176,7 @@ describe("agent default model: normalization and documented precedence", () => {
     async () => {
       const report = newReport();
       const { AgentDefaultModelRegistry } = await import(
-        "../../../../src/core/agent/agent-default-model"
+        "../../../../src/backend/core/agent/agent-default-model"
       );
 
       const registry = new AgentDefaultModelRegistry({
@@ -281,7 +282,7 @@ describe("agent default model: normalization and documented precedence", () => {
     async () => {
       const report = newReport();
       const { AgentDefaultModelRegistry } = await import(
-        "../../../../src/core/agent/agent-default-model"
+        "../../../../src/backend/core/agent/agent-default-model"
       );
 
       const registry = new AgentDefaultModelRegistry({
@@ -359,7 +360,7 @@ describe("agent default model: normalization and documented precedence", () => {
     async () => {
       const report = newReport();
       const { resolveAgentModelPrecedence } = await import(
-        "../../../../src/core/agent/agent-default-model"
+        "../../../../src/backend/core/agent/agent-default-model"
       );
 
       const stringResult = resolveAgentModelPrecedence(
@@ -397,7 +398,7 @@ describe("agent default model: normalization and documented precedence", () => {
     "STEP 5 - Agent.effectiveModel prefers the explicit model then the per-agent default",
     async () => {
       const report = newReport();
-      const { Agent } = await import("../../../../src/core/agent/Agent");
+      const { Agent } = await import("../../../../src/backend/core/agent/Agent");
 
       const explicit = new Agent({
         sessionId: "s1",
@@ -438,7 +439,7 @@ describe("agent default model: normalization and documented precedence", () => {
     async () => {
       const report = newReport();
       const { AgentDefaultModelRegistry } = await import(
-        "../../../../src/core/agent/agent-default-model"
+        "../../../../src/backend/core/agent/agent-default-model"
       );
 
       const registry = new AgentDefaultModelRegistry();

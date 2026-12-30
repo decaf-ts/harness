@@ -14,8 +14,8 @@ import { postJson, request, serverUrl } from "./server-support";
 import {
   bootHarnessFromLib,
   libService,
-  type LibQuestionsService,
 } from "./terminal-server-support";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const TERMINAL_PLUGIN = "@decaf-ts/harness-terminal";
 const workspaceRoot = mkdtempSync(
@@ -27,7 +27,7 @@ process.env.HARNESS__LLM__PROVIDER = "mock";
 process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 
-jest.setTimeout(45000);
+vi.setConfig({ testTimeout: 45000, hookTimeout: 45000 });
 
 describe("harness server integration: GET /terminal/interactions/:id", () => {
   const reporter = installReporter("integration-server-terminal-interaction-read");
@@ -63,12 +63,14 @@ describe("harness server integration: GET /terminal/interactions/:id", () => {
       report.assertToBe(201, created.status, "session created");
       const sessionId = created.body.sessionId as string;
 
-      const questions = await libService<LibQuestionsService>(
-        "harness-terminal-questions"
-      );
-      const pending = questions
-        .ask(sessionId, { questions: [{ question: "Read the interaction?" }] })
-        .catch((error: unknown) => ({ answers: [], error }));
+      const interactions = await libService<{
+        create(input: Record<string, unknown>): Promise<Record<string, any>>;
+      }>("harness-terminal-interactions");
+      await interactions.create({
+        sessionId,
+        kind: "question",
+        payload: { questions: [{ question: "Read the interaction?" }] },
+      });
 
       const rows = await waitFor(
         async () =>
@@ -115,7 +117,6 @@ describe("harness server integration: GET /terminal/interactions/:id", () => {
       );
       report.assertToBe(201, answered.status, "answer status");
       report.assertToBe("answered", answered.body.status, "row answered");
-      await pending;
 
       const answeredRead = await request<Record<string, any>>(
         `${baseUrl}/terminal/interactions/${interactionId}`
@@ -128,9 +129,11 @@ describe("harness server integration: GET /terminal/interactions/:id", () => {
       );
       report.assertToBeDefined(answeredRead.body.answer, "answered read answer");
 
-      const secondAsk = questions
-        .ask(sessionId, { questions: [{ question: "Cancel the interaction?" }] })
-        .catch((error: unknown) => ({ answers: [], error }));
+      await interactions.create({
+        sessionId,
+        kind: "question",
+        payload: { questions: [{ question: "Cancel the interaction?" }] },
+      });
       const secondRows = await waitFor(
         async () =>
           (
@@ -149,7 +152,6 @@ describe("harness server integration: GET /terminal/interactions/:id", () => {
       );
       report.assertToBe(201, cancelled.status, "cancel status");
       report.assertToBe("cancelled", cancelled.body.status, "row cancelled");
-      await secondAsk;
 
       const cancelledRead = await request<Record<string, any>>(
         `${baseUrl}/terminal/interactions/${cancelledId}`
@@ -177,6 +179,57 @@ describe("harness server integration: GET /terminal/interactions/:id", () => {
           cancelledId,
           cancelled: cancelledRead.body,
         },
+      });
+    }
+  );
+
+  void itReportsOnFailure(
+    "STEP 2 - an old terminal/question row with no live waiter is read and settled through the API",
+    async () => {
+      const report = newReport();
+      const created = await postJson<Record<string, any>>(
+        `${baseUrl}/sessions`,
+        { title: "old terminal question" }
+      );
+      report.assertToBe(201, created.status, "session created");
+      const sessionId = created.body.sessionId as string;
+
+      const interactions = await libService<{
+        create(input: Record<string, unknown>): Promise<Record<string, any>>;
+        pending?: Map<string, unknown>;
+      }>("harness-terminal-interactions");
+      const row = await interactions.create({
+        sessionId,
+        kind: "question",
+        payload: { questions: [{ question: "Old stored question?" }] },
+      });
+      // Simulate a row persisted before this server process opened it.
+      interactions.pending?.clear();
+
+      const read = await request<Record<string, any>>(
+        `${baseUrl}/terminal/interactions/${row.id}`
+      );
+      report.assertToBe(200, read.status, "old row readable by id");
+      report.assertToBe("question", read.body.kind, "old row kind");
+      report.assertToBe("pending", read.body.status, "old row pending");
+      report.assertToBe(sessionId, read.body.sessionId, "old row session");
+
+      const answered = await postJson<Record<string, any>>(
+        `${baseUrl}/terminal/interactions/${row.id}/answer`,
+        { answer: { answers: [{ selected: [], custom: "old answer" }] } }
+      );
+      report.assertToBe(201, answered.status, "old row answer status");
+      report.assertToBe("answered", answered.body.status, "old row settled");
+
+      const settled = await request<Record<string, any>>(
+        `${baseUrl}/terminal/interactions/${row.id}`
+      );
+      report.assertToBe(200, settled.status, "settled old row readable");
+      report.assertToBe("answered", settled.body.status, "settled old row status");
+
+      await submitReport(reporter, report, {
+        status: 200,
+        data: { row, answered: answered.body, settled: settled.body },
       });
     }
   );

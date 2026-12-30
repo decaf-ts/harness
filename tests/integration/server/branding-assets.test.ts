@@ -2,13 +2,14 @@ import "reflect-metadata";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { HarnessServer } from "../../../src/server/bootstrap";
+import type { HarnessServer } from "../../../src/backend/server/bootstrap";
 import {
   bootHarness,
   putJson,
   request,
   serverUrl,
 } from "./server-support";
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-branding-assets-ws-"));
 const harnessHome = mkdtempSync(
@@ -20,7 +21,7 @@ process.env.HARNESS__GUARD = "auto";
 process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 process.env.HARNESS__HOME = harnessHome;
 
-jest.setTimeout(90000);
+vi.setConfig({ testTimeout: 90000, hookTimeout: 90000 });
 
 function base64OfSize(size: number): string {
   return Buffer.alloc(size, 1).toString("base64");
@@ -163,6 +164,12 @@ describe("branding asset routes", () => {
     );
   });
 
+  test("an empty upload is refused and the stored asset stays", async () => {
+    expect((await upload("logo", "image/png", base64OfSize(16))).status).toBe(200);
+    expect((await upload("logo", "image/png", "")).status).toBe(400);
+    expect((await fetch(`${baseUrl}/branding/logo`)).status).toBe(200);
+  });
+
   test("C36 unknown or unset branding targets answer 404", async () => {
     expect((await remove("logo")).status).toBe(204);
     expect((await remove("favicon")).status).toBe(204);
@@ -192,7 +199,6 @@ describe("branding asset routes", () => {
     const updated = await putJson<Record<string, any>>(`${baseUrl}/settings`, {
       values: {
         branding: {
-          heroHeadline: "Headline",
           logoVersion: 0,
           faviconVersion: 0,
         },
@@ -201,12 +207,11 @@ describe("branding asset routes", () => {
     expect(updated.status).toBe(200);
     expect(updated.body.values?.branding?.logoVersion).toBe(previous);
     expect(updated.body.values?.branding?.faviconVersion).toBe(0);
-    expect(updated.body.values?.branding?.heroHeadline).toBe("Headline");
   });
 
   test("branding image GET is anonymous while every other REST route still requires the bearer token", async () => {
     const { createRestAuthGuard } = await import(
-      "../../../src/server/bootstrap"
+      "../../../src/backend/server/bootstrap"
     );
     const guard = createRestAuthGuard("127.0.0.1", "review-token");
     const call = (

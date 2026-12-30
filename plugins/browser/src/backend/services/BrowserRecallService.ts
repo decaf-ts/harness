@@ -7,10 +7,14 @@ import { type MaybeContextualArg, Service, service } from "@decaf-ts/core";
 import { BrowserError } from "../../shared/errors.js";
 import type { IBrowserSessionEvent } from "../memory/evidence.js";
 import { recallEvidence } from "../memory/recall.js";
+import { withContext } from "../context.js";
 
 /** Part of the harness session log the plugin reads. */
 export interface IBrowserSessionHistory {
-  /** Fails with a 404 error when the session does not exist. */
+  /**
+   * Fails with a 404 error when the session does not exist.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   */
   getSession(sessionId: string, ...args: MaybeContextualArg<any>): Promise<unknown>;
   history(sessionId: string, ...args: MaybeContextualArg<any>): Promise<readonly IBrowserSessionEvent[]>;
 }
@@ -33,8 +37,10 @@ export class BrowserRecallService extends Service {
   /**
    * @description Set the session log to read.
    * @param {IBrowserSessionHistory} sessions - harness session log.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    */
-  configure(sessions: IBrowserSessionHistory): void {
+  configure(sessions: IBrowserSessionHistory, ...args: MaybeContextualArg<any>): void {
+    this.logCtx(withContext(args), this.configure).log.debug("Configured the browser recall");
     this.sessions = sessions;
   }
 

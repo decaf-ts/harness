@@ -34,7 +34,7 @@ import type { WorkflowRoute } from "../roles/route";
  * ```
  */
 @table(WORKFLOW_ROLES_TABLE)
-@uimodel("ngx-decaf-crud-form", { class: "dcfh-workflow-role-model" })
+@uimodel("ngx-decaf-crud-form", { class: "dcf-workflow-role-model" })
 @model()
 export class WorkflowRoleConfiguration extends Model {
   static readonly description = "Persisted workflow role route configuration.";

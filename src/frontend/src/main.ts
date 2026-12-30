@@ -12,6 +12,7 @@ import { Logging } from "@decaf-ts/logging";
 import { AppComponent } from "./app/app.component";
 import { appConfig } from "./app/app.config";
 import { applyEnvironmentToGlobals } from "./app/runtime/browser-environment";
+import { removeSplash } from "./app/start/start.service";
 
 applyEnvironmentToGlobals();
 
@@ -21,6 +22,7 @@ bootstrapApplication(AppComponent, {
     ...appConfig.providers,
   ],
 }).catch((error) => {
+  removeSplash();
   Logging.for("HarnessClientBootstrap").error(
     "Failed to bootstrap the harness client",
     error,

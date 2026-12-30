@@ -1,0 +1,28 @@
+DIFFERENT test id: 1837 -> 1840
+    1 -> 0  ${this.nextRowTestId}
+    0 -> 1  remote-copy-address
+    0 -> 1  remote-entry-pin-qr-better
+    1 -> 0  remote-named-hint
+    0 -> 1  remote-request-count
+    0 -> 1  remote-temp-notice
+    2 -> 3  sessions-list-rename-input
+DIFFERENT role or name: 1848 -> 1850
+    22 -> 24  role="dialog"
+DIFFERENT element: 1765 -> 1766
+    meant: 9 -> 0  app-shell-resize-handle
+    meant: 1 -> 0  ngx-decaf-run-graph-mini
+    meant: 0 -> 9  ngx-decaf-harness-resize-handle
+    meant: 0 -> 1  ngx-decaf-harness-run-graph-mini
+    580 -> 581  ngx-decaf-button
+same      test title: 4943 -> 4981
+same      selector: 247 -> 247
+    meant: 1 -> 0  ngx-decaf-run-graph-mini
+    meant: 1 -> 0  app-shell-resize-handle
+    meant: 0 -> 1  ngx-decaf-harness-resize-handle
+    meant: 0 -> 1  ngx-decaf-harness-run-graph-mini
+same      classes: 3453 -> 3453
+DIFFERENT text: 2485 -> 2488
+    0 -> 1  harness.sessionsList.delete.confirm.actionStop
+    0 -> 2  harness.sessionsList.session.noWorkspace
+same      storage key: 16 -> 16
+same      route: 142 -> 142

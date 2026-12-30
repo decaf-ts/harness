@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import type { HarnessServer } from "../../../src/server/bootstrap";
+import type { HarnessServer } from "../../../src/backend/server/bootstrap";
 import {
   installReporter,
   newReport,
@@ -14,7 +14,8 @@ import {
   waitForFsWatch,
   waitForWatchedChange,
 } from "../../unit/core/tools/support";
-import { request, serverUrl } from "./server-support";
+import { request, resetHarnessProcessState, serverUrl } from "./server-support";
+import { afterAll, afterEach, beforeAll, describe, vi } from "vitest";
 
 const PLUGIN_NAME = "wp9-int-config-plugin";
 const ROUTE_PATH = "/wp9-int/config";
@@ -69,7 +70,7 @@ const previousPluginEnv = new Map(
 );
 for (const key of MANAGED_PLUGIN_ENV) delete process.env[key];
 
-jest.setTimeout(120000);
+vi.setConfig({ testTimeout: 120000, hookTimeout: 120000 });
 
 function resetState(): void {
   (globalThis as Record<string, any>)[stateKey] = {
@@ -165,9 +166,10 @@ async function coldBoot(
     patchPath?: string | false;
   } = {}
 ): Promise<HarnessServer> {
-  jest.resetModules();
+  resetHarnessProcessState();
+  vi.resetModules();
   const { bootstrapHarnessServer } = await import(
-    "../../../src/server/bootstrap"
+    "../../../src/backend/server/bootstrap"
   );
   const server = await bootstrapHarnessServer({
     persistence: { adapter: "ram", alias },

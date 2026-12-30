@@ -6,7 +6,7 @@
  * Runs `delegation-parity.test.ts` in two separate Node processes, each
  * emitting the normalized scenario transcript to disk, then proves the two
  * transcripts are byte-for-byte identical. This is the "repeat-run identical"
- * leg of the parity gate; the jest test itself runs the scenario twice
+ * leg of the parity gate; the Vitest test itself runs the scenario twice
  * in-process and asserts every capability's behavior.
  *
  * Evidence (gitignored `harness/workdocs/parity/**` by standing convention) is
@@ -24,12 +24,12 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const harnessRoot = resolve(here, "../../..");
 const evidenceDir = join(harnessRoot, "workdocs", "parity", "delegation");
-const jestBin = join(harnessRoot, "node_modules", "jest", "bin", "jest.js");
+const vitestBin = join(harnessRoot, "node_modules", "vitest", "vitest.mjs");
 const testPattern = "tests/integration/delegation/delegation-parity.test.ts";
 
 mkdirSync(evidenceDir, { recursive: true });
 
-const command = `NODE_OPTIONS=--experimental-vm-modules node node_modules/jest/bin/jest.js --runInBand --testPathPatterns=${testPattern}`;
+const command = `NODE_OPTIONS="--preserve-symlinks --max-old-space-size=12288" node node_modules/vitest/vitest.mjs run ${testPattern}`;
 const runs = [1, 2];
 const outputs = [];
 
@@ -38,13 +38,13 @@ for (const run of runs) {
   process.stdout.write(`[parity:delegation] run ${run}: ${command}\n`);
   const result = spawnSync(
     process.execPath,
-    [jestBin, "--runInBand", `--testPathPatterns=${testPattern}`],
+    [vitestBin, "run", testPattern],
     {
       cwd: harnessRoot,
       stdio: "inherit",
       env: {
         ...process.env,
-        NODE_OPTIONS: "--experimental-vm-modules",
+        NODE_OPTIONS: "--preserve-symlinks --max-old-space-size=12288",
         PARITY_DELEGATION_EVIDENCE_PATH: evidencePath,
       },
     }
@@ -57,7 +57,7 @@ for (const run of runs) {
         `# Delegation/integrations parity — FAILED (run ${run})`,
         "",
         `- Command: \`${command}\``,
-        `- jest exit code: ${result.status}`,
+        `- vitest exit code: ${result.status}`,
         "",
         "The parity scenario did not pass; see the captured stdout above.",
         "",

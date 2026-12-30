@@ -11,7 +11,7 @@
 > do not treat the page descriptions, selectors, or screenshots below as
 > current routes. Their backend APIs, plugin loader, and model tools remain
 > available, and the merged shell composes `/workspace`, `/home`, and
-> `/settings` with `@uislot` page models and `@harness/slots`. See
+> `/settings` with `@uislot` page models and `@decaf-ts/harness-core/ui/slots`. See
 > `workdocs/architecture.md` and `workdocs/5-HowToUse.md` for the current UI.
 
 A guided walkthrough of **every user-visible feature, knob and plugin** in the
@@ -145,17 +145,17 @@ is running.
 
 1. Ask the model to call `harness_plugins` with `{ "action": "list" }`. This is
    read-only and is **not** approval-gated.
-2. Enable a disabled plugin with `{ "action": "enable", "target": "dummy" }`.
+2. Enable a disabled plugin with `{ "action": "enable", "target": "audit" }`.
    The call requests approval because it crosses the process trust boundary.
-3. Disable it again with `{ "action": "disable", "target": "dummy" }`.
+3. Disable it again with `{ "action": "disable", "target": "audit" }`.
 4. Install a package with `{ "action": "install", "target": "@scope/name" }`
    (local path or npm spec accepted). Installation places files on disk but
    never activates the plugin; call `enable` explicitly.
 5. Change runtime settings with
-   `{ "action": "update_config", "target": "dummy", "config": { ... }, "merge": true }`.
+   `{ "action": "update_config", "target": "audit", "config": { ... }, "merge": true }`.
    The config is validated against the plugin's manifest schema and persisted;
    `merge: false` replaces instead of deep-merging.
-6. Remove with `{ "action": "remove", "target": "dummy" }`.
+6. Remove with `{ "action": "remove", "target": "audit" }`.
 
 **Expected result:** `list` shows each plugin's `state` (`active`,
 `inactive`, `pending`, `failed`), `compatibility`, `effects`,
@@ -561,7 +561,7 @@ inspector.
 
 - **Top bar and sessions sidebar:** breadcrumb, the chat-only sessions context
   sidebar toggle (with truthful `aria-expanded`/`aria-controls`), live cost when
-  the cost plugin is active, the always-visible EN/PT language toggle
+  the usage plugin is active, the always-visible EN/PT language toggle
   (`#harness-language-toggle`), and the command-palette trigger. The sessions
   sidebar opens by mouse or keyboard (`[`), closes via its close button,
   backdrop click, or Escape, and is hidden off the chat route (pre-merge
@@ -586,6 +586,16 @@ inspector.
   **Settings → Workspace → Turn rail after** (default 5; 0 always). The collapsed sidebar rail
   keeps the logo. A resizable region's border turns primary while you hover, focus or drag its
   handle. The right panel stays at least 300 px wide, and its top bar is as high as the main one.
+- **Conversation row menu:** the three-dot menu of a conversation in the side menu offers Open in (New
+  window and the installed applications of the open-in-app plugin), Pin/Unpin, Mark as unread/read, Rename,
+  Fork, Export, Archive/Unarchive and — only when **Workspace settings → Delete conversations for good** is on —
+  Delete. An archived row offers Rename, Export, Unarchive and Delete. Each row draws its one-letter key at
+  the end (O, N, P, U, R, F, E, A, D); with the menu open, that letter with no Ctrl, Alt or Meta runs the
+  enabled row at the level of the focus (a searchable menu keeps the letter for its field). Delete asks first,
+  names the conversation, says it cannot be undone, that its files, attachments and unsent text go with it and
+  what stops, starts on Cancel, and a new press (the style of the button changes) stops work that still runs
+  before deleting. An unread conversation shows a dot in place of the state while idle and its title in weight;
+  opening it marks it as read.
 - **Deliverables strip:** files produced in the session.
 - **Inspector tabs:** **Run** (default), **Graph**, Files, Usage and Decisions.
   The **Graph** tab, and the toolbar workflow panel and graph link, appear only
@@ -835,6 +845,10 @@ Tabs: **Readme**, **Configuration**, **Contributions**, **Permissions**,
 
 ### Providers
 
+> In the merged shell the Providers settings screen also has a CLIs tab: the
+> CLIs installed on this computer (`claude` today) are providers too, each with
+> profiles of the user's logins, a model list and a quota read.
+
 - **Provider cards:** connection health, model count, key fingerprint (never the
   key), spend vs provider cap, rate utilization; local providers show VRAM/queue.
 - **Model table:** context window, input/output price per 1M tokens, p50 latency,
@@ -866,8 +880,10 @@ Tabs: **Readme**, **Configuration**, **Contributions**, **Permissions**,
 
 ## Chapter 8 — Chat decisions and Usage/cost (pre-merge UI reference)
 
-> The pre-merge `/usage` and `/routing` pages were not ported into the merged
-> shell; the `/ai/cost`, `/ai/budget`, and `/ai/routing` APIs remain.
+> The pre-merge `/routing` page was not ported into the merged shell; the
+> `/ai/cost`, `/ai/budget`, and `/ai/routing` APIs remain. The Usage pages are
+> the `usage` plugin's (`/usage`), and they also read `GET /usage/accounts` —
+> what is left at each provider, one reader by host.
 
 ### Decisions and rich content
 
@@ -888,7 +904,9 @@ Tabs: **Readme**, **Configuration**, **Contributions**, **Permissions**,
   budget line, breakdown by project/model/agent, top sessions.
 - **Cost attribution:** drill-down project → task → agent → model/runner/provider;
   tokens, retries, cost-per-success, budget.
-- **Provider limits** sit beside project spend.
+- **Provider limits** sit beside project spend; `GET /usage/accounts` answers
+  the balance and renewal windows each provider's host reports (a CLI that is
+  on joins the same list).
 - **Budgets:** the pre-merge `/usage` page (not ported into the merged shell)
   loads the persisted company/project budget
   from `GET /ai/budget` and feeds the budget meter, warning/hard-stop amounts,
@@ -915,7 +933,7 @@ Tabs: **Readme**, **Configuration**, **Contributions**, **Permissions**,
   - **JSON** (`harness-usage-<timestamp>.json`): `rows` plus per-currency
     `totals` and an `exportedAt` timestamp.
   - Export is disabled when there are no rows. The control is contributed by the
-    `harness-cost` plugin and disappears with it.
+    `harness-usage` plugin and disappears with it.
 
 ![Usage and cost](images/usage-cost.png)
 
@@ -1123,7 +1141,7 @@ removed its route/tab/panel and its backend endpoint **with no placeholder** or
 | 1 | `@decaf-ts/harness-board` | Board page, `local` source, `todo` column | `/board`, `/board/sources`, `/tasks` | ![board](images/plugin-board.png) |
 | 2 | `@decaf-ts/harness-board-github` | GitHub board source | `/board/sources` | ![board-github](images/plugin-board-github.png) |
 | 3 | `@decaf-ts/harness-board-jira` | Jira board source + status mapping | `/board/sources`, `/integrations` | ![board-jira](images/plugin-board-jira.png) |
-| 4 | `@decaf-ts/harness-cost` | Usage page + `by-model`/`by-agent` widgets | `/ai/cost` | ![cost](images/plugin-cost.png) |
+| 4 | `@decaf-ts/harness-usage` | Usage page + `by-model`/`by-agent` widgets | `/ai/cost` | ![cost](images/plugin-cost.png) |
 | 5 | `@decaf-ts/harness-creator` | Creator console + theme | `/creator/requests`, `/creator/status` | ![creator](images/plugin-creator.png) |
 | 6 | `@decaf-ts/harness-dummy` | Dummy page + `dummy.ping` dock panel (pre-merge `/plugin-demo`; not ported) | `/dummy/ping` | ![dummy](images/plugin-dummy.png) |
 | 7 | `@decaf-ts/harness-evals` | Evals page + prompt evaluation | `/evals` | ![evals](images/plugin-evals.png) |
@@ -1169,7 +1187,7 @@ can tell what a plugin is responsible for before enabling it:
   or board sources with no UI surface: `harness-board-github`,
   `harness-board-jira`, `harness-office`.
 - **frontend-only** — pages, panels, board columns, inspector tabs, settings
-  sections or widgets with no backend surface: `harness-cost`, `harness-evals`,
+  sections or widgets with no backend surface: `harness-usage`, `harness-evals`,
   `harness-projects`, `harness-providers`, `harness-studio-agents`,
   `harness-studio-workflows`, `harness-workspaces`.
 - **combined** — both, e.g. `harness-board`, `harness-audit`, `harness-creator`,

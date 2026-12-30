@@ -1,20 +1,18 @@
 /**
- * Exercises `bin/pre-push-clean.mjs` against an isolated temp root: only the
- * five Playwright temp folders are removed; `workdocs/reports/**` and `dist`
- * stay untouched, and a second run is a no-op exiting 0.
+ * Exercises `bin/pre-push-clean.mjs` against an isolated temp root: it calls
+ * the light clean of `bin/clean.mjs` (the Playwright folders among it), keeps
+ * `workdocs/reports/**` and `dist`, limits its time and exits 0.
  */
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
-import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { afterEach, describe, expect, it } from "vitest";
 
 const REPO_ROOT = resolve(__dirname, "..", "..", "..");
 const SCRIPT_PATH = join(REPO_ROOT, "bin", "pre-push-clean.mjs");
-const requireCjs = createRequire(__filename);
-const { TEMP_DIRECTORIES } = requireCjs(SCRIPT_PATH) as {
-  TEMP_DIRECTORIES: string[];
-};
+const CLEAN_PATH = join(REPO_ROOT, "bin", "clean.mjs");
 
 const EXPECTED_FOLDERS = [
   ".playwright-cli",
@@ -24,21 +22,40 @@ const EXPECTED_FOLDERS = [
   "blob-report",
 ];
 
-function run(root: string) {
+const fixtures: string[] = [];
+
+afterEach(() => {
+  while (fixtures.length > 0) rmSync(fixtures.pop()!, { recursive: true, force: true });
+});
+
+function run(root: string, tempRoot: string) {
   return spawnSync(process.execPath, [SCRIPT_PATH], {
     cwd: REPO_ROOT,
     encoding: "utf8",
-    env: { ...process.env, HARNESS_CLEAN_ROOT: root },
+    env: { ...process.env, HARNESS_CLEAN_ROOT: root, HARNESS_CLEAN_TMP: tempRoot },
   });
 }
 
 describe("pre-push-clean.mjs", () => {
-  it("exports the five temporary root folders", () => {
-    expect(TEMP_DIRECTORIES).toEqual(EXPECTED_FOLDERS);
+  it("uses the Playwright folders of the light clean list and limits its time", async () => {
+    const clean = (await import(pathToFileURL(CLEAN_PATH).href)) as {
+      CLEAN: { light: { paths: string[] } };
+    };
+    for (const folder of EXPECTED_FOLDERS) {
+      expect(clean.CLEAN.light.paths).toContain(folder);
+    }
+    const hook = (await import(pathToFileURL(SCRIPT_PATH).href)) as { TIME_LIMIT_MS: number };
+    expect(hook.TIME_LIMIT_MS).toBeGreaterThan(0);
+    expect(hook.TIME_LIMIT_MS).toBeLessThanOrEqual(15_000);
   });
 
-  it("removes only the Playwright temp folders and keeps reports and dist", () => {
-    const root = mkdtempSync(join(tmpdir(), "pre-push-clean-"));
+  it("removes the Playwright temp folders and keeps reports and dist", () => {
+    const base = mkdtempSync(join(tmpdir(), "pre-push-clean-"));
+    fixtures.push(base);
+    const root = join(base, "root");
+    const tempRoot = join(base, "tmp");
+    mkdirSync(root, { recursive: true });
+    mkdirSync(tempRoot, { recursive: true });
     for (const folder of EXPECTED_FOLDERS) {
       mkdirSync(join(root, folder), { recursive: true });
       writeFileSync(join(root, folder, "junk.txt"), "junk\n", "utf8");
@@ -48,7 +65,7 @@ describe("pre-push-clean.mjs", () => {
     mkdirSync(join(root, "dist"), { recursive: true });
     writeFileSync(join(root, "dist", "x"), "x", "utf8");
 
-    const first = run(root);
+    const first = run(root, tempRoot);
     expect(first.status).toBe(0);
     for (const folder of EXPECTED_FOLDERS) {
       expect(existsSync(join(root, folder))).toBe(false);
@@ -56,11 +73,9 @@ describe("pre-push-clean.mjs", () => {
     }
     expect(existsSync(join(root, "workdocs", "reports", "screenshots", "keep.png"))).toBe(true);
     expect(existsSync(join(root, "dist", "x"))).toBe(true);
-    expect(first.stdout).toContain("removed 5 folder(s), 0 failed.");
 
-    const second = run(root);
+    const second = run(root, tempRoot);
     expect(second.status).toBe(0);
-    expect(second.stdout).toContain("removed 0 folder(s), 0 failed.");
     expect(existsSync(join(root, "workdocs", "reports", "screenshots", "keep.png"))).toBe(true);
     expect(existsSync(join(root, "dist", "x"))).toBe(true);
   });

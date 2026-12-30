@@ -13,6 +13,7 @@ import type { IBrowserInstallDeps, IBrowserInstallEvent } from "../../shared/pro
 import type { IBrowserConfig } from "../config.js";
 import type { IChromeProbe } from "../browser/chrome-probe.js";
 import { untilAborted } from "../browser/lifetime.js";
+import { withContext } from "../context.js";
 import type { IChromeInstaller } from "../install/installer.js";
 import type { IChromePrivilegeRunner } from "../install/privilege-runner.js";
 import {
@@ -139,8 +140,10 @@ export class BrowserInstallService extends Service {
   /**
    * @description Set the collaborators and forget the last job.
    * @param {IBrowserInstallOptions} options - collaborators.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    */
-  configure(options: IBrowserInstallOptions): void {
+  configure(options: IBrowserInstallOptions, ...args: MaybeContextualArg<any>): void {
+    this.logCtx(withContext(args), this.configure).log.debug("Configured the browser install");
     this.job?.abort.abort();
     this.options = options;
     this.stopped = false;
@@ -159,8 +162,10 @@ export class BrowserInstallService extends Service {
    * @param {Function} listener - called with every change.
    * @param {Function} [onEnd] - called when the service stops, so that the follower ends too.
    * @returns {Function} disposer.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    */
-  subscribe(listener: (event: IBrowserInstallEvent) => void, onEnd?: () => void): () => void {
+  subscribe(listener: (event: IBrowserInstallEvent) => void, onEnd?: () => void, ...args: MaybeContextualArg<any>): () => void {
+    this.logCtx(withContext(args), this.subscribe).log.silly("Following the install");
     this.listeners.set(listener, onEnd);
     listener(this.event);
     return () => {
@@ -212,22 +217,31 @@ export class BrowserInstallService extends Service {
   /**
    * @description Cancel the install; during the root step only that step is cancelled.
    * @returns {Promise<IBrowserInstallEvent>} the state once nothing of what was cancelled is left.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    */
-  async cancel(): Promise<IBrowserInstallEvent> {
+  async cancel(...args: MaybeContextualArg<any>): Promise<IBrowserInstallEvent> {
     const { job } = this;
     if (job === undefined) return this.event;
     if (job.privilege !== undefined) job.privilege.abort();
     else job.abort.abort();
+    // Aborted first: nothing waits for a log context before a cancel takes effect.
+    const { log } = (await this.logCtx(args, "cancel", true)).for(this.cancel);
+    log.info("Cancelling the browser install");
     await job.done;
     return this.event;
   }
 
-  /** Stops the job and its followers with the plugin. */
-  async dispose(): Promise<void> {
+  /**
+   * Stops the job and its followers with the plugin.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   */
+  async dispose(...args: MaybeContextualArg<any>): Promise<void> {
     const { job } = this;
     this.stopped = true;
     job?.privilege?.abort();
     job?.abort.abort();
+    const { log } = (await this.logCtx(args, "dispose", true)).for(this.dispose);
+    log.debug("Stopping the browser install");
     await job?.done;
     this.releaseListeners();
   }

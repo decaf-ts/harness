@@ -1,0 +1,197 @@
+@if (state.view(); as view) {
+  <div [class]="resolvedTheme().root + ' ' + className()" data-testid="cli-quota">
+    <h4 [class]="resolvedTheme().title">{{ "harness.ai.cli.profiles" | translate }}</h4>
+    @if (failure(); as message) {
+      <p [class]="resolvedTheme().error + ' ' + resolvedTheme().inset" role="alert" data-testid="cli-action-error">
+        {{ "harness.ai.cli.actionError" | translate: { message: message } }}
+      </p>
+    }
+
+    <ngx-decaf-harness-settings-item label="harness.ai.cli.profile" helperText="harness.ai.cli.help.profile">
+      <ngx-decaf-select
+        name="cli-profile"
+        data-testid="cli-profile"
+        [options]="options()"
+        [value]="view.profile"
+        [translatable]="false"
+        [clearInput]="false"
+        (changeEvent)="choose($event)"
+      />
+    </ngx-decaf-harness-settings-item>
+
+    <ul [class]="resolvedTheme().list">
+      @for (profile of profiles(); track profile.id) {
+        <li data-testid="cli-profile-row" [attr.data-profile]="profile.id">
+          <ngx-decaf-harness-settings-item [label]="profile.name" [literal]="true" [theme]="rowTheme">
+            <div itemText [class]="resolvedTheme().who">
+              <span>
+                @if (!profile.signedIn) {
+                  {{ "harness.ai.cli.signedOut" | translate }}
+                } @else if (profile.account) {
+                  {{ "harness.ai.cli.signedInAs" | translate: { account: profile.account } }}
+                } @else {
+                  {{ "harness.ai.cli.signedIn" | translate }}
+                }
+              </span>
+              @if (profile.plan) {
+                <span>{{ "harness.ai.cli.plan" | translate: { plan: profile.plan } }}</span>
+              }
+              @if (profile.isDefault) {
+                <span>{{ "harness.ai.cli.default" | translate }}</span>
+              }
+              @if (profile.repeated) {
+                <span [class]="resolvedTheme().error">{{ "harness.ai.cli.repeated" | translate }}</span>
+              }
+            </div>
+            @if (profile.id !== terminal && !profile.isDefault) {
+              <ngx-decaf-button
+                type="button"
+                fill="outline"
+                color="danger"
+                size="small"
+                data-testid="cli-profile-remove"
+                [ariaLabel]="'harness.ai.cli.removeOf' | translate: { name: profile.name }"
+                (clickEvent)="remove(profile)"
+              >
+                {{ "harness.ai.cli.remove" | translate }}
+              </ngx-decaf-button>
+            }
+          </ngx-decaf-harness-settings-item>
+
+          <!-- The header already shows the command of the default profile. -->
+          @if (!profile.signedIn && profile.signInCommand && !profile.isDefault) {
+            <ngx-decaf-harness-settings-item
+              [label]="'harness.ai.cli.signInTo' | translate: { name: profile.name }"
+              [literal]="true"
+            >
+              <div [class]="resolvedTheme().field" data-testid="cli-profile-command">
+                <code [class]="resolvedTheme().code">{{ profile.signInCommand }}</code>
+                <ngx-decaf-button
+                  type="button"
+                  fill="outline"
+                  size="small"
+                  data-testid="cli-profile-copy"
+                  [ariaLabel]="'harness.ai.cli.copyCommandOf' | translate: { name: profile.name }"
+                  (clickEvent)="copy(profile.signInCommand)"
+                >
+                  {{ (copied() === profile.signInCommand ? "harness.ai.cli.copied" : "harness.ai.cli.copy") | translate }}
+                </ngx-decaf-button>
+              </div>
+            </ngx-decaf-harness-settings-item>
+          }
+
+          @if (profile.id !== terminal) {
+            <ngx-decaf-harness-settings-item
+              [label]="'harness.ai.cli.tokenOf' | translate: { name: profile.name }"
+              [helperText]="tokenHelp()"
+            >
+              <div [class]="resolvedTheme().field">
+                <div [class]="resolvedTheme().grow" (keydown.enter)="saveToken(profile.id)">
+                  <ngx-decaf-input
+                    type="password"
+                    [name]="'cli-token-' + profile.id"
+                    autocomplete="off"
+                    [value]="tokens()[profile.id] ?? ''"
+                    (inputEvent)="typeToken(profile.id, $event)"
+                  />
+                </div>
+                <ngx-decaf-button
+                  type="button"
+                  fill="outline"
+                  size="small"
+                  data-testid="cli-token-save"
+                  [disabled]="!tokens()[profile.id]?.trim()"
+                  (clickEvent)="saveToken(profile.id)"
+                >
+                  {{ "harness.ai.cli.saveToken" | translate }}
+                </ngx-decaf-button>
+              </div>
+            </ngx-decaf-harness-settings-item>
+            <div role="status">
+              @if (tokenSaved() === profile.id) {
+                <p [class]="resolvedTheme().muted + ' ' + resolvedTheme().inset">{{ "harness.ai.cli.tokenSaved" | translate }}</p>
+              }
+            </div>
+          }
+        </li>
+      }
+    </ul>
+
+    <ngx-decaf-harness-settings-item label="harness.ai.cli.newProfile" helperText="harness.ai.cli.help.newProfile">
+      <div [class]="resolvedTheme().field">
+        <div [class]="resolvedTheme().grow" (keydown.enter)="create()">
+          <ngx-decaf-input
+            type="text"
+            name="cli-new-profile"
+            autocomplete="off"
+            [value]="newName()"
+            (inputEvent)="typeName($event)"
+          />
+        </div>
+        <ngx-decaf-button
+          type="button"
+          fill="outline"
+          size="small"
+          data-testid="cli-profile-create"
+          [disabled]="!newName().trim()"
+          (clickEvent)="create()"
+        >
+          {{ "harness.ai.cli.create" | translate }}
+        </ngx-decaf-button>
+      </div>
+    </ngx-decaf-harness-settings-item>
+
+    <ngx-decaf-harness-settings-item label="harness.ai.cli.quota" helperText="harness.ai.cli.help.quota" [theme]="rowTheme">
+      <ngx-decaf-button
+        type="button"
+        fill="outline"
+        size="small"
+        data-testid="cli-quota-refresh"
+        [disabled]="reading() || !view.installed || !view.signedIn"
+        (clickEvent)="refreshQuota()"
+      >
+        {{ "harness.ai.cli.quotaRefresh" | translate }}
+      </ngx-decaf-button>
+    </ngx-decaf-harness-settings-item>
+
+    <div role="status" data-testid="cli-quota-status">
+      @if (reading()) {
+        <p [class]="resolvedTheme().muted + ' ' + resolvedTheme().inset">{{ "harness.ai.cli.quotaLoading" | translate }}</p>
+      } @else if (!view.installed || !view.signedIn) {
+        <p [class]="resolvedTheme().muted + ' ' + resolvedTheme().inset">{{ "harness.ai.cli.quotaSignIn" | translate }}</p>
+      } @else if (usage(); as quota) {
+        @switch (quota.status) {
+          @case ("unsupported") {
+            <p [class]="resolvedTheme().muted + ' ' + resolvedTheme().inset">{{ "harness.ai.cli.quotaUnsupported" | translate }}</p>
+          }
+          @case ("unauthorized") {
+            <p [class]="resolvedTheme().error + ' ' + resolvedTheme().inset">{{ "harness.ai.cli.quotaUnauthorized" | translate }}</p>
+          }
+          @case ("unavailable") {
+            <p [class]="resolvedTheme().error + ' ' + resolvedTheme().inset">{{ "harness.ai.cli.quotaUnavailable" | translate }}</p>
+          }
+          @default {
+            @if (quota.stale) {
+              <p [class]="resolvedTheme().muted + ' ' + resolvedTheme().inset">{{ "harness.ai.cli.quotaStale" | translate }}</p>
+            }
+          }
+        }
+      }
+    </div>
+
+    @if (view.on && view.installed && view.signedIn) {
+      @for (window of usage()?.windows ?? []; track window.kind + (window.model ?? "")) {
+        @let name = windowName(window);
+        <ngx-decaf-harness-settings-item data-testid="cli-quota-row" [label]="name.key | translate: name.params" [literal]="true">
+          <div itemText [class]="resolvedTheme().who">
+            <span>{{ "harness.ai.cli.used" | translate: { percent: percent(window.usedPercent) } }}</span>
+            @if (window.resetsAt) {
+              <span>{{ "harness.ai.cli.resets" | translate: { date: resetOf(window.resetsAt) } }}</span>
+            }
+          </div>
+          <ngx-decaf-progress size="small" [value]="window.usedPercent" [ariaLabel]="name.key | translate: name.params" />
+        </ngx-decaf-harness-settings-item>
+      }
+    }
+  </div>
+}

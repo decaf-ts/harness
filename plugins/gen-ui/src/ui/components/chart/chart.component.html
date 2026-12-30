@@ -1,0 +1,78 @@
+@let drawn = view();
+<div [class]="elementClass()" data-testid="genui-echart">
+  @if (drawn.kind === "chart" && !failed()) {
+    @defer (on immediate) {
+      @switch (drawn.family) {
+        @case ("bar") {
+          <ngx-decaf-apex-bar-chart [data]="drawn.rows" [config]="drawn.config" [colors]="drawn.colors" [height]="height()" (chartErrorEvent)="failed.set(true)" />
+        }
+        @case ("line") {
+          <ngx-decaf-apex-line-chart [data]="drawn.rows" [config]="drawn.config" [colors]="drawn.colors" [height]="height()" (chartErrorEvent)="failed.set(true)" />
+        }
+        @case ("pie") {
+          <ngx-decaf-apex-pie-chart [data]="drawn.rows" [config]="drawn.config" [colors]="drawn.colors" [height]="height()" (chartErrorEvent)="failed.set(true)" />
+        }
+        @case ("radar") {
+          <ngx-decaf-apex-radar-chart [data]="drawn.rows" [config]="drawn.config" [colors]="drawn.colors" [height]="height()" (chartErrorEvent)="failed.set(true)" />
+        }
+        @case ("radial") {
+          <ngx-decaf-apex-radial-chart [data]="drawn.rows" [config]="drawn.config" [colors]="drawn.colors" [height]="height()" (chartErrorEvent)="failed.set(true)" />
+        }
+        @case ("scatter") {
+          <ngx-decaf-apex-scatter-chart [data]="drawn.rows" [config]="drawn.config" [colors]="drawn.colors" [height]="height()" (chartErrorEvent)="failed.set(true)" />
+        }
+        @case ("funnel") {
+          <ngx-decaf-apex-funnel-chart [data]="drawn.rows" [config]="drawn.config" [colors]="drawn.colors" [height]="height()" (chartErrorEvent)="failed.set(true)" />
+        }
+        @case ("heatmap") {
+          <ngx-decaf-apex-heatmap-chart [data]="drawn.rows" [config]="drawn.config" [colors]="drawn.colors" [height]="height()" (chartErrorEvent)="failed.set(true)" />
+        }
+        @case ("treemap") {
+          <ngx-decaf-apex-treemap-chart [data]="drawn.rows" [config]="drawn.config" [colors]="drawn.colors" [height]="height()" (chartErrorEvent)="failed.set(true)" />
+        }
+      }
+    } @error {
+      <p [class]="theme.empty" data-slot="failed">{{ t("chart.failed") }}</p>
+    }
+    @if (drawn.keys) {
+      <ul [class]="theme.keys" data-slot="keys">
+        @for (key of drawn.keys; track $index) {
+          <li [class]="theme.key">
+            <span [class]="theme.keySwatch" [ngStyle]="{ backgroundColor: key.color }" aria-hidden="true"></span>
+            {{ key.label }}: {{ key.value }}
+          </li>
+        }
+      </ul>
+    }
+  } @else {
+    @if (title()) {
+      <p [class]="theme.title" data-slot="title">{{ title() }}</p>
+    }
+    @if (drawn.kind === "table") {
+      <div [class]="theme.tableWrap">
+        <table [class]="theme.table">
+          <thead>
+            <tr>
+              @for (column of drawn.columns; track column) {
+                <th scope="col" [class]="theme.headerCell">{{ t("chart." + column) }}</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of drawn.rows; track $index) {
+              <tr>
+                @for (cell of row; track $index) {
+                  <td [class]="theme.cell">{{ cell }}</td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else if (drawn.kind === "chart") {
+      <p [class]="theme.empty" data-slot="failed">{{ t("chart.failed") }}</p>
+    } @else {
+      <p [class]="theme.empty" [attr.data-slot]="drawn.kind">{{ t(drawn.kind === "empty" ? "chart.empty" : "chart.unsupported") }}</p>
+    }
+  }
+</div>

@@ -7,7 +7,7 @@
 export type JsonSchema = Record<string, any>;
 
 /**
- * @description Execution context handed to the `ask_user_question` tool
+ * @description Execution context handed to the terminal agent tools
  * @summary Mirrors the subset of the harness tool execution context the terminal
  * tool reads. `sessionId` is the durable session the question belongs to and
  * `signal` carries cancellation from the agent loop.

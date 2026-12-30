@@ -1,14 +1,9 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { describe, it, expect } from "vitest";
 
 const ROOT = resolve(__dirname, "../../..");
-const LLM_SERVICES = [
-  "DeepSeekLlmService",
-  "OpenAiCompatibleLlmService",
-  "OpenAiLlmService",
-  "MockLlmService",
-];
-const UI_AREAS = ["harness/", "gen-ui/", "slots/", "agent/", "files/"];
+const UI_AREAS = ["stories/", "testing/"];
 
 /**
  * Read a repository-relative file as UTF-8.
@@ -47,25 +42,21 @@ describe("AGENTS module map and provider docs", () => {
       .filter((entry) => entry.isDirectory())
       .map((entry) => entry.name)
       .sort();
-    expect(pluginDirs).toHaveLength(30);
+    expect(pluginDirs).toHaveLength(38);
     for (const name of pluginDirs) {
       expect(map).toMatch(new RegExp(`^\\s{2}${name}/\\s`, "m"));
     }
   });
 
-  it("C8 provider docs agree on the four LLM service classes", () => {
-    const agents = read("AGENTS.md");
-    const readme = read("README.md");
-    const env = read(".env.template");
-    for (const doc of [agents, readme, env]) {
-      for (const service of LLM_SERVICES) {
-        expect(doc).toContain(service);
-      }
-      expect(doc).toContain("deepseek-flash");
-      expect(doc).toContain("HARNESS__LLM__MODEL");
+  it("[C24] the records name the providers plugin as the owner of the one adapter", () => {
+    const vendor = /DeepSeekLlmService|OpenAiCompatibleLlmService|OpenAiLlmService/;
+    const docs = ["AGENTS.md", "src/backend/core/AGENTS.md", "PARITY.md", "README.md"];
+    for (const path of docs) {
+      const doc = read(path);
+      expect(doc).toContain("ChatCompletionsLlmService");
+      expect(doc).toContain("@decaf-ts/harness-providers");
+      expect(doc).not.toMatch(vendor);
     }
-    expect(env).toMatch(/custom.*no default model/is);
-    expect(readme).toMatch(/custom.*no default model/is);
-    expect(agents).toMatch(/custom.*no default model/is);
+    expect(read("README.md")).toMatch(/custom.*no default model/is);
   });
 });

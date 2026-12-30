@@ -1,0 +1,238 @@
+/**
+ * @module harness-workspaces/ui/undrawn/harness-workspaces-page/theme
+ * @description Tailwind class slots of the harness workspaces page.
+ * @summary Holds the constants, interfaces and types that belong only to
+ * {@link HarnessWorkspacesPage}. Every slot is a plain Tailwind class string; a colour utility
+ * carries its `dark:` counterpart in the same string, and every colour comes from the library
+ * palette. There is no off-palette hex, no `color-mix` literal and no alias-variable fallback.
+ * Variant slots (`buttonPrimary`, `buttonQuiet`, `stateError`, `entryDirectory`,
+ * `workspaceActive`, `sessionArchived`, `indexDotRunning`, `editorSurfaceEmpty`) and every
+ * `sessionStateTone` entry repeat the base layout, typography, focus and disabled tokens they
+ * compose, but a variant NEVER concatenates a reset colour with its own colour state: the base
+ * keeps the neutral palette and the variant carries only one value per colour property. This is
+ * the decisions/board cascade rule — two equal-specificity colour utilities on one element are
+ * resolved by compiled CSS order, not markup order, so stacking `bg-transparent` with
+ * `bg-primary-500` (or `border-transparent` with `border-primary-500`) can swallow the state.
+ */
+
+/**
+ * @description Display tone of one workspace session state badge.
+ * @summary Keys the `sessionStateTone` record of the theme: `running`, `waiting` and `idle` paint
+ * the active-session rows and `archived` paints the archived details list.
+ * @typedef {'running' | 'waiting' | 'idle' | 'archived'} WorkspaceSessionStateTone
+ * @memberOf module:harness-workspaces/ui/undrawn/harness-workspaces-page/theme
+ */
+export type WorkspaceSessionStateTone = 'running' | 'waiting' | 'idle' | 'archived';
+
+/**
+ * @description Tailwind class slots rendered by the harness workspaces page.
+ * @summary Colours come from the palette (`gray-*`, `white`, `primary-*`, `success-*`,
+ * `warning-*` and `error-*`); muted text uses `text-gray-500 dark:text-gray-400`, surfaces use
+ * `bg-white dark:bg-white/[0.03]` and borders use `border-gray-200 dark:border-gray-700`.
+ * Text-like fields share the single focus pattern; buttons, entries, workspace items and the
+ * session checkbox keep their `focus-visible` outline. The measured geometry stays exact: a
+ * 0.5 rem index dot (`size-2`), a 1 rem session checkbox (`size-4`), 36 px entry and workspace
+ * rows (`min-h-9`), 34 px and 30 px buttons, a 120 px / 30 %
+ * terminal box and the 900 px and 520 px collapses.
+ * @property {string} root - Page column, padding, base text colour and the under-520 padding.
+ * @property {string} header - Header row holding the title and the create action.
+ * @property {string} title - Page title typography.
+ * @property {string} headerActions - Header action row holding the notice and the create button.
+ * @property {string} notice - Success notice line.
+ * @property {string} button - Base action button with its border, focus ring and disabled state.
+ * @property {string} buttonPrimary - Brand primary button, repeating the button layout and focus tokens with the primary fill.
+ * @property {string} buttonQuiet - Compact quiet button, repeating the button base.
+ * @property {string} sectionTitle - Section heading typography.
+ * @property {string} state - Status and error panel base.
+ * @property {string} stateError - Error panel, repeating the state base with the error tone.
+ * @property {string} empty - Muted empty and loading state line.
+ * @property {string} resources - Workspace resources grid.
+ * @property {string} projects - Assigned-projects panel surface.
+ * @property {string} projectList - Assigned-projects list reset.
+ * @property {string} project - One assigned-project row.
+ * @property {string} projectName - Assigned-project name typography.
+ * @property {string} projectKey - Assigned-project key chip.
+ * @property {string} activity - Workspace activity panel surface.
+ * @property {string} activityHeader - Activity panel header row.
+ * @property {string} indexTag - Bounded-index tag surface and typography.
+ * @property {string} indexDot - Complete bounded-index indicator dot.
+ * @property {string} indexDotRunning - Running bounded-index indicator dot, repeating the dot layout with the warning fill and pulse.
+ * @property {string} sessionList - Session row list reset.
+ * @property {string} session - One active-session row.
+ * @property {string} sessionArchived - One archived-session row, repeating the session base.
+ * @property {string} sessionCheck - Session selection checkbox.
+ * @property {string} sessionTitle - Session row title typography.
+ * @property {string} sessionMeta - Session row metadata line.
+ * @property {string} sessionActions - Session row action group.
+ * @property {string} archived - Archived-session details container.
+ * @property {string} archivedSummary - Archived-session details summary line.
+ * @property {string} filesHeader - Files and editor pane header row.
+ * @property {string} path - Current path label.
+ * @property {string} entries - Workspace and file entry list reset.
+ * @property {string} entry - One file or directory entry row.
+ * @property {string} entryDirectory - Directory entry row, repeating the entry base.
+ * @property {string} entryIcon - Directory or file glyph beside the entry name.
+ * @property {string} workspaceItem - One workspace navigation item.
+ * @property {string} workspaceActive - Selected workspace navigation item, repeating the workspace item layout tokens with the active palette.
+ * @property {string} workspaceTitle - Workspace navigation title typography.
+ * @property {string} layout - Three-pane workspace layout with its 900 px and 520 px collapses.
+ * @property {string} listPane - Workspace navigation pane surface.
+ * @property {string} filesPane - Files tree pane surface.
+ * @property {string} editor - Editor pane surface; spans the full row under 900 px.
+ * @property {string} editorSurface - Editor preview surface holding the file preview.
+ * @property {string} editorSurfaceEmpty - Empty editor surface, repeating the editor surface base.
+ * @property {string} terminal - Embedded terminal box surface.
+ * @property {Readonly<Record<WorkspaceSessionStateTone, string>>} sessionStateTone - Session state badge per tone, each entry repeating the badge base.
+ * @interface IHarnessWorkspacesPageTheme
+ * @memberOf module:harness-workspaces/ui/undrawn/harness-workspaces-page/theme
+ */
+export interface IHarnessWorkspacesPageTheme {
+  readonly root: string;
+  readonly header: string;
+  readonly title: string;
+  readonly headerActions: string;
+  readonly notice: string;
+  readonly button: string;
+  readonly buttonPrimary: string;
+  readonly buttonQuiet: string;
+  readonly sectionTitle: string;
+  readonly state: string;
+  readonly stateError: string;
+  readonly empty: string;
+  readonly resources: string;
+  readonly projects: string;
+  readonly projectList: string;
+  readonly project: string;
+  readonly projectName: string;
+  readonly projectKey: string;
+  readonly activity: string;
+  readonly activityHeader: string;
+  readonly indexTag: string;
+  readonly indexDot: string;
+  readonly indexDotRunning: string;
+  readonly sessionList: string;
+  readonly session: string;
+  readonly sessionArchived: string;
+  readonly sessionCheck: string;
+  readonly sessionTitle: string;
+  readonly sessionMeta: string;
+  readonly sessionActions: string;
+  readonly archived: string;
+  readonly archivedSummary: string;
+  readonly filesHeader: string;
+  readonly path: string;
+  readonly entries: string;
+  readonly entry: string;
+  readonly entryDirectory: string;
+  readonly entryIcon: string;
+  readonly workspaceItem: string;
+  readonly workspaceActive: string;
+  readonly workspaceTitle: string;
+  readonly layout: string;
+  readonly listPane: string;
+  readonly filesPane: string;
+  readonly editor: string;
+  readonly editorSurface: string;
+  readonly editorSurfaceEmpty: string;
+  readonly terminal: string;
+  readonly sessionStateTone: Readonly<Record<WorkspaceSessionStateTone, string>>;
+}
+
+/**
+ * @description Tailwind classes consumed by the harness workspaces page template.
+ * @summary `as const satisfies` keeps every class string literal while the compiler forces the
+ * `sessionStateTone` record to cover every {@link WorkspaceSessionStateTone}. Modifier slots and
+ * record entries repeat the base classes they compose so each element carries exactly one
+ * complete slot; equal-specificity colour utilities would otherwise let the compiled CSS order
+ * decide.
+ * @const harnessWorkspacesPageTheme
+ * @type {IHarnessWorkspacesPageTheme}
+ * @memberOf module:harness-workspaces/ui/undrawn/harness-workspaces-page/theme
+ */
+export const harnessWorkspacesPageTheme = {
+  root:
+    'dcf-harness-workspaces flex h-full flex-col gap-3 p-3 text-gray-900 max-[520px]:p-2 dark:text-white',
+  header: 'flex items-center justify-between',
+  title: 'm-0 text-xl font-semibold',
+  headerActions: 'flex flex-wrap items-center gap-2',
+  notice: 'm-0 text-[length:calc(var(--dcf-font-size)*13.12/14)] text-success-700 dark:text-success-400',
+  button:
+    'mt-2 inline-flex min-h-[34px] cursor-pointer items-center rounded-[0.625rem] border border-gray-200 bg-transparent px-3 font-[inherit] text-gray-900 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-55 dark:border-gray-700 dark:bg-transparent dark:text-white dark:focus-visible:outline-primary-400',
+  buttonPrimary:
+    'mt-2 inline-flex min-h-[34px] cursor-pointer items-center rounded-[0.625rem] border px-3 font-[inherit] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-55 border-primary-600 bg-primary-500 text-white dark:border-primary-500 dark:bg-primary-500 dark:text-white dark:focus-visible:outline-primary-400',
+  buttonQuiet:
+    'mt-0 inline-flex min-h-[30px] cursor-pointer items-center rounded-[0.625rem] border border-gray-200 bg-transparent px-3 font-[inherit] text-[length:calc(var(--dcf-font-size)*12.48/14)] text-gray-900 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-55 dark:border-gray-700 dark:bg-transparent dark:text-white dark:focus-visible:outline-primary-400',
+  sectionTitle: 'm-0 text-[length:calc(var(--dcf-font-size)*15.2/14)] font-semibold',
+  state: 'rounded-[0.625rem] p-3 text-center',
+  stateError:
+    'rounded-[0.625rem] p-3 text-center text-error-600 dark:text-error-400',
+  empty: 'm-0 text-[length:calc(var(--dcf-font-size)*13.6/14)] text-gray-500 dark:text-gray-400',
+  resources:
+    'grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] items-start gap-3',
+  projects:
+    'flex flex-col gap-2 rounded-[0.875rem] border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-white/[0.03]',
+  projectList: 'm-0 flex list-none flex-col gap-1 p-0',
+  project:
+    'flex items-baseline gap-[0.4rem] rounded-[0.5rem] bg-gray-50 px-[0.35rem] py-1 dark:bg-white/[0.06]',
+  projectName: 'font-medium',
+  projectKey: 'font-mono text-xs text-gray-500 dark:text-gray-400',
+  activity:
+    'flex flex-col gap-2 rounded-[0.875rem] border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-white/[0.03]',
+  activityHeader: 'flex flex-wrap items-center gap-2',
+  indexTag:
+    'inline-flex items-center gap-[0.35rem] rounded-full border border-gray-200 bg-gray-50 px-2 py-[0.15rem] text-[length:calc(var(--dcf-font-size)*11.52/14)] text-gray-500 tabular-nums dark:border-gray-700 dark:bg-white/[0.06] dark:text-gray-400',
+  indexDot:
+    'inline-block size-2 flex-none rounded-full bg-success-500 dark:bg-success-400',
+  indexDotRunning:
+    'inline-block size-2 flex-none animate-pulse rounded-full bg-warning-500 dark:bg-warning-400',
+  sessionList: 'm-0 flex list-none flex-col gap-[2px] p-0',
+  session:
+    'flex flex-wrap items-center gap-2 rounded-[0.5rem] bg-gray-50 px-2 py-[0.35rem] dark:bg-white/[0.06]',
+  sessionArchived:
+    'flex flex-wrap items-center gap-2 rounded-[0.5rem] bg-gray-50 px-2 py-[0.35rem] opacity-[0.85] dark:bg-white/[0.06]',
+  sessionCheck:
+    'size-4 accent-primary-500 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:accent-primary-400 dark:focus-visible:outline-primary-400',
+  sessionTitle: 'font-medium [overflow-wrap:anywhere]',
+  sessionMeta:
+    'text-[length:calc(var(--dcf-font-size)*11.52/14)] text-gray-500 dark:text-gray-400',
+  sessionActions: 'ms-auto inline-flex gap-1',
+  archived: 'flex flex-col gap-[0.35rem]',
+  archivedSummary:
+    'cursor-pointer text-[length:calc(var(--dcf-font-size)*13.12/14)] text-gray-500 dark:text-gray-400',
+  filesHeader: 'mb-2 flex flex-wrap items-center gap-2',
+  path: 'break-all text-[length:calc(var(--dcf-font-size)*11.52/14)] text-gray-500 dark:text-gray-400',
+  entries: 'm-0 flex list-none flex-col gap-[2px] p-0',
+  entry:
+    'flex min-h-9 w-full cursor-pointer items-center gap-[0.4rem] rounded-[0.5rem] border border-transparent bg-transparent px-2 py-[0.35rem] text-left font-[inherit] text-gray-900 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:border-transparent dark:bg-transparent dark:text-white dark:hover:bg-white/10 dark:focus-visible:outline-primary-400',
+  entryDirectory:
+    'flex min-h-9 w-full cursor-pointer items-center gap-[0.4rem] rounded-[0.5rem] border border-transparent bg-transparent px-2 py-[0.35rem] text-left font-[inherit] font-medium text-gray-900 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:border-transparent dark:bg-transparent dark:text-white dark:hover:bg-white/10 dark:focus-visible:outline-primary-400',
+  entryIcon: 'flex-none',
+  workspaceItem:
+    'flex min-h-9 w-full cursor-pointer flex-col items-start gap-[0.4rem] rounded-[0.5rem] border border-transparent bg-transparent px-2 py-[0.35rem] text-left font-[inherit] text-gray-900 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 dark:border-transparent dark:bg-transparent dark:text-white dark:hover:bg-white/10 dark:focus-visible:outline-primary-400',
+  workspaceActive:
+    'flex min-h-9 w-full cursor-pointer flex-col items-start gap-[0.4rem] rounded-[0.5rem] border px-2 py-[0.35rem] text-left font-[inherit] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 border-primary-500 bg-primary-50 text-primary-500 hover:bg-primary-50 dark:border-primary-400 dark:bg-primary-500/[0.12] dark:text-primary-400 dark:hover:bg-primary-500/[0.12] dark:focus-visible:outline-primary-400',
+  workspaceTitle: 'font-medium',
+  layout:
+    'grid min-h-0 flex-1 grid-cols-[minmax(180px,220px)_minmax(200px,260px)_minmax(0,1fr)] gap-3 max-[900px]:grid-cols-2 max-[520px]:grid-cols-1',
+  listPane:
+    'min-h-0 min-w-0 overflow-auto rounded-[0.625rem] border border-gray-200 bg-white p-2 dark:border-gray-700 dark:bg-white/[0.03]',
+  filesPane:
+    'min-h-0 min-w-0 overflow-auto rounded-[0.625rem] border border-gray-200 bg-white p-2 dark:border-gray-700 dark:bg-white/[0.03]',
+  editor:
+    'flex min-h-0 min-w-0 flex-col gap-2 overflow-hidden rounded-[0.625rem] border border-gray-200 bg-white p-2 max-[900px]:col-span-full dark:border-gray-700 dark:bg-white/[0.03]',
+  editorSurface:
+    'flex min-h-0 flex-[1_1_auto] flex-col overflow-hidden',
+  editorSurfaceEmpty:
+    'flex min-h-0 flex-[1_1_auto] flex-col items-center justify-center overflow-hidden rounded-[0.625rem] border border-dashed border-gray-200 p-4 text-center dark:border-gray-700',
+  terminal: 'max-h-[30%] min-h-[120px] flex-none overflow-auto',
+  sessionStateTone: {
+    running:
+      'rounded-full border border-success-500 px-[0.45rem] py-[0.05rem] text-[length:calc(var(--dcf-font-size)*11.2/14)] text-success-700 capitalize dark:border-success-400 dark:text-success-400',
+    waiting:
+      'rounded-full border border-warning-500 px-[0.45rem] py-[0.05rem] text-[length:calc(var(--dcf-font-size)*11.2/14)] text-warning-700 capitalize dark:border-warning-400 dark:text-warning-400',
+    idle:
+      'rounded-full border border-gray-200 px-[0.45rem] py-[0.05rem] text-[length:calc(var(--dcf-font-size)*11.2/14)] text-gray-500 capitalize dark:border-gray-700 dark:text-gray-400',
+    archived:
+      'rounded-full border border-gray-200 px-[0.45rem] py-[0.05rem] text-[length:calc(var(--dcf-font-size)*11.2/14)] text-gray-500 capitalize opacity-70 dark:border-gray-700 dark:text-gray-400',
+  },
+} as const satisfies IHarnessWorkspacesPageTheme;

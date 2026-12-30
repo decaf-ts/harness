@@ -1,10 +1,11 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { validatePluginConfig } from "../../../../src/plugins/config";
+import { validatePluginConfig } from "../../../../src/backend/plugins/config";
 import {
   DEFAULT_HOOKS_SETTINGS,
   validateHooksSettings,
 } from "../../../../plugins/hooks/src/shared/settings";
+import { describe, it, expect } from "vitest";
 
 const manifest = JSON.parse(
   readFileSync(

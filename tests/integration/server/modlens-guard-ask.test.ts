@@ -18,6 +18,7 @@ import {
   MODLENS_TOOL,
   type LibToolRegistry,
 } from "./modlens-server-support";
+import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-modlens-guard-ask-"));
 
@@ -28,7 +29,7 @@ process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 process.env.HARNESS__APPROVAL__BROKER = "false";
 process.env.MODLENS__TOOL__REQUIRES_APPROVAL = "true";
 
-jest.setTimeout(60000);
+vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 });
 
 describe("harness server integration: guard ask denies modlens before provider work", () => {
   const reporter = installReporter("integration-server-modlens-guard-ask");
