@@ -106,6 +106,12 @@ const ACCEPTED: Readonly<Record<string, Accepted>> = {
       ],
     },
   },
+  "src/backend/core/task/TaskFlowService.ts": {
+    calls: {
+      "TaskFlowService.consult: consults .spawn() env of request":
+        "starts an agent inside this process, not a program",
+    },
+  },
   "src/backend/core/team/TeamRunner.ts": {
     calls: {
       "SubagentTeamNodeExecutor.execute: this.options.subagents.spawn(base) env not given":
