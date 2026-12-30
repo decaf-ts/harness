@@ -1,0 +1,54 @@
+<div [class]="resolvedTheme().root" data-testid="video-acceleration-row">
+  <ngx-decaf-checkbox
+    name="videoAcceleration"
+    [switcher]="true"
+    [(checked)]="shown"
+    [disabled]="busy()"
+    (changeEvent)="handleToggle($event)"
+  />
+  @if (error(); as message) {
+    <p
+      [class]="resolvedTheme().error"
+      role="alert"
+      data-testid="video-acceleration-error"
+    >{{ message | translate }}</p>
+  }
+</div>
+
+<ngx-decaf-harness-modal
+  [open]="asking()"
+  (openChange)="handleOpenChange($event)"
+  [title]="'settings.desktop.videoAcceleration.confirm.title' | translate"
+  [closeOnEscape]="!busy()"
+  data-testid="video-acceleration-confirm"
+>
+  <ngx-decaf-harness-modal-section>
+    <p [class]="resolvedTheme().modalText">
+      {{ "settings.desktop.videoAcceleration.confirm.message" | translate }}
+    </p>
+  </ngx-decaf-harness-modal-section>
+  <div dcfModalFooter>
+    <ngx-decaf-button
+      type="button"
+      fill="outline"
+      data-modal-autofocus
+      data-testid="video-acceleration-cancel"
+      [disabled]="busy()"
+      (clickEvent)="handleCancel()"
+    >
+      {{ "settings.cancel" | translate }}
+    </ngx-decaf-button>
+    <ngx-decaf-button
+      type="button"
+      color="primary"
+      data-testid="video-acceleration-confirm-save"
+      [disabled]="busy()"
+      (clickEvent)="handleConfirm()"
+    >
+      @if (busy()) {
+        <ngx-decaf-spinner name="crescent" size="small" aria-hidden="true" />
+      }
+      {{ "settings.desktop.videoAcceleration.confirm.action" | translate }}
+    </ngx-decaf-button>
+  </div>
+</ngx-decaf-harness-modal>

@@ -187,6 +187,61 @@ pub fn is_app_origin(url: &Url, app_origin: &Url) -> bool {
         && url.port_or_known_default() == app_origin.port_or_known_default()
 }
 
+/// Validates a path the page asks the app to reopen after a restart.
+///
+/// Only an in-app path stays: it begins with one `/`, carries no authority,
+/// backslash, control or whitespace character nor fragment, and parses against
+/// a neutral loopback base without changing its origin. The answer is the
+/// path and query only, so a different server port after the restart does not
+/// matter.
+pub fn in_app_path(raw: &str) -> Option<String> {
+    if raw.is_empty() || raw.len() > 2048 || !raw.starts_with('/') || raw.starts_with("//") {
+        return None;
+    }
+    if raw
+        .chars()
+        .any(|c| c.is_control() || c.is_whitespace() || c == '\\' || c == '#')
+    {
+        return None;
+    }
+    let base = Url::parse("http://127.0.0.1").ok()?;
+    let full = base.join(raw).ok()?;
+    if full.scheme() != "http"
+        || full.host_str() != Some("127.0.0.1")
+        || full.port().is_some()
+        || !full.username().is_empty()
+        || full.password().is_some()
+    {
+        return None;
+    }
+    let path = full.path();
+    if !path.starts_with('/') || path.starts_with("//") {
+        return None;
+    }
+    Some(match full.query() {
+        Some(query) => format!("{path}?{query}"),
+        None => path.to_string(),
+    })
+}
+
+/// Writes the page the main window must reopen at the next start.
+pub fn store_return_page(file: &Path, page: &str) -> std::io::Result<()> {
+    if let Some(parent) = file.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let tmp = file.with_extension("tmp");
+    std::fs::write(&tmp, page)?;
+    std::fs::rename(&tmp, file)
+}
+
+/// Reads and removes the page stored for the next start; `None` when it is
+/// absent or not an in-app path.
+pub fn take_return_page(file: &Path) -> Option<String> {
+    let raw = std::fs::read_to_string(file).ok();
+    let _ = std::fs::remove_file(file);
+    in_app_path(raw?.trim())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -327,6 +382,52 @@ mod tests {
         let same = place_download(&dir, &already).unwrap();
         assert_eq!(same, already);
         assert!(!dir.join("already (1).pdf").exists());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn keeps_only_in_app_paths() {
+        assert_eq!(in_app_path("/settings/general"), Some("/settings/general".to_string()));
+        assert_eq!(
+            in_app_path("/settings/general?tab=desktop"),
+            Some("/settings/general?tab=desktop".to_string())
+        );
+        assert_eq!(in_app_path("/workspace/abc%20def"), Some("/workspace/abc%20def".to_string()));
+        for rejected in [
+            "",
+            "settings/general",
+            "//evil.example/steal",
+            "/\\evil",
+            "/settings /general",
+            "/settings/general#fragment",
+            "/settings/general\n",
+            "http://127.0.0.1:17480/settings",
+            "https://example.com/settings",
+        ] {
+            let answer = in_app_path(rejected);
+            assert!(answer.is_none(), "{rejected:?} answered {answer:?}");
+        }
+        // Normalized traversal stays on the app origin.
+        assert_eq!(in_app_path("/../../settings"), Some("/settings".to_string()));
+    }
+
+    #[test]
+    fn return_page_is_stored_validated_and_consumed_once() {
+        static COUNTER: AtomicU32 = AtomicU32::new(0);
+        let n = COUNTER.fetch_add(1, Ordering::SeqCst);
+        let dir = std::env::temp_dir().join(format!("decaf-harness-return-{}-{n}", std::process::id()));
+        let file = dir.join("return-page");
+        assert_eq!(take_return_page(&file), None);
+        store_return_page(&file, "/settings/general?tab=desktop").unwrap();
+        assert_eq!(
+            take_return_page(&file),
+            Some("/settings/general?tab=desktop".to_string())
+        );
+        assert!(!file.exists());
+        // A file a person or another program wrote is validated before it is used.
+        store_return_page(&file, "https://evil.example/").unwrap();
+        assert_eq!(take_return_page(&file), None);
+        assert!(!file.exists());
         let _ = fs::remove_dir_all(&dir);
     }
 }

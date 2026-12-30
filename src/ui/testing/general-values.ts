@@ -19,6 +19,7 @@ export const GENERAL_VALUES: Readonly<HarnessGeneralValues> = {
   harnessName: "",
   appTitle: "",
   onboarding: "",
+  videoAcceleration: false,
 };
 
 export const WORKSPACE_VALUES: Readonly<HarnessWorkspaceValues> = {

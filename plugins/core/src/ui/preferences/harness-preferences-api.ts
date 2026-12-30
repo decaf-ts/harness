@@ -46,6 +46,8 @@ export interface HarnessGeneralValues {
   harnessName: string;
   /** Browser tab title. */
   appTitle: string;
+  /** Whether the desktop app keeps WebKit's video acceleration (DMABUF renderer) on. */
+  videoAcceleration: boolean;
 }
 
 /**

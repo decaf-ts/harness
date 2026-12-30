@@ -1226,6 +1226,11 @@ fn open_main_window(app: &AppHandle, origin: Url) -> tauri::Result<()> {
     };
     let tray_present = state.tray_present();
     let hide = tray::starts_hidden(hidden, close_to_tray, tray_present);
+    // A restart asked from the page reopens the app at the same path and query;
+    // the server port may differ between starts, so only that part is kept.
+    let load_target = crate::window::take_return_page(&state.folders.return_page)
+        .and_then(|path| origin.join(&path).ok())
+        .unwrap_or_else(|| origin.clone());
 
     let origin_perm = origin.clone();
     let work_area = app.primary_monitor().ok().flatten().map(|monitor| {
@@ -1294,7 +1299,7 @@ fn open_main_window(app: &AppHandle, origin: Url) -> tauri::Result<()> {
     window.with_webview(move |platform| {
         let webview = platform.inner();
         let origin = policy_origin;
-        let load = origin.as_str().to_string();
+        let load = load_target.as_str().to_string();
         // The interface language reaches the page before it loads: `navigator.languages`
         // follows the message locale, never the regional format of the computer.
         let preferred: Vec<&str> = preferred_languages.iter().map(String::as_str).collect();
@@ -1677,6 +1682,39 @@ pub fn restart_app(app: AppHandle) {
         return;
     }
     begin_pipeline(app, true);
+}
+
+/// Restarts the app at the page the main window is on now: keeps only the path
+/// and query, stops the server in order as the tray "Restart" does and
+/// relaunches the app, which reopens the main window at that page. Only the
+/// main window of the app origin may call it.
+#[tauri::command]
+pub fn restart_app_at(view: WebviewWindow, app: AppHandle, path: String) -> Result<(), String> {
+    if view.label() != "main" {
+        return Err("Only the main window may restart the app".into());
+    }
+    let state = app.state::<AppState>();
+    let (origin, quitting) = {
+        let inner = state.lock_inner();
+        (inner.origin.clone(), inner.quitting)
+    };
+    if quitting {
+        return Ok(());
+    }
+    let origin = origin.ok_or_else(|| "The app page is not ready".to_string())?;
+    let page_is_app = view
+        .url()
+        .map(|url| crate::window::is_app_origin(&url, &origin))
+        .unwrap_or(false);
+    if !page_is_app {
+        return Err("Only the app page may restart the app".into());
+    }
+    let next = crate::window::in_app_path(&path)
+        .ok_or_else(|| "The page path is not an app path".to_string())?;
+    crate::window::store_return_page(&state.folders.return_page, &next)
+        .map_err(|error| format!("Could not keep the page for the restart: {error}"))?;
+    restart_instance(&app);
+    Ok(())
 }
 
 /// Starts dragging the orb: the thread follows the root pointer until

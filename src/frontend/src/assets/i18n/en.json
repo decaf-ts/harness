@@ -2737,6 +2737,16 @@
       "startWithComputer": {
         "label": "Start with the computer",
         "description": "Opens Decaf Harness when you log in, hidden in the tray while closing to the tray is on."
+      },
+      "videoAcceleration": {
+        "label": "Video acceleration",
+        "description": "Renders the window through the graphics card's shared memory buffers. Turning it on or off restarts the app and stops what is running: agent replies, terminals and recordings.",
+        "confirm": {
+          "title": "Restart to apply video acceleration?",
+          "message": "The app will restart to apply the change. Whatever is running stops: agent replies, terminals and recordings.",
+          "action": "Save and restart"
+        },
+        "restartFailed": "The change was saved, but the app could not restart. Restart it yourself to apply it."
       }
     },
     "groups": {

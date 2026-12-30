@@ -102,6 +102,7 @@ const group = (
 export const DESKTOP_GROUP: GeneralSettingsGroup = group("desktop", "desktop", [
   "closeToTray",
   "startWithComputer",
+  "videoAcceleration",
 ]);
 
 /**

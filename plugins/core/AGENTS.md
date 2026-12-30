@@ -103,6 +103,12 @@
   when `HARNESS__HOME` sets the folder, read-only sentence), open with the shared folder field ("Salvar"/"Cancelar"),
   waiting for a restart (in use / after restart), and the reason of a refused path or a failed copy. The server applies a
   chosen folder at the next start (`src/backend/core/home/`); the row copies nothing.
+- `plugins/core/src/ui/components/settings/video-acceleration/`: `ngx-decaf-harness-settings-video-acceleration`,
+  the desktop "Video acceleration" switch (`GeneralSettings.videoAcceleration`, default off): toggling asks in
+  `ngx-decaf-harness-modal`, Confirm saves through `HarnessPreferencesService.saveGeneral` and invokes the desktop
+  command `restart_app_at` with the current path and query; Cancel, close, Escape and the mask revert the switch
+  without saving. The shell reads the stored row before its first webview and sets `WEBKIT_DISABLE_DMABUF_RENDERER=1`
+  when the choice is off and the person did not set the variable (`desktop/src-tauri/src/video.rs`).
 - `plugins/core/src/ui/components/onboarding-row/`: `ngx-decaf-harness-onboarding-row`, the "Open" button of the row
   "First-run setup" of Settings > General; the field `onboarding` of `GeneralSettings` declares it with `@uielement` and is
   the last field of the first group of General (`settings-tabs.ts`); the row only opens `/onboarding` and stores nothing.

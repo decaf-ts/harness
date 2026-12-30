@@ -2,7 +2,8 @@
 //!
 //! Data: `${XDG_DATA_HOME:-~/.local/share}/decaf-harness/{home,db,work,webview,runtime,app,instance.lock}`.
 //! Cache: `${XDG_CACHE_HOME:-~/.cache}/decaf-harness/{npm,downloads}`.
-//! State: `${XDG_STATE_HOME:-~/.local/state}/decaf-harness/log/desktop.log`.
+//! State: `${XDG_STATE_HOME:-~/.local/state}/decaf-harness/{log/desktop.log,return-page}`
+//! (`return-page` holds the path and query the main window reopens after a restart).
 //! Config: `${XDG_CONFIG_HOME:-~/.config}/decaf-harness/desktop-home.json` (the app's own record of its global folder).
 //! An XDG variable counts only when it is set to an absolute path; absent,
 //! empty or relative falls back to the default under `$HOME`.
@@ -34,6 +35,8 @@ pub struct Folders {
     pub downloads: PathBuf,
     /// `desktop.log`.
     pub log: PathBuf,
+    /// Path and query the main window reopens after a restart.
+    pub return_page: PathBuf,
     /// XDG autostart directory.
     pub autostart: PathBuf,
     /// Downloads folder of the person, where the page's downloads go.
@@ -85,6 +88,7 @@ impl Folders {
             npm: cache.join("npm"),
             downloads: cache.join("downloads"),
             log: state.join("log").join("desktop.log"),
+            return_page: state.join("return-page"),
             autostart: config.join("autostart"),
             user_downloads,
         }
@@ -160,6 +164,10 @@ mod tests {
         assert_eq!(
             with_xdg.log,
             PathBuf::from("/state/decaf-harness/log/desktop.log")
+        );
+        assert_eq!(
+            with_xdg.return_page,
+            PathBuf::from("/state/decaf-harness/return-page")
         );
         assert_eq!(with_xdg.autostart, PathBuf::from("/config/autostart"));
         assert_eq!(with_xdg.user_downloads, PathBuf::from("/downloads"));

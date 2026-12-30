@@ -17,6 +17,7 @@ pub mod server;
 pub mod orb;
 pub mod hotkey;
 pub mod tray;
+pub mod video;
 pub mod window;
 
 use crate::instance::InstancePlace;
@@ -64,6 +65,8 @@ pub fn run() {
         }
     };
 
+    crate::video::apply(&folders);
+
     let mut builder = tauri::Builder::default();
     if session_bus {
         builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
@@ -83,6 +86,7 @@ pub fn run() {
             app::splash_retry,
             app::splash_close,
             app::restart_app,
+            app::restart_app_at,
             app::orb_drag_start,
             app::orb_drag_end,
             app::orb_resize,
