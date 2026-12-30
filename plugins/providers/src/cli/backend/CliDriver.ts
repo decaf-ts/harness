@@ -86,8 +86,9 @@ export interface CliToolCall {
   path?: string;
   /**
    * Set when the program did not apply the mode of the conversation itself, so the gate decides the
-   * call under the mode: a write inside the workspace passes in `edits` and `auto`, and every other
-   * write goes to the person; a command is still asked about.
+   * call under the mode: a write inside the workspace passes in `edits` and `auto` (the git folder
+   * asks in `edits`; in `auto` its hooks stay read only and ask, and a worktree git folder asks),
+   * and every other write goes to the person; a command is still asked about.
    */
   byMode?: true;
   /** Aborts when the CLI no longer waits for the answer. */

@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -136,6 +137,57 @@ describe("Codex in the built server", () => {
     expect(resumed).toHaveLength(1);
     expect(resumed[0]!.params.threadId).toBe("thread-1");
     expect(received("turn/start")).toHaveLength(2);
+  });
+
+  it("[C33b] sends the mode of the chat as the profiles of Codex", async () => {
+    execFileSync("git", ["init", "-q", join(root, "project")]);
+    await start({ HARNESS__SANDBOX__MODE: "danger-full-access" });
+    expect((await putJson(`${server!.url}/cli/codex`, { on: true, way: "turn" })).status).toBe(200);
+    const workspaceId = await workspace();
+    const session = await conversation(workspaceId);
+    const project = realpathSync(join(root, "project"));
+    const gitDir = realpathSync(join(project, ".git"));
+    const hooks = realpathSync(join(project, ".git", "hooks"));
+
+    expect((await postJson(`${session}/permission`, { mode: "auto" })).status).toBe(200);
+    fake.forget();
+    fake.set({ turnScript: ONE });
+    await send(session, "auto");
+    await ended(session, 1);
+    const auto = received("thread/start").at(-1)!.params;
+    expect([auto.permissions, auto.approvalPolicy, auto.sandbox]).toEqual([
+      "harness-auto",
+      "on-request",
+      undefined,
+    ]);
+    expect(auto.config.permissions.harness).toMatchObject({ extends: ":workspace" });
+    expect(auto.config.permissions.harness.network).toBeUndefined();
+    expect(auto.config.permissions.harness.filesystem[gitDir]).toBeUndefined();
+    expect(auto.config.permissions["harness-auto"].extends).toBe(":workspace");
+    expect(auto.config.permissions["harness-auto"].network).toEqual({ enabled: true });
+    expect(auto.config.permissions["harness-auto"].filesystem[gitDir]).toBe("write");
+    expect(auto.config.permissions["harness-auto"].filesystem[hooks]).toBe("read");
+    expect(
+      Object.entries(auto.config.permissions["harness-auto"].filesystem)
+        .filter(([, value]) => value === "write")
+        .map(([path]) => path)
+    ).toEqual([gitDir]);
+    expect(
+      Object.values(auto.config.permissions.harness.filesystem).every((value) => value === "read")
+    ).toBe(true);
+
+    expect((await postJson(`${session}/permission`, { mode: "edits" })).status).toBe(200);
+    fake.forget();
+    fake.set({ turnScript: ONE });
+    await send(session, "edits");
+    await ended(session, 2);
+    const edits = received("thread/resume").at(-1)!.params;
+    expect([edits.permissions, edits.approvalPolicy, edits.sandbox]).toEqual([
+      "harness",
+      "on-request",
+      undefined,
+    ]);
+    expect(edits.config.permissions).toEqual(auto.config.permissions);
   });
 
   it("[C54] lists the account", async () => {

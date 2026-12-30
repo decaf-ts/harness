@@ -1,8 +1,15 @@
 import type { CliRequest } from "../CliDriver";
+import { isInsideFolder, type WorkspaceGitFolder } from "../git-folder";
 import type { CliPermission } from "../permission";
 
-/** Name of the permission profile the harness defines for Codex. */
+/** Name of the permission profile of Accept edits: the workspace in the sandbox, everything else asks. */
 export const CODEX_HARNESS_PROFILE = "harness";
+
+/**
+ * Name of the permission profile of Auto-approve: the profile of Accept edits, with the network,
+ * the workspace git folder (its hooks read only) and without asking.
+ */
+export const CODEX_HARNESS_AUTO_PROFILE = "harness-auto";
 
 /** Approval policy of a Codex thread or turn. */
 export type CodexApprovalPolicy = "untrusted" | "on-request" | "never";
@@ -31,7 +38,11 @@ export function codexRequestMode(
 }
 
 /**
- * The sandbox and approval policy of one mode of the chat (the table of S4).
+ * The sandbox and approval policy of one mode of the chat (the owner's table of 2026-12-29).
+ * @summary Both `edits` and `auto` stay in the sandbox with the permission profiles defined by
+ * {@link codexPermissionProfile}: `edits` uses `harness` and `auto` uses `harness-auto`, both with
+ * `on-request`, so what the sandbox allows runs without a question and what must leave it asks the
+ * harness. Neither mode is ever `danger-full-access` nor `never`.
  * @param {CliPermission | undefined} mode - what the mode lets the CLI do by itself.
  * @return {CodexThreadAccess} the sandbox or permission profile and approval policy.
  * @function codexAccessForMode
@@ -42,9 +53,9 @@ export function codexAccessForMode(mode: CliPermission | undefined): CodexThread
     case "full":
       return { sandbox: "danger-full-access", approvalPolicy: "untrusted" };
     case "edits":
-      return { permissions: CODEX_HARNESS_PROFILE, approvalPolicy: "untrusted" };
-    case "auto":
       return { permissions: CODEX_HARNESS_PROFILE, approvalPolicy: "on-request" };
+    case "auto":
+      return { permissions: CODEX_HARNESS_AUTO_PROFILE, approvalPolicy: "on-request" };
     case "read-only":
     case "ask":
       return { sandbox: "read-only", approvalPolicy: "untrusted" };
@@ -55,11 +66,11 @@ export function codexAccessForMode(mode: CliPermission | undefined): CodexThread
 
 /**
  * @description What the program may do by itself for one request
- * @summary Decided by the mode of the chat and the table of S4: `read-only` and `ask` run in the
- * `read-only` sandbox and ask the harness about everything; `edits` and `auto` select the permission
- * profile `harness` (`untrusted` and `on-request`); `full` runs without a sandbox and asks the
- * harness, which allows without a question. A request without a permission or without a gate runs
- * read only and never asks.
+ * @summary Decided by the mode of the chat and the owner's table of 2026-12-29: `read-only` and
+ * `ask` run in the `read-only` sandbox and ask the harness about everything; `edits` selects the
+ * permission profile `harness` and `auto` the profile `harness-auto`, both with `on-request`; `full`
+ * runs without a sandbox and asks the harness, which allows without a question. A request without a
+ * permission or without a gate runs read only and never asks.
  * @param {CliRequest} request - the message to answer.
  * @return {CodexThreadAccess} the sandbox or profile and the approval policy of its thread.
  * @function codexThreadAccess
@@ -70,26 +81,50 @@ export function codexThreadAccess(request: CliRequest): CodexThreadAccess {
 }
 
 /**
- * @description The configuration overrides that define the `harness` permission profile
- * @summary Extends `:workspace` and gives each folder of `protectedFolders` only `read`; the
- * configuration is passed with the thread, never written to `config.toml`.
+ * @description The configuration overrides that define the `harness` and `harness-auto` profiles
+ * @summary Both extend `:workspace` and give each folder of `protectedFolders` only `read`; they
+ * stay in the sandbox. `harness-auto` also enables the network, opens the git folder of the
+ * workspace for writing when `git` says it is a plain checkout inside the workspace, and keeps
+ * the hooks folder read only so a hook written there cannot run later outside the sandbox. A
+ * worktree keeps its git folder closed, so its commit keeps asking. The configuration is passed
+ * with the thread, never written to `config.toml`.
  * @param {readonly string[]} [folders] - real paths no write of the program may reach.
- * @return {Record<string, unknown>} the `permissions` table of the profile.
+ * @param {WorkspaceGitFolder} [git] - the git folders of the workspace, when it is a repository.
+ * @return {Record<string, unknown>} the `permissions` table with both profiles.
  * @function codexPermissionProfile
  * @category Providers
  */
 export function codexPermissionProfile(
-  folders: readonly string[] = []
+  folders: readonly string[] = [],
+  git?: WorkspaceGitFolder
 ): Record<string, unknown> {
-  const filesystem: Record<string, "read"> = {};
+  const protectedFolders: string[] = [];
+  const read: Record<string, "read"> = {};
   for (const folder of folders) {
-    if (typeof folder === "string" && folder.length > 0) filesystem[folder] = "read";
+    if (typeof folder === "string" && folder.length > 0) {
+      read[folder] = "read";
+      protectedFolders.push(folder);
+    }
   }
+  const autoFiles: Record<string, "read" | "write"> = { ...read };
+  const gitInside =
+    git !== undefined &&
+    git.inside &&
+    !protectedFolders.some(
+      (folder) => isInsideFolder(folder, git.dir) || isInsideFolder(git.dir, folder)
+    );
+  if (git && gitInside) autoFiles[git.dir] = "write";
+  if (git) autoFiles[git.hooks] = "read";
   return {
     permissions: {
       [CODEX_HARNESS_PROFILE]: {
         extends: ":workspace",
-        filesystem,
+        filesystem: read,
+      },
+      [CODEX_HARNESS_AUTO_PROFILE]: {
+        extends: ":workspace",
+        filesystem: autoFiles,
+        network: { enabled: true },
       },
     },
   };
@@ -99,10 +134,12 @@ export function codexPermissionProfile(
  * @description The access overrides of a turn that replaces the mode of its thread
  * @summary Used when the mode of the chat gets narrower while a message is answered and the turn
  * goes on in the same thread: the turn carries the sandbox policy or profile of its new mode. A
- * thread started with the `harness` profile keeps it for `edits` and `auto`; one started without it
- * takes the workspace-write sandbox, because the profile table belongs to the thread configuration.
+ * thread started with the profiles keeps them and the turn picks `harness` for `edits` or
+ * `harness-auto` for `auto` (Auto-approve narrowed to Accept edits included); one started without
+ * them takes the workspace-write sandbox, because the profile table belongs to the thread
+ * configuration.
  * @param {CliPermission} mode - the new mode.
- * @param {boolean} hasProfile - whether the thread was started with the `harness` profile.
+ * @param {boolean} hasProfile - whether the thread was started with the harness profiles.
  * @return {Record<string, unknown>} `approvalPolicy` and `sandboxPolicy` or `permissions`.
  * @function codexTurnModeOverrides
  * @category Providers
@@ -128,13 +165,13 @@ export function codexTurnModeOverrides(
     case "auto":
       return {
         approvalPolicy: access.approvalPolicy,
-        ...(hasProfile
-          ? { permissions: CODEX_HARNESS_PROFILE }
+        ...(hasProfile && access.permissions
+          ? { permissions: access.permissions }
           : {
               sandboxPolicy: {
                 type: "workspaceWrite",
                 writableRoots: [],
-                networkAccess: false,
+                networkAccess: access.permissions === CODEX_HARNESS_AUTO_PROFILE,
                 excludeTmpdirEnvVar: false,
                 excludeSlashTmp: false,
               },

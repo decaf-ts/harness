@@ -1,4 +1,4 @@
-import { isAbsolute, relative, resolve, sep } from "node:path";
+import { isAbsolute } from "node:path";
 import type { LlmCore } from "@decaf-ts/harness/llm";
 import type {
   CliAnswers,
@@ -7,6 +7,7 @@ import type {
   CliToolCall,
   CliVerdict,
 } from "./CliDriver";
+import { isInsideFolder, resolveWorkspaceGit } from "./git-folder";
 import { cliPermission, type CliPermission, type CliPresetRule } from "./permission";
 
 /** Longest command shown in the reason of an approval. */
@@ -112,16 +113,6 @@ function targetsOf(call: CliToolCall): string[] {
   return call.path === undefined ? [] : [call.path];
 }
 
-/** Whether a real path is inside a folder. */
-function isInside(root: string, target: string): boolean {
-  const relationship = relative(resolve(root), resolve(target));
-  return (
-    relationship !== ".." &&
-    !relationship.startsWith(`..${sep}`) &&
-    !isAbsolute(relationship)
-  );
-}
-
 /**
  * @description Decide the tools of a CLI for one conversation
  * @summary Each call reads the mode of the conversation again, by {@link cliPermission}. A write to
@@ -132,7 +123,10 @@ function isInside(root: string, target: string): boolean {
  * reaches the gate is asked to the person: which ones reach it is the mode of the program. A call
  * marked `byMode` is decided by the gate itself under the mode: a write whose real targets are all
  * inside the workspace passes in `edits` and `auto`, and any other write is asked about once, naming
- * every real place. A doubt denies or asks, never allows: a service that does not answer denies. The
+ * every real place. A write to the git folder of the workspace asks in `edits`; in `auto` it passes
+ * for a plain checkout that the profile opened, while the hooks folder stays read only and asks, and
+ * a worktree or a git folder outside the workspace asks as well. A doubt denies or asks, never
+ * allows: a service that does not answer denies. The
  * questions of the CLI are asked through `harness-interactions` here too: `askUser` encodes each
  * answer as the program reads it (labels, then custom text, joined by ", ") and answers `undefined`
  * when the session is delegated or no surface can answer.
@@ -210,9 +204,26 @@ export function createCliGate(options: CliGateOptions): CliGate {
     );
     for (const path of paths) {
       const real = await core.realTarget(path);
-      if (!roots.some((root) => isInside(root, real))) return false;
+      if (!roots.some((root) => isInsideFolder(root, real))) return false;
     }
     return true;
+  };
+
+  /** Whether a byMode write touches the git folder that the mode of the conversation asks about. */
+  const gitAsks = async (call: CliToolCall, mode: "edits" | "auto"): Promise<boolean> => {
+    if (!core) throw new Error("the sandbox rules are not available");
+    const git = await resolveWorkspaceGit(cwd).catch(() => undefined);
+    if (!git) return false;
+    const targets = await Promise.all(targetsOf(call).map((path) => core.realTarget(path)));
+    const hooks = targets.some((target) => isInsideFolder(git.hooks, target));
+    const inGit = targets.some(
+      (target) =>
+        isInsideFolder(git.dir, target) ||
+        isInsideFolder(git.commonDir, target) ||
+        isInsideFolder(git.entry, target)
+    );
+    if (mode === "edits") return hooks || inGit;
+    return hooks || (inGit && !git.inside);
   };
 
   const ask = async (call: CliToolCall, reason: string): Promise<CliVerdict> => {
@@ -305,7 +316,8 @@ export function createCliGate(options: CliGateOptions): CliGate {
           if (
             call.byMode === true &&
             (allowed === "edits" || allowed === "auto") &&
-            (await inWorkspace(call, policy))
+            (await inWorkspace(call, policy)) &&
+            !(await gitAsks(call, allowed))
           ) {
             return { allowed: true };
           }

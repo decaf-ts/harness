@@ -7,6 +7,7 @@ import type {
   CliRequest,
 } from "../CliDriver";
 import { questionUnavailable } from "../CliGate";
+import { resolveWorkspaceGit } from "../git-folder";
 import { hidden } from "../hidden";
 import { isNarrower, type CliPermission } from "../permission";
 import {
@@ -247,7 +248,7 @@ export class CodexThread {
   private started = false;
   private active?: Turn;
   private lastTotals?: Totals;
-  /** Whether the thread was started with the `harness` permission profile. */
+  /** Whether the thread was started with the harness permission profiles. */
   private profileStarted = false;
 
   /**
@@ -845,7 +846,10 @@ export class CodexThread {
         codexIsolationConfig(homeConfig, conversation ? config.mcpServers : [])
       );
     }
-    if (access.permissions) Object.assign(overrides, codexPermissionProfile(request.protectedFolders));
+    if (access.permissions) {
+      const git = await resolveWorkspaceGit(cwd).catch(() => undefined);
+      Object.assign(overrides, codexPermissionProfile(request.protectedFolders, git));
+    }
     this.addMcpApprovalConfig(overrides, homeConfig, request, conversation);
     if (Object.keys(overrides).length) params["config"] = overrides;
     return params;

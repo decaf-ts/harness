@@ -250,8 +250,8 @@ The four modes of the chat hold, and `codex-cli` is offered.
     | Mode | Sandbox | `approvalPolicy` | Who decides |
     | --- | --- | --- | --- |
     | `read-only`, `ask` | `read-only` | `untrusted` | the person, each write, command and tool that is not a read |
-    | `edits` | permission profile `harness` | `untrusted` | writes in the workspace pass; the rest, the person |
-    | `auto` | permission profile `harness` | `on-request` | what stays in the sandbox passes; what leaves it, the person |
+    | `edits` | permission profile `harness` | `on-request` | edits and commands inside the workspace pass in the sandbox; leaving the workspace, the network and `.git` reach the person |
+    | `auto` | permission profile `harness-auto` | `on-request` | the same, and the network and `.git` pass without a question; `.git/hooks` stays read only and leaving the workspace reaches the person |
     | `full` | `danger-full-access` | `untrusted` | the gate, with no question |
 
 34. The profile `harness` SHALL extend `:workspace` and give each of the `protectedFolders` only `read`
@@ -304,8 +304,8 @@ A person does everything above without a terminal, but for the sign-in.
 | --- | --- | --- | --- |
 | Which interface of the program | `codex app-server` over stdio | DSH took it; the only one with approvals and questions | n |
 | Full access asks the harness | `untrusted`, answered at once by the gate | our Claude keeps the data of the harness safe in full access; `never`, which DSH takes, would not | n |
-| "Accept edits" and commands | each command is asked, unless Codex knows it only reads | what Claude does here | n |
-| "Auto-approve" | sandbox of Codex, and a question to leave it | nearest to a program that decides alone; DSH took it | n |
+| "Accept edits" and commands | commands inside the sandbox of the workspace run without a question; leaving the workspace, the network and `.git` ask | decided by the owner, 2026-12-29 | y |
+| "Auto-approve" | the sandbox of Codex, with the network and `.git` (hooks read only); leaving it asks | decided by the owner, 2026-12-29 | y |
 | `read-only` sandbox in "Use agent permissions" | an action nobody was asked about fails instead of running | fails closed if a version of Codex stops asking | n |
 | Tokens | input without the cached ones | how the Claude CLI counts; DSH gives them together | n |
 | Login token | `CODEX_ACCESS_TOKEN` | the program has the variable; not tried with a real token | n |
@@ -322,7 +322,7 @@ Each has a default that is built.
 - **open** - Command rules of the computer (`rules/*.rules`, written by Codex when someone answers "always allow") run without asking, and the interface has no switch for them. Default: in `read-only` and "Use agent permissions" the message is refused with the way out (AC 40); in "Accept edits" and "Auto-approve" they hold, as the rules of Claude Code do today only when **not** isolated. Built this way, "Isolated" is weaker for Codex with the login of the computer, and the help text says so.
 - **open** - The global `AGENTS.md` of the computer is read also when isolated or with the project instructions off, with the login of the computer. Default: accept and say it in the help; a profile of the harness is clean.
 - **open** - In "Auto-approve", when the mode gets narrower, an action already running inside the sandbox may finish. Default: accept; it can write only in the workspace and the temporary folder.
-- **open** - In "Auto-approve" the commands of Codex have no network until the person allows each one, and `.git` is read only, so a commit asks. Claude has neither limit. Default: keep, since the sandbox is what lets the mode not ask; opening the network is one line of the profile if the owner wants it.
+- **decided** (2026-12-29, owner) - In "Auto-approve" the network and `.git` run without asking, as Claude Code does; `.git/hooks` stays read only (a hook written there runs later outside the sandbox), and a commit in a worktree keeps asking because the worktree git folder is outside the workspace. "Accept edits" keeps the sandbox and asks to leave the workspace, for the network and to write in `.git`; both modes stay in the sandbox and a command that must leave it always asks.
 - **open** - An expired login is not told apart from a good one. Default: signed in, until Codex refuses it.
 
 ## For the owner to try
@@ -331,7 +331,7 @@ Each needs a real login and spends a message, or was not proved with the real pr
 
 1. In each mode, an accepted command and an accepted patch really run, in and out of the workspace, and a declined one does not.
 2. In "Use agent permissions" and "Accept edits", a patch inside the workspace reaches the harness before it is written.
-3. In "Auto-approve", a command that needs the network asks; one that writes in the workspace does not.
+3. In "Accept edits", a command that needs the network or writes `.git` asks; in "Auto-approve" neither does, while `.git/hooks` and leaving the workspace still ask.
 4. Whether an accepted command that fails in the sandbox is run again outside it with no second question. The text of the question already says "without isolation".
 5. Both kinds of question, with a real model, and the answer used in the same turn.
 6. A subagent and a plan show their lines.
