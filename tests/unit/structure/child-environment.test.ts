@@ -309,6 +309,7 @@ const ACCEPTED: Readonly<Record<string, Accepted>> = {
       ManagedGitRunner: [
         "plugins/git/src/backend/services/GitBranchService.ts",
         "plugins/git/src/backend/services/GitRepositoryService.ts",
+        "plugins/git/src/backend/services/GitTaskDeliveryService.ts",
       ],
     },
   },
