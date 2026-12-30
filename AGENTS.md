@@ -379,6 +379,8 @@ workdocs/      evidence, reports, screenshot comparisons (not published)
 
 - Persistence calls go through the decaf `ModelService`/`Repository` stack; no
   direct adapter access outside the persistence owner.
+- A TypeScript source file has at most 1500 lines (`eslint.max-lines.js`, run by `npm run lint`; tests and stories are out). The files of
+  its `LONG_FILES` list are older than the rule: the list only shrinks, so take a file out when it is split and add none.
 - All failures are `BaseError` subclasses from `src/shared/errors.ts`; never throw
   raw `Error` and never `console.*`.
 - Durable session events are append-only: the log never updates or deletes an
