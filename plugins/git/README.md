@@ -27,7 +27,7 @@ source) and `whitespace=ignore`; `GET commit-diff` honours `whitespace=ignore`.
 `POST commit` takes `{ message, includeUnstaged?, paths? }`: `includeUnstaged`
 commits untracked files too, `paths` commits exactly those files (adding them
 with `git add -A --` and leaving other staged files staged; a set equal to the
-staged set or no `paths` commits the index). Empty, over 2000 characters, over
+staged set or no `paths` commits the index). Empty, over 2000 entries, over
 131072 bytes, unchanged, unsafe or contradictory paths answer `400` and change
 nothing. `POST push` pushes the current branch to its remote, sets the upstream
 when missing and never forces; refusals come back as stable codes (`detached`,

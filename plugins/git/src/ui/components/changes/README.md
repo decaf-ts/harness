@@ -56,7 +56,7 @@ Layout and behavior:
 - Session history replaces the body with Back to changes, `ngx-decaf-harness-git-session` filters
   and the session preview diff (resizable, redaction and reading views); the operation count badge
   stays.
-- Find: contests by Ctrl/Cmd+F or panel menu; reads one whole-scope diff when opened (413 falls
+- Find: opens by Ctrl/Cmd+F or panel menu; reads one whole-scope diff when opened (413 falls
   back to loaded expanded diffs with "Only opened files were searched"); counts path and patch
   matches for every file of the filter, steps through them expanding the target file and marking
   the matched text in the embedded diff.
