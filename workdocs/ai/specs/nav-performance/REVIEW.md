@@ -180,3 +180,104 @@ STATUS: REREVIEWED
 APPROVED
 
 STATUS: REREVIEWED2
+
+## Review: cache, warm and splash
+
+- **Verdict:** CHANGES REQUESTED
+- **Range:** `662a81ee0..HEAD` (`9fad6aaa6`, `829836740`, `538acf150`, `b3107bc34`) plus the doc-fix commit of this review. Working tree clean at start (apart from this review's evidence files).
+- **Scope:** the light design of S3/S4 (read cache, warm start, splash, desktop `page_ready`) as defined in the task page and `plan.md`'s "Light design" paragraph. No browser validation of any kind (owner decision): no Playwright, WebKit, screenshots, private instance or `smoke-linux.sh`. Proof comes from tests, typecheck, lint, `cargo test` and code reading.
+- **Code changed by reviewer:** one doc comment (`src/frontend/src/app/services/harness-api.client.ts:1955-1962`), committed alone as `DECAF-895 docs(harness-api): update pluginStatuses doc for held reads`. Evidence written under `evidence/` (`status3-gates.txt` and three probe files).
+
+### Refusing findings
+
+#### 1. Blocker - a disabled plugin's warm reads run at start (AC 32, C33)
+
+**Where:** `src/frontend/src/app/start/start.service.ts:88-96` (`warm()` reads `activePluginWarmers()` once at the first `NavigationEnd`); `plugins/core/src/ui/plugin/provide.ts:47-69` (the effect registers a warmer for every plugin whose `isPluginActive` is true); `plugins/core/src/ui/plugin/plugin-activity.ts:52-57` (`isPluginActive` returns true while the statuses are unread, `active === null`).
+
+**Defect:** on a page start the plugin statuses come from `GET /plugins` and are not read yet when the first route ends; while `active === null` every plugin counts as active, so `provideHarnessPlugins` has already registered warmers (and run `start()`) for all plugins, including the ones the server has off. `DcfHarnessStartService.warm()` does not wait for the statuses before calling the warmers, and runs once; when `/plugins` later says a plugin is off, its warmer is cleared but its warm reads (workspace settings, provider default, CLI list and status, open-in-app applications) have already been requested and - being foreground for all but CLI/open-in-app - hold the splash until they settle or the 3000 ms limit. `warm.ts:4-6` and `references/updates.md` ("A plugin that is off runs none") state the opposite. The C33 spec (`src/app/start/start.service.spec.ts:123-132`) sets `setActivePlugins([])` before `TestBed.tick()` and so never exercises the real order (statuses unread at the first route).
+
+**Failure scenario:** open `/settings/general` directly (or reload with chunks cached) while `/plugins` is still in flight: the first `NavigationEnd` ends before the statuses answer; with the `providers` (or `open-in-app`, `workspaces`, `cli`) plugin off, its warm reads are sent and its foreground read holds the splash.
+
+**Proof at head:** `evidence/review-off-plugin-warm-probe.spec.ts` (statuses `null` at the tick and at the first route, then `setActivePlugins([])`):
+
+```
+cd src/frontend && NO_COLOR=1 npx ng test harness-client --watch=false \
+  --ts-config=../../workdocs/ai/specs/nav-performance/evidence/tsconfig.review-off-plugin-probe.json \
+  --include='../../../workdocs/ai/specs/nav-performance/evidence/review-off-plugin-warm-probe.spec.ts'
+× review probe: off plugin at first route > a plugin the server reports as off warms nothing even when the first route ends first
+  AssertionError: expected "vi.fn()" to not be called
+  Number of calls: 1
+Test Files  1 failed (1)
+     Tests  1 failed (1)
+```
+
+**Required output:** `load` not called (0 calls) for a plugin the server reports as off. Fix direction: wait for the plugin statuses (`DcfHarnessNoticesService.ready` / `pluginStatuses()`) before collecting `activePluginWarmers()` (inside the existing 3000 ms limit), or trigger the warm once when the first status list is applied, still bounded by the page and shell limits; add a spec with the statuses read after the first route.
+
+#### 2. Blocker - a provider write clears the stored default on the server and the held `ProviderDefault` is not dropped (AC 19, light design "own save or action")
+
+**Where:** `plugins/providers/src/ui/transport/providers.client.ts:61-71` (`create`, `update`, `remove` never call `reads.drop`) vs `:114-120` (`setDefault` drops in `finally`). Server: `plugins/providers/src/backend/services/ProvidersService.ts:1057-1059` (`removeNow` calls `applyDefaultSelection(undefined)` when the removed provider was the default) and `:1009`/`:1704-1712` (`update` -> `alignDefaultSelection` clears the default when the default model is no longer offered, e.g. provider disabled or model removed).
+
+**Defect:** deleting or editing the default provider changes `GET /providers/default` on the server, but the page's own write never drops `READ_ITEM.ProviderDefault`. The cached default keeps the removed provider/model until reload: Workspace settings (`plugins/workspaces/src/ui/helpers/settings-section.ts:58-60`), the agents screen (`plugins/agents/src/ui/services/agents.service.ts:229`), the workspace composer/service (`plugins/workspaces/src/ui/services/workspace.service.ts:623`) and the warm read all keep showing a default the server no longer has; a later `getDefault()` makes 0 requests. This is the "own write without drop" case the light design requires to drop ("A value is dropped on the page's own save or action (also a failed one)").
+
+**Proof at head:** `evidence/review-provider-default-probe.spec.ts` (a fake server that clears `/providers/default` on `DELETE /providers/p` and on `PUT /providers/p`, as `ProvidersService` does):
+
+```
+cd src/frontend && NO_COLOR=1 npx ng test harness-client --watch=false \
+  --ts-config=../../workdocs/ai/specs/nav-performance/evidence/tsconfig.review-provider-default-probe.json \
+  --include='../../../workdocs/ai/specs/nav-performance/evidence/review-provider-default-probe.spec.ts'
+× review probe: provider writes drop the held default > a removed default provider is not shown again from the cache
+  AssertionError: expected { provider: 'p', model: 'm' } to be undefined
+× review probe: provider writes drop the held default > an updated provider that clears the default is not shown again from the cache
+  AssertionError: expected { provider: 'p', model: 'm' } to be undefined
+Test Files  1 failed (1)
+     Tests  2 failed (2)
+```
+
+**Required output:** `getDefault()` asks the server again (returns `undefined`) after the own `remove`/`update`. Fix direction: wrap `create`/`update`/`remove` (and any write that can clear the default) in `try/finally { reads?.drop(READ_ITEM.ProviderDefault) }`, or drop in the one owner of provider writes; add the two cases to `tests/unit/plugins/core/read-cache.test.ts`.
+
+### Notes (non-refusing)
+
+- **Clients of held routes that still ask the network themselves (bypass of the cache owner):** `plugins/files/src/ui/transport/workspace.client.ts:365-371` (`apps()` -> `GET /open-in-app/apps`, called from `plugins/files/src/ui/components/tab/tab.component.ts:1424`) and `plugins/voice/src/ui/components/panel/panel.component.ts:184` (`GET /plugins`) do not go through `HARNESS_READS`. No wrong value follows (they get fresh data); the cost is one more request and, for the files tab, no benefit from the held `OpenInApp`. The project rule on a caller that bypasses the owner of the decision is the owner's call; no run proof of a defect, recorded here.
+- **`ApprovalPin` bypasses and does not drop:** `plugins/workspaces/src/ui/components/approval-pin/approval-pin.component.ts:117` reads `GET /workspace-settings` with `HttpClient` and `:132` writes `PUT /workspace-settings { approvalPinLength }` without dropping the held `WorkspaceSettings` (the field is part of `WorkspaceSettingsValues`, `plugins/workspaces/src/shared/settings.ts:35-46`). The stale `approvalPinLength` is not drawn from the cached read today (`WORKSPACE_GROUP_FIELDS` and `ARCHIVED_SETTINGS_FIELDS` exclude it; the component reads `${base}` itself), so no visible failure yet; own write to a held item without a drop.
+- **A refused answer kept as `undefined`:** `plugins/open-in-app/src/ui/transport/open-in-app.client.ts:66-77` returns `undefined` on a non-ok response (its declared contract) and the read cache now keeps that `undefined` key; a transient 500 (or a 404 while the plugin is off) holds "no apps" until a drop (launch, plugin toggle) or reload. AC 15's "a failed read is not kept" holds for rejecting reads only.
+- **Limited remote device:** no remote filtering in the light delivery (C23 is among the checks dropped by the light design). A remote page keeps GeneralSettings/WorkspaceSettings/ProviderDefault/Cli/OpenInApp after the access flips `full` -> `limited`; the choice changes outside this page, which the owner's staleness rule accepts until reload. `/providers` and `/ai/providers` are neither cached nor warmed; conversation, files, git, terminal and secrets are not held anywhere in the diff.
+- **Light-design scope:** C20-C24 and C34 are dropped by the light design; the Playwright splash proofs (C27/C31/C35/C38) and the smoke `check_page_ready` (C37) were not run (owner decision, no browser). `checks.md` still names the dropped proofs; the plan's light design paragraph records the cut.
+- **Warm read at the first route on the desktop:** `sendPageReady()` runs from `end()` (promise continuation or the 3000/10000 ms timers), no animation frame or timer dependency; the shell shows the window at 10 s at most (`desktop/src-tauri/src/app.rs:1795-1802`); a hidden start stays hidden (`page_ready_rules`). `open_main_window:1218-1222` still shows an existing `main` window directly (pre-existing branch, reached only if the window already exists, which `begin_pipeline(true)` avoids by destroying it).
+- **Read cache checked:** in-flight sharing, copies on store and on return, failed read not kept, late answer after a drop not kept, token change drops all names, one root `HARNESS_READS` shared by `HARNESS_UPDATES.read/drop`, CLI Refresh (`cli.service.ts:153-157`) and heading handler (`heading.handler.ts:20`), plugin toggles drop `Plugins` and the plugin's items (`notices.service.ts:321-350`).
+- **Sensitive data:** none in the diff, `REPORT.md`, `REVIEW.md`, `plan.md`, `checks.md` or `evidence/`.
+- **AI attribution:** none in the four commits or the doc-fix commit.
+
+### Gates run at head
+
+| Gate | Result |
+| --- | --- |
+| `npx tsc -p tsconfig.json --noEmit` | exit 0, 0 errors |
+| `(cd src/frontend && npx tsc -p tsconfig.app.json --noEmit)` | exit 0, 0 errors |
+| `npx eslint` on the touched source files | exit 0, 0 errors, 12 pre-existing `no-explicit-any` warnings |
+| `npx vitest run tests/unit/plugins/core/read-cache.test.ts tests/unit/plugins/core/connection.test.ts` | 2 files, 19 passed |
+| `npx vitest run` on the five structure tests | 5 files, 158 passed (C40) |
+| `NO_COLOR=1 npm run test:frontend` on start, plugin, notices, open-in-app client, cli service, settings-section specs | 10 files, 59 passed |
+| `NO_COLOR=1 npm run test:frontend` on browser feed/install-flow, git worktrees, open-in-app button, providers provide/models, workspaces projects and workspace service specs | 8 files, 94 passed |
+| `cargo test --manifest-path desktop/src-tauri/Cargo.toml` | 67 passed (3 suites), `page_ready_rules... ok` |
+| `evidence/review-off-plugin-warm-probe.spec.ts` | 1 failed: `Number of calls: 1` |
+| `evidence/review-provider-default-probe.spec.ts` | 2 failed: `expected { provider: 'p', model: 'm' } to be undefined` |
+
+Summary saved in `evidence/status3-gates.txt`. C39 proofs (`connection.test.ts`, `updates.test.ts`) were not rerun beyond `connection.test.ts`; the server was not changed by this delivery.
+
+### Code index
+
+`codegraph explore "ReadCache HARNESS_READS activePluginWarmers setPluginWarmer DcfHarnessStartService ProvidersClient getDefault setDefault remove update"` -> `ProvidersTransport.{getDefault,setDefault,remove,update}` dispatch to `ProvidersClient` (`providers.client.ts:65,69,94,114`); `ProvidersController` routes `GET/PUT /providers/default` and `PUT/DELETE /providers/:id` to `ProvidersService.setDefault/update/remove`; `PROVIDERS_TRANSPORT` and `providersOf` instantiate `ProvidersClient` (both with `reads`); `DcfHarnessStartService.warm` calls `activePluginWarmers`; `setDefault`/`getDefault` callers and the read-cache tests listed. The codegraph index predates the running engine (v1.6.2 vs v1.6.7); results were checked against the files.
+
+### Documented symbols
+
+- DOC FIXED: `src/frontend/src/app/services/harness-api.client.ts:1955-1962` - `pluginStatuses()` still said the cache "only spans the in-flight request ... clears as soon as it settles"; it now states the answer is held by `READ_ITEM.Plugins` until a toggle, resync or reload drops it. Committed alone (`DECAF-895 docs(harness-api): update pluginStatuses doc for held reads`); `eslint` (0 errors) and `tsc` (app program) rerun green.
+- `plugins/core/src/ui/plugin/warm.ts:4-6` still claims a plugin that is off runs none of its reads; kept with finding 1 (the fix must make it true).
+- New public symbols carry doc comments: `ReadCache`, `HarnessReads`, `READ_ITEM`, `WarmRead`, `HarnessPlugin.warm`, `HARNESS_READS`, `DcfHarnessStartService`, `removeSplash`, `sendPageReady`, `page_ready`, `page_ready_rules`, `should_show_page`.
+
+### Tokens
+
+- reviewer: not available
+
+CHANGES REQUESTED
+
+STATUS3: DONE
