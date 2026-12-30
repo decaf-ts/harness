@@ -101,6 +101,7 @@ interface ScheduleUnit {
   sessions: SessionLogService;
   releaseSurface(): void;
   takeSurface(): void;
+  restartTriggers(options?: { surfaceFirst?: boolean; hold?: boolean }): void;
   addScheduler(): Promise<ScheduleService>;
   dispose(): Promise<void>;
 }
@@ -120,36 +121,58 @@ async function bootUnit(
   const workflows = Service.get<WorkflowService>("harness-workflows");
   const extra: ScheduleService[] = [];
   const schedules = new ScheduleService();
+  let currentTriggers!: WorkflowTriggerService;
   const runDue = (input: {
     workflowId: string;
     scheduleId: string;
     occurrenceAt: number;
-  }): Promise<void> => triggers.due(input);
+  }): Promise<void> => currentTriggers.due(input);
   schedules.initialize(
     { sessions },
     { alias, autoStart: false, now: () => clock.now }
   );
   const stopRunner = schedules.useWorkflows({ due: runDue });
-  const triggers = new WorkflowTriggerService();
-  const stopTriggers = triggers.initialize({
-    workflows,
-    schedules: () => schedules,
-    now: () => clock.now,
-  });
-  let releaseSurface = options.hold === false ? () => undefined : triggers.useSurface();
+  let stopTriggers = () => undefined;
+  let releaseSurface = () => undefined;
+  const startTriggers = (
+    mode: { surfaceFirst?: boolean; hold?: boolean } = {}
+  ): void => {
+    const next = new WorkflowTriggerService();
+    const deps = {
+      workflows,
+      schedules: () => schedules,
+      now: () => clock.now,
+    };
+    if (mode.surfaceFirst) {
+      releaseSurface = next.useSurface();
+      stopTriggers = next.initialize(deps);
+    } else {
+      stopTriggers = next.initialize(deps);
+      releaseSurface = mode.hold === false ? () => undefined : next.useSurface();
+    }
+    currentTriggers = next;
+  };
+  startTriggers({ hold: options.hold });
   return {
     alias,
     root,
     clock,
     workflows,
-    triggers,
+    get triggers(): WorkflowTriggerService {
+      return currentTriggers;
+    },
     schedules,
     sessions,
     releaseSurface(): void {
       releaseSurface();
     },
     takeSurface(): void {
-      releaseSurface = triggers.useSurface();
+      releaseSurface = currentTriggers.useSurface();
+    },
+    restartTriggers(mode: { surfaceFirst?: boolean; hold?: boolean } = {}): void {
+      releaseSurface();
+      stopTriggers();
+      startTriggers(mode);
     },
     async addScheduler(): Promise<ScheduleService> {
       const second = new ScheduleService();
@@ -602,6 +625,34 @@ describe("workflow triggers by time", () => {
     expect(await workflowSchedules(u)).toHaveLength(0);
 
     u.takeSurface();
+    const rows = await waitFor(
+      async () => workflowSchedules(u),
+      (list) => list.length === 1,
+      2_000,
+      10
+    );
+    expect(rows[0].id).toBe(`workflow-${id}`);
+    expect(rows[0].status).toBe("active");
+    expect((await u.triggers.view(id)).nextAt).toBe(at);
+
+    u.clock.now = at;
+    expect((await u.schedules.deliverDue(at, { await: true })).delivered).toBe(1);
+    await waitForFinished(u, id, 1);
+    expect(await u.workflows.listRuns(id)).toHaveLength(1);
+  });
+
+  it("a trigger stored while the plugin is off gets its schedule after a restart with the plugin on", async () => {
+    const u = await unit("schedule-boot-order", { hold: false });
+    const at = u.clock.now + MINUTE;
+    const id = await createPublished(
+      u,
+      scheduleDoc({ kind: "at", at }),
+      "Restart on"
+    );
+    await u.triggers.set(id, { on: true }, {});
+    expect(await workflowSchedules(u)).toHaveLength(0);
+
+    u.restartTriggers({ surfaceFirst: true });
     const rows = await waitFor(
       async () => workflowSchedules(u),
       (list) => list.length === 1,

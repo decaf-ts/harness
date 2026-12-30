@@ -386,6 +386,7 @@ export class WorkflowTriggerService extends Service {
     }
     this.disposers = subscriptions;
     void this.reconcileAll(...args).catch(() => undefined);
+    void this.followSchedules(...args).catch(() => undefined);
     return () => this.dispose();
   }
 
@@ -761,8 +762,9 @@ export class WorkflowTriggerService extends Service {
   /**
    * @description Hold the surface of the page the triggers serve
    * @summary While nobody holds it, `fire` does nothing, `take` starts
-   * nothing and `view` says the workflows plugin is turned off. Taking it
-   * again asks for the waiting events.
+   * nothing, no schedule is created and `view` says the workflows plugin is
+   * turned off. Taking it again asks for the waiting events and reconciles the
+   * schedules of the triggers that are on.
    * @returns {function(): void} releases the hold.
    * @category Workflow
    */
