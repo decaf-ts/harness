@@ -10038,6 +10038,11 @@
         "default": "[]",
         "required": false
       },
+      "statement": {
+        "type": "HarnessCostStatement | null",
+        "default": "null",
+        "required": false
+      },
       "theme": {
         "type": "Partial<IHarnessUsageSummaryTheme>",
         "default": null,

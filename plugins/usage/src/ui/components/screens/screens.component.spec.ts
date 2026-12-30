@@ -16,10 +16,15 @@ import { agentProfileView, budgetView, createFakeHarnessApi, expectNoAxeViolatio
 import { Subject, of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flat, setup, texts } from '../../testing/setup';
-import { usageCsv } from '../../helpers/export';
-import { dayOf, lastDays } from '../../helpers/period';
+import { statementCsv, usageCsv } from '../../helpers/export';
+import { dayOf, lastDays, monthOf } from '../../helpers/period';
 import { USAGE_COST_CLIENT } from '../../transport/cost.client';
-import type { HarnessCostAgentLine, HarnessCostClient, HarnessCostSessionLine } from '../../transport/cost-client';
+import type {
+  HarnessCostAgentLine,
+  HarnessCostClient,
+  HarnessCostSessionLine,
+  HarnessCostStatement,
+} from '../../transport/cost-client';
 import { USAGE_ACCOUNT_TRANSPORT } from '../../transport/account.client';
 import type { UsageAccount } from '../../../shared/accounts';
 import { DcfHarnessUsageScreensComponent } from './screens.component';
@@ -124,6 +129,7 @@ function clientOf(overrides: Partial<HarnessCostClient> = {}): HarnessCostClient
     list: vi.fn(async (): Promise<HarnessCostRow[]> => [ROW]),
     sessions: vi.fn(async () => ({ rows: [], total: 0 })),
     agents: vi.fn(async (): Promise<HarnessCostAgentLine[]> => []),
+    statement: vi.fn(async (month: string): Promise<HarnessCostStatement> => ({ month, lines: [], totals: [] })),
     ...overrides,
   };
 }
@@ -369,7 +375,7 @@ describe('DcfHarnessUsageScreensComponent', () => {
     expect(list).toHaveBeenCalledTimes(1);
     finish(rowsOf(2));
     await until(() => expect(files).toHaveLength(1));
-    expect(files[0].size).toBe(new Blob([usageCsv(rowsOf(2))]).size);
+    expect(files[0].size).toBe(new Blob([usageCsv(rowsOf(2), NAMES)]).size);
 
     screen.exportRows('json');
     expect(list).toHaveBeenCalledTimes(2);
@@ -451,6 +457,7 @@ describe('DcfHarnessUsageScreensComponent', () => {
         texts.view.sessions,
         texts.view.agents,
         texts.view.budgets,
+        texts.view.statement,
       ]);
     });
     const root = fixture.nativeElement as HTMLElement;
@@ -483,7 +490,7 @@ describe('DcfHarnessUsageScreensComponent', () => {
     await router.navigateByUrl('/usage?view=budgets');
     f.detectChanges();
     const navigate = vi.spyOn(router, 'navigate');
-    await until(() => expect(tabs(root)).toHaveLength(4));
+    await until(() => expect(tabs(root)).toHaveLength(5));
     expect(tab(root, texts.view.overview)?.getAttribute('aria-selected')).toBe('true');
     tab(root, texts.view.budgets)!.click();
     await until(() => expect(byTestId(root, 'usage-budget-limits')).not.toBeNull());
@@ -721,7 +728,7 @@ describe('DcfHarnessUsageScreensComponent', () => {
     });
     const { root, until } = mount({ client, budgets: budgetsOf({ limit: 100, spent: 0 }) });
     await until(() => expect(root.querySelector('[data-testid="usage-cost-empty"]')).not.toBeNull());
-    expect(tabs(root)).toHaveLength(4);
+    expect(tabs(root)).toHaveLength(5);
     tab(root, texts.view.budgets)!.click();
     await until(() => expect(byTestId(root, 'usage-budget-limits')).not.toBeNull());
     expect(flat(byTestId(root, 'usage-budget-month')!)).toContain(money(100));
@@ -977,5 +984,56 @@ describe('DcfHarnessUsageScreensComponent', () => {
     const tile = byTestId(root, 'usage-cost-cache-savings')!;
     expect(flat(tile)).toContain(money(7.5));
     expect(flat(tile)).toContain(texts.cacheHit.replace('{percent}', '50'));
+  });
+
+  it('the export gives the statement while it is open', async () => {
+    const month = monthOf(new Date());
+    const statement: HarnessCostStatement = {
+      month,
+      lines: [
+        {
+          projectId: 'p1',
+          name: 'Apollo',
+          billingCode: 'B-1',
+          currency: 'USD',
+          calls: 2,
+          inputTokens: 20,
+          outputTokens: 2,
+          cost: 1.5,
+          callsWithoutPrice: 0,
+        },
+      ],
+      totals: [{ currency: 'USD', calls: 2, cost: 1.5, callsWithoutPrice: 0 }],
+    };
+    const statementMock = vi.fn(async () => statement);
+    const client = clientOf({ statement: statementMock });
+    const { fixture, root, until } = mount({ client });
+    await until(() => expect(byTestId(root, 'usage-cost-row-p1-openai-gpt-4o')).not.toBeNull());
+    const files: Blob[] = [];
+    vi.stubGlobal('URL', {
+      ...URL,
+      createObjectURL: (blob: Blob) => (files.push(blob), 'blob:x'),
+      revokeObjectURL: () => undefined,
+    });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+
+    tab(root, texts.view.statement)!.click();
+    await until(() => expect(statementMock).toHaveBeenCalledWith(month));
+    await until(() => expect(byTestId(root, 'usage-summary-statement')).not.toBeNull());
+    fixture.detectChanges();
+    const screen = fixture.componentInstance;
+
+    screen.exportRows('csv');
+    await until(() => expect(files).toHaveLength(1));
+    expect(await files[0].text()).toBe(statementCsv(statement));
+    screen.exportRows('json');
+    await until(() => expect(files).toHaveLength(2));
+    expect(JSON.parse(await files[1].text())).toEqual(statement);
+    expect(client.list).not.toHaveBeenCalled();
+    const anchors = click.mock.instances as unknown as HTMLAnchorElement[];
+    expect(anchors.map((anchor) => anchor.download)).toEqual([
+      `harness-statement-${month}.csv`,
+      `harness-statement-${month}.json`,
+    ]);
   });
 });

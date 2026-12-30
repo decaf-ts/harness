@@ -84,6 +84,34 @@ export interface CostReportAgents {
   agents: CostReportAgentLine[];
 }
 
+/** One project and currency of the statement of a month. */
+export interface CostReportStatementLine {
+  projectId?: string;
+  name?: string;
+  billingCode?: string;
+  currency: string;
+  calls: number;
+  inputTokens: number;
+  outputTokens: number;
+  cost: number;
+  callsWithoutPrice: number;
+}
+
+/** Total of one currency in the statement of a month. */
+export interface CostReportStatementTotal {
+  currency: string;
+  calls: number;
+  cost: number;
+  callsWithoutPrice: number;
+}
+
+/** Answer of the statement of a month. */
+export interface CostReportStatement {
+  month: string;
+  lines: CostReportStatementLine[];
+  totals: CostReportStatementTotal[];
+}
+
 /** Query of the conversations report. */
 export interface CostReportSessionsQuery {
   from?: unknown;
@@ -142,6 +170,31 @@ function invalidDays(): HarnessError {
     "ValidationError",
     400
   );
+}
+
+/** A month as `YYYY-MM`, from year 1000 to 2999. */
+const MONTH = /^(1\d{3}|2\d{3})-(0[1-9]|1[0-2])$/;
+
+function invalidMonth(): HarnessError {
+  return new HarnessError(
+    "`month` must be a real month as YYYY-MM, not after the present one",
+    "ValidationError",
+    400
+  );
+}
+
+/** First and last days of a month, or `undefined` when it is not real or is after the present month. */
+function statementRange(month: unknown, now: Date = new Date()): { from: string; to: string } | undefined {
+  if (typeof month !== "string") return undefined;
+  const text = month.trim();
+  if (!MONTH.test(text)) return undefined;
+  const current = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  if (text > current) return undefined;
+  const [year, monthNumber] = text.split("-").map(Number);
+  const last = new Date(year, monthNumber, 0).getDate();
+  const from = `${text}-01`;
+  const to = `${text}-${String(last).padStart(2, "0")}`;
+  return dayRange(from, to) ? { from, to } : undefined;
 }
 
 /**
@@ -425,6 +478,100 @@ export class CostReportService {
       if (amount !== 0) return amount;
       return (left.agentId ?? "\uffff").localeCompare(right.agentId ?? "\uffff");
     });
+  }
+
+  /**
+   * @description Statement of a month: one line for each project and currency, with the total of each currency
+   * @summary Adds up the stored calls of the first to the last day of `month`. One line for each pair of
+   * project and currency, named after the project with its billing code when set; the calls with no
+   * project come last. `totals` has one entry for each currency of the calls, the sum of the lines.
+   * @param {unknown} month - the month as `YYYY-MM`, not after the present one.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<CostReportStatement>} the lines, by project name with the calls of no project last, and the totals by currency.
+   * @throws {HarnessError} (400) when `month` is missing, not a real month, or after the present month.
+   * @category Cost
+   */
+  async statement(
+    month: unknown,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<CostReportStatement> {
+    const range = statementRange(month);
+    if (!range) throw invalidMonth();
+    const text = String(month).trim();
+    const service = this.cost();
+    const rows = service ? await service.saved(range.from, range.to, undefined, ...args) : [];
+    const projectIds = new Set<string>();
+    for (const row of rows) if (row.projectId) projectIds.add(row.projectId);
+    const projects = new Map<string, CostReportProjectName>();
+    if (projectIds.size) {
+      try {
+        const list = this.deps.projects?.();
+        const views = list ? await list.list(...args) : [];
+        for (const view of views) {
+          if (!projectIds.has(view.id)) continue;
+          projects.set(view.id, {
+            name: view.name,
+            ...(view.billingCode ? { billingCode: view.billingCode } : {}),
+          });
+        }
+      } catch (error: unknown) {
+        log.warn("Could not read the project names of the cost statement", {
+          error: messageOf(error),
+        });
+      }
+    }
+    const lines = new Map<string, CostReportStatementLine>();
+    const totals = new Map<string, CostReportStatementTotal>();
+    for (const row of rows) {
+      const projectKey = row.projectId ?? "";
+      const lineKey = `${projectKey}\u0000${row.currency}`;
+      let line = lines.get(lineKey);
+      if (!line) {
+        const project = row.projectId ? projects.get(row.projectId) : undefined;
+        line = {
+          ...(row.projectId ? { projectId: row.projectId } : {}),
+          ...(project
+            ? {
+                name: project.name,
+                ...(project.billingCode ? { billingCode: project.billingCode } : {}),
+              }
+            : {}),
+          currency: row.currency,
+          calls: 0,
+          inputTokens: 0,
+          outputTokens: 0,
+          cost: 0,
+          callsWithoutPrice: 0,
+        };
+        lines.set(lineKey, line);
+      }
+      line.calls += 1;
+      line.inputTokens += row.inputTokens ?? 0;
+      line.outputTokens += row.outputTokens ?? 0;
+      line.cost += row.totalCost;
+      if (row.priceKnown === false) line.callsWithoutPrice += 1;
+      let total = totals.get(row.currency);
+      if (!total) {
+        total = { currency: row.currency, calls: 0, cost: 0, callsWithoutPrice: 0 };
+        totals.set(row.currency, total);
+      }
+      total.calls += 1;
+      total.cost += row.totalCost;
+      if (row.priceKnown === false) total.callsWithoutPrice += 1;
+    }
+    const ordered = [...lines.values()].sort((left, right) => {
+      const leftNone = !left.projectId;
+      const rightNone = !right.projectId;
+      if (leftNone !== rightNone) return leftNone ? 1 : -1;
+      const name = (left.name ?? left.projectId ?? "").localeCompare(right.name ?? right.projectId ?? "");
+      if (name !== 0) return name;
+      return left.currency.localeCompare(right.currency);
+    });
+    return {
+      month: text,
+      lines: ordered,
+      totals: [...totals.values()].sort((left, right) => left.currency.localeCompare(right.currency)),
+    };
   }
 
   private cost(): Pick<CostService, "groups" | "saved"> | undefined {

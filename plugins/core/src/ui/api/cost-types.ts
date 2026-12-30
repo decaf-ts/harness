@@ -132,6 +132,8 @@ export interface HarnessCostRow {
   priceKnown?: boolean;
   /** Service tier the provider reported serving the call, when it reported one. */
   serviceTier?: string;
+  /** Number of the task try when it was not the first; absent means the first try (`1`). */
+  attempt?: number;
   /**
    * How many calls this row adds up: present on a group of the server, where the row has
    * the shape of one call. Absent means one call.
@@ -354,6 +356,7 @@ export function normalizeCostRow(value: unknown): HarnessCostRow | undefined {
   const currency = readString(value, 'currency') ?? 'USD';
   const calls = readNumber(value, 'calls');
   const cacheSaved = readNumber(value, 'cacheSaved');
+  const attempt = readNumber(value, 'attempt');
   return {
     id: readString(value, 'id'),
     projectId: readString(value, 'projectId'),
@@ -377,6 +380,7 @@ export function normalizeCostRow(value: unknown): HarnessCostRow | undefined {
     ...(cacheSaved !== undefined ? { cacheSaved } : {}),
     ...(typeof value['priceKnown'] === 'boolean' ? { priceKnown: value['priceKnown'] } : {}),
     ...(readString(value, 'serviceTier') ? { serviceTier: readString(value, 'serviceTier') } : {}),
+    ...(attempt !== undefined ? { attempt } : {}),
   };
 }
 

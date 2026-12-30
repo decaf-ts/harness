@@ -4,7 +4,12 @@ import { Router } from '@angular/router';
 import type { HarnessContributionCatalogLike, HarnessCostRow } from '@decaf-ts/harness-core/ui/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flat, setup, texts } from '../../testing/setup';
-import type { HarnessCostAgentLine, HarnessCostSessionLine } from '../../transport/cost-client';
+import { monthLabel, monthOf } from '../../helpers/period';
+import type {
+  HarnessCostAgentLine,
+  HarnessCostSessionLine,
+  HarnessCostStatement,
+} from '../../transport/cost-client';
 import { DcfHarnessUsageSummaryComponent } from './summary.component';
 import { harnessUsageSummaryTheme } from './theme';
 
@@ -466,5 +471,84 @@ describe('DcfHarnessUsageSummaryComponent', () => {
     const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
     (root(fixture).querySelector('[data-testid="usage-session-open-s-1"] button') as HTMLButtonElement).click();
     expect(navigate).toHaveBeenCalledWith(['/workspace', 'ws-1'], { queryParams: { sessionId: 's-1' } });
+  });
+
+  it('draws the statement with a total for each currency', () => {
+    const month = monthOf(new Date());
+    const statement: HarnessCostStatement = {
+      month,
+      lines: [
+        {
+          projectId: 'project-1',
+          name: 'Apollo',
+          billingCode: 'BILL-7',
+          currency: 'USD',
+          calls: 3,
+          inputTokens: 1000,
+          outputTokens: 200,
+          cost: 4.25,
+          callsWithoutPrice: 1,
+        },
+        { projectId: 'project-2', name: 'Hermes', currency: 'EUR', calls: 1, inputTokens: 10, outputTokens: 5, cost: 2, callsWithoutPrice: 0 },
+        { currency: 'USD', calls: 2, inputTokens: 20, outputTokens: 10, cost: 1, callsWithoutPrice: 0 },
+      ],
+      totals: [
+        { currency: 'EUR', calls: 1, cost: 2, callsWithoutPrice: 0 },
+        { currency: 'USD', calls: 5, cost: 5.25, callsWithoutPrice: 1 },
+      ],
+    };
+    const fixture = mount({ kind: 'statement', statement });
+    expect(flat(root(fixture).querySelector('[data-testid="settings-card-title"]'))).toBe(
+      `${texts.statement.title.replace('{month}', monthLabel(month, 'en'))} · ${texts.statement.untilToday}`
+    );
+    expect(flat(root(fixture).querySelector('[data-testid="usage-summary-calls"]'))).toBe('');
+    expect(Array.from(root(fixture).querySelectorAll('thead th')).map(flat)).toEqual([
+      texts.project,
+      texts.statement.billing,
+      texts.calls,
+      texts.inputTokens,
+      texts.outputTokens,
+      texts.cost,
+    ]);
+    const rows = root(fixture).querySelectorAll('tbody tr');
+    expect(rows).toHaveLength(3);
+    expect(Array.from(rows[0].querySelectorAll('td')).map(flat)).toEqual([
+      'Apollo',
+      'BILL-7',
+      expectedNumber(3),
+      expectedNumber(1000),
+      expectedNumber(200),
+      expectedCost(4.25, 'USD'),
+    ]);
+    expect(Array.from(rows[1].querySelectorAll('td')).map(flat)).toEqual([
+      'Hermes',
+      '—',
+      expectedNumber(1),
+      expectedNumber(10),
+      expectedNumber(5),
+      expectedCost(2, 'EUR'),
+    ]);
+    expect(flat(rows[2])).toContain(texts.statement.noProject);
+    const totals = root(fixture).querySelectorAll('tfoot tr');
+    expect(totals).toHaveLength(2);
+    expect(flat(totals[0])).toContain('EUR');
+    expect(flat(totals[0])).toContain(expectedCost(2, 'EUR'));
+    expect(flat(totals[0])).toContain(expectedNumber(1));
+    expect(flat(totals[1])).toContain('USD');
+    expect(flat(totals[1])).toContain(expectedCost(5.25, 'USD'));
+    expect(flat(totals[1])).toContain(expectedNumber(5));
+    expect(flat(root(fixture).querySelector('[data-testid="usage-statement-no-price"]'))).toContain(
+      texts.budget.noPrice.replace('{count}', '1')
+    );
+  });
+
+  it('draws the statement empty text when the month has no call', () => {
+    const fixture = mount({
+      kind: 'statement',
+      statement: { month: monthOf(new Date()), lines: [], totals: [] },
+    });
+    const empty = root(fixture).querySelector('[data-slot="empty"]');
+    expect(empty).not.toBeNull();
+    expect(flat(empty)).toBe(texts.statement.none);
   });
 });

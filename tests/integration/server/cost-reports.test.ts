@@ -75,6 +75,31 @@ interface AgentLine {
   retrySpend: SpendAnswer[];
 }
 
+interface StatementLine {
+  projectId?: string;
+  name?: string;
+  billingCode?: string;
+  currency: string;
+  calls: number;
+  inputTokens: number;
+  outputTokens: number;
+  cost: number;
+  callsWithoutPrice: number;
+}
+
+interface StatementTotal {
+  currency: string;
+  calls: number;
+  cost: number;
+  callsWithoutPrice: number;
+}
+
+interface StatementAnswer {
+  month: string;
+  lines: StatementLine[];
+  totals: StatementTotal[];
+}
+
 const DAY = new Date(2026, 5, 10, 0, 0, 0);
 const RANGE = `from=${localDay(DAY.getTime())}&to=${localDay(DAY.getTime())}`;
 const DAY2 = new Date(2026, 5, 12, 0, 0, 0);
@@ -426,5 +451,77 @@ describe("harness server integration: the names of the cost reports", () => {
     ]);
     expect(reviewer.finishedTasks).toBe(2);
     expect(reviewer.costPerFinished).toBeUndefined();
+  });
+
+  it("the statement has one line for each project and currency, and its total is the sum of the calls", async () => {
+    const month = "2026-06";
+    const statement = await read<StatementAnswer>(`/ai/cost/statement?month=${month}`);
+    expect(statement.month).toBe(month);
+    expect(statement.lines.length).toBeGreaterThan(0);
+    const keys = statement.lines.map((line) => `${line.projectId ?? ""}|${line.currency}`);
+    expect(new Set(keys).size).toBe(keys.length);
+    const apollo = statement.lines.find((line) => line.projectId === projectId && line.currency === "USD");
+    expect(apollo).toMatchObject({ name: "Apollo", billingCode: "BILL-7" });
+    expect(statement.lines.find((line) => line.projectId === "project-gone")).toMatchObject({
+      projectId: "project-gone",
+      currency: "USD",
+      calls: 1,
+      cost: 0.5,
+    });
+    const firstNoProject = statement.lines.findIndex((line) => !line.projectId);
+    expect(firstNoProject).toBeGreaterThan(0);
+    expect(statement.lines.slice(firstNoProject).every((line) => !line.projectId)).toBe(true);
+
+    const currencies = [...new Set(statement.lines.map((line) => line.currency))].sort();
+    expect(statement.totals.map((total) => total.currency)).toEqual(currencies);
+    for (const total of statement.totals) {
+      const lines = statement.lines.filter((line) => line.currency === total.currency);
+      expect(total.calls).toBe(lines.reduce((sum, line) => sum + line.calls, 0));
+      expect(total.cost).toBeCloseTo(lines.reduce((sum, line) => sum + line.cost, 0));
+      expect(total.callsWithoutPrice).toBe(lines.reduce((sum, line) => sum + line.callsWithoutPrice, 0));
+    }
+    const calls = await read<Array<{ totalCost: number; currency: string; inputTokens: number; outputTokens: number }>>(
+      `/ai/cost?from=${month}-01&to=${month}-30`
+    );
+    expect(statement.totals.reduce((sum, total) => sum + total.calls, 0)).toBe(calls.length);
+    for (const total of statement.totals) {
+      const rows = calls.filter((row) => row.currency === total.currency);
+      expect(total.calls).toBe(rows.length);
+      expect(total.cost).toBeCloseTo(rows.reduce((sum, row) => sum + row.totalCost, 0));
+    }
+    expect(statement.lines.reduce((sum, line) => sum + line.inputTokens, 0)).toBe(
+      calls.reduce((sum, row) => sum + row.inputTokens, 0)
+    );
+    expect(statement.lines.reduce((sum, line) => sum + line.outputTokens, 0)).toBe(
+      calls.reduce((sum, row) => sum + row.outputTokens, 0)
+    );
+  });
+
+  it("a month that is not real, or is to come, is 400", async () => {
+    for (const month of ["2026-13", "2026-00", "2026-6", "not-a-month", "2999-01", "0000-01"]) {
+      expect([month, (await call("GET", `/ai/cost/statement?month=${month}`)).status]).toEqual([month, 400]);
+    }
+    expect((await call("GET", "/ai/cost/statement")).status).toBe(400);
+    const now = new Date();
+    const present = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+    expect((await call("GET", `/ai/cost/statement?month=${present}`)).status).toBe(200);
+  });
+
+  it("names, conversations, agents and statement answer 200, 400 and 401", async () => {
+    const good = [
+      `/ai/cost/names?${RANGE}`,
+      `/ai/cost/sessions?${RANGE}`,
+      `/ai/cost/agents?${RANGE}`,
+      `/ai/cost/statement?month=2026-06`,
+    ];
+    const bad = [
+      `/ai/cost/names?from=2026-02-30&to=2026-06-10`,
+      `/ai/cost/sessions?from=2026-02-30&to=2026-06-10`,
+      `/ai/cost/agents?from=2026-02-30&to=2026-06-10`,
+      `/ai/cost/statement?month=2026-13`,
+    ];
+    for (const path of good) expect([path, (await call("GET", path)).status]).toEqual([path, 200]);
+    for (const path of bad) expect([path, (await call("GET", path)).status]).toEqual([path, 400]);
+    for (const path of good) expect([path, (await call("GET", path, "")).status]).toEqual([path, 401]);
   });
 });

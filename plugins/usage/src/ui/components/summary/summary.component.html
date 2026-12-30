@@ -24,9 +24,11 @@
       <div [ngClass]="slots.cardBody">
         <div [ngClass]="slots.cardHead">
           <ng-content select="[summaryHead]" />
-          <ngx-decaf-badge color="light" data-testid="usage-summary-calls">
-            {{ count(totalLines()) }} {{ badgeKey() | translate }}
-          </ngx-decaf-badge>
+          @if (kind() !== "statement") {
+            <ngx-decaf-badge color="light" data-testid="usage-summary-calls">
+              {{ count(totalLines()) }} {{ badgeKey() | translate }}
+            </ngx-decaf-badge>
+          }
         </div>
         @if (hasLines()) {
           <div
@@ -156,6 +158,48 @@
                   }
                 </tbody>
               </table>
+            } @else if (kind() === "statement") {
+              <table [ngClass]="slots.table" data-testid="usage-summary-statement">
+                <caption class="sr-only">
+                  {{ cardTitle() | translate }}
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col" [ngClass]="slots.headCell">{{ "harness.ai.usage.project" | translate }}</th>
+                    <th scope="col" [ngClass]="slots.headCell">{{ "harness.ai.usage.statement.billing" | translate }}</th>
+                    <th scope="col" [ngClass]="[slots.headCell, slots.numeric]">{{ "harness.ai.usage.calls" | translate }}</th>
+                    <th scope="col" [ngClass]="[slots.headCell, slots.numeric]">{{ "harness.ai.usage.inputTokens" | translate }}</th>
+                    <th scope="col" [ngClass]="[slots.headCell, slots.numeric]">{{ "harness.ai.usage.outputTokens" | translate }}</th>
+                    <th scope="col" [ngClass]="[slots.headCell, slots.numeric]">{{ "harness.ai.usage.cost" | translate }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (line of statementLines(); track (line.projectId ?? "none") + ":" + line.currency) {
+                    <tr [attr.data-testid]="'usage-statement-row-' + (line.projectId ?? 'none') + '-' + line.currency">
+                      <td [ngClass]="slots.cell">{{ statementProject(line) }}</td>
+                      <td [ngClass]="slots.cell">{{ line.billingCode || "—" }}</td>
+                      <td [ngClass]="[slots.cell, slots.numeric]">{{ count(line.calls) }}</td>
+                      <td [ngClass]="[slots.cell, slots.numeric]">{{ count(line.inputTokens) }}</td>
+                      <td [ngClass]="[slots.cell, slots.numeric]">{{ count(line.outputTokens) }}</td>
+                      <td [ngClass]="[slots.cell, slots.numeric]">{{ money(line.cost, line.currency) }}</td>
+                    </tr>
+                  }
+                </tbody>
+                <tfoot>
+                  @for (total of statementTotals(); track total.currency) {
+                    <tr [attr.data-testid]="'usage-statement-total-' + total.currency">
+                      <th scope="row" [ngClass]="slots.headCell">
+                        {{ "harness.ai.usage.total" | translate }} ({{ total.currency }})
+                      </th>
+                      <td [ngClass]="slots.cell">—</td>
+                      <td [ngClass]="[slots.cell, slots.numeric]">{{ count(total.calls) }}</td>
+                      <td [ngClass]="[slots.cell, slots.numeric]">—</td>
+                      <td [ngClass]="[slots.cell, slots.numeric]">—</td>
+                      <td [ngClass]="[slots.cell, slots.numeric]">{{ money(total.cost, total.currency) }}</td>
+                    </tr>
+                  }
+                </tfoot>
+              </table>
             } @else {
               <table [ngClass]="slots.table">
                 <caption class="sr-only">
@@ -205,6 +249,11 @@
               </table>
             }
           </div>
+          @if (kind() === "statement" && statementMissing() > 0) {
+            <p [ngClass]="slots.note" data-testid="usage-statement-no-price">
+              {{ "harness.ai.usage.budget.noPrice" | translate: { count: count(statementMissing()) } }}
+            </p>
+          }
           @if (moreError(); as failed) {
             <p [ngClass]="slots.moreError" data-testid="usage-summary-more-error">{{ failed | translate }}</p>
           }
@@ -224,7 +273,7 @@
           }
         } @else if (!loading()) {
           <!-- `subtitle`, not `title`: the library draws its title as a heading of level one. -->
-          <ngx-decaf-harness-settings-empty role="status" data-slot="empty" subtitle="harness.ai.usage.empty" [showIcon]="false" />
+          <ngx-decaf-harness-settings-empty role="status" data-slot="empty" [subtitle]="emptyKey()" [showIcon]="false" />
         }
       </div>
     }
