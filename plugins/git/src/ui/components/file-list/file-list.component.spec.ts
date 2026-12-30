@@ -123,7 +123,23 @@ describe("DcfHarnessGitFileListComponent", () => {
       expect(one(id)?.tagName.toLowerCase()).toBe("ngx-decaf-button");
       expect(one(id)?.querySelector("button")).toBeTruthy();
     }
-    expect(one("git-file-list-row")?.querySelector("ngx-decaf-button")).toBeTruthy();
+    const fileHost = one("git-file-list-row")?.querySelector<HTMLElement>("ngx-decaf-button");
+    expect(fileHost?.tagName.toLowerCase()).toBe("ngx-decaf-button");
+    expect(fileHost?.classList.contains("block")).toBe(true);
+    expect(fileHost?.classList.contains("min-w-0")).toBe(true);
+    expect(fileHost?.classList.contains("flex-1")).toBe(true);
+    const folderHost = Array.from(root().querySelectorAll<HTMLElement>('[role="listitem"] ngx-decaf-button')).find((element) =>
+      element.textContent?.trim().endsWith("src")
+    );
+    expect(folderHost?.classList.contains("block")).toBe(true);
+    expect(folderHost?.classList.contains("min-w-0")).toBe(true);
+    expect(folderHost?.classList.contains("flex-1")).toBe(true);
+    for (const id of ["git-commits-all", "git-commits-uncommitted", "git-list-commit"]) {
+      const host = one(id)!;
+      expect(host.getAttribute("class")).toContain("block!");
+      expect(host.classList.contains("w-full")).toBe(true);
+      expect(host.classList.contains("shrink-0")).toBe(true);
+    }
     fixture.componentRef.setInput("files", []);
     fixture.componentRef.setInput("emptyText", "No unstaged changes");
     fixture.componentRef.setInput("emptyLink", "2 staged files");

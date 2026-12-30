@@ -134,6 +134,18 @@ describe("DcfHarnessGitHeaderComponent", () => {
       expect(control?.tagName.toLowerCase()).toBe("ngx-decaf-button");
       expect(control?.querySelector("button")).toBeTruthy();
     }
+    const layout: Record<string, string[]> = {
+      "git-file-list-toggle": ["inline-flex", "size-7", "shrink-0"],
+      "git-graph-button": ["inline-flex", "size-7", "shrink-0"],
+      "git-branch-select": ["inline-flex", "h-7", "min-w-0", "max-w-[16rem]", "shrink"],
+      "git-filter-select": ["inline-flex", "h-7", "shrink-0"],
+      "git-commit-button": ["inline-flex", "h-7", "shrink-0"],
+      "git-more-button": ["inline-flex", "size-7", "shrink-0"],
+    };
+    for (const [id, classes] of Object.entries(layout)) {
+      const tokens = one(id)!.className.split(/\s+/);
+      for (const name of classes) expect(tokens).toContain(name);
+    }
   });
 
   it("labels a detached HEAD as HEAD", async () => {

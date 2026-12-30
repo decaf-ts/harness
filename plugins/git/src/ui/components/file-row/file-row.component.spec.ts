@@ -98,5 +98,15 @@ describe("DcfHarnessGitFileRowComponent", () => {
       expect(one(id)?.tagName.toLowerCase()).toBe("ngx-decaf-button");
       expect(one(id)?.querySelector("button")).toBeTruthy();
     }
+    for (const id of ["git-file-toggle", "git-file-viewed", "git-file-open", "git-file-menu"]) {
+      const host = one(id)!;
+      expect(host.classList.contains("inline-flex")).toBe(true);
+      expect(host.classList.contains("shrink-0")).toBe(true);
+      expect(host.className).toContain(id === "git-file-toggle" ? "size-5" : "size-6");
+    }
+    const name = one("git-file-name")!;
+    expect(name.classList.contains("block")).toBe(true);
+    expect(name.classList.contains("min-w-0")).toBe(true);
+    expect(name.classList.contains("flex-1")).toBe(true);
   });
 });

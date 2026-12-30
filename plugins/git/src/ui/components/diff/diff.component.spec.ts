@@ -283,6 +283,16 @@ describe("DcfHarnessGitDiffComponent embedded", () => {
       expect(control?.tagName.toLowerCase()).toBe("ngx-decaf-button");
       expect(control?.querySelector("button")).toBeTruthy();
     }
+    for (const id of ["git-fold-up", "git-fold-down"]) {
+      const host = fold.querySelector<HTMLElement>(`[data-testid="${id}"]`)!;
+      for (const name of ["inline-flex", "size-5", "shrink-0"]) {
+        expect(host.classList.contains(name)).toBe(true);
+      }
+    }
+    const text = fold.querySelector<HTMLElement>('[data-testid="git-fold-text"]')!;
+    for (const name of ["block", "min-w-0", "flex-1"]) {
+      expect(text.classList.contains(name)).toBe(true);
+    }
   });
 
   it("[GP-C24] a fold arrow reveals 20 lines on its side and its text reveals all", async () => {

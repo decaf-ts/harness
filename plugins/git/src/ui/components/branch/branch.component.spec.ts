@@ -641,5 +641,33 @@ describe("DcfHarnessGitBranchComponent", () => {
     await until(() => expect(one("git-graph-dialog")).toBeTruthy());
     await until(() => expect(one("git-graph-more")).toBeTruthy());
     expect(one("git-graph-more").closest('[data-testid="git-graph-body"]')).toBeNull();
+    expect(one("git-graph-more").closest('[data-testid="modal-footer"]')).toBeTruthy();
+  });
+
+  it("[GP-F2] draws no graph footer when there are no more commits", async () => {
+    transport.graph.mockResolvedValue({
+      root: "/w",
+      branch: "main",
+      entries: [
+        {
+          hash: "abc1234",
+          hashFull: "abc1234def",
+          parents: [],
+          subject: "first commit",
+          message: "",
+          author: "someone",
+          authorTime: 1000,
+          refs: ["HEAD -> main"],
+        },
+      ],
+      hasMore: false,
+    });
+    await mount();
+    press("git-branch-trigger");
+    press("git-branch-graph");
+    await until(() => expect(one("git-graph-dialog")).toBeTruthy());
+    await until(() => expect(all("git-graph-row")).toHaveLength(1));
+    expect(one("git-graph-more")).toBeUndefined();
+    expect(one("modal-footer")).toBeUndefined();
   });
 });

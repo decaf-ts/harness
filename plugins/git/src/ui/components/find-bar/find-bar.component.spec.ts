@@ -72,6 +72,11 @@ describe("DcfHarnessGitFindBarComponent", () => {
     for (const id of ["git-find-prev", "git-find-next", "git-find-close"]) {
       expect(one(id)?.tagName.toLowerCase()).toBe("ngx-decaf-button");
       expect(one(id)?.querySelector("button")).toBeTruthy();
+      for (const name of ["inline-flex", "size-6", "shrink-0"]) {
+        expect(one(id)!.classList.contains(name)).toBe(true);
+      }
     }
+    expect(one("git-find-input")?.classList.contains("min-w-0")).toBe(true);
+    expect(one("git-find-input")?.classList.contains("flex-1")).toBe(true);
   });
 });

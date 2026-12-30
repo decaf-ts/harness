@@ -13,6 +13,7 @@
     <h2 class="sr-only">{{ 'harness.git.commitDialog.title' | translate }}</h2>
     <div [class]="t.top">
       <ngx-decaf-button
+        class="inline-flex h-7 min-w-0 max-w-[14rem] shrink"
         type="button"
         [unstyled]="true"
         data-testid="git-commit-branch"
@@ -51,6 +52,7 @@
       ></ngx-decaf-text-area>
       @if (commitAiEnabled()) {
         <ngx-decaf-button
+          class="absolute right-1 top-1 inline-flex size-7"
           type="button"
           [unstyled]="true"
           data-testid="git-commit-generate"
@@ -116,6 +118,7 @@
 
     <div [class]="t.divider"></div>
     <ngx-decaf-button
+      class="block! w-full shrink-0"
       type="button"
       [unstyled]="true"
       data-testid="git-commit-action"
@@ -128,6 +131,7 @@
       <span [class]="t.hint">Ctrl+⏎</span>
     </ngx-decaf-button>
     <ngx-decaf-button
+      class="block! w-full shrink-0"
       type="button"
       [unstyled]="true"
       data-testid="git-commit-and-push"
@@ -139,6 +143,7 @@
       <span>{{ 'harness.git.commitDialog.commitAndPush' | translate }}</span>
     </ngx-decaf-button>
     <ngx-decaf-button
+      class="block! w-full shrink-0"
       type="button"
       [unstyled]="true"
       data-testid="git-commit-push"

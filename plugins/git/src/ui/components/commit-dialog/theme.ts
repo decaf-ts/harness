@@ -43,7 +43,7 @@ export const harnessGitCommitDialogTheme = {
   messageWrap: "relative flex w-full min-w-0 flex-col",
   message: "w-full min-w-0 pr-9",
   generate:
-    "absolute right-1 top-1 inline-flex size-7 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-[var(--dcf-harness-fg-muted)] hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--dcf-harness-color-brand-primary)] disabled:cursor-not-allowed disabled:opacity-50",
+    "inline-flex size-7 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-[var(--dcf-harness-fg-muted)] hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--dcf-harness-color-brand-primary)] disabled:cursor-not-allowed disabled:opacity-50",
   row: "flex min-w-0 items-center justify-between gap-2",
   rowMeta: "shrink-0 text-[length:calc(var(--dcf-font-size)*11/14)] text-[var(--dcf-harness-fg-muted)]",
   files: "flex max-h-60 min-h-0 flex-col gap-0.5 overflow-y-auto rounded-md border border-[var(--dcf-harness-color-border)] p-1",

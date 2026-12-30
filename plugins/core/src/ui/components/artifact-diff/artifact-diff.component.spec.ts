@@ -297,6 +297,9 @@ describe("DcfHarnessGitArtifactDiffComponent options", () => {
       expect(button).toBeTruthy();
       expect(button?.getAttribute("aria-label")).toBe("Add comment");
       expect(action.getAttribute("title")).toBe("Add comment");
+      for (const name of ["inline-flex", "size-4", "shrink-0", "self-start"]) {
+        expect(action.classList.contains(name)).toBe(true);
+      }
     }
   });
 });

@@ -133,6 +133,7 @@
               <div [class]="theme.foldRow" data-testid="git-fold">
                 @if (meta.up) {
                   <ngx-decaf-button
+                    class="inline-flex size-5 shrink-0"
                     type="button"
                     [unstyled]="true"
                     [className]="theme.foldArrow"
@@ -146,6 +147,7 @@
                   </ngx-decaf-button>
                 }
                 <ngx-decaf-button
+                  class="block min-w-0 flex-1"
                   type="button"
                   [unstyled]="true"
                   [className]="theme.fold + ' flex-1'"
@@ -156,6 +158,7 @@
                 </ngx-decaf-button>
                 @if (meta.down) {
                   <ngx-decaf-button
+                    class="inline-flex size-5 shrink-0"
                     type="button"
                     [unstyled]="true"
                     [className]="theme.foldArrow"

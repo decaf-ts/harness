@@ -199,8 +199,8 @@
         [error]="graphError()"
       />
     </div>
-    <div dcfModalFooter [class]="theme.graphFooter">
-      @if (graphHasMore()) {
+    @if (graphHasMore()) {
+      <div dcfModalFooter [class]="theme.graphFooter">
         <ngx-decaf-button
           type="button"
           color="default"
@@ -211,8 +211,8 @@
         >
           {{ 'harness.git.selector.graphDialog.loadMore' | translate }}
         </ngx-decaf-button>
-      }
-    </div>
+      </div>
+    }
   </ngx-decaf-harness-modal>
 }
 

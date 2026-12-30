@@ -206,9 +206,15 @@ describe("DcfHarnessGitGraphComponent", () => {
     mount({ toolbar: true, hasMore: true });
     expect(one("git-graph-refresh")?.tagName.toLowerCase()).toBe("ngx-decaf-button");
     expect(one("git-graph-more")?.tagName.toLowerCase()).toBe("ngx-decaf-button");
+    for (const name of ["inline-flex", "size-7", "shrink-0"]) {
+      expect(one("git-graph-refresh")!.classList.contains(name)).toBe(true);
+    }
     all("git-graph-row")[0].click();
     fixture.detectChanges();
     expect(one("git-graph-copy-hash")?.tagName.toLowerCase()).toBe("ngx-decaf-button");
+    for (const name of ["inline-flex", "shrink-0"]) {
+      expect(one("git-graph-copy-hash")!.classList.contains(name)).toBe(true);
+    }
   });
 
   it("[GP-F7] a row is reachable by keyboard, opens its details and offers its menu", () => {

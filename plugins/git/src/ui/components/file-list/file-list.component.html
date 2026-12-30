@@ -20,6 +20,7 @@
       @if (row.kind === 'folder') {
         <div [class]="t.folder" role="listitem">
           <ngx-decaf-button
+            class="block min-w-0 flex-1"
             type="button"
             [unstyled]="true"
             [className]="t.folderButton"
@@ -42,6 +43,7 @@
           (keydown.shift.f10)="openFileMenu($event, file)"
         >
           <ngx-decaf-button
+            class="block min-w-0 flex-1"
             type="button"
             [unstyled]="true"
             data-testid="git-file-list-file"
@@ -91,6 +93,7 @@
     @if (commitsOpen()) {
       <div [class]="t.section">
         <ngx-decaf-button
+          class="block! w-full shrink-0"
           type="button"
           [unstyled]="true"
           data-testid="git-commits-all"
@@ -102,6 +105,7 @@
           <span [class]="t.commitSubject">{{ 'harness.git.list.allChanges' | translate }}</span>
         </ngx-decaf-button>
         <ngx-decaf-button
+          class="block! w-full shrink-0"
           type="button"
           [unstyled]="true"
           data-testid="git-commits-uncommitted"
@@ -112,6 +116,7 @@
         </ngx-decaf-button>
         @for (row of commitRows(); track row.entry.hashFull) {
           <ngx-decaf-button
+            class="block! w-full shrink-0"
             type="button"
             [unstyled]="true"
             data-testid="git-list-commit"

@@ -15,6 +15,7 @@
     />
     <span [class]="t.count" data-testid="git-find-count">{{ 'harness.git.find.count' | translate: { n: total() ? current() + 1 : 0, m: total() } }}</span>
     <ngx-decaf-button
+      class="inline-flex size-6 shrink-0"
       type="button"
       [unstyled]="true"
       [className]="t.button"
@@ -28,6 +29,7 @@
       <ngx-decaf-icon name="chevron-up" [size]="13" aria-hidden="true" />
     </ngx-decaf-button>
     <ngx-decaf-button
+      class="inline-flex size-6 shrink-0"
       type="button"
       [unstyled]="true"
       [className]="t.button"
@@ -41,6 +43,7 @@
       <ngx-decaf-icon name="chevron-down" [size]="13" aria-hidden="true" />
     </ngx-decaf-button>
     <ngx-decaf-button
+      class="inline-flex size-6 shrink-0"
       type="button"
       [unstyled]="true"
       [className]="t.button"

@@ -252,5 +252,20 @@ describe("DcfHarnessGitCommitDialogComponent", () => {
       expect(one(id)?.tagName.toLowerCase()).toBe("ngx-decaf-button");
       expect(one(id)?.querySelector("button")).toBeTruthy();
     }
+    const branch = one("git-commit-branch")!;
+    for (const name of ["inline-flex", "h-7", "min-w-0", "max-w-[14rem]", "shrink"]) {
+      expect(branch.classList.contains(name)).toBe(true);
+    }
+    const generate = one("git-commit-generate")!;
+    for (const name of ["absolute", "right-1", "top-1", "inline-flex", "size-7"]) {
+      expect(generate.classList.contains(name)).toBe(true);
+    }
+    expect(generate.querySelector("button")!.className).not.toContain("absolute");
+    for (const id of ["git-commit-action", "git-commit-and-push", "git-commit-push"]) {
+      const host = one(id)!;
+      expect(host.getAttribute("class")).toContain("block!");
+      expect(host.classList.contains("w-full")).toBe(true);
+      expect(host.classList.contains("shrink-0")).toBe(true);
+    }
   });
 });

@@ -141,6 +141,7 @@
 <ng-template #actionTpl let-line let-side="side">
   @if (lineAction(); as label) {
     <ngx-decaf-button
+      class="inline-flex size-4 shrink-0 self-start"
       type="button"
       [unstyled]="true"
       data-slot="line-action"

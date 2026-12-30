@@ -13,6 +13,7 @@
         (changeEvent)="handleFilter($event)"
       ></ngx-decaf-select>
       <ngx-decaf-button
+        class="inline-flex size-7 shrink-0"
         type="button"
         [unstyled]="true"
         data-testid="git-graph-refresh"
@@ -114,6 +115,7 @@
         <span [class]="t.detailLabel">{{ 'harness.git.graph.columnCommit' | translate }}:</span>
         <code [class]="t.detailValue" data-testid="git-graph-details-hash">{{ entry.hashFull }}</code>
         <ngx-decaf-button
+          class="inline-flex shrink-0"
           type="button"
           [unstyled]="true"
           [className]="t.copy"
