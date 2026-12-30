@@ -4,6 +4,7 @@ import { EventBus } from "../../../../src/backend/core/events/EventBus";
 import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
 import { SESSION_LIVE_CHANNEL } from "../../../../src/backend/core/session/liveState";
 import { AgentProfileService } from "../../../../src/backend/core/studio/AgentProfileService";
+import { AgenticRunError } from "../../../../src/backend/core/agentic/errors";
 import type { AgenticRunView } from "../../../../src/backend/core/agentic/types";
 import type { CostRow } from "../../../../src/backend/core/cost/CostRow";
 import type { TaskFlowDependencies } from "../../../../src/backend/core/task/TaskFlowService";
@@ -94,6 +95,9 @@ class FakeRuns {
 
   async continueRun(runId: string, input: Record<string, any>) {
     const current = this.views.get(runId)!;
+    if (this.active.has(runId)) {
+      throw new AgenticRunError(`Agentic run "${runId}" is busy`, "BUSY");
+    }
     const history = await this.sessions.history(runId);
     const already = history.some(
       (event: any) =>
@@ -514,16 +518,78 @@ describe("one agent asks another: talk", () => {
     ]);
     expect(asked).toHaveLength(2);
     await drain(flow);
-    expect(runs.starts().length + runs.continues().length).toBeGreaterThanOrEqual(1);
     const firstTask = await unit.tasks.get(asked[0].taskId);
     const secondTask = await unit.tasks.get(asked[1].taskId);
     await drain(flow);
     expect(firstTask.id).not.toBe(secondTask.id);
-    const busy = runs
-      .calls.filter((call) => call.kind === "start" || call.kind === "continue")
-      .length;
-    expect(busy).toBeGreaterThanOrEqual(2);
-    expect(new Set([firstTask.id, secondTask.id]).size).toBe(2);
+    expect(runs.starts()).toHaveLength(2);
+    expect(runs.continues()).toHaveLength(0);
+    expect(new Set(runs.starts().map((call) => call.runId)).size).toBe(2);
+  });
+
+  it("a new revision of the agent takes another conversation", async () => {
+    const asker = await newConversation("Person");
+    const first = await ask(asker.sessionId, agent, "Before the revision");
+    const firstRun = runs.starts().find(
+      (call) => call.request?.taskId === first.taskId
+    )!.runId!;
+    runs.finish(firstRun, { status: "done", content: "First answer" });
+    await drain(flow);
+    await profiles.update(agent.id, { persona: "Answers with a new revision." });
+    await profiles.publish(agent.id);
+    const second = await ask(asker.sessionId, agent, "After the revision");
+    expect(runs.starts()).toHaveLength(2);
+    const secondStart = runs.starts().find(
+      (call) => call.request?.taskId === second.taskId
+    )!;
+    expect(secondStart.runId).not.toBe(firstRun);
+    expect(
+      runs
+        .continues()
+        .filter((call) => call.input?.source?.taskId === second.taskId)
+    ).toHaveLength(0);
+    expect((await unit.tasks.get(second.taskId)).runId).toBe(secondStart.runId);
+  });
+
+  it("cancelling the card above cancels the talks it asked", async () => {
+    const lead = await newConversation("Lead", {
+      orchestration: { teamId: "team-1", worktrees: false },
+      agentProfileId: agent.id,
+    });
+    const main = await makeTask({
+      title: "Main",
+      status: "in_progress",
+      sessionId: lead.sessionId,
+      agentProfileId: agent.id,
+      teamId: "team-1",
+    });
+    const asked = await ask(lead.sessionId, agent, "A question under main");
+    expect((await unit.tasks.get(asked.taskId)).status).toBe("in_progress");
+    await flow.cancel(main.id, { by: "person" });
+    await drain(flow);
+    const talk = await unit.tasks.get(asked.taskId);
+    expect(talk.status).toBe("cancelled");
+    expect(talk.endedBy).toBe("stopped");
+  });
+
+  it("a rewind does not move a consult of the source", async () => {
+    const source = await newConversation("Source");
+    const target = await newConversation("Target");
+    const consult = await unit.tasks.consult({
+      title: "A consult",
+      description: "Check something",
+      agentProfileId: agent.id,
+      requesterSessionId: source.sessionId,
+      sessionId: "consult-child-rewind",
+      holder: "consult-child-rewind",
+    });
+    expect(consult.kind).toBe("consult");
+    await flow.moveRequester(source.sessionId, target.sessionId);
+    await drain(flow);
+    const stored = await unit.tasks.get(consult.id);
+    expect(stored.requesterSessionId).toBe(source.sessionId);
+    expect(stored.sessionId).toBe("consult-child-rewind");
+    expect(stored.status).toBe("in_progress");
   });
 
   it("the same request twice is one", async () => {
@@ -1159,6 +1225,47 @@ describe("one agent asks another: talk", () => {
     );
     expect(wakes).toHaveLength(1);
     expect(wakes[0].content).toContain("No provider is configured");
+
+    const priced = await newConversation("Priced");
+    const answered = await ask(priced.sessionId, other, "Answer with no price");
+    const run = runs.starts().find(
+      (call) => call.request?.taskId === answered.taskId
+    )!.runId!;
+    runs.finish(run, { status: "done", content: "An answer with no price" });
+    await drain(flow);
+    const all = await unit.tasks.list({ kinds: TASK_KINDS });
+    const rows = [
+      {
+        id: "r-no-price",
+        provider: "mock",
+        model: "mock-model",
+        taskId: answered.taskId,
+        sessionId: answered.taskId,
+        agentId: other.id,
+        inputTokens: 1,
+        outputTokens: 1,
+        totalCost: 3,
+        currency: "USD",
+        priceKnown: false,
+        createdAt: Date.now(),
+      },
+    ] as CostRow[];
+    const usage = orchestrationUsage({
+      sessionId: priced.sessionId,
+      rows,
+      tasks: all,
+      reports: new Map(),
+    });
+    expect(
+      usage.rows.reduce((sum, group) => sum + group.totalCost, 0)
+    ).toBe(3);
+    expect(usage.rows.every((group) => group.priceKnown === false)).toBe(true);
+    expect(usage.finished).toBe(0);
+    expect(usage.tasks.map((entry) => entry.taskId)).not.toContain(
+      answered.taskId
+    );
+    expect(usage.costPerFinished).toBeUndefined();
+    expect((await unit.tasks.get(answered.taskId)).status).toBe("done");
   });
 
   it("an answer that arrives while who asked works waits for its turn", async () => {

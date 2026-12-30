@@ -2902,9 +2902,11 @@ export class TaskFlowService extends Service {
     await this.serial(this.wakeQueues, from, () =>
       runWithDeviceOrigin(false, async () => {
         await this.conversationClosed(from, ...args);
-        const tasks = await this.deps.tasks.list({ kinds: TASK_KINDS }, ...args);
+        const tasks = await this.deps.tasks.list(
+          { kinds: ["work", "code"] },
+          ...args
+        );
         for (const task of tasks) {
-          if (task.kind === "talk") continue;
           const touches =
             task.sessionId === from || task.requesterSessionId === from;
           if (!touches) continue;
@@ -10365,7 +10367,7 @@ export class TaskFlowService extends Service {
     taskId: string,
     ...args: MaybeContextualArg<any>
   ): Promise<string[]> {
-    const tasks = await this.deps.tasks.list({}, ...args);
+    const tasks = await this.deps.tasks.list({ kinds: TASK_KINDS }, ...args);
     const root = tasks.find((task) => task.id === taskId);
     const below = descendantsOf(tasks, taskId);
     const seen = new Set(below.map((task) => task.id));
@@ -14538,7 +14540,10 @@ export class TaskFlowService extends Service {
       if (!session.orchestration) continue;
       if (this.deps.sessions.isTurnRunning?.(session.sessionId)) continue;
       if (this.activity.get(session.sessionId)?.lead) continue;
-      const fresh = await this.deps.tasks.list({}, ...args);
+      const fresh = await this.deps.tasks.list(
+        { kinds: TASK_KINDS },
+        ...args
+      );
       const above = fresh.find(
         (task) =>
           !task.parentId &&
