@@ -110,6 +110,7 @@ function sumCost(rows: readonly HarnessCostRow[], predicate: (row: HarnessCostRo
 function withoutWorkspace(project: ProjectView): ProjectView {
   const copy = { ...project };
   delete copy.workspaceId;
+  copy.workspaceIds = [];
   return copy;
 }
 
