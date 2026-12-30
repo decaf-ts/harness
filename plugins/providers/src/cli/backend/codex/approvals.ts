@@ -17,8 +17,9 @@ function text(value: unknown): string | undefined {
 /**
  * @description The gate call of a request to run a command
  * @summary A network request of the sandbox asks as a tool named by its host, not as a command;
- * any other command reaches the gate as a command. The command text is the input of the call,
- * never part of its name.
+ * input to a running command (`writeStdin`) is asked as a tool too, because it does not start it
+ * again without isolation; any other command reaches the gate as a command. The command text is
+ * the input of the call, never part of its name.
  * @param {Record<string, unknown>} params - the params of `item/commandExecution/requestApproval`.
  * @param {AbortSignal} [signal] - aborts when the turn stops waiting.
  * @return {CliToolCall} the call.
@@ -37,6 +38,15 @@ export function commandApprovalCall(
     return {
       id: itemId,
       name: host.slice(0, 200),
+      input: { command },
+      ...(signal ? { signal } : {}),
+    };
+  }
+  // Input to a running command does not start it again without isolation.
+  if (text(params["kind"]) === "writeStdin") {
+    return {
+      id: itemId,
+      name: "shell",
       input: { command },
       ...(signal ? { signal } : {}),
     };

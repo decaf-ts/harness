@@ -467,6 +467,29 @@ describe("Codex approvals, questions and activity", () => {
     expect(network[0]!.access).toBeUndefined();
     expect(replyTo(703)?.result).toEqual({ decision: "accept" });
 
+    // Input to a running command is asked as a tool, without claiming isolation is removed.
+    fake.forget();
+    fake.set({
+      turnScript: [
+        commandApproval(705, { kind: "writeStdin", command: "" }),
+        { complete: "completed" },
+      ],
+    });
+    const stdin: CliToolCall[] = [];
+    const stdinAsked: Array<{ name: string; reason: string }> = [];
+    const stdinGate = realGate(() => "workspace-write", stdinAsked);
+    await answer({
+      permission: "edits",
+      gate: async (call) => {
+        stdin.push(call);
+        return stdinGate.gate(call);
+      },
+    });
+    expect(stdin).toHaveLength(1);
+    expect(stdin[0]!.access).toBeUndefined();
+    expect(stdinAsked).toHaveLength(1);
+    expect(stdinAsked[0]!.reason).not.toContain("without isolation");
+
     // A stopped answer answers cancel.
     fake.forget();
     fake.set({ turnScript: [commandApproval(704), { complete: "completed" }] });
