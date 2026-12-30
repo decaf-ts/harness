@@ -5,7 +5,7 @@ import { I18nParser } from "@decaf-ts/for-angular";
 import { HARNESS_WORKSPACE_PAGE, type HarnessWorkspacePage } from "@decaf-ts/harness-core/ui/common";
 import { GIT_HOST } from "../../transport/git-host";
 import type { GitLogEntry, GitStatusResult } from "../../../shared/index";
-import { fakeTransport } from "../../testing/fake-transport";
+import { FAKE_PATCH, fakeTransport } from "../../testing/fake-transport";
 import en from "../../i18n/en.json";
 import type { DcfHarnessGitChangesComponent as Changes } from "./changes.component";
 
@@ -186,6 +186,124 @@ describe("DcfHarnessGitChangesComponent with many files", () => {
     await until(() => expect(one("git-find-count")?.textContent?.trim()).toBe("1 of 1"));
     await until(() => expect(block("src/file1999.ts")).toBeTruthy());
     expect(block("src/file1999.ts")?.querySelector('[data-testid="git-file-row"]')?.getAttribute("data-viewed")).toBe("true");
+  });
+
+  it("[GP-V5] keeps comment drafts, line range, fold, loaded diff and show-all across scrolling a row out", async () => {
+    const lines = Array.from({ length: 80 }, (_value, index) => `line${index + 1}`);
+    const foldPatch = [
+      "diff --git a/src/file0.ts b/src/file0.ts",
+      "--- a/src/file0.ts",
+      "+++ b/src/file0.ts",
+      "@@ -10,2 +20,2 @@",
+      " keep",
+      "-old",
+      "+new",
+      "@@ -50,2 +60,2 @@",
+      " end",
+      "-old2",
+      "+new2",
+    ].join("\n");
+    const bigPatch = [
+      "diff --git a/src/file1.ts b/src/file1.ts",
+      "--- a/src/file1.ts",
+      "+++ b/src/file1.ts",
+      "@@ -0,0 +1,650 @@",
+      ...Array.from({ length: 650 }, (_value, index) => `+row${index + 1}`),
+    ].join("\n");
+    await mount(statusOf(30), {
+      setup: (value) => {
+        value.diff.mockImplementation((async (_workspaceId: string, path?: string) => {
+          if (path === "src/file0.ts") return { diff: foldPatch };
+          if (path === "src/file1.ts") return { diff: bigPatch };
+          return { diff: FAKE_PATCH };
+        }) as never);
+        value.show.mockResolvedValue({ content: lines.join("\n") });
+        value.file.mockResolvedValue({ kind: "text" as const, content: lines.join("\n"), size: 1 });
+      },
+    });
+    const block0 = () => block("src/file0.ts")!;
+    const block1 = () => block("src/file1.ts")!;
+    const pressIn = (scope: HTMLElement, id: string, shiftKey = false) => {
+      const host = scope.querySelector<HTMLElement>(`[data-testid="${id}"]`)!;
+      (host.querySelector("button") ?? host).dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, shiftKey }));
+      fixture!.detectChanges();
+    };
+    const fill = (scope: HTMLElement, text: string) => {
+      const field = scope.querySelector<HTMLTextAreaElement>("textarea")!;
+      field.value = text;
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+      fixture!.detectChanges();
+    };
+    const lineBox = () =>
+      Array.from(block0().querySelectorAll<HTMLElement>('[data-testid="git-comment-box"]')).find((box) =>
+        box.querySelector('[data-testid="git-comment-label"]')?.textContent?.includes("Line")
+      );
+    const lineLabel = () => lineBox()?.querySelector('[data-testid="git-comment-label"]')?.textContent?.trim();
+    const reads = (path: string) => transport.diff.mock.calls.filter((call) => call[1] === path).length;
+
+    await until(() => expect(block0()?.querySelector('[data-testid="artifact-diff-action-current-20"]')).toBeTruthy());
+    pressIn(block0(), "artifact-diff-action-current-20");
+    await until(() => expect(lineLabel()).toBe("Line 20"));
+    pressIn(block0(), "artifact-diff-action-current-21", true);
+    await until(() => expect(lineLabel()).toBe("Lines 20–21"));
+    fill(lineBox()!, "line draft");
+
+    pressIn(block0(), "git-file-comment");
+    await until(() => expect(block0().querySelector('[data-testid="git-file-comment-box"]')).toBeTruthy());
+    fill(block0().querySelector<HTMLElement>('[data-testid="git-file-comment-box"]')!, "file draft");
+
+    const foldOf = (count: string) =>
+      Array.from(block0().querySelectorAll<HTMLElement>('[data-testid="git-fold"]')).find((element) =>
+        element.textContent?.includes(`${count} unchanged lines`)
+      );
+    const foldText = foldOf("38")!.querySelector<HTMLElement>('[data-testid="git-fold-text"]')!;
+    (foldText.querySelector("button") ?? foldText).click();
+    fixture!.detectChanges();
+    await until(() => expect(block0().textContent).toContain("line30"));
+    expect(foldOf("38")).toBeUndefined();
+
+    await until(() => expect(block1()?.querySelector('[data-testid="git-diff-expand"]')).toBeTruthy());
+    pressIn(block1(), "git-diff-expand");
+    await until(() => expect(block1().querySelector('[data-testid="git-diff-expand"]')).toBeNull());
+    const rowsBefore = block1().querySelectorAll('[data-slot="line"]').length;
+    expect(rowsBefore).toBe(650);
+
+    const focusTarget = block0().querySelector<HTMLElement>('[data-testid="git-file-name"] button')!;
+    focusTarget.focus();
+    fixture!.detectChanges();
+    const before0 = reads("src/file0.ts");
+    const before1 = reads("src/file1.ts");
+    expect(before0).toBeGreaterThan(0);
+    expect(before1).toBeGreaterThan(0);
+
+    const scroll = one("git-diff-scroll")!;
+    scroll.scrollTop = 5000;
+    scroll.dispatchEvent(new Event("scroll"));
+    fixture!.detectChanges();
+    await settle();
+    expect(block("src/file0.ts")).toBeNull();
+    expect(block("src/file1.ts")).toBeNull();
+    expect(document.activeElement).toBe(scroll);
+
+    scroll.scrollTop = 0;
+    scroll.dispatchEvent(new Event("scroll"));
+    fixture!.detectChanges();
+    await until(() => expect(block("src/file0.ts")).toBeTruthy());
+    await until(() => expect(lineBox()).toBeTruthy());
+
+    expect(reads("src/file0.ts")).toBeGreaterThan(0);
+    expect(reads("src/file0.ts")).toBe(before0);
+    expect(reads("src/file1.ts")).toBe(before1);
+    expect(lineLabel()).toBe("Lines 20–21");
+    expect(block0().querySelectorAll('[data-line-selected="true"]')).toHaveLength(2);
+    expect(lineBox()!.querySelector<HTMLTextAreaElement>("textarea")!.value).toBe("line draft");
+    const fileBox = block0().querySelector<HTMLElement>('[data-testid="git-file-comment-box"]')!;
+    expect(fileBox.querySelector<HTMLTextAreaElement>("textarea")!.value).toBe("file draft");
+    expect(block0().textContent).toContain("line30");
+    expect(foldOf("38")).toBeUndefined();
+    expect(block1().querySelector('[data-testid="git-diff-expand"]')).toBeNull();
+    expect(block1().querySelectorAll('[data-slot="line"]').length).toBe(rowsBefore);
+    expect(document.activeElement).toBe(scroll);
   });
 
   it("[GP-V4] the commit dialog lists 100 files at first and the commits list one server page", async () => {

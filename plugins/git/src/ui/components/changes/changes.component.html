@@ -156,7 +156,7 @@
         } @else if (!files().length) {
           <p [class]="t.empty" data-testid="git-diff-empty">{{ emptyText() }}</p>
         } @else {
-          <div #diffScroll [class]="t.diffScroll" data-testid="git-diff-scroll" (scroll)="onDiffScroll($event)">
+          <div #diffScroll [class]="t.diffScroll" data-testid="git-diff-scroll" tabindex="-1" (scroll)="onDiffScroll($event)">
             @let scrollWindow = diffWindow();
             <div [style.height.px]="scrollWindow.top" aria-hidden="true" data-testid="git-diff-spacer-top"></div>
             @for (file of visibleFiles(); track file.path) {
@@ -184,9 +184,11 @@
                     <ngx-decaf-harness-git-comment-box
                       [file]="file.path"
                       [sendDisabled]="!canSubmitComment()"
+                      [text]="fileCommentDraft()"
+                      (textChange)="fileCommentDraft.set($event)"
                       (sendEvent)="sendFileComment(file, $event)"
                       (addEvent)="addFileComment(file, $event)"
-                      (closeEvent)="fileComment.set(undefined)"
+                      (closeEvent)="closeFileComment()"
                     />
                   </div>
                 }

@@ -13,8 +13,10 @@ import {
   model,
   output,
   type OnDestroy,
+  type OnInit,
   signal,
   untracked,
+  type WritableSignal,
 } from "@angular/core";
 import { DomSanitizer, type SafeResourceUrl } from "@angular/platform-browser";
 import { TranslatePipe, TranslateService } from "@ngx-translate/core";
@@ -27,6 +29,12 @@ import {
 import { DcfHarnessGitCommentBoxComponent } from "../comment-box/comment-box.component";
 import { DcfHarnessGitCommentsService } from "../../helpers/comments.service";
 import { commentMessage } from "../../helpers/git-panel";
+import {
+  createDiffState,
+  resetDiffState,
+  DcfHarnessGitDiffStateStore,
+  type GitDiffState,
+} from "../../helpers/diff-state";
 import {
   buildDiffSegments,
   diffLines,
@@ -160,7 +168,7 @@ function view(key: string, file: DiffFile): FileView {
   styleUrl: "./diff.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class DcfHarnessGitDiffComponent implements OnDestroy {
+export class DcfHarnessGitDiffComponent implements OnInit, OnDestroy {
   /** Class slots. */
   readonly theme: IHarnessGitDiffTheme = harnessGitDiffTheme;
   /** Workspace of the change. */
@@ -193,6 +201,7 @@ export class DcfHarnessGitDiffComponent implements OnDestroy {
   private readonly translate = inject(TranslateService);
   private readonly composerInsert = inject(DcfHarnessComposerInsertService);
   private readonly comments = inject(DcfHarnessGitCommentsService);
+  private readonly diffStates = inject(DcfHarnessGitDiffStateStore, { optional: true });
   protected readonly host = inject(GIT_HOST, { optional: true });
   private readonly sanitizer = inject(DomSanitizer);
   private client: IGitTransport | undefined;
@@ -215,22 +224,45 @@ export class DcfHarnessGitDiffComponent implements OnDestroy {
 
   protected readonly loading = signal(false);
   protected readonly failure = signal<string | undefined>(undefined);
-  protected readonly commentLine = signal<string | null>(null);
-  protected readonly commentRangeEnd = signal<string | null>(null);
-  private readonly foldRows = signal<ReadonlyMap<string, readonly DiffRow[]>>(new Map());
-  private readonly foldReveals = signal<ReadonlyMap<string, { top: number; bottom: number; all: boolean }>>(new Map());
+  /** Diff state kept outside the row, restored when the row enters the window again. */
+  private state: GitDiffState = createDiffState("");
+  protected get commentLine(): WritableSignal<string | null> {
+    return this.state.commentLine;
+  }
+  protected get commentRangeEnd(): WritableSignal<string | null> {
+    return this.state.commentRangeEnd;
+  }
+  protected get commentDraft(): WritableSignal<string> {
+    return this.state.commentDraft;
+  }
+  private get foldRows(): WritableSignal<ReadonlyMap<string, readonly DiffRow[]>> {
+    return this.state.foldRows;
+  }
+  private get foldReveals(): WritableSignal<ReadonlyMap<string, { top: number; bottom: number; all: boolean }>> {
+    return this.state.foldReveals;
+  }
+  private get patch(): WritableSignal<readonly DiffFile[] | undefined> {
+    return this.state.patch;
+  }
+  private get toggled(): WritableSignal<ReadonlySet<string>> {
+    return this.state.toggled;
+  }
+  private get openFolds(): WritableSignal<ReadonlyMap<string, readonly DiffRow[]>> {
+    return this.state.openFolds;
+  }
+  private get failedFolds(): WritableSignal<ReadonlySet<string>> {
+    return this.state.failedFolds;
+  }
+  private get uncapped(): WritableSignal<ReadonlySet<string>> {
+    return this.state.uncapped;
+  }
   private foldMeta = new Map<FoldSegment, FoldMeta>();
   protected readonly lineActionLabel = computed(() => this.translate.instant("harness.git.comment.add"));
-  private readonly patch = signal<readonly DiffFile[] | undefined>(undefined);
   private readonly refreshes = signal(0);
   /** Side actually drawn: the other one when the asked side is empty. */
   private staged = false;
   private generation = 0;
-
-  private readonly toggled = signal<ReadonlySet<string>>(new Set());
-  private readonly openFolds = signal<ReadonlyMap<string, readonly DiffRow[]>>(new Map());
-  private readonly failedFolds = signal<ReadonlySet<string>>(new Set());
-  private readonly uncapped = signal<ReadonlySet<string>>(new Set());
+  private reload = false;
 
   /** Hidden until the saved choice says otherwise. */
   protected readonly redacting = signal(true);
@@ -523,6 +555,11 @@ export class DcfHarnessGitDiffComponent implements OnDestroy {
     return this.composerInsert.canSubmit();
   }
 
+  protected onCommentLine(line: string | null): void {
+    if (line !== this.commentLine()) this.commentDraft.set("");
+    this.commentLine.set(line);
+  }
+
   protected addComment(
     line: { number: number },
     range: ArtifactDiffLineRange | undefined,
@@ -534,6 +571,7 @@ export class DcfHarnessGitDiffComponent implements OnDestroy {
     const from = range?.from ?? line.number;
     const to = range?.to ?? line.number;
     this.comments.add(path, from, text, to === from ? undefined : to);
+    this.commentDraft.set("");
     close();
   }
 
@@ -547,7 +585,10 @@ export class DcfHarnessGitDiffComponent implements OnDestroy {
     if (!path) return;
     const from = range?.from ?? line.number;
     const to = range?.to ?? line.number;
-    if (this.composerInsert.submit(commentMessage(path, from, text, to === from ? undefined : to))) close();
+    if (this.composerInsert.submit(commentMessage(path, from, text, to === from ? undefined : to))) {
+      this.commentDraft.set("");
+      close();
+    }
   }
 
   protected readonly renderable = computed<RenderMode | undefined>(() => {
@@ -570,8 +611,28 @@ export class DcfHarnessGitDiffComponent implements OnDestroy {
     });
   }
 
+  ngOnInit(): void {
+    this.state = this.resolveState(this.embedded());
+  }
+
   ngOnDestroy(): void {
     this.releaseBlob();
+  }
+
+  /** State of this diff: the stored one for an embedded file, a fresh one otherwise. */
+  private resolveState(embedded: GitEmbeddedDiff | undefined): GitDiffState {
+    if (!embedded) return this.state;
+    const key = embedded.reload ?? `${embedded.path}|embedded`;
+    if (this.diffStates) return this.diffStates.state(embedded.path, key);
+    if (this.state.key !== key) resetDiffState(this.state, key);
+    return this.state;
+  }
+
+  /** Keeps the state of the current embedded file in step with its reload key. */
+  private ensureState(embedded: GitEmbeddedDiff | undefined): GitDiffState {
+    const next = this.resolveState(embedded);
+    if (next !== this.state) this.state = next;
+    return this.state;
   }
 
   protected tokensOf(block: IDiffBlock, side: string, line: number): readonly IDiffToken[] {
@@ -647,6 +708,7 @@ export class DcfHarnessGitDiffComponent implements OnDestroy {
   }
 
   protected refresh(): void {
+    this.reload = true;
     this.refreshes.update((count) => count + 1);
   }
 
@@ -777,21 +839,21 @@ export class DcfHarnessGitDiffComponent implements OnDestroy {
 
   private async load(): Promise<void> {
     const generation = ++this.generation;
-    this.toggled.set(new Set());
-    this.openFolds.set(new Map());
-    this.failedFolds.set(new Set());
-    this.uncapped.set(new Set());
+    const embedded = this.embedded();
+    const state = this.ensureState(embedded);
+    // A row of the virtual window comes back with its loaded diff and its open state.
+    const keep = embedded !== undefined && state.patch() !== undefined && !this.reload;
+    this.reload = false;
     this.failure.set(undefined);
-    this.patch.set(undefined);
-    this.commentLine.set(null);
-    this.commentRangeEnd.set(null);
-    this.foldRows.set(new Map());
-    this.foldReveals.set(new Map());
     this.mode.set(undefined);
     this.frame.set(undefined);
     this.releaseBlob();
+    if (keep) {
+      this.loading.set(false);
+      return;
+    }
+    resetDiffState(state);
     const ref = this.ref();
-    const embedded = this.embedded();
     const workspaceId = this.workspaceId();
     // Only a session operation is masked, and it has no change to read.
     if (this.op() && workspaceId) void this.loadRedaction(workspaceId);

@@ -33,9 +33,15 @@ Layout and behavior:
   open, more than 100 files or 5000 changed lines show Large diff and collapse all rows.
 - Windowed rows (`helpers/virtual-list.ts`): only the file blocks around the scroll viewport are
   drawn, with spacer divs for the rest; measured row heights replace the estimates (33 px collapsed,
-  400 px expanded) as rows render. An expanded diff is therefore created and read only while its
-  row is in the window. Expansion, viewed marks, find counts, selection, Go to file and Find work
-  over the full file list: `scrollToPath` moves the window to the target row before focusing it.
+  400 px expanded) as rows render and are dropped when a row's expanded state changes, even off
+  screen. An expanded diff is created and read only while its row is in the window, but its loaded
+  patch, folds, show-all-rows, open comment range and typed drafts live in the panel's
+  `DcfHarnessGitDiffStateStore` (`helpers/diff-state.ts`), so a row that scrolls back keeps them
+  and reads no diff again while its reload key is unchanged. The open file comment box and its
+  typed text are kept by the panel the same way. When the focused row leaves the window, focus goes
+  to the diff scroll container instead of the page body. Expansion, viewed marks, find counts,
+  selection, Go to file and Find work over the full file list: `scrollToPath` moves the window to
+  the target row before focusing it.
 - View options (side-by-side, wrap, hide whitespace, file list open/position, folder tree) apply at
   once and persist through `POST /view-options`; a failed save keeps the choice on screen.
 - Panel menu: Go to file (`Ctrl+P`), Show file list (`Ctrl+Shift+Y`), File position submenu, Find
@@ -60,7 +66,8 @@ Layout and behavior:
 - File comment: the "Add comment" button of a file row (expanded or collapsed) opens the same
   comment box under that row for the whole file ("File {path}", no line) with the same Send and
   pencil actions: Send submits `` `path`: text `` and the pencil adds a row named by the path to
-  the chip. One file box is open at a time; switching filter or checkout closes it.
+  the chip. One file box is open at a time, keeps its typed text while its row is out of the
+  window; switching filter, checkout or a file that leaves the filter closes it.
 - Commit dialog (`ngx-decaf-harness-git-commit-dialog`): branch/totals, message with Generate,
   Include unstaged with file list when off, Commit/Commit and push/Push with busy lock and push
   failure kept. The typed message survives closes and persists until a commit or checkout change.
@@ -86,4 +93,4 @@ Gotchas:
   fetch) leaves Open in and Show in file manager out of the menu with no error.
 
 Spec: `changes.component.spec.ts`, `changes-large.component.spec.ts` (window bounds, visible diff
-reads and reaching rows outside the window); pure filter/view rules are in `helpers/git-panel.ts`.
+reads, reaching rows outside the window and keeping diff/comment state across a scroll out); pure filter/view rules are in `helpers/git-panel.ts`.

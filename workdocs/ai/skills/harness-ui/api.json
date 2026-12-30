@@ -5905,6 +5905,11 @@
         "type": "boolean",
         "default": "false",
         "required": false
+      },
+      "text": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
       }
     },
     "outputs": {
@@ -5915,6 +5920,9 @@
         "type": "void"
       },
       "sendEvent": {
+        "type": "string"
+      },
+      "textChange": {
         "type": "string"
       }
     },

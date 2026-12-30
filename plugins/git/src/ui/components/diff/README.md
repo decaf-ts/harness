@@ -16,6 +16,9 @@ the bottom of the changes tab; with `diff` it is the diff tab of the lower pane.
 | `transport`, `apiBaseUrl`, `apiToken` | input | server access |
 | `closeEvent`, `heightEvent` | output | close asked; height settled |
 
+The line comment draft is bound two-way through the comment box's `text` model; switching the
+anchor line clears it, extending a range keeps it.
+
 Contracts:
 
 - Opening a tab or splitting the panel happens only by the arrow, through `GIT_HOST.openDiff`.
@@ -28,6 +31,10 @@ Contracts:
   a shift-click on the other side starts a single-line selection there). Send submits `` `path` line n: text ``,
   `` `path` lines n-m: text `` or `` `path`: text `` through `DcfHarnessComposerInsertService.submit`; the pencil
   adds the comment to `DcfHarnessGitCommentsService` (composer chip).
+- Embedded state lives outside the row (`helpers/diff-state.ts`, `DcfHarnessGitDiffStateStore`,
+  one store per Changes panel, keyed by file and reload key): the loaded patch, folds, show-all-rows,
+  open line comment with its range and its typed text come back unchanged when the row scrolls out
+  of the window and enters it again, with no second diff read while the reload key is the same.
 - Source files start open; tests, documents and generated files closed.
 - An empty asked side shows the other; an untracked file shows as added; a fold whose sides cannot
   be read says so.

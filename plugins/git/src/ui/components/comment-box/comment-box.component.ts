@@ -10,8 +10,8 @@ import {
   ElementRef,
   inject,
   input,
+  model,
   output,
-  signal,
 } from "@angular/core";
 import { TranslatePipe } from "@ngx-translate/core";
 import { DcfButtonComponent, DcfIconComponent, DcfTextAreaComponent, Dynamic } from "@decaf-ts/for-angular";
@@ -47,6 +47,8 @@ export class DcfHarnessGitCommentBoxComponent {
   readonly removed = input(false);
   /** No chat can take the message now. */
   readonly sendDisabled = input(false);
+  /** Typed text; a two-way binding keeps the draft outside the windowed row. */
+  readonly text = model("");
   /** The text is sent now. */
   readonly sendEvent = output<string>();
   /** The text goes to the next message. */
@@ -54,7 +56,6 @@ export class DcfHarnessGitCommentBoxComponent {
   /** Escape closed the box. */
   readonly closeEvent = output<void>();
 
-  protected readonly text = signal("");
   protected readonly from = computed(() => {
     const line = this.line();
     if (line === undefined) return undefined;
@@ -83,7 +84,10 @@ export class DcfHarnessGitCommentBoxComponent {
   protected readonly fieldId = computed(() => `git-comment-input-${this.line() ?? "file"}`);
 
   constructor() {
-    afterNextRender(() => this.host.nativeElement.querySelector("textarea")?.focus());
+    // A box brought back with a draft does not steal the focus of the row it sits in.
+    afterNextRender(() => {
+      if (!this.text()) this.host.nativeElement.querySelector("textarea")?.focus();
+    });
   }
 
   protected send(): void {

@@ -34,7 +34,8 @@ commit-message suggestions and the sandboxed preview address, plus the opt-in
   folds and line comments (`components/diff/`, `components/comment-box/`), find bar (`components/find-bar/`),
   commit dialog (`components/commit-dialog/`) and Git Graph (`components/graph/`, also read-only in the
   footer branch selector). Pure filter/view rules live in `helpers/git-panel.ts`, comments chip in
-  `helpers/comments.service.ts`, optional open-in-app calls in `helpers/open-in-app.ts` (optional peer).
+  `helpers/comments.service.ts`, embedded diff state kept across windowed rows in `helpers/diff-state.ts`,
+  optional open-in-app calls in `helpers/open-in-app.ts` (optional peer).
   View options are the six `GitViewOptions` fields of `GitSettings`, saved by `POST .../git/view-options`.
   The panel reads `GET branch-changes`, `GET push`, `POST push`, `POST commit` with chosen paths,
   `POST suggest` with the selection and `GET/POST diff` with `base`, `from` and `whitespace`.

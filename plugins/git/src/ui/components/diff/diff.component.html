@@ -123,7 +123,7 @@
                 [lineAction]="embedded() && embedded()!.comments !== false ? lineActionLabel() : undefined"
                 [lineFooter]="embedded() && embedded()!.comments !== false ? commentFooter : undefined"
                 [activeLine]="embedded() ? commentLine() : null"
-                (activeLineChange)="embedded() ? commentLine.set($event) : null"
+                (activeLineChange)="embedded() ? onCommentLine($event) : null"
                 [rangeEnd]="embedded() ? commentRangeEnd() : null"
                 (rangeEndChange)="embedded() ? commentRangeEnd.set($event) : null"
               />
@@ -205,6 +205,8 @@
     [lineEnd]="range?.to ?? line.number"
     [removed]="side === 'previous'"
     [sendDisabled]="!canSubmit()"
+    [text]="commentDraft()"
+    (textChange)="commentDraft.set($event)"
     (sendEvent)="sendComment(line, range, $event, close)"
     (addEvent)="addComment(line, range, $event, close)"
     (closeEvent)="close()"

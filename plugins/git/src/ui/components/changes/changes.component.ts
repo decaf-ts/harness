@@ -70,6 +70,7 @@ import { gitSessionBadge } from "../../helpers/session-count";
 import { gitFailureText } from "../../helpers/error-copy";
 import { startsOpenPath } from "../../helpers/diff-view";
 import { rowOffset, VirtualRowObserver, windowRange } from "../../helpers/virtual-list";
+import { DcfHarnessGitDiffStateStore } from "../../helpers/diff-state";
 import { launchOpenInApp, loadOpenInApps, openInAppIcon } from "../../helpers/open-in-app";
 import { GitClient } from "../../transport/git.client";
 import { GIT_HOST } from "../../transport/git-host";
@@ -131,6 +132,7 @@ type ViewOption = keyof GitViewOptions;
   templateUrl: "./changes.component.html",
   styleUrl: "./changes.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [DcfHarnessGitDiffStateStore],
 })
 export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
   /** Class slots. */
@@ -151,6 +153,7 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
   private readonly page = inject(HARNESS_WORKSPACE_PAGE, { optional: true });
   private readonly composerInsert = inject(DcfHarnessComposerInsertService);
   private readonly comments = inject(DcfHarnessGitCommentsService);
+  private readonly diffStates = inject(DcfHarnessGitDiffStateStore);
   private readonly router = inject(Router, { optional: true });
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(EnvironmentInjector);
@@ -167,6 +170,8 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
   protected readonly activePath = signal<string | undefined>(undefined);
   /** File whose comment box is open, if any. */
   protected readonly fileComment = signal<string | undefined>(undefined);
+  /** Text typed in the open file comment box; kept while its row leaves the window. */
+  protected readonly fileCommentDraft = signal("");
   protected readonly fileListWidth = signal(240);
   protected readonly previewHeight = signal(PANE_HEIGHT);
   protected readonly drawerOpen = signal(false);
@@ -187,6 +192,8 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
     },
   });
   private pendingReveal: { path: string; focus: boolean } | undefined;
+  private lastExpanded: ReadonlySet<string> = new Set();
+  private rowFocused = false;
 
   protected readonly status = signal<GitStatusResult | undefined>(undefined);
   protected readonly loading = signal(false);
@@ -605,9 +612,26 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
     effect(() => {
       if (this.savedFileListOpen()) untracked(() => this.drawerOpen.set(true));
     });
+    // A row whose open state changed lost its measured height, even while it is off screen.
+    effect(() => {
+      const next = this.expanded();
+      const heights = untracked(() => this.rowHeights());
+      const previous = this.lastExpanded;
+      let map: Map<string, number> | undefined;
+      const drop = (path: string): void => {
+        if (!heights.has(path)) return;
+        map ??= new Map(heights);
+        map.delete(path);
+      };
+      for (const path of next) if (!previous.has(path)) drop(path);
+      for (const path of previous) if (!next.has(path)) drop(path);
+      this.lastExpanded = new Set(next);
+      if (map) this.rowHeights.set(map);
+    });
     afterEveryRender(() => {
       this.rowObserver.sync(this.diffScrollEl()?.nativeElement);
       this.revealPending();
+      this.keepFocus();
     });
   }
 
@@ -664,6 +688,8 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
       this.expanded.set(current);
     }
     this.knownPaths = new Set(files.map((file) => file.path));
+    const commented = this.fileComment();
+    if (commented !== undefined && !files.some((file) => file.path === commented)) this.closeFileComment();
     this.lastLarge = large;
     this.pruneViewed(files);
     this.save();
@@ -739,7 +765,14 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
   }
 
   protected toggleFileComment(file: GitPanelFile): void {
-    this.fileComment.update((path) => (path === file.path ? undefined : file.path));
+    if (this.fileComment() === file.path) return this.closeFileComment();
+    this.fileCommentDraft.set("");
+    this.fileComment.set(file.path);
+  }
+
+  protected closeFileComment(): void {
+    this.fileComment.set(undefined);
+    this.fileCommentDraft.set("");
   }
 
   protected canSubmitComment(): boolean {
@@ -747,12 +780,12 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
   }
 
   protected sendFileComment(file: GitPanelFile, text: string): void {
-    if (this.composerInsert.submit(commentMessage(file.path, undefined, text))) this.fileComment.set(undefined);
+    if (this.composerInsert.submit(commentMessage(file.path, undefined, text))) this.closeFileComment();
   }
 
   protected addFileComment(file: GitPanelFile, text: string): void {
     this.comments.add(file.path, undefined, text);
-    this.fileComment.set(undefined);
+    this.closeFileComment();
   }
 
   protected workspaceRelative(path: string): string | undefined {
@@ -879,6 +912,23 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
     }
   }
 
+  /** Keeps the focus in the panel when the focused row leaves the window. */
+  private keepFocus(): void {
+    const root = this.element.nativeElement;
+    const doc = root.ownerDocument;
+    const active = doc.activeElement as HTMLElement | null;
+    const inRow = active !== null && root.contains(active) && active.closest('[data-testid="git-diff-file"]') !== null;
+    if (inRow) {
+      this.rowFocused = true;
+      return;
+    }
+    if (!this.rowFocused) return;
+    this.rowFocused = false;
+    if (!active || active === doc.body || !active.isConnected) {
+      this.diffScrollEl()?.nativeElement.focus({ preventScroll: true });
+    }
+  }
+
   protected pickFileFromList(path: string): void {
     if (!path) return;
     this.scrollToPath(path);
@@ -915,7 +965,8 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
   protected chooseFilter(filter: GitFilterKey): void {
     if (filter === "branch" && !this.base()) return;
     this.viewGeneration += 1;
-    this.fileComment.set(undefined);
+    this.closeFileComment();
+    this.diffStates.clear();
     this.filter.set(filter);
     if (filter !== "commit") this.commitView.set(undefined);
     if (filter === "lastTurn") void this.pullSession();
@@ -990,6 +1041,8 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
       case "reload":
         this.reloadVersion += 1;
         this.embeddedCache.clear();
+        this.diffStates.clear();
+        this.rowHeights.set(new Map());
         void this.refresh();
         break;
     }
@@ -1647,13 +1700,17 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
     this.logEnded.set(false);
     this.commitView.set(undefined);
     this.commitPatch.set("");
-    this.fileComment.set(undefined);
+    this.closeFileComment();
     this.commitMessage.set("");
     this.expanded.set(new Set());
     if (!keepSaved) this.viewed.set({});
     this.knownPaths = new Set();
     this.lastViewKey = "";
     this.embeddedCache.clear();
+    this.diffStates.clear();
+    this.rowHeights.set(new Map());
+    this.diffScrollTop.set(0);
+    this.lastExpanded = new Set();
     this.events.set([]);
     this.cursor = -1;
     this.operationsCursor?.();
@@ -1705,7 +1762,11 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
     this.knownPaths = new Set();
     this.lastViewKey = "";
     this.commitMessage.set("");
-    this.fileComment.set(undefined);
+    this.closeFileComment();
+    this.diffStates.clear();
+    this.rowHeights.set(new Map());
+    this.diffScrollTop.set(0);
+    this.lastExpanded = new Set();
   }
 
   private target(): GitTarget {
