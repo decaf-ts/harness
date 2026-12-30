@@ -2005,19 +2005,23 @@ describe("the lead of a team on the real server", () => {
     const teamId = await newTeam("Usage Team");
     const leadSession = await openLead(teamId, { title: "Usage lead" });
     const sessionId = leadSession.sessionId;
-    const main = await tasks.create({
-      title: "Usage main",
-      sessionId,
-      status: "done",
-      agentProfileId: lead.id,
-      teamId,
+    const planned = await tasks.plan({
+      main: { title: "Usage main", kind: "work" },
+      items: [{ key: "child", title: "Usage child", agentProfileId: worker.id }],
+      owner: {
+        requesterSessionId: sessionId,
+        teamId,
+        worktrees: false,
+        leadAgentId: lead.id,
+      },
     });
-    const child = await tasks.create({
-      title: "Usage child",
+    const main = { id: planned.mainId };
+    const child = planned.tasks[0];
+    const doneLeaf = await tasks.create({
+      title: "Usage done",
       parentId: main.id,
-      status: "todo",
+      status: "done",
       agentProfileId: worker.id,
-      teamId,
     });
     cost.record({
       provider: "mock",
@@ -2048,7 +2052,7 @@ describe("the lead of a team on the real server", () => {
     expect(answer.body.finished).toBe(1);
     expect(
       answer.body.tasks.map((task: any) => task.taskId).sort()
-    ).toEqual([child.id, main.id].sort());
+    ).toEqual([child.id, doneLeaf.id, main.id].sort());
     const childEntry = answer.body.tasks.find(
       (task: any) => task.taskId === child.id
     );
