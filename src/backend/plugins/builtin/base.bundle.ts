@@ -66,7 +66,8 @@ import {
 import { registerTeamTurn } from "../../core/task/teamTurn";
 import { reviewVerdict } from "../../core/task/reviewGuard";
 import type { TaskFlowService } from "../../core/task/TaskFlowService";
-import { TaskChecksService } from "../../core/task/checks/TaskChecksService";
+import "../../core/task/checks/TaskChecksService";
+import type { TaskChecksService } from "../../core/task/checks/TaskChecksService";
 import type { TaskService } from "../../core/task/TaskService";
 import type { AgentHierarchyService } from "../../core/hierarchy/AgentHierarchyService";
 import type { AgentProfileService } from "../../core/studio/AgentProfileService";
