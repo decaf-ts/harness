@@ -280,9 +280,9 @@ mask unless an action is running. Top to bottom:
 
 1. Row: branch dropdown (same menu as the header) at the left; totals `+266,854 -59` (green, red) at
    the right, of what would be committed.
-2. Message textarea, 5 rows, placeholder "Commit message (leave empty to generate)" ("Commit message"
-   when generation is off or unavailable); sparkle icon button "Generate" at its top right, drawn only
-   when `commitAiEnabled`, spinning while it runs.
+2. Message textarea, 5 rows, placeholder "Commit message"; sparkle icon button "Generate" at its top
+   right, drawn only when `commitAiEnabled`, spinning while it runs; pressing Generate writes the
+   generated text into the box.
 3. Checkbox "Include unstaged changes" (checked by default) with "104 files" at the right.
 4. Only while unchecked: the changed files with checkboxes (staged ones checked at first), name,
    folder, letter and counts; the right text becomes "n of m files selected". At most 240 px high,
@@ -291,9 +291,10 @@ mask unless an action is running. Top to bottom:
 5. Error line (`role="alert"`).
 6. Divider, then three action rows: **Commit** (hint `Ctrl+⏎`), **Commit and push**, **Push**.
 
-Rules: Commit is disabled when busy, when nothing would be committed, or when the message is empty
-and it cannot be generated. With an empty message and generation available, Commit first generates
-(from what will be committed) and then commits; a failed generation commits nothing. Push is disabled
+Rules: Commit and Commit and push are disabled when busy, when nothing would be committed, or while
+the message is empty (a commit needs a message). Generate writes the generated message (from what
+will be committed) into the box; a failed generation leaves the box empty and shows the error; the
+person reviews the text and presses Commit. Push is disabled
 when the push state is blocked (title says why: detached head, no remote) or when the branch has an
 upstream and is 0 ahead. Commit and push is disabled when either of the two is. While an action runs
 all rows are disabled and the running one shows a spinner. Success closes the dialog and shows a
@@ -393,7 +394,7 @@ what to change / Diga ao agente o que mudar; Large diff / Diff grande; {n} uncha
 linhas não modificadas; All changes / Todas as alterações; Uncommitted changes / Alterações não
 commitadas; Commits / Commits. The commit dialog, filters and graph columns use the English of
 `4.png`, `5.png`, `10.png`, `11.png` with Portuguese: Não preparadas, Preparadas, Todas as
-alterações da branch, Último turno; Mensagem do commit (deixe vazio para gerar); Incluir alterações
+alterações da branch, Último turno; Mensagem do commit; Incluir alterações
 não preparadas; Commit; Commit e push; Push; Grafo; Descrição; Data; Autor; Commit.
 
 ## Criteria
@@ -469,7 +470,7 @@ Commit and push from one dialog.
 29. WHEN Commit is pressed in the header THEN the system SHALL show the dialog with branch, totals, message, Generate, the checkbox with the file count and the three actions (`evidence/refs/11.png`)
 30. WHILE "Include unstaged changes" is off, the system SHALL list every changed file with a checkbox, staged ones checked, adding rows as the list scrolls, and SHALL commit exactly the checked files
 31. WHEN Commit, Commit and push or Push is used THEN the system SHALL call commit and push in that order, close on success with a toast, and on a push failure after a commit keep the dialog with the reason
-32. IF the message is empty THEN the system SHALL generate and then commit when generation is available, and SHALL keep Commit disabled when it is not; a failed generation commits nothing
+32. WHILE the message is empty the system SHALL keep Commit and Commit and push disabled; WHEN Generate is pressed it SHALL write the generated message into the box for the person to commit; a failed generation SHALL leave the box empty with the error and commit nothing
 33. WHILE an action of the dialog runs, the system SHALL disable the actions and refuse to close
 
 ### S6: graph dialog (P2)
@@ -527,7 +528,7 @@ The panel is usable by keyboard and at 390 px.
 | Header place of the filter and `⋯` | filter after the branch dropdown; `⋯` last, Commit before it | owner fixed list, graph, branch and Commit at the right | n |
 | Pencil of the comment box | add to the next message; arrow sends now | the two controls of `12.png` need two meanings | n |
 | Partially staged file among chosen files | the whole file is committed, and the dialog says so | git commits paths whole | n |
-| Empty message | generate, then commit without review | the placeholder of `11.png` | n |
+| Empty message | a commit requires a message; Generate fills the box, the person commits | owner: "5 precisa de mensagem" | y |
 | Comparison of All branch changes | merge-base to worktree | the branch's work, committed or not | n |
 | Large diff thresholds | 100 files or 5000 lines | none given | n |
 | "More settings" content | Group by folder, Hide secrets, Git settings | the submenu is drawn closed | n |

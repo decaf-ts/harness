@@ -69,6 +69,12 @@ required: the existing specs of the changes, diff, branch, menu and artifact-dif
 5. Empty message: generate and commit without showing it first? Recommended: yes, as the placeholder says.
 6. "Last turn" lists only changes made by the file tools, not by shell commands. Recommended: accept.
 
+## Owner answers after the spec (implementer)
+
+- Q1 Unstaged default, Q3 arrow sends now and pencil appends to the next message, Q4 partially staged file committed whole with a notice, Q6 "Last turn" lists file-tool changes only: the planner's recommendations hold.
+- Q2: the Commits section stays under the file list (`evidence/refs/3.png`); the graph opens in a modal (`10.png`).
+- Q5: a commit requires a message. `Commit` and `Commit and push` are disabled while the message box is empty; Generate writes the text into the box for the person to review and commit. `plan.md` (commit dialog, rules, texts, AC 32, assumption row) and `checks.md` (C32) amended; both spec-lean validators exit 0 (plan: 1 pre-existing warning, checks: 2 pre-existing warnings). Committed alone before any code.
+
 ## Out-of-scope findings
 
 - `workdocs/ai/artifacts/BUG-30-12-2026-03-npm-ci-fails-because-package-lock-is-out.md`

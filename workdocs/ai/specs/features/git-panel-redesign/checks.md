@@ -114,7 +114,7 @@ Proof: run ui | ✓ [GP-C30]
 **C31** - The three actions call commit then push, close with a toast, and keep the dialog with the reason when push fails after a commit (AC 31)
 Proof: run ui | ✓ [GP-C31]
 
-**C32** - An empty message generates then commits when generation is available, disables Commit when it is not, and commits nothing when generation fails (AC 32)
+**C32** - With the message empty Commit and Commit and push stay disabled; Generate writes the generated text into the box for the person to commit, and a failed generation leaves it empty with the error and commits nothing (AC 32)
 Proof: run ui | ✓ [GP-C32]
 
 **C33** - While an action runs the actions are disabled and the dialog does not close (AC 33)
