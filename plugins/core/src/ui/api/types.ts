@@ -116,7 +116,7 @@ export type TaskKind = 'work' | 'code' | 'consult';
  * @memberOf module:harness-core/ui/api
  */
 export interface TaskWaiting {
-  on: 'person' | 'agent' | 'reviewer' | 'task' | 'checks' | 'folder' | 'budget' | 'external';
+  on: 'person' | 'agent' | 'reviewer' | 'task' | 'checks' | 'folder' | 'budget' | 'external' | 'paused';
   /** Agent profile id, task id, or `person`. */
   who?: string;
   why: string;

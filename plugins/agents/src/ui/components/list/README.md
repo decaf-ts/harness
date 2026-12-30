@@ -9,7 +9,7 @@ heading the state (`DcfHarnessAgentsService`).
 - Groups by department in alphabetical order, with those that have none last, and by name inside;
   the search looks at name, role, description and department.
 - Each row shows initials, name, role and state; the state is text (`Draft`, `Changes to publish`,
-  `Version n`), never colour alone.
+  `Version n`, and `Paused` while the agent is paused), never colour alone.
 - The list is a set of tabs moved by the arrows, Home and End, with one stop of Tab; the first
   agent of the list opens when none is selected.
 - Loading, failure with Retry, no agents (offering New agent) and no result for the search each

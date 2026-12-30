@@ -2,8 +2,9 @@
  * @module harness-agents/ui/components/pane
  * @description Header and form of the selected agent.
  * @summary The right position of the agents section. `part="header"`: initials, name, state of
- * publication (or the saving notice), Publish, Test, the menu with Versions and Delete, and right
- * under it the notices: the failed save with Retry, a refused action and the approval question.
+ * publication (or the pause, or the saving notice), Publish, Test, the menu with Talk, Pause or
+ * Resume, Versions and Delete, the window that asks why an agent is paused, and right under it
+ * the notices: the failed save with Retry, a refused action and the approval question.
  * `part="body"`: one column, no cards: instructions, model, what it may use and identity, saving
  * each change by themselves; the five windows live outside that column so they add no gap.
  */
@@ -48,7 +49,13 @@ import {
   DcfHarnessTextEditorComponent,
 } from "@decaf-ts/harness-core/ui";
 import type { IHarnessMenuItem, IHarnessSettingsItemTheme } from "@decaf-ts/harness-core/ui";
-import { HARNESS_WORKSPACE_PAGE, HarnessUiApi, harnessErrorMessage } from "@decaf-ts/harness-core/ui/common";
+import {
+  DcfHarnessModalComponent,
+  DcfHarnessModalSectionComponent,
+  HARNESS_WORKSPACE_PAGE,
+  HarnessUiApi,
+  harnessErrorMessage,
+} from "@decaf-ts/harness-core/ui/common";
 import { AGENT_PROFILE_LIMITS } from "@decaf-ts/harness/shared";
 import type { AgentProfileView } from "@decaf-ts/harness/shared";
 import type { UpdateAgentProfileRequest } from "@decaf-ts/harness/shared";
@@ -112,6 +119,8 @@ type PaneField =
     DcfHarnessAgentsVersionsComponent,
     DcfHarnessFolderFieldComponent,
     DcfHarnessMenuComponent,
+    DcfHarnessModalComponent,
+    DcfHarnessModalSectionComponent,
     DcfHarnessApprovalQuestionComponent,
     DcfHarnessSettingsDeleteDialogComponent,
     DcfHarnessSettingsItemComponent,
@@ -177,6 +186,10 @@ export class DcfHarnessAgentsPaneComponent implements IDecafComponent, OnInit, O
   protected readonly maxTokensMax = String(AGENT_PROFILE_LIMITS.maxTokens.max);
   protected readonly deleteOpen = signal(false);
   protected readonly deleting = signal(false);
+  /** Whether the window that asks why the agent is paused is open. */
+  protected readonly pauseOpen = signal(false);
+  /** Reason typed in the pause window; empty means none. */
+  protected readonly pauseReason = signal("");
 
   /** Values of the menu name: the agent it belongs to. */
   protected readonly menuLabelParams = computed<Readonly<Record<string, string>>>(() => ({
@@ -190,34 +203,47 @@ export class DcfHarnessAgentsPaneComponent implements IDecafComponent, OnInit, O
     if (!page) return null;
     return page.activeWorkspaceId() ?? page.workspaces()[0]?.workspaceId ?? null;
   });
-  /** Rows of the agent menu: Talk first, then Versions, and Delete last and apart. */
-  protected readonly menuItems = computed<readonly MenuItem[]>(() =>
-    this.agent()
-      ? [
-          {
-            id: "talk",
-            icon: "message-circle",
-            label: "agents.talk.action",
-            disabled: !this.talkWorkspaceId(),
-            run: () => void this.talk(),
+  /** Rows of the agent menu: Talk first, then Pause or Resume, Versions, and Delete last and apart. */
+  protected readonly menuItems = computed<readonly MenuItem[]>(() => {
+    const agent = this.agent();
+    if (!agent) return [];
+    return [
+      {
+        id: "talk",
+        icon: "message-circle",
+        label: "agents.talk.action",
+        disabled: !this.talkWorkspaceId(),
+        run: () => void this.talk(),
+      },
+      agent.paused
+        ? {
+            id: "resume",
+            icon: "player-play",
+            label: "agents.resume.action",
+            run: () => void this.resume(),
+          }
+        : {
+            id: "pause",
+            icon: "player-pause",
+            label: "agents.pause.action",
+            run: () => this.askPause(),
           },
-          {
-            id: "versions",
-            icon: "history",
-            label: "agents.versions.action",
-            run: () => this.openWindow("versions"),
-          },
-          {
-            id: "delete",
-            icon: "trash",
-            label: "agents.delete.action",
-            danger: true,
-            separatorBefore: true,
-            run: () => void this.askDelete(),
-          },
-        ]
-      : []
-  );
+      {
+        id: "versions",
+        icon: "history",
+        label: "agents.versions.action",
+        run: () => this.openWindow("versions"),
+      },
+      {
+        id: "delete",
+        icon: "trash",
+        label: "agents.delete.action",
+        danger: true,
+        separatorBefore: true,
+        run: () => void this.askDelete(),
+      },
+    ];
+  });
 
   /** What is chosen now as the reserves: the pairs in order, or None. */
   protected readonly reservesSummary = computed(() => {
@@ -428,6 +454,41 @@ export class DcfHarnessAgentsPaneComponent implements IDecafComponent, OnInit, O
   protected publish(): void {
     const agent = this.agent();
     if (agent) void this.state.publish(agent.id);
+  }
+
+  /** Date and hour of a pause, in the language of the page, as the versions window shows it. */
+  protected dateText(ms: number): string {
+    return new Date(ms).toLocaleString(this.translate.getCurrentLang() || undefined, {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  }
+
+  /** Opens the window that asks why the agent is paused. */
+  protected askPause(): void {
+    this.pauseReason.set("");
+    this.pauseOpen.set(true);
+  }
+
+  /** Closes the pause window without pausing. */
+  protected cancelPause(): void {
+    this.pauseOpen.set(false);
+  }
+
+  /** Pauses the agent on screen with the reason typed, or none, and closes the window. */
+  protected confirmPause(): void {
+    const agent = this.agent();
+    this.pauseOpen.set(false);
+    if (agent) void this.state.pause(agent.id, this.pauseReason().trim() || undefined);
+  }
+
+  /** Resumes the agent on screen. */
+  protected resume(): void {
+    const agent = this.agent();
+    if (agent) void this.state.resume(agent.id);
   }
 
   /** Closes the menu; the menu gives the focus back to its button. */

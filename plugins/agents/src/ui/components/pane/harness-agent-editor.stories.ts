@@ -48,6 +48,8 @@ function transport(): AgentsTransport {
     publish: async () => ({ id: 'v4', agentProfileId: row.id, revision: 4, contentHash: 'h', snapshot: { name: row.name, persona: row.persona, model: row.model, tools: [] }, createdAt: 1 }),
     versions: async () => [],
     restore: async () => row,
+    pause: async () => ({ ...row, paused: { reason: '', since: 0 } }),
+    resume: async () => row,
     test: async () => ({ agentProfileId: row.id, provider: 'openai', model: 'gpt-5', output: '', inputTokens: 0, outputTokens: 0, totalCost: 0, currency: 'USD' }),
     tools: async () => [],
   skills: async () => [],

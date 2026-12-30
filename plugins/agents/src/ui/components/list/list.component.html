@@ -78,15 +78,19 @@
                 <span [class]="resolvedTheme().stateLine">
                   <span [class]="resolvedTheme().dot[publication]" [attr.data-state]="publication" aria-hidden="true"></span>
                   <span [class]="resolvedTheme().stateText" data-testid="agents-row-state">
-                    @switch (publication) {
-                      @case ("changed") {
-                        {{ "agents.listState.changed" | translate }}
-                      }
-                      @case ("published") {
-                        {{ "agents.listState.published" | translate: { n: agent.publishedRevision ?? 0 } }}
-                      }
-                      @default {
-                        {{ "agents.listState.draft" | translate }}
+                    @if (agent.paused) {
+                      {{ "agents.listState.paused" | translate }}
+                    } @else {
+                      @switch (publication) {
+                        @case ("changed") {
+                          {{ "agents.listState.changed" | translate }}
+                        }
+                        @case ("published") {
+                          {{ "agents.listState.published" | translate: { n: agent.publishedRevision ?? 0 } }}
+                        }
+                        @default {
+                          {{ "agents.listState.draft" | translate }}
+                        }
                       }
                     }
                   </span>

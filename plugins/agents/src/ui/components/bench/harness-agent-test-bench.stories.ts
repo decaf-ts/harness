@@ -48,6 +48,8 @@ const transport: AgentsTransport = {
   publish: async () => ({ id: 'v1', agentProfileId: AGENT.id, revision: 1, contentHash: 'h', snapshot: { name: AGENT.name, persona: AGENT.persona, model: AGENT.model, tools: [] }, createdAt: 0 }),
   versions: async () => [],
   restore: async () => AGENT,
+  pause: async () => ({ ...AGENT, paused: { reason: '', since: 0 } }),
+  resume: async () => AGENT,
   test: async (id, input) => {
     if (behaviour.mode === 'never') return new Promise(() => undefined);
     if (behaviour.mode === 'error') throw new HarnessError('Test bench unavailable.', 'TestBenchError', 502);

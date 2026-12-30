@@ -71,7 +71,7 @@ function legacyAction(name: string): TaskAction | undefined {
 /**
  * @description The actions of a card: the main button and the rows of its menu
  * @summary Approve is the main button on a task in review with no holder that
- * waits for the person, with `on` `person` or `external`, and has no open
+ * waits for the person, with `on` `person`, `paused` or `external`, and has no open
  * question; it never applies to one waiting for a pull request or for the
  * program. Try again is the main button
  * on a blocked task or one waiting for the folder of the person, when Approve
@@ -94,6 +94,7 @@ export function taskActions(
     (task.waiting?.on === "person" &&
       task.waiting?.who !== "pull-request" &&
       task.waiting?.who !== "program") ||
+    task.waiting?.on === "paused" ||
     (task.waiting?.on === "external" && task.waiting?.who === "person");
   const canApprove =
     task.status === "in_review" &&

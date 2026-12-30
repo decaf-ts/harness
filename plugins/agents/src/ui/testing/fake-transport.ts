@@ -388,6 +388,25 @@ export function fakeAgentsTransport(
       rows[index] = next;
       return { ...next };
     }),
+    pause: vi.fn(async (id: string, reason?: unknown) => {
+      const row = rows.find((entry) => entry.id === id);
+      if (!row) throw new HarnessError(`Agent "${id}" was not found`, "AgentProfileNotFoundError", 404);
+      const text = optionalText(reason, "reason", 500) ?? "";
+      const next: AgentProfileView = {
+        ...row,
+        paused: { reason: text, since: row.paused?.since ?? 3 },
+      };
+      rows[rows.indexOf(row)] = next;
+      return { ...next };
+    }),
+    resume: vi.fn(async (id: string) => {
+      const row = rows.find((entry) => entry.id === id);
+      if (!row) throw new HarnessError(`Agent "${id}" was not found`, "AgentProfileNotFoundError", 404);
+      const next = { ...row };
+      delete next.paused;
+      rows[rows.indexOf(row)] = next;
+      return { ...next };
+    }),
     test: vi.fn(async (id: string): Promise<AgentTestBenchResult> => ({
       agentProfileId: id,
       provider: "openai",

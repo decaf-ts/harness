@@ -68,6 +68,7 @@
         "person": "Espera por você",
         "pullRequest": "Espera o merge",
         "agent": "Espera por um agente",
+        "paused": "Espera por um agente pausado",
         "reviewer": "Espera pelo revisor",
         "task": "Espera por uma tarefa",
         "checks": "As verificações estão em curso",

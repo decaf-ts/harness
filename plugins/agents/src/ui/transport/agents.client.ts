@@ -115,6 +115,14 @@ export class AgentsClient implements AgentsTransport {
     );
   }
 
+  pause(id: string, reason?: string): Promise<AgentProfileView> {
+    return this.request("POST", `${this.path(id)}/pause`, reason === undefined ? {} : { reason });
+  }
+
+  resume(id: string): Promise<AgentProfileView> {
+    return this.request("POST", `${this.path(id)}/resume`, {});
+  }
+
   test(id: string, input: string): Promise<AgentTestBenchResult> {
     return this.request("POST", `${this.path(id)}/test`, { input });
   }

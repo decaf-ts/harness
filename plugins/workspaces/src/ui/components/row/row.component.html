@@ -115,6 +115,16 @@
 <ng-template #statusSlot let-row>
   <span [class]="theme.sessionStatusSlot">
     @if (row.agent) {
+      @if (row.agent.paused) {
+        <span
+          [class]="theme.forkIcon"
+          [attr.title]="'harness.sessionsList.agents.paused' | translate"
+          data-testid="sessions-list-paused-icon"
+        >
+          <ngx-decaf-icon name="player-pause" [size]="14" aria-hidden="true" />
+          <span [class]="theme.visuallyHidden">{{ 'harness.sessionsList.agents.paused' | translate }}</span>
+        </span>
+      }
       @if (row.waiting) {
         <span [ngClass]="[theme.statusDot, theme.statusDotWarning]" aria-hidden="true"></span>
         <span [class]="theme.visuallyHidden">{{ 'harness.sessionsList.status.waiting' | translate }}</span>

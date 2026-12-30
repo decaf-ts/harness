@@ -41,7 +41,9 @@ their own live roles. When the drawer shows a task waiting on its checks file
 (`ngx-decaf-harness-modal` with `ngx-decaf-harness-chat-code-block` rows) that
 shows the setup and the checks of `.harness/checks.json` before approving them.
 A waiting badge whose `waiting.who` is `person` says `harness.board.waiting.person`
-whatever `waiting.on` is. When the thread of the open task has a `question` row
+whatever `waiting.on` is. A card whose `waiting.on` is `paused` says `harness.board.waiting.paused`
+(`data-testid="board-card-waiting"`), and the drawer keeps Approve as the main button for a
+review waiting for a paused reviewer (its condition takes `paused` as it takes `person`). When the thread of the open task has a `question` row
 (`questionRow`, the newest with a question) the drawer draws the shared decision card
 (`ngx-decaf-harness-decisions`, `data-testid="board-question"`) between the meta line and the
 waiting section: kind `question` ("Decision needed"), options as a radiogroup and the main
