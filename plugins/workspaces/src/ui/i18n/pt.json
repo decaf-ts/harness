@@ -177,6 +177,7 @@
         "approve": "Aprovar",
         "close": "Fechar",
         "changedMeanwhile": "As verificações mudaram em outro lugar. Olhe de novo e salve outra vez.",
+        "approvalTitle": "Aprovação",
         "failed": "Não foi feito: {reason}"
       },
       "projects": {

@@ -145,17 +145,18 @@
             {{ "harness.workspaces.checks.minutes" | translate: { n: setupMinutes() } }}
           </span>
         </p>
-        <ngx-decaf-button
-          type="button"
-          fill="outline"
-          color="default"
-          size="small"
-          data-testid="checks-setup-edit"
-          [disabled]="fileRules()"
-          (clickEvent)="openSetup()"
-        >
-          {{ "harness.workspaces.checks.edit" | translate }}
-        </ngx-decaf-button>
+        @if (!fileRules()) {
+          <ngx-decaf-button
+            type="button"
+            fill="outline"
+            color="default"
+            size="small"
+            data-testid="checks-setup-edit"
+            (clickEvent)="openSetup()"
+          >
+            {{ "harness.workspaces.checks.edit" | translate }}
+          </ngx-decaf-button>
+        }
       </ngx-decaf-harness-settings-item>
     </ngx-decaf-harness-settings-card>
 
@@ -419,10 +420,20 @@
 ></ngx-decaf-harness-settings-preview>
 
 @if (approval.prompt(); as prompt) {
-  <ngx-decaf-harness-approval-question
-    [prompt]="prompt"
-    testId="checks-approval"
-    (submitEvent)="approval.submit($event)"
-    (cancelEvent)="approval.cancel()"
-  ></ngx-decaf-harness-approval-question>
+  <ngx-decaf-harness-modal
+    [open]="true"
+    [title]="'harness.workspaces.checks.approvalTitle' | translate"
+    size="small"
+    data-testid="checks-approval-modal"
+    (closeEvent)="cancelApproval()"
+  >
+    <ngx-decaf-harness-modal-section>
+      <ngx-decaf-harness-approval-question
+        [prompt]="prompt"
+        testId="checks-approval"
+        (submitEvent)="approval.submit($event)"
+        (cancelEvent)="cancelApproval()"
+      ></ngx-decaf-harness-approval-question>
+    </ngx-decaf-harness-modal-section>
+  </ngx-decaf-harness-modal>
 }

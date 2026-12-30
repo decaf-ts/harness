@@ -360,6 +360,21 @@ describe("DcfHarnessWorkspacesChecksComponent", () => {
     expect(text(byId("checks-edit-error"))).toContain("unknown field");
   });
 
+  it("says a server 400 about setupMinutes beside the time field", async () => {
+    await mount({ checks: { a: checksView({ checks: [check("lint")], setup: "npm ci" }) } });
+    await until(() => expect(rows()).toHaveLength(1));
+    click(byId("checks-setup-edit"));
+    await until(() => expect(byId("checks-edit")).not.toBeNull());
+    type("checks-edit-time", "45");
+    api.saveWorkspaceChecks.mockReturnValueOnce(
+      throwError(() => errorOf(400, "setupMinutes must be an integer from 1 to 120"))
+    );
+    click(byId("checks-edit-save"));
+    await until(() => expect(byId("checks-edit-time-error")).not.toBeNull());
+    expect(text(byId("checks-edit-time-error"))).toContain("setupMinutes must be an integer from 1 to 120");
+    expect(byId("checks-edit-error")).toBeNull();
+  });
+
   it("ten checks turn Add off", async () => {
     const ten = Array.from({ length: 10 }, (_, index) => check(`c${index}`));
     await mount({ checks: { a: checksView({ checks: ten }) } });
@@ -446,7 +461,7 @@ describe("DcfHarnessWorkspacesChecksComponent", () => {
     });
     await until(() => expect(rows()).toHaveLength(1));
     expect(text(byId("checks-from-file"))).toBe(en.harness.workspaces.checks.fromFile);
-    expect((byId("checks-setup-edit")!.querySelector("button") as HTMLButtonElement).disabled).toBe(true);
+    expect(byId("checks-setup-edit")).toBeNull();
     await openMenu("lint");
     expect(menuItem("lint", "run")).not.toBeNull();
     expect(menuItem("lint", "log")).not.toBeNull();
@@ -572,7 +587,7 @@ describe("DcfHarnessWorkspacesChecksComponent", () => {
     api.stopWorkspaceChecks.mockReturnValue(of({ stopped: 1 }));
     api.workspaceChecks.mockReturnValue(of(checksView({ checks: [check("lint"), check("test")] })));
     click(byId("checks-stop"));
-    await until(() => expect(api.stopWorkspaceChecks).toHaveBeenCalledWith("a"));
+    await until(() => expect(api.stopWorkspaceChecks).toHaveBeenCalledWith("a", undefined));
     await until(() => expect(byId("checks-run-all")).not.toBeNull());
   });
 
@@ -710,6 +725,114 @@ describe("DcfHarnessWorkspacesChecksComponent", () => {
     await until(() => expect(byId("checks-approval")).toBeNull());
   });
 
+  it("a 401 on Stop asks the credential and repeats it with the header", async () => {
+    await mount({
+      checks: {
+        a: checksView({
+          checks: [check("lint")],
+          running: { names: ["lint"], current: "lint" },
+        }),
+      },
+      approvalAccess: { secret: "token" },
+    });
+    await until(() => expect(byId("checks-stop")).not.toBeNull());
+    api.stopWorkspaceChecks
+      .mockReturnValueOnce(throwError(() => errorOf(401, "approval required")))
+      .mockReturnValue(of({ stopped: 1 }));
+    click(byId("checks-stop"));
+    await until(() => expect(byId("checks-approval")).not.toBeNull());
+    const input = byId("checks-approval-token")!.querySelector<HTMLInputElement>("input")!;
+    input.value = "the-token";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await settle();
+    click(byId("checks-approval-submit"));
+    await until(() => expect(api.stopWorkspaceChecks).toHaveBeenCalledTimes(2));
+    expect(api.stopWorkspaceChecks.mock.calls[1]).toEqual(["a", { token: "the-token" }]);
+    await until(() => expect(byId("checks-approval")).toBeNull());
+  });
+
+  it("the approval question of a save in the edit window opens in a dialog above it", async () => {
+    await mount({
+      checks: { a: checksView({ checks: [check("lint")] }) },
+      approvalAccess: { secret: "token" },
+    });
+    await until(() => expect(rows()).toHaveLength(1));
+    const instance = fixture.componentInstance as unknown as { openAdd(): void };
+    instance.openAdd();
+    fixture.detectChanges();
+    type("checks-edit-name", "e2e");
+    type("checks-edit-command", "npm run e2e");
+    type("checks-edit-time", "5");
+    api.saveWorkspaceChecks
+      .mockReturnValueOnce(throwError(() => errorOf(401, "approval required")))
+      .mockReturnValue(of(checksView({ checks: [check("lint"), check("e2e", "npm run e2e", 5)] })));
+    click(byId("checks-edit-save"));
+    await until(() => expect(byId("checks-approval")).not.toBeNull());
+    const question = byId("checks-approval")!;
+    const approvalOverlay = question.closest("[popover]");
+    const editHost = byId("checks-edit")!;
+    const editOverlay = editHost.querySelector("[popover]");
+    expect(editOverlay).not.toBeNull();
+    expect(approvalOverlay).not.toBeNull();
+    expect(approvalOverlay).not.toBe(editOverlay);
+    expect(Boolean(editOverlay!.compareDocumentPosition(approvalOverlay!) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+    const approvalDialog = question.closest('[role="dialog"]');
+    expect(approvalDialog).not.toBeNull();
+    expect(approvalDialog).not.toBe(editHost.querySelector('[role="dialog"]'));
+    expect(approvalDialog!.getAttribute("aria-label")).toBe(en.harness.workspaces.checks.approvalTitle);
+    expect(byId("checks-edit")).not.toBeNull();
+    const input = byId("checks-approval-token")!.querySelector<HTMLInputElement>("input")!;
+    input.value = "the-token";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await settle();
+    click(byId("checks-approval-submit"));
+    await until(() => expect(api.saveWorkspaceChecks).toHaveBeenCalledTimes(2));
+    expect(api.saveWorkspaceChecks.mock.calls[1][1]).toMatchObject({ checks: [check("lint"), check("e2e", "npm run e2e", 5)] });
+    expect(api.saveWorkspaceChecks.mock.calls[1][2]).toEqual({ token: "the-token" });
+    await until(() => expect(byId("checks-approval")).toBeNull());
+    await until(() => expect(byId("checks-edit")).toBeNull());
+  });
+
+  it("cancelling the approval question leaves the edit and suggestion windows usable", async () => {
+    await mount({
+      checks: { a: checksView({ checks: [check("lint")] }) },
+      approvalAccess: { secret: "token" },
+    });
+    await until(() => expect(rows()).toHaveLength(1));
+    const instance = fixture.componentInstance as unknown as { openAdd(): void; openSuggest(): Promise<void> };
+    instance.openAdd();
+    fixture.detectChanges();
+    type("checks-edit-name", "e2e");
+    type("checks-edit-command", "npm run e2e");
+    type("checks-edit-time", "5");
+    api.saveWorkspaceChecks.mockReturnValueOnce(throwError(() => errorOf(401, "approval required")));
+    click(byId("checks-edit-save"));
+    await until(() => expect(byId("checks-approval")).not.toBeNull());
+    click(byId("checks-approval-cancel"));
+    await until(() => expect(byId("checks-approval")).toBeNull());
+    expect(byId("checks-edit")).not.toBeNull();
+    expect((byId("checks-edit-save")!.querySelector("button") as HTMLButtonElement).disabled).toBe(false);
+    expect((byId("checks-edit-cancel")!.querySelector("button") as HTMLButtonElement).disabled).toBe(false);
+    click(byId("checks-edit-cancel"));
+    await until(() => expect(byId("checks-edit")).toBeNull());
+    expect(api.saveWorkspaceChecks).toHaveBeenCalledTimes(1);
+
+    api.suggestWorkspaceChecks.mockReturnValue(of({ setupMinutes: 30, checks: [check("test")] }));
+    await instance.openSuggest();
+    fixture.detectChanges();
+    await until(() => expect(byId("checks-suggest")).not.toBeNull());
+    api.saveWorkspaceChecks.mockReturnValueOnce(throwError(() => errorOf(401, "approval required")));
+    click(byId("checks-suggest-use"));
+    await until(() => expect(byId("checks-approval")).not.toBeNull());
+    click(byId("checks-approval-cancel"));
+    await until(() => expect(byId("checks-approval")).toBeNull());
+    expect(byId("checks-suggest")).not.toBeNull();
+    expect((byId("checks-suggest-use")!.querySelector("button") as HTMLButtonElement).disabled).toBe(false);
+    click(byId("checks-suggest-cancel"));
+    await until(() => expect(byId("checks-suggest")).toBeNull());
+    expect(api.saveWorkspaceChecks).toHaveBeenCalledTimes(2);
+  });
+
   it("a refusal is said with its reason, and goes away at the next order", async () => {
     await mount({ checks: { a: checksView({ checks: [check("lint")] }) } });
     await until(() => expect(rows()).toHaveLength(1));
@@ -727,6 +850,20 @@ describe("DcfHarnessWorkspacesChecksComponent", () => {
     await mount({ query: { workspace: "b" }, checks: { a: checksView({ checks: [check("alpha")] }), b: viewB } });
     await until(() => expect(rows()).toHaveLength(1));
     expect(text(rowOf("beta")!)).toContain("beta");
+    expect(api.workspaceChecks.mock.calls.every(([id]) => id === "b")).toBe(true);
+  });
+
+  it("opens the active workspace when the address names none, over the first one", async () => {
+    await mount({
+      activeWorkspaceId: "b",
+      checks: {
+        a: checksView({ checks: [check("alpha")] }),
+        b: checksView({ workspaceId: "b", ownerWorkspaceId: "b", checks: [check("beta")] }),
+      },
+    });
+    await until(() => expect(rows()).toHaveLength(1));
+    expect(rowOf("beta")).not.toBeNull();
+    expect(rowOf("alpha")).toBeNull();
     expect(api.workspaceChecks.mock.calls.every(([id]) => id === "b")).toBe(true);
   });
 

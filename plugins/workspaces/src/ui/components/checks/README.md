@@ -28,7 +28,7 @@ off.
   read again; a `400` is mapped to the field its message names. Enter saves. Remove asks with the confirmation
   (`HARNESS_WORKSPACES_CHECKS_CONFIRM`) and saves the list without the check. At 10 checks Add is off and the line
   `checks-full` says why.
-- Setup row: the command and minutes, with an Edit button (disabled with file rules).
+- Setup row: the command and minutes, with an Edit button (hidden with file rules).
 - Suggest (`GET /workspaces/:id/checks/suggest`) opens a window that lists the suggested setup and checks; Use
   replaces the stored list and setup with the suggestion (`PUT`), and is hidden when nothing was suggested.
 - Row menu (`ngx-decaf-harness-menu`): Run (one check), Log (only when the check has a run in the last results),
@@ -37,9 +37,12 @@ off.
   approved file (or none); the Run rows are absent while a run is marked running.
 - The log opens in `ngx-decaf-harness-settings-preview` (`GET /workspaces/:id/checks/runs/:runId/log`), after the read
   answers.
-- A call that answers `401` asks the approval question (`DcfHarnessApprovalService`, question
+- A call that answers `401` (Stop included) asks the approval question (`DcfHarnessApprovalService`, question
   `ngx-decaf-harness-approval-question`) and repeats once with the approval; any other failure stays in the card
-  (`checks-action-error`) and the view is not lost.
+  (`checks-action-error`) and the view is not lost. The question is drawn inside its own `ngx-decaf-harness-modal`
+  (`checks-approval-modal`), opened after the edit or suggestion window, so it sits in the top layer above that
+  window. Cancelling it (question Cancel, Escape or the modal close) releases the edit or suggestion window, which
+  stays usable with what was typed.
 - All texts are keys of `harness.workspaces.checks.*` in `../i18n/{en,pt}.json`.
 
 Test ids: `checks-list`, `checks-card`, `checks-row`, `checks-minutes`, `checks-ran`, `checks-never`, `checks-result`,
@@ -50,6 +53,7 @@ Test ids: `checks-list`, `checks-card`, `checks-row`, `checks-minutes`, `checks-
 `checks-edit-command-error`, `checks-edit-time`, `checks-edit-time-error`, `checks-edit-error`,
 `checks-edit-conflict`, `checks-edit-cancel`, `checks-edit-save`, `checks-suggest`, `checks-suggest-replace`,
 `checks-suggest-setup`, `checks-suggest-check`, `checks-suggest-empty`, `checks-suggest-conflict`,
-`checks-suggest-cancel`, `checks-suggest-use`, `checks-log`, `checks-approval`, `checks-from-file`, `checks-from-main`,
+`checks-suggest-cancel`, `checks-suggest-use`, `checks-log`, `checks-approval`, `checks-approval-modal`,
+`checks-from-file`, `checks-from-main`,
 `checks-full`, `checks-about`.
 Spec: `checks.component.spec.ts` (alone); `../../layout/ChecksLayoutModel.spec.ts` (inside the screen).

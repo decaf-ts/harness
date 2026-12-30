@@ -551,7 +551,7 @@ export class DcfHarnessWorkspacesChecksComponent implements IDecafComponent, OnI
     const id = this.selectedWorkspaceId();
     if (!id) return;
     this.order(
-      () => this.api.stopWorkspaceChecks(id),
+      (approval) => this.api.stopWorkspaceChecks(id, approval),
       () => void this.read(id, false)
     );
   }
@@ -585,6 +585,13 @@ export class DcfHarnessWorkspacesChecksComponent implements IDecafComponent, OnI
         else this.failOrder(error);
       },
     });
+  }
+
+  /** Closes the approval question without repeating the order, releasing the window that asked it. */
+  protected cancelApproval(): void {
+    if (this.editOpen()) this.editBusy.set(false);
+    if (this.suggestOpen()) this.suggestBusy.set(false);
+    this.approval.cancel();
   }
 
   /** Says in the card that an order was not done, with the reason of the server. */
@@ -706,13 +713,13 @@ export class DcfHarnessWorkspacesChecksComponent implements IDecafComponent, OnI
   /** Says what a `400` of the server names: a field of the window, else under the fields. */
   private applyServerValidation(message: string, mode: "check" | "setup"): void {
     const field: keyof ICheckFieldErrors =
-      mode === "check" && /\bname\b/.test(message)
+      mode === "check" && /\bname\b/i.test(message)
         ? "name"
-        : /\brun\b/.test(message)
+        : /\brun\b/i.test(message)
           ? "command"
-          : /minutes\b/.test(message)
+          : /\bsetupMinutes\b/i.test(message) || /minutes\b/i.test(message)
             ? "time"
-            : mode === "setup" && /\bsetup\b/.test(message)
+            : mode === "setup" && /\bsetup\b/i.test(message)
               ? "command"
               : "general";
     this.editErrors.set({ [field]: message });
