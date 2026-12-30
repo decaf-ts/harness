@@ -275,6 +275,12 @@ describe("harness server integration: git plugin reads", () => {
       autoBaseline: "current",
       worktreesHome: join(repo, ".harness", "worktrees"),
       redactDiff: true,
+      diffSideBySide: false,
+      diffWrap: true,
+      diffHideWhitespace: false,
+      fileListOpen: false,
+      fileListPosition: "left",
+      fileTree: false,
     });
 
     const noToken = await request<Record<string, any>>(url("status"));

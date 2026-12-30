@@ -11,6 +11,12 @@
 /** Most status rows a status route returns before `truncated`. */
 export const GIT_STATUS_LIMIT = 2000;
 
+/** Most paths `POST /commit` accepts in one `paths` list. */
+export const GIT_COMMIT_PATHS_MAX = 2000;
+
+/** Largest total byte size of the `paths` list of `POST /commit`. */
+export const GIT_COMMIT_PATHS_MAX_BYTES = 131072;
+
 /** Changed paths above this many bytes skip the `+n -n` line counts. */
 export const GIT_NUMSTAT_PATHSPEC_MAX_BYTES = 8000;
 
@@ -331,12 +337,94 @@ export interface GitWorktreeList {
 }
 
 /** Wire shape of `GET .../git/config`. */
-export interface GitFeatureConfig {
+export interface GitFeatureConfig extends GitViewOptions {
   autoIsolate: boolean;
   autoBaseline: "current" | "default";
   worktreesHome: string;
   /** Whether the diff viewer masks secrets. */
   redactDiff: boolean;
+}
+
+/** Which side the file list of the Changes tab takes. */
+export type GitFileListPosition = "auto" | "left" | "right";
+
+/** Persistent view options of the Changes tab, stored on the {@link GitSettings} row. */
+export interface GitViewOptions {
+  /** Draw old and new columns side by side. */
+  diffSideBySide: boolean;
+  /** Wrap long lines instead of scrolling them sideways. */
+  diffWrap: boolean;
+  /** Reload diffs with `git diff -w`. */
+  diffHideWhitespace: boolean;
+  /** Show the file list column. */
+  fileListOpen: boolean;
+  /** Side of the file list; `auto` stacks it above the diffs on a narrow panel. */
+  fileListPosition: GitFileListPosition;
+  /** Group the files by folder. */
+  fileTree: boolean;
+}
+
+/** Defaults of the view options; an older row without them reads these. */
+export const DEFAULT_GIT_VIEW_OPTIONS: Readonly<GitViewOptions> = {
+  diffSideBySide: false,
+  diffWrap: true,
+  diffHideWhitespace: false,
+  fileListOpen: false,
+  fileListPosition: "left",
+  fileTree: false,
+};
+
+/** One file of `GET .../git/branch-changes`. */
+export interface GitBranchChangeEntry {
+  /** Repository-relative path; the new path for a rename. */
+  path: string;
+  /** Old path of a rename or copy. */
+  from?: string;
+  /** Status letter: `A`, `D`, `M`, `R`, `C` or `U` (untracked). */
+  letter: string;
+  counts?: GitLineCounts;
+}
+
+/** Wire shape of `GET .../git/branch-changes`. */
+export interface GitBranchChanges {
+  /** Base branch the merge-base was taken against, or `null` without a base or commits. */
+  base: { name: string; hash: string } | null;
+  entries: GitBranchChangeEntry[];
+  truncated: boolean;
+  /** Commits of the branch since the merge-base with the base. */
+  commitCount: number;
+}
+
+/** Why `GET .../git/push` reports the branch cannot be pushed. */
+export type GitPushBlocked = "detached" | "no-remote";
+
+/** Wire shape of `GET .../git/push`. */
+export interface GitPushState {
+  branch?: string;
+  remote?: string;
+  upstream?: string;
+  ahead?: number;
+  blocked?: GitPushBlocked;
+}
+
+/** Stable refusal codes of `POST .../git/push`. */
+export type GitPushCode =
+  | "detached"
+  | "no-remote"
+  | "behind"
+  | "push-signed-out"
+  | "push-refused"
+  | "push-timeout";
+
+/** Wire shape of `POST .../git/push`. */
+export type GitPushResult = { ok: true } | { ok: false; code: GitPushCode };
+
+/** What `POST .../git/commit` commits besides the message. */
+export interface GitCommitSelection {
+  /** Commit every change, untracked included. */
+  includeUnstaged?: boolean;
+  /** Commit exactly these repository-relative paths. */
+  paths?: readonly string[];
 }
 
 /** Stable rejection codes of branch and worktree operations. */

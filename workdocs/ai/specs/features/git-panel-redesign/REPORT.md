@@ -40,6 +40,20 @@ Full suite: not run.
 the two test commands above, and record the results under `## Baseline (built)` in `REPORT.md`.
 A failure left after the build is the base's: file it, do not fix it here. No `npm ci` / `npm install`.
 
+## Baseline (built)
+
+Built in this worktree before the first edit: `ln -s ../../node_modules src/frontend/node_modules`, `npm run build:plugins` (exit 0), `npm run build` (exit 0).
+
+| Command | Result |
+| --- | --- |
+| `npx vitest run tests/integration/server/git- tests/unit/plugins/git tests/unit/plugins/required-fields.test.ts tests/unit/structure/git-plugin-structure tests/unit/structure/plugin-structure tests/unit/structure/settings-layouts tests/unit/structure/remote-policy` | exit 0: 23 files, 291 tests passed (19.3 s) |
+| `node bin/plugin-list.mjs && (cd src/frontend && npx ng test harness-client --watch=false --include='../../../plugins/git/src/ui/**/*.spec.ts' --include='../../../plugins/core/src/ui/components/menu/*.spec.ts' --include='../../../plugins/core/src/ui/components/artifact-diff/*.spec.ts')` | exit 0: 18 files, 140 tests passed (8.5 s) |
+| `npx tsc -p tsconfig.json --noEmit` / `cd src/frontend && npx tsc -p tsconfig.app.json --noEmit` | exit 0 (planner; rechecked per slice) |
+
+The planner's baseline failures came from the missing frontend link and unbuilt artifacts; with the build in place they do not reproduce.
+
+Code index: `codegraph explore "DcfHarnessGitChangesComponent DcfHarnessGitDiffComponent GitController GitRepositoryService GitSettingsService DcfHarnessComposerInsertService"` -> 205 symbols across 5 files: the git controller and repository service, the changes and diff components, the composer insert service and its callers (chat `followInsertions`, files, voice, workspaces panes). The index is from the main checkout's branch, so each file was opened from this worktree before editing.
+
 ## Regression test
 
 required: the existing specs of the changes, diff, branch, menu and artifact-diff components and the git integration tests keep the behaviour the change touches (shared code, public contract); covered by checks C47 and C48. A test whose expected screen this spec ends is rewritten with the claim that replaces it.
@@ -82,3 +96,12 @@ required: the existing specs of the changes, diff, branch, menu and artifact-dif
 ## Tokens
 
 - planner: not available
+
+## Slice 1 - server reads and writes
+
+Checks C1 to C8. Changed: `plugins/git/src/shared/contracts.ts`, `plugins/git/src/shared/settings.ts`, `plugins/git/src/shared/models/GitSettings.ts`, `plugins/git/src/backend/git-parsers.ts`, `plugins/git/src/backend/services/{GitRepositoryService,GitSettingsService,GitCommitMessageService}.ts`, `plugins/git/src/backend/http/GitController.ts`, `src/shared/remote/device-routes.ts`. New tests: `tests/integration/server/git-changes.test.ts` (C1, C2, C7, C8), `tests/integration/server/git-commit-push.test.ts` (C3, C4, C5, C6). Existing tests updated to the new contract (same criteria): `tests/integration/server/git-read.test.ts` C9 `GET config` now includes the six view fields (AC 8), `tests/unit/plugins/git/defaults.test.ts` C1 keeps the form configuration equal to the manifest schema and reads the six view fields as row fields beside `redactDiff` (AC 8).
+
+Gates: server gate (git-changes, git-commit-push, git-plugin, git-read, git-write, git-commit-message, tests/unit/plugins/git, required-fields, remote-policy) 18 files 153 passed; plugin-structure + settings-layouts 124 passed; `npx tsc -p tsconfig.json --noEmit` exit 0; `cd src/frontend && npx tsc -p tsconfig.app.json --noEmit` exit 0; `npm run lint` exit 0 (41 pre-existing warnings). `npm --prefix plugins/git run build` and `npm run build` rebuilt for the integration tests.
+
+- DECISION FLAGGED FOR REVIEW: the new `POST` routes (`push`, `view-options`) answer Nest's default `201` like the existing git `POST` routes (`commit`, `suggest`, `stage`) vs `200` in the plan Surface table — body and errors match the table; changing only the new routes would make two conventions. Any check only asserts 400/403 on them.
+- DECISION FLAGGED FOR REVIEW: `GET config` parity test in `git-read.test.ts` and manifest config test in `defaults.test.ts` updated to the six new fields (AC 8 / C8) vs keeping the old literal — the criterion requires the fields in `GET config` and `diffWrap: true` differs from the form-field-only comparison.
