@@ -104,7 +104,38 @@ reads the pull-request view of the folder for the base branch of the task
 (`worktree.base`) and confirms `create` with its fields and texts (`draft: false`);
 a blocking code or a refusal code becomes the reason, never an exception. The bundle hands the
 service to `harness-task-flow` through `useDelivery` inside a `try`; without
-the flow the plugin works as before.
+the flow the plugin works as before. `pullRequestState` reads one pull
+request by number in its host and repository (`GitPullRequestService.state`):
+the GraphQL query of `pull-request-state.ts` (`readPullRequestState` is pure
+and reads it), at most five pages of checks joined before one result for each
+pair of workflow and name, and only the codes `no-program`, `signed-out`,
+`unreachable` and `not-found`. `pullRequestLog` asks the failed log of one job
+of the actions of the site (`GitPullRequestService.jobLog`: digits only, `gh
+run view --job <job> --log-failed -R <host>/<repository>`, the last 20 lines
+cut at 500 characters, the last 50 answers kept in memory). `updatePullRequest`
+sends the head of the folder to the branch of an open pull request
+(`GitPullRequestService.update`, in the queue of the confirmation, the same
+push as `create`, never forced): a base that is not a valid branch name is
+`refused` with `The base is not a valid branch name`, a blocked state is
+`refused` with its code, no
+open pull request or another number, host or base repository is `ended`, the
+same head pushes nothing, a site head that is not in the history of the head of
+the folder is `behind`, and a push failure is `behind` or `refused` with its
+code in `detail`. `bring` fetches a branch of the remote and merges it into the
+folder, in the queue of the repository: for `from: "branch"` the remote is the
+push remote of the branch else `origin`; for `from: "base"` it is the first
+remote whose only push address reads as the host and repository of `ref` (the
+push remote first), else `no-remote` with `No remote of the folder is
+<repository>` and nothing is fetched. The fetch carries `GIT_TERMINAL_PROMPT=0`,
+`LC_ALL=C` and the push time limit; a fetched commit already in `HEAD` changes
+nothing; `HEAD` inside the fetched commit moves ahead with `merge --ff-only`
+(also with `onlyAhead`: a folder with commits or changes of its own is `failed`
+and unchanged); anything else merges `--no-ff`, and `leaveConflict` keeps the
+marks of a conflict, which names the files and `refs/remotes/<remote>/<name>`.
+A merge that fails without a conflict of git answers `failed` with `The branch
+could not be merged` and changes nothing.
+`close` accepts lost `own-commits` (never uncommitted files) when `pushed`
+equals the head of the folder.
 
 ## Programs a read can run
 

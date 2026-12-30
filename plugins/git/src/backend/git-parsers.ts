@@ -461,6 +461,34 @@ export const rangeCountArgv = (from: string, head: string): string[] => [
   `${from}..${head}`,
 ];
 
+/**
+ * `git fetch --no-tags --recurse-submodules=no <remote> +refs/heads/<branch>:refs/remotes/<remote>/<branch>`
+ * @param {string} remote - configured remote name.
+ * @param {string} branch - branch on the remote.
+ * @return {string[]} the argv of the fetch.
+ * @function fetchArgv
+ */
+export const fetchArgv = (remote: string, branch: string): string[] => [
+  "fetch",
+  "--no-tags",
+  "--recurse-submodules=no",
+  remote,
+  `+refs/heads/${branch}:refs/remotes/${remote}/${branch}`,
+];
+
+/**
+ * `git merge --ff-only -- <ref>` — moves the checked-out branch ahead, never creates a commit.
+ * @param {string} ref - branch or remote-tracking reference to move to.
+ * @return {string[]} the argv of the fast-forward merge.
+ * @function fastForwardArgv
+ */
+export const fastForwardArgv = (ref: string): string[] => [
+  "merge",
+  "--ff-only",
+  "--",
+  ref,
+];
+
 /** `git diff --no-ext-diff --no-textconv --no-color -U3 <from>...<head>`. */
 export const rangeDiffArgv = (from: string, head: string): string[] => [
   "diff",

@@ -9,6 +9,9 @@ import {
   type GitPullRequestCreateResult,
   type GitPullRequestRequest,
   type GitPullRequestView,
+  type PullRequestProblem,
+  type PullRequestState,
+  type TaskPullRequest,
 } from "../../shared/contracts.js";
 import { validateBranchName } from "../../shared/branch-name.js";
 import {
@@ -61,6 +64,10 @@ import {
   validatePullRequestRequest,
   type PullRequestCommitText,
 } from "../pull-request.js";
+import {
+  PULL_REQUEST_STATE_QUERY,
+  readPullRequestState,
+} from "../pull-request-state.js";
 import { resolveTarget, type GitTargetOptions } from "../workspace-gate.js";
 import { parsePorcelainZ } from "../git-parsers.js";
 import type { GitRepositoryService } from "./GitRepositoryService.js";
@@ -68,12 +75,84 @@ import type { GitRepositoryService } from "./GitRepositoryService.js";
 /** What a remote name may look like before it is passed as an argument. */
 const SAFE_REMOTE = /^[A-Za-z0-9._][A-Za-z0-9._/-]*$/;
 
+/** Hosts are letters, digits, dots and hyphens. */
+const SAFE_HOST = /^[A-Za-z0-9.-]+$/;
+
+/** One `owner` or `name` segment of a repository path. */
+const SAFE_SEGMENT = /^[A-Za-z0-9._-]+$/;
+
+/** Most pages of checks one reading asks for. */
+const CHECK_PAGES_MAX = 5;
+
+/** Longest log kept in memory. */
+const LOG_CACHE_MAX = 50;
+
+/** Most lines of a failed log that come back. */
+const LOG_LINES_MAX = 20;
+
+/** Longest one line of a failed log. */
+const LOG_LINE_MAX = 500;
+
 /** Words of an error output that mean `gh` needs a sign-in. */
 const SIGN_OUT_PATTERN =
   /\bHTTP 401\b|requires authentication|not logged into|must authenticate|Bad credentials/i;
 
 /** Words of an error output that mean the account does not see the repository. */
 const NOT_FOUND_PATTERN = /Could not resolve to a Repository|HTTP 404/i;
+
+/** Codes of one GraphQL call, as read from `gh`. */
+type GraphCode =
+  | "gh-missing"
+  | "gh-signed-out"
+  | "github-unreachable"
+  | "repository-not-found";
+
+/** One GraphQL call: the data of the answer, or the stable code of its failure. */
+type GraphAnswer = { data: Record<string, unknown> } | { code: GraphCode };
+
+/** One JSON object value, or undefined for any other value. */
+function asRecord(value: unknown): Record<string, unknown> | undefined {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+}
+
+/** The `contexts` object of the checks of one page of the answer. */
+function contextsOf(
+  data: Record<string, unknown> | undefined
+): Record<string, unknown> | undefined {
+  const repository = asRecord(data?.["repository"]);
+  const pullRequest = asRecord(repository?.["pullRequest"]);
+  const commits = asRecord(pullRequest?.["commits"]);
+  const nodes = commits?.["nodes"];
+  const first = Array.isArray(nodes) ? asRecord(nodes[0]) : undefined;
+  const commit = asRecord(first?.["commit"]);
+  const rollup = asRecord(commit?.["statusCheckRollup"]);
+  return asRecord(rollup?.["contexts"]);
+}
+
+/** Joins the checks of one more page into the answer of the first. */
+function appendCheckPage(
+  combined: Record<string, unknown>,
+  page: Record<string, unknown>
+): Record<string, unknown> {
+  const target = contextsOf(combined);
+  const incoming = contextsOf(page);
+  if (target === undefined || incoming === undefined) return combined;
+  const targetNodes = Array.isArray(target["nodes"]) ? target["nodes"] : [];
+  const incomingNodes = Array.isArray(incoming["nodes"]) ? incoming["nodes"] : [];
+  target["nodes"] = [...targetNodes, ...incomingNodes];
+  if (incoming["pageInfo"] !== undefined) target["pageInfo"] = incoming["pageInfo"];
+  return combined;
+}
+
+/** The problem of the shape that matches a code of `gh`. */
+function problemOf(code: GraphCode): PullRequestProblem {
+  if (code === "gh-missing") return "no-program";
+  if (code === "gh-signed-out") return "signed-out";
+  if (code === "repository-not-found") return "not-found";
+  return "unreachable";
+}
 
 /** Options of one pull-request read: the target selection plus the typed base. */
 export interface GitPullRequestOptions extends GitTargetOptions {
@@ -173,6 +252,7 @@ export class GitPullRequestService extends Service {
   private environment?: GitEnvironmentBuilders;
   private timeouts: GitPullRequestTimeouts = {};
   private readonly pending = new Map<string, Promise<void>>();
+  private readonly logs = new Map<string, string>();
 
   constructor(runner?: GhRunner) {
     super();
@@ -251,6 +331,123 @@ export class GitPullRequestService extends Service {
       read: true,
       ...(signal !== undefined ? { signal } : {}),
     });
+  }
+
+  /**
+   * @description Whether `gh` knows the host: GitHub's own or one its sign-in confirms
+   * @summary `ok` for `github.com` and hosts under `.ghe.com`; any other host
+   * asks `gh auth status --hostname <host>` first. A missing program and a
+   * time limit keep their own answer; any other refusal of the check is
+   * `not-github`.
+   * @param {string} host - lower-case host name.
+   * @param {AbortSignal} [signal] - caller cancellation signal.
+   * @return {Promise<"ok" | "gh-missing" | "github-unreachable" | "not-github">} the verdict.
+   * @method
+   */
+  private async hostStatus(
+    host: string,
+    signal?: AbortSignal
+  ): Promise<"ok" | "gh-missing" | "github-unreachable" | "not-github"> {
+    if (isGitHubHost(host)) return "ok";
+    try {
+      const auth = await this._ghRunner.run(
+        ["auth", "status", "--hostname", host],
+        this.ghOptions({ ...(signal !== undefined ? { signal } : {}) })
+      );
+      return auth.exitCode === 0 ? "ok" : "not-github";
+    } catch (error: unknown) {
+      if (error instanceof GhMissingError) return "gh-missing";
+      if (error instanceof GhTimeoutError) return "github-unreachable";
+      return "not-github";
+    }
+  }
+
+  /**
+   * @description Run one GraphQL query on the host through `gh`
+   * @summary Reads the answer by its envelope only: code 4 or the words of
+   * sign-in in `errors[]` or the error output is `gh-signed-out`; a
+   * `NOT_FOUND` error or a missing repository is `repository-not-found`; a
+   * missing program is `gh-missing`; everything else that fails is
+   * `github-unreachable`. No text of `gh` leaves this method.
+   * @param {string} host - host of the repository.
+   * @param {string} query - the GraphQL query.
+   * @param {Record<string, unknown>} variables - query variables.
+   * @param {AbortSignal} [signal] - caller cancellation signal.
+   * @return {Promise<GraphAnswer>} the `data` of the answer or the stable code of its failure.
+   * @method
+   */
+  private async graph(
+    host: string,
+    query: string,
+    variables: Record<string, unknown>,
+    signal?: AbortSignal
+  ): Promise<GraphAnswer> {
+    let read: GitRunResult;
+    try {
+      read = await this._ghRunner.run(
+        ["api", "--hostname", host, "graphql", "--input", "-"],
+        this.ghOptions({
+          stdin: JSON.stringify({ query, variables }),
+          ...(signal !== undefined ? { signal } : {}),
+        })
+      );
+    } catch (error: unknown) {
+      if (error instanceof GhMissingError) return { code: "gh-missing" };
+      if (error instanceof GhTimeoutError) return { code: "github-unreachable" };
+      if (error instanceof GhFailedError) return { code: "github-unreachable" };
+      return { code: "github-unreachable" };
+    }
+
+    // gh says with code 4 that a sign-in is needed.
+    if (read.exitCode === 4) {
+      return { code: "gh-signed-out" };
+    }
+    let envelope: {
+      data?: unknown;
+      errors?: Array<{ type?: string; message?: string; path?: unknown[] }>;
+    } | undefined;
+    try {
+      envelope = JSON.parse(read.stdout) as typeof envelope;
+    } catch {
+      envelope = undefined;
+    }
+    const errors = envelope?.errors ?? [];
+    if (errors.length > 0) {
+      // The words of a GraphQL error are read as error output; the repository
+      // text (templates and all) never is.
+      if (errors.some((error) => SIGN_OUT_PATTERN.test(error.message ?? ""))) {
+        return { code: "gh-signed-out" };
+      }
+      if (
+        errors.some(
+          (error) =>
+            error.type === "NOT_FOUND" ||
+            NOT_FOUND_PATTERN.test(error.message ?? "")
+        )
+      ) {
+        return { code: "repository-not-found" };
+      }
+      return { code: "github-unreachable" };
+    }
+    if (read.exitCode !== 0) {
+      // A failed command is read by its error output only: stderr and errors[].
+      if (SIGN_OUT_PATTERN.test(read.stderr)) {
+        return { code: "gh-signed-out" };
+      }
+      if (NOT_FOUND_PATTERN.test(read.stderr)) {
+        return { code: "repository-not-found" };
+      }
+      return { code: "github-unreachable" };
+    }
+    // Exit 0: trust only the JSON answer.
+    if (envelope === undefined) {
+      return { code: "github-unreachable" };
+    }
+    const data = asRecord(envelope.data);
+    if (data === undefined || asRecord(data["repository"]) === undefined) {
+      return { code: "repository-not-found" };
+    }
+    return { data };
   }
 
   /**
@@ -419,108 +616,30 @@ export class GitPullRequestService extends Service {
     const [owner, name] = parsed.repository.split("/") as [string, string];
     view.host = host;
 
-    if (!isGitHubHost(host)) {
-      try {
-        const auth = await this._ghRunner.run(
-          ["auth", "status", "--hostname", host],
-          this.ghOptions({ ...(signal !== undefined ? { signal } : {}) })
-        );
-        if (auth.exitCode !== 0) {
-          return verdict(view, { "remote-not-github": true });
-        }
-      } catch (error: unknown) {
-        if (error instanceof GhMissingError) {
-          return verdict(view, { "gh-missing": true });
-        }
-        if (error instanceof GhTimeoutError) {
-          return verdict(view, { "github-unreachable": true });
-        }
-        return verdict(view, { "remote-not-github": true });
-      }
+    const known = await this.hostStatus(host, signal);
+    if (known === "gh-missing") return verdict(view, { "gh-missing": true });
+    if (known === "github-unreachable") {
+      return verdict(view, { "github-unreachable": true });
     }
+    if (known === "not-github") return verdict(view, { "remote-not-github": true });
 
-    let read: GitRunResult;
-    try {
-      read = await this._ghRunner.run(
-        ["api", "--hostname", host, "graphql", "--input", "-"],
-        this.ghOptions({
-          stdin: JSON.stringify({
-            query: PULL_REQUEST_QUERY,
-            variables: {
-              owner,
-              name,
-              branch: branchName,
-              headRef: `refs/heads/${branchName}`,
-              baseRef: `refs/heads/${typedBase ?? branchName}`,
-            },
-          }),
-          ...(signal !== undefined ? { signal } : {}),
-        })
-      );
-    } catch (error: unknown) {
-      if (error instanceof GhMissingError) {
-        return verdict(view, { "gh-missing": true });
-      }
-      if (error instanceof GhTimeoutError) {
-        return verdict(view, { "github-unreachable": true });
-      }
-      if (error instanceof GhFailedError) {
-        return verdict(view, { "github-unreachable": true });
-      }
-      return verdict(view, { "github-unreachable": true });
+    const answer = await this.graph(
+      host,
+      PULL_REQUEST_QUERY,
+      {
+        owner,
+        name,
+        branch: branchName,
+        headRef: `refs/heads/${branchName}`,
+        baseRef: `refs/heads/${typedBase ?? branchName}`,
+      },
+      signal
+    );
+    if ("code" in answer) {
+      return verdict(view, { [answer.code]: true });
     }
-
-    // gh says with code 4 that a sign-in is needed.
-    if (read.exitCode === 4) {
-      return verdict(view, { "gh-signed-out": true });
-    }
-    let envelope: {
-      data?: { repository?: GqlRepository | null } | null;
-      errors?: Array<{ type?: string; message?: string; path?: unknown[] }>;
-    } | undefined;
-    try {
-      envelope = JSON.parse(read.stdout) as typeof envelope;
-    } catch {
-      envelope = undefined;
-    }
-    const errors = envelope?.errors ?? [];
-    if (errors.length > 0) {
-      // The words of a GraphQL error are read as error output; the repository
-      // text (templates and all) never is.
-      if (
-        errors.some((error) =>
-          SIGN_OUT_PATTERN.test(error.message ?? "")
-        )
-      ) {
-        return verdict(view, { "gh-signed-out": true });
-      }
-      if (
-        errors.some(
-          (error) =>
-            error.type === "NOT_FOUND" ||
-            NOT_FOUND_PATTERN.test(error.message ?? "")
-        )
-      ) {
-        return verdict(view, { "repository-not-found": true });
-      }
-      return verdict(view, { "github-unreachable": true });
-    }
-    if (read.exitCode !== 0) {
-      // A failed command is read by its error output only: stderr and errors[].
-      if (SIGN_OUT_PATTERN.test(read.stderr)) {
-        return verdict(view, { "gh-signed-out": true });
-      }
-      if (NOT_FOUND_PATTERN.test(read.stderr)) {
-        return verdict(view, { "repository-not-found": true });
-      }
-      return verdict(view, { "github-unreachable": true });
-    }
-    // Exit 0: trust only the JSON answer.
-    if (envelope === undefined) {
-      return verdict(view, { "github-unreachable": true });
-    }
-    const repo = envelope.data?.repository;
-    if (repo === undefined || repo === null) {
+    const repo = (answer.data["repository"] ?? null) as GqlRepository | null;
+    if (repo === null) {
       return verdict(view, { "repository-not-found": true });
     }
 
@@ -740,11 +859,23 @@ export class GitPullRequestService extends Service {
   ): Promise<GitPullRequestCreateResult> {
     const { log } = (await this.logCtx(args, "create", true)).for(this.create);
     const request: GitPullRequestRequest = validatePullRequestRequest(body);
-    const key = `${workspaceId}|${options.repo ?? ""}|${options.worktree ?? ""}`;
     return this.serialize(
-      key,
+      this.queueKey(workspaceId, options),
       () => this.confirmCreate(workspaceId, request, options, args, log)
     );
+  }
+
+  /**
+   * The one queue key of a confirmation and an update: one queue per workspace
+   * and checkout path. The repository selection does not split it, so a
+   * confirmation of a route (which may name a repository) and an update of the
+   * same folder wait for each other.
+   */
+  private queueKey(
+    workspaceId: string,
+    options: { worktree?: string }
+  ): string {
+    return `${workspaceId}|${options.worktree ?? ""}`;
   }
 
   /** One confirmation at a time per workspace and checkout: the second waits and reads the state again. */
@@ -760,6 +891,408 @@ export class GitPullRequestService extends Service {
       if (this.pending.get(key) === settled) this.pending.delete(key);
     });
     return next;
+  }
+
+  /**
+   * @description Read how a pull request stands on its host
+   * @summary Asks the GraphQL query by number in the host and repository of
+   * `ref`, whatever the folder of the server, joining at most five pages of
+   * checks before the rule of one for each name. A host that is not GitHub's
+   * asks `gh auth status --hostname` first. The codes of `gh` become the four
+   * problems of the shape; no text of the program leaves here.
+   * @param {TaskPullRequest} ref - host, repository and number of the pull request.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<{ ok: true; state: PullRequestState } | { ok: false; reason: PullRequestProblem }>} the state, or why it could not be read.
+   * @method
+   */
+  async state(
+    ref: TaskPullRequest,
+    ...args: MaybeContextualArg<any>
+  ): Promise<
+    | { ok: true; state: PullRequestState }
+    | { ok: false; reason: PullRequestProblem }
+  > {
+    await this.logCtx(args, "state", true);
+    const host = (
+      typeof ref?.host === "string" ? ref.host : ""
+    )
+      .trim()
+      .toLowerCase();
+    const repository = typeof ref?.repository === "string" ? ref.repository : "";
+    const number = ref?.number;
+    if (
+      host === "" ||
+      !SAFE_HOST.test(host) ||
+      host.startsWith(".") ||
+      host.endsWith(".") ||
+      host.includes("..")
+    ) {
+      return { ok: false, reason: "unreachable" };
+    }
+    const parts = repository.split("/");
+    if (
+      parts.length !== 2 ||
+      !SAFE_SEGMENT.test(parts[0]!) ||
+      !SAFE_SEGMENT.test(parts[1]!) ||
+      !Number.isInteger(number) ||
+      (number as number) <= 0
+    ) {
+      return { ok: false, reason: "not-found" };
+    }
+    const [owner, name] = parts as [string, string];
+    const known = await this.hostStatus(host);
+    if (known === "gh-missing") return { ok: false, reason: "no-program" };
+    if (known === "github-unreachable") return { ok: false, reason: "unreachable" };
+    if (known === "not-github") return { ok: false, reason: "unreachable" };
+
+    let combined: Record<string, unknown> | undefined;
+    let cursor: string | null = null;
+    for (let page = 0; page < CHECK_PAGES_MAX; page += 1) {
+      const answer = await this.graph(host, PULL_REQUEST_STATE_QUERY, {
+        owner,
+        name,
+        number,
+        after: cursor,
+      });
+      if ("code" in answer) return { ok: false, reason: problemOf(answer.code) };
+      combined =
+        combined === undefined ? answer.data : appendCheckPage(combined, answer.data);
+      const read = readPullRequestState({ data: combined });
+      if (read.state === undefined) return { ok: false, reason: "not-found" };
+      if (read.next === undefined || page === CHECK_PAGES_MAX - 1) {
+        return { ok: true, state: read.state };
+      }
+      cursor = read.next;
+    }
+    return { ok: false, reason: "unreachable" };
+  }
+
+  /**
+   * @description Read the failed steps of one job of the actions of the site
+   * @summary Refuses a job that is not digits only. Asks
+   * `gh run view --job <job> --log-failed -R <host>/<repository>`; a refusal,
+   * a failure or nothing printed answers nothing. Answers the last 20 lines,
+   * each cut at 500 characters, and keeps the last 50 answers in memory: the
+   * log of a job that ended does not change.
+   * @param {TaskPullRequest} ref - host and repository of the pull request.
+   * @param {string} job - number of the job.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<string | undefined>} the lines, or undefined when they cannot be read.
+   * @method
+   */
+  async jobLog(
+    ref: TaskPullRequest,
+    job: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<string | undefined> {
+    await this.logCtx(args, "jobLog", true);
+    if (typeof job !== "string" || !/^[0-9]+$/.test(job)) return undefined;
+    const cached = this.logs.get(job);
+    if (cached !== undefined) return cached;
+    const host = (typeof ref?.host === "string" ? ref.host : "")
+      .trim()
+      .toLowerCase();
+    const repository = typeof ref?.repository === "string" ? ref.repository : "";
+    const parts = repository.split("/");
+    if (
+      host === "" ||
+      !SAFE_HOST.test(host) ||
+      host.startsWith(".") ||
+      host.endsWith(".") ||
+      host.includes("..") ||
+      parts.length !== 2 ||
+      !SAFE_SEGMENT.test(parts[0]!) ||
+      !SAFE_SEGMENT.test(parts[1]!)
+    ) {
+      return undefined;
+    }
+    let result: GitRunResult;
+    try {
+      result = await this._ghRunner.run(
+        [
+          "run",
+          "view",
+          "--job",
+          job,
+          "--log-failed",
+          "-R",
+          `${host}/${repository}`,
+        ],
+        this.ghOptions()
+      );
+    } catch {
+      return undefined;
+    }
+    if (result.exitCode !== 0) return undefined;
+    if (result.stdout.trim() === "") return undefined;
+    const lines = result.stdout.replace(/\r\n/g, "\n").split("\n");
+    while (lines.length > 0 && lines[lines.length - 1] === "") lines.pop();
+    const value = lines
+      .slice(-LOG_LINES_MAX)
+      .map((line) => line.slice(0, LOG_LINE_MAX))
+      .join("\n");
+    if (value.trim() === "") return undefined;
+    this.logs.set(job, value);
+    while (this.logs.size > LOG_CACHE_MAX) {
+      const oldest = this.logs.keys().next().value;
+      if (oldest === undefined) break;
+      this.logs.delete(oldest);
+    }
+    return value;
+  }
+
+  /**
+   * @description Send the head of a folder to the branch of an open pull request
+   * @summary In the queue of the confirmation: reads the state of the folder
+   * with its validated push address; a base that is not a valid branch name
+   * is refused with the sentence `The base is not a valid branch name`; a
+   * blocking code is refused with that code; no open pull request, another
+   * number or another host or base repository than `ref` is `ended`; the same
+   * head on the site pushes nothing; a head of the site that is not in the
+   * history of the head of the folder is `behind`; otherwise the head is
+   * pushed never forced. A failure of the push is `behind` or `refused` with
+   * its code in `detail`. No text of git or `gh` leaves here.
+   * @param {string} workspaceId - registered workspace id.
+   * @param {TaskPullRequest} ref - host, repository and number of the pull request.
+   * @param {{ worktree: string; base: string }} options - folder of the task and base branch.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<{ ok: true; head: string; pushed: boolean } | { ok: false; reason: "behind" | "ended" | "refused"; detail: string }>} the head sent or why not.
+   * @method
+   */
+  async update(
+    workspaceId: string,
+    ref: TaskPullRequest,
+    options: { worktree: string; base: string },
+    ...args: MaybeContextualArg<any>
+  ): Promise<
+    | { ok: true; head: string; pushed: boolean }
+    | { ok: false; reason: "behind" | "ended" | "refused"; detail: string }
+  > {
+    const { log } = (await this.logCtx(args, "update", true)).for(this.update);
+    return this.serialize(this.queueKey(workspaceId, options), async () => {
+      const runner = this.gitRunner();
+      const signal = undefined as AbortSignal | undefined;
+      let cwd: string;
+      try {
+        const target = await resolveTarget(runner, workspaceId, {
+          worktree: options.worktree,
+        });
+        if (target === null) {
+          return {
+            ok: false as const,
+            reason: "refused" as const,
+            detail: "The folder is not a git repository",
+          };
+        }
+        cwd = target.checkoutRoot;
+      } catch {
+        return {
+          ok: false as const,
+          reason: "refused" as const,
+          detail: "The folder is not a git repository",
+        };
+      }
+      const capture: { pushAddress?: string } = {};
+      let view: GitPullRequestView;
+      try {
+        view = await this.readState(
+          workspaceId,
+          { worktree: options.worktree, base: options.base },
+          args,
+          capture
+        );
+      } catch (error: unknown) {
+        if (error instanceof GitValidationError) {
+          return {
+            ok: false as const,
+            reason: "refused" as const,
+            detail: "The base is not a valid branch name",
+          };
+        }
+        return {
+          ok: false as const,
+          reason: "refused" as const,
+          detail: "The folder is not a git repository",
+        };
+      }
+      if (view.blocked !== undefined) {
+        log.info("Pull request not updated", { code: view.blocked });
+        return {
+          ok: false as const,
+          reason: "refused" as const,
+          detail: view.blocked as string,
+        };
+      }
+      if (
+        view.existing === undefined ||
+        view.existing.number !== ref.number ||
+        view.host !== ref.host ||
+        view.baseRepository !== ref.repository
+      ) {
+        return {
+          ok: false as const,
+          reason: "ended" as const,
+          detail: "The pull request is no longer open on this branch",
+        };
+      }
+      const head = view.head;
+      const branch = view.branch;
+      const remote = view.remote;
+      if (head === undefined || branch === undefined || remote === undefined) {
+        return {
+          ok: false as const,
+          reason: "refused" as const,
+          detail: "The folder has no branch to send",
+        };
+      }
+      const remoteHead = view.remoteHead ?? null;
+      if (remoteHead === head) {
+        return { ok: true as const, head, pushed: false };
+      }
+      if (remoteHead === null || !isGitHash(remoteHead)) {
+        return { ok: false as const, reason: "behind" as const, detail: "behind" };
+      }
+      const ancestor = await this.read(
+        runner,
+        isAncestorArgv(remoteHead, head),
+        cwd,
+        signal
+      );
+      if (ancestor.exitCode !== 0) {
+        return { ok: false as const, reason: "behind" as const, detail: "behind" };
+      }
+      const pushed = await this.pushHead(
+        {
+          head,
+          remoteHead,
+          remote,
+          branch,
+          ...(capture.pushAddress !== undefined
+            ? { pushAddress: capture.pushAddress }
+            : {}),
+        },
+        cwd,
+        signal,
+        log
+      );
+      if ("code" in pushed) {
+        if (pushed.code === "behind") {
+          return { ok: false as const, reason: "behind" as const, detail: "behind" };
+        }
+        return {
+          ok: false as const,
+          reason: "refused" as const,
+          detail: pushed.code as string,
+        };
+      }
+      return { ok: true as const, head, pushed: pushed.pushed };
+    });
+  }
+
+  /**
+   * @description Push one head to the branch of a remote, never forced
+   * @summary Reads the push address of the remote once more and refuses
+   * `changed` when it is not the validated one; pushes by the name of the
+   * remote with `GIT_TERMINAL_PROMPT=0` and `LC_ALL=C`, sets an upstream when
+   * the branch has none and answers `pushed: false` when the site already has
+   * the head.
+   * @param {{ head: string; remoteHead: string | null; remote: string; branch: string; pushAddress?: string }} input - commit, head on the site, remote, branch and validated address.
+   * @param {string} cwd - folder of the checkout.
+   * @param {AbortSignal | undefined} signal - caller cancellation signal.
+   * @param {Logger} log - logger that holds codes only.
+   * @return {Promise<{ pushed: boolean } | { code: GitPullRequestCode }>} whether something was pushed, or the stable code of the failure.
+   * @method
+   */
+  private async pushHead(
+    input: {
+      head: string;
+      remoteHead: string | null;
+      remote: string;
+      branch: string;
+      pushAddress?: string;
+    },
+    cwd: string,
+    signal: AbortSignal | undefined,
+    log: Logger
+  ): Promise<{ pushed: boolean } | { code: GitPullRequestCode }> {
+    const { head, remoteHead, remote, branch, pushAddress } = input;
+    if (remoteHead === head) return { pushed: false };
+    if (pushAddress === undefined) {
+      log.info("Pull request not pushed", { code: "changed" });
+      return { code: "changed" };
+    }
+    const runner = this.gitRunner();
+    // Read the push address once more right before the push: a remote whose
+    // address changed since the confirmation is refused as changed and the
+    // push goes by the name of the remote (no second URL rewrite, and git
+    // keeps the tracking reference up to date).
+    const currentUrls = await this.read(
+      runner,
+      remotePushUrlsArgv(remote),
+      cwd,
+      signal
+    );
+    const current =
+      currentUrls.exitCode === 0
+        ? currentUrls.stdout
+            .split("\n")
+            .map((url) => url.trim())
+            .filter((url) => url !== "")
+        : [];
+    if (current.length !== 1 || current[0] !== pushAddress) {
+      log.info("Pull request not pushed", { code: "changed" });
+      return { code: "changed" };
+    }
+    const [upstream, remoteConfig, mergeConfig] = await Promise.all([
+      this.read(runner, upstreamArgv(), cwd, signal),
+      this.read(runner, upstreamRemoteConfigArgv(branch), cwd, signal),
+      this.read(runner, upstreamMergeConfigArgv(branch), cwd, signal),
+    ]);
+    const hadUpstream =
+      (upstream.exitCode === 0 && upstream.stdout.trim() !== "") ||
+      (remoteConfig.exitCode === 0 &&
+        remoteConfig.stdout.trim() !== "" &&
+        mergeConfig.exitCode === 0 &&
+        mergeConfig.stdout.trim() !== "");
+    const pushOptions: GitRunOptions = {
+      read: false,
+      timeoutMs: this.timeouts.pushMs ?? GIT_PUSH_TIMEOUT_MS,
+      env: { GIT_TERMINAL_PROMPT: "0", LC_ALL: "C" },
+      ...(signal !== undefined ? { signal } : {}),
+    };
+    let pushResult: GitRunResult;
+    try {
+      pushResult = await runner.run(
+        pushArgv(remote, head, branch),
+        cwd,
+        pushOptions
+      );
+    } catch (error: unknown) {
+      const code: GitPullRequestCode =
+        error instanceof GitUnavailableError && /timed out/i.test(error.message)
+          ? "push-timeout"
+          : "push-refused";
+      log.info("Pull request not pushed", { code });
+      return { code };
+    }
+    if (pushResult.exitCode !== 0) {
+      const code = classifyPushFailure(
+        `${pushResult.stderr}\n${pushResult.stdout}`
+      );
+      log.info("Pull request not pushed", { code });
+      return { code };
+    }
+    if (!hadUpstream) {
+      try {
+        await runner.run(setUpstreamArgv(remote, branch), cwd, {
+          read: false,
+          ...(signal !== undefined ? { signal } : {}),
+        });
+      } catch {
+        // Setting the upstream is a convenience: its failure does not fail the delivery.
+      }
+    }
+    return { pushed: true };
   }
 
   private async confirmCreate(
@@ -816,86 +1349,24 @@ export class GitPullRequestService extends Service {
     const head = view.head as string;
     const remoteHead = view.remoteHead ?? null;
     const host = request.host;
-    let pushed = false;
-
-    if (remoteHead !== head) {
-      const confirmedAddress = capture.pushAddress;
-      if (confirmedAddress === undefined) {
-        log.info("Pull request not created", { code: "changed" });
-        return { ok: false, code: "changed", pushed: false };
-      }
-      // Read the push address once more right before the push: a remote whose
-      // address changed since the confirmation is refused as changed and the
-      // push goes by the name of the remote (no second URL rewrite, and git
-      // keeps the tracking reference up to date).
-      const currentUrls = await this.read(
-        runner,
-        remotePushUrlsArgv(request.remote),
-        cwd,
-        signal
-      );
-      const current =
-        currentUrls.exitCode === 0
-          ? currentUrls.stdout
-              .split("\n")
-              .map((url) => url.trim())
-              .filter((url) => url !== "")
-          : [];
-      if (current.length !== 1 || current[0] !== confirmedAddress) {
-        log.info("Pull request not created", { code: "changed" });
-        return { ok: false, code: "changed", pushed: false };
-      }
-      const [upstream, remoteConfig, mergeConfig] = await Promise.all([
-        this.read(runner, upstreamArgv(), cwd, signal),
-        this.read(runner, upstreamRemoteConfigArgv(request.branch), cwd, signal),
-        this.read(runner, upstreamMergeConfigArgv(request.branch), cwd, signal),
-      ]);
-      const hadUpstream =
-        (upstream.exitCode === 0 && upstream.stdout.trim() !== "") ||
-        (remoteConfig.exitCode === 0 &&
-          remoteConfig.stdout.trim() !== "" &&
-          mergeConfig.exitCode === 0 &&
-          mergeConfig.stdout.trim() !== "");
-      const pushOptions: GitRunOptions = {
-        read: false,
-        timeoutMs: this.timeouts.pushMs ?? GIT_PUSH_TIMEOUT_MS,
-        env: { GIT_TERMINAL_PROMPT: "0", LC_ALL: "C" },
-        ...(signal !== undefined ? { signal } : {}),
-      };
-      let pushResult: GitRunResult;
-      try {
-        pushResult = await runner.run(
-          pushArgv(request.remote, head, request.branch),
-          cwd,
-          pushOptions
-        );
-      } catch (error: unknown) {
-        const code: GitPullRequestCode =
-          error instanceof GitUnavailableError && /timed out/i.test(error.message)
-            ? "push-timeout"
-            : "push-refused";
-        log.info("Pull request not pushed", { code });
-        return { ok: false, code, pushed: false };
-      }
-      if (pushResult.exitCode !== 0) {
-        const code = classifyPushFailure(
-          `${pushResult.stderr}\n${pushResult.stdout}`
-        );
-        log.info("Pull request not pushed", { code });
-        return { ok: false, code, pushed: false };
-      }
-      pushed = true;
-      if (!hadUpstream) {
-        try {
-          await runner.run(setUpstreamArgv(request.remote, request.branch), cwd, {
-            read: false,
-            ...(signal !== undefined ? { signal } : {}),
-          });
-        } catch {
-          // Setting the upstream is a convenience: its failure does not fail the delivery.
-        }
-      }
+    const pushedResult = await this.pushHead(
+      {
+        head,
+        remoteHead,
+        remote: request.remote,
+        branch: request.branch,
+        ...(capture.pushAddress !== undefined
+          ? { pushAddress: capture.pushAddress }
+          : {}),
+      },
+      cwd,
+      signal,
+      log
+    );
+    if ("code" in pushedResult) {
+      return { ok: false, code: pushedResult.code, pushed: false };
     }
+    const pushed = pushedResult.pushed;
 
     const [owner, name] = request.baseRepository.split("/") as [string, string];
     const [headOwner, headName] = request.repository.split("/") as [
