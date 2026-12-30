@@ -10,6 +10,7 @@
         <ngx-decaf-select
           [for]="projectSelectId()"
           [name]="projectSelectId()"
+          [placeholder]="'harness.projects.field.project' | translate"
           [options]="projectOptions()"
           [value]="selectedId() ?? ''"
           [disableClear]="true"
@@ -240,6 +241,7 @@
         <ngx-decaf-harness-settings-item [label]="'harness.projects.settings.model'">
           <ngx-decaf-select
             [name]="'settings-default-model'"
+            [placeholder]="'harness.projects.settings.model' | translate"
             [options]="modelOptions()"
             [value]="defaultModel()"
             [disableClear]="true"
@@ -252,6 +254,7 @@
         <ngx-decaf-harness-settings-item [label]="'harness.projects.settings.mode'">
           <ngx-decaf-select
             [name]="'settings-default-mode'"
+            [placeholder]="'harness.projects.settings.mode' | translate"
             [options]="modeOptions"
             [value]="defaultMode()"
             [disableClear]="true"
