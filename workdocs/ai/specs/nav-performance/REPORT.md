@@ -193,3 +193,86 @@ Tokens:
 - implementer: not available
 
 STATUS: DONE
+
+## Light version (owner design, 2026-12-30)
+
+**Code index:** `codegraph explore "ConnectionAdapter DcfHarnessConnectionService HarnessUpdates HarnessPlugin provideHarnessPlugins"` -> showed the 5 symbols across `plugins/core/src/ui/connection` and `plugins/core/src/ui/plugin`, with 32 callers of `HarnessUpdates` and the files whose types needed the new `read`/`drop` members.
+
+### What was built
+
+Built the light version of S3 and S4 described in `prompts/warm-splash-30-12.md`: no server change, no update sources, no announcements, no `changed`/`lost`/`rest` rules.
+
+- **Read cache (commit `9fad6aaa6`):**
+  - `plugins/core/src/ui/connection/ReadCache.ts` (no Angular): `read(name, key, load)` with in-flight dedupe, held values, `drop(name)`, failed reads and reads dropped in flight not kept, caller copies via `structuredClone`, full drop on a changed bearer token.
+  - Exposed by `connection.service.ts` as `HarnessUpdates.read`/`drop` and the root `HARNESS_READS` token; items named in `READ_ITEM` (`src/shared/updates.ts`).
+  - Cached and warmed items only: `GeneralSettings` and `WorkspaceSettings` (`HarnessApiClient`), `Plugins` (`DcfHarnessNoticesService` + API client fallback), `ProviderDefault` (`ProvidersClient.getDefault`; `/providers` and `/ai/providers` not cached), `Cli` (`CliClient.list`/`get`; writes drop in `finally`), `OpenInApp` (`OpenInAppClient.apps`; launch drops). Save/action writes drop in `finally`; plugin turn on/off drops `Plugins` and the toggled plugin's items; CLI Refresh (`CliHeadingHandler` -> `DcfHarnessProvidersCliService.refresh`) drops `Cli` first.
+  - `ProvidersClient`, `CliClient`, `OpenInAppClient` take `reads` in options; every construction site passes it (`PROVIDERS_TRANSPORT`, `CLI_TRANSPORT`, plugin-settings registry, workspace settings, projects, session list store, worktrees, open-in-app button, OpenInApp warm).
+- **Warm start and splash (commit `829836740`):**
+  - `HarnessPlugin.warm(): readonly WarmRead[]` (empty by default) and `plugins/core/src/ui/plugin/warm.ts` warmer registry; `provideHarnessPlugins` registers a warmer per plugin that is on and clears it when off.
+  - Warm reads: core (general settings, plugin list; splash-holding), workspaces (workspace settings; splash-holding), providers (provider default splash-holding; CLI list/status `background: true`), open-in-app (applications `background: true`).
+  - `src/frontend/src/app/start/start.service.ts` (`DcfHarnessStartService`): waits for the first `NavigationEnd`, starts the warm reads of active plugins, releases the splash when non-background reads settle (3000 ms limit, 10000 ms fail-safe, once), removes splash on boot failure in `main.ts`, sends `page_ready` on the desktop page from the promise continuation.
+  - `src/frontend/src/index.html`: static splash `#harness-splash` (logo, name, spinner, `role="status"` named "Decaf Harness", theme via `dcf-palette-dark`, reduced-motion rule, inline 10000 ms fail-safe, hidden before first paint when `HARNESS_DESKTOP` is true).
+- **Desktop shell (pending commit):**
+  - `page_ready` command in `build.rs`, `lib.rs`, `capabilities/main.json` (`allow-page-ready`); `app.rs` keeps the main window hidden and the Tauri splash up until `page_ready` or a 10 s limit, once per `generation`, keeping a hidden start hidden and refusing other windows/origins (`page_ready_rules` + `should_show_page`).
+  - Smoke fixture page calls `page_ready`; `check_page_ready` added to `desktop/scripts/smoke-linux.sh`.
+- **Docs:** `plan.md` light design note, `STATE.md` AD-160, `PARITY.md` row, root `AGENTS.md` and `plugins/core/AGENTS.md`, skills `harness-plugin` (+ `references/updates.md`) and `harness-consumer`.
+
+### Deviations from the original plan
+
+- S3a (`changeSource` and server update sources), C20–C24 server announcements, `DEVICE_UPDATE_SOURCES` changes and AC 33 (connection does not rest while warming) were dropped as the light design requires.
+- No browser validation, Playwright, WebKit, screenshots or private instance was run, per the prompt.
+
+### DECISION FLAGGED FOR REVIEW
+
+- `HARNESS_READS` as a separate root token beside `HARNESS_UPDATES` vs only exposing `read`/`drop` through `HARNESS_UPDATES` — the root `HARNESS_UPDATES` factory constructs `DcfHarnessConnectionService`, which injects `HarnessPreferencesService`, which injects `HarnessApiClient`; a direct injection of the cache by the API client would be a DI cycle. `HARNESS_UPDATES` entries still expose `read`/`drop` as required.
+- `DcfHarnessNoticesService` drops `Plugins` on the existing `plugins` notice, on `resync()` and before the reread timer vs only on local writes — this preserves the existing behaviour and specs (an agent toggled a plugin; the connection came back) without adding any new server announcement.
+- AC 33 dropped vs keeping the SSE connection awake during warming — the prompt drops items depending on `changed`/`lost`/`rest`; no cache rule depends on the connection resting.
+- Files changed outside `## Files to change`: `plugins/core/src/ui/services/notices.service.spec.ts`, `plugins/core/src/ui/plugin/plugin.spec.ts`, `plugins/browser/src/ui/helpers/feed.spec.ts`, `plugins/browser/src/ui/helpers/install-flow.spec.ts`, `src/ui/stories/pages/mock-app.ts`, `src/ui/stories/pages/mock-server.ts`, `plugins/providers/src/ui/transport/providers.transport.ts`, `plugins/providers/src/cli/ui/transport/cli.transport.ts`, `plugins/providers/src/cli/ui/handlers/heading.handler.ts`, `plugins/core/AGENTS.md` — the new `HarnessUpdates` members needed typed mocks updated, the transports needed `HARNESS_READS` injection, and the CLI Refresh handler needed to call the new `refresh()`.
+
+### Changed files
+
+- Cache: `src/shared/updates.ts`, `plugins/core/src/ui/connection/ReadCache.ts`, `plugins/core/src/ui/connection/connection.service.ts`, `plugins/core/src/ui/shell.ts`, `plugins/core/src/ui/services/notices.service.ts`, `src/frontend/src/app/services/harness-api.client.ts`, `plugins/providers/src/ui/transport/providers.client.ts`, `plugins/providers/src/ui/transport/providers.transport.ts`, `plugins/providers/src/cli/ui/transport/cli.client.ts`, `plugins/providers/src/cli/ui/transport/cli.transport.ts`, `plugins/providers/src/cli/ui/services/cli.service.ts`, `plugins/providers/src/cli/ui/handlers/heading.handler.ts`, `plugins/open-in-app/src/ui/transport/open-in-app.client.ts`, `plugins/open-in-app/src/ui/components/button/button.component.ts`, `plugins/workspaces/src/ui/helpers/settings-section.ts`, `plugins/workspaces/src/ui/components/projects/projects.component.ts`, `plugins/workspaces/src/ui/services/session-list.store.ts`, `plugins/git/src/ui/components/worktrees/worktrees.component.ts`, `src/frontend/src/app/pages/settings/plugin-settings.registry.ts`, `src/ui/stories/pages/mock-app.ts`, `src/ui/stories/pages/mock-server.ts`, specs above.
+- Warm/splash: `plugins/core/src/ui/plugin/plugin.ts`, `plugins/core/src/ui/plugin/warm.ts`, `plugins/core/src/ui/plugin/provide.ts`, `plugins/core/src/ui/plugin.ts`, `plugins/workspaces/src/ui/plugin.ts`, `plugins/providers/src/ui/plugin.ts`, `plugins/open-in-app/src/ui/plugin.ts`, `src/frontend/src/app/start/start.service.ts`, `src/frontend/src/app/start/start.service.spec.ts`, `src/frontend/src/app/app.config.ts`, `src/frontend/src/main.ts`, `src/frontend/src/index.html`.
+- Desktop: `desktop/src-tauri/src/app.rs`, `desktop/src-tauri/src/lib.rs`, `desktop/src-tauri/build.rs`, `desktop/src-tauri/capabilities/main.json`, `desktop/scripts/smoke-linux.sh`.
+- Docs: `workdocs/ai/specs/nav-performance/plan.md`, `workdocs/ai/specs/STATE.md`, `PARITY.md`, `AGENTS.md`, `plugins/core/AGENTS.md`, `workdocs/ai/skills/harness-plugin/SKILL.md`, `workdocs/ai/skills/harness-plugin/references/updates.md`, `workdocs/ai/skills/harness-consumer/SKILL.md`.
+
+### Proofs and gates
+
+| Gate | Result |
+| --- | --- |
+| `npx vitest run tests/unit/plugins/core/read-cache.test.ts tests/unit/plugins/core/connection.test.ts --reporter=verbose` | 2 files, 19 tests passed |
+| `NO_COLOR=1 npm run test:frontend -- 'src/app/start/*.spec.ts' '../../../plugins/core/src/ui/plugin/*.spec.ts'` | 6 files, 31 tests passed |
+| `NO_COLOR=1 npm run test:frontend -- 'src/app/components/settings-menu/*.spec.ts' 'src/app/pages/settings/*.spec.ts' 'src/app/components/main/*.spec.ts' 'src/app/services/page-slots*.spec.ts' 'src/app/start/*.spec.ts' '../../../plugins/core/src/ui/plugin/*.spec.ts' '../../../plugins/workspaces/src/ui/helpers/settings-section.spec.ts' '../../../plugins/providers/src/cli/ui/services/cli.service.spec.ts'` | 13 files, 181 tests passed |
+| `NO_COLOR=1 npm run test:frontend -- '../../../plugins/core/src/ui/services/notices.service.spec.ts' '../../../plugins/open-in-app/src/ui/transport/open-in-app.client.spec.ts' '../../../plugins/providers/src/ui/provide.spec.ts' '../../../plugins/workspaces/src/ui/helpers/settings-section.spec.ts'` | 4 files, 29 tests passed |
+| `NO_COLOR=1 npm run test:frontend -- '../../../plugins/core/src/ui/preferences/*.spec.ts' 'src/app/services/*.spec.ts'` | 5 files, 26 tests passed |
+| `npx vitest run tests/unit/structure/plugin-structure.test.ts tests/unit/structure/settings-layouts.test.ts tests/unit/structure/persistent-connections.test.ts tests/unit/structure/import-boundaries.test.ts tests/unit/structure/remote-policy.test.ts` | 5 files, 158 tests passed |
+| `npx tsc -p tsconfig.json --noEmit` | exit 0, 0 errors |
+| `cd src/frontend && npx tsc -p tsconfig.app.json --noEmit` | exit 0, 0 errors |
+| `npx eslint` on touched source files | 0 errors, 12 pre-existing `no-explicit-any` warnings in `harness-api.client.ts` |
+| `cargo test --manifest-path desktop/src-tauri/Cargo.toml page_ready` | 1 passed, 66 filtered out (after `node desktop/splash/prepare.mjs`) |
+
+Not run: browser splash/Playwright specs, `desktop:deb`, private instance (per prompt).
+
+### Documented symbols
+
+- `ReadCache`, `ReadCacheOptions`, `read`, `drop`; `HARNESS_READS`, `HarnessUpdates.read`/`drop`, `HarnessReads`, `READ_ITEM`, `ReadItem`.
+- `WarmRead`, `HarnessPlugin.warm`, `setPluginWarmer`, `clearPluginWarmer`, `activePluginWarmers`.
+- `DcfHarnessStartService`, `removeSplash`, `sendPageReady`, `SPLASH_ELEMENT_ID`, `START_WARM_LIMIT_MS`, `START_FAILSAFE_MS`.
+- `ProvidersClient.getDefault`/`setDefault`, `ProvidersClientOptions.reads`, `CliClient` list/get/writes, `OpenInAppClient.apps`/`launch`, `OpenInAppClientOptions.reads`, `OpenInAppClientOptions`/`ProvidersClientOptions`.
+- `DcfHarnessNoticesService.pluginStatuses`, `setPluginEnabled`, `readItemsOfPlugin`, `resync`, `refreshAfterPluginNotice`.
+- `page_ready`, `page_ready_rules`, `should_show_page`, `show_main_window_once`, `wait_page_ready` in `desktop/src-tauri/src/app.rs`; `check_page_ready` in `desktop/scripts/smoke-linux.sh`.
+
+### Tokens
+
+- implementer: not available
+
+### Para o dono — verificação manual
+
+1. **Splash no browser:** abrir o app em uma aba anônima ou com cache desligado; o splash estático (logo, "Decaf Harness", spinner) aparece antes do primeiro frame; some quando a primeira rota termina e as leituras de general settings, workspace settings, provider default e lista de plugins terminam. Com o servidor fora ou uma leitura falhando, o splash some mesmo assim; com o script bloqueado no DevTools, some em 10 s.
+2. **Leituras aquecidas:** no DevTools > Network, logo após a primeira rota, conferir `GET /general-settings`, `GET /workspace-settings`, `GET /providers/default` e `GET /plugins`; `GET /cli`, `GET /cli/:id` e `GET /open-in-app/apps` podem continuar em segundo plano sem segurar o splash. `GET /providers` e `GET /ai/providers` continuam sendo pedidos a cada abertura.
+3. **Segunda visita a General:** abrir Settings > General, sair e voltar; as rotas acima não devem ser pedidas de novo enquanto nada mudou. Recarregar a página limpa o cache.
+4. **Drops:** salvar uma configuração geral (com sucesso e com valor inválido) e reabrir General: a próxima leitura vai ao servidor. Trocar um campo de Workspace e repetir. Pressionar Refresh na seção de CLIs: `GET /cli` é pedido de novo. Ligar/desligar um plugin na tela: `GET /plugins` e a leitura do plugin (por exemplo `/providers/default` e `/cli` para providers) são pedidas de novo.
+5. **Desktop:** o splash do browser não aparece (classe `harness-desktop` no `<html>`). O splash do Tauri permanece até a página avisar `page_ready`; a janela principal só aparece depois disso, ou em até 10 s se a página não avisar. Um início `--hidden` continua escondido; abrir pelo tray mostra a janela. A página oculta não deve depender de `requestAnimationFrame`/timer para avisar `page_ready`.
+6. **Regressão:** Settings continua uma só página, com as leituras em paralelo de S1/S2; conversa, arquivos, git e terminal não usam o cache.
+
+STATUS2: DONE

@@ -98,6 +98,48 @@ Examples: `plugins/git/src/backend/updates/GitWorkspaceSource.ts` is the smalles
 `plugins/files/src/backend/updates/FolderUpdateSource.ts` is one with a text item;
 `plugins/files/src/backend/updates/FilesExtraSource.ts` sends a piece on each change of an install job.
 
+## Held reads (`read`, `drop`) and the warm reads
+
+A screen that shows a setting or a status that only changes when the person saves it may read it
+through the page's read cache instead of the network. The names come from `READ_ITEM`
+(`@decaf-ts/harness/shared`); only these may be held: `GeneralSettings`, `WorkspaceSettings`,
+`ProviderDefault`, `Plugins`, `Cli` and `OpenInApp`. Never hold `/providers`, `/ai/providers`,
+conversation, files, git, terminal or a secret.
+
+```ts
+private readonly reads = inject(HARNESS_READS); // "@decaf-ts/harness-core/ui/shell"; or HARNESS_UPDATES.read/drop
+const value = await this.reads.read(READ_ITEM.GeneralSettings, "/general-settings", () => this.request(...));
+// after a save or any action of this screen that changes the item, in finally so a refusal drops it too
+finally { this.reads.drop(READ_ITEM.GeneralSettings); }
+```
+
+- One read in flight per item and key is shared by every caller; a held key answers with no
+  request; a failed read is not kept; a read dropped while in flight answers its callers and is not
+  kept; every caller gets a copy; a changed bearer token drops everything.
+- There is **no server announcement** for these reads: the page drops what its own write changed,
+  the CLI Refresh drops `Cli` first, and turning a plugin on or off drops `Plugins` and the items
+  that plugin serves. Do not add an update source for them.
+- The clients `ProvidersClient`, `CliClient` and `OpenInAppClient` take `reads` in their options
+  and already cache their held keys and drop them in `finally` after writes; pass `HARNESS_READS`
+  wherever one is built.
+
+A plugin may warm its held reads so the first screen already has them. Override `warm()` (it runs
+inside the injector of the plugin, only while it is on; you can `inject` there) and return
+`WarmRead` items:
+
+```ts
+override warm(): readonly WarmRead[] {
+  return [
+    { load: () => inject(HARNESS_PREFERENCES_API).generalSettings() },
+    { background: true, load: () => someSlowRead() }, // never holds the splash
+  ];
+}
+```
+
+The start owner (`src/frontend/src/app/start/start.service.ts`) runs them after the first ended
+route, releases the browser splash when the non-background reads settle (at most 3000 ms; a failure
+never blocks it), and sends `page_ready` on the desktop page. A plugin that is off runs none.
+
 ## Never
 
 - Opening a connection, an event stream or a class for the type in a screen or plugin: the screen asks `HARNESS_UPDATES` and the
@@ -105,3 +147,4 @@ Examples: `plugins/git/src/backend/updates/GitWorkspaceSource.ts` is the smalles
 - An address or a type of connection in a screen.
 - Offering a live stream by name, choosing the carrier of the page, or enabling the old SSE bridge in new code.
 - Asking again on a timer what an update can tell.
+- Adding a server source or announcement for a held read: the page drops it on its own writes.
