@@ -6,6 +6,7 @@ import { BoardSourceError } from "../task/errors";
 import type { Task } from "../task/models";
 import { TaskService } from "../task/TaskService";
 import type {
+  BoardColumnView,
   BoardIntakeResult,
   BoardView,
   ExternalTaskInput,
@@ -16,7 +17,10 @@ import type {
   BindingScope,
   EffectiveIntegrationBinding,
 } from "../scoping/models";
+import "./BoardColumnService";
+import type { BoardColumnService } from "./BoardColumnService";
 import { BoardSourceRegistry } from "./BoardSourceRegistry";
+import { placeOf } from "./columns";
 import { LOCAL_BOARD_SOURCE, type BoardIntakeScope } from "./types";
 
 /**
@@ -58,6 +62,10 @@ export class BoardService extends Service {
     return Service.get<TaskService>("harness-tasks");
   }
 
+  private columns(): BoardColumnService {
+    return Service.get<BoardColumnService>("harness-board-columns");
+  }
+
   private sources(): BoardSourceRegistry {
     return Service.get<BoardSourceRegistry>("harness-board-sources");
   }
@@ -72,6 +80,11 @@ export class BoardService extends Service {
 
   /**
    * @description Build the aggregate board view.
+   * @summary The columns are the visible ones of the project — the one asked,
+   * else the one of the workspace, else every column — ordered by the column
+   * service. Each card goes to the column {@link placeOf} answers; a card no
+   * visible column holds is left out. `total` is the number of cards of the
+   * column.
    * @param {object} [filter] - optional project, workspace and conversation scope.
    * @param {string} [filter.projectId] - restrict the board to one project.
    * @param {string} [filter.workspaceId] - restrict the board to one workspace.
@@ -83,8 +96,36 @@ export class BoardService extends Service {
     filter: { projectId?: string; workspaceId?: string; sessionId?: string } = {},
     ...args: MaybeContextualArg<any>
   ): Promise<BoardView> {
+    const projectId =
+      filter.projectId ??
+      (filter.workspaceId
+        ? await this.projects().projectOf(
+            { workspaceId: filter.workspaceId },
+            ...args
+          )
+        : undefined);
+    const definitions = await this.columns().list({ projectId }, ...args);
+    const tasks = await this.tasks().list(filter, ...args);
+    const views: BoardColumnView[] = definitions.map((column) => ({
+      id: column.id,
+      title: column.title,
+      status: column.status,
+      statuses: [column.status],
+      origin: column.origin,
+      total: 0,
+      tasks: [],
+    }));
+    const byId = new Map(views.map((column) => [column.id, column]));
+    for (const task of tasks) {
+      const columnId = placeOf(task, definitions);
+      if (!columnId) continue;
+      const column = byId.get(columnId);
+      if (!column) continue;
+      column.tasks.push(task);
+      column.total += 1;
+    }
     return {
-      columns: await this.tasks().columns(filter, ...args),
+      columns: views,
       sources: [LOCAL_BOARD_SOURCE, ...this.sources().list()],
     };
   }

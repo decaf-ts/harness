@@ -13,6 +13,7 @@ import type { TaskService } from "../../../../src/backend/core/task/TaskService"
 const SERVICE_KEYS = [
   "harness-tasks",
   "harness-board-sources",
+  "harness-board-columns",
   "harness-board",
 ];
 

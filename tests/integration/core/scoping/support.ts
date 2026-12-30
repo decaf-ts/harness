@@ -31,6 +31,7 @@ const SERVICE_KEYS = [
   "harness-integration-bindings",
   "harness-effective-bindings",
   "harness-board",
+  "harness-board-columns",
   "harness-board-sources",
   "harness-tasks",
   "harness-workspace-registry",

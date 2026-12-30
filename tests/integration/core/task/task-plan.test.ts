@@ -622,8 +622,8 @@ describe("TaskFlowService.plan over RAM", () => {
     expect(main.projectId).toBe(project.id);
     const child = await unit.tasks.get(plan.tasks[0].id);
     expect(child.projectId).toBe(project.id);
-    const columns = await unit.tasks.columns({ projectId: project.id });
-    const shown = columns.flatMap((column) => column.tasks).map((task) => task.id);
+    const columns = await unit.board.view({ projectId: project.id });
+    const shown = columns.columns.flatMap((column) => column.tasks).map((task) => task.id);
     expect(shown).toContain(plan.tasks[0].id);
   });
 

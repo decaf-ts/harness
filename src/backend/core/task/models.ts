@@ -132,6 +132,11 @@ export class Task extends Model {
   @prop()
   waiting?: TaskWaiting;
 
+  /** Column of the board the card is drawn in; absent is chosen by the board. */
+  @prop()
+  @column()
+  columnId?: string;
+
   /** Who holds the task for a run. */
   @prop()
   @column()

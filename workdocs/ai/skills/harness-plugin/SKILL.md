@@ -147,6 +147,7 @@ naming a plugin: the import of the host by the page model needs an exception the
 | Keep a list of records | one `@table` model, one row per record | [persistence](./references/persistence.md) |
 | Receive something by itself (a change, output, images) | a source in the server, `observe` in the screen; the constructor only for a heavy flow | [updates](./references/updates.md) |
 | Share data between server, screen or plugins | one model or type in the owner's `src/shared` | [feature-end-to-end](./references/feature-end-to-end.md) |
+| Give the board a column | a `boardColumn` contribution in the plugin bundle: `{ kind: "boardColumn", id, title, order, accepts: "<one status>", sourceId? }` (it becomes `<pluginId>:<id>`; an id equal to a status only announces the base column) | `src/backend/core/board/BoardColumnService.ts` |
 | Draw a screen, panel, menu or dialog | often nothing: reuse or wrap | skill `harness-ui-components` |
 | Bring a feature from another application | the same behaviour in our structure | [porting](./references/porting.md) |
 

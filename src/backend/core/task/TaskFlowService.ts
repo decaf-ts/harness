@@ -618,6 +618,8 @@ export interface TaskBelow {
 export interface TaskOrder {
   by: string;
   approve?: () => Promise<unknown>;
+  /** Board column the drop named; a move to its status stores it as the place of the card. */
+  column?: { id: string; status: TaskStatus; title: string; origin: string };
 }
 
 /**
@@ -4406,9 +4408,37 @@ export class TaskFlowService extends Service {
   ): Promise<TaskView> {
     await this.logCtx(args, "move", true);
     const id = String(taskId ?? "");
-    const moved = await this.enqueueTask(id, () =>
-      this.moveNow(id, status, order, ...args)
-    );
+    const column = order?.column;
+    let placedOnly = false;
+    const moved = await this.enqueueTask(id, async () => {
+      if (column) {
+        const current = await this.deps.tasks.get(id, ...args);
+        if (current.status === status) {
+          placedOnly = true;
+          return this.deps.tasks.place(
+            id,
+            { columnId: column.id, status },
+            ...args
+          );
+        }
+      }
+      const result = await this.moveNow(id, status, order, ...args);
+      if (column && result.status === status) {
+        return this.deps.tasks.place(
+          id,
+          {
+            columnId: column.id,
+            status,
+            ...(status === "blocked" && column.origin !== "core"
+              ? { why: column.title }
+              : {}),
+          },
+          ...args
+        );
+      }
+      return result;
+    });
+    if (placedOnly) return moved;
     if (status === "cancelled") {
       await this.cancelBelow(id, order, ...args);
       void this.follow(this.next(...args));

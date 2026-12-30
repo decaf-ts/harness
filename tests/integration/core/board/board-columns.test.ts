@@ -1,0 +1,361 @@
+import "reflect-metadata";
+import { Service } from "@decaf-ts/core";
+import type { BoardColumnService } from "../../../../src/backend/core/board/BoardColumnService";
+import type { BoardColumnDefinition } from "../../../../src/backend/core/board/columns";
+import type { AgentProfileService } from "../../../../src/backend/core/studio/AgentProfileService";
+import { TaskFlowService } from "../../../../src/backend/core/task/TaskFlowService";
+import { bootScopingUnit, type ScopingUnit } from "../scoping/support";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+class FakeRuns {
+  started: Array<{ runId: string }> = [];
+  views = new Map<string, any>();
+  active = new Set<string>();
+  counter = 0;
+
+  async start(request: Record<string, any>) {
+    const runId = `run-${++this.counter}`;
+    this.started.push({ runId });
+    const view = {
+      runId,
+      rootSessionId: runId,
+      rootAgentId: request.rootAgentId,
+      status: "running",
+      usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
+      budget: {
+        maxDepth: 3,
+        maxChildren: 3,
+        maxSteps: 4,
+        maxTokens: 1000,
+        maxOutputTokensPerCall: 1000,
+      },
+      sessions: [],
+      budgetExceeded: false,
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+      ...(request.taskId ? { taskId: request.taskId } : {}),
+      turn: 1,
+    };
+    this.views.set(runId, view);
+    this.active.add(runId);
+    return view;
+  }
+
+  async continueRun() {
+    throw new Error("No continue is expected in this test");
+  }
+
+  async cancel(runId: string) {
+    const cancelled = this.active.delete(runId);
+    return { runId, cancelled };
+  }
+
+  async get(runId: string) {
+    return this.views.get(runId);
+  }
+
+  onRunEnd() {
+    return () => undefined;
+  }
+}
+
+const WIP: BoardColumnDefinition = {
+  id: "acme:wip",
+  title: "Doing",
+  status: "in_progress",
+  order: 35,
+  origin: "plugin",
+  pluginId: "acme",
+};
+
+const REVIEW: BoardColumnDefinition = {
+  id: "acme:qa",
+  title: "QA",
+  status: "in_review",
+  order: 45,
+  origin: "plugin",
+  pluginId: "acme",
+};
+
+function contributionOf(column: BoardColumnDefinition): Record<string, unknown> {
+  return {
+    kind: "boardColumn",
+    pluginId: column.pluginId,
+    id: column.id.split(":").slice(1).join(":"),
+    title: column.title,
+    accepts: column.status,
+    order: column.order,
+    ...(column.sourceId ? { sourceId: column.sourceId } : {}),
+  };
+}
+
+describe("board columns over a RAM adapter (integration)", () => {
+  let unit: ScopingUnit;
+  let columns: BoardColumnService;
+  let flow: TaskFlowService;
+  let runs: FakeRuns;
+  let agentId: string;
+  let stop: () => void;
+  let contributed: unknown[];
+
+  beforeEach(async () => {
+    unit = await bootScopingUnit("harness-board-columns");
+    columns = Service.get<BoardColumnService>("harness-board-columns");
+    const profiles = Service.get<AgentProfileService>("harness-agent-profiles");
+    const agent = await profiles.create({
+      name: "Worker",
+      persona: "Works on tasks.",
+      provider: "mock",
+      model: "mock-model",
+      tools: [],
+    });
+    agentId = agent.id;
+    runs = new FakeRuns();
+    flow = new TaskFlowService();
+    stop = flow.initialize({
+      tasks: unit.tasks,
+      runs: runs as any,
+      profiles: {
+        getStored: (id: string, ...args: any[]) =>
+          (profiles.getStored as any)(id, ...args),
+        runtimeForRun: async (id: string, place?: string, ...args: any[]) =>
+          (profiles.runtimeForRun as any)(id, place, ...args),
+      } as any,
+      permissions: {
+        approveAgentStart: async (
+          mode: string | undefined,
+          approve?: () => Promise<unknown>
+        ) => {
+          if ((mode === "auto" || mode === "full") && approve) await approve();
+        },
+      },
+      sessions: { isClosing: () => false } as any,
+    });
+    contributed = [];
+    columns.useContributed(() => contributed);
+  });
+
+  afterEach(async () => {
+    stop();
+    await unit.dispose();
+  });
+
+  it("a column of a plugin is among the base ones and each card is in one", async () => {
+    contributed.push(contributionOf(REVIEW));
+    const task = await unit.tasks.create({ title: "Card", status: "in_review" });
+
+    const view = await unit.board.view({});
+    expect(view.columns.map((column) => column.id)).toEqual([
+      "backlog",
+      "todo",
+      "in_progress",
+      "in_review",
+      "acme:qa",
+      "blocked",
+      "done",
+    ]);
+    const qa = view.columns.find((column) => column.id === "acme:qa");
+    expect(qa).toMatchObject({
+      title: "QA",
+      status: "in_review",
+      statuses: ["in_review"],
+      origin: "plugin",
+      total: 0,
+      tasks: [],
+    });
+    const holders = view.columns.filter((column) =>
+      column.tasks.some((card) => card.id === task.id)
+    );
+    expect(holders.map((column) => column.id)).toEqual(["in_review"]);
+    expect(
+      view.columns.reduce((sum, column) => sum + column.total, 0)
+    ).toBe(1);
+  });
+
+  it("a drop does the move of the status and keeps the column", async () => {
+    contributed.push(contributionOf(WIP));
+    const task = await unit.tasks.create({
+      title: "Card",
+      status: "todo",
+      agentProfileId: agentId,
+    });
+
+    const moved = await flow.move(task.id, "in_progress", {
+      by: "person",
+      column: { id: WIP.id, status: WIP.status, title: WIP.title, origin: WIP.origin },
+    });
+
+    expect(moved.status).toBe("in_progress");
+    expect(moved.columnId).toBe("acme:wip");
+    expect(runs.started).toHaveLength(1);
+    const stored = await unit.tasks.get(task.id);
+    expect(stored.status).toBe("in_progress");
+    expect(stored.columnId).toBe("acme:wip");
+    const view = await unit.board.view({});
+    expect(
+      view.columns
+        .filter((column) => column.tasks.some((card) => card.id === task.id))
+        .map((column) => column.id)
+    ).toEqual(["acme:wip"]);
+  });
+
+  it("a refused start stores no column", async () => {
+    contributed.push(contributionOf(WIP));
+    const task = await unit.tasks.create({ title: "No agent", status: "todo" });
+
+    await expect(
+      flow.move(task.id, "in_progress", {
+        by: "person",
+        column: { id: WIP.id, status: WIP.status, title: WIP.title, origin: WIP.origin },
+      })
+    ).rejects.toThrow();
+
+    const stored = await unit.tasks.get(task.id);
+    expect(stored.status).toBe("todo");
+    expect(stored.columnId).toBeUndefined();
+    expect(runs.started).toHaveLength(0);
+  });
+
+  it("another column of the same status changes the place only", async () => {
+    const planned: BoardColumnDefinition = {
+      id: "acme:planned",
+      title: "Planned",
+      status: "todo",
+      order: 15,
+      origin: "plugin",
+      pluginId: "acme",
+    };
+    contributed.push(contributionOf(planned));
+    const task = await unit.tasks.create({
+      title: "Card",
+      status: "todo",
+      agentProfileId: agentId,
+    });
+    await unit.tasks.place(task.id, { columnId: "todo", status: "todo" });
+
+    const moved = await flow.move(task.id, "todo", {
+      by: "person",
+      column: {
+        id: planned.id,
+        status: planned.status,
+        title: planned.title,
+        origin: planned.origin,
+      },
+    });
+
+    expect(moved.status).toBe("todo");
+    expect(moved.columnId).toBe("acme:planned");
+    expect(moved.holder).toBeUndefined();
+    expect(runs.started).toHaveLength(0);
+  });
+
+  it("a new status forgets the column", async () => {
+    contributed.push(contributionOf(WIP));
+    const task = await unit.tasks.create({
+      title: "Card",
+      status: "todo",
+      agentProfileId: agentId,
+    });
+    await unit.tasks.place(task.id, { columnId: "todo", status: "todo" });
+
+    const moved = await unit.tasks.transition(task.id, "in_progress");
+
+    expect(moved.status).toBe("in_progress");
+    expect(moved.columnId).toBeUndefined();
+    expect((await unit.tasks.get(task.id)).columnId).toBeUndefined();
+  });
+
+  it("a column with no valid status is left out with one warning", async () => {
+    contributed.push({
+      kind: "boardColumn",
+      pluginId: "acme",
+      id: "broken",
+      title: "Broken",
+      accepts: "nowhere",
+      order: 20,
+    });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      const first = await columns.list({});
+      const second = await columns.list({});
+      expect(first.map((column) => column.id)).toEqual([
+        "backlog",
+        "todo",
+        "in_progress",
+        "in_review",
+        "blocked",
+        "done",
+      ]);
+      expect(second.map((column) => column.id)).toEqual(
+        first.map((column) => column.id)
+      );
+      expect(
+        warn.mock.calls.filter((args) =>
+          args.map(String).join(" ").includes("broken")
+        )
+      ).toHaveLength(1);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("two moves at once never leave a column of another status", async () => {
+    contributed.push(contributionOf(WIP));
+    const task = await unit.tasks.create({
+      title: "Card",
+      status: "todo",
+      agentProfileId: agentId,
+    });
+
+    await Promise.allSettled([
+      flow.move(task.id, "in_progress", {
+        by: "person",
+        column: { id: WIP.id, status: WIP.status, title: WIP.title, origin: WIP.origin },
+      }),
+      flow.move(task.id, "todo", {
+        by: "person",
+        column: { id: "todo", status: "todo", title: "To Do", origin: "core" },
+      }),
+    ]);
+
+    const stored = await unit.tasks.get(task.id);
+    if (stored.status === "in_progress") {
+      expect(stored.columnId).toBe("acme:wip");
+    } else {
+      expect(stored.status).toBe("todo");
+      expect(stored.columnId).toBe("todo");
+    }
+  });
+
+  it("a card returns when the plugin of its column is on again", async () => {
+    contributed.push(contributionOf(WIP));
+    const task = await unit.tasks.create({
+      title: "Card",
+      status: "todo",
+      agentProfileId: agentId,
+    });
+    await flow.move(task.id, "in_progress", {
+      by: "person",
+      column: { id: WIP.id, status: WIP.status, title: WIP.title, origin: WIP.origin },
+    });
+
+    contributed.splice(0);
+    columns.changed();
+    const without = await unit.board.view({});
+    expect(
+      without.columns
+        .filter((column) => column.tasks.some((card) => card.id === task.id))
+        .map((column) => column.id)
+    ).toEqual(["in_progress"]);
+    expect((await unit.tasks.get(task.id)).columnId).toBe("acme:wip");
+
+    contributed.push(contributionOf(WIP));
+    columns.changed();
+    const again = await unit.board.view({});
+    expect(
+      again.columns
+        .filter((column) => column.tasks.some((card) => card.id === task.id))
+        .map((column) => column.id)
+    ).toEqual(["acme:wip"]);
+  });
+});

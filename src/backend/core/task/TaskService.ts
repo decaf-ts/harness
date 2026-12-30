@@ -28,7 +28,6 @@ import { diffPlan, type PlanTask } from "./replan";
 import { dependencyId, Task, TaskDependency, TaskMessage } from "./models";
 import type { TaskPullRequest } from "./delivery";
 import type {
-  BoardColumnView,
   CreateTaskRequest,
   CycleReport,
   DecomposeRequest,
@@ -498,6 +497,21 @@ function clearedValue<T>(
   return next === undefined && previous !== undefined
     ? (null as unknown as T)
     : next;
+}
+
+/**
+ * @description Column to store after a status change.
+ * @summary The same status keeps the chosen column; another status forgets it.
+ * @param {Task} current - the stored row.
+ * @param {TaskStatus} next - the status being stored.
+ * @returns {string | undefined} the column to store, or `null` to clear it.
+ */
+function keptColumn(
+  current: Task,
+  next: TaskStatus
+): string | undefined {
+  if (current.status === next) return current.columnId;
+  return clearedValue<string>(current.columnId, undefined);
 }
 
 /**
@@ -2230,6 +2244,51 @@ export class TaskService extends Service {
   }
 
   /**
+   * @description Store the chosen column of a card, keeping its status
+   * @summary Runs inside the store queue. The stored status must be the one
+   * the caller saw; otherwise the change is refused with `409` and nothing is
+   * written. With `why`, a `blocked` card waiting for the person also stores
+   * the reason. The revision grows by one and the listeners are told.
+   * @param {string} id - task id.
+   * @param {{ columnId: string; status: TaskStatus; why?: string }} place - the column and the status it was chosen for.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<TaskView>} the updated task.
+   * @throws {TaskTransitionError} (409) when the stored status differs from `place.status`.
+   */
+  async place(
+    id: string,
+    place: { columnId: string; status: TaskStatus; why?: string },
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView> {
+    return this.enqueue(async () => {
+      if (!place || typeof place !== "object") {
+        throw new TaskError("A column place is required");
+      }
+      const columnId = text(place.columnId, "columnId", 120);
+      const target = status(place.status);
+      const why = optionalText(place.why, "why", 240);
+      const current = await this.row(id, ...args);
+      if (current.status !== target) {
+        throw new TaskTransitionError("The card changed meanwhile");
+      }
+      const waiting =
+        why !== undefined &&
+        current.status === "blocked" &&
+        current.waiting?.who === "person"
+          ? { ...current.waiting, why }
+          : current.waiting;
+      const next = new Task({
+        ...current,
+        columnId,
+        waiting,
+        revision: this.nextRevision(current),
+        updatedAt: Date.now(),
+      });
+      return this.view(await this.write(next, ...args));
+    });
+  }
+
+  /**
    * @description Refuse closing a task while a child task is still open
    * @summary The check {@link transition} applies before it writes `done`, exposed so the
    * task flow can ask it before it stops a run.
@@ -2286,6 +2345,7 @@ export class TaskService extends Service {
     const next = new Task({
       ...current,
       status: nextStatus,
+      columnId: keptColumn(current, nextStatus),
       waiting: clearedValue(current.waiting, waiting),
       holder: clearedValue(current.holder, holder),
       revision: this.nextRevision(current),
@@ -2568,6 +2628,7 @@ export class TaskService extends Service {
       const next = new Task({
         ...current,
         status: nextStatus,
+        columnId: keptColumn(current, nextStatus),
         waiting: clearedValue(current.waiting, waiting),
         holder: clearedValue(current.holder, holder),
         runId: clearedValue(current.runId, runId),
@@ -3170,26 +3231,6 @@ export class TaskService extends Service {
     );
   }
 
-  /**
-   * @description Group tasks into the canonical board columns.
-   * @param {object} [filter] - optional project, workspace and conversation scope.
-   * @param {string} [filter.projectId] - restrict the board to one project.
-   * @param {string} [filter.workspaceId] - restrict the board to one workspace.
-   * @param {string} [filter.sessionId] - restrict the board to the main tasks of one conversation and all tasks below them.
-   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
-   * @returns {Promise<BoardColumnView[]>} the board columns.
-   */
-  async columns(
-    filter: { projectId?: string; workspaceId?: string; sessionId?: string } = {},
-    ...args: MaybeContextualArg<any>
-  ): Promise<BoardColumnView[]> {
-    const tasks = await this.list(filter, ...args);
-    return BOARD_COLUMNS.map((column) => ({
-      ...column,
-      tasks: tasks.filter((task) => column.statuses.includes(task.status)),
-    }));
-  }
-
   private async row(
     id: string,
     ...args: MaybeContextualArg<any>
@@ -3231,6 +3272,9 @@ export class TaskService extends Service {
       externalId: row.externalId,
       externalUrl: row.externalUrl,
       branch: row.branch,
+      ...(row.columnId !== undefined && row.columnId !== null
+        ? { columnId: row.columnId }
+        : {}),
       order: row.order,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
@@ -3318,27 +3362,6 @@ if (taskServiceOriginal?.over !== undefined) {
     configurable: true,
   });
 }
-
-/**
- * @description Canonical board columns.
- * @summary Review and Done are surfaced as their own columns so the gate
- * journey is visible on the board.
- * @const BOARD_COLUMNS
- */
-export const BOARD_COLUMNS: ReadonlyArray<
-  Pick<BoardColumnView, "id" | "title" | "statuses">
-> = [
-  { id: "backlog", title: "Backlog", statuses: ["backlog"] },
-  { id: "todo", title: "To Do", statuses: ["todo"] },
-  {
-    id: "in_progress",
-    title: "In Progress",
-    statuses: ["in_progress"],
-  },
-  { id: "in_review", title: "In Review", statuses: ["in_review"] },
-  { id: "blocked", title: "Blocked", statuses: ["blocked"] },
-  { id: "done", title: "Done", statuses: ["done"] },
-];
 
 /**
  * @description Statuses that make up the active board.

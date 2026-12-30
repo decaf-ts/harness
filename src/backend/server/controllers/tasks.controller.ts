@@ -13,6 +13,7 @@ import {
 import { DecafRequestContext, expose } from "@decaf-ts/for-nest";
 import { Service } from "@decaf-ts/core";
 import type { ApprovalAccessHeaders } from "@decaf-ts/harness-plugin-sdk/shared";
+import type { BoardColumnService } from "../../core/board/BoardColumnService";
 import { TaskService } from "../../core/task/TaskService";
 import { TaskFlowService } from "../../core/task/TaskFlowService";
 import { TaskRoutingService } from "../../core/task/TaskRoutingService";
@@ -715,6 +716,60 @@ export class TaskController {
         id,
         target,
         { by: "person", approve: personCheck(headers) },
+        this.context
+      )
+    );
+  }
+
+  /**
+   * @description Move a card to a board column.
+   * @summary The body names the column, never the status. The column must
+   * exist in the project of the card and not be hidden; a limited remote
+   * device gets `403` for a column whose status differs from the card and
+   * stays on the computer. The move runs through the task flow with the
+   * column, which moves the status as any move does and stores the place.
+   * @throws {TaskError} (400) when `columnId` is missing.
+   * @throws {TaskNotFoundError} (404) when the task or the column does not exist in the project of the card.
+   * @throws {TaskTransitionError} (409) when the column is hidden or the move is refused.
+   */
+  @Post(":id/column")
+  async moveToColumn(
+    @Param("id") id: string,
+    @Body() body: { columnId?: string },
+    @Headers() headers?: ApprovalAccessHeaders
+  ) {
+    const columnId =
+      typeof body?.columnId === "string" ? body.columnId.trim() : "";
+    if (!columnId) {
+      throw new TaskError("columnId is required");
+    }
+    const task = await tasks().get(id, this.context);
+    const column = await Service.get<BoardColumnService>(
+      "harness-board-columns"
+    ).find(columnId, { projectId: task.projectId }, this.context);
+    if (column.hidden) {
+      throw new TaskTransitionError("This column is hidden");
+    }
+    if (column.status !== task.status) {
+      assertTasksComputerOnly(headers, column.status);
+      if (isLimitedDevice(headers) && task.status === "in_progress") {
+        assertTasksComputerOnly(headers, "in_progress");
+      }
+    }
+    return withApprovalWaiting(
+      await flow().move(
+        id,
+        column.status,
+        {
+          by: "person",
+          approve: personCheck(headers),
+          column: {
+            id: column.id,
+            status: column.status,
+            title: column.title,
+            origin: column.origin,
+          },
+        },
         this.context
       )
     );

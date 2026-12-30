@@ -419,9 +419,9 @@ describe("one agent asks another: talk", () => {
     expect(await unit.tasks.list({})).toEqual(
       expect.not.arrayContaining([expect.objectContaining({ id: task.id })])
     );
-    const columns = await unit.tasks.columns({});
+    const columns = await unit.board.view({});
     expect(
-      columns.flatMap((column) => column.tasks).map((entry) => entry.id)
+      columns.columns.flatMap((column) => column.tasks).map((entry) => entry.id)
     ).not.toContain(task.id);
     const graph = await unit.tasks.graph({});
     expect(graph.nodes.find((node) => node.id === task.id)).toBeUndefined();
