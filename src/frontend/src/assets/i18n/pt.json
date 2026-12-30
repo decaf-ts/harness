@@ -2547,7 +2547,8 @@
     "workspace": "Workspace",
     "orchestration": "Orquestração",
     "settings": "Configurações",
-    "workflows": "Fluxos de trabalho"
+    "workflows": "Fluxos de trabalho",
+    "projects": "Projetos"
   },
   "login": {
     "token": "Token de acesso",
