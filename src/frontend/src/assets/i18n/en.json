@@ -1263,6 +1263,7 @@
         "started": "Started",
         "starting": "Starting…",
         "status": "Status",
+        "test": "Run test",
         "title": "Run",
         "tokens": "Tokens",
         "total": "Total cost",
@@ -1272,15 +1273,46 @@
         "empty": "No runs yet",
         "hint": "Select a run to inspect its blocks, cost and logs",
         "load": "Load",
+        "more": "Show more ({shown} of {total})",
+        "test": "test",
         "title": "Runs"
       },
       "title": "Workflows",
       "toolbar": {
-        "addBlock": "Add block",
-        "addLabel": "Block to add",
-        "hint": "Add a block here or from the palette, then select any block to edit it in the inspector.",
-        "noSelection": "No block selected",
-        "selectLabel": "Select block"
+        "addBlock": "Add block"
+      },
+      "cause": {
+        "github": "By GitHub",
+        "person": "Started by you",
+        "schedule": "By time",
+        "task": "By a card",
+        "ticket": "By a ticket"
+      },
+      "held": "waiting for you",
+      "list": {
+        "empty": "No workflow yet",
+        "emptyHint": "Make one with New.",
+        "filter": "Filter",
+        "none": "None with this name.",
+        "title": "Workflows"
+      },
+      "trigger": {
+        "kind": {
+          "github": "By GitHub",
+          "manual": "By hand",
+          "schedule": "By time",
+          "task": "By a card",
+          "ticket": "By a ticket"
+        }
+      },
+      "versions": {
+        "draft": "Draft over v{n}",
+        "menu": "Versions",
+        "never": "Not published",
+        "published": "Published v{n}",
+        "question": "Bring version {n} back as the draft? The changes you did not publish are lost.",
+        "restored": "Version {n} is the draft now. Publish it to use it.",
+        "row": "v{n}, {date}"
       },
       "validation": {
         "invalid": "Workflow has issues",

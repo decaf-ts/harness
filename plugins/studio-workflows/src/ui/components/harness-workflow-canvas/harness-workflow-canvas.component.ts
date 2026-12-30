@@ -1,10 +1,17 @@
 /**
  * @module harness-ui/workflow/harness-workflow-canvas/harness-workflow-canvas.component
- * @description Workflow editor canvas (`ngx-decaf-harness-workflow-canvas`).
- * @summary Loads workflows and agent profiles, edits a `WorkflowDocument`
- * through the palette, inspector, and edge controls, and drives
- * validate/save/publish/run/resume against the workflow API. Renders through
- * the external template and the `harnessWorkflowCanvasTheme` slots of
+ * @description Workflow editor page (`ngx-decaf-harness-workflow-canvas`).
+ * @summary Loads workflows, agent profiles, workflow triggers and published
+ * versions, edits a `WorkflowDocument` through the `+ node` menu, the
+ * inspector and the edge controls, and drives
+ * validate/save/publish/run/resume against the workflow API. The page is three
+ * columns (left list, triggers and runs; centre canvas; right inspector): the
+ * left side holds the name filter, the workflow chips with their trigger kind
+ * and the paged run list; the bar over the canvas holds the meta line, the
+ * runs waiting for the person and the add-block menu; the header holds the
+ * versions menu and the actions. The block palette lives under
+ * `plugins/studio-workflows/src/ui/undrawn` and no screen draws it. Renders
+ * through the external template and the `harnessWorkflowCanvasTheme` slots of
  * `theme.ts`; every visual class comes from the theme, the host palette follows
  * {@link NgxMediaService}, and the component implements `IDecafComponent` and
  * carries `@Dynamic()`.
@@ -14,6 +21,7 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  EnvironmentInjector,
   OnDestroy,
   OnInit,
   computed,
@@ -31,6 +39,7 @@ import { TranslateService } from "@ngx-translate/core";
 import {
   AngularEngineKeys,
   DcfAlertComponent,
+  DcfBadgeComponent,
   DcfButtonComponent,
   DcfInputFieldComponent,
   DcfLabelComponent,
@@ -42,11 +51,24 @@ import {
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { firstValueFrom } from "rxjs";
-import { UPDATES_LIMITS, WORKFLOW_RUN_UPDATES } from "@decaf-ts/harness/shared";
+import { UPDATES_LIMITS, WORKFLOWS_UPDATES, WORKFLOW_RUN_UPDATES } from "@decaf-ts/harness/shared";
 import { DcfHarnessApprovalService, harnessErrorMessage, isRefusedRead } from "@decaf-ts/harness-core/ui/common";
 import type { AgentProfileView } from "@decaf-ts/harness/shared";
 import { HARNESS_PAGE_UPDATES } from "@decaf-ts/harness-core/ui/common";
-import { HarnessUiApi, type WorkflowValidationResponse } from "@decaf-ts/harness-core/ui/common";
+import {
+  HarnessUiApi,
+  type WorkflowRunPage,
+  type WorkflowTriggerOverview,
+  type WorkflowTriggerView,
+  type WorkflowValidationResponse,
+  type WorkflowVersionView,
+} from "@decaf-ts/harness-core/ui/common";
+import {
+  DcfHarnessMenuComponent,
+  DcfHarnessSettingsCardComponent,
+  DcfHarnessSettingsEmptyComponent,
+  type IHarnessMenuItem,
+} from "@decaf-ts/harness-core/ui";
 import { DcfHarnessApprovalQuestionComponent } from "@decaf-ts/harness-core/ui/common";
 import {
   BLOCK_PALETTE,
@@ -59,7 +81,7 @@ import {
 } from "@decaf-ts/harness-core/ui/common";
 import { HarnessInnerAriaDirective } from "@decaf-ts/harness-core/ui/common";
 import { HarnessBlockInspector } from "../harness-block-inspector/harness-block-inspector.component";
-import { HarnessBlockPalette } from "../harness-block-palette/harness-block-palette.component";
+import { HARNESS_WORKFLOW_CONFIRM } from "./confirm";
 import { defaultDocument, deriveBlockMix, newBlock } from "../block-mix";
 import {
   applyWorkflowRunEvent,
@@ -84,19 +106,25 @@ import { harnessWorkflowCanvasTheme } from "./theme";
 const LAST_WORKFLOW_KEY = "decaf.harness.workflow.last";
 
 /**
- * @description Workflow editor canvas (`ngx-decaf-harness-workflow-canvas`).
- * @summary Loads workflows and agent profiles, edits a {@link WorkflowDocument}
- * through the palette, inspector, and edge controls, and drives
- * validate/save/publish/run/resume against the workflow API. Derives the live
- * {@link BlockMix} for the header badge.
+ * @description Workflow editor page (`ngx-decaf-harness-workflow-canvas`).
+ * @summary Loads workflows, agent profiles, triggers and versions, edits a
+ * {@link WorkflowDocument} through the `+ node` menu, the inspector and the
+ * edge controls, and drives validate/save/publish/run/resume against the
+ * workflow API. Derives the live {@link BlockMix} for the header badge.
  *
- * The canvas toolbar offers a block-kind dropdown plus an "Add block" button
- * and a "Select block" dropdown that mirrors the click selection on the stage;
- * the selected stage node exposes `aria-pressed` and a selected badge. The page
- * host scrolls vertically so the taller editor (toolbar, scrollable stage with
- * its legend and scroll hint, edges, run panel) stays reachable inside the app
- * shell. On load the canvas auto-selects the route-requested workflow, else the
- * last workflow remembered in local storage, else the first saved workflow.
+ * The page is three columns on `md` and up (left side with the filter, the
+ * workflow chips and the paged runs; centre canvas with the bar; right
+ * inspector), stacked below `md`. The bar over the canvas holds the meta line,
+ * the held button (runs waiting for the person; a click opens the oldest) and
+ * the `+ node` menu over `BLOCK_PALETTE`. The block palette lives under
+ * `undrawn/` and is not drawn here. The runs and versions are read through
+ * `workflowRunsPage` and `workflowVersions`; the triggers at start and on each
+ * `WORKFLOWS_UPDATES` (`all`). The selected stage node exposes `aria-pressed`
+ * and a selected badge. The page host scrolls vertically so the taller editor
+ * (bar, scrollable stage with its legend and scroll hint, edges, run panel)
+ * stays reachable inside the app shell. On load the canvas auto-selects the
+ * route-requested workflow, else the last workflow remembered in local
+ * storage, else the first saved workflow.
  *
  * Every visual class comes from {@link harnessWorkflowCanvasTheme}; the host
  * palette follows {@link NgxMediaService} through `enableDarkMode`. The
@@ -111,15 +139,18 @@ const LAST_WORKFLOW_KEY = "decaf.harness.workflow.last";
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     DcfAlertComponent,
+    DcfBadgeComponent,
     DcfButtonComponent,
     DcfHarnessApprovalQuestionComponent,
+    DcfHarnessMenuComponent,
+    DcfHarnessSettingsCardComponent,
+    DcfHarnessSettingsEmptyComponent,
     DcfInputFieldComponent,
     DcfLabelComponent,
     DcfSelectComponent,
     DcfTranslatePipe,
     HarnessInnerAriaDirective,
     NgStyle,
-    HarnessBlockPalette,
     HarnessBlockInspector,
   ],
   templateUrl: "./harness-workflow-canvas.component.html",
@@ -151,6 +182,17 @@ export class HarnessWorkflowCanvas
   );
 
   constructor() {
+    const bumpLanguage = (): void =>
+      this.langVersion.update((value) => value + 1);
+    for (const event of [
+      this.translate?.onLangChange,
+      this.translate?.onDefaultLangChange,
+      this.translate?.onTranslationChange,
+    ]) {
+      event
+        ?.pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe(bumpLanguage);
+    }
     effect(() => {
       const enabled = this.enableDarkMode();
       const isDark = enabled && this.mediaService.isDarkModeSignal();
@@ -168,6 +210,8 @@ export class HarnessWorkflowCanvas
   /** The shared approval question flow for a wide workflow run. */
   protected readonly approval = inject(DcfHarnessApprovalService).owner();
   private readonly updates = inject(HARNESS_PAGE_UPDATES);
+  private readonly confirm = inject(HARNESS_WORKFLOW_CONFIRM);
+  private readonly injector = inject(EnvironmentInjector);
   private readonly destroyRef = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly router = inject(Router, { optional: true });
@@ -185,30 +229,109 @@ export class HarnessWorkflowCanvas
   readonly agents = signal<AgentProfileView[]>([]);
   /** Currently selected workflow, when editing a persisted one. */
   readonly selected = signal<WorkflowView | undefined>(undefined);
+  /** Published versions of the selected workflow, newest first. */
+  readonly sortedVersions = computed(() =>
+    [...this.versions()].sort((left, right) => right.revision - left.revision)
+  );
+  /** Newest published version, used to tell a saved draft from the published one. */
+  readonly latestVersion = computed(() => this.sortedVersions()[0]);
+  /** Whether the draft document differs from the newest published version. */
+  readonly draftOver = computed(() => {
+    const latest = this.latestVersion();
+    return !!latest && JSON.stringify(this.doc()) !== JSON.stringify(latest.document);
+  });
+  /** Whether the name or document differs from the saved workflow row. */
+  readonly draftUnsaved = computed(() => {
+    const workflow = this.selected();
+    if (!workflow) return false;
+    return (
+      this.name() !== workflow.name ||
+      JSON.stringify(this.doc()) !== JSON.stringify(workflow.document)
+    );
+  });
+  /** Translation key of the versions button text. */
+  readonly versionsKey = computed(() => {
+    const workflow = this.selected();
+    if (!workflow?.publishedRevision) return "harness.workflow.versions.never";
+    return this.draftOver()
+      ? "harness.workflow.versions.draft"
+      : "harness.workflow.versions.published";
+  });
+  /** Interpolation values of the versions button text. */
+  readonly versionsParams = computed(() => ({
+    n: String(this.selected()?.publishedRevision ?? 0),
+  }));
+  /** Bumped when the active language or the translation catalogue changes. */
+  private readonly langVersion = signal(0);
+  /** Rows of the versions menu: newest first, the published revision checked. */
+  readonly versionItems = computed<readonly IHarnessMenuItem[]>(() => {
+    this.langVersion();
+    const present = this.selected()?.publishedRevision;
+    return this.sortedVersions().map((version) => ({
+      id: String(version.revision),
+      literal: true,
+      label:
+        this.translate?.instant("harness.workflow.versions.row", {
+          n: version.revision,
+          date: this.formatTime(version.createdAt),
+        }) ?? `v${version.revision}`,
+      checked: version.revision === present,
+    }));
+  });
+  /** Workflows left after the list filter. */
+  readonly filteredWorkflows = computed(() => {
+    const query = this.listFilter().trim().toLowerCase();
+    const rows = this.workflows();
+    return query
+      ? rows.filter((workflow) => workflow.name.toLowerCase().includes(query))
+      : rows;
+  });
+  /** Whether there is no workflow yet and the canvas shows the empty state instead. */
+  readonly noWorkflows = computed(
+    () =>
+      !this.loading() &&
+      !this.error() &&
+      !this.workflows().length &&
+      !this.selected() &&
+      !this.creating()
+  );
+  /** Number of runs that wait for the person. */
+  readonly heldCount = computed(() => this.waitingRuns().length);
+  /** Oldest run waiting for the person. */
+  readonly heldRun = computed(() =>
+    [...this.waitingRuns()].sort((left, right) => left.since - right.since)[0]
+  );
   /** Editable workflow document (cloned from the selected workflow). */
   readonly doc = signal<WorkflowDocument>(defaultDocument());
   /** Workflow name draft. */
   readonly name = signal("Untitled workflow");
   /** Id of the stage node currently selected for the inspector. */
   readonly selectedNodeId = signal<string | undefined>(undefined);
-  /** Block kind chosen in the toolbar dropdown for {@link addSelectedBlock}. */
-  readonly addBlockKind = signal<BlockKind>("llm");
   /** Palette entries available for adding blocks. */
   readonly palette = BLOCK_PALETTE;
-  /** Options of the add-block kind select, one per palette entry. */
-  readonly addBlockOptions = computed<{ value: string; text: string }[]>(() =>
-    this.palette.map((entry) => ({ value: entry.kind, text: entry.labelKey }))
+  /** Menu rows of the `+ node` button: one per palette entry, in palette order. */
+  readonly blockMenuItems: readonly IHarnessMenuItem[] = this.palette.map(
+    (entry) => ({ id: entry.kind, label: entry.labelKey })
   );
-  /** Options of the select-node toolbar select: the empty entry plus every document node. */
-  readonly nodeSelectOptions = computed<{ value: string; text: string }[]>(
-    () => [
-      { value: "", text: "harness.workflow.toolbar.noSelection" },
-      ...this.doc().nodes.map((node) => ({
-        value: node.id,
-        text: `${node.label || node.kind} · ${node.id}`,
-      })),
-    ]
-  );
+  /** Whether the `+ node` menu is open. */
+  readonly addMenuOpen = signal(false);
+  /** Published versions of the selected workflow, as loaded. */
+  readonly versions = signal<WorkflowVersionView[]>([]);
+  /** Whether the versions menu is open. */
+  readonly versionsMenuOpen = signal(false);
+  /** Triggers of the workflows, as read from `workflowTriggers()`. */
+  readonly triggers = signal<WorkflowTriggerView[]>([]);
+  /** Runs that wait for the person, oldest first as the server sends them. */
+  readonly waitingRuns = signal<WorkflowTriggerOverview["waitingRuns"]>([]);
+  /** Total number of runs of the selected workflow, for "Show more". */
+  readonly runsTotal = signal(0);
+  /** Text of the workflow list filter. */
+  readonly listFilter = signal("");
+  /** Whether the editor shows a new workflow not saved yet. */
+  readonly creating = signal(false);
+  private readonly runsPage = signal(1);
+  private destroyed = false;
+  private stopWorkflows: (() => void) | undefined;
   /** Options of the edge source select: the empty entry plus every document node id. */
   readonly edgeFromOptions = computed<{ value: string; text: string }[]>(() =>
     this.edgeNodeOptions("harness.workflow.edges.from")
@@ -359,6 +482,10 @@ export class HarnessWorkflowCanvas
     );
     this.loadWorkflows();
     this.loadAgents();
+    this.loadTriggers();
+    this.stopWorkflows = this.updates.observe(WORKFLOWS_UPDATES, "all", () =>
+      this.refreshFromUpdates()
+    );
     this.route?.paramMap?.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
       const workflowId = params.get("workflowId") ?? undefined;
       if (!workflowId || workflowId === this.selected()?.id) return;
@@ -373,6 +500,8 @@ export class HarnessWorkflowCanvas
    * @method
    */
   ngOnDestroy(): void {
+    this.destroyed = true;
+    this.stopWorkflows?.();
     this.stopStream();
     this.approval.release();
   }
@@ -447,18 +576,25 @@ export class HarnessWorkflowCanvas
     this.requestedId.set(workflow.id);
     this.rememberWorkflow(workflow.id);
     this.selected.set(workflow);
+    this.creating.set(false);
     this.doc.set(clone(workflow.document));
     this.name.set(workflow.name);
     this.selectedNodeId.set(undefined);
     this.validation.set(undefined);
     this.run.set(undefined);
     this.live.set(undefined);
+    this.versions.set([]);
+    this.versionsMenuOpen.set(false);
+    this.addMenuOpen.set(false);
     this.runs.set([]);
+    this.runsTotal.set(0);
+    this.runsPage.set(1);
     this.starting.set(false);
     this.cancelling.set(false);
     this.error.set(undefined);
     this.message.set(undefined);
     this.loadRuns(workflow.id);
+    this.loadVersions(workflow.id);
   }
 
   /**
@@ -528,12 +664,129 @@ export class HarnessWorkflowCanvas
    */
   private loadRuns(id: string): void {
     this.api
-      .workflowRuns(id)
+      .workflowRunsPage(id, 1)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (rows) => this.runs.set(rows ?? []),
-        error: () => this.runs.set([]),
+        next: (page) => {
+          if (this.selected()?.id !== id) return;
+          this.runsPage.set(1);
+          this.runs.set(page?.runs ?? []);
+          this.runsTotal.set(page?.total ?? 0);
+        },
+        error: () => {
+          if (this.selected()?.id !== id) return;
+          this.runs.set([]);
+          this.runsTotal.set(0);
+        },
       });
+  }
+
+  /**
+   * @description Read the first page of the selected workflow's runs again and
+   * join it by id with the pages already loaded.
+   * @param {string} id - the workflow id.
+   * @return {void}
+   * @method
+   */
+  private refreshFirstRunsPage(id: string): void {
+    this.api
+      .workflowRunsPage(id, 1)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (page) => {
+          if (this.selected()?.id !== id) return;
+          this.runs.set(mergeRuns(page?.runs ?? [], this.runs()));
+          this.runsTotal.set(page?.total ?? 0);
+        },
+        error: () => undefined,
+      });
+  }
+
+  /**
+   * @description Load the next page of runs and join it by id after the ones shown.
+   * @return {void}
+   * @method
+   */
+  loadMoreRuns(): void {
+    const workflow = this.selected();
+    if (!workflow) return;
+    const next = this.runsPage() + 1;
+    this.api
+      .workflowRunsPage(workflow.id, next)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (page: WorkflowRunPage) => {
+          if (this.selected()?.id !== workflow.id) return;
+          this.runsPage.set(next);
+          this.runs.set(mergeRuns(this.runs(), page?.runs ?? []));
+          this.runsTotal.set(page?.total ?? 0);
+        },
+        error: () => undefined,
+      });
+  }
+
+  /**
+   * @description Load the published versions of a workflow.
+   * @param {string} id - the workflow id.
+   * @return {void}
+   * @method
+   */
+  private loadVersions(id: string): void {
+    this.api
+      .workflowVersions(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (rows) => {
+          if (this.selected()?.id === id) this.versions.set(rows ?? []);
+        },
+        error: () => {
+          if (this.selected()?.id === id) this.versions.set([]);
+        },
+      });
+  }
+
+  /**
+   * @description Read the triggers of the workflows and the runs that wait for
+   * the person, keeping what was shown on failure.
+   * @return {void}
+   * @method
+   */
+  private loadTriggers(): void {
+    this.api
+      .workflowTriggers()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (overview) => {
+          this.triggers.set(overview?.triggers ?? []);
+          this.waitingRuns.set(overview?.waitingRuns ?? []);
+        },
+        error: () => undefined,
+      });
+  }
+
+  /**
+   * @description Refresh what an update of the workflows item can change: the
+   * triggers, the waiting runs and the first page of the selected workflow's runs.
+   * @return {void}
+   * @method
+   */
+  private refreshFromUpdates(): void {
+    this.loadTriggers();
+    const workflow = this.selected();
+    if (workflow) this.refreshFirstRunsPage(workflow.id);
+  }
+
+  /**
+   * @description Read the workflow list, the agents and the triggers again
+   * after a failure.
+   * @return {void}
+   * @method
+   */
+  retry(): void {
+    this.error.set(undefined);
+    this.loadWorkflows();
+    this.loadAgents();
+    this.loadTriggers();
   }
 
   /**
@@ -568,6 +821,123 @@ export class HarnessWorkflowCanvas
         },
         error: (error: unknown) => this.error.set(harnessErrorMessage(error)),
       });
+  }
+
+  /**
+   * @description Open the oldest run waiting for the person at its gate.
+   * @summary Chooses its workflow (and puts it in the address) when another one
+   * is selected, then opens the run.
+   * @return {void}
+   * @method
+   */
+  openHeldRun(): void {
+    const waiting = this.heldRun();
+    if (!waiting) return;
+    const workflow = this.workflows().find(
+      (entry) => entry.id === waiting.workflowId
+    );
+    if (workflow && this.selected()?.id !== workflow.id) this.choose(workflow);
+    this.openRun(waiting.runId);
+  }
+
+  /**
+   * @description Restore the version of a row of the versions menu, asking
+   * first when the draft would be lost.
+   * @param {IHarnessMenuItem} item - the chosen menu row; its id is the revision.
+   * @return {void}
+   * @method
+   */
+  restoreFromMenu(item: IHarnessMenuItem): void {
+    const revision = Number(item.id);
+    if (!Number.isFinite(revision)) return;
+    void this.restoreVersion(revision);
+  }
+
+  /**
+   * @description Bring a published revision back as the draft.
+   * @summary Asks with `HARNESS_WORKFLOW_CONFIRM` when the draft is not saved or
+   * differs from the last published version, restores the version and reads the
+   * workflow again; the status line says which version is the draft now.
+   * @param {number} revision - the published revision to restore.
+   * @return {Promise<void>}
+   * @method
+   */
+  async restoreVersion(revision: number): Promise<void> {
+    const workflow = this.selected();
+    if (!workflow) return;
+    if (this.draftUnsaved() || this.draftOver()) {
+      const accepted = await this.confirm(
+        this.translate as TranslateService,
+        this.injector,
+        revision
+      );
+      if (!accepted || this.destroyed) return;
+    }
+    this.error.set(undefined);
+    this.message.set(undefined);
+    this.api
+      .restoreWorkflowVersion(workflow.id, revision)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.api
+            .workflow(workflow.id)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe({
+              next: (fresh) => {
+                this.select(fresh);
+                this.message.set(
+                  this.translate?.instant("harness.workflow.versions.restored", {
+                    n: revision,
+                  }) ?? `harness.workflow.versions.restored`
+                );
+              },
+              error: (error: unknown) =>
+                this.error.set(harnessErrorMessage(error)),
+            });
+        },
+        error: (error: unknown) => this.error.set(harnessErrorMessage(error)),
+      });
+  }
+
+  /**
+   * @description Trigger kind of a workflow for its list chip.
+   * @param {string} workflowId - the workflow id.
+   * @return {string} `manual`, `schedule`, `task`, `ticket` or `github`.
+   * @method
+   */
+  triggerKind(workflowId: string): string {
+    return (
+      this.triggers().find((entry) => entry.workflowId === workflowId)?.trigger
+        ?.kind ?? "manual"
+    );
+  }
+
+  /**
+   * @description Text of what started a run: its `cause.text`, or the
+   * translated `cause.<kind>`.
+   * @param {WorkflowRunView} run - the run row.
+   * @return {string} the cause label.
+   * @method
+   */
+  causeLabel(run: WorkflowRunView): string {
+    if (run.cause?.text) return run.cause.text;
+    const key = `harness.workflow.cause.${run.cause?.kind ?? "person"}`;
+    return this.translate?.instant(key) ?? key;
+  }
+
+  /**
+   * @description Format a timestamp as the short time of day of a run row.
+   * @param {number} value - the epoch-millisecond timestamp.
+   * @return {string} a short time string, or `"—"` when invalid.
+   * @method
+   */
+  formatClock(value: number): string {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "—";
+    return new Intl.DateTimeFormat(undefined, { timeStyle: "short" }).format(
+      date
+    );
   }
 
   /**
@@ -654,6 +1024,7 @@ export class HarnessWorkflowCanvas
   newWorkflow(): void {
     this.requestedId.set(undefined);
     this.resetEditor();
+    this.creating.set(true);
     this.error.set(undefined);
   }
 
@@ -667,7 +1038,13 @@ export class HarnessWorkflowCanvas
     this.validation.set(undefined);
     this.run.set(undefined);
     this.live.set(undefined);
+    this.versions.set([]);
+    this.versionsMenuOpen.set(false);
+    this.addMenuOpen.set(false);
     this.runs.set([]);
+    this.runsTotal.set(0);
+    this.runsPage.set(1);
+    this.creating.set(false);
     this.starting.set(false);
     this.cancelling.set(false);
   }
@@ -714,18 +1091,6 @@ export class HarnessWorkflowCanvas
   }
 
   /**
-   * @description Record the block kind chosen in the toolbar dropdown.
-   * @summary Ignores values that do not match a palette entry.
-   * @param {unknown} value - the library select event detail (`{ value }`) or bare value.
-   * @return {void}
-   */
-  setAddBlockKind(value: unknown): void {
-    const raw = this.valueOf(value);
-    const match = this.palette.find((entry) => entry.kind === raw);
-    if (match) this.addBlockKind.set(match.kind);
-  }
-
-  /**
    * @description Record the branch chosen in the edge form.
    * @summary Any value other than `"true"` or `"false"` resets the branch to always.
    * @param {unknown} value - the library select event detail (`{ value }`) or bare value.
@@ -751,22 +1116,15 @@ export class HarnessWorkflowCanvas
   }
 
   /**
-   * @description Add a block of the kind chosen in the toolbar dropdown.
+   * @description Add the block kind of a row of the `+ node` menu.
+   * @summary Ignores ids that do not match a palette entry.
+   * @param {IHarnessMenuItem} item - the chosen menu row.
    * @return {void}
    * @method
    */
-  addSelectedBlock(): void {
-    this.addBlock(this.addBlockKind());
-  }
-
-  /**
-   * @description Select a stage node from the toolbar dropdown.
-   * @param {string} id - the node id, or an empty string to clear the selection.
-   * @return {void}
-   * @method
-   */
-  selectNodeById(id: string): void {
-    this.selectedNodeId.set(id || undefined);
+  addBlockFromMenu(item: IHarnessMenuItem): void {
+    const match = this.palette.find((entry) => entry.kind === item.id);
+    if (match) this.addBlock(match.kind);
   }
 
   /**
@@ -1248,7 +1606,7 @@ export class HarnessWorkflowCanvas
 /**
  * @description Deep-clone a workflow document through JSON serialization.
  * @summary Keeps the edited document isolated from the persisted workflow view
- * so inspector and toolbar edits do not mutate the selected row in place.
+ * so inspector and canvas edits do not mutate the selected row in place.
  * @param {WorkflowDocument} document - the document to clone.
  * @return {WorkflowDocument} an independent copy.
  * @function clone
@@ -1257,4 +1615,22 @@ export class HarnessWorkflowCanvas
  */
 function clone(document: WorkflowDocument): WorkflowDocument {
   return JSON.parse(JSON.stringify(document)) as WorkflowDocument;
+}
+
+/**
+ * @description Join two run lists by id, keeping the order of the first.
+ * @summary Rows of the second list whose id is already in the first are dropped.
+ * @param {WorkflowRunView[]} first - rows that lead the result.
+ * @param {WorkflowRunView[]} second - rows joined after, by id.
+ * @return {WorkflowRunView[]} the joined rows.
+ * @function mergeRuns
+ * @category Harness UI
+ * @memberOf module:harness-ui/workflow/harness-workflow-canvas
+ */
+function mergeRuns(
+  first: WorkflowRunView[],
+  second: WorkflowRunView[]
+): WorkflowRunView[] {
+  const seen = new Set(first.map((run) => run.id));
+  return [...first, ...second.filter((run) => !seen.has(run.id))];
 }

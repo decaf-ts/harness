@@ -12,9 +12,10 @@ plus its contribution contract under `src/`; the workflow engine, storage and st
 - `src/ui/`: `plugin.ts` (`StudioWorkflowsPlugin`), `shell.ts`
   (`@decaf-ts/harness-studio-workflows/ui/shell`) and `public-api.ts`
   (`@decaf-ts/harness-studio-workflows/ui`).
-- `src/ui/components/`: `harness-workflow-canvas`, `harness-block-palette`,
-  `harness-block-inspector`, the block mix and live-run helpers, their templates, styles, themes,
-  specs and stories.
+- `src/ui/components/`: `harness-workflow-canvas`, `harness-block-inspector`, the block mix and
+  live-run helpers, their templates, styles, themes, specs and stories.
+- `src/ui/undrawn/`: `harness-block-palette` (no screen draws it today; kept exported with its spec
+  and stories).
 
 ## Boundaries
 

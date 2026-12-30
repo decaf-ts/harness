@@ -2411,6 +2411,11 @@ export function createHarnessStoryApi(overrides: Partial<HarnessUiApi> = {}): Ha
     workflowVersions: (id: string) => of(allVersions.filter((item) => item.workflowId === (id || 'wf-ops-digest'))),
     runWorkflow: (id: string) => of(allRuns.find((item) => item.workflowId === id) ?? allRuns[0]),
     workflowRuns: (id: string) => of(allRuns.filter((item) => item.workflowId === id)),
+    workflowRunsPage: (id: string, page: number) => {
+      const rows = allRuns.filter((item) => item.workflowId === id);
+      const size = 10;
+      return of({ runs: rows.slice((page - 1) * size, page * size), total: rows.length });
+    },
     workflowRun: (id: string) => of(findRun(id)),
     workflowRunEvents: () => of(allEvents),
     startAgenticRun: (body: { rootAgentId: string; prompt: string; hierarchyId?: string; label?: string }) =>

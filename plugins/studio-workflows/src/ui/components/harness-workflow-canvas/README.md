@@ -5,20 +5,21 @@ component internals.
 
 ## What it is
 
-The workflow editor canvas of the harness workspace (`plugins/studio-workflows/src/ui/components/harness-workflow-canvas`, entry
+The workflow editor page of the harness (`plugins/studio-workflows/src/ui/components/harness-workflow-canvas`, entry
 `@decaf-ts/harness-studio-workflows/ui`). It loads the workflow list and the agent profiles, edits one
-`WorkflowDocument` through the block palette, the stage, the edge editor and the block inspector,
-and drives validate/save/publish/run/resume against `HarnessUiApi`. Styling comes from
+`WorkflowDocument` through the stage, the edge editor and the block inspector, and drives
+validate/save/publish/run/resume/restore against `HarnessUiApi`. Styling comes from
 `harnessWorkflowCanvasTheme` (`theme.ts`); the component implements `IDecafComponent`, carries
-`@Dynamic()` and OnPush, and follows the media service's dark palette. The page has three regions
-in order: `side` (workflow chips and the recorded runs, `data-testid="workflow-side"`), `canvas`
-(the palette over the editor, `data-testid="workflow-canvas-region"`) and `inspector` (the block
-inspector, `data-testid="workflow-inspector-region"`); under `lg` they stack in that order. Header
-actions are `ngx-decaf-button` (`fill="outline" size="small"`, Publish `color="primary" size="small"`)
-and errors render through `ngx-decaf-alert color="danger"`. Other action buttons and chips are
-unstyled `ngx-decaf-button` hosts (`(clickEvent)`), the name/run fields are `ngx-decaf-input`
-with linked `ngx-decaf-label` elements, the toolbar and edge pickers are `ngx-decaf-select`
-controls with uid-derived ids, and runtime stage geometry uses `ngStyle`.
+`@Dynamic()` and OnPush, and follows the media service's dark palette.
+
+The body has three regions in order, stacked below `md` with the list first: `side`
+(`data-testid="workflow-side"`: the `Workflows` list with its search filter and trigger kind, then
+`Runs`), `canvas` (`workflow-canvas-region`: name field, the bar with the meta line and the held /
+`+ node` controls, stage, connections, validation and run) and `inspector`
+(`workflow-inspector-region`, the block inspector). The header shows the workflow name (`h1`), the
+mix badge, and, to the right, the versions button, New, Save, Validate, Run test and Publish last.
+Run test starts the draft with the run input under the canvas; the start button no longer sits
+beside the field. Errors are `ngx-decaf-alert color="danger"` with a `workflow-retry` button.
 
 ## Consumer API
 
@@ -26,53 +27,67 @@ controls with uid-derived ids, and runtime stage geometry uses `ngStyle`.
 <ngx-decaf-harness-workflow-canvas />
 ```
 
-The canvas has **no component-specific inputs and no outputs**: it reads the workflow list and
-agents from `HarnessUiApi` and auto-selects the workflow to edit. It carries only the shared
-`IDecafComponent` surface.
-
-| Member | Default | Contract |
-| --- | --- | --- |
-| `className` | `''` | Caller classes appended to the root theme slot. |
-| `elementClass` | Computed | Root slot plus caller classes; bound on the rendered `<section>`. |
-| `uid` | Generated | Unique instance id (`dcf-harness-workflow-canvas-*`). |
-| `locale` | `''` | Shared `IDecafComponent` locale model. |
-| `refreshing` | `false` | Shared `IDecafComponent` refresh model. |
-| `enableDarkMode` | `true` | Toggles `AngularEngineKeys.DARK_PALETTE_CLASS` on the host from `NgxMediaService.isDarkModeSignal()`. |
+The canvas has **no component-specific inputs and no outputs**: it reads the workflow list, agents,
+triggers, runs and versions from `HarnessUiApi` and auto-selects the workflow to edit. It carries
+only the shared `IDecafComponent` surface (`className`, `elementClass`, `uid`, `locale`,
+`refreshing`, `enableDarkMode`).
 
 Public signals: `loading`, `error`, `message`, `workflows`, `agents`, `selected`, `doc`, `name`,
-`selectedNodeId`, `addBlockKind`, `palette`, `validation`, `run`, `live`, `runs`, `runInput`,
-`starting`, `cancelling`, `streaming`, `edgeFrom`, `edgeTo`, `edgeBranch`. Plain readonly array:
-`edgeBranchOptions`. Computeds: `mix`, `selectedNode`, `stage`, `meta`, `liveRun`, `blocks`,
-`logEntries`, `status`, `isActive`, `canCancel`, `elapsedMs`, `addBlockOptions`,
-`nodeSelectOptions`, `edgeFromOptions`, `edgeToOptions`. Public methods: `ngOnInit`, `ngOnDestroy`, `select`, `choose`, `reloadRuns`,
-`openRun`, `formatTime`, `formatDuration`, `durationOf`, `blockTokens`, `blockCost`, `newWorkflow`,
-`addBlock`, `addSelectedBlock`, `fieldId`, `valueOf`, `setAddBlockKind`, `setEdgeBranch`,
-`selectNodeById`, `patchBlock`, `removeBlock`, `addEdge`,
-`removeEdge`, `save`, `validate`, `publish`, `runWorkflow`, `cancelRun`, `resume`.
+`selectedNodeId`, `addMenuOpen`, `versions`, `versionsMenuOpen`, `triggers`, `waitingRuns`,
+`runsTotal`, `listFilter`, `creating`, `validation`, `run`, `live`, `runs`, `runInput`, `starting`,
+`cancelling`, `streaming`, `edgeFrom`, `edgeTo`, `edgeBranch`. Computed: `mix`, `selectedNode`,
+`stage`, `meta`, `liveRun`, `blocks`, `logEntries`, `status`, `isActive`, `canCancel`, `elapsedMs`,
+`sortedVersions`, `latestVersion`, `draftOver`, `draftUnsaved`, `versionsKey`, `versionsParams`,
+`versionItems`, `filteredWorkflows`, `noWorkflows`, `heldCount`, `heldRun`, `edgeFromOptions`,
+`edgeToOptions`. Readonly array: `palette`, `blockMenuItems`, `edgeBranchOptions`. Public methods:
+`ngOnInit`, `ngOnDestroy`, `select`, `choose`, `reloadRuns`, `loadMoreRuns`, `openRun`,
+`openHeldRun`, `restoreVersion`, `restoreFromMenu`, `retry`, `triggerKind`, `causeLabel`,
+`formatTime`, `formatClock`, `formatDuration`, `durationOf`, `blockTokens`, `blockCost`,
+`newWorkflow`, `addBlock`, `addBlockFromMenu`, `fieldId`, `valueOf`, `setEdgeBranch`, `patchBlock`,
+`removeBlock`, `addEdge`, `removeEdge`, `save`, `validate`, `publish`, `runWorkflow`, `cancelRun`,
+`resume`.
 
 ## Auto-selection order and address
 
 On load the canvas reads the route `workflowId` param, then the id remembered in local storage,
 then the first saved workflow, and selects the first match through `select()`. The id is written to
 `localStorage` under `decaf.harness.workflow.last` behind `try`/`catch` guards, so restricted
-browsing contexts still select. Because guards run before resolvers, a lazy route cannot hand the
-canvas a resolved model; the canvas reads the raw param.
+browsing contexts still select. `ngOnInit` follows the route `paramMap`: a new id that is not the
+selected one sets `requestedId` and loads the workflows again. `choose(workflow)` calls `select`
+then puts `/studio/workflows/<id>` in the address with `replaceUrl: true`; `save` does the same when
+it created a workflow. An address of no workflow resets the editor and shows
+`harness.workflow.error.notFound`.
 
-`ngOnInit` follows the route `paramMap`: a new id that is not the selected one sets `requestedId`
-and loads the workflows again; the id of the selected one or no id does nothing. `select` sets
-`requestedId` to its workflow id and `newWorkflow` clears it; `loadWorkflows` prefers it. Choosing
-a workflow from the list calls `choose(workflow)` (`select`, then `openAddress(id)`, navigating to
-`/studio/workflows/<id>` with `replaceUrl: true` unless the snapshot already has that id); `save`
-does the same when it created a workflow. The automatic first choice, `publish` and `newWorkflow`
-do not touch the address. An address of no workflow resets the editor to an empty document and
-shows `harness.workflow.error.notFound`.
+## List, triggers, runs and versions
+
+- The left list filters by name (`listFilter`); a filter with no result shows `list.none`. Each chip
+  shows the workflow name and its trigger kind (`trigger.kind.<kind>`, `manual` when unknown).
+- `workflowTriggers()` is read at start and at each `WORKFLOWS_UPDATES` item `all`. When
+  `waitingRuns` is not empty the bar shows `workflow-held` with the count and `held`; a click opens
+  the oldest waiting run: its workflow is chosen (the address follows) and `openRun` opens it at
+  its gate.
+- Runs are read through `workflowRunsPage(id, 1)`; `loadMoreRuns` reads the next page and joins it
+  by id (`runs.more` shows `{shown} of {total}` while more remain). At each update the first page is
+  read again and joined by id with the rows already loaded. Each row shows its id, a `runs.test`
+  badge when `draft` is true, status, clock time, cost and duration, and `cause.text` or
+  `cause.<kind>`.
+- The versions button shows `versions.never`, `versions.published` or `versions.draft` (draft
+  differs from the newest published document). Its menu (`versions.menu`) lists the published
+  versions newest first (`versions.row`), the published revision checked. Row labels are rebuilt
+  when the active language or catalogue changes (`onLangChange`/`onDefaultLangChange`/`onTranslationChange`). Choosing one asks
+  through `HARNESS_WORKFLOW_CONFIRM` (`presentModalConfirm`, `versions.question`) when the draft is
+  unsaved or differs from the newest published version, calls `restoreWorkflowVersion`, reads the
+  workflow again and reports `versions.restored`.
+- The `+ node` menu lists the nine `BLOCK_PALETTE` entries in order and adds the chosen kind; a
+  trigger block becomes the entry when the document has none. `HarnessBlockPalette` stays exported
+  from `src/ui/undrawn/` and is drawn by nobody.
 
 ## Run lifecycle
 
-`runWorkflow()` posts `{ input, wait: false }`, seeds the live state from the returned run and
-follows the `WorkflowRun` item through `HARNESS_PAGE_UPDATES` when the run is not terminal. At each
-`changed()` it reads `GET /workflows/runs/:id/events?after=<lastSeq>` and applies the events that
-waited meanwhile; `applyWorkflowRunEvent` ignores what it already has. A failed read shows its
+`runWorkflow()` posts `{ input, wait: false }` (the draft), seeds the live state from the returned
+run and follows the `WorkflowRun` item through `HARNESS_PAGE_UPDATES` when the run is not terminal.
+At each `changed()` it reads `GET /workflows/runs/:id/events?after=<lastSeq>` and applies the events
+that waited meanwhile; `applyWorkflowRunEvent` ignores what it already has. A failed read shows its
 reason and tries again, a refusal ends the follow, and a terminal status stops the ticker and
 streaming and reconciles against `workflowRun`; a run at a human gate goes on. `cancelRun()` calls
 `cancelWorkflowRun` and reconciles; `resume(decision)` follows the run again and calls
@@ -82,80 +97,83 @@ its event history. Events for another run are ignored.
 ## API calls
 
 `workflows`, `agents`, `workflow`, `createWorkflow`, `updateWorkflow`, `validateWorkflowDocument`,
-`publishWorkflow`, `workflowRuns`, `workflowRun`, `workflowRunEvents`, `runWorkflow`,
-`cancelWorkflowRun` and `resumeWorkflowRun`, with the request bodies the component declares. The
-canvas never fetches directly; the `HarnessUiApi` token supplies the client, and
-`HARNESS_PAGE_UPDATES` the updates entry.
+`publishWorkflow`, `workflowVersions`, `restoreWorkflowVersion`, `workflowRunsPage`, `workflowRun`,
+`workflowRunEvents`, `workflowTriggers`, `runWorkflow`, `cancelWorkflowRun` and
+`resumeWorkflowRun`, with the request bodies the component declares. The canvas never fetches
+directly; the `HarnessUiApi` token supplies the client, and `HARNESS_PAGE_UPDATES` the updates
+entry. `HARNESS_WORKFLOW_CONFIRM` (`confirm.ts`) is the restore question, overridden in tests.
 
 ## i18n
 
 Every rendered label resolves through `DcfTranslatePipe` under the `harness.workflow.*` namespace
-(62 keys: title, badge, meta, action, field, toolbar, stage, edges, validation, run and runs).
-The keys already exist in `src/lib/i18n/data/{en,pt}.json`; this component adds none.
+(title, badge, meta, action, field, stage, edges, validation, run, runs, list, versions, cause,
+trigger.kind, held, error). The keys live in `src/frontend/src/assets/i18n/{en,pt}.json`.
 
 ## data-testid contract
 
-- Static: `studio-workflows-page`, `workflow-side`, `workflow-canvas-region`, `workflow-inspector-region`, `workflow-meta`, `workflow-meta-cap`, `workflow-new`,
-  `workflow-save`, `workflow-validate`, `workflow-publish`, `workflow-canvas-toolbar`,
-  `workflow-add-block-kind`, `workflow-add-block`, `workflow-select-node`, `workflow-canvas-hint`,
-  `workflow-stage-scroll-hint`, `workflow-add-edge`, `workflow-run-input`, `workflow-run-start`,
-  `workflow-run-cancel`, `workflow-run-live`, `workflow-runs`, `workflow-runs-reload`,
-  `workflow-runs-empty`, `workflow-run-detail`, `workflow-run-id`, `workflow-run-status`,
-  `workflow-run-elapsed`, `workflow-run-total`, `workflow-run-pending`, `workflow-run-error`,
-  `workflow-run-blocks`, `workflow-run-logs`, `workflow-mix`, `workflow-name-input`,
-  `workflow-alert`, `workflow-status`, `workflow-validation`, `workflow-stage-scroll`,
-  `workflow-stage-legend`, `workflow-edges`, `workflow-remove-edge`, `workflow-node-selected`.
+- Static: `studio-workflows-page`, `workflow-heading`, `workflow-side`, `workflow-list`,
+  `workflow-list-filter`, `workflow-list-none`, `workflow-canvas-region`, `workflow-inspector-region`,
+  `workflow-versions-button`, `workflow-new`, `workflow-save`, `workflow-validate`,
+  `workflow-run-start`, `workflow-publish`, `workflow-retry`, `workflow-canvas-bar`,
+  `workflow-meta`, `workflow-meta-cap`, `workflow-held`, `workflow-add-block`,
+  `workflow-empty`, `workflow-empty-new`, `workflow-stage-scroll-hint`, `workflow-add-edge`,
+  `workflow-run-input`, `workflow-run-cancel`, `workflow-run-live`, `workflow-runs`,
+  `workflow-runs-reload`, `workflow-runs-empty`, `workflow-runs-more`, `workflow-run-detail`,
+  `workflow-run-id`, `workflow-run-status`, `workflow-run-elapsed`, `workflow-run-total`,
+  `workflow-run-pending`, `workflow-run-error`, `workflow-run-blocks`, `workflow-run-logs`,
+  `workflow-mix`, `workflow-name-input`, `workflow-alert`, `workflow-status`, `workflow-validation`,
+  `workflow-stage-scroll`, `workflow-stage-legend`, `workflow-edges`, `workflow-remove-edge`,
+  `workflow-node-selected`.
 - Dynamic: `workflow-run-<id>`, `workflow-run-resume-<option>`, `workflow-block-<nodeId>`,
   `workflow-log-entry-<seq>`, `workflow-log-<nodeId>`, `workflow-log-output-<nodeId>`,
   `workflow-log-error-<nodeId>`, `workflow-node-<id>`, `workflow-chip-<id>`,
-  `workflow-edge-<index>`.
+  `workflow-edge-<index>`, `workflow-run-test-badge`, `workflow-versions-<revision>`,
+  `workflow-add-block-menu-<kind>`.
 
-Query node cards with `li[data-testid^="workflow-node-"]`: the selected badge carries
-`data-testid="workflow-node-selected"`, so a bare `[data-testid^="workflow-node-"]` also matches it.
-The selected workflow chip carries `data-selected="true"`; node cards expose `data-state`
-(`selected` / `held`) plus `data-block-kind` and `data-tone`; node anatomy uses `data-slot`
-values `node-kind`, `node-status`, `node-gate`, `node-io`, `port-in` and `port-out`; the legend
-swatches use `data-slot="swatch"`, the mix badge `data-slot="badge"`, the run chip id
-`data-slot="run-chip-id"` and error log lines `data-slot="log-line-error"`.
+The menu rows are the buttons themselves: query `[data-testid="workflow-add-block-menu-<kind>"]`
+(the row also carries `data-row`). Query node cards with `li[data-testid^="workflow-node-"]`: the
+selected badge carries `data-testid="workflow-node-selected"`. The selected workflow chip carries
+`data-selected="true"`; node cards expose `data-state` (`selected` / `held`) plus `data-block-kind`
+and `data-tone`; node anatomy uses `data-slot` values `node-kind`, `node-status`, `node-gate`,
+`node-io`, `port-in` and `port-out`; the legend swatches use `data-slot="swatch"`, the mix badge
+`data-slot="badge"`, the run chip id `data-slot="run-chip-id"`, the run cause
+`data-slot="run-chip-cause"` and error log lines `data-slot="log-line-error"`.
 
 ## Gotchas
 
 - **Do not regress the stage accessibility contract.** The stage region keeps `role="region"` and
   `tabindex="0"`; nodes are `li[role="button"]` with `aria-pressed` and Enter/Space activation; the
-  node list is `role="presentation"` (interactive `li` children would fail axe
-  `aria-required-children` under `role="list"`); the error state is `ngx-decaf-alert` (`workflow-alert`)
-  with `role="alert"` on its inner block, the live indicator `role="status"` with `aria-live="polite"`, the gate
-  `role="group"` and the page `aria-busy`. Headings run `h1` (page) -> `h2` (edges, run) -> `h3`
-  (recorded runs, logs). The per-block cost table stays native (flagged: rich per-row active state
-  and status pills do not fit the model-driven `ngx-decaf-table`) with a sr-only caption and
-  column `scope`.
-- **Library controls own the inner native element.** The toolbar/edge `ngx-decaf-select` hosts
-  expose the comboboxes and options; the name/run `ngx-decaf-input` hosts expose the inner inputs;
+  node list is `role="presentation"`; the error state is `ngx-decaf-alert` (`workflow-alert`) with
+  `role="alert"`, the live indicator `role="status"` with `aria-live="polite"`, the gate
+  `role="group"` and the page `aria-busy`. The filter is a `ngx-decaf-input type="search"` with
+  `harnessInnerAria`; no dropdown selects a node, the stage cards are the keyboard controls.
+- **No workflow yet** shows `ngx-decaf-harness-settings-empty` inside `ngx-decaf-harness-settings-card`
+  (`workflow-empty`, texts `list.empty` / `list.emptyHint`) with the New button (`workflow-empty-new`);
+  the library `ngx-decaf-empty-state` is refused there by `settings-empty-state.test.ts`. New from
+  the header shows the editor of an unsaved default document (`creating`).
+- **Library controls own the inner native element.** The edge `ngx-decaf-select` hosts expose the
+  comboboxes and options; the name/run/filter `ngx-decaf-input` hosts expose the inner inputs;
   `workflow-run-start` carries `aria-busy` on the inner button through `harnessInnerAria`. Only
   the root keeps a non-BEM `dcf-harness-workflow-canvas` hook.
-- **The document is cloned before editing** (`clone()`), so palette, inspector and edge edits never
-  mutate the selected workflow row in place.
+- **The document is cloned before editing** (`clone()`), so inspector and edge edits never mutate
+  the selected workflow row in place.
 - **An empty branch omits `branch`** from the appended edge; `removeBlock` also removes every edge
   that referenced the removed node.
-- **`state[data-status]`, `node[data-tone]` and the log-entry `data-event` attributes are now
-  style-only markers** — the colours come from the keyed `theme.ts` records selected in the
-  template, not from `.scss` attribute rules.
-- **The `.scss` holds only the `:host` layout block**; there is no component class rule, media
-  query or keyframes. The pulse is `animate-pulse` and the narrow layout comes from the `lg:` grid
-  of `theme.body`.
-- **The selected node's kind tag uses `theme.nodeKindActive`** (full-contrast ink in dark mode);
-  the muted `theme.nodeKind` falls below 4.5:1 on the selected tint and stays for unselected nodes.
+- **The `.scss` holds only the `:host` layout block**; the narrow layout comes from the `md:` grid
+  of `theme.body`. The per-block cost table stays native (sr-only caption, column `scope`).
+- **The selected node's kind tag uses `theme.nodeKindActive`**; the muted `theme.nodeKind` falls
+  below 4.5:1 on the selected tint and stays for unselected nodes.
 
 ## Spec and gates
 
 Scoped run:
 
 ```bash
-npm run test:fast -- --include='**/harness-workflow-canvas*.spec.ts' --include='**/workflow/i18n.spec.ts'
+npm run test:frontend -- '../../../plugins/studio-workflows/src/ui/**/*.spec.ts' 'src/app/guards/*.spec.ts'
 ```
 
-The spec (`harness-workflow-canvas.component.spec.ts`) proves the auto-selection guards, the
-address changes and not-found state, the nine block kinds, the three regions in order at wide and
-narrow sizes, the toolbar/palette node gestures, the document mutations, validation, save/publish,
-the run lifecycle, the history replay, every theme slot and record entry through the DOM, and the
-dark palette reaction.
+The spec proves the auto-selection guards, the address changes and not-found state, the page map in
+order (header, list, bar, canvas, inspector), the nine kinds from the `+ node` menu, the runs with
+their causes and pages, the held runs, the versions menu and restore question, the empty state, the
+document mutations, validation, save/publish, the run lifecycle, the history replay, every theme
+slot and record entry through the DOM, and the dark palette reaction.

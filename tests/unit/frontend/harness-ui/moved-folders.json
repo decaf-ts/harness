@@ -47,6 +47,7 @@
   "plugins/studio-workflows/src/ui/components/harness-block-inspector": "src/ui/harness/workflow/harness-block-inspector",
   "plugins/studio-workflows/src/ui/components/harness-block-palette": "src/ui/harness/workflow/harness-block-palette",
   "plugins/studio-workflows/src/ui/components/harness-workflow-canvas": "src/ui/harness/workflow/harness-workflow-canvas",
+  "plugins/studio-workflows/src/ui/undrawn/harness-block-palette": "src/ui/harness/workflow/harness-block-palette",
   "plugins/usage/src/ui/transport": "src/ui/harness/ai",
   "plugins/workspaces/src/ui/components/actions": "src/frontend/src/app/components/shell-menu-actions",
   "plugins/workspaces/src/ui/components/bottom": "src/ui/harness/workspaces/bottom",

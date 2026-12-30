@@ -59,7 +59,7 @@ import * as s52 from '../../../plugins/agents/src/ui/components/list/harness-age
 import * as s53 from '../../../plugins/agents/src/ui/components/bench/harness-agent-test-bench.stories';
 import * as s54 from '../../../plugins/agents/src/ui/components/run/harness-agentic-run-page.stories';
 import * as s55 from '../../../plugins/studio-workflows/src/ui/components/harness-block-inspector/harness-block-inspector.stories';
-import * as s56 from '../../../plugins/studio-workflows/src/ui/components/harness-block-palette/harness-block-palette.stories';
+import * as s56 from '../../../plugins/studio-workflows/src/ui/undrawn/harness-block-palette/harness-block-palette.stories';
 import * as s57 from '../../../plugins/studio-workflows/src/ui/components/harness-workflow-canvas/harness-workflow-canvas.stories';
 import * as s58 from '../../../plugins/core/src/ui/components/harness-file-preview/harness-file-preview.stories';
 import * as s59 from '../../../plugins/workspaces/src/ui/undrawn/harness-workspace-session/harness-workspace-session-page.stories';
@@ -125,7 +125,7 @@ const FILES: Record<string, object> = {
   'plugins/agents/src/ui/components/bench/harness-agent-test-bench.stories.ts': s53,
   'plugins/agents/src/ui/components/run/harness-agentic-run-page.stories.ts': s54,
   'plugins/studio-workflows/src/ui/components/harness-block-inspector/harness-block-inspector.stories.ts': s55,
-  'plugins/studio-workflows/src/ui/components/harness-block-palette/harness-block-palette.stories.ts': s56,
+  'plugins/studio-workflows/src/ui/undrawn/harness-block-palette/harness-block-palette.stories.ts': s56,
   'plugins/studio-workflows/src/ui/components/harness-workflow-canvas/harness-workflow-canvas.stories.ts': s57,
   'plugins/core/src/ui/components/harness-file-preview/harness-file-preview.stories.ts': s58,
   'plugins/workspaces/src/ui/undrawn/harness-workspace-session/harness-workspace-session-page.stories.ts': s59,
