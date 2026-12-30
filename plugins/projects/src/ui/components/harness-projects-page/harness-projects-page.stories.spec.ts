@@ -4,7 +4,6 @@ import stories, {
   CreateDialog,
   DarkMode,
   Default,
-  EditDialog,
   Empty,
   Error as ErrorStory,
   Loading,
@@ -18,7 +17,6 @@ describe('harness-projects-page.stories — Storybook contract', () => {
     expect(Default).toBeDefined();
     expect(Selection).toBeDefined();
     expect(CreateDialog).toBeDefined();
-    expect(EditDialog).toBeDefined();
     expect(Loading).toBeDefined();
     expect(ErrorStory).toBeDefined();
     expect(Empty).toBeDefined();
@@ -29,7 +27,6 @@ describe('harness-projects-page.stories — Storybook contract', () => {
     expect(stories.args ?? {}).toEqual({});
     expect(typeof (Selection as any).play).toBe('function');
     expect(typeof (CreateDialog as any).play).toBe('function');
-    expect(typeof (EditDialog as any).play).toBe('function');
     expect((Loading as any).decorators).toHaveLength(1);
     expect((ErrorStory as any).decorators).toHaveLength(1);
     expect((Empty as any).decorators).toHaveLength(1);

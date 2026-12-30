@@ -1,8 +1,7 @@
 # @decaf-ts/harness-projects
 
 Projects surface for the decaf harness. The plugin adds the page where a person
-creates, reviews, and manages projects and their workspace associations, plus
-the matching Projects section in settings.
+creates, reviews, and manages projects and their folders.
 
 ## What it does
 
@@ -13,10 +12,11 @@ data stays queryable even when the plugin is disabled.
 
 ## What it contributes
 
-- **Projects page** at `/projects` — the project registry and the workspaces
-  associated with each project.
-- **Settings section** — a Projects section for project defaults and
-  configuration.
+- **Projects page** at `/projects` (side menu item Projects, `projectsGuard`) — the projects of the
+  month with their server numbers, pinned/all/archived rows, cards, activity table filtered by
+  period and agent, the inspector with the pause, pin and restore actions, and the "New project"
+  window with registered and disk folders. The route lives in the shell; the plugin is off, the
+  guard sends the person to Home.
 - **View Graph** — on the orchestration page, through the slot `orchestration.view`
   (panel `projects.orchestration-graph`, id in the address `?view=projects.orchestration-graph`):
   the task graph with what each task waits for, the critical path, cost of a task and of its
@@ -30,7 +30,7 @@ this package registers at runtime; this README covers intent and usage.
 ## Configuration
 
 The plugin reads no environment variables. Project defaults are stored through
-the core project model and the settings surface.
+the core project model and its routes.
 
 ## Enable and disable
 
@@ -52,7 +52,7 @@ PLUGINS__ENABLED__0=@decaf-ts/harness-projects node bin/harness.cjs web
 The default `PLUGINS__MODE=auto` resolves to `source`, so the built package is
 read from `plugins/projects` in place and needs no npm-workspace symlink.
 `PLUGINS__MODE=npm` loads npm-installed modules instead. Disabling the plugin
-hides the page and settings section; it does not delete projects. See
+hides the page; it does not delete projects. See
 [plugin loading modes](../../workdocs/plugin-loading-modes.md) and the
 [plugin catalog](../../workdocs/plugin-catalog.md).
 

@@ -50,6 +50,80 @@
         "top": "No task above",
         "noParent": "No other task takes it.",
         "moved": "\"{title}\" is now under \"{parent}\"."
+      },
+      "month": "Spend of this month",
+      "priceUnknown": "price not known for some calls",
+      "restore": "Restore",
+      "sidebar": {
+        "pinned": "Pinned",
+        "archived": "Archived",
+        "showArchived": "Show archived",
+        "foot": "{total} projects · {paused} paused"
+      },
+      "tile": {
+        "active": "Active projects",
+        "activeNote": "{paused} paused · {archived} archived",
+        "open": "Open tasks",
+        "openNote": "{running} running · {blocked} blocked",
+        "spend": "Spend this month",
+        "left": "Budget left",
+        "leftNote": "across {count} projects with a budget"
+      },
+      "card": {
+        "paused": "paused",
+        "archived": "archived",
+        "folders": "folders",
+        "budget": "Budget",
+        "newHint": "Folders, budget and keys"
+      },
+      "health": {
+        "paused": "Paused, starts nothing",
+        "archived": "Archived"
+      },
+      "reason": {
+        "blocked": "blocked tasks",
+        "waiting": "waits for you",
+        "checks": "checks failed",
+        "budget": "budget near or over the limit",
+        "no-folder": "no folder"
+      },
+      "activity": {
+        "period": "Period",
+        "month": "This month",
+        "days7": "7 days",
+        "days30": "30 days",
+        "agent": "Agent",
+        "allAgents": "All agents"
+      },
+      "table": {
+        "spendBudget": "Spend / budget",
+        "lastRun": "Last run"
+      },
+      "inspector": {
+        "folders": "{count} folders",
+        "tasks": "{count} tasks",
+        "agentsCount": "{count} agents",
+        "budget": "Monthly budget",
+        "budgetAlert": "{limit} · alert at {percent}%",
+        "noBudget": "No budget",
+        "paused": "Paused",
+        "pausedHint": "Starts no new work",
+        "pinned": "Pinned"
+      },
+      "folder": {
+        "add": "Add folder",
+        "disk": "Folder on this computer",
+        "remove": "Take out {name}"
+      },
+      "pause": {
+        "title": "Pause {name}",
+        "text": "Nothing new starts until you resume. {count} tasks are at work and go on to their review.",
+        "workflow": "A card whose workflow is stopped here starts again from the first block. A workflow started by hand does not start again.",
+        "confirm": "Pause",
+        "stop": "Pause and stop what runs"
+      },
+      "resume": {
+        "failed": "These tasks did not start again: {names}"
       }
     }
   }

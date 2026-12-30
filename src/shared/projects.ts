@@ -68,6 +68,8 @@ export interface ProjectLine {
     spent: number;
     currency: string;
     state: "ok" | "warning" | "hard-stop";
+    /** Percentage of the limit that raises the alert (80 for a threshold of 0.8). */
+    alertAt: number;
   };
   health: ProjectHealth;
   reasons: ProjectHealthReason[];

@@ -564,6 +564,7 @@ export class ProjectOverviewService {
             spent: budget.spent,
             currency: budget.currency,
             state: budget.state as "ok" | "warning" | "hard-stop",
+            alertAt: Math.round(budget.warningThreshold * 100),
           }
         : undefined;
     const reasons: ProjectHealthReason[] = [];

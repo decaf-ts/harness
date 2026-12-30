@@ -107,9 +107,7 @@ describe("M2 plugin bundles (unit)", () => {
 
     const projects = activate(projectsBundle, "projects", contributions);
     expect(ids(contributions.contributionsOfKind("page"))).toEqual(["projects"]);
-    expect(ids(contributions.contributionsOfKind("settingsSection"))).toEqual([
-      "projects",
-    ]);
+    expect(contributions.contributionsOfKind("settingsSection")).toEqual([]);
     projects.dispose();
     expect(contributions.contributions()).toEqual([]);
 
