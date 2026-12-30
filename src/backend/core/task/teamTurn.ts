@@ -88,7 +88,8 @@ function copyDefinition(
 
 /**
  * @description Listen to `agent/pre-step` and shape the turn of a team
- * @summary A conversation of no team loses every `task_*` tool. A task of no team
+ * @summary A conversation of no team loses every `task_*` tool, except
+ * `task_read` when it has a consult of a called agent. A task of no team
  * loses the delegation tools and every `task_*`, hears the text of an agent on a
  * task without its team, and never reads the rules of a team. A conversation of a
  * team loses `subagent_*`, `team_*` and `agent_delegate_*`, receives the `task_*`
@@ -161,8 +162,20 @@ export function registerTeamTurn(
       const flow = serviceOf(deps.flow);
       const session = await sessionOf(payload.sessionId, payload.turnId);
       const tools = payload.assembly.tools ?? [];
-      if (!session || (!session.orchestration && !session.taskId)) {
+      if (!session) {
         const filtered = tools.filter((tool) => !tool.name.startsWith("task_"));
+        return next({
+          ...payload,
+          assembly: { ...payload.assembly, tools: filtered },
+        });
+      }
+      if (!session.orchestration && !session.taskId) {
+        const filtered = tools.filter((tool) => !tool.name.startsWith("task_"));
+        const scope = await flow.below(payload.sessionId, ...args);
+        if (scope.below.length > 0) {
+          const readDefinition = copyDefinition(deps.tools, "task_read", ...args);
+          if (readDefinition) filtered.push(readDefinition);
+        }
         return next({
           ...payload,
           assembly: { ...payload.assembly, tools: filtered },

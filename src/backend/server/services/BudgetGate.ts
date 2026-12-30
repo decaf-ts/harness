@@ -57,13 +57,27 @@ function openMainTask(
     )[0];
 }
 
+function openConsult(
+  session: Session,
+  tasks: readonly TaskView[]
+): TaskView | undefined {
+  return tasks.find(
+    (task) =>
+      task.kind === "consult" &&
+      task.sessionId === session.sessionId &&
+      task.status !== "done" &&
+      task.status !== "cancelled"
+  );
+}
+
 /**
  * @description Stop a model call whose scope reached a budget cap
  * @summary A `parallel` listener of `agent/provider-call`: before each call of
  * a provider it asks {@link BudgetService.check} for the project, the provider
  * and the task of the conversation. On a stop it blocks the task of the
- * conversation (`flow.stopped`) and throws {@link BudgetReachedError} in every
- * conversation, so the turn fails with the cap named; a reserve is not tried.
+ * conversation, or ends its consult with the cap, through `flow.stopped`, and
+ * throws {@link BudgetReachedError} in every conversation, so the turn fails
+ * with the cap named; a reserve is not tried.
  * A failure while reading the conversation, the tasks or the check never stops
  * the work: it logs a warning and the call goes on. Returns the disposer of the
  * listener.
@@ -82,16 +96,20 @@ export function registerBudgetGate(
   const handler = async (payload: ProviderCallPayload): Promise<void> => {
     if (!payload?.sessionId || !payload.provider) return;
     let session: Session | undefined;
+    let task: TaskView | undefined;
     let stop:
       | Awaited<ReturnType<BudgetService["check"]>>
       | undefined;
     try {
       session = await deps.sessions.getSession(payload.sessionId, ...args);
       if (!session) return;
-      const tasks = await deps.tasks.list({}, ...args);
-      const task = session.taskId
+      const tasks = await deps.tasks.list(
+        { kinds: ["work", "code", "consult"] },
+        ...args
+      );
+      task = session.taskId
         ? tasks.find((entry) => entry.id === session!.taskId)
-        : openMainTask(session, tasks);
+        : openMainTask(session, tasks) ?? openConsult(session, tasks);
       let projectId = task?.projectId ?? session.projectId;
       if (!projectId && session.workspaceId) {
         const projects = await deps.projects.listByWorkspace(
@@ -118,13 +136,18 @@ export function registerBudgetGate(
       return;
     }
     if (!stop) return;
-    if (session.taskId) {
+    const stoppedTaskId =
+      session.taskId ??
+      (task?.kind === "consult" && task.sessionId === session.sessionId
+        ? task.id
+        : undefined);
+    if (stoppedTaskId) {
       try {
-        await flowOf(deps).stopped(session.taskId, stop, ...args);
+        await flowOf(deps).stopped(stoppedTaskId, stop, ...args);
       } catch (error: unknown) {
         log.warn("Could not block the task stopped by a budget cap", {
           sessionId: payload.sessionId,
-          taskId: session.taskId,
+          taskId: stoppedTaskId,
           error: error instanceof Error ? error.message : String(error),
         });
       }

@@ -11,6 +11,7 @@ import type {
   SubagentRunResult,
 } from "../../subagent/types";
 import type { AgentCallService } from "../../studio/AgentCallService";
+import type { TaskFlowService } from "../../task/TaskFlowService";
 
 /**
  * @description Services a built-in subagent tool may call
@@ -19,7 +20,9 @@ import type { AgentCallService } from "../../studio/AgentCallService";
  * optional so a test can drive a resumed child turn with a deterministic
  * double while production leaves it unset and resolves the selector.
  * `agentCalls` supplies the callable agent roster to `subagent_spawn` when the
- * base bundle wires it.
+ * base bundle wires it. `consults` resolves the task flow at each call: with a
+ * flow that can consult, a spawn with an agent answers at once and the answer
+ * arrives later as a wake of the conversation.
  * @interface SubagentToolDependencies
  * @category Tools
  */
@@ -28,6 +31,9 @@ export interface SubagentToolDependencies {
   agents?: AgentLoopService;
   llm?: LlmServiceLike;
   agentCalls?: AgentCallService;
+  consults?: () =>
+    | Pick<TaskFlowService, "consult" | "canConsult">
+    | undefined;
 }
 
 /**

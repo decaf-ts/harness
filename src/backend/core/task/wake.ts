@@ -279,6 +279,50 @@ export function stoppedLine(task: TaskView): string {
   return `- ${task.title} [${task.id}]: STOPPED BY THE PERSON - it waits for the person`;
 }
 
+/** Most characters of the answer of a called agent a wake carries. */
+export const CONSULT_ANSWER_LIMIT = 4000;
+
+/** Last line of a wake entry whose answer was cut. */
+export const CONSULT_ANSWER_CUT =
+  "The answer goes on: read it with task_read.";
+
+/**
+ * @description One entry of a wake of a called agent
+ * @interface ConsultWakeEntry
+ * @category Tasks
+ */
+export interface ConsultWakeEntry {
+  /** Task id of the consult. */
+  id: string;
+  /** Agent that answered. */
+  agent: string;
+  /** Answer text of the report row. */
+  answer: string;
+}
+
+/**
+ * @description The text of one wake of called agents of an ordinary conversation
+ * @summary One entry for each consult in the order they ended: `- <agent>
+ * [<task id>]:`, a line break and the answer itself up to 4,000 characters;
+ * when it was cut, a last line pointing to `task_read`.
+ * @param {readonly ConsultWakeEntry[]} entries - the ended consults, in order.
+ * @returns {string} the text of the wake.
+ * @function consultWakeText
+ * @category Tasks
+ */
+export function consultWakeText(
+  entries: readonly ConsultWakeEntry[]
+): string {
+  return entries
+    .map((entry) => {
+      const answer = entry.answer ?? "";
+      const head = `- ${entry.agent} [${entry.id}]:\n`;
+      if (answer.length <= CONSULT_ANSWER_LIMIT) return `${head}${answer}`;
+      return `${head}${answer.slice(0, CONSULT_ANSWER_LIMIT)}\n${CONSULT_ANSWER_CUT}`;
+    })
+    .join("\n\n");
+}
+
 /**
  * @description The sentence a cut tells the agent or the lead
  * @summary Sent when a server stops in the middle of a turn and the work goes
@@ -382,7 +426,7 @@ export function messageText(message: unknown): string {
  * @param {string} sessionId - the conversation of the lead.
  * @param {string} content - the text the lead reads.
  * @param {string} id - id of the durable user message.
- * @param {{ kind: "task"; taskId: string }} source - the source mark of the notice.
+ * @param {{ kind: "task" | "consult"; taskId: string }} source - the source mark of the notice.
  * @param {object} [options] - hooks of the turn.
  * @param {function(): Promise<boolean>} [options.inputGuard] - asks again if the input may enter the log.
  * @param {function({ fallback: boolean }): Promise<void>} [options.onCommitted] - runs after the message is in the log; `fallback` is true when the turn could not start and the flow stored the message.
@@ -399,7 +443,7 @@ export async function startLeadTurn(
   sessionId: string,
   content: string,
   id: string,
-  source: { kind: "task"; taskId: string },
+  source: { kind: "task" | "consult"; taskId: string },
   options: {
     inputGuard?: () => Promise<boolean>;
     onCommitted?: (info: { fallback: boolean }) => Promise<void> | void;

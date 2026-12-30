@@ -638,6 +638,7 @@ export class TaskService extends Service {
    * @param {string} [filter.workspaceId] - restrict to one workspace.
    * @param {string} [filter.parentId] - restrict to one parent task.
    * @param {string} [filter.source] - restrict to one task source.
+   * @param {readonly TaskKind[]} [filter.kinds] - restrict to these task kinds; absent leaves out the kind `consult`.
    * @param {string} [filter.sessionId] - restrict to the main tasks of one conversation and all tasks below them.
    * @param {readonly string[]} [filter.sessionIds] - restrict to the main tasks of these conversations and all tasks below them, in place of one id.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
@@ -650,6 +651,7 @@ export class TaskService extends Service {
       workspaceId?: string;
       parentId?: string;
       source?: string;
+      kinds?: readonly TaskKind[];
       sessionId?: string;
       sessionIds?: readonly string[];
     } = {},
@@ -707,6 +709,12 @@ export class TaskService extends Service {
           return false;
         if (filter.parentId && row.parentId !== filter.parentId) return false;
         if (filter.source && row.source !== filter.source) return false;
+        const kind = row.kind ?? "work";
+        if (filter.kinds) {
+          if (!filter.kinds.includes(kind)) return false;
+        } else if (kind === "consult") {
+          return false;
+        }
         if (scoped && !scoped.has(row.id)) return false;
         return true;
       })
@@ -817,6 +825,111 @@ export class TaskService extends Service {
       waiting: statusValue === "blocked" ? { ...DEFAULT_WAITING } : undefined,
       budgetUsd: usd,
       budgetTokens: tokens,
+      createdAt: now,
+      updatedAt: now,
+    });
+    const created = await this.tasks().create(row, ...args);
+    this.notify();
+    return this.view(created);
+  }
+
+  /**
+   * @description Store a question to an agent as a task of kind `consult`
+   * @summary One write inside the store queue: the task is already
+   * `in_progress`, held by the child conversation, and never appears on the
+   * board. A description over the limit of `create` is cut.
+   * @param {{ title: string; description?: string; agentProfileId?: string; requesterSessionId: string; sessionId: string; holder: string; workspaceId?: string; projectId?: string }} request - the consult and its conversations.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<TaskView>} the stored consult.
+   */
+  async consult(
+    request: {
+      title: string;
+      description?: string;
+      agentProfileId?: string;
+      requesterSessionId: string;
+      sessionId: string;
+      holder: string;
+      workspaceId?: string;
+      projectId?: string;
+    },
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView> {
+    return this.enqueue(() => this.consultRow(request, ...args));
+  }
+
+  private async consultRow(
+    request: {
+      title: string;
+      description?: string;
+      agentProfileId?: string;
+      requesterSessionId: string;
+      sessionId: string;
+      holder: string;
+      workspaceId?: string;
+      projectId?: string;
+    },
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView> {
+    if (!request || typeof request !== "object") {
+      throw new TaskError("A consult request is required");
+    }
+    const workspaceId = optionalText(
+      request.workspaceId,
+      "workspaceId",
+      120
+    );
+    let projectId = optionalText(request.projectId, "projectId", 120);
+    if (workspaceId) {
+      const projects = Service.get<ProjectService>("harness-projects");
+      if (!projectId) {
+        const matches = await projects.listByWorkspace(workspaceId, ...args);
+        if (matches.length === 1) projectId = matches[0].id;
+      } else {
+        await this.assertProjectWorkspace(projectId, workspaceId, ...args);
+      }
+    }
+    const agentProfileId = optionalText(
+      request.agentProfileId,
+      "agentProfileId",
+      120
+    );
+    if (agentProfileId) await this.assertAgentProfile(agentProfileId, ...args);
+    const description =
+      request.description === undefined || request.description === null
+        ? undefined
+        : optionalText(
+            String(request.description).slice(0, MAX_MESSAGE_CHARS),
+            "description",
+            MAX_MESSAGE_CHARS
+          );
+    const existing = (await this.tasks()
+      .select()
+      .execute(...args)) as Task[];
+    const now = Date.now();
+    const row = new Task({
+      id: randomUUID(),
+      title: text(request.title, "title", 240),
+      description,
+      status: "in_progress",
+      priority: priority(undefined),
+      projectId,
+      workspaceId,
+      agentProfileId,
+      source: "local",
+      order: existing.filter(
+        (entry) => entry.projectId === projectId && entry.source === "local"
+      ).length,
+      kind: "consult",
+      revision: 0,
+      acceptance: [],
+      holder: text(request.holder, "holder", 120),
+      requesterSessionId: text(
+        request.requesterSessionId,
+        "requesterSessionId",
+        120
+      ),
+      sessionId: text(request.sessionId, "sessionId", 120),
       createdAt: now,
       updatedAt: now,
     });
@@ -2608,7 +2721,9 @@ export class TaskService extends Service {
     } = {},
     ...args: MaybeContextualArg<any>
   ): Promise<TaskGraphView> {
-    const all = (await this.tasks().select().execute(...args)) as Task[];
+    const all = ((await this.tasks().select().execute(...args)) as Task[]).filter(
+      (row) => (row.kind ?? "work") !== "consult"
+    );
     const allDeps = (await this.dependencies()
       .select()
       .execute(...args)) as TaskDependency[];

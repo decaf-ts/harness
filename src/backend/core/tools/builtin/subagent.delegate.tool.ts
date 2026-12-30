@@ -22,6 +22,7 @@ import {
   renderSubagentResult,
   requireString,
   subagentResultMeta,
+  type SubagentToolDependencies,
 } from "./subagent.shared";
 
 /**
@@ -140,7 +141,8 @@ async function runDelegation(
   args: Record<string, any>,
   context: ToolExecutionContext,
   ctxArgs: MaybeContextualArg<any>[],
-  agentCalls?: AgentCallService
+  agentCalls?: AgentCallService,
+  consults?: SubagentToolDependencies["consults"]
 ): Promise<ToolOutput> {
   const parentSessionId = requireString(
     context?.sessionId,
@@ -157,6 +159,33 @@ async function runDelegation(
     mode === "spawn"
       ? await resolveAgentCall(agentCalls, args?.agent, args ?? {}, ctxArgs)
       : undefined;
+  if (mode === "spawn" && agent) {
+    const flow = consults?.();
+    if (flow?.canConsult()) {
+      const consultRequest = buildStartRequest(
+        args,
+        parentSessionId,
+        prompt,
+        undefined,
+        agent.agentProfileId
+      );
+      const answered = await flow.consult(consultRequest, ...ctxArgs);
+      return {
+        content: JSON.stringify({
+          asked: answered.label,
+          taskId: answered.taskId,
+          note: "The answer arrives by itself. End your turn, or go on with other work.",
+        }),
+        meta: {
+          childSessionId: answered.childSessionId,
+          parentSessionId,
+          provider: "spawn",
+          depth: answered.depth,
+          label: answered.label,
+        },
+      };
+    }
+  }
   const request: StartRequest = buildStartRequest(
     args,
     parentSessionId,
@@ -182,7 +211,9 @@ async function runDelegation(
  * @summary Starts one fresh child session with no inherited context and runs
  * its turn through the subagent seam. Every call is scoped to the calling
  * session; the seam enforces depth and persistence. The tool blocks until the
- * child settles so the caller receives the child's result in the same turn.
+ * child settles so the caller receives the child's result in the same turn;
+ * with an agent and a flow that can consult, it answers at once with `asked`
+ * and the answer arrives later as a wake of the conversation.
  * @class SubagentSpawnTool
  * @extends Tool
  * @category Tools
@@ -216,12 +247,23 @@ export class SubagentSpawnTool extends Tool {
    * @description Create a spawn tool bound to the subagent seam
    * @param {SubagentService} subagents - the seam that owns child sessions.
    * @param {AgentCallService} [agentCalls] - callable agents for the optional `agent` argument.
+   * @param {SubagentToolDependencies["consults"]} [consults] - resolves the task flow, read at each call.
    */
   constructor(
     private readonly subagents: SubagentService,
-    private readonly agentCalls?: AgentCallService
+    private readonly agentCalls?: AgentCallService,
+    private readonly consults?: SubagentToolDependencies["consults"]
   ) {
     super();
+  }
+
+  /** Whether the flow answers a called agent at once; read at each call. */
+  private canConsult(): boolean {
+    try {
+      return Boolean(this.consults?.()?.canConsult());
+    } catch {
+      return false;
+    }
   }
 
   /**
@@ -229,7 +271,9 @@ export class SubagentSpawnTool extends Tool {
    * @summary Reads the roster the agent-call service keeps in memory, so the
    * definition is ready synchronously at every prompt assembly. Only agents
    * with a description are listed, alphabetically, at most fifty, each on one
-   * line and cut at the description limit.
+   * line and cut at the description limit. When the flow can consult, the
+   * description also says that the call answers at once and the answer arrives
+   * by itself.
    * @return {ToolDefinition} the current tool definition.
    */
   override definition(): ToolDefinition {
@@ -253,9 +297,19 @@ export class SubagentSpawnTool extends Tool {
             "\n"
           )}`
         : "You may call a registered agent by passing agent with its call name.";
+    const consulting = this.canConsult();
+    const baseDescription = consulting
+      ? base.description.replace(
+          "The call blocks until the child turn finishes and returns the child result, including the child session id for later message/interrupt calls.",
+          "Without an agent the call blocks until the child turn finishes and returns the child result; the child session id returns for later message/interrupt calls either way."
+        )
+      : base.description;
+    const consult = consulting
+      ? "With agent the call answers at once, and the answer of the agent arrives by itself later: end your turn, or go on with other work."
+      : "";
     return {
       ...base,
-      description: `${base.description}\n\n${roster}`,
+      description: `${baseDescription}\n\n${roster}${consult ? `\n\n${consult}` : ""}`,
       parameters: {
         ...base.parameters,
         properties: {
@@ -272,6 +326,9 @@ export class SubagentSpawnTool extends Tool {
 
   /**
    * @description Spawn and run one child
+   * @summary With an agent and a flow that can consult, the call answers at
+   * once with `asked`, `taskId` and a note, and the answer of the agent arrives
+   * later as a wake of the conversation; without it the call blocks as before.
    * @param {Record<string, any>} args - the delegation arguments.
    * @param {ToolExecutionContext} context - the calling session context.
    * @param {...MaybeContextualArg} ctxArgs - optional decaf context arguments.
@@ -288,7 +345,8 @@ export class SubagentSpawnTool extends Tool {
       args ?? {},
       context,
       ctxArgs,
-      this.agentCalls
+      this.agentCalls,
+      this.consults
     );
   }
 }

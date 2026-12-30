@@ -37,7 +37,7 @@ export function registerSubagentTools(
   ...args: MaybeContextualArg<any>
 ): () => void {
   const tools = [
-    new SubagentSpawnTool(deps.subagents, deps.agentCalls),
+    new SubagentSpawnTool(deps.subagents, deps.agentCalls, deps.consults),
     new SubagentForkTool(deps.subagents),
     new SubagentMessageTool(deps),
     new SubagentInterruptTool(deps.subagents),

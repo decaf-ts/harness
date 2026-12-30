@@ -2629,6 +2629,10 @@ export async function bootstrapHarnessServer(
     interactions,
     workspace: Service.get<WorkspaceRegistry>("harness-workspace-registry"),
     workflows,
+    consults:
+      options.listens !== false && includesWebSurface(profile)
+        ? Service.get<SubagentService>("harness-subagents")
+        : undefined,
   });
   let recoveryTimer: ReturnType<typeof setTimeout> | undefined;
   let recoveryStopped = false;

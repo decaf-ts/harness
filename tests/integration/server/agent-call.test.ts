@@ -42,6 +42,7 @@ import {
   installReporter,
   newReport,
   removeDir,
+  sleep,
   submitReport,
   waitFor,
 } from "../../unit/core/tools/support";
@@ -387,8 +388,26 @@ describe("agent calls in a conversation (real server)", () => {
       report.assertToBe(201, sent.status, "message accepted");
       await api.whenIdle(parent);
       report.assertToBe(undefined, api.failureOf(parent), "parent turn failure");
-
-      const parentEvents = await historyOf(parent);
+      const children = await ctx.subagents.childrenOf(parent);
+      report.assertToBe(1, children.length, "one delegated conversation opened");
+      await waitFor(
+        async () => ctx.subagents.isActive(children[0].childSessionId),
+        (active) => !active,
+        10000,
+        20
+      );
+      const parentEvents = await waitFor(
+        async () => historyOf(parent),
+        (events) =>
+          events.some(
+            (event) =>
+              event.type === "user/message" &&
+              (event.payload as Record<string, any>)?.source?.kind ===
+                "consult"
+          ),
+        10000,
+        20
+      );
       const user = parentEvents.find((event) => event.type === "user/message");
       report.assertToBe(
         text,
@@ -420,13 +439,40 @@ describe("agent calls in a conversation (real server)", () => {
           (event.payload as Record<string, any>)?.call?.name ===
             "subagent_spawn"
       );
-      report.assertToContain(
-        String((toolResult?.payload as Record<string, any>)?.result?.content ?? ""),
-        "AGENT_ANSWER_C38",
-        "agent answer returns as the tool result"
+      const toolContent = String(
+        (toolResult?.payload as Record<string, any>)?.result?.content ?? ""
       );
-      const children = await ctx.subagents.childrenOf(parent);
-      report.assertToBe(1, children.length, "one delegated conversation opened");
+      report.assertToContain(
+        toolContent,
+        "asked",
+        "the tool result says the agent was asked"
+      );
+      const asked = JSON.parse(toolContent) as Record<string, unknown>;
+      report.assertToBe(
+        "Reviewer",
+        asked.asked,
+        "the tool result names the agent asked"
+      );
+      const consultMessages = parentEvents.filter(
+        (event) =>
+          event.type === "user/message" &&
+          (event.payload as Record<string, any>)?.source?.kind === "consult"
+      );
+      report.assertToBe(
+        1,
+        consultMessages.length,
+        "one answer message wakes the caller"
+      );
+      report.assertToContain(
+        JSON.stringify(consultMessages[0]?.payload ?? {}),
+        "AGENT_ANSWER_C38",
+        "the agent answer arrives as a later user message"
+      );
+      report.assertToBe(
+        asked.taskId,
+        (consultMessages[0]?.payload as Record<string, any>)?.source?.taskId,
+        "the wake names the task of the consult"
+      );
       const child = await ctx.sessions.getSession(children[0].childSessionId);
       report.assertToBe(parent, child.parentSessionId, "child parent is caller");
       report.assertToBe("Reviewer", child.title, "child title names the agent");
@@ -659,6 +705,14 @@ describe("agent calls in a conversation (real server)", () => {
       expect(sent.status, sent.text).toBe(201);
       await api.whenIdle(parent);
       report.assertToBe(undefined, api.failureOf(parent), "parent turn failure");
+      const children = await ctx.subagents.childrenOf(parent);
+      report.assertToBe(1, children.length, "one child for C40");
+      await waitFor(
+        async () => ctx.subagents.isActive(children[0].childSessionId),
+        (active) => !active,
+        10000,
+        20
+      );
 
       const agentCalls = calls.filter((call) => call.provider === "pbravo");
       report.assertToBe(2, agentCalls.length, "agent provider flow calls");
@@ -682,8 +736,6 @@ describe("agent calls in a conversation (real server)", () => {
         existsSync(join(workspaceDir, "agent-call-c40.txt")),
         "agent writes in the workspace of the caller"
       );
-      const children = await ctx.subagents.childrenOf(parent);
-      report.assertToBe(1, children.length, "one child for C40");
       const child = await ctx.sessions.getSession(children[0].childSessionId);
       report.assertToBe(
         workspaceId,
@@ -768,6 +820,14 @@ describe("agent calls in a conversation (real server)", () => {
         undefined,
         api.failureOf(fullParent),
         "approval turn failure"
+      );
+      const askingChildren = await ctx.subagents.childrenOf(fullParent);
+      report.assertToBe(1, askingChildren.length, "one asking child for C40");
+      await waitFor(
+        async () => ctx.subagents.isActive(askingChildren[0].childSessionId),
+        (active) => !active,
+        10000,
+        20
       );
       report.assertToBe(
         true,
@@ -1012,7 +1072,7 @@ describe("agent calls in a conversation (real server)", () => {
           ],
           finishReason: "tool-calls",
         },
-        { text: "stop parent done", finishReason: "stop" }
+        { text: "stop parent done", delayMs: 30000, finishReason: "stop" }
       );
       script("pbravo", {
         text: "slow answer",
@@ -1147,6 +1207,12 @@ describe("agent calls in a conversation (real server)", () => {
       const children = await ctx.subagents.childrenOf(parent);
       report.assertToBe(1, children.length, "one child before continuation");
       const childId = children[0].childSessionId;
+      await waitFor(
+        async () => ctx.subagents.isActive(childId),
+        (active) => !active,
+        10000,
+        20
+      );
       const childRow = await ctx.sessions.getSession(childId);
       report.assertToBe(agent.id, childRow.agentProfileId, "child marked with agent");
       report.assertToBe(1, childRow.agentRevision, "child keeps published revision");
@@ -1271,6 +1337,12 @@ describe("agent calls in a conversation (real server)", () => {
       const children = await ctx.subagents.childrenOf(parent);
       report.assertToBe(1, children.length, "one child opened");
       const childId = children[0].childSessionId;
+      await waitFor(
+        async () => ctx.subagents.isActive(childId),
+        (active) => !active,
+        10000,
+        20
+      );
       const childEvents = await historyOf(childId);
       const ended = childEvents.find((event) => event.type === "subagent/end");
       report.assertToBe(
@@ -1418,6 +1490,17 @@ describe("agent calls in a conversation (real server)", () => {
       );
       const started = Date.now();
       await ctx.loop.runTurn(parent, "call both");
+      const children = await ctx.subagents.childrenOf(parent);
+      report.assertToBe(2, children.length, "two children opened");
+      await waitFor(
+        async () =>
+          children.filter((child) =>
+            ctx.subagents.isActive(child.childSessionId)
+          ).length,
+        (active) => active === 0,
+        10000,
+        20
+      );
       const elapsed = Date.now() - started;
       const replies = calls.filter((call) => call.provider === "pbravo");
       report.assertToBe(2, replies.length, "two agent calls ran");
@@ -1429,6 +1512,158 @@ describe("agent calls in a conversation (real server)", () => {
       await submitReport(reporter, report, {
         data: { elapsed, agents: replies.length },
       });
+    }
+  );
+
+  void itReportsOnFailure(
+    "an ordinary subagent still answers in the same turn",
+    async () => {
+      const report = newReport();
+      const parent = await createSession({ title: "plain spawn parent" });
+      script(
+        "palpha",
+        {
+          toolCalls: [
+            {
+              id: "call-plain-spawn",
+              name: "subagent_spawn",
+              arguments: JSON.stringify({ prompt: "answer plainly" }),
+            },
+          ],
+          finishReason: "tool-calls",
+        },
+        { text: "PLAIN_CHILD_ANSWER", finishReason: "stop" },
+        { text: "PLAIN_PARENT_FINAL", finishReason: "stop" }
+      );
+      await ctx.loop.runTurn(parent, "call a plain subagent");
+      const events = await historyOf(parent);
+      const toolResult = events.find(
+        (event) =>
+          event.type === "tool/result" &&
+          (event.payload as Record<string, any>)?.call?.name ===
+            "subagent_spawn"
+      );
+      const content = String(
+        (toolResult?.payload as Record<string, any>)?.result?.content ?? ""
+      );
+      report.assertToContain(
+        content,
+        "PLAIN_CHILD_ANSWER",
+        "the plain subagent answer returns in the tool result"
+      );
+      report.assertToBe(
+        false,
+        content.includes('"asked"'),
+        "a plain subagent is not left to answer later"
+      );
+      report.assertToBe(
+        true,
+        events.some(
+          (event) =>
+            event.type === "assistant/message" &&
+            JSON.stringify(event.payload).includes("PLAIN_PARENT_FINAL")
+        ),
+        "the parent turn goes on after the plain subagent"
+      );
+      const wakes = events.filter(
+        (event) =>
+          event.type === "user/message" &&
+          (event.payload as Record<string, any>)?.source?.kind === "consult"
+      );
+      report.assertToBe(0, wakes.length, "no later answer wakes the caller");
+      await submitReport(reporter, report, {
+        data: { content: content.slice(0, 120) },
+      });
+    }
+  );
+
+  void itReportsOnFailure(
+    "the stop of the conversation stops its agents and nothing starts again",
+    async () => {
+      const report = newReport();
+      const agent = await createAgent({
+        name: "C49 Stopper",
+        description: "Slow agent",
+        persona: "C49_PERSONA",
+        provider: "pbravo",
+        model: "pbravo-model",
+      });
+      const parent = await createSession({ title: "c49 stop parent" });
+      script(
+        "palpha",
+        {
+          toolCalls: [
+            {
+              id: "call-spawn-c49",
+              name: "subagent_spawn",
+              arguments: JSON.stringify({
+                agent: agent.callName,
+                prompt: "slow work",
+              }),
+            },
+          ],
+          finishReason: "tool-calls",
+        },
+        { text: "c49 parent done", delayMs: 30000, finishReason: "stop" }
+      );
+      script("pbravo", {
+        text: "c49 slow answer",
+        delayMs: 30000,
+        finishReason: "stop",
+      });
+      const api = await sessionsApi(ctx.server);
+      const sent = await postJson(
+        `${base}/sessions/${encodeURIComponent(parent)}/messages`,
+        { content: `@agent:${agent.callName} slow work` }
+      );
+      report.assertToBe(201, sent.status, "message accepted");
+      const children = await waitFor(
+        async () => ctx.subagents.activeDescendants(parent),
+        (list) => list.length > 0,
+        10000,
+        20
+      );
+      const childId = children[0].id;
+      const cancel = await postJson(
+        `${base}/sessions/${encodeURIComponent(parent)}/turns/current/cancel`,
+        {}
+      );
+      report.assertToBe(true, cancel.status < 300, "stop accepted");
+      await waitFor(
+        async () => ctx.subagents.isActive(childId),
+        (active) => !active,
+        10000,
+        20
+      );
+      report.assertToBe(
+        false,
+        ctx.subagents.isActive(childId),
+        "the stop of the conversation stops its agent"
+      );
+      report.assertToBe(
+        true,
+        (await historyOf(childId)).some(
+          (event) =>
+            event.type === "subagent/end" &&
+            (event.payload as Record<string, any>)?.cancelled === true
+        ),
+        "the agent ends as cancelled"
+      );
+      await api.whenIdle(parent);
+      await sleep(150);
+      const events = await historyOf(parent);
+      const wakes = events.filter(
+        (event) =>
+          event.type === "user/message" &&
+          (event.payload as Record<string, any>)?.source?.kind === "consult"
+      );
+      report.assertToBe(0, wakes.length, "the stopped conversation is not woken");
+      report.assertToBe(
+        false,
+        ctx.sessions.isTurnRunning(parent),
+        "nothing starts again in the stopped conversation"
+      );
+      await submitReport(reporter, report, { data: { childId } });
     }
   );
 });

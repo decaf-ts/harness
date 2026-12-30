@@ -1,6 +1,6 @@
 /**
  * @module harness-chat/ui/services/turn-trigger.controller
- * @description Presentation state of the turn-trigger notices: goal and schedule internal messages.
+ * @description Presentation state of the turn-trigger notices: goal, schedule, task and consult internal messages.
  * @summary One instance belongs to one chat component and is built in its injection context.
  */
 import { signal } from "@angular/core";
@@ -11,6 +11,7 @@ export function triggerTitleKey(kind: string): string {
   if (kind === "goal") return "message.trigger.goal";
   if (kind === "schedule") return "message.trigger.schedule";
   if (kind === "task") return "message.trigger.task";
+  if (kind === "consult") return "message.trigger.consult";
   return "message.trigger.request";
 }
 
@@ -18,7 +19,7 @@ export function triggerTitleKey(kind: string): string {
 export function triggerIcon(kind: string): string {
   if (kind === "goal") return "target";
   if (kind === "schedule") return "clock";
-  if (kind === "task") return "sitemap";
+  if (kind === "task" || kind === "consult") return "sitemap";
   return "info";
 }
 

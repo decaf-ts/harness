@@ -23,6 +23,7 @@
       "goal": "Continuing goal",
       "schedule": "Automation task",
       "task": "Report of the team",
+      "consult": "Answer of an agent",
       "request": "Execution requested",
       "explanation": "This notification triggered this response."
     }
