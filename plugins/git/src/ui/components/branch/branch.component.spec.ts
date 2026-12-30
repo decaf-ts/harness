@@ -350,7 +350,7 @@ describe("DcfHarnessGitBranchComponent", () => {
     expect(host.forgetWorkspace).toHaveBeenCalledWith("/w/wt/fix");
   });
 
-  it("C34 loads the graph in pages and Escape leaves the graph and the manager open", async () => {
+  it("[GP-C36] C34 loads the graph in pages read-only and Escape leaves the graph and the manager open", async () => {
     transport.graph.mockResolvedValue({
       root: "/w",
       branch: "main",
@@ -372,9 +372,12 @@ describe("DcfHarnessGitBranchComponent", () => {
     press("git-branch-trigger");
     press("git-branch-graph");
     await until(() => expect(one("git-graph-dialog")).toBeTruthy());
-    await until(() => expect(all("git-commit-row")).toHaveLength(1));
+    await until(() => expect(all("git-graph-row")).toHaveLength(1));
     expect(transport.graph).toHaveBeenCalledWith("w1", 200);
     expect(one("git-graph-dialog").textContent).toContain("1 commits across 1 lanes");
+    all("git-graph-row")[0].dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 5, clientY: 6 }));
+    fixture.detectChanges();
+    expect(one("git-graph-menu-view-diff")).toBeUndefined();
     press("git-graph-more");
     await until(() => expect(transport.graph).toHaveBeenLastCalledWith("w1", 101));
     escape();

@@ -191,33 +191,15 @@
     data-testid="git-graph-dialog"
   >
     <div [class]="theme.graphBody" data-testid="git-graph-body">
-      @if (graphLoading() && !graphLoaded()) {
-        <p [class]="theme.graphEmpty" role="status">{{ 'harness.git.selector.graphDialog.loading' | translate }}</p>
-      } @else if (graphError(); as error) {
-        <p role="alert" [class]="theme.graphEmpty">{{ error }}</p>
-      } @else if (graphEntries().length === 0) {
-        <p [class]="theme.graphEmpty">{{ 'harness.git.selector.graphDialog.empty' | translate }}</p>
-      } @else {
-        <ngx-decaf-harness-git-commit-rows
-          [entries]="graphEntries()"
-          [currentBranch]="graphBranch()"
-          [label]="'harness.git.selector.graphDialog.title' | translate"
-        />
-      }
-    </div>
-    <div dcfModalFooter [class]="theme.graphFooter">
-      @if (graphHasMore()) {
-        <ngx-decaf-button
-          type="button"
-          color="default"
-          fill="clear"
-          [disabled]="graphLoading()"
-          data-testid="git-graph-more"
-          (clickEvent)="loadGraph(graphEntries().length + 100)"
-        >
-          {{ 'harness.git.selector.graphDialog.loadMore' | translate }}
-        </ngx-decaf-button>
-      }
+      <ngx-decaf-harness-git-graph
+        [entries]="graphEntries()"
+        [currentBranch]="graphBranch()"
+        [loading]="graphLoading() && !graphLoaded()"
+        [loadingMore]="graphLoading() && graphLoaded()"
+        [error]="graphError()"
+        [hasMore]="graphHasMore()"
+        (more)="loadGraph(graphEntries().length + 100)"
+      />
     </div>
   </ngx-decaf-harness-modal>
 }
