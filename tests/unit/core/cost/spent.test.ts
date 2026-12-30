@@ -34,6 +34,8 @@ describe("spentIn", () => {
       row({ id: "c", projectId: "p1", provider: "other", agentId: "a2", totalCost: 4 }),
       row({ id: "d", projectId: "p1", provider: "mock", agentId: "a1", runId: "r1", totalCost: 5 }),
       row({ id: "e", projectId: "p1", provider: "mock", agentId: "a1", totalCost: 7, createdAt: NOW - DAY }),
+      row({ id: "f", projectId: "p1", provider: "other", agentId: "a1", totalCost: 6 }),
+      row({ id: "g", projectId: "p1", provider: "mock", agentId: "a2", totalCost: 8 }),
     ];
     const filter = { projectId: "p1", provider: "mock", agentId: "a1" };
     expect(spentIn(rows, filter, "month", NOW)).toEqual({

@@ -62,6 +62,7 @@ interface SpendSummary {
   spent: number;
   currency: string;
   uncounted: { currency: string; amount: number }[];
+  calls: number;
   callsWithoutPrice: number;
   byProvider: Map<string, number>;
 }
@@ -225,49 +226,8 @@ export class BudgetService {
       const projectOf = owner ? byId.get(owner)?.projectId : undefined;
       return projectOf ? ({ ...row, projectId: projectOf } as CostRow) : row;
     });
-    for (const task of chain) {
-      const tree = rowsOfTree(task.id, normalized, tasks);
-      const priceUnknown = tree.some((row) => row.priceKnown === false);
-      if (task.budgetUsd !== undefined && task.budgetUsd !== null) {
-        const spent = tree
-          .filter((row) => (row.currency || "USD") === "USD")
-          .reduce(
-            (total, row) =>
-              total + (Number.isFinite(row.totalCost) ? row.totalCost : 0),
-            0
-          );
-        if (spent >= task.budgetUsd) {
-          return {
-            cap: "task",
-            name: task.title,
-            spent: round(spent),
-            limit: task.budgetUsd,
-            unit: "money",
-            currency: "USD",
-            priceUnknown,
-          };
-        }
-      }
-      if (task.budgetTokens !== undefined && task.budgetTokens !== null) {
-        const spent = tree.reduce(
-          (total, row) =>
-            total +
-            (row.inputTokens ?? 0) +
-            (row.outputTokens ?? 0),
-          0
-        );
-        if (spent >= task.budgetTokens) {
-          return {
-            cap: "task",
-            name: task.title,
-            spent,
-            limit: task.budgetTokens,
-            unit: "tokens",
-            priceUnknown,
-          };
-        }
-      }
-    }
+    const taskReached = this.taskStop(chain, normalized, tasks);
+    if (taskReached) return taskReached;
     const now = this.now();
     const sumFor = (
       filter: SpendFilter,
@@ -377,6 +337,68 @@ export class BudgetService {
   }
 
   /**
+   * @description Find a task cap reached in the chain, counting the whole life of each task
+   * @summary A task money cap counts USD rows of the task and every task below it;
+   * a token cap counts input plus output tokens. The nearest task in `chain`
+   * wins, money before tokens.
+   * @param {readonly TaskView[]} chain - the task and its ancestors.
+   * @param {readonly CostRow[]} rows - the normalized rows.
+   * @param {readonly TaskView[]} tasks - every task known.
+   * @return {BudgetStop | undefined} the task cap reached, or `undefined`.
+   * @private
+   */
+  private taskStop(
+    chain: readonly TaskView[],
+    rows: readonly CostRow[],
+    tasks: readonly TaskView[]
+  ): BudgetStop | undefined {
+    for (const task of chain) {
+      const tree = rowsOfTree(task.id, rows, tasks);
+      const priceUnknown = tree.some((row) => row.priceKnown === false);
+      if (task.budgetUsd !== undefined && task.budgetUsd !== null) {
+        const spent = tree
+          .filter((row) => (row.currency || "USD") === "USD")
+          .reduce(
+            (total, row) =>
+              total + (Number.isFinite(row.totalCost) ? row.totalCost : 0),
+            0
+          );
+        if (spent >= task.budgetUsd) {
+          return {
+            cap: "task",
+            name: task.title,
+            spent: round(spent),
+            limit: task.budgetUsd,
+            unit: "money",
+            currency: "USD",
+            priceUnknown,
+          };
+        }
+      }
+      if (task.budgetTokens !== undefined && task.budgetTokens !== null) {
+        const spent = tree.reduce(
+          (total, row) =>
+            total +
+            (row.inputTokens ?? 0) +
+            (row.outputTokens ?? 0),
+          0
+        );
+        if (spent >= task.budgetTokens) {
+          return {
+            cap: "task",
+            name: task.title,
+            spent,
+            limit: task.budgetTokens,
+            unit: "tokens",
+            priceUnknown,
+          };
+        }
+      }
+    }
+    return undefined;
+  }
+
+  /**
    * @description Check caps for a cost source without `all`, as before
    * @summary The rows are the ones in memory; the limits count all of them,
    * without a period or a currency filter.
@@ -408,46 +430,8 @@ export class BudgetService {
       const projectOf = owner ? byId.get(owner)?.projectId : undefined;
       return projectOf ? ({ ...row, projectId: projectOf } as CostRow) : row;
     });
-    for (const task of chain) {
-      const tree = rowsOfTree(task.id, normalized, tasks);
-      const priceUnknown = tree.some((row) => row.priceKnown === false);
-      if (task.budgetUsd !== undefined && task.budgetUsd !== null) {
-        const spent = tree
-          .filter((row) => (row.currency || "USD") === "USD")
-          .reduce(
-            (total, row) =>
-              total + (Number.isFinite(row.totalCost) ? row.totalCost : 0),
-            0
-          );
-        if (spent >= task.budgetUsd) {
-          return {
-            cap: "task",
-            name: task.title,
-            spent: round(spent),
-            limit: task.budgetUsd,
-            unit: "money",
-            currency: "USD",
-            priceUnknown,
-          };
-        }
-      }
-      if (task.budgetTokens !== undefined && task.budgetTokens !== null) {
-        const spent = tree.reduce(
-          (total, row) => total + (row.inputTokens ?? 0) + (row.outputTokens ?? 0),
-          0
-        );
-        if (spent >= task.budgetTokens) {
-          return {
-            cap: "task",
-            name: task.title,
-            spent,
-            limit: task.budgetTokens,
-            unit: "tokens",
-            priceUnknown,
-          };
-        }
-      }
-    }
+    const taskReached = this.taskStop(chain, normalized, tasks);
+    if (taskReached) return taskReached;
     const source: BudgetCostSource = {
       rows: () => normalized,
       totals: () => totalsOf(normalized),
@@ -488,18 +472,18 @@ export class BudgetService {
       );
       if (projectProvider) return projectProvider;
       const answer = this.view({ scope: "project", projectId }, project, source, undefined);
-      if (answer.state === "hard-stop" || answer.dailyState === "hard-stop") {
+      if (answer.state === "hard-stop") {
         return {
           cap: "project",
           name: projectId,
-          spent: answer.dailyState === "hard-stop" ? answer.spentToday : answer.spent,
-          limit: answer.dailyState === "hard-stop" ? answer.daily ?? 0 : answer.limit,
+          spent: answer.spent,
+          limit: answer.limit,
           unit: "money",
           currency: answer.currency,
           priceUnknown: normalized.some(
             (row) => row.projectId === projectId && row.priceKnown === false
           ),
-          period: answer.dailyState === "hard-stop" ? "day" : "month",
+          period: "month",
         };
       }
     }
@@ -509,24 +493,15 @@ export class BudgetService {
       source,
       undefined
     );
-    if (
-      companyAnswer.state === "hard-stop" ||
-      companyAnswer.dailyState === "hard-stop"
-    ) {
+    if (companyAnswer.state === "hard-stop") {
       return {
         cap: "company",
-        spent:
-          companyAnswer.dailyState === "hard-stop"
-            ? companyAnswer.spentToday
-            : companyAnswer.spent,
-        limit:
-          companyAnswer.dailyState === "hard-stop"
-            ? companyAnswer.daily ?? 0
-            : companyAnswer.limit,
+        spent: companyAnswer.spent,
+        limit: companyAnswer.limit,
         unit: "money",
         currency: companyAnswer.currency,
         priceUnknown: normalized.some((row) => row.priceKnown === false),
-        period: companyAnswer.dailyState === "hard-stop" ? "day" : "month",
+        period: "month",
       };
     }
     return undefined;
@@ -605,6 +580,7 @@ export class BudgetService {
       spent: sum.amounts[wanted] ?? 0,
       currency: wanted,
       uncounted,
+      calls: sum.calls,
       callsWithoutPrice: sum.callsWithoutPrice,
       byProvider: new Map<string, number>(),
     };
@@ -622,6 +598,7 @@ export class BudgetService {
         spent: 0,
         currency: fallbackCurrency,
         uncounted: [],
+        calls: 0,
         callsWithoutPrice: 0,
         byProvider,
       };
@@ -645,6 +622,7 @@ export class BudgetService {
           spent: totals.totalCost,
           currency: totals.currency || fallbackCurrency,
           uncounted: [],
+          calls: totals.calls,
           callsWithoutPrice: 0,
           byProvider,
         };
@@ -658,7 +636,14 @@ export class BudgetService {
         rows.find(
           (row) => typeof row.currency === "string" && row.currency.length
         )?.currency ?? fallbackCurrency;
-      return { spent, currency, uncounted: [], callsWithoutPrice: 0, byProvider };
+      return {
+        spent,
+        currency,
+        uncounted: [],
+        calls: rows.length,
+        callsWithoutPrice: 0,
+        byProvider,
+      };
     } catch (error: unknown) {
       throw new HarnessError(
         error instanceof Error ? error.message : String(error),
@@ -698,13 +683,23 @@ export class BudgetService {
       if (hasLimit) {
         spend = monthSum;
       } else {
-        const old = this.spend(target, layer.currency, source);
+        const scoped = filter.projectId
+          ? rows.filter((row) => row.projectId === filter.projectId)
+          : rows;
         spend = {
-          spent: old.spent,
-          currency: old.currency,
+          spent: scoped.reduce(
+            (total, row) =>
+              total + (Number.isFinite(row.totalCost) ? row.totalCost : 0),
+            0
+          ),
+          currency:
+            scoped.find(
+              (row) => typeof row.currency === "string" && row.currency.length
+            )?.currency ?? layer.currency,
           uncounted: monthSum.uncounted,
+          calls: scoped.length,
           callsWithoutPrice: monthSum.callsWithoutPrice,
-          byProvider: old.byProvider,
+          byProvider: new Map<string, number>(),
         };
       }
       const names = new Set<string>(Object.keys(layer.providerCaps));
@@ -714,7 +709,23 @@ export class BudgetService {
           names.add(row.provider);
         }
       }
-      providers = [...names];
+      providers = [...names]
+        .map((provider) => ({
+          provider,
+          sum: this.sumOf(
+            rows,
+            { ...filter, provider },
+            "month",
+            layer.currency,
+            now
+          ),
+        }))
+        .filter(
+          (entry) =>
+            layer.providerCaps[entry.provider] !== undefined ||
+            entry.sum.calls > 0
+        )
+        .map((entry) => entry.provider);
       for (const provider of providers) {
         providerSpent.set(
           provider,
@@ -731,7 +742,7 @@ export class BudgetService {
       }
     } else {
       spend = this.spend(target, layer.currency, source);
-      spentToday = layer.daily !== undefined ? round(spend.spent) : 0;
+      spentToday = 0;
       providers = [
         ...new Set([
           ...Object.keys(layer.providerCaps),
@@ -746,11 +757,15 @@ export class BudgetService {
     const usageRatio = limit > 0 ? spend.spent / limit : 0;
     const state: BudgetState =
       limit > 0
-        ? ratioState(usageRatio, layer.warningThreshold, layer.hardStopThreshold)
+        ? spend.spent >= limit
+          ? "hard-stop"
+          : usageRatio >= layer.warningThreshold
+            ? "warning"
+            : "ok"
         : "unset";
     const daily = layer.daily ?? null;
     const dailyState: BudgetState =
-      daily !== null && daily > 0
+      rows !== undefined && daily !== null && daily > 0
         ? ratioState(
             spentToday / daily,
             layer.warningThreshold,
@@ -782,7 +797,7 @@ export class BudgetService {
           provider,
           cap,
           spent,
-          currency: hasLimit ? layer.currency : spend.currency,
+          currency: rows !== undefined ? layer.currency : spend.currency,
           usageRatio: providerRatio,
           state: providerState,
         };

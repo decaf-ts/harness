@@ -193,7 +193,7 @@ describe("BudgetService unit", () => {
   );
 
   void itReportsOnFailure(
-    "derives company spend from totals() and project spend from rows() filtered by projectId",
+    "adds company and project spend from all() rows, filtered by projectId",
     async () => {
       const report = newReport();
       const unit = harness({
@@ -205,7 +205,7 @@ describe("BudgetService unit", () => {
       });
 
       const company = await unit.service.get();
-      report.assertToBe(25, company.spent, "company spend comes from totals()");
+      report.assertToBe(10, company.spent, "company spend comes from all() rows");
       report.assertToBe(0, company.limit, "company limit still default");
       report.assertToBe("unset", company.state, "company state unset at limit 0");
 
@@ -836,18 +836,18 @@ describe("BudgetService window, daily and currency (unit)", () => {
     const unit = harness({
       values: {
         budget: budgetState({
-          company: layer({ limit: 100, daily: 2, currency: "USD" }),
+          company: layer({ limit: 100, daily: 1, currency: "USD" }),
         }),
       },
-      rows: [{ provider: "mock", totalCost: 2, currency: "USD", createdAt: NOW }],
+      rows: [{ provider: "mock", totalCost: 1, currency: "USD", createdAt: NOW }],
       now: () => NOW,
     });
     const stop = await unit.service.check({ provider: "mock" });
     report.assertToEqual(
       {
         cap: "company",
-        spent: 2,
-        limit: 2,
+        spent: 1,
+        limit: 1,
         unit: "money",
         currency: "USD",
         priceUnknown: false,
@@ -858,7 +858,7 @@ describe("BudgetService window, daily and currency (unit)", () => {
     );
     const { budgetText } = await import("../../../src/backend/core/task/budget");
     report.assertToBe(
-      "company reached 2 of 2 USD today",
+      "company reached 1 of 1 USD today",
       budgetText(stop!),
       "the text says today"
     );
@@ -876,23 +876,23 @@ describe("BudgetService window, daily and currency (unit)", () => {
           }),
         },
         rows: [
-          { totalCost: 2, currency: "USD", createdAt: NOW },
-          { totalCost: 3, currency: "EUR", createdAt: NOW },
+          { totalCost: 5, currency: "USD", createdAt: NOW },
+          { totalCost: 5, currency: "EUR", createdAt: NOW },
         ],
         now: () => NOW,
       });
       const view = await unit.service.get();
-      report.assertToBe(2, view.spent, "only USD counts");
+      report.assertToBe(5, view.spent, "only USD counts");
       report.assertToBe("USD", view.spentCurrency, "currency of the limit");
       report.assertToEqual(
-        [{ currency: "EUR", amount: 3 }],
+        [{ currency: "EUR", amount: 5 }],
         view.uncounted,
         "other currency named, not added"
       );
-      report.assertToBe(0.2, view.usageRatio, "ratio uses the limit currency");
+      report.assertToBe(0.5, view.usageRatio, "ratio uses the limit currency");
       report.assertToBe("ok", view.state, "state of the limit");
       report.assertToBe("2026-12", view.month, "month of the sums");
-      report.assertToBe(2, view.spentToday, "spend of today");
+      report.assertToBe(5, view.spentToday, "spend of today");
       report.assertToBe(null, view.daily, "no daily limit");
       report.assertToBe("unset", view.dailyState, "daily state unset");
       await submitReport(reporter, report, { status: 200, data: view });
@@ -942,13 +942,215 @@ describe("BudgetService window, daily and currency (unit)", () => {
         },
         rows: [
           { totalCost: 0, priceKnown: false, createdAt: NOW },
+          { totalCost: 0, priceKnown: false, createdAt: NOW },
           { totalCost: 1, priceKnown: true, createdAt: NOW },
         ],
         now: () => NOW,
       });
       const view = await unit.service.get();
-      report.assertToBe(1, view.callsWithoutPrice, "unknown price counted");
+      report.assertToBe(2, view.callsWithoutPrice, "unknown price counted");
       report.assertToBe(1, view.spent, "known spend kept");
+      await submitReport(reporter, report, { status: 200, data: view });
+    }
+  );
+});
+
+describe("BudgetService store rows, thresholds and legacy source (unit)", () => {
+  const reporter = installReporter("unit-server-budget-store");
+  const NOW = new Date(2026, 11, 15, 12, 0, 0).getTime();
+
+  function fakeRow(overrides: FakeCostRow = {}): any {
+    return {
+      id: overrides.id ?? "row-1",
+      provider: overrides.provider ?? "mock",
+      model: "mock-model",
+      taskId: overrides.taskId,
+      sessionId: overrides.sessionId,
+      projectId: overrides.projectId,
+      totalCost: overrides.totalCost ?? 0,
+      currency: overrides.currency ?? "USD",
+      inputTokens: overrides.inputTokens ?? 0,
+      outputTokens: overrides.outputTokens ?? 0,
+      priceKnown: overrides.priceKnown ?? true,
+      createdAt: overrides.createdAt ?? NOW,
+    };
+  }
+
+  function store(
+    rowsRef: () => FakeCostRow[],
+    options: { memory?: boolean } = {}
+  ): BudgetCostSource {
+    const memory = options.memory === true;
+    return {
+      rows: () => (memory ? rowsRef().map(fakeRow) : []),
+      totals: () => ({
+        totalCost: memory
+          ? rowsRef().reduce((sum, row) => sum + (row.totalCost ?? 0), 0)
+          : 0,
+        currency: "USD",
+        inputTokens: 0,
+        outputTokens: 0,
+        calls: memory ? rowsRef().length : 0,
+      }),
+      all: async () => rowsRef().map(fakeRow),
+    } as BudgetCostSource;
+  }
+
+  function service(
+    source: BudgetCostSource,
+    values: Record<string, any>
+  ): BudgetService {
+    return new BudgetService({
+      settings: {
+        get: async () => ({ id: "global", values, updatedAt: new Date() }),
+        update: async () => ({ id: "global", values, updatedAt: new Date() }),
+      },
+      cost: () => source,
+      now: () => NOW,
+    });
+  }
+
+  void itReportsOnFailure(
+    "a layer with no limit reads spend from all(), not process memory",
+    async () => {
+      const report = newReport();
+      const source = store(() => [{ id: "stored", totalCost: 5, currency: "USD" }]);
+      const unit = service(source, {
+        budget: budgetState({ company: layer({ limit: 0, currency: "USD" }) }),
+      });
+      const view = await unit.get();
+      report.assertToBe(5, view.spent, "spent comes from all()");
+      report.assertToBe("USD", view.spentCurrency, "currency from the first row");
+      report.assertToBe(5, view.spentToday, "spentToday from all()");
+      report.assertToEqual(
+        [
+          {
+            provider: "mock",
+            cap: null,
+            spent: 5,
+            currency: "USD",
+            usageRatio: null,
+            state: "unset",
+          },
+        ],
+        view.providerUsage,
+        "providerUsage from all()"
+      );
+      await submitReport(reporter, report, { status: 200, data: view });
+    }
+  );
+
+  void itReportsOnFailure(
+    "a layer with only a provider cap reads spend from all()",
+    async () => {
+      const report = newReport();
+      const rows = [{ id: "stored", provider: "mock", totalCost: 5, currency: "USD" }];
+      const unit = service(store(() => rows), {
+        budget: budgetState({
+          company: layer({ limit: 0, currency: "USD", providerCaps: { mock: 5 } }),
+        }),
+      });
+      const view = await unit.get();
+      report.assertToBe(5, view.spent, "spent comes from all()");
+      report.assertToBe(
+        "USD",
+        view.providerUsage[0].currency,
+        "provider currency is the layer currency"
+      );
+      report.assertToBe("hard-stop", view.providerUsage[0].state, "provider at cap");
+      const stop = await unit.check({ provider: "mock" });
+      report.assertToBe("provider", stop?.cap, "check stops the provider cap");
+      report.assertToBe("month", stop?.period, "period of the stop");
+      await submitReport(reporter, report, {
+        status: 200,
+        data: { view, stop },
+      });
+    }
+  );
+
+  void itReportsOnFailure(
+    "a month limit stops at its limit and daily uses hardStopThreshold",
+    async () => {
+      const report = newReport();
+      let rows: FakeCostRow[] = [{ id: "a", totalCost: 95, currency: "USD" }];
+      const unit = service(store(() => rows), {
+        budget: budgetState({
+          company: layer({
+            limit: 100,
+            warningThreshold: 0.5,
+            hardStopThreshold: 0.9,
+          }),
+        }),
+      });
+      report.assertToBe(undefined, await unit.check({}), "95 is below the limit");
+      report.assertToBe("warning", (await unit.get()).state, "95 is warning");
+      rows = [{ id: "b", totalCost: 100, currency: "USD" }];
+      report.assertToBe("hard-stop", (await unit.get()).state, "100 is hard-stop");
+      report.assertToEqual(
+        {
+          cap: "company",
+          spent: 100,
+          limit: 100,
+          unit: "money",
+          currency: "USD",
+          priceUnknown: false,
+          period: "month",
+        },
+        await unit.check({}),
+        "100 reaches the month limit"
+      );
+      await submitReport(reporter, report, {
+        status: 200,
+        data: { state: (await unit.get()).state },
+      });
+    }
+  );
+
+  void itReportsOnFailure(
+    "a source without all does not report a daily state from undated rows",
+    async () => {
+      const report = newReport();
+      const legacy = {
+        rows: () => [fakeRow({ totalCost: 50 })],
+        totals: () => ({
+          totalCost: 50,
+          currency: "USD",
+          inputTokens: 0,
+          outputTokens: 0,
+          calls: 1,
+        }),
+      } as BudgetCostSource;
+      const unit = service(legacy, {
+        budget: budgetState({
+          company: layer({ limit: 0, daily: 1, currency: "USD" }),
+        }),
+      });
+      const view = await unit.get();
+      report.assertToBe(0, view.spentToday, "no date, no spend today");
+      report.assertToBe("unset", view.dailyState, "no daily state");
+      report.assertToBe(undefined, await unit.check({}), "daily stops nothing");
+      await submitReport(reporter, report, { status: 200, data: view });
+    }
+  );
+
+  void itReportsOnFailure(
+    "lists only providers of the present month in providerUsage",
+    async () => {
+      const report = newReport();
+      const previous = new Date(2026, 10, 15, 12, 0, 0).getTime();
+      const rows: FakeCostRow[] = [
+        { id: "old", provider: "old-provider", totalCost: 9, currency: "USD", createdAt: previous },
+        { id: "now", provider: "mock", totalCost: 1, currency: "USD", createdAt: NOW },
+      ];
+      const unit = service(store(() => rows), {
+        budget: budgetState({ company: layer({ limit: 100, currency: "USD" }) }),
+      });
+      const view = await unit.get();
+      report.assertToEqual(
+        ["mock"],
+        view.providerUsage.map((entry) => entry.provider),
+        "only this month's providers"
+      );
       await submitReport(reporter, report, { status: 200, data: view });
     }
   );

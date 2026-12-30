@@ -144,22 +144,26 @@ describe("spentIn over stored calls (integration)", () => {
 
   it("two calls at the same time are both in, and a repeated event once", async () => {
     const at = NOW + 5_000;
-    record(unit.cost, "same-one", 1_000_000, at);
-    record(unit.cost, "same-two", 2_000_000, at);
-    const event = {
-      id: "event-1",
-      sessionId: "s1",
-      type: "assistant/message",
-      ts: at,
-      payload: {
-        provider: "mock",
-        projectId: "p1",
-        message: { model: "mock-model" },
-        usage: { inputTokens: 3_000_000, outputTokens: 0 },
-      },
-    } as any;
-    await unit.bus.dispatch(SESSION_EVENT_CHANNEL, event);
-    await unit.bus.dispatch(SESSION_EVENT_CHANNEL, event);
+    const event = (id: string, tokens: number) =>
+      ({
+        id,
+        sessionId: "s1",
+        type: "assistant/message",
+        ts: at,
+        payload: {
+          provider: "mock",
+          projectId: "p1",
+          message: { model: "mock-model" },
+          usage: { inputTokens: tokens, outputTokens: 0 },
+        },
+      }) as any;
+    await Promise.all([
+      unit.bus.dispatch(SESSION_EVENT_CHANNEL, event("same-one", 1_000_000)),
+      unit.bus.dispatch(SESSION_EVENT_CHANNEL, event("same-two", 2_000_000)),
+    ]);
+    const repeated = event("event-1", 3_000_000);
+    await unit.bus.dispatch(SESSION_EVENT_CHANNEL, repeated);
+    await unit.bus.dispatch(SESSION_EVENT_CHANNEL, repeated);
     await new Promise((resolve) => setTimeout(resolve, 10));
     const rows = await unit.cost.all();
     expect(rows.filter((row) => row.id === "event-1")).toHaveLength(1);
