@@ -5567,6 +5567,11 @@ export class TaskFlowService extends Service {
         return;
       }
       if (ending.status === "question") {
+        // An unfilled template line is not a question to answer.
+        if (/^<[^<>]*>?$/.test(ending.reason.trim())) {
+          await this.finished(task, view.content ?? "", {}, ...args);
+          return;
+        }
         await this.questionFromEnd(task, ending.reason, rules, ...args);
         return;
       }
