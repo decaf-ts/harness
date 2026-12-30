@@ -882,12 +882,7 @@ export class GithubBoardSourceProvider implements BoardSourceProvider {
     await client.getRepository();
   }
 
-  /**
-   * @description Whether an address is an issue of the binding's repository.
-   * @param {string} link - address of the ticket.
-   * @param {BoardIntakeScope} [scope] - resolved bindings; the last scope seen is used when omitted.
-   * @returns {boolean} `true` for `https://<host>/<owner>/<repo>/issues/<n>` on the binding repository and host.
-   */
+  /** Resolves the binding host (the web host when the base is `api.github.com`), owner and repo of the scope. */
   private bindingOf(
     scope?: BoardIntakeScope
   ): { host: string; owner?: string; repo?: string } | undefined {
@@ -913,6 +908,12 @@ export class GithubBoardSourceProvider implements BoardSourceProvider {
     );
   }
 
+  /**
+   * @description Whether an address is an issue of the binding's repository.
+   * @param {string} link - address of the ticket.
+   * @param {BoardIntakeScope} [scope] - resolved bindings; the last scope seen is used when omitted.
+   * @returns {boolean} `true` for `https://<host>/<owner>/<repo>/issues/<n>` on the binding repository and host.
+   */
   knows(link: string, scope?: BoardIntakeScope): boolean {
     const parsed = githubLink(link);
     if (!parsed) return false;

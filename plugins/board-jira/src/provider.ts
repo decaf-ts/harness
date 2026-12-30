@@ -985,12 +985,7 @@ export class JiraBoardSourceProvider implements BoardSourceProvider {
     await client.search({ jql: this.jql(scope), maxResults: 1 });
   }
 
-  /**
-   * @description Whether an address is an issue of the binding's Jira site.
-   * @param {string} link - address of the ticket.
-   * @param {BoardIntakeScope} [scope] - resolved bindings; the last scope seen is used when omitted.
-   * @returns {boolean} `true` for an `https` address on the binding host with `/browse/<KEY-1>`.
-   */
+  /** Resolves the host of the scope binding, or of the last scope seen when omitted. */
   private bindingHost(scope?: BoardIntakeScope): string | undefined {
     return scope
       ? hostOfBase(
@@ -1000,6 +995,12 @@ export class JiraBoardSourceProvider implements BoardSourceProvider {
       : hostOfBase(this.lastBaseUrl);
   }
 
+  /**
+   * @description Whether an address is an issue of the binding's Jira site.
+   * @param {string} link - address of the ticket.
+   * @param {BoardIntakeScope} [scope] - resolved bindings; the last scope seen is used when omitted.
+   * @returns {boolean} `true` for an `https` address on the binding host with `/browse/<KEY-1>`.
+   */
   knows(link: string, scope?: BoardIntakeScope): boolean {
     const parsed = browseLink(link);
     if (!parsed) return false;
