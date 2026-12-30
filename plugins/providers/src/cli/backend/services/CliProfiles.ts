@@ -230,8 +230,11 @@ export class CliProfiles {
    */
   async list(cli: string, ...args: any[]): Promise<CliProfileView[]> {
     this.host.known(cli);
-    const { profile: chosen } = await this.host.row(cli, ...args);
-    const rows = await this.rows(cli, ...args);
+    // Independent reads: both start before either answers.
+    const [{ profile: chosen }, rows] = await Promise.all([
+      this.host.row(cli, ...args),
+      this.rows(cli, ...args),
+    ]);
     const ids = profileIds(rows);
     const states = await Promise.all(ids.map((id) => this.host.status(cli, id, ...args)));
     return ids.map((id, index) => {

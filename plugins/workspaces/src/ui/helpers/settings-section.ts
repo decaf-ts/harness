@@ -44,9 +44,14 @@ export interface WorkspaceSettingsStore {
 }
 
 async function load(api: WorkspaceSettingsApi): Promise<Record<string, unknown>> {
-  const values = await api.workspaceSettings();
-  const providers = await api.aiProviders().catch(() => []);
-  const selected = await api.providerDefault().catch(() => null);
+  // Independent reads: all start before any answer, so no one waits for another.
+  const apps = new OpenInAppClient(api.baseUrl, { token: api.token }).apps().catch(() => undefined);
+  const [values, providers, selected, found] = await Promise.all([
+    api.workspaceSettings(),
+    api.aiProviders().catch(() => []),
+    api.providerDefault().catch(() => null),
+    apps,
+  ]);
   const defaultModel = selected ? encodeProviderModel(selected.provider, selected.model) : "";
   setProviderModelOptions(
     providerModelOptions(providers, encodeProviderModel, {
@@ -54,8 +59,7 @@ async function load(api: WorkspaceSettingsApi): Promise<Record<string, unknown>>
       stored: selected && { value: defaultModel, text: `${selected.provider} / ${selected.model}` },
     })
   );
-  const apps = await new OpenInAppClient(api.baseUrl, { token: api.token }).apps().catch(() => undefined);
-  setEditorOptionsFromApps(Array.isArray(apps) ? apps : []);
+  setEditorOptionsFromApps(Array.isArray(found) ? found : []);
   return { ...values, defaultModel, defaultEditor: values.defaultEditor ?? "" };
 }
 
