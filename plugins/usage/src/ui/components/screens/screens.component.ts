@@ -1,10 +1,12 @@
 /**
  * @module harness-usage/ui/components/screens
- * @description The usage screen: the overview with what the calls cost and the calls, the budgets with every limit,
- * and the window that changes a limit.
+ * @description The usage screen: the overview with what the calls cost and the calls, the conversations with what
+ * each cost, the agents with their finished tasks and tries, the budgets with every limit, and the window that
+ * changes a limit.
  * @summary Reads the sums, the first page of calls, the names, the budgets and the provider accounts together —
  * again on Retry or when the period or the provider changes — and gives the overview to the attribution and the
- * summary. The budgets tab draws every limit of the chosen scope and the changes kept of them, and the window sends
+ * summary. Conversations and Agents read when their tab opens the first time, once by key (period and project
+ * for conversations, period for agents). The budgets tab draws every limit of the chosen scope and the changes kept of them, and the window sends
  * one update with only the fields that changed. The tabs live in the address of `/usage` and in memory in the
  * settings. As the view Usage of the orchestration page (`workspaceId` given) it keeps what the teams slice gave it.
  */
