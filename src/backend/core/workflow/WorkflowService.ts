@@ -747,6 +747,8 @@ export class WorkflowService extends Service {
    * @param {...MaybeContextualArg<any>} args - contextual arguments.
    * @returns {Promise<WorkflowRunView>} the resulting run, or the freshly
    * created `running` run when `request.wait === false`.
+   * @throws {ProjectPausedError} (409) when the project of the workflow or of
+   * the request is paused or archived.
    * @category Workflow
    */
   async run(
@@ -866,6 +868,8 @@ export class WorkflowService extends Service {
    * @throws {WorkflowRunError} when the run is not waiting on a human decision,
    * its lease has not expired, or the claim lost the version compare-and-swap to
    * another resume.
+   * @throws {ProjectPausedError} (409) when the project of the run or of its
+   * workflow is paused or archived.
    * @category Workflow
    */
   async resume(

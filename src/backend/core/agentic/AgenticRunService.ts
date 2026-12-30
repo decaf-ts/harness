@@ -595,6 +595,8 @@ export class AgenticRunService extends Service {
    * model and so cannot start a run (HTTP 400).
    * @throws {HarnessError} `404` when the requested workspace does not exist.
    * @throws {AgentProfileNotFoundError} when the root agent profile is missing.
+   * @throws {ProjectPausedError} (409) when a run without a task, parent or
+   * block names a project or workspace whose project is paused or archived.
    * @category Agentic
    * @memberOf module:harness/core/agentic
    */

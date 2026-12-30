@@ -134,6 +134,7 @@ export class ChangeLogService extends Service {
    * @param {number} limit - rows per page from 1 to 100.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @returns {Promise<{ rows: ChangeRecordView[]; total: number }>} the rows of the page and the total; a page after the last has no rows and the same total.
+   * @throws {HarnessError} `ValidationError` (400) when `subject` is neither `project` nor `budget`.
    */
   async page(
     filter: { subject: string; subjectId?: string },
@@ -144,7 +145,7 @@ export class ChangeLogService extends Service {
     const { log, ctxArgs } = await this.logCtx(args, "page", true);
     const number = pageNumber(page, "page", 1, Number.MAX_SAFE_INTEGER);
     const size = pageNumber(limit, "limit", 1, 100);
-    if (!filter?.subject) {
+    if (filter?.subject !== "project" && filter?.subject !== "budget") {
       throw new HarnessError(
         "subject must be project or budget",
         "ValidationError",

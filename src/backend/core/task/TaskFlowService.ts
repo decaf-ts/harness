@@ -1377,7 +1377,8 @@ export class TaskFlowService extends Service {
    * the stored row in its input. A busy run, a busy lead turn or a closed task leaves the
    * row waiting. A person writing to a task he stopped releases it in one turn
    * with his text first and the rows that waited after it; a message for a task
-   * the person stopped answers `held`. A cancelled task delivers nothing. A
+   * the person stopped answers `held`; a message of an agent to a task of a
+   * paused or archived project also answers `held`. A cancelled task delivers nothing. A
    * message of an agent to a task with an open question is refused with
    * "It waits for an answer: use task_answer."; a message of the person waits
    * for the answer.
