@@ -159,12 +159,18 @@ export class TaskController {
    */
   @Post()
   async create(@Body() body: CreateTaskRequest) {
-    return withApprovalWaiting(
-      await tasks().create(
-        pick<CreateTaskRequest>(body, CREATE_TASK_FIELDS),
-        this.context
-      )
-    );
+    const request = pick<CreateTaskRequest>(body, CREATE_TASK_FIELDS);
+    if (
+      request.kind !== undefined &&
+      request.kind !== null &&
+      request.kind !== "work" &&
+      request.kind !== "code"
+    ) {
+      throw new TaskError(
+        `kind must be one of work, code; received "${String(request.kind)}"`
+      );
+    }
+    return withApprovalWaiting(await tasks().create(request, this.context));
   }
 
   /**

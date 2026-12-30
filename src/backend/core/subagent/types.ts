@@ -97,6 +97,15 @@ export interface SubagentStartRequest {
    * reserves, effort, limits, tools, skills, mode and memory.
    */
   agentProfileId?: string;
+  /**
+   * Called right after the child is active, before its turn runs; every refusal
+   * comes before it as a rejection.
+   */
+  onStarted?: (child: {
+    childSessionId: string;
+    depth: number;
+    label: string;
+  }) => void;
 }
 
 /**

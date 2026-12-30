@@ -35,6 +35,11 @@ import type { InteractionService } from "../interaction/InteractionService";
 import type { PermissionPresetService } from "../interaction/PermissionPresetService";
 import type { SessionLogService } from "../session/SessionLogService";
 import { SESSION_LIVE_CHANNEL } from "../session/liveState";
+import type { SubagentService } from "../subagent/SubagentService";
+import type {
+  SubagentRunResult,
+  SubagentStartRequest,
+} from "../subagent/types";
 import type { AgentProfileService } from "../studio/AgentProfileService";
 import { WORKSPACE_SESSION_DELETED_CHANNEL } from "../workspace/WorkspaceRegistry";
 import type { WorkspaceRegistry } from "../workspace/WorkspaceRegistry";
@@ -75,6 +80,7 @@ import type {
 import { TASK_PRIORITIES } from "./types";
 import {
   canMoveByItself,
+  consultWakeText,
   cutMessageId,
   cutRowId,
   cutText,
@@ -88,6 +94,7 @@ import {
   waitingRows,
   wakeMessageId,
   wakeText,
+  type ConsultWakeEntry,
 } from "./wake";
 
 /** How many tasks of one requester run at once, when its team sets none. */
@@ -325,6 +332,12 @@ function isBusyError(error: unknown): boolean {
   );
 }
 
+function errorText(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (typeof error === "string") return error;
+  return String(error);
+}
+
 /**
  * @description Collaborators of {@link TaskFlowService}
  * @interface TaskFlowDependencies
@@ -357,7 +370,27 @@ export interface TaskFlowDependencies {
     WorkflowService,
     "run" | "getRun" | "cancelRun" | "isActive" | "onRunState"
   >;
+  /** The agents called from an ordinary conversation, when the server can deliver their answer, when wired. */
+  consults?: Pick<SubagentService, "spawn" | "cancel" | "isActive">;
 }
+
+/**
+ * @description Request of {@link TaskFlowService.consult}
+ * @summary The request a delegation of an agent makes, without the signal of
+ * the calling turn: that signal ends long before the agent.
+ * @typedef {object} TaskConsultRequest
+ * @category Tasks
+ */
+export type TaskConsultRequest = Omit<
+  SubagentStartRequest,
+  "provider" | "signal" | "onStarted"
+>;
+
+/** How a consult ended, as {@link TaskFlowService} settles it. */
+type ConsultEnd =
+  | { kind: "spawn"; ok: true; result: SubagentRunResult }
+  | { kind: "spawn"; ok: false; error: unknown }
+  | { kind: "cap"; text: string };
 
 /** One run, review or lead turn watched for activity and stalls, by session id. */
 interface ActivityEntry {
@@ -621,6 +654,15 @@ export class TaskFlowService extends Service {
   /** Conversations already known not to be of a task or an orchestration, in memory. */
   private readonly plainHeaders = new Set<string>();
 
+  /** Refuses a consult the actions of a card do not apply to. */
+  private assertCard(task: Pick<TaskView, "kind">): void {
+    if (task.kind === "consult") {
+      throw new TaskTransitionError(
+        "This is a question to an agent, not a card"
+      );
+    }
+  }
+
   /** A new holder of a task, kept so this start knows what it holds. */
   private newHolder(): string {
     const holder = `flow-${randomUUID()}`;
@@ -652,6 +694,142 @@ export class TaskFlowService extends Service {
    */
   settings(): TaskFlowSettings {
     return { ...this.flowSettings };
+  }
+
+  /**
+   * @description Whether an agent called from an ordinary conversation answers at once
+   * @summary True when the server wired the subagent seam: the call is stored as
+   * a consult and its answer wakes the conversation later. A command of one
+   * shot, the SDK and ACP do not wire it, so there the call waits as before.
+   * @returns {boolean} true when an agent may be called and answer by itself.
+   * @category Tasks
+   */
+  canConsult(): boolean {
+    return Boolean(this.deps?.consults);
+  }
+
+  /**
+   * @description Ask an agent from an ordinary conversation and answer at once
+   * @summary Opens the conversation of the agent through the subagent seam,
+   * without the signal of the calling turn, and waits only until it is active
+   * or refused: a refusal throws as it came and stores no task. The consult is
+   * stored as a task of kind `consult` held by the child conversation; its end
+   * is stored as a report row, settled `done` or `cancelled` with its notice
+   * due and wakes the conversation that asked.
+   * @param {TaskConsultRequest} request - the call of the agent, without its signal.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<{ taskId: string; childSessionId: string; depth: number; label: string }>} the stored consult and its child conversation.
+   * @category Tasks
+   */
+  async consult(
+    request: TaskConsultRequest,
+    ...args: MaybeContextualArg<any>
+  ): Promise<{
+    taskId: string;
+    childSessionId: string;
+    depth: number;
+    label: string;
+  }> {
+    await this.logCtx(args, "consult", true);
+    const consults = this.deps?.consults;
+    if (!consults) {
+      throw new TaskError("An agent cannot be called in this server");
+    }
+    const parentSessionId = String(request?.parentSessionId ?? "");
+    const prompt = String(request?.prompt ?? "");
+    if (!parentSessionId) {
+      throw new TaskError("A consult requires a parent session id");
+    }
+    if (!prompt.trim().length) {
+      throw new TaskError("A consult requires a non-empty prompt");
+    }
+    let resolveStarted!: (child: {
+      childSessionId: string;
+      depth: number;
+      label: string;
+    }) => void;
+    const started = new Promise<{
+      childSessionId: string;
+      depth: number;
+      label: string;
+    }>((resolve) => {
+      resolveStarted = resolve;
+    });
+    const finished = consults
+      .spawn(
+        {
+          ...request,
+          onStarted: (child) => resolveStarted(child),
+        },
+        ...args
+      )
+      .then(
+        (result) => ({ ok: true as const, result }),
+        (error: unknown) => ({ ok: false as const, error })
+      );
+    const first = await Promise.race([
+      started.then((child) => ({ started: true as const, child })),
+      finished.then((outcome) =>
+        outcome.ok
+          ? new Promise<{ started: false; error: unknown }>(() => undefined)
+          : Promise.resolve({
+              started: false as const,
+              error: outcome.error,
+            })
+      ),
+    ]);
+    if (!first.started) throw first.error;
+    const child = first.child;
+    let parent: Session | undefined;
+    try {
+      parent = await this.deps.sessions.getSession(parentSessionId, ...args);
+    } catch {
+      parent = undefined;
+    }
+    let task: TaskView;
+    try {
+      task = await this.deps.tasks.consult(
+        {
+          title: child.label,
+          description: prompt,
+          ...(request.agentProfileId
+            ? { agentProfileId: request.agentProfileId }
+            : {}),
+          requesterSessionId: parentSessionId,
+          sessionId: child.childSessionId,
+          holder: child.childSessionId,
+          ...(parent?.workspaceId ? { workspaceId: parent.workspaceId } : {}),
+          ...(parent?.projectId ? { projectId: parent.projectId } : {}),
+        },
+        ...args
+      );
+    } catch (error: unknown) {
+      await consults
+        .cancel(child.childSessionId, undefined, ...args)
+        .catch(() => undefined);
+      throw error;
+    }
+    this.follow(
+      finished.then((outcome) =>
+        this.enqueueTask(task.id, () =>
+          runWithDeviceOrigin(false, () =>
+            this.consultEnded(
+              task.id,
+              outcome.ok
+                ? ({ kind: "spawn", ok: true, result: outcome.result } as const)
+                : ({ kind: "spawn", ok: false, error: outcome.error } as const),
+              ...args
+            )
+          )
+        )
+      )
+    );
+    return {
+      taskId: task.id,
+      childSessionId: child.childSessionId,
+      depth: child.depth,
+      label: child.label,
+    };
   }
 
   /**
@@ -716,6 +894,14 @@ export class TaskFlowService extends Service {
       runWithDeviceOrigin(false, async () => {
         const task = await this.deps.tasks.get(id, ...args);
         if (task.status === "done" || task.status === "cancelled") return task;
+        if (task.kind === "consult") {
+          await this.consultEnded(
+            id,
+            { kind: "cap", text: budgetText(stop) },
+            ...args
+          );
+          return this.deps.tasks.get(id, ...args);
+        }
         const why = budgetText(stop);
         const fromReview =
           task.status === "in_review" && task.waiting?.on === "reviewer";
@@ -742,7 +928,9 @@ export class TaskFlowService extends Service {
       })
     );
     const requester = result.requesterSessionId;
-    if (requester) this.follow(this.wake(requester, ...args));
+    if (requester && result.kind !== "consult") {
+      this.follow(this.wake(requester, ...args));
+    }
     return result;
   }
 
@@ -1118,6 +1306,7 @@ export class TaskFlowService extends Service {
   }> {
     await this.logCtx(args, "message", true);
     const id = String(taskId ?? "");
+    this.assertCard(await this.deps.tasks.get(id, ...args));
     if (
       input?.author !== "person" &&
       (await this.hasOpenQuestion(id, ...args))
@@ -2135,7 +2324,8 @@ export class TaskFlowService extends Service {
    * @summary For a conversation with `orchestration`, its open main task (a task
    * with no parent whose `sessionId` is this one); for the conversation of a task,
    * that task. The tasks below it follow `parentId` at any depth. A task of no
-   * team answers no task below it.
+   * team answers no task below it. A conversation with no task answers the
+   * consults that asked from it.
    * @param {string} sessionId - the conversation.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @returns {Promise<TaskBelow>} the caller task and the tasks strictly below it.
@@ -2178,6 +2368,17 @@ export class TaskFlowService extends Service {
       if (!caller?.teamId) {
         return { ...(caller ? { task: caller } : {}), below: [] };
       }
+    }
+    if (!caller && !session.orchestration && !session.taskId) {
+      const consults = await this.deps.tasks.list(
+        { kinds: ["consult"] },
+        ...args
+      );
+      return {
+        below: consults.filter(
+          (task) => task.requesterSessionId === sessionId
+        ),
+      };
     }
     if (!caller) return { below: [] };
     return { task: caller, below: descendantsOf(tasks, caller.id) };
@@ -4391,6 +4592,7 @@ export class TaskFlowService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<TaskView> {
     const task = await this.deps.tasks.get(taskId, ...args);
+    this.assertCard(task);
     await this.assertNoOpenQuestion(taskId, ...args);
     if (await this.isLeadMain(task, ...args)) {
       await this.tellNow(
@@ -4416,6 +4618,7 @@ export class TaskFlowService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<TaskView> {
     const task = await this.deps.tasks.get(taskId, ...args);
+    this.assertCard(task);
     if (task.workflowId) {
       throw new TaskTransitionError(
         "A workflow is not stopped: cancel the task, or the run in the workflow"
@@ -7411,6 +7614,133 @@ export class TaskFlowService extends Service {
     return undefined;
   }
 
+  /**
+   * Settles a consult that ended: the report row, `done` or `cancelled` with
+   * its notice due, and the wake of the conversation that asked. Runs in the
+   * queue of the task, only while it is `in_progress`.
+   */
+  private async consultEnded(
+    taskId: string,
+    end: ConsultEnd,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const task = await this.deps.tasks
+      .get(taskId, ...args)
+      .catch(() => undefined);
+    if (!task || task.status !== "in_progress") return;
+    let status: "done" | "cancelled";
+    let text: string;
+    if (end.kind === "cap") {
+      status = "done";
+      text = `The agent stopped: ${end.text}`;
+    } else if (!end.ok) {
+      status = "done";
+      text = `The agent failed: ${errorText(end.error)}`;
+    } else if (end.result.cancelled) {
+      status = "cancelled";
+      text = "The agent was stopped.";
+    } else {
+      status = "done";
+      const content = end.result.content ?? "";
+      text = content.trim().length ? content : "(the agent wrote nothing)";
+    }
+    try {
+      await this.deps.tasks.say(
+        {
+          id: `report-${task.sessionId ?? task.id}`,
+          taskId: task.id,
+          kind: "report",
+          author: task.agentProfileId ?? "program",
+          text,
+        },
+        ...args
+      );
+    } catch (error: unknown) {
+      const { log } = (await this.logCtx(args, "consultEnded", true)).for(
+        this.consultEnded
+      );
+      log.error("Could not store the report of a consult", error);
+    }
+    try {
+      await this.deps.tasks.settle(
+        task.id,
+        {
+          status,
+          holder: null,
+          ...(task.requesterSessionId ? { notice: "due" as const } : {}),
+        },
+        ...args
+      );
+    } catch (error: unknown) {
+      if (!(error instanceof TaskTransitionError)) throw error;
+    }
+    if (task.requesterSessionId) {
+      this.follow(this.wake(task.requesterSessionId, ...args));
+    }
+  }
+
+  /** One pass of the wake of an ordinary conversation with called agents. */
+  private async wakeConsult(
+    requester: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const tasks = await this.deps.tasks.list({ kinds: ["consult"] }, ...args);
+    const mine = tasks.filter(
+      (task) => task.requesterSessionId === requester
+    );
+    const due = mine.filter((task) => task.notice === "due");
+    if (!due.length) return;
+    if (due.every((task) => task.status === "cancelled")) return;
+    if (this.deps.sessions.isTurnRunning?.(requester)) return;
+    if (mine.some((task) => task.status === "in_progress")) return;
+    const ordered = [...due].sort(
+      (left, right) =>
+        left.updatedAt - right.updatedAt ||
+        left.createdAt - right.createdAt ||
+        left.id.localeCompare(right.id)
+    );
+    const id = wakeMessageId(ordered);
+    const history = await this.historyOf(requester, ...args);
+    const already = history.find(
+      (event) => event.type === "user/message" && event.payload?.id === id
+    );
+    if (already) {
+      const conflict = await this.settleNotices(ordered, ...args);
+      if (conflict) this.follow(this.wake(requester, ...args));
+      return;
+    }
+    const entries: ConsultWakeEntry[] = [];
+    for (const task of ordered) {
+      const thread = await this.deps.tasks
+        .wholeThread(task.id, ...args)
+        .catch(() => []);
+      const report = [...thread]
+        .reverse()
+        .find((row) => row.kind === "report");
+      entries.push({
+        id: task.id,
+        agent: task.title,
+        answer: report?.text ?? "",
+      });
+    }
+    const outcome = await startLeadTurn(
+      this.deps,
+      requester,
+      consultWakeText(entries),
+      id,
+      { kind: "consult", taskId: ordered[0].id },
+      {
+        inputGuard: () => this.wakeStillDue(ordered, ...args),
+        onCommitted: () => this.commitWakeNotices(requester, ordered, ...args),
+      },
+      ...args
+    );
+    if (outcome.status === "refused") {
+      if (this.deps.sessions.isClosing?.()) return;
+      this.follow(this.wake(requester, ...args));
+    }
+  }
+
   /** One pass of the wake of a requester conversation. */
   private async wakeNow(
     requester: string,
@@ -7418,14 +7748,20 @@ export class TaskFlowService extends Service {
   ): Promise<void> {
     const session = await this.sessionOf(requester, ...args);
     if (!session) {
-      const tasks = await this.deps.tasks.list({}, ...args);
+      const tasks = await this.deps.tasks.list(
+        { kinds: ["work", "code", "consult"] },
+        ...args
+      );
       const due = tasks.filter(
         (task) => task.requesterSessionId === requester && task.notice === "due"
       );
       if (due.length) await this.settleNotices(due, ...args);
       return;
     }
-    if (!session.orchestration && !session.taskId) return;
+    if (!session.orchestration && !session.taskId) {
+      await this.wakeConsult(requester, ...args);
+      return;
+    }
     const tasks = await this.deps.tasks.list({}, ...args);
     const above = this.requesterTask(session, requester, tasks);
     if (session.orchestration) {
@@ -8259,6 +8595,7 @@ export class TaskFlowService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<TaskView> {
     const task = await this.deps.tasks.get(taskId, ...args);
+    this.assertCard(task);
     if (status !== "cancelled") {
       await this.assertNoOpenQuestion(taskId, ...args);
     }
@@ -8330,6 +8667,17 @@ export class TaskFlowService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<TaskView> {
     const task = await this.deps.tasks.get(taskId, ...args);
+    if (task.kind === "consult") {
+      if (task.status === "done" || task.status === "cancelled") return task;
+      if (task.sessionId) {
+        await this.deps.consults?.cancel(
+          task.sessionId,
+          order.reason,
+          ...args
+        );
+      }
+      return this.deps.tasks.get(taskId, ...args);
+    }
     if (task.status === "done") {
       return this.deps.tasks.transition(taskId, "cancelled", ...args);
     }
@@ -8436,6 +8784,7 @@ export class TaskFlowService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<TaskView> {
     const task = await this.deps.tasks.get(taskId, ...args);
+    this.assertCard(task);
     const budgetTodo = task.status === "todo" && task.waiting?.on === "budget";
     if (
       (task.status !== "blocked" &&
@@ -8546,6 +8895,7 @@ export class TaskFlowService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<TaskView> {
     const task = await this.deps.tasks.get(taskId, ...args);
+    this.assertCard(task);
     if (
       (task.status !== "in_review" && task.status !== "blocked") ||
       task.holder
@@ -8583,6 +8933,7 @@ export class TaskFlowService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<TaskView> {
     const task = await this.deps.tasks.get(taskId, ...args);
+    this.assertCard(task);
     if (task.kind !== "code" || task.status !== "in_review" || task.holder) {
       throw new TaskTransitionError("This task is not in review");
     }
@@ -8722,6 +9073,7 @@ export class TaskFlowService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<TaskView> {
     const task = await this.deps.tasks.get(taskId, ...args);
+    this.assertCard(task);
     if (task.status !== "in_review") {
       throw new TaskTransitionError(
         `Task "${taskId}" cannot be approved from ${task.status}`
@@ -9289,7 +9641,10 @@ export class TaskFlowService extends Service {
     const { log } = (await this.logCtx(args, "recover", true)).for(this.recover);
     if (this.deps.sessions.isClosing?.()) return;
     log.info("Recovering the task flow after a start");
-    const tasks = await this.deps.tasks.list({}, ...args);
+    const tasks = await this.deps.tasks.list(
+      { kinds: ["work", "code", "consult"] },
+      ...args
+    );
     const open = tasks
       .filter((task) => task.status !== "done" && task.status !== "cancelled")
       .sort(
@@ -9378,6 +9733,14 @@ export class TaskFlowService extends Service {
     }
     const session = await this.sessionOf(id, ...args);
     if (!session?.taskId || session.orchestration) {
+      const consults = await this.deps.tasks
+        .list({ kinds: ["consult"] }, ...args)
+        .catch(() => []);
+      if (consults.some((task) => task.sessionId === id)) {
+        throw new TaskTransitionError(
+          "This is a question to an agent, not a card"
+        );
+      }
       return { noted: false, why: "no task in progress in this conversation" };
     }
     const taskId = String(session.taskId);
@@ -9385,7 +9748,11 @@ export class TaskFlowService extends Service {
       const task = await this.deps.tasks
         .get(taskId, ...args)
         .catch(() => undefined);
-      if (!task || task.sessionId !== id || task.status !== "in_progress") {
+      if (!task) {
+        return { noted: false, why: "no task in progress in this conversation" };
+      }
+      this.assertCard(task);
+      if (task.sessionId !== id || task.status !== "in_progress") {
         return { noted: false, why: "no task in progress in this conversation" };
       }
       if (await this.isReview(id, ...args).catch(() => false)) {
@@ -10469,6 +10836,24 @@ export class TaskFlowService extends Service {
   ): Promise<void> {
     const task = await this.deps.tasks.get(taskId, ...args);
     if (task.status === "done" || task.status === "cancelled") return;
+    if (task.kind === "consult") {
+      if (task.status !== "in_progress") return;
+      const active = task.sessionId
+        ? Boolean(this.deps.consults?.isActive(task.sessionId))
+        : false;
+      if (!active) {
+        await this.consultEnded(
+          task.id,
+          {
+            kind: "spawn",
+            ok: false,
+            error: "The server stopped while the agent worked",
+          },
+          ...args
+        );
+      }
+      return;
+    }
     if (task.holder && this.givenHolders.has(task.holder)) return;
     if (task.runId && (await this.runActive(task, ...args))) return;
     if (
@@ -11354,7 +11739,10 @@ export class TaskFlowService extends Service {
     const { log } = (await this.logCtx(args, "recoverWakes", true)).for(
       this.recoverWakes
     );
-    const tasks = await this.deps.tasks.list({}, ...args);
+    const tasks = await this.deps.tasks.list(
+      { kinds: ["work", "code", "consult"] },
+      ...args
+    );
     const requesters = new Set<string>();
     for (const task of tasks) {
       if (task.notice === "due" && task.requesterSessionId) {

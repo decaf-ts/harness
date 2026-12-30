@@ -513,6 +513,7 @@ export class SubagentService extends Service {
     });
 
     try {
+      request.onStarted?.({ childSessionId, depth, label });
       const options: AgentTurnOptions = { signal: controller.signal };
       if (!agentRuntime) {
         this.inherit(options, parent, request.model, childModel);

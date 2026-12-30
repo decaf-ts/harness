@@ -1019,7 +1019,18 @@ Use this checkout when a task concerns the harness itself: its services, tools, 
     ctx.effect(
       registerSubagentTools(
         tools,
-        { subagents, agents: ctx.agents, agentCalls },
+        {
+          subagents,
+          agents: ctx.agents,
+          agentCalls,
+          consults: () => {
+            try {
+              return Service.get<TaskFlowService>("harness-task-flow");
+            } catch {
+              return undefined;
+            }
+          },
+        },
         ctx.context
       )
     );
