@@ -437,6 +437,7 @@
             [options]="leadCheckOptions()"
             [value]="leadCheckValue()"
             [translatable]="false"
+            [placeholder]="'agents.team.rules.leadCheck' | translate"
             [disableClear]="true"
             (changeEvent)="setLeadCheck($event)"
           ></ngx-decaf-select>
@@ -478,6 +479,7 @@
           [options]="phaseOptions()"
           [value]="state.phase()"
           [translatable]="false"
+          [placeholder]="'agents.team.phases.choose' | translate"
           [disableClear]="true"
           (changeEvent)="setPhase($event)"
         ></ngx-decaf-select>

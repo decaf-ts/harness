@@ -897,6 +897,7 @@
                 data-testid="board-after-merge"
                 [options]="afterMergeOptions()"
                 [value]="afterMergeValue()"
+                [placeholder]="'harness.board.folder.after' | translate"
                 [disabled]="afterMergeBusy()"
                 (changeEvent)="saveAfterMerge(task, textOf($event))"
               ></ngx-decaf-select>

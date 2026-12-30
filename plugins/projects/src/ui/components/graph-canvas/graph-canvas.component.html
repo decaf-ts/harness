@@ -49,6 +49,7 @@
         [options]="filterOptions"
         [value]="activeFilter()"
         [translatable]="true"
+        [placeholder]="'harness.projects.graph.show' | translate"
         [disableClear]="true"
         (changeEvent)="onFilterChange($event)"
       ></ngx-decaf-select>
@@ -61,6 +62,7 @@
         [options]="sortOptions"
         [value]="activeSort()"
         [translatable]="true"
+        [placeholder]="'harness.projects.graph.sort' | translate"
         [disableClear]="true"
         (changeEvent)="onSortChange($event)"
       ></ngx-decaf-select>
