@@ -1,0 +1,59 @@
+== static probe: scroll reset target vs real settings page scroller ==
+
+-- SettingsMenuService.scrollTop (head) --
+300:  private scrollTop(): void {
+301-    const main = this.document.querySelector?.<HTMLElement>('[data-testid="root-shell-main"]');
+302-    if (main) main.scrollTop = 0;
+303-    const scrolling = this.document.scrollingElement as HTMLElement | null | undefined;
+304-    if (scrolling) scrolling.scrollTop = 0;
+305-  }
+306-
+
+-- Settings rows: the settings page scroller is ion-content --
+140:   * Resolves the scroll element of the page `ION-CONTENT` once: its `getScrollElement()` when it has one, else
+141:   * its shadow `.inner-scroll` or itself. Returns `null` while the promise is pending; the `pageScroll` signal
+148:      const get = (content as unknown as { getScrollElement?: () => Promise<HTMLElement> }).getScrollElement;
+155:      this.pageScroll.set(content.shadowRoot?.querySelector<HTMLElement>(".inner-scroll") ?? content);
+175:        const content = this.host.nativeElement.closest<HTMLElement>("ion-content");
+
+-- DcfPageComponent template root is ion-content --
+52240:ion-content [fullscreen]
+
+-- .ion-page is absolute inside the outlet (shell main cannot scroll) --
+.ion-page {
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  position: absolute;
+  flex-direction: column;
+  justify-content: space-between;
+  contain: layout size style;
+  z-index: 0;
+}
+
+
+-- app outlet inside shell main --
+>
+  <div main [class]="theme.outlet"><ion-router-outlet /></div>
+  @if (hasSlotEntries('top')) {
+
+-- ionic content scrolls in its inner scroll part --
+   *
+   * See: https://bugs.webkit.org/show_bug.cgi?id=216701
+   */
+  z-index: 0;
+  will-change: scroll-position;
+}
+
+.scroll-y {
+  overflow-y: var(--overflow);
+  overscroll-behavior-y: contain;
+}
+
+.scroll-x {
+  overflow-x: var(--overflow);
+  overscroll-behavior-x: contain;
+}
+

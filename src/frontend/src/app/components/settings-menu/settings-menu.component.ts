@@ -298,10 +298,26 @@ export class SettingsMenuService {
 
   /** Puts the settings content at its top when the section changes; a `#tab` change keeps the position. */
   private scrollTop(): void {
-    const main = this.document.querySelector?.<HTMLElement>('[data-testid="root-shell-main"]');
-    if (main) main.scrollTop = 0;
-    const scrolling = this.document.scrollingElement as HTMLElement | null | undefined;
-    if (scrolling) scrolling.scrollTop = 0;
+    // The settings page scrolls inside the `ion-content` of `DcfPageComponent`, which Ionic keeps
+    // mounted across sections; the shell `<main>` never overflows. Resolve its scroll element as
+    // `DcfHarnessSettingsRowsComponent` does.
+    const content = this.document.querySelector?.<HTMLElement>(
+      '[data-testid="root-shell-main"] .ion-page:not(.ion-page-hidden) ion-content'
+    );
+    if (!content) return;
+    const get = (content as unknown as { getScrollElement?: () => Promise<HTMLElement> }).getScrollElement;
+    if (typeof get === 'function') {
+      void Promise.resolve(get.call(content))
+        .then((element) => {
+          if (element) element.scrollTop = 0;
+        })
+        .catch(() => {
+          content.scrollTop = 0;
+        });
+      return;
+    }
+    const scroller = content.shadowRoot?.querySelector<HTMLElement>('.inner-scroll') ?? content;
+    scroller.scrollTop = 0;
   }
 
   /** Drops what the section on screen published. */

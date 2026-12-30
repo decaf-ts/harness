@@ -142,4 +142,26 @@ npm start               # compila o que faltar e sobe o harness em modo desenvol
 # alternativa só do cliente web: npm run start:web (ng serve --port 4220)
 ```
 
+## Fix round 1
+
+Fixes the two findings of `REVIEW.md`:
+
+1. **Blocker (AC5/C5):** `SettingsMenuService.scrollTop` (`src/frontend/src/app/components/settings-menu/settings-menu.component.ts`) now resets the settings page scroller — the `ion-content` of the active `.ion-page` inside `[data-testid="root-shell-main"]`, resolved through `getScrollElement()` when present, else shadow `.inner-scroll` or the element itself, as `DcfHarnessSettingsRowsComponent` does — instead of the shell `<main>` and `document.scrollingElement`. The `#tab` rule is unchanged (reset only when the section key changes).
+2. **Major (C5 proof):** `settings-route.spec.ts` "scroll on section and on tab" now mounts the rendered chain (`main[data-testid="root-shell-main"] > div.outlet > ngx-decaf-page.ion-page > ion-content` with a `.inner-scroll` scroll element exposed through `getScrollElement()`) and asserts that element's offset: reset on section change, kept on a `#tab` change. It fails (`expected 300 to be +0`) if the real scroller keeps its offset.
+
+Gates:
+
+| Gate | Result |
+| --- | --- |
+| `evidence/review-scroll-probe.spec.ts` (from `src/frontend`) | 1 passed |
+| `NO_COLOR=1 npm run test:frontend -- 'src/app/pages/settings/*.spec.ts' 'src/app/components/settings-menu/*.spec.ts'` | 3 files, 31 passed |
+| `NO_COLOR=1 npm run test:frontend -- 'src/app/components/main/*.spec.ts' 'src/app/services/page-slots*.spec.ts'` | 2 files, 115 passed |
+| `npx tsc -p tsconfig.json --noEmit` | exit 0, 0 errors |
+| `cd src/frontend && npx tsc -p tsconfig.app.json --noEmit` | exit 0, 0 errors |
+| `npx eslint src/frontend/src/app/components/settings-menu/settings-menu.component.ts` | exit 0, 0 errors, 0 warnings |
+
+Documented symbols: `SettingsMenuService.scrollTop` (doc comment unchanged, now true to its stated behaviour).
+
+DECISION FLAGGED FOR REVIEW: scoped the scroller lookup to the active `.ion-page:not(.ion-page-hidden)` inside `[data-testid="root-shell-main"]` vs a plain `ion-content` query — Ionic keeps previously visited pages hidden in the outlet, and resetting a cached page's scroller would target another page.
+
 STATUS: DONE

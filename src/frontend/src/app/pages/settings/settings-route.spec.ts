@@ -223,22 +223,35 @@ describe("settings route", () => {
   it("scroll on section and on tab", async () => {
     const context = await setup();
     try {
+      // The rendered chain: main > .outlet > page.ion-page > ion-content (the real page scroller).
       const main = document.createElement("div");
       main.setAttribute("data-testid", "root-shell-main");
+      const outlet = document.createElement("div");
+      outlet.className = "outlet";
+      const page = document.createElement("ngx-decaf-page");
+      page.classList.add("ion-page");
+      const content = document.createElement("ion-content");
+      const inner = document.createElement("div");
+      inner.className = "inner-scroll";
+      content.appendChild(inner);
+      Object.defineProperty(content, "getScrollElement", { value: () => Promise.resolve(inner) });
+      page.appendChild(content);
+      outlet.appendChild(page);
+      main.appendChild(outlet);
       document.body.appendChild(main);
       try {
-        main.scrollTop = 300;
+        inner.scrollTop = 300;
         await context.router.navigateByUrl("/settings/general");
         context.fixture.detectChanges();
-        await vi.waitFor(() => expect(main.scrollTop).toBe(0));
-        main.scrollTop = 200;
+        await vi.waitFor(() => expect(inner.scrollTop).toBe(0));
+        inner.scrollTop = 200;
         await context.router.navigateByUrl("/settings/general#theme");
         context.fixture.detectChanges();
         await new Promise((resolve) => setTimeout(resolve, 10));
-        expect(main.scrollTop).toBe(200);
+        expect(inner.scrollTop).toBe(200);
         await context.router.navigateByUrl("/settings/providers");
         context.fixture.detectChanges();
-        await vi.waitFor(() => expect(main.scrollTop).toBe(0));
+        await vi.waitFor(() => expect(inner.scrollTop).toBe(0));
       } finally {
         main.remove();
       }
