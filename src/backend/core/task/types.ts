@@ -401,6 +401,8 @@ export interface TaskView {
   answerOnly?: boolean;
   /** How a talk ended without an answer. */
   endedBy?: "failed" | "stopped";
+  /** The person stopped who asked: the end of the card wakes nobody. */
+  quiet?: boolean;
   /** How many messages wait for the agent of a task with `stoppedBy: "person"` (not stored). */
   held?: number;
   /** When the run, review or lead turn of the task last moved, in memory (not stored). */

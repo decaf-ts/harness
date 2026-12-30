@@ -93,6 +93,8 @@ export interface AgentProfileSnapshot {
   approvalMode?: AgentApprovalMode;
   useMemory?: boolean;
   projectInstructions?: boolean;
+  /** Whether the agent may ask for a change of code with `task_code`; absent falls back to the team rules. */
+  askCode?: boolean;
   /** Absolute folder read for the instructions of the agent; absent reads none. */
   instructionsFolder?: string;
   /** File of the folder read after the persona; absent reads `AGENTS.md`. */
@@ -129,6 +131,8 @@ export interface AgentProfileFillInput {
   approvalMode?: string;
   useMemory?: boolean;
   projectInstructions?: boolean;
+  /** Whether the agent may ask for a change of code with `task_code`; absent falls back to the team rules. */
+  askCode?: boolean;
   /** Absolute folder read for the instructions of the agent; absent reads none. */
   instructionsFolder?: string;
   /** File of the folder read after the persona; absent reads `AGENTS.md`. */
@@ -174,6 +178,8 @@ export interface AgentRuntime {
   approvalMode?: AgentApprovalMode;
   useMemory: boolean;
   projectInstructions: boolean;
+  /** Whether the agent may ask for a change of code; absent means the team rules decide. */
+  askCode?: boolean;
   /** Absolute folder read for the instructions of the agent; absent reads none. */
   instructionsFolder?: string;
   /** File of the folder read after the persona; absent reads `AGENTS.md`. */
@@ -209,6 +215,8 @@ export interface CreateAgentProfileRequest {
   approvalMode?: AgentApprovalMode;
   useMemory?: boolean;
   projectInstructions?: boolean;
+  /** Whether the agent may ask for a change of code with `task_code`; absent falls back to the team rules. */
+  askCode?: boolean;
   /** Absolute folder read for the instructions of the agent; `null` clears it. */
   instructionsFolder?: string | null;
   /** File of the folder read after the persona; `null` clears it. */
@@ -246,6 +254,8 @@ export interface UpdateAgentProfileRequest {
   approvalMode?: AgentApprovalMode;
   useMemory?: boolean;
   projectInstructions?: boolean;
+  /** Whether the agent may ask for a change of code with `task_code`; absent falls back to the team rules. */
+  askCode?: boolean;
   /** Absolute folder read for the instructions of the agent; `null` clears it. */
   instructionsFolder?: string | null;
   /** File of the folder read after the persona; `null` clears it. */
@@ -286,6 +296,8 @@ export interface AgentProfileView {
   approvalMode?: AgentApprovalMode;
   useMemory?: boolean;
   projectInstructions?: boolean;
+  /** Whether the agent may ask for a change of code with `task_code`; absent falls back to the team rules. */
+  askCode?: boolean;
   /** Absolute folder read for the instructions of the agent; absent reads none. */
   instructionsFolder?: string;
   /** File of the folder read after the persona; absent reads `AGENTS.md`. */

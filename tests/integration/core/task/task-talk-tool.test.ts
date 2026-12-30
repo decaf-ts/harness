@@ -562,12 +562,12 @@ describe("task_talk on the real server", () => {
     );
     await waitIdle(assigned.session.sessionId);
 
-    // A main conversation: the four tools and the main text.
+    // A main conversation: the four tools, task_code for who leads others, and the main text.
     const main = await openMain(lead.id);
     await send(main.sessionId, "hello");
     const mainCaptured = await waitRequests(main.sessionId, 1);
     expect(taskTools(mainCaptured[0]).sort()).toEqual(
-      ["task_cancel", "task_list", "task_read", "task_talk"]
+      ["task_cancel", "task_code", "task_list", "task_read", "task_talk"]
     );
     expect(mainCaptured[0].agentInstructions).toContain(
       `You are ${lead.name}. The person talks to you in this conversation, and it stays.`
@@ -590,6 +590,17 @@ describe("task_talk on the real server", () => {
     expect(taskTools(soloCaptured[0])).toEqual([]);
     expect(soloCaptured[0].agentInstructions ?? "").not.toContain("task_talk");
     await waitIdle(soloMain.sessionId);
+    // Allowed to ask for code with nobody else to ask: task_code alone and the code line.
+    const soloCode = await newProfile("Solo Code", { askCode: true });
+    const soloCodeMain = await openMain(soloCode.id);
+    await send(soloCodeMain.sessionId, "hello");
+    const soloCodeCaptured = await waitRequests(soloCodeMain.sessionId, 1);
+    expect(taskTools(soloCodeCaptured[0])).toEqual(["task_code"]);
+    expect(soloCodeCaptured[0].agentInstructions).toContain(
+      "- To change code, use task_code: the change is made in a folder of its own, checked and reviewed. Do not edit files here."
+    );
+    expect(soloCodeCaptured[0].agentInstructions ?? "").not.toContain("task_talk");
+    await waitIdle(soloCodeMain.sessionId);
     const workerLeaf = await newProfile("Leaf");
     const leafTeam = await newTeam("Leaf Team", lead.id, [
       { agentProfileId: workerLeaf.id, parentAgentProfileId: lead.id },

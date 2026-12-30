@@ -31,6 +31,7 @@ export const TASK_ASK_TOOL_NAME = "task_ask";
 export const TASK_ANSWER_TOOL_NAME = "task_answer";
 export const TASK_NOTE_TOOL_NAME = "task_note";
 export const TASK_TALK_TOOL_NAME = "task_talk";
+export const TASK_CODE_TOOL_NAME = "task_code";
 
 const LIMITED_DEVICE_REFUSAL =
   "A device with limited access cannot divide or change the work of a team.";
@@ -201,6 +202,22 @@ const TALK_PARAMETERS: JsonSchema = {
   },
 };
 
+const CODE_PARAMETERS: JsonSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["title", "description"],
+  properties: {
+    title: { type: "string", minLength: 1, maxLength: 200 },
+    description: { type: "string", minLength: 1, maxLength: 20_000 },
+    acceptance: {
+      type: "array",
+      maxItems: 20,
+      items: { type: "string", minLength: 1, maxLength: 500 },
+    },
+    agent: { type: "string" },
+  },
+};
+
 /** JSON value with every member that has no value left out. */
 function plainJson(value: unknown): unknown {
   if (Array.isArray(value)) return value.map((item) => plainJson(item));
@@ -248,6 +265,21 @@ async function callNamesOf(
     );
     if (typeof profiles.list !== "function") return new Map();
     return agentCallNames(await profiles.list(...args));
+  } catch {
+    return new Map();
+  }
+}
+
+async function profileNamesOf(
+  ...args: MaybeContextualArg<any>
+): Promise<Map<string, string>> {
+  try {
+    const profiles = Service.get<AgentProfileService>(
+      "harness-agent-profiles"
+    );
+    if (typeof profiles.list !== "function") return new Map();
+    const list = await profiles.list(...args);
+    return new Map(list.map((profile) => [profile.id, profile.name]));
   } catch {
     return new Map();
   }
@@ -871,11 +903,76 @@ export class TaskTalkTool extends Tool {
 }
 
 /**
+ * @description Ask for a change of code with `task_code`
+ * @class TaskCodeTool
+ * @extends Tool
+ * @category Tools
+ */
+export class TaskCodeTool extends Tool {
+  readonly name = TASK_CODE_TOOL_NAME;
+  readonly description =
+    "Ask for a change of code. It becomes a card with a folder and a branch of its own, checks, a review and an approval. You do not edit the files of the person yourself. Say what has to change, how to know that it is done, and what must not be touched. Without `agent` you do it yourself, in that folder.";
+  readonly parameters = CODE_PARAMETERS;
+
+  constructor(private readonly deps: TaskToolDependencies) {
+    super();
+  }
+
+  async execute(
+    args: Record<string, any>,
+    context: ToolExecutionContext,
+    ...ctxArgs: MaybeContextualArg<any>[]
+  ): Promise<ToolOutput> {
+    try {
+      if (currentRequestIsLimitedDevice()) {
+        return refuse(LIMITED_DEVICE_REFUSAL);
+      }
+      const callNames = await callNamesOf(...ctxArgs);
+      const agent = typeof args?.agent === "string" ? args.agent.trim() : "";
+      let agentProfileId: string | undefined;
+      if (agent) {
+        agentProfileId = agent;
+        for (const [id, callName] of callNames) {
+          if (callName === agent) {
+            agentProfileId = id;
+            break;
+          }
+        }
+      }
+      const asked = await this.deps.flow().askCode(
+        { sessionId: context.sessionId },
+        {
+          title: typeof args?.title === "string" ? args.title : "",
+          description:
+            typeof args?.description === "string" ? args.description : "",
+          ...(args?.acceptance !== undefined
+            ? { acceptance: args.acceptance }
+            : {}),
+          ...(agentProfileId !== undefined ? { agentProfileId } : {}),
+        },
+        ...ctxArgs
+      );
+      const profileNames = await profileNamesOf(...ctxArgs);
+      return ok({
+        asked: profileNames.get(asked.agentId) ?? callNames.get(asked.agentId) ?? asked.agentId,
+        agent: callNames.get(asked.agentId) ?? asked.agentId,
+        taskId: asked.taskId,
+        note: asked.existing
+          ? "You already asked for this. You are woken when it ends."
+          : "It is a card on the board now. You are woken when it is merged, refused or blocked. End your turn, or go on with what does not need it.",
+      });
+    } catch (error: unknown) {
+      return refuse(error);
+    }
+  }
+}
+
+/**
  * @description Register the team task tools on a registry
  * @summary Registers `task_plan`, `task_list`, `task_read`, `task_message`,
- * `task_cancel`, `task_stop`, `task_ask`, `task_answer`, `task_note` and
- * `task_talk`. None asks for approval; the listener of a team turn is the one
- * that offers them, and each tool checks who calls it.
+ * `task_cancel`, `task_stop`, `task_ask`, `task_answer`, `task_note`,
+ * `task_talk` and `task_code`. None asks for approval; the listener of a team
+ * turn is the one that offers them, and each tool checks who calls it.
  * @param {ToolRegistry} registry - the tool registry.
  * @param {TaskToolDependencies} deps - the flow, task store and session log.
  * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
@@ -899,6 +996,7 @@ export function registerTaskTools(
     new TaskAnswerTool(deps),
     new TaskNoteTool(deps),
     new TaskTalkTool(deps),
+    new TaskCodeTool(deps),
   ];
   const disposers = tools.map((tool) => registry.register(tool, ...args));
   let disposed = false;

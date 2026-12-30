@@ -18,6 +18,7 @@ import type { ToolRegistry } from "../tools/ToolRegistry";
 import type { TaskService } from "./TaskService";
 import type { TaskFlowService } from "./TaskFlowService";
 import { TASK_KINDS } from "./types";
+import { mayAskCode } from "./talk";
 import { talkText, teamText } from "./teamText";
 
 const log = Logging.for("HarnessTeamTurn");
@@ -118,6 +119,31 @@ function talkDefinition(
   return definition;
 }
 
+/** The `task_code` definition with the agent itself and the agents this turn may ask as its enum. */
+function codeDefinition(
+  tools: ToolRegistry,
+  selfCallName: string,
+  reach: readonly string[],
+  callNames: ReadonlyMap<string, string>,
+  ...args: MaybeContextualArg<any>
+): PromptAssembly["tools"][number] | undefined {
+  const definition = copyDefinition(tools, "task_code", ...args);
+  if (!definition) return undefined;
+  const agentProperty = (
+    definition.parameters as {
+      properties?: { agent?: Record<string, unknown> };
+    }
+  )?.properties?.agent;
+  if (agentProperty && typeof agentProperty === "object") {
+    const names = [
+      selfCallName,
+      ...reach.map((id) => callNames.get(id) ?? id),
+    ].filter((name, index, list) => list.indexOf(name) === index);
+    agentProperty.enum = names;
+  }
+  return definition;
+}
+
 /**
  * @description Listen to `agent/pre-step` and shape the turn of a team
  * @summary A conversation of no team loses every `task_*` tool, except
@@ -134,11 +160,14 @@ function talkDefinition(
  * the person only. A team conversation receives `task_ask` and, when
  * `task_plan` is offered or `talk` is `team` or `any`, `task_answer`; it also
  * receives `task_talk` when somebody may be asked, with the fixed line and the
- * agents it may ask. A main conversation of an agent receives `task_talk`,
- * `task_list`, `task_read` and `task_cancel` and the main text when somebody may
- * be asked, and loses every `task_*` otherwise. A talk receives four of them and
- * its text when somebody may be asked, and no `task_*` at all when `answerOnly`;
- * `task_talk` carries the agents this turn may ask as its enum and description.
+ * agents it may ask, and `task_code` when `mayAskCode` allows it, with the agent
+ * itself and the agents it may ask as its enum. A main conversation of an agent
+ * receives `task_talk`, `task_list`, `task_read` and `task_cancel` and the main
+ * text when somebody may be asked, and `task_code` when `mayAskCode` allows it
+ * (whatever the reach); it loses every `task_*` otherwise. A talk receives four
+ * of them and its text when somebody may be asked, `task_code` when `mayAskCode`
+ * allows it, and no `task_*` at all when `answerOnly`; `task_talk` carries the
+ * agents this turn may ask as its enum and description.
  * A team that is gone leaves no text and no `task_*` tool.
  * @param {EventBus} bus - the event bus.
  * @param {TeamTurnDependencies} deps - sessions, flow, hierarchies, profiles and tools.
@@ -220,6 +249,45 @@ export function registerTeamTurn(
     }
   };
 
+  /** The rules of the teams an agent reads: its task's team, else every team where it has a place. */
+  const teamsOf = async (
+    agentId: string,
+    fixedTeamId?: string
+  ): Promise<TeamRules[]> => {
+    let hierarchies: AgentHierarchyService;
+    try {
+      hierarchies = serviceOf(deps.hierarchies);
+    } catch {
+      return [];
+    }
+    if (!hierarchies || typeof hierarchies.rulesOf !== "function") return [];
+    const read = async (teamId: string): Promise<TeamRules | undefined> => {
+      try {
+        return await hierarchies.rulesOf(teamId, ...args);
+      } catch {
+        return undefined;
+      }
+    };
+    if (fixedTeamId) {
+      const rules = await read(fixedTeamId);
+      return rules ? [rules] : [];
+    }
+    let listed: Array<{ id: string }> = [];
+    try {
+      if (typeof hierarchies.list === "function") {
+        listed = await hierarchies.list({}, ...args);
+      }
+    } catch {
+      return [];
+    }
+    const teams: TeamRules[] = [];
+    for (const view of listed) {
+      const rules = await read(view.id);
+      if (rules && rules.members().includes(agentId)) teams.push(rules);
+    }
+    return teams;
+  };
+
   const warnMissingSkill = (
     teamId: string,
     teamName: string,
@@ -261,6 +329,12 @@ export function registerTeamTurn(
         const agentId = session.agentProfileId ?? "";
         const me = profiles.find((profile) => profile.id === agentId);
         const name = me?.name ?? agentId;
+        const selfCall = callNames.get(agentId) ?? agentId;
+        const askCode = mayAskCode(
+          agentId,
+          me?.askCode,
+          await teamsOf(agentId)
+        );
         const nextTools = tools.filter(
           (tool) => !tool.name.startsWith("task_")
         );
@@ -278,10 +352,21 @@ export function registerTeamTurn(
             if (definition) nextTools.push(definition);
           }
         }
+        if (askCode) {
+          const code = codeDefinition(
+            deps.tools,
+            selfCall,
+            reach,
+            callNames,
+            ...args
+          );
+          if (code) nextTools.push(code);
+        }
         const text = talkText({
           kind: "main",
           name,
           canAsk: reach.length > 0,
+          canCode: askCode,
         });
         const sections = [
           ...payload.assembly.sections.filter(
@@ -367,6 +452,15 @@ export function registerTeamTurn(
           payload.turnId,
           payload.input
         );
+        const agentId = task.agentProfileId ?? session.agentProfileId ?? "";
+        const me = profiles.find((profile) => profile.id === agentId);
+        const name = me?.name ?? agentId;
+        const selfCall = callNames.get(agentId) ?? agentId;
+        const askCode = mayAskCode(
+          agentId,
+          me?.askCode,
+          await teamsOf(agentId, task.teamId)
+        );
         const nextTools = [...filtered];
         if (reach.length > 0) {
           const talk = talkDefinition(
@@ -382,9 +476,16 @@ export function registerTeamTurn(
             if (definition) nextTools.push(definition);
           }
         }
-        const agentId = task.agentProfileId ?? session.agentProfileId ?? "";
-        const me = profiles.find((profile) => profile.id === agentId);
-        const name = me?.name ?? agentId;
+        if (askCode) {
+          const code = codeDefinition(
+            deps.tools,
+            selfCall,
+            reach,
+            callNames,
+            ...args
+          );
+          if (code) nextTools.push(code);
+        }
         let from: string | undefined;
         if (task.requesterSessionId) {
           const requester = await deps.sessions
@@ -402,6 +503,7 @@ export function registerTeamTurn(
           name,
           ...(from ? { from } : {}),
           canAsk: reach.length > 0,
+          canCode: askCode,
         });
         const sections = [
           ...baseSections,

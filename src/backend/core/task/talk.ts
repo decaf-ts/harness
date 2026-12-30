@@ -62,6 +62,27 @@ export function mayTalk(
 }
 
 /**
+ * @description Whether an agent may ask for a change of code
+ * @summary The value the person chose; else whether the agent leads others in
+ * one of these teams: it is the lead of a team, or an agent in the middle of
+ * its tree. Absent keeps the default of the agent.
+ * @param {string} agentId - agent profile id of the one that asks.
+ * @param {boolean | undefined} askCode - the stored choice of the agent; absent follows the place.
+ * @param {readonly TeamRules[]} teams - the rules of the teams where the agent has a place.
+ * @returns {boolean} whether it may ask for code.
+ * @function mayAskCode
+ * @category Tasks
+ */
+export function mayAskCode(
+  agentId: string,
+  askCode: boolean | undefined,
+  teams: readonly TeamRules[]
+): boolean {
+  if (typeof askCode === "boolean") return askCode;
+  return teams.some((rules) => rules.under(agentId).length > 0);
+}
+
+/**
  * @description What {@link talkReach} reads to decide whom an agent may ask
  * @interface TalkReachInput
  * @category Tasks

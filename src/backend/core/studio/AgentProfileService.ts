@@ -99,6 +99,7 @@ const PROFILE_REQUEST_FIELDS = new Set([
   "approvalMode",
   "useMemory",
   "projectInstructions",
+  "askCode",
   "instructionsFolder",
   "instructionsFile",
   "memory",
@@ -230,6 +231,20 @@ function parseBoolean(value: unknown, field: string): boolean {
     throw new StudioError(`${field} must be a boolean`);
   }
   return value;
+}
+
+/**
+ * @description Parse an optional flag where `null` clears it
+ * @summary `undefined` and `null` both mean no value stored; anything else must be a boolean.
+ * @param {unknown} value - the raw request value.
+ * @param {string} field - the field name, for the error text.
+ * @returns {boolean | undefined} the boolean, or undefined when cleared.
+ * @function parseOptionalBoolean
+ * @category Studio
+ */
+function parseOptionalBoolean(value: unknown, field: string): boolean | undefined {
+  if (value === null || value === undefined) return undefined;
+  return parseBoolean(value, field);
 }
 
 function parseStringList(
@@ -1057,6 +1072,9 @@ export class AgentProfileService extends Service {
     const projectInstructions = hasField(body, "projectInstructions")
       ? parseBoolean(body.projectInstructions, "projectInstructions")
       : true;
+    const askCode = hasField(body, "askCode")
+      ? parseOptionalBoolean(body.askCode, "askCode")
+      : undefined;
     const instructionsFolder = hasField(body, "instructionsFolder")
       ? await parseInstructionsFolder(body.instructionsFolder)
       : undefined;
@@ -1088,6 +1106,7 @@ export class AgentProfileService extends Service {
       approvalMode,
       useMemory,
       projectInstructions,
+      askCode,
       instructionsFolder,
       instructionsFile,
       memory,
@@ -1246,6 +1265,10 @@ export class AgentProfileService extends Service {
         projectInstructions: has("projectInstructions")
           ? parseBoolean(body.projectInstructions, "projectInstructions")
           : current.projectInstructions,
+        askCode: has("askCode")
+          ? (parseOptionalBoolean(body.askCode, "askCode") ??
+            (null as unknown as boolean))
+          : current.askCode,
         instructionsFolder:
           instructionsFolder === undefined && current.instructionsFolder
             ? (null as unknown as string)
@@ -1573,6 +1596,7 @@ export class AgentProfileService extends Service {
         approvalMode: restored.approvalMode,
         useMemory: restored.useMemory,
         projectInstructions: restored.projectInstructions,
+        askCode: restored.askCode ?? (null as unknown as boolean),
         instructionsFolder: restored.instructionsFolder,
         instructionsFile: restored.instructionsFile,
         memory: restored.memory,
@@ -1957,6 +1981,7 @@ export class AgentProfileService extends Service {
       ...(filled.approvalMode ? { approvalMode: filled.approvalMode } : {}),
       useMemory: filled.useMemory ?? true,
       projectInstructions: filled.projectInstructions ?? true,
+      ...(filled.askCode !== undefined ? { askCode: filled.askCode } : {}),
       ...(filled.instructionsFolder
         ? { instructionsFolder: filled.instructionsFolder }
         : {}),
@@ -2259,6 +2284,7 @@ export class AgentProfileService extends Service {
       approvalMode: content.approvalMode,
       useMemory: content.useMemory,
       projectInstructions: content.projectInstructions,
+      ...(content.askCode !== undefined ? { askCode: content.askCode } : {}),
       ...(content.instructionsFolder
         ? { instructionsFolder: content.instructionsFolder }
         : {}),

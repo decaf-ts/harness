@@ -122,6 +122,7 @@ export function fillAgentProfile(
     approvalMode: approvalModeOf(input.approvalMode),
     useMemory:
       typeof input.useMemory === "boolean" ? input.useMemory : true,
+    ...(typeof input.askCode === "boolean" ? { askCode: input.askCode } : {}),
     projectInstructions:
       typeof input.projectInstructions === "boolean"
         ? input.projectInstructions

@@ -127,6 +127,8 @@ export interface TaskSettlePatch {
   stoppedBy?: "person" | "agent" | null;
   /** How a talk ended without an answer; `null` clears it. */
   endedBy?: "failed" | "stopped" | null;
+  /** The person stopped who asked: its end wakes nobody; `null` clears it. */
+  quiet?: boolean | null;
   worktrees?: boolean | null;
   /** After-merge choice of the task; `null` clears it. */
   afterMerge?: "remove" | "keep-branch" | "keep" | null;
@@ -165,6 +167,30 @@ export interface TaskTalkInput {
   projectId?: string;
   teamId?: string;
   parentId?: string;
+}
+
+/**
+ * @description Request of {@link TaskService.createCode}
+ * @summary A change of code an agent asks for: a card of kind `code`, priority
+ * `medium`, status `todo`, with its requester, the card above it when it has
+ * one, its team and whether worktrees are asked for.
+ * @interface TaskCodeInput
+ * @category Tasks
+ */
+export interface TaskCodeInput {
+  /** 1 to 200 characters. */
+  title: string;
+  /** 1 to 20,000 characters. */
+  description: string;
+  /** Up to 20, each 1 to 500 characters. */
+  acceptance?: string[];
+  agentProfileId: string;
+  requesterSessionId: string;
+  workspaceId?: string;
+  projectId?: string;
+  parentId?: string;
+  teamId?: string;
+  worktrees?: boolean;
 }
 
 /**
@@ -1236,6 +1262,152 @@ export class TaskService extends Service {
     const created = await this.tasks().create(row, ...args);
     this.notify();
     return this.view(created);
+  }
+
+  /**
+   * @description Store a change of code an agent asked for as a card of kind `code`
+   * @summary One write inside the store queue: a card that starts `todo` with
+   * priority `medium`, the requester, the folder flag, the team and the card
+   * above it when it has one. A parent of kind `work` becomes `code`, and the
+   * same rule climbs to its own parents, as a plan with a code subtask does.
+   * @param {TaskCodeInput} input - the card, who asked and who does it.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<TaskView>} the stored card.
+   * @throws {TaskError} (400) when the request is malformed.
+   * @category Tasks
+   */
+  async createCode(
+    input: TaskCodeInput,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView> {
+    return this.enqueue(() => this.createCodeRow(input, ...args));
+  }
+
+  private async createCodeRow(
+    input: TaskCodeInput,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView> {
+    if (!input || typeof input !== "object") {
+      throw new TaskError("A code request is required");
+    }
+    const title = text(input.title, "title", 200);
+    const description = text(input.description, "description", MAX_MESSAGE_CHARS);
+    const acceptance =
+      input.acceptance === undefined
+        ? []
+        : stringList(input.acceptance, "acceptance");
+    if (acceptance.length > 20) {
+      throw new TaskError("acceptance must have at most 20 items");
+    }
+    for (const item of acceptance) {
+      const trimmed = item.trim();
+      if (!trimmed.length || trimmed.length > 500) {
+        throw new TaskError("acceptance must be 1 to 500 characters");
+      }
+    }
+    if (input.worktrees !== undefined && typeof input.worktrees !== "boolean") {
+      throw new TaskError("worktrees must be a boolean");
+    }
+    const parentId = optionalText(input.parentId, "parentId", 120);
+    if (parentId) await this.row(parentId, ...args);
+    const workspaceId = optionalText(input.workspaceId, "workspaceId", 120);
+    let projectId = optionalText(input.projectId, "projectId", 120);
+    if (workspaceId) {
+      const projects = Service.get<ProjectService>("harness-projects");
+      if (!projectId) {
+        projectId = await projects.projectOf({ workspaceId }, ...args);
+      } else {
+        await this.assertProjectWorkspace(projectId, workspaceId, ...args);
+      }
+    }
+    const agentProfileId = text(input.agentProfileId, "agentProfileId", 120);
+    await this.assertAgentProfile(agentProfileId, ...args);
+    const existing = (await this.tasks()
+      .select()
+      .execute(...args)) as Task[];
+    const now = Date.now();
+    const upgraded: Array<{ row: Task; previous: TaskKind | undefined }> = [];
+    const written: string[] = [];
+    try {
+      if (parentId) {
+        const seen = new Set<string>();
+        let cursor = existing.find((entry) => entry.id === parentId);
+        while (
+          cursor &&
+          !seen.has(cursor.id) &&
+          (cursor.kind ?? "work") === "work"
+        ) {
+          seen.add(cursor.id);
+          upgraded.push({ row: cursor, previous: cursor.kind });
+          await this.tasks().update(
+            new Task({
+              ...cursor,
+              kind: "code",
+              revision: this.nextRevision(cursor),
+              updatedAt: now,
+            }),
+            ...args
+          );
+          const parentIdOfCursor: string | undefined = cursor.parentId;
+          cursor = parentIdOfCursor
+            ? existing.find((entry) => entry.id === parentIdOfCursor)
+            : undefined;
+        }
+      }
+      const row = new Task({
+        id: randomUUID(),
+        title,
+        description,
+        status: "todo",
+        priority: DEFAULT_PRIORITY,
+        projectId,
+        workspaceId,
+        parentId,
+        agentProfileId,
+        teamId: optionalText(input.teamId, "teamId", 120),
+        source: "local",
+        order: existing.filter(
+          (entry) => entry.projectId === projectId && entry.source === "local"
+        ).length,
+        kind: "code",
+        acceptance,
+        requesterSessionId: text(
+          input.requesterSessionId,
+          "requesterSessionId",
+          120
+        ),
+        ...(input.worktrees !== undefined ? { worktrees: input.worktrees } : {}),
+        revision: 0,
+        createdAt: now,
+        updatedAt: now,
+      });
+      const created = await this.tasks().create(row, ...args);
+      written.push(created.id);
+      this.notify();
+      return this.view(created);
+    } catch (error: unknown) {
+      for (const id of written.reverse()) {
+        try {
+          await this.tasks().delete(id, ...args);
+        } catch {
+          // One failed delete never hides the first failure.
+        }
+      }
+      for (const entry of [...upgraded].reverse()) {
+        try {
+          await this.tasks().update(
+            new Task({
+              ...entry.row,
+              kind: entry.previous,
+            }),
+            ...args
+          );
+        } catch {
+          // A failed restore never hides the first failure.
+        }
+      }
+      throw error;
+    }
   }
 
   /**
@@ -2534,6 +2706,18 @@ export class TaskService extends Service {
           : patch.notice === null
             ? undefined
             : noticeValue(patch.notice);
+      const quiet =
+        patch.quiet === undefined
+          ? current.quiet
+          : patch.quiet === null
+            ? undefined
+            : patch.quiet;
+      if (quiet !== undefined && typeof quiet !== "boolean") {
+        throw new TaskError("quiet must be a boolean");
+      }
+      // The one place that gives `due` gives `sent` to a card with `quiet`.
+      const effectiveNotice =
+        notice === "due" && quiet === true ? "sent" : notice;
       let stoppedBy =
         patch.stoppedBy === undefined
           ? current.stoppedBy
@@ -2642,8 +2826,9 @@ export class TaskService extends Service {
           requesterSessionId
         ),
         teamId: clearedValue(current.teamId, teamId),
-        notice: clearedValue(current.notice, notice),
+        notice: clearedValue(current.notice, effectiveNotice),
         notesToldAt: clearedValue(current.notesToldAt, notesToldAt),
+        quiet: clearedValue(current.quiet, quiet),
         stoppedBy: clearedValue(current.stoppedBy, stoppedBy),
         endedBy: clearedValue(current.endedBy, endedBy),
         worktrees: clearedValue(current.worktrees, worktrees),
@@ -3313,6 +3498,9 @@ export class TaskService extends Service {
         : {}),
       ...(row.endedBy !== undefined && row.endedBy !== null
         ? { endedBy: row.endedBy }
+        : {}),
+      ...(row.quiet !== undefined && row.quiet !== null
+        ? { quiet: row.quiet }
         : {}),
       ...(row.worktrees !== undefined && row.worktrees !== null
         ? { worktrees: row.worktrees }

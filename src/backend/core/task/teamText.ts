@@ -46,6 +46,8 @@ export interface TalkTextInput {
   from?: string;
   /** Whether there is somebody it may ask with `task_talk`. */
   canAsk: boolean;
+  /** Whether it may ask for a change of code with `task_code`. */
+  canCode?: boolean;
 }
 
 const PHASE_LABELS: Record<TeamPhaseName, string> = {
@@ -78,6 +80,8 @@ const FIXED_NOTE_LINE =
   "- At each important step (a part is done, you change your way, a long command is about to start) write, beside your next action, one line that begins with NOTE: and says what you did, what comes next and what changed. One or two sentences, at most one each two minutes.";
 const FIXED_TALK =
   "- To ask something of another agent without giving it a task, use task_talk.";
+const FIXED_CODE =
+  "- To change code, use task_code: the change is made in a folder of its own, checked and reviewed. Do not edit files here.";
 
 function fillText(
   text: string,
@@ -200,6 +204,9 @@ export function talkText(input: TalkTextInput): string {
       "- When you need another agent, ask it with task_talk and end your turn, or go on with what does not need the answer. You are woken once, when everyone you asked has answered.",
       '- Use "consult" for a question and "talk" for work or an opinion that needs tools. The other agent sees only your message.'
     );
+  }
+  if (input.canCode) {
+    lines.push(FIXED_CODE);
   }
   const to =
     input.kind === "main"
