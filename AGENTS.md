@@ -312,6 +312,8 @@ src/
       agent/     Agent model + turn/step loop
       skills/    skill registry, filesystem provider, catalog publisher and /name invocation
       schedule/  persisted schedules that survive a restart; one scheduler per data root (lease file)
+      project/   the projects and their folders (`ProjectService`); a project holds `pinned`, a pause (`pausedAt`, `stoppedTaskIds`) and an archive (`archivedAt`); `stopped` is the one answer on whether work may start there, enforced through `projectAdmission` before any turn without a task, and by the task flow, agentic runs, workflows and messages
+      changes/   `ChangeLogService` (`harness_changes`): who (`person` or `device:<label>`), when and which fields of a project or budget changed; records on create, update, pause, resume, archive and restore and dispatches `change/recorded`
       config.ts  owns the environment shape and the harness home/persistence path rules; `resolveHarnessHome()` returns the folder resolved at start by `core/home`
     plugins/     plugin manifest types (v2), loader v2 entry scan, built-in bundles, contribution catalog
     server/      for-nest module, controllers, SSE bridge (the session stream route and the bridge behind it; the page follows a conversation through the `Session` item of the updates entry), the one entry for what arrives by itself (the updates entry; the old live channel is gone)
@@ -320,7 +322,7 @@ src/
                  (`updates/`, `/updates`: a screen is told when an item changed, or receives one piece of it, by SSE or WebSocket as the
                  `connection` general setting says; a plugin gives its own type or connection to the constructor of `HarnessPlugin`; the page side is
                  `plugins/core/src/ui/connection`; `UpdatesDoor` is the one upgrade door of `/updates`, with the Host and Origin rules, the Node
-                 check and `503` while stopping), command dispatcher, feedback and SessionExportService, bootstrap
+                 check and `503` while stopping), command dispatcher, feedback and SessionExportService, bootstrap; `GET /changes` reads the recorded changes by subject and page, `POST /projects/:id/{pause,resume,archive,restore}` runs the project actions (`ProjectActionsService`)
     acp/         ACP JSON-RPC server/client over the SDK runtime
     sdk/         SDK JSON-RPC protocol, server runtime and client
     cli/         `harness` command line (`bin.ts` is the executable entry)
