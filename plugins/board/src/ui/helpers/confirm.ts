@@ -39,3 +39,39 @@ export const HARNESS_BOARD_CONFIRM = new InjectionToken<
   providedIn: "root",
   factory: () => confirmBoardCancel,
 });
+
+/**
+ * @description Ask the person before deleting a board column.
+ * @param {TranslateService} translate - the translation service.
+ * @param {EnvironmentInjector} injector - the injector of the columns screen.
+ * @param {string} name - the name of the column.
+ * @return {Promise<boolean>} true when the person confirmed.
+ */
+export async function confirmBoardColumnDelete(
+  translate: TranslateService,
+  injector: EnvironmentInjector,
+  name: string
+): Promise<boolean> {
+  const modal = await presentModalConfirm(
+    {
+      title: translate.instant("harness.board.settings.delete"),
+      message: translate.instant("harness.board.settings.deleteQuestion", { name }),
+      translatable: false,
+      role: "delete",
+      buttonColor: "error",
+    } as unknown as Parameters<typeof presentModalConfirm>[0],
+    undefined,
+    injector
+  );
+  await modal.present();
+  const { role } = await modal.onDidDismiss();
+  return role === "confirm";
+}
+
+/** Injection token of the board column delete question, overridden in tests. */
+export const HARNESS_BOARD_COLUMN_CONFIRM = new InjectionToken<
+  (translate: TranslateService, injector: EnvironmentInjector, name: string) => Promise<boolean>
+>("HARNESS_BOARD_COLUMN_CONFIRM", {
+  providedIn: "root",
+  factory: () => confirmBoardColumnDelete,
+});

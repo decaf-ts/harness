@@ -33,6 +33,8 @@
  * @property {string} filterAgent - Width of the agent filter select of the bar.
  * @property {string} filterSource - Width of the source filter select of the bar.
  * @property {string} noResultActions - Row of the clear-filters action under the empty search state.
+ * @property {string} columnHead - Head of a kanban column: name, number and the menu button in one row.
+ * @property {string} columnName - Name of a kanban column, same typography as `cardTitle`.
  * @property {string} card - Board card column layout over the card surface.
  * @property {string} cardBusy - Card while a board write is in flight, repeating the card base.
  * @property {string} cardSelected - Selected card ring, repeating the card base.
@@ -100,6 +102,8 @@ export interface IHarnessBoardPageTheme {
   readonly filterAgent: string;
   readonly filterSource: string;
   readonly noResultActions: string;
+  readonly columnHead: string;
+  readonly columnName: string;
   readonly card: string;
   readonly cardBusy: string;
   readonly cardSelected: string;
@@ -167,6 +171,9 @@ export const harnessBoardPageTheme = {
   filterAgent: 'w-44',
   filterSource: 'w-40',
   noResultActions: 'flex justify-end',
+  columnHead: 'flex items-center gap-2 px-1 pb-2',
+  columnName:
+    'text-[length:calc(var(--dcf-font-size)*12.5/14)] leading-[1.4] font-semibold text-gray-900 dark:text-white',
   card:
     'flex flex-col gap-1.5 rounded-[10px] bg-white dark:bg-white/[0.03]',
   cardBusy:

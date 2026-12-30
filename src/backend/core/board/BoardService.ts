@@ -114,6 +114,7 @@ export class BoardService extends Service {
       origin: column.origin,
       total: 0,
       tasks: [],
+      revision: column.revision ?? 0,
     }));
     const byId = new Map(views.map((column) => [column.id, column]));
     for (const task of tasks) {

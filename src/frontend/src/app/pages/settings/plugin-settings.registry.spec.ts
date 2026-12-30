@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CommandsLayoutModel } from '@decaf-ts/harness-commands/ui';
 import { ProvidersTabsLayoutModel } from '@decaf-ts/harness-providers/ui';
 import { AgentsTabsLayoutModel } from '@decaf-ts/harness-agents/ui';
+import { BoardLayoutModel } from '@decaf-ts/harness-board/ui';
 import { GitSettings } from '@decaf-ts/harness-git/ui';
 import { DEFAULT_TERMINAL_SETTINGS, TerminalSettings } from '@decaf-ts/harness-terminal/ui';
 import { WebhookSettingsForm } from '@decaf-ts/harness-webhook/ui';
@@ -199,6 +200,27 @@ describe('agents settings section', () => {
   });
 });
 
+describe('board settings section', () => {
+  it('is the layout of its plugin, and shows only the switch while the plugin is off', async () => {
+    const entry = findPluginSettings('board')!;
+    expect(entry).toMatchObject({
+      plugin: 'board',
+      label: 'harness.board.settings.menu',
+      group: 'agents',
+      order: 30,
+    });
+    expect(entry.model).toBeUndefined();
+    expect(entry.save).toBeUndefined();
+    const values = await entry.load!({} as never);
+    expect(values['model']).toBeInstanceOf(BoardLayoutModel);
+    // Not drawn while off: the settings page leaves its switch and the about text.
+    expect((BoardLayoutModel as unknown as { drawnWhileOff?: boolean }).drawnWhileOff).toBeUndefined();
+    // A server section of the same plugin adds nothing beside the layout.
+    const section = { ...TERMINAL, pluginId: 'board', id: 'board.settings', title: 'Board', order: 30 };
+    expect(settingsEntries([section]).filter(({ key }) => key === 'board' || key === 'board.settings')).toHaveLength(1);
+  });
+});
+
 describe('commands settings section', () => {
   it('is registered once, by its plugin, at the address it had', async () => {
     const entries = settingsEntries([]).filter(({ key }) => key === 'commands');
@@ -264,7 +286,7 @@ describe('settings menu', () => {
     expect(entries.find(({ key }) => key === 'git')).toMatchObject({ plugin: 'git', label: 'Git', model: GitSettings, group: 'tools' });
     expect(entries.map(({ key }) => key)).toEqual([
       'general', 'shortcuts', 'voice', 'remote',
-      'providers', 'agents', 'skills', 'commands', 'hooks', 'checks', 'memory', 'workflow', 'modlens',
+      'providers', 'agents', 'board', 'skills', 'commands', 'hooks', 'checks', 'memory', 'workflow', 'modlens',
       'browser', 'terminal', 'git', 'genui',
       'usage', 'projects', 'worktrees', 'archived',
     ]);

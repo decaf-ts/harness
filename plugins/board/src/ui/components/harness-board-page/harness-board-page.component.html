@@ -152,6 +152,32 @@
           (taskMovedEvent)="onMoved($event)"
           (taskMoveRejectedEvent)="onMoveRejected($event)"
         >
+          <ng-template ngx-decaf-kanban-column-header let-column let-count="count">
+            <div [class]="theme.columnHead">
+              <h2 [class]="theme.columnName">{{ column.title }}</h2>
+              <ngx-decaf-badge color="light" size="small">{{ count }}</ngx-decaf-badge>
+              <span [class]="theme.spacer"></span>
+              <div #columnMenuAnchor>
+                <ngx-decaf-button
+                  type="button"
+                  fill="outline"
+                  color="default"
+                  size="small"
+                  [className]="columnButtonClass"
+                  [attr.data-testid]="'board-column-menu-' + column.id"
+                  [ariaLabel]="
+                    'harness.board.columnMenu.label' | translate: { name: column.title }
+                  "
+                  [ariaHasPopup]="'menu'"
+                  [ariaExpanded]="columnMenu()?.column?.id === column.id"
+                  [ariaControls]="uid() + '-column-menu'"
+                  (clickEvent)="toggleColumnMenu(column.id, columnMenuAnchor)"
+                >
+                  <ngx-decaf-icon name="dots" size="small" aria-hidden="true" />
+                </ngx-decaf-button>
+              </div>
+            </div>
+          </ng-template>
           <ng-template ngx-decaf-kanban-card let-task>
             <div
               [class]="cardClass($any(task))"
@@ -276,6 +302,17 @@
             </div>
           </ng-template>
         </ngx-decaf-kanban-board>
+        <ngx-decaf-harness-menu
+          [open]="!!columnMenu()"
+          [anchor]="columnMenu()?.anchor ?? null"
+          [uid]="uid() + '-column-menu'"
+          label="harness.board.columnMenu.label"
+          [labelParams]="{ name: columnMenu()?.column?.title ?? '' }"
+          testId="board-column-menu"
+          [items]="columnMenuItems()"
+          (selectEvent)="selectColumnMenu($event)"
+          (closeEvent)="closeColumnMenu()"
+        />
       </div>
       }
 

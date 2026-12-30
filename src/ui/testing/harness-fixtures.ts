@@ -24,6 +24,7 @@ import type {
   AgentHierarchyView,
   AgenticRunView,
   AgenticSessionEvent,
+  BoardColumn,
   BoardColumnView,
   BoardIntakeResult,
   BoardSourceDescriptor,
@@ -84,6 +85,11 @@ export type HarnessApiMethod =
   | 'boardUsage'
   | 'orchestrations'
   | 'boardSources'
+  | 'boardColumns'
+  | 'createBoardColumn'
+  | 'changeBoardColumn'
+  | 'orderBoardColumns'
+  | 'removeBoardColumn'
   | 'boardIntake'
   | 'tasks'
   | 'createTask'
@@ -275,6 +281,17 @@ export function taskView(overrides: Partial<TaskView> & { id: string; title: str
     updatedAt: NOW,
     ...overrides,
   };
+}
+
+/**
+ * @description a fake {@link BoardColumn} for the settings of the columns.
+ * @summary Returns a base `backlog` column; any field may be overridden.
+ * @param {Partial<BoardColumn>} [overrides] The fields to replace.
+ * @return {BoardColumn} The assembled column row.
+ * @function boardColumnRow
+ */
+export function boardColumnRow(overrides: Partial<BoardColumn> = {}): BoardColumn {
+  return { id: 'backlog', title: 'Backlog', status: 'backlog', order: 10, origin: 'core', ...overrides };
 }
 
 /**
@@ -1187,6 +1204,15 @@ export function createHarnessApi<S = HarnessApiStub>(
     boardUsage: spy(() => of({ rows: [], tasks: [], finished: 0 })),
     orchestrations: spy(() => of({ rows: [], total: 0 })),
     boardSources: spy(() => of([])),
+    boardColumns: spy(() => of([])),
+    createBoardColumn: spy(() =>
+      of(boardColumnRow({ id: 'own:new', title: 'New column', status: 'backlog', order: 70, origin: 'person', revision: 1 }))
+    ),
+    changeBoardColumn: spy(() =>
+      of(boardColumnRow({ id: 'todo', title: 'To Do', status: 'todo', order: 20, origin: 'core', revision: 1 }))
+    ),
+    orderBoardColumns: spy(() => of([])),
+    removeBoardColumn: spy(() => of({ id: 'own:new', reset: false })),
     boardIntake: spy(() => of(intake)),
     tasks: spy(() => of([])),
     createTask: spy(() => of(taskView({ id: 'created', title: 'Created', status: 'todo' }))),
