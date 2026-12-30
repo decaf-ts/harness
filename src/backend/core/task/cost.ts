@@ -171,7 +171,9 @@ export function projectCost(
   const means = new Map<string, { sum: number; count: number }>();
   for (const task of tasks) {
     if (task.status !== "done" || !task.agentProfileId) continue;
-    if (task.updatedAt < now - PROJECTION_WINDOW_MS) continue;
+    if ((task.finished?.at ?? task.updatedAt) < now - PROJECTION_WINDOW_MS) {
+      continue;
+    }
     const own = ownRowsOf(task.id, rows, tasks);
     if (!own.length) continue;
     const line = sumCost(own);

@@ -34,9 +34,9 @@ import type { TaskPriority, TaskStatus } from '@decaf-ts/harness-core/ui/common'
  * @property {string} legendLine - Solid legend line of a `decomposes` edge.
  * @property {string} legendLineDashed - Dashed legend line of a `depends` edge.
  * @property {string} legendLineCritical - Solid brand legend line of the critical path.
- * @property {string} viewBar - Row over the canvas of the graph view: the filter and the view actions.
- * @property {string} filterSelect - Width of the filter select.
- * @property {string} viewActions - End of the view bar holding Export and Plan again, at the right.
+ * @property {string} viewBar - Row over the canvas of the graph view: the filter, the order select and the view actions.
+ * @property {string} filterSelect - Width of the filter and order selects.
+ * @property {string} viewActions - End of the view bar holding the projection badge, Export and Plan again, at the right.
  * @property {string} zoom - Zoom button group.
  * @property {string} zoomButton - Zoom step button, repeating the button surface.
  * @property {string} zoomValue - Zoom reset button showing the current percentage.

@@ -2669,6 +2669,7 @@ export class TaskFlowService extends Service {
       if (
         main &&
         (main.status === "in_review" || main.status === "blocked") &&
+        main.waiting?.on === "person" &&
         !(await this.hasOpenQuestion(main.id, ...args))
       ) {
         try {

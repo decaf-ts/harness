@@ -258,7 +258,8 @@ function nullableRoute(
   value: unknown,
   field: string,
   max: number
-): string | null | undefined {  if (value === undefined) return undefined;
+): string | null | undefined {
+  if (value === undefined) return undefined;
   if (value === null) return null;
   if (typeof value !== "string") {
     throw new TaskError(`${field} must be a string`);
@@ -1611,7 +1612,7 @@ export class TaskService extends Service {
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @returns {Promise<TaskView>} the updated task.
    * @throws {TaskNotFoundError} (404) when the task or the new parent is unknown.
-   * @throws {TaskTransitionError} (409) when the revision is old or the check refuses.
+   * @throws {TaskTransitionError} (409) when the revision is old, the new parent is the task itself or the check refuses.
    * @throws {TaskError} (400) when the request is malformed.
    */
   async setParent(
@@ -1652,6 +1653,9 @@ export class TaskService extends Service {
         );
       }
       let parentRow: Task | undefined;
+      if (nextParent === id) {
+        throw new TaskTransitionError("A task cannot be under itself");
+      }
       if (nextParent) {
         parentRow = rows.find((row) => row.id === nextParent);
         if (!parentRow) {
