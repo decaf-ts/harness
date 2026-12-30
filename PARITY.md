@@ -1906,3 +1906,6 @@ groups to it through the slots `workspace.info.group` and `workspace.info.enviro
 
 - **Added (pull-request-follow slice 2):** pull-request follow loop in `TaskFlowService`/`PullRequestFollowService` (`Task.pullRequest`: `TaskPullRequest`, thread rows `pr-<number>-<task id>-<what>`, `pullRequestOf`), one timer with backoff, send/bring/checks, finish at merge (after-merge choice, person's copy brought up to date), closed/refused/cancel/finish/recover; `AgentsSettings.followPullRequests`/`pullRequestSeconds` (`AGENTS_SETTINGS_CHOICES`/`AGENTS_SETTINGS_LIMITS`); board waiting badge and worktree task mark; no upstream module added.
 - **Upstream:** the behavior follows the slice 2 prompt of spec `pull-request-follow`; no code was copied from a third party.
+
+- **Added (workspace-checks-screen slice 2):** suggestChecks (suggest.ts), lockfileProgram (setup.ts), TaskChecksService.suggest/writeFile (writes .harness/checks.json from the stored owner row, flag wx, 409 refusals, approves its SHA-256), routes GET /workspaces/:id/checks/suggest and POST /workspaces/:id/checks/file (computer only, not in device-routes.ts).
+- **Upstream:** the behavior follows the slice 2 prompt of spec workspace-checks-screen; no code was copied from a third party.
