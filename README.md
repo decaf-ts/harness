@@ -123,6 +123,7 @@ The desktop app for Linux opens Decaf Harness in its own window, with no reposit
 
 ```bash
 npm run desktop:release    # runs build, build:plugins, build:client, desktop:pack and desktop:deb in order; prints the .deb path
+npm run desktop:install    # runs desktop:release and installs the built .deb through the graphical password box (pkexec)
 npm run desktop:pack       # compiled server, plugins, built page and pinned Bubblewrap -> desktop/pack
 node desktop/scripts/check-clean-start.mjs   # proves the packed server starts alone, repository and home hidden
 npm run desktop:deb        # builds decaf-harness_<version>_amd64.deb
