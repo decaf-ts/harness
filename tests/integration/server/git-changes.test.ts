@@ -96,7 +96,7 @@ describe("harness server integration: git changes, diffs, view options and sugge
     return (suffix: string) => `${baseUrl}/workspaces/${workspaceId}/git/${suffix}`;
   };
 
-  test("C1 branch-changes lists merge-base files with letters, counts and commitCount, base order origin/HEAD, main, master, and no base or unborn answers base null", async () => {
+  test("[GP-C1] C1 branch-changes lists merge-base files with letters, counts and commitCount, base order origin/HEAD, main, master, and no base or unborn answers base null", async () => {
     // origin/HEAD comes first.
     const originRepo = join(rootDir, "branch-origin");
     const mainHash = seed(originRepo, { "base.txt": "one\ntwo\n" });
@@ -184,7 +184,7 @@ describe("harness server integration: git changes, diffs, view options and sugge
     expect(unborn.body).toEqual({ base: null, entries: [], truncated: false, commitCount: 0 });
   });
 
-  test("C2 diff honours base, from and whitespace=ignore, commit-diff honours whitespace=ignore and base=--output=x answers 400", async () => {
+  test("[GP-C2] C2 diff honours base, from and whitespace=ignore, commit-diff honours whitespace=ignore and base=--output=x answers 400", async () => {
     const repo = join(rootDir, "diffs");
     seed(repo, {
       "a.txt": "one\n",
@@ -255,7 +255,7 @@ describe("harness server integration: git changes, diffs, view options and sugge
     ).toBe(404);
   });
 
-  test("C7 suggest with includeUnstaged or paths builds the prompt from exactly those changes", async () => {
+  test("[GP-C7] C7 suggest with includeUnstaged or paths builds the prompt from exactly those changes", async () => {
     const repo = join(rootDir, "suggest");
     seed(repo, { "a.txt": "a\n", "b.txt": "b\n", "clean.txt": "clean\n" });
     const url = await urlOf(repo);
@@ -314,7 +314,7 @@ describe("harness server integration: git changes, diffs, view options and sugge
     ).toBe(404);
   });
 
-  test("C8 view options persist with defaults false, true, false, false, left, false, appear in GET config, survive PUT /git/settings, and an unknown field or value answers 400", async () => {
+  test("[GP-C8] C8 view options persist with defaults false, true, false, false, left, false, appear in GET config, survive PUT /git/settings, and an unknown field or value answers 400", async () => {
     const repo = join(rootDir, "view-options");
     seed(repo, { "a.txt": "a\n" });
     const url = await urlOf(repo);
@@ -372,7 +372,7 @@ describe("harness server integration: git changes, diffs, view options and sugge
     ).toBe(404);
   });
 
-  test("C8 an unknown view option field or value leaves the stored options unchanged", async () => {
+  test("[GP-C8] C8 an unknown view option field or value leaves the stored options unchanged", async () => {
     const repo = join(rootDir, "view-options-unchanged");
     seed(repo, { "a.txt": "a\n" });
     const url = await urlOf(repo);

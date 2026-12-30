@@ -88,7 +88,7 @@ describe("harness server integration: git commit selection and push", () => {
     );
   };
 
-  test("C3 commit with includeUnstaged commits untracked too; with paths commits exactly those (rename sources included) and keeps other staged files staged; a set equal to the staged set and a message-only body commit the index", async () => {
+  test("[GP-C3] C3 commit with includeUnstaged commits untracked too; with paths commits exactly those (rename sources included) and keeps other staged files staged; a set equal to the staged set and a message-only body commit the index", async () => {
     const repo = join(rootDir, "commit-selection");
     seed(repo, {
       "a.txt": "a\n",
@@ -169,7 +169,7 @@ describe("harness server integration: git commit selection and push", () => {
     expect(gitCommand(repo, "log", "-1", "--pretty=%s").trim()).toBe("rename");
   });
 
-  test("C4 commit answers 400 and changes nothing for empty, over 2000, over 131072 bytes, unchanged, unsafe or contradictory paths", async () => {
+  test("[GP-C4] C4 commit answers 400 and changes nothing for empty, over 2000, over 131072 bytes, unchanged, unsafe or contradictory paths", async () => {
     const repo = join(rootDir, "commit-invalid");
     const first = seed(repo, { "a.txt": "a\n", "clean.txt": "clean\n" });
     const url = await urlOf(repo);
@@ -205,7 +205,7 @@ describe("harness server integration: git commit selection and push", () => {
     );
   });
 
-  test("C5 push to a bare remote sets the upstream and never forces; detached, no-remote and a remote ahead answer ok false with their codes; GET push reports branch, remote, upstream, ahead and blocked", async () => {
+  test("[GP-C5] C5 push to a bare remote sets the upstream and never forces; detached, no-remote and a remote ahead answer ok false with their codes; GET push reports branch, remote, upstream, ahead and blocked", async () => {
     const bare = join(rootDir, "remote.git");
     mkdirSync(bare, { recursive: true });
     gitCommand(bare, "init", "-q", "--bare");
@@ -283,7 +283,7 @@ describe("harness server integration: git commit selection and push", () => {
     ).toBe(404);
   });
 
-  test("C6 a non-loopback peer gets 403 from push, commit and view-options POSTs, and the device policy lists GET branch-changes and GET push and none of the new POSTs", async () => {
+  test("[GP-C6] C6 a non-loopback peer gets 403 from push, commit and view-options POSTs, and the device policy lists GET branch-changes and GET push and none of the new POSTs", async () => {
     const PHONE: RemoteVisitor = { id: "d1", label: "Phone", terminal: false };
     expect(() =>
       assertDeviceRoute(PHONE, "GET", "/workspaces/w1/git/branch-changes")
