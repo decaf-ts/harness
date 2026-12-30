@@ -925,12 +925,11 @@ describe("harness server integration: the numbers of the projects", () => {
       { id: ws.gone, title: ws.gone, main: true, missing: true },
     ]);
     expect(gone.folders).toBe(0);
-
-    const missing = await call("GET", "/projects/project-missing/overview");
-    expect(missing.status, missing.text).toBe(404);
   });
 
-  it("an unknown view 400", async () => {
+  it("an unknown project is 404 and an unknown view 400", async () => {
+    const missing = await call("GET", "/projects/project-missing/overview");
+    expect(missing.status, missing.text).toBe(404);
     for (const query of [
       "view=other",
       "view=open&page=0",
