@@ -93,4 +93,16 @@ describe("schedule persistence (unit, fs adapter)", () => {
     await new Promise((resolve) => setTimeout(resolve, 180));
     expect(await second.acquire()).toBe(true);
   });
+
+  it("concurrent acquires of one lease all report ownership", async () => {
+    const dir = await tempDir("harness-schedule-lease-");
+    roots.push(dir);
+    const lease = new SchedulerLease(dir, 120);
+    const results = await Promise.all([
+      lease.acquire(),
+      lease.acquire(),
+      lease.acquire(),
+    ]);
+    expect(results).toEqual([true, true, true]);
+  });
 });

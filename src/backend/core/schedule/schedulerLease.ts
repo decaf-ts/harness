@@ -33,32 +33,42 @@ export class SchedulerLease {
    * @return {Promise<boolean>} whether this instance is the owner.
    */
   async acquire(): Promise<boolean> {
-    const numbers = await this.numbers();
-    const top = numbers.length ? Math.max(...numbers) : 0;
-    if (top) {
-      const owner = await this.read(top);
-      if (owner?.token === this.token) {
-        const now = new Date();
-        await utimes(this.file(top), now, now);
-        return true;
+    // Concurrent calls race to link the same next number; the loser re-reads
+    // and sees either another owner or its own token.
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const numbers = await this.numbers();
+      const top = numbers.length ? Math.max(...numbers) : 0;
+      if (top) {
+        const owner = await this.read(top);
+        if (owner?.token === this.token) {
+          const now = new Date();
+          await utimes(this.file(top), now, now);
+          return true;
+        }
+        if (owner && this.alive(owner)) return false;
       }
-      if (owner && this.alive(owner)) return false;
+      const draft = join(
+        this.directory,
+        `.${this.prefix}${this.token}-${randomUUID()}`
+      );
+      await writeFile(
+        draft,
+        JSON.stringify({ pid: process.pid, token: this.token })
+      );
+      try {
+        await link(draft, this.file(top + 1));
+      } catch (error: unknown) {
+        const code = (error as NodeJS.ErrnoException).code;
+        if (code === "EEXIST") continue;
+        if (code === "ENOENT") continue;
+        throw error;
+      } finally {
+        await rm(draft, { force: true });
+      }
+      for (const old of numbers) await rm(this.file(old), { force: true });
+      return true;
     }
-    const draft = join(this.directory, `.${this.prefix}${this.token}`);
-    await writeFile(
-      draft,
-      JSON.stringify({ pid: process.pid, token: this.token })
-    );
-    try {
-      await link(draft, this.file(top + 1));
-    } catch (error: unknown) {
-      if ((error as NodeJS.ErrnoException).code === "EEXIST") return false;
-      throw error;
-    } finally {
-      await rm(draft, { force: true });
-    }
-    for (const old of numbers) await rm(this.file(old), { force: true });
-    return true;
+    return false;
   }
 
   /** Give the ownership up, so another process can take it at once. */
