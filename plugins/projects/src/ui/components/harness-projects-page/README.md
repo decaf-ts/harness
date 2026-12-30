@@ -58,7 +58,8 @@ part of the template and test surface. The page takes no route input; it reads t
 The page reads `projectsOverview()` at start, when the updates item `Project` (id `all`) or `Board`
 (id `all`) says changed, and after an action; an older answer never replaces a newer one. With no
 period and agent filter the table reuses the month reading; otherwise `projectsOverview({ days, agentId })`
-is a second reading with its own stale guard, while cards and inspector keep the month numbers.
+is a second reading with its own stale guard, while cards and inspector keep the month numbers. A
+failed filtered read keeps the rows on screen and shows the failure in the action alert.
 
 - `createWorkspace({ path })` - a folder typed from the disk is registered when "Add folder" is pressed;
 - `createProject({ name, key, description, defaultBranch, workspaceIds })` - one request per press; a
@@ -87,7 +88,7 @@ A refused action keeps the page and shows the mapped `harnessErrorMessage` in th
 | `project-nav-<id>` | One sidebar row. |
 | `projects-tiles`, `projects-tile-active`, `projects-tile-open`, `projects-tile-spend`, `projects-tile-left` | Four summary tiles. |
 | `projects-cards`, `project-card-<id>`, `project-card-name`, `project-card-folder`, `project-card-state-<id>`, `project-card-budget`, `project-card-health` | Card grid and card parts. |
-| `projects-no-result` | Card card with the filtered-empty message. |
+| `projects-no-result` | Card card with the filtered-empty message, only while the search has text. |
 | `projects-card-new`, `projects-card-new-button` | Dashed New project card and action. |
 | `projects-activity`, `projects-period`, `projects-agent`, `projects-table`, `project-activity-<id>` | Activity card, its two select fields, table and rows. |
 | `projects-inspector`, `projects-inspector-chips`, `projects-inspector-members`, `projects-budget` | Inspector aside and its blocks. |
@@ -112,9 +113,9 @@ semantic `<table>` inside a labelled focusable region, and windows go through
 Every rendered string is a key in `plugins/projects/src/ui/i18n/{en,pt}.json` under
 `harness.projects.*` (`month`, `priceUnknown`, `restore`, `sidebar.*`, `tile.*`, `card.*`, `health.*`,
 `reason.*`, `activity.*`, `table.*`, `inspector.*`, `folder.*`, `pause.*`, `resume.failed`) plus the
-keys the page still uses from the application catalogue (`title`, `new`, `loading`, `empty`,
+keys the page still uses from the application catalogue (`title`, `new`, `empty`,
 `emptyFiltered`, `search`, `createTitle`, `card.*`, `table.*`, `health.*`, `inspector.*`, `field.*`,
-`workspace.*`, `summary.blocked`, `visibility.*`) and `harness.common.cancel`. None is rendered raw.
+`summary.blocked`, `visibility.*`) and `harness.common.cancel`. None is rendered raw.
 
 ## Gotchas
 

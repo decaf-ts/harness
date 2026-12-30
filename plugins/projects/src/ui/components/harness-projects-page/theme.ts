@@ -28,6 +28,15 @@ export type ProjectHealthTone = 'healthy' | 'attention' | 'paused' | 'archived';
 export interface IHarnessProjectsPageTheme {
   readonly root: string;
   readonly header: string;
+  readonly headerStart: string;
+  readonly emptyActions: string;
+  readonly searchBlock: string;
+  readonly nameTruncate: string;
+  readonly archiveToggle: string;
+  readonly mono: string;
+  readonly activityProject: string;
+  readonly activityBudget: string;
+  readonly srOnly: string;
   readonly title: string;
   readonly inspectorSub: string;
   readonly layout: string;
@@ -104,6 +113,15 @@ export const harnessProjectsPageTheme = {
   root:
     'dcf-harness-projects-page flex flex-col gap-3 bg-gray-50 p-3 text-sm text-[var(--dcf-harness-fg)] max-[640px]:p-2 dark:bg-gray-950',
   header: 'flex flex-wrap items-center justify-between gap-2',
+  headerStart: 'flex items-center gap-2',
+  emptyActions: 'flex justify-center',
+  searchBlock: 'flex flex-col px-1',
+  nameTruncate: 'truncate',
+  archiveToggle: 'px-1 pt-1',
+  mono: 'font-mono tabular-nums',
+  activityProject: 'inline-flex items-center gap-1.5',
+  activityBudget: 'inline-flex items-center gap-2',
+  srOnly: 'sr-only',
   title: 'm-0 text-xl font-semibold',
   inspectorSub: 'm-0 text-xs text-[var(--dcf-harness-fg-muted)]',
   layout:

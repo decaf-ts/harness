@@ -1,6 +1,6 @@
 <section [class]="elementClass()" data-testid="harness-projects-page" [attr.aria-busy]="loading()">
   <header [class]="theme.header" data-testid="projects-header">
-    <div class="flex items-center gap-2">
+    <div [class]="theme.headerStart">
       <h1 [class]="theme.title">{{ 'harness.projects.title' | translate }}</h1>
       <span [class]="theme.inspectorSub">{{ 'harness.projects.month' | translate }}</span>
     </div>
@@ -53,7 +53,7 @@
             title="harness.projects.empty"
             subtitle="harness.projects.card.newHint"
           />
-          <div class="flex justify-center">
+          <div [class]="theme.emptyActions">
             <ngx-decaf-button
               type="button"
               color="primary"
@@ -74,7 +74,7 @@
         data-testid="projects-sidebar"
         [attr.aria-label]="'harness.projects.sidebar.label' | translate"
       >
-        <div class="flex flex-col px-1">
+        <div [class]="theme.searchBlock">
           <ngx-decaf-label
             [for]="searchInputId()"
             [label]="'harness.projects.search' | translate"
@@ -104,7 +104,7 @@
                 (clickEvent)="selectProject(project)"
               >
                 <span [ngClass]="[theme.dot, projectMarkTone(project)]" aria-hidden="true"></span>
-                <span class="truncate">{{ project.name }}</span>
+                <span [class]="theme.nameTruncate">{{ project.name }}</span>
               </ngx-decaf-button>
             </li>
           }
@@ -123,13 +123,13 @@
                 (clickEvent)="selectProject(project)"
               >
                 <span [ngClass]="[theme.dot, projectMarkTone(project)]" aria-hidden="true"></span>
-                <span class="truncate">{{ project.name }}</span>
+                <span [class]="theme.nameTruncate">{{ project.name }}</span>
               </ngx-decaf-button>
             </li>
           }
         </ul>
 
-        <div class="px-1 pt-1">
+        <div [class]="theme.archiveToggle">
           <ngx-decaf-checkbox
             [for]="showArchivedId()"
             name="projects-show-archived"
@@ -154,7 +154,7 @@
                   (clickEvent)="selectProject(project)"
                 >
                   <span [ngClass]="[theme.dot, projectMarkTone(project)]" aria-hidden="true"></span>
-                  <span class="truncate">{{ project.name }}</span>
+                  <span [class]="theme.nameTruncate">{{ project.name }}</span>
                 </ngx-decaf-button>
               </li>
             }
@@ -218,14 +218,16 @@
         </ngx-decaf-harness-settings-card>
 
         @if (!cardProjects().length) {
-          <ngx-decaf-harness-settings-card data-testid="projects-no-result">
-            <div [class]="theme.cardBody">
-              <ngx-decaf-harness-settings-empty
-                icon="folders"
-                title="harness.projects.emptyFiltered"
-              />
-            </div>
-          </ngx-decaf-harness-settings-card>
+          @if (search().trim()) {
+            <ngx-decaf-harness-settings-card data-testid="projects-no-result">
+              <div [class]="theme.cardBody">
+                <ngx-decaf-harness-settings-empty
+                  icon="folders"
+                  title="harness.projects.emptyFiltered"
+                />
+              </div>
+            </ngx-decaf-harness-settings-card>
+          }
         } @else {
           <ul [class]="theme.list" role="list" data-testid="projects-cards">
             @for (project of cardProjects(); track project.id) {
@@ -292,7 +294,7 @@
                 @if (project.budget; as budget) {
                   <div [class]="theme.rowline" data-testid="project-card-budget">
                     <span [class]="theme.rowlineDesc">{{ 'harness.projects.card.budget' | translate }}</span>
-                    <span class="font-mono tabular-nums">{{ budgetText(project) }}</span>
+                    <span [class]="theme.mono">{{ budgetText(project) }}</span>
                   </div>
                   <ngx-decaf-progress
                     size="small"
@@ -356,7 +358,7 @@
               [attr.aria-label]="'harness.projects.activity.title' | translate"
             >
               <table [class]="theme.table" data-testid="projects-table">
-                <caption class="sr-only">
+                <caption [class]="theme.srOnly">
                   {{ 'harness.projects.activity.title' | translate }}
                 </caption>
                 <thead>
@@ -388,7 +390,7 @@
                   @for (project of tableProjects(); track project.id) {
                     <tr [attr.data-testid]="'project-activity-' + project.id">
                       <td [class]="theme.tableCell">
-                        <span class="inline-flex items-center gap-1.5">
+                        <span [class]="theme.activityProject">
                           <span [ngClass]="[theme.dot, projectMarkTone(project)]" aria-hidden="true"></span>
                           {{ project.name }}
                         </span>
@@ -397,7 +399,7 @@
                       <td [ngClass]="[theme.tableCell, theme.numeric]">{{ project.blocked }}</td>
                       <td [class]="theme.tableCell">
                         @if (project.budget; as budget) {
-                          <span class="inline-flex items-center gap-2">
+                          <span [class]="theme.activityBudget">
                             <ngx-decaf-progress
                               size="small"
                               [value]="budgetPercent(project)"
@@ -406,10 +408,10 @@
                                 ('harness.projects.card.budget' | translate) + ' ' + project.name
                               "
                             />
-                            <span class="font-mono tabular-nums">{{ budgetText(project) }}</span>
+                            <span [class]="theme.mono">{{ budgetText(project) }}</span>
                           </span>
                         } @else {
-                          <span class="font-mono tabular-nums">{{
+                          <span [class]="theme.mono">{{
                             money(project.spend, project.priceUnknown)
                           }}</span>
                         }
@@ -509,7 +511,7 @@
                 }
               </div>
               @if (project.budget; as budget) {
-                <span class="font-mono tabular-nums">{{
+                <span [class]="theme.mono">{{
                   amount(budget.spent, budget.currency)
                 }}</span>
               }

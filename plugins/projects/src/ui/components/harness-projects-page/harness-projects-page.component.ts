@@ -365,7 +365,7 @@ export class HarnessProjectsPage implements IDecafComponent {
   /**
    * @description Reads the activity table with the chosen period and agent
    * @summary The same object while no period or agent is chosen; a second reading with its own counter
-   * otherwise.
+   * otherwise. A failed reading keeps the rows on screen and shows its reason in the action alert.
    * @return {void}
    * @method
    */
@@ -389,7 +389,10 @@ export class HarnessProjectsPage implements IDecafComponent {
           this.activity.set(result);
           this.now.set(Date.now());
         },
-        error: () => undefined,
+        error: (error: unknown) => {
+          if (seq !== this.activitySeq) return;
+          this.actionError.set(harnessErrorMessage(error));
+        },
       });
   }
 

@@ -13,7 +13,7 @@ projects data, bindings and graph engine stay in the core and their services. It
 - `src/ui/`: `plugin.ts` (`ProjectsPlugin`, with `texts` from `i18n/` and `panels`),
   `panels.ts` (`ProjectsOrchestrationGraphPanel`, slot `orchestration.view`), `shell.ts`
   (`@decaf-ts/harness-projects/ui/shell`) and `public-api.ts` (`@decaf-ts/harness-projects/ui`).
-- `src/ui/components/`: `harness-projects-page`,
+- `src/ui/components/`: `harness-projects-page`, `harness-project-settings`,
   `harness-workspace-picker`, `harness-integrations`, `graph-canvas` and `replan`, each with its
   template, styles, theme, spec and README where the folder holds a component or page.
 - `src/ui/services/orchestration-graph.service.ts` (`DcfHarnessProjectsOrchestrationGraphService`):
