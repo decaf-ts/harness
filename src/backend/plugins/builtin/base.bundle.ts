@@ -1103,8 +1103,13 @@ Use this checkout when a task concerns the harness itself: its services, tools, 
       {
         approvalPolicy: async (payload) => {
           const verdict = await permissionPresets.authorize(payload);
-          const flow = Service.get<TaskFlowService>("harness-task-flow");
-          return (await flow.readsOnly(payload.sessionId))
+          let flow: TaskFlowService | undefined;
+          try {
+            flow = Service.get<TaskFlowService>("harness-task-flow");
+          } catch {
+            flow = undefined;
+          }
+          return flow && (await flow.readsOnly(payload.sessionId))
             ? reviewVerdict(payload.tool.name, payload.call.args)
             : verdict;
         },
