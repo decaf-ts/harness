@@ -5,3 +5,5 @@ export * from "./models";
 export * from "./validation";
 export * from "./executor";
 export * from "./WorkflowService";
+export * from "./triggers";
+export * from "./WorkflowTriggerService";

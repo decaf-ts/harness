@@ -381,6 +381,107 @@ export class WorkflowRunEvent extends Model {
 }
 
 /**
+ * @description The trigger state of one workflow
+ * @summary One row for each workflow whose trigger was turned on. `on` is the
+ * wish of the person, `paused` the reason it stopped by itself, `accepted` what
+ * the person accepted when turning it on (`command`, and `<agent id>:<mode>` of
+ * each wider agent), `revision` the published version it follows, and `onAt`
+ * the moment the limit of the hour counts from. It has no generated route.
+ * @class WorkflowTriggerRow
+ * @extends Model
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+@table("harness_workflow_triggers")
+@model()
+export class WorkflowTriggerRow extends Model {
+  constructor(data?: ModelArg<WorkflowTriggerRow>) {
+    super(data);
+  }
+
+  /** Id of the workflow. */
+  @pk()
+  id!: string;
+
+  @prop()
+  on!: boolean;
+
+  /** Why it stopped by itself. */
+  @prop()
+  paused?: string;
+
+  @prop()
+  atOnce!: number;
+
+  @prop()
+  perHour!: number;
+
+  /** When a person turned it on; the limit of the hour counts from here. */
+  @prop()
+  onAt?: number;
+
+  /** What the person accepted: `command`, and `<agent id>:<mode>` of each wider agent, in order. */
+  @prop()
+  @list(() => String)
+  accepted?: string[];
+
+  /** Published version a person turned on, or that followed it by itself. */
+  @prop()
+  revision!: number;
+
+  @prop()
+  updatedAt!: number;
+}
+
+/**
+ * @description One event a trigger received
+ * @summary The row is named `trg-<first 32 hex of sha256("<workflowId>:<event id>")>`,
+ * so the same event stored twice is the same row, and the run it starts has
+ * the id of the row. It has no generated route.
+ * @class WorkflowTriggerEvent
+ * @extends Model
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+@table("harness_workflow_trigger_events")
+@model()
+export class WorkflowTriggerEvent extends Model {
+  constructor(data?: ModelArg<WorkflowTriggerEvent>) {
+    super(data);
+  }
+
+  @pk()
+  id!: string;
+
+  @prop()
+  workflowId!: string;
+
+  @prop()
+  kind!: string;
+
+  @prop()
+  eventId!: string;
+
+  @prop()
+  text!: string;
+
+  @prop()
+  data!: Record<string, unknown>;
+
+  @prop()
+  outcome!: "waiting" | "started" | "skipped" | "failed";
+
+  @prop()
+  why?: string;
+
+  @prop()
+  runId?: string;
+
+  @prop()
+  createdAt!: number;
+}
+
+/**
  * @description Normalise a run's persisted state into a complete
  * {@link WorkflowRunState}.
  * @summary Fills missing collections with empty defaults so callers can read
