@@ -536,12 +536,17 @@ export class HarnessUiApi {
   /**
    * @description Stop the checks a person is running in a workspace.
    * @param {string} id - the workspace id.
+   * @param {HarnessApprovalHeaders} [approval] - human approval headers.
    * @return {Observable<ChecksStopAnswer>} how many were stopped.
    * @method
    * @memberOf HarnessUiApi
    */
-  stopWorkspaceChecks(id: string): Observable<ChecksStopAnswer> {
-    return this.http.post<ChecksStopAnswer>(this.url(`/workspaces/${encodeURIComponent(id)}/checks/stop`), {});
+  stopWorkspaceChecks(id: string, approval?: HarnessApprovalHeaders): Observable<ChecksStopAnswer> {
+    return this.http.post<ChecksStopAnswer>(
+      this.url(`/workspaces/${encodeURIComponent(id)}/checks/stop`),
+      {},
+      this.approvalOptions(approval)
+    );
   }
 
   /**
