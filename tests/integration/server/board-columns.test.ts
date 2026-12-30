@@ -47,6 +47,19 @@ function getTask<T = any>(id: string) {
   return request<T>(`${baseUrl}/tasks/${id}`, { headers: AUTH });
 }
 
+function sendJson<T = any>(
+  method: string,
+  path: string,
+  body?: unknown,
+  headers: Record<string, string> = AUTH
+) {
+  return request<T>(`${baseUrl}${path}`, {
+    method,
+    headers: { "content-type": "application/json", ...headers },
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+  });
+}
+
 async function newWorkspace(title: string): Promise<string> {
   const path = mkdtempSync(join(root, `${title}-`));
   const created = await postJson("/workspaces", { path, title });
@@ -163,6 +176,284 @@ describe("board columns on the real server", () => {
     expect(done.body).toMatchObject({ status: "done", columnId: "done" });
   });
 
+
+  it("the routes of the columns answer each status", async () => {
+    const listed = await request<any>(
+      `${baseUrl}/board/columns?projectId=routes-get`,
+      { headers: AUTH }
+    );
+    expect(listed.status, listed.text).toBe(200);
+    expect(listed.body.columns.map((column: any) => column.id)).toContain(
+      "todo"
+    );
+    for (const column of listed.body.columns) {
+      expect(typeof column.revision).toBe("number");
+    }
+    expect(
+      (await request(`${baseUrl}/board/columns`, { headers: {} })).status
+    ).toBe(401);
+
+    const created = await postJson("/board/columns", {
+      projectId: "routes-post",
+      title: "  Mine  ",
+      status: "todo",
+    });
+    expect(created.status, created.text).toBe(201);
+    expect(created.body).toMatchObject({
+      title: "Mine",
+      status: "todo",
+      origin: "person",
+      revision: 1,
+    });
+    const ownId = created.body.id;
+    expect(ownId.startsWith("own:")).toBe(true);
+
+    for (const body of [
+      { projectId: "routes-post", title: "", status: "todo" },
+      { projectId: "routes-post", title: "x".repeat(61), status: "todo" },
+      { projectId: "routes-post", title: "Ok", status: "later" },
+      { projectId: "routes-post", title: "Ok", status: "todo", source: "nope" },
+    ]) {
+      const refused = await postJson("/board/columns", body);
+      expect(refused.status, refused.text).toBe(400);
+    }
+    expect(
+      (
+        await postJson(
+          "/board/columns",
+          { projectId: "routes-post", title: "No auth", status: "todo" },
+          {}
+        )
+      ).status
+    ).toBe(401);
+
+    for (let index = 0; index < 18; index += 1) {
+      const filled = await postJson("/board/columns", {
+        projectId: "routes-limit",
+        title: `Col ${index}`,
+        status: "todo",
+      });
+      expect(filled.status, filled.text).toBe(201);
+    }
+    const full = await postJson("/board/columns", {
+      projectId: "routes-limit",
+      title: "Col 19",
+      status: "todo",
+    });
+    expect(full.status, full.text).toBe(409);
+    expect(full.text).toContain("A board has at most 24 columns");
+
+    const patched = await sendJson("PATCH", "/board/columns/todo", {
+      projectId: "routes-patch",
+      title: "Queue",
+    });
+    expect(patched.status, patched.text).toBe(200);
+    expect(patched.body).toMatchObject({
+      id: "todo",
+      title: "Queue",
+      revision: 1,
+    });
+    for (const body of [
+      { projectId: "routes-patch", title: "" },
+      { projectId: "routes-patch", title: "x".repeat(61) },
+      { projectId: "routes-patch", source: "nope" },
+    ]) {
+      const refused = await sendJson("PATCH", "/board/columns/todo", body);
+      expect(refused.status, refused.text).toBe(400);
+    }
+    expect(
+      (
+        await sendJson(
+          "PATCH",
+          "/board/columns/todo",
+          { projectId: "routes-patch", title: "No auth" },
+          {}
+        )
+      ).status
+    ).toBe(401);
+    expect(
+      (
+        await sendJson("PATCH", "/board/columns/ghost", {
+          projectId: "routes-patch",
+          title: "Ghost",
+        })
+      ).status
+    ).toBe(404);
+    const stale = await sendJson("PATCH", "/board/columns/todo", {
+      projectId: "routes-patch",
+      title: "Late",
+      expectedRevision: 0,
+    });
+    expect(stale.status, stale.text).toBe(409);
+    const fresh = await sendJson("PATCH", "/board/columns/todo", {
+      projectId: "routes-patch",
+      title: "Queue 2",
+      expectedRevision: 1,
+    });
+    expect(fresh.status, fresh.text).toBe(200);
+    expect(fresh.body.revision).toBe(2);
+    const hideLast = await sendJson("PATCH", "/board/columns/blocked", {
+      projectId: "routes-hide",
+      hidden: true,
+    });
+    expect(hideLast.status, hideLast.text).toBe(409);
+    expect(hideLast.body.error).toContain(
+      'Something must hold the cards that are "blocked"'
+    );
+
+    const orderScope = "routes-order";
+    const beforeOrder = await request<any>(
+      `${baseUrl}/board/columns?projectId=${orderScope}`,
+      { headers: AUTH }
+    );
+    const visibleIds: string[] = beforeOrder.body.columns
+      .filter((column: any) => column.hidden !== true)
+      .map((column: any) => column.id);
+    const reordered = [
+      "done",
+      ...visibleIds.filter((id) => id !== "done"),
+    ];
+    const ordered = await sendJson("PUT", "/board/columns/order", {
+      projectId: orderScope,
+      ids: reordered,
+    });
+    expect(ordered.status, ordered.text).toBe(200);
+    expect(ordered.body[0]).toMatchObject({ id: "done", order: 10 });
+    expect(
+      (
+        await sendJson("PUT", "/board/columns/order", {
+          projectId: orderScope,
+          ids: ["done"],
+        })
+      ).status
+    ).toBe(400);
+    const duplicated = await sendJson("PUT", "/board/columns/order", {
+      projectId: orderScope,
+      ids: [...reordered.slice(0, -1), reordered[0]],
+    });
+    expect(duplicated.status, duplicated.text).toBe(400);
+    expect(duplicated.text).toContain(
+      "The list of columns is not the one of this board"
+    );
+    expect(
+      (
+        await sendJson(
+          "PUT",
+          "/board/columns/order",
+          { projectId: orderScope, ids: reordered },
+          {}
+        )
+      ).status
+    ).toBe(401);
+
+    const resetBase = await sendJson(
+      "DELETE",
+      "/board/columns/todo?projectId=routes-patch"
+    );
+    expect(resetBase.status, resetBase.text).toBe(200);
+    expect(resetBase.body).toEqual({ id: "todo", reset: true });
+    const removeOwn = await sendJson(
+      "DELETE",
+      `/board/columns/${encodeURIComponent(ownId)}?projectId=routes-post`
+    );
+    expect(removeOwn.status, removeOwn.text).toBe(200);
+    expect(removeOwn.body).toEqual({ id: ownId, reset: false });
+    expect(
+      (
+        await sendJson(
+          "DELETE",
+          "/board/columns/todo?projectId=routes-patch",
+          undefined,
+          {}
+        )
+      ).status
+    ).toBe(401);
+    expect(
+      (
+        await sendJson(
+          "DELETE",
+          "/board/columns/ghost?projectId=routes-patch"
+        )
+      ).status
+    ).toBe(404);
+    const globalColumn = await postJson("/board/columns", {
+      title: "Global",
+      status: "blocked",
+    });
+    expect(globalColumn.status, globalColumn.text).toBe(201);
+    const ownership = await sendJson(
+      "DELETE",
+      `/board/columns/${encodeURIComponent(globalColumn.body.id)}?projectId=routes-patch`
+    );
+    expect(ownership.status, ownership.text).toBe(409);
+    expect(ownership.text).toContain("This column belongs to all projects");
+    const cleaned = await sendJson(
+      "DELETE",
+      `/board/columns/${encodeURIComponent(globalColumn.body.id)}`
+    );
+    expect(cleaned.status, cleaned.text).toBe(200);
+    const ownTodo = await postJson("/board/columns", {
+      projectId: "routes-del-last",
+      title: "Temp",
+      status: "todo",
+    });
+    expect(ownTodo.status, ownTodo.text).toBe(201);
+    const hiddenBase = await sendJson("PATCH", "/board/columns/todo", {
+      projectId: "routes-del-last",
+      hidden: true,
+    });
+    expect(hiddenBase.status, hiddenBase.text).toBe(200);
+    const deleteLast = await sendJson(
+      "DELETE",
+      `/board/columns/${encodeURIComponent(ownTodo.body.id)}?projectId=routes-del-last`
+    );
+    expect(deleteLast.status, deleteLast.text).toBe(409);
+    expect(deleteLast.body.error).toContain(
+      'Something must hold the cards that are "todo"'
+    );
+
+    const limited: RemoteVisitor = {
+      id: "device-columns",
+      label: "Phone",
+      terminal: false,
+      access: "limited",
+    };
+    const injectLimited = (incoming: {
+      headers: Record<string | symbol, unknown>;
+    }) => withRemoteVisitor(incoming.headers, limited);
+    server.app.getHttpServer().prependListener("request", injectLimited);
+    try {
+      const read = await request<any>(
+        `${baseUrl}/board/columns?projectId=routes-limited`,
+        { headers: AUTH }
+      );
+      expect(read.status, read.text).toBe(200);
+      const deniedPost = await postJson("/board/columns", {
+        projectId: "routes-limited",
+        title: "Denied",
+        status: "todo",
+      });
+      expect(deniedPost.status, deniedPost.text).toBe(403);
+      const deniedPatch = await sendJson("PATCH", "/board/columns/todo", {
+        projectId: "routes-limited",
+        title: "Denied",
+      });
+      expect(deniedPatch.status, deniedPatch.text).toBe(403);
+      const deniedOrder = await sendJson("PUT", "/board/columns/order", {
+        projectId: "routes-limited",
+        ids: [],
+      });
+      expect(deniedOrder.status, deniedOrder.text).toBe(403);
+      const deniedDelete = await sendJson(
+        "DELETE",
+        "/board/columns/todo?projectId=routes-limited"
+      );
+      expect(deniedDelete.status, deniedDelete.text).toBe(403);
+    } finally {
+      server.app.getHttpServer().removeListener("request", injectLimited);
+    }
+  });
+
   it("open boards are told when the columns change", async () => {
     const adapter = new ConnectionAdapter(CONNECTION_TYPE.SSE, {
       baseUrl,
@@ -209,6 +500,20 @@ describe("board columns on the real server", () => {
       });
       expect(without.body.columns.map((column: any) => column.id)).not.toContain(
         "acme:qa"
+      );
+
+      const beforeCreate = times;
+      const createdColumn = await postJson("/board/columns", {
+        projectId: "sse-board",
+        title: "SSE column",
+        status: "todo",
+      });
+      expect(createdColumn.status, createdColumn.text).toBe(201);
+      await waitFor(
+        async () => times,
+        (count) => count > beforeCreate,
+        10_000,
+        20
       );
     } finally {
       dispose?.();

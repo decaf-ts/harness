@@ -1,9 +1,23 @@
 import "reflect-metadata";
-import { Body, Controller, Get, Headers, Param, Post, Query } from "@nestjs/common";
-import { DecafRequestContext } from "@decaf-ts/for-nest";
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Headers,
+  Param,
+  Patch,
+  Post,
+  Put,
+  Query,
+} from "@nestjs/common";
+import { DecafRequestContext, expose } from "@decaf-ts/for-nest";
 import { Service } from "@decaf-ts/core";
 import type { ApprovalAccessHeaders } from "@decaf-ts/harness-plugin-sdk/shared";
 import { BoardService } from "../../core/board/BoardService";
+import type { BoardColumnService } from "../../core/board/BoardColumnService";
+import type { BoardColumnDefinition } from "../../core/board/columns";
+import { BoardColumnRow } from "../../core/board/models";
 import { BoardSourceRegistry } from "../../core/board/BoardSourceRegistry";
 import type { SessionLogService } from "../../core/session/SessionLogService";
 import { CostService } from "../../core/cost/CostService";
@@ -18,13 +32,17 @@ import { taskMovable } from "../../core/task/moveTask";
 import { orchestrationUsage } from "../../core/task/usage";
 import { HarnessError, SessionNotFoundError } from "../../../shared/errors";
 import { TaskService } from "../../core/task/TaskService";
-import { TASK_KINDS, type BoardView } from "../../core/task/types";
+import { TASK_KINDS, type BoardView, type TaskStatus } from "../../core/task/types";
 import { requestIsLimitedDevice } from "../auth/approval-access";
+import { assertComputerOnly } from "../auth/limited-device";
 import {
   agentModelOf,
   modelOfSession,
   withApprovalWaiting,
 } from "./approval-waiting";
+
+// Core cannot import `expose`; a generated route would write rows around the service.
+expose("never")(BoardColumnRow);
 
 function board(): BoardService {
   return Service.get<BoardService>("harness-board");
@@ -82,6 +100,10 @@ function tasks(): TaskService {
   return Service.get<TaskService>("harness-tasks");
 }
 
+function columns(): BoardColumnService {
+  return Service.get<BoardColumnService>("harness-board-columns");
+}
+
 /**
  * @description REST surface for the board and task graph.
  * @summary Mounted at `/board` (aggregate columns + sources + intake) and
@@ -109,6 +131,112 @@ export class BoardController {
       sessionId,
       this.context
     );
+  }
+
+  /**
+   * @description List the columns of the scope, hidden ones too, with their revision.
+   * @param {string} [projectId] - project whose columns are asked; absent keeps the columns of all.
+   * @return {Promise<{ columns: BoardColumnDefinition[] }>} the columns of the scope.
+   */
+  @Get("board/columns")
+  async boardColumns(
+    @Query("projectId") projectId?: string
+  ): Promise<{ columns: BoardColumnDefinition[] }> {
+    const scope = projectId && projectId.trim() ? { projectId: projectId.trim() } : {};
+    return { columns: await columns().all(scope, this.context) };
+  }
+
+  /**
+   * @description Create a column of a person in a project or for all.
+   * @param {{ projectId?: string; title?: string; status?: TaskStatus; source?: string }} body - the column to create.
+   * @param {ApprovalAccessHeaders} [headers] - request headers, checked for a limited device.
+   * @return {Promise<BoardColumnDefinition>} the created column.
+   */
+  @Post("board/columns")
+  createBoardColumn(
+    @Body()
+    body: {
+      projectId?: string;
+      title?: string;
+      status?: TaskStatus;
+      source?: string;
+    },
+    @Headers() headers?: ApprovalAccessHeaders
+  ): Promise<BoardColumnDefinition> {
+    assertComputerOnly(headers);
+    return columns().create(
+      {
+        projectId: body?.projectId,
+        title: body?.title as string,
+        status: body?.status as TaskStatus,
+        ...(body?.source !== undefined ? { source: body.source } : {}),
+      },
+      this.context
+    );
+  }
+
+  /**
+   * @description Store the order of the visible columns of the scope.
+   * @param {{ projectId?: string; ids?: string[] }} body - the scope and the visible column ids in their new order.
+   * @param {ApprovalAccessHeaders} [headers] - request headers, checked for a limited device.
+   * @return {Promise<BoardColumnDefinition[]>} the visible columns in their new order.
+   */
+  @Put("board/columns/order")
+  orderBoardColumns(
+    @Body() body: { projectId?: string; ids?: string[] },
+    @Headers() headers?: ApprovalAccessHeaders
+  ): Promise<BoardColumnDefinition[]> {
+    assertComputerOnly(headers);
+    return columns().order(
+      {
+        projectId: body?.projectId,
+        ids: Array.isArray(body?.ids) ? body.ids : [],
+      },
+      this.context
+    );
+  }
+
+  /**
+   * @description Change a column of the scope: rename, hide, give a source or undo what its row says.
+   * @param {string} columnId - the column to change.
+   * @param {{ projectId?: string; title?: string; hidden?: boolean; source?: string | null; expectedRevision?: number }} body - the fields to change and its scope.
+   * @param {ApprovalAccessHeaders} [headers] - request headers, checked for a limited device.
+   * @return {Promise<BoardColumnDefinition>} the column as it is now in the scope.
+   */
+  @Patch("board/columns/:columnId")
+  changeBoardColumn(
+    @Param("columnId") columnId: string,
+    @Body()
+    body: {
+      projectId?: string;
+      title?: string;
+      hidden?: boolean;
+      source?: string | null;
+      expectedRevision?: number;
+    },
+    @Headers() headers?: ApprovalAccessHeaders
+  ): Promise<BoardColumnDefinition> {
+    assertComputerOnly(headers);
+    return columns().change(columnId, body ?? {}, this.context);
+  }
+
+  /**
+   * @description Remove a column of a person or reset a base or plugin column in the scope.
+   * @param {string} columnId - the column to remove or reset.
+   * @param {string} [projectId] - scope of the removal; absent is all.
+   * @param {ApprovalAccessHeaders} [headers] - request headers, checked for a limited device.
+   * @return {Promise<{ id: string; reset: boolean }>} the column id and whether it was reset instead of removed.
+   */
+  @Delete("board/columns/:columnId")
+  removeBoardColumn(
+    @Param("columnId") columnId: string,
+    @Query("projectId") projectId?: string,
+    @Headers() headers?: ApprovalAccessHeaders
+  ): Promise<{ id: string; reset: boolean }> {
+    assertComputerOnly(headers);
+    const scope =
+      projectId && projectId.trim() ? { projectId: projectId.trim() } : {};
+    return columns().remove(columnId, scope, this.context);
   }
 
   /**

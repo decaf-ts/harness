@@ -44,6 +44,7 @@ const SERVICE_KEYS = [
   "TaskService",
   "TaskDependencyService",
   "TaskMessageService",
+  "BoardColumnRowService",
   "AgentProfileService",
 ] as const;
 
