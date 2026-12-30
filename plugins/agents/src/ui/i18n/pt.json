@@ -222,6 +222,19 @@
         "label": "Avisar quando uma tarefa espera por mim",
         "help": "Um aviso do sistema, só quando esta página não está na frente. O navegador pede a sua permissão quando você liga. Em outro navegador, desligue e ligue por lá.",
         "refused": "Este navegador não permite avisos. Permita nas configurações dele."
+      },
+      "followPullRequests": {
+        "label": "Pull requests de uma equipe",
+        "help": "O que fazer quando uma verificação falha ou alguém comenta. A equipe só envia commits para o pull request; quem faz o merge é você.",
+        "options": {
+          "fix": "Corrigir e enviar",
+          "ask": "Corrigir e me perguntar antes de enviar",
+          "off": "Só me avisar"
+        }
+      },
+      "pullRequestSeconds": {
+        "label": "Segundos entre duas consultas a um pull request",
+        "help": "De 15 a 3600."
       }
     },
     "use": {

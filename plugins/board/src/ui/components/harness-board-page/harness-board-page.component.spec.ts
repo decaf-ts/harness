@@ -1945,6 +1945,36 @@ describe('HarnessBoardPage', () => {
     expect(normalizeText(status!.textContent)).toContain('harness.board.status.in_progress');
   });
 
+  it('a task that waits for its pull request says so, and one that waits for the person says that', () => {
+    const pullRequest = taskView({
+      id: 't-pr',
+      title: 'Waits for merge',
+      status: 'in_review',
+      waiting: { on: 'external', who: 'pull-request', why: 'Pull request #1 is open' },
+    });
+    const person = taskView({
+      id: 't-person',
+      title: 'Waits for person',
+      status: 'in_review',
+      waiting: { on: 'external', who: 'person', why: 'Pull request #1 was merged, and the folder has work' },
+    });
+    api.board.mockReturnValue(
+      of(
+        boardView([
+          boardColumn('in_review', ['in_review'], [pullRequest, person]),
+        ])
+      )
+    );
+    const fixture = mount();
+    const root = harnessRoot(fixture);
+    const prBadge = root.querySelector('[data-testid="board-card-t-pr"] [data-testid="board-card-waiting"]');
+    expect(prBadge).not.toBeNull();
+    expect(normalizeText(prBadge!.textContent)).toContain('harness.board.waiting.pullRequest');
+    const personBadge = root.querySelector('[data-testid="board-card-t-person"] [data-testid="board-card-waiting"]');
+    expect(personBadge).not.toBeNull();
+    expect(normalizeText(personBadge!.textContent)).toContain('harness.board.waiting.person');
+  });
+
   it('the cost of today leaves out yesterday, and says when a price is not known', () => {
     const task = taskView({ id: 't-cost', title: 'Cost task', status: 'todo' });
     api.board.mockReturnValue(of(viewFor(task)));
@@ -2374,6 +2404,39 @@ describe('HarnessBoardPage', () => {
         task: taskView({ id: 'a4', title: 'Code', status: 'in_review', kind: 'code', teamId: 'team-1', waiting }),
         main: 'board-action-approve',
         menu: ['board-action-changes', 'board-action-review', 'board-action-cancel'],
+      },
+      {
+        name: 'waiting for the person outside',
+        task: taskView({
+          id: 'a4p',
+          title: 'Merged with work',
+          status: 'in_review',
+          waiting: { on: 'external', who: 'person', why: 'Approve to open another one' },
+        }),
+        main: 'board-action-approve',
+        menu: ['board-action-changes', 'board-route-chat', 'board-action-cancel'],
+      },
+      {
+        name: 'waiting for its pull request',
+        task: taskView({
+          id: 'a4q',
+          title: 'Pull request',
+          status: 'in_review',
+          waiting: { on: 'external', who: 'pull-request', why: 'Pull request #1 is open' },
+        }),
+        main: null,
+        menu: ['board-action-changes', 'board-route-chat', 'board-action-cancel'],
+      },
+      {
+        name: 'waiting for the program to send',
+        task: taskView({
+          id: 'a4r',
+          title: 'Sending',
+          status: 'in_review',
+          waiting: { on: 'external', who: 'program', why: 'Sending the work to pull request #1' },
+        }),
+        main: null,
+        menu: ['board-route-chat', 'board-action-cancel'],
       },
       {
         name: 'blocked',

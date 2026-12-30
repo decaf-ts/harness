@@ -56,6 +56,8 @@ import "../core/task/TaskService";
 import type { TaskService } from "../core/task/TaskService";
 import "../core/task/TaskFlowService";
 import type { TaskFlowService } from "../core/task/TaskFlowService";
+import "../core/task/pull-request/PullRequestFollowService";
+import type { PullRequestFollowService } from "../core/task/pull-request/PullRequestFollowService";
 import { ScheduleService } from "../core/schedule/ScheduleService";
 import type { WorkspaceRegistry } from "../core/workspace/WorkspaceRegistry";
 import "../core/task/checks/TaskChecksService";
@@ -2634,6 +2636,13 @@ export async function bootstrapHarnessServer(
         ? Service.get<SubagentService>("harness-subagents")
         : undefined,
   });
+  const pullRequestFollow = Service.get<PullRequestFollowService>(
+    "harness-task-pull-requests"
+  );
+  const stopPullRequestFollow = pullRequestFollow.initialize({
+    tasks: Service.get<TaskService>("harness-tasks"),
+    flow: taskFlow,
+  });
   let recoveryTimer: ReturnType<typeof setTimeout> | undefined;
   let recoveryStopped = false;
   const recoverTaskFlowAfterStart = async (): Promise<void> => {
@@ -2685,6 +2694,8 @@ export async function bootstrapHarnessServer(
     await workflows.recover();
     if (recoveryStopped) return;
     await taskFlow.recover();
+    if (recoveryStopped) return;
+    await pullRequestFollow.begin();
   };
   const stopTeamSkills = taskProfiles.useTeamSkills((sessionId, ...args) =>
     taskFlow.skillsOf(sessionId, ...args)
@@ -3061,6 +3072,7 @@ export async function bootstrapHarnessServer(
       stopTeamInUse();
       stopTeamSkills();
       stopAutoArchiveKeep();
+      stopPullRequestFollow();
       stopTaskFlow();
       updateSources.stop();
       while (coreSeamCleanups.length) {

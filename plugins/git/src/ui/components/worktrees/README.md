@@ -18,10 +18,13 @@ and the workspace, who made it, changes not committed and last use under it (`[i
   registered workspace came first; removals go through the main workspace, or through a registered workspace that is
   not a worktree when the main checkout is not registered. When no such workspace exists, the worktree of the owning
   workspace is removed last.
-- Who made it: a conversation bound to the registered workspace of the worktree folder (with a link to it), the
-  agent tool (a registration titled `wt: ...` with no conversation), a person, or unknown when the conversations
+- Who made it: the task of the board whose `taskId` the git worktree list carries from its workspace record
+  (`harness.git.worktrees.madeByTask`, while the task is not `done` nor `cancelled`; tasks that could not be read
+  count as open), else a conversation bound to the registered workspace of the worktree folder (with a link to it),
+  the agent tool (a registration titled `wt: ...` with no conversation), a person, or unknown when the conversations
   could not be read. Last use is the latest update of that conversation or of the registration; the git worktree
-  list carries neither creator nor time.
+  list carries neither creator nor time. The folder of an open task is never unused and has no Remove in its menu;
+  a folder that stayed after its task ended is treated as any other.
 - Changes are shown only when git read them; a failed read leaves the count out and nothing counts as unused.
 - The row menu (`ngx-decaf-harness-menu`) holds Open conversation, Open in (the applications of `open-in-app` while on
   and the worktree is a registered workspace), Copy path and Remove. The menu button is the kit icon button

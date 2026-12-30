@@ -21,7 +21,9 @@ The plugin owns the `/agents` routes and the one settings row of agent limits:
   `maxChildren`, `maxSteps`, `maxTokens`, `maxOutputTokens`), the defaults of
   every team (`worktrees` on, `afterMerge` `remove`, `tasksAtOnce` 3,
   `reviewRounds` 2, `talk` `under`, `checkMinutes` 5, `stallMinutes` 20,
-  `protectedBranches` `main, master`, `taskNotices` off), the
+  `protectedBranches` `main, master`, `taskNotices` off,
+  `followPullRequests` `fix` (`fix`, `ask` or `off`), `pullRequestSeconds` 30
+  (15 to 3600)), the
   instructions of the lead, of an agent on a task and of the reviewer (a
   template: blank reads as its default text and storing the default stores the
   empty text) and the limits of the test bench (`testCalls`, `testSpend`). A
@@ -143,7 +145,11 @@ Settings > Agents (`/settings/agents`) is a section with tabs:
   wrong choice shows the refusal in its field. The tasks card holds "After the merge" after the
   worktrees and, last, the task-notices switch: turning it on asks the browser for the notice
   permission before saving, and a refusal or no `Notification` shows the
-  `agents.settings.taskNotices.refused` toast while the switch stays on.
+  `agents.settings.taskNotices.refused` toast while the switch stays on. The
+  last two rows of the tasks card are "Pull requests of a team" (a select:
+  correct and send, correct and ask before sending, or only tell) and "Seconds
+  between two looks at a pull request" (a number from 15 to 3600); both reach
+  `TaskFlowService.configure` through the settings service.
 - **View Team** of the orchestration page (`/orchestration/:workspaceId?view=agents.team-at-work`):
   the graph of the team, with one line per agent under it — who works, waits or rests, its task
   (opens the board drawer) and the last activity — read from the conversation and followed by board

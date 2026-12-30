@@ -49,6 +49,8 @@ describe("AgentsSettingsHandler", () => {
       talk: "team",
       stallMinutes: "20",
       protectedBranches: "main, master",
+      followPullRequests: "ask",
+      pullRequestSeconds: "45",
     });
     expect(transport.saveSettings).toHaveBeenLastCalledWith({
       worktrees: true,
@@ -56,6 +58,8 @@ describe("AgentsSettingsHandler", () => {
       talk: "team",
       stallMinutes: 20,
       protectedBranches: "main, master",
+      followPullRequests: "ask",
+      pullRequestSeconds: 45,
     });
 
     await handler.save(API as never, { worktrees: false, tasksAtOnce: 6 });

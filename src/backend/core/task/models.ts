@@ -8,6 +8,7 @@ import {
   required,
 } from "@decaf-ts/decorator-validation";
 import { prop } from "@decaf-ts/decoration";
+import type { TaskPullRequest } from "./delivery";
 import type {
   TaskFinished,
   TaskKind,
@@ -177,6 +178,10 @@ export class Task extends Model {
   /** Folder and branch of the task. */
   @prop()
   worktree?: TaskWorktree;
+
+  /** Pull request that delivers the task, kept after it opens. */
+  @prop()
+  pullRequest?: TaskPullRequest;
 
   /** What a finished task changed, stored before its merge or deliver. */
   @prop()

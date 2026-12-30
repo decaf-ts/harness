@@ -152,7 +152,7 @@ describe("the agents section", () => {
     expect(grid?.className).toContain("max-[640px]:gap-y-6");
   });
 
-  it("draws the card of the tasks with its nine fields", async () => {
+  it("draws the card of the tasks with its eleven fields", async () => {
     await open();
     const tabs = (): HTMLElement[] =>
       all('ngx-decaf-harness-settings-tabs [role="tab"]').filter(
@@ -164,7 +164,7 @@ describe("the agents section", () => {
     const titles = all('[data-testid="settings-card-title"]');
     const tasksTitle = titles.find((title) => title.textContent!.trim() === "Tasks of a team")!;
     const card = tasksTitle.closest("section")!;
-    expect(card.querySelectorAll('[data-testid="settings-item"]')).toHaveLength(9);
+    expect(card.querySelectorAll('[data-testid="settings-item"]')).toHaveLength(11);
     for (const label of [
       "A folder for each task",
       "After the merge",
@@ -175,6 +175,8 @@ describe("the agents section", () => {
       "Minutes without activity",
       "Protected branches",
       "Tell me when a task waits for me",
+      "Pull requests of a team",
+      "Seconds between two looks at a pull request",
     ]) {
       expect(card.textContent).toContain(label);
     }
@@ -189,11 +191,27 @@ describe("the agents section", () => {
     expect(at("Protected branches")).toBeLessThan(
       at("Tell me when a task waits for me")
     );
-    for (const name of ["tasksAtOnce", "reviewRounds", "checkMinutes", "stallMinutes", "protectedBranches"]) {
+    expect(at("Tell me when a task waits for me")).toBeLessThan(
+      at("Pull requests of a team")
+    );
+    expect(at("Pull requests of a team")).toBeLessThan(
+      at("Seconds between two looks at a pull request")
+    );
+    expect(items.length - 2).toBe(at("Pull requests of a team"));
+    expect(items.length - 1).toBe(at("Seconds between two looks at a pull request"));
+    for (const name of [
+      "tasksAtOnce",
+      "reviewRounds",
+      "checkMinutes",
+      "stallMinutes",
+      "protectedBranches",
+      "pullRequestSeconds",
+    ]) {
       expect(card.querySelector(`input[name="${name}"]`)).not.toBeNull();
     }
     expect(card.querySelector('[role="switch"]')).not.toBeNull();
     expect(card.querySelector('[role="combobox"]')).not.toBeNull();
+    expect(card.querySelectorAll('[role="combobox"]').length).toBeGreaterThanOrEqual(2);
   });
 
   it("the tab of the instructions draws one card with three texts, each with its default", async () => {

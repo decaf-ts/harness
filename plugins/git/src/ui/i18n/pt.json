@@ -355,6 +355,7 @@
         "changes": "{count} sem commit",
         "madeByConversation": "Da conversa “{title}”",
         "madeByAgent": "Feita pela ferramenta do agente",
+        "madeByTask": "Feita para uma tarefa do quadro",
         "madeByPerson": "Feita por uma pessoa",
         "lastUse": "Último uso {date}",
         "neverUsed": "Ainda sem uso",

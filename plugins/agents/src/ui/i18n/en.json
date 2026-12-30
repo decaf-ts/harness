@@ -222,6 +222,19 @@
         "label": "Tell me when a task waits for me",
         "help": "A notice of the system, only while this page is not in front. The browser asks for your permission when you turn it on. In another browser, turn it off and on there.",
         "refused": "This browser does not allow notices. Allow them in its settings."
+      },
+      "followPullRequests": {
+        "label": "Pull requests of a team",
+        "help": "What to do when a check fails or somebody comments. The team only sends commits to the pull request; you merge it.",
+        "options": {
+          "fix": "Correct and send",
+          "ask": "Correct, and ask me before sending",
+          "off": "Only tell me"
+        }
+      },
+      "pullRequestSeconds": {
+        "label": "Seconds between two looks at a pull request",
+        "help": "From 15 to 3600."
       }
     },
     "use": {

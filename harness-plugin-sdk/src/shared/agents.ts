@@ -210,6 +210,7 @@ export const AGENTS_SETTINGS_LIMITS = {
   reviewRounds: { min: 0, max: 5, fallback: 2 },
   checkMinutes: { min: 1, max: 60, fallback: 5 },
   stallMinutes: { min: 1, max: 240, fallback: 20 },
+  pullRequestSeconds: { min: 15, max: 3_600, fallback: 30 },
   testCalls: { min: 1, max: 300, fallback: 30, ceilingEnv: "HARNESS__STUDIO__TESTBENCH__MAX_CALLS" },
   testSpend: {
     min: 0.01,
@@ -243,6 +244,7 @@ export const AGENTS_SETTINGS_CHOICES = {
   afterMerge: { kind: "option", values: ["remove", "keep-branch", "keep"], fallback: "remove" },
   taskNotices: { kind: "switch", fallback: false },
   talk: { kind: "option", values: ["under", "team"], fallback: "under" },
+  followPullRequests: { kind: "option", values: ["fix", "ask", "off"], fallback: "fix" },
   protectedBranches: { kind: "text", max: 500, fallback: "main, master" },
   leadInstructions: { kind: "template", max: 20_000, fallback: DEFAULT_LEAD_INSTRUCTIONS },
   workerInstructions: { kind: "template", max: 20_000, fallback: DEFAULT_WORKER_INSTRUCTIONS },
@@ -265,6 +267,7 @@ export interface AgentsSettingsChoices {
   afterMerge: "remove" | "keep-branch" | "keep";
   taskNotices: boolean;
   talk: "under" | "team";
+  followPullRequests: "fix" | "ask" | "off";
   protectedBranches: string;
   leadInstructions: string;
   workerInstructions: string;
@@ -342,6 +345,12 @@ export function effectiveAgentsChoices(
   const talk = acceptsAgentChoice("talk", stored.talk)
     ? (stored.talk as "under" | "team")
     : AGENTS_SETTINGS_CHOICES.talk.fallback;
+  const followPullRequests = acceptsAgentChoice(
+    "followPullRequests",
+    stored.followPullRequests
+  )
+    ? (stored.followPullRequests as "fix" | "ask" | "off")
+    : AGENTS_SETTINGS_CHOICES.followPullRequests.fallback;
   const protectedBranches = acceptsAgentChoice(
     "protectedBranches",
     stored.protectedBranches
@@ -363,6 +372,7 @@ export function effectiveAgentsChoices(
     afterMerge,
     taskNotices,
     talk,
+    followPullRequests,
     protectedBranches,
     leadInstructions: templateOf("leadInstructions"),
     workerInstructions: templateOf("workerInstructions"),
@@ -399,12 +409,14 @@ export const DEFAULT_AGENTS_SETTINGS: AgentsSettingsValues = {
   reviewRounds: AGENTS_SETTINGS_LIMITS.reviewRounds.fallback,
   checkMinutes: AGENTS_SETTINGS_LIMITS.checkMinutes.fallback,
   stallMinutes: AGENTS_SETTINGS_LIMITS.stallMinutes.fallback,
+  pullRequestSeconds: AGENTS_SETTINGS_LIMITS.pullRequestSeconds.fallback,
   testCalls: AGENTS_SETTINGS_LIMITS.testCalls.fallback,
   testSpend: AGENTS_SETTINGS_LIMITS.testSpend.fallback,
   worktrees: AGENTS_SETTINGS_CHOICES.worktrees.fallback,
   afterMerge: AGENTS_SETTINGS_CHOICES.afterMerge.fallback,
   taskNotices: AGENTS_SETTINGS_CHOICES.taskNotices.fallback,
   talk: AGENTS_SETTINGS_CHOICES.talk.fallback,
+  followPullRequests: AGENTS_SETTINGS_CHOICES.followPullRequests.fallback,
   protectedBranches: AGENTS_SETTINGS_CHOICES.protectedBranches.fallback,
   leadInstructions: AGENTS_SETTINGS_CHOICES.leadInstructions.fallback,
   workerInstructions: AGENTS_SETTINGS_CHOICES.workerInstructions.fallback,

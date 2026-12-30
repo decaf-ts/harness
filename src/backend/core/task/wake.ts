@@ -30,7 +30,7 @@ export type LeadTurnOutcome =
 /**
  * @description Whether a task cannot move without somebody else
  * @summary A task is stopped when it is cancelled, blocked, or waits for a
- * person or an agent.
+ * person, an agent, a pull request, or the person through an external wait.
  * @param {TaskView} task - the task.
  * @returns {boolean} true when the task is stopped.
  * @function isStopped
@@ -39,7 +39,12 @@ export type LeadTurnOutcome =
 export function isStopped(task: TaskView): boolean {
   if (task.status === "cancelled" || task.status === "blocked") return true;
   const on = task.waiting?.on;
-  return on === "person" || on === "agent";
+  if (on === "person" || on === "agent") return true;
+  if (on === "external") {
+    const who = task.waiting?.who;
+    return who === "pull-request" || who === "person";
+  }
+  return false;
 }
 
 /**

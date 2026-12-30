@@ -45,7 +45,17 @@ import { WORKSPACE_SESSION_DELETED_CHANNEL } from "../workspace/WorkspaceRegistr
 import type { WorkspaceRegistry } from "../workspace/WorkspaceRegistry";
 import type { WorkflowRunView } from "../workflow/types";
 import type { WorkflowService } from "../workflow/WorkflowService";
-import type { TaskChange, TaskDelivery } from "./delivery";
+import type {
+  PullRequestState,
+  TaskChange,
+  TaskDelivery,
+  TaskPullRequest,
+} from "./delivery";
+import { pullRequestOf } from "./pull-request/address";
+import type {
+  PullRequestFollowService,
+  PullRequestReading,
+} from "./pull-request/PullRequestFollowService";
 import type {
   CheckResult,
   ChecksView,
@@ -457,6 +467,7 @@ export interface TaskFlowSettings extends AgentsSettingsChoices {
   maxChildren: number;
   stallMinutes: number;
   checkMinutes: number;
+  pullRequestSeconds: number;
 }
 
 const DEFAULT_FLOW_SETTINGS: TaskFlowSettings = {
@@ -464,6 +475,7 @@ const DEFAULT_FLOW_SETTINGS: TaskFlowSettings = {
   maxChildren: effectiveAgentSetting("maxChildren"),
   stallMinutes: effectiveAgentSetting("stallMinutes"),
   checkMinutes: effectiveAgentSetting("checkMinutes"),
+  pullRequestSeconds: effectiveAgentSetting("pullRequestSeconds"),
 };
 
 /**
@@ -606,11 +618,13 @@ export class TaskFlowService extends Service {
   private readonly wakeQueues = new Map<string, Promise<void>>();
   /** Serial queue of the folder of each workspace, for tasks that run in it. */
   private readonly folderQueues = new Map<string, Promise<void>>();
-  private delivery?: TaskDelivery;
+  private activeDelivery?: TaskDelivery;
   /** The server's check of the caps (project, company and task), given by `useBudget`. */
   private budgetAsk?: (task: TaskView) => Promise<BudgetStop | undefined>;
   /** Abort controllers of the setup and checks running for each task. */
   private readonly checkAborts = new Map<string, AbortController>();
+  /** Tasks whose checks were started while bringing commits of a pull request in. */
+  private readonly pullRequestChecks = new Set<string>();
   private choosing: Promise<void> = Promise.resolve();
   private readonly missingAsked = new Set<string>();
   private readonly cancelledByFlow = new Set<string>();
@@ -686,9 +700,17 @@ export class TaskFlowService extends Service {
    */
   configure(values: TaskFlowSettings): void {
     const previous = this.flowSettings.checkMinutes;
+    const previousPullRequestSeconds =
+      this.flowSettings.pullRequestSeconds;
     this.flowSettings = { ...values };
     if (Number(values.checkMinutes) !== Number(previous) && this.deps) {
       this.armCheckTimer(true);
+    }
+    if (
+      Number(values.pullRequestSeconds) !==
+      Number(previousPullRequestSeconds)
+    ) {
+      this.pullRequests()?.wake();
     }
   }
 
@@ -847,10 +869,34 @@ export class TaskFlowService extends Service {
    * @category Tasks
    */
   useDelivery(delivery: TaskDelivery): () => void {
-    this.delivery = delivery;
+    this.activeDelivery = delivery;
+    this.pullRequests()?.wake();
     return () => {
-      if (this.delivery === delivery) this.delivery = undefined;
+      if (this.activeDelivery === delivery) {
+        this.activeDelivery = undefined;
+        this.pullRequests()?.wake();
+      }
     };
+  }
+
+  /**
+   * @description The delivery seam in use now
+   * @returns {TaskDelivery | undefined} the seam given by `useDelivery`, if any.
+   * @category Tasks
+   */
+  delivery(): TaskDelivery | undefined {
+    return this.activeDelivery;
+  }
+
+  /** The follow service, when this start wired it. */
+  private pullRequests(): PullRequestFollowService | undefined {
+    try {
+      return Service.get<PullRequestFollowService>(
+        "harness-task-pull-requests"
+      );
+    } catch {
+      return undefined;
+    }
   }
 
   /**
@@ -3457,6 +3503,7 @@ export class TaskFlowService extends Service {
     this.reviews.clear();
     this.pendingWakes.clear();
     this.checkAborts.clear();
+    this.pullRequestChecks.clear();
     this.givenHolders.clear();
     this.clearActivity();
     this.notes.clear();
@@ -4010,8 +4057,8 @@ export class TaskFlowService extends Service {
       return true;
     }
     const wants = task.worktrees ?? this.settings().worktrees;
-    if (!this.delivery || !wants) return true;
-    const available = await this.delivery.available(task.workspaceId ?? "");
+    if (!this.activeDelivery || !wants) return true;
+    const available = await this.activeDelivery.available(task.workspaceId ?? "");
     return !available.ok;
   }
 
@@ -4081,7 +4128,7 @@ export class TaskFlowService extends Service {
     task: TaskView,
     ...args: MaybeContextualArg<any>
   ): Promise<TaskView> {
-    const delivery = this.delivery;
+    const delivery = this.activeDelivery;
     if (!delivery) {
       throw new TaskError("Git is off, and this task has a folder of its own");
     }
@@ -4167,7 +4214,7 @@ export class TaskFlowService extends Service {
     worktree: TaskWorktree,
     ...args: MaybeContextualArg<any>
   ): Promise<void> {
-    const delivery = this.delivery;
+    const delivery = this.activeDelivery;
     if (!delivery) return;
     let main: TaskView = task;
     const seen = new Set<string>([task.id]);
@@ -4236,7 +4283,7 @@ export class TaskFlowService extends Service {
     task: TaskView,
     ...args: MaybeContextualArg<any>
   ): Promise<boolean> {
-    const delivery = this.delivery;
+    const delivery = this.activeDelivery;
     const own = this.hasOwnFolder(task);
     if (own && !delivery) {
       await this.blockOnFolder(
@@ -4446,7 +4493,7 @@ export class TaskFlowService extends Service {
     worktree: TaskWorktree,
     ...args: MaybeContextualArg<any>
   ): Promise<TaskFinished> {
-    const delivery = this.delivery;
+    const delivery = this.activeDelivery;
     if (!delivery) throw new TaskError("Git is off, so no summary can be made");
     const summary = await delivery.summary(worktree, worktree.baseCommit);
     const thread = await this.deps.tasks
@@ -5752,7 +5799,7 @@ export class TaskFlowService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<{ finished?: TaskFinished; changed?: boolean } | undefined> {
     if (fresh.kind !== "code") return {};
-    const delivery = this.delivery;
+    const delivery = this.activeDelivery;
     if (!delivery) return {};
     const worktree = fresh.worktree;
     if (!worktree) return {};
@@ -6006,7 +6053,7 @@ export class TaskFlowService extends Service {
       empty: true,
       bytes: 0,
     };
-    const delivery = this.delivery;
+    const delivery = this.activeDelivery;
     const since = task.worktree?.baseCommit ?? "";
     if (task.kind !== "code" || !delivery) return { change: empty, since };
     const folder = await this.checksFolder(task, ...args);
@@ -6649,7 +6696,7 @@ export class TaskFlowService extends Service {
     ) {
       return undefined;
     }
-    const delivery = this.delivery;
+    const delivery = this.activeDelivery;
     if (!delivery || !task.worktree) return undefined;
     const thread = await this.deps.tasks
       .wholeThread(task.id, ...args)
@@ -6747,14 +6794,98 @@ export class TaskFlowService extends Service {
     return this.deps.tasks.get(task.id, ...args);
   }
 
-  /** Whether a holder of a task is the program checking or reviewing its folder. */
+  /** Whether a holder of a task is the program checking, reviewing or sending its folder. */
   private programHolder(holder: string | undefined): boolean {
     return Boolean(
       holder &&
         (holder.startsWith("checks-") ||
           holder.startsWith("review-") ||
-          holder.startsWith("agentic-"))
+          holder.startsWith("agentic-") ||
+          holder.startsWith("pull-request-"))
     );
+  }
+
+  /** Whether a task waits in review for the merge of its pull request. */
+  private following(task: Pick<TaskView, "status" | "holder" | "waiting">): boolean {
+    return (
+      task.status === "in_review" &&
+      !task.holder &&
+      task.waiting?.on === "external" &&
+      task.waiting?.who === "pull-request"
+    );
+  }
+
+  /** The last commit sent to the pull request of a task, from its thread. */
+  private async lastPushed(
+    task: TaskView,
+    ...args: MaybeContextualArg<any>
+  ): Promise<string | undefined> {
+    const thread = await this.deps.tasks
+      .wholeThread(task.id, ...args)
+      .catch(() => []);
+    for (let index = thread.length - 1; index >= 0; index -= 1) {
+      const pushed = thread[index].facts?.pushed;
+      if (typeof pushed === "string" && pushed) return pushed;
+    }
+    return undefined;
+  }
+
+  /** Whether the folder of the task has no work that was not sent. */
+  private async sent(
+    task: TaskView,
+    ...args: MaybeContextualArg<any>
+  ): Promise<boolean> {
+    const delivery = this.activeDelivery;
+    const worktree = task.worktree;
+    if (!worktree || !delivery) return true;
+    let present: boolean;
+    try {
+      present = await delivery.present(worktree);
+    } catch {
+      present = false;
+    }
+    if (!present) return true;
+    let head: string;
+    try {
+      head = await delivery.head(worktree);
+    } catch {
+      return false;
+    }
+    const pushed = await this.lastPushed(task, ...args);
+    return pushed !== undefined && pushed === head;
+  }
+
+  /** Whether the person ordered the pull request of a task after its last report. */
+  private personOrdered(thread: readonly TaskMessageView[]): boolean {
+    let lastReport = -1;
+    let lastStep = -1;
+    thread.forEach((row, index) => {
+      if (row.kind === "report") lastReport = index;
+      if (row.kind === "status" && row.facts?.step === "pull-request") {
+        lastStep = index;
+      }
+    });
+    if (lastStep < 0 || lastStep < lastReport) return false;
+    return thread[lastStep].facts?.by === "person";
+  }
+
+  /** Fixed id of one row of a pull request in the thread of its task. */
+  private pullRequestRowId(
+    task: Pick<TaskView, "id">,
+    number: number,
+    what: string
+  ): string {
+    return `pr-${number}-${task.id}-${what}`;
+  }
+
+  /** Tells the follow service to watch a task's pull request. */
+  private followPullRequest(taskId: string): void {
+    this.pullRequests()?.follow(taskId);
+  }
+
+  /** Tells the follow service to stop watching a task's pull request. */
+  private unfollowPullRequest(taskId: string): void {
+    this.pullRequests()?.unfollow(taskId);
   }
 
   /** The folder a code task runs in: its own, else the folder of its workspace. */
@@ -7418,6 +7549,7 @@ export class TaskFlowService extends Service {
     ) {
       return;
     }
+    const pullRequestChecks = this.pullRequestChecks.delete(taskId);
     const waiting = await this.waitingMessages(task, ...args);
     const rows: Array<{ result: CheckResult; row: TaskMessageView }> = [];
     for (const result of results) {
@@ -7469,6 +7601,13 @@ export class TaskFlowService extends Service {
         ...args
       );
       return;
+    }
+    if (pullRequestChecks) {
+      const prTask = await this.deps.tasks.get(taskId, ...args);
+      if (prTask.pullRequest) {
+        await this.afterPullRequestChecksPassed(prTask, ...args);
+        return;
+      }
     }
     await this.settleReady(
       task,
@@ -7903,7 +8042,7 @@ export class TaskFlowService extends Service {
     if (above.stoppedBy === "person") return;
     if (above.kind === "code") {
       if (this.hasOwnFolder(above)) {
-        if (this.delivery && !(await this.delivery.present(above.worktree!))) {
+        if (this.activeDelivery && !(await this.activeDelivery.present(above.worktree!))) {
           await this.blockOnFolder(
             above.id,
             "person",
@@ -8181,8 +8320,8 @@ export class TaskFlowService extends Service {
         if (task.kind === "code") {
           if (this.hasOwnFolder(task)) {
             if (
-              this.delivery &&
-              !(await this.delivery.present(task.worktree!))
+              this.activeDelivery &&
+              !(await this.activeDelivery.present(task.worktree!))
             ) {
               await this.blockOnFolder(
                 task.id,
@@ -8732,16 +8871,34 @@ export class TaskFlowService extends Service {
       }
     }
     const due = !options.silent && Boolean(task.requesterSessionId);
+    const pullRequest = task.pullRequest;
+    if (pullRequest) this.unfollowPullRequest(taskId);
     const cancelled = await this.deps.tasks.settle(
       taskId,
       { status: "cancelled", ...(due ? { notice: "due" as const } : {}) },
       ...args
     );
-    if (task.kind === "code" && this.hasOwnFolder(task) && this.delivery) {
+    if (pullRequest) {
+      await this.deps.tasks.say(
+        {
+          id: this.pullRequestRowId(task, pullRequest.number, "cancel"),
+          taskId,
+          kind: "status",
+          author: order.by ?? "person",
+          text: `Pull request #${pullRequest.number} stays open on the site`,
+        },
+        ...args
+      );
+    }
+    if (task.kind === "code" && this.hasOwnFolder(task) && this.activeDelivery) {
       const worktree = task.worktree!;
-      const closed = await this.delivery.close(
+      const pushed = pullRequest
+        ? await this.lastPushed(task, ...args)
+        : undefined;
+      const closed = await this.activeDelivery.close(
         worktree,
-        task.workspaceId ?? worktree.workspaceId
+        task.workspaceId ?? worktree.workspaceId,
+        pushed ? { pushed } : undefined
       );
       if (!closed.removed) {
         await this.warningRow(
@@ -9008,7 +9165,7 @@ export class TaskFlowService extends Service {
     thread: readonly TaskMessageView[],
     ...args: MaybeContextualArg<any>
   ): Promise<TaskEvidence["change"]> {
-    const delivery = this.delivery;
+    const delivery = this.activeDelivery;
     const since = task.worktree?.baseCommit ?? "";
     if (task.kind === "code" && delivery && task.worktree && since) {
       let there = true;
@@ -9050,7 +9207,7 @@ export class TaskFlowService extends Service {
   ): Promise<string | undefined> {
     if (task.worktree?.base) return task.worktree.base;
     if (task.worktree?.branch) return task.worktree.branch;
-    const delivery = this.delivery;
+    const delivery = this.activeDelivery;
     if (!delivery || !task.workspaceId) return undefined;
     try {
       return (await delivery.available(task.workspaceId)).branch;
@@ -9137,6 +9294,17 @@ export class TaskFlowService extends Service {
     ) {
       return this.deps.tasks.get(taskId, ...args);
     }
+    if (
+      task.kind === "code" &&
+      this.hasOwnFolder(task) &&
+      !task.parentId &&
+      task.pullRequest
+    ) {
+      if (task.runId) {
+        await this.stopRun(task, undefined, ...args);
+      }
+      return this.approvePullRequest(task, order, ...args);
+    }
     const moved = await this.approveAfterReviewCheck(task, order, ...args);
     if (moved) return moved;
     if (task.runId) {
@@ -9190,7 +9358,7 @@ export class TaskFlowService extends Service {
     rules: TeamRules | undefined,
     ...args: MaybeContextualArg<any>
   ): Promise<TaskView> {
-    const delivery = this.delivery;
+    const delivery = this.activeDelivery;
     const worktree = task.worktree!;
     if (!delivery) {
       const text = "Git is off, and this task has a folder of its own";
@@ -9379,12 +9547,12 @@ export class TaskFlowService extends Service {
    */
   private async afterMerge(
     task: TaskView,
-    order: TaskOrder,
+    order: TaskOrder & { pushed?: string },
     commit: string | undefined,
     rowId: string | undefined,
     ...args: MaybeContextualArg<any>
   ): Promise<TaskView> {
-    const delivery = this.delivery;
+    const delivery = this.activeDelivery;
     const worktree = task.worktree!;
     const into = worktree.base;
     const choice = await this.afterMergeChoice(task, ...args);
@@ -9432,10 +9600,13 @@ export class TaskFlowService extends Service {
       present = false;
     }
     if (present) {
+      const closeOptions: { keepBranch?: true; pushed?: string } = {};
+      if (choice === "keep-branch") closeOptions.keepBranch = true;
+      if (order.pushed) closeOptions.pushed = order.pushed;
       const closed = await delivery!.close(
         worktree,
         task.workspaceId ?? worktree.workspaceId,
-        choice === "keep-branch" ? { keepBranch: true } : undefined
+        Object.keys(closeOptions).length ? closeOptions : undefined
       );
       if (!closed.removed) {
         await this.warningRow(
@@ -9505,7 +9676,7 @@ export class TaskFlowService extends Service {
       if (task.folderKept !== "folder" || !task.worktree) {
         throw new TaskTransitionError("There is no folder to remove");
       }
-      const delivery = this.delivery;
+      const delivery = this.activeDelivery;
       if (!delivery) {
         throw new TaskTransitionError(
           "Git is off, and this task has a folder of its own"
@@ -9513,9 +9684,13 @@ export class TaskFlowService extends Service {
       }
       if (order?.approve) await order.approve();
       const worktree = task.worktree;
+      const pushed = task.pullRequest
+        ? await this.lastPushed(task, ...args)
+        : undefined;
       const closed = await delivery.close(
         worktree,
-        task.workspaceId ?? worktree.workspaceId
+        task.workspaceId ?? worktree.workspaceId,
+        pushed ? { pushed } : undefined
       );
       if (!closed.removed) {
         throw new TaskTransitionError(
@@ -9527,10 +9702,9 @@ export class TaskFlowService extends Service {
   }
 
   /**
-   * Approves a main task whose team delivers by pull request: stores the
-   * summary, asks the delivery to open the pull request instead of merging,
-   * keeps the folder and the branch, records the address in a `merge` row and
-   * finishes the task. A refusal keeps the task in review with the reason.
+   * Approves a main task that delivers by pull request: opens the pull request
+   * when the task has none, reads the site when it has one, sends the commits or
+   * finishes the task when it was merged.
    * @private
    */
   private async approvePullRequest(
@@ -9538,8 +9712,79 @@ export class TaskFlowService extends Service {
     order: TaskOrder & { note?: string },
     ...args: MaybeContextualArg<any>
   ): Promise<TaskView> {
-    const delivery = this.delivery;
+    const delivery = this.activeDelivery;
+    if (!delivery) {
+      const text = "Git is off, and this task has a folder of its own";
+      await this.settleQuiet(
+        task.id,
+        {
+          waiting: { on: "person", who: "person", why: text },
+          finished: null,
+        },
+        ...args
+      );
+      throw new TaskTransitionError(text);
+    }
+    if (task.pullRequest) {
+      const reading = await this.readPullRequest(task.id, ...args);
+      if (!reading.state) {
+        throw new TaskTransitionError(
+          `The pull request could not be read: ${reading.problem ?? "unknown"}`
+        );
+      }
+      const state = reading.state;
+      if (state.state === "open") {
+        await this.approvalRow(task, order, ...args);
+        return this.sendCommits(task, order, false, ...args);
+      }
+      if (state.state === "merged") {
+        if (await this.sent(task, ...args)) {
+          return this.finishMerged(task, state, ...args);
+        }
+        await this.deps.tasks.settle(
+          task.id,
+          { pullRequest: null },
+          ...args
+        );
+        const fresh = await this.deps.tasks.get(task.id, ...args);
+        return this.openPullRequest(fresh, order, ...args);
+      }
+      await this.deps.tasks.settle(task.id, { pullRequest: null }, ...args);
+      const fresh = await this.deps.tasks.get(task.id, ...args);
+      return this.openPullRequest(fresh, order, ...args);
+    }
+    return this.openPullRequest(task, order, ...args);
+  }
+
+  /** Writes the status row that an approval of a pull request leaves in the thread. */
+  private async approvalRow(
+    task: TaskView,
+    order: TaskOrder & { note?: string },
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    await this.deps.tasks.say(
+      {
+        taskId: task.id,
+        kind: "status",
+        author: order.by,
+        text: order.note
+          ? `Approved by ${order.by}: ${order.note}`
+          : `Approved by ${order.by}`,
+        facts: { step: "pull-request", by: order.by },
+      },
+      ...args
+    );
+  }
+
+  /** Opens the pull request of a task, or finishes it when the address is unreadable. */
+  private async openPullRequest(
+    task: TaskView,
+    order: TaskOrder & { note?: string },
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView> {
+    const delivery = this.activeDelivery;
     const worktree = task.worktree!;
+    await this.approvalRow(task, order, ...args);
     try {
       const summary = await this.summarize(task, worktree, ...args);
       await this.deps.tasks.settle(task.id, { finished: summary }, ...args);
@@ -9574,7 +9819,7 @@ export class TaskFlowService extends Service {
       }
     }
     if (!result.ok) {
-      await this.deps.tasks.settle(
+      await this.settleQuiet(
         task.id,
         {
           finished: null,
@@ -9594,7 +9839,797 @@ export class TaskFlowService extends Service {
       },
       ...args
     );
-    return this.finishApproval(task, order, ...args);
+    const ref = pullRequestOf(result.url, result.number);
+    if (!ref) {
+      await this.warningRow(
+        task.id,
+        "The address of the pull request was not understood; it is not followed.",
+        ...args
+      );
+      return this.finishApproval(task, order, ...args);
+    }
+    await this.deps.tasks.settle(
+      task.id,
+      {
+        pullRequest: ref,
+        status: "in_review",
+        holder: null,
+        waiting: null,
+      },
+      ...args
+    );
+    const fresh = await this.deps.tasks.get(task.id, ...args);
+    return this.sendCommits(fresh, order, false, ...args);
+  }
+
+  /** Reads the state of the pull request of a task now, through the follow service when wired. */
+  private async readPullRequest(
+    taskId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<PullRequestReading> {
+    const service = this.pullRequests();
+    if (service) {
+      const reading = await service.readNow(taskId, ...args);
+      if (reading.state || reading.problem) return reading;
+    }
+    const task = await this.deps.tasks.get(taskId, ...args);
+    const delivery = this.activeDelivery;
+    if (!delivery?.pullRequestState || !task.pullRequest) {
+      return { problem: "git-off", readAt: Date.now() };
+    }
+    try {
+      const result = await delivery.pullRequestState(task.pullRequest);
+      if (result.ok) {
+        void this.pullRequestRead(taskId, result.state, ...args).catch(
+          () => undefined
+        );
+        return { state: result.state, readAt: Date.now() };
+      }
+      return { problem: result.reason, readAt: Date.now() };
+    } catch {
+      return { problem: "unreachable", readAt: Date.now() };
+    }
+  }
+
+  /**
+   * Sends the head of a task to the branch of its open pull request, outside
+   * the queue of the task, and uses the answer back in its queue.
+   * @private
+   */
+  private async sendCommits(
+    task: TaskView,
+    order: TaskOrder & { note?: string },
+    skipReviewCheck: boolean,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView> {
+    const ref = task.pullRequest;
+    const worktree = task.worktree;
+    if (!ref || !worktree) return task;
+    const fresh = await this.deps.tasks.get(task.id, ...args);
+    if (fresh.status === "done" || fresh.status === "cancelled") return fresh;
+    const thread = await this.deps.tasks
+      .wholeThread(fresh.id, ...args)
+      .catch(() => []);
+    const orderedByPerson =
+      order.by === "person" || this.personOrdered(thread);
+    if (!skipReviewCheck && !orderedByPerson) {
+      const blocked = await this.approveAfterReviewCheck(
+        fresh,
+        { by: "program" },
+        ...args
+      );
+      if (blocked) return blocked;
+    }
+    const delivery = this.activeDelivery;
+    if (!delivery?.updatePullRequest) {
+      const why = `Git is off, and the commits could not be sent to pull request #${ref.number}`;
+      const settled = await this.settleQuiet(
+        fresh.id,
+        {
+          status: "in_review",
+          holder: null,
+          waiting: { on: "person", who: "person", why },
+          expectedHolder: fresh.holder ?? null,
+        },
+        ...args
+      );
+      return settled ?? this.deps.tasks.get(fresh.id, ...args);
+    }
+    const holder = `pull-request-${randomUUID()}`;
+    this.givenHolders.add(holder);
+    let taken: TaskView;
+    try {
+      taken = await this.deps.tasks.settle(
+        fresh.id,
+        {
+          status: "in_review",
+          holder,
+          waiting: {
+            on: "external",
+            who: "program",
+            why: `Sending the work to pull request #${ref.number}`,
+          },
+          expectedHolder: fresh.holder ?? null,
+        },
+        ...args
+      );
+    } catch (error: unknown) {
+      if (error instanceof TaskTransitionError) {
+        return this.deps.tasks.get(fresh.id, ...args);
+      }
+      throw error;
+    }
+    this.follow(this.runSendCommitsJob(taken.id, holder, taken, ...args));
+    return taken;
+  }
+
+  /** Pushes outside the queue of the task and puts the answer back in it. */
+  private async runSendCommitsJob(
+    taskId: string,
+    holder: string,
+    task: TaskView,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const delivery = this.activeDelivery;
+    const worktree = task.worktree!;
+    const ref = task.pullRequest!;
+    let result:
+      | { ok: true; head: string; pushed: boolean }
+      | {
+          ok: false;
+          reason: "behind" | "ended" | "refused";
+          detail: string;
+        };
+    if (!delivery?.updatePullRequest) {
+      result = { ok: false, reason: "refused", detail: "Git is off" };
+    } else {
+      try {
+        result = await delivery.updatePullRequest({
+          workspaceId: task.workspaceId ?? worktree.workspaceId,
+          path: worktree.path,
+          base: worktree.base,
+          ref,
+        });
+      } catch (error: unknown) {
+        result = {
+          ok: false,
+          reason: "refused",
+          detail: error instanceof Error ? error.message : String(error),
+        };
+      }
+    }
+    await this.enqueueTask(taskId, () =>
+      runWithDeviceOrigin(false, () =>
+        this.afterSendCommits(taskId, holder, result, ...args)
+      )
+    );
+  }
+
+  /** Uses the answer of the site, back in the queue of the task. */
+  private async afterSendCommits(
+    taskId: string,
+    holder: string,
+    result:
+      | { ok: true; head: string; pushed: boolean }
+      | {
+          ok: false;
+          reason: "behind" | "ended" | "refused";
+          detail: string;
+        },
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView | undefined> {
+    const task = await this.deps.tasks.get(taskId, ...args);
+    if (
+      task.status === "done" ||
+      task.status === "cancelled" ||
+      task.holder !== holder ||
+      !task.pullRequest
+    ) {
+      return task;
+    }
+    const waiting = await this.waitingMessages(task, ...args);
+    if (waiting.length > 0) {
+      const last = waiting[waiting.length - 1];
+      const outcome = await this.tellNow(
+        taskId,
+        waiting.map((row) => row.text).join("\n\n"),
+        `task-message-${last.id}`,
+        {},
+        ...args
+      );
+      if (outcome === "delivered") {
+        return this.deps.tasks.get(taskId, ...args);
+      }
+    }
+    const fresh = await this.deps.tasks.get(taskId, ...args);
+    if (
+      fresh.status === "done" ||
+      fresh.status === "cancelled" ||
+      fresh.holder !== holder ||
+      !fresh.pullRequest
+    ) {
+      return fresh;
+    }
+    const ref = fresh.pullRequest;
+    const number = ref.number;
+    const worktree = fresh.worktree!;
+    if (result.ok) {
+      const head = result.head;
+      await this.deps.tasks.say(
+        {
+          id: this.pullRequestRowId(fresh, number, `sent-${head}`),
+          taskId,
+          kind: "status",
+          author: "program",
+          text: result.pushed
+            ? `Sent to pull request #${number}: ${head.slice(0, 7)}`
+            : `Pull request #${number} is open`,
+          facts: { pushed: head, number },
+        },
+        ...args
+      );
+      const settled = await this.settleQuiet(
+        taskId,
+        {
+          status: "in_review",
+          holder: null,
+          waiting: {
+            on: "external",
+            who: "pull-request",
+            why: `Pull request #${number} is open`,
+          },
+          expectedHolder: holder,
+        },
+        ...args
+      );
+      this.followPullRequest(taskId);
+      return settled ?? this.deps.tasks.get(taskId, ...args);
+    }
+    if (result.reason === "behind") {
+      const delivery = this.activeDelivery;
+      let brought:
+        | { ok: true; changed: boolean }
+        | { ok: false; reason: "no-remote" | "failed"; detail: string }
+        | { ok: false; reason: "conflict"; files: string[] };
+      if (!delivery?.bring) {
+        brought = { ok: false, reason: "failed", detail: "Git is off" };
+      } else {
+        try {
+          brought = await delivery.bring({
+            path: worktree.path,
+            branch: worktree.branch,
+            from: "branch",
+            base: worktree.base,
+            ref,
+          });
+        } catch (error: unknown) {
+          brought = {
+            ok: false,
+            reason: "failed",
+            detail: error instanceof Error ? error.message : String(error),
+          };
+        }
+      }
+      if (brought.ok) {
+        return this.checkAndSend(fresh, holder, ...args);
+      }
+      const why =
+        brought.reason === "conflict"
+          ? `Somebody else sent commits to pull request #${number}, and they conflict in: ${brought.files.join(", ")}`
+          : `The commits of pull request #${number} could not be brought in: ${brought.detail}`;
+      const settled = await this.settleQuiet(
+        taskId,
+        {
+          holder: null,
+          waiting: { on: "person", who: "person", why },
+          expectedHolder: holder,
+        },
+        ...args
+      );
+      return settled ?? this.deps.tasks.get(taskId, ...args);
+    }
+    if (result.reason === "ended") {
+      const settled = await this.settleQuiet(
+        taskId,
+        { holder: null, waiting: null, expectedHolder: holder },
+        ...args
+      );
+      await this.readPullRequest(taskId, ...args);
+      return settled ?? this.deps.tasks.get(taskId, ...args);
+    }
+    const settled = await this.settleQuiet(
+      taskId,
+      {
+        holder: null,
+        waiting: {
+          on: "person",
+          who: "person",
+          why: `Pull request #${number} did not take the commits: ${result.detail}`,
+        },
+        expectedHolder: holder,
+      },
+      ...args
+    );
+    return settled ?? this.deps.tasks.get(taskId, ...args);
+  }
+
+  /**
+   * Runs the checks after the program brought commits of somebody else into the
+   * branch, by the same holder, then sends the commits or waits for the person.
+   * @private
+   */
+  private async checkAndSend(
+    task: TaskView,
+    currentHolder: string | undefined,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView> {
+    const delivery = this.activeDelivery;
+    const worktree = task.worktree;
+    const ref = task.pullRequest;
+    if (!delivery || !worktree || !ref) return task;
+    const fresh = await this.deps.tasks.get(task.id, ...args);
+    if (fresh.status === "done" || fresh.status === "cancelled") return fresh;
+    let head: string | undefined;
+    try {
+      head = await delivery.head(worktree);
+    } catch {
+      head = undefined;
+    }
+    if (head) {
+      await this.deps.tasks.say(
+        {
+          taskId: fresh.id,
+          kind: "status",
+          author: "program",
+          text: `The commits of pull request #${ref.number} were brought into the branch of the task.`,
+          facts: { head },
+        },
+        ...args
+      );
+    }
+    const checks = this.deps.checks;
+    if (!checks) {
+      return this.afterPullRequestChecksPassed(fresh, ...args);
+    }
+    const folder = await this.checksFolder(fresh, ...args);
+    if (!folder) {
+      return this.afterPullRequestChecksPassed(fresh, ...args);
+    }
+    const view = await checks.resolve(
+      fresh.workspaceId ?? "",
+      folder,
+      await this.approvedChecksHashes(fresh, ...args),
+      ...args
+    );
+    if (
+      view.source === "file" &&
+      view.file &&
+      (view.file.error || !view.file.approved)
+    ) {
+      const why = view.file.error
+        ? `The file of the checks is wrong: ${view.file.error}`
+        : "The checks of the repository changed. Look at them and approve.";
+      await this.settleChecksWait(fresh, why, {}, ...args);
+      return this.deps.tasks.get(fresh.id, ...args);
+    }
+    if (!view.checks.length) {
+      return this.afterPullRequestChecksPassed(fresh, ...args);
+    }
+    this.pullRequestChecks.add(fresh.id);
+    await this.startChecksRun(
+      fresh,
+      view,
+      folder,
+      {},
+      currentHolder ?? fresh.holder,
+      ...args
+    );
+    return this.deps.tasks.get(fresh.id, ...args);
+  }
+
+  /** After the checks of a brought-in pull request pass: sends, or waits for the person. */
+  private async afterPullRequestChecksPassed(
+    task: TaskView,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView> {
+    const fresh = await this.deps.tasks.get(task.id, ...args);
+    if (fresh.status === "done" || fresh.status === "cancelled") return fresh;
+    const thread = await this.deps.tasks
+      .wholeThread(fresh.id, ...args)
+      .catch(() => []);
+    const orderedByPerson = this.personOrdered(thread);
+    if (
+      fresh.pullRequest &&
+      (orderedByPerson || this.flowSettings.followPullRequests === "fix")
+    ) {
+      return this.sendCommits(fresh, { by: "program" }, true, ...args);
+    }
+    const settled = await this.settleQuiet(
+      fresh.id,
+      {
+        status: "in_review",
+        holder: null,
+        waiting: {
+          on: "person",
+          who: "person",
+          why: "Ready for approval",
+        },
+        attempts: 0,
+        expectedHolder: fresh.holder ?? null,
+      },
+      ...args
+    );
+    return settled ?? this.deps.tasks.get(fresh.id, ...args);
+  }
+
+  /**
+   * @description Applies one reading of the pull request of a task
+   * @summary In the queue of the task: an ended task or one without a pull
+   * request stops being followed; a task with a holder or not in review is left
+   * as it is; a merged pull request finishes the task when everything was sent
+   * or waits for the person, a closed one waits for the person, and an open one
+   * that waited for the person goes back to waiting for the pull request. A
+   * write only when something changed.
+   * @param {string} taskId - the task.
+   * @param {PullRequestState} state - the reading of the site.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<TaskView | undefined>} the task after the reading.
+   * @category Tasks
+   */
+  async pullRequestRead(
+    taskId: string,
+    state: PullRequestState,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView | undefined> {
+    await this.logCtx(args, "pullRequestRead", true);
+    const id = String(taskId ?? "");
+    return this.enqueueTask(id, () =>
+      runWithDeviceOrigin(false, () =>
+        this.pullRequestReadNow(id, state, ...args)
+      )
+    );
+  }
+
+  /** The body of {@link TaskFlowService.pullRequestRead}, in the queue of the task. */
+  private async pullRequestReadNow(
+    taskId: string,
+    state: PullRequestState,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView | undefined> {
+    const task = await this.deps.tasks
+      .get(taskId, ...args)
+      .catch(() => undefined);
+    if (
+      !task ||
+      task.status === "done" ||
+      task.status === "cancelled" ||
+      !task.pullRequest
+    ) {
+      this.unfollowPullRequest(taskId);
+      return task;
+    }
+    if (
+      task.holder ||
+      task.status === "in_progress" ||
+      task.status === "blocked"
+    ) {
+      return task;
+    }
+    if (task.status !== "in_review") return task;
+    const ref = task.pullRequest;
+    const number = ref.number;
+    if (state.state === "merged") {
+      if (await this.sent(task, ...args)) {
+        return this.finishMerged(task, state, ...args);
+      }
+      const why = `Pull request #${number} was merged, and the folder has work that is not in it. Approve to open another one.`;
+      if (task.waiting?.why === why) return task;
+      await this.deps.tasks.say(
+        {
+          id: this.pullRequestRowId(task, number, "merged"),
+          taskId,
+          kind: "status",
+          author: "program",
+          text: why,
+        },
+        ...args
+      );
+      const settled = await this.settleQuiet(
+        task.id,
+        {
+          holder: null,
+          waiting: { on: "external", who: "person", why },
+        },
+        ...args
+      );
+      return settled ?? this.deps.tasks.get(taskId, ...args);
+    }
+    if (state.state === "closed") {
+      const why = `Pull request #${number} was closed without a merge. Approve to open another one, or cancel the task.`;
+      if (task.waiting?.why === why) return task;
+      await this.deps.tasks.say(
+        {
+          id: this.pullRequestRowId(
+            task,
+            number,
+            `closed-${state.head}`
+          ),
+          taskId,
+          kind: "status",
+          author: "program",
+          text: why,
+        },
+        ...args
+      );
+      const settled = await this.settleQuiet(
+        task.id,
+        {
+          holder: null,
+          waiting: { on: "external", who: "person", why },
+        },
+        ...args
+      );
+      return settled ?? this.deps.tasks.get(taskId, ...args);
+    }
+    if (
+      task.waiting?.on === "external" &&
+      task.waiting?.who === "person"
+    ) {
+      const settled = await this.settleQuiet(
+        task.id,
+        {
+          waiting: {
+            on: "external",
+            who: "pull-request",
+            why: `Pull request #${number} is open`,
+          },
+        },
+        ...args
+      );
+      return settled ?? this.deps.tasks.get(taskId, ...args);
+    }
+    return task;
+  }
+
+  /**
+   * @description Finishes a task whose pull request was merged on the site
+   * @summary Summarizes the work again with the commit of the merge when it is
+   * known, stores the merge row, closes the folder by the after-merge choice
+   * and starts what waited. The copy of the person is brought up to date
+   * outside the queue of the task without being awaited.
+   * @param {TaskView} task - the task.
+   * @param {PullRequestState} state - the reading that said it was merged.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<TaskView>} the done task.
+   * @category Tasks
+   */
+  private async finishMerged(
+    task: TaskView,
+    state?: PullRequestState,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView> {
+    const fresh = await this.deps.tasks.get(task.id, ...args);
+    const ref = fresh.pullRequest;
+    if (!ref) return fresh;
+    const number = ref.number;
+    const worktree = fresh.worktree;
+    const delivery = this.activeDelivery;
+    const commit = state?.mergedCommit;
+    if (worktree) {
+      try {
+        const summary = await this.summarize(fresh, worktree, ...args);
+        await this.deps.tasks.settle(
+          fresh.id,
+          { finished: { ...summary, ...(commit ? { commit } : {}) } },
+          ...args
+        );
+      } catch (error: unknown) {
+        await this.warningRow(
+          fresh.id,
+          `The summary of what changed was not made: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+          ...args
+        );
+      }
+    }
+    const pushed = await this.lastPushed(fresh, ...args);
+    const rowId = this.pullRequestRowId(fresh, number, "merged");
+    await this.deps.tasks.say(
+      {
+        id: rowId,
+        taskId: fresh.id,
+        kind: "merge",
+        author: "program",
+        text: `Pull request #${number} was merged`,
+        facts: {
+          number,
+          url: ref.url,
+          ...(commit ? { commit } : {}),
+        },
+      },
+      ...args
+    );
+    let done: TaskView;
+    if (worktree && delivery) {
+      done = await this.afterMerge(
+        fresh,
+        { by: "program", ...(pushed ? { pushed } : {}) },
+        commit,
+        rowId,
+        ...args
+      );
+    } else {
+      done = await this.finishApproval(fresh, { by: "program" }, ...args);
+    }
+    this.unfollowPullRequest(fresh.id);
+    void this.follow(this.next(...args));
+    if (worktree && delivery?.bring) {
+      void this.follow(this.personCopy(fresh, ref, ...args));
+    }
+    return done;
+  }
+
+  /**
+   * @description Finishes a task in review while its pull request stays open on the site
+   * @summary Only for a task in review, with no holder and with a pull request.
+   * Stores the row that says the pull request stays as it is; when everything
+   * was sent, closes the folder as after a merge, else keeps the folder and
+   * says where it is.
+   * @param {string} taskId - the task.
+   * @param {TaskOrder} order - who finishes.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<TaskView>} the done task.
+   * @throws {TaskTransitionError} (409) when the task is not in review, has a holder, or has no pull request.
+   * @category Tasks
+   */
+  async finishPullRequest(
+    taskId: string,
+    order: TaskOrder,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView> {
+    await this.logCtx(args, "finishPullRequest", true);
+    const id = String(taskId ?? "");
+    const finished = await this.enqueueTask(id, () =>
+      this.finishPullRequestNow(id, order, ...args)
+    );
+    await this.resumeFolderWaiters(id, ...args);
+    void this.follow(this.next(...args));
+    return finished;
+  }
+
+  /** The body of {@link TaskFlowService.finishPullRequest}, in the queue of the task. */
+  private async finishPullRequestNow(
+    taskId: string,
+    order: TaskOrder,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView> {
+    const task = await this.deps.tasks.get(taskId, ...args);
+    this.assertCard(task);
+    if (task.status !== "in_review" || task.holder || !task.pullRequest) {
+      throw new TaskTransitionError(
+        "The task has no pull request in review"
+      );
+    }
+    const ref = task.pullRequest;
+    const number = ref.number;
+    const worktree = task.worktree;
+    const delivery = this.activeDelivery;
+    const rowId = this.pullRequestRowId(task, number, "finished");
+    await this.deps.tasks.say(
+      {
+        id: rowId,
+        taskId: task.id,
+        kind: "status",
+        author: order.by,
+        text: `Finished by you; pull request #${number} stays as it is on the site`,
+      },
+      ...args
+    );
+    if (worktree) {
+      try {
+        const summary = await this.summarize(task, worktree, ...args);
+        await this.deps.tasks.settle(
+          task.id,
+          { finished: summary },
+          ...args
+        );
+      } catch (error: unknown) {
+        await this.warningRow(
+          task.id,
+          `The summary of what changed was not made: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+          ...args
+        );
+      }
+    }
+    const sent = await this.sent(task, ...args);
+    let done: TaskView;
+    if (sent && worktree && delivery) {
+      const pushed = await this.lastPushed(task, ...args);
+      done = await this.afterMerge(
+        task,
+        { by: order.by, ...(pushed ? { pushed } : {}) },
+        undefined,
+        rowId,
+        ...args
+      );
+    } else {
+      if (worktree) {
+        await this.settleQuiet(
+          task.id,
+          { folderKept: "folder" },
+          ...args
+        );
+        await this.warningRow(
+          task.id,
+          `The folder of this task is kept at ${worktree.path}`,
+          ...args
+        );
+      }
+      done = await this.finishApproval(task, order, ...args);
+    }
+    this.unfollowPullRequest(task.id);
+    return done;
+  }
+
+  /** Brings the base branch of the workspace of the person up to date, outside the queue. */
+  private async personCopy(
+    task: TaskView,
+    ref: TaskPullRequest,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const delivery = this.activeDelivery;
+    const worktree = task.worktree;
+    if (!delivery?.bring || !worktree) return;
+    const base = worktree.base;
+    let ok: boolean;
+    try {
+      const path = await this.workspaceRoot(
+        task.workspaceId ?? worktree.workspaceId
+      );
+      const brought = await delivery.bring({
+        path,
+        branch: base,
+        from: "base",
+        base,
+        ref,
+        onlyAhead: true,
+      });
+      ok = brought.ok;
+    } catch {
+      ok = false;
+    }
+    try {
+      await this.deps.tasks.say(
+        {
+          taskId: task.id,
+          kind: "status",
+          author: "program",
+          text: ok
+            ? `Your copy of ${base} is up to date.`
+            : `Your copy of ${base} does not have it yet: bring it with git pull.`,
+        },
+        ...args
+      );
+    } catch {
+      // The copy of the person never stops the end of the task.
+    }
+  }
+
+  /** Settles a task, answering `undefined` when the transition is refused. */
+  private async settleQuiet(
+    taskId: string,
+    patch: Parameters<TaskService["settle"]>[1],
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView | undefined> {
+    try {
+      return await this.deps.tasks.settle(taskId, patch, ...args);
+    } catch (error: unknown) {
+      if (error instanceof TaskTransitionError) return undefined;
+      throw error;
+    }
   }
 
   /** Tells the agent of a subtask that the branch of the task above has conflicts in its folder. */
@@ -11057,6 +12092,21 @@ export class TaskFlowService extends Service {
     }
     const thread = await this.threadOf(task.id, ...args);
     const lastReport = thread.map((row) => row.kind).lastIndexOf("report");
+    // Rule 3B: the task was sending commits to its pull request.
+    if (
+      task.pullRequest &&
+      task.status === "in_review" &&
+      task.waiting?.on === "external" &&
+      task.waiting?.who === "program"
+    ) {
+      if (task.holder) {
+        if (this.givenHolders.has(task.holder)) return;
+        await this.freeHolder(task, ...args);
+      }
+      const fresh = await this.deps.tasks.get(task.id, ...args);
+      await this.checkAndSend(fresh, undefined, ...args);
+      return;
+    }
     // Rule 4: the merge was cut, or refused before the stop.
     if (task.status === "in_review") {
       let mergeIndex = -1;
@@ -11069,7 +12119,7 @@ export class TaskFlowService extends Service {
       }
       if (mergeIndex > lastReport) {
         const row = thread[mergeIndex];
-        const delivery = this.delivery;
+        const delivery = this.activeDelivery;
         const worktree = task.worktree;
         let mergeRowAfter = false;
         for (let index = mergeIndex + 1; index < thread.length; index += 1) {
@@ -11129,7 +12179,7 @@ export class TaskFlowService extends Service {
           }
         }
         if (merged) {
-          await this.finishMerged(task, row, ...args);
+          await this.finishMergedBranch(task, row, ...args);
           return;
         }
         if (row.facts?.by === "person") {
@@ -11605,12 +12655,12 @@ export class TaskFlowService extends Service {
   }
 
   /** Goes on from after a merge that happened before the stop. */
-  private async finishMerged(
+  private async finishMergedBranch(
     task: TaskView,
     mergeRow: TaskMessageView,
     ...args: MaybeContextualArg<any>
   ): Promise<void> {
-    const delivery = this.delivery;
+    const delivery = this.activeDelivery;
     const worktree = task.worktree;
     if (!delivery || !worktree) return;
     const by = typeof mergeRow.facts?.by === "string" ? mergeRow.facts.by : "program";

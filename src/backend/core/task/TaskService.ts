@@ -23,6 +23,7 @@ import type { AgentProfileService } from "../studio/AgentProfileService";
 import { criticalPath, descendantsOf, findCycle, topologicalOrder } from "./graph";
 import { diffPlan, type PlanTask } from "./replan";
 import { dependencyId, Task, TaskDependency, TaskMessage } from "./models";
+import type { TaskPullRequest } from "./delivery";
 import type {
   BoardColumnView,
   CreateTaskRequest,
@@ -127,6 +128,8 @@ export interface TaskSettlePatch {
   /** What was kept after the merge; `null` clears it. */
   folderKept?: "folder" | "branch" | null;
   worktree?: TaskWorktree | null;
+  /** Pull request that delivers the task; `null` clears it. */
+  pullRequest?: TaskPullRequest | null;
   /** What a finished task changed; `null` clears it. */
   finished?: TaskFinished | null;
   branch?: string | null;
@@ -390,6 +393,26 @@ function afterMergeValue(
   return value;
 }
 
+function pullRequestValue(value: unknown): TaskPullRequest | undefined {
+  if (value === null) return undefined;
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new TaskError("pullRequest must be an object");
+  }
+  const raw = value as Record<string, unknown>;
+  const host = typeof raw.host === "string" ? raw.host.trim() : "";
+  const repository =
+    typeof raw.repository === "string" ? raw.repository.trim() : "";
+  const url = typeof raw.url === "string" ? raw.url.trim() : "";
+  const number = raw.number;
+  if (!host || !repository || !url) {
+    throw new TaskError("pullRequest needs host, repository and url");
+  }
+  if (typeof number !== "number" || !Number.isInteger(number) || number < 1) {
+    throw new TaskError("pullRequest number must be a positive whole number");
+  }
+  return { host, repository, number, url };
+}
+
 function folderKeptValue(value: unknown): "folder" | "branch" | undefined {
   if (value === null) return undefined;
   if (value !== "folder" && value !== "branch") {
@@ -580,6 +603,21 @@ export class TaskService extends Service {
    * @returns {void}
    */
   announce(): void {
+    this.notify();
+  }
+
+  /**
+   * @description Tell the listeners of `onChange` that a task changed without writing it
+   * @summary Runs only `notify()`; used when a reading of the site changed what a card
+   * shows and the page must read the board again.
+   * @param {string} taskId - the task that changed.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {void}
+   * @category Tasks
+   */
+  touch(taskId: string, ...args: MaybeContextualArg<any>): void {
+    void taskId;
+    void args;
     this.notify();
   }
 
@@ -2299,6 +2337,10 @@ export class TaskService extends Service {
           : patch.worktree === null
             ? undefined
             : patch.worktree;
+      const pullRequest =
+        patch.pullRequest === undefined
+          ? current.pullRequest
+          : pullRequestValue(patch.pullRequest);
       const finished =
         patch.finished === undefined
           ? current.finished
@@ -2368,6 +2410,7 @@ export class TaskService extends Service {
         afterMerge: clearedValue(current.afterMerge, afterMerge),
         folderKept: clearedValue(current.folderKept, folderKept),
         worktree: clearedValue(current.worktree, worktree),
+        pullRequest: clearedValue(current.pullRequest, pullRequest),
         finished: clearedValue(current.finished, finished),
         branch: clearedValue(current.branch, branch),
         attempts: clearedValue(current.attempts, attempts),
@@ -3053,6 +3096,9 @@ export class TaskService extends Service {
         : {}),
       ...(row.worktree !== undefined && row.worktree !== null
         ? { worktree: row.worktree }
+        : {}),
+      ...(row.pullRequest !== undefined && row.pullRequest !== null
+        ? { pullRequest: row.pullRequest }
         : {}),
       ...(hasSummary ? { hasSummary: true } : {}),
       ...(hasSummary && options.finished !== false

@@ -270,8 +270,12 @@ card/drawer elements; `data-priority` and `data-source` sit on the priority and 
 the card, and the drawer route chip carries `data-route` with
 `data-testid="board-drawer-route-kind"`. A card shows exactly one state badge at the right of its
 first line: the waiting badge (`board-card-waiting`, `waitingText`) when `waitingKey(task)` has
-something, else the status badge (`data-slot="status-pill"`, `statusLabel`) coloured by
-`statusColor`. The source badge is drawn only when the source is not `local`.
+something (a task waiting `external` for `pull-request` or `program` shows `harness.board.waiting.pullRequest`;
+one whose `who` is `person` shows `harness.board.waiting.person`), else the status badge
+(`data-slot="status-pill"`, `statusLabel`) coloured by `statusColor`. The source badge is drawn only when the
+source is not `local`. `taskActions` offers Approve when `waiting.on` is `external` and `waiting.who` is
+`person` (never when `waiting.who` is `pull-request` or `program`), and Ask for changes also while
+`waiting.who` is `pull-request`.
 
 `board-alert` and `board-error` are additive hooks: they replace the old BEM-class
 selectors of the story plays and the demo page spec.

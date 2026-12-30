@@ -1520,6 +1520,12 @@ export class HarnessBoardPage implements IDecafComponent {
     if (task.approvalWaiting) return "approval";
     const waiting = task.waiting;
     if (!waiting) return null;
+    if (
+      waiting.on === "external" &&
+      (waiting.who === "pull-request" || waiting.who === "program")
+    ) {
+      return "pullRequest";
+    }
     if (waiting.who === "person") return "person";
     return waiting.on;
   }

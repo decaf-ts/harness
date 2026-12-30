@@ -66,6 +66,7 @@
       },
       "waiting": {
         "person": "Espera por você",
+        "pullRequest": "Espera o merge",
         "agent": "Espera por um agente",
         "reviewer": "Espera pelo revisor",
         "task": "Espera por uma tarefa",
