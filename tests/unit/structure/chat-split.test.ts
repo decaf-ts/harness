@@ -1,7 +1,7 @@
 /**
  * @module harness/tests/unit/structure/chat-split.test
- * @summary The chat stands alone: what the plugin does not know, who the Workspace page mounts and the size
- * of the two components.
+ * @summary The chat stands alone: what the plugin does not know, who the Workspace page mounts and the
+ * controllers it was split into. The size of a file is the `max-lines` rule of ESLint.
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -41,9 +41,6 @@ describe("the split of the chat", () => {
   });
 
   it("C35 the chat is split", () => {
-    for (const file of ["plugins/chat/src/ui/components/chat/chat.component.ts", "plugins/workspaces/src/ui/components/chat/chat.component.ts"]) {
-      expect({ file, lines: read(file).split("\n").length <= 1500 }).toEqual({ file, lines: true });
-    }
     for (const name of ["slash", "at-file"]) {
       expect(existsSync(join(ROOT, `plugins/chat/src/ui/services/${name}.controller.ts`))).toBe(true);
       expect(existsSync(join(ROOT, `plugins/chat/src/ui/services/${name}.controller.spec.ts`))).toBe(true);
