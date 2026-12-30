@@ -2,9 +2,18 @@ import "reflect-metadata";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { ModelService, Service } from "@decaf-ts/core";
 import { withRemoteVisitor } from "@decaf-ts/harness-plugin-sdk/shared";
+import { ConnectionAdapter } from "../../../plugins/core/src/ui/connection/ConnectionAdapter";
 import type { HarnessServer } from "../../../src/backend/server/bootstrap";
 import { WorkflowController } from "../../../src/backend/server/controllers/workflows.controller";
+import { WorkflowTriggerService } from "../../../src/backend/core/workflow/WorkflowTriggerService";
+import { WorkflowTriggerEvent } from "../../../src/backend/core/workflow/models";
+import {
+  CONNECTION_TYPE,
+  WORKFLOWS_UPDATES,
+} from "../../../src/shared/updates";
+import { waitFor } from "../../unit/core/tools/support";
 import {
   bootHarness,
   request,
@@ -23,6 +32,21 @@ process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
 process.env.HARNESS__HOME = harnessHome;
 
 vi.setConfig({ testTimeout: 90000, hookTimeout: 90000 });
+
+function taskDocument() {
+  return {
+    nodes: [
+      {
+        id: "trigger",
+        kind: "trigger" as const,
+        trigger: { kind: "task" as const, event: "created" as const },
+      },
+      { id: "notify", kind: "notify" as const, message: "ran {{event.text}}" },
+    ],
+    edges: [{ from: "trigger", to: "notify" }],
+    entry: "trigger",
+  };
+}
 
 function notifyDocument(message: string) {
   return {
@@ -60,7 +84,7 @@ describe("workflow runs, pages and restores over HTTP", () => {
       persistence: { adapter: "ram", alias: "workflow-triggers-http" },
       port: 0,
       host: "127.0.0.1",
-      profile: "base",
+      profile: "web",
       patchPath: false,
       pluginRoots: [],
       enabledPlugins: [],
@@ -161,6 +185,21 @@ describe("workflow runs, pages and restores over HTTP", () => {
       { name: "run bad revision", method: "POST", path: `/workflows/${workflowId}/run`, body: { revision: "bogus" }, status: 400 },
       { name: "run unknown version", method: "POST", path: `/workflows/${workflowId}/run`, body: { revision: 99 }, status: 404 },
       { name: "run no credential", method: "POST", path: `/workflows/${workflowId}/run`, body: {}, auth: false, status: 401 },
+      { name: "trigger read", method: "GET", path: `/workflows/${workflowId}/trigger`, status: 200 },
+      { name: "trigger read unknown workflow", method: "GET", path: "/workflows/missing/trigger", status: 404 },
+      { name: "trigger read no credential", method: "GET", path: `/workflows/${workflowId}/trigger`, auth: false, status: 401 },
+      { name: "trigger turn off", method: "PUT", path: `/workflows/${workflowId}/trigger`, body: { on: false }, status: 200 },
+      { name: "trigger turn on by hand", method: "PUT", path: `/workflows/${workflowId}/trigger`, body: { on: true }, status: 409 },
+      { name: "trigger bad limit", method: "PUT", path: `/workflows/${workflowId}/trigger`, body: { on: false, atOnce: 0 }, status: 400 },
+      { name: "trigger unknown workflow", method: "PUT", path: "/workflows/missing/trigger", body: { on: false }, status: 404 },
+      { name: "trigger no credential", method: "PUT", path: `/workflows/${workflowId}/trigger`, body: { on: false }, auth: false, status: 401 },
+      { name: "events page", method: "GET", path: `/workflows/${workflowId}/trigger/events?page=1&limit=25`, status: 200 },
+      { name: "events bad page", method: "GET", path: `/workflows/${workflowId}/trigger/events?page=abc`, status: 400 },
+      { name: "events limit over max", method: "GET", path: `/workflows/${workflowId}/trigger/events?page=1&limit=101`, status: 400 },
+      { name: "events unknown workflow", method: "GET", path: "/workflows/missing/trigger/events?page=1", status: 404 },
+      { name: "events no credential", method: "GET", path: `/workflows/${workflowId}/trigger/events?page=1`, auth: false, status: 401 },
+      { name: "triggers overview", method: "GET", path: "/workflows/triggers", status: 200 },
+      { name: "triggers overview no credential", method: "GET", path: "/workflows/triggers", auth: false, status: 401 },
       { name: "restore version", method: "POST", path: `/workflows/${workflowId}/versions/1/restore`, body: {}, status: 201 },
       { name: "restore unknown version", method: "POST", path: `/workflows/${workflowId}/versions/99/restore`, body: {}, status: 404 },
       { name: "restore unknown workflow", method: "POST", path: "/workflows/missing/versions/1/restore", body: {}, status: 404 },
@@ -193,5 +232,120 @@ describe("workflow runs, pages and restores over HTTP", () => {
     await expect(async () =>
       controller.restoreVersion(workflowId, "1", limited)
     ).rejects.toMatchObject({ code: 403 });
+    await expect(async () =>
+      controller.setTrigger(workflowId, { on: true }, limited)
+    ).rejects.toMatchObject({ code: 403 });
+  });
+
+  it("the events are answered by page and end", async () => {
+    const workflowId = await createWorkflow(taskDocument());
+    const published = await call("POST", `/workflows/${workflowId}/publish`, {});
+    expect(published.status).toBe(201);
+    const on = await call("PUT", `/workflows/${workflowId}/trigger`, {
+      on: true,
+      atOnce: 20,
+      perHour: 1000,
+    });
+    expect(on.status, on.text).toBe(200);
+    const triggers = Service.get<WorkflowTriggerService>(
+      "harness-workflow-triggers"
+    );
+    const release = triggers.useSurface();
+    try {
+      for (let index = 0; index < 30; index += 1) {
+        await triggers.fire({
+          id: `page-${index}`,
+          kind: "task",
+          text: `event ${index}`,
+          data: { event: "created" },
+        });
+      }
+      const first = await call<{ rows: unknown[]; total: number }>(
+        "GET",
+        `/workflows/${workflowId}/trigger/events?page=1&limit=25`
+      );
+      expect(first.status).toBe(200);
+      expect(first.body.total).toBe(30);
+      expect(first.body.rows).toHaveLength(25);
+      const second = await call<{ rows: unknown[]; total: number }>(
+        "GET",
+        `/workflows/${workflowId}/trigger/events?page=2&limit=25`
+      );
+      expect(second.status).toBe(200);
+      expect(second.body.total).toBe(30);
+      expect(second.body.rows).toHaveLength(5);
+
+      const oldWorkflow = await createWorkflow(taskDocument());
+      await call("POST", `/workflows/${oldWorkflow}/publish`, {});
+      const oldOn = await call("PUT", `/workflows/${oldWorkflow}/trigger`, {
+        on: true,
+      });
+      expect(oldOn.status, oldOn.text).toBe(200);
+      await ModelService.forModel(WorkflowTriggerEvent).create(
+        new WorkflowTriggerEvent({
+          id: "trg-00000000000000000000000000000000",
+          workflowId: oldWorkflow,
+          kind: "task",
+          eventId: "old",
+          text: "old event",
+          data: { event: "created" },
+          outcome: "started",
+          createdAt: Date.now() - 31 * 24 * 60 * 60 * 1000,
+        })
+      );
+      await triggers.fire({
+        id: "fresh",
+        kind: "task",
+        text: "fresh event",
+        data: { event: "created" },
+      });
+      const kept = await call<{
+        rows: Array<{ eventId: string }>;
+        total: number;
+      }>(
+        "GET",
+        `/workflows/${oldWorkflow}/trigger/events?page=1&limit=25`
+      );
+      expect(kept.status).toBe(200);
+      expect(kept.body.total).toBe(1);
+      expect(kept.body.rows.map((row) => row.eventId)).toEqual(["fresh"]);
+    } finally {
+      release();
+    }
+  });
+
+  it("a page that follows Workflows is told", async () => {
+    const adapter = new ConnectionAdapter(CONNECTION_TYPE.SSE, {
+      baseUrl,
+      token: () => TOKEN,
+    });
+    let times = 0;
+    const stop = adapter.item(WORKFLOWS_UPDATES, "all", () => {
+      times += 1;
+    });
+    try {
+      await waitFor(async () => times, (count) => count >= 1, 5_000, 10);
+      const workflowId = await createWorkflow(taskDocument());
+      const published = await call(
+        "POST",
+        `/workflows/${workflowId}/publish`,
+        {}
+      );
+      expect(published.status).toBe(201);
+      const beforeOn = times;
+      const on = await call("PUT", `/workflows/${workflowId}/trigger`, {
+        on: true,
+      });
+      expect(on.status, on.text).toBe(200);
+      await waitFor(async () => times, (count) => count > beforeOn, 5_000, 10);
+      const beforeRun = times;
+      const run = await call("POST", `/workflows/${workflowId}/run`, {
+        input: "go",
+      });
+      expect(run.status, run.text).toBe(201);
+      await waitFor(async () => times, (count) => count > beforeRun, 5_000, 10);
+    } finally {
+      stop();
+    }
   });
 });
