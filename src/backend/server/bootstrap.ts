@@ -212,6 +212,7 @@ import { UpdateSubscriptions } from "./updates/UpdateSubscriptions";
 import { WebSocketUpdates } from "./updates/WebSocketUpdates";
 import { AgenticRunSource, WorkflowRunSource } from "./updates/RunSources";
 import { BoardSource } from "./updates/BoardSource";
+import { AgentConversationSource } from "./updates/AgentConversationSource";
 import { NoticeSource } from "./updates/NoticeSource";
 import { SessionSource } from "./updates/SessionSource";
 import type { AgenticRunService } from "../core/agentic/AgenticRunService";
@@ -2608,6 +2609,15 @@ export async function bootstrapHarnessServer(
   const unregisterBoardSource = updateSources.register(
     new BoardSource(Service.get<TaskService>("harness-tasks"), sse)
   );
+  const unregisterAgentConversationSource = updateSources.register(
+    new AgentConversationSource(
+      Service.get<TaskService>("harness-tasks"),
+      Service.get<AgentProfileService>("harness-agent-profiles"),
+      sessions,
+      Service.get<EventBus>("harness-event-bus"),
+      Service.get<WorkspaceRegistry>("harness-workspace-registry")
+    )
+  );
   const taskFlow = Service.get<TaskFlowService>("harness-task-flow");
   const workflows = Service.get<WorkflowService>("harness-workflows");
   const taskProfiles = Service.get<AgentProfileService>(
@@ -3058,6 +3068,7 @@ export async function bootstrapHarnessServer(
       unregisterWorkflowRunSource();
       unregisterAgenticRunSource();
       unregisterBoardSource();
+      unregisterAgentConversationSource();
       stopTeamInUse();
       stopTeamSkills();
       stopAutoArchiveKeep();

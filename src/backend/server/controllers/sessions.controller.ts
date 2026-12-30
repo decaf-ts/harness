@@ -148,8 +148,8 @@ export class SessionsController {
    * @param {string} [search] - text the title contains, in any case.
    * @param {string} [page] - page, from 1.
    * @param {string} [limit] - rows of a page, 60 by default and at most 600.
-   * @return {Promise<SessionListPage<Session>>} the rows, their total and, with page 1, the pinned and orchestration
-   * ones apart.
+   * @return {Promise<SessionListPage<Session>>} the rows, their total and, with page 1, the pinned, orchestration
+   * and agent ones apart.
    * @throws {HarnessError} `400` when `page` or `limit` is not a whole number in its range.
    * @method
    * @memberOf SessionsController

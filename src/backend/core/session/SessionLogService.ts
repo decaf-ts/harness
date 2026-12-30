@@ -148,6 +148,8 @@ export interface CreateSessionInput {
   taskId?: string;
   /** Team whose lead this conversation is, when it is an orchestration. */
   orchestration?: SessionOrchestration;
+  /** The one conversation of its agent with the person in this workspace. */
+  agentMain?: boolean;
 }
 
 /**
@@ -174,6 +176,8 @@ export interface UpdateSessionInput {
   settings?: Record<string, any> | null;
   /** Replacement lifecycle status. */
   status?: SessionStatus;
+  /** Replacement agent revision this conversation runs on. */
+  agentRevision?: number;
 }
 
 /**
@@ -761,6 +765,10 @@ export class SessionLogService extends Service {
             ? undefined
             : patch.settings,
       status: patch.status === undefined ? current.status : patch.status,
+      agentRevision:
+        patch.agentRevision === undefined
+          ? current.agentRevision
+          : patch.agentRevision,
       updatedAt: new Date(),
     });
     try {
@@ -1503,6 +1511,9 @@ export class SessionLogService extends Service {
           ...((input.origin ?? "fork") === "rewind" && source.orchestration
             ? { orchestration: source.orchestration }
             : {}),
+          ...((input.origin ?? "fork") === "rewind" && source.agentMain
+            ? { agentMain: source.agentMain }
+            : {}),
         },
         ...args
       );
@@ -2215,6 +2226,7 @@ export class SessionLogService extends Service {
             },
           }
         : {}),
+      ...(input.agentMain ? { agentMain: true } : {}),
       ...(deviceOrigin ? { deviceOrigin: true } : {}),
     });
     this.assertMayOpen(session);

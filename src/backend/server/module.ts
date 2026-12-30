@@ -50,6 +50,7 @@ import { AttachmentController } from "./controllers/attachments.controller";
 import { TaskController } from "./controllers/tasks.controller";
 import { WorkspaceChecksController } from "./controllers/workspace-checks.controller";
 import { OrchestrationsController } from "./controllers/orchestrations.controller";
+import { AgentConversationsController } from "./controllers/agent-conversations.controller";
 import { CommandsController } from "./controllers/commands.controller";
 import { ProjectController } from "./controllers/projects.controller";
 import { BoardController } from "./controllers/board.controller";
@@ -242,6 +243,7 @@ export function harnessControllers(includeWeb = true): Type<any>[] {
     TaskController,
     WorkspaceChecksController,
     OrchestrationsController,
+    AgentConversationsController,
     CommandsController,
     ProjectController,
     BoardController,

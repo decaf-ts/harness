@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import { Service } from "@decaf-ts/core";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -103,6 +104,58 @@ describe("harness server integration: filesystem persistence survives a restart"
       await submitReport(reporter, report, {
         status: 200,
         data: { sessionId, types: beforeTypes },
+      });
+    }
+  );
+
+  void itReportsOnFailure(
+    "the mark of a main conversation comes back from the files",
+    async () => {
+      const report = newReport();
+      let server = await bootHarness(bootOptions);
+      let baseUrl = serverUrl(server);
+      const workspace = await postJson<{ workspace: { workspaceId: string } }>(
+        `${baseUrl}/workspaces`,
+        { path: workspaceRoot, title: "Marked workspace" }
+      );
+      report.assertToBe(201, workspace.status, "workspace create status");
+      const profile = await Service.get<{
+        create(body: Record<string, unknown>): Promise<{ id: string }>;
+      }>("harness-agent-profiles").create({
+        name: "Durable agent",
+        description: "Keeps its conversation",
+        persona: "DURABLE_PERSONA",
+        provider: "mock",
+        model: "mock-model",
+      });
+      const opened = await postJson<Record<string, any>>(
+        `${baseUrl}/agent-conversations`,
+        { agentId: profile.id, workspaceId: workspace.body.workspace.workspaceId }
+      );
+      report.assertToBe(201, opened.status, "open status");
+      report.assertToBe(true, opened.body.agentMain, "marked main");
+      const sessionId = opened.body.sessionId as string;
+
+      await server.close();
+
+      server = await bootHarness(bootOptions);
+      baseUrl = serverUrl(server);
+      const read = await request<Record<string, any>>(
+        `${baseUrl}/sessions/${sessionId}`
+      );
+      report.assertToBe(200, read.status, "session after restart");
+      report.assertToBe(true, read.body.agentMain, "mark survived restart");
+      report.assertToBe(
+        profile.id,
+        read.body.agentProfileId,
+        "agent survived restart"
+      );
+
+      await server.close();
+
+      await submitReport(reporter, report, {
+        status: 200,
+        data: { sessionId },
       });
     }
   );
