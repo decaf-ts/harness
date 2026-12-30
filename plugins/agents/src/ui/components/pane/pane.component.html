@@ -8,6 +8,11 @@
           <p [class]="resolvedTheme().stateText" role="status" [attr.data-state]="stateOf(agent)" data-testid="agents-state">
             @if (state.saveOf(agent.id).saving) {
               {{ "agents.saving" | translate }}
+            } @else if (agent.paused) {
+              {{
+                (agent.paused.reason ? "agents.state.pausedWhy" : "agents.state.paused")
+                  | translate: { when: dateText(agent.paused.since), reason: agent.paused.reason }
+              }}
             } @else {
               @switch (stateOf(agent)) {
                 @case ("changed") {
@@ -121,6 +126,40 @@
       confirmLabel="agents.delete.confirm"
       (confirmEvent)="confirmDelete()"
     />
+
+    <ngx-decaf-harness-modal
+      [(open)]="pauseOpen"
+      [title]="'agents.pause.title' | translate"
+      [description]="'agents.pause.text' | translate"
+      size="small"
+      data-testid="agents-pause-modal"
+    >
+      <ngx-decaf-harness-modal-section>
+        <div [class]="resolvedTheme().field">
+          <ngx-decaf-label [for]="uid() + '-pause-reason'" label="agents.pause.reason"></ngx-decaf-label>
+          <ngx-decaf-input
+            type="text"
+            [for]="uid() + '-pause-reason'"
+            [name]="'pauseReason'"
+            [className]="resolvedTheme().control"
+            data-testid="agents-pause-reason"
+            autocomplete="off"
+            [maxlength]="500"
+            [value]="pauseReason()"
+            (inputEvent)="pauseReason.set(textOf($event))"
+            (keydown.enter)="confirmPause()"
+          ></ngx-decaf-input>
+        </div>
+      </ngx-decaf-harness-modal-section>
+      <div dcfModalFooter>
+        <ngx-decaf-button type="button" fill="outline" size="small" data-testid="agents-pause-cancel" (clickEvent)="cancelPause()">
+          {{ "agents.action.cancel" | translate }}
+        </ngx-decaf-button>
+        <ngx-decaf-button type="button" color="primary" size="small" data-testid="agents-pause-confirm" (clickEvent)="confirmPause()">
+          {{ "agents.pause.action" | translate }}
+        </ngx-decaf-button>
+      </div>
+    </ngx-decaf-harness-modal>
   }
 }
 

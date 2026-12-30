@@ -2311,7 +2311,8 @@
         "error": "The agents could not be read.",
         "works": "Working",
         "waits": "Waiting",
-        "rests": "Resting"
+        "rests": "Resting",
+        "paused": "Paused"
       },
       "sessions": {
         "empty": "No Historic Yet",

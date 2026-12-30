@@ -137,6 +137,7 @@ import { registerScheduleArchiveAdmission } from "../../core/schedule/archiveAdm
 import { registerSubagentArchiveAdmission } from "../../core/subagent/archiveAdmission";
 import { registerSessionArchiveAdmission } from "../../core/session/archiveAdmission";
 import { registerProjectAdmission } from "../../core/project/projectAdmission";
+import { registerAgentPauseAdmission } from "../../core/studio/agentPauseAdmission";
 import type { ProjectService } from "../../core/project/ProjectService";
 import { sessionSecrets } from "../../core/interaction/SessionSecretService";
 import {
@@ -1024,6 +1025,16 @@ Use this checkout when a task concerns the harness itself: its services, tools, 
         ctx.bus,
         {
           projects: Service.get<ProjectService>("harness-projects"),
+          sessions: ctx.sessions,
+        },
+        ctx.context
+      )
+    );
+    ctx.effect(
+      registerAgentPauseAdmission(
+        ctx.bus,
+        {
+          profiles: Service.get<AgentProfileService>("harness-agent-profiles"),
           sessions: ctx.sessions,
         },
         ctx.context

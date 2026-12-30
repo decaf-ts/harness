@@ -1087,6 +1087,37 @@ export class SessionLogService extends Service {
   }
 
   /**
+   * @description Read the last user message of a session from its stored log
+   * @summary Queries only the tail of the log for the event of type `user/message`
+   * with the highest `seq`, without loading the rest of the history.
+   * @param {string} sessionId - the session to read.
+   * @param {...MaybeContextualArg} args - optional decaf context arguments.
+   * @return {Promise<SessionEvent | undefined>} the last user message, or `undefined`.
+   * @method
+   * @memberOf SessionLogService
+   */
+  async lastUserMessage(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<SessionEvent | undefined> {
+    this.assertSessionId(sessionId);
+    await this.ensureReady();
+    const pending = this.queues.get(sessionId);
+    if (pending) await pending;
+    const rows = (await this.events!
+      .select()
+      .where(
+        Condition.attr<SessionEvent>("sessionId")
+          .eq(sessionId)
+          .and(Condition.attr<SessionEvent>("type").eq("user/message"))
+      )
+      .orderBy("seq", OrderDirection.DSC)
+      .limit(1)
+      .execute(...args)) as SessionEvent[];
+    return rows[0];
+  }
+
+  /**
    * @description Read the events of a session as they are stored
    * @summary Includes the signed reasoning of the providers, so it is only for the model
    * history and for a fork. Everything else reads {@link SessionLogService.history}.

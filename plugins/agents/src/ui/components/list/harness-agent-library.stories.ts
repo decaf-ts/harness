@@ -73,6 +73,8 @@ function transport(
     publish: async () => ({ id: 'v1', agentProfileId: AGENTS[0].id, revision: 1, contentHash: 'h', snapshot: { name: '', persona: '', model: '', tools: [] }, createdAt: 0 }),
     versions: async () => [],
     restore: async () => AGENTS[0],
+    pause: async () => ({ ...AGENTS[0], paused: { reason: '', since: 0 } }),
+    resume: async () => AGENTS[0],
     test: async () => ({ agentProfileId: AGENTS[0].id, provider: '', model: '', output: '', inputTokens: 0, outputTokens: 0, totalCost: 0, currency: '' }),
     tools: async () => [],
     skills: async () => [],

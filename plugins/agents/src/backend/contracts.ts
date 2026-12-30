@@ -84,6 +84,8 @@ export interface AgentProfileServiceLike {
     ...args: unknown[]
   ): Promise<AgentProfileView>;
   remove(id: string, ...args: unknown[]): Promise<void>;
+  pause(id: string, reason: unknown, ...args: unknown[]): Promise<AgentProfileView>;
+  resume(id: string, ...args: unknown[]): Promise<AgentProfileView>;
   publish(id: string, ...args: unknown[]): Promise<AgentProfileVersionView>;
   versionsOf(
     id: string,

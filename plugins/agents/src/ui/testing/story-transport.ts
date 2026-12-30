@@ -28,6 +28,8 @@ export function storyTransport(api: HarnessUiApi | Record<string, any>): AgentsT
     publish: () => notUsed(),
     versions: () => notUsed(),
     restore: () => notUsed(),
+    pause: () => notUsed(),
+    resume: () => notUsed(),
     test: () => notUsed(),
     tools: () => Promise.resolve([]),
     skills: () => Promise.resolve([]),

@@ -59,6 +59,10 @@ export interface AgentsTransport {
   versions(id: string): Promise<AgentProfileVersionView[]>;
   /** Copies a published version onto the draft; `approval` carries the human credential for a wide mode. */
   restore(id: string, revision: number, approval?: AgentApprovalHeaders): Promise<AgentProfileView>;
+  /** Pauses an agent, with a reason or none; a limited remote device is refused `403`. */
+  pause(id: string, reason?: string): Promise<AgentProfileView>;
+  /** Resumes a paused agent; a limited remote device is refused `403`. */
+  resume(id: string): Promise<AgentProfileView>;
   /** Runs one test of the draft. */
   test(id: string, input: string): Promise<AgentTestBenchResult>;
   /** The tools an agent may be given, without the ones of delegation. */

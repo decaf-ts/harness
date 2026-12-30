@@ -40,12 +40,15 @@
     "listState": {
       "draft": "Draft",
       "changed": "Changes to publish",
-      "published": "Version {n}"
+      "published": "Version {n}",
+      "paused": "Paused"
     },
     "state": {
       "draft": "Not published: runs use what is on the screen",
       "changed": "Changes to publish: runs still use version {n}",
-      "published": "Version {n} is in use"
+      "published": "Version {n} is in use",
+      "paused": "Paused since {when}",
+      "pausedWhy": "Paused since {when}: {reason}"
     },
     "group": {
       "identity": "Identity",
@@ -122,6 +125,15 @@
     },
     "actions": {
       "menuNamed": "More actions for {name}"
+    },
+    "pause": {
+      "action": "Pause",
+      "title": "Pause this agent?",
+      "text": "It ends what it is doing now and starts nothing else until you resume it. You can still write to it.",
+      "reason": "Reason (optional)"
+    },
+    "resume": {
+      "action": "Resume"
     },
     "delete": {
       "action": "Delete",

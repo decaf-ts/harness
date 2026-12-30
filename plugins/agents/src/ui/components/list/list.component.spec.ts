@@ -189,4 +189,18 @@ describe("DcfHarnessAgentsListComponent", () => {
     // No avatar field is drawn: initials show in its place.
     expect(find('[name="avatar"]')).toBeNull();
   });
+
+  it("shows a paused agent", async () => {
+    mount([
+      agent("p", "Paused one", {
+        publishedRevision: 1,
+        revision: 1,
+        state: "published",
+        paused: { reason: "resting", since: 5 },
+      }),
+    ]);
+    await until(() => expect(row("p")).not.toBeNull());
+    expect(byId("agents-row-state")!.textContent).toContain("Paused");
+    expect(byId("agents-row-state")!.textContent).not.toContain("Version 1");
+  });
 });

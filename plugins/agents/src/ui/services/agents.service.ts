@@ -444,6 +444,52 @@ export class DcfHarnessAgentsService {
   }
 
   /**
+   * @description Pause an agent, with a reason or none
+   * @summary Stores the pause on the server and shows it on the row at once; a refusal shows over the pane.
+   * @param {string} id - the agent.
+   * @param {string} [reason] - why the person pauses it; up to 500 characters.
+   * @return {Promise<void>} resolves once it was paused or refused.
+   * @method
+   */
+  async pause(id: string, reason?: string): Promise<void> {
+    this.setActionError(id, "");
+    try {
+      const paused = await withinLimit(this.transport.pause(id, reason));
+      this.rows.update((rows) =>
+        rows.map((row) => (row.id === id && paused.paused ? { ...row, paused: paused.paused } : row))
+      );
+      this.tick.update((turn) => turn + 1);
+    } catch (error: unknown) {
+      this.setActionError(id, sentence(reasonOf(error, this.translate)));
+    }
+  }
+
+  /**
+   * @description Resume a paused agent
+   * @summary Clears the pause on the server and on the row at once; a refusal shows over the pane.
+   * @param {string} id - the agent.
+   * @return {Promise<void>} resolves once it was resumed or refused.
+   * @method
+   */
+  async resume(id: string): Promise<void> {
+    this.setActionError(id, "");
+    try {
+      await withinLimit(this.transport.resume(id));
+      this.rows.update((rows) =>
+        rows.map((row) => {
+          if (row.id !== id) return row;
+          const next = { ...row };
+          delete next.paused;
+          return next;
+        })
+      );
+      this.tick.update((turn) => turn + 1);
+    } catch (error: unknown) {
+      this.setActionError(id, sentence(reasonOf(error, this.translate)));
+    }
+  }
+
+  /**
    * @description Delete an agent and its versions
    * @summary A refusal, as one in a team (`409`), shows over the pane and keeps the agent.
    * @param {string} id - the agent.

@@ -13,7 +13,11 @@ The plugin owns the `/agents` routes and the one settings row of agent limits:
 - Agent profiles: `GET`/`POST /agents`, `GET`/`PATCH`/`DELETE /agents/:id`,
   `POST /agents/:id/publish`, `GET /agents/:id/versions`,
   `GET /agents/:id/versions/:revision`,
-  `POST /agents/:id/versions/:revision/restore`, `POST /agents/:id/test`.
+  `POST /agents/:id/versions/:revision/restore`, `POST /agents/:id/pause`,
+  `POST /agents/:id/resume`, `POST /agents/:id/test`. Pause stores `{ reason, since }` (reason up
+  to 500 characters, empty by default; a second pause keeps `since` and takes the reason) without
+  changing `revision`, `updatedAt` or the published content; Resume clears it. Both are refused
+  to a limited remote device (`403`).
 - Tool roster: `GET /agents/tools` answers `{ name, description }` of every
   registered tool, without the tools of delegation.
 - Settings: `GET`/`PUT /agents/settings` reads and saves `AgentsSettings`
@@ -76,7 +80,7 @@ npm --prefix plugins/agents run test:unit
 
 The plugin loads on every server boot; nothing turns it off or removes it. An
 admitted remote device keeps what `src/shared/remote/device-routes.ts` gives it
-on `/agents`; `tools`, `settings` and `restore` are not on that list and are
+on `/agents`; `tools`, `settings`, `restore`, `pause` and `resume` are not on that list and are
 refused to a limited device (`403`).
 
 ## Prerequisites
@@ -93,8 +97,9 @@ Settings > Agents (`/settings/agents`) is a section with tabs:
   search over name, role, description and department; arrows, Home and End move between the tabs;
   initials, name, role and state of publication) and the selected agent on the right. Every field
   saves by itself through `AGENTS_TRANSPORT` and the one save queue of the settings, one key for
-  each agent. The header says which version runs, publishes (off when there is nothing to publish)
-  and deletes after a question that names the agent and its versions; an agent in a team is not
+  each agent. The header says which version runs (or since when it is paused and why), publishes (off when there is nothing to publish),
+  pauses or resumes it from the menu (Pause asks for an optional reason first), and deletes after a
+  question that names the agent and its versions; an agent in a team is not
   deleted and the refusal names the team. "New agent" opens a window that asks for name, role and
   description and creates the agent with every tool and the default model, putting the focus in
   its persona. A provider and model pair is saved only when it is whole; a provider not configured

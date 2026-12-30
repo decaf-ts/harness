@@ -68,6 +68,7 @@
         "person": "Waits for you",
         "pullRequest": "Waits for the merge",
         "agent": "Waits for an agent",
+        "paused": "Waits for a paused agent",
         "reviewer": "Waits for the reviewer",
         "task": "Waits for a task",
         "checks": "Checks are running",

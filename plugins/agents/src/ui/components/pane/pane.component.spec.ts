@@ -554,4 +554,84 @@ describe("the agent pane", () => {
     expect(api["openAgentConversation"]).not.toHaveBeenCalled();
     expect(navigate).not.toHaveBeenCalled();
   });
+
+  it("pauses and says since when", async () => {
+    await mount();
+    const state = TestBed.inject(DcfHarnessAgentsService);
+    await until(() => expect(state.selectedId()).toBe("a"));
+    await click("agents-menu");
+    await until(() => expect(byId("agents-pause")).not.toBeNull());
+    find<HTMLElement>('[data-testid="agents-pause"]')!.click();
+    await settle();
+    await until(() => expect(byId("agents-pause-modal")!.querySelector('[role="dialog"]')).not.toBeNull());
+    const reason = field("agents-pause-reason");
+    await type(reason, "on holiday");
+    await click("agents-pause-confirm");
+    await until(() => expect(transport["pause"]).toHaveBeenCalledWith("a", "on holiday"));
+    await until(() => expect(byId("agents-state")!.textContent).toContain("Paused since"));
+    const translate = TestBed.inject(TranslateService);
+    const when = new Date(3).toLocaleString(translate.getCurrentLang() || undefined, {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    expect(byId("agents-state")!.textContent).toContain(`Paused since ${when}: on holiday`);
+    expect(byId("agents-row-state")!.textContent).toContain("Paused");
+    await click("agents-menu");
+    await until(() => expect(byId("agents-resume")).not.toBeNull());
+    expect(byId("agents-pause")).toBeNull();
+  });
+
+  it("resumes", async () => {
+    await mount([agent("a", "Alpha", { state: "draft", paused: { reason: "resting", since: 3 } })]);
+    const state = TestBed.inject(DcfHarnessAgentsService);
+    await until(() => expect(state.selectedId()).toBe("a"));
+    expect(byId("agents-state")!.textContent).toContain("Paused since");
+    expect(byId("agents-state")!.textContent).toContain("resting");
+    await click("agents-menu");
+    await until(() => expect(byId("agents-resume")).not.toBeNull());
+    expect(byId("agents-pause")).toBeNull();
+    find<HTMLElement>('[data-testid="agents-resume"]')!.click();
+    await until(() => expect(transport["resume"]).toHaveBeenCalledWith("a"));
+    await until(() =>
+      expect(byId("agents-state")!.textContent).toContain("Not published: runs use what is on the screen")
+    );
+    expect(byId("agents-row-state")!.textContent).toContain("Draft");
+    await click("agents-menu");
+    await until(() => expect(byId("agents-pause")).not.toBeNull());
+    expect(byId("agents-resume")).toBeNull();
+  });
+
+  it("a refusal is shown", async () => {
+    await mount();
+    const state = TestBed.inject(DcfHarnessAgentsService);
+    await until(() => expect(state.selectedId()).toBe("a"));
+    transport["pause"].mockRejectedValueOnce(
+      new HarnessError("this agent cannot be paused", "AgentProfileValidationError", 400)
+    );
+    await click("agents-menu");
+    await until(() => expect(byId("agents-pause")).not.toBeNull());
+    find<HTMLElement>('[data-testid="agents-pause"]')!.click();
+    await settle();
+    await until(() => expect(byId("agents-pause-modal")!.querySelector('[role="dialog"]')).not.toBeNull());
+    await click("agents-pause-confirm");
+    await until(() => expect(byId("agents-action-error")).not.toBeNull());
+    expect(byId("agents-action-error")!.textContent).toContain("this agent cannot be paused.");
+    expect(state.current()!.paused).toBeUndefined();
+
+    await mount([agent("a", "Alpha", { paused: { reason: "resting", since: 3 } })]);
+    const pausedState = TestBed.inject(DcfHarnessAgentsService);
+    await until(() => expect(pausedState.selectedId()).toBe("a"));
+    transport["resume"].mockRejectedValueOnce(
+      new HarnessError("the agent cannot be resumed now", "AgentProfileValidationError", 409)
+    );
+    await click("agents-menu");
+    await until(() => expect(byId("agents-resume")).not.toBeNull());
+    find<HTMLElement>('[data-testid="agents-resume"]')!.click();
+    await until(() => expect(byId("agents-action-error")).not.toBeNull());
+    expect(byId("agents-action-error")!.textContent).toContain("the agent cannot be resumed now.");
+    expect(pausedState.current()!.paused).toMatchObject({ reason: "resting" });
+  });
 });

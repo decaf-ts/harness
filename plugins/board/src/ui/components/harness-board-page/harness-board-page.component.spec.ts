@@ -435,6 +435,47 @@ describe('HarnessBoardPage', () => {
     expect(normalizeText(drawerWaiting?.textContent)).toContain('Ready for approval');
   });
 
+  it('shows a paused agent', () => {
+    const paused = taskView({
+      id: 't-paused',
+      title: 'Waits for a paused agent',
+      status: 'in_review',
+      waiting: { on: 'paused', who: 'agent-1', why: 'Writer is paused: resting' },
+    });
+    api.board.mockReturnValue(of(boardView([boardColumn('in_review', ['in_review'], [paused])])));
+    const fixture = mount();
+    const root = harnessRoot(fixture);
+    const badge = root.querySelector('[data-testid="board-card-t-paused"] [data-testid="board-card-waiting"]');
+    expect(badge).not.toBeNull();
+    expect(normalizeText(badge!.textContent)).toContain('harness.board.waiting.paused');
+    fixture.componentInstance.selectedId.set('t-paused');
+    fixture.detectChanges();
+    const drawerWaiting = root.querySelector('[data-testid="board-drawer-waiting"]');
+    expect(normalizeText(drawerWaiting?.textContent)).toContain('harness.board.waiting.paused');
+    expect(normalizeText(drawerWaiting?.textContent)).toContain('Writer is paused: resting');
+  });
+
+  it('a card whose reviewer is paused can be approved', () => {
+    const paused = taskView({
+      id: 't-paused-review',
+      title: 'Awaits review',
+      status: 'in_review',
+      waiting: { on: 'paused', who: 'reviewer-1', why: 'Reviewer is paused' },
+    });
+    api.board.mockReturnValue(of(boardView([boardColumn('in_review', ['in_review'], [paused])])));
+    api.approveTask.mockReturnValue(of(taskView({ id: 't-paused-review', title: 'Awaits review', status: 'done' })));
+    const fixture = mount();
+    const root = harnessRoot(fixture);
+    fixture.componentInstance.selectedId.set('t-paused-review');
+    fixture.detectChanges();
+    expect(root.querySelector('[data-testid="board-action-approve"]')).not.toBeNull();
+    const approve = buttonByText(fixture, 'harness.board.action.approve');
+    expect(approve).not.toBeNull();
+    approve!.click();
+    fixture.detectChanges();
+    expect(api.approveTask).toHaveBeenCalledWith('t-paused-review');
+  });
+
   it('asks before cancelling', async () => {
     const task = taskView({ id: 't1', title: 'Cancel me', status: 'todo' });
     api.board.mockReturnValue(of(viewFor(task)));

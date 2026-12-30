@@ -40,12 +40,15 @@
     "listState": {
       "draft": "Rascunho",
       "changed": "Mudanças a publicar",
-      "published": "Versão {n}"
+      "published": "Versão {n}",
+      "paused": "Pausado"
     },
     "state": {
       "draft": "Não publicado: as execuções usam o que está na tela",
       "changed": "Mudanças a publicar: as execuções ainda usam a versão {n}",
-      "published": "A versão {n} está em uso"
+      "published": "A versão {n} está em uso",
+      "paused": "Pausado desde {when}",
+      "pausedWhy": "Pausado desde {when}: {reason}"
     },
     "group": {
       "identity": "Identidade",
@@ -122,6 +125,15 @@
     },
     "actions": {
       "menuNamed": "Mais ações para {name}"
+    },
+    "pause": {
+      "action": "Pausar",
+      "title": "Pausar este agente?",
+      "text": "Ele termina o que está fazendo agora e não começa mais nada até você retomar. Você ainda pode escrever para ele.",
+      "reason": "Motivo (opcional)"
+    },
+    "resume": {
+      "action": "Retomar"
     },
     "delete": {
       "action": "Excluir",

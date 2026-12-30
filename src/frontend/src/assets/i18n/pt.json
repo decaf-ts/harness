@@ -2311,7 +2311,8 @@
         "error": "Não foi possível ler os agentes.",
         "works": "Trabalhando",
         "waits": "Esperando",
-        "rests": "Descansando"
+        "rests": "Descansando",
+        "paused": "Pausado"
       },
       "sessions": {
         "empty": "Nenhum histórico ainda",

@@ -5,7 +5,7 @@
  * workspace groups, splits pinned, orchestration and agent main rows and nests forked sessions below their source. Timestamps and time buckets follow the
  * reference engine page thresholds (60 s / 1 h / 24 h / 30 d / 365 d floors).
  */
-import { DELEGATED_SESSION_ORIGINS, type AgentActivity, type SessionLineage } from "@decaf-ts/harness/shared";
+import { DELEGATED_SESSION_ORIGINS, type AgentActivity, type AgentPause, type SessionLineage } from "@decaf-ts/harness/shared";
 import type { SessionSummary, WorkspaceView } from '@decaf-ts/harness-core/ui/common';
 
 /** Order modes supported by the grouping derivation. */
@@ -71,7 +71,7 @@ export interface IHarnessSessionRow {
   /** Agent profile whose main conversation the row is, when one owns it. */
   agentId?: string;
   /** What the agent of the row does now, given by the store from the agents answer. */
-  agent?: { state: AgentActivity; on?: string };
+  agent?: { state: AgentActivity; on?: string; paused?: AgentPause };
   /** Source session of a forked row. */
   parentSessionId?: string;
   /** Session that started the conversation; a rewind child keeps the id of the first source. */

@@ -580,6 +580,16 @@ describe("DcfHarnessWorkspacesRowComponent", () => {
     expect(host.querySelector('[class*="animate-spin"]')).toBeNull();
 
     fixture.componentInstance.row.set(
+      row({ agent: { state: "rests", paused: { reason: "resting", since: 5 } }, status: "idle", running: false, waiting: false })
+    );
+    fixture.detectChanges();
+    const paused = host.querySelector('[data-testid="sessions-list-paused-icon"]');
+    expect(paused).not.toBeNull();
+    expect(paused!.textContent).toContain("harness.sessionsList.agents.paused");
+    expect(paused!.getAttribute("title")).toBe("harness.sessionsList.agents.paused");
+    expect(paused!.querySelector("ngx-decaf-icon")).not.toBeNull();
+
+    fixture.componentInstance.row.set(
       row({ agent: { state: "works", on: "Deploy" }, waiting: true, status: "idle", running: false })
     );
     fixture.detectChanges();

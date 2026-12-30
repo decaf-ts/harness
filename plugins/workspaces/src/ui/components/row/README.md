@@ -6,9 +6,10 @@ Workspace, and the same conversation as a search result.
 ## API
 
 - `sessionRow` (`input.required<IHarnessSessionRow>`) — the conversation row drawn: status (`running`, `waiting`),
-  the agent mark when `agent` is set (`works`: spinner; `waits`: warning dot; `rests`: nothing visible; a hidden text
-  `harness.sessionsList.agents.works`/`waits`/`rests`, and `waiting` wins over the three; the title carries
-  `agent.on` as tooltip), the unread mark (a dot in the place of the state while nothing runs, with a hidden text; the title in weight,
+  the agent mark when `agent` is set (`player-pause` with `data-testid="sessions-list-paused-icon"` and the hidden text
+  `harness.sessionsList.agents.paused` when `agent.paused` is set, before the other states; `works`: spinner; `waits`:
+  warning dot; `rests`: nothing visible; a hidden text `harness.sessionsList.agents.works`/`waits`/`rests`, and
+  `waiting` wins over the three; the title carries `agent.on` as tooltip), the unread mark (a dot in the place of the state while nothing runs, with a hidden text; the title in weight,
   which a running unread row keeps), fork mark and orchestration mark (`sitemap`, `harness.sessionsList.session.orchestration`)
   and depth (indentation and `aria-level`), title (`New session` when blank), relative time and the
   `sessionSelected`/`rowMenuSessionId` marks.

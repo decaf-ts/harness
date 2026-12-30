@@ -292,7 +292,11 @@ export class DcfHarnessWorkspacesListStore {
       label: agent.name,
       literal: true,
       icon: "robot",
-      ...(agent.role ? { title: agent.role } : {}),
+      ...(agent.paused
+        ? { title: this.translate.instant("harness.sessionsList.agents.paused") }
+        : agent.role
+          ? { title: agent.role }
+          : {}),
     }))
   );
   /** Whether the Sessões section is folded. */
@@ -544,7 +548,11 @@ export class DcfHarnessWorkspacesListStore {
           ...row,
           title,
           blank: title.trim().length === 0,
-          agent: { state: agent.state, ...(agent.on ? { on: agent.on } : {}) },
+          agent: {
+            state: agent.state,
+            ...(agent.on ? { on: agent.on } : {}),
+            ...(agent.paused ? { paused: agent.paused } : {}),
+          },
         };
       }),
     }));
