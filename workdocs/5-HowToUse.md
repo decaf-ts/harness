@@ -2241,6 +2241,15 @@ too, is refused with `409`) and approves its SHA-256; the stored checks remain a
 /workspaces/:id/checks/stop`, `GET /workspaces/:id/checks/last`, `GET /workspaces/:id/checks/runs`, `GET
 /workspaces/:id/checks/runs/:runId/log`, `GET /tasks/:id/checks` and `POST /tasks/:id/checks/approve`.
 
+Settings > Checks (`/settings/checks`, group AI and agents) is the page of the stored checks: choose a workspace in
+the filter line, read each check with its minutes, last result and last run time, add, edit or remove a check and edit
+the setup, Run all, Stop a run and open the log of a run. "Suggest" lists what the folder's own files suggest (setup and
+checks) and "Use suggestion" stores it. The `.harness/checks.json` card writes the stored checks into the file (and
+approves its hash) or approves the file on screen. When the workspace has a file, the page shows the file's checks
+read-only: Suggest and Add are off and nothing runs until the file's hash is approved. A link to the workspace copy
+says which workspace owns the shown checks. A save whose `updatedAt` is older than the stored one answers `409` and
+the window says the checks changed meanwhile; a wider call asks for approval (`401`) and repeats once.
+
 ## Extending the harness
 
 All extension points funnel through the bundle API described in [Plugins](#plugins):

@@ -1,0 +1,428 @@
+<div [class]="cardsClass + ' ' + className()" data-testid="checks-list">
+  <p [class]="theme.hint" data-testid="checks-about">{{ "harness.workspaces.checks.about" | translate }}</p>
+  @if (mainCopyName(); as name) {
+    <p [class]="theme.hint" role="status" data-testid="checks-from-main">
+      {{ "harness.workspaces.checks.fromMain" | translate: { name } }}
+    </p>
+  }
+  @if (checks().length >= 10) {
+    <p [class]="theme.hint" data-testid="checks-full">{{ "harness.workspaces.checks.full" | translate }}</p>
+  }
+  <ngx-decaf-harness-settings-card
+    data-testid="checks-card"
+    [loading]="loading() && !view()"
+    [error]="error() ?? ''"
+    errorTitle="harness.workspaces.checks.loadError"
+    (retryEvent)="retry()"
+  >
+    @if (!error()) {
+      @if (fileState() === "approved") {
+        <p [class]="theme.hint" data-testid="checks-from-file">
+          {{ "harness.workspaces.checks.fromFile" | translate }}
+        </p>
+      }
+      @if (checks().length) {
+        <ul [class]="rowsClass">
+          @for (check of checks(); track check.name) {
+            <li role="listitem" data-testid="checks-row" [attr.data-name]="check.name">
+              <ngx-decaf-harness-settings-item
+                [theme]="rowTheme"
+                [literal]="true"
+                [label]="check.name"
+                [helperText]="check.run"
+              >
+                <p itemText [class]="theme.meta">
+                  <span data-testid="checks-minutes">
+                    {{ "harness.workspaces.checks.minutes" | translate: { n: check.minutes } }}
+                  </span>
+                  @if (lastOf(check.name); as last) {
+                    <span data-testid="checks-ran">
+                      {{ "harness.workspaces.checks.ran" | translate: { date: dateOf(last.startedAt), n: last.seconds ?? 0 } }}
+                    </span>
+                  } @else {
+                    <span data-testid="checks-never">{{ "harness.workspaces.checks.never" | translate }}</span>
+                  }
+                </p>
+                @if (lastOf(check.name); as last) {
+                  <ngx-decaf-badge
+                    size="small"
+                    shape="rounded"
+                    fill="light"
+                    role="status"
+                    data-testid="checks-result"
+                    [color]="resultColor(last.result)"
+                  >
+                    {{ ("harness.workspaces.checks.result." + last.result) | translate }}
+                  </ngx-decaf-badge>
+                }
+                <span #rowAnchor class="inline-flex">
+                  <ngx-decaf-button
+                    type="button"
+                    fill="outline"
+                    color="default"
+                    size="small"
+                    [className]="rowButtonClass"
+                    [ariaLabel]="'harness.workspaces.checks.menu' | translate: { name: check.name }"
+                    [ariaExpanded]="menuFor() === check.name"
+                    [ariaHasPopup]="'menu'"
+                    [attr.data-testid]="'checks-menu-button-' + check.name"
+                    (clickEvent)="toggleMenu(check.name)"
+                  >
+                    <ngx-decaf-icon name="dots-vertical" size="small" aria-hidden="true" />
+                  </ngx-decaf-button>
+                  <ngx-decaf-harness-menu
+                    [open]="menuFor() === check.name"
+                    [anchor]="rowAnchor"
+                    [label]="'harness.workspaces.checks.menu' | translate: { name: check.name }"
+                    [items]="menuItems(check)"
+                    [testId]="'checks-menu-' + check.name"
+                    (selectEvent)="runMenu(check, $event)"
+                    (closeEvent)="menuFor.set(null)"
+                  ></ngx-decaf-harness-menu>
+                </span>
+              </ngx-decaf-harness-settings-item>
+            </li>
+          }
+        </ul>
+      } @else if (!loading()) {
+        <ngx-decaf-harness-settings-empty
+          icon="checklist"
+          data-testid="checks-empty"
+          [title]="workspaces().length ? 'harness.workspaces.checks.empty' : 'harness.workspaces.checks.noWorkspace'"
+          [subtitle]="workspaces().length ? 'harness.workspaces.checks.emptyHelp' : ''"
+        />
+      }
+      @if (checks().length) {
+        <div [class]="theme.actions" data-testid="checks-actions">
+          @if (view()?.running; as running) {
+            <ngx-decaf-button
+              type="button"
+              size="small"
+              fill="outline"
+              data-testid="checks-stop"
+              (clickEvent)="stop()"
+            >
+              {{ "harness.workspaces.checks.stop" | translate }}
+            </ngx-decaf-button>
+          } @else {
+            <ngx-decaf-button
+              type="button"
+              size="small"
+              color="primary"
+              data-testid="checks-run-all"
+              [disabled]="!canRun()"
+              (clickEvent)="runAll()"
+            >
+              {{ "harness.workspaces.checks.runAll" | translate }}
+            </ngx-decaf-button>
+          }
+        </div>
+      }
+      @if (actionError(); as message) {
+        <ngx-decaf-alert
+          data-testid="checks-action-error"
+          color="danger"
+          [closable]="false"
+          [animated]="false"
+          [message]="message"
+        ></ngx-decaf-alert>
+      }
+    }
+  </ngx-decaf-harness-settings-card>
+
+  @if (selectedWorkspaceId()) {
+    <ngx-decaf-harness-settings-card title="harness.workspaces.checks.setup" data-testid="checks-setup">
+      <ngx-decaf-harness-settings-item
+        [theme]="rowTheme"
+        label="harness.workspaces.checks.setup"
+        helperText="harness.workspaces.checks.setupHelp"
+      >
+        <p itemText [class]="theme.meta">
+          @if (setup(); as command) {
+            <code data-testid="checks-setup-command">{{ command }}</code>
+          }
+          <span data-testid="checks-setup-minutes">
+            {{ "harness.workspaces.checks.minutes" | translate: { n: setupMinutes() } }}
+          </span>
+        </p>
+        <ngx-decaf-button
+          type="button"
+          fill="outline"
+          color="default"
+          size="small"
+          data-testid="checks-setup-edit"
+          [disabled]="fileRules()"
+          (clickEvent)="openSetup()"
+        >
+          {{ "harness.workspaces.checks.edit" | translate }}
+        </ngx-decaf-button>
+      </ngx-decaf-harness-settings-item>
+    </ngx-decaf-harness-settings-card>
+
+    <ngx-decaf-harness-settings-card title="harness.workspaces.checks.file" data-testid="checks-file">
+      <ngx-decaf-harness-settings-item
+        [theme]="rowTheme"
+        [literal]="true"
+        label=".harness/checks.json"
+        [helperText]="fileState() === 'wrong' ? undefined : fileHelper()"
+      >
+        @if (fileState() === "wrong") {
+          <p itemText [class]="theme.fieldError" role="alert" data-testid="checks-file-wrong">{{ fileWrongText() }}</p>
+        } @else if (fileState() === "pending") {
+          <p itemText [class]="theme.meta" data-testid="checks-file-commands">
+            @for (line of fileLines(); track $index) {
+              <code>{{ line }}</code>
+            }
+          </p>
+        }
+        @if (fileState() === "none") {
+          <ngx-decaf-button
+            type="button"
+            fill="outline"
+            size="small"
+            data-testid="checks-file-write"
+            [disabled]="!canWriteFile()"
+            (clickEvent)="writeFile()"
+          >
+            {{ "harness.workspaces.checks.fileWrite" | translate }}
+          </ngx-decaf-button>
+        } @else if (fileState() === "pending") {
+          <ngx-decaf-button
+            type="button"
+            color="primary"
+            size="small"
+            data-testid="checks-file-approve"
+            (clickEvent)="approveFile()"
+          >
+            {{ "harness.workspaces.checks.approve" | translate }}
+          </ngx-decaf-button>
+        }
+      </ngx-decaf-harness-settings-item>
+    </ngx-decaf-harness-settings-card>
+  }
+</div>
+
+@if (editOpen()) {
+  <ngx-decaf-harness-modal
+    [(open)]="editOpen"
+    [title]="editTitle()"
+    size="small"
+    (closeEvent)="closeEdit()"
+    data-testid="checks-edit"
+  >
+    <ngx-decaf-harness-modal-section>
+      <div [class]="theme.modalBody" (keydown.enter)="saveEdit()">
+        @if (editMode() === "check") {
+          <div [class]="theme.field">
+            <ngx-decaf-label
+              [for]="uid() + '-name'"
+              [label]="'harness.workspaces.checks.name' | translate"
+            ></ngx-decaf-label>
+            <ngx-decaf-input
+              type="text"
+              [for]="uid() + '-name'"
+              name="name"
+              data-testid="checks-edit-name"
+              [value]="editName()"
+              [error]="!!editErrors().name"
+              [ariaDescribedBy]="editErrors().name ? uid() + '-name-error' : ''"
+              (inputEvent)="editName.set(stringOf($event))"
+            ></ngx-decaf-input>
+            <p [class]="theme.hint" data-testid="checks-name-help">
+              {{ "harness.workspaces.checks.nameHelp" | translate }}
+            </p>
+            @if (editErrors().name; as error) {
+              <p
+                [id]="uid() + '-name-error'"
+                [class]="theme.fieldError"
+                role="alert"
+                data-testid="checks-edit-name-error"
+              >
+                {{ error }}
+              </p>
+            }
+          </div>
+        }
+        <div [class]="theme.field">
+          <ngx-decaf-label
+            [for]="uid() + '-command'"
+            [label]="'harness.workspaces.checks.command' | translate"
+          ></ngx-decaf-label>
+          <ngx-decaf-input
+            type="text"
+            [for]="uid() + '-command'"
+            name="command"
+            data-testid="checks-edit-command"
+            [value]="editCommand()"
+            [error]="!!editErrors().command"
+            [ariaDescribedBy]="editErrors().command ? uid() + '-command-error' : ''"
+            (inputEvent)="editCommand.set(stringOf($event))"
+          ></ngx-decaf-input>
+          @if (editErrors().command; as error) {
+            <p
+              [id]="uid() + '-command-error'"
+              [class]="theme.fieldError"
+              role="alert"
+              data-testid="checks-edit-command-error"
+            >
+              {{ error }}
+            </p>
+          }
+        </div>
+        <div [class]="theme.field">
+          <ngx-decaf-label
+            [for]="uid() + '-time'"
+            [label]="'harness.workspaces.checks.time' | translate"
+          ></ngx-decaf-label>
+          <ngx-decaf-input
+            type="number"
+            [for]="uid() + '-time'"
+            name="time"
+            min="1"
+            [max]="editMaxMinutes().toString()"
+            data-testid="checks-edit-time"
+            [value]="editTime()"
+            [error]="!!editErrors().time"
+            [ariaDescribedBy]="editErrors().time ? uid() + '-time-error' : ''"
+            (inputEvent)="editTime.set(stringOf($event))"
+          ></ngx-decaf-input>
+          @if (editErrors().time; as error) {
+            <p
+              [id]="uid() + '-time-error'"
+              [class]="theme.fieldError"
+              role="alert"
+              data-testid="checks-edit-time-error"
+            >
+              {{ error }}
+            </p>
+          }
+        </div>
+        @if (editErrors().general; as error) {
+          <p [class]="theme.fieldError" role="alert" data-testid="checks-edit-error">{{ error }}</p>
+        }
+        @if (editConflict(); as conflict) {
+          <p [class]="theme.fieldError" role="alert" data-testid="checks-edit-conflict">{{ conflict }}</p>
+        }
+      </div>
+    </ngx-decaf-harness-modal-section>
+    <div dcfModalFooter>
+      <ngx-decaf-button
+        type="button"
+        fill="outline"
+        size="small"
+        data-testid="checks-edit-cancel"
+        [disabled]="editBusy()"
+        (clickEvent)="closeEdit()"
+      >
+        {{ "settings.cancel" | translate }}
+      </ngx-decaf-button>
+      <ngx-decaf-button
+        type="button"
+        color="primary"
+        size="small"
+        data-testid="checks-edit-save"
+        [disabled]="editBusy()"
+        (clickEvent)="saveEdit()"
+      >
+        {{ "harness.workspaces.checks.save" | translate }}
+      </ngx-decaf-button>
+    </div>
+  </ngx-decaf-harness-modal>
+}
+
+@if (suggestOpen()) {
+  <ngx-decaf-harness-modal
+    [(open)]="suggestOpen"
+    [title]="'harness.workspaces.checks.suggestTitle' | translate"
+    size="default"
+    (closeEvent)="closeSuggest()"
+    data-testid="checks-suggest"
+  >
+    <ngx-decaf-harness-modal-section>
+      @if (suggestion(); as result) {
+        <div [class]="theme.modalBody">
+          @if (hasSuggestion(result)) {
+            @if (suggestReplaces()) {
+              <p [class]="theme.hint" data-testid="checks-suggest-replace">
+                {{ "harness.workspaces.checks.suggestReplace" | translate }}
+              </p>
+            }
+            <ul [class]="rowsClass">
+              @if (result.setup) {
+                <li role="listitem" data-testid="checks-suggest-setup">
+                  <ngx-decaf-harness-settings-item
+                    [theme]="rowTheme"
+                    [literal]="true"
+                    [label]="setupLabel()"
+                    [helperText]="result.setup"
+                  ></ngx-decaf-harness-settings-item>
+                </li>
+              }
+              @for (check of result.checks; track check.name) {
+                <li role="listitem" data-testid="checks-suggest-check">
+                  <ngx-decaf-harness-settings-item
+                    [theme]="rowTheme"
+                    [literal]="true"
+                    [label]="check.name"
+                    [helperText]="check.run"
+                  ></ngx-decaf-harness-settings-item>
+                </li>
+              }
+            </ul>
+          } @else {
+            <ngx-decaf-harness-settings-empty
+              title="harness.workspaces.checks.suggestNone"
+              data-testid="checks-suggest-empty"
+            />
+          }
+          @if (suggestConflict(); as conflict) {
+            <p [class]="theme.fieldError" role="alert" data-testid="checks-suggest-conflict">{{ conflict }}</p>
+          }
+        </div>
+      }
+    </ngx-decaf-harness-modal-section>
+    <div dcfModalFooter>
+      <ngx-decaf-button
+        type="button"
+        fill="outline"
+        size="small"
+        data-testid="checks-suggest-cancel"
+        [disabled]="suggestBusy()"
+        (clickEvent)="closeSuggest()"
+      >
+        {{ "settings.cancel" | translate }}
+      </ngx-decaf-button>
+      @if (hasSuggestion(suggestion())) {
+        <ngx-decaf-button
+          type="button"
+          color="primary"
+          size="small"
+          data-testid="checks-suggest-use"
+          [disabled]="suggestBusy()"
+          (clickEvent)="useSuggestion()"
+        >
+          {{ "harness.workspaces.checks.suggestUse" | translate }}
+        </ngx-decaf-button>
+      }
+    </div>
+  </ngx-decaf-harness-modal>
+}
+
+<ngx-decaf-harness-settings-preview
+  [open]="logOpen()"
+  [heading]="logHeading()"
+  [path]="logPath()"
+  [content]="logContent()"
+  closeLabel="harness.workspaces.checks.close"
+  testId="checks-log"
+  (closed)="closeLog()"
+></ngx-decaf-harness-settings-preview>
+
+@if (approval.prompt(); as prompt) {
+  <ngx-decaf-harness-approval-question
+    [prompt]="prompt"
+    testId="checks-approval"
+    (submitEvent)="approval.submit($event)"
+    (cancelEvent)="approval.cancel()"
+  ></ngx-decaf-harness-approval-question>
+}

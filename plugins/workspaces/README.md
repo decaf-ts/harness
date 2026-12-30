@@ -26,6 +26,13 @@ and branch coordination live outside it.
   The **Default editor** list comes from the open-in-app plugin's `/open-in-app/apps` through its client
   (`@decaf-ts/harness-open-in-app/ui/shell`); it is empty, with no error, while that plugin is off.
 
+- **Checks section of the settings** — `/settings/checks` (key `checks`, group `agents`, order 55): the stored checks
+  of each workspace with their last result, the setup row, the `.harness/checks.json` row (write it, approve its hash),
+  the suggestion window, the edit/add window, Run all, Stop and the log preview; one list component
+  (`plugins/workspaces/src/ui/components/checks/`, read its README) and the section layout
+  `src/ui/layout/ChecksLayoutModel.ts` with `src/ui/handlers/checks-section.handler.ts`. The approval of a checks
+  file changed by a task stays in the board drawer (`plugins/board`).
+
 - **Session info** — an icon between the two buttons at the end of the top bar, off until a conversation with a first
   message is open, opens a floating box: environment, conversation, cost and what other plugins give.
 - **Side menu of the Workspace** — the left part of the Workspace page (`ngx-decaf-harness-workspaces-sidebar`): the
