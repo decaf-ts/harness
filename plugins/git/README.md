@@ -115,7 +115,9 @@ run view --job <job> --log-failed -R <host>/<repository>`, the last 20 lines
 cut at 500 characters, the last 50 answers kept in memory). `updatePullRequest`
 sends the head of the folder to the branch of an open pull request
 (`GitPullRequestService.update`, in the queue of the confirmation, the same
-push as `create`, never forced): a blocked state is `refused` with its code, no
+push as `create`, never forced): a base that is not a valid branch name is
+`refused` with `The base is not a valid branch name`, a blocked state is
+`refused` with its code, no
 open pull request or another number, host or base repository is `ended`, the
 same head pushes nothing, a site head that is not in the history of the head of
 the folder is `behind`, and a push failure is `behind` or `refused` with its
@@ -130,6 +132,8 @@ nothing; `HEAD` inside the fetched commit moves ahead with `merge --ff-only`
 (also with `onlyAhead`: a folder with commits or changes of its own is `failed`
 and unchanged); anything else merges `--no-ff`, and `leaveConflict` keeps the
 marks of a conflict, which names the files and `refs/remotes/<remote>/<name>`.
+A merge that fails without a conflict of git answers `failed` with `The branch
+could not be merged` and changes nothing.
 `close` accepts lost `own-commits` (never uncommitted files) when `pushed`
 equals the head of the folder.
 

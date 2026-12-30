@@ -12,8 +12,13 @@ import "../../../../plugins/git/src/backend/services/GitSettingsService";
 import {
   ManagedGitRunner,
   type GitRunOptions,
+  type GitRunResult,
   type GitRunner,
 } from "../../../../plugins/git/src/backend/git-runner";
+import type {
+  GhRunOptions,
+  GhRunner,
+} from "../../../../plugins/git/src/backend/gh-runner";
 import { commandEnvironment } from "../../../../src/backend/core/tools/childEnvironment";
 import type { TaskPullRequest } from "../../../../plugins/git/src/shared/contracts";
 import {
@@ -501,7 +506,7 @@ describe("pull-request state and log through gh (unit)", () => {
           host: "git.example.test",
           url: "https://git.example.test/o/r/pull/42",
         })
-      ).toEqual({ ok: false, reason: "signed-out" });
+      ).toEqual({ ok: false, reason: "unreachable" });
       const calls = await ctx.gh.calls();
       expect(calls).toHaveLength(1);
       expect(calls[0]!.argv).toEqual([
@@ -702,6 +707,116 @@ describe("pull-request update against the site (unit)", () => {
       await teardown(other.ctx);
     }
   });
+
+  it("answers a base that is not a valid branch name", async () => {
+    const s = await updateSetup("update-invalid-base");
+    try {
+      const result = await pullRequestService().update(
+        s.workspaceId,
+        updateRef,
+        { worktree: s.repo, base: "-bad" }
+      );
+      expect(result).toEqual({
+        ok: false,
+        reason: "refused",
+        detail: "The base is not a valid branch name",
+      });
+    } finally {
+      await teardown(s.ctx);
+    }
+  });
+
+  it("shares the queue of the confirmation", async () => {
+    const ctx = await setup();
+    try {
+      const base = await bareRepo(ctx, "update-queue");
+      const head = writeCommit(base.repo, "b.txt", "b\n", "feat: b");
+      const wrapper = pushWrappedRunner(base.bare, gitService().gitRunner);
+      gitService().useRunner(wrapper);
+      let release: () => void = () => undefined;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const calls: string[] = [];
+      let graphCount = 0;
+      const runner: GhRunner = {
+        async run(
+          argv: readonly string[],
+          _options: GhRunOptions = {}
+        ): Promise<GitRunResult> {
+          if (argv.includes("graphql")) {
+            calls.push("graphql");
+            graphCount += 1;
+            const answer =
+              graphCount === 1
+                ? graphAnswer({
+                    main: base.main,
+                    remoteHead: null,
+                    existing: false,
+                  })
+                : graphAnswer({ main: base.main, remoteHead: head });
+            return {
+              exitCode: 0,
+              stdout: answer.stdout ?? "",
+              stderr: "",
+              stdoutTruncated: false,
+              stderrTruncated: false,
+            };
+          }
+          calls.push(argv.join(" "));
+          await gate;
+          return {
+            exitCode: 0,
+            stdout: JSON.stringify({
+              number: 12,
+              html_url: "https://github.com/o/r/pull/12",
+            }),
+            stderr: "",
+            stdoutTruncated: false,
+            stderrTruncated: false,
+          };
+        },
+        dispose(): void {
+          // the test keeps the runner.
+        },
+      };
+      pullRequestService().useGhRunner(runner);
+      const creating = pullRequestService().create(
+        base.workspaceId,
+        {
+          host: "github.com",
+          remote: "origin",
+          repository: "o/r",
+          baseRepository: "o/r",
+          branch: "feature/x",
+          base: "main",
+          head,
+          remoteHead: null,
+          title: "A title",
+          description: "A description",
+          draft: false,
+        },
+        { repo: base.repo, worktree: base.repo }
+      );
+      for (let index = 0; index < 300 && calls.length < 2; index += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      expect(calls).toHaveLength(2);
+      const updating = pullRequestService().update(
+        base.workspaceId,
+        updateRef,
+        { worktree: base.repo, base: "main" }
+      );
+      await new Promise((resolve) => setTimeout(resolve, 80));
+      expect(calls).toHaveLength(2);
+      release();
+      expect((await creating).ok).toBe(true);
+      expect(await updating).toEqual({ ok: true, head, pushed: false });
+      expect(calls[2]).toBe("graphql");
+    } finally {
+      await teardown(ctx);
+    }
+  });
 });
 
 describe("bring against a real repository (unit)", () => {
@@ -878,6 +993,36 @@ describe("bring against a real repository (unit)", () => {
       expect(marked).toContain("<<<<<<<");
       expect(marked).toContain(">>>>>>>");
       expect(git(base.repo, "rev-parse", "HEAD").trim()).toBe(feature);
+    } finally {
+      await teardown(ctx);
+    }
+  });
+
+  it("a merge that fails gives failed and changes nothing", async () => {
+    const ctx = await setup();
+    try {
+      const base = await bareRepo(ctx, "bring-unrelated");
+      const feature = writeCommit(base.repo, "b.txt", "b\n", "feature work");
+      git(base.repo, "checkout", "-q", "--orphan", "other");
+      git(base.repo, "commit", "-q", "--allow-empty", "-m", "orphan root");
+      git(base.repo, "push", "-q", base.bare, "other:refs/heads/other");
+      git(base.repo, "checkout", "-q", "feature/x");
+      const delivery = deliveryFor(base.bare);
+      const result = await delivery.bring({
+        path: base.repo,
+        branch: "feature/x",
+        from: "base",
+        base: "other",
+        ref,
+      });
+      delivery.dispose();
+      expect(result).toEqual({
+        ok: false,
+        reason: "failed",
+        detail: "The branch could not be merged",
+      });
+      expect(git(base.repo, "rev-parse", "HEAD").trim()).toBe(feature);
+      expect(git(base.repo, "status", "--porcelain").trim()).toBe("");
     } finally {
       await teardown(ctx);
     }

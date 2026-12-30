@@ -46,7 +46,8 @@ commit-message suggestions and the sandboxed preview address, plus the opt-in
   (`GitPullRequestService.update`: in the serialize queue, `ended`, `behind`, or `refused` with the code in
   `detail`; never forced) and `bring` (queue of the repository: remote of the branch or the first remote of `ref`
   for the base, fetch with `GIT_TERMINAL_PROMPT=0`, `LC_ALL=C` and the push timeout, ff-only when only ahead, else
-  `--no-ff`; conflict names the files and the remote-tracking ref). `pull-request-state.ts` holds the GraphQL query
+  `--no-ff`; conflict names the files and the remote-tracking ref; a merge that fails without a conflict is `failed`
+  with `The branch could not be merged`). `pull-request-state.ts` holds the GraphQL query
   and the pure `readPullRequestState`; `git-parsers.ts` has `fetchArgv` and `fastForwardArgv`. `open`,
   `commitAll`, `merge`, `bring` and `close` run one at a time for each repository. The seam is declared again in
   `src/shared/contracts.ts`; the plugin backend never imports the core.

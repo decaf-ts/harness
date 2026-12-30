@@ -859,11 +859,23 @@ export class GitPullRequestService extends Service {
   ): Promise<GitPullRequestCreateResult> {
     const { log } = (await this.logCtx(args, "create", true)).for(this.create);
     const request: GitPullRequestRequest = validatePullRequestRequest(body);
-    const key = `${workspaceId}|${options.repo ?? ""}|${options.worktree ?? ""}`;
     return this.serialize(
-      key,
+      this.queueKey(workspaceId, options),
       () => this.confirmCreate(workspaceId, request, options, args, log)
     );
+  }
+
+  /**
+   * The one queue key of a confirmation and an update: one queue per workspace
+   * and checkout path. The repository selection does not split it, so a
+   * confirmation of a route (which may name a repository) and an update of the
+   * same folder wait for each other.
+   */
+  private queueKey(
+    workspaceId: string,
+    options: { worktree?: string }
+  ): string {
+    return `${workspaceId}|${options.worktree ?? ""}`;
   }
 
   /** One confirmation at a time per workspace and checkout: the second waits and reads the state again. */
@@ -931,7 +943,7 @@ export class GitPullRequestService extends Service {
     const known = await this.hostStatus(host);
     if (known === "gh-missing") return { ok: false, reason: "no-program" };
     if (known === "github-unreachable") return { ok: false, reason: "unreachable" };
-    if (known === "not-github") return { ok: false, reason: "signed-out" };
+    if (known === "not-github") return { ok: false, reason: "unreachable" };
 
     let combined: Record<string, unknown> | undefined;
     let cursor: string | null = null;
@@ -1032,13 +1044,14 @@ export class GitPullRequestService extends Service {
   /**
    * @description Send the head of a folder to the branch of an open pull request
    * @summary In the queue of the confirmation: reads the state of the folder
-   * with its validated push address; a blocking code is refused with that
-   * code; no open pull request, another number or another host or base
-   * repository than `ref` is `ended`; the same head on the site pushes
-   * nothing; a head of the site that is not in the history of the head of the
-   * folder is `behind`; otherwise the head is pushed never forced. A failure
-   * of the push is `behind` or `refused` with its code in `detail`. No text
-   * of git or `gh` leaves here.
+   * with its validated push address; a base that is not a valid branch name
+   * is refused with the sentence `The base is not a valid branch name`; a
+   * blocking code is refused with that code; no open pull request, another
+   * number or another host or base repository than `ref` is `ended`; the same
+   * head on the site pushes nothing; a head of the site that is not in the
+   * history of the head of the folder is `behind`; otherwise the head is
+   * pushed never forced. A failure of the push is `behind` or `refused` with
+   * its code in `detail`. No text of git or `gh` leaves here.
    * @param {string} workspaceId - registered workspace id.
    * @param {TaskPullRequest} ref - host, repository and number of the pull request.
    * @param {{ worktree: string; base: string }} options - folder of the task and base branch.
@@ -1056,8 +1069,7 @@ export class GitPullRequestService extends Service {
     | { ok: false; reason: "behind" | "ended" | "refused"; detail: string }
   > {
     const { log } = (await this.logCtx(args, "update", true)).for(this.update);
-    const key = `${workspaceId}||${options.worktree}`;
-    return this.serialize(key, async () => {
+    return this.serialize(this.queueKey(workspaceId, options), async () => {
       const runner = this.gitRunner();
       const signal = undefined as AbortSignal | undefined;
       let cwd: string;
@@ -1089,7 +1101,14 @@ export class GitPullRequestService extends Service {
           args,
           capture
         );
-      } catch {
+      } catch (error: unknown) {
+        if (error instanceof GitValidationError) {
+          return {
+            ok: false as const,
+            reason: "refused" as const,
+            detail: "The base is not a valid branch name",
+          };
+        }
         return {
           ok: false as const,
           reason: "refused" as const,

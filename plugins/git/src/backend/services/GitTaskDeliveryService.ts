@@ -1412,7 +1412,8 @@ export class GitTaskDeliveryService extends Service implements TaskDelivery {
    * `merge --ff-only`; anything else merges with `--no-ff` (unless
    * `onlyAhead`, which fails and changes nothing). A conflict leaves the
    * folder as it was unless `leaveConflict` is set, and names the files and
-   * the remote-tracking ref of the conflict.
+   * the remote-tracking ref of the conflict. A merge that fails without a
+   * conflict of git answers `failed` with a fixed sentence and changes nothing.
    * @param {{ path: string; branch: string; from: "branch" | "base"; base: string; ref: TaskPullRequest; leaveConflict?: true; onlyAhead?: true }} request - folder, branch, origin of the bring and pull request.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @return {Promise<{ ok: true; changed: boolean } | { ok: false; reason: "conflict"; files: string[]; from: string } | { ok: false; reason: "no-remote" | "failed"; detail: string }>} whether the folder changed, or why not.
@@ -1503,62 +1504,70 @@ export class GitTaskDeliveryService extends Service implements TaskDelivery {
           detail: "The branch could not be read from the remote",
         };
       }
-      const tracking = `refs/remotes/${remote}/${name}`;
-      const fetchedCommit = await this.commitOf(cwd, tracking);
-      const headCommit = await this.commitOf(cwd, "HEAD");
-      if (fetchedCommit === undefined || headCommit === undefined) {
-        return {
-          ok: false as const,
-          reason: "failed" as const,
-          detail: "The branch could not be read from the remote",
-        };
-      }
-      if (await this.ancestorOf(cwd, fetchedCommit, headCommit)) {
-        return { ok: true as const, changed: false };
-      }
-      if (await this.ancestorOf(cwd, headCommit, fetchedCommit)) {
-        const moved = await this._gitRunner.run(
-          fastForwardArgv(tracking),
-          cwd,
-          { read: false }
-        );
-        if (moved.exitCode !== 0) {
+      try {
+        const tracking = `refs/remotes/${remote}/${name}`;
+        const fetchedCommit = await this.commitOf(cwd, tracking);
+        const headCommit = await this.commitOf(cwd, "HEAD");
+        if (fetchedCommit === undefined || headCommit === undefined) {
           return {
             ok: false as const,
             reason: "failed" as const,
-            detail: "The folder could not be moved ahead",
+            detail: "The branch could not be read from the remote",
           };
         }
-        return { ok: true as const, changed: true };
-      }
-      if (request.onlyAhead) {
+        if (await this.ancestorOf(cwd, fetchedCommit, headCommit)) {
+          return { ok: true as const, changed: false };
+        }
+        if (await this.ancestorOf(cwd, headCommit, fetchedCommit)) {
+          const moved = await this._gitRunner.run(
+            fastForwardArgv(tracking),
+            cwd,
+            { read: false }
+          );
+          if (moved.exitCode !== 0) {
+            return {
+              ok: false as const,
+              reason: "failed" as const,
+              detail: "The folder could not be moved ahead",
+            };
+          }
+          return { ok: true as const, changed: true };
+        }
+        if (request.onlyAhead) {
+          return {
+            ok: false as const,
+            reason: "failed" as const,
+            detail: "The folder has commits of its own",
+          };
+        }
+        const merged = await this.mergeNow({
+          path: cwd,
+          into: request.branch,
+          branch: tracking,
+          message: `Merge ${remote}/${name} into ${request.branch}`,
+          ...(request.leaveConflict ? { leaveConflict: true as const } : {}),
+        });
+        if (merged.ok) return { ok: true as const, changed: true };
+        if (merged.reason === "conflict") {
+          return {
+            ok: false as const,
+            reason: "conflict" as const,
+            files: merged.files,
+            from: tracking,
+          };
+        }
         return {
           ok: false as const,
           reason: "failed" as const,
-          detail: "The folder has commits of its own",
+          detail: merged.detail,
         };
-      }
-      const merged = await this.mergeNow({
-        path: cwd,
-        into: request.branch,
-        branch: tracking,
-        message: `Merge ${remote}/${name} into ${request.branch}`,
-        ...(request.leaveConflict ? { leaveConflict: true as const } : {}),
-      });
-      if (merged.ok) return { ok: true as const, changed: true };
-      if (merged.reason === "conflict") {
+      } catch {
         return {
           ok: false as const,
-          reason: "conflict" as const,
-          files: merged.files,
-          from: tracking,
+          reason: "failed" as const,
+          detail: "The branch could not be merged",
         };
       }
-      return {
-        ok: false as const,
-        reason: "failed" as const,
-        detail: merged.detail,
-      };
     });
   }
 }
