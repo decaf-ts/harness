@@ -49,7 +49,7 @@ function defaultsOf(value: unknown): ProjectDefaults | undefined {
     throw new TaskError("defaults.model requires defaults.provider");
   }
   const mode = input.approvalMode;
-  if (mode !== undefined && mode !== null && mode !== "") {
+  if (mode !== undefined && mode !== null) {
     if (
       typeof mode !== "string" ||
       !APPROVAL_MODES.includes(mode as ProjectApprovalMode)
@@ -62,9 +62,7 @@ function defaultsOf(value: unknown): ProjectDefaults | undefined {
     }
   }
   const approvalMode =
-    typeof mode === "string" && mode.length
-      ? (mode as ProjectApprovalMode)
-      : undefined;
+    typeof mode === "string" ? (mode as ProjectApprovalMode) : undefined;
   const result: ProjectDefaults = {
     ...(provider ? { provider } : {}),
     ...(model ? { model } : {}),

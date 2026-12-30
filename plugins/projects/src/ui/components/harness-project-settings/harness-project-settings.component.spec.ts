@@ -11,7 +11,8 @@ import { Subject, of, throwError } from "rxjs";
 import { vi } from "vitest";
 
 
-import { setActivePlugins } from "@decaf-ts/harness-core/ui/common";
+import { HARNESS_PAGE_UPDATES, setActivePlugins } from "@decaf-ts/harness-core/ui/common";
+import type { HarnessPageUpdates } from "@decaf-ts/harness-core/ui/common";
 import type { ChangeRecordView, ProjectDetail, ProjectDefaults } from "@decaf-ts/harness-core/ui/common";
 import { HARNESS_PROVIDERS_API } from "@decaf-ts/harness-core/ui/common";
 import {
@@ -96,6 +97,7 @@ describe("HarnessProjectSettings", () => {
     setProviderDefault: ReturnType<typeof vi.fn>;
   };
   let current: ProjectDetail;
+  let projectChanged: Array<(data?: unknown) => void>;
 
   beforeEach(async () => {
     const forAngular = await import("@decaf-ts/for-angular");
@@ -104,6 +106,13 @@ describe("HarnessProjectSettings", () => {
     ({ HarnessProjectSettings } = await import("./harness-project-settings.component"));
     setActivePlugins(null);
     current = detail();
+    projectChanged = [];
+    const updates = {
+      observe: vi.fn((name: string, _id: string, changed: (data?: unknown) => void) => {
+        if (name === "Project") projectChanged.push(changed);
+        return vi.fn();
+      }),
+    } as unknown as HarnessPageUpdates;
     api = createFakeHarnessApi();
     api.projectDetail.mockImplementation(() => of(current));
     api.workspaces.mockReturnValue(of(WORKSPACES));
@@ -119,6 +128,7 @@ describe("HarnessProjectSettings", () => {
         ...harnessTestProviders(api),
         mediaProvider(),
         provideRouter([]),
+        { provide: HARNESS_PAGE_UPDATES, useValue: updates },
         { provide: HARNESS_PROVIDERS_API, useValue: providersApi },
       ],
     });
@@ -251,6 +261,42 @@ describe("HarnessProjectSettings", () => {
     expect(saved).toHaveBeenCalledTimes(1);
     expect(fixture.componentInstance.saved()).toBe(true);
     expect(byTestId(fixture, "settings-about-error")).toBeNull();
+  });
+
+  it("keeps the saved status and the text typed when the update of its own save lands", () => {
+    api.updateProject.mockReturnValueOnce(of(projectView({ ...updateResult(), name: "Changed" })));
+    const fixture = mount();
+    type(fixture, "settings-name-input", "Changed");
+    button(fixture, "settings-save").click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.saved()).toBe(true);
+
+    current = detail({ name: "Changed" });
+    projectChanged.forEach((notify) => notify());
+    fixture.detectChanges();
+    expect(fixture.componentInstance.saved()).toBe(true);
+    expect(input(fixture, "settings-name-input").value).toBe("Changed");
+
+    type(fixture, "settings-name-input", "Later");
+    projectChanged.forEach((notify) => notify());
+    fixture.detectChanges();
+    expect(input(fixture, "settings-name-input").value).toBe("Later");
+  });
+
+  it("an older detail answer does not replace a newer one", () => {
+    const first = new Subject<ProjectDetail>();
+    const second = new Subject<ProjectDetail>();
+    api.projectDetail.mockReturnValueOnce(first.asObservable()).mockReturnValueOnce(second.asObservable());
+    const fixture = mount();
+    fixture.componentInstance.retry();
+    second.next(detail({ name: "Newer" }));
+    second.complete();
+    fixture.detectChanges();
+    first.next(detail({ name: "Older" }));
+    first.complete();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.detail()?.name).toBe("Newer");
+    expect(input(fixture, "settings-name-input").value).toBe("Newer");
   });
 
   it("a key in use shows beside the key", () => {
@@ -391,8 +437,10 @@ describe("HarnessProjectSettings", () => {
       after: n === 1 ? { name: "Alpha" } : undefined,
     });
     const first = Array.from({ length: 10 }, (_, index) => change(index + 1));
-    api.changes.mockReturnValueOnce(of({ rows: first, total: 12 }));
-    api.changes.mockReturnValueOnce(of({ rows: [change(11), change(12)], total: 12 }));
+    api.changes
+      .mockReturnValueOnce(of({ rows: first, total: 12 }))
+      .mockReturnValueOnce(throwError(() => ({ status: 500, error: "boom" })))
+      .mockReturnValue(of({ rows: [change(11), change(12)], total: 12 }));
     const fixture = mount();
     expect(api.changes).toHaveBeenCalledWith("project", "p1", 1, 10);
     await vi.waitFor(() => {
@@ -405,15 +453,19 @@ describe("HarnessProjectSettings", () => {
     expect(byTestId(fixture, "settings-change-c2")?.textContent).toContain(
       "harness.projects.changes.device"
     );
-
-    fixture.componentInstance.loadMoreChanges();
-    fixture.detectChanges();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(byTestId(fixture, "settings-rows-retry")).not.toBeNull();
+    });
     expect(api.changes).toHaveBeenLastCalledWith("project", "p1", 2, 10);
-    expect(fixture.componentInstance.changesRows()).toHaveLength(12);
+
+    button(fixture, "settings-rows-retry").click();
     await vi.waitFor(() => {
       fixture.detectChanges();
       expect(byTestId(fixture, "settings-change-c12")).not.toBeNull();
     });
+    expect(api.changes).toHaveBeenLastCalledWith("project", "p1", 2, 10);
+    expect(fixture.componentInstance.changesRows()).toHaveLength(12);
   });
 
   it("an archived project only restores", () => {

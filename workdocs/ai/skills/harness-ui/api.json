@@ -7097,6 +7097,11 @@
         "type": "string | null",
         "default": "null",
         "required": false
+      },
+      "workFailure": {
+        "type": "string | null",
+        "default": "null",
+        "required": false
       }
     },
     "outputs": {

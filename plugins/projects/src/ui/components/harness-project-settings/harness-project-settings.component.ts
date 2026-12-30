@@ -168,6 +168,8 @@ export class HarnessProjectSettings implements IDecafComponent {
   readonly pauseEvent = output<ProjectLine>();
   /** Emitted when the person turns the paused switch off. */
   readonly resumeEvent = output<ProjectLine>();
+  /** Failure of a pause or resume asked from this card, owned by the page that runs it. */
+  readonly workFailure = input<string | null>(null);
 
   /** Projects offered by the selector when no id was given. */
   readonly projects = signal<ProjectView[]>([]);
@@ -229,6 +231,7 @@ export class HarnessProjectSettings implements IDecafComponent {
   private changesPage = 1;
 
   private loadedDetailId: string | null = null;
+  private detailSeq = 0;
   private changesSeq = 0;
 
   /** Root theme classes joined with caller classes. */
@@ -288,6 +291,8 @@ export class HarnessProjectSettings implements IDecafComponent {
   readonly folderPickerId = computed(() => `${this.uid()}-folder`);
   /** Uid-derived id of the paused switch. */
   readonly pausedId = computed(() => `${this.uid()}-paused`);
+  /** Draw count of the paused switch; a new draw restores the stored state when the window closes. */
+  protected readonly pauseKey = signal(0);
   /** Uid-derived id of the name input. */
   readonly nameInputId = computed(() => `${this.uid()}-name`);
   /** Uid-derived id of the key input. */
@@ -336,7 +341,7 @@ export class HarnessProjectSettings implements IDecafComponent {
     if (updates) {
       const stop = updates.observe(PROJECT_UPDATES, "all", () => {
         const id = this.detailId();
-        if (id) this.loadDetail(id);
+        if (id) this.loadDetail(id, true);
       });
       this.destroyRef.onDestroy(stop);
     }
@@ -421,8 +426,13 @@ export class HarnessProjectSettings implements IDecafComponent {
       });
   }
 
-  /** Reads one project with its folders, budget, defaults and changes. */
-  loadDetail(id: string): void {
+  /**
+   * Reads one project with its folders, budget, defaults and changes.
+   * @param {string} id - project id.
+   * @param {boolean} [keepTyped] - keep the About fields and Saved status when the answer matches the last saved values.
+   */
+  loadDetail(id: string, keepTyped = false): void {
+    const seq = ++this.detailSeq;
     const same = this.loadedDetailId === id && this.detail() !== null;
     this.loadedDetailId = id;
     if (!same) this.detail.set(null);
@@ -433,11 +443,13 @@ export class HarnessProjectSettings implements IDecafComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (detail) => {
-          this.applyDetail(detail);
+          if (seq !== this.detailSeq) return;
+          this.applyDetail(detail, keepTyped);
           this.loading.set(false);
           this.loadChanges();
         },
         error: (error: unknown) => {
+          if (seq !== this.detailSeq) return;
           this.loading.set(false);
           this.detail.set(null);
           this.loadError.set(harnessErrorMessage(error));
@@ -648,6 +660,7 @@ export class HarnessProjectSettings implements IDecafComponent {
     const checked = this.checkedOf(event);
     if (checked) this.pauseEvent.emit(project);
     else this.resumeEvent.emit(project);
+    this.pauseKey.update((value) => value + 1);
   }
 
   /** Asks and archives the project. */
@@ -833,7 +846,7 @@ export class HarnessProjectSettings implements IDecafComponent {
     return this.projectId() ?? this.selectedId();
   }
 
-  private applyDetail(detail: ProjectDetail): void {
+  private applyDetail(detail: ProjectDetail, keepTyped = false): void {
     this.detail.set(detail);
     const baseline: IAboutBaseline = {
       name: detail.name ?? "",
@@ -842,15 +855,24 @@ export class HarnessProjectSettings implements IDecafComponent {
       branch: detail.branch ?? "",
       billingCode: detail.billingCode ?? "",
     };
-    this.baseline.set(baseline);
-    this.name.set(baseline.name);
-    this.key.set(baseline.key);
-    this.description.set(baseline.description);
-    this.branch.set(baseline.branch);
-    this.billingCode.set(baseline.billingCode);
-    this.saved.set(false);
-    this.aboutError.set(null);
-    this.keyError.set(null);
+    const current = this.baseline();
+    const sameAbout =
+      baseline.name === current.name &&
+      baseline.key === current.key &&
+      baseline.description === current.description &&
+      baseline.branch === current.branch &&
+      baseline.billingCode === current.billingCode;
+    if (!(keepTyped && sameAbout)) {
+      this.baseline.set(baseline);
+      this.name.set(baseline.name);
+      this.key.set(baseline.key);
+      this.description.set(baseline.description);
+      this.branch.set(baseline.branch);
+      this.billingCode.set(baseline.billingCode);
+      this.saved.set(false);
+      this.aboutError.set(null);
+      this.keyError.set(null);
+    }
     this.foldersError.set(null);
     this.defaultsError.set(null);
     this.workError.set(null);

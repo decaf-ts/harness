@@ -16,6 +16,7 @@ import { harnessSettingsCardsClass } from "@decaf-ts/harness-core/ui";
  * @property {string} root - Root column of the settings cards.
  * @property {string} error - Inline error text beside a field.
  * @property {string} saved - Saved status in the success tone.
+ * @property {string} body - Padding of an alert or panel body inside a card.
  * @interface IHarnessProjectSettingsTheme
  * @memberOf module:harness-ui/projects/harness-project-settings/theme
  */
@@ -23,6 +24,7 @@ export interface IHarnessProjectSettingsTheme {
   readonly root: string;
   readonly error: string;
   readonly saved: string;
+  readonly body: string;
 }
 
 /** @description Tailwind classes consumed by the project settings template. @const harnessProjectSettingsTheme @type {IHarnessProjectSettingsTheme} */
@@ -30,4 +32,5 @@ export const harnessProjectSettingsTheme = {
   root: harnessSettingsCardsClass,
   error: "m-0 text-[length:calc(var(--dcf-font-size)*13.12/14)] text-error-600 dark:text-error-400",
   saved: "text-[length:calc(var(--dcf-font-size)*12.8/14)] text-success-600 dark:text-success-400",
+  body: "px-6 py-4",
 } as const satisfies IHarnessProjectSettingsTheme;

@@ -14,7 +14,7 @@ mode), **Keys** and **Integrations** (the scoped panels of the project), **Budge
 link to `/usage?view=budgets&project=<id>`), **Work of this project** (paused switch and
 Archive or Restore) and **Changes** (who changed what, ten rows a page). Without a
 `projectId` it shows a project selector and reads the chosen project the same way. Styling
-comes from `harnessProjectSettingsTheme` (`root` is `harnessSettingsCardsClass`) and the kit.
+comes from `harnessProjectSettingsTheme` (`root` is `harnessSettingsCardsClass`, `body` pads alerts and panels) and the kit.
 
 ## Consumer API
 
@@ -34,6 +34,7 @@ comes from `harnessProjectSettingsTheme` (`root` is `harnessSettingsCardsClass`)
 | `projectId` | `null` | Input; id of the project read with `projectDetail(id)`. Null draws the selector. |
 | `savedEvent` | output | Emitted after a successful change of the project. |
 | `pauseEvent` / `resumeEvent` | output | The paused switch turned on / off; the page opens its window and resumes. |
+| `workFailure` | `null` | Input; failure of a pause or resume asked from this card, shown in the Work card. |
 | `detail` | `null` | Signal; `ProjectDetail` on screen. |
 | `loading` / `loadError` | `false` / `null` | First card loading and failure with Retry. |
 | `name`, `key`, `description`, `branch`, `billingCode` | `''` | About fields; Save sends only what changed. |

@@ -169,7 +169,7 @@ Every rendered string is a key in `plugins/projects/src/ui/i18n/{en,pt}.json` un
 `changes.*`) plus the
 keys the page still uses from the application catalogue (`title`, `new`, `empty`,
 `emptyFiltered`, `search`, `createTitle`, `card.*`, `table.*`, `health.*`, `inspector.*`, `field.*`,
-`summary.blocked`, `visibility.*`) and `harness.common.cancel`. None is rendered raw.
+`summary.blocked`) and `harness.common.cancel`. None is rendered raw.
 
 ## Gotchas
 

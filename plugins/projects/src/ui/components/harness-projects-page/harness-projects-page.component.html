@@ -482,9 +482,10 @@
           @if (address().projectId; as settingsProjectId) {
             <ngx-decaf-harness-project-settings
               [projectId]="settingsProjectId"
+              [workFailure]="settingsWorkError()"
               (savedEvent)="handleSettingsSaved()"
-              (pauseEvent)="askPause($event)"
-              (resumeEvent)="resume($event)"
+              (pauseEvent)="askPause($event, true)"
+              (resumeEvent)="resume($event, true)"
             ></ngx-decaf-harness-project-settings>
           }
         } @else {

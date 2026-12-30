@@ -30,7 +30,7 @@
   >
     @if (!loading() && !loadError()) {
       @if (restricted(); as message) {
-        <div class="px-6 py-4">
+        <div [class]="theme.body">
           <ngx-decaf-alert
             data-testid="settings-restricted"
             color="danger"
@@ -42,7 +42,7 @@
         </div>
       }
       @if (aboutError(); as message) {
-        <div class="px-6 py-4">
+        <div [class]="theme.body">
           <ngx-decaf-alert
             data-testid="settings-about-error"
             color="danger"
@@ -147,7 +147,7 @@
         data-testid="project-settings-folders"
       >
         @if (foldersError(); as message) {
-          <div class="px-6 py-4">
+          <div [class]="theme.body">
             <ngx-decaf-alert
               data-testid="settings-folders-error"
               color="danger"
@@ -226,7 +226,7 @@
         data-testid="project-settings-defaults"
       >
         @if (defaultsError(); as message) {
-          <div class="px-6 py-4">
+          <div [class]="theme.body">
             <ngx-decaf-alert
               data-testid="settings-defaults-error"
               color="danger"
@@ -271,7 +271,7 @@
           [label]="'harness.projects.settings.keys'"
           [helperText]="'harness.projects.settings.keysHint'"
         ></ngx-decaf-harness-settings-item>
-        <div class="px-6 py-4">
+        <div [class]="theme.body">
           <ngx-decaf-harness-scoped-credentials
             scopeKind="project"
             [scopeId]="project.id"
@@ -284,7 +284,7 @@
         [title]="'harness.projects.detail.integrations'"
         data-testid="project-settings-integrations"
       >
-        <div class="px-6 py-4">
+        <div [class]="theme.body">
           <ngx-decaf-harness-scoped-integrations
             scopeKind="project"
             [scopeId]="project.id"
@@ -324,8 +324,8 @@
         [title]="'harness.projects.settings.work'"
         data-testid="project-settings-work"
       >
-        @if (workError(); as message) {
-          <div class="px-6 py-4">
+        @if (workError() ?? workFailure(); as message) {
+          <div [class]="theme.body">
             <ngx-decaf-alert
               data-testid="settings-work-error"
               color="danger"
@@ -340,16 +340,18 @@
           [label]="'harness.projects.inspector.paused'"
           [helperText]="'harness.projects.inspector.pausedHint'"
         >
-          <ngx-decaf-checkbox
-            [for]="pausedId()"
-            [name]="'settings-paused'"
-            [switcher]="true"
-            [label]="'harness.projects.inspector.paused'"
-            [checked]="project.pausedAt !== undefined"
-            [disabled]="locked() || workBusy()"
-            data-testid="settings-paused"
-            (changeEvent)="onPauseToggle($event)"
-          ></ngx-decaf-checkbox>
+          @for (draw of [pauseKey()]; track draw) {
+            <ngx-decaf-checkbox
+              [for]="pausedId()"
+              [name]="'settings-paused'"
+              [switcher]="true"
+              [label]="'harness.projects.inspector.paused'"
+              [checked]="project.pausedAt !== undefined"
+              [disabled]="locked() || workBusy()"
+              data-testid="settings-paused"
+              (changeEvent)="onPauseToggle($event)"
+            ></ngx-decaf-checkbox>
+          }
         </ngx-decaf-harness-settings-item>
         <ngx-decaf-harness-settings-item [label]="archived() ? 'harness.projects.settings.archivedHint' : ''">
           @if (archived()) {
@@ -407,7 +409,7 @@
               }
             </ngx-decaf-harness-settings-rows>
           } @else {
-            <div class="px-6 py-4">
+            <div [class]="theme.body">
               <ngx-decaf-harness-settings-empty
                 data-testid="settings-changes-empty"
                 [title]="'harness.projects.changes.none'"

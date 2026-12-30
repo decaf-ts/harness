@@ -790,6 +790,29 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
     expect(textarea().value).toBe('/');
   });
 
+  it('C41 a new conversation takes the mode of the project over the general one', async () => {
+    const preferences = TestBed.inject(HarnessPreferencesService) as unknown as {
+      general: WritableSignal<Record<string, unknown>>;
+    };
+    const setMode = vi.spyOn(conversation, 'setNewSessionMode');
+    preferences.general.set({ ...GENERAL_VALUES, sessionPermission: 'full' });
+    fixture.detectChanges();
+    await flushAll();
+    setMode.mockClear();
+
+    page.projectDefaults.set({ approvalMode: 'auto' });
+    fixture.detectChanges();
+    await flushAll();
+    expect(setMode).toHaveBeenCalledWith('auto');
+
+    setMode.mockClear();
+    page.projectDefaults.set(null);
+    fixture.detectChanges();
+    await flushAll();
+    expect(setMode).toHaveBeenCalledWith('full');
+    setMode.mockRestore();
+  });
+
   it('says that an approval widens one call, and whether it runs unconfined', async () => {
     api.sessionApprovals.mockResolvedValue([
       {

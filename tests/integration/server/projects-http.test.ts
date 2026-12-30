@@ -206,6 +206,10 @@ describe("harness server integration: the routes of the folders of a project", (
       defaults: { approvalMode: "yolo" },
     });
     expect(badMode.status, badMode.text).toBe(400);
+    const emptyMode = await call("PATCH", `/projects/${project.id}`, {
+      defaults: { approvalMode: "" },
+    });
+    expect(emptyMode.status, emptyMode.text).toBe(400);
 
     const cleared = await call<ProjectView>(
       "PATCH",

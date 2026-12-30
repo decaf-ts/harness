@@ -194,6 +194,9 @@ export class HarnessProjectsPage implements IDecafComponent {
   readonly now = signal(Date.now());
   readonly actionError = signal<string | null>(null);
   readonly resumeError = signal<string | null>(null);
+  /** Failure of a pause or resume asked from the settings card, drawn in its Work card. */
+  readonly settingsWorkError = signal<string | null>(null);
+  private pauseFromSettings = false;
   readonly busyProjectId = signal<string | null>(null);
   readonly pausing = signal(false);
   readonly pauseOpen = signal(false);
@@ -900,11 +903,9 @@ export class HarnessProjectsPage implements IDecafComponent {
     if (id) void this.routerOrNull()?.navigateByUrl(`/projects/${encodeURIComponent(id)}?view=settings`);
   }
 
-  /** Reloads the overview and the project on screen after the settings saved a change. */
+  /** Reloads the overview after the settings saved a change. */
   handleSettingsSaved(): void {
     this.load();
-    const id = this.address().projectId;
-    if (id) this.loadDetail(id);
   }
 
   /**
@@ -1180,15 +1181,18 @@ export class HarnessProjectsPage implements IDecafComponent {
    * @return {void}
    * @method
    */
-  askPause(project: ProjectLine): void {
+  askPause(project: ProjectLine, fromSettings = false): void {
     this.pauseTarget.set(project);
     this.pauseOpen.set(true);
+    this.pauseFromSettings = fromSettings;
+    if (fromSettings) this.settingsWorkError.set(null);
   }
 
   /** Closes the pause confirmation window without acting. */
   cancelPause(): void {
     this.pauseOpen.set(false);
     this.pauseTarget.set(null);
+    this.pauseFromSettings = false;
   }
 
   /**
@@ -1200,8 +1204,10 @@ export class HarnessProjectsPage implements IDecafComponent {
   confirmPause(stop: boolean): void {
     const project = this.pauseTarget();
     if (!project || this.pausing()) return;
+    const fromSettings = this.pauseFromSettings;
     this.pausing.set(true);
-    this.actionError.set(null);
+    if (fromSettings) this.settingsWorkError.set(null);
+    else this.actionError.set(null);
     const request = stop
       ? this.api.pauseProject(project.id, true)
       : this.api.pauseProject(project.id);
@@ -1210,13 +1216,17 @@ export class HarnessProjectsPage implements IDecafComponent {
         this.pausing.set(false);
         this.pauseOpen.set(false);
         this.pauseTarget.set(null);
+        this.pauseFromSettings = false;
         this.load();
       },
       error: (error: unknown) => {
         this.pausing.set(false);
         this.pauseOpen.set(false);
         this.pauseTarget.set(null);
-        this.actionError.set(harnessErrorMessage(error));
+        this.pauseFromSettings = false;
+        const message = harnessErrorMessage(error);
+        if (fromSettings) this.settingsWorkError.set(message);
+        else this.actionError.set(message);
       },
     });
   }
@@ -1242,10 +1252,13 @@ export class HarnessProjectsPage implements IDecafComponent {
    * @return {void}
    * @method
    */
-  resume(project: ProjectLine): void {
+  resume(project: ProjectLine, fromSettings = false): void {
     this.busyProjectId.set(project.id);
-    this.actionError.set(null);
-    this.resumeError.set(null);
+    if (fromSettings) this.settingsWorkError.set(null);
+    else {
+      this.actionError.set(null);
+      this.resumeError.set(null);
+    }
     const headers = this.approval.headers();
     const request =
       headers.pin || headers.token
@@ -1258,9 +1271,9 @@ export class HarnessProjectsPage implements IDecafComponent {
           const names = result.failed
             .map((failure) => `${failure.taskId} (${failure.why})`)
             .join(", ");
-          this.resumeError.set(
-            this.translate.instant("harness.projects.resume.failed", { names })
-          );
+          const message = this.translate.instant("harness.projects.resume.failed", { names });
+          if (fromSettings) this.settingsWorkError.set(message);
+          else this.resumeError.set(message);
         }
         this.load();
       },
@@ -1270,10 +1283,13 @@ export class HarnessProjectsPage implements IDecafComponent {
           .request(
             error,
             () => firstValueFrom(this.api.approvalAccess()),
-            () => this.resume(project)
+            () => this.resume(project, fromSettings)
           )
           .then((asked) => {
-            if (!asked) this.actionError.set(harnessErrorMessage(error));
+            if (asked) return;
+            const message = harnessErrorMessage(error);
+            if (fromSettings) this.settingsWorkError.set(message);
+            else this.actionError.set(message);
           });
       },
     });
