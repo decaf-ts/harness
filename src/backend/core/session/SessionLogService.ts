@@ -178,6 +178,8 @@ export interface UpdateSessionInput {
   status?: SessionStatus;
   /** Replacement agent revision this conversation runs on. */
   agentRevision?: number;
+  /** Replacement task whose agent works in this conversation. */
+  taskId?: string;
 }
 
 /**
@@ -769,6 +771,7 @@ export class SessionLogService extends Service {
         patch.agentRevision === undefined
           ? current.agentRevision
           : patch.agentRevision,
+      taskId: patch.taskId === undefined ? current.taskId : patch.taskId,
       updatedAt: new Date(),
     });
     try {

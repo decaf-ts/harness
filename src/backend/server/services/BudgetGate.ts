@@ -92,7 +92,7 @@ async function resolveCallScope(
   const session = await deps.sessions.getSession(payload.sessionId, ...args);
   if (!session) return undefined;
   const tasks = await deps.tasks.list(
-    { kinds: ["work", "code", "consult"] },
+    { kinds: ["work", "code", "consult", "talk"] },
     ...args
   );
   const task = session.taskId

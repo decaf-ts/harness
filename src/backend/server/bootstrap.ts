@@ -2733,6 +2733,15 @@ export async function bootstrapHarnessServer(
     workspace: Service.get<WorkspaceRegistry>("harness-workspace-registry"),
     workflows,
     projects: Service.get<ProjectService>("harness-projects"),
+    archived: async (sessionId: string) => {
+      try {
+        return await Service.get<WorkspaceRegistry>(
+          "harness-workspace-registry"
+        ).isSessionArchived(sessionId);
+      } catch {
+        return false;
+      }
+    },
     consults:
       options.listens !== false && includesWebSurface(profile)
         ? Service.get<SubagentService>("harness-subagents")

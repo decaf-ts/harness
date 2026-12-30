@@ -263,8 +263,8 @@ interface RunState {
   onChunk?: LlmChunkHandler;
   /** Detaches the caller's signal from the run's controller. */
   detachSignal?: () => void;
-  /** What the run does for its task: work (`work`, absent reads as it) or review it (`review`). */
-  role?: "work" | "review";
+  /** What the run does for its task: work (`work`, absent reads as it), review it (`review`) or answer a question (`answer`). */
+  role?: "work" | "review" | "answer";
   /** 1 for the start, plus 1 for each `agentic/run-continue`. */
   turn: number;
   /** Last text of the root agent. */
@@ -655,7 +655,9 @@ export class AgenticRunService extends Service {
         ? ("review" as const)
         : request?.role === "work"
           ? ("work" as const)
-          : undefined;
+          : request?.role === "answer"
+            ? ("answer" as const)
+            : undefined;
     const taskLike = Boolean(taskId || block);
     const hierarchy = taskLike
       ? undefined
@@ -815,7 +817,7 @@ export class AgenticRunService extends Service {
       }
     }
 
-    if (role === "review") {
+    if (role === "review" || role === "answer") {
       await Service.get<PermissionPresetService>(
         "harness-permissions"
       ).select(rootSessionId, "read-only", ...args);
@@ -928,20 +930,28 @@ export class AgenticRunService extends Service {
       if (!start) {
         throw new AgenticRunNotFoundError(`Agentic run "${id}" was not found`);
       }
-      const taskId = optionalText(start.payload?.taskId);
-      if (!taskId) {
+      const startTaskId = optionalText(start.payload?.taskId);
+      if (!startTaskId) {
         throw new AgenticRunError(
           `Agentic run "${id}" does not belong to a task`,
           "INVALID_REQUEST"
         );
       }
-      const session = await this.sessions.getSession(id, ...args);
+      const taskId = source.taskId;
+      let session = await this.sessions.getSession(id, ...args);
+      if (session.taskId !== taskId) {
+        session = await this.sessions.updateSession(
+          id,
+          { taskId },
+          ...args
+        );
+      }
       const rootRuntime = await this.profiles.runtimeOfSession(session, ...args);
       const now = Date.now();
       await this.sessions.append(
         id,
         AGENTIC_RUN_CONTINUE_EVENT,
-        { runId: id, startedAt: now },
+        { runId: id, taskId, startedAt: now },
         ...args
       );
       const continues =
@@ -993,7 +1003,9 @@ export class AgenticRunService extends Service {
           ? ("review" as const)
           : start.payload?.role === "work"
             ? ("work" as const)
-            : undefined;
+            : start.payload?.role === "answer"
+              ? ("answer" as const)
+              : undefined;
       let resolveCompletion!: () => void;
       const completion = new Promise<void>((resolve) => {
         resolveCompletion = resolve;
@@ -2183,13 +2195,20 @@ export class AgenticRunService extends Service {
       end?.ts ??
       events[events.length - 1]?.event.ts ??
       createdAt;
-    const taskId = optionalText(start.payload?.taskId);
+    let taskId = optionalText(start.payload?.taskId);
+    for (const event of rootHistory) {
+      if (event.type !== AGENTIC_RUN_CONTINUE_EVENT) continue;
+      const continuedTaskId = optionalText(event.payload?.taskId);
+      if (continuedTaskId) taskId = continuedTaskId;
+    }
     const role =
       start.payload?.role === "review"
         ? ("review" as const)
         : start.payload?.role === "work"
           ? ("work" as const)
-          : undefined;
+          : start.payload?.role === "answer"
+            ? ("answer" as const)
+            : undefined;
     const content = optionalText(lastEnd?.payload?.content);
     const turn =
       1 +

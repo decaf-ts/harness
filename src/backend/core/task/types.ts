@@ -77,13 +77,19 @@ export type TaskEdgeKind = "decomposes" | "depends";
  * @description What a task asks for. Absent on an older row reads `work`.
  * @const TASK_KINDS
  */
-export const TASK_KINDS = ["work", "code", "consult", "list"] as const;
+export const TASK_KINDS = ["work", "code", "consult", "talk", "list"] as const;
 
 /**
  * @description Union of valid task kinds.
- * @typedef {('work'|'code'|'consult'|'list')} TaskKind
+ * @typedef {('work'|'code'|'consult'|'talk'|'list')} TaskKind
  */
 export type TaskKind = (typeof TASK_KINDS)[number];
+
+/**
+ * @description Kinds that are no card: on no board, in no graph nor count, with no folder, check, review nor approval.
+ * @const OFF_BOARD_KINDS
+ */
+export const OFF_BOARD_KINDS: readonly TaskKind[] = ["consult", "talk", "list"];
 
 /**
  * @description For whom, or for what, a task waits.
@@ -389,6 +395,10 @@ export interface TaskView {
   approvalWaiting?: boolean;
   /** Who stopped the agent last, while nothing started it again. */
   stoppedBy?: "person" | "agent";
+  /** The asked agent only answers: it changes nothing and asks nobody. */
+  answerOnly?: boolean;
+  /** How a talk ended without an answer. */
+  endedBy?: "failed" | "stopped";
   /** How many messages wait for the agent of a task with `stoppedBy: "person"` (not stored). */
   held?: number;
   /** When the run, review or lead turn of the task last moved, in memory (not stored). */
