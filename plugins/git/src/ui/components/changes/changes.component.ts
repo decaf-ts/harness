@@ -49,6 +49,7 @@ import type {
 import { DEFAULT_GIT_VIEW_OPTIONS } from "../../../shared/index";
 import {
   branchFiles,
+  commentMessage,
   commitFiles,
   isLargeDiff,
   isSavedFilter,
@@ -80,6 +81,8 @@ import { DcfHarnessGitFindBarComponent } from "../find-bar/find-bar.component";
 import { DcfHarnessGitCommitDialogComponent } from "../commit-dialog/commit-dialog.component";
 import { DcfHarnessGitGraphComponent } from "../graph/graph.component";
 import { DcfHarnessGitDiffComponent, type GitEmbeddedDiff } from "../diff/diff.component";
+import { DcfHarnessGitCommentBoxComponent } from "../comment-box/comment-box.component";
+import { DcfHarnessGitCommentsService } from "../../helpers/comments.service";
 import { DcfHarnessGitSessionComponent } from "../session/session.component";
 import { harnessGitChangesTheme, type IHarnessGitChangesTheme } from "./theme";
 
@@ -122,6 +125,7 @@ type ViewOption = keyof GitViewOptions;
     DcfHarnessGitCommitDialogComponent,
     DcfHarnessGitGraphComponent,
     DcfHarnessGitDiffComponent,
+    DcfHarnessGitCommentBoxComponent,
     DcfHarnessGitSessionComponent,
   ],
   templateUrl: "./changes.component.html",
@@ -146,6 +150,7 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
   protected readonly host = inject(GIT_HOST, { optional: true });
   private readonly page = inject(HARNESS_WORKSPACE_PAGE, { optional: true });
   private readonly composerInsert = inject(DcfHarnessComposerInsertService);
+  private readonly comments = inject(DcfHarnessGitCommentsService);
   private readonly router = inject(Router, { optional: true });
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(EnvironmentInjector);
@@ -160,6 +165,8 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
   protected readonly expanded = signal<ReadonlySet<string>>(new Set());
   protected readonly viewed = signal<Readonly<Record<string, string>>>({});
   protected readonly activePath = signal<string | undefined>(undefined);
+  /** File whose comment box is open, if any. */
+  protected readonly fileComment = signal<string | undefined>(undefined);
   protected readonly fileListWidth = signal(240);
   protected readonly previewHeight = signal(PANE_HEIGHT);
   protected readonly drawerOpen = signal(false);
@@ -731,6 +738,23 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
     if (relative !== undefined) this.host?.openFile?.(relative);
   }
 
+  protected toggleFileComment(file: GitPanelFile): void {
+    this.fileComment.update((path) => (path === file.path ? undefined : file.path));
+  }
+
+  protected canSubmitComment(): boolean {
+    return this.composerInsert.canSubmit();
+  }
+
+  protected sendFileComment(file: GitPanelFile, text: string): void {
+    if (this.composerInsert.submit(commentMessage(file.path, undefined, text))) this.fileComment.set(undefined);
+  }
+
+  protected addFileComment(file: GitPanelFile, text: string): void {
+    this.comments.add(file.path, undefined, text);
+    this.fileComment.set(undefined);
+  }
+
   protected workspaceRelative(path: string): string | undefined {
     const workspace = this.workspacePath().replace(/\/+$/, "");
     const absolute = this.absolute(path);
@@ -891,6 +915,7 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
   protected chooseFilter(filter: GitFilterKey): void {
     if (filter === "branch" && !this.base()) return;
     this.viewGeneration += 1;
+    this.fileComment.set(undefined);
     this.filter.set(filter);
     if (filter !== "commit") this.commitView.set(undefined);
     if (filter === "lastTurn") void this.pullSession();
@@ -1622,6 +1647,7 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
     this.logEnded.set(false);
     this.commitView.set(undefined);
     this.commitPatch.set("");
+    this.fileComment.set(undefined);
     this.commitMessage.set("");
     this.expanded.set(new Set());
     if (!keepSaved) this.viewed.set({});
@@ -1679,6 +1705,7 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
     this.knownPaths = new Set();
     this.lastViewKey = "";
     this.commitMessage.set("");
+    this.fileComment.set(undefined);
   }
 
   private target(): GitTarget {

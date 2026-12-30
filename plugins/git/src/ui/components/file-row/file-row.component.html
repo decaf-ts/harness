@@ -58,6 +58,19 @@
     class="inline-flex size-6 shrink-0"
     type="button"
     [unstyled]="true"
+    data-testid="git-file-comment"
+    [className]="t.action"
+    [ariaLabel]="'harness.git.comment.add' | translate"
+    [attr.aria-label]="'harness.git.comment.add' | translate"
+    [title]="'harness.git.comment.add' | translate"
+    (clickEvent)="commentRequest.emit()"
+  >
+    <ngx-decaf-icon name="message" [size]="13" aria-hidden="true" />
+  </ngx-decaf-button>
+  <ngx-decaf-button
+    class="inline-flex size-6 shrink-0"
+    type="button"
+    [unstyled]="true"
     data-testid="git-file-viewed"
     [className]="t.action + ' ' + (viewed() ? t.actionPressed : '')"
     [ariaPressed]="viewed()"

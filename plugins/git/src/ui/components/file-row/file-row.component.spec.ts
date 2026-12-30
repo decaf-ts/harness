@@ -92,13 +92,25 @@ describe("DcfHarnessGitFileRowComponent", () => {
     expect(one("git-file-viewed")).toBeTruthy();
   });
 
+  it("[GP-C47] the row offers a named comment-on-file button", () => {
+    const asked: number[] = [];
+    fixture = TestBed.createComponent(DcfHarnessGitFileRowComponent);
+    fixture.componentInstance.commentRequest.subscribe(() => asked.push(1));
+    fixture.componentRef.setInput("file", FILE);
+    fixture.detectChanges();
+    const button = one("git-file-comment")!;
+    expect(button.querySelector("button")?.getAttribute("aria-label")).toBe("Add comment");
+    button.click();
+    expect(asked).toHaveLength(1);
+  });
+
   it("[GP-F1] draws its controls with the kit button", () => {
     mount(FILE, { canOpen: true });
-    for (const id of ["git-file-toggle", "git-file-name", "git-file-viewed", "git-file-open", "git-file-menu"]) {
+    for (const id of ["git-file-toggle", "git-file-name", "git-file-comment", "git-file-viewed", "git-file-open", "git-file-menu"]) {
       expect(one(id)?.tagName.toLowerCase()).toBe("ngx-decaf-button");
       expect(one(id)?.querySelector("button")).toBeTruthy();
     }
-    for (const id of ["git-file-toggle", "git-file-viewed", "git-file-open", "git-file-menu"]) {
+    for (const id of ["git-file-toggle", "git-file-comment", "git-file-viewed", "git-file-open", "git-file-menu"]) {
       const host = one(id)!;
       expect(host.classList.contains("inline-flex")).toBe(true);
       expect(host.classList.contains("shrink-0")).toBe(true);

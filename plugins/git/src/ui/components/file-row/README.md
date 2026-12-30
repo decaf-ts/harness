@@ -10,13 +10,14 @@
 | `active` | input | current row (marked after file list or Go to file) |
 | `canOpen` | input | draws the Open file arrow; false outside the workspace or without the files host |
 | `toggle` | output | chevron or name pressed |
+| `commentRequest` | output | "Add comment" button pressed: the panel opens the comment box for the whole file |
 | `viewedChange` | output | next viewed state, `true` or `false` |
 | `openFile` | output | Open file arrow pressed |
 | `menuRequest` | output | menu point from the `⋯` button, `contextmenu` or `Shift+F10` |
 
 The row shows chevron, type icon, middle-truncated name with the folder beside it (hidden below
 390 px), status letter (`A`, `D`, `R`, `U`; hidden for modified), locale counts (`+n −m`) or
-"binary", then viewed, Open (when `canOpen`, disabled for a deleted file) and more. Added and
+"binary", then Add comment, viewed, Open (when `canOpen`, disabled for a deleted file) and more. Added and
 untracked names are green, deleted and conflicts red, others foreground. The full path (or
 `old → new` for a rename) is the title and name. Theme classes live in `theme.ts`.
 

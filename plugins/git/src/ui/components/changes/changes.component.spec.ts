@@ -8,6 +8,7 @@ import {
   type HarnessWorkspacePage,
 } from "@decaf-ts/harness-core/ui/common";
 import { GIT_HOST } from "../../transport/git-host";
+import { DcfHarnessGitCommentsService } from "../../helpers/comments.service";
 import { gitSessionBadge } from "../../helpers/session-count";
 import type { GitSessionEvent } from "../../transport/git.transport";
 import { FAKE_PATCH, FAKE_STATUS, fakeTransport } from "../../testing/fake-transport";
@@ -963,5 +964,44 @@ describe("DcfHarnessGitChangesComponent", () => {
     await until(() =>
       expect(block("img.png")?.querySelector('[data-testid="git-file-binary"]')?.textContent).toContain("binary")
     );
+  });
+
+  it("[GP-C47] a comment on the file uses the comment box with both actions", async () => {
+    await mount();
+    const comments = TestBed.inject(DcfHarnessGitCommentsService);
+    comments.clear();
+    const sent: string[] = [];
+    const dispose = composer.registerSubmit(async (text) => {
+      sent.push(text);
+    });
+    const commentButton = block("src/b.ts")!.querySelector<HTMLElement>('[data-testid="git-file-comment"]')!;
+    (commentButton.querySelector("button") ?? commentButton).click();
+    fixture!.detectChanges();
+    await until(() => expect(one("git-file-comment-box")).toBeTruthy());
+    expect(one("git-comment-label")?.textContent?.trim()).toBe("File src/b.ts");
+    const field = one("git-comment-text")!.querySelector("textarea") as HTMLTextAreaElement;
+    field.value = "note file";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    fixture!.detectChanges();
+    press("git-comment-next");
+    await until(() => expect(composer.readReferences("s1").length).toBe(1));
+    const chip = composer.readReferences("s1")[0].reference;
+    expect(chip.text).toBe("`src/b.ts`: note file");
+    expect(chip.rows[0].name).toBe("src/b.ts");
+    chip.removeRow(0);
+    expect(composer.readReferences("s1")).toEqual([]);
+
+    const collapsed = block("new.txt")!.querySelector<HTMLElement>('[data-testid="git-file-comment"]')!;
+    (collapsed.querySelector("button") ?? collapsed).click();
+    fixture!.detectChanges();
+    await until(() => expect(one("git-comment-label")?.textContent?.trim()).toBe("File new.txt"));
+    const field2 = one("git-comment-text")!.querySelector("textarea") as HTMLTextAreaElement;
+    field2.value = "fix file";
+    field2.dispatchEvent(new Event("input", { bubbles: true }));
+    fixture!.detectChanges();
+    press("git-comment-send");
+    await until(() => expect(sent).toEqual(["`new.txt`: fix file"]));
+    await until(() => expect(one("git-file-comment-box")).toBeUndefined());
+    dispose();
   });
 });

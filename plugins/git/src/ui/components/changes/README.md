@@ -57,6 +57,10 @@ Layout and behavior:
   added lines stay separate sides. Send submits `` `path` line n: text ``, `` `path` lines n-m: text ``
   or `` `path`: text `` through the composer submitter, or is disabled when no chat is on screen;
   the pencil adds a removable row to the composer chip "Comments on changes (n)".
+- File comment: the "Add comment" button of a file row (expanded or collapsed) opens the same
+  comment box under that row for the whole file ("File {path}", no line) with the same Send and
+  pencil actions: Send submits `` `path`: text `` and the pencil adds a row named by the path to
+  the chip. One file box is open at a time; switching filter or checkout closes it.
 - Commit dialog (`ngx-decaf-harness-git-commit-dialog`): branch/totals, message with Generate,
   Include unstaged with file list when off, Commit/Commit and push/Push with busy lock and push
   failure kept. The typed message survives closes and persists until a commit or checkout change.

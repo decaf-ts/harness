@@ -174,10 +174,22 @@
                   [active]="activePath() === file.path"
                   [canOpen]="canOpenFile(file)"
                   (toggle)="toggleFile(file)"
+                  (commentRequest)="toggleFileComment(file)"
                   (viewedChange)="setViewed(file, $event)"
                   (openFile)="openFile(file)"
                   (menuRequest)="openFileMenuAt(file, $event)"
                 />
+                @if (fileComment() === file.path) {
+                  <div class="p-2" data-testid="git-file-comment-box">
+                    <ngx-decaf-harness-git-comment-box
+                      [file]="file.path"
+                      [sendDisabled]="!canSubmitComment()"
+                      (sendEvent)="sendFileComment(file, $event)"
+                      (addEvent)="addFileComment(file, $event)"
+                      (closeEvent)="fileComment.set(undefined)"
+                    />
+                  </div>
+                }
                 @if (isExpanded(file.path)) {
                   @if (filter() === 'lastTurn') {
                     @if (opFor(file); as target) {

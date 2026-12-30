@@ -1,6 +1,6 @@
 /**
  * @module harness-git/ui/components/file-row
- * @description One file of the diff list: chevron, type icon, name, folder, letter, counts, viewed, open and more.
+ * @description One file of the diff list: chevron, type icon, name, folder, letter, counts, comment, viewed, open and more.
  */
 import { ChangeDetectionStrategy, Component, computed, input, output } from "@angular/core";
 import { TranslatePipe } from "@ngx-translate/core";
@@ -12,8 +12,8 @@ import { harnessGitFileRowTheme, type IHarnessGitFileRowTheme } from "./theme";
 
 /**
  * @description Row of one file in the diff list (`ngx-decaf-harness-git-file-row`)
- * @summary Draws the header of a file: the file that toggles its diff, the viewed toggle, the open
- * button and the menu button; the diff itself belongs to the panel.
+ * @summary Draws the header of a file: the file that toggles its diff, the comment-on-file
+ * button, the viewed toggle, the open button and the menu button; the diff itself belongs to the panel.
  * @class DcfHarnessGitFileRowComponent
  */
 @Dynamic()
@@ -35,6 +35,8 @@ export class DcfHarnessGitFileRowComponent {
   /** Whether the open button is drawn (inside the workspace and the files plugin is on). */
   readonly canOpen = input(false);
   readonly toggle = output<void>();
+  /** A comment on the whole file was asked from the row. */
+  readonly commentRequest = output<void>();
   readonly viewedChange = output<boolean>();
   readonly openFile = output<void>();
   readonly menuRequest = output<IHarnessMenuPoint>();

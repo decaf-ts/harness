@@ -35,7 +35,7 @@ export class DcfHarnessGitCommentsService {
   readonly comments = this.items.asReadonly();
 
   /** Adds one comment to the chip of the open conversation. */
-  add(path: string, line: number, text: string, lineEnd?: number): void {
+  add(path: string, line: number | undefined, text: string, lineEnd?: number): void {
     this.items.update((items) => [
       ...items,
       { path, line, ...(lineEnd !== undefined && lineEnd !== line ? { lineEnd } : {}), text },
