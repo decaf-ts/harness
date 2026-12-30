@@ -160,7 +160,9 @@ design; update it with every token or menu change.
     `harness_tasks`. A main task with `delivery: pull-request` stays `in_review` with
     `Task.pullRequest` until merged; the program reads it every `pullRequestSeconds` and
     finishes at the merge; `followPullRequests` and `pullRequestSeconds` are the two agents
-    settings.
+    settings. A talk (kind `talk`, `TaskFlowService.talk`) is a request of one conversation to an agent, off every
+    board, graph and count, run in the work conversation of the pair, ended with a reason and never waiting for a person;
+    stop, archive, delete of who asked or a rewind cancels its talks silent; cancelling a card cancels the talks below it.
 
 ## Upstream reference
 
